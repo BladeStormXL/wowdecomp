@@ -1,9 +1,11 @@
 #include "engine/services/JobThreads.h"
+#include <algorithm>
 #include <condition_variable>
 #include <deque>
 #include <memory>
 #include <mutex>
 #include <vector>
+#include "engine/base/Processor.h"
 #include "engine/storm/SThread.h"
 
 namespace {
@@ -47,7 +49,8 @@ namespace {
 
 uint32_t JobThreads::Count() {
     // A job takes some hundredths of a millisecond, far less than the read before it: one thread keeps up.
-    return 1;
+    constexpr uint32_t NEEDED = 1;
+    return std::max<uint32_t>(1, std::min(NEEDED, Processor::GetBackgroundThreadCount()));
 }
 
 void JobThreads::Run(std::function<void()> job) {
