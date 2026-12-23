@@ -355,7 +355,7 @@ namespace Ecs {
         }
 
         path.resize(slash + 1);
-        path += L"ExtensionHost.dll";
+        path += L"WarcraftXL.dll";
         ExtensionHostLoadFile(path.c_str());
     }
 

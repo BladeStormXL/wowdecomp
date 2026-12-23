@@ -29,7 +29,7 @@ run() {
 }
 
 # First run: the probe writes the table of contents of the login interface as the client reads it.
-cp "$probe" "$work/ExtensionHost.dll"
+cp "$probe" "$work/WarcraftXL.dll"
 EXT_TABLES_PROBE_DUMP='Interface\GlueXML\GlueXML.toc' EXT_TABLES_PROBE_QUIT=200 run "$@"
 [[ -s "$work/probe-dump.bin" ]] || { echo "the first run did not write the table of contents" >&2; cat "$work/Logs/Extensions.log" >&2 || true; exit 1; }
 mv "$work/Logs/Extensions.log" "$work/first-run.log"

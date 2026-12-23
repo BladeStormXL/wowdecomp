@@ -8,7 +8,7 @@ extern "C" {
 #endif
 
 /*
- * For the one DLL the client loads by itself: ExtensionHost.dll, in the folder of the executable. It is optional. It
+ * For the one DLL the client loads by itself: WarcraftXL.dll, in the folder of the executable. It is optional. It
  * gets this table once, in ext_host_start, and loads the extensions (ext_api.h) with it: where they are, their
  * manifests, their order and their settings are its own business.
  *
