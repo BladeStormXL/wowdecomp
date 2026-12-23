@@ -7,11 +7,11 @@
 /**
  * Threads that run work the main thread hands over: turning the bytes of a file into what the client keeps.
  *
- * A job must touch only what it was given. There are as many threads as the processor has to spare beside the main
- * thread and the file thread, and at least one; they start with the first job.
+ * A job must touch only what it was given. The threads start with the first job.
  */
 namespace JobThreads {
-    /** Runs the job on one of the threads, jobs in the order they were given. */
+    /** Runs the job on one of the threads. Jobs start in the order they were given; with more than one thread a later
+     *  job may end first. */
     void Run(std::function<void()> job);
 
     /** Runs what was given, then ends the threads. A later job starts them again. */

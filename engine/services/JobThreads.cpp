@@ -1,17 +1,17 @@
 #include "engine/services/JobThreads.h"
-#include <algorithm>
 #include <condition_variable>
 #include <deque>
+#include <memory>
 #include <mutex>
-#include <thread>
 #include <vector>
+#include "engine/storm/SThread.h"
 
 namespace {
     struct Pool {
         std::mutex lock;
         std::condition_variable wake;
         std::deque<std::function<void()>> jobs;
-        std::vector<std::thread> threads;
+        std::vector<std::unique_ptr<SThread>> threads;
         bool stopping = false;
 
         void Work() {
@@ -38,11 +38,16 @@ namespace {
         static Pool* pool = new Pool();
         return *pool;
     }
+
+    uint32_t STORMAPI ThreadProc(void* param) {
+        static_cast<Pool*>(param)->Work();
+        return 0;
+    }
 }
 
 uint32_t JobThreads::Count() {
-    const uint32_t processors = std::thread::hardware_concurrency();
-    return processors > 3 ? processors - 2 : 1;
+    // A job takes some hundredths of a millisecond, far less than the read before it: one thread keeps up.
+    return 1;
 }
 
 void JobThreads::Run(std::function<void()> job) {
@@ -57,7 +62,8 @@ void JobThreads::Run(std::function<void()> job) {
             const uint32_t count = JobThreads::Count();
 
             for (uint32_t i = 0; i < count; i++) {
-                pool.threads.emplace_back([&pool] { pool.Work(); });
+                pool.threads.push_back(std::make_unique<SThread>());
+                SThread::Create(ThreadProc, &pool, *pool.threads.back(), const_cast<char*>("JobThread"), 0);
             }
         }
     }
@@ -67,7 +73,7 @@ void JobThreads::Run(std::function<void()> job) {
 
 void JobThreads::Stop() {
     Pool& pool = ThePool();
-    std::vector<std::thread> threads;
+    std::vector<std::unique_ptr<SThread>> threads;
 
     {
         std::lock_guard<std::mutex> held(pool.lock);
@@ -77,7 +83,7 @@ void JobThreads::Stop() {
 
     pool.wake.notify_all();
 
-    for (std::thread& thread : threads) {
-        thread.join();
+    for (const std::unique_ptr<SThread>& thread : threads) {
+        thread->Wait(0xFFFFFFFF);
     }
 }
