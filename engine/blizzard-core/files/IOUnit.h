@@ -61,7 +61,6 @@ class IOLockUnit : public IOUnitWithIdentifier<'lock'> {
     public:
     static IOLockUnit* Create(IOUnitContainer* container, uint32_t flags, IOUnit* next);
     static IOLockUnit* Create(IOUnitContainer* container, IOUnit* next);
-    static bool ReplaceNext(IOUnit* lock, IOUnit* next);
 
     /* 0010 */ Blizzard::Lock::Mutex* m_mutex;
     /* 0014 */ Blizzard::Lock::Mutex m_ownMutex;

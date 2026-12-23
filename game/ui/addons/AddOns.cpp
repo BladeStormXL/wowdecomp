@@ -1087,11 +1087,9 @@ bool LoadAddOn(const char* name, bool demandLoad, CStatus* status) {
         uint8_t digest[16];
         MD5Final(digest, &md5);
 
-#ifndef DISABLE_SIGNATURE_CHECKS
         if (addon->m_status == UIADDON_SECURITY_SECURE && memcmp(addon->m_digest, digest, sizeof(digest))) {
             ClientPostClose(MSG_FRAMEXML_UI_CORRUPT);
         }
-#endif
 
         lua_gctag = savedTag;
 

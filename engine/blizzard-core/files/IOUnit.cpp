@@ -262,15 +262,3 @@ IORangeUnit* IORangeUnit::Create(IOUnitContainer* container, int64_t start, int6
 
     return new (memory) IORangeUnit(start, end, ownsMemory, next);
 }
-
-// VERIFY: dfd9ee20 manual
-// OFFSET: 0x00429A20
-bool IOLockUnit::ReplaceNext(IOUnit* lock, IOUnit* next) {
-    if (!lock || !next || lock->GetType() != 'lock' || next->m_next != lock->m_next) {
-        return false;
-    }
-
-    lock->m_next = next;
-
-    return true;
-}

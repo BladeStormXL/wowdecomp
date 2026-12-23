@@ -82,13 +82,3 @@ int32_t SSignatureVerifyStream_Finish(SSignatureData* token, const uint8_t* modu
 
     return result;
 }
-
-// VERIFY: 9d03c903 auto
-// OFFSET: 0x00770F30
-int32_t SSignatureVerify(const uint8_t* data, uint32_t size, const uint8_t* modulus, uint32_t modulusSize, const uint8_t* pubExponent, uint32_t pubExponentSize) {
-    SSignatureData* token;
-    SSignatureVerifyStream_Begin(&token, modulusSize, pubExponentSize);
-    SSignatureVerifyStream_ProvideData(token, data, size);
-
-    return SSignatureVerifyStream_Finish(token, modulus, pubExponent);
-}

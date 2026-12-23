@@ -216,10 +216,4 @@ int32_t SFileReadTyped(SFileImpl* file, T* value) {
     return SFileReadFile(file, value, sizeof(T), nullptr, nullptr, 0);
 }
 
-class MD5;
-
-void SFileClearAllFileFlags();
-int32_t STORMAPI SFileSetFileBlockEntryMD5(const char* name, const MD5& md5);
-void STORMAPI SFileSetSignatureCallbacks(int32_t enable);
-
 #endif

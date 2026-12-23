@@ -64,13 +64,6 @@ add_compile_definitions(
     _CRT_SECURE_NO_WARNINGS
 )
 
-# Off by default: the client checks MPQ file MD5s (signaturefile) and GlueXML/FrameXML/AddOn .toc.sig files like the
-# original. ON accepts unsigned or modified game data and interface files.
-option(WOWDECOMP_DISABLE_SIGNATURE_CHECKS "Skip MPQ file signature and .toc signature checks" OFF)
-if (WOWDECOMP_DISABLE_SIGNATURE_CHECKS)
-    add_compile_definitions(DISABLE_SIGNATURE_CHECKS=1)
-endif ()
-
 # Off by default: debug features (0.5.3 debug commands, CVars and render modes stripped from the 3.3.5 release build)
 # are compiled only when ON, and the console is then always available (no -console argument needed).
 # The release build stays identical to the original.

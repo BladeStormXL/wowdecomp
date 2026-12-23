@@ -1776,39 +1776,16 @@ void CGGameUI::InitializeFrameXML() {
     MD5_CTX md5;
     MD5Init(&md5);
 
-    uint8_t signature[16];
-
-    switch (FrameXML_CheckSignature("Interface\\FrameXML\\FrameXML.toc", "Interface\\FrameXML\\Bindings.xml", InterfaceKey, signature)) {
-        case XML_SIGNATURE_MISSING:
-            status.Add(STATUS_WARNING, "FrameXML missing signature");
-            ClientPostClose(MSG_FRAMEXML_UI_CORRUPT);
-            break;
-
-        case XML_SIGNATURE_CORRUPT:
-            status.Add(STATUS_WARNING, "FrameXML has corrupt signature");
-            ClientPostClose(MSG_FRAMEXML_UI_CORRUPT);
-            break;
-
-        case XML_SIGNATURE_MODIFIED:
-            status.Add(STATUS_WARNING, "FrameXML is modified or corrupt");
-            ClientPostClose(MSG_FRAMEXML_UI_CORRUPT);
-            break;
-
-        case XML_SIGNATURE_VALID:
-            break;
-
-        default:
-            ClientPostClose(MSG_FRAMEXML_UI_CORRUPT);
-            break;
-    }
-
-    uint32_t numFiles = 0;
+    // The interface is loaded as it is found, signed or not. Only a table of contents that cannot be read stops the client.
     void* toc;
 
-    if (SFile::ReadFile(nullptr, "Interface\\FrameXML\\FrameXML.toc", &toc, nullptr, 1, 1, nullptr)) {
-        numFiles = FrameXML_GuessNumFiles(static_cast<const char*>(toc));
-        SFile::Unload(toc);
+    if (!SFile::ReadFile(nullptr, "Interface\\FrameXML\\FrameXML.toc", &toc, nullptr, 1, 1, nullptr)) {
+        SErrPrepareAppFatal(__FILE__, __LINE__);
+        SErrDisplayAppFatalCustom(STORM_ERROR_FILE_NOT_FOUND, "file: %s", "Interface\\FrameXML\\FrameXML.toc");
     }
+
+    uint32_t numFiles = FrameXML_GuessNumFiles(static_cast<const char*>(toc));
+    SFile::Unload(toc);
 
     FrameXML_RegisterLoadProgressCallback(LoadingScreenXMLCallback, nullptr, LoadAddOnFileCount() + numFiles);
     FrameXML_FreeHashNodes();
@@ -1817,15 +1794,6 @@ void CGGameUI::InitializeFrameXML() {
     if (SFile::FileExistsEx("Interface\\FrameXML\\Bindings.xml", 1)) {
         CGUIBindings::s_bindings->Load("Interface\\FrameXML\\Bindings.xml", &md5, &status);
     }
-
-    uint8_t digest[16];
-    MD5Final(digest, &md5);
-
-#ifndef DISABLE_SIGNATURE_CHECKS
-    if (memcmp(signature, digest, sizeof(digest))) {
-        ClientPostClose(MSG_FRAMEXML_UI_CORRUPT);
-    }
-#endif
 
     CGGameUI::m_UISimpleParent = static_cast<CSimpleFrame*>(CScriptObject::GetScriptObjectByName("UIParent", CSimpleFrame::GetObjectType()));
 
