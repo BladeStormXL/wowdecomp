@@ -39,8 +39,13 @@ namespace ExtensionTables {
         return OnMainThread() && g_clientConnection && g_clientConnection->GetNetState() == NS_CONNECTED;
     }
 
+    // A message of the client is its number on four bytes and its body, and its size is written on two bytes: the
+    // longer form, on three, is only known to be read by the client.
+    static const uint32_t MAX_SEND_BODY = EXT_NET_SEND_MAX;
+    static_assert(EXT_NET_SEND_MAX + sizeof(uint32_t) == 0x7FFF, "a size on two bytes");
+
     static int ApiSend(uint32_t opcode, const void* body, uint32_t size) {
-        if (!ApiConnected() || (!body && size)) {
+        if (!ApiConnected() || (!body && size) || size > MAX_SEND_BODY) {
             return 0;
         }
 

@@ -1,5 +1,7 @@
 #include "game/extensions/Common.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
+#include <atomic>
+#include <thread>
 #include <vector>
 
 // The table "files": a file of the client read whole as it is stored, whether it is there, and the resolver of the
@@ -30,7 +32,23 @@ namespace ExtensionTables {
         }
     };
 
+    // The calls of `read` and `exists` that are running, on any thread: the client waits for them before it closes
+    // its archives.
+    static std::atomic<int> s_running;
+
+    struct Running {
+        Running() {
+            s_running.fetch_add(1);
+        }
+
+        ~Running() {
+            s_running.fetch_sub(1);
+        }
+    };
+
     static int ApiRead(const char* name, uint32_t flags, uint32_t maxSize, void (*write)(void* user, const void* bytes, uint32_t size), void* user) {
+        Running running;
+
         if (!name || !*name || !write || !Serving()) {
             return EXT_FILE_NOT_FOUND;
         }
@@ -74,6 +92,8 @@ namespace ExtensionTables {
     }
 
     static int ApiExists(const char* name, uint32_t flags) {
+        Running running;
+
         if (!name || !*name || !Serving()) {
             return 0;
         }
@@ -107,6 +127,13 @@ namespace ExtensionTables {
 
     void FilesForget() {
         StopServing();
+
+        // A call counted before the tables stopped may still be in a file or in the `write` of the DLL: it is out
+        // before the archives close and the DLL goes. One that comes later finds the tables stopped.
+        while (s_running.load() > 0) {
+            std::this_thread::yield();
+        }
+
         SFile::SetNameResolver(nullptr);
         s_resolver = nullptr;
     }

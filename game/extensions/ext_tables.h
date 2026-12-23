@@ -147,6 +147,9 @@ typedef struct ext_interface_api {
 
 /* ---- "net", version 1: the messages the client does not know. */
 
+/* The longest body `send` takes: with the four bytes of the opcode, what a size on two bytes can say. */
+#define EXT_NET_SEND_MAX 0x7FFBu
+
 typedef struct ext_net_api {
     uint32_t struct_size;
     uint32_t version;
@@ -158,13 +161,23 @@ typedef struct ext_net_api {
      * `fn` gets every whole message (two bytes of opcode at least) from first_opcode() on: its body after the opcode,
      * already marked read, valid during the call. Nonzero: taken; 0: dropped as without you. `time` is the time of
      * reception of the client. It outlives a connection.
+     *
+     * Size: the client reads a message of up to 0x7FFFFF bytes, on a size of two bytes up to 0x7FFF and of three
+     * above; the body comes whole whatever the receives it was cut into.
+     *
+     * Inside a message that packs several (SMSG_MULTIPLE_PACKETS) the inner ones carry no length: for an opcode from
+     * first_opcode() on, the body is all that follows in the pack, and nothing after it is read as a message.
      */
     void (*set_receive)(int (*fn)(uint32_t opcode, uint32_t time, const uint8_t* body, uint32_t size));
 
     /* Nonzero while a connection to a world server exists and can carry a message. */
     int (*connected)(void);
 
-    /* Sends the four bytes of `opcode` then the body. 1, or 0 when not connected or when `body` is null with a size. */
+    /*
+     * Sends the four bytes of `opcode` then the body. 1, or 0 when not connected, when `body` is null with a size, or
+     * when the body is longer than EXT_NET_SEND_MAX: the message then needs a size on three bytes, which a server is
+     * not known to read from a client.
+     */
     int (*send)(uint32_t opcode, const void* body, uint32_t size);
 
     /*
@@ -180,6 +193,11 @@ typedef struct ext_net_api {
 #define EXT_FILE_NOT_FOUND 1 /* no such file, or the archives are not open yet */
 #define EXT_FILE_TOO_LARGE 2 /* larger than `max_size`; nothing written */
 #define EXT_FILE_NOT_READ 3  /* size unknown, or not read whole; nothing written */
+
+/*
+ * EXT_FILE_NOT_READ is rare: when a file inside an archive cannot be read, a damaged archive for instance, the client
+ * usually shows its own error and ends, for `read` as for its own reads.
+ */
 
 /* For `read` and `exists`: the file of this very name, the resolver of names is not asked. */
 #define EXT_FILE_RAW 1u
