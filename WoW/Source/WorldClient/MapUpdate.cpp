@@ -498,6 +498,7 @@ void CMap::PrepareMapDoodadDefs() {
 
                 doodadDef->ExtendChunkBounds();
                 doodadDef->flags = static_cast<MapObjFlag>(doodadDef->flags | MAPOBJ_FLAG_PREPARED | MAPOBJ_FLAG_UNPLACED);
+                CShadowMaps::OnDoodadDefPlace(doodadDef);
             }
 
             doodadDef->doodadDefLink.Unlink();
@@ -522,6 +523,7 @@ void CMap::UpdateDoodadDefBounds(CMapDoodadDef* doodadDef) {
         if (model->IsLoaded(0, 0)) {
             doodadDef->UpdateBounds();
             doodadDef->flags = static_cast<MapObjFlag>(doodadDef->flags | MAPOBJ_FLAG_PREPARED);
+            CShadowMaps::OnDoodadDefPlace(doodadDef);
         } else {
             doodadDef->bbox = doodadDef->model->m_shared->m_boundingBox;
             doodadDef->bbox.b.x = doodadDef->position.x + doodadDef->bbox.b.x;
@@ -687,6 +689,7 @@ void CMap::PrepareMapObjDef(CMapObjDef* mapObjDef, CMapObj* mapObj) {
     mapObjDef->sphere.c *= mapObjDef->mat;
     mapObj->GetBounds(&aaBox);
     CWorldMath::TransformAABox(mapObjDef->mat, aaBox, mapObjDef->bbox);
+    CShadowMaps::OnMapObjDefPlace(mapObjDef);
     mapObjDef->argbColor = *reinterpret_cast<uint32_t*>(&mapObj->argbColor);
     mapObjDef->lightsArray.SetCount(mapObj->ligtsCount);
 

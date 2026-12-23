@@ -1,6 +1,7 @@
 #include "CMap.h"
 #include "WoW/Source/Object/ObjectClient/Types.h"
 #include "WoW/Source/WorldClient/WorldLightingConstants.h"
+#include "WoW/Source/WorldClient/ShadowMaps.h"
 #include "WoW/Common/MapDefs.h"
 #include "Engine/Source/ShaderEffect/ShadowCache.h"
 #include <cfloat>
@@ -1009,6 +1010,7 @@ void CMap::Load(const char* mapName, int32_t zoneID) {
     CMap::ClearAllFootprints();
 
     s_mapId = zoneID;
+    CShadowMaps::OnMapLoad();
     CMap::bActive = 1;
     CMap::bDungeon = 0;
     CMap::bPreload = 1;
