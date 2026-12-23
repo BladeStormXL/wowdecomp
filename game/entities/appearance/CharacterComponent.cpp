@@ -1,3 +1,4 @@
+#include <chrono>
 #include <cstddef>
 #include "engine/base/Profile.h"
 #include "game/data/Types.h"
@@ -12,6 +13,7 @@
 #include "engine/base/Handle.h"
 #include "engine/base/ObjectAlloc.h"
 #include "engine/base/Prop.h"
+#include "engine/base/Signal.h"
 #include "engine/base/Status.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/console/ConsoleVar.h"
@@ -194,6 +196,9 @@ static SCritSect s_finishedListCritSect;
 
 // STATIC: 0x00B6BA20
 static SCritSect s_mipBitsCritSect;
+
+/// Raised when a set of mip buffers goes back to its free list.
+static Signal s_mipBitsFreed;
 
 // VERIFY: e87c3da6 auto
 // OFFSET: 0x00401FF0
@@ -5040,6 +5045,7 @@ void CCharacterComponent::ProcessComponentFinishedList(int32_t all) {
                 }
 
                 s_mipBitsCritSect.Leave();
+                s_mipBitsFreed.Raise();
                 request->m_componentMipBits = nullptr;
             }
 
@@ -5052,8 +5058,6 @@ void CCharacterComponent::ProcessComponentFinishedList(int32_t all) {
     s_finishedListCritSect.Leave();
 }
 
-// VERIFY: 76c73ebf manual
-// OFFSET: 0x004F12B0
 uint32_t STORMAPI CCharacterComponent::ThreadProc(void* param) {
     PropSelectContext(s_threadPropContext);
     s_threadBeginEvent.Wait(0xFFFFFFFF);
@@ -5087,7 +5091,7 @@ uint32_t STORMAPI CCharacterComponent::ThreadProc(void* param) {
                 s_requestListCritSect.Enter();
                 s_threadComponentRequestList.LinkToHead(request);
                 s_requestListCritSect.Leave();
-                OsSleep(10);
+                s_mipBitsFreed.WaitFor(std::chrono::milliseconds(10));
                 continue;
             }
 
@@ -5100,10 +5104,8 @@ uint32_t STORMAPI CCharacterComponent::ThreadProc(void* param) {
             s_threadComponentFinishedList.LinkToTail(request);
             s_finishedListCritSect.Leave();
             request->m_flags |= CComponentRequest::REQUEST_FLAGS::FINISHED;
-            OsSleep(1);
         }
 
-        OsSleep(1);
         s_threadBeginEvent.Wait(0xFFFFFFFF);
     }
 
