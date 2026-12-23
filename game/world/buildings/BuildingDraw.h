@@ -19,6 +19,8 @@ struct BuildingDrawData {
         WorldPipeline pipeline;
         /// The textures of its record: one that comes back under another number needs another record.
         std::array<uint32_t, BuildingMaterial::MAX_TEXTURES> words = {};
+        /// TextureReplacements when they were found: they hold until it changes.
+        uint32_t replacements = 0;
         /// The frame the rest was found for.
         uint32_t frame = 0;
         /// All its textures are there.

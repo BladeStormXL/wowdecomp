@@ -275,6 +275,24 @@ bool FindGlow(WorldRenderer& renderer, BuildingDrawData::Material& drawn, const 
     return number != 0;
 }
 
+/** @return false while one of them is on its way */
+bool FindTextures(WorldRenderer& renderer, const BuildingMaterial& material, std::array<uint32_t, BuildingMaterial::MAX_TEXTURES>& words) {
+    for (uint32_t i = 0; i < words.size(); i++) {
+        if (material.textures[i]) {
+            CGxTex* const texture = TextureGetGxTex(material.textures[i], 0, nullptr);
+
+            if (!texture) {
+                return false;
+            }
+
+            // The game's own programs change how a texture repeats at any draw; here the material says it.
+            words[i] = WrapTextureWord(renderer.TextureWord(texture), true, true);
+        }
+    }
+
+    return true;
+}
+
 /**
  * Writes the record of a material the first time all its textures are there, and again when one of them has another number.
  *
@@ -296,21 +314,19 @@ BuildingDrawData::Material* FindMaterial(WorldRenderer& renderer, CMapObj& build
 
     const BuildingMaterial& material = materials[index];
     std::array<uint32_t, BuildingMaterial::MAX_TEXTURES> words = {};
+    const uint32_t replacements = TextureReplacements();
     drawn.frame = s_frame.number;
-    drawn.ready = false;
     drawn.glow = {};
 
-    for (uint32_t i = 0; i < words.size(); i++) {
-        if (material.textures[i]) {
-            CGxTex* const texture = TextureGetGxTex(material.textures[i], 0, nullptr);
+    if (drawn.ready && drawn.replacements == replacements) {
+        STORM_ASSERT(FindTextures(renderer, material, words) && drawn.words == words);
+        return &drawn;
+    }
 
-            if (!texture) {
-                return nullptr;
-            }
+    drawn.ready = false;
 
-            // The game's own programs change how a texture repeats at any draw; here the material says it.
-            words[i] = WrapTextureWord(renderer.TextureWord(texture), true, true);
-        }
+    if (!FindTextures(renderer, material, words)) {
+        return nullptr;
     }
 
     if (!drawn.number.value || drawn.words != words) {
@@ -329,6 +345,7 @@ BuildingDrawData::Material* FindMaterial(WorldRenderer& renderer, CMapObj& build
         renderer.ReplaceMaterial(drawn.number, record);
     }
 
+    drawn.replacements = replacements;
     drawn.ready = drawn.number.value != 0;
     s_frame.refused |= !drawn.ready;
     return drawn.ready ? &drawn : nullptr;

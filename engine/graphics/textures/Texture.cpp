@@ -42,6 +42,8 @@ static uint32_t s_maxAnisotropy = 1;
 
 static int32_t s_createBlpAsync = 1;
 
+static uint32_t s_replacements;
+
 static TSExplicitList<CTexture, offsetof(CTexture, link)> s_textureList;
 
 static CImVector s_defaultColor = { COLOR_GREEN_BGRA };
@@ -1300,6 +1302,10 @@ void TextureIncreasePriority(HTEXTURE texture) {
     }
 }
 
+uint32_t TextureReplacements() {
+    return s_replacements;
+}
+
 CGxTex* TextureGetGxTex(HTEXTURE texture, BOOL wait, CStatus* status) {
     CTexture* textureptr = reinterpret_cast<CTexture*>(texture);
 
@@ -1859,6 +1865,7 @@ int32_t PumpBlpTextureAsync(CTexture* texture, void* textureBuffer, uint32_t byt
         if (texture->m_gxTex) {
             TextureFreeGxTex(texture->m_gxTex, texture->filename);
             texture->m_gxTex = nullptr;
+            s_replacements++;
         }
 
         texture->m_gxTex = TextureAllocGxTex(texture->gxTexTarget, texture->gxWidth, texture->gxHeight, 0, texture->gxTexFormat, texture->gxTexFlags, texture, UpdateBlpTextureAsync, texture->dataFormat, texture->filename);
