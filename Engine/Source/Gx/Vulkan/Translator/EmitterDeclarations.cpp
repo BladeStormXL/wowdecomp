@@ -143,7 +143,7 @@ bool Emitter::CollectDeclarations() {
                 return this->Refuse(Describe("a vertex output of usage", declared.usage, declared.usageIndex));
             }
 
-            declared.variable = this->m_w.LocalVariable(this->m_ptrFunctionVec4, this->Vec4(0, 0, 0, 1));
+            declared.variable = this->m_w.LocalVariable(this->m_ptrFunctionVec4, this->Unwritten(declared.usage, declared.usageIndex));
             this->m_outputs[reg.number] = declared;
         } else if (reg.type == RegisterType::MiscType && this->m_pixel) {
             if (reg.number > 1) {
@@ -246,6 +246,15 @@ Emitter::Id Emitter::TexcoordInput(uint32_t number) {
     return this->m_w.Op(OpLoad, this->m_vec4, { input->second.variable });
 }
 
+Emitter::Id Emitter::Unwritten(uint32_t usage, uint32_t usageIndex) {
+    if (usage == USAGE_COLOR && usageIndex == 0) {
+        return this->Vec4(1, 1, 1, 1);
+    }
+
+    const bool opaque = usage == USAGE_POSITION || (usage == USAGE_COLOR && this->m_typedOutputs);
+    return this->Vec4(0, 0, 0, opaque ? 1.0f : 0.0f);
+}
+
 Emitter::Id Emitter::TypedOutput(const Register& reg) {
     Declared declared;
 
@@ -265,7 +274,7 @@ Emitter::Id Emitter::TypedOutput(const Register& reg) {
     Declared& output = this->m_outputs[TYPED_OUTPUT_KEY | RegisterKey(reg)];
 
     if (!output.variable) {
-        declared.variable = this->m_w.LocalVariable(this->m_ptrFunctionVec4, this->Vec4(0, 0, 0, 1));
+        declared.variable = this->m_w.LocalVariable(this->m_ptrFunctionVec4, this->Unwritten(declared.usage, declared.usageIndex));
         output = declared;
     }
 
@@ -366,7 +375,14 @@ bool Emitter::DeclareInterface() {
             const Id out = this->m_w.GlobalVariable(ptrOutVec4, spv::StorageClass::Output);
             this->m_w.Decorate(out, spv::Decoration::Location, { location });
             this->m_interface.push_back(out);
-            const Id written = varyings[location] ? this->m_w.Op(OpLoad, this->m_vec4, { varyings[location] }) : this->Vec4(0, 0, 0, 1);
+            const bool color = location == GXVK_VARYING_COLOR0 || location == GXVK_VARYING_COLOR0 + 1;
+            Id written = varyings[location] ? this->m_w.Op(OpLoad, this->m_vec4, { varyings[location] })
+                : this->Unwritten(color ? USAGE_COLOR : USAGE_TEXCOORD, color ? location - GXVK_VARYING_COLOR0 : 0);
+
+            if (this->m_typedOutputs && color && varyings[location]) {
+                written = this->m_w.Glsl(GLSLstd450FClamp, this->m_vec4, { written, this->Vec4(0, 0, 0, 0), this->Vec4(1, 1, 1, 1) });
+            }
+
             this->m_w.OpVoid(OpStore, { out, written });
         }
 
