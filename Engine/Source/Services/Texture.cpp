@@ -1,4 +1,5 @@
 #include <cstddef>
+#include "Engine/Source/Base/Profile.h"
 #include "Engine/Source/Tempest/Color.h"
 #include <cstdint>
 #include <cstring>
@@ -1543,6 +1544,7 @@ void TextureFreeGxTex(CGxTex* gxTex, const char* name) {
 // VERIFY: c22c0284 auto
 // OFFSET: 0x004B7200
 int32_t TextureUpdate(const void* data, void* param) {
+    PROFILE_ZONE_N("Texture update");
     s_currentTime = OsGetAsyncTimeMs();
     TextureCacheUpdate();
 

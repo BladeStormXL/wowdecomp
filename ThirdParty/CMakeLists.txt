@@ -246,3 +246,40 @@ target_include_directories(unordered_dense
     INTERFACE
         ${CMAKE_CURRENT_SOURCE_DIR}/unordered_dense/include
 )
+
+# Tracy 0.15.1, the client library only: compiled into profiling builds.
+if (WOWDECOMP_PROFILING)
+    add_library(TracyClient STATIC
+        tracy/public/TracyClient.cpp
+    )
+
+    # On demand: nothing is recorded until a capture connects. No crash handler: the client has its own, and reads
+    # memory under __try. No system tracing, sampling or call stacks: they need administrator rights or dbghelp.
+    target_compile_definitions(TracyClient
+        PUBLIC
+            TRACY_ENABLE
+            TRACY_ON_DEMAND
+            TRACY_ONLY_LOCALHOST
+            TRACY_NO_BROADCAST
+            TRACY_NO_SYSTEM_TRACING
+            TRACY_NO_SAMPLING
+            TRACY_NO_CALLSTACK
+            TRACY_NO_CRASH_HANDLER
+    )
+
+    target_compile_options(TracyClient PRIVATE -w)
+
+    target_include_directories(TracyClient
+        SYSTEM PUBLIC
+            ${CMAKE_CURRENT_SOURCE_DIR}/tracy/public
+    )
+
+    target_link_libraries(TracyClient
+        PUBLIC
+            ws2_32
+            dbghelp
+            advapi32
+            user32
+            secur32
+    )
+endif ()

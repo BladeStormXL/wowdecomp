@@ -87,6 +87,14 @@ endif ()
 # renderer.
 option(WOWDECOMP_RENDER_BENCH "Build the RenderBench tool" OFF)
 
+# Off by default: frame profiling with Tracy. ON compiles the Tracy client in and turns the PROFILE_* macros of
+# Engine/Source/Base/Profile.h into zones; OFF, the macros expand to nothing and Tracy is not built.
+option(WOWDECOMP_PROFILING "Build the client with Tracy profiling zones" OFF)
+if (WOWDECOMP_PROFILING)
+    add_compile_definitions(WOWDECOMP_PROFILING=1)
+    message(STATUS "wowdecomp: profiling ON; this tree's game client carries the Tracy client")
+endif ()
+
 # Game identity (build 12340, version 3.3.5, client name) lives in GameVersion.h at the repository root.
 # WaystoneVersion.h is regenerated from git on every build; the login screen shows its build number.
 set(WAYSTONE_VERSION_HEADER ${CMAKE_BINARY_DIR}/generated/WaystoneVersion.h)
@@ -102,6 +110,11 @@ include(${CMAKE_SOURCE_DIR}/cmake/Hlsl.cmake)
 # Third-party code is linked, not decompiled, for now.
 if (EXISTS ${CMAKE_SOURCE_DIR}/ThirdParty/CMakeLists.txt)
     add_subdirectory(ThirdParty)
+endif ()
+
+# Every engine and game library may hold zones.
+if (WOWDECOMP_PROFILING)
+    link_libraries(TracyClient)
 endif ()
 
 add_subdirectory(Engine/Source/BLPFile)

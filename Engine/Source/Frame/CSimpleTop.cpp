@@ -1,3 +1,4 @@
+#include "Engine/Source/Base/Profile.h"
 #include "Engine/Source/Frame/CSimpleTop.h"
 #include <cmath>
 #include <cstring>
@@ -927,6 +928,7 @@ int32_t CSimpleTop::StartMoveOrResizeFrame(const CMouseEvent& evt, MOVERESIZE_RE
 // VERIFY: 09bbf45a auto
 // OFFSET: 0x00495320
 void CSimpleTop::OnLayerUpdate(float elapsedSec) {
+    PROFILE_ZONE_N("UI update");
     CSimpleFrame* frame;
 
     while ((frame = this->m_destroyed.Head()) != nullptr) {
@@ -955,12 +957,19 @@ void CSimpleTop::OnLayerUpdate(float elapsedSec) {
 // VERIFY: 587fb7f2 auto
 // OFFSET: 0x00495410
 void CSimpleTop::OnLayerRender() {
+    PROFILE_ZONE_N("UI render");
     C2Vector offset;
     CameraSetupScreenProjection(this->m_rect, offset, 0.0f);
 
     for (int32_t strata = 0; strata < FRAME_STRATA_TOOLTIP + 1; strata++) {
-        this->m_strata[strata]->BuildBatches(this->m_mouseCapture == nullptr);
-        this->m_strata[strata]->RenderBatches();
+        {
+            PROFILE_ZONE_N("UI build batches");
+            this->m_strata[strata]->BuildBatches(this->m_mouseCapture == nullptr);
+        }
+        {
+            PROFILE_ZONE_N("UI render batches");
+            this->m_strata[strata]->RenderBatches();
+        }
     }
 }
 

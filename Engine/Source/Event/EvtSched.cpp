@@ -1,6 +1,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include "Engine/Source/Base/Profile.h"
 #include "Engine/Source/Base/Prop.h"
 #include "Engine/Source/Event/EvtInt.h"
 #include "Engine/Source/Event/EvtInput.h"
@@ -619,7 +620,10 @@ int32_t SchedulerThreadProcProcess(uint32_t hThread, int32_t* watchdogStarted) {
     } else {
         EvtThread* thread = Event::s_threadSlots[hThread];
         STORM_ASSERT(thread);
-        result = thread->m_wakeEvent.Wait(timeout);
+        {
+            PROFILE_ZONE_N("Scheduler wait");
+            result = thread->m_wakeEvent.Wait(timeout);
+        }
     }
 
     if (!context) {
@@ -640,12 +644,21 @@ int32_t SchedulerThreadProcProcess(uint32_t hThread, int32_t* watchdogStarted) {
         float elapsedSec = static_cast<float>(static_cast<int32_t>(currTime - context->SchedGetLastIdle())) * 0.001f;
         context->SchedSetLastIdle(currTime);
 
-        IEvtDispatchUpdate(context, currTime, elapsedSec);
-        IEvtTimerDispatch(context);
+        {
+            PROFILE_ZONE_N("Event UPDATE");
+            IEvtDispatchUpdate(context, currTime, elapsedSec);
+        }
+        {
+            PROFILE_ZONE_N("Event timers");
+            IEvtTimerDispatch(context);
+        }
 
         if (context->SchedGetFlags() & EvtContext::SCHED_INTERACTIVE) {
             int32_t shutdown = 0;
-            IEvtInputProcess(context, &shutdown);
+            {
+                PROFILE_ZONE_N("Event input");
+                IEvtInputProcess(context, &shutdown);
+            }
 
             if (shutdown) {
                 CloseContext(context);
@@ -653,10 +666,23 @@ int32_t SchedulerThreadProcProcess(uint32_t hThread, int32_t* watchdogStarted) {
             }
         }
 
-        SynthesizePoll(context);
-        IEvtQueueDispatchAll(context);
-        SynthesizeIdle(context, currTime, elapsedSec);
-        SynthesizePaint(context);
+        {
+            PROFILE_ZONE_N("Event POLL");
+            SynthesizePoll(context);
+        }
+        {
+            PROFILE_ZONE_N("Event queue");
+            IEvtQueueDispatchAll(context);
+        }
+        {
+            PROFILE_ZONE_N("Event IDLE");
+            SynthesizeIdle(context, currTime, elapsedSec);
+        }
+        {
+            PROFILE_ZONE_N("Event PAINT");
+            SynthesizePaint(context);
+        }
+        PROFILE_FRAME();
     }
 
     if (hThread == Event::s_mainThread) {
@@ -709,6 +735,7 @@ uint32_t STORMAPI SchedulerThreadProc(void* mainThread) {
 
     if (mainThread) {
         hThread = Event::s_mainThread;
+        PROFILE_THREAD("Main");
     } else {
         hThread = InitializeSchedulerThread();
     }

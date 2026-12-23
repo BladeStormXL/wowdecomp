@@ -1,3 +1,4 @@
+#include "Engine/Source/Base/Profile.h"
 #include "WorldScene.h"
 #include <new>
 #include "Engine/Source/Base/Handle.h"
@@ -327,6 +328,7 @@ void CWorldScene::UpdateViewerLiquid() {
 // VERIFY: a0789a2d auto
 // OFFSET: 0x00790A80
 void CWorldScene::RenderLiquidPass() {
+    PROFILE_ZONE_N("Liquids");
     CWorldScene::ApplyFogState();
 
     if ((CWorld::enables & Enables::Enable_Water) && CWorldScene::s_liquidRenderer) {
@@ -1246,6 +1248,7 @@ void CWorldScene::CullEntitysInterior(TSList<CMapBaseObjLink, TSGetExplicitLink<
 // VERIFY: e5eeddd6 manual
 // OFFSET: 0x00793450
 void CWorldScene::UpdateSortedModels() {
+    PROFILE_ZONE_N("Sort models");
     CMapEntity* entity = static_cast<CMapEntity*>(CWorldScene::sortTable.nonVisEntityList.Head());
 
     while (entity) {
@@ -1392,6 +1395,7 @@ void CWorldScene::UpdateOcclusion(CSortEntry* entry) {
 // VERIFY: a400f932 manual
 // OFFSET: 0x00793980
 void CWorldScene::RenderEntitys() {
+    PROFILE_ZONE_N("Entities");
     int32_t streaming = SFile::IsStreamingMode();
     CMapEntity* entity = CWorldScene::sortTable.visEntityList.Head();
 
@@ -1492,6 +1496,7 @@ void CWorldScene::RenderChunksZoneDebug() {
 // VERIFY: 8ead38ba manual
 // OFFSET: 0x00793D20
 void CWorldScene::PrepareLiquidInstances() {
+    PROFILE_ZONE_N("Liquid instances");
     CMapObjDefGroup* mapObjDefGroup = CWorldScene::sortTable.visMapObjDefGroupLiquidList.Head();
 
     while (mapObjDefGroup) {
@@ -1845,6 +1850,7 @@ void CWorldScene::LocateViewer3() {
 // VERIFY: 545e3065 manual
 // OFFSET: 0x00795F80
 void CWorldScene::RenderHorizon() {
+    PROFILE_ZONE_N("Horizon");
     C44Matrix savedProjection;
     C44Matrix projection;
     CWorldScene::BuildHorizonProjection(&projection);
@@ -1917,6 +1923,7 @@ void CWorldScene::RenderHorizon() {
 // VERIFY: a040cfec manual
 // OFFSET: 0x007964A0
 void CWorldScene::RenderMapObjDefGroups() {
+    PROFILE_ZONE_N("Buildings");
     g_theGxDevicePtr->RsPush();
     STORM_ASSERT(frustumIndex < (32 - 1));
     CWorldScene::frustumIndex++;
@@ -2085,6 +2092,7 @@ void CWorldScene::CreateInversePortalList() {
 // VERIFY: 5846aa37 manual
 // OFFSET: 0x00796C10
 void CWorldScene::RenderPortalList(TSGrowableArray<CPortalView>* views, int32_t interior) {
+    PROFILE_ZONE_N("Building interiors");
     if (!views->Count()) {
         return;
     }
@@ -2501,6 +2509,7 @@ CWFrustum* CWorldScene::AllocFrustum() {
 // VERIFY: 09b34ce3 manual
 // OFFSET: 0x007984A0
 void CWorldScene::RenderDetailDoodads() {
+    PROFILE_ZONE_N("Detail doodads");
     g_theGxDevicePtr->RsPush();
     g_theGxDevicePtr->XformPush(GxXform_World);
     g_theGxDevicePtr->XformPush(GxXform_Tex1);
@@ -2682,6 +2691,7 @@ void CWorldScene::RenderChunksSinglePass() {
 // VERIFY: 981a5585 manual
 // OFFSET: 0x00798DA0
 void CWorldScene::RenderChunks() {
+    PROFILE_ZONE_N("Terrain");
     g_theGxDevicePtr->RsPush();
     CMapRenderChunk::s_fogColor = *reinterpret_cast<CImVector*>(&g_theGxDevicePtr->m_appRenderStates[GxRs_FogColor].mValue.m_data.i[0]);
 
@@ -3196,6 +3206,7 @@ CSortTable::CSortTable() {
 // VERIFY: 4e2f336e manual
 // OFFSET: 0x0079A790
 void CWorldScene::CullSortTable(CRect* rect) {
+    PROFILE_ZONE_N("Culling");
     CWorldScene::CreateOcclusionVolumes(&CWorldScene::s_activeWorldView, CWorldScene::s_frustumCorners, 0);
     STORM_ASSERT(frustumIndex < (32 - 1));
     CWorldScene::frustumIndex++;
@@ -3223,6 +3234,7 @@ void CWorldScene::CullSortTable(CRect* rect) {
 // OFFSET: 0x0079A870
 void CWorldScene::Render(const C3Vector& cameraPos, float time
 ) {
+    PROFILE_ZONE_N("World scene render");
     if (!CWorldScene::s_viewerMapObjDef) {
         CWorldScene::ComputeExteriorSortDistances();
     }
@@ -3278,7 +3290,10 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
             CWorldScene::s_portalViews.SetCount(0);
         }
 
-        CWorldScene::s_viewerMapObjDef->RenderWithCallback(CWorldScene::s_viewerMapObjGroups);
+        {
+            PROFILE_ZONE_N("Interior portal walk");
+            CWorldScene::s_viewerMapObjDef->RenderWithCallback(CWorldScene::s_viewerMapObjGroups);
+        }
 
         if (CWorldScene::frustumPortalView.m_maxViewDepth < 0.0f) {
             CWorldScene::sortTable.Clear();
@@ -3288,7 +3303,10 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
         }
 
         CRect fullRect = { 0.0f, 0.0f, 1.0f, 1.0f };
-        CWorldScene::CullThroughPortal(&fullRect);
+        {
+            PROFILE_ZONE_N("Cull through portal");
+            CWorldScene::CullThroughPortal(&fullRect);
+        }
     } else {
         CWorldScene::s_cullPassStamp++;
         CRect fullRect = { 0.0f, 0.0f, 1.0f, 1.0f };
@@ -3302,7 +3320,10 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
         CWorldScene::CullSortTable(&CWorldScene::frustumPortalView.m_rect);
     }
 
-    CWorldScene::CullMapObjDefGroup();
+    {
+        PROFILE_ZONE_N("Cull building groups");
+        CWorldScene::CullMapObjDefGroup();
+    }
     CWorldScene::UpdateSortedModels();
 
 #if defined(WOWDECOMP_ASSERTIONS)
@@ -3356,12 +3377,18 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
     if (scene) {
         scene->m_flags |= CM2Scene::SCENE_FLAGS::WORLD_ANIMATION_ACTIVE;
         scene->AdvanceTime(static_cast<uint32_t>(CMath::fint_(time * 1000.0f)));
-        scene->Animate(cameraPos);
+        {
+            PROFILE_ZONE_N("M2 animate");
+            scene->Animate(cameraPos);
+        }
         scene->m_flags &= ~CM2Scene::SCENE_FLAGS::WORLD_ANIMATION_ACTIVE;
     }
 
     CGUnit_C::UpdateMissileTrajectoryTargeting();
-    CShadowQuery::Update();
+    {
+        PROFILE_ZONE_N("Shadows");
+        CShadowQuery::Update();
+    }
     CShaderEffect::UpdateProjMatrix();
     CWorldScene::ApplyFogState();
     CWorldScene::RenderChunks();
@@ -3384,16 +3411,25 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
         }
 
         if (!s_liquidTypeId) {
-            DayNight::RenderSky(&CWorldScene::s_worldPortalView);
+            {
+                PROFILE_ZONE_N("Sky");
+                DayNight::RenderSky(&CWorldScene::s_worldPortalView);
+            }
         }
     }
 
     CWorldScene::RenderEntitys();
-    Liquid::UpdateProceduralTextures();
+    {
+        PROFILE_ZONE_N("Liquid procedural textures");
+        Liquid::UpdateProceduralTextures();
+    }
     CWorldScene::PrepareLiquidInstances();
 
     if ((CWorld::enables & Enables::Enable_Water) && CWorldScene::s_liquidRenderer) {
-        CWorldScene::s_liquidRenderer->Flush(CWorldScene::s_activeWorldView, 0);
+        {
+            PROFILE_ZONE_N("Liquid flush");
+            CWorldScene::s_liquidRenderer->Flush(CWorldScene::s_activeWorldView, 0);
+        }
     }
 
     CAaBox weatherBounds;

@@ -1,4 +1,5 @@
 #include <cstddef>
+#include "Engine/Source/Base/Profile.h"
 #include "WoW/Common/Types.h"
 #include <cstdint>
 #include <cmath>
@@ -5091,7 +5092,10 @@ uint32_t STORMAPI CCharacterComponent::ThreadProc(void* param) {
             }
 
             request->m_componentMipBits = mipBits;
-            CCharacterComponent::ProcessComponentRequest(request);
+            {
+                PROFILE_ZONE_N("Character texture composite");
+                CCharacterComponent::ProcessComponentRequest(request);
+            }
             s_finishedListCritSect.Enter();
             s_threadComponentFinishedList.LinkToTail(request);
             s_finishedListCritSect.Leave();
@@ -5257,6 +5261,7 @@ void CCharacterComponent::DestroyComponentFreeLists() {
 // VERIFY: 0f866952 manual
 // OFFSET: 0x004F18F0
 int32_t CCharacterComponent::Update(const void* data, void* param) {
+    PROFILE_ZONE_N("Character textures update");
     BOOL hasContext = g_theGxDevicePtr ? g_theGxDevicePtr->CapsHasContext(-1) : 0;
 
     for (CCharacterComponent* component = CCharacterComponent::s_updateList.Head(); component;) {
