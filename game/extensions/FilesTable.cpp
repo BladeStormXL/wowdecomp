@@ -1,6 +1,8 @@
 #include "game/extensions/Common.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
+#include "game/ecs/Ecs.h"
 #include <atomic>
+#include <chrono>
 #include <thread>
 #include <vector>
 
@@ -128,10 +130,18 @@ namespace ExtensionTables {
     void FilesForget() {
         StopServing();
 
-        // A call counted before the tables stopped may still be in a file or in the `write` of the DLL: it is out
-        // before the archives close and the DLL goes. One that comes later finds the tables stopped.
+        // A call counted before the tables stopped may still be in a file or in the `write` of the DLL: the client
+        // waits for it before the archives close and the DLL goes, five seconds at most, as for the log function.
+        // One that comes later finds the tables stopped.
+        auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+
         while (s_running.load() > 0) {
-            std::this_thread::yield();
+            if (std::chrono::steady_clock::now() > limit) {
+                Ecs::ExtensionHostKeepLoaded("the extension host is still inside a read of a file on another thread: left loaded");
+                break;
+            }
+
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
 
         SFile::SetNameResolver(nullptr);

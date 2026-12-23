@@ -151,6 +151,11 @@ namespace Ecs {
      * again. It may be called more than once.
      */
     void ExtensionHostPublish(const char* name, uint32_t version, const void* table, void (*forget)() = nullptr);
+    /**
+     * For `forget` of a table: code of the DLL still runs on another thread and did not end in time. The DLL is then
+     * left loaded, with `why` in the log of the client.
+     */
+    void ExtensionHostKeepLoaded(const char* why);
     /** A line of the client about the DLL or its tables, in the log of the client. */
     void ExtensionHostLog(int32_t level, const char* text);
     /**

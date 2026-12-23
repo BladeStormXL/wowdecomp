@@ -141,6 +141,13 @@ namespace Ecs {
         HostLog(level, text);
     }
 
+    // Why the code of the DLL must stay, as a table said while it forgot; null when none did.
+    static const char* s_keepLoaded;
+
+    void ExtensionHostKeepLoaded(const char* why) {
+        s_keepLoaded = why;
+    }
+
     // The tables of the client drop what the DLL gave them and answer nothing from here on.
     static void Forget() {
         for (const Subject& subject : s_subjects) {
@@ -157,6 +164,7 @@ namespace Ecs {
         bool idle = true;
 
         // While its code is still there.
+        s_keepLoaded = nullptr;
         Forget();
 
         if (s_host) {
@@ -176,10 +184,13 @@ namespace Ecs {
         s_stage = nullptr;
         s_stop = nullptr;
 
-        if (idle) {
-            FreeLibrary(s_module);
-        } else {
+        if (!idle) {
             HostLog(EXT_LOG_ERROR, "the extension host is still inside its log function on another thread: left loaded");
+        } else if (s_keepLoaded) {
+            HostLog(EXT_LOG_ERROR, s_keepLoaded);
+            idle = false;
+        } else {
+            FreeLibrary(s_module);
         }
 
         s_module = nullptr;
