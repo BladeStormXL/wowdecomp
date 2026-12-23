@@ -149,9 +149,10 @@ bool CGxDeviceVulkan::IUpdateBackBuffer() {
     format.size.y = std::max(format.size.y, 1);
 
     if (exists) {
+        // Retired before the submission: its memory is free for the new one.
         this->IPassEnd();
-        this->m_frames.Finish();
         this->IDestroyBackBuffer();
+        this->m_frames.Finish();
     }
 
     this->m_backBufferFormat = format;
