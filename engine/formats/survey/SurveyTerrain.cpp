@@ -56,6 +56,9 @@ struct Version {
             return true;
         }
         this->seen = true;
+        if (chunk.data.size() < sizeof(uint32_t)) {
+            return Refuse(report, chunk.tag, std::string(catalog.format) + ": a version of " + std::to_string(chunk.data.size()) + " bytes");
+        }
         const uint32_t version = Load<uint32_t>(chunk.data);
         if (version < this->lowest || version > this->highest) {
             return Refuse(report, chunk.tag, std::string(catalog.format) + ": version " + std::to_string(version) + ", and the reader knows " + std::to_string(this->lowest) + " to " + std::to_string(this->highest));

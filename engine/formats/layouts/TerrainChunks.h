@@ -36,7 +36,7 @@ inline constexpr std::array ROOT_RULES{
 inline constexpr std::array ROOT_CELL_RULES{
     Row("MCVT", 0, 580, "Heights", ChunkMark::NotReadYet, "the reader of terrain"),
     Row("MCNR", 0, 448, "Normals", ChunkMark::NotReadYet, "the reader of terrain"),
-    Row("MCSE", 28, 0, "SoundEmitters", ChunkMark::NotReadYet, "the reader of terrain"),
+    Row("MCSE", 0, 0, "SoundEmitters", ChunkMark::NotReadYet, "the reader of terrain; the files read so far have it empty: its size is not proved, and not checked"),
     Row("MCCV", 0, 580, "VertexColors", ChunkMark::NotReadYet, "the reader of terrain"),
     Row("MCLV", 0, 0, "VertexLighting", ChunkMark::NotReadYet, "the reader of terrain; no file read so far has one: its size is not proved, and not checked"),
     Row("MPTX", 16, 0, "PredominantLayerHighBits", ChunkMark::NotReadYet, "the reader of terrain"),
@@ -101,7 +101,7 @@ inline constexpr std::array FAR_OBJECTS_RULES{
 };
 
 inline constexpr std::array LOD_RULES{
-    Row("MVER", 0, 4, "Version", ChunkMark::Checked, ""),
+    Row("MVER", 0, 0, "Version", ChunkMark::Checked, "no file read so far has one: its size is not proved, and not checked"),
     Row("MLHD", 0, 0, "LodHeader", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
     Row("MLVH", 0, 0, "LodHeights", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
     Row("MLLL", 0, 0, "LodLevels", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
@@ -112,10 +112,10 @@ inline constexpr std::array LOD_RULES{
     Row("MLLN", 0, 0, "LodLiquidHeader", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
     Row("MLLI", 0, 0, "LodLiquidIndices", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
     Row("MLLV", 0, 0, "LodLiquidVertices", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
-    Row("MBMH", 28, 0, "BlendMeshHeaders", ChunkMark::NotReadYet, "the far view, in the last step"),
-    Row("MBBB", 28, 0, "BlendMeshBounds", ChunkMark::NotReadYet, "the far view, in the last step"),
-    Row("MBMI", 2, 0, "BlendMeshIndices", ChunkMark::NotReadYet, "the far view, in the last step"),
-    Row("MBNV", 44, 0, "BlendMeshVertices", ChunkMark::NotReadYet, "the far view, in the last step"),
+    Row("MBMH", 0, 0, "BlendMeshHeaders", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
+    Row("MBBB", 0, 0, "BlendMeshBounds", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
+    Row("MBMI", 0, 0, "BlendMeshIndices", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
+    Row("MBNV", 0, 0, "BlendMeshVertices", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
     Row("MBMB", 0, 0, "BlendMeshBatches", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
 };
 
@@ -126,7 +126,7 @@ inline constexpr std::array MAP_RULES{
     Row("MAID", 0, 131072, "TileFileIds", ChunkMark::Checked, ""),
     Row("MAI2", 0, 0, "TileFileIdsMore", ChunkMark::NotReadYet, "the reader of terrain; no file read so far has one: its size is not proved, and not checked"),
     Row("MWMO", 0, 0, "MapObjectNames", ChunkMark::NotReadYet, "the reader of terrain"),
-    Row("MODF", 0, 64, "MapObjectPlacements", ChunkMark::NotReadYet, "the reader of terrain"),
+    Row("MODF", 0, 0, "MapObjectPlacements", ChunkMark::NotReadYet, "the reader of terrain; no file read so far has one: its size is not proved, and not checked"),
     Row("MANM", 0, 0, "NavigationMeshes", ChunkMark::NotReadYet, "the reader of terrain"),
 };
 
@@ -136,17 +136,17 @@ inline constexpr std::array LOW_MAP_RULES{
     Row("MARE", 0, 1090, "LowAreaHeights", ChunkMark::NotReadYet, "the reader of terrain"),
     Row("MAHO", 0, 32, "LowAreaHoles", ChunkMark::NotReadYet, "the reader of terrain"),
     Row("MAOE", 0, 32, "LowAreaOcean", ChunkMark::NotReadYet, "the reader of terrain"),
-    Row("MLDD", 36, 0, "FarDoodadPlacements", ChunkMark::NotReadYet, "the reader of terrain"),
-    Row("MLDX", 28, 0, "FarDoodadBounds", ChunkMark::NotReadYet, "the reader of terrain"),
+    Row("MLDD", 0, 0, "FarDoodadPlacements", ChunkMark::NotReadYet, "the reader of terrain; the files read so far have it empty: its size is not proved, and not checked"),
+    Row("MLDX", 0, 0, "FarDoodadBounds", ChunkMark::NotReadYet, "the reader of terrain; the files read so far have it empty: its size is not proved, and not checked"),
     Row("MLMD", 40, 0, "FarMapObjectPlacements", ChunkMark::NotReadYet, "the reader of terrain"),
     Row("MLMX", 28, 0, "FarMapObjectBounds", ChunkMark::NotReadYet, "the reader of terrain"),
     Row("MLDF", 0, 0, "LowDoodadLods", ChunkMark::NotReadYet, "the reader of terrain; no file read so far has one: its size is not proved, and not checked"),
     Row("MLMB", 1, 0, "MapObjectLodBits", ChunkMark::NotReadYet, "the reader of terrain"),
-    Row("MLDL", 4, 0, "FarDoodadDistances", ChunkMark::NotReadYet, "the reader of terrain"),
+    Row("MLDL", 0, 0, "FarDoodadDistances", ChunkMark::NotReadYet, "the reader of terrain; no file read so far has one: its size is not proved, and not checked"),
     Row("MLDB", 0, 0, "FarDoodadLodBits", ChunkMark::NotReadYet, "the reader of terrain; no file read so far has one: its size is not proved, and not checked"),
     Row("MWMO", 0, 0, "MapObjectNames", ChunkMark::NotReadYet, "the reader of terrain"),
     Row("MWID", 0, 0, "MapObjectNameOffsets", ChunkMark::NotReadYet, "the reader of terrain; no file read so far has one: its size is not proved, and not checked"),
-    Row("MODF", 64, 0, "MapObjectPlacements", ChunkMark::NotReadYet, "the reader of terrain"),
+    Row("MODF", 0, 0, "MapObjectPlacements", ChunkMark::NotReadYet, "the reader of terrain; no file read so far has one: its size is not proved, and not checked"),
     Row("MSSN", 0, 0, "SkyScenes", ChunkMark::NotReadYet, "the reader of terrain; no file read so far has one: its size is not proved, and not checked"),
     Row("MSSC", 0, 0, "SkySceneColors", ChunkMark::NotReadYet, "the reader of terrain; no file read so far has one: its size is not proved, and not checked"),
     Row("MSSO", 0, 0, "SkySceneObjects", ChunkMark::NotReadYet, "the reader of terrain; no file read so far has one: its size is not proved, and not checked"),
@@ -164,7 +164,7 @@ inline constexpr std::array MAP_OCCLUSION_RULES{
 inline constexpr std::array MAP_LIGHTS_RULES{
     Row("MVER", 0, 4, "Version", ChunkMark::Checked, ""),
     Row("MPL3", 56, 0, "PointLights", ChunkMark::NotReadYet, "the map lights, in the last step"),
-    Row("MSLT", 64, 0, "SpotLights", ChunkMark::NotReadYet, "the map lights, in the last step"),
+    Row("MSLT", 0, 0, "SpotLights", ChunkMark::NotReadYet, "the map lights, in the last step; the files read so far have it empty: its size is not proved, and not checked"),
     Row("MTEX", 0, 0, "LightTextures", ChunkMark::NotReadYet, "the map lights, in the last step; no file read so far has one: its size is not proved, and not checked"),
     Row("MLTA", 12, 0, "LightAnimations", ChunkMark::NotReadYet, "the map lights, in the last step"),
 };
@@ -184,8 +184,8 @@ inline constexpr std::array MAP_PARTICULATES_RULES{
 };
 
 inline constexpr std::array MAP_PRELOAD_RULES{
-    Row("MVER", 0, 4, "Version", ChunkMark::Checked, ""),
-    Row("MHDR", 0, 4, "PreloadHeader", ChunkMark::NotReadYet, "the last step"),
+    Row("MVER", 0, 0, "Version", ChunkMark::Checked, "no file read so far has one: its size is not proved, and not checked"),
+    Row("MHDR", 0, 0, "PreloadHeader", ChunkMark::NotReadYet, "the last step; no file read so far has one: its size is not proved, and not checked"),
     Row("MMFE", 0, 0, "PreloadFileIds", ChunkMark::NotReadYet, "the last step; no file read so far has one: its size is not proved, and not checked"),
 };
 

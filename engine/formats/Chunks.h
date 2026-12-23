@@ -75,7 +75,12 @@ enum class ChunkMark : uint8_t {
     NotReadYet, ///< known, and waiting for its reader: a file that has one says so in the log
 };
 
-/// One chunk a kind of file may hold: its layout as far as sizes say it, and its mark.
+/**
+ * One chunk a kind of file may hold: its layout as far as sizes say it, and its mark.
+ *
+ * A size is in a row only when files read so far prove it. A row with no size (both 0) lets any length through, an
+ * empty chunk included: a reader of such a chunk checks the length itself before it calls `Load` on the data.
+ */
 struct ChunkRule {
     uint32_t tag;
     uint32_t recordSize; ///< the data is whole records of this size (0: no records)
