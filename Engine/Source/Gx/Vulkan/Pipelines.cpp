@@ -436,6 +436,8 @@ VkPipeline Pipelines::Build(const PipelineDesc& desc) {
     VkPipelineRasterizationStateCreateInfo raster = { VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO };
     raster.polygonMode = features.fillModeNonSolid ? desc.polygonMode : VK_POLYGON_MODE_FILL;
     raster.lineWidth = 1.0f;
+    // Clockwise whatever is culled, as in Direct3D: the vFace of a pixel program depends on it.
+    raster.frontFace = VK_FRONT_FACE_CLOCKWISE;
 
     VkPipelineMultisampleStateCreateInfo multisample = { VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO };
     multisample.rasterizationSamples = desc.samples;
@@ -460,7 +462,6 @@ VkPipeline Pipelines::Build(const PipelineDesc& desc) {
         VK_DYNAMIC_STATE_VIEWPORT,
         VK_DYNAMIC_STATE_SCISSOR,
         VK_DYNAMIC_STATE_CULL_MODE,
-        VK_DYNAMIC_STATE_FRONT_FACE,
         VK_DYNAMIC_STATE_PRIMITIVE_TOPOLOGY,
         VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE,
         VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE,

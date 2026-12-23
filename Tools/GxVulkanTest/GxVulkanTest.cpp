@@ -186,7 +186,6 @@ void Test::Draw(VkPrimitiveTopology topology, uint32_t draws) {
     vkCmdSetViewport(commands, 0, 1, &viewport);
     vkCmdSetScissor(commands, 0, 1, &rendering.renderArea);
     vkCmdSetCullMode(commands, VK_CULL_MODE_NONE);
-    vkCmdSetFrontFace(commands, VK_FRONT_FACE_CLOCKWISE);
     vkCmdSetPrimitiveTopology(commands, topology);
     vkCmdSetDepthTestEnable(commands, VK_TRUE);
     vkCmdSetDepthWriteEnable(commands, VK_TRUE);

@@ -815,17 +815,11 @@ void CGxDeviceVulkan::ISyncDynamicStates(VkCommandBuffer commands, VkPrimitiveTo
 
     if (state.dirty & DrawState::DIRTY_CULL) {
         const int32_t culling = this->m_appMasterEnables & (1 << GxMasterEnable_Culling) ? this->m_appRenderStates[GxRs_Culling].mValue.m_data.i[0] : 0;
-        const VkCullModeFlags cullMode = culling ? VK_CULL_MODE_BACK_BIT : VK_CULL_MODE_NONE;
-        const VkFrontFace frontFace = culling == 1 ? VK_FRONT_FACE_COUNTER_CLOCKWISE : VK_FRONT_FACE_CLOCKWISE;
+        const VkCullModeFlags cullMode = !culling ? VK_CULL_MODE_NONE : culling == 1 ? VK_CULL_MODE_FRONT_BIT : VK_CULL_MODE_BACK_BIT;
 
         if (all || bound.cullMode != cullMode) {
             vkCmdSetCullMode(commands, cullMode);
             bound.cullMode = cullMode;
-        }
-
-        if (all || (culling && bound.frontFace != frontFace)) {
-            vkCmdSetFrontFace(commands, frontFace);
-            bound.frontFace = frontFace;
         }
     }
 
