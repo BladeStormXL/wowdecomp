@@ -236,6 +236,7 @@ uint32_t WorldTables::AddShadow(const ShadowGpu& shadow) {
 
 uint32_t WorldTables::AddLight(LightGpu light, std::span<const LocalLightGpu> locals) {
     light.shadow = this->Resolve(light.shadow);
+    light.inside = this->Resolve(light.inside);
     light.firstLocal = this->Add<LocalLightGpu>(&Frame::locals, locals);
     light.localCount = light.firstLocal ? static_cast<uint32_t>(locals.size()) : 0;
 

@@ -161,7 +161,8 @@ static void CheckMembers(Test& test, WorldTables& tables) {
     tables.AddView(Filled<ViewGpu>(20));
     tables.AddShadow(Filled<ShadowGpu>(21));
     light.shadow = 0;
-    tables.AddLight(light, locals);
+    light.inside = 0;
+    const uint32_t inside = tables.AddLight(light, locals);
     tables.CreateMaterial(Filled<MaterialGpu>(22));
     const std::vector<C44Matrix> bones = Pose(12, 3);
     GxBonePlace place;
@@ -172,6 +173,7 @@ static void CheckMembers(Test& test, WorldTables& tables) {
     push.view = tables.AddView(view);
     push.shadow = tables.AddShadow(shadow);
     light.shadow = push.shadow;
+    light.inside = inside;
     push.light = tables.AddLight(light, locals);
     const InstanceGpu instances[2] = { {}, { tables.AddObjects(objects) + 1, push.light, tables.CreateMaterial(material), tables.AddParameters(rows) + 1 } };
     push.instance = tables.AddInstances(instances) + 1;
@@ -197,6 +199,7 @@ static void CheckMembers(Test& test, WorldTables& tables) {
 
     const ReadResults& read = reading.Results();
     light.shadow = tables.Resolve(light.shadow);
+    light.inside = tables.Resolve(light.inside);
     light.firstLocal = 4;
     light.localCount = 3;
     objects[1].firstBone = tables.Resolve(objects[1].firstBone);

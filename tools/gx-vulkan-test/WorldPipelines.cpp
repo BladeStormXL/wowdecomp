@@ -7,6 +7,7 @@
 #include <span>
 #include <thread>
 #include <vector>
+#include "engine/graphics/device/BuildingFormulas.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/graphics/device/vulkan/WorldPipelines.h"
 #include "engine/graphics/device/vulkan/WorldTables.h"
@@ -253,7 +254,7 @@ static void CheckPicture(Test& test) {
     sun.rule = GXVK_LIGHT_TINTED;
     sun.sunDirection[2] = 1.0f;
     SetColor(sun.sunColor, 0.5f, 0.5f, 0.5f);
-    sun.ambient[0][0] = sun.ambient[0][1] = sun.ambient[0][2] = 0.25f;
+    SetColor(sun.ambient, 0.25f, 0.25f, 0.25f);
     sun.fogOffset = 0.5f;
     sun.fogDensity = 1.0f;
     sun.fogColor[0] = 1.0f;
@@ -416,7 +417,7 @@ static void CheckInstances(Test& test) {
 
         LightGpu light = {};
         light.rule = square.lightRule;
-        light.ambient[0][0] = light.ambient[0][1] = light.ambient[0][2] = 0.75f;
+        SetColor(light.ambient, 0.75f, 0.75f, 0.75f);
         light.fogOffset = 1.0f;
         light.fogDensity = 1.0f;
         light.shadow = square.rule ? tables.AddShadow(shadow) : 0;
@@ -481,8 +482,208 @@ static void CheckInstances(Test& test) {
     tables.Destroy();
 }
 
+/** What the numbers of the files are drawn with. */
+static void CheckBuildingNumbers() {
+    struct Number {
+        uint32_t shader;
+        uint32_t textures;
+        uint32_t formula;
+        uint32_t flags;
+    };
+
+    static constexpr uint32_t SOLID = GXVK_MATERIAL_SOLID;
+    static constexpr Number NUMBERS[] = {
+        { 0, 0x1, GXVK_FORMULA_BUILDING_ONE_LAYER, 0 },
+        { 3, 0x3, GXVK_FORMULA_BUILDING_REFLECTION, SOLID },
+        { 4, 0x1, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID },
+        { 5, 0x3, GXVK_FORMULA_BUILDING_REFLECTION, SOLID | GXVK_MATERIAL_METAL },
+        { 6, 0x3, GXVK_FORMULA_BUILDING_TWO_LAYERS, 0 },
+        { 7, 0x7, GXVK_FORMULA_BUILDING_LAYERS_REFLECTION, 0 },
+        { 10, 0x1, GXVK_FORMULA_BUILDING_ONE_LAYER, 0 },
+        { 13, 0x3, GXVK_FORMULA_BUILDING_TWO_LAYERS, SOLID },
+        { 16, 0x1, GXVK_FORMULA_BUILDING_ONE_LAYER, 0 },
+        { 21, 0x3, GXVK_FORMULA_BUILDING_BAKED, 0 },
+        // More textures than it reads.
+        { 13, 0x1FF, GXVK_FORMULA_BUILDING_TWO_LAYERS, SOLID },
+        // Without one of those it reads.
+        { 3, 0x1, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID },
+        { 5, 0x2, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID },
+        { 7, 0x3, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID },
+        { 7, 0x5, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID },
+        { 13, 0x0, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID },
+        // A number no file has.
+        { 1000, 0x1, GXVK_FORMULA_BUILDING_ONE_LAYER, 0 },
+    };
+    bool found = true;
+
+    for (const Number& number : NUMBERS) {
+        const BuildingFormula formula = FindBuildingFormula(number.shader, number.textures);
+        found &= formula.formula == number.formula && formula.materialFlags == number.flags;
+    }
+
+    Expect(found, "each number of a building has its formula, and a plain one without its textures");
+    static constexpr uint32_t WRAPS = (GXVK_SAMPLER_WRAP_U | GXVK_SAMPLER_WRAP_V) << GXVK_TEXTURE_SAMPLER_SHIFT;
+    Expect(WrapTextureWord(5 | WRAPS, false, true) == (5 | GXVK_SAMPLER_WRAP_V << GXVK_TEXTURE_SAMPLER_SHIFT) && WrapTextureWord(5, true, false) == (5 | GXVK_SAMPLER_WRAP_U << GXVK_TEXTURE_SAMPLER_SHIFT),
+        "a material chooses whether a texture is repeated");
+}
+
+/**
+ * The surfaces of the newer buildings, in one draw for each formula: small squares, each with textures, flags and a light its
+ * neighbours have not. As in CheckInstances, what is not said to differ among the pixels shows.
+ */
+static void CheckBuildingSurfaces(Test& test) {
+    static constexpr uint32_t COLUMNS = 80;
+    static constexpr uint32_t ROWS = 60;
+    static constexpr uint32_t TEXTURES = 4;
+    /// Red, green, blue, alpha. The last one has no image: it is white.
+    static constexpr float COLORS[TEXTURES][4] = { { 0.8f, 0.4f, 0.2f, 0.8f }, { 0.2f, 0.8f, 0.4f, 0.6f }, { 0.4f, 0.2f, 0.8f, 0.2f }, { 1.0f, 1.0f, 1.0f, 1.0f } };
+    static constexpr float LIMIT = 0.5f;
+    static constexpr float OUTSIDE = 0.6f;
+    static constexpr float INSIDE = 0.1f;
+    static constexpr uint32_t FLAGS = 4;
+    static constexpr uint32_t LIGHTS = 2;
+    static constexpr uint32_t KINDS = TEXTURES * FLAGS * LIGHTS;
+
+    test.MakeTargets(480, 360);
+    WorldTables tables;
+    WorldPipelines pipelines;
+    tables.Create(test.context, test.frames);
+    pipelines.Create(test.pipelines);
+    SetSamplers(test, tables);
+
+    Image images[TEXTURES];
+    uint32_t slots[TEXTURES] = {};
+    uint32_t words[TEXTURES] = {};
+    const VkCommandBuffer commands = test.frames.Commands();
+
+    for (uint32_t i = 0; i < TEXTURES; i++) {
+        words[i] = tables.CreateTexture();
+
+        if (i == TEXTURES - 1) {
+            continue;
+        }
+
+        ImageDesc desc;
+        desc.width = desc.height = 4;
+        desc.format = VK_FORMAT_R8G8B8A8_UNORM;
+        desc.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        desc.name = "Texture of a building";
+        Image& image = images[i];
+        image = test.context.CreateImage(desc);
+        const VkImageSubresourceRange range = { image.aspect, 0, 1, 0, 1 };
+        Transition(commands, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+        const VkClearColorValue value = { { COLORS[i][0], COLORS[i][1], COLORS[i][2], COLORS[i][3] } };
+        vkCmdClearColorImage(commands, image.handle, image.layout, &value, 1, &range);
+        Transition(commands, image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        slots[i] = test.bindless.AddImage(image.view);
+        tables.SetTexture(words[i], slots[i]);
+    }
+
+    LightGpu none = {};
+    none.rule = GXVK_LIGHT_NONE;
+    none.fogOffset = 1.0f;
+    none.fogDensity = 1.0f;
+    LightGpu inside = none;
+    SetColor(inside.ambient, INSIDE, INSIDE, INSIDE);
+    LightGpu between = none;
+    between.rule = GXVK_LIGHT_BETWEEN;
+    SetColor(between.ambient, OUTSIDE, OUTSIDE, OUTSIDE);
+    between.inside = tables.AddLight(inside, {});
+    const uint32_t lights[LIGHTS] = { tables.AddLight(none, {}), tables.AddLight(between, {}) };
+    uint32_t materials[KINDS];
+
+    for (uint32_t kind = 0; kind < KINDS; kind++) {
+        MaterialGpu material = {};
+        material.alphaTest = LIMIT;
+        material.flags = (kind / TEXTURES % FLAGS) & 1 ? GXVK_MATERIAL_SOLID : 0;
+        material.flags |= (kind / TEXTURES % FLAGS) & 2 ? GXVK_MATERIAL_METAL : 0;
+
+        for (uint32_t i = 0; i < 3; i++) {
+            material.textures[i] = words[(kind + i) % TEXTURES];
+        }
+
+        materials[kind] = tables.CreateMaterial(material);
+    }
+
+    std::vector<ObjectGpu> objects(COLUMNS * ROWS);
+    std::vector<InstanceGpu> instances(COLUMNS * ROWS);
+    const auto kindOf = [](uint32_t number) { return (number + number / COLUMNS * 5) % KINDS; };
+
+    for (uint32_t i = 0; i < objects.size(); i++) {
+        ObjectGpu& object = objects[i];
+        object.toWorld[0] = 4.0f / COLUMNS;
+        object.toWorld[5] = 2.0f / ROWS;
+        object.toWorld[10] = object.scale = 1.0f;
+        object.toWorld[3] = -1.0f + 2.0f * static_cast<float>(i % COLUMNS) / COLUMNS;
+        object.toWorld[7] = 1.0f - 2.0f * static_cast<float>(i / COLUMNS + 1) / ROWS;
+        object.color = UINT32_MAX;
+    }
+
+    const uint32_t firstObject = tables.AddObjects(objects);
+
+    for (uint32_t i = 0; i < instances.size(); i++) {
+        instances[i] = { firstObject + i, lights[kindOf(i) / (TEXTURES * FLAGS)], materials[kindOf(i)], 0 };
+    }
+
+    // The squares have no second color: of two layers, only the first shows.
+    static constexpr uint32_t FORMULAS[] = { GXVK_FORMULA_BUILDING_ONE_LAYER, GXVK_FORMULA_BUILDING_TWO_LAYERS, GXVK_FORMULA_BUILDING_REFLECTION, GXVK_FORMULA_BUILDING_LAYERS_REFLECTION, GXVK_FORMULA_BUILDING_BAKED };
+    static constexpr float HALF = 127.0f / 255.0f;
+    static constexpr float WEIGHT = ALPHA / 255.0f;
+    bool right = true;
+
+    for (const uint32_t formula : FORMULAS) {
+        WorldPipeline pipeline = Building(GxVBF_PNCT, GxBlend_AlphaKey);
+        pipeline.formula = formula;
+        DrawSquares(test, tables, pipelines, pipeline, instances);
+        uint32_t wrong = 0;
+
+        for (uint32_t i = 0; i < instances.size(); i++) {
+            const uint32_t kind = kindOf(i);
+            const float (&first)[4] = COLORS[kind % TEXTURES];
+            const float (&second)[4] = COLORS[(kind + 1) % TEXTURES];
+            const float (&third)[4] = COLORS[(kind + 2) % TEXTURES];
+            const bool solid = (kind / TEXTURES % FLAGS) & 1;
+            const bool metal = (kind / TEXTURES % FLAGS) & 2;
+            const float received = kind / (TEXTURES * FLAGS) ? HALF * (INSIDE + (OUTSIDE - INSIDE) * WEIGHT) : 0.0f;
+            const auto channel = [&](uint32_t vertex, uint32_t c) {
+                const float light = static_cast<float>(vertex) / 255.0f + received;
+
+                switch (formula) {
+                    case GXVK_FORMULA_BUILDING_REFLECTION: return first[c] * light * 2.0f + second[c] * first[3] * (metal ? first[c] : 1.0f);
+                    case GXVK_FORMULA_BUILDING_LAYERS_REFLECTION: return first[c] * light * 2.0f + first[c] * first[3] * third[c];
+                    case GXVK_FORMULA_BUILDING_BAKED: return first[c] * 0.875f * (light + second[c] * 1.38f) * 2.0f;
+                    default: return first[c] * light * 2.0f;
+                }
+            };
+            const uint8_t* pixel = test.Pixel(test.color.width * (2 * (i % COLUMNS) + 1) / (2 * COLUMNS), test.color.height * (2 * (i / COLUMNS) + 1) / (2 * ROWS));
+            const bool drawn = solid || first[3] > LIMIT;
+            wrong += !(drawn ? IsColor(pixel, channel(RED, 0), channel(GREEN, 1), channel(BLUE, 2)) : IsColor(pixel, 0.0f, 0.0f, 1.0f));
+        }
+
+        if (wrong) {
+            printf("  %u squares are wrong with formula %u\n", wrong, formula);
+        }
+
+        right &= wrong == 0;
+    }
+
+    Expect(right, "in one draw each surface of a building has its own textures, flags and light");
+
+    for (uint32_t i = 0; i < TEXTURES; i++) {
+        if (slots[i]) {
+            test.bindless.RemoveImage(slots[i]);
+            test.frames.Retire(images[i]);
+        }
+    }
+
+    pipelines.Destroy();
+    tables.Destroy();
+}
+
 void CheckWorldPipelines(Test& test) {
+    CheckBuildingNumbers();
     CheckPreparation(test);
     CheckPicture(test);
     CheckInstances(test);
+    CheckBuildingSurfaces(test);
 }
