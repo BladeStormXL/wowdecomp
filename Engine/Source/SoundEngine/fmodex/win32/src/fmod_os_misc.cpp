@@ -859,8 +859,17 @@ FMOD_RESULT FMOD_OS_Library_Free(FMOD_OS_LIBRARY *handle)
 FMOD_RESULT FMOD_OS_CheckDriverList(bool *devicelistchanged)
 {
     static int  lastNumDrivers  = -1;
+    static DWORD lastCheck      = 0;
     int         numDrivers      = -1;
-    
+
+    // The two calls below ask the audio service, up to 0.1 ms: four times a second, not at every update.
+    if (lastNumDrivers != -1 && timeGetTime() - lastCheck < 250)
+    {
+        *devicelistchanged = false;
+        return FMOD_OK;
+    }
+
+    lastCheck   = timeGetTime();
     numDrivers  = waveOutGetNumDevs();
     numDrivers += waveInGetNumDevs();
 

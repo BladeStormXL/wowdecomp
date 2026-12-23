@@ -65,7 +65,9 @@ bool Emitter::DeclareInput(std::map<uint32_t, Declared>& table, uint32_t number,
     declared.variable = this->m_w.GlobalVariable(this->m_w.TypePointer(spv::StorageClass::Input, this->m_vec4), spv::StorageClass::Input);
     this->m_w.Decorate(declared.variable, spv::Decoration::Location, { static_cast<uint32_t>(location) });
 
-    if (this->m_pixel && declared.centroid) {
+    // Direct3D 9 takes every color at the centroid, asked or not. At the centre of a pixel the triangle only touches, the
+    // color would be one from outside of the triangle, often far too bright.
+    if (this->m_pixel && (declared.centroid || declared.usage == USAGE_COLOR)) {
         this->m_w.Decorate(declared.variable, spv::Decoration::Centroid);
     }
 

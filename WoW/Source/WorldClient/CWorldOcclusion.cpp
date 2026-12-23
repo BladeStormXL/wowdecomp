@@ -407,9 +407,9 @@ void CWorldOcclusion::UpdateBufferChunk(const C3Vector* verts, const float* heig
         }
 
         for (; x0 <= x1; x0++) {
-            if (height > CWorldScene::s_clipBuffer[x0]) {
-                CWorldScene::s_clipBuffer[x0] = height;
-            }
+            // Always written, for the loop to have no branch.
+            float& clip = CWorldScene::s_clipBuffer[x0];
+            clip = height > clip ? height : clip;
         }
     }
 }
@@ -468,16 +468,14 @@ void CWorldOcclusion::UpdateBuffer(const C3Vector* points, int32_t count, uint32
                 memset(&CWorldScene::s_clipBufferMask[x0], 1, x1 - x0 + 1);
 
                 for (int32_t x = x0; x <= x1; x++) {
-                    if (height > CWorldScene::s_clipBuffer[x]) {
-                        CWorldScene::s_clipBuffer[x] = height;
-                    }
+                    float& clip = CWorldScene::s_clipBuffer[x];
+                    clip = height > clip ? height : clip;
                 }
             }
         } else {
             for (int32_t x = x0; x <= x1; x++) {
-                if (height > CWorldScene::s_clipBuffer[x]) {
-                    CWorldScene::s_clipBuffer[x] = height;
-                }
+                float& clip = CWorldScene::s_clipBuffer[x];
+                clip = height > clip ? height : clip;
             }
         }
     }

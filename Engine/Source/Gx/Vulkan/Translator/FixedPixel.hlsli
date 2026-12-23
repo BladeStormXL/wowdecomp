@@ -5,8 +5,9 @@
 [[vk::ext_builtin_input(16 /* PointCoord */)]] static const float2 g_pointCoord;
 
 struct FixedPsInput {
-    [[vk::location(GXVK_VARYING_COLOR0)]] float4 color0 : COLOR0;
-    [[vk::location(GXVK_VARYING_COLOR0 + 1)]] float4 color1 : COLOR1;
+    // Colors are taken at the centroid, as in the translated programs.
+    [[vk::location(GXVK_VARYING_COLOR0)]] centroid float4 color0 : COLOR0;
+    [[vk::location(GXVK_VARYING_COLOR0 + 1)]] centroid float4 color1 : COLOR1;
     [[vk::location(GXVK_VARYING_TEXCOORD0)]] float4 texcoord[GXVK_FIXED_STAGES] : TEXCOORD0;
     [[vk::location(GXVK_VARYING_FOG)]] float4 fog : FOG;
 };
