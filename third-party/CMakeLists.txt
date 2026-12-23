@@ -322,3 +322,21 @@ if (WOWDECOMP_PROFILING)
             secur32
     )
 endif ()
+
+# Sound devices and decoders. Its warnings are its own.
+add_library(miniaudio STATIC
+    miniaudio/miniaudio_build.c
+)
+
+target_include_directories(miniaudio
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/miniaudio
+)
+
+target_compile_options(miniaudio PRIVATE -w)
+
+target_link_libraries(miniaudio
+    INTERFACE
+        ole32
+        winmm
+)
