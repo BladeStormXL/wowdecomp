@@ -9,6 +9,7 @@
 #include <memory>
 #include <semaphore>
 #include <string>
+#include <string_view>
 #include <vector>
 #include "engine/audio/Audio.h"
 #include "engine/audio/Effects.h"
@@ -57,6 +58,9 @@ struct Layout {
     bool operator==(const Layout&) const = default;
     // The usual order of that many speakers; the count is brought into 1 to MaxChannels.
     static Layout standard(uint32_t count);
+    // From names separated by spaces, in the order of the channels: M, FL, FR, FC, LFE, BL, BR, BC, SL, SR; any
+    // other word is a channel left silent. Two channels when there is no name.
+    static Layout named(std::string_view names);
 };
 
 enum class Encoding { Unknown, Wav, Mp3, Flac, Vorbis };
@@ -261,6 +265,7 @@ class Mixer {
     Layout m_layout;
     uint32_t m_channels;
     std::array<float, MaxChannels> m_flatGain {}; // of a voice without a place
+    std::array<float, MaxChannels> m_frontGain {}; // of one without a place that is kept to the front speakers
     std::array<Feed, MaxChannels> m_feed {};
     std::array<float, MaxChannels> m_wetGain {};  // of the reverb
     std::array<RingSpeaker, MaxChannels> m_ring {};

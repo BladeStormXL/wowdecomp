@@ -39,6 +39,10 @@ struct Config {
     // (2: left right; 4: + back left, back right; 6: left right centre low back left back right; 8: + side left,
     // side right); 0 is 2. A device is opened with its own count and order, whatever this says.
     uint32_t channels = 0;
+    // For the same outputs, when not empty, instead of channels: the speaker of each channel, in order, as names
+    // separated by spaces among M, FL, FR, FC, LFE, BL, BR, BC, SL, SR; another word is a channel left silent.
+    // "FL FR FC LFE SL SR" is the 5.1 set whose surround speakers stand at the sides.
+    std::string speakers;
     uint32_t audibleVoices = 32;  // voices mixed together; the others advance without being heard
     uint32_t periodFrames = 0;    // 0 lets the engine choose a short period
     uint32_t periods = 0;         // 0 lets the engine choose
@@ -77,6 +81,7 @@ struct VoiceParams {
     bool spatial = false;        // has a place in the world
     bool looping = false;
     bool reverb = true;          // feeds the reverb
+    bool frontOnly = false;      // without a place: only in the front left and right speakers, whatever others exist
     float volume = 1.0f;
     float pitch = 1.0f;
     int32_t priority = 128;      // 0 is the most important, 256 the least

@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <iterator>
 #include <numbers>
+#include <utility>
 
 namespace audio {
 
@@ -46,6 +48,28 @@ Vec3 normalized(const Vec3& v, const Vec3& fallback) {
 
 }
 
+Layout Layout::named(std::string_view names) {
+    using S = Speaker;
+    static constexpr std::pair<std::string_view, Speaker> known[] = {
+        { "M", S::Mono }, { "FL", S::FrontLeft }, { "FR", S::FrontRight }, { "FC", S::FrontCenter }, { "LFE", S::LowFrequency },
+        { "BL", S::BackLeft }, { "BR", S::BackRight }, { "BC", S::BackCenter }, { "SL", S::SideLeft }, { "SR", S::SideRight },
+    };
+    Layout layout;
+    layout.count = 0;
+    layout.speakers.fill(S::None);
+    size_t at = 0;
+    while (at < names.size() && layout.count < MaxChannels) {
+        const size_t end = std::min(names.find(' ', at), names.size());
+        if (end > at) {
+            const std::string_view name = names.substr(at, end - at);
+            const auto* found = std::find_if(std::begin(known), std::end(known), [name](const auto& entry) { return entry.first == name; });
+            layout.speakers[layout.count++] = found != std::end(known) ? found->second : S::None;
+        }
+        at = end + 1;
+    }
+    return layout.count ? layout : standard(2);
+}
+
 Layout Layout::standard(uint32_t count) {
     using S = Speaker;
     Layout layout;
@@ -86,15 +110,26 @@ Mixer::Mixer(const Config& config, const Layout& layout) : m_config(config), m_l
     }
     m_config.audibleVoices = std::clamp(m_config.audibleVoices, 1u, MaxVoices);
 
-    // A voice without a place: the level of each speaker, as the old engine set them (front 0.6, back 0.2, centre and
-    // sides 0.001, nothing in the low frequency channel), kept in proportion when the front level is another.
+    // A voice without a place: the level of each speaker, as the old engine set them (front 0.6, surround 0.2, centre
+    // 0.001, nothing in the low frequency channel), kept in proportion when the front level is another. The old
+    // engine went by the number of speakers alone; here the surround level goes to the speakers the device really
+    // has behind the listener: the back pair, else the side pair, else a single back speaker. What stands there
+    // besides them has the level of the centre.
     const float front = m_config.twoDimensionalGain;
-    const float back = front * (0.2f / 0.6f);
+    const float surround = front * (0.2f / 0.6f);
     const float trace = front * (0.001f / 0.6f);
     const float degree = std::numbers::pi_v<float> / 180.0f;
-    const bool sides = std::any_of(m_layout.speakers.begin(), m_layout.speakers.begin() + m_channels, [](Speaker s) { return s == Speaker::SideLeft || s == Speaker::SideRight; });
-    // Where the back pair stands: behind the side pair when there is one, else nearer the sides.
+    const auto has = [this](Speaker a, Speaker b) { return std::any_of(m_layout.speakers.begin(), m_layout.speakers.begin() + m_channels, [a, b](Speaker s) { return s == a || s == b; }); };
+    const bool backs = has(Speaker::BackLeft, Speaker::BackRight);
+    const bool sides = has(Speaker::SideLeft, Speaker::SideRight);
+    const bool backCenter = has(Speaker::BackCenter, Speaker::BackCenter);
+    const float back = surround;
+    const float sideLevel = backs ? trace : surround;
+    const float backCenterLevel = backs || sides ? trace : surround;
+    // Where the pairs stand: the back pair behind the side pair when there is one, else nearer the sides; a side
+    // pair with nothing behind it stands where a back pair alone does.
     const float backAngle = sides ? 150.0f : 110.0f;
+    const float sideAngle = backs || backCenter ? 90.0f : 110.0f;
     auto ring = [this, degree](uint32_t channel, float degrees) { m_ring[m_ringCount++] = { degrees * degree, channel }; };
     for (uint32_t c = 0; c < m_channels; c++) {
         switch (m_layout.speakers[c]) {
@@ -125,17 +160,18 @@ Mixer::Mixer(const Config& config, const Layout& layout) : m_config(config), m_l
                 ring(c, backAngle);
                 break;
             case Speaker::BackCenter:
+                m_flatGain[c] = backCenterLevel;
                 ring(c, 180.0f);
                 break;
             case Speaker::SideLeft:
-                m_flatGain[c] = trace;
+                m_flatGain[c] = sideLevel;
                 m_feed[c] = Feed::Left;
-                ring(c, -90.0f);
+                ring(c, -sideAngle);
                 break;
             case Speaker::SideRight:
-                m_flatGain[c] = trace;
+                m_flatGain[c] = sideLevel;
                 m_feed[c] = Feed::Right;
-                ring(c, 90.0f);
+                ring(c, sideAngle);
                 break;
             case Speaker::LowFrequency:
             case Speaker::None:
@@ -146,6 +182,12 @@ Mixer::Mixer(const Config& config, const Layout& layout) : m_config(config), m_l
         // Two channels are a left and a right, whatever the device calls them.
         m_flatGain = { front, front };
         m_feed = { Feed::Left, Feed::Right };
+    }
+    // A voice kept to the front: the same levels, and nothing elsewhere.
+    for (uint32_t c = 0; c < m_channels; c++) {
+        const Speaker speaker = m_layout.speakers[c];
+        const bool isFront = m_channels == 2 || speaker == Speaker::Mono || speaker == Speaker::FrontLeft || speaker == Speaker::FrontRight;
+        m_frontGain[c] = isFront ? m_flatGain[c] : 0.0f;
     }
     std::sort(m_ring.begin(), m_ring.begin() + m_ringCount, [](const RingSpeaker& a, const RingSpeaker& b) { return a.angle < b.angle; });
     // The reverb's left and right go to every left and right speaker, at the same power in all as in two.
@@ -161,7 +203,9 @@ Mixer::Mixer(const Config& config, const Layout& layout) : m_config(config), m_l
 
 // The gain of each speaker for a sound in a direction, given by how far it is to the right and to the front. Two
 // speakers: equal power between them. More: equal power between the two speakers on either side of the direction,
-// all around the listener; the centre speaker is left to sounds without a place.
+// all around the listener; the centre speaker is left to sounds without a place. A sound high above or far below has
+// no direction on that ring: as it nears the line through the listener's head it spreads over all of the ring, at the
+// same power, so that it does not jump from one pair to the opposite one when it crosses that line.
 void Mixer::place(float side, float front, std::array<float, MaxChannels>& gains) const {
     const float quarter = std::numbers::pi_v<float> * 0.25f;
     if (m_channels == 2) {
@@ -175,8 +219,16 @@ void Mixer::place(float side, float front, std::array<float, MaxChannels>& gains
         gains[m_ringCount ? m_ring[0].channel : 0] = std::cos(quarter);
         return;
     }
+    if (m_ringCount == 2) {
+        // A left and a right among channels that take no placed sound: as with two channels.
+        const float angle = (side + 1.0f) * quarter;
+        gains[m_ring[0].channel] = std::cos(angle);
+        gains[m_ring[1].channel] = std::sin(angle);
+        return;
+    }
     const float turn = 2.0f * std::numbers::pi_v<float>;
     const float angle = std::atan2(side, front);
+    bool placed = false;
     for (uint32_t i = 0; i < m_ringCount; i++) {
         const RingSpeaker& a = m_ring[i];
         const RingSpeaker& b = m_ring[(i + 1) % m_ringCount];
@@ -193,10 +245,25 @@ void Mixer::place(float side, float front, std::array<float, MaxChannels>& gains
             const float t = (at - a.angle) / std::max(to - a.angle, 1e-6f);
             gains[a.channel] = std::cos(t * 2.0f * quarter);
             gains[b.channel] = std::sin(t * 2.0f * quarter);
-            return;
+            placed = true;
+            break;
         }
     }
-    gains[m_ring[0].channel] = 1.0f;
+    if (!placed) {
+        gains[m_ring[0].channel] = 1.0f;
+    }
+    // Below this share of the distance lying in the listener's plane (a sound more than 60 degrees up or down) the
+    // spreading starts.
+    constexpr float SpreadBelow = 0.5f;
+    const float level = std::sqrt(side * side + front * front);
+    if (level < SpreadBelow) {
+        const float share = level / SpreadBelow;
+        const float even = (1.0f - share) / static_cast<float>(m_ringCount);
+        for (uint32_t i = 0; i < m_ringCount; i++) {
+            float& gain = gains[m_ring[i].channel];
+            gain = std::sqrt(gain * gain * share + even);
+        }
+    }
 }
 
 bool Mixer::report(MixerEvent::Kind kind, uint16_t slot) {
@@ -279,8 +346,7 @@ void Mixer::apply(const Command& command) {
             if (voice.state != State::Free && !voice.data.stream) {
                 voice.position = std::min(command.frame, voice.data.frames);
                 voice.fraction = 0;
-                // The place is the new one from now on, also while the new decoder has given nothing yet.
-                shared[command.slot % MaxVoices].frame.store(command.extra, std::memory_order_relaxed);
+                shared[command.slot % MaxVoices].frame.store(voice.position, std::memory_order_relaxed);
             }
             break;
         case Op::SwapStream:
@@ -289,7 +355,8 @@ void Mixer::apply(const Command& command) {
                 voice.data.startFrame = command.extra;
                 voice.consumed = 0;
                 voice.fraction = 0;
-                shared[command.slot % MaxVoices].frame.store(voice.position, std::memory_order_relaxed);
+                // The place is the new one from now on, also while the new decoder has given nothing yet.
+                shared[command.slot % MaxVoices].frame.store(command.extra, std::memory_order_relaxed);
             }
             break;
         case Op::Listener:
@@ -317,7 +384,7 @@ void Mixer::apply(const Command& command) {
 void Mixer::prepare(Voice& voice) {
     const VoiceParams& params = voice.data.params;
     float gain = voice.volume;
-    std::array<float, MaxChannels> level = m_flatGain;
+    std::array<float, MaxChannels> level = params.frontOnly ? m_frontGain : m_flatGain;
     float doppler = 1.0f;
     if (params.spatial) {
         const Vec3 offset = subtract(voice.place, m_listener);

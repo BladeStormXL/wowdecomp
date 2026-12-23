@@ -127,7 +127,7 @@ class EngineImpl final : public Engine {
     explicit EngineImpl(const Config& config)
         : m_config(normalized(config))
         , m_device(m_config.output == OutputKind::Device ? Device::open(m_config.deviceName, m_config.sampleRate, m_config.periodFrames, m_config.periods, m_wake) : nullptr)
-        , m_layout(m_device ? m_device->layout() : Layout::standard(m_config.channels))
+        , m_layout(m_device ? m_device->layout() : m_config.speakers.empty() ? Layout::standard(m_config.channels) : Layout::named(m_config.speakers))
         , m_mixer(m_config, m_layout) {
         m_output = m_config.output;
         for (uint16_t slot = Mixer::MaxVoices; slot > 0; slot--) {

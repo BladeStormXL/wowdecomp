@@ -1065,6 +1065,8 @@ void SESound::PlaySoundFromMemory(const char* data, uint32_t length, int32_t cha
 
     audio::VoiceParams params;
     params.volume = 0.0f;
+    // As films always played: in the front left and right speakers only, also when the device has others.
+    params.frontOnly = true;
     const audio::VoiceId voice = s_engine->createVoice(loaded, params);
     if (!voice) {
         LogError("##### ERROR reading a sound from memory (%u bytes)", length);
