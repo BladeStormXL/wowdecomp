@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include "engine/blizzard-core/files/SFile2-Core.h"
@@ -25,6 +27,9 @@ static uint32_t s_twoBitAlphaShift[4] = { 0, 2, 4, 6 };
 
 // STATIC: 0x00AD91A0
 static uint32_t s_fourBitAlphaShift[2] = { 2, 6 };
+
+/// The most a header has room for the levels of.
+static constexpr uint32_t MAX_SIDE = 1u << (BLP_MIP_SLOTS - 1);
 
 // STATIC: 0x00C79610
 static TSGrowableArray<uint8_t> s_blpFileLoadBuffer;
@@ -96,18 +101,56 @@ int32_t CBLPFile::ValidateHeader(const BLPHeader& header) {
     return header.magic == BLP_MAGIC_BLP2 && header.formatVersion == 1;
 }
 
+bool CBLPFile::IsFileSizeValid(uint32_t bytes) {
+    return bytes >= offsetof(BLPHeader, m_extended) && bytes <= CBLPFile::MAX_FILE_BYTES;
+}
+
+uint64_t CBLPFile::StoredBytes(uint32_t mipLevel) const {
+    const uint64_t pixels = static_cast<uint64_t>(this->Width(mipLevel)) * this->Height(mipLevel);
+
+    switch (this->m_header.colorEncoding) {
+        case COLOR_PAL:
+            return pixels + (pixels * this->m_header.alphaSize + 7) / 8;
+
+        case COLOR_DXT:
+            return CalcLevelSize(mipLevel, this->m_header.width, this->m_header.height, this->m_header.preferredFormat);
+
+        case COLOR_RAW:
+            return pixels * 4;
+
+        default:
+            return 0;
+    }
+}
+
 // VERIFY: ec3a562c manual
 // OFFSET: 0x006AE900
-int32_t CBLPFile::Source(void* fileBits) {
+int32_t CBLPFile::Source(void* fileBits, uint32_t bytes) {
     STORM_ASSERT(fileBits);
 
     this->Close();
 
     this->m_inMemoryNeedsFree = 0;
     this->m_inMemoryImage = fileBits;
-    memcpy(&this->m_header, fileBits, sizeof(this->m_header));
+    this->m_header = {};
 
-    if (!CBLPFile::ValidateHeader(this->m_header)) {
+    if (!CBLPFile::IsFileSizeValid(bytes)) {
+        return 0;
+    }
+
+    // A small picture without a palette may end before the room of one.
+    memcpy(&this->m_header, fileBits, bytes < sizeof(this->m_header) ? bytes : sizeof(this->m_header));
+
+    if (!CBLPFile::ValidateHeader(this->m_header) || !this->m_header.width || !this->m_header.height || this->m_header.width > MAX_SIDE || this->m_header.height > MAX_SIDE) {
+        return 0;
+    }
+
+    // No format takes less than 4 bits a texel. This also keeps the size of a decoded level within 32 bits.
+    if (static_cast<uint64_t>(this->m_header.width) * this->m_header.height / 2 > bytes) {
+        return 0;
+    }
+
+    if (this->m_header.colorEncoding == COLOR_DXT && this->m_header.preferredFormat >= NUM_PIXEL_FORMATS) {
         return 0;
     }
 
@@ -115,6 +158,22 @@ int32_t CBLPFile::Source(void* fileBits) {
         this->m_numLevels = CalcLevelCount(this->m_header.width, this->m_header.height);
     } else {
         this->m_numLevels = 1;
+    }
+
+    for (uint32_t level = 0; level < this->m_numLevels; level++) {
+        const uint32_t offset = this->m_header.mipOffsets[level];
+
+        if (offset > bytes || this->StoredBytes(level) > bytes - offset) {
+            // Some of the game's own files stop where a side gets smaller than a block. A card is given no such level.
+            const uint32_t height = this->m_header.height;
+            const uint32_t width = this->m_header.width == 6 * height ? height : this->m_header.width;
+
+            if (!level || this->m_header.colorEncoding != COLOR_DXT || std::min(width, height) >> level >= 4) {
+                return 0;
+            }
+
+            this->m_numLevels = level;
+        }
     }
 
     return 1;
@@ -668,6 +727,11 @@ int32_t CBLPFile::GetFormatSize(PIXEL_FORMAT format, uint32_t mipLevel, uint32_t
 // VERIFY: a7900f2e manual
 // OFFSET: 0x006AF810
 int32_t CBLPFile::DecompPalDither(PIXEL_FORMAT format, uint32_t mipLevel, uint8_t* out, const void* in) {
+    // The 16 bit formats spread the error of a row on the next one, in tables of this many texels.
+    if (format != PIXEL_ARGB8888 && this->Width(mipLevel) > 1024) {
+        return 0;
+    }
+
     switch (format) {
         case PIXEL_ARGB8888: {
             uint32_t pixels = this->Pixels(mipLevel);
@@ -818,7 +882,13 @@ int32_t CBLPFile::LockChain(PIXEL_FORMAT pixelFormat, MipBits*& images, uint32_t
             return 0;
         }
 
-        memcpy(images[i].mip[0], data, CalcLevelSize(mipLevel, this->m_header.width, this->m_header.height, pixelFormat));
+        uint64_t bytes = CalcLevelSize(mipLevel, this->m_header.width, this->m_header.height, pixelFormat);
+
+        if (!this->m_lockDecompMem) {
+            bytes = std::min(bytes, this->StoredBytes(mipLevel));
+        }
+
+        memcpy(images[i].mip[0], data, bytes);
         this->Unlock(mipLevel);
     }
 
@@ -839,11 +909,13 @@ int32_t CBLPFile::Lock2(const char* fileName, PIXEL_FORMAT format, uint32_t mipL
     }
 
     uint8_t* image = static_cast<uint8_t*>(this->m_inMemoryImage) + this->m_header.mipOffsets[mipLevel];
-    uint32_t imageSize = this->m_header.mipSizes[mipLevel];
 
-    if (!imageSize) {
+    if (!this->m_header.mipSizes[mipLevel]) {
         return 0;
     }
+
+    // Of what is copied as it is: no more than the level has room for, nor than the file holds.
+    const uint64_t imageSize = std::min<uint64_t>(CalcLevelSize(mipLevel, this->m_header.width, this->m_header.height, format), this->StoredBytes(mipLevel));
 
     switch (this->m_header.colorEncoding) {
         case COLOR_JPEG:
@@ -919,13 +991,21 @@ int32_t CBLPFile::Open(const char* fileName, int32_t flags) {
         return 0;
     }
 
-    s_blpFileLoadBuffer.SetCount(SFileGetFileSize(file, nullptr));
+    const uint32_t bytes = SFileGetFileSize(file, nullptr);
 
-    uint32_t bytesRead;
+    if (!CBLPFile::IsFileSizeValid(bytes)) {
+        DebugLog("%s: %u bytes cannot be a picture", fileName, bytes);
+        SFileCloseFile(file);
+        return 0;
+    }
+
+    s_blpFileLoadBuffer.SetCount(bytes);
+
+    uint32_t bytesRead = 0;
     SFileReadFile(file, s_blpFileLoadBuffer.Ptr(), s_blpFileLoadBuffer.Count(), &bytesRead, nullptr, 0);
     SFileCloseFile(file);
 
-    return this->Source(s_blpFileLoadBuffer.Ptr());
+    return this->Source(s_blpFileLoadBuffer.Ptr(), bytesRead);
 }
 
 // VERIFY: 3d8e87b0 manual
@@ -951,8 +1031,13 @@ int32_t CBLPFile::LockChain2(const char* fileName, PIXEL_FORMAT format, MipBits*
         }
 
         if (!setImages) {
-            for (uint32_t i = 0; this->m_header.mipSizes[i]; i++) {
-                images[i].mip[0] = reinterpret_cast<C4Pixel*>(static_cast<uint8_t*>(this->m_inMemoryImage) + this->m_header.mipOffsets[i]);
+            for (uint32_t i = 0; i < BLP_MIP_SLOTS; i++, mipLevel++) {
+                // A level the file does not have is none: the pointer of the picture before leads to memory given back.
+                images[i].mip[0] = nullptr;
+
+                if (mipLevel < this->m_numLevels) {
+                    images[i].mip[0] = reinterpret_cast<C4Pixel*>(static_cast<uint8_t*>(this->m_inMemoryImage) + this->m_header.mipOffsets[mipLevel]);
+                }
             }
 
             this->m_inMemoryImage = nullptr;

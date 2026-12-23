@@ -20,6 +20,14 @@ class CBLPFile {
     /* 04AC */ MipMapAlgorithm m_mipMapAlgorithm;
     /* 04B0 */ uint8_t* m_lockDecompMem;
 
+    /// A whole chain of 8192x8192 in 32 bits, or of 16384x16384 in blocks of 16 bytes, is 342 MB. A size above this one comes
+    /// from a damaged archive, and no memory is taken on its word.
+    static constexpr uint32_t MAX_FILE_BYTES = 352u << 20;
+
+    /**
+     * Whether a file of this size can be a picture: asked before it is read.
+     */
+    static bool IsFileSizeValid(uint32_t bytes);
     static int32_t ValidateHeader(const BLPHeader& header);
 
     CBLPFile();
@@ -33,7 +41,12 @@ class CBLPFile {
     int32_t LockChain2(const char* fileName, PIXEL_FORMAT format, MipBits*& images, uint32_t mipLevel, int32_t inPlace);
     int32_t Open(const char* fileName, int32_t flags);
     uint32_t Pixels(uint32_t mipLevel) const;
-    int32_t Source(void* data);
+    /**
+     * Takes a file in memory, which has to stay there until its levels are read.
+     *
+     * @param bytes  the size of the file: one that ends before its levels do is refused
+     */
+    int32_t Source(void* data, uint32_t bytes);
     int32_t Unlock(uint32_t mipLevel);
     uint32_t Width(uint32_t mipLevel) const;
 
@@ -47,6 +60,10 @@ class CBLPFile {
     void DecompPalFastPath(uint8_t* data, const void* tempbuffer, uint32_t colorSize);
     int32_t GetFormatSize(PIXEL_FORMAT format, uint32_t mipLevel, uint32_t* size, uint32_t* stride) const;
     BOOL IsValidMip(uint32_t mipLevel) const;
+    /**
+     * What is read of the file for a level, whatever size its header gives.
+     */
+    uint64_t StoredBytes(uint32_t mipLevel) const;
 
     private:
     int32_t Lock2(const char* fileName, PIXEL_FORMAT format, uint32_t mipLevel, uint8_t* data, uint32_t& stride);

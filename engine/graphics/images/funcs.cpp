@@ -51,7 +51,8 @@ uint32_t CalcLevelSize(uint32_t level, uint32_t width, uint32_t height, uint32_t
         return alphaBytes + 2 * pixels;
     }
 
-    return (levelHeight * levelWidth * GetBitDepth(fourCC)) >> 3;
+    // 16384x16384 has more bits than 32 bits can count.
+    return static_cast<uint32_t>((static_cast<uint64_t>(levelHeight) * levelWidth * GetBitDepth(fourCC)) >> 3);
 }
 
 // VERIFY: 2fcca72c auto
