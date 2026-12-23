@@ -1,1 +1,4 @@
 BlizzardIcon.ico ICON "waystone.ico"
+
+// Sizes are real pixels on every screen: the system does not stretch the picture on a scaled display.
+1 24 "waystone.manifest"
