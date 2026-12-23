@@ -897,13 +897,20 @@ void System_SFile2::BuildFileSystemHash() {
 // VERIFY: f3281a6b manual
 // OFFSET: 0x00424780
 bool System_SFile2::FindFile(const char* name, char* path, uint32_t size, uint32_t flags, SFILE_TYPE* type, System_SFile::ARCHIVEREC** archive) {
-    flags |= s_directAccess;
+    // The code of the interface is not taken loose from the disk, by any of the ways below: only the archives are asked.
+    bool archivesOnly = System_SFile::IsInterfaceCodeName(name);
+
+    if (archivesOnly) {
+        flags &= ~3u;
+    } else {
+        flags |= s_directAccess;
+    }
 
     if (archive) {
         *archive = nullptr;
     }
 
-    if (s_useOldFindFile || (name[0] == '\\' && name[1] == '\\') || name[1] == ':') {
+    if (!archivesOnly && (s_useOldFindFile || (name[0] == '\\' && name[1] == '\\') || name[1] == ':')) {
         return OldFindFile(name, path, size, flags, type);
     }
 

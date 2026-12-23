@@ -274,6 +274,7 @@ extern uint32_t s_lastError;
 
 char* BackslashPath(const char* path, char* buffer, uint32_t size);
 bool CheckFileExistsOnDisk(const char* name, uint32_t flags, char* result);
+bool IsInterfaceCodeName(const char* name);
 void ConvertRelativePathName(const char* path, char* result);
 bool CreateArchiveView(IOUnit* file, const char* name, int32_t priority, uint32_t userDataSize, ARCHIVEREC** result, const Blizzard::Mopaq::ArchiveOptions* options);
 uint32_t FindBlockEntry(ARCHIVEREC* archive, const Blizzard::Util::Digest<16>& md5, bool* deleted);

@@ -1422,6 +1422,73 @@ uint32_t System_SFile::SearchHashTable(ARCHIVEREC* archive, const char* name, bo
     return found;
 }
 
+// True for a name that leads into Interface\FrameXML or Interface\GlueXML, under any root. Either slash, any case, doubled
+// slashes, "." and ".." parts, and the dots and spaces Windows drops at the end of a part are read as the file system
+// reads them. These folders hold the code of the interface, which runs with full rights: it is only ever taken from an
+// archive (a folder opened as an archive is one), never from a loose file of the disk.
+bool System_SFile::IsInterfaceCodeName(const char* name) {
+    struct Part {
+        const char* m_text;
+        uint32_t m_length;
+    };
+
+    Part parts[130];
+    uint32_t count = 0;
+    const char* p = name;
+
+    while (*p) {
+        const char* start = p;
+
+        while (*p && *p != '\\' && *p != '/' && *p != ':') {
+            p++;
+        }
+
+        uint32_t length = static_cast<uint32_t>(p - start);
+
+        if (*p) {
+            p++;
+        }
+
+        if (length == 2 && start[0] == '.' && start[1] == '.') {
+            if (count) {
+                count--;
+            }
+
+            continue;
+        }
+
+        while (length && (start[length - 1] == '.' || start[length - 1] == ' ')) {
+            length--;
+        }
+
+        if (!length) {
+            continue;
+        }
+
+        if (count == sizeof(parts) / sizeof(parts[0])) {
+            return true;
+        }
+
+        parts[count].m_text = start;
+        parts[count].m_length = length;
+        count++;
+    }
+
+    for (uint32_t i = 0; i + 1 < count; i++) {
+        if (parts[i].m_length != 9 || !Blizzard::String::EqualI(parts[i].m_text, "Interface", 9)) {
+            continue;
+        }
+
+        const Part& next = parts[i + 1];
+
+        if ((next.m_length == 8 && Blizzard::String::EqualI(next.m_text, "FrameXML", 8)) || (next.m_length == 7 && Blizzard::String::EqualI(next.m_text, "GlueXML", 7))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 // VERIFY: a62931d4 manual
 // OFFSET: 0x00454120
 bool System_SFile::CheckFileExistsOnDisk(const char* name, uint32_t flags, char* result) {
@@ -1629,6 +1696,11 @@ int32_t FindFileInOneArchive(System_SFile::ARCHIVEREC* archive, const char* name
                 return 0;
             }
 
+            // Without a folder of its own, the archive stands for the loose files of the disk.
+            if (!prefix && System_SFile::IsInterfaceCodeName(name)) {
+                return 0;
+            }
+
             if (!lookup->m_checkedDisk || prefix) {
                 if (System_SFile::CheckFileExistsOnDisk(name, 1, lookup->m_path)) {
                     lookup->m_archive = archive;
@@ -1718,6 +1790,11 @@ int32_t GetFileBlockEntry(System_SFile::ARCHIVEREC* handle, const char* name, co
     lookup.m_checkedDisk = false;
     lookup.m_archive = nullptr;
     lookup.m_path = path;
+
+    // The code of the interface is not taken loose from the disk: only the archives are asked.
+    if ((flags & 3) && name && System_SFile::IsInterfaceCodeName(name)) {
+        flags &= ~3u;
+    }
 
     if (flags & 3) {
         lookup.m_checkedDisk = true;
