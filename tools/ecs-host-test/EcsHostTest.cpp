@@ -40,6 +40,7 @@ static std::unordered_map<uint64_t, Object*> s_objects; // present
 static std::unordered_map<uint64_t, Object*> s_lazy;    // out of range, kept for a while
 static std::vector<std::string> s_log;
 static uint32_t s_logFromHostCode;
+static bool s_transportGone; // the place of an object cannot be worked out any more
 
 static uint32_t FieldCount(const Object* object) {
     static const uint32_t counts[8] = { 6, 64, 138, 148, 324, 18, 12, 36 };
@@ -59,7 +60,7 @@ static Ecs::Client MakeClient() {
     client.fields = [](void* object) { return static_cast<const uint32_t*>(static_cast<Object*>(object)->fields.data()); };
     client.transform = [](void* object, ext_transform* out) {
         const Object* o = static_cast<Object*>(object);
-        out->x = static_cast<float>(o->guid & 0xFFFF);
+        out->x = s_transportGone ? -7.0f : static_cast<float>(o->guid & 0xFFFF);
         out->y = 2.0f;
         out->z = 3.0f;
         out->facing = 0.5f;
@@ -595,6 +596,11 @@ int main(int argc, char** argv) {
         ext_component found = 1;
         const char* error = nullptr;
 
+        // From another thread every function refuses and nothing of the table is touched, its last error included.
+        CHECK(table->phase(table, "no such phase") == 0);
+        const char* mine = table->last_error(table);
+        bool running = true;
+
         std::thread([&] {
             found = table->component_find(table, "client.Guid.1");
             error = table->last_error(table);
@@ -602,9 +608,13 @@ int main(int argc, char** argv) {
             CHECK(table->self(table) == 0);
             CHECK(table->phase(table, "Update") == 0);
             CHECK(Ecs::Open("thread") == nullptr);
+            running = Ecs::IsRunning(table);
+            Ecs::Close(table);
         }).join();
         CHECK(found == 0 && error && strstr(error, "thread"));
         CHECK(LogLines("from a thread") == 0);
+        CHECK(!running && Ecs::IsRunning(table));
+        CHECK(table->last_error(table) == mine && strstr(mine, "phase"));
 
         // Outside a callback, on the main thread, late: allowed, and in use from then on.
         static uint32_t lateEnters;
@@ -748,6 +758,94 @@ int main(int argc, char** argv) {
         }
 
         Unload(&sample);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("not complete for a frame; a place that cannot be worked out any more; the first delta of a phase");
+    {
+        struct Seen {
+            uint32_t enters, leaves;
+            float leaveX;
+            float delta;
+            uint32_t runs;
+            ext_component transform;
+        };
+        static Seen seen;
+        seen = {};
+
+        const ext_api* table = Ecs::Open("inline");
+        CHECK(table != nullptr);
+        seen.transform = table->component_find(table, "client.Transform.1");
+        CHECK(table->on_life(table, EXT_KIND_UNIT, [](const ext_life* life) {
+            if (life->event == EXT_LIFE_ENTER) {
+                seen.enters += life->count;
+            } else if (life->event == EXT_LIFE_LEAVE) {
+                seen.leaves += life->count;
+                const ext_transform* transform = static_cast<const ext_transform*>(life->api->get(life->api, life->entities[0], seen.transform));
+                seen.leaveX = transform ? transform->x : -1.0f;
+            }
+        }, nullptr) == EXT_OK);
+        Frame();
+        uint32_t enters = seen.enters;
+        CHECK(enters > 0 && seen.leaves == 0);
+
+        // An object back from the lazy list that is not complete for a frame (its PostReenable waits): it leaves, and
+        // it enters again when it is complete, with no other news of it in between.
+        Object* unit = Create(0x5070, 3);
+        Frame();
+        CHECK(seen.enters == enters + 1);
+        Frame([&] { OutOfRange(unit); Return(unit); unit->ready = false; });
+        CHECK(seen.leaves == 1 && seen.enters == enters + 1);
+        CHECK(table->is_alive(table, unit->entity) == 0);
+        Frame();
+        CHECK(seen.leaves == 1 && seen.enters == enters + 1);
+        unit->ready = true;
+        Frame();
+        CHECK(seen.leaves == 1 && seen.enters == enters + 2);
+        CHECK(table->is_alive(table, unit->entity) == 1);
+        Frame();
+        CHECK(seen.leaves == 1 && seen.enters == enters + 2);
+
+        // Out of range in the packet that took its transport away: the leave reads the last place that was right, the
+        // one of its enter here since nothing read it after. Still here, the place is worked out at the call.
+        CHECK(static_cast<const ext_transform*>(table->get(table, unit->entity, seen.transform))->x == static_cast<float>(0x5070));
+        Frame([&] { OutOfRange(unit); s_transportGone = true; });
+        CHECK(seen.leaves == 2 && seen.leaveX == static_cast<float>(0x5070));
+        Frame([&] { Return(unit); });
+        CHECK(seen.enters == enters + 3);
+        CHECK(static_cast<const ext_transform*>(table->get(table, unit->entity, seen.transform))->x == -7.0f);
+        s_transportGone = false;
+        // Destroyed straight from the lazy list, in the frame it went there: the leave comes at once, same rule.
+        CHECK(static_cast<const ext_transform*>(table->get(table, unit->entity, seen.transform))->x == static_cast<float>(0x5070));
+        Frame([&] { OutOfRange(unit); s_transportGone = true; Destroy(unit); });
+        CHECK(seen.leaves == 3 && seen.leaveX == static_cast<float>(0x5070));
+        s_transportGone = false;
+
+        // The last system of a phase goes: the next one of that phase starts at 0, not at the time since the old one.
+        ext_term term = { table->component_find(table, "client.Guid.1"), EXT_READ, 0 };
+        ext_system_fn count = [](const ext_rows* rows) {
+            if (!seen.runs++) {
+                seen.delta = rows->delta;
+            }
+        };
+        CHECK(table->system_create(table, "inline.First", table->phase(table, "AfterEntities"), &term, 1, count, nullptr) == EXT_OK);
+        Frame();
+        Sleep(30);
+        seen.runs = 0;
+        Frame();
+        CHECK(seen.runs > 0 && seen.delta >= 0.02f);
+        Ecs::Close(table);
+        Sleep(30);
+        table = Ecs::Open("inline");
+        CHECK(table != nullptr);
+        term.component = table->component_find(table, "client.Guid.1");
+        CHECK(table->system_create(table, "inline.Second", table->phase(table, "AfterEntities"), &term, 1, count, nullptr) == EXT_OK);
+        seen.runs = 0;
+        seen.delta = -1.0f;
+        Frame();
+        CHECK(seen.runs > 0 && seen.delta == 0.0f);
+        Ecs::Close(table);
+        Frame();
     }
 
     // ---------------------------------------------------------------------------------------------------------------

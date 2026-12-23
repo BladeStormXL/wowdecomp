@@ -42,8 +42,7 @@ namespace Ecs {
     struct Table;
 
     struct Component {
-        ecs_entity_t id;     // what the tables and the extension use
-        ecs_entity_t entity; // the same with its generation, to delete it
+        ecs_entity_t id; // its entity, generation included: what the tables, the queries and the extension use
         uint32_t size;
         uint32_t kinds;
         bool active;
@@ -58,10 +57,7 @@ namespace Ecs {
         uint32_t phase;
         uint32_t termCount;
         char name[64];
-        uint32_t sizes[MAX_TERMS];
-        ecs_entity_t ids[MAX_TERMS];
-        uint8_t access[MAX_TERMS];
-        int8_t fields[MAX_TERMS]; // the field of the query, for the terms that must match
+        uint32_t sizes[MAX_TERMS]; // term i is field i of the query
         bool readsTransform;
         bool active;
     };
@@ -91,7 +87,6 @@ namespace Ecs {
     struct Table {
         ext_api api;
         char name[32];
-        ecs_entity_t scope; // parent of its components and systems
         Mode mode;
         bool inWorld;     // had its world enter
         bool entered;     // had it in this very frame: no field change of before

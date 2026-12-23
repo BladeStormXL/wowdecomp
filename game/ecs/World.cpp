@@ -386,6 +386,12 @@ namespace Ecs {
             if (life->flags & LIFE_ANNOUNCED) {
                 if (!present) {
                     host->leaving.push_back(entity);
+
+                    if (!absent) {
+                        // Here, but not complete any more: it leaves, and is looked at again until it is.
+                        life->flags |= LIFE_LISTED;
+                        host->waiting.push_back(entity);
+                    }
                 }
             } else if (present) {
                 host->entered.push_back(entity);
@@ -416,6 +422,13 @@ namespace Ecs {
             life->flags |= LIFE_ANNOUNCED;
             life->slot = static_cast<uint32_t>(host->announced.size());
             host->announced.push_back(entity);
+
+            // Its place, once: the value that stays when nothing reads it again before it goes out of range.
+            ext_transform* transform = static_cast<ext_transform*>(ecs_get_mut_id(world, entity, host->transformId));
+
+            if (transform && host->client.transform) {
+                host->client.transform(static_cast<const Legacy*>(ecs_get_id(world, entity, host->legacyId))->object, transform);
+            }
         }
 
         for (size_t i = 0; i < host->tables.size(); i++) {

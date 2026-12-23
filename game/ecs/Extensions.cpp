@@ -155,7 +155,6 @@ namespace Ecs {
 
     // One batch of rows of a system. The guard sits inside: whatever the extension does, the iteration ends normally.
     static void RunRows(ecs_iter_t* it) {
-        Host* host = s_host;
         System* system = static_cast<System*>(it->ctx);
 
         if (it->count <= 0 || system->table->Stopped()) {
@@ -165,21 +164,9 @@ namespace Ecs {
         ext_column columns[MAX_TERMS];
 
         for (uint32_t i = 0; i < system->termCount; i++) {
-            void* base;
-
-            if (system->fields[i] >= 0) {
-                base = ecs_field_w_size(it, system->sizes[i], system->fields[i]);
-            } else if (system->access[i] == EXT_NOT) {
-                if (ecs_table_has_id(host->world, it->table, system->ids[i])) {
-                    return;
-                }
-
-                base = nullptr;
-            } else {
-                base = ecs_table_get_id(host->world, it->table, system->ids[i], it->offset);
-            }
-
-            columns[i].base = base;
+            // A term is a field of the query, in the same order. An optional one is set for all the rows of a batch or
+            // for none; a term that must not match is never set.
+            columns[i].base = ecs_field_is_set(it, static_cast<int8_t>(i)) ? ecs_field_w_size(it, system->sizes[i], static_cast<int8_t>(i)) : nullptr;
             columns[i].stride = system->sizes[i];
             columns[i].size = system->sizes[i];
         }
@@ -321,6 +308,11 @@ namespace Ecs {
                 std::vector<System*>& list = host->phaseSystems[system->phase];
                 list.erase(std::find(list.begin(), list.end(), system));
                 host->transformReaders[system->phase] -= system->readsTransform;
+
+                // The next system of this phase starts with a delta of 0, as the first one did.
+                if (list.empty()) {
+                    host->lastRun[system->phase] = 0;
+                }
             }
 
             ecs_delete(host->world, system->id);
@@ -329,7 +321,7 @@ namespace Ecs {
 
         // Deleting a component takes it off every entity.
         for (const Component& component : table->components) {
-            ecs_delete(host->world, component.entity);
+            ecs_delete(host->world, component.id);
         }
 
         table->systems.clear();
@@ -391,10 +383,11 @@ namespace Ecs {
     static const char* const ERROR_NOT_YOURS = "only your own components can be written";
     static const char* const ERROR_NO_WRITE = "writing is only allowed in enter, world enter, field and system callbacks";
 
+    // Null from another thread, before anything of the host is read: the tables belong to the main thread.
     static Table* TableOf(const ext_api* api) {
         Host* host = s_host;
 
-        if (!host || !api) {
+        if (!host || !api || !OnMainThread()) {
             return nullptr;
         }
 
@@ -407,16 +400,11 @@ namespace Ecs {
         return nullptr;
     }
 
-    // The table of a call, or null with the reason noted: wrong thread, or nothing left behind the table.
+    // The table of a call, or null: wrong thread, or nothing left behind the table, which notes it.
     static Table* Enter(const ext_api* api) {
         Table* table = TableOf(api);
 
         if (!table) {
-            return nullptr;
-        }
-
-        if (!OnMainThread()) {
-            table->lastError = ERROR_THREAD;
             return nullptr;
         }
 
@@ -565,15 +553,12 @@ namespace Ecs {
         desc.type.hooks.ctor = ZeroComponent;
 
         Component component = {};
-        component.entity = ecs_component_init(host->world, &desc);
-        // The id of a component is its entity without the generation: a used id that comes back must not carry one into
-        // the tables and the queries.
-        component.id = component.entity;
+        component.id = ecs_component_init(host->world, &desc);
         component.size = size;
         component.kinds = kinds;
         strcpy(component.name, name);
 
-        if (!component.entity) {
+        if (!component.id) {
             table->lastError = "the component could not be made";
             return 0;
         }
@@ -662,7 +647,6 @@ namespace Ecs {
         ecs_system_desc_t desc = {};
         System* system = new System();
         bool plain = false;
-        uint32_t fieldCount = 0;
 
         for (uint32_t i = 0; i < termCount; i++) {
             uint32_t access = terms[i].access;
@@ -685,16 +669,14 @@ namespace Ecs {
                 return error;
             }
 
-            system->ids[i] = terms[i].component;
-            system->access[i] = static_cast<uint8_t>(access);
-            system->fields[i] = -1;
+            desc.query.terms[i].id = terms[i].component;
 
-            // The query holds the terms that must match. The host looks at the others itself, batch by batch: a batch
-            // is a run of rows of one table, which has an optional component for all of them or for none.
-            if (!(access & (EXT_OPTIONAL | EXT_NOT))) {
-                desc.query.terms[fieldCount].id = terms[i].component;
-                desc.query.terms[fieldCount].inout = (access & EXT_WRITE) ? EcsInOut : EcsIn;
-                system->fields[i] = static_cast<int8_t>(fieldCount++);
+            if (access == EXT_NOT) {
+                desc.query.terms[i].oper = EcsNot;
+                desc.query.terms[i].inout = EcsInOutNone;
+            } else {
+                desc.query.terms[i].oper = (access & EXT_OPTIONAL) ? EcsOptional : EcsAnd;
+                desc.query.terms[i].inout = (access & EXT_WRITE) ? EcsInOut : EcsIn;
             }
 
             system->sizes[i] = size;
@@ -709,8 +691,8 @@ namespace Ecs {
         }
 
         // Only what was announced is ever given to an extension.
-        desc.query.terms[fieldCount].id = host->announcedId;
-        desc.query.terms[fieldCount].inout = EcsInOutNone;
+        desc.query.terms[termCount].id = host->announcedId;
+        desc.query.terms[termCount].inout = EcsInOutNone;
         desc.entity = ecs_new(host->world);
         desc.callback = RunRows;
         desc.ctx = system;
@@ -828,10 +810,12 @@ namespace Ecs {
         Host* host = s_host;
 
         if (component == host->transformId) {
-            // True at the moment of the call: computed again for this one entity.
+            // True at the moment of the call: computed again for this one entity. Not for one that went out of range:
+            // what its place hangs on, a transport, may be gone, and the last value stays.
             ext_transform* transform = static_cast<ext_transform*>(ecs_get_mut_id(host->world, entity, component));
+            const Life* life = static_cast<const Life*>(ecs_get_id(host->world, entity, host->lifeId));
 
-            if (transform && host->client.transform) {
+            if (transform && host->client.transform && !(life->flags & LIFE_ABSENT)) {
                 host->client.transform(ObjectOf(entity), transform);
             }
 
@@ -982,11 +966,6 @@ namespace Ecs {
             return;
         }
 
-        if (!OnMainThread()) {
-            table->lastError = ERROR_THREAD;
-            return;
-        }
-
         if (!text) {
             table->lastError = "log needs a text";
             return;
@@ -1011,6 +990,12 @@ namespace Ecs {
 
     static const char* ApiLastError(const ext_api* api) {
         HostCode mark;
+
+        // Another thread cannot have its own last error: the one of the table belongs to the main thread.
+        if (s_host && !OnMainThread()) {
+            return ERROR_THREAD;
+        }
+
         Table* table = TableOf(api);
         return table ? table->lastError : "not a table of this client";
     }
@@ -1081,7 +1066,7 @@ namespace Ecs {
         Host* host = s_host;
         Table* table = TableOf(api);
 
-        if (!table || !OnMainThread()) {
+        if (!table) {
             return;
         }
 

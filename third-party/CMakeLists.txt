@@ -247,8 +247,9 @@ target_include_directories(unordered_dense
         ${CMAKE_CURRENT_SOURCE_DIR}/unordered-dense/include
 )
 
-# flecs 4.2.0 (MIT, flecs/LICENSE), the entity component system behind game/ecs. A small build: the core and the systems,
-# without its checks, without REST and HTTP. Only the Ecs library links it and sees its header.
+# flecs 4.2.0 (MIT, flecs/LICENSE), the entity component system behind game/ecs. A small build: the core, the systems
+# and the query plans (without them a query takes every term as required), without its checks, without REST and HTTP.
+# Only the Ecs library links it and sees its header.
 add_library(flecs STATIC
     flecs/flecs.c
 )
@@ -257,6 +258,7 @@ target_compile_definitions(flecs
     PUBLIC
         FLECS_CUSTOM_BUILD
         FLECS_SYSTEM
+        FLECS_QUERY_PLANS
         FLECS_OS_API_IMPL
         FLECS_NDEBUG
         FLECS_NO_REST
@@ -264,6 +266,11 @@ target_compile_definitions(flecs
     PRIVATE
         NDEBUG
 )
+
+# Debug-feature builds keep the assertions of flecs: a wrong use of it stops there and says why.
+if (WOWDECOMP_DEBUG_FEATURES)
+    target_compile_definitions(flecs PUBLIC FLECS_KEEP_ASSERT)
+endif ()
 
 target_compile_options(flecs PRIVATE -w)
 
