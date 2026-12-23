@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include "Engine/Source/Base/Profile.h"
 #include "Engine/Source/SoundEngine/SoundEngine.h"
 #include "Engine/Source/BlizzardCore/SFile2-Core.h"
 #include "Engine/Source/ConsoleBase/ConsoleVar.h"
@@ -2726,6 +2727,7 @@ static void ProcessGoGoGoList() {
 // VERIFY: 1311c084 auto
 // OFFSET: 0x0087C4B0
 int32_t SE2::HeartBeat(const void* data, void* param) {
+    PROFILE_ZONE_N("Sound heartbeat");
     if (!s_initialized) {
         s_pGameSystem->update();
         return 1;

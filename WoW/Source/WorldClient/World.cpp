@@ -1,3 +1,4 @@
+#include "Engine/Source/Base/Profile.h"
 #include "World.h"
 #include "WoW/Common/MapDefs.h"
 #include <cfloat>
@@ -1625,6 +1626,7 @@ void World::UnloadMap() {
 // OFFSET: 0x007831A0
 void CWorld::Update(C3Vector* camPos, C3Vector* camTarget, C3Vector* position
 ) {
+    PROFILE_ZONE_N("Map update");
     CWorld::UpdateTextureCacheBudget();
 
     profTimes[profIdx] = FrameTime::s_tickTimeSec;
@@ -1634,7 +1636,10 @@ void CWorld::Update(C3Vector* camPos, C3Vector* camTarget, C3Vector* position
     }
 
     CWorld::gbChunkRectOld = CWorld::gbChunkRect;
-    World::PrepareAreaOfInterest(*position);
+    {
+        PROFILE_ZONE_N("Area of interest");
+        World::PrepareAreaOfInterest(*position);
+    }
 
     int32_t maxX = CWorld::gbChunkRectOld.maxX < CWorld::gbChunkRect.maxX ? CWorld::gbChunkRectOld.maxX : CWorld::gbChunkRect.maxX;
     int32_t maxY = CWorld::gbChunkRectOld.maxY < CWorld::gbChunkRect.maxY ? CWorld::gbChunkRectOld.maxY : CWorld::gbChunkRect.maxY;
@@ -1667,7 +1672,10 @@ void CWorld::Update(C3Vector* camPos, C3Vector* camTarget, C3Vector* position
         }
     }
 
-    CWorldScene::Update(camPos, camTarget);
+    {
+        PROFILE_ZONE_N("Scene update");
+        CWorldScene::Update(camPos, camTarget);
+    }
 
     bool prepareAll = true;
     bool preload = false;
@@ -1687,7 +1695,10 @@ void CWorld::Update(C3Vector* camPos, C3Vector* camTarget, C3Vector* position
         CMap::bPreload = 1;
     }
 
-    CMap::PrepareUpdate(prepareAll);
+    {
+        PROFILE_ZONE_N("Map prepare update");
+        CMap::PrepareUpdate(prepareAll);
+    }
 
     if (preload) {
         CMap::bPreload = 0;
@@ -1697,8 +1708,14 @@ void CWorld::Update(C3Vector* camPos, C3Vector* camTarget, C3Vector* position
         LoadingScreenDisable();
     }
 
-    CWorldScene::LocateViewer3();
-    DayNight::Update(CWorld::status.m_chunksChanged | CWorld::status.m_prepareAll, camPos);
+    {
+        PROFILE_ZONE_N("Locate viewer");
+        CWorldScene::LocateViewer3();
+    }
+    {
+        PROFILE_ZONE_N("Day night update");
+        DayNight::Update(CWorld::status.m_chunksChanged | CWorld::status.m_prepareAll, camPos);
+    }
     CWorld::farFog = DayNight::GetInfo()->fog.end;
 
     if (!g_theGxDevicePtr->MasterEnable(GxMasterEnable_Fog)) {
@@ -1711,7 +1728,10 @@ void CWorld::Update(C3Vector* camPos, C3Vector* camTarget, C3Vector* position
         CWorld::particulate->Update();
     }
 
-    World::s_weather->Update();
+    {
+        PROFILE_ZONE_N("Weather update");
+        World::s_weather->Update();
+    }
 
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2520,6 +2540,7 @@ bool World::QueryMapObjMatrix(CMapEntity* entity, C44Matrix* matrix, C44Matrix* 
 // VERIFY: 1c0aecde manual
 // OFFSET: 0x0077F030
 void CWorldScene::RenderWeather() {
+    PROFILE_ZONE_N("Weather");
     World::s_weather->Render();
 }
 

@@ -1,3 +1,4 @@
+#include "Engine/Source/Base/Profile.h"
 #include "WorldFrame.h"
 #include "Engine/Source/Storm/H/storm.h"
 #include "WoW/Source/Object/Types.h"
@@ -1389,6 +1390,7 @@ void CGWorldFrame::SetScreenEffect(int32_t effect) {
 // VERIFY: 01c7ec1b manual
 // OFFSET: 0x004F8730
 int32_t CGWorldFrame::Update(const void* data, void* param) {
+    PROFILE_ZONE_N("World frame idle");
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (player) {
@@ -1483,9 +1485,16 @@ static int32_t ObjectCollisionProc(WOWGUID* param64, uintptr_t param, World::Obj
     return 1;
 }
 
+PROFILE_COUNTER(s_profileVisibleObjects)
+PROFILE_COUNTER(s_profileVisibleUnits)
+
 // VERIFY: bed13d63 manual
 // OFFSET: 0x004F6970
 static int32_t UnitUpdateProc(CGObject_C* object) {
+    PROFILE_ZONE_N("Object UpdateDisplay");
+    PROFILE_COUNT(s_profileVisibleObjects);
+    PROFILE_COUNT_IF(s_profileVisibleUnits, object->m_obj->m_type & TYPE_UNIT);
+
     switch (object->m_obj->m_type) {
         case HEIR_TYPE_UNIT:
         case HEIR_TYPE_PLAYER:
@@ -1685,6 +1694,7 @@ void CGWorldFrame::UpdateObject(CGObject_C* object, uint32_t status) {
 // VERIFY: 2ea40d3b manual
 // OFFSET: 0x004F8EA0
 void CGWorldFrame::OnWorldRender() {
+    PROFILE_ZONE_N("World render");
     CRect window = { 0.0f, 0.0f, 0.0f, 0.0f };
     g_theGxDevicePtr->CapsWindowSize(window);
 
@@ -1762,14 +1772,23 @@ void CGWorldFrame::OnWorldRender() {
 
     CWorld::Render(this->m_camera->m_position, this->m_elapsedSec);
     CMap::RenderFootprints();
-    ClntObjMgrForEachVisible([this](CGObject_C* object) { UnitPostAnimateProc(object, this); });
-    CGUnit_C::NamePlateSetResortAll(false);
-    CGUnit_C::NamePlateUpdateLevels(false);
-    CGUnit_C::NamePlateUpdateColor(false);
+    {
+        PROFILE_ZONE_N("Units post animate");
+        ClntObjMgrForEachVisible([this](CGObject_C* object) { UnitPostAnimateProc(object, this); });
+    }
+    {
+        PROFILE_ZONE_N("Name plates update");
+        CGUnit_C::NamePlateSetResortAll(false);
+        CGUnit_C::NamePlateUpdateLevels(false);
+        CGUnit_C::NamePlateUpdateColor(false);
+    }
 
     if (this->m_namePlateFlags & CGWorldFrame::NAME_PLATE_FLAGS::NAME_PLATE_REPOSITION_PENDING) {
         SmartScreenRectClearGrid(SRECTGRID_NAMEPLATES);
-        CGUnit_C::UnitNameplatesReposition(this);
+        {
+            PROFILE_ZONE_N("Name plates reposition");
+            CGUnit_C::UnitNameplatesReposition(this);
+        }
         this->m_namePlateFlags &= ~CGWorldFrame::NAME_PLATE_FLAGS::NAME_PLATE_REPOSITION_PENDING;
     }
 
@@ -1781,36 +1800,57 @@ void CGWorldFrame::OnWorldRender() {
 
     scene->SetFloat18(-CWorld::s_unk_CD7758);
     scene->m_passMask = CWorld::m_M2PassMask;
-    scene->Draw(M2PASS_0);
+    {
+        PROFILE_ZONE_N("M2 draw pass 0");
+        scene->Draw(M2PASS_0);
+    }
 
     if (s_spellShadowStyle < NUM_SPELL_SHADOWS) {
         DrawSpellCursorShadow(WORLD_QUERY_RENDER_MASK);
     }
 
-    GxuSortDrawList(GxuCat_0, GxuSort_VtxStream, *World::GetCamPos());
-    GxuFlushDrawList(GxuCat_0, *World::GetCamPos());
+    {
+        PROFILE_ZONE_N("Draw list 0");
+        GxuSortDrawList(GxuCat_0, GxuSort_VtxStream, *World::GetCamPos());
+        GxuFlushDrawList(GxuCat_0, *World::GetCamPos());
+    }
     CWorldScene::RenderDetailDoodads();
 
     if (World::SceneCamLiquidStatus(nullptr)) {
         CWorldScene::RenderBarriers(this->m_elapsedSec);
-        scene->Draw(M2PASS_1);
+        {
+            PROFILE_ZONE_N("M2 draw pass 1");
+            scene->Draw(M2PASS_1);
+        }
         CWorldScene::RenderWeather();
         CWorldScene::RenderLiquidPass();
-        scene->Draw(M2PASS_2);
+        {
+            PROFILE_ZONE_N("M2 draw pass 2");
+            scene->Draw(M2PASS_2);
+        }
     } else {
-        scene->Draw(M2PASS_2);
+        {
+            PROFILE_ZONE_N("M2 draw pass 2");
+            scene->Draw(M2PASS_2);
+        }
         CWorldScene::RenderLiquidPass();
         CWorldScene::RenderWeather();
         CWorldScene::RenderBarriers(this->m_elapsedSec);
-        scene->Draw(M2PASS_1);
+        {
+            PROFILE_ZONE_N("M2 draw pass 1");
+            scene->Draw(M2PASS_1);
+        }
     }
 
     if (s_spellShadowStyle < NUM_SPELL_SHADOWS) {
         DrawSpellCursorShadow(WORLD_QUERY_LIQUID);
     }
 
-    SpellVisualsTick();
-    SpellVisualsRender();
+    {
+        PROFILE_ZONE_N("Spell visuals");
+        SpellVisualsTick();
+        SpellVisualsRender();
+    }
     CGUnit_C::RenderMissileTrajectoryTargetingTexture();
     this->ClearTrackedObjects();
 #ifdef WOWDECOMP_DEBUG_FEATURES
@@ -1818,8 +1858,11 @@ void CGWorldFrame::OnWorldRender() {
     RenderDebugPathingCircles();
 #endif
     CWorldScene::RenderParticulate();
-    GxuSortDrawList(GxuCat_1, GxuSort_B2F, *World::GetCamPos());
-    GxuFlushDrawList(GxuCat_1, *World::GetCamPos());
+    {
+        PROFILE_ZONE_N("Draw list 1");
+        GxuSortDrawList(GxuCat_1, GxuSort_B2F, *World::GetCamPos());
+        GxuFlushDrawList(GxuCat_1, *World::GetCamPos());
+    }
     DayNight::RenderGlares();
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
@@ -1844,9 +1887,15 @@ void CGWorldFrame::OnWorldRender() {
     g_theGxDevicePtr->RsPop();
     STORM_ASSERT(rsStackOffset == GxRsStackOffset());
     SmartScreenRectClearGrid(SRECTGRID_WORLDTEXT);
-    CGChatBubbleFrame::OnWorldRender(this);
+    {
+        PROFILE_ZONE_N("Chat bubbles");
+        CGChatBubbleFrame::OnWorldRender(this);
+    }
     GxXformSetViewport(minX, maxX, minY, maxY, minZ, maxZ);
-    FFX::Finish();
+    {
+        PROFILE_ZONE_N("FFX finish");
+        FFX::Finish();
+    }
     CVehiclePassenger_C::PostRenderUpdateAll();
 }
 
@@ -1894,6 +1943,7 @@ int32_t CGWorldFrame::ObjectEnumProc(void* param, uint32_t flags, uint64_t guid,
 // VERIFY: 5ab100e2 manual
 // OFFSET: 0x004FA040
 void CGWorldFrame::OnLayerUpdate(float elapsedSec) {
+    PROFILE_ZONE_N("World frame layer update");
     this->CSimpleFrame::OnLayerUpdate(elapsedSec);
     CGChatBubbleFrame::OnWorldLayerUpdate();
 
@@ -2012,6 +2062,7 @@ void CGWorldFrame::OnLayerUpdate(float elapsedSec) {
 // VERIFY: b7190175 manual
 // OFFSET: 0x004FA5F0
 void CGWorldFrame::OnWorldUpdate() {
+    PROFILE_ZONE_N("World update");
     float elapsedSec = this->m_elapsedSec;
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2048,15 +2099,24 @@ void CGWorldFrame::OnWorldUpdate() {
         CWorldScene::SetCameraTarget(target->m_worldObject, WOWGUID{ target->GetTransportGUID() });
     }
 
-    CVehiclePassenger_C::UpdateAll(FrameTime::s_curTimeMs);
-    CGCamera::UpdateCallback(nullptr, this->m_camera);
+    {
+        PROFILE_ZONE_N("Vehicles");
+        CVehiclePassenger_C::UpdateAll(FrameTime::s_curTimeMs);
+    }
+    {
+        PROFILE_ZONE_N("Camera");
+        CGCamera::UpdateCallback(nullptr, this->m_camera);
+    }
 
     CGCamera* camera = this->m_camera;
     C3Vector camPos = camera->m_position;
     C3Vector forward = camera->Forward();
     C3Vector camTarget = C3Vector(camera->m_position.x + forward.x, camera->m_position.y + forward.y, camera->m_position.z + forward.z);
     this->m_camera->SetupWorldProjection(this->m_viewportDDC);
-    this->UpdateDayNight(elapsedSec);
+    {
+        PROFILE_ZONE_N("Day night");
+        this->UpdateDayNight(elapsedSec);
+    }
 
     if (!this->m_camera->HasModelCamera() && s_listenerAtCharacterVar && s_listenerAtCharacterVar->m_intValue) {
         CGObject_C* focus = CGObject_C::GetFocusObject();
@@ -2106,13 +2166,25 @@ void CGWorldFrame::OnWorldUpdate() {
         SI2::SetListenerAttributes(&camPos, &cameraForward, &up, nullptr);
     }
 
-    CGObject_C::UpdateAllObjectEffectManagers();
+    {
+        PROFILE_ZONE_N("Object effects");
+        CGObject_C::UpdateAllObjectEffectManagers();
+    }
     UpdatePendingPortraits();
     this->UnitClear();
-    ClntObjMgrForEachVisible(UnitUpdateProc);
+    {
+        PROFILE_ZONE_N("Objects UpdateDisplay");
+        ClntObjMgrForEachVisible(UnitUpdateProc);
+    }
+
+    PROFILE_PLOT_COUNTER("Visible objects", s_profileVisibleObjects);
+    PROFILE_PLOT_COUNTER("Visible units", s_profileVisibleUnits);
     World::SetObjectCollisionCallback(ObjectCollisionProc);
     CEffect::CleanUpStaticLists();
-    CMissile::UpdateStaticLists();
+    {
+        PROFILE_ZONE_N("Missiles");
+        CMissile::UpdateStaticLists();
+    }
     Spell_C_ExpireDestLocSpellCasts(FrameTime::s_curTimeMs);
     Spell_C_UpdateInTransitList();
 
@@ -2144,6 +2216,7 @@ void CGWorldFrame::OnWorldUpdate() {
 // VERIFY: 09c5961f manual
 // OFFSET: 0x004FAF90
 void CGWorldFrame::RenderWorld(void* param) {
+    PROFILE_ZONE_N("World");
     CGWorldFrame* worldFrame = static_cast<CGWorldFrame*>(param);
     C44Matrix projection;
     C44Matrix view;
@@ -2153,7 +2226,10 @@ void CGWorldFrame::RenderWorld(void* param) {
     worldFrame->OnWorldUpdate();
     PlayerNameUpdateWorldText();
     worldFrame->OnWorldRender();
-    WorldTextRenderBatch();
+    {
+        PROFILE_ZONE_N("World text");
+        WorldTextRenderBatch();
+    }
 
     g_theGxDevicePtr->XformSetProjection(projection);
     g_theGxDevicePtr->XformSetView(view);

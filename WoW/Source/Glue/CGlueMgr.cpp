@@ -1,3 +1,4 @@
+#include "Engine/Source/Base/Profile.h"
 #include "CGlueMgr.h"
 #include "WoW/Source/Glue/Types.h"
 #include <cmath>
@@ -1103,6 +1104,7 @@ void CGlueMgr::Initialize() {
 // VERIFY: 5e7db3b8 manual
 // OFFSET: 0x004DAB40
 int32_t CGlueMgr::Idle(const void* data, void* param) {
+    PROFILE_ZONE_N("Glue idle");
     if (g_theGxDevicePtr->StereoEnabled()) {
         CGlueMgr::SetUIDepth(g_theGxDevicePtr->StereoGetConvergence());
     }

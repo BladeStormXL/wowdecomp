@@ -79,6 +79,33 @@ logger off in `WowClient` with `-DWOWCLIENT_CRASH_LOG=OFF`.
 | `WOWDECOMP_DISABLE_SIGNATURE_CHECKS` | `OFF` | Skip the MPQ file and `.toc.sig` signature checks, so modified game data and interface files load |
 | `WOWCLIENT_CRASH_LOG` | `ON` | Build `WowClient` with the crash logger |
 | `WOWCLIENT_OUTPUT_OVERRIDE` | empty | Name the `WowClient` executable something other than `WowClient64` |
+| `WOWDECOMP_PROFILING` | `OFF` | Build the client with [Tracy](https://github.com/wolfpld/tracy) zones, see Profiling |
+
+## Profiling
+
+`-DWOWDECOMP_PROFILING=ON` compiles the Tracy 0.15.1 client (`ThirdParty/tracy`) into the game and turns the
+`PROFILE_*` macros of `Engine/Source/Base/Profile.h` into timing zones. Without the option the macros expand to
+nothing and Tracy is not built. Use a build directory of its own, and copy the executable away: both builds write to
+`bin/Win/`.
+
+```bash
+./build.sh --build build/x64-profiling -DWOWDECOMP_PROFILING=ON
+```
+
+The zones follow one frame of the main thread: the scheduler's steps (update, timers, input, poll, queued events,
+idle, paint), network messages, file callbacks, movement, UI update and render, Lua events and `OnUpdate` scripts,
+world update, culling, terrain, buildings, liquids, models, sound. Four curves count the visible objects and units,
+the movers and the missiles. The file, network, texture and animation threads carry their names.
+
+The client records nothing until a capture connects, and it only listens on this machine (port 8086). Use the tools
+of the same Tracy release: its profiler window, or its command line tools to record without one.
+
+```bash
+tracy-capture -o play.tracy -s 120 -f          # with the client running: records 120 seconds from now
+tracy-csvexport play.tracy > zones.csv         # one line per zone: count, total, mean, min, max
+```
+
+A new zone is one line, `PROFILE_ZONE_N("Name");`, at the top of the scope to time. Keep them out of tight loops.
 
 ## Running
 
