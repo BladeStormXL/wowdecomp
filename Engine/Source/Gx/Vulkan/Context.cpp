@@ -534,6 +534,27 @@ static VkImageAspectFlags AspectOf(VkFormat format) {
     }
 }
 
+/**
+ * The channels a format does not have read as 1, as with Direct3D 9. Vulkan gives 0 for green and blue.
+ */
+static VkComponentMapping SampledChannels(VkFormat format) {
+    VkComponentMapping channels = {};
+
+    switch (format) {
+        case VK_FORMAT_R32_SFLOAT:
+            channels.g = VK_COMPONENT_SWIZZLE_ONE;
+            [[fallthrough]];
+        case VK_FORMAT_R8G8_SNORM:
+        case VK_FORMAT_R16G16_SFLOAT:
+            channels.b = VK_COMPONENT_SWIZZLE_ONE;
+            break;
+        default:
+            break;
+    }
+
+    return channels;
+}
+
 Image Context::CreateImage(const ImageDesc& desc) {
     constexpr VkImageUsageFlags TARGET = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
     Image image;
@@ -575,7 +596,14 @@ Image Context::CreateImage(const ImageDesc& desc) {
     if (desc.usage & (VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT)) {
         view.viewType = desc.cube ? VK_IMAGE_VIEW_TYPE_CUBE : VK_IMAGE_VIEW_TYPE_2D;
         view.subresourceRange = { image.aspect & ~static_cast<VkImageAspectFlags>(VK_IMAGE_ASPECT_STENCIL_BIT), 0, image.mips, 0, image.layers };
+
+        // A storage image is written through its view, which may not move the channels.
+        if (!(desc.usage & VK_IMAGE_USAGE_STORAGE_BIT)) {
+            view.components = SampledChannels(desc.format);
+        }
+
         complete = Check(vkCreateImageView(this->m_device, &view, nullptr, &image.view), "vkCreateImageView");
+        view.components = {};
     }
 
     if (desc.usage & TARGET) {
