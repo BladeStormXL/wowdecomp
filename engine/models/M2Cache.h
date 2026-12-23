@@ -7,6 +7,7 @@
 #include "engine/storm/stpl.h"
 
 class CM2Scene;
+struct CVar;
 
 class CM2ModelHeap {
     public:
@@ -29,7 +30,9 @@ class CM2Cache {
         CACHE_BATCH_DOODADS = 0x20,
         CACHE_BATCH_PARTICLES = 0x80,
         CACHE_FORCE_ADDITIVE_PARTICLE_SORT = 0x100,
-        CACHE_RUNTIME_OPTIONS = 0x1A0,
+        /// A program makes the quads of the particles. Without CACHE_BATCH_PARTICLES it changes nothing.
+        CACHE_GPU_PARTICLES = 0x200,
+        CACHE_RUNTIME_OPTIONS = 0x3A0,
         CACHE_OPT_TIER1 = 0x2000,
         CACHE_OPT_SHADER_SORT = 0x4000,
         CACHE_OPT_TIER2 = 0x6000,
@@ -66,5 +69,7 @@ CM2Scene* M2CreateScene();
 void M2Destroy();
 uint32_t M2GetCacheFlags();
 void M2Initialize(uint32_t flags, uint32_t modelCount);
+/// Registers the setting that sets CACHE_GPU_PARTICLES, and follows it while the client runs.
+CVar* M2RegisterGpuParticles();
 void M2SetCacheFlags(uint32_t flags);
 void M2SetGlobalOptFlags(uint32_t flags);

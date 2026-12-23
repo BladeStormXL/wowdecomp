@@ -27,6 +27,8 @@ struct Features {
     bool fillModeNonSolid = false;
     bool meshShader = false;
     bool drawIndirectCount = false;
+    /// A program says what the blend takes from what is below, beside its colour: one pipeline for several blends.
+    bool dualSourceBlend = false;
     /// VK_EXT_depth_bias_control: the step of a depth bias has the same length at every depth, in every format.
     bool exactDepthBias = false;
     /// VK_EXT_sample_locations: the sample counts whose samples can be moved, 0 without it.

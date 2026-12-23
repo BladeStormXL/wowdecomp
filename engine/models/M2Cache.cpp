@@ -6,6 +6,8 @@
 #include "engine/base/Jobs.h"
 #include "engine/base/ObjectAlloc.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/console/ConsoleVar.h"
+#include "engine/console/IConsole.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2ParticleBatches.h"
@@ -14,6 +16,7 @@
 #include "engine/platform/System.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/graphics/particles/GfxSingletonManager.h"
+#include "engine/graphics/particles/ParticleRecords.h"
 #include "engine/models/ModelBlob.h"
 #include "engine/graphics/particles/ParticleSystem2.h"
 #include "engine/storm/storm.h"
@@ -52,8 +55,31 @@ uint32_t M2GetCacheFlags() {
     return s_cache.m_flags;
 }
 
+/** Has what the options draw with made before anything needs it. */
+static void PreparePipelines(uint32_t flags) {
+    WorldRenderer* renderer = g_theGxDevicePtr ? g_theGxDevicePtr->World() : nullptr;
+
+    if (renderer && flags & CM2Cache::CACHE_FLAGS::CACHE_GPU_PARTICLES) {
+        ParticleRecords::PreparePipelines(*renderer);
+    }
+}
+
 void M2SetCacheFlags(uint32_t flags) {
+    PreparePipelines(flags & ~s_cache.m_flags);
     s_cache.m_flags = flags;
+}
+
+static bool GpuParticlesCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
+    const bool enable = SStrToInt(value) != 0;
+    const uint32_t flags = M2GetCacheFlags() & ~CM2Cache::CACHE_FLAGS::CACHE_GPU_PARTICLES;
+    M2SetCacheFlags(flags | (enable ? CM2Cache::CACHE_FLAGS::CACHE_GPU_PARTICLES : 0u));
+    ConsoleWrite(enable ? "Particles on the graphics card enabled." : "Particles on the graphics card disabled.", DEFAULT_COLOR);
+    return true;
+}
+
+CVar* M2RegisterGpuParticles() {
+    static constexpr char DEFAULT_VALUE[] = "0";
+    return CVar::Register("M2GpuParticles", "make the quads of particles on the graphics card", CVAR_FLAGS::CVAR_NONE, DEFAULT_VALUE, GpuParticlesCallback, CATEGORY_GRAPHICS, false, nullptr, false);
 }
 
 int32_t CM2Cache::Initialize(uint32_t flags) {
@@ -94,6 +120,7 @@ int32_t CM2Cache::Initialize(uint32_t flags) {
     }
 
     this->m_flags |= flags & CM2Cache::CACHE_FLAGS::CACHE_RUNTIME_OPTIONS;
+    PreparePipelines(this->m_flags);
 
     uint32_t high = rand() << 16;
     CRndSeed seed(high | static_cast<uint16_t>(rand()));

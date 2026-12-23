@@ -61,6 +61,21 @@ float4 GetBoneRow(uint row) {
     return tables.boneRows.Get().at[row];
 }
 
+ParticleGpu GetParticle(uint number) {
+    const TablesGpu tables = GetTables();
+    return tables.particles.Get().at[number];
+}
+
+ParticleEmitterGpu GetParticleEmitter(uint number) {
+    const TablesGpu tables = GetTables();
+    return tables.emitters.Get().at[number];
+}
+
+uint4 GetStyleRow(uint row) {
+    const TablesGpu tables = GetTables();
+    return tables.styles.Get().at[row].words;
+}
+
 /// ObjectGpu::color, each from 0 to 1.
 float4 UnpackColor(uint color) {
     return float4(uint4(color, color >> 8, color >> 16, color >> 24) & 0xFF) / 255.0;

@@ -9,8 +9,10 @@
 #include <thread>
 #include <vector>
 #include "engine/graphics/device/Types.h"
+#include "engine/graphics/device/WorldRenderer.h"
 #include "engine/graphics/device/shader-translator/Interface.h"
 #include "engine/graphics/device/vulkan/Frames.h"
+#include "engine/graphics/device/vulkan/ParticleStyles.h"
 #include "engine/graphics/device/vulkan/Table.h"
 #include "engine/graphics/device/world-programs/Records.h"
 #include "engine/math/C44Matrix.h"
@@ -57,8 +59,8 @@ class Numbers {
  * The tables our world programs read (Records.h), and the root that says where they are.
  *
  * What a frame adds has a set of tables of its own, used from one present to the next. A set is used again once the GPU has run
- * the last submission that read it, and another one is made when none is free. Materials and the numbers of the textures live
- * longer: the CPU keeps a copy, so that they come back after a lost device.
+ * the last submission that read it, and another one is made when none is free. Materials, styles and the numbers of the textures
+ * live longer: the CPU keeps a copy, so that they come back after a lost device.
  *
  * The bones are there for the vertex programs of the client too (CGxDevice::DrawBones), with a table of instances of their own.
  */
@@ -81,6 +83,9 @@ class WorldTables {
     void PlaceBonesEarly(GxBonePlace& place, const C44Matrix* bones, uint32_t count);
     uint32_t CreateMaterial(const MaterialGpu& material);
     void DestroyMaterial(uint32_t number);
+    /// WorldRenderer::CreateParticleStyle.
+    uint32_t CreateParticleStyle(std::span<const ParticleRowGpu> rows);
+    void DestroyParticleStyle(uint32_t number);
     /// A texture's number. Its slot is that of the white texture until SetTexture gives it another.
     uint32_t CreateTexture();
     void DestroyTexture(uint32_t number);
@@ -94,6 +99,12 @@ class WorldTables {
      * @param firstBones  for each one, the number of its model's first bone
      */
     uint32_t AddBoneInstances(std::span<const uint32_t> firstBones);
+    /// WorldRenderer::AddParticles.
+    bool AddParticles(ParticleRoom& room, uint32_t particles, uint32_t emitters);
+    /// WorldRenderer::IsCurrent.
+    bool IsCurrent(const ParticleRoom& room) const;
+    /// Where the commands of the particles are for a draw recorded now, by their numbers.
+    VkBuffer ParticleCommands() const { return this->m_frame ? this->m_frame->particleCommands.Memory().handle : VK_NULL_HANDLE; }
     void SetTexture(uint32_t number, uint32_t slot);
     /// @param kind  GXVK_SAMPLER_*, or'ed
     void SetSampler(uint32_t kind, uint32_t slot);
@@ -130,6 +141,9 @@ class WorldTables {
         /// A vertex can name a bone its model does not have: the last model of the table needs some after its own.
         Table<BoneGpu> bones { 16384, GXVK_TABLE_ROWS / GXVK_BONE_ROWS - GXVK_BONES, GXVK_BONES };
         Table<uint32_t> boneInstances { 8192, GXVK_TABLE_ROWS };
+        Table<ParticleGpu> particles { 16384, GXVK_TABLE_RECORDS };
+        Table<ParticleEmitterGpu> emitters { 1024, GXVK_TABLE_RECORDS };
+        Table<ParticleCommand> particleCommands { 1024, GXVK_TABLE_RECORDS, 0, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT };
         /// The slots by number, and the numbers whose slot is not yet written there.
         Buffer textures;
         std::vector<uint32_t> changedTextures;
@@ -178,10 +192,11 @@ class WorldTables {
     std::vector<uint32_t> m_newMaterials;
     std::vector<uint32_t> m_textures { 0 };
     Numbers m_textureNumbers;
+    ParticleStyles m_styles;
 
     Buffer m_materialBuffer;
     uint32_t m_materialCapacity = 0;
-    /// A material or a texture changed since the last root: without it a draw takes no lock.
+    /// A material, a style or a texture changed since the last root: without it a draw takes no lock.
     std::atomic<bool> m_changed = true;
     /// There is no memory for what changed: nothing is drawn, and no draw of this frame asks again.
     bool m_syncRefused = false;

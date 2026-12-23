@@ -18,11 +18,48 @@ struct MaterialNumber {
 };
 
 /**
+ * The number of a style of particles, counted: it lives until all who asked for it have let it go, and outlives a lost device. 0
+ * is none.
+ */
+struct ParticleStyleNumber {
+    uint32_t value = 0;
+};
+
+/**
+ * One emitter of a draw of particles, as the card reads it: 6 indices a quad, and the number of its record as firstInstance.
+ */
+struct ParticleCommand {
+    uint32_t indexCount = 0;
+    uint32_t instanceCount = 1;
+    uint32_t firstIndex = 0;
+    int32_t firstVertex = 0;
+    uint32_t firstInstance = 0;
+};
+
+/**
+ * Room for the particles of a frame, in memory of the card: it is written in order and never read. Several threads may fill it at
+ * once, each a part of its own. A record has to be filled before the draw that names it, and while the room is current: a table
+ * that grows is copied by the card at the next submission, and what is written to the old memory after that is lost.
+ */
+struct ParticleRoom {
+    std::span<GxVk::ParticleGpu> particles;
+    std::span<GxVk::ParticleEmitterGpu> emitters;
+    /// One for each emitter: those of one draw follow each other.
+    std::span<ParticleCommand> commands;
+    /// The numbers of the first of each, as records and commands name them.
+    uint32_t firstParticle = 0;
+    uint32_t firstEmitter = 0;
+    /// The number DrawParticles takes.
+    uint32_t firstCommand = 0;
+};
+
+/**
  * What chooses the pipeline of a draw. The instances of the draw all share it.
  */
 struct WorldPipeline {
     /// GXVK_FORMULA_*: what the program computes.
     uint32_t formula = 0;
+    /// None (GxVertexBufferFormats_Last) for GXVK_FORMULA_PARTICLES and the joined one.
     EGxVertexBufferFormat vertices = GxVertexBufferFormats_Last;
     /// It says whether the alpha is tested too (MaterialGpu::alphaTest): not with GxBlend_Opaque, for the GPU to refuse early the
     /// pixels that are hidden.
@@ -60,6 +97,20 @@ struct WorldDraw {
 };
 
 /**
+ * Emitters that follow each other in the order of the picture and share a pipeline.
+ */
+struct ParticleDraw {
+    WorldPipeline pipeline;
+    /// Those of quads (CParticleEmitter2::RenderIndices), of 16 bits.
+    CGxBuf* indices = nullptr;
+    /// From AddView. The particles and their lights are in the space of the view: its viewProjection is the projection alone, and
+    /// toView goes there from the world, whose up lights them.
+    uint32_t view = 0;
+    /// For the counters of the console alone: what the commands say cannot be read back.
+    uint32_t triangles = 0;
+};
+
+/**
  * Draws the world with our own programs, from records (Records.h), between the draws of the rest of the client and in their
  * order.
  *
@@ -90,12 +141,36 @@ class WorldRenderer {
     virtual uint32_t AddInstances(std::span<const GxVk::InstanceGpu> instances) = 0;
 
     /**
+     * On the main thread, while no other adds particles.
+     *
+     * @return false when there is no memory for so many, and nothing may be written
+     */
+    virtual bool AddParticles(ParticleRoom& room, uint32_t particles, uint32_t emitters) = 0;
+    /**
+     * Whether the emitters of a room are still in the memory the draws read. They are until the next AddParticles or the end of
+     * the frame.
+     */
+    virtual bool IsCurrent(const ParticleRoom& room) const = 0;
+    /**
+     * A number this gave, as a record holds it: for a record that is written in place, as those of ParticleRoom.
+     */
+    virtual uint32_t NumberInRecord(uint32_t number) const = 0;
+
+    /**
      * From any thread. A material never changes in place, since draws under way read it: ReplaceMaterial gives another number,
      * and the old one comes back once the GPU is done with it.
      */
     virtual MaterialNumber CreateMaterial(const GxVk::MaterialGpu& material) = 0;
     virtual void ReplaceMaterial(MaterialNumber& number, const GxVk::MaterialGpu& material) = 0;
     virtual void DestroyMaterial(MaterialNumber number) = 0;
+
+    /**
+     * From any thread. As a material, but the same rows give the same number.
+     *
+     * @param rows  a GxVk::ParticleStyleGpu, then what it names
+     */
+    virtual ParticleStyleNumber CreateParticleStyle(std::span<const GxVk::ParticleRowGpu> rows) = 0;
+    virtual void DestroyParticleStyle(ParticleStyleNumber number) = 0;
 
     /**
      * The word that names a texture in a record: its number, which it keeps as long as it lives, and how it is sampled. From any
@@ -122,6 +197,19 @@ class WorldRenderer {
      * @param firstInstance  from AddInstances
      */
     virtual void DrawWorld(const WorldDraw& draw, uint32_t firstInstance, uint32_t count) = 0;
+
+    /**
+     * On the main thread.
+     *
+     * @param firstCommand  from AddParticles, or one of those that follow it
+     * @param count  of emitters
+     * @return false when nothing was drawn, as where the card refuses the pipeline: they have to be drawn another way. One that is
+     *         only late is waited for
+     */
+    virtual bool DrawParticles(const ParticleDraw& draw, uint32_t firstCommand, uint32_t count) = 0;
+
+    /// Whether the card can draw with GXVK_FORMULA_PARTICLES_JOINED. It may still refuse the pipeline.
+    virtual bool JoinsParticles() const = 0;
 
     protected:
     ~WorldRenderer() = default;

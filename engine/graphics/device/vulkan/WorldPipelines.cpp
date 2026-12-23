@@ -1,9 +1,14 @@
 #include "engine/graphics/device/vulkan/WorldPipelines.h"
 #include <algorithm>
+#include <cstdlib>
 #include <iterator>
+#include <string>
 #include "engine/graphics/device/gpu-resources/Buffer.h"
 #include "engine/graphics/device/vulkan/StateTables.h"
 #include "engine/graphics/device/world-programs/Formulas.h"
+#include "Shaders/ParticleJoinedPs.h"
+#include "Shaders/ParticlePs.h"
+#include "Shaders/ParticleVs.h"
 #include "Shaders/WorldPs.h"
 #include "Shaders/WorldVs.h"
 
@@ -17,6 +22,30 @@ static constexpr uint32_t KEY_SHADOW_SHIFT = 31;
 static constexpr uint32_t KEY_TARGETS_SHIFT = 32;
 
 static_assert(GXVK_FORMULAS <= 1 << KEY_VERTICES_SHIFT && GxBlends_Last <= 1 << (KEY_SHADOW_SHIFT - KEY_BLEND_SHIFT));
+
+static bool IsOfParticles(uint32_t formula) {
+    return formula == GXVK_FORMULA_PARTICLES || formula == GXVK_FORMULA_PARTICLES_JOINED;
+}
+
+/**
+ * Debug feature: whether the environment variable WOW_VK_REFUSE_PARTICLES names a pipeline of the particles, which is then refused as
+ * by a card without memory. It has the numbers of blends (EGxBlend) and "joined", separated by commas.
+ */
+static bool IsRefused([[maybe_unused]] const WorldPipeline& pipeline) {
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    const char* value = IsOfParticles(pipeline.formula) ? getenv("WOW_VK_REFUSE_PARTICLES") : nullptr;
+    const std::string name = pipeline.formula == GXVK_FORMULA_PARTICLES_JOINED ? "joined" : std::to_string(static_cast<int>(pipeline.blend));
+    return value && ("," + std::string(value) + ",").find("," + name + ",") != std::string::npos;
+#else
+    return false;
+#endif
+}
+
+bool WorldPipelines::Exists(const WorldPipeline& pipeline) {
+    const bool hasVertices = pipeline.vertices < GxVertexBufferFormats_Last;
+    return pipeline.formula < GXVK_FORMULAS && pipeline.blend < GxBlends_Last && hasVertices != IsOfParticles(pipeline.formula)
+        && (pipeline.formula != GXVK_FORMULA_PARTICLES_JOINED || pipeline.blend == GxBlend_Alpha);
+}
 
 uint64_t WorldPipelines::Key(const WorldPipeline& pipeline, uint32_t targets) {
     return static_cast<uint64_t>(targets) << KEY_TARGETS_SHIFT | static_cast<uint64_t>(pipeline.shadow) << KEY_SHADOW_SHIFT | static_cast<uint64_t>(pipeline.blend) << KEY_BLEND_SHIFT
@@ -93,7 +122,7 @@ WorldPipelines::Entry& WorldPipelines::Find(uint64_t key) {
 }
 
 bool WorldPipelines::Prepare(const WorldPipeline& pipeline) {
-    if (pipeline.formula >= GXVK_FORMULAS || pipeline.vertices >= GxVertexBufferFormats_Last || pipeline.blend >= GxBlends_Last) {
+    if (!Exists(pipeline)) {
         return true;
     }
 
@@ -127,31 +156,49 @@ bool WorldPipelines::Prepare(const WorldPipeline& pipeline) {
 void WorldPipelines::Describe(Entry& entry, uint64_t key) {
     const WorldPipeline pipeline = Pipeline(key);
     const TargetFormats& targets = this->m_targets[static_cast<size_t>(key >> KEY_TARGETS_SHIFT)];
-    const VertexBufDesc& vertices = ::Buffer::s_vertexBufDesc[pipeline.vertices];
     PipelineDesc& desc = entry.desc;
-    uint32_t inputs = 0;
+    const bool joined = pipeline.formula == GXVK_FORMULA_PARTICLES_JOINED;
 
-    for (uint32_t i = 0; i < vertices.attribCount; i++) {
-        const CGxVertexAttrib& attribute = vertices.attribs[i];
-        const uint32_t location = ATTRIBUTE_LOCATIONS[attribute.m_attrib];
-        desc.attributes[i] = { static_cast<uint8_t>(location), 0, static_cast<uint16_t>(attribute.m_offset), ATTRIBUTE_FORMATS[attribute.m_type] };
-        inputs |= 1u << location;
-    }
-
-    uint32_t constants[GXVK_WORLD_CONSTANTS];
+    uint32_t constants[GXVK_WORLD_CONSTANTS] = {};
     constants[GXVK_WORLD_CONSTANT_FORMULA] = pipeline.formula;
-    constants[GXVK_WORLD_CONSTANT_INPUTS] = inputs;
     constants[GXVK_WORLD_CONSTANT_SHADOW] = pipeline.shadow;
     constants[GXVK_WORLD_CONSTANT_ALPHA_TEST] = pipeline.blend != GxBlend_Opaque;
-    desc.attributeCount = vertices.attribCount;
-    desc.vertex = this->m_pipelines->GetProgram(Shaders::WorldVs, sizeof(Shaders::WorldVs), "WorldVs", constants, GXVK_WORLD_CONSTANTS);
-    desc.pixel = this->m_pipelines->GetProgram(Shaders::WorldPs, sizeof(Shaders::WorldPs), "WorldPs", constants, GXVK_WORLD_CONSTANTS);
+
+    if (IsOfParticles(pipeline.formula)) {
+        desc.vertex = this->m_pipelines->GetProgram(Shaders::ParticleVs, sizeof(Shaders::ParticleVs), "ParticleVs", constants, GXVK_WORLD_CONSTANTS);
+
+        if (!joined) {
+            desc.pixel = this->m_pipelines->GetProgram(Shaders::ParticlePs, sizeof(Shaders::ParticlePs), "ParticlePs", constants, GXVK_WORLD_CONSTANTS);
+        } else if (this->m_pipelines->HasDualSourceBlend()) {
+            desc.pixel = this->m_pipelines->GetProgram(Shaders::ParticleJoinedPs, sizeof(Shaders::ParticleJoinedPs), "ParticleJoinedPs", constants, GXVK_WORLD_CONSTANTS);
+        }
+    } else {
+        const VertexBufDesc& vertices = ::Buffer::s_vertexBufDesc[pipeline.vertices];
+        uint32_t inputs = 0;
+
+        for (uint32_t i = 0; i < vertices.attribCount; i++) {
+            const CGxVertexAttrib& attribute = vertices.attribs[i];
+            const uint32_t location = ATTRIBUTE_LOCATIONS[attribute.m_attrib];
+            desc.attributes[i] = { static_cast<uint8_t>(location), 0, static_cast<uint16_t>(attribute.m_offset), ATTRIBUTE_FORMATS[attribute.m_type] };
+            inputs |= 1u << location;
+        }
+
+        constants[GXVK_WORLD_CONSTANT_INPUTS] = inputs;
+        desc.attributeCount = vertices.attribCount;
+        desc.vertex = this->m_pipelines->GetProgram(Shaders::WorldVs, sizeof(Shaders::WorldVs), "WorldVs", constants, GXVK_WORLD_CONSTANTS);
+        desc.pixel = this->m_pipelines->GetProgram(Shaders::WorldPs, sizeof(Shaders::WorldPs), "WorldPs", constants, GXVK_WORLD_CONSTANTS);
+    }
+
     desc.colorFormat = targets.color;
     desc.depthFormat = targets.depth;
     desc.samples = targets.samples;
     desc.blend = Blends(pipeline.blend);
     desc.source = desc.blend ? SOURCE_BLENDS[pipeline.blend] : VK_BLEND_FACTOR_ONE;
-    desc.destination = desc.blend ? DESTINATION_BLENDS[pipeline.blend] : VK_BLEND_FACTOR_ZERO;
+    desc.destination = joined ? VK_BLEND_FACTOR_ONE_MINUS_SRC1_COLOR : desc.blend ? DESTINATION_BLENDS[pipeline.blend] : VK_BLEND_FACTOR_ZERO;
+
+    if (desc.vertex && desc.pixel && IsRefused(pipeline)) {
+        this->m_pipelines->Add(desc, { .result = VK_ERROR_OUT_OF_DEVICE_MEMORY });
+    }
 
     if (!desc.vertex || !desc.pixel) {
         entry.stage = Stage::Ready;
@@ -269,7 +316,7 @@ void WorldPipelines::Run() {
 }
 
 VkPipeline WorldPipelines::Get(const WorldPipeline& pipeline, const TargetFormats& targets) {
-    if (!this->m_pipelines || pipeline.formula >= GXVK_FORMULAS || pipeline.vertices >= GxVertexBufferFormats_Last || pipeline.blend >= GxBlends_Last) {
+    if (!this->m_pipelines || !Exists(pipeline)) {
         return VK_NULL_HANDLE;
     }
 

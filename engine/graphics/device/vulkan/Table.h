@@ -67,8 +67,9 @@ class Table {
      * @param first  the records a table starts with room for
      * @param limit  the most it may hold
      * @param spare  the memory of so many records follows the last one: nobody fills it, but a program may read it by mistake
+     * @param usage  what the buffer is for, besides the programs that read it
      */
-    Table(uint32_t first, uint32_t limit, uint32_t spare = 0) : m_first(first), m_limit(limit), m_spare(spare) {}
+    Table(uint32_t first, uint32_t limit, uint32_t spare = 0, VkBufferUsageFlags usage = 0) : m_first(first), m_limit(limit), m_spare(spare), m_usage(usage) {}
 
     /**
      * Forgets the records there are, and makes room for as many as another frame asked for: they are alike, and a thread that
@@ -263,8 +264,8 @@ class Table {
         Buffer buffer;
 
         while (true) {
-            buffer = context.CreateBuffer((capacity + this->m_spare) * sizeof(Record), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
-                BufferMemory::Upload, "World table");
+            buffer = context.CreateBuffer((capacity + this->m_spare) * sizeof(Record),
+                this->m_usage | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, BufferMemory::Upload, "World table");
 
             if (buffer.handle) {
                 break;
@@ -308,6 +309,7 @@ class Table {
     const uint32_t m_first;
     const uint32_t m_limit;
     const uint32_t m_spare;
+    const VkBufferUsageFlags m_usage;
     Buffer m_buffer;
     std::span<Record> m_records;
     uint32_t m_capacity = 0;

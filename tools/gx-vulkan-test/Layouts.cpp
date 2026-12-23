@@ -13,6 +13,7 @@
 #include "tools/gx-vulkan-test/Test.h"
 #include "Shaders/FixedPs.h"
 #include "Shaders/FixedVs.h"
+#include "Shaders/ParticleVs.h"
 #include "Shaders/ReadTables.h"
 #include "Shaders/WorldPs.h"
 #include "Shaders/WorldVs.h"
@@ -119,8 +120,14 @@ static const Layouts s_layouts = {
     { "ObjectGpu", { { PLACE(ObjectGpu, toWorld), PLACE(ObjectGpu, scale), PLACE(ObjectGpu, color), PLACE(ObjectGpu, firstBone), PLACE(ObjectGpu, flags) }, sizeof(ObjectGpu) } },
     { "InstanceGpu", { { PLACE(InstanceGpu, object), PLACE(InstanceGpu, light), PLACE(InstanceGpu, material), PLACE(InstanceGpu, parameters) }, sizeof(InstanceGpu) } },
     { "MaterialGpu", { { PLACE(MaterialGpu, flags), PLACE(MaterialGpu, alphaTest), PLACE(MaterialGpu, spare), PLACE(MaterialGpu, textures), PLACE(MaterialGpu, colors) }, sizeof(MaterialGpu) } },
+    { "ParticleGpu", { { PLACE(ParticleGpu, age), PLACE(ParticleGpu, position), PLACE(ParticleGpu, velocity), PLACE(ParticleGpu, seeds) }, sizeof(ParticleGpu) } },
+    { "ParticleEmitterGpu", { { PLACE(ParticleEmitterGpu, toView), PLACE(ParticleEmitterGpu, firstParticle), PLACE(ParticleEmitterGpu, style), PLACE(ParticleEmitterGpu, light),
+        PLACE(ParticleEmitterGpu, flags), PLACE(ParticleEmitterGpu, texture), PLACE(ParticleEmitterGpu, planeScale), PLACE(ParticleEmitterGpu, life), PLACE(ParticleEmitterGpu, alphaScale),
+        PLACE(ParticleEmitterGpu, sizeScale), PLACE(ParticleEmitterGpu, alphaTest), PLACE(ParticleEmitterGpu, spare) }, sizeof(ParticleEmitterGpu) } },
+    { "ParticleRowGpu", { { PLACE(ParticleRowGpu, words) }, sizeof(ParticleRowGpu) } },
     { "TablesGpu", { { PLACE(TablesGpu, views), PLACE(TablesGpu, shadows), PLACE(TablesGpu, lights), PLACE(TablesGpu, locals), PLACE(TablesGpu, objects), PLACE(TablesGpu, instances),
-        PLACE(TablesGpu, materials), PLACE(TablesGpu, parameters), PLACE(TablesGpu, textures), PLACE(TablesGpu, boneRows), PLACE(TablesGpu, spare), PLACE(TablesGpu, samplers) } } },
+        PLACE(TablesGpu, materials), PLACE(TablesGpu, parameters), PLACE(TablesGpu, textures), PLACE(TablesGpu, boneRows),
+        PLACE(TablesGpu, particles), PLACE(TablesGpu, emitters), PLACE(TablesGpu, styles), PLACE(TablesGpu, spare), PLACE(TablesGpu, samplers) } } },
     { "WorldPush", { { PLACE(WorldPush, tables), PLACE(WorldPush, view), PLACE(WorldPush, pass), PLACE(WorldPush, spare) } } },
     { "FixedVertex", { { PLACE(FixedVertex, world), PLACE(FixedVertex, view), PLACE(FixedVertex, projection), PLACE(FixedVertex, texture), PLACE(FixedVertex, diffuse),
         PLACE(FixedVertex, ambient), PLACE(FixedVertex, specular), PLACE(FixedVertex, emissive), PLACE(FixedVertex, power), PLACE(FixedVertex, globalAmbient), PLACE(FixedVertex, fog),
@@ -200,8 +207,10 @@ void CheckLayouts() {
     size_t tables = 0;
     size_t fixed = 0;
     size_t world = 0;
-    Expect(SameLayouts("ReadTables", Shaders::ReadTables, tables) && tables == 8, "the records are laid out alike in C++ and in a program");
-    Expect(SameLayouts("WorldVs", Shaders::WorldVs, world) && world == 9, "so are they in a program of the world, and its push constants");
+    size_t particles = 0;
+    Expect(SameLayouts("ReadTables", Shaders::ReadTables, tables) && tables == 11, "the records are laid out alike in C++ and in a program");
+    Expect(SameLayouts("WorldVs", Shaders::WorldVs, world) && world == 12, "so are they in a program of the world, and its push constants");
+    Expect(SameLayouts("ParticleVs", Shaders::ParticleVs, particles) && particles == 12, "and in that of the particles");
     Expect(SameLayouts("FixedVs", Shaders::FixedVs, fixed) && SameLayouts("FixedPs", Shaders::FixedPs, fixed) && fixed == 8, "so are the blocks of the fixed function programs");
     Expect(SlotsMayDiffer(Shaders::WorldPs), "the instances of a draw may have different textures and maps, for the program too");
 }

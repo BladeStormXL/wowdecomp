@@ -841,14 +841,6 @@ CAaBox CM2Model::GetCurrentBoundingBox() {
         box = CAaBox::Transform(extent, *world);
     }
 
-    for (uint32_t i = 0; i < this->m_shared->m_data->particles.count; i++) {
-        CParticleEmitter2* emitter = this->m_particleEmitters[i];
-
-        if (emitter->m_flags & CParticleEmitter2::RUNTIME_FLAGS::LOCAL_SPACE) {
-            box |= emitter->WorldBounds();
-        }
-    }
-
     for (uint32_t i = 0; i < this->m_shared->m_data->ribbons.count; i++) {
         box = box | this->m_ribbonEmitters[i]->GetWorldBounds();
     }
@@ -906,14 +898,6 @@ CAaBox CM2Model::GetSplitBodyBoundingBox(uint32_t boneId) {
         }
 
         box = CAaBox::Transform(box, *world);
-    }
-
-    for (uint32_t i = 0; i < this->m_shared->m_data->particles.count; i++) {
-        CParticleEmitter2* emitter = this->m_particleEmitters[i];
-
-        if (emitter->m_flags & CParticleEmitter2::RUNTIME_FLAGS::LOCAL_SPACE) {
-            box |= emitter->WorldBounds();
-        }
     }
 
     for (uint32_t i = 0; i < this->m_shared->m_data->ribbons.count; i++) {
@@ -3747,26 +3731,13 @@ CAaSphere CM2Model::GetCurrentBoundingSphere() {
 
     spheres[0].r = CMath::sqrt_(matrix.a1 * matrix.a1 + matrix.a2 * matrix.a2 + matrix.a0 * matrix.a0) * bounds->m_radius;
 
-    M2Data* current = this->m_shared->m_data;
-    uint32_t particleCount = current->particles.count;
-
-    if (!particleCount && !current->ribbons.count) {
+    if (!this->m_shared->m_data->ribbons.count) {
         return spheres[0];
     }
 
     CAaBox box;
     box.b = C3Vector(FLT_MAX, FLT_MAX, FLT_MAX);
     box.t = C3Vector(-FLT_MAX, -FLT_MAX, -FLT_MAX);
-
-    for (uint32_t i = 0; i < particleCount; i = i + 1) {
-        CParticleEmitter2* emitter = this->m_particleEmitters[i];
-
-        if (emitter->m_flags & CParticleEmitter2::RUNTIME_FLAGS::LOCAL_SPACE) {
-            box |= emitter->WorldBounds();
-        }
-
-        particleCount = this->m_shared->m_data->particles.count;
-    }
 
     uint32_t ribbonCount = this->m_shared->m_data->ribbons.count;
 

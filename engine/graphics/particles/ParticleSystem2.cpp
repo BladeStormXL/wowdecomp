@@ -1,4 +1,4 @@
-#include <cfloat>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -13,6 +13,7 @@
 #include "engine/graphics/device/gpu-resources/CGxPool.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
+#include "engine/graphics/device/world-programs/Records.h"
 #include "engine/models/M2Data.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
@@ -24,7 +25,6 @@
 #include "engine/math/C2Vector.h"
 #include "engine/math/C33Matrix.h"
 #include "engine/math/c4vector.h"
-#include "engine/math/geometry/CAaSphere.h"
 #include "engine/math/cmath.h"
 #include "engine/math/CRange.h"
 
@@ -172,32 +172,8 @@ static uint32_t PopIndex(TSGrowableArray<uint32_t>& array) {
     return value;
 }
 
-static inline void AddVertex(CAaBox& bounds, CParticleEmitter2::ParticleVertex& vertex, const C3Vector& position, const CImVector& color, const C2Vector& texCoord) {
+static inline void AddVertex(CParticleEmitter2::ParticleVertex& vertex, const C3Vector& position, const CImVector& color, const C2Vector& texCoord) {
     *reinterpret_cast<C3Vector*>(vertex.m_position) = position;
-
-    if (bounds.b.x > position.x) {
-        bounds.b.x = position.x;
-    }
-
-    if (bounds.b.y > position.y) {
-        bounds.b.y = position.y;
-    }
-
-    if (position.z < bounds.b.z) {
-        bounds.b.z = position.z;
-    }
-
-    if (bounds.t.x < position.x) {
-        bounds.t.x = position.x;
-    }
-
-    if (position.y > bounds.t.y) {
-        bounds.t.y = position.y;
-    }
-
-    if (position.z > bounds.t.z) {
-        bounds.t.z = position.z;
-    }
 
     // Without lights the vertex has no normal. The original wrote it to one place in memory, which the threads would share.
     if (vertex.m_normalStride) {
@@ -223,10 +199,6 @@ void CParticleEmitter2::SetModel(CM2Scene* scene, const char* name) {
             this->m_particle.particleType = CParticleEmitter2::PARTICLE_TYPE::PT_MODEL;
         }
     }
-}
-
-CAaBox& CParticleEmitter2::WorldBounds() {
-    return this->m_worldBounds;
 }
 
 void CParticleEmitter2::SetMaterial(const CParticleMat& material, HTEXTURE texture) {
@@ -876,20 +848,6 @@ int32_t CParticleEmitter2::RenderParticle(CParticle2_Model& particle, const C44M
         model->m_runtimeFlags |= M2_FLAGS::M2_PARTICLES_ENABLED;
     }
 
-    if (particle.m_model->IsLoaded(0, 0)) {
-        CAaSphere sphere = particle.m_model->GetBoundingSphere();
-        sphere.c *= transform;
-
-        float radius = scale.y;
-
-        if (scale.x > scale.y) {
-            radius = scale.x;
-        }
-
-        sphere.r = radius * sphere.r;
-        this->m_worldBounds |= sphere.Box();
-    }
-
     return 1;
 }
 
@@ -907,6 +865,7 @@ void CParticleEmitter2::SetParticleColors(const CImVector& color0, const CImVect
     this->m_particle.replacementColors[2].z = color2.b;
 
     this->m_flags |= CParticleEmitter2::RUNTIME_FLAGS::PROP_PARTICLE_COLOR_SET;
+    this->m_style.Forget();
 
     if (!(this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::SIMPLE_TRACKS)) {
         return;
@@ -1496,7 +1455,7 @@ int32_t CParticleEmitter2::BuildVertex(const CParticle2& particle, const Particl
                 C2Vector texCoord;
                 texCoord.x = s_cornerTexCoords[i][0] * this->m_textureCellWidth + u;
                 texCoord.y = s_cornerTexCoords[i][1] * this->m_textureCellHeight + v;
-                AddVertex(this->m_worldBounds, vertex, position, color, texCoord);
+                AddVertex(vertex, position, color, texCoord);
             }
         } else if (0.0f == this->m_particle.spin && 0.0f == this->m_particle.spinVariation) {
             if (flags & CParticleEmitter2::RUNTIME_FLAGS::USE_BILLBOARD_AXIS) {
@@ -1507,7 +1466,7 @@ int32_t CParticleEmitter2::BuildVertex(const CParticle2& particle, const Particl
                     C2Vector texCoord;
                     texCoord.x = s_cornerTexCoords[i][0] * this->m_textureCellWidth + u;
                     texCoord.y = s_cornerTexCoords[i][1] * this->m_textureCellHeight + v;
-                    AddVertex(this->m_worldBounds, vertex, position, color, texCoord);
+                    AddVertex(vertex, position, color, texCoord);
                 }
             } else {
                 for (uint32_t i = 0; i < CParticleEmitter2::VERTICES_PER_QUAD; i++) {
@@ -1515,7 +1474,7 @@ int32_t CParticleEmitter2::BuildVertex(const CParticle2& particle, const Particl
                     C2Vector texCoord;
                     texCoord.x = s_cornerTexCoords[i][0] * this->m_textureCellWidth + u;
                     texCoord.y = s_cornerTexCoords[i][1] * this->m_textureCellHeight + v;
-                    AddVertex(this->m_worldBounds, vertex, position, color, texCoord);
+                    AddVertex(vertex, position, color, texCoord);
                 }
             }
         } else {
@@ -1537,7 +1496,7 @@ int32_t CParticleEmitter2::BuildVertex(const CParticle2& particle, const Particl
                     C2Vector texCoord;
                     texCoord.x = s_cornerTexCoords[i][0] * this->m_textureCellWidth + u;
                     texCoord.y = s_cornerTexCoords[i][1] * this->m_textureCellHeight + v;
-                    AddVertex(this->m_worldBounds, vertex, position, color, texCoord);
+                    AddVertex(vertex, position, color, texCoord);
                 }
             } else {
                 float sinAngle = sin(angle);
@@ -1550,19 +1509,19 @@ int32_t CParticleEmitter2::BuildVertex(const CParticle2& particle, const Particl
 
                 texCoord.x = u;
                 texCoord.y = v;
-                AddVertex(this->m_worldBounds, vertex, C3Vector(center.x - cosX - sinY, center.y - sinX + cosY, center.z), color, texCoord);
+                AddVertex(vertex, C3Vector(center.x - cosX - sinY, center.y - sinX + cosY, center.z), color, texCoord);
 
                 texCoord.x = u;
                 texCoord.y = v + this->m_textureCellHeight;
-                AddVertex(this->m_worldBounds, vertex, C3Vector(center.x - cosX + sinY, center.y - sinX - cosY, center.z), color, texCoord);
+                AddVertex(vertex, C3Vector(center.x - cosX + sinY, center.y - sinX - cosY, center.z), color, texCoord);
 
                 texCoord.x = this->m_textureCellWidth + u;
                 texCoord.y = v;
-                AddVertex(this->m_worldBounds, vertex, C3Vector(cosX + center.x - sinY, cosY + sinX + center.y, center.z), color, texCoord);
+                AddVertex(vertex, C3Vector(cosX + center.x - sinY, cosY + sinX + center.y, center.z), color, texCoord);
 
                 texCoord.x = u + this->m_textureCellWidth;
                 texCoord.y = v + this->m_textureCellHeight;
-                AddVertex(this->m_worldBounds, vertex, C3Vector(cosX + sinY + center.x, sinX + center.y - cosY, center.z), color, texCoord);
+                AddVertex(vertex, C3Vector(cosX + sinY + center.x, sinX + center.y - cosY, center.z), color, texCoord);
             }
         }
     }
@@ -1600,7 +1559,7 @@ int32_t CParticleEmitter2::BuildVertex(const CParticle2& particle, const Particl
             C2Vector texCoord;
             texCoord.x = s_cornerTexCoords[i][0] * this->m_textureCellWidth + u;
             texCoord.y = s_cornerTexCoords[i][1] * this->m_textureCellHeight + v;
-            AddVertex(this->m_worldBounds, vertex, position, color, texCoord);
+            AddVertex(vertex, position, color, texCoord);
         }
 
         return 1;
@@ -1614,19 +1573,19 @@ int32_t CParticleEmitter2::BuildVertex(const CParticle2& particle, const Particl
 
     texCoord.x = this->m_textureCellWidth * s_cornerTexCoords[0][0] + u;
     texCoord.y = this->m_textureCellHeight * s_cornerTexCoords[0][1] + v;
-    AddVertex(this->m_worldBounds, vertex, C3Vector(center.x - perpY, center.y + perpX, center.z), color, texCoord);
+    AddVertex(vertex, C3Vector(center.x - perpY, center.y + perpX, center.z), color, texCoord);
 
     texCoord.x = this->m_textureCellWidth * s_cornerTexCoords[1][0] + u;
     texCoord.y = this->m_textureCellHeight * s_cornerTexCoords[1][1] + v;
-    AddVertex(this->m_worldBounds, vertex, C3Vector(perpY + center.x, center.y - perpX, center.z), color, texCoord);
+    AddVertex(vertex, C3Vector(perpY + center.x, center.y - perpX, center.z), color, texCoord);
 
     texCoord.x = this->m_textureCellWidth * s_cornerTexCoords[2][0] + u;
     texCoord.y = this->m_textureCellHeight * s_cornerTexCoords[2][1] + v;
-    AddVertex(this->m_worldBounds, vertex, C3Vector(end.x - perpY, perpX + end.y, end.z), color, texCoord);
+    AddVertex(vertex, C3Vector(end.x - perpY, perpX + end.y, end.z), color, texCoord);
 
     texCoord.x = u + s_cornerTexCoords[3][0] * this->m_textureCellWidth;
     texCoord.y = v + this->m_textureCellHeight * s_cornerTexCoords[3][1];
-    AddVertex(this->m_worldBounds, vertex, C3Vector(end.x + perpY, end.y - perpX, end.z), color, texCoord);
+    AddVertex(vertex, C3Vector(end.x + perpY, end.y - perpX, end.z), color, texCoord);
 
     return 1;
 }
@@ -2046,12 +2005,6 @@ CParticleEmitter2::CParticleEmitter2() : m_random(0) {
     this->m_followIntercept = 0.0f;
     this->m_followSlope = 0.0f;
     this->m_ivelTimer = 0.0f;
-    this->m_worldBounds.b.x = FLT_MAX;
-    this->m_worldBounds.b.y = FLT_MAX;
-    this->m_worldBounds.b.z = FLT_MAX;
-    this->m_worldBounds.t.x = -FLT_MAX;
-    this->m_worldBounds.t.y = -FLT_MAX;
-    this->m_worldBounds.t.z = -FLT_MAX;
     this->m_worldEmitter = 0;
 
     this->m_random.SetSeed((rand() << 16) | static_cast<uint16_t>(rand()));
@@ -2142,7 +2095,8 @@ void CParticleEmitter2::SyncAllocation(uint32_t count) {
     }
 }
 
-void CParticleEmitter2::BuildParticleVertices(ParticleVertex& vertex, uint32_t count, const ParticleXform& xform, const C44Matrix& transform, CSortableParticleRecord* records) {
+template<typename Visit>
+void CParticleEmitter2::VisitDrawnParticles(uint32_t count, const ParticleXform& xform, CSortableParticleRecord* records, Visit&& visit) {
     uint32_t i = 0;
 
     if (this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::SORT_PARTICLES) {
@@ -2157,25 +2111,19 @@ void CParticleEmitter2::BuildParticleVertices(ParticleVertex& vertex, uint32_t c
 
         for (uint32_t j = count; j; j--) {
             CSortableParticleRecord record = CSortableParticleQueue::Pop(records, used--);
-            this->BuildVertex(*record.p, xform, vertex);
+            visit(*record.p);
         }
     } else {
         for (; i < count; i++) {
             uint32_t index = this->m_liveList[i];
             CParticle2* particle = this->m_particle.particleType ? static_cast<CParticle2*>(&this->m_particleModels[index]) : &this->m_particles[index];
-            this->BuildVertex(*particle, xform, vertex);
+            visit(*particle);
         }
     }
+}
 
-    if (count) {
-        this->m_worldBounds = CAaBox::Transform(this->m_worldBounds, transform);
-        this->m_worldBounds.b.x = this->m_worldBounds.b.x + this->m_viewPos.x;
-        this->m_worldBounds.b.y = this->m_worldBounds.b.y + this->m_viewPos.y;
-        this->m_worldBounds.b.z = this->m_viewPos.z + this->m_worldBounds.b.z;
-        this->m_worldBounds.t.x = this->m_worldBounds.t.x + this->m_viewPos.x;
-        this->m_worldBounds.t.y = this->m_worldBounds.t.y + this->m_viewPos.y;
-        this->m_worldBounds.t.z = this->m_viewPos.z + this->m_worldBounds.t.z;
-    }
+void CParticleEmitter2::BuildParticleVertices(ParticleVertex& vertex, uint32_t count, const ParticleXform& xform, CSortableParticleRecord* records) {
+    this->VisitDrawnParticles(count, xform, records, [&](const CParticle2& particle) { this->BuildVertex(particle, xform, vertex); });
 
     this->m_renderedParticles = vertex.m_count / this->m_vertsPerParticle;
 }
@@ -2196,12 +2144,11 @@ uint32_t CParticleEmitter2::GetSortRecords() const {
  * Writes the vertices of the drawn particles, one after the other. Calls neither the device nor the game: emitters may
  * write theirs at the same time.
  *
- * @param viewInverse inverse of the view, the same for all the emitters
  * @param buffer room for GetDrawnParticles() particles
  * @param records room for GetSortRecords() records
  * @return how many vertices it wrote: the twinkle hides some particles
  */
-uint32_t CParticleEmitter2::WriteVertices(const C44Matrix* frameOfReference, const C44Matrix& view, const C44Matrix& viewInverse, void* buffer, CSortableParticleRecord* records) {
+uint32_t CParticleEmitter2::WriteVertices(const C44Matrix* frameOfReference, const C44Matrix& view, void* buffer, CSortableParticleRecord* records) {
     ParticleXform xform;
     this->RenderParticlesPrep(frameOfReference, view, xform);
 
@@ -2209,9 +2156,24 @@ uint32_t CParticleEmitter2::WriteVertices(const C44Matrix* frameOfReference, con
     vertex.m_count = 0;
     vertex.m_normalValue = xform.m_normal;
     this->FillOutParticleVertex(buffer, (this->m_particle.material.flags & CParticleMat::FLAGS::LIT) ? GxVBF_PNCT : GxVBF_PCT, &vertex);
-    this->BuildParticleVertices(vertex, this->GetDrawnParticles(), xform, viewInverse, records);
+    this->BuildParticleVertices(vertex, this->GetDrawnParticles(), xform, records);
 
     return vertex.m_count;
+}
+
+/**
+ * Copies the drawn particles as they are, for the program that makes their quads. Calls neither the device nor the game, as
+ * WriteVertices. Those a twinkle hides count as rendered here, since only the program knows them.
+ *
+ * @param target room for GetDrawnParticles() particles, written in order and never read
+ * @param records room for GetSortRecords() records
+ */
+void CParticleEmitter2::WriteParticles(const ParticleXform& xform, GxVk::ParticleGpu* target, CSortableParticleRecord* records) {
+    static_assert(offsetof(CParticle2, m_age) == offsetof(GxVk::ParticleGpu, age) && offsetof(CParticle2, m_position) == offsetof(GxVk::ParticleGpu, position)
+        && offsetof(CParticle2, m_velocity) == offsetof(GxVk::ParticleGpu, velocity) && offsetof(CParticle2, m_lifeSeed) == offsetof(GxVk::ParticleGpu, seeds)
+        && offsetof(CParticle2, m_randomSeed) == offsetof(GxVk::ParticleGpu, seeds) + sizeof(uint16_t));
+    this->VisitDrawnParticles(this->GetDrawnParticles(), xform, records, [&](const CParticle2& particle) { *target++ = std::bit_cast<GxVk::ParticleGpu>(particle); });
+    this->m_renderedParticles = this->GetDrawnParticles();
 }
 
 void CParticleEmitter2::RenderParticles(const C44Matrix* frameOfReference, void* buffer) {
@@ -2242,7 +2204,7 @@ void CParticleEmitter2::RenderParticles(const C44Matrix* frameOfReference, void*
     }
 
     s_sortRecords.SetCount(this->GetSortRecords());
-    uint32_t vertexCount = this->WriteVertices(frameOfReference, view, view.AffineInverse(), buffer, s_sortRecords.m_data);
+    uint32_t vertexCount = this->WriteVertices(frameOfReference, view, buffer, s_sortRecords.m_data);
 
     if (buf) {
         g_theGxDevicePtr->BufUnlock(buf, 0);
@@ -2301,18 +2263,11 @@ void CParticleEmitter2::PlaceParticleModels(const C44Matrix* frameOfReference) {
 }
 
 /**
- * The start of Render in the original: empties the bounds that the vertices fill.
+ * The start of Render in the original, without the bounds of the quads: a model with particles takes those of its file.
  *
  * @return whether the emitter has something to draw by itself: particles that are models are drawn as such
  */
 bool CParticleEmitter2::BeginRender(uint32_t first) {
-    this->m_worldBounds.b.x = FLT_MAX;
-    this->m_worldBounds.b.y = FLT_MAX;
-    this->m_worldBounds.t.x = -FLT_MAX;
-    this->m_worldBounds.b.z = FLT_MAX;
-    this->m_worldBounds.t.y = -FLT_MAX;
-    this->m_worldBounds.t.z = -FLT_MAX;
-
     if (!this->m_liveList.Count()) {
         this->m_batchFlags &= ~CParticleEmitter2::BATCH_FLAGS::BATCH_FIRST_RENDER;
         this->m_renderedParticles = 0;
@@ -2497,12 +2452,6 @@ CParticleEmitter2::CParticleEmitter2(const CParticleEmitter2& source, int32_t co
     this->m_followIntercept = source.m_followIntercept;
     this->m_followSlope = source.m_followSlope;
     this->m_ivelTimer = source.m_ivelTimer;
-    this->m_worldBounds.b.x = 0.0f;
-    this->m_worldBounds.b.y = 0.0f;
-    this->m_worldBounds.b.z = 0.0f;
-    this->m_worldBounds.t.x = 0.0f;
-    this->m_worldBounds.t.y = 0.0f;
-    this->m_worldBounds.t.z = 0.0f;
     this->m_worldEmitter = 0;
 
     this->m_random.SetSeed((rand() << 16) | static_cast<uint16_t>(rand()));

@@ -17,13 +17,15 @@ set_target_properties(RenderBench PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/bin/Win
 )
 
-# The clock, the C random numbers and the present go through the bench (Clock.cpp, Bench.cpp), with no change to the
-# engine: the scenes are the same from one run to the next, and the present is timed apart.
+# The clock, the C random numbers, the present and the waits go through the bench (Clock.cpp, Bench.cpp), with no change to the
+# engine: the scenes are the same from one run to the next, and the present and
+# the sleep of the event loop are timed apart.
 target_link_options(RenderBench PRIVATE
     "-Wl,--entry=start"
     "-Wl,--stack,0x800000"
     "-Wl,--wrap=_Z16OsGetAsyncTimeMsv"
     "-Wl,--wrap=_Z14GxScenePresentv"
+    "-Wl,--wrap=_ZN11SSyncObject4WaitEj"
     "-Wl,--wrap=rand"
 )
 
@@ -41,3 +43,6 @@ target_link_libraries(RenderBench
 
 # The check of the device (Device.cpp) reads what the device found out about the card.
 target_link_libraries(RenderBench PRIVATE volk vulkan-memory-allocator unordered_dense)
+
+# What the program of the particles makes, for Particles.cpp to compare.
+wowdecomp_add_hlsl(RenderBench ReadParticles.hlsl ENTRY ReadParticles PROFILE cs_6_6)

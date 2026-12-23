@@ -83,6 +83,8 @@ class WorldPipelines {
 
     static constexpr uint32_t NO_TARGETS = UINT32_MAX;
 
+    /// There are programs for it.
+    static bool Exists(const WorldPipeline& pipeline);
     static uint64_t Key(const WorldPipeline& pipeline, uint32_t targets);
     static WorldPipeline Pipeline(uint64_t key);
     uint32_t FindTargets(const TargetFormats& targets);

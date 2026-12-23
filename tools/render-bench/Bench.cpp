@@ -47,6 +47,7 @@
 #include "tools/render-bench/Entities.h"
 #include "tools/render-bench/Formula.h"
 #include "tools/render-bench/Image.h"
+#include "tools/render-bench/Particles.h"
 #include "tools/render-bench/Queries.h"
 #include "tools/render-bench/Shadows.h"
 #include "tools/render-bench/Startup.h"
@@ -84,6 +85,7 @@ static const char USAGE[] =
     "  -restart <W>x<H>   changes the window's size with gxRestart, halfway through the first warm-up: the pictures then\n"
     "                     compare with those of a run that starts at that size\n"
     "  -cvar <name=value> any setting of the client; can be repeated\n"
+    "  -turn <name=value> changes a setting halfway through the frames measured, and prints how long the frames after take\n"
     "  -formula <draws>   no scene: compares the first world program of our own with the game's, on pictures of the same\n"
     "                     objects, then times both, on that many small objects and on a few large ones\n"
     "  -queries <count>   asks the world that many points around the camera of each scene, once it is loaded, and writes\n"
@@ -94,6 +96,10 @@ static const char USAGE[] =
     "  -textures 1        no scene: loads texture files made for it in the run folder, larger than what the client reads at a\n"
     "                     time, or damaged, and looks at them on the screen\n"
     "  -textures 2        reads every texture of the archives, draws nothing and prints the counts and the refusals\n"
+    "  -particles 1       no scene: compares the quads our program makes of emitters of every kind with the vertices of the\n"
+    "                     game, then pictures of them with those of its programs\n"
+    "  -particles 2       compares the quads of all the emitters of each scene, after its picture\n"
+    "  -plain <n>         each n-th emitter of the scenes has one colour in place of its texture\n"
     "  -device 1          no scene: small drawings with one right answer for the depth bias and the occlusion queries\n"
     "  A scene: name map x y z yaw pitch time [weather=rain|snow|sand] [effect=<ID of ScreenEffect.dbc>]\n"
     "           [view=<left>,<right>,<bottom>,<top>]\n"
@@ -207,6 +213,8 @@ struct Options {
     std::string data;
     std::string size = "1600x900";
     std::string restart;
+    /// A setting to change while frames are measured, as a command of the console.
+    std::string turn;
     std::string run = ".";
     std::string out;
     std::string scenes;
@@ -222,6 +230,10 @@ struct Options {
     uint32_t formula = 0;
     /// In place of the scenes: 1 for the textures made for the test, 2 for those of the archives (Textures.h).
     int32_t textures = 0;
+    /// 1 for emitters made for the test in place of the scenes, 2 for those of the scenes (Particles.h).
+    int32_t particles = 0;
+    /// Each how many'th emitter of the scenes has one colour in place of its texture (Particles.h); 0 for none.
+    uint32_t plain = 0;
     /// In place of the scenes: the small drawings of Device.h.
     int32_t device = 0;
     /// Points asked around the camera of each scene; 0 for none.
@@ -251,6 +263,7 @@ enum STEP {
 struct Frame {
     double total; // from the end of the present before to the end of this one's
     double present;
+    double sleep; // of the event loop, which gives no more than a frame a millisecond
     uint32_t draws;
     uint32_t primitives;
     double gpu; // of the frame the GPU ended meanwhile, 0 when the device does not count it
@@ -273,6 +286,9 @@ static bool s_placed;
 static double s_sceneStart;
 static double s_loadSeconds;
 static double s_lastPresentEnd;
+/** Since the end of the last present. */
+static double s_slept;
+static const DWORD s_mainThread = GetCurrentThreadId();
 static bool s_takePicture;
 /** Frames since the camera started to move. */
 static uint32_t s_moveFrames;
@@ -356,6 +372,7 @@ static void WriteResults(const Scene& scene) {
     std::vector<double> totals;
     double total = 0.0;
     double present = 0.0;
+    double sleep = 0.0;
     double draws = 0.0;
     double primitives = 0.0;
     double gpu = 0.0;
@@ -367,6 +384,7 @@ static void WriteResults(const Scene& scene) {
         totals.push_back(frame.total * 1000.0);
         total += frame.total * 1000.0;
         present += frame.present * 1000.0;
+        sleep += frame.sleep * 1000.0;
         draws += frame.draws;
         primitives += frame.primitives;
         gpu += frame.gpu * 1000.0;
@@ -384,8 +402,8 @@ static void WriteResults(const Scene& scene) {
     const double median = totals[totals.size() / 2];
     const double slowest = totals[std::min(totals.size() - 1, static_cast<size_t>(std::ceil(count * 0.99)) - 1)];
 
-    printf("%-14s average %7.3f ms, median %7.3f, 99%% %7.3f; main thread %7.3f, present %7.3f; GPU %7.3f; %5.0f draws, %8.0f primitives; loaded in %.1f s",
-        scene.name.c_str(), total / count, median, slowest, (total - present) / count, present / count, gpu / count, draws / count, primitives / count, s_loadSeconds);
+    printf("%-14s average %7.3f ms, median %7.3f, 99%% %7.3f; main thread %7.3f, present %7.3f, sleep %7.3f; GPU %7.3f; %5.0f draws, %8.0f primitives; loaded in %.1f s",
+        scene.name.c_str(), total / count, median, slowest, (total - present - sleep) / count, present / count, sleep / count, gpu / count, draws / count, primitives / count, s_loadSeconds);
 
     if (!scene.creatures.empty()) {
         printf("; %zu creatures: %.1f drawn, %.1f culled, %.1f not reached", scene.creatures.size(), drawn / count, culled / count, unseen / count);
@@ -395,9 +413,9 @@ static void WriteResults(const Scene& scene) {
     fflush(stdout);
 
     if (s_results) {
-        fprintf(s_results, "%s,%s,%s,%zu,%.4f,%.4f,%.4f,%.4f,%.4f,%.0f,%.0f,%.2f,%zu,%.1f,%.1f,%.4f\n", scene.name.c_str(), DEVICE_NAME, s_options.size.c_str(),
-            totals.size(), total / count, median, slowest, (total - present) / count, present / count, draws / count, primitives / count, s_loadSeconds,
-            scene.creatures.size(), drawn / count, culled / count, gpu / count);
+        fprintf(s_results, "%s,%s,%s,%zu,%.4f,%.4f,%.4f,%.4f,%.4f,%.0f,%.0f,%.2f,%zu,%.1f,%.1f,%.4f,%.4f\n", scene.name.c_str(), DEVICE_NAME, s_options.size.c_str(),
+            totals.size(), total / count, median, slowest, (total - present - sleep) / count, present / count, draws / count, primitives / count, s_loadSeconds,
+            scene.creatures.size(), drawn / count, culled / count, gpu / count, sleep / count);
         fflush(s_results);
     }
 }
@@ -416,6 +434,28 @@ static void Restart() {
     SStrPrintf(command, sizeof(command), "gxResolution %s", s_options.restart.c_str());
     ConsoleCommandExecute(command, 0);
     ConsoleCommandExecute("gxRestart", 0);
+}
+
+/** Prints how long the first frames after -turn were, between those before and those long after. */
+static void WriteTurn() {
+    const auto milliseconds = [](size_t first, size_t last) {
+        std::vector<double> times;
+        std::transform(s_frames.begin() + first, s_frames.begin() + last, std::back_inserter(times), [](const Frame& frame) { return (frame.total - frame.sleep) * 1000.0; });
+        return times;
+    };
+    const auto median = [](std::vector<double> times) {
+        std::sort(times.begin(), times.end());
+        return times.empty() ? 0.0 : times[times.size() / 2];
+    };
+    const size_t turn = s_options.frames / 2;
+    const size_t settled = std::min(turn + 10, s_frames.size());
+    printf("  %s: median before %.3f ms, then", s_options.turn.c_str(), median(milliseconds(0, turn)));
+
+    for (const double time : milliseconds(turn, settled)) {
+        printf(" %.3f", time);
+    }
+
+    printf(", median after %.3f\n", median(milliseconds(settled, s_frames.size())));
 }
 
 static void NextScene() {
@@ -573,6 +613,21 @@ static void PaintDevice() {
     }
 }
 
+/** A frame of -particles 1. */
+static void PaintParticles() {
+    if (s_step == STEP_DONE) {
+        return;
+    }
+
+    const PARTICLES_STATE state = ParticlesPaint(s_options.out);
+
+    if (state != PARTICLES_RUNNING) {
+        s_exitCode = state == PARTICLES_ALIKE ? EXIT_DONE : EXIT_SCENE;
+        SetStep(STEP_DONE);
+        EventPostCloseEx(s_context);
+    }
+}
+
 /** A frame of -textures. */
 static void PaintTextures() {
     if (s_step == STEP_DONE) {
@@ -606,6 +661,11 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
 
     if (s_options.device) {
         PaintDevice();
+        return;
+    }
+
+    if (s_options.particles == 1) {
+        PaintParticles();
         return;
     }
 
@@ -656,6 +716,10 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
                 }
             }
 
+            if (s_options.plain) {
+                ParticlesMakePlain(s_options.plain);
+            }
+
             g_rndSeed.SetSeed(1);
             SetStep(STEP_WARM_UP);
         }
@@ -693,6 +757,11 @@ void __wrap__Z14GxScenePresentv() {
 
     if (picture) {
         TakePicture(s_scenes[s_scene]);
+
+        if (s_options.particles == 2 && !ParticlesCheckScene(s_scenes[s_scene].name.c_str())) {
+            s_exitCode = EXIT_SCENE;
+        }
+
         s_takePicture = false;
     }
 
@@ -709,7 +778,7 @@ void __wrap__Z14GxScenePresentv() {
         // The first few frames after the picture pay for its read back.
         if (++s_stepFrames > 10) {
             SetEvent(s_measureEvent);
-            Frame frame = { end - s_lastPresentEnd, end - start, 0, 0, 0.0, EntitiesCount() };
+            Frame frame = { end - s_lastPresentEnd, end - start, s_slept, 0, 0, 0.0, EntitiesCount() };
 #ifdef WOWDECOMP_DEBUG_FEATURES
             frame.draws = GxPerfCounter(GxPerf_Batches);
             frame.primitives = GxPerfCounter(GxPerf_Primitives);
@@ -718,14 +787,42 @@ void __wrap__Z14GxScenePresentv() {
             s_frames.push_back(frame);
         }
 
+        if (!s_options.turn.empty() && s_frames.size() == s_options.frames / 2) {
+            ConsoleCommandExecute(s_options.turn.c_str(), 0);
+        }
+
         if (s_frames.size() >= s_options.frames) {
             ResetEvent(s_measureEvent);
             WriteResults(s_scenes[s_scene]);
+
+            if (!s_options.turn.empty()) {
+                WriteTurn();
+            }
+
             NextScene();
         }
     }
 
     s_lastPresentEnd = end;
+    s_slept = 0.0;
+}
+
+uint32_t __real__ZN11SSyncObject4WaitEj(SSyncObject* object, uint32_t timeoutMs);
+
+/**
+ * The linker's --wrap: every wait for an object comes here. On the main thread only the event loop waits for a finite time, and all of
+ * that wait counts, whatever ends it: a frame of less than a millisecond sleeps until the next, and the shorter the work the longer
+ * the sleep.
+ */
+uint32_t __wrap__ZN11SSyncObject4WaitEj(SSyncObject* object, uint32_t timeoutMs) {
+    if (!timeoutMs || timeoutMs == INFINITE || GetCurrentThreadId() != s_mainThread) {
+        return __real__ZN11SSyncObject4WaitEj(object, timeoutMs);
+    }
+
+    const double start = ClockRealSeconds();
+    const uint32_t result = __real__ZN11SSyncObject4WaitEj(object, timeoutMs);
+    s_slept += ClockRealSeconds() - start;
+    return result;
 }
 }
 
@@ -1364,10 +1461,17 @@ static int Run(int argc, char** argv) {
             s_options.shadows = atoi(value);
         } else if (option == "-textures") {
             s_options.textures = atoi(value);
+        } else if (option == "-particles") {
+            s_options.particles = atoi(value);
+        } else if (option == "-plain") {
+            s_options.plain = static_cast<uint32_t>(std::max(atoi(value), 0));
         } else if (option == "-device") {
             s_options.device = atoi(value);
         } else if (option == "-move" && sscanf(value, "%f,%f,%f,%f", &s_options.move[0], &s_options.move[1], &s_options.move[2], &s_options.move[3]) == 4) {
             continue;
+        } else if (option == "-turn" && strchr(value, '=')) {
+            s_options.turn = value;
+            s_options.turn[s_options.turn.find('=')] = ' ';
         } else if (option == "-cvar" && strchr(value, '=')) {
             s_options.cvars.push_back(value);
         } else {
@@ -1398,7 +1502,7 @@ static int Run(int argc, char** argv) {
     s_results = fopen((s_options.out + "\\results-" + DEVICE_NAME + ".csv").c_str(), "w");
 
     if (s_results) {
-        fputs("scene,api,size,frames,average_ms,median_ms,p99_ms,main_thread_ms,present_ms,draws,primitives,load_s,creatures,creatures_drawn,creatures_culled,gpu_ms\n", s_results);
+        fputs("scene,api,size,frames,average_ms,median_ms,p99_ms,main_thread_ms,present_ms,draws,primitives,load_s,creatures,creatures_drawn,creatures_culled,gpu_ms,sleep_ms\n", s_results);
         fflush(s_results);
     }
 

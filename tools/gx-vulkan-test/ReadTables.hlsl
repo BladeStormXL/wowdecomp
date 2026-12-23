@@ -14,11 +14,14 @@ struct ReadPush {
     uint instance;
     uint textureWord;
     uint boneRow;
+    uint particle;
+    uint emitter;
 };
 
 [[vk::push_constant]] ReadPush g_push;
 
 #include "engine/graphics/device/world-programs/Tables.hlsli"
+#include "engine/graphics/device/world-programs/Particle.hlsli"
 
 static uint g_written = 0;
 
@@ -28,6 +31,11 @@ void Put(uint value) {
 
 void Put(float value) {
     Put(asuint(value));
+}
+
+void Put(float2 value) {
+    Put(value.x);
+    Put(value.y);
 }
 
 void Put(float3 value) {
@@ -137,6 +145,52 @@ void PutMaterial(MaterialGpu material) {
     }
 }
 
+void PutParticle(ParticleGpu particle) {
+    Put(particle.age);
+    Put(particle.position);
+    Put(particle.velocity);
+    Put(particle.seeds);
+}
+
+void PutEmitter(ParticleEmitterGpu emitter) {
+    Put(emitter.toView);
+    Put(emitter.firstParticle);
+    Put(emitter.style);
+    Put(emitter.light);
+    Put(emitter.flags);
+    Put(emitter.texture);
+    Put(emitter.planeScale);
+    Put(emitter.life);
+    Put(emitter.alphaScale);
+    Put(emitter.sizeScale);
+    Put(emitter.alphaTest);
+    Put(emitter.spare.x);
+    Put(emitter.spare.y);
+}
+
+void PutStyle(ParticleStyleGpu style) {
+    Put(style.flags);
+    Put(style.columns);
+    Put(style.cellShift);
+    Put(style.cells);
+    Put(style.cellSize);
+    Put(style.sizeVariation);
+    Put(style.spin);
+    Put(style.spinRate);
+    Put(style.twinkleRate);
+    Put(style.twinkleOn);
+    Put(style.twinkleBase);
+    Put(style.twinkleSpan);
+    Put(style.tailLength);
+    Put(style.lifeVariation);
+    Put(style.midTime);
+    Put(style.tailKeys);
+    Put(style.colorKeys);
+    Put(style.alphaKeys);
+    Put(style.sizeKeys);
+    Put(style.headKeys);
+}
+
 [numthreads(1, 1, 1)]
 void ReadTables() {
     const InstanceGpu instance = GetInstance(g_push.instance);
@@ -149,6 +203,10 @@ void ReadTables() {
     PutMaterial(GetMaterial(instance.material));
     Put(GetParameter(instance.parameters));
     Put(GetBoneRow(g_push.boneRow));
+    const ParticleEmitterGpu emitter = GetParticleEmitter(g_push.emitter);
+    PutParticle(GetParticle(g_push.particle));
+    PutEmitter(emitter);
+    PutStyle(GetParticleStyle(emitter.style));
     Put(GetImageSlot(g_push.textureWord));
     Put(GetSamplerSlot(g_push.textureWord));
     Put(GetTextureSlots(g_push.textureWord));
