@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <cstdio>
 #include <cstring>
@@ -82,6 +83,24 @@ class WavWriter {
     uint64_t m_headerFrames = 0;
     std::vector<int16_t> m_samples;
 };
+
+// The engine takes only numbers: a value that is not one is refused where it comes in, so that none reaches the mix.
+template <class... Values>
+bool finite(Values... values) {
+    return (std::isfinite(values) && ...);
+}
+
+bool finite(const Vec3& v) {
+    return finite(v.x, v.y, v.z);
+}
+
+bool finite(const ReverbProperties& p) {
+    return finite(p.environmentSize, p.environmentDiffusion, p.decayTime, p.decayHFRatio, p.decayLFRatio, p.reflectionsDelay, p.reverbDelay, p.hfReference, p.lfReference, p.diffusion, p.density);
+}
+
+bool finite(const VoiceParams& p) {
+    return finite(p.volume, p.pitch, p.minDistance, p.maxDistance, p.coneInsideAngle, p.coneOutsideAngle, p.coneOutsideVolume) && finite(p.position) && finite(p.coneDirection);
+}
 
 class MemorySource final : public FileSource {
     public:
@@ -233,10 +252,11 @@ class EngineImpl final : public Engine {
         if (sound->info.frames == 0) {
             return 0;
         }
-        if (!admit(params.limit)) {
+        if (!finite(params) || m_freeVoices.empty()) {
             return 0;
         }
-        if (m_freeVoices.empty()) {
+        // Last: it may stop another voice to make room, which must not be done for a voice that does not start.
+        if (!admit(params.limit)) {
             return 0;
         }
         const uint16_t slot = m_freeVoices.back();
@@ -263,6 +283,10 @@ class EngineImpl final : public Engine {
         start->channels = sound->info.channels;
         start->sampleRate = sound->info.sampleRate;
         start->params = params;
+        // The cone is given by a direction; callers pass vectors of any length.
+        Vec3& cone = start->params.coneDirection;
+        const float coneLength = std::sqrt(cone.x * cone.x + cone.y * cone.y + cone.z * cone.z);
+        cone = coneLength > 1e-6f && std::isfinite(coneLength) ? Vec3 { cone.x / coneLength, cone.y / coneLength, cone.z / coneLength } : Vec3 {};
         start->busIndex = busIndex(params.bus);
         if (sound->kind == LoadKind::Streamed) {
             record.stream = makeStream(sound, start->startFrame, params.looping);
@@ -291,8 +315,18 @@ class EngineImpl final : public Engine {
         }
     }
 
-    void setVolume(VoiceId voice, float volume) override { sendValue(voice, Op::Volume, std::clamp(volume, 0.0f, 4.0f)); }
-    void setPitch(VoiceId voice, float pitch) override { sendValue(voice, Op::Pitch, std::clamp(pitch, 0.01f, 8.0f)); }
+    void setVolume(VoiceId voice, float volume) override {
+        if (finite(volume)) {
+            sendValue(voice, Op::Volume, std::clamp(volume, 0.0f, 4.0f));
+        }
+    }
+
+    void setPitch(VoiceId voice, float pitch) override {
+        if (finite(pitch)) {
+            sendValue(voice, Op::Pitch, std::clamp(pitch, 0.01f, 8.0f));
+        }
+    }
+
     void setPriority(VoiceId voice, int32_t priority) override { sendValue(voice, Op::Priority, static_cast<float>(priority)); }
     void setPosition(VoiceId voice, const Vec3& position) override { sendValue(voice, Op::Position, position.x, position.y, position.z); }
     void setDistances(VoiceId voice, float minDistance, float maxDistance) override { sendValue(voice, Op::Distances, minDistance, maxDistance); }
@@ -357,6 +391,9 @@ class EngineImpl final : public Engine {
     }
 
     void setListener(const Vec3& position, const Vec3& forward, const Vec3& up, const Vec3& velocity) override {
+        if (!finite(position) || !finite(forward) || !finite(up) || !finite(velocity)) {
+            return;
+        }
         m_listener = position;
         Command command;
         command.op = Op::Listener;
@@ -385,7 +422,7 @@ class EngineImpl final : public Engine {
     void setLimitBehavior(LimitId limit, LimitBehavior behavior, float muteFadeSeconds) override {
         if (limit >= 1 && limit <= m_limits.size() && m_limits[limit - 1].used) {
             m_limits[limit - 1].behavior = behavior;
-            m_limits[limit - 1].fade = muteFadeSeconds;
+            m_limits[limit - 1].fade = finite(muteFadeSeconds) ? std::max(muteFadeSeconds, 0.0f) : 0.0f;
         }
     }
 
@@ -438,7 +475,7 @@ class EngineImpl final : public Engine {
     }
 
     void setBusVolume(BusId bus, float volume) override {
-        if (const uint16_t index = busIndex(bus)) {
+        if (const uint16_t index = busIndex(bus); index && finite(volume)) {
             m_buses[index].bus->volume.store(volume, std::memory_order_relaxed);
         }
     }
@@ -470,7 +507,7 @@ class EngineImpl final : public Engine {
     }
 
     void setEffectParameter(EffectId effect, int index, float value) override {
-        if (Effect* e = effectOf(effect)) {
+        if (Effect* e = effectOf(effect); e && finite(value)) {
             e->setParameter(index, value);
         }
     }
@@ -498,6 +535,9 @@ class EngineImpl final : public Engine {
     }
 
     void setReverb(const ReverbProperties& properties) override {
+        if (!finite(properties)) {
+            return;
+        }
         Command command;
         command.op = Op::Reverb;
         command.reverb = properties;
@@ -647,7 +687,7 @@ class EngineImpl final : public Engine {
 
     void sendValue(VoiceId voice, Op op, float a, float b = 0.0f, float c = 0.0f) {
         const VoiceRecord* record = voiceRecord(voice);
-        if (!record || record->stopped) {
+        if (!record || record->stopped || !finite(a, b, c)) {
             return;
         }
         Command command;

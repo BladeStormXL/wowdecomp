@@ -179,7 +179,9 @@ void Mixer::prepare(Voice& voice) {
             if (dot(params.coneDirection, params.coneDirection) > 0.0f && params.coneInsideAngle < 360.0f) {
                 // Angle between the way the source points and the way to the listener.
                 const float cosine = std::clamp(-dot(params.coneDirection, direction), -1.0f, 1.0f);
-                const float angle = std::acos(cosine) * (360.0f / std::numbers::pi_v<float>);
+                // The cone angles are measured the way the game's data was tuned: in a straight line with the cosine,
+                // 0 in front of the source, 180 at its side, 360 behind it.
+                const float angle = (1.0f - cosine) * 180.0f;
                 if (angle > params.coneOutsideAngle) {
                     attenuation *= params.coneOutsideVolume;
                 } else if (angle > params.coneInsideAngle) {
@@ -195,12 +197,22 @@ void Mixer::prepare(Voice& voice) {
         right = right + (std::sin(angle) - right) * blend;
         gain *= 1.0f + (attenuation - 1.0f) * blend;
     }
+    // A value that is not a number must not reach the mix: such a voice is silent and keeps its own pace.
+    if (!std::isfinite(gain) || !std::isfinite(left) || !std::isfinite(right)) {
+        gain = 0.0f;
+        left = 0.0f;
+        right = 0.0f;
+    }
     voice.audibility = gain;
     voice.targetLeft = gain * left;
     voice.targetRight = gain * right;
     voice.targetSend = params.reverb && m_reverb.enabled() ? gain : 0.0f;
     const float rate = static_cast<float>(voice.data.sampleRate) / static_cast<float>(m_config.sampleRate);
-    voice.step = std::clamp(rate * voice.pitch * doppler, 1.0f / 64.0f, MaxStep);
+    float step = rate * voice.pitch * doppler;
+    if (!std::isfinite(step)) {
+        step = std::isfinite(rate) ? rate : 1.0f;
+    }
+    voice.step = std::clamp(step, 1.0f / 64.0f, MaxStep);
 }
 
 void Mixer::render(Voice& voice, uint16_t slot, bool audible, uint32_t frameCount) {
@@ -229,8 +241,9 @@ void Mixer::render(Voice& voice, uint16_t slot, bool audible, uint32_t frameCoun
     bool ended = false;
     if (data.stream) {
         Stream& stream = *data.stream;
-        const uint32_t available = stream.available();
+        // In this order: what the decoder adds between the two reads must not be taken for the end.
         const bool finished = stream.finished();
+        const uint32_t available = stream.available();
         if (available < need && !finished) {
             // Nothing is taken: the voice waits for its data.
             streamUnderruns.fetch_add(1, std::memory_order_relaxed);
@@ -454,6 +467,15 @@ void Mixer::chunk(float* out, uint32_t frameCount) {
     }
 
     m_reverb.process(m_reverbInput.data(), m_main.buffer.data(), frameCount);
+    if (!m_reverb.healthy()) {
+        // Its lines feed themselves: one bad value would stay for ever. What it added to this chunk goes with it.
+        m_reverb.clear();
+        for (uint32_t i = 0; i < frameCount * 2; i++) {
+            if (!std::isfinite(m_main.buffer[i])) {
+                m_main.buffer[i] = 0.0f;
+            }
+        }
+    }
 
     // Limiter: the gain falls at once when a frame would pass full scale and comes back in about a fifth of a second.
     const float release = 1.0f / (0.2f * static_cast<float>(m_config.sampleRate));

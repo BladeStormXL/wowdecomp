@@ -257,9 +257,6 @@ Reverb::Reverb(uint32_t sampleRate) : m_sampleRate(sampleRate), m_predelay(stati
 
 void Reverb::set(const ReverbProperties& properties) {
     const bool enable = !properties.off();
-    if (enable && !m_enabled) {
-        m_idleFrames = 0;
-    }
     m_enabled = enable;
     if (!enable) {
         m_roomGain = 0.0f;
@@ -321,6 +318,7 @@ void Reverb::process(const float* input, float* stereoOut, uint32_t frameCount) 
         return;
     }
     const uint32_t capacity = static_cast<uint32_t>(m_predelay.size());
+    float check = 0.0f;
     for (uint32_t i = 0; i < frameCount; i++) {
         // High frequencies of the input are brought down to their level.
         const float x = input[i];
@@ -380,7 +378,23 @@ void Reverb::process(const float* input, float* stereoOut, uint32_t frameCount) 
         }
         stereoOut[i * 2] += earlyLeft + left * m_lateGain;
         stereoOut[i * 2 + 1] += earlyRight + right * m_lateGain;
+        check += left + right + earlyLeft + earlyRight;
     }
+    // One test for the block: a value that is not a number spreads to every line and stays in the sum.
+    m_healthy = std::isfinite(check);
+}
+
+void Reverb::clear() {
+    std::fill(m_predelay.begin(), m_predelay.end(), 0.0f);
+    for (Line& line : m_lines) {
+        std::fill(line.buffer.begin(), line.buffer.end(), 0.0f);
+        line.state = 0.0f;
+    }
+    for (AllPass& diffuser : m_diffusers) {
+        std::fill(diffuser.buffer.begin(), diffuser.buffer.end(), 0.0f);
+    }
+    m_hfState = 0.0f;
+    m_healthy = true;
 }
 
 }

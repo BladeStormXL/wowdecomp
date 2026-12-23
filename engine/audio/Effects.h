@@ -49,6 +49,9 @@ class Reverb {
     bool enabled() const { return m_enabled; }
     // Adds the wet signal of a mono input to interleaved stereo frames.
     void process(const float* input, float* stereoOut, uint32_t frameCount);
+    // False when the last process() gave a value that is not a number; clear() then empties the lines.
+    bool healthy() const { return m_healthy; }
+    void clear();
 
     private:
     static constexpr int LineCount = 8;
@@ -71,7 +74,7 @@ class Reverb {
 
     uint32_t m_sampleRate;
     bool m_enabled = false;
-    uint32_t m_idleFrames = 0;
+    bool m_healthy = true;
     std::vector<float> m_predelay;
     uint32_t m_predelayIndex = 0;
     std::array<uint32_t, TapCount> m_tapDelay {};

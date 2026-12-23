@@ -5,11 +5,13 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <numbers>
 #include <string>
 #include <thread>
 #include <vector>
 #include "engine/audio/Audio.h"
+#include "engine/audio/Effects.h"
 
 namespace {
 
@@ -226,6 +228,122 @@ void testPlace() {
     check(near(audio::Engine::distanceGain(2.0f, 60.0f, 10.0f, 4.0f), 2.0 / 34.0, 1e-6), "curve at 10 with 2 and 60", audio::Engine::distanceGain(2.0f, 60.0f, 10.0f, 4.0f), 2.0 / 34.0);
 }
 
+// A cone of 90 and 180 degrees that is silent outside: the level against the angle between the way the source points
+// and the way to the listener.
+void testCone() {
+    auto engine = makeEngine();
+    const audio::SoundId sound = load(*engine, makeWav(sine(48000, 48000, 440.0, 0.5), 1, 48000));
+    engine->setListener({ 0, 0, 0 }, { 1, 0, 0 }, { 0, 0, 1 }, { 0, 0, 0 });
+    const double full = 0.5 / std::sqrt(2.0) * std::cos(std::numbers::pi / 4.0);
+    struct Case {
+        double degrees;
+        double wanted;
+    };
+    for (const Case& c : { Case { 0.0, 1.0 }, Case { 60.0, 1.0 }, Case { 75.0, 0.518 }, Case { 90.0, 0.0 }, Case { 120.0, 0.0 }, Case { 180.0, 0.0 } }) {
+        audio::VoiceParams params;
+        params.spatial = true;
+        params.looping = true;
+        params.minDistance = 10.0f;
+        params.maxDistance = 100.0f;
+        params.position = { 5, 0, 0 };
+        params.coneInsideAngle = 90.0f;
+        params.coneOutsideAngle = 180.0f;
+        params.coneOutsideVolume = 0.0f;
+        // Not of length one: callers give vectors of any length.
+        const double radians = c.degrees * std::numbers::pi / 180.0;
+        params.coneDirection = { static_cast<float>(-7.0 * std::cos(radians)), static_cast<float>(7.0 * std::sin(radians)), 0.0f };
+        const audio::VoiceId voice = engine->createVoice(sound, params);
+        engine->setPaused(voice, false);
+        const std::vector<float> out = render(*engine, 4800);
+        char text[96];
+        std::snprintf(text, sizeof(text), "cone of 90 and 180: level at %.0f degrees", c.degrees);
+        check(near(rms(out, 0, 0, 4800) / full, c.wanted, 0.002), text, rms(out, 0, 0, 4800) / full, c.wanted);
+        engine->stop(voice);
+        render(*engine, 1024);
+    }
+}
+
+bool allFinite(const std::vector<float>& frames) {
+    return std::all_of(frames.begin(), frames.end(), [](float v) { return std::isfinite(v); });
+}
+
+// Values that are not numbers are refused where they come in, and one that got in does not stay.
+void testNotFinite() {
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    const float inf = std::numeric_limits<float>::infinity();
+    auto engine = makeEngine();
+    const audio::SoundId sound = load(*engine, makeWav(sine(48000, 48000, 440.0, 0.5), 1, 48000));
+    engine->setListener({ 0, 0, 0 }, { 1, 0, 0 }, { 0, 0, 1 }, { 0, 0, 0 });
+    audio::ReverbProperties room;
+    room.environment = 0;
+    room.room = -1000;
+    room.roomHF = -100;
+    room.decayTime = 1.49f;
+    engine->setReverb(room);
+    audio::VoiceParams params;
+    params.spatial = true;
+    params.looping = true;
+    params.minDistance = 10.0f;
+    params.maxDistance = 100.0f;
+    params.position = { 5, 0, 0 };
+    audio::VoiceParams bad = params;
+    bad.position = { nan, 0, 0 };
+    check(engine->createVoice(sound, bad) == 0, "a voice at a place that is not a number does not start");
+    bad = params;
+    bad.pitch = inf;
+    check(engine->createVoice(sound, bad) == 0, "nor one with an infinite pitch");
+    const audio::VoiceId voice = engine->createVoice(sound, params);
+    engine->setPaused(voice, false);
+    // The room takes a few seconds to fill.
+    render(*engine, 192000);
+    const std::vector<float> before = render(*engine, 9600);
+    engine->setPosition(voice, { nan, 0, 0 });
+    engine->setPosition(voice, { 0, inf, 0 });
+    engine->setPitch(voice, nan);
+    engine->setVolume(voice, inf);
+    engine->setDistances(voice, nan, 100.0f);
+    engine->setSpatialBlend(voice, nan);
+    engine->setListener({ nan, 0, 0 }, { 1, 0, 0 }, { 0, 0, 1 }, { 0, 0, 0 });
+    engine->setListener({ 0, 0, 0 }, { 1, 0, 0 }, { 0, 0, 1 }, { inf, 0, 0 });
+    audio::ReverbProperties badRoom = room;
+    badRoom.decayTime = nan;
+    engine->setReverb(badRoom);
+    std::vector<float> out = render(*engine, 9600);
+    out = render(*engine, 9600);
+    check(allFinite(out) && near(rms(out, 0, 4800, 9600), rms(before, 0, 4800, 9600), 0.01), "values that are not numbers change nothing", rms(out, 0, 4800, 9600), rms(before, 0, 4800, 9600));
+    // Numbers so large that their difference is not one.
+    engine->setPosition(voice, { 3e38f, 3e38f, 0 });
+    engine->setListener({ -3e38f, -3e38f, 0 }, { 1, 0, 0 }, { 0, 0, 1 }, { 3e38f, 0, 0 });
+    out = render(*engine, 9600);
+    out = render(*engine, 96000);
+    check(allFinite(out) && engine->status(voice).playing, "a place too far to measure gives silence, not a fault", peak(out));
+    engine->setListener({ 0, 0, 0 }, { 1, 0, 0 }, { 0, 0, 1 }, { 0, 0, 0 });
+    engine->setPosition(voice, { 5, 0, 0 });
+    render(*engine, 192000);
+    out = render(*engine, 9600);
+    check(allFinite(out) && near(rms(out, 0, 4800, 9600), rms(before, 0, 4800, 9600), 0.01), "and the voice is heard again when it comes back", rms(out, 0, 4800, 9600), rms(before, 0, 4800, 9600));
+
+    // The reverb alone, given a bad value from inside.
+    audio::Reverb reverb(48000);
+    reverb.set(room);
+    std::vector<float> input(256, 0.25f);
+    std::vector<float> wet(512, 0.0f);
+    reverb.process(input.data(), wet.data(), 256);
+    check(reverb.healthy(), "the reverb is sound with numbers");
+    input[10] = nan;
+    for (int i = 0; i < 40; i++) {
+        reverb.process(input.data(), wet.data(), 256);
+    }
+    check(!reverb.healthy(), "it sees a value that is not a number");
+    reverb.clear();
+    input[10] = 0.25f;
+    std::fill(wet.begin(), wet.end(), 0.0f);
+    for (int i = 0; i < 40; i++) {
+        reverb.process(input.data(), wet.data(), 256);
+    }
+    check(reverb.healthy() && allFinite(wet) && peak(wet) > 0.0, "and gives numbers again once cleared", peak(wet));
+}
+
 void testNoClick() {
     auto engine = makeEngine();
     // A slow full-scale sine: from one frame to the next it changes by 0.6 * 2 pi 100 / 48000 = 0.0079 at most.
@@ -343,6 +461,27 @@ void testLimits() {
     render(*engine, 512);
     render(*engine, 9600);
     check(near(engine->status(second).audibility, 1.0, 1e-3), "and lets it up when the first stops", engine->status(second).audibility, 1.0);
+
+    // Every voice in use: a newcomer cannot start, so the limit must not stop a voice for it.
+    auto full = makeEngine();
+    const audio::SoundId loop = load(*full, makeWav(sine(48000, 48000, 440.0, 0.25), 1, 48000));
+    const audio::LimitId one = full->createLimit(1);
+    audio::VoiceParams limited;
+    limited.looping = true;
+    limited.limit = one;
+    const audio::VoiceId kept = full->createVoice(loop, limited);
+    full->setPaused(kept, false);
+    audio::VoiceParams free;
+    free.looping = true;
+    free.volume = 0.001f;
+    int filled = 1;
+    while (full->createVoice(loop, free)) {
+        filled++;
+    }
+    render(*full, 512);
+    const audio::VoiceId refused = full->createVoice(loop, limited);
+    render(*full, 512);
+    check(refused == 0 && full->status(kept).playing, "with every voice in use a limit stops nothing for a voice that cannot start", filled, 512);
 }
 
 void testEffects() {
@@ -520,6 +659,8 @@ int runTests() {
     testOneShot();
     testLoopPoints();
     testPlace();
+    testCone();
+    testNotFinite();
     testNoClick();
     testLimiter();
     testPitch();
