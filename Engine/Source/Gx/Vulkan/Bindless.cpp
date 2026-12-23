@@ -1,0 +1,233 @@
+#include "Engine/Source/Gx/Vulkan/Bindless.h"
+#include <algorithm>
+#include <cstring>
+#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
+#include "Engine/Source/Gx/Vulkan/Translator/Interface.h"
+
+namespace GxVk {
+
+static constexpr uint32_t IMAGE_BINDING = 0;
+static constexpr uint32_t SAMPLER_BINDING = 1;
+static constexpr VkPipelineStageFlags2 SHADER_STAGES = VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+
+bool Bindless::Create(Context& context, Frames& frames) {
+    this->m_context = &context;
+    this->m_frames = &frames;
+
+    VkPhysicalDeviceVulkan12Properties v12 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_PROPERTIES };
+    VkPhysicalDeviceProperties2 properties = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2 };
+    properties.pNext = &v12;
+    vkGetPhysicalDeviceProperties2(context.m_physicalDevice, &properties);
+    this->m_imageCapacity = std::min({ MAX_IMAGES, v12.maxDescriptorSetUpdateAfterBindSampledImages, v12.maxPerStageDescriptorUpdateAfterBindSampledImages });
+    this->m_samplerCapacity = std::min({ MAX_SAMPLERS, v12.maxDescriptorSetUpdateAfterBindSamplers, v12.maxPerStageDescriptorUpdateAfterBindSamplers,
+        properties.properties.limits.maxSamplerAllocationCount });
+    this->m_samplers.reserve(64);
+
+    // One array for each kind. Shaders declare binding 0 several times over, as 2D and as cube images: the type of a
+    // slot's view is the draw's business.
+    VkDescriptorSetLayoutBinding bindings[2] = {};
+    bindings[0] = { IMAGE_BINDING, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, this->m_imageCapacity, VK_SHADER_STAGE_ALL, nullptr };
+    bindings[1] = { SAMPLER_BINDING, VK_DESCRIPTOR_TYPE_SAMPLER, this->m_samplerCapacity, VK_SHADER_STAGE_ALL, nullptr };
+    constexpr VkDescriptorBindingFlags FLAGS = VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT | VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT
+        | VK_DESCRIPTOR_BINDING_UPDATE_UNUSED_WHILE_PENDING_BIT;
+    const VkDescriptorBindingFlags flags[2] = { FLAGS, FLAGS };
+    VkDescriptorSetLayoutBindingFlagsCreateInfo bindingFlags = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO };
+    bindingFlags.bindingCount = 2;
+    bindingFlags.pBindingFlags = flags;
+    VkDescriptorSetLayoutCreateInfo setLayout = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
+    setLayout.pNext = &bindingFlags;
+    setLayout.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_UPDATE_AFTER_BIND_POOL_BIT;
+    setLayout.bindingCount = 2;
+    setLayout.pBindings = bindings;
+
+    if (!Check(vkCreateDescriptorSetLayout(context.m_device, &setLayout, nullptr, &this->m_setLayout), "vkCreateDescriptorSetLayout")) {
+        this->Destroy();
+        return false;
+    }
+
+    const VkPushConstantRange push = { PUSH_STAGES, 0, sizeof(Push) };
+    VkPipelineLayoutCreateInfo layout = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
+    layout.setLayoutCount = 1;
+    layout.pSetLayouts = &this->m_setLayout;
+    layout.pushConstantRangeCount = 1;
+    layout.pPushConstantRanges = &push;
+
+    if (!Check(vkCreatePipelineLayout(context.m_device, &layout, nullptr, &this->m_layout), "vkCreatePipelineLayout")) {
+        this->Destroy();
+        return false;
+    }
+
+    const VkDescriptorPoolSize sizes[2] = {
+        { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, this->m_imageCapacity },
+        { VK_DESCRIPTOR_TYPE_SAMPLER, this->m_samplerCapacity },
+    };
+    VkDescriptorPoolCreateInfo pool = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
+    pool.flags = VK_DESCRIPTOR_POOL_CREATE_UPDATE_AFTER_BIND_BIT;
+    pool.maxSets = 1;
+    pool.poolSizeCount = 2;
+    pool.pPoolSizes = sizes;
+
+    if (!Check(vkCreateDescriptorPool(context.m_device, &pool, nullptr, &this->m_pool), "vkCreateDescriptorPool")) {
+        this->Destroy();
+        return false;
+    }
+
+    VkDescriptorSetAllocateInfo allocate = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
+    allocate.descriptorPool = this->m_pool;
+    allocate.descriptorSetCount = 1;
+    allocate.pSetLayouts = &this->m_setLayout;
+
+    if (!Check(vkAllocateDescriptorSets(context.m_device, &allocate, &this->m_set), "vkAllocateDescriptorSets")) {
+        this->Destroy();
+        return false;
+    }
+
+    ImageDesc white;
+    white.format = VK_FORMAT_B8G8R8A8_UNORM;
+    white.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    white.name = "White";
+    this->m_white = context.CreateImage(white);
+    this->m_zeros = context.CreateBuffer(ZERO_BYTES, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, BufferMemory::Device, "Zeros");
+    const Slice pixel = frames.Upload(4, 4);
+
+    if (!this->m_white.handle || !this->m_zeros.handle || !pixel.data) {
+        this->Destroy();
+        return false;
+    }
+
+    memset(pixel.data, 0xFF, 4);
+    VkCommandBuffer uploads = frames.Uploads();
+    vkCmdFillBuffer(uploads, this->m_zeros.handle, 0, ZERO_BYTES, 0);
+    Transition(uploads, this->m_white, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    VkBufferImageCopy region = {};
+    region.bufferOffset = pixel.offset;
+    region.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
+    region.imageExtent = { 1, 1, 1 };
+    vkCmdCopyBufferToImage(uploads, pixel.buffer, this->m_white.handle, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+    Transition(uploads, this->m_white, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, SHADER_STAGES, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    this->AddImage(this->m_white.view);
+    return true;
+}
+
+void Bindless::Destroy() {
+    if (!this->m_context) {
+        return;
+    }
+
+    const VkDevice device = this->m_context->m_device;
+    vkDeviceWaitIdle(device);
+
+    for (const auto& [desc, sampler] : this->m_samplers) {
+        vkDestroySampler(device, sampler, nullptr);
+    }
+
+    if (this->m_pool) {
+        vkDestroyDescriptorPool(device, this->m_pool, nullptr);
+    }
+
+    if (this->m_layout) {
+        vkDestroyPipelineLayout(device, this->m_layout, nullptr);
+    }
+
+    if (this->m_setLayout) {
+        vkDestroyDescriptorSetLayout(device, this->m_setLayout, nullptr);
+    }
+
+    this->m_context->DestroyImage(this->m_white);
+    this->m_context->DestroyBuffer(this->m_zeros);
+    *this = Bindless();
+}
+
+uint32_t Bindless::AddImage(VkImageView view) {
+    uint32_t slot = 0;
+
+    if (!this->m_freeSlots.empty() && this->m_frames->Done(this->m_freeSlots.front().submission)) {
+        slot = this->m_freeSlots.front().slot;
+        this->m_freeSlots.pop_front();
+    } else if (this->m_imageCount < this->m_imageCapacity) {
+        slot = this->m_imageCount++;
+    } else {
+        if (!this->m_full) {
+            this->m_full = true;
+            CGxDevice::Log("Vulkan: all %u image slots are taken, the images that follow are white", this->m_imageCapacity);
+        }
+
+        return 0;
+    }
+
+    VkDescriptorImageInfo image = {};
+    image.imageView = view;
+    image.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    VkWriteDescriptorSet write = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+    write.dstSet = this->m_set;
+    write.dstBinding = IMAGE_BINDING;
+    write.dstArrayElement = slot;
+    write.descriptorCount = 1;
+    write.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+    write.pImageInfo = &image;
+    vkUpdateDescriptorSets(this->m_context->m_device, 1, &write, 0, nullptr);
+    return slot;
+}
+
+void Bindless::RemoveImage(uint32_t slot) {
+    if (slot) {
+        this->m_freeSlots.push_back({ this->m_frames->Current(), slot });
+    }
+}
+
+uint32_t Bindless::Sampler(const SamplerDesc& desc) {
+    // A few dozen at most: a walk over them beats a hash.
+    for (uint32_t i = 0; i < this->m_samplers.size(); i++) {
+        if (this->m_samplers[i].first == desc) {
+            return i;
+        }
+    }
+
+    if (this->m_samplers.size() >= this->m_samplerCapacity) {
+        return 0;
+    }
+
+    const float anisotropy = std::min(static_cast<float>(desc.anisotropy), this->m_context->m_properties.limits.maxSamplerAnisotropy);
+    VkSamplerCreateInfo info = { VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO };
+    info.magFilter = desc.mag;
+    info.minFilter = desc.min;
+    info.mipmapMode = desc.mips ? desc.mip : VK_SAMPLER_MIPMAP_MODE_NEAREST;
+    info.addressModeU = desc.wrapU;
+    info.addressModeV = desc.wrapV;
+    info.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    info.anisotropyEnable = anisotropy > 1.0f;
+    info.maxAnisotropy = std::max(anisotropy, 1.0f);
+    info.compareEnable = desc.compare;
+    info.compareOp = desc.compare ? VK_COMPARE_OP_LESS_OR_EQUAL : VK_COMPARE_OP_NEVER;
+    // 0.25 and not 0: at 0 every sample counts as magnified, and the minification filter is never used.
+    info.maxLod = desc.mips ? VK_LOD_CLAMP_NONE : 0.25f;
+    info.borderColor = VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK;
+    VkSampler sampler = VK_NULL_HANDLE;
+
+    if (!Check(vkCreateSampler(this->m_context->m_device, &info, nullptr, &sampler), "vkCreateSampler")) {
+        return 0;
+    }
+
+    const uint32_t slot = static_cast<uint32_t>(this->m_samplers.size());
+    this->m_samplers.emplace_back(desc, sampler);
+    VkDescriptorImageInfo image = {};
+    image.sampler = sampler;
+    VkWriteDescriptorSet write = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+    write.dstSet = this->m_set;
+    write.dstBinding = SAMPLER_BINDING;
+    write.dstArrayElement = slot;
+    write.descriptorCount = 1;
+    write.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER;
+    write.pImageInfo = &image;
+    vkUpdateDescriptorSets(this->m_context->m_device, 1, &write, 0, nullptr);
+    return slot;
+}
+
+void Bindless::Bind(VkCommandBuffer commands) const {
+    const VkDeviceSize zero = 0;
+    vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, this->m_layout, 0, 1, &this->m_set, 0, nullptr);
+    vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_COMPUTE, this->m_layout, 0, 1, &this->m_set, 0, nullptr);
+    vkCmdBindVertexBuffers2(commands, ZERO_BINDING, 1, &this->m_zeros.handle, &zero, nullptr, &zero);
+}
+
+} // namespace GxVk

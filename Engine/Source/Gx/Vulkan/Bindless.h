@@ -35,10 +35,15 @@ class Bindless {
     public:
     static constexpr uint32_t MAX_IMAGES = 65536;
     static constexpr uint32_t MAX_SAMPLERS = 1024;
+    /// The stages of the push constants: vkCmdPushConstants has to name them all, whatever stage reads them.
+    static constexpr VkShaderStageFlags PUSH_STAGES = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT | VK_SHADER_STAGE_COMPUTE_BIT;
+    /// The vertex binding that reads zeros, above those of the draws: bound here, used by Pipelines.
+    static constexpr uint32_t ZERO_BINDING = 8;
 
     bool Create(Context& context, Frames& frames);
     void Destroy();
 
+    /// Gives a view a slot; 0, the white texture, when all are taken. It is sampled in SHADER_READ_ONLY_OPTIMAL.
     uint32_t AddImage(VkImageView view);
     /// Frees a slot once the current submission has run.
     void RemoveImage(uint32_t slot);
@@ -47,9 +52,12 @@ class Bindless {
 
     /// The pipeline layout of every pipeline: this set, and the push constants of Translator/Interface.h.
     VkPipelineLayout Layout() const { return this->m_layout; }
+    /// Binds the set for draws and for compute, and the zeros of ZERO_BINDING: once for each command buffer.
     void Bind(VkCommandBuffer commands) const;
 
     private:
+    static constexpr VkDeviceSize ZERO_BYTES = 16;
+
     struct FreeSlot {
         uint64_t submission;
         uint32_t slot;
@@ -62,6 +70,12 @@ class Bindless {
     VkDescriptorSet m_set = VK_NULL_HANDLE;
     VkPipelineLayout m_layout = VK_NULL_HANDLE;
     Image m_white;
+    Buffer m_zeros;
+    /// MAX_IMAGES and MAX_SAMPLERS, or what the GPU allows.
+    uint32_t m_imageCapacity = 0;
+    uint32_t m_samplerCapacity = 0;
+    /// The log has said once that no slot is left.
+    bool m_full = false;
     uint32_t m_imageCount = 0;
     std::deque<FreeSlot> m_freeSlots;
     std::vector<std::pair<SamplerDesc, VkSampler>> m_samplers;

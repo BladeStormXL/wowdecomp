@@ -40,6 +40,7 @@ class Frames {
     /// The number of the submission being recorded.
     uint64_t Current() const { return this->m_current; }
     bool Done(uint64_t submission);
+    /// Waits for a submission; the one being recorded is submitted first (no rendering may be open).
     void Wait(uint64_t submission);
 
     /**
@@ -55,7 +56,7 @@ class Frames {
     /**
      * Submits what is recorded. At most FRAMES_IN_FLIGHT submissions wait: it blocks until the oldest one has run.
      *
-     * @param wait    a binary semaphore the draws wait for, or null
+     * @param wait    a binary semaphore the copies and blits of the draws' command buffer wait for, or null
      * @param signal  a binary semaphore signalled at the end, or null
      * @return the submission's number
      */
@@ -99,11 +100,14 @@ class Frames {
     Slot m_slots[FRAMES_IN_FLIGHT];
     uint32_t m_slot = 0;
     std::deque<Retired> m_retired;
+    /// The device is lost: nothing is submitted any more, and every submission counts as done.
+    bool m_lost = false;
 };
 
 /**
  * Records the barrier that takes an image to a layout and a use, and remembers them; nothing when the image is already
- * there and neither use writes.
+ * there, neither use writes, and an earlier barrier covers these stages and accesses. Never while rendering is open, unless
+ * the image is known to be there.
  */
 void Transition(VkCommandBuffer commands, Image& image, VkImageLayout layout, VkPipelineStageFlags2 stages, VkAccessFlags2 access);
 

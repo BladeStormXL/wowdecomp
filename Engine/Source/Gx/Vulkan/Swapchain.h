@@ -32,8 +32,12 @@ class Swapchain {
     VkSurfaceKHR m_surface = VK_NULL_HANDLE;
     VkSwapchainKHR m_swapchain = VK_NULL_HANDLE;
     VkExtent2D m_extent = {};
+    /// The window's size when the swapchain was made.
+    SIZE m_client = {};
     bool m_vsync = false;
     bool m_stale = true;
+    /// It was presented once without VK_SUBOPTIMAL_KHR.
+    bool m_optimal = false;
     std::vector<VkImage> m_images;
     /// Signalled by the submission that fills image i, waited for by its presentation.
     std::vector<VkSemaphore> m_rendered;

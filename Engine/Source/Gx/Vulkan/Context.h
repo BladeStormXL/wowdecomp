@@ -11,7 +11,9 @@ namespace GxVk {
  *
  * Required, and refused at creation when missing: Vulkan 1.3, dynamic rendering, synchronization2, buffer device
  * addresses, timeline semaphores, descriptor indexing (update after bind, partially bound, non uniform sampled images),
- * demote to helper invocation, multi draw indirect, BC textures, anisotropy and clip distances.
+ * demote to helper invocation, multi draw indirect with a first instance, BC textures, anisotropy, clip distances, 64 bit
+ * integers, scalar block layout, shader draw parameters, independent blend, precise occlusion queries and host query reset.
+ * Depth clamp is enabled when present.
  */
 struct Features {
     /// VK_EXT_extended_dynamic_state3: blend enable, blend equation and write mask are dynamic.
