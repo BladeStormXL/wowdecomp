@@ -1068,6 +1068,274 @@ void testChannels() {
     }
 }
 
+std::unique_ptr<audio::Engine> makeEngineFor(const char* speakers) {
+    audio::Config config;
+    config.output = audio::OutputKind::Manual;
+    config.speakers = speakers;
+    return audio::Engine::create(config);
+}
+
+// The sets of speakers Windows offers besides the usual ones: who gets a sound without a place, and where a placed
+// one goes. "x" is a speaker the engine has no use for.
+void testLayouts() {
+    const double amplitude = 0.5;
+    const double unit = amplitude / std::sqrt(2.0);
+    const double h = std::sqrt(0.5);
+    const double c675 = std::cos(67.5 * std::numbers::pi / 180.0);
+    const double s675 = std::sin(67.5 * std::numbers::pi / 180.0);
+    struct Case {
+        const char* name;
+        const char* speakers;
+        std::vector<double> flat;
+        std::vector<double> right;
+        std::vector<double> behind;
+        std::vector<double> front; // a sound kept to the front
+    };
+    const Case cases[] = {
+        { "5.1 with side speakers", "FL FR FC LFE SL SR", { 0.6, 0.6, 0.001, 0, 0.2, 0.2 }, { 0, c675, 0, 0, 0, s675 }, { 0, 0, 0, 0, h, h }, { 0.6, 0.6, 0, 0, 0, 0 } },
+        { "5.1 with back speakers", "FL FR FC LFE BL BR", { 0.6, 0.6, 0.001, 0, 0.2, 0.2 }, { 0, c675, 0, 0, 0, s675 }, { 0, 0, 0, 0, h, h }, { 0.6, 0.6, 0, 0, 0, 0 } },
+        { "5.0 with side speakers", "FL FR FC SL SR", { 0.6, 0.6, 0.001, 0.2, 0.2 }, { 0, c675, 0, 0, s675 }, { 0, 0, 0, h, h }, { 0.6, 0.6, 0, 0, 0 } },
+        { "four speakers", "FL FR BL BR", { 0.6, 0.6, 0.2, 0.2 }, { 0, c675, 0, s675 }, { 0, 0, h, h }, { 0.6, 0.6, 0, 0 } },
+        { "four speakers with side speakers", "FL FR SL SR", { 0.6, 0.6, 0.2, 0.2 }, { 0, c675, 0, s675 }, { 0, 0, h, h }, { 0.6, 0.6, 0, 0 } },
+        { "4.0 with a centre and one back speaker", "FL FR FC BC", { 0.6, 0.6, 0.001, 0.2 }, { 0, std::cos(0.2 * std::numbers::pi), 0, std::sin(0.2 * std::numbers::pi) }, { 0, 0, 0, 1 }, { 0.6, 0.6, 0, 0 } },
+        { "6.1", "FL FR FC LFE BC SL SR", { 0.6, 0.6, 0.001, 0, 0.001, 0.2, 0.2 }, { 0, 0, 0, 0, 0, 0, 1 }, { 0, 0, 0, 0, 1, 0, 0 }, { 0.6, 0.6, 0, 0, 0, 0, 0 } },
+        { "7.1", "FL FR FC LFE BL BR SL SR", { 0.6, 0.6, 0.001, 0, 0.2, 0.2, 0.001, 0.001 }, { 0, 0, 0, 0, 0, 0, 0, 1 }, { 0, 0, 0, 0, h, h, 0, 0 }, { 0.6, 0.6, 0, 0, 0, 0, 0, 0 } },
+        { "7.1 with a second front pair", "FL FR FC LFE BL BR x x", { 0.6, 0.6, 0.001, 0, 0.2, 0.2, 0, 0 }, { 0, c675, 0, 0, 0, s675, 0, 0 }, { 0, 0, 0, 0, h, h, 0, 0 }, { 0.6, 0.6, 0, 0, 0, 0, 0, 0 } },
+        { "2.1", "FL FR LFE", { 0.6, 0.6, 0 }, { 0, 1, 0 }, { h, h, 0 }, { 0.6, 0.6, 0 } },
+        { "two speakers", "FL FR", { 0.6, 0.6 }, { 0, 1 }, { h, h }, { 0.6, 0.6 } },
+        { "one speaker", "M", { 0.6 }, { h }, { h }, { 0.6 } },
+    };
+    for (const Case& c : cases) {
+        const std::string name = c.name;
+        const auto n = static_cast<uint32_t>(c.flat.size());
+        auto scaled = [unit](std::vector<double> values) {
+            for (double& value : values) {
+                value *= unit;
+            }
+            return values;
+        };
+        auto engine = makeEngineFor(c.speakers);
+        check(engine->channels() == n, (name + ": channels").c_str(), engine->channels(), n);
+        engine->setListener({ 0, 0, 0 }, { 1, 0, 0 }, { 0, 0, 1 }, { 0, 0, 0 });
+        const audio::SoundId tone = load(*engine, makeWav(sine(48000, 48000, 440.0, amplitude), 1, 48000));
+        audio::VoiceParams flat;
+        flat.looping = true;
+        flat.reverb = false;
+        audio::VoiceId voice = engine->createVoice(tone, flat);
+        engine->setPaused(voice, false);
+        std::vector<float> out = renderAll(*engine, 9600);
+        checkLevels(levels(out, n, 0, 9600), scaled(c.flat), 0.0005, name + ", without a place");
+        engine->stop(voice);
+        renderAll(*engine, 1024);
+
+        audio::VoiceParams front = flat;
+        front.frontOnly = true;
+        voice = engine->createVoice(tone, front);
+        engine->setPaused(voice, false);
+        out = renderAll(*engine, 9600);
+        checkLevels(levels(out, n, 0, 9600), scaled(c.front), 0.00005, name + ", kept to the front");
+        engine->stop(voice);
+        renderAll(*engine, 1024);
+
+        audio::VoiceParams placed = flat;
+        placed.spatial = true;
+        placed.minDistance = 10.0f;
+        placed.maxDistance = 100.0f;
+        placed.position = { 0, -5, 0 };
+        voice = engine->createVoice(tone, placed);
+        engine->setPaused(voice, false);
+        out = renderAll(*engine, 9600);
+        checkLevels(levels(out, n, 0, 9600), scaled(c.right), 0.0005, name + ", to the right");
+        engine->setPosition(voice, { -5, 0, 0 });
+        renderAll(*engine, 4800);
+        out = renderAll(*engine, 9600);
+        checkLevels(levels(out, n, 0, 9600), scaled(c.behind), 0.0005, name + ", behind");
+    }
+}
+
+// A sound that passes over the listener's head, from far ahead to far behind: on more than two speakers it must not
+// jump from the front pair to the back pair when it is straight above.
+void testOverhead() {
+    const double amplitude = 0.5;
+    const double unit = amplitude / std::sqrt(2.0);
+    for (const char* speakers : { "FL FR BL BR", "FL FR FC LFE SL SR", "FL FR FC LFE BL BR SL SR" }) {
+        const std::string name = std::string("over the head on ") + speakers;
+        auto engine = makeEngineFor(speakers);
+        const uint32_t n = engine->channels();
+        engine->setListener({ 0, 0, 0 }, { 1, 0, 0 }, { 0, 0, 1 }, { 0, 0, 0 });
+        const audio::SoundId tone = load(*engine, makeWav(sine(48000, 48000, 440.0, amplitude), 1, 48000));
+        audio::VoiceParams placed;
+        placed.looping = true;
+        placed.reverb = false;
+        placed.spatial = true;
+        placed.minDistance = 100.0f;
+        placed.maxDistance = 1000.0f;
+        placed.position = { 0, 0, 5 };
+        const audio::VoiceId voice = engine->createVoice(tone, placed);
+        engine->setPaused(voice, false);
+        std::vector<float> out = renderAll(*engine, 9600);
+        std::vector<double> above = levels(out, n, 0, 9600);
+        double least = 10.0;
+        double most = 0.0;
+        int around = 0;
+        for (double level : above) {
+            if (level > 0.0) {
+                least = std::min(least, level / unit);
+                most = std::max(most, level / unit);
+                around++;
+            }
+        }
+        const double even = 1.0 / std::sqrt(static_cast<double>(std::max(around, 1)));
+        check(around >= 4 && near(least, even, 0.01) && near(most, even, 0.01), (name + ", straight above: the same in every speaker around, " + text(above)).c_str(), least, even);
+
+        // Just ahead of that line, then just behind it.
+        engine->setPosition(voice, { 0.05f, 0, 5 });
+        renderAll(*engine, 4800);
+        const std::vector<double> before = levels(renderAll(*engine, 9600), n, 0, 9600);
+        engine->setPosition(voice, { -0.05f, 0, 5 });
+        renderAll(*engine, 4800);
+        const std::vector<double> after = levels(renderAll(*engine, 9600), n, 0, 9600);
+        double change = 0.0;
+        for (uint32_t c = 0; c < n; c++) {
+            change = std::max(change, std::abs(before[c] - after[c]) / unit);
+        }
+        check(change < 0.03, (name + ", from just ahead of it to just behind: largest change of a speaker").c_str(), change, 0.0);
+
+        // The whole way: the same power everywhere.
+        double leastPower = 10.0;
+        double mostPower = 0.0;
+        for (int step = 0; step <= 200; step++) {
+            engine->setPosition(voice, { static_cast<float>(10.0 - step * 0.1), 0.02f, 5.0f });
+            out = renderAll(*engine, 960);
+            if (step > 0) {
+                double power = 0.0;
+                for (double level : levels(out, n, 0, 960)) {
+                    power += level * level;
+                }
+                leastPower = std::min(leastPower, power / (unit * unit));
+                mostPower = std::max(mostPower, power / (unit * unit));
+            }
+        }
+        check(near(leastPower, 1.0, 0.02) && near(mostPower, 1.0, 0.02), (name + ", the whole way: least and most power").c_str(), leastPower, mostPower);
+    }
+}
+
+// The place of a sound right after a jump, before anything more is mixed.
+void testPlaceAfterJump() {
+    const std::vector<int16_t> samples = sine(48000, 48000, 440.0, 0.5);
+    for (audio::LoadKind kind : { audio::LoadKind::Decoded, audio::LoadKind::Streamed }) {
+        const char* name = kind == audio::LoadKind::Decoded ? "decoded" : "streamed";
+        char line[128];
+        auto engine = makeEngine();
+        const audio::SoundId sound = load(*engine, makeWav(samples, 1, 48000), kind);
+        const audio::VoiceId voice = engine->createVoice(sound, {});
+        engine->setPaused(voice, false);
+        render(*engine, 4800);
+        engine->setPaused(voice, true);
+        render(*engine, 256);
+        const uint64_t before = engine->status(voice).frame;
+        engine->seek(voice, 24000);
+        if (kind == audio::LoadKind::Streamed) {
+            std::snprintf(line, sizeof(line), "%s: the place right after a jump, before the new decoder is taken", name);
+            check(engine->status(voice).frame == 24000, line, static_cast<double>(engine->status(voice).frame), 24000);
+        }
+        render(*engine, 256);
+        std::snprintf(line, sizeof(line), "%s: the place after a jump while paused (was %llu)", name, static_cast<unsigned long long>(before));
+        check(engine->status(voice).frame == 24000, line, static_cast<double>(engine->status(voice).frame), 24000);
+        engine->setPaused(voice, false);
+        render(*engine, 4800);
+        std::snprintf(line, sizeof(line), "%s: and it goes on from there", name);
+        check(engine->status(voice).frame == 28800, line, static_cast<double>(engine->status(voice).frame), 28800);
+    }
+}
+
+// A streamed sound stopped at once, many times, on an engine with its own threads: the stop comes before, while or
+// just after the decoder gives its first frames. A voice that was not heard yet must leave without a sound.
+void testStreamStoppedEarly() {
+    const char* path = "audio-test-early.wav";
+    const int runs = 200;
+    {
+        audio::Config config;
+        config.output = audio::OutputKind::File;
+        config.filePath = path;
+        auto engine = audio::Engine::create(config);
+        const audio::SoundId sound = load(*engine, makeWav(std::vector<int16_t>(48000, int16_t { 16000 }), 1, 48000), audio::LoadKind::Streamed);
+        for (int run = 0; run < runs; run++) {
+            const audio::VoiceId voice = engine->createVoice(sound, {});
+            engine->setPaused(voice, false);
+            // A wait too short for the system to sleep: the mixing thread takes the voice before its data is there
+            // in a part of the runs.
+            const auto until = std::chrono::steady_clock::now() + std::chrono::microseconds((run % 4) * 30);
+            while (std::chrono::steady_clock::now() < until) {
+            }
+            engine->stop(voice);
+            engine->update();
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            engine->update();
+        }
+    }
+    // What was heard, as bursts apart by 10 ms of silence. The sound is one steady value: a voice that was really
+    // started gives a block at that value, then one that fades; a burst that falls from its first frame on is a
+    // voice that was never started and is heard all the same.
+    int bursts = 0;
+    int alone = 0;
+    if (FILE* file = std::fopen(path, "rb")) {
+        std::fseek(file, 44, SEEK_SET);
+        std::vector<int16_t> samples(1 << 16);
+        size_t quiet = 48000;
+        size_t length = 0;
+        size_t got = 0;
+        int16_t first = 0;
+        auto close = [&] {
+            bursts += length > 0 ? 1 : 0;
+            length = 0;
+        };
+        while ((got = std::fread(samples.data(), sizeof(int16_t), samples.size(), file)) > 0) {
+            for (size_t i = 0; i + 1 < got; i += 2) {
+                if (samples[i] != 0 || samples[i + 1] != 0) {
+                    length += length > 0 ? quiet + 1 : 1;
+                    quiet = 0;
+                    if (length == 1) {
+                        first = samples[i];
+                    } else if (length == 2 && samples[i] != first) {
+                        alone++;
+                    }
+                } else if (++quiet == 480) {
+                    close();
+                }
+            }
+        }
+        close();
+        std::fclose(file);
+        std::remove(path);
+    } else {
+        alone = -1;
+    }
+    char line[160];
+    std::snprintf(line, sizeof(line), "a stream stopped at once %d times: %d were heard, as they had started; fades of a voice that had not", runs, bursts);
+    check(alone == 0, line, alone, 0);
+}
+
+// A device that is listed and does not open is tried again, and the engine tells when it opens.
+void testDeviceRetry() {
+    audio::Engine::useStandInDevices(true, { "Speakers|0" });
+    audio::Config config;
+    config.output = audio::OutputKind::Device;
+    {
+        auto engine = audio::Engine::create(config);
+        check(engine->deviceFailed() && engine->output() == audio::OutputKind::Null && audio::Engine::outputDevices().size() == 1, "a listed device that does not open: the engine runs on the null output");
+        check(!waitFor(*engine, 4.5, [&] { return engine->devicesChanged(); }), "nothing is told while it still does not open");
+        audio::Engine::useStandInDevices(true, { "Speakers" });
+        check(waitFor(*engine, 8.0, [&] { return engine->devicesChanged(); }), "it is told once the device opens, though the list is the same");
+    }
+    {
+        auto engine = audio::Engine::create(config);
+        check(!engine->deviceFailed() && engine->deviceName() == "Speakers", "an engine made then opens it");
+        check(!waitFor(*engine, 4.5, [&] { return engine->devicesChanged(); }), "and an open device is not tried again");
+    }
+    audio::Engine::useStandInDevices(false);
+}
+
 // A device tells its channels, and when they change.
 void testDeviceChannels() {
     audio::Config config;
@@ -1131,6 +1399,11 @@ int runTests() {
     testDevices();
     testChannels();
     testDeviceChannels();
+    testLayouts();
+    testOverhead();
+    testPlaceAfterJump();
+    testStreamStoppedEarly();
+    testDeviceRetry();
     std::printf("%d checks, %d failed\n", s_checks, s_failures);
     return s_failures ? 1 : 0;
 }
