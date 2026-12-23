@@ -7,6 +7,7 @@
 #include <new>
 #include <xmmintrin.h>
 #include <malloc.h>
+#include "Engine/Source/Base/Jobs.h"
 #include "Engine/Source/Model2/M2Model.h"
 #include "Engine/Source/Base/Handle.h"
 #include "Engine/Source/Base/ObjectAlloc.h"
@@ -2562,6 +2563,8 @@ void CM2Model::AnimateParts() {
 // VERIFY: 4a40646d manual
 // OFFSET: 0x00828A00
 void CM2Model::AnimateST() {
+    JOBS_ASSERT_SERIAL();
+
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
         return;
     }
