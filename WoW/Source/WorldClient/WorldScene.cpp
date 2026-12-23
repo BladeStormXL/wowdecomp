@@ -206,6 +206,7 @@ CMapEntity* CWorldScene::camTargetEntity;
 int32_t CWorldScene::s_cullPassStamp;
 
 CEntityVisibleSet CWorldScene::s_visibleSet;
+CEntityVisibleSet CWorldScene::s_hiddenSet;
 
 // STATIC: 0x00CD8F5C
 C3Vector CWorldScene::s_activeWorldView;
@@ -1115,6 +1116,7 @@ uint32_t CWorldScene::AddViewerGroup(TSGrowableArray<uint32_t>* groups, uint32_t
 // An entity is being freed: the callback pass must not meet it.
 void CWorldScene::ForgetEntity(CMapEntity* entity) {
     CWorldScene::s_visibleSet.Forget(entity);
+    CWorldScene::s_hiddenSet.Forget(entity);
 #ifdef WOWDECOMP_DEBUG_FEATURES
     EntityFrameTraceFreed(entity);
 #endif
@@ -1122,6 +1124,7 @@ void CWorldScene::ForgetEntity(CMapEntity* entity) {
 
 void CWorldScene::ResetEntitySets() {
     CWorldScene::s_visibleSet.Reset();
+    CWorldScene::s_hiddenSet.Reset();
 }
 
 // The cull accepted an entity: its model animates this frame, and its callback waits for RunEntityLogic. The model
@@ -1158,7 +1161,8 @@ void CWorldScene::RunVisibleEntity(uint32_t slot) {
     }
 }
 
-// The callbacks of the entities the cull accepted, in the order it accepted them.
+// The callbacks of the entities the cull accepted, in the order it accepted them, then those of the entities it left
+// out. CMap::UpdateEntity may not relink an entity during the first part, as in the original.
 void CWorldScene::RunEntityLogic() {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     if (EntityFrameTraceInline()) {
@@ -1174,6 +1178,10 @@ void CWorldScene::RunEntityLogic() {
     }
 
     s_entityCanLink = 1;
+
+    for (uint32_t slot = 0; slot < CWorldScene::s_hiddenSet.m_count; slot++) {
+        CWorldScene::RunHiddenEntity(slot);
+    }
 }
 
 // The part CullEntitys and CullEntitysInterior share for an entity they accept: its model's draw flags, then its
@@ -1304,45 +1312,77 @@ void CWorldScene::UpdateSortedModels() {
         uint32_t nearFlags = MAP_OBJECT_FUNC_NONE;
         entity->sortEntryLink.Unlink();
 
-        CM2Model* model = entity->model;
+        if (entity->model && !(entity->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_INVISIBLE_STALKER)) {
+            C3Vector delta = C3Vector(entity->sphere.c.x - CWorldScene::s_activeWorldView.x, entity->sphere.c.y - CWorldScene::s_activeWorldView.y, entity->sphere.c.z - CWorldScene::s_activeWorldView.z);
 
-        if (model) {
-            int32_t animating = 0;
-
-            if (!(entity->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_INVISIBLE_STALKER)) {
-                if (entity->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_ALWAYS_ANIMATE) {
-                    animating = 1;
-                }
-
-                C3Vector delta = C3Vector(entity->sphere.c.x - CWorldScene::s_activeWorldView.x, entity->sphere.c.y - CWorldScene::s_activeWorldView.y, entity->sphere.c.z - CWorldScene::s_activeWorldView.z);
-
-                if (delta.x * delta.x + delta.z * delta.z + delta.y * delta.y < 1111.1111f) {
-                    animating = 1;
-                    nearFlags = MAP_OBJECT_FUNC_NEAR_CAMERA;
-                }
-
-                if (model->m_attachParent) {
-                    model->m_runtimeFlags &= ~M2_FLAGS::M2_ATTACHED_DRAW_ENABLED;
-                } else {
-                    model->m_runtimeFlags &= ~M2_FLAGS::M2_DRAW_ENABLED;
-                }
-
-                if (model->m_attachParent) {
-                    model->m_runtimeFlags &= ~M2_FLAGS::M2_ATTACHED_PARTICLES_ENABLED;
-                } else {
-                    model->m_runtimeFlags &= ~M2_FLAGS::M2_PARTICLES_ENABLED;
-                }
+            if (delta.x * delta.x + delta.z * delta.z + delta.y * delta.y < 1111.1111f) {
+                nearFlags = MAP_OBJECT_FUNC_NEAR_CAMERA;
             }
-
-            entity->model->SetAnimating(animating);
         }
 
-        if (entity->m_func) {
-            uint32_t fadeFlags = entity->culled < CMapStaticEntity::CULL_UNTESTED ? MAP_OBJECT_FUNC_IN_SCENE : MAP_OBJECT_FUNC_NONE;
-            entity->m_func(entity->funcParam, nearFlags | fadeFlags, entity->funcParam64, entity->funcParam32);
+        uint32_t fadeFlags = entity->culled < CMapStaticEntity::CULL_UNTESTED ? MAP_OBJECT_FUNC_IN_SCENE : MAP_OBJECT_FUNC_NONE;
+        uint32_t slot = CWorldScene::s_hiddenSet.Add(entity, nearFlags | fadeFlags);
+#ifdef WOWDECOMP_DEBUG_FEATURES
+        EntityFrameTraceAccepted(entity, 1, slot, nearFlags | fadeFlags);
+
+        // The original route: the callback runs in this walk.
+        if (EntityFrameTraceInline()) {
+            CWorldScene::RunHiddenEntity(slot);
         }
+#else
+        (void)slot;
+#endif
 
         entity = next;
+    }
+}
+
+// The turn of one entity of the hidden set, which UpdateSortedModels filled: the rest of what the original did for it
+// there. Its model stops drawing, animates if it is near the camera or always animates, and its callback runs.
+void CWorldScene::RunHiddenEntity(uint32_t slot) {
+    CMapEntity* entity = CWorldScene::s_hiddenSet.m_entity[slot];
+
+    if (!entity) {
+        return;
+    }
+
+    uint32_t callFlags = CWorldScene::s_hiddenSet.m_callFlags[slot];
+    CM2Model* model = entity->model;
+
+    if (model) {
+        int32_t animating = 0;
+
+        if (!(entity->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_INVISIBLE_STALKER)) {
+            if (entity->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_ALWAYS_ANIMATE) {
+                animating = 1;
+            }
+
+            if (callFlags & MAP_OBJECT_FUNC_NEAR_CAMERA) {
+                animating = 1;
+            }
+
+            if (model->m_attachParent) {
+                model->m_runtimeFlags &= ~M2_FLAGS::M2_ATTACHED_DRAW_ENABLED;
+            } else {
+                model->m_runtimeFlags &= ~M2_FLAGS::M2_DRAW_ENABLED;
+            }
+
+            if (model->m_attachParent) {
+                model->m_runtimeFlags &= ~M2_FLAGS::M2_ATTACHED_PARTICLES_ENABLED;
+            } else {
+                model->m_runtimeFlags &= ~M2_FLAGS::M2_PARTICLES_ENABLED;
+            }
+        }
+
+        entity->model->SetAnimating(animating);
+    }
+
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    EntityFrameTraceCall(entity);
+#endif
+
+    if (entity->m_func) {
+        entity->m_func(entity->funcParam, callFlags, entity->funcParam64, entity->funcParam32);
     }
 }
 
@@ -3358,11 +3398,11 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
     }
 
     CWorldScene::CullMapObjDefGroup();
+    CWorldScene::UpdateSortedModels();
     CWorldScene::RunEntityLogic();
 #ifdef WOWDECOMP_DEBUG_FEATURES
     EntityFrameTraceEndLogic();
 #endif
-    CWorldScene::UpdateSortedModels();
 
 #if defined(WOWDECOMP_ASSERTIONS)
     for (uint32_t i = 0; i < 64; i++) {

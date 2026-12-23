@@ -13,6 +13,7 @@
 #include "WoW/Source/WorldClient/CMap.h"
 #include "WoW/Source/WorldClient/CMapBaseObjLink.h"
 #include "WoW/Source/WorldClient/MapEntity.h"
+#include "WoW/Source/WorldClient/World.h"
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
 
@@ -29,6 +30,8 @@
 //   takes the same decision, since the callbacks do not touch the frustums, the portals or the occlusion buffer.
 //   Other values, or a callback run out of the cull's order: a mismatch;
 // - a tripwire logs the callers that read the cull state of an entity while the callbacks run.
+// A line of the hidden set (the entities the cull left out, CWorldScene::UpdateSortedModels) is a mismatch only when
+// the flags its callback gets, or whether its model animates, would differ.
 // A line of an entity that was already accepted (an interior test the cull skips) only has its cull state read again:
 // the entity's own callback may move it, and the original skipped that test whatever the sphere.
 
@@ -171,6 +174,17 @@ void Recheck(uint32_t index) {
     CMapEntity* entity = line.m_entity;
     TraceInputs now;
     CaptureInputs(now, entity, entity->culled == line.m_culledAtLogic ? line.m_inputs.m_culled : (CULLED_CHANGED | entity->culled));
+
+    // The hidden set: the original read the distance to the camera, not the groups, and only two of the flags.
+    if (line.m_set == 1) {
+        const uint32_t mask = MAP_STATIC_FLAGS::MAP_STATIC_FLAG_INVISIBLE_STALKER | MAP_STATIC_FLAGS::MAP_STATIC_FLAG_ALWAYS_ANIMATE;
+        C3Vector delta = C3Vector(entity->sphere.c.x - CWorldScene::s_activeWorldView.x, entity->sphere.c.y - CWorldScene::s_activeWorldView.y, entity->sphere.c.z - CWorldScene::s_activeWorldView.z);
+        bool nearNow = now.m_hasModel && !(now.m_staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_INVISIBLE_STALKER) && delta.x * delta.x + delta.z * delta.z + delta.y * delta.y < 1111.1111f;
+
+        if (nearNow == ((line.m_callFlags & MAP_OBJECT_FUNC_NEAR_CAMERA) != 0) && now.m_hasModel == line.m_inputs.m_hasModel && now.m_culled == line.m_inputs.m_culled && !((now.m_staticFlags ^ line.m_inputs.m_staticFlags) & mask)) {
+            return;
+        }
+    }
 
     if (!line.m_accepted && line.m_inputs.m_culled == CMapStaticEntity::CULL_VISIBLE) {
         if (now.m_culled == line.m_inputs.m_culled) {
@@ -353,6 +367,11 @@ void EntityFrameTraceCall(CMapEntity* entity) {
         s_run.m_mismatchOrder++;
         AddDetail(s_mismatchDetails, "frame %u: the callback of entity %p (GUID %016llX) runs, and the cull did not add that entity after line %u.", Frame(), entity, static_cast<unsigned long long>(entity->funcParam64), s_cursor);
     } else {
+        // The original ran the callbacks of the hidden set after the whole cull as well: nothing to watch from there.
+        if (s_lines[found].m_set == 1) {
+            s_inLogic = false;
+        }
+
         for (; s_cursor <= found; s_cursor++) {
             if (!s_frameInline) {
                 Recheck(s_cursor);

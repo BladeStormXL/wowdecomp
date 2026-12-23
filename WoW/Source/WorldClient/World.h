@@ -282,6 +282,8 @@ class CWorldScene {
     static int32_t s_cullPassStamp;
     // Port: the entities the cull accepted this frame, in the order it accepted them.
     static CEntityVisibleSet s_visibleSet;
+    // Port: the entities it left out, which UpdateSortedModels walks.
+    static CEntityVisibleSet s_hiddenSet;
 
     static void ClearObjectFadeoutList();
     static uint32_t s_unused_CD8624;
@@ -290,6 +292,7 @@ class CWorldScene {
     static void BuildViewMatrices(const C3Vector& position);
     static void AddVisibleEntity(CMapEntity* entity);
     static void RunVisibleEntity(uint32_t slot);
+    static void RunHiddenEntity(uint32_t slot);
     static void RunEntityLogic();
     static void ForgetEntity(CMapEntity* entity);
     static void ResetEntitySets();
