@@ -223,6 +223,32 @@ static void RaiseWork(void* user) {
 
 static int s_loadPush;
 
+/* A key that is nil: raw_set raises. `user` is the state. */
+static void RawSetWork(void* user) {
+    s_lua->create_table(user, 0, 0);
+    s_lua->push_nil(user);
+    s_lua->push_nil(user);
+    s_lua->raw_set(user, -3);
+}
+
+static void NestedRaise(void* user) {
+    s_lua->as_own(RaiseWork, user);
+}
+
+/* A `write` that does what the header forbids: it blocks, on a thread of its own, while the host is stopped. */
+static void BlockWrite(void* user, const void* bytes, uint32_t size) {
+    (void)user;
+    (void)bytes;
+    (void)size;
+    Sleep(6500);
+}
+
+static DWORD WINAPI BlockThread(void* user) {
+    (void)user;
+    s_files->read("Interface\\GlueXML\\GlueXML.toc", 0, 1u << 20, BlockWrite, NULL);
+    return 0;
+}
+
 static int SameState(void* state, void* user) {
     if (state != user) {
         s_lua->push_lstring(state, "another state", 13);
@@ -297,6 +323,10 @@ static void OnEventNames(uint32_t where, const char* const** names, uint32_t* co
 static void OnLoad(uint32_t where, int after, const char* toc, const char* addon) {
     char line[400];
     void* state = s_lua->state();
+
+    if (s_loadPush == 2) {
+        s_lua->error(state, "raised inside a load notice");
+    }
 
     /* A notice that pushes much and leaves values behind: the client must not hand them to the files. */
     if (s_loadPush) {
@@ -579,6 +609,14 @@ static int Do(void* state, void* user) {
     } else if (!strcmp(what, "send-long")) {
         static char body[EXT_NET_SEND_MAX + 1];
         Check(s_net->connected() == 1 && s_net->send(s_net->first_opcode(), body, sizeof(body)) == 0, "a body above EXT_NET_SEND_MAX is not sent");
+    } else if (!strcmp(what, "own-rawset")) {
+        s_lua->as_own(RawSetWork, state);
+    } else if (!strcmp(what, "own-nested-raise")) {
+        s_lua->as_own(NestedRaise, state);
+    } else if (!strcmp(what, "load-raise")) {
+        s_loadPush = 2;
+    } else if (!strcmp(what, "read-block")) {
+        CloseHandle(CreateThread(NULL, 0, BlockThread, NULL, 0, NULL));
     } else if (!strcmp(what, "load-push")) {
         s_loadPush = 1;
     } else if (!strcmp(what, "load-quiet")) {

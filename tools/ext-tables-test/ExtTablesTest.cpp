@@ -620,6 +620,38 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(String("T_RAISE") == "false false" && Number("T_AFTER") == 3);
         CHECK(CollectorRuns(L) && !ExtensionTables::AsideActive());
 
+        // The error handler of an addon, of xpcall or of the interface, is called once the taint is back: never as
+        // the code of the client.
+        for (const char* what : { "own-raise", "own-rawset", "own-nested-raise", "load" }) {
+            for (bool coroutine : { false, true }) {
+                if (coroutine && !strcmp(what, "load")) {
+                    continue;
+                }
+
+                Run("H_CALLS, H_SECURE, T_OK, T_AFTER = 0, nil, nil, nil");
+                Run(!strcmp(what, "load") ? "ProbeDo('load-raise')" : "");
+                std::string call = !strcmp(what, "load") ? "ClientLoad()" : std::string("ProbeDo('") + what + "')";
+                std::string source = "local function handler(m) H_CALLS = H_CALLS + 1; H_SECURE = ProbeSecure(); return m end\n";
+                source += coroutine ? "T_OK = coroutine.wrap(function() return (xpcall(function() " + call + " end, handler)) end)()" : "T_OK = xpcall(function() " + call + " end, handler)";
+                source += "\nT_AFTER = ProbeSecure()";
+                Run(source.c_str(), "Addon");
+                Run("ProbeDo('load-quiet')");
+                Run("T_H = tostring(H_CALLS) .. ' ' .. tostring(H_SECURE) .. ' ' .. tostring(T_OK) .. ' ' .. tostring(T_AFTER)");
+                printf("    handler of xpcall, %s%s: calls, secure in it, result, secure after: %s\n", what, coroutine ? " in a coroutine" : "", String("T_H").c_str());
+                CHECK(String("T_H") == "1 false false false");
+                CHECK(CollectorRuns(L) && !ExtensionTables::AsideActive() && !lua_tainted);
+            }
+        }
+
+        Run("H_CALLS, H_SECURE = 0, nil");
+        Run("seterrorhandler(function(m) H_CALLS = H_CALLS + 1; H_SECURE = ProbeSecure() end)", "Addon");
+        Run("ProbeDo('own-raise')", "Addon");
+        Run("seterrorhandler(function(message) ERR = message; ERRS = (ERRS or 0) + 1 end)");
+        Run("T_H = tostring(H_CALLS) .. ' ' .. tostring(H_SECURE)");
+        printf("    handler of the interface: calls, secure in it: %s\n", String("T_H").c_str());
+        CHECK(String("T_H") == "1 false");
+        CHECK(CollectorRuns(L) && !ExtensionTables::AsideActive() && !lua_tainted);
+
         // An error that leaves an as_own inside a protect: protect answers it, taint and collector as found.
         Run("ProbeDo('protect-own-raise'); T_RAISE = tostring(ProbeSecure())", "Addon");
         CHECK(String("T_RAISE") == "false" && Logged("ok protect puts the taint back after an error out of as_own") == 1);
@@ -973,6 +1005,24 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(Message(client, unknown, sizeof(unknown), &read) == 0);
         CHECK(!SFile::FileExists("Probe\\Alias.txt"));
         CHECK(Logged("FAIL") == 0);
+    }
+
+    Case("a read that blocks on another thread while the host is stopped");
+    {
+        s_log.clear();
+        CHECK(Load());
+        Run("ProbeDo('read-block')");
+        Sleep(300);
+        auto start = std::chrono::steady_clock::now();
+        Ecs::ExtensionHostStop();
+        double waited = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+        printf("    the stop took %.1f s\n", waited);
+        PrintLog("left loaded");
+        // Five seconds, then the client goes on and the code of the DLL stays for the thread that is in it.
+        CHECK(waited > 4.5 && waited < 6.3);
+        CHECK(Logged("still inside a read of a file on another thread: left loaded") == 1);
+        CHECK(GetModuleHandleW((s_folder + L"\\tables_probe.dll").c_str()) != nullptr);
+        Sleep(2500);
     }
 
     FrameScript_Destroy();
