@@ -864,6 +864,130 @@ int runTests() {
     return s_failures ? 1 : 0;
 }
 
+std::vector<int16_t> noise(uint32_t samples, uint32_t seed, double tone) {
+    std::vector<int16_t> out(samples);
+    for (size_t i = 0; i < out.size(); i++) {
+        seed = seed * 1664525u + 1013904223u;
+        out[i] = static_cast<int16_t>(8000.0 * std::sin(static_cast<double>(i) * tone) + static_cast<double>(static_cast<int16_t>(seed >> 20)) - 2048.0);
+    }
+    return out;
+}
+
+// Ten seconds of everything the mixer does, always the same: voices with and without a place, one and two channels,
+// decoded and streamed, a cone, a blend, moves, effects, a reverb, a muting limit, the limiter. Prints a number made
+// of every sample, to tell whether a change of the engine changed its output, and the level of each channel.
+int runScene(uint32_t channels) {
+    audio::Config config;
+    config.output = audio::OutputKind::Manual;
+    auto engine = audio::Engine::create(config);
+    channels = 2;
+    const audio::SoundId mono = load(*engine, makeWav(noise(22050, 12345, 0.05), 1, 22050));
+    const audio::SoundId stereo = load(*engine, makeWav(noise(88200, 777, 0.021), 2, 44100));
+    const audio::SoundId streamed = load(*engine, makeWav(noise(96000, 4242, 0.013), 2, 48000), audio::LoadKind::Streamed);
+    audio::ReverbProperties room;
+    room.environment = 8;
+    room.environmentSize = 14.6f;
+    room.room = -1000;
+    room.roomHF = 0;
+    room.decayTime = 2.91f;
+    room.decayHFRatio = 1.3f;
+    room.reflections = -602;
+    room.reflectionsDelay = 0.015f;
+    room.reverb = -302;
+    room.reverbDelay = 0.022f;
+    engine->setReverb(room);
+    const audio::BusId first = engine->createBus();
+    const audio::EffectId lowPass = engine->addEffect(first, audio::EffectKind::LowPass);
+    engine->setEffectParameter(lowPass, audio::param::FilterCutoff, 1800.0f);
+    const audio::EffectId echo = engine->addEffect(first, audio::EffectKind::Echo);
+    engine->setEffectParameter(echo, audio::param::EchoDelay, 130.0f);
+    const audio::BusId second = engine->createBus();
+    engine->addEffect(second, audio::EffectKind::Chorus);
+    const audio::EffectId shift = engine->addEffect(second, audio::EffectKind::PitchShift);
+    engine->setEffectParameter(shift, audio::param::PitchShiftPitch, 0.8f);
+    engine->addEffect(second, audio::EffectKind::HighPass);
+    engine->setBusVolume(second, 0.7f);
+    const audio::LimitId limit = engine->createLimit(2);
+    engine->setLimitBehavior(limit, audio::LimitBehavior::Mute, 0.2f);
+
+    std::vector<audio::VoiceId> voices;
+    auto start = [&](audio::SoundId sound, const audio::VoiceParams& params) {
+        voices.push_back(engine->createVoice(sound, params));
+        engine->setPaused(voices.back(), false);
+    };
+    audio::VoiceParams flat;
+    flat.looping = true;
+    flat.volume = 0.3f;
+    start(mono, flat);
+    flat.pitch = 1.1f;
+    flat.bus = first;
+    start(stereo, flat);
+    flat.bus = 0;
+    flat.pitch = 0.93f;
+    start(streamed, flat);
+    for (uint32_t i = 0; i < 12; i++) {
+        audio::VoiceParams placed;
+        placed.spatial = true;
+        placed.looping = true;
+        placed.volume = 0.25f;
+        placed.pitch = 0.85f + 0.03f * static_cast<float>(i);
+        const float angle = static_cast<float>(i) * 0.5236f;
+        placed.position = { 6.0f * std::cos(angle), 6.0f * std::sin(angle), static_cast<float>(i % 3) - 1.0f };
+        placed.minDistance = 2.0f;
+        placed.maxDistance = 80.0f;
+        placed.bus = i % 4 == 1 ? second : 0;
+        placed.limit = i % 4 == 2 ? limit : 0;
+        if (i % 5 == 3) {
+            placed.coneInsideAngle = 90.0f;
+            placed.coneOutsideAngle = 180.0f;
+            placed.coneOutsideVolume = 0.2f;
+            placed.coneDirection = { -1.0f, 0.5f, 0.0f };
+        }
+        start(i % 3 == 0 ? stereo : mono, placed);
+        if (i % 6 == 4) {
+            engine->setSpatialBlend(voices.back(), 0.5f);
+        }
+    }
+
+    uint64_t hash = 1469598103934665603ull;
+    std::vector<double> squares(channels, 0.0);
+    std::vector<float> block(static_cast<size_t>(1000) * channels);
+    for (int step = 0; step < 480; step++) {
+        const float t = static_cast<float>(step) / 48.0f;
+        engine->setListener({ std::sin(t) * 2.0f, 0, 0 }, { std::cos(t * 0.7f), std::sin(t * 0.7f), 0 }, { 0, 0, 1 }, { std::cos(t) * 2.0f, 0, 0 });
+        for (size_t v = 3; v < voices.size(); v++) {
+            const float angle = static_cast<float>(v) * 0.5236f + t * (v % 2 ? 0.4f : -0.3f);
+            const float radius = 6.0f + 4.0f * std::sin(t * 0.5f + static_cast<float>(v));
+            engine->setPosition(voices[v], { radius * std::cos(angle), radius * std::sin(angle), 0.0f });
+        }
+        engine->setVolume(voices[0], 0.3f + 0.2f * std::sin(t * 3.0f));
+        if (step == 150) {
+            engine->stop(voices[5]);
+            engine->seek(voices[2], 30000);
+        }
+        if (step >= 250 && step < 300) {
+            // Loud enough for the limiter.
+            engine->setVolume(voices[1], 3.5f);
+        } else if (step == 300) {
+            engine->setVolume(voices[1], 0.3f);
+        }
+        engine->render(block);
+        engine->update();
+        for (size_t i = 0; i < block.size(); i++) {
+            uint32_t bits = 0;
+            std::memcpy(&bits, &block[i], sizeof(bits));
+            hash = (hash ^ bits) * 1099511628211ull;
+            squares[i % channels] += static_cast<double>(block[i]) * block[i];
+        }
+    }
+    std::printf("scene on %u channels: %016llx, limiter held %llu frames, levels", channels, static_cast<unsigned long long>(hash), static_cast<unsigned long long>(engine->stats().clippedFrames));
+    for (uint32_t c = 0; c < channels; c++) {
+        std::printf(" %.5f", std::sqrt(squares[c] / 480000.0));
+    }
+    std::printf("\n");
+    return 0;
+}
+
 // Keeps every processor busy for a time: the load under which the mixing thread is measured.
 int runBurn(double seconds) {
     const unsigned count = std::max(1u, std::thread::hardware_concurrency());
@@ -1194,6 +1318,9 @@ int runCompare(int count, char** arguments) {
 int main(int argc, char** argv) {
     if (argc > 1 && std::strcmp(argv[1], "bench") == 0) {
         return runBench();
+    }
+    if (argc > 1 && std::strcmp(argv[1], "scene") == 0) {
+        return runScene(argc > 2 ? static_cast<uint32_t>(std::atoi(argv[2])) : 2);
     }
     if (argc > 2 && std::strcmp(argv[1], "burn") == 0) {
         return runBurn(std::atof(argv[2]));
