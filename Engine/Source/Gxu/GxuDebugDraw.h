@@ -1,7 +1,7 @@
 #ifndef ENGINE_SOURCE_GXU_GXUDEBUGDRAW_H
 #define ENGINE_SOURCE_GXU_GXUDEBUGDRAW_H
 
-// Tool features: the Gxu debug-draw module, back-ported from 4.x.
+// Debug features: the Gxu debug-draw module, back-ported from 4.x.
 //
 // Source: the 4.1.0 (13850) Mac client, Engine/Source/Gxu/GxuDebugDrawShapes.cpp, GxuDebugDrawTexture.cpp and
 // GxuBufferCache.cpp (paths from its asserts, names from its symbols). 3.3.x has no such module: the 3.3.3 (12213)
@@ -42,16 +42,14 @@
 // the rotation ring lies flat on the ground around an object, as an orientation (z rotation) indicator, with red and
 // green lines out to its radius whose meaning is unknown. The same screenshots show many plain half spheres on the
 // ground (the sphere shape, translucent), and an early editor shows green half spheres at spawns and orange ones on
-// red path lines. The editor is not part of this client; WoW/Source/WorldClient/WorldEditDraw.h is this port's
-// editor-side layer built on them, and debugDrawTest shows it.
+// red path lines.
 //
 // Port addition: line objects (GxuDebugDrawLine). 4.1 has no line shape; the 3.3.5 overlays that need lines (collision
 // info normals, unit pathing) draw GxPrim_Lines batches by hand, which is what the line drawer does too.
 //
-// Built with either debug or tool features: the debug features (model bounds, pathing) draw through it, and the tool
-// features (the debugDrawTest command) exercise it.
+// Built with the debug features (model bounds, pathing), which draw through it.
 
-#if defined(WOWDECOMP_DEBUG_FEATURES) || defined(WOWDECOMP_TOOL_FEATURES)
+#ifdef WOWDECOMP_DEBUG_FEATURES
 #define WOWDECOMP_GXU_DEBUG_DRAW 1
 #endif
 

@@ -227,8 +227,7 @@ static int CrtReportHook(int type, char* message, int* returnValue) {
     return TRUE;
 }
 
-// The program's main windows: visible, top-level and owned by no other window (the editor's tool windows are owned by
-// its frame), the console left out.
+// The program's main windows: visible, top-level and owned by no other window, the console left out.
 static BOOL CALLBACK PostCloseToMainWindow(HWND window, LPARAM param) {
     DWORD processId = 0;
     GetWindowThreadProcessId(window, &processId);
@@ -241,8 +240,7 @@ static BOOL CALLBACK PostCloseToMainWindow(HWND window, LPARAM param) {
 }
 
 // The console is a log, not the program's window: Ctrl+C and Ctrl+Break in it do nothing. By default they, and closing
-// the console, end the process from the console's thread (ExitProcess) while the program runs on, unloading MFC under
-// the editor's windows (it throws, and the process aborts) and dropping its unsaved edits. Closing the console (its
+// the console, end the process from the console's thread (ExitProcess) while the program runs on. Closing the console (its
 // close button is removed, but it can still be closed from the taskbar) closes the main window instead, as its own
 // close button would; Windows ends the process anyway if it is still running a few seconds later.
 static BOOL WINAPI ConsoleCtrlHandler(DWORD type) {

@@ -82,7 +82,7 @@ void IStockDestroy() {
     }
 
 #ifdef WOWDECOMP_GXU_DEBUG_DRAW
-    // Debug/tool features: the debug-draw text drawer holds a font and strings, so it goes before GxuFontShutdown.
+    // Debug features: the debug-draw text drawer holds a font and strings, so it goes before GxuFontShutdown.
     GxuShutdownDebugDraw();
 #endif
 

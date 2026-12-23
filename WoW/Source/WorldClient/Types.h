@@ -53,7 +53,7 @@ class CMapObjDefMapObjDefGroupLink {
 
 // CWorld::enables. The names come from the 0.5.3 symbols (CWorld::Enables), except where a bit's meaning changed by
 // 3.3.5; the comments give the 0.5.3 name and use of those. "Unread in 3.3.5": no release code tests the bit (the cvar
-// or command that sets it may remain); the port's debug and tool features may read it.
+// or command that sets it may remain); the port's debug features may read it.
 // The switches around the word, client by client:
 // - 0.5.3 and 0.8: the CWorld::ConsoleCommand_* render modes (World_Debug.cpp), compiled in but never registered. The
 //   Lua ToggleTris, TogglePortals, ToggleCollision and ToggleCollisionDisplay were already return-0 stubs (GameUI.cpp).
@@ -154,10 +154,10 @@ enum Enables : uint32_t {
     Enable_InitialMask = 0x7104B73,
 };
 
-// Port: CWorld::debugEnables, the switches of the debug and tool builds that CWorld::enables has no bit for.
+// Port: CWorld::debugEnables, the switches of the debug build that CWorld::enables has no bit for.
 enum DebugEnables : uint32_t {
     // Portal culling off: WMO groups draw without being culled to the portals the camera sees them through (the portalVis
-    // command; the editor's See-Through WMOs builds on it); see CWorld::debugEnables.
+    // command); see CWorld::debugEnables.
     DebugEnable_NoPortalCulling = 1,
 };
 

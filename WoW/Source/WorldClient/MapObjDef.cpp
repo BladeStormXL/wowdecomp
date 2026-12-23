@@ -112,7 +112,6 @@
 #include <cstring>
 #include "WoW/Source/Object/ObjectClient/Object_C.h"
 #include "WoW/Source/Game/GameClient/ProjectTex.h"
-#include "WoW/Source/WorldClient/WorldEditHooks.h"
 #include "CMapObj.h"
 #include "Engine/Source/Tempest/Color.h"
 #include "WoW/Source/WorldClient/PolyClipper.h"
@@ -162,8 +161,8 @@ void CMapObjDef::CullMapObjDefGroupFromExterior(CMapObjDefGroup* mapObjDefGroup,
     uint32_t groupFlags = this->mapObj->GetGroupFlags(mapObjDefGroup->groupNum);
 
     if (!CWorldScene::FrustumCull(&mapObjDefGroup->aaBox) && (skipOcclusion || !CWorldOcclusion::QueryBuffer(&mapObjDefGroup->aaBox, CWorldOcclusion::QUERY_FLAG_UNKNOWN_1))) {
-#if defined(WOWDECOMP_DEBUG_FEATURES) || defined(WOWDECOMP_TOOL_FEATURES)
-        // Debug and tool features: with portal culling off (CWorld::NoPortalCulling) each group draws on its own, not
+#ifdef WOWDECOMP_DEBUG_FEATURES
+        // Debug features: with portal culling off (CWorld::NoPortalCulling) each group draws on its own, not
         // through its portals, an interior one with the interior fog as RenderThruPortals gives it.
         if (CWorld::NoPortalCulling()) {
             const int32_t wasInterior = s_curGroupIsInterior;

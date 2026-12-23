@@ -12,9 +12,6 @@ static HWND s_GxDevWindow;
 
 // STATIC: 0x00D4161C
 static HINSTANCE s_appInstance;
-#ifdef WOWDECOMP_TOOL_FEATURES
-static int32_t (*s_messageFilter)(void* message);
-#endif
 
 // STATIC: 0x00D41624
 static HWND s_globalTips;
@@ -370,23 +367,10 @@ int32_t COsDialog::ProcessMessage(void* message) {
     return IsDialogMessageA(static_cast<HWND>(this->mHandle), msg);
 }
 
-#ifdef WOWDECOMP_TOOL_FEATURES
-// See Gui.h.
-void OsGuiSetMessageFilter(int32_t (*filter)(void* message)) {
-    s_messageFilter = filter;
-}
-#endif
-
 // VERIFY: 66cc3d60 manual
 // OFFSET: 0x0086CB00
 int32_t OsGuiProcessMessage(void* message) {
     MSG* msg = static_cast<MSG*>(message);
-
-#ifdef WOWDECOMP_TOOL_FEATURES
-    if (s_messageFilter && s_messageFilter(message)) {
-        return 1;
-    }
-#endif
 
     if (!s_appInstance) {
         return 0;
@@ -436,10 +420,5 @@ int32_t OsGuiProcessMessage(void* message) {
 
     return handled;
 }
-
-#ifdef WOWDECOMP_TOOL_FEATURES
-// Tool features: the rest of the 0.5.3 OsGui.cpp, sharing this file's statics.
-#include "Engine/Source/Os/GuiToolkit.inl"
-#endif
 
 #endif
