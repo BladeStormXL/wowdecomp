@@ -426,12 +426,12 @@ bool WorldBuildingInsidePoint(int32_t wanted, C3Vector& point, float& yaw) {
 }
 
 void WorldPrintMemory(const char* name) {
-    PROCESS_MEMORY_COUNTERS_EX process = {};
+    PROCESS_MEMORY_COUNTERS process = {};
     process.cb = sizeof(process);
-    K32GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&process), sizeof(process));
+    K32GetProcessMemoryInfo(GetCurrentProcess(), &process, sizeof(process));
     VmaTotalStatistics card = {};
     vmaCalculateStatistics(static_cast<CGxDeviceVulkan*>(g_theGxDevicePtr)->m_vk.m_allocator, &card);
-    printf("memory: %s: %.1f MB in the program, %.1f MB on the card in %u pieces\n", name, static_cast<double>(process.PrivateUsage) / 1048576.0,
+    printf("memory: %s: %.1f MB in the program, %.1f MB on the card in %u pieces\n", name, static_cast<double>(process.PagefileUsage) / 1048576.0,
         static_cast<double>(card.total.statistics.allocationBytes) / 1048576.0, card.total.statistics.allocationCount);
 }
 
