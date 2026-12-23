@@ -408,7 +408,7 @@ void StartupCloseData() {
 static const EGxTexFilter s_textureFilterModes[] = { GxTex_LinearMipNearest, GxTex_LinearMipLinear, GxTex_Anisotropic, GxTex_Anisotropic, GxTex_Anisotropic, GxTex_Anisotropic };
 static const uint32_t s_textureMaxAnisotropy[] = { 1, 1, 2, 4, 8, 16 };
 
-// The client's model cvars (GetM2CvarFlags), without the callbacks that change them while running.
+// The client's model cvars (GetM2CvarFlags), without the callbacks that change them while running, but for the particles.
 static uint32_t GetModelCacheFlags() {
     auto flag = [](const char* name, const char* help, const char* value) {
         return CVar::Register(name, help, CVAR_FLAGS::CVAR_NONE, value, nullptr, CATEGORY_GRAPHICS, false, nullptr, false)->m_intValue != 0;
@@ -432,7 +432,7 @@ static uint32_t GetModelCacheFlags() {
         flags |= CM2Cache::CACHE_FLAGS::CACHE_BATCH_PARTICLES;
     }
 
-    if (flag("M2GpuParticles", "make the quads of particles on the graphics card", "0")) {
+    if (M2RegisterGpuParticles()->m_intValue) {
         flags |= CM2Cache::CACHE_FLAGS::CACHE_GPU_PARTICLES;
     }
 

@@ -84,6 +84,7 @@ static const char USAGE[] =
     "  -restart <W>x<H>   changes the window's size with gxRestart, halfway through the first warm-up: the pictures then\n"
     "                     compare with those of a run that starts at that size\n"
     "  -cvar <name=value> any setting of the client; can be repeated\n"
+    "  -turn <name=value> changes a setting halfway through the frames measured, and prints how long the frames after take\n"
     "  -formula <draws>   no scene: compares the first world program of our own with the game's, on pictures of the same\n"
     "                     objects, then times both, on that many small objects and on a few large ones\n"
     "  -queries <count>   asks the world that many points around the camera of each scene, once it is loaded, and writes\n"
@@ -195,6 +196,8 @@ struct Options {
     std::string data;
     std::string size = "1600x900";
     std::string restart;
+    /// A setting to change while frames are measured, as a command of the console.
+    std::string turn;
     std::string run = ".";
     std::string out;
     std::string scenes;
@@ -412,6 +415,28 @@ static void Restart() {
     SStrPrintf(command, sizeof(command), "gxResolution %s", s_options.restart.c_str());
     ConsoleCommandExecute(command, 0);
     ConsoleCommandExecute("gxRestart", 0);
+}
+
+/** Prints how long the first frames after -turn were, between those before and those long after. */
+static void WriteTurn() {
+    const auto milliseconds = [](size_t first, size_t last) {
+        std::vector<double> times;
+        std::transform(s_frames.begin() + first, s_frames.begin() + last, std::back_inserter(times), [](const Frame& frame) { return (frame.total - frame.sleep) * 1000.0; });
+        return times;
+    };
+    const auto median = [](std::vector<double> times) {
+        std::sort(times.begin(), times.end());
+        return times.empty() ? 0.0 : times[times.size() / 2];
+    };
+    const size_t turn = s_options.frames / 2;
+    const size_t settled = std::min(turn + 10, s_frames.size());
+    printf("  %s: median before %.3f ms, then", s_options.turn.c_str(), median(milliseconds(0, turn)));
+
+    for (const double time : milliseconds(turn, settled)) {
+        printf(" %.3f", time);
+    }
+
+    printf(", median after %.3f\n", median(milliseconds(settled, s_frames.size())));
 }
 
 static void NextScene() {
@@ -716,9 +741,18 @@ void __wrap__Z14GxScenePresentv() {
             s_frames.push_back(frame);
         }
 
+        if (!s_options.turn.empty() && s_frames.size() == s_options.frames / 2) {
+            ConsoleCommandExecute(s_options.turn.c_str(), 0);
+        }
+
         if (s_frames.size() >= s_options.frames) {
             ResetEvent(s_measureEvent);
             WriteResults(s_scenes[s_scene]);
+
+            if (!s_options.turn.empty()) {
+                WriteTurn();
+            }
+
             NextScene();
         }
     }
@@ -730,8 +764,9 @@ void __wrap__Z14GxScenePresentv() {
 uint32_t __real__ZN11SSyncObject4WaitEj(SSyncObject* object, uint32_t timeoutMs);
 
 /**
- * The linker's --wrap: every wait for an object comes here. On the main thread, one that ends with the time is the event loop's: a
- * frame of less than a millisecond sleeps until the next, and the shorter the work the longer the sleep.
+ * The linker's --wrap: every wait for an object comes here. On the main thread only the event loop waits for a finite time, and all of
+ * that wait counts, whatever ends it: a frame of less than a millisecond sleeps until the next, and the shorter the work the longer
+ * the sleep.
  */
 uint32_t __wrap__ZN11SSyncObject4WaitEj(SSyncObject* object, uint32_t timeoutMs) {
     if (!timeoutMs || timeoutMs == INFINITE || GetCurrentThreadId() != s_mainThread) {
@@ -1302,6 +1337,9 @@ static int Run(int argc, char** argv) {
             s_options.device = atoi(value);
         } else if (option == "-move" && sscanf(value, "%f,%f,%f,%f", &s_options.move[0], &s_options.move[1], &s_options.move[2], &s_options.move[3]) == 4) {
             continue;
+        } else if (option == "-turn" && strchr(value, '=')) {
+            s_options.turn = value;
+            s_options.turn[s_options.turn.find('=')] = ' ';
         } else if (option == "-cvar" && strchr(value, '=')) {
             s_options.cvars.push_back(value);
         } else {

@@ -7,6 +7,7 @@
 #include "engine/storm/stpl.h"
 
 class CM2Scene;
+struct CVar;
 
 class CM2ModelHeap {
     public:
@@ -68,5 +69,7 @@ CM2Scene* M2CreateScene();
 void M2Destroy();
 uint32_t M2GetCacheFlags();
 void M2Initialize(uint32_t flags, uint32_t modelCount);
+/// Registers the setting that sets CACHE_GPU_PARTICLES, and follows it while the client runs.
+CVar* M2RegisterGpuParticles();
 void M2SetCacheFlags(uint32_t flags);
 void M2SetGlobalOptFlags(uint32_t flags);

@@ -6,6 +6,8 @@
 #include "engine/base/Jobs.h"
 #include "engine/base/ObjectAlloc.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/console/ConsoleVar.h"
+#include "engine/console/IConsole.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2ParticleBatches.h"
@@ -65,6 +67,19 @@ static void PreparePipelines(uint32_t flags) {
 void M2SetCacheFlags(uint32_t flags) {
     PreparePipelines(flags & ~s_cache.m_flags);
     s_cache.m_flags = flags;
+}
+
+static bool GpuParticlesCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
+    const bool enable = SStrToInt(value) != 0;
+    const uint32_t flags = M2GetCacheFlags() & ~CM2Cache::CACHE_FLAGS::CACHE_GPU_PARTICLES;
+    M2SetCacheFlags(flags | (enable ? CM2Cache::CACHE_FLAGS::CACHE_GPU_PARTICLES : 0u));
+    ConsoleWrite(enable ? "Particles on the graphics card enabled." : "Particles on the graphics card disabled.", DEFAULT_COLOR);
+    return true;
+}
+
+CVar* M2RegisterGpuParticles() {
+    static constexpr char DEFAULT_VALUE[] = "0";
+    return CVar::Register("M2GpuParticles", "make the quads of particles on the graphics card", CVAR_FLAGS::CVAR_NONE, DEFAULT_VALUE, GpuParticlesCallback, CATEGORY_GRAPHICS, false, nullptr, false);
 }
 
 int32_t CM2Cache::Initialize(uint32_t flags) {
