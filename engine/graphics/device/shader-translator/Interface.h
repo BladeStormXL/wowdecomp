@@ -34,6 +34,15 @@
 #define GXVK_CLIP_PLANES 6
 #define GXVK_CLIPPED_REGISTER_BYTES (GXVK_REGISTER_BYTES + 16 * GXVK_CLIP_PLANES)
 
+// A vertex program translated for the bone buffer (TranslateOptions::bones) reads its registers from this one up to the end
+// there, not in its file: they are the rows of its model's bones, three a matrix. The file of such a program holds the
+// addresses of BonePlaces in the first of them, and what is above the end as always (the shadow matrices, from c224).
+#define GXVK_BONE_REGISTER 31
+#define GXVK_BONE_REGISTERS_END 224
+#define GXVK_BONE_ROWS 3
+// The bones a vertex can name: its indices have a byte each.
+#define GXVK_BONES 256
+
 #define GXVK_STAGES 16
 
 // In a stage's word: the image's slot in the low 16 bits, the sampler's slot above it, and this bit when the texture is
@@ -58,6 +67,19 @@ struct Push {
 };
 
 static_assert(sizeof(Push) == 128);
+
+/**
+ * What c31 of the register file holds for a vertex program that reads the bone buffer.
+ */
+struct BonePlaces {
+    /// The device address of the rows of all bones: a float4 each.
+    uint64_t rows;
+    /// The device address of the instance table: for each instance, the number of its model's first matrix. A draw's own
+    /// start is its firstInstance.
+    uint64_t instances;
+};
+
+static_assert(sizeof(BonePlaces) == 16);
 
 } // namespace GxVk
 #endif

@@ -181,6 +181,10 @@ static void OnCommandsBegin(VkCommandBuffer commands, void* param) {
     }
 }
 
+static void OnSubmitted(void* param) {
+    static_cast<CGxDeviceVulkan*>(param)->m_bones.Begin();
+}
+
 int32_t CGxDeviceVulkan::ICreateDevice(const CGxFormat& format) {
     if (!this->m_vk.Create()) {
         return 0;
@@ -201,6 +205,14 @@ int32_t CGxDeviceVulkan::ICreateDevice(const CGxFormat& format) {
     this->m_createStage = CreateStage_Bindless;
     this->m_frames.m_onBegin = OnCommandsBegin;
     this->m_frames.m_onBeginParam = this;
+
+    if (!this->m_bones.Create(this->m_vk, this->m_frames)) {
+        return 0;
+    }
+
+    this->m_createStage = CreateStage_Bones;
+    this->m_frames.m_onSubmitted = OnSubmitted;
+    this->m_frames.m_onSubmittedParam = this;
 
     OsCreateDirectory("Cache", 0);
 
@@ -314,6 +326,11 @@ void CGxDeviceVulkan::IDestroyDevice() {
 
     if (stage >= CreateStage_Pipelines) {
         this->m_pipelines.Destroy();
+    }
+
+    if (stage >= CreateStage_Bones) {
+        this->m_bones.Destroy();
+        this->m_frames.m_onSubmitted = nullptr;
     }
 
     if (stage >= CreateStage_Bindless) {

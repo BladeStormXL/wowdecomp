@@ -65,6 +65,8 @@ static int32_t s_recursiveTableHash = -1;
 // STATIC: 0x00AF577C
 static const char* s_savedVariablesTaint = "SavedVariables";
 
+static void (*s_contextCallback)(lua_State* L);
+
 // STATIC: 0x00AF57F0
 static const char* s_compatLua =
     "-------------------------------------------------------------------\n"
@@ -1173,7 +1175,45 @@ int32_t FrameScript_Initialize(int32_t profile) {
 
     FrameScript_Execute(s_compatLua, "compat.lua", nullptr);
 
+    if (s_contextCallback) {
+        s_contextCallback(s_context);
+    }
+
     return 1;
+}
+
+void FrameScript_SetContextCallback(void (*callback)(lua_State* L)) {
+    s_contextCallback = callback;
+}
+
+uint32_t FrameScript_GetEventCount() {
+    return s_scriptEvents.Count();
+}
+
+int32_t FrameScript_GetEventIndex(const char* name, int32_t hint) {
+    uint32_t count = s_scriptEvents.Count();
+
+    if (!name || !count) {
+        return -1;
+    }
+
+    if (hint >= 0 && static_cast<uint32_t>(hint) < count && s_scriptEvents[hint] && !SStrCmpI(s_scriptEvents[hint]->m_key.m_str, name, STORM_MAX_STR)) {
+        return hint;
+    }
+
+    FrameScript_EventObject* event = s_scriptEventsHash.Ptr(name);
+
+    if (!event) {
+        return -1;
+    }
+
+    for (uint32_t i = 0; i < count; i++) {
+        if (s_scriptEvents[i] == event) {
+            return static_cast<int32_t>(i);
+        }
+    }
+
+    return -1;
 }
 
 // VERIFY: 65dd09ef manual

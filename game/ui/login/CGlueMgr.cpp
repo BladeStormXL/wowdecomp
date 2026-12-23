@@ -74,6 +74,7 @@
 #include "game/network/client-services/ClientServices.h"
 #include "game/network/download/FileDownload.h"
 #include "game/network/client-services/Types.h"
+#include "game/extensions/Tables.h"
 
 // STATIC: 0x009E2C28
 const uint8_t InterfaceKey[256] = {
@@ -732,7 +733,10 @@ void CGlueMgr::Resume() {
     AccountMsg_RegisterScriptFunctions();
     CGVideoOptions::RegisterScriptFunctions();
     CGlueMgr::s_scriptFunctionsLoaded = 1;
-    FrameScript_CreateEvents(g_glueScriptEvents, sizeof(g_glueScriptEvents) / sizeof(g_glueScriptEvents[0]));
+    const char** eventNames = g_glueScriptEvents;
+    uint32_t eventCount = sizeof(g_glueScriptEvents) / sizeof(g_glueScriptEvents[0]);
+    ExtensionTables::EventNames(EXT_INTERFACE_GLUE, eventNames, eventCount);
+    FrameScript_CreateEvents(eventNames, eventCount);
 
     CCharacterSelection::Initialize();
     CCharacterCreation::Initialize();
@@ -747,11 +751,14 @@ void CGlueMgr::Resume() {
 
     // The interface is loaded as it is found, signed or not. Only a table of contents that cannot be read stops the client.
     FrameXML_FreeHashNodes();
+    ExtensionTables::InterfaceLoad(EXT_INTERFACE_GLUE, false, "Interface\\GlueXML\\GlueXML.toc", nullptr);
 
     if (!FrameXML_CreateFrames("Interface\\GlueXML\\GlueXML.toc", nullptr, &md5, &status)) {
         SErrPrepareAppFatal(__FILE__, __LINE__);
         SErrDisplayAppFatalCustom(STORM_ERROR_FILE_NOT_FOUND, "file: %s", "Interface\\GlueXML\\GlueXML.toc");
     }
+
+    ExtensionTables::InterfaceLoad(EXT_INTERFACE_GLUE, true, "Interface\\GlueXML\\GlueXML.toc", nullptr);
 
     FrameScript_SignalEvent(GLUE_EVENT_FRAMES_LOADED, nullptr);
     CGlueMgr::InitializeFFX();

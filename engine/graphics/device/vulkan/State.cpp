@@ -68,13 +68,13 @@ static const Program* ShaderVariant(CGxDeviceVulkan& device, CGxShader* gxShader
         return shader->variants[variant];
     }
 
-    const bool first = !shader->asked;
     const bool pixel = gxShader->target == GxSh_Pixel;
     shader->asked |= 1u << variant;
 
     TranslateOptions options;
     options.alphaTest = pixel && variant;
-    options.clipPlanes = pixel ? 0 : static_cast<uint8_t>(variant);
+    options.clipPlanes = pixel ? 0 : static_cast<uint8_t>(variant % (GXVK_CLIP_PLANES + 1));
+    options.bones = !pixel && variant > GXVK_CLIP_PLANES;
     Translation translation;
     std::string error;
 
@@ -91,10 +91,18 @@ static const Program* ShaderVariant(CGxDeviceVulkan& device, CGxShader* gxShader
 
     if (!shader->variants[variant]) {
         CGxDevice::Log("CGxDeviceVulkan: %s shader %s (variant %u) cannot be drawn: %s", pixel ? "pixel" : "vertex", gxShader->m_key.m_str ? gxShader->m_key.m_str : "?", variant, error.c_str());
+        return nullptr;
     }
 
-    // What a program reads is the same in all its variants.
-    if (first) {
+    if (!options.bones) {
+        shader->floatRows = translation.floatRows;
+    }
+
+    // What else a program reads is the same in all its variants.
+    if (!shader->known) {
+        shader->known = true;
+        const uint32_t end = 192 + static_cast<uint32_t>(std::bit_width(translation.floatReads[3]));
+        shader->aboveBones = end > GXVK_BONE_REGISTERS_END ? end : 0;
         std::vector<uint32_t>().swap(translation.spirv);
         shader->translation = std::move(translation);
     }
@@ -202,6 +210,7 @@ void CGxDeviceVulkan::IStateInvalidate() {
     // The slices were of the submission before.
     state.registers[0] = DrawState::Registers();
     state.registers[1] = DrawState::Registers();
+    state.boneRegisters = DrawState::BoneRegisters();
     state.fixedVertexAddress = 0;
     state.fixedPixelAddress = 0;
 }
@@ -381,7 +390,7 @@ void CGxDeviceVulkan::IRsSendToHw(EGxRenderState which) {
             break;
 
         case GxRs_ClipPlaneMask:
-            state.registers[0].clipPlanes = false;
+            state.ClipPlanesChanged();
             state.dirty |= DrawState::DIRTY_VARIANTS | DrawState::DIRTY_FIXED_KEY;
             break;
 
@@ -437,11 +446,12 @@ void CGxDeviceVulkan::ISyncPrograms() {
     CGxShader* pixelShader = static_cast<CGxShader*>(this->m_appRenderStates[GxRs_PixelShader].mValue.m_data.p);
     const int32_t alphaRef = this->m_appRenderStates[GxRs_AlphaRef].mValue.m_data.i[0];
     const uint32_t clipPlanes = std::bit_width(this->m_appRenderStates[GxRs_ClipPlaneMask].mValue.m_data.u[0] & ((1u << GXVK_CLIP_PLANES) - 1));
+    const uint32_t vertexVariant = clipPlanes + (state.bones ? GXVK_CLIP_PLANES + 1 : 0);
+    const uint32_t inputs = state.vertexShader ? state.vertexShader->translation.inputs : s_fixedInputs;
 
     if (state.dirty & DrawState::DIRTY_PROGRAMS) {
         const bool fixedVertex = !state.vertexShader;
         const bool fixedPixel = !state.pixelShader;
-        const uint32_t inputs = fixedVertex ? s_fixedInputs : state.vertexShader->translation.inputs;
         state.vertexShader = nullptr;
         state.pixelShader = nullptr;
 
@@ -450,7 +460,7 @@ void CGxDeviceVulkan::ISyncPrograms() {
                 this->IShaderCreate(vertexShader);
             }
 
-            state.vertexShader = FindShader(*this, vertexShader, clipPlanes);
+            state.vertexShader = FindShader(*this, vertexShader, vertexVariant);
         }
 
         if (pixelShader) {
@@ -459,11 +469,6 @@ void CGxDeviceVulkan::ISyncPrograms() {
             }
 
             state.pixelShader = FindShader(*this, pixelShader, alphaRef > 0);
-            state.samplers = state.pixelShader->translation.samplers;
-        }
-
-        if (inputs != (state.vertexShader ? state.vertexShader->translation.inputs : s_fixedInputs)) {
-            state.dirty |= DrawState::DIRTY_LAYOUT;
         }
 
         // A stage that becomes fixed has its key to find, and the key of one depends on the other being fixed.
@@ -475,7 +480,7 @@ void CGxDeviceVulkan::ISyncPrograms() {
     state.refused = false;
 
     if (state.vertexShader) {
-        const Program* program = ShaderVariant(*this, vertexShader, state.vertexShader, clipPlanes);
+        const Program* program = ShaderVariant(*this, vertexShader, state.vertexShader, vertexVariant);
         SetPipeline(state, state.pipeline.vertex, program);
         state.clipPlanes = clipPlanes;
         state.refused |= !program;
@@ -489,7 +494,13 @@ void CGxDeviceVulkan::ISyncPrograms() {
 
         const Program* program = ShaderVariant(*this, pixelShader, state.pixelShader, alphaRef > 0);
         SetPipeline(state, state.pipeline.pixel, program);
+        state.samplers = state.pixelShader->translation.samplers;
         state.refused |= !program;
+    }
+
+    // After the variants: what a program reads is only known once one of them was made.
+    if (inputs != (state.vertexShader ? state.vertexShader->translation.inputs : s_fixedInputs)) {
+        state.dirty |= DrawState::DIRTY_LAYOUT;
     }
 
     state.dirty &= ~(DrawState::DIRTY_PROGRAMS | DrawState::DIRTY_VARIANTS);
@@ -649,6 +660,68 @@ void CGxDeviceVulkan::ISyncTextures() {
 }
 
 /**
+ * Has the slices of a stage's registers forget what changed in the shadow constants since the last draw.
+ */
+static void TakeChangedConstants(CGxDeviceVulkan::DrawState& state, uint32_t stage, ShadowConstants& shadow) {
+    if (shadow.dirtyMin > shadow.dirtyMax) {
+        return;
+    }
+
+    CGxDeviceVulkan::DrawState::Registers& registers = state.registers[stage];
+    registers.rows = registers.rows < shadow.dirtyMin ? registers.rows : shadow.dirtyMin;
+
+    if (!stage) {
+        if (shadow.dirtyMin < GXVK_BONE_REGISTER) {
+            state.boneRegisters.address = 0;
+        }
+
+        if (shadow.dirtyMax >= GXVK_BONE_REGISTERS_END) {
+            state.boneRegisters.aboveBones = 0;
+        }
+    }
+
+    shadow.dirtyMin = 255;
+    shadow.dirtyMax = 0;
+}
+
+/**
+ * Writes the clip planes of a vertex program after its registers.
+ */
+static void WriteClipPlanes(CGxDeviceVulkan& device, uint8_t* registers) {
+    C4Plane* planes = reinterpret_cast<C4Plane*>(registers + GXVK_REGISTER_BYTES);
+    const uint32_t mask = device.m_appRenderStates[GxRs_ClipPlaneMask].mValue.m_data.u[0];
+
+    for (uint32_t i = 0; i < GXVK_CLIP_PLANES; i++) {
+        if (mask & (1u << i)) {
+            memcpy(&planes[i], &device.m_clipPlane[i], sizeof(C4Plane));
+        } else {
+            memset(&planes[i], 0, sizeof(C4Plane));
+        }
+    }
+}
+
+#ifdef WOWDECOMP_DEBUG_FEATURES
+/**
+ * Debug feature: names the first register a program reads that nobody ever set; it holds FLT_MAX. Once is enough: a register
+ * that was set stays set.
+ */
+static void CheckUnsetRegisters(CGxDeviceVulkan& device, uint32_t stage) {
+    CGxDeviceVulkan::DrawState::Shader& shader = stage ? *device.m_drawState->pixelShader : *device.m_drawState->vertexShader;
+    const ShadowConstants& shadow = CGxDevice::s_shadowConstants[stage ? 0 : 1];
+
+    for (uint32_t i = 0; i < GXVK_FLOAT_REGISTERS && !shader.unsetChecked; i++) {
+        if ((shader.translation.floatReads[i / 64] >> (i % 64) & 1) && shadow.constants[i * 4] == FLT_MAX) {
+            const CGxShader* gxShader = static_cast<const CGxShader*>(device.m_appRenderStates[stage ? GxRs_PixelShader : GxRs_VertexShader].mValue.m_data.p);
+            CGxDevice::Log("CGxDeviceVulkan: %s shader %s reads c%u, which nobody set", stage ? "pixel" : "vertex", gxShader->m_key.m_str ? gxShader->m_key.m_str : "?", i);
+            break;
+        }
+    }
+
+    shader.unsetChecked = true;
+}
+#endif
+
+/**
  * Gives a translated program its registers: the shadow constants it reads, copied again when one of them changed or
  * when the program reads more of them than the last copy holds.
  *
@@ -661,28 +734,11 @@ bool CGxDeviceVulkan::ISyncRegisters(uint32_t stage, uint32_t rows) {
     DrawState::Registers& registers = this->m_drawState->registers[stage];
     ShadowConstants& shadow = CGxDevice::s_shadowConstants[stage ? 0 : 1];
 
-    if (shadow.dirtyMin <= shadow.dirtyMax) {
-        registers.rows = registers.rows < shadow.dirtyMin ? registers.rows : shadow.dirtyMin;
-        shadow.dirtyMin = 255;
-        shadow.dirtyMax = 0;
-    }
-
+    TakeChangedConstants(*this->m_drawState, stage, shadow);
     const bool clip = !stage && this->m_drawState->clipPlanes;
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
-    // Debug feature: a register nobody ever set holds FLT_MAX.
-    DrawState::Shader& shader = stage ? *this->m_drawState->pixelShader : *this->m_drawState->vertexShader;
-
-    // Once is enough: a register that was set stays set.
-    for (uint32_t i = 0; i < rows && !shader.unsetChecked; i++) {
-        if ((shader.translation.floatReads[i / 64] >> (i % 64) & 1) && shadow.constants[i * 4] == FLT_MAX) {
-            const CGxShader* gxShader = static_cast<const CGxShader*>(this->m_appRenderStates[stage ? GxRs_PixelShader : GxRs_VertexShader].mValue.m_data.p);
-            CGxDevice::Log("CGxDeviceVulkan: %s shader %s reads c%u, which nobody set", stage ? "pixel" : "vertex", gxShader->m_key.m_str ? gxShader->m_key.m_str : "?", i);
-            break;
-        }
-    }
-
-    shader.unsetChecked = true;
+    CheckUnsetRegisters(*this, stage);
 #endif
 
     if (rows > registers.rows || (clip && !registers.clipPlanes)) {
@@ -696,16 +752,7 @@ bool CGxDeviceVulkan::ISyncRegisters(uint32_t stage, uint32_t rows) {
         memcpy(slice.data, shadow.constants, bytes);
 
         if (clip) {
-            C4Plane* planes = reinterpret_cast<C4Plane*>(slice.data + GXVK_REGISTER_BYTES);
-            const uint32_t mask = this->m_appRenderStates[GxRs_ClipPlaneMask].mValue.m_data.u[0];
-
-            for (uint32_t i = 0; i < GXVK_CLIP_PLANES; i++) {
-                if (mask & (1u << i)) {
-                    memcpy(&planes[i], &this->m_clipPlane[i], sizeof(C4Plane));
-                } else {
-                    memset(&planes[i], 0, sizeof(C4Plane));
-                }
-            }
+            WriteClipPlanes(*this, slice.data);
         }
 
         registers.address = slice.address;
@@ -715,6 +762,54 @@ bool CGxDeviceVulkan::ISyncRegisters(uint32_t stage, uint32_t rows) {
 
     GxVk::Push& push = this->m_drawState->push;
     this->m_drawState->Push(stage ? push.pixelRegisters : push.vertexRegisters, static_cast<uint64_t>(registers.address));
+    return true;
+}
+
+/**
+ * The registers of a vertex program that reads its bones in the bone buffer: what is below the bones, where the buffer is,
+ * and what the program reads above them. The model does not change them, so that a draw often finds them as they were.
+ */
+bool CGxDeviceVulkan::ISyncBoneRegisters() {
+    DrawState& state = *this->m_drawState;
+    DrawState::BoneRegisters& registers = state.boneRegisters;
+    ShadowConstants& shadow = CGxDevice::s_shadowConstants[1];
+    TakeChangedConstants(state, 0, shadow);
+
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    CheckUnsetRegisters(*this, 0);
+#endif
+
+    const BonePlaces places = this->m_bones.Places();
+    const uint32_t aboveBones = state.vertexShader->aboveBones;
+    const bool clip = state.clipPlanes != 0;
+
+    if (!registers.address || registers.places.rows != places.rows || registers.places.instances != places.instances || aboveBones > registers.aboveBones || (clip && !registers.clipPlanes)) {
+        constexpr uint32_t ROW = 4 * sizeof(float);
+        const uint32_t rows = aboveBones ? aboveBones : GXVK_BONE_REGISTER + 1;
+        const Slice slice = this->m_frames.Upload(clip ? GXVK_CLIPPED_REGISTER_BYTES : rows * ROW, 16);
+
+        if (!slice.data) {
+            return false;
+        }
+
+        memcpy(slice.data, shadow.constants, GXVK_BONE_REGISTER * ROW);
+        memcpy(slice.data + GXVK_BONE_REGISTER * ROW, &places, sizeof(places));
+
+        if (aboveBones) {
+            memcpy(slice.data + GXVK_BONE_REGISTERS_END * ROW, &shadow.constants[GXVK_BONE_REGISTERS_END * 4], (aboveBones - GXVK_BONE_REGISTERS_END) * ROW);
+        }
+
+        if (clip) {
+            WriteClipPlanes(*this, slice.data);
+        }
+
+        registers.address = slice.address;
+        registers.places = places;
+        registers.aboveBones = aboveBones;
+        registers.clipPlanes = clip;
+    }
+
+    state.Push(state.push.vertexRegisters, static_cast<uint64_t>(registers.address));
     return true;
 }
 
@@ -934,7 +1029,7 @@ bool CGxDeviceVulkan::IStateSync(EGxPrim primType, bool indexed) {
 
     if (this->m_clipPlaneMask) {
         this->m_clipPlaneMask = 0;
-        state.registers[0].clipPlanes = false;
+        state.ClipPlanesChanged();
         state.dirty |= DrawState::DIRTY_FIXED_VERTEX;
     }
 
@@ -994,7 +1089,7 @@ bool CGxDeviceVulkan::IStateSync(EGxPrim primType, bool indexed) {
         return false;
     }
 
-    if (!(state.vertexShader ? this->ISyncRegisters(0, state.vertexShader->translation.floatRows) : this->ISyncFixedVertex())) {
+    if (!(!state.vertexShader ? this->ISyncFixedVertex() : state.bones ? this->ISyncBoneRegisters() : this->ISyncRegisters(0, state.vertexShader->floatRows))) {
         return false;
     }
 

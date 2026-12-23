@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <windows.h>
 #include "engine/models/Types.h"
+#include "engine/graphics/device/Types.h"
 #include "engine/graphics/device/gpu-resources/CGxVertexPNT0.h"
 #include "engine/models/Attachment.h"
 #include <cstring>
@@ -298,6 +299,8 @@ class CM2Model {
     /* 02E4 */ uint32_t m_hitTestGroup; // Hit priority; the higher value wins among overlapping hits.
     /* 02E8 */ uint32_t m_handle;
     /* 02EC */ float m_emitterDelta; // unused in the original. Seconds the emitters move by this frame.
+    /// Where m_boneMatrices was copied for the GPU. All that writes the matrices calls BonesChanged.
+    GxBonePlace m_bonePlace;
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature: which bounds the model shows (0.5.3 CModelBase::m_boundsModel, with m_flags bit 1 telling a
     // sphere from a box). Appended after the 3.3.5 layout.
@@ -346,6 +349,19 @@ class CM2Model {
     void ChangeFrameOfReference(const C44Matrix* matrix);
     void ComputeLoadProgress(int64_t& loaded, int64_t& total);
     int32_t BoneHasParent(uint32_t boneId);
+    void BonesChanged() { this->m_bonePlace.generation = 0; }
+    /**
+     * Copies the bones for the GPU once they are animated, if the model draws: on the thread that animates it, which has
+     * them in its cache. The draw does what is left.
+     */
+    void PlaceBonesEarly();
+    /**
+     * Copies the bones for the GPU, unless it was done since they last changed.
+     *
+     * @param firstBone  receives the number of the bone that the program of a skin section takes for bone 0
+     * @return false when there is no memory for them
+     */
+    bool PlaceBones(const M2SkinSection* section, uint32_t& firstBone);
     void DetachAllChildrenById(uint32_t id);
     void DetachFromParent();
     int32_t FindEvent(uint32_t id, C3Vector** position, uint16_t* bone);

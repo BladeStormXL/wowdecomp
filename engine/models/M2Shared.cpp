@@ -14,6 +14,7 @@
 #include "engine/graphics/device/gpu-resources/CGxPool.h"
 #include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
 #include "engine/graphics/device/Gx.h"
+#include "engine/models/M2BoneError.h"
 #include "engine/models/M2Cache.h"
 #include "engine/models/M2Model.h"
 #include "engine/platform/TimeManager.h"
@@ -244,12 +245,10 @@ static void ConvertTextureComboEntry(TextureComboList* list, int32_t adjust, uin
     list->m_data[index + 1] = second;
 }
 
-// VERIFY: 59c9e83f manual
-// OFFSET: 0x008360A0
 int32_t CM2Shared::SetIndices() {
     if (!this->m_indexPool) {
-        this->m_indexPool = g_theGxDevicePtr->PoolCreate(GxPoolTarget_Index, GxPoolUsage_Dynamic, sizeof(uint16_t) * this->m_instances * this->m_skinData->indices.count, GxPoolHintBit_Unk1, this->m_fileNameWithoutPath);
-        this->m_indexBuf = g_theGxDevicePtr->BufCreate(this->m_indexPool, sizeof(uint16_t), this->m_instances * this->m_skinData->indices.count, 0);
+        this->m_indexPool = g_theGxDevicePtr->PoolCreate(GxPoolTarget_Index, GxPoolUsage_Dynamic, sizeof(uint16_t) * this->m_skinData->indices.count, GxPoolHintBit_Unk1, this->m_fileNameWithoutPath);
+        this->m_indexBuf = g_theGxDevicePtr->BufCreate(this->m_indexPool, sizeof(uint16_t), this->m_skinData->indices.count, 0);
 
         if (!this->m_indexPool || !this->m_indexBuf) {
             return 0;
@@ -271,17 +270,13 @@ int32_t CM2Shared::SetIndices() {
             uint32_t start = this->m_skinData->skinSections[i].indexStart;
             uint16_t offset = sharedVertices ? 0 : static_cast<uint16_t>(-section->vertexStart);
 
-            for (uint32_t instance = 0; instance < this->m_instances; instance++) {
-                for (uint32_t j = 0; j < section->indexCount; j++) {
-                    indices[j] = offset + this->m_skinData->indices[start + j];
-                }
-
-                indices += section->indexCount;
-                offset += sharedVertices ? static_cast<uint16_t>(this->m_skinData->vertices.count) : section->vertexCount;
+            for (uint32_t j = 0; j < section->indexCount; j++) {
+                indices[j] = offset + this->m_skinData->indices[start + j];
             }
 
+            indices += section->indexCount;
             section->indexStart = static_cast<uint16_t>(indexStart);
-            indexStart += this->m_instances * section->indexCount;
+            indexStart += section->indexCount;
         }
 
         CGxBuf* buf = this->m_indexBuf;
@@ -294,12 +289,10 @@ int32_t CM2Shared::SetIndices() {
     return 1;
 }
 
-// VERIFY: fe5131e0 manual
-// OFFSET: 0x008362B0
 int32_t CM2Shared::SetVertices(uint32_t texCoordIndex) {
     if (!this->m_vertexPool) {
-        this->m_vertexPool = g_theGxDevicePtr->PoolCreate(GxPoolTarget_Vertex, GxPoolUsage_Static, sizeof(M2Vertex) * this->m_instances * this->m_skinData->vertices.count, GxPoolHintBit_Unk1, this->m_fileNameWithoutPath);
-        this->m_vertexBuf = g_theGxDevicePtr->BufCreate(this->m_vertexPool, sizeof(M2Vertex), this->m_instances * this->m_skinData->vertices.count, 0);
+        this->m_vertexPool = g_theGxDevicePtr->PoolCreate(GxPoolTarget_Vertex, GxPoolUsage_Static, sizeof(M2Vertex) * this->m_skinData->vertices.count, GxPoolHintBit_Unk1, this->m_fileNameWithoutPath);
+        this->m_vertexBuf = g_theGxDevicePtr->BufCreate(this->m_vertexPool, sizeof(M2Vertex), this->m_skinData->vertices.count, 0);
 
         if (!this->m_vertexPool || !this->m_vertexBuf) {
             return 0;
@@ -345,19 +338,20 @@ int32_t CM2Shared::SetVertices(uint32_t texCoordIndex) {
             return 0;
         }
 
-        for (uint32_t instance = 0; instance < this->m_instances; instance++) {
-            for (uint32_t i = 0; i < this->m_skinData->skinSections.count; i++) {
-                M2SkinSection* section = &this->m_skinData->skinSections[i];
-                uint32_t boneOffset = 0x01010101 * instance * section->boneCount;
-                uint32_t end = section->vertexStart + section->vertexCount;
+        for (uint32_t i = 0; i < this->m_skinData->skinSections.count; i++) {
+            M2SkinSection* section = &this->m_skinData->skinSections[i];
+            uint32_t end = section->vertexStart + section->vertexCount;
 
-                for (uint32_t j = section->vertexStart; j < end; j++) {
-                    memcpy(&vertices[j], &this->m_data->vertices[this->m_skinData->vertices[j]], sizeof(M2Vertex));
-                    *reinterpret_cast<uint32_t*>(&vertices[j].m_indices) = boneOffset + *reinterpret_cast<uint32_t*>(&this->m_skinData->bones[j]);
+            // The skin names a bone by its place in the section's palette, the program by its number in the model. A bone a
+            // vertex has a weight for fits in a byte: M2FindBoneError refused the other files.
+            for (uint32_t j = section->vertexStart; j < end; j++) {
+                memcpy(&vertices[j], &this->m_data->vertices[this->m_skinData->vertices[j]], sizeof(M2Vertex));
+
+                for (uint32_t k = 0; k < 4; k++) {
+                    const uint32_t combo = section->boneComboIndex + this->m_skinData->bones[j].b[k];
+                    vertices[j].m_indices.b[k] = combo < this->m_data->boneCombos.count ? static_cast<uint8_t>(this->m_data->boneCombos[combo]) : 0;
                 }
             }
-
-            vertices += this->m_skinData->vertices.count;
         }
 
         CGxBuf* buf = this->m_vertexBuf;
@@ -680,22 +674,6 @@ CShaderEffect* CM2Shared::GetEffect(M2Batch* batch) {
     }
 
     return effect;
-}
-
-// VERIFY: 02384724 auto
-// OFFSET: 0x00836DF0
-uint32_t CM2Shared::AllocInstances(uint32_t count) {
-    if (this->m_instances < count && this->m_instances < this->m_maxInstances) {
-        this->m_instances = (count + 15) & ~15u;
-
-        if (this->m_instances > this->m_maxInstances) {
-            this->m_instances = this->m_maxInstances;
-        }
-
-        this->DestroyBuffers();
-    }
-
-    return this->m_instances;
 }
 
 // VERIFY: f95bb01b manual
@@ -1047,26 +1025,26 @@ void CM2Shared::SubstituteSpecializedShaders() {
     }
 }
 
+bool CM2Shared::DrawsInGroups() const {
+    const M2SkinProfile* skin = this->m_skinData;
+
+    if (skin->indices.count * 2 > 0x10000) {
+        return false;
+    }
+
+    for (uint32_t i = 0; i < skin->skinSections.count; i++) {
+        if (skin->skinSections[i].boneCount * 2u > skin->boneCountMax) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 // VERIFY: 6736c39f manual
 // OFFSET: 0x00837A40
 int32_t CM2Shared::InitializeSkinProfile() {
     M2SkinProfile* skinData = this->m_skinData;
-
-    this->m_maxInstances = skinData->indices.count ? 0x10000 / skinData->indices.count : 1;
-
-    for (uint32_t i = 0; i < skinData->skinSections.count; i++) {
-        uint32_t instances = skinData->boneCountMax / skinData->skinSections[i].boneCount;
-
-        if (this->m_maxInstances > instances) {
-            this->m_maxInstances = instances;
-        }
-    }
-
-    if (!this->m_maxInstances) {
-        this->m_maxInstances = 1;
-    }
-
-    this->m_instances = 1;
 
     uint32_t size = sizeof(M2SkinSection) * skinData->skinSections.count;
 
@@ -1233,6 +1211,13 @@ int32_t CM2Shared::FinishLoadingSkinProfile(uint32_t size) {
 
     if (!M2Init(base, size, *data, skinData->vertices) || !M2Init(base, size, *data, skinData->indices) || !M2Init(base, size, *data, skinData->bones) || !M2Init(base, size, *data, skinData->skinSections) || !M2Init(base, size, *data, skinData->batches)) {
         DebugLog("Corrupt skin profile data: %s", this->m_fileName);
+        return 0;
+    }
+
+    uint32_t number;
+
+    if (const char* error = M2FindBoneError(*data, *skinData, number)) {
+        CGxDevice::Log("Model refused: %s, %u bones: %s (%u)", this->m_fileName, data->bones.count, error, number);
         return 0;
     }
 
@@ -1452,8 +1437,6 @@ CM2Shared::CM2Shared(CM2Cache* cache) {
     this->m_vertexBuf = nullptr;
     this->m_effects = nullptr;
     this->m_skinSections = nullptr;
-    this->m_instances = 0;
-    this->m_maxInstances = 0;
     this->m_billboardBoneCount = 0;
     this->m_lastUsedTime = 0;
     this->m_fileName[0] = '\0';
