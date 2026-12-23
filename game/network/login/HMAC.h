@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSERVICES_HMAC_H
-#define WOW_SOURCE_WOWSERVICES_HMAC_H
+#pragma once
 
 #include <cstdint>
 #include <cstring>
@@ -11,17 +10,15 @@ struct HMAC {
         LENGTH = 64,
     };
 
-    /* 0000 */ T m_hash;
-    /* 0060 */ uint8_t m_innerPad [LENGTH];
-    /* 00A0 */ uint8_t m_outerPad [LENGTH];
+    T m_hash;
+    uint8_t m_innerPad [LENGTH];
+    uint8_t m_outerPad [LENGTH];
 
     void Finish(typename T::Digest& digest);
     void Init(const uint8_t* key, uint32_t length);
     void Process(const void* data, uint32_t length);
 };
 
-// VERIFY: 7a1b2c77 auto
-// OFFSET: 0x004668A0
 template <class T>
 void HMAC<T>::Init(const uint8_t* key, uint32_t length) {
     STORM_ASSERT(length <= LENGTH);
@@ -37,8 +34,6 @@ void HMAC<T>::Init(const uint8_t* key, uint32_t length) {
     this->m_hash.Process(this->m_innerPad, sizeof(this->m_innerPad));
 }
 
-// VERIFY: 05f98492 auto
-// OFFSET: 0x00465780
 template <class T>
 void HMAC<T>::Finish(typename T::Digest& digest) {
     typename T::Digest inner;
@@ -51,10 +46,7 @@ void HMAC<T>::Finish(typename T::Digest& digest) {
     outer.Finish(digest);
 }
 
-// INLINED
 template <class T>
 void HMAC<T>::Process(const void* data, uint32_t length) {
     this->m_hash.Process(data, length);
 }
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECTALLOC_OBJECTALLOC_H
-#define WOW_SOURCE_OBJECTALLOC_OBJECTALLOC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -12,17 +11,17 @@ class CObjectHeapList {
     friend uint32_t ObjectAllocAddHeap(uint32_t objectSize, uint32_t objectsPerBlock, const char* name, bool freeEmptyHeaps); // (inferred)
     void FreeEmptyHeaps();
 
-    /* 0000 */ TSGrowableArray<CObjectHeap> m_heaps;
-    /* 0010 */ uint32_t m_objSize;
-    /* 0014 */ uint32_t m_objsPerBlock;
-    /* 0018 */ uint32_t m_numFullHeaps;
-    /* 001C */ uint32_t m_hasEmptyHeaps;
-    /* 0020 */ uint32_t m_deleteCount;
-    /* 0024 */ uint32_t m_fullestHeap;
-    /* 0028 */ char m_heapName[80];
-    /* 0078 */ uint64_t m_numAllocs;
-    /* 0080 */ uint32_t m_uint80;
-    /* 0084 */ uint8_t m_freeEmptyHeaps;
+    TSGrowableArray<CObjectHeap> m_heaps;
+    uint32_t m_objSize;
+    uint32_t m_objsPerBlock;
+    uint32_t m_numFullHeaps;
+    uint32_t m_hasEmptyHeaps;
+    uint32_t m_deleteCount;
+    uint32_t m_fullestHeap;
+    char m_heapName[80];
+    uint64_t m_numAllocs;
+    uint32_t m_uint80;
+    uint8_t m_freeEmptyHeaps;
 
     public:
     CObjectHeapList();
@@ -39,12 +38,10 @@ class CObjectHeapList {
 };
 
 struct OBJALLOCGLOBALS {
-    /* 0000 */ TSGrowableArray<CObjectHeapList> objects;
+    TSGrowableArray<CObjectHeapList> objects;
 };
 
 OBJALLOCGLOBALS* GetObjAllocGlobals();
 void ObjectAllocDestroy();
 void* ObjectPtr(uint32_t heapId, uint32_t memHandle);
 void ReleaseObjAllocGlobals();
-
-#endif

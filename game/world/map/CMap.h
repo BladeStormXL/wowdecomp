@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_CMAP_H
-#define WOW_SOURCE_WORLDCLIENT_CMAP_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -57,8 +56,8 @@ struct SMMapHeader;
 
 class CMapAreaEntry {
     public:
-    /* 0000 */ CMapArea* m_area;
-    /* 0004 */ float m_dist;
+    CMapArea* m_area;
+    float m_dist;
 };
 
 // WDT MAIN entry, one per map area.
@@ -67,8 +66,8 @@ struct SMAreaInfo {
         FLAG_EXISTS = 0x1, // The area has terrain data to load.
     };
 
-    /* 0000 */ uint32_t flags; // FLAGS
-    /* 0004 */ uint32_t unused;
+    uint32_t flags; // FLAGS
+    uint32_t unused;
 };
 
 // ADT MDDF entry.
@@ -77,12 +76,12 @@ struct SMDoodadDef {
         F_BIODOME = 0x1, // Placed with MAPOBJ_FLAG_BIODOME.
     };
 
-    /* 0000 */ uint32_t nameId;
-    /* 0004 */ uint32_t uniqueId;
-    /* 0008 */ C3Vector pos;
-    /* 0014 */ C3Vector rot;
-    /* 0020 */ uint16_t scale;
-    /* 0022 */ uint16_t flags; // FLAGS
+    uint32_t nameId;
+    uint32_t uniqueId;
+    C3Vector pos;
+    C3Vector rot;
+    uint16_t scale;
+    uint16_t flags; // FLAGS
 };
 
 // ADT MODF entry.
@@ -91,43 +90,43 @@ struct SMMapObjDef {
         F_DESTROYABLE = 0x1, // Destructible building: registered as a CDestructibleProxy instead of a CMapObjDef.
     };
 
-    /* 0000 */ uint32_t nameId;
-    /* 0004 */ uint32_t uniqueId;
-    /* 0008 */ C3Vector pos;
-    /* 0014 */ C3Vector rot;
-    /* 0020 */ CAaBox extents;
-    /* 0038 */ uint16_t flags; // FLAGS
-    /* 003A */ uint16_t doodadSet;
-    /* 003C */ uint16_t nameSet;
-    /* 003E */ uint16_t scale;
+    uint32_t nameId;
+    uint32_t uniqueId;
+    C3Vector pos;
+    C3Vector rot;
+    CAaBox extents;
+    uint16_t flags; // FLAGS
+    uint16_t doodadSet;
+    uint16_t nameSet;
+    uint16_t scale;
 };
 
 struct BuildingDoodad;
 
 struct CGxVertexPT0T1 {
     public:
-    /* 0000 */ C3Vector m_position;
-    /* 000C */ C2Vector m_texture0;
-    /* 0014 */ C2Vector m_texture1;
+    C3Vector m_position;
+    C2Vector m_texture0;
+    C2Vector m_texture1;
 };
 
 struct CMapFootprint {
-    /* 0000 */ C3Vector m_position;
-    /* 000C */ uint32_t m_alpha;
-    /* 0010 */ uint32_t m_textureIndex;
-    /* 0014 */ uint32_t unused_0014;
-    /* 0018 */ uint32_t m_startTime;
-    /* 001C */ TSGrowableArray<CGxVertexPT0T1> m_vertices;
-    /* 002C */ TSLink<CMapFootprint> m_link;
+    C3Vector m_position;
+    uint32_t m_alpha;
+    uint32_t m_textureIndex;
+    uint32_t unused_0014;
+    uint32_t m_startTime;
+    TSGrowableArray<CGxVertexPT0T1> m_vertices;
+    TSLink<CMapFootprint> m_link;
 };
 
 class CMapObj;
 
 class CMapFootprintTexture {
     public:
-    /* 0000 */ HTEXTURE m_texture;
-    /* 0004 */ TSGrowableArray<uint32_t> m_footprintIndices;
-    /* 0014 */ uint32_t m_vertexCount;
+    HTEXTURE m_texture;
+    TSGrowableArray<uint32_t> m_footprintIndices;
+    uint32_t m_vertexCount;
 
     CMapFootprintTexture();
 };
@@ -140,20 +139,20 @@ enum MAP_OBJECT_FUNC_FLAGS : uint32_t {
     MAP_OBJECT_FUNC_IN_SCENE = 0x4, // Reached the cull pass this frame (m_culled is not CULL_UNTESTED).
 };
 
-typedef int32_t (*MAP_OBJECT_FUNC)(void*, uint32_t, uint64_t, uintptr_t); // flags: MAP_OBJECT_FUNC_FLAGS
+using MAP_OBJECT_FUNC = int32_t (*)(void*, uint32_t, uint64_t, uintptr_t); // flags: MAP_OBJECT_FUNC_FLAGS
 
 struct MapObjIntersectCandidate {
-    /* 0000 */ CMapObjDef* def;
-    /* 0004 */ CMapObjDefGroup* group;
-    /* 0008 */ float t;
+    CMapObjDef* def;
+    CMapObjDefGroup* group;
+    float t;
 };
 
 struct MapObjIntersectData {
-    /* 0000 */ CMapObjDef* mapObjDef;
-    /* 0004 */ CMapObjDefGroup* group;
-    /* 0008 */ float t;
-    /* 000C */ int32_t faceIndex;
-    /* 0010 */ int16_t interior;
+    CMapObjDef* mapObjDef;
+    CMapObjDefGroup* group;
+    float t;
+    int32_t faceIndex;
+    int16_t interior;
 };
 
 class CDestructibleProxy {
@@ -161,10 +160,10 @@ class CDestructibleProxy {
     static void FindOrCreate(CDestructibleProxy* proxy);
     static void FreeMatching(CDestructibleProxy* proxy);
 
-    /* 0000 */ uint32_t unused_0000;
-    /* 0004 */ TSLink<CDestructibleProxy> m_link;
-    /* 000C */ CAaSphere m_sphere;
-    /* 001C */ uint32_t m_uniqueId;
+    uint32_t unused_0000;
+    TSLink<CDestructibleProxy> m_link;
+    CAaSphere m_sphere;
+    uint32_t m_uniqueId;
 };
 
 class CMap {
@@ -411,8 +410,8 @@ class CMap {
     static int32_t GetFlightBounds(const C3Vector& pos, float* height, int32_t which);
     static int32_t QueryFlightBounds(const C3Vector& pos, float* height);
 
-    /* 0000 */ uint8_t unused_0000[180];
-    /* 00B4 */ uint32_t unused_00B4;
+    uint8_t unused_0000[180];
+    uint32_t unused_00B4;
 
     private:
     static constexpr uint32_t DEPTH_TABLE_CNT = 2;
@@ -473,5 +472,3 @@ class WMOAreaTableRec;
 WMOAreaTableRec* GetWMOAreaRec(int32_t wmoId, int32_t nameSet, int32_t groupId);
 
 CGxTex* ProjectTex2dGetModFadeTex();
-
-#endif

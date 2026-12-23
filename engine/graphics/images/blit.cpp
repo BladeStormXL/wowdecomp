@@ -5,38 +5,24 @@
 #include "engine/math/C2iVector.h"
 #include "engine/math/CImVector.h"
 
-// STATIC: 0x00C60930
 static BLIT_FUNCTION s_blits[BlitFormats_Last][BlitFormats_Last][BlitAlphas_Last];
 
-// STATIC: 0x00C613D0
 DxtColorBlock::Tables DxtColorBlock::s_tables;
 
-// INLINED
-CRgb565::CRgb565() {
-}
+CRgb565::CRgb565() = default;
 
-// INLINED
-CArgb1555::CArgb1555() {
-}
+CArgb1555::CArgb1555() = default;
 
-// INLINED
-CArgb4444::CArgb4444() {
-}
+CArgb4444::CArgb4444() = default;
 
-// VERIFY: 6e17f8a6 auto
-// OFFSET: 0x006ABC10
 uint8_t Dxt3A4(uint32_t alpha) {
     return alpha;
 }
 
-// VERIFY: ad402a34 auto
-// OFFSET: 0x006ABAB0
 uint8_t Dxt3A8(uint32_t alpha) {
     return alpha << 4;
 }
 
-// VERIFY: 6659ca19 manual
-// OFFSET: 0x006ABAC0
 void Dxt5AlphaTable(uint8_t* alphas) {
     int32_t a0 = alphas[0];
     int32_t a1 = alphas[1];
@@ -58,20 +44,14 @@ void Dxt5AlphaTable(uint8_t* alphas) {
     }
 }
 
-// VERIFY: 99da9511 auto
-// OFFSET: 0x006ABC00
 uint8_t Dxt5A4(uint32_t alpha) {
     return alpha >> 4;
 }
 
-// VERIFY: 0f3dc5ac auto
-// OFFSET: 0x006ABC10
 uint8_t Dxt5A8(uint32_t alpha) {
     return alpha;
 }
 
-// VERIFY: d2f6b1f4 manual
-// OFFSET: 0x006ABC20
 static void ConvertTexels3216(const uint8_t* in, void* out, const C2iVector& size, uint32_t inStride, uint32_t outStride, uint8_t aShr, uint8_t rShr, uint8_t gShr, uint8_t bShr, uint8_t aShl, uint8_t rShl, uint8_t gShl, uint8_t bShl) {
     if (size.x < 2) {
         uint16_t* out16 = static_cast<uint16_t*>(out);
@@ -100,26 +80,18 @@ static void ConvertTexels3216(const uint8_t* in, void* out, const C2iVector& siz
     }
 }
 
-// VERIFY: 63fb8f6e auto
-// OFFSET: 0x006ABE00
 static void Blit_Argb8888_Argb4444(const C2iVector& size, const void* in, uint32_t inStride, void* out, uint32_t outStride) {
     ConvertTexels3216(static_cast<const uint8_t*>(in), out, size, inStride, outStride, 4, 4, 4, 4, 12, 8, 4, 0);
 }
 
-// VERIFY: efe01b4f auto
-// OFFSET: 0x006ABE30
 static void Blit_Argb8888_Argb1555(const C2iVector& size, const void* in, uint32_t inStride, void* out, uint32_t outStride) {
     ConvertTexels3216(static_cast<const uint8_t*>(in), out, size, inStride, outStride, 7, 3, 3, 3, CArgb1555::eAlphaS, CArgb1555::eRedS, CArgb1555::eGreenS, CArgb1555::eBlueS);
 }
 
-// VERIFY: 34d329d7 auto
-// OFFSET: 0x006ABE60
 static void Blit_Argb8888_Rgb565(const C2iVector& size, const void* in, uint32_t inStride, void* out, uint32_t outStride) {
     ConvertTexels3216(static_cast<const uint8_t*>(in), out, size, inStride, outStride, 8, 3, 2, 3, 0, 11, 5, 0);
 }
 
-// VERIFY: 09a5ad9f manual
-// OFFSET: 0x006ABE90
 static void Blit_Argb4444_Abgr8888(const C2iVector& size, const void* in, uint32_t inStride, void* out, uint32_t outStride) {
     const uint8_t* src = static_cast<const uint8_t*>(in);
     uint8_t* dst = static_cast<uint8_t*>(out);
@@ -142,8 +114,6 @@ static void Blit_Argb4444_Abgr8888(const C2iVector& size, const void* in, uint32
     }
 }
 
-// VERIFY: 1e40a650 manual
-// OFFSET: 0x006ABF40
 static void Blit_Argb8888_Abgr8888(const C2iVector& size, const void* in, uint32_t inStride, void* out, uint32_t outStride) {
     const uint8_t* src = static_cast<const uint8_t*>(in);
     uint8_t* dst = static_cast<uint8_t*>(out);
@@ -161,8 +131,6 @@ static void Blit_Argb8888_Abgr8888(const C2iVector& size, const void* in, uint32
     }
 }
 
-// VERIFY: a0aa5e63 auto
-// OFFSET: 0x006ABFC0
 static void Blit_Argb8888_Argb8888_A1(const C2iVector& size, const void* in, uint32_t inStride, void* out, uint32_t outStride) {
     const uint8_t* src = static_cast<const uint8_t*>(in);
     uint8_t* dst = static_cast<uint8_t*>(out);
@@ -182,8 +150,6 @@ static void Blit_Argb8888_Argb8888_A1(const C2iVector& size, const void* in, uin
     }
 }
 
-// VERIFY: 66b1bee5 auto
-// OFFSET: 0x006AC030
 static void Blit_Dxt1_Dxt1(const C2iVector& size, const void* in, uint32_t inStride, void* out, uint32_t outStride) {
     int32_t width = size.x < 4 ? 4 : size.x;
     int32_t blockRows = size.y >> 2;
@@ -208,8 +174,6 @@ static void Blit_Dxt1_Dxt1(const C2iVector& size, const void* in, uint32_t inStr
     }
 }
 
-// VERIFY: 17c6637b auto
-// OFFSET: 0x006AC0B0
 static void Blit_Dxt35_Dxt35(const C2iVector& size, const void* in, uint32_t inStride, void* out, uint32_t outStride) {
     int32_t width = size.x < 4 ? 4 : size.x;
     int32_t blockRows = size.y >> 2;
@@ -234,15 +198,11 @@ static void Blit_Dxt35_Dxt35(const C2iVector& size, const void* in, uint32_t inS
     }
 }
 
-// VERIFY: 3b76b950 auto
-// OFFSET: 0x006AC130
 uint32_t CalcRowStride(BlitFormat format, uint32_t width, uint32_t height) {
     STORM_ASSERT(format > BlitFormat_Unknown && format < BlitFormats_Last);
 
-    // STATIC: 0x00AD9038
     static const uint32_t BYTES_PER_BLOCK[BlitFormats_Last] = { 0, 4, 4, 2, 2, 2, 8, 16, 16, 2, 4, 4, 4, 16 };
 
-    // STATIC: 0x00AD906C
     static const uint32_t PIXELS_PER_BLOCK_SHIFT[BlitFormats_Last] = { 0, 0, 0, 0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 2 };
 
     if ((format >= BlitFormat_Dxt1 && format <= BlitFormat_Dxt5) || format == BlitFormat_Bc5) {
@@ -256,8 +216,6 @@ uint32_t CalcRowStride(BlitFormat format, uint32_t width, uint32_t height) {
     return BYTES_PER_BLOCK[format] * (width >> PIXELS_PER_BLOCK_SHIFT[format]);
 }
 
-// VERIFY: 5c2ff0f7 manual
-// OFFSET: 0x006AC190
 static void CopyGeneric32(const C2iVector& size, const void* in, uint32_t inStride, void* out, uint32_t outStride) {
     if (size.x * 4 == inStride && size.x * 4 == outStride) {
         memcpy(out, in, size.y * size.x * 4);
@@ -274,8 +232,6 @@ static void CopyGeneric32(const C2iVector& size, const void* in, uint32_t inStri
     }
 }
 
-// VERIFY: 5837c6d7 auto
-// OFFSET: 0x006AC200
 static void CopyGeneric16(const C2iVector& size, const void* in, uint32_t inStride, void* out, uint32_t outStride) {
     if (size.x * 2 == inStride && size.x * 2 == outStride) {
         memcpy(out, in, size.y * size.x * 2);
@@ -292,8 +248,6 @@ static void CopyGeneric16(const C2iVector& size, const void* in, uint32_t inStri
     }
 }
 
-// VERIFY: b4573c84 auto
-// OFFSET: 0x006AC270
 template <>
 void DxtMakeTable<CImVector>(const DxtColorBlock* block, CImVector* colors) {
     const DxtColorBlock::Tables& t = DxtColorBlock::s_tables;
@@ -317,8 +271,6 @@ void DxtMakeTable<CImVector>(const DxtColorBlock* block, CImVector* colors) {
     out[3] = 0xFF000000 | (r << 19) | (g << 10) | (b << 3);
 }
 
-// VERIFY: 534a270c auto
-// OFFSET: 0x006AC3F0
 template <>
 void DxtMakeTable<CArgb4444>(const DxtColorBlock* block, CArgb4444* colors) {
     const DxtColorBlock::Tables& t = DxtColorBlock::s_tables;
@@ -341,8 +293,6 @@ void DxtMakeTable<CArgb4444>(const DxtColorBlock* block, CArgb4444* colors) {
     colors[3].value = 0xF000 | ((r & 0xFE) << 7) | ((g & 0xFC) << 2) | (b >> 1);
 }
 
-// VERIFY: 5c65b7ef manual
-// OFFSET: 0x006AC5D0
 template <>
 void DxtMakeTableAlpha<CRgb565>(const DxtColorBlock* block, CRgb565* colors) {
     const DxtColorBlock::Tables& t = DxtColorBlock::s_tables;
@@ -376,8 +326,6 @@ void DxtMakeTableAlpha<CRgb565>(const DxtColorBlock* block, CRgb565* colors) {
     }
 }
 
-// VERIFY: afda2bfb manual
-// OFFSET: 0x006AC780
 template <>
 void DxtMakeTableAlpha<CArgb1555>(const DxtColorBlock* block, CArgb1555* colors) {
     const DxtColorBlock::Tables& t = DxtColorBlock::s_tables;
@@ -411,8 +359,6 @@ void DxtMakeTableAlpha<CArgb1555>(const DxtColorBlock* block, CArgb1555* colors)
     }
 }
 
-// VERIFY: 07710d1a manual
-// OFFSET: 0x006ACA10
 template <>
 void DxtMakeTableAlpha<CImVector>(const DxtColorBlock* block, CImVector* colors) {
     const DxtColorBlock::Tables& t = DxtColorBlock::s_tables;
@@ -447,14 +393,10 @@ void DxtMakeTableAlpha<CImVector>(const DxtColorBlock* block, CImVector* colors)
     }
 }
 
-// VERIFY: 0ba5f832 auto
-// OFFSET: 0x006ACCE0
 static void Blit_generic32_generic32(const C2iVector& size, const void* in, uint32_t inStride, void* out, uint32_t outStride) {
     CopyGeneric32(size, in, inStride, out, outStride);
 }
 
-// VERIFY: 8572017d manual
-// OFFSET: 0x006ACCF0
 static void Blit_Argb8888_Argb8888_A8(const C2iVector& size, const void* in, uint32_t inStride, void* out, uint32_t outStride) {
     const uint8_t* src = static_cast<const uint8_t*>(in);
     uint8_t* dst = static_cast<uint8_t*>(out);
@@ -474,16 +416,11 @@ static void Blit_Argb8888_Argb8888_A8(const C2iVector& size, const void* in, uin
     }
 }
 
-// VERIFY: de295cdd auto
-// OFFSET: 0x006ACD70
 static void Blit_generic16_generic16(const C2iVector& size, const void* in, uint32_t inStride, void* out, uint32_t outStride) {
     CopyGeneric16(size, in, inStride, out, outStride);
 }
 
-// VERIFY: 1d7e740e manual
-// OFFSET: 0x006ACD80
 void DxtDecodeBlock(const Dxt3Block* block, CImVector** rows, const DxtRect& rect, uint8_t (*alpha)(uint32_t)) {
-    // STATIC: 0x00C6082C
     static CImVector colors[4];
 
     DxtMakeTable(&block->color, colors);
@@ -508,10 +445,7 @@ void DxtDecodeBlock(const Dxt3Block* block, CImVector** rows, const DxtRect& rec
     }
 }
 
-// VERIFY: 72a5c086 manual
-// OFFSET: 0x006ACEA0
 void DxtDecodeBlock(const Dxt3Block* block, CArgb4444** rows, const DxtRect& rect, uint8_t (*alpha)(uint32_t)) {
-    // STATIC: 0x00C60840
     static CArgb4444 colors[4];
 
     DxtMakeTable(&block->color, colors);
@@ -530,10 +464,7 @@ void DxtDecodeBlock(const Dxt3Block* block, CArgb4444** rows, const DxtRect& rec
     }
 }
 
-// VERIFY: d8b4df81 manual
-// OFFSET: 0x006ACF90
 void DxtDecodeBlock(const Dxt5Block* block, CImVector** rows, const DxtRect& rect, uint8_t (*alpha)(uint32_t)) {
-    // STATIC: 0x00C6084C
     static CImVector colors[4];
 
     DxtMakeTable(&block->m_color, colors);
@@ -568,10 +499,7 @@ void DxtDecodeBlock(const Dxt5Block* block, CImVector** rows, const DxtRect& rec
     }
 }
 
-// VERIFY: bd20ea45 auto
-// OFFSET: 0x006AD0E0
 void DxtDecodeBlock(const Dxt5Block* block, CArgb4444** rows, const DxtRect& rect, uint8_t (*alpha)(uint32_t)) {
-    // STATIC: 0x00C60860
     static CArgb4444 colors[4];
 
     DxtMakeTable(&block->m_color, colors);
@@ -599,10 +527,7 @@ void DxtDecodeBlock(const Dxt5Block* block, CArgb4444** rows, const DxtRect& rec
     }
 }
 
-// VERIFY: 3ccf618a manual
-// OFFSET: 0x006AD220
 void DxtDecodeBlock(const Dxt1Block* block, CRgb565** rows, const DxtRect& rect) {
-    // STATIC: 0x00C6086C
     static CRgb565 colors[4];
 
     DxtMakeTableAlpha(&block->color, colors);
@@ -619,10 +544,7 @@ void DxtDecodeBlock(const Dxt1Block* block, CRgb565** rows, const DxtRect& rect)
     }
 }
 
-// VERIFY: 67147bef manual
-// OFFSET: 0x006AD2D0
 void DxtDecodeBlock(const Dxt1Block* block, CArgb1555** rows, const DxtRect& rect) {
-    // STATIC: 0x00C60878
     static CArgb1555 colors[4];
 
     DxtMakeTableAlpha(&block->color, colors);
@@ -639,10 +561,7 @@ void DxtDecodeBlock(const Dxt1Block* block, CArgb1555** rows, const DxtRect& rec
     }
 }
 
-// VERIFY: 70602d29 manual
-// OFFSET: 0x006AD380
 void DxtDecodeBlock(const Dxt1Block* block, CImVector** rows, const DxtRect& rect) {
-    // STATIC: 0x00C60884
     static CImVector colors[4];
 
     DxtMakeTableAlpha(&block->color, colors);
@@ -659,13 +578,10 @@ void DxtDecodeBlock(const Dxt1Block* block, CImVector** rows, const DxtRect& rec
     }
 }
 
-// VERIFY: 32f80391 manual
-// OFFSET: [0x006AD440, 0x006AD660, 0x006AD880, 0x006ADAE0, 0x006ADD20, 0x006ADF90, 0x006AE1D0]
 template <class Block, class Pixel>
 static void Blit_DxtUnaligned(const C2iVector& size, const Block* in, uint32_t inStride, Pixel* out, uint32_t outStride) {
     STORM_ASSERT(in);
 
-    // STATIC: [0x00C608A8, 0x00C608D8, 0x00C60908]
     static Pixel colors[4];
 
     int32_t height = size.y;
@@ -704,11 +620,8 @@ static void Blit_DxtUnaligned(const C2iVector& size, const Block* in, uint32_t i
     }
 }
 
-// VERIFY: 4f0b7f9c manual
-// OFFSET: [0x006AD5B0, 0x006AD7D0, 0x006ADA10, 0x006ADC60, 0x006ADEB0, 0x006AE110, 0x006AE360]
 template <class Block, class Pixel>
 static void Blit_Dxt(const C2iVector& size, const Block* in, uint32_t inStride, Pixel* out, uint32_t outStride) {
-    // STATIC: [0x00C608BC, 0x00C608EC, 0x00C6091C]
     static Pixel colors[4];
 
     for (int32_t y = 0; y < size.y; y += 4) {
@@ -738,8 +651,6 @@ static void Blit_Dxt(const C2iVector& size, const Block* in, uint32_t inStride, 
     }
 }
 
-// VERIFY: f5c84b9d manual
-// OFFSET: 0x006AE440
 static void Blit_Dxt1_Rgb565(const C2iVector& size, const void* in, uint32_t inStride, void* out, uint32_t outStride) {
     if (size.x < 4 || size.y < 4 || (size.x & 3) || (size.y & 3)) {
         Blit_DxtUnaligned(size, static_cast<const Dxt1Block*>(in), inStride, static_cast<CRgb565*>(out), outStride);
@@ -748,8 +659,6 @@ static void Blit_Dxt1_Rgb565(const C2iVector& size, const void* in, uint32_t inS
     }
 }
 
-// VERIFY: 9212be0b manual
-// OFFSET: 0x006AE4A0
 static void Blit_Dxt1_Argb1555(const C2iVector& size, const void* in, uint32_t inStride, void* out, uint32_t outStride) {
     if (size.x < 4 || size.y < 4 || (size.x & 3) || (size.y & 3)) {
         Blit_DxtUnaligned(size, static_cast<const Dxt1Block*>(in), inStride, static_cast<CArgb1555*>(out), outStride);
@@ -758,8 +667,6 @@ static void Blit_Dxt1_Argb1555(const C2iVector& size, const void* in, uint32_t i
     }
 }
 
-// VERIFY: ad77c98f manual
-// OFFSET: 0x006AE500
 static void Blit_Dxt1_Argb8888(const C2iVector& size, const void* in, uint32_t inStride, void* out, uint32_t outStride) {
     if (size.x < 4 || size.y < 4 || (size.x & 3) || (size.y & 3)) {
         Blit_DxtUnaligned(size, static_cast<const Dxt1Block*>(in), inStride, static_cast<CImVector*>(out), outStride);
@@ -768,8 +675,6 @@ static void Blit_Dxt1_Argb8888(const C2iVector& size, const void* in, uint32_t i
     }
 }
 
-// VERIFY: 170b801d manual
-// OFFSET: 0x006AE560
 static void Blit_Dxt3_Argb4444(const C2iVector& size, const void* in, uint32_t inStride, void* out, uint32_t outStride) {
     if (size.x < 4 || size.y < 4 || (size.x & 3) || (size.y & 3)) {
         Blit_DxtUnaligned(size, static_cast<const Dxt3Block*>(in), inStride, static_cast<CArgb4444*>(out), outStride);
@@ -778,8 +683,6 @@ static void Blit_Dxt3_Argb4444(const C2iVector& size, const void* in, uint32_t i
     }
 }
 
-// VERIFY: 123b8062 manual
-// OFFSET: 0x006AE5C0
 static void Blit_Dxt3_Argb8888(const C2iVector& size, const void* in, uint32_t inStride, void* out, uint32_t outStride) {
     if (size.x < 4 || size.y < 4 || (size.x & 3) || (size.y & 3)) {
         Blit_DxtUnaligned(size, static_cast<const Dxt3Block*>(in), inStride, static_cast<CImVector*>(out), outStride);
@@ -788,8 +691,6 @@ static void Blit_Dxt3_Argb8888(const C2iVector& size, const void* in, uint32_t i
     }
 }
 
-// VERIFY: 709f51ad manual
-// OFFSET: 0x006AE620
 static void Blit_Dxt5_Argb4444(const C2iVector& size, const void* in, uint32_t inStride, void* out, uint32_t outStride) {
     if (size.x < 4 || size.y < 4 || (size.x & 3) || (size.y & 3)) {
         Blit_DxtUnaligned(size, static_cast<const Dxt5Block*>(in), inStride, static_cast<CArgb4444*>(out), outStride);
@@ -798,8 +699,6 @@ static void Blit_Dxt5_Argb4444(const C2iVector& size, const void* in, uint32_t i
     }
 }
 
-// VERIFY: a2fd280c manual
-// OFFSET: 0x006AE680
 static void Blit_Dxt5_Argb8888(const C2iVector& size, const void* in, uint32_t inStride, void* out, uint32_t outStride) {
     if (size.x < 4 || size.y < 4 || (size.x & 3) || (size.y & 3)) {
         Blit_DxtUnaligned(size, static_cast<const Dxt5Block*>(in), inStride, static_cast<CImVector*>(out), outStride);
@@ -808,8 +707,6 @@ static void Blit_Dxt5_Argb8888(const C2iVector& size, const void* in, uint32_t i
     }
 }
 
-// VERIFY: 93653188 auto
-// OFFSET: 0x006AE6E0
 static void InitBlit() {
     s_blits[BlitFormat_Argb8888][BlitFormat_Abgr8888][BlitAlpha_0] = Blit_Argb8888_Abgr8888;
     s_blits[BlitFormat_Argb8888][BlitFormat_Argb8888][BlitAlpha_0] = Blit_generic32_generic32;
@@ -838,8 +735,6 @@ static void InitBlit() {
     s_blits[BlitFormat_D24X8][BlitFormat_D24X8][BlitAlpha_0] = Blit_generic32_generic32;
 }
 
-// VERIFY: f1f74b3d auto
-// OFFSET: 0x006AE7C0
 int32_t Blit(const C2iVector& size, BlitAlpha alpha, const void* src, uint32_t srcStride, BlitFormat srcFmt, void* dst, uint32_t dstStride, BlitFormat dstFmt) {
     STORM_ASSERT(alpha < BlitAlphas_Last);
     STORM_ASSERT(srcFmt < BlitFormats_Last);
@@ -847,7 +742,6 @@ int32_t Blit(const C2iVector& size, BlitAlpha alpha, const void* src, uint32_t s
     STORM_ASSERT(src);
     STORM_ASSERT(dst);
 
-    // STATIC: 0x00C613C4
     static int32_t initBlit;
 
     if (!initBlit) {
@@ -865,8 +759,6 @@ int32_t Blit(const C2iVector& size, BlitAlpha alpha, const void* src, uint32_t s
     return 1;
 }
 
-// VERIFY: dbdfa352 manual
-// OFFSET: 0x006AE820
 DxtColorBlock::Tables::Tables() {
     for (uint32_t i = 0; i < 32; i++) {
         this->dt135[i] = (i << 8) / 3 + 1;

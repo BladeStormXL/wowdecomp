@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_ACHIEVEMENT_CRITERIAREC_H
-#define WOW_SOURCE_DB_REC_ACHIEVEMENT_CRITERIAREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -21,21 +20,21 @@ enum ACHIEVEMENT_CRITERIA_FLAGS : int32_t {
 
 class Achievement_CriteriaRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_achievementID;
-    /* 0008 */ int32_t m_type;
-    /* 000C */ int32_t m_assetID;
-    /* 0010 */ int32_t m_quantity;
-    /* 0014 */ int32_t m_startEvent;
-    /* 0018 */ int32_t m_startAsset;
-    /* 001C */ int32_t m_failEvent;
-    /* 0020 */ int32_t m_failAsset;
-    /* 0024 */ const char* m_description;
-    /* 0028 */ int32_t m_flags; // ACHIEVEMENT_CRITERIA_FLAGS
-    /* 002C */ int32_t m_timerStartEvent;
-    /* 0030 */ int32_t m_timerAssetID;
-    /* 0034 */ int32_t m_timerTime;
-    /* 0038 */ int32_t m_uiOrder;
+    int32_t m_id;
+    int32_t m_achievementID;
+    int32_t m_type;
+    int32_t m_assetID;
+    int32_t m_quantity;
+    int32_t m_startEvent;
+    int32_t m_startAsset;
+    int32_t m_failEvent;
+    int32_t m_failAsset;
+    const char* m_description;
+    int32_t m_flags; // ACHIEVEMENT_CRITERIA_FLAGS
+    int32_t m_timerStartEvent;
+    int32_t m_timerAssetID;
+    int32_t m_timerTime;
+    int32_t m_uiOrder;
 
     Achievement_CriteriaRec();
     ~Achievement_CriteriaRec();
@@ -62,5 +61,3 @@ class Achievement_CriteriaRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

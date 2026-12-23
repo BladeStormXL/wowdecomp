@@ -1,5 +1,4 @@
-#ifndef ENGINE_AUDIO_THREAD_H
-#define ENGINE_AUDIO_THREAD_H
+#pragma once
 
 // What the system offers to a thread that must give sound on time.
 
@@ -30,5 +29,3 @@ class MixingThreadScope {
 void raiseToDevicePriority();
 
 }
-
-#endif

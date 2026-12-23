@@ -29,59 +29,40 @@
 #include "game/data/cache/GuildStats.h"
 #include "game/entities/units/Unit_C.h"
 
-// STATIC: 0x00C211E0
 GuildEventLogEntry CGGuildInfo::m_eventLog[100];
 
-// STATIC: 0x00C22ACC
 int32_t CGGuildInfo::m_numEventLogEntries;
 
-// STATIC: 0x00C22AB8
 uint32_t CGGuildInfo::m_numRanks;
-// STATIC: 0x00C21E60
 GuildRankInfo CGGuildInfo::m_rankInfo[MAX_GUILD_RANKS];
 
-// STATIC: 0x00C22090
 char CGGuildInfo::m_infoText[2004];
 
-// STATIC: 0x00C22868
 char CGGuildInfo::m_motd[516];
 
-// STATIC: 0x00C22A70
 GuildRosterSortCriteria CGGuildInfo::m_sortCriteria[NUM_GUILD_ROSTER_SORT_COLUMNS];
 
-// STATIC: 0x00C22AB0
 uint32_t CGGuildInfo::m_numMembers;
 
-// STATIC: 0x00C22AB4
 uint32_t CGGuildInfo::m_numOnlineMembers;
 
-// STATIC: 0x00C22ABC
 int32_t CGGuildInfo::m_showOffline;
 
-// STATIC: 0x00C22AC0
 WOWGUID CGGuildInfo::m_selectedMember;
 
-// STATIC: 0x00C22AC8
 int32_t CGGuildInfo::m_nextAllowedQuery;
 
-// STATIC: 0x00C22AD0
 int32_t CGGuildInfo::m_pendingEventLogNames;
 
-// STATIC: 0x00C22AD4
 uint8_t CGGuildInfo::m_saveToFile;
 
-// STATIC: 0x00C22AD8
 TSGrowableArray<GuildMemberInfo*> CGGuildInfo::m_roster;
 
-// STATIC: 0x00AD07A4
 static const char* s_guildRosterFile = "Logs\\GuildRoster.txt";
 
-// STATIC: 0x00AD07A8
 int32_t s_guildControlRank = -1;
 
 
-// VERIFY: 3d0e376e manual
-// OFFSET: 0x005CAA40
 void CGGuildInfo::QueryPermissions() {
     CDataStore permissions;
     permissions.Put(static_cast<uint32_t>(MSG_GUILD_PERMISSIONS));
@@ -94,8 +75,6 @@ void CGGuildInfo::QueryPermissions() {
     ClientServices::Send2(&withdrawn);
 }
 
-// VERIFY: 73972015 auto
-// OFFSET: 0x005CD0B0
 void CGGuildInfo::InitializeGame() {
     ClientServices::SetMessageHandler(SMSG_GUILD_ROSTER, Packet_SMSG_GUILD_ROSTER, nullptr);
     ClientServices::SetMessageHandler(MSG_GUILD_PERMISSIONS, Packet_MSG_GUILD_PERMISSIONS, nullptr);
@@ -120,16 +99,12 @@ void CGGuildInfo::InitializeGame() {
     s_guildControlRank = -1;
 }
 
-// VERIFY: f979c6f1 auto
-// OFFSET: 0x005CA460
 static void GuildEventLogNameCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (!CGGuildInfo::m_pendingEventLogNames || !--CGGuildInfo::m_pendingEventLogNames) {
         FrameScript_SignalEvent(SCRIPT_EVENT_GUILD_EVENT_LOG_UPDATE, nullptr);
     }
 }
 
-// VERIFY: af37a16d manual
-// OFFSET: 0x005CA6A0
 int32_t Packet_MSG_GUILD_EVENT_LOG_QUERY(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t now = static_cast<uint32_t>(::time(nullptr));
 
@@ -193,8 +168,6 @@ int32_t Packet_MSG_GUILD_EVENT_LOG_QUERY(void* param, NETMESSAGE msgId, uint32_t
     return 1;
 }
 
-// VERIFY: 6089fd22 auto
-// OFFSET: 0x005CA870
 void CGGuildInfo::SetShowOffline(BOOL show) {
     if (show == CGGuildInfo::m_showOffline) {
         return;
@@ -208,8 +181,6 @@ void CGGuildInfo::SetShowOffline(BOOL show) {
     }
 }
 
-// VERIFY: 504618a5 manual
-// OFFSET: 0x005CB900
 void CGGuildInfo::EnterWorld() {
     CGGuildInfo::m_infoText[0] = '\0';
     CGGuildInfo::m_motd[0] = '\0';
@@ -229,8 +200,6 @@ void CGGuildInfo::EnterWorld() {
     }
 }
 
-// VERIFY: 245e09f1 manual
-// OFFSET: 0x005CC560
 void CGGuildInfo::ShutdownGame() {
     ClientServices::ClearMessageHandler(SMSG_GUILD_ROSTER);
     ClientServices::ClearMessageHandler(MSG_GUILD_PERMISSIONS);
@@ -246,8 +215,6 @@ void CGGuildInfo::ShutdownGame() {
     CGGuildInfo::m_roster.m_count = 0;
 }
 
-// VERIFY: 7db72a57 manual
-// OFFSET: 0x005CB9F0
 int32_t Packet_MSG_GUILD_PERMISSIONS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     if (!ClntObjMgrGetActivePlayerObj()) {
         return 0;
@@ -276,8 +243,6 @@ int32_t Packet_MSG_GUILD_PERMISSIONS(void* param, NETMESSAGE msgId, uint32_t tim
     return 1;
 }
 
-// VERIFY: 312b8969 manual
-// OFFSET: 0x005CC5D0
 int32_t Packet_SMSG_GUILD_ROSTER(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t allocated = CGGuildInfo::m_roster.m_count;
     CGGuildInfo::m_numOnlineMembers = 0;
@@ -371,8 +336,6 @@ int32_t Packet_SMSG_GUILD_ROSTER(void* param, NETMESSAGE msgId, uint32_t time, C
     return 1;
 }
 
-// VERIFY: a337f7c7 auto
-// OFFSET: 0x005A41C0
 uint32_t CGGuildInfo::GetGuildBankTabPermissionsByRankID(uint8_t tab, uint32_t rank) {
     if (tab >= MAX_GUILDBANK_TABS) {
         return 0;
@@ -381,8 +344,6 @@ uint32_t CGGuildInfo::GetGuildBankTabPermissionsByRankID(uint8_t tab, uint32_t r
     return CGGuildInfo::m_rankInfo[rank].m_bankTabRights[tab];
 }
 
-// VERIFY: 1ea3ac33 auto
-// OFFSET: 0x005A41F0
 int32_t CGGuildInfo::GetNumGuildBankTabItemWithdrawalsByRankID(uint8_t tab, uint32_t rank) {
     if (tab >= MAX_GUILDBANK_TABS) {
         return 0;
@@ -391,14 +352,10 @@ int32_t CGGuildInfo::GetNumGuildBankTabItemWithdrawalsByRankID(uint8_t tab, uint
     return CGGuildInfo::m_rankInfo[rank].m_bankTabStacksPerDay[tab];
 }
 
-// VERIFY: e01e8061 auto
-// OFFSET: 0x005CA060
 void CGGuildInfo::SetMOTD(const char* motd) {
     ScrubString(motd, CGGuildInfo::m_motd, 129, sizeof(CGGuildInfo::m_motd), SCRUB_FLAG_TRUNCATE_NEWLINES);
 }
 
-// VERIFY: 8962a32a auto
-// OFFSET: 0x005CA0F0
 void UpdateGuildRoster(BOOL canRequestUpdate) {
     if (canRequestUpdate) {
         CGGuildInfo::m_nextAllowedQuery = 0;
@@ -408,11 +365,9 @@ void UpdateGuildRoster(BOOL canRequestUpdate) {
     }
 }
 
-// VERIFY: d4f94ffa manual
-// OFFSET: 0x005CA490
 int32_t QSortRoster(const void* a, const void* b) {
-    STORM_ASSERT_FATAL(a); // 3.0: "a"
-    STORM_ASSERT_FATAL(b); // 3.0: "b"
+    STORM_ASSERT_FATAL(a);
+    STORM_ASSERT_FATAL(b);
 
     GuildMemberInfo* left = *static_cast<GuildMemberInfo* const*>(a);
     GuildMemberInfo* right = *static_cast<GuildMemberInfo* const*>(b);
@@ -513,8 +468,6 @@ int32_t QSortRoster(const void* a, const void* b) {
     return 0;
 }
 
-// VERIFY: 04efb218 manual
-// OFFSET: 0x005CA9B0
 void CGGuildInfo::QueryRosterAndRanks() {
     uint32_t now = OsGetAsyncTimeMs();
 
@@ -529,8 +482,6 @@ void CGGuildInfo::QueryRosterAndRanks() {
     CGGuildInfo::m_nextAllowedQuery = now + 10000;
 }
 
-// VERIFY: 5f2444f6 manual
-// OFFSET: 0x005CA8B0
 void CGGuildInfo::SortRoster(int32_t column) {
     uint32_t index;
 
@@ -559,8 +510,6 @@ void CGGuildInfo::SortRoster(int32_t column) {
     FrameScript_SignalEvent(SCRIPT_EVENT_GUILD_ROSTER_UPDATE, nullptr);
 }
 
-// VERIFY: b3abda28 manual
-// OFFSET: 0x005CA950
 int32_t CGGuildInfo::GetSelectedMemberIndex() {
     if (!CGGuildInfo::m_selectedMember) {
         return -1;
@@ -575,8 +524,6 @@ int32_t CGGuildInfo::GetSelectedMemberIndex() {
     return -1;
 }
 
-// VERIFY: 98330598 auto
-// OFFSET: 0x005CC990
 void GuildInfoCacheCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (!success) {
         return;
@@ -589,8 +536,6 @@ void GuildInfoCacheCallback(int32_t id, const WOWGUID& guid, void* param, bool s
     }
 }
 
-// VERIFY: 0e95646b auto
-// OFFSET: 0x005CBAE0
 void CGGuildInfo::SaveToFile() {
     OsCreateDirectory("Logs", 0);
     HOSFILE file = OsCreateFile(s_guildRosterFile, OS_GENERIC_WRITE, 0, OS_CREATE_ALWAYS, OS_FILE_ATTRIBUTE_NORMAL, OS_FILE_TYPE_ANY);
@@ -621,8 +566,6 @@ void CGGuildInfo::SaveToFile() {
     CGGuildInfo::m_saveToFile = 0;
 }
 
-// VERIFY: b420c257 manual
-// OFFSET: 0x005CBCA0
 bool CGGuildInfo::CanEditGuildEvent() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -633,8 +576,6 @@ bool CGGuildInfo::CanEditGuildEvent() {
     return (CGGuildInfo::RankInfoOf(player->m_player->playerGuildrank).m_rights & GUILD_RIGHT_EDIT_GUILD_EVENT) != 0;
 }
 
-// VERIFY: 24e11556 manual
-// OFFSET: 0x005CAAF0
 void CGGuildInfo::InvalidatePlayer(const WOWGUID& guid) {
     uint32_t time = OsGetAsyncTimeMs();
 
@@ -650,7 +591,6 @@ void CGGuildInfo::InvalidatePlayer(const WOWGUID& guid) {
     }
 }
 
-// STATIC: 0x00AD07B8
 static GuildRankFlag s_guildRankFlags[NUM_GUILD_RANK_FLAGS] = {
     { GUILD_RIGHT_GUILDCHAT_LISTEN, 0 },
     { GUILD_RIGHT_GUILDCHAT_SPEAK, 0 },
@@ -671,25 +611,18 @@ static GuildRankFlag s_guildRankFlags[NUM_GUILD_RANK_FLAGS] = {
     { GUILD_RIGHT_EDIT_GUILD_EVENT, 0 },
 };
 
-// STATIC: 0x00AD07AC
 static uint32_t s_guildBankTabPermissionFlags[3] = { GUILDBANK_TAB_RIGHT_VIEW, GUILDBANK_TAB_RIGHT_DEPOSIT, GUILDBANK_TAB_RIGHT_UPDATE_TEXT };
 
-// VERIFY: d783a8ca auto
-// OFFSET: 0x005CA1B0
 static int32_t Script_SetGuildRosterShowOffline(lua_State* L) {
     g_guildShowOfflineCVar->Set(StringToBOOL(L, 1, 1), true, false, false, true);
     return 0;
 }
 
-// VERIFY: d633c72c auto
-// OFFSET: 0x005CA350
 static int32_t Script_GetNumGuildEvents(lua_State* L) {
     lua_pushnumber(L, CGGuildInfo::m_numEventLogEntries);
     return 1;
 }
 
-// VERIFY: ca7226df auto
-// OFFSET: 0x005CA1E0
 static int32_t Script_GetGuildRosterShowOffline(lua_State* L) {
     if (g_guildShowOfflineCVar->m_intValue) {
         lua_pushnumber(L, 1.0);
@@ -700,15 +633,11 @@ static int32_t Script_GetGuildRosterShowOffline(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 84ec1a39 manual
-// OFFSET: 0x005CA220
 static int32_t Script_GuildControlGetNumRanks(lua_State* L) {
     lua_pushnumber(L, CGGuildInfo::m_numRanks);
     return 1;
 }
 
-// VERIFY: d2e670c0 manual
-// OFFSET: 0x005CA2B0
 static int32_t Script_GuildControlSetRankFlag(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GuildControlSetRankFlag(index, enabled)");
@@ -724,8 +653,6 @@ static int32_t Script_GuildControlSetRankFlag(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 45ed1e52 manual
-// OFFSET: 0x005CB3F0
 static int32_t Script_GuildControlDelRank(lua_State* L) {
     if (CGGuildInfo::m_numRanks > 5) {
         CDataStore msg;
@@ -737,8 +664,6 @@ static int32_t Script_GuildControlDelRank(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ca544327 manual
-// OFFSET: 0x005CC360
 static int32_t Script_CanEditGuildEvent(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -751,8 +676,6 @@ static int32_t Script_CanEditGuildEvent(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 468bb570 manual
-// OFFSET: 0x005CBCF0
 static int32_t Script_CanGuildPromote(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -765,8 +688,6 @@ static int32_t Script_CanGuildPromote(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 29e69846 manual
-// OFFSET: 0x005CBD80
 static int32_t Script_CanGuildDemote(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -779,8 +700,6 @@ static int32_t Script_CanGuildDemote(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 383050bb manual
-// OFFSET: 0x005CBE10
 static int32_t Script_CanGuildInvite(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -793,8 +712,6 @@ static int32_t Script_CanGuildInvite(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 27f3ef3a manual
-// OFFSET: 0x005CBEA0
 static int32_t Script_CanGuildRemove(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -807,8 +724,6 @@ static int32_t Script_CanGuildRemove(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 41636616 manual
-// OFFSET: 0x005CBF30
 static int32_t Script_CanEditMOTD(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -821,8 +736,6 @@ static int32_t Script_CanEditMOTD(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d8bb8cb1 manual
-// OFFSET: 0x005CBFC0
 static int32_t Script_CanEditPublicNote(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -835,8 +748,6 @@ static int32_t Script_CanEditPublicNote(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 43a3c0dd manual
-// OFFSET: 0x005CC050
 static int32_t Script_CanEditOfficerNote(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -849,8 +760,6 @@ static int32_t Script_CanEditOfficerNote(lua_State* L) {
     return 1;
 }
 
-// VERIFY: dee3d37b manual
-// OFFSET: 0x005CC0E0
 static int32_t Script_CanViewOfficerNote(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -863,8 +772,6 @@ static int32_t Script_CanViewOfficerNote(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 1491f340 manual
-// OFFSET: 0x005CC170
 static int32_t Script_CanEditGuildInfo(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -877,8 +784,6 @@ static int32_t Script_CanEditGuildInfo(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d13b103b manual
-// OFFSET: 0x005CC200
 static int32_t Script_CanGuildBankRepair(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -891,8 +796,6 @@ static int32_t Script_CanGuildBankRepair(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9a060c1e manual
-// OFFSET: 0x005CC3E0
 static int32_t Script_GuildControlGetRankFlags(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     uint32_t rights = CGGuildInfo::m_rankInfo[s_guildControlRank].m_rights;
@@ -908,8 +811,6 @@ static int32_t Script_GuildControlGetRankFlags(lua_State* L) {
     return NUM_GUILD_RANK_FLAGS;
 }
 
-// VERIFY: 40d5d07a auto
-// OFFSET: 0x005CB6A0
 static int32_t Script_SetGuildBankWithdrawLimit(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: Script_SetGuildBankWithdrawLimit(amount)");
@@ -926,8 +827,6 @@ static int32_t Script_SetGuildBankWithdrawLimit(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c31fa032 manual
-// OFFSET: 0x005CB700
 static int32_t Script_GetGuildBankWithdrawLimit(lua_State* L) {
     int32_t limit = CGGuildInfo::m_rankInfo[s_guildControlRank].m_bankMoneyPerDay;
 
@@ -939,8 +838,6 @@ static int32_t Script_GetGuildBankWithdrawLimit(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 627eac9b manual
-// OFFSET: 0x005CB760
 static int32_t Script_SetGuildBankTabWithdraw(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: SetGuildBankTabWithdraw(tab, amount)");
@@ -958,8 +855,6 @@ static int32_t Script_SetGuildBankTabWithdraw(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7598cb74 manual
-// OFFSET: 0x005CC470
 static int32_t Script_QueryGuildEventLog(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -973,8 +868,6 @@ static int32_t Script_QueryGuildEventLog(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ab016c69 manual
-// OFFSET: 0x005CC290
 static int32_t Script_CanEditGuildTabInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CanEditGuildTabInfo(tab)");
@@ -993,8 +886,6 @@ static int32_t Script_CanEditGuildTabInfo(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d0e6889f manual
-// OFFSET: 0x005CB470
 static int32_t Script_SetGuildBankTabPermissions(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: SetGuildTabPermissions(tab, index, enabled)");
@@ -1022,8 +913,6 @@ static int32_t Script_SetGuildBankTabPermissions(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5e321988 auto
-// OFFSET: 0x005CAF40
 static int32_t Script_SetGuildRosterSelection(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetGuildRosterSelection(index)");
@@ -1041,38 +930,28 @@ static int32_t Script_SetGuildRosterSelection(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c3aaa605 auto
-// OFFSET: 0x005CA190
 static int32_t Script_GetGuildRosterMOTD(lua_State* L) {
     lua_pushstring(L, CGGuildInfo::m_motd);
     return 1;
 }
 
-// VERIFY: 9075d012 auto
-// OFFSET: 0x005CB810
 int32_t Script_GuildRoster(lua_State* L) {
     CGGuildInfo::QueryRosterAndRanks();
 
     return 0;
 }
 
-// VERIFY: c8a5453a manual
-// OFFSET: 0x005CA130
 static int32_t Script_GetNumGuildMembers(lua_State* L) {
     int32_t all = StringToBOOL(L, 1, 0);
     lua_pushnumber(L, CGGuildInfo::m_showOffline || all ? CGGuildInfo::m_numMembers : CGGuildInfo::m_numOnlineMembers);
     return 1;
 }
 
-// VERIFY: 59f8e8c8 auto
-// OFFSET: 0x005CAFD0
 static int32_t Script_GetGuildRosterSelection(lua_State* L) {
     lua_pushnumber(L, CGGuildInfo::GetSelectedMemberIndex() + 1);
     return 1;
 }
 
-// VERIFY: 50073971 manual
-// OFFSET: 0x005CC9C0
 static int32_t Script_GetGuildRosterInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetGuildRosterInfo(index)");
@@ -1157,8 +1036,6 @@ static int32_t Script_GetGuildRosterInfo(lua_State* L) {
     return 11;
 }
 
-// VERIFY: ee3ac040 manual
-// OFFSET: 0x005CA090
 static void SetGuildControlRank(uint32_t rank) {
     if (rank > 16) {
         s_guildControlRank = -1;
@@ -1173,8 +1050,6 @@ static void SetGuildControlRank(uint32_t rank) {
     }
 }
 
-// VERIFY: 723ba7a7 auto
-// OFFSET: 0x005CA260
 static int32_t Script_GuildControlSetRank(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GuildControlSetRank(rank)");
@@ -1185,15 +1060,11 @@ static int32_t Script_GuildControlSetRank(lua_State* L) {
     return 0;
 }
 
-// VERIFY: b9372943 auto
-// OFFSET: 0x005CA330
 static int32_t Script_GetGuildInfoText(lua_State* L) {
     lua_pushstring(L, CGGuildInfo::m_infoText);
     return 1;
 }
 
-// VERIFY: 4d6f79ce auto
-// OFFSET: 0x005CABB0
 static int32_t Script_GetGuildRosterLastOnline(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetGuildRosterLastOnline(index)");
@@ -1224,8 +1095,6 @@ static int32_t Script_GetGuildRosterLastOnline(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 8f2f2c14 auto
-// OFFSET: 0x005CAD00
 static int32_t Script_GuildRosterSetPublicNote(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: GuildRosterSetPublicNote(index, note)");
@@ -1263,8 +1132,6 @@ static int32_t Script_GuildRosterSetPublicNote(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e9f385cb auto
-// OFFSET: 0x005CAE20
 static int32_t Script_GuildRosterSetOfficerNote(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: GuildRosterSetOfficerNote(index, note)");
@@ -1302,8 +1169,6 @@ static int32_t Script_GuildRosterSetOfficerNote(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c8bffae2 auto
-// OFFSET: 0x005CB000
 static int32_t Script_SortGuildRoster(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: SortGuildRoster(\"type\")");
@@ -1353,8 +1218,6 @@ static int32_t Script_SortGuildRoster(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2a14de91 manual
-// OFFSET: 0x005CB170
 static int32_t Script_GuildControlSaveRank(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GuildControlSaveRank(name)");
@@ -1402,8 +1265,6 @@ static int32_t Script_GuildControlSaveRank(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 530716a0 auto
-// OFFSET: 0x005CB330
 static int32_t Script_GuildControlAddRank(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GuildControlAddRank(name)");
@@ -1430,8 +1291,6 @@ static int32_t Script_GuildControlAddRank(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e5f9ce69 manual
-// OFFSET: 0x005CB560
 static int32_t Script_GetGuildBankTabPermissions(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetGuildBankTabPermissions(tab)");
@@ -1463,8 +1322,6 @@ static int32_t Script_GetGuildBankTabPermissions(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 8b3ec56c manual
-// OFFSET: 0x005CB820
 static int32_t Script_SetGuildInfoText(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: SetGuildInfoText(text)");
@@ -1487,8 +1344,6 @@ static int32_t Script_SetGuildInfoText(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 1f5aef90 manual
-// OFFSET: 0x005CCC90
 static int32_t Script_GuildControlGetRankName(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GuildControlGetRankName(index)");
@@ -1512,8 +1367,6 @@ static int32_t Script_GuildControlGetRankName(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 791632e5 manual
-// OFFSET: 0x005CCD90
 static int32_t Script_GetGuildEventInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetGuildEventInfo(index)");
@@ -1612,13 +1465,10 @@ static int32_t Script_GetGuildEventInfo(lua_State* L) {
     return 8;
 }
 
-// VERIFY: 6874103e auto
-// OFFSET: 0x008E5250
 static int32_t Script_CloseGuildRoster(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00AD0840
 static FrameScript_Method s_ScriptFunctions[] = {
     { "GetNumGuildMembers", &Script_GetNumGuildMembers },
     { "GetGuildRosterMOTD", &Script_GetGuildRosterMOTD },
@@ -1665,16 +1515,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "GetGuildEventInfo", &Script_GetGuildEventInfo },
 };
 
-// VERIFY: 361a345a auto
-// OFFSET: 0x005CA380
 void GuildInfoRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 74512400 auto
-// OFFSET: 0x005CA3B0
 void GuildInfoUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

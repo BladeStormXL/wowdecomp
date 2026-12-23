@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_GAMEOBJECT_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_GAMEOBJECT_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -43,9 +42,9 @@ enum GAME_ERROR_TYPE : int32_t;
 
 class CGGameObject_C_TypeBase {
     public:
-    /* 0004 */ CGGameObject_C* m_owner;
-    /* 0008 */ uint32_t m_useErrorType;
-    /* 000C */ float m_interactDistance;
+    CGGameObject_C* m_owner;
+    uint32_t m_useErrorType;
+    float m_interactDistance;
 
     virtual ~CGGameObject_C_TypeBase();
     virtual bool CanBeSolid() const;
@@ -139,28 +138,28 @@ class CGGameObject_C_TypeAnimated : public CGGameObject_C_TypeBase {
     protected:
     static const uint32_t s_stateAnimSequence[NUM_GAMEOBJ_ANIMSTATES];
 
-    /* 0010 */ int32_t m_animState;
-    /* 0014 */ int32_t m_pendingAnimState;
-    /* 0018 */ int32_t m_nextAnimTime;
-    /* 001C */ SI2SoundHandle m_sound;
+    int32_t m_animState;
+    int32_t m_pendingAnimState;
+    int32_t m_nextAnimTime;
+    SI2SoundHandle m_sound;
 
     public:
-    virtual ~CGGameObject_C_TypeAnimated();
-    virtual bool ShouldFadeIn() const;
-    virtual void OnUpdateFlags(uint32_t changed);
-    virtual void OnUpdateAnimProgress();
-    virtual void UpdateState(int32_t oldState, int32_t newState);
-    virtual int32_t Animate(float elapsed);
-    virtual void HandleAnimEvent(uint32_t eventId, uint32_t data, const C3Vector& position, uint32_t time);
-    virtual int32_t HandleAnimInterrupted();
-    virtual void HandleAnimFinished();
-    virtual void ActivateOneShotAnim(uint32_t anim);
-    virtual const char* DebugStatus();
-    virtual void PostInit(bool reenable);
-    virtual void Disable();
-    virtual void PostReenable();
-    virtual void UpdateDisplay(uint32_t now);
-    virtual void UpdateDisabled();
+    ~CGGameObject_C_TypeAnimated() override;
+    bool ShouldFadeIn() const override;
+    void OnUpdateFlags(uint32_t changed) override;
+    void OnUpdateAnimProgress() override;
+    void UpdateState(int32_t oldState, int32_t newState) override;
+    int32_t Animate(float elapsed) override;
+    void HandleAnimEvent(uint32_t eventId, uint32_t data, const C3Vector& position, uint32_t time) override;
+    int32_t HandleAnimInterrupted() override;
+    void HandleAnimFinished() override;
+    void ActivateOneShotAnim(uint32_t anim) override;
+    const char* DebugStatus() override;
+    void PostInit(bool reenable) override;
+    void Disable() override;
+    void PostReenable() override;
+    void UpdateDisplay(uint32_t now) override;
+    void UpdateDisabled() override;
     virtual void UpdateAnimState(uint32_t newState);
 
     CGGameObject_C_TypeAnimated(CGGameObject_C* owner);
@@ -172,8 +171,8 @@ class CGGameObject_C_TypeAnimated : public CGGameObject_C_TypeBase {
 
 class CGGameObject_C_Type_Null : public CGGameObject_C_TypeBase {
     public:
-    virtual bool CanUse() const;
-    virtual const char* DebugStatus();
+    bool CanUse() const override;
+    const char* DebugStatus() override;
     virtual bool CanUseNow(GAME_ERROR_TYPE* error, float* distance) const;
 
     CGGameObject_C_Type_Null(CGGameObject_C* owner);
@@ -184,18 +183,18 @@ class CGGameObject_C_Type_WorldObj : public CGGameObject_C_TypeBase {
     static void SequenceFinishedHandler(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param);
 
     protected:
-    /* 0010 */ CMapEntity* m_objectId;
+    CMapEntity* m_objectId;
 
     public:
 
-    virtual ~CGGameObject_C_Type_WorldObj();
-    virtual bool CanBeSolid() const;
-    virtual bool CanHighlight() const;
-    virtual bool CanUse() const;
-    virtual CMapBaseObj* GetMapObjectTransportID() const;
-    virtual void PostInitWithStats();
-    virtual void Disable();
-    virtual void PostReenable();
+    ~CGGameObject_C_Type_WorldObj() override;
+    bool CanBeSolid() const override;
+    bool CanHighlight() const override;
+    bool CanUse() const override;
+    CMapBaseObj* GetMapObjectTransportID() const override;
+    void PostInitWithStats() override;
+    void Disable() override;
+    void PostReenable() override;
     virtual void CreateWorldObj();
     virtual void DestroyWorldObj();
 
@@ -204,25 +203,25 @@ class CGGameObject_C_Type_WorldObj : public CGGameObject_C_TypeBase {
 
 class CGGameObject_C_Type_TransportBase : public CGGameObject_C_Type_WorldObj {
     public:
-    /* 0014 */ TSExplicitList<CPassenger, offsetof(CPassenger, m_link)> m_passengers;
-    /* 0020 */ C3Vector m_position;
-    /* 002C */ float m_speed;
-    /* 0030 */ uint32_t m_pathTime;
-    /* 0034 */ uint32_t m_worldObjectReady;
-    /* 0038 */ int32_t m_currentState;
-    /* 003C */ uint32_t m_transportUpdateTime;
+    TSExplicitList<CPassenger, offsetof(CPassenger, m_link)> m_passengers;
+    C3Vector m_position;
+    float m_speed;
+    uint32_t m_pathTime;
+    uint32_t m_worldObjectReady;
+    int32_t m_currentState;
+    uint32_t m_transportUpdateTime;
 
-    virtual ~CGGameObject_C_Type_TransportBase();
-    virtual C3Vector GetPosition() const;
-    virtual C3Vector GetRawPosition() const;
-    virtual float GetSpeed() const;
-    virtual void AddPassenger(CPassenger* passenger, int32_t reason);
-    virtual BOOL IsPointInside(const C3Vector& point) const;
-    virtual void PostInitWithStats();
-    virtual void Reenable();
-    virtual void Disable();
-    virtual void PostReenable();
-    virtual uint32_t GetTransportUpdateTime() const;
+    ~CGGameObject_C_Type_TransportBase() override;
+    C3Vector GetPosition() const override;
+    C3Vector GetRawPosition() const override;
+    float GetSpeed() const override;
+    void AddPassenger(CPassenger* passenger, int32_t reason) override;
+    BOOL IsPointInside(const C3Vector& point) const override;
+    void PostInitWithStats() override;
+    void Reenable() override;
+    void Disable() override;
+    void PostReenable() override;
+    uint32_t GetTransportUpdateTime() const override;
 
     CGGameObject_C_Type_TransportBase(CGGameObject_C* owner);
     protected:
@@ -232,16 +231,16 @@ class CGGameObject_C_Type_TransportBase : public CGGameObject_C_Type_WorldObj {
 
 class CGGameObject_C_Type_MapObjTransport : public CGGameObject_C_Type_TransportBase {
     public:
-    /* 0040 */ ShipPath m_shipPath;
-    /* 0080 */ uint32_t m_currentLeg;
+    ShipPath m_shipPath;
+    uint32_t m_currentLeg;
 
-    virtual void UpdateState(int32_t oldState, int32_t newState);
-    virtual void AddPassenger(CPassenger* passenger, int32_t reason);
-    virtual void PostInitWithStats();
-    virtual void PostReenable();
-    virtual ShipPath* GetShipPath() const;
-    virtual void UpdateMovement(uint32_t time, uint32_t elapsed);
-    virtual uint32_t GetSequenceTimeFromRealTime(uint32_t time) const;
+    void UpdateState(int32_t oldState, int32_t newState) override;
+    void AddPassenger(CPassenger* passenger, int32_t reason) override;
+    void PostInitWithStats() override;
+    void PostReenable() override;
+    ShipPath* GetShipPath() const override;
+    void UpdateMovement(uint32_t time, uint32_t elapsed) override;
+    uint32_t GetSequenceTimeFromRealTime(uint32_t time) const override;
 
     CGGameObject_C_Type_MapObjTransport(CGGameObject_C* owner);
     void InitializeMovement();
@@ -249,12 +248,12 @@ class CGGameObject_C_Type_MapObjTransport : public CGGameObject_C_Type_Transport
 };
 
 struct DestructibleBuildingState {
-    /* 0000 */ const char* m_modelName;
-    /* 0004 */ int32_t m_displayId;
-    /* 0008 */ CMapEntity* m_object;
-    /* 000C */ uint8_t m_loading;
-    /* 000D */ uint8_t m_animate;
-    /* 000E */ uint8_t unknown_000E[2];
+    const char* m_modelName;
+    int32_t m_displayId;
+    CMapEntity* m_object;
+    uint8_t m_loading;
+    uint8_t m_animate;
+    uint8_t unknown_000E[2];
 };
 
 class CGGameObject_C_Type_DestructibleBuilding : public CGGameObject_C_Type_WorldObj {
@@ -265,33 +264,33 @@ class CGGameObject_C_Type_DestructibleBuilding : public CGGameObject_C_Type_Worl
     static void ImpactEffectSequenceFinishedHandler(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param);
     static void MovedDoodadSequenceHandler(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param);
 
-    /* 0014 */ DestructibleBuildingState m_states [NUM_DESTRUCTIBLE_STATES];
-    /* 0054 */ int32_t m_previousState;
-    /* 0058 */ float m_baseZ;
-    /* 005C */ uint32_t m_animStartTime;
-    /* 0060 */ uint32_t m_animDuration;
-    /* 0064 */ CMapEntity* m_rebuildEffect;
-    /* 0068 */ CMapEntity* m_baseCollision;
-    /* 006C */ float m_sinkDepth;
-    /* 0070 */ float m_previousSinkDepth;
-    /* 0074 */ SI2SoundHandle m_sound;
-    /* 0088 */ CDestructibleProxy m_proxy;
-    /* 00A8 */ const DestructibleModelDataRec* m_modelData;
-    /* 00AC */ uint8_t m_loadPending;
-    /* 00AD */ uint8_t m_animating;
+    DestructibleBuildingState m_states [NUM_DESTRUCTIBLE_STATES];
+    int32_t m_previousState;
+    float m_baseZ;
+    uint32_t m_animStartTime;
+    uint32_t m_animDuration;
+    CMapEntity* m_rebuildEffect;
+    CMapEntity* m_baseCollision;
+    float m_sinkDepth;
+    float m_previousSinkDepth;
+    SI2SoundHandle m_sound;
+    CDestructibleProxy m_proxy;
+    const DestructibleModelDataRec* m_modelData;
+    uint8_t m_loadPending;
+    uint8_t m_animating;
 
-    virtual ~CGGameObject_C_Type_DestructibleBuilding();
-    virtual bool CanHighlight() const;
-    virtual BOOL IsHighlightSuppressed() const;
-    virtual void OnUpdateFlags(uint32_t changed);
-    virtual void HandleAnimEvent(uint32_t eventId, uint32_t data, const C3Vector& position, uint32_t time);
-    virtual void PostInit(bool reenable);
-    virtual void PostInitWithStats();
-    virtual void Disable();
-    virtual void PostReenable();
-    virtual void UpdateDisplay(uint32_t now);
-    virtual void CreateWorldObj();
-    virtual void DestroyWorldObj();
+    ~CGGameObject_C_Type_DestructibleBuilding() override;
+    bool CanHighlight() const override;
+    BOOL IsHighlightSuppressed() const override;
+    void OnUpdateFlags(uint32_t changed) override;
+    void HandleAnimEvent(uint32_t eventId, uint32_t data, const C3Vector& position, uint32_t time) override;
+    void PostInit(bool reenable) override;
+    void PostInitWithStats() override;
+    void Disable() override;
+    void PostReenable() override;
+    void UpdateDisplay(uint32_t now) override;
+    void CreateWorldObj() override;
+    void DestroyWorldObj() override;
     C3Vector GetNamePosition() const;
 
     CGGameObject_C_Type_DestructibleBuilding(CGGameObject_C* owner);
@@ -303,24 +302,24 @@ class CGGameObject_C_Type_DestructibleBuilding : public CGGameObject_C_Type_Worl
 
 class CGGameObject_C_Type_FishingNode : public CGGameObject_C_TypeAnimated {
     public:
-    virtual bool CanUse() const;
+    bool CanUse() const override;
 
     CGGameObject_C_Type_FishingNode(CGGameObject_C* owner);
 };
 
 class CGGameObject_C_Type_GuildBank : public CGGameObject_C_TypeAnimated {
     public:
-    virtual int32_t CanChangeCursor() const;
-    virtual bool Use();
-    virtual void StartInteraction();
+    int32_t CanChangeCursor() const override;
+    bool Use() override;
+    void StartInteraction() override;
 
     CGGameObject_C_Type_GuildBank(CGGameObject_C* owner);
 };
 
 class CGGameObject_C_Type_MeetingStone : public CGGameObject_C_TypeAnimated {
     public:
-    virtual bool Use();
-    virtual void AddToolTipInfo(CGTooltip* tooltip);
+    bool Use() override;
+    void AddToolTipInfo(CGTooltip* tooltip) override;
 
     CGGameObject_C_Type_MeetingStone(CGGameObject_C* owner);
     int32_t CheckUseRange(uint32_t level) const;
@@ -328,7 +327,7 @@ class CGGameObject_C_Type_MeetingStone : public CGGameObject_C_TypeAnimated {
 
 class CGGameObject_C_Type_Ritual : public CGGameObject_C_TypeAnimated {
     public:
-    virtual bool CanUseNow(GAME_ERROR_TYPE* error, float* distance, const char** errorText) const;
+    bool CanUseNow(GAME_ERROR_TYPE* error, float* distance, const char** errorText) const override;
 
     CGGameObject_C_Type_Ritual(CGGameObject_C* owner);
 };
@@ -339,51 +338,51 @@ class CGGameObject_C : public CGObject_C, public CGGameObject {
     static void Shutdown();
     bool IsTracked() const;
 
-    /* 00D8 */ CPassenger m_passenger;
-    /* 0198 */ TSLink<CGGameObject_C> m_transportLink;
+    CPassenger m_passenger;
+    TSLink<CGGameObject_C> m_transportLink;
     private:
     static void AnimEventCallback(CM2Model* model, uint32_t boneId, uint32_t eventId, uint32_t data, const C3Vector* position, uint32_t time, uint64_t param);
     static int32_t OnAnimProgressChanged(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param);
     static int32_t OnFlagsChanged(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param);
     static int32_t OnStateChanged(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param);
     static void SequenceCallback(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param);
-    /* 01A0 */ CGGameObject_C_TypeBase* m_baseObj;
+    CGGameObject_C_TypeBase* m_baseObj;
 
     public:
-    /* 01A4 */ const GameObjectStats* m_stats;
-    /* 01A8 */ C44Matrix m_matrix;
-    /* 01E8 */ CAaBox m_worldBounds;
-    /* 0200 */ uint32_t m_transportTimeOffset;
-    /* 0204 */ int32_t m_displayState;
-    /* 0208 */ int32_t m_pendingOneShotAnim;
-    /* 020C */ BOOL m_hasWorldBounds;
-    /* 0210 */ CM2Model* m_lootEffect;
-    /* 0214 */ OBJECT_EFFECT_STATE m_effectAnimState;
+    const GameObjectStats* m_stats;
+    C44Matrix m_matrix;
+    CAaBox m_worldBounds;
+    uint32_t m_transportTimeOffset;
+    int32_t m_displayState;
+    int32_t m_pendingOneShotAnim;
+    BOOL m_hasWorldBounds;
+    CM2Model* m_lootEffect;
+    OBJECT_EFFECT_STATE m_effectAnimState;
 
-    virtual C3Vector GetPosition() const;
-    virtual C3Vector GetRawPosition() const;
+    C3Vector GetPosition() const override;
+    C3Vector GetRawPosition() const override;
     void UpdateWorldObject(int32_t skipEntityUpdate) override;
     float GetFacing() const override;
     float GetRawFacing() const override;
     C4Quaternion GetRotation() const override;
     void ModelLoaded(CM2Model* model) override;
-    virtual uint64_t GetTransportGUID() const;
-    virtual BOOL IsQuestGiver() const;
-    virtual void UpdateInteractIconAttach();
-    virtual int32_t Animate(float elapsed);
-    virtual BOOL IsSolidSelectable() const;
-    virtual BOOL IsCollidable(int32_t flags) const;
-    virtual BOOL IsHighlightSuppressed() const;
-    virtual int32_t GetModelFileName(const char** name) const;
-    virtual void ShouldRender(uint32_t flags, int32_t& render, int32_t& hidden);
-    virtual C44Matrix GetMatrix() const;
-    virtual const char* GetObjectName() const;
-    virtual BOOL ShouldFadeIn() const;
-    virtual float GetBaseAlpha() const;
-    virtual bool IsTransport() const;
-    virtual BOOL IsPointInside(const C3Vector& point) const;
-    virtual int32_t AddPassenger(CPassenger* passenger, int32_t reason);
-    virtual float GetSpeed() const;
+    uint64_t GetTransportGUID() const override;
+    BOOL IsQuestGiver() const override;
+    void UpdateInteractIconAttach() override;
+    int32_t Animate(float elapsed) override;
+    BOOL IsSolidSelectable() const override;
+    BOOL IsCollidable(int32_t flags) const override;
+    BOOL IsHighlightSuppressed() const override;
+    int32_t GetModelFileName(const char** name) const override;
+    void ShouldRender(uint32_t flags, int32_t& render, int32_t& hidden) override;
+    C44Matrix GetMatrix() const override;
+    const char* GetObjectName() const override;
+    BOOL ShouldFadeIn() const override;
+    float GetBaseAlpha() const override;
+    bool IsTransport() const override;
+    BOOL IsPointInside(const C3Vector& point) const override;
+    int32_t AddPassenger(CPassenger* passenger, int32_t reason) override;
+    float GetSpeed() const override;
     virtual ShipPath* GetShipPath() const;
     C3Vector GetNamePosition() const override;
     void RefreshInteractIcon() override;
@@ -404,7 +403,6 @@ class CGGameObject_C : public CGObject_C, public CGGameObject {
     void CheckForPassiveHighlight();
     BOOL CanUseNow() const;
 
-    // INLINED
     CGGameObject_C_TypeBase* GetBaseObject() const { // (inferred)
         return this->m_baseObj;
     }
@@ -460,5 +458,3 @@ void GameObject_C_ProcessAnimEvent(uint32_t eventId, uint32_t displayId, uint32_
 int32_t Packet_SMSG_GAMEOBJECT_CUSTOM_ANIM(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
 int32_t Packet_SMSG_GAMEOBJECT_DESPAWN_ANIM(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
 int32_t Packet_SMSG_GAMEOBJECT_PAGETEXT(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
-
-#endif

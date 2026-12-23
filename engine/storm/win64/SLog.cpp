@@ -6,25 +6,18 @@
 #include "engine/storm/SOption.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00CB7220
 static int32_t s_logsysteminit;
 
-// STATIC: 0x00CB7224
 static uintptr_t s_sequence;
 
-// STATIC: 0x00CB7228
 static char s_defaultdir[MAX_PATH];
 
-// STATIC: 0x00CB732C
 static CRITICAL_SECTION s_defaultdir_critsect;
 
-// STATIC: 0x00CB7344
 static _LOG* s_loghead[4];
 
-// STATIC: 0x00CB7358
 static CRITICAL_SECTION s_critsect[4];
 
-// OFFSET: 0x007750D0
 static uint32_t PathGetRootChars(const char* path) {
     if (*path == '/') {
         return 1;
@@ -55,7 +48,6 @@ static uint32_t PathGetRootChars(const char* path) {
     return curr ? static_cast<uint32_t>(curr - path) : length;
 }
 
-// OFFSET: 0x00775140
 static void FlushLog(_LOG* logptr) {
     if (logptr->bufferused) {
         DWORD byteswritten;
@@ -66,7 +58,6 @@ static void FlushLog(_LOG* logptr) {
     }
 }
 
-// OFFSET: 0x00775190
 static _LOG* LockLog(HSLOG log, HLOCKEDLOG* lockedhandle, int32_t createifnecessary) {
     if (!log) {
         *lockedhandle = reinterpret_cast<HLOCKEDLOG>(-1);
@@ -112,7 +103,6 @@ static _LOG* LockLog(HSLOG log, HLOCKEDLOG* lockedhandle, int32_t createifnecess
     return logptr;
 }
 
-// OFFSET: 0x00775250
 static void OutputIndent(_LOG* logptr) {
     int32_t indent = logptr->indent;
 
@@ -127,19 +117,14 @@ static void OutputIndent(_LOG* logptr) {
     }
 }
 
-// INLINED: [0x00775B2B->0x00775B54]
 static void OutputReturn(_LOG* logptr) {
     strcpy(&logptr->buffer[logptr->bufferused], "\r\n");
     logptr->bufferused += 2;
 }
 
-// OFFSET: 0x007752A0
 static void OutputTime(_LOG* logptr, int32_t show) {
-    // STATIC: 0x00CB7400
     static uint32_t lasttime;
-    // STATIC: 0x00CB73C0
     static char timestr[64];
-    // STATIC: 0x00CB73B8
     static uint32_t timestrlen;
 
     if (!logptr->timeStamp) {
@@ -167,7 +152,6 @@ static void OutputTime(_LOG* logptr, int32_t show) {
     logptr->bufferused += timestrlen;
 }
 
-// OFFSET: 0x00775380
 static void UnlockDeleteLog(_LOG* logptr, HLOCKEDLOG lockedhandle) {
     uintptr_t index = reinterpret_cast<uintptr_t>(lockedhandle);
     _LOG** prevptr = &s_loghead[index];
@@ -185,12 +169,10 @@ static void UnlockDeleteLog(_LOG* logptr, HLOCKEDLOG lockedhandle) {
     LeaveCriticalSection(&s_critsect[index]);
 }
 
-// INLINED
 static void UnlockLog(HLOCKEDLOG lockedhandle) {
     LeaveCriticalSection(&s_critsect[reinterpret_cast<uintptr_t>(lockedhandle)]);
 }
 
-// OFFSET: 0x007753E0
 static const char* PrependDefaultDir(char* newfilename, uint32_t newfilenamesize, const char* filename) {
     if (!filename || !*filename || filename[1] == ':' || SStrChr(filename, '\\')) {
         return filename;
@@ -219,7 +201,6 @@ static const char* PrependDefaultDir(char* newfilename, uint32_t newfilenamesize
     return newfilename;
 }
 
-// OFFSET: 0x007754A0
 void STORMAPI SLogClose(HSLOG log) {
     if (!s_logsysteminit) {
         return;
@@ -240,7 +221,6 @@ void STORMAPI SLogClose(HSLOG log) {
     UnlockDeleteLog(logptr, lockedhandle);
 }
 
-// OFFSET: 0x00775500
 void STORMAPI SLogFlush(HSLOG log) {
     HLOCKEDLOG lockedhandle;
     _LOG* logptr = LockLog(log, &lockedhandle, 0);
@@ -254,7 +234,6 @@ void STORMAPI SLogFlush(HSLOG log) {
     }
 }
 
-// OFFSET: 0x00775550
 void STORMAPI SLogFlushAll() {
     for (int32_t i = 0; i < 4; i++) {
         EnterCriticalSection(&s_critsect[i]);
@@ -269,7 +248,6 @@ void STORMAPI SLogFlushAll() {
     }
 }
 
-// OFFSET: 0x007755F0
 void STORMAPI SLogInitialize() {
     if (s_logsysteminit) {
         return;
@@ -283,7 +261,6 @@ void STORMAPI SLogInitialize() {
     s_logsysteminit = 1;
 }
 
-// INLINED: [0x0077565E->0x007756AA]
 static void PathStripFilename(char* path) {
     char* backslash = SStrChrR(path, '\\');
     char* slash = SStrChrR(path, '/');
@@ -300,14 +277,12 @@ static void PathStripFilename(char* path) {
     }
 }
 
-// INLINED: [0x007756BC->0x007756E5]
 static void PathConvertSlashes(char* path) {
     for (char* curr = SStrChr(path, '/'); curr; curr = SStrChr(curr + 1, '/')) {
         *curr = '\\';
     }
 }
 
-// OFFSET: 0x00775630
 static int32_t CreateFileDirectory(const char* path) {
     if (!path) {
         SErrSetLastError(ERROR_INVALID_PARAMETER);
@@ -330,7 +305,6 @@ static int32_t CreateFileDirectory(const char* path) {
     return CreateDirectoryA(buffer, nullptr);
 }
 
-// OFFSET: 0x00775740
 static int32_t OpenLogFile(const char* filename, void** file, uint32_t flags) {
     if (!filename || !*filename) {
         *file = INVALID_HANDLE_VALUE;
@@ -352,7 +326,6 @@ static int32_t OpenLogFile(const char* filename, void** file, uint32_t flags) {
     return result;
 }
 
-// OFFSET: 0x007757E0
 int32_t STORMAPI SLogCreate(const char* filename, uint32_t flags, HSLOG* log) {
     if (!filename || !*filename || !log) {
         SErrSetLastError(ERROR_INVALID_PARAMETER);
@@ -392,7 +365,6 @@ int32_t STORMAPI SLogCreate(const char* filename, uint32_t flags, HSLOG* log) {
     return 1;
 }
 
-// OFFSET: 0x007758E0
 void STORMAPI SLogDestroy() {
     SLogFlushAll();
 
@@ -418,7 +390,6 @@ void STORMAPI SLogDestroy() {
     DeleteCriticalSection(&s_defaultdir_critsect);
 }
 
-// INLINED: [0x00775AB0->0x00775ADE]
 static int32_t PrepareLog(_LOG* logptr) {
     if (logptr->file != INVALID_HANDLE_VALUE) {
         return 1;
@@ -432,7 +403,6 @@ static int32_t PrepareLog(_LOG* logptr) {
     return 0;
 }
 
-// OFFSET: 0x00775A90
 void STORMAPI SLogVWrite(HSLOG log, const char* format, va_list arglist) {
     HLOCKEDLOG lockedhandle;
     _LOG* logptr = LockLog(log, &lockedhandle, 0);
@@ -462,7 +432,6 @@ void STORMAPI SLogVWrite(HSLOG log, const char* format, va_list arglist) {
     UnlockLog(lockedhandle);
 }
 
-// OFFSET: 0x00775BB0
 void SLogWrite(HSLOG log, const char* format, ...) {
     va_list arglist;
     va_start(arglist, format);

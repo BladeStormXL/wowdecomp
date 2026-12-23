@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_WEAPONIMPACTSOUNDSREC_H
-#define WOW_SOURCE_DB_REC_WEAPONIMPACTSOUNDSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -13,11 +12,11 @@ constexpr int32_t NUM_WEAPON_IMPACT_SOUNDS = 10;
 
 class WeaponImpactSoundsRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_WeaponSubClassID;
-    /* 0008 */ PARRYMATERIALS m_ParrySoundType;
-    /* 000C */ int32_t m_impactSoundID [NUM_WEAPON_IMPACT_SOUNDS];
-    /* 0034 */ int32_t m_critImpactSoundID [NUM_WEAPON_IMPACT_SOUNDS];
+    int32_t m_ID;
+    int32_t m_WeaponSubClassID;
+    PARRYMATERIALS m_ParrySoundType;
+    int32_t m_impactSoundID [NUM_WEAPON_IMPACT_SOUNDS];
+    int32_t m_critImpactSoundID [NUM_WEAPON_IMPACT_SOUNDS];
 
     WeaponImpactSoundsRec();
     ~WeaponImpactSoundsRec();
@@ -44,5 +43,3 @@ class WeaponImpactSoundsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

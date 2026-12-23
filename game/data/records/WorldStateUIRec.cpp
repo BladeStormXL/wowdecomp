@@ -2,20 +2,14 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-WorldStateUIRec::WorldStateUIRec() {
-}
+WorldStateUIRec::WorldStateUIRec() = default;
 
-WorldStateUIRec::~WorldStateUIRec() {
-}
+WorldStateUIRec::~WorldStateUIRec() = default;
 
-// VERIFY: 9e7cbbdd auto
-// OFFSET: 0x008BC200
 const char* WorldStateUIRec::GetFilename() {
     return "DBFilesClient\\WorldStateUI.dbc";
 }
 
-// VERIFY: 197732fc auto
-// OFFSET: 0x008BC210
 bool WorldStateUIRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempiconIndices[1];
     uint32_t tempstring_langIndices[16];

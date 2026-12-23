@@ -1,5 +1,4 @@
-#ifndef TOOLS_FORMATS_TEST_BUILT_H
-#define TOOLS_FORMATS_TEST_BUILT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -109,5 +108,3 @@ Table ManyFields();
 std::vector<std::pair<std::string, std::vector<std::byte>>> Samples();
 
 } // namespace Built
-
-#endif

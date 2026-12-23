@@ -1,7 +1,6 @@
 #include <cstdint>
 #include "engine/base/Sort.h"
 
-// INLINED
 static void swap(char* a, char* b, uint32_t width) {
     if (a != b) {
         while (width--) {
@@ -12,8 +11,6 @@ static void swap(char* a, char* b, uint32_t width) {
     }
 }
 
-// VERIFY: 88e0c819 manual
-// OFFSET: 0x0047B770
 static void shortsort(char* lo, char* hi, uint32_t width, int32_t (*comp)(const void*, const void*, void*), void* context) {
     while (hi > lo) {
         char* max = lo;
@@ -29,8 +26,6 @@ static void shortsort(char* lo, char* hi, uint32_t width, int32_t (*comp)(const 
     }
 }
 
-// VERIFY: 288f54ba manual
-// OFFSET: 0x0047B800
 void quicksort(void* base, uint32_t num, uint32_t width, int32_t (*comp)(const void*, const void*, void*), void* context) {
     char* lostk[30];
     char* histk[30];

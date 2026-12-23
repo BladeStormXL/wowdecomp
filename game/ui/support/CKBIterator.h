@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CKBITERATOR_H
-#define WOW_SOURCE_UI_CKBITERATOR_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -8,8 +7,8 @@ class XMLNode;
 
 class CKBIterator {
     public:
-    /* 0000 */ XMLNode* m_node;
-    /* 0004 */ int32_t m_index;
+    XMLNode* m_node;
+    int32_t m_index;
 
     void GoToFirst();
     void GoToNext();
@@ -17,5 +16,3 @@ class CKBIterator {
     void GoToFirstChild();
     void GoToChild(const char* name);
 };
-
-#endif

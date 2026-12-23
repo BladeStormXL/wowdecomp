@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CONTAINERFRAME_H
-#define WOW_SOURCE_UI_CONTAINERFRAME_H
+#pragma once
 
 #include <cstdint>
 #include "game/entities/appearance/Types.h"
@@ -31,5 +30,3 @@ int32_t UpdateInvContents(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize
 int32_t UpdateContainerContents(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param);
 
 WOWGUID GetBagAtIndex(uint32_t index);
-
-#endif

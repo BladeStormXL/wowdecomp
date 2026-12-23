@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_LANGUAGEWORDSREC_H
-#define WOW_SOURCE_DB_REC_LANGUAGEWORDSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,9 +8,9 @@ class SFileImpl;
 
 class LanguageWordsRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_languageID;
-    /* 0008 */ const char* m_word;
+    int32_t m_ID;
+    int32_t m_languageID;
+    const char* m_word;
 
     LanguageWordsRec();
     ~LanguageWordsRec();
@@ -38,5 +37,3 @@ class LanguageWordsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

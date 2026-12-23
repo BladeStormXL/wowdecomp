@@ -1,14 +1,10 @@
 #include "game/data/records/TransportAnimationRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-TransportAnimationRec::TransportAnimationRec() {
-}
+TransportAnimationRec::TransportAnimationRec() = default;
 
-TransportAnimationRec::~TransportAnimationRec() {
-}
+TransportAnimationRec::~TransportAnimationRec() = default;
 
-// VERIFY: 855c5094 auto
-// OFFSET: 0x008BA590
 const char* TransportAnimationRec::GetFilename() {
     return "DBFilesClient\\TransportAnimation.dbc";
 }

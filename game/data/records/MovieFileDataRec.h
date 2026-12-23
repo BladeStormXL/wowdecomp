@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_MOVIEFILEDATAREC_H
-#define WOW_SOURCE_DB_REC_MOVIEFILEDATAREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,8 +8,8 @@ class SFileImpl;
 
 class MovieFileDataRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_resolution;
+    int32_t m_id;
+    int32_t m_resolution;
 
     MovieFileDataRec();
     ~MovieFileDataRec();
@@ -37,5 +36,3 @@ class MovieFileDataRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

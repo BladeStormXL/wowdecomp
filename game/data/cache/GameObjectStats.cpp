@@ -3,8 +3,6 @@
 #include "engine/storm/storm.h"
 #include "game/data/cache/GameObjectStats_C.h"
 
-// VERIFY: ce0291e3 manual
-// OFFSET: 0x00667FA0
 GameObjectStats::~GameObjectStats() {
     for (int32_t i = 0; i < NUM_NAMES; i++) {
         if (this->m_name[i]) {
@@ -25,8 +23,6 @@ GameObjectStats::~GameObjectStats() {
     }
 }
 
-// VERIFY: 2eee94f4 auto
-// OFFSET: 0x004FD1E0
 const char* GameObjectStats::GetName(int32_t index) {
     const char* name = this->m_name[index];
 
@@ -37,8 +33,6 @@ const char* GameObjectStats::GetName(int32_t index) {
     return name;
 }
 
-// VERIFY: e40346c6 auto
-// OFFSET: 0x0098D680
 void GameObjectStats::Pack(CDataStore* msg) {
     msg->Put(this->m_typeID);
     msg->Put(this->m_displayID);
@@ -66,8 +60,6 @@ void GameObjectStats::Pack(CDataStore* msg) {
     }
 }
 
-// VERIFY: f6967214 manual
-// OFFSET: 0x0098D750
 void GameObjectStats_C::Unpack(CDataStore* msg) {
     char buffer[1024];
 

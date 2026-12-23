@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_CGXVERTEXPC_H
-#define ENGINE_SOURCE_GX_CGXVERTEXPC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -7,8 +6,6 @@
 #include "engine/math/CImVector.h"
 
 struct CGxVertexPC {
-    /* 0000 */ C3Vector p;
-    /* 000C */ CImVector c;
+    C3Vector p;
+    CImVector c;
 };
-
-#endif

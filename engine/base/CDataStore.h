@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_CDATASTORE_H
-#define ENGINE_SOURCE_BASE_CDATASTORE_H
+#pragma once
 
 #include <cstdint>
 #include <cstring>
@@ -13,11 +12,11 @@ class CDataStore {
     static void* Alloc(uint32_t bytes, const char* fileName, int32_t lineNumber);
     static void* ReAlloc(void* ptr, uint32_t bytes, const char* fileName, int32_t lineNumber);
 
-    /* 0004 */ uint8_t* m_data;
-    /* 0008 */ uint32_t m_base;
-    /* 000C */ uint32_t m_alloc;
-    /* 0010 */ uint32_t m_size;
-    /* 0014 */ uint32_t m_read;
+    uint8_t* m_data;
+    uint32_t m_base;
+    uint32_t m_alloc;
+    uint32_t m_size;
+    uint32_t m_read;
 
     protected:
     virtual void InternalInitialize(uint8_t*& data, uint32_t& base, uint32_t& alloc);
@@ -104,29 +103,24 @@ inline void CDataStore::AssertFetchWrite(uint32_t pos, uint32_t bytes) {
 #endif
 }
 
-// INLINED
 // A finalized store is being read (m_read is valid); an unfinalized one is being written.
 inline int32_t CDataStore::IsFinal() const {
     return this->m_read != static_cast<uint32_t>(-1);
 }
 
-// INLINED
 inline bool CDataStore::IsValid() const {
     return this->m_read <= this->m_size;
 }
 
-// INLINED
 // A store wrapping caller memory (CDataStore(data, size)) can't grow.
 inline int32_t CDataStore::IsReadOnly() const {
     return this->m_alloc == static_cast<uint32_t>(-1);
 }
 
-// INLINED
 inline uint32_t CDataStore::Size() const {
     return this->m_size;
 }
 
-// INLINED
 inline uint32_t CDataStore::Tell() const {
     STORM_ASSERT(IsFinal());
     return this->m_read;
@@ -202,7 +196,7 @@ inline uint32_t CDataStore::clampCount(uint32_t count, uint32_t entryBytes) cons
 template <uint32_t size>
 class CDataStoreCache : public CDataStore {
     public:
-    /* 0018 */ uint8_t m_cache[size];
+    uint8_t m_cache[size];
 
     void InternalInitialize(uint8_t*& data, uint32_t& base, uint32_t& alloc) override;
     void InternalDestroy(uint8_t*& data, uint32_t& base, uint32_t& alloc) override;
@@ -213,15 +207,11 @@ class CDataStoreCache : public CDataStore {
     CDataStoreCache();
 };
 
-// VERIFY: 94af1ab9 manual
-// OFFSET: [0x008CCEE0<1024>]
 template <uint32_t size>
 CDataStoreCache<size>::CDataStoreCache() {
     this->InternalInitialize(this->m_data, this->m_base, this->m_alloc);
 }
 
-// VERIFY: 929e0c1c manual
-// OFFSET: [0x008CD040, 0x008CD160, 0x008CD1C0]
 template <uint32_t size>
 CDataStoreCache<size>::~CDataStoreCache() {
     if (this->m_alloc != -1) {
@@ -229,16 +219,12 @@ CDataStoreCache<size>::~CDataStoreCache() {
     }
 }
 
-// VERIFY: 3368e2bb auto
-// OFFSET: [0x008CCF30, 0x008CD090]
 template <uint32_t size>
 void CDataStoreCache<size>::InternalInitialize(uint8_t*& data, uint32_t& base, uint32_t& alloc) {
     data = this->m_cache;
     alloc = size;
 }
 
-// VERIFY: 91276e33 manual
-// OFFSET: 0x008CCF50
 template <uint32_t size>
 void CDataStoreCache<size>::InternalDestroy(uint8_t*& data, uint32_t& base, uint32_t& alloc) {
     if (data == this->m_cache) {
@@ -254,8 +240,6 @@ void CDataStoreCache<size>::InternalDestroy(uint8_t*& data, uint32_t& base, uint
     }
 }
 
-// VERIFY: a0ace69c auto
-// OFFSET: 0x008CD0B0
 template <uint32_t size>
 int32_t CDataStoreCache<size>::InternalFetchWrite(uint32_t pos, uint32_t bytes, uint8_t*& data, uint32_t& base, uint32_t& alloc, const char* fileName, int32_t lineNumber) {
     uint32_t newAlloc = pos + bytes;
@@ -285,8 +269,6 @@ int32_t CDataStoreCache<size>::InternalFetchWrite(uint32_t pos, uint32_t bytes, 
     return 1;
 }
 
-// VERIFY: 1f74376a auto
-// OFFSET: 0x008CCFC0
 template <uint32_t size>
 void CDataStoreCache<size>::DetachBuffer(void** data, uint32_t* size_, uint32_t* alloc) {
     void* detachedData;
@@ -311,5 +293,3 @@ void CDataStoreCache<size>::DetachBuffer(void** data, uint32_t* size_, uint32_t*
         *size_ = detachedSize;
     }
 }
-
-#endif

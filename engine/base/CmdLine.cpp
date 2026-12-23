@@ -2,7 +2,6 @@
 #include "engine/base/CmdLine.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x009E9CB0
 // (port) d3d, d3d9ex, opengl and swtnl have no effect any more. They stay: the arguments after an unknown one are not read.
 static const _ARGLIST s_argList[] = {
     { SCMD_TYPE_BOOL, CMD_D3D, "d3d", nullptr },
@@ -23,24 +22,17 @@ static const _ARGLIST s_argList[] = {
     { SCMD_TYPE_BOOL, CMD_NO_WARNINGS, "nowarnings", nullptr },
 };
 
-// VERIFY: 51748a1e auto
-// OFFSET: 0x0047B6F0
 int32_t CmdLineGetBool(CMDOPT opt) {
     return SCmdGetBool(opt);
 }
 
-// VERIFY: aa7e8705 auto
-// OFFSET: 0x0047B700
 const char* CmdLineGetString(CMDOPT opt) {
-    // STATIC: 0x00B414E8
     static char buffer[260];
 
     SCmdGetString(opt, buffer, sizeof(buffer));
     return buffer;
 }
 
-// VERIFY: 1b140400 auto
-// OFFSET: 0x0047B720
 int32_t CmdLineProcess() {
     SCmdRegisterArgList(s_argList, sizeof(s_argList) / sizeof(s_argList[0]));
     return SCmdProcessCommandLine(nullptr, nullptr);

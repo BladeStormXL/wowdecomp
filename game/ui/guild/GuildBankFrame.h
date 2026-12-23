@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_GUILDBANKFRAME_H
-#define WOW_SOURCE_UI_GUILDBANKFRAME_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -19,10 +18,10 @@ class CDataStore;
 struct lua_State;
 
 struct GuildBankTabInfo {
-    /* 0000 */ char m_name[64];
-    /* 0040 */ char m_icon[256];
-    /* 0140 */ char m_text[8192];
-    /* 2140 */ BOOL m_needsFullUpdate;
+    char m_name[64];
+    char m_icon[256];
+    char m_text[8192];
+    BOOL m_needsFullUpdate;
 };
 
 // SMSG_GUILD_BANK_LOG_QUERY_RESULTS entry type.
@@ -41,27 +40,27 @@ enum GUILD_BANK_LOG_TYPE : uint32_t {
 };
 
 struct GuildBankLogEntry {
-    /* 0000 */ uint32_t m_type; // GUILD_BANK_LOG_TYPE
-    /* 0004 */ uint32_t unused_0004;
-    /* 0008 */ WOWGUID m_guid;
-    /* 0010 */ int32_t m_itemID;
-    /* 0014 */ uint32_t m_count;
-    /* 0018 */ uint32_t m_money;
-    /* 001C */ uint32_t m_otherTab;
-    /* 0020 */ uint32_t m_index;
-    /* 0024 */ uint32_t m_time;
+    uint32_t m_type; // GUILD_BANK_LOG_TYPE
+    uint32_t unused_0004;
+    WOWGUID m_guid;
+    int32_t m_itemID;
+    uint32_t m_count;
+    uint32_t m_money;
+    uint32_t m_otherTab;
+    uint32_t m_index;
+    uint32_t m_time;
 };
 
 struct GuildBankItem {
-    /* 0000 */ int32_t m_itemID;
-    /* 0004 */ uint32_t m_suffixFactor;
-    /* 0008 */ int32_t m_randomPropertyID;
-    /* 000C */ int32_t m_count;
-    /* 0010 */ uint32_t m_enchantId;
-    /* 0014 */ uint32_t m_spellCharges;
-    /* 0018 */ uint32_t m_enchants[3];
-    /* 0024 */ BOOL m_locked;
-    /* 0028 */ uint32_t m_flags;
+    int32_t m_itemID;
+    uint32_t m_suffixFactor;
+    int32_t m_randomPropertyID;
+    int32_t m_count;
+    uint32_t m_enchantId;
+    uint32_t m_spellCharges;
+    uint32_t m_enchants[3];
+    BOOL m_locked;
+    uint32_t m_flags;
 };
 
 int32_t Packet_SMSG_GUILD_BANK_LIST(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
@@ -113,5 +112,3 @@ class CGGuildBankInfo {
 
 void GuildBankRegisterScriptFunctions();
 void GuildBankUnregisterScriptFunctions();
-
-#endif

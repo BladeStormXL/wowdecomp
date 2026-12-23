@@ -1,20 +1,14 @@
 #include "game/data/records/SkillTiersRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SkillTiersRec::SkillTiersRec() {
-}
+SkillTiersRec::SkillTiersRec() = default;
 
-SkillTiersRec::~SkillTiersRec() {
-}
+SkillTiersRec::~SkillTiersRec() = default;
 
-// VERIFY: b72ff1c5 auto
-// OFFSET: 0x008B6740
 const char* SkillTiersRec::GetFilename() {
     return "DBFilesClient\\SkillTiers.dbc";
 }
 
-// VERIFY: 4ec6b928 manual
-// OFFSET: 0x008B6750
 bool SkillTiersRec::Read(SFileImpl* file, const char* stringBuffer) {
     if (!SFileReadTyped(file, &this->m_id)
         | !SFileReadTyped(file, &this->m_cost)

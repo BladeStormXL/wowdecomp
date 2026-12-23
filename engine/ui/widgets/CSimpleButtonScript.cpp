@@ -13,8 +13,6 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// VERIFY: db58dcf7 auto
-// OFFSET: 0x00976FD0
 static int32_t StringToButtonState(const char* string, CSimpleButtonState& state) {
     XMLENUMVALUE states[] = {
         { BUTTONSTATE_DISABLED, "DISABLED" },
@@ -32,8 +30,6 @@ static int32_t StringToButtonState(const char* string, CSimpleButtonState& state
     return 0;
 }
 
-// VERIFY: edd3a0be auto
-// OFFSET: 0x00977A70
 static int32_t SetStateTexture(lua_State* L, CSimpleButtonState state, const char* method) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
 
@@ -73,8 +69,6 @@ static int32_t SetStateTexture(lua_State* L, CSimpleButtonState state, const cha
     return 0;
 }
 
-// VERIFY: 45fef3e2 manual
-// OFFSET: 0x00977BF0
 static int32_t GetStateTexture(lua_State* L, CSimpleButtonState state) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
     CSimpleTexture* texture = button->m_stateTextures[state];
@@ -88,8 +82,6 @@ static int32_t GetStateTexture(lua_State* L, CSimpleButtonState state) {
     return 1;
 }
 
-// VERIFY: 2a497fd9 auto
-// OFFSET: 0x00977090
 static int32_t Script_Enable(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
 
@@ -103,8 +95,6 @@ static int32_t Script_Enable(lua_State* L) {
     return 0;
 }
 
-// VERIFY: b0dd1933 auto
-// OFFSET: 0x00977100
 static int32_t Script_Disable(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
 
@@ -118,8 +108,6 @@ static int32_t Script_Disable(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 376440d8 manual
-// OFFSET: 0x00977170
 static int32_t Script_IsEnabled(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
 
@@ -127,8 +115,6 @@ static int32_t Script_IsEnabled(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 5acf429b auto
-// OFFSET: 0x009771D0
 static int32_t Script_GetButtonState(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
 
@@ -148,8 +134,6 @@ static int32_t Script_GetButtonState(lua_State* L) {
     }
 }
 
-// VERIFY: f22d21ec auto
-// OFFSET: 0x00977280
 static int32_t Script_SetButtonState(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
     CSimpleButtonState state = BUTTONSTATE_DISABLED;
@@ -164,8 +148,6 @@ static int32_t Script_SetButtonState(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5c9511a8 auto
-// OFFSET: 0x00977340
 static int32_t Script_SetNormalFontObject(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
     CSimpleFont* font = nullptr;
@@ -189,8 +171,6 @@ static int32_t Script_SetNormalFontObject(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 8f419ab4 auto
-// OFFSET: 0x00977450
 static int32_t Script_GetNormalFontObject(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
 
@@ -202,8 +182,6 @@ static int32_t Script_GetNormalFontObject(lua_State* L) {
     return CSimpleFont_GetFontObject(name ? name : "<unnamed>", button->m_normalFont, L);
 }
 
-// VERIFY: 328d0f84 auto
-// OFFSET: 0x009774C0
 static int32_t Script_SetDisabledFontObject(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
     CSimpleFont* font = nullptr;
@@ -227,8 +205,6 @@ static int32_t Script_SetDisabledFontObject(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c7f51331 auto
-// OFFSET: 0x009775D0
 static int32_t Script_GetDisabledFontObject(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
 
@@ -240,8 +216,6 @@ static int32_t Script_GetDisabledFontObject(lua_State* L) {
     return CSimpleFont_GetFontObject(name ? name : "<unnamed>", button->m_disabledFont, L);
 }
 
-// VERIFY: 3c257552 auto
-// OFFSET: 0x00977640
 static int32_t Script_SetHighlightFontObject(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
     CSimpleFont* font = nullptr;
@@ -265,8 +239,6 @@ static int32_t Script_SetHighlightFontObject(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ba8f163c auto
-// OFFSET: 0x00977750
 static int32_t Script_GetHighlightFontObject(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
 
@@ -278,8 +250,6 @@ static int32_t Script_GetHighlightFontObject(lua_State* L) {
     return CSimpleFont_GetFontObject(name ? name : "<unnamed>", button->m_highlightFont, L);
 }
 
-// VERIFY: cb7d4ea4 auto
-// OFFSET: 0x009777C0
 static int32_t Script_SetFontString(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
 
@@ -309,8 +279,6 @@ static int32_t Script_SetFontString(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 1a8abbce manual
-// OFFSET: 0x009778E0
 static int32_t Script_GetFontString(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
     CSimpleFontString* fontString = button->m_fontString;
@@ -324,8 +292,6 @@ static int32_t Script_GetFontString(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9d7477fa manual
-// OFFSET: 0x00977960
 static int32_t Script_SetText(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
 
@@ -333,8 +299,6 @@ static int32_t Script_SetText(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c802d6cc manual
-// OFFSET: 0x009779B0
 static int32_t Script_SetFormattedText(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
     char buffer[4096];
@@ -343,8 +307,6 @@ static int32_t Script_SetFormattedText(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9626b0d6 manual
-// OFFSET: 0x00977A10
 static int32_t Script_GetText(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
     const char* text = nullptr;
@@ -357,44 +319,30 @@ static int32_t Script_GetText(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 289ba4c4 auto
-// OFFSET: 0x00977C70
 static int32_t Script_SetNormalTexture(lua_State* L) {
     return SetStateTexture(L, BUTTONSTATE_NORMAL, "SetNormalTexture");
 }
 
-// VERIFY: c97789f1 auto
-// OFFSET: 0x00977C90
 static int32_t Script_GetNormalTexture(lua_State* L) {
     return GetStateTexture(L, BUTTONSTATE_NORMAL);
 }
 
-// VERIFY: e1a39d21 auto
-// OFFSET: 0x00977CB0
 static int32_t Script_SetPushedTexture(lua_State* L) {
     return SetStateTexture(L, BUTTONSTATE_PUSHED, "SetPushedTexture");
 }
 
-// VERIFY: f1561d07 auto
-// OFFSET: 0x00977CD0
 static int32_t Script_GetPushedTexture(lua_State* L) {
     return GetStateTexture(L, BUTTONSTATE_PUSHED);
 }
 
-// VERIFY: 02ff1bbf auto
-// OFFSET: 0x00977CF0
 static int32_t Script_SetDisabledTexture(lua_State* L) {
     return SetStateTexture(L, BUTTONSTATE_DISABLED, "SetDisabledTexture");
 }
 
-// VERIFY: 277625c6 auto
-// OFFSET: 0x00977D10
 static int32_t Script_GetDisabledTexture(lua_State* L) {
     return GetStateTexture(L, BUTTONSTATE_DISABLED);
 }
 
-// VERIFY: ef17433b auto
-// OFFSET: 0x00977D30
 static int32_t Script_SetHighlightTexture(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
     EGxBlend blend = GxBlend_Add;
@@ -439,8 +387,6 @@ static int32_t Script_SetHighlightTexture(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ea14518e manual
-// OFFSET: 0x00977EE0
 static int32_t Script_GetHighlightTexture(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
     CSimpleTexture* texture = button->m_highlightTexture;
@@ -454,8 +400,6 @@ static int32_t Script_GetHighlightTexture(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2ae93d01 auto
-// OFFSET: 0x00977F60
 static int32_t Script_SetPushedTextOffset(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
 
@@ -475,8 +419,6 @@ static int32_t Script_SetPushedTextOffset(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ff45eb03 manual
-// OFFSET: 0x00978040
 static int32_t Script_GetPushedTextOffset(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
     float x = button->m_pushedTextOffset.x;
@@ -487,8 +429,6 @@ static int32_t Script_GetPushedTextOffset(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 170ecd6c manual
-// OFFSET: 0x009780D0
 static int32_t Script_GetTextWidth(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
     float width = button->m_fontString ? button->m_fontString->GetWidth() : 0.0f;
@@ -497,8 +437,6 @@ static int32_t Script_GetTextWidth(lua_State* L) {
     return 1;
 }
 
-// VERIFY: dc7eeb78 manual
-// OFFSET: 0x00978150
 static int32_t Script_GetTextHeight(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
     float height = button->m_fontString ? button->m_fontString->GetHeight() : 0.0f;
@@ -507,8 +445,6 @@ static int32_t Script_GetTextHeight(lua_State* L) {
     return 1;
 }
 
-// VERIFY: fc086b58 auto
-// OFFSET: 0x009781D0
 static int32_t Script_RegisterForClicks(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
     uint64_t action = 0;
@@ -521,8 +457,6 @@ static int32_t Script_RegisterForClicks(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5bbdeaed manual
-// OFFSET: 0x00978260
 static int32_t Script_Click(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
     const char* btn = "LeftButton";
@@ -535,8 +469,6 @@ static int32_t Script_Click(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 427f6c52 manual
-// OFFSET: 0x009782E0
 static int32_t Script_LockHighlight(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
 
@@ -544,8 +476,6 @@ static int32_t Script_LockHighlight(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7d3154f0 manual
-// OFFSET: 0x00978320
 static int32_t Script_UnlockHighlight(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
 
@@ -553,8 +483,6 @@ static int32_t Script_UnlockHighlight(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ff73dd2e manual
-// OFFSET: 0x00978360
 static int32_t Script_GetMotionScriptsWhileDisabled(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
 
@@ -562,8 +490,6 @@ static int32_t Script_GetMotionScriptsWhileDisabled(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c2fb9637 manual
-// OFFSET: 0x009783B0
 static int32_t Script_SetMotionScriptsWhileDisabled(lua_State* L) {
     CSimpleButton* button = static_cast<CSimpleButton*>(FrameScript_GetObjectThis(L, CSimpleButton::GetObjectType()));
 
@@ -571,20 +497,15 @@ static int32_t Script_SetMotionScriptsWhileDisabled(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a9654e41 auto
-// OFFSET: 0x00977060
 void CSimpleButton::DestroyScriptMetaTable() {
     luaL_unref(FrameScript_GetContext(), LUA_REGISTRYINDEX, CSimpleButton::s_metatable);
     CSimpleButton::s_metatable = LUA_NOREF;
 }
 
-// VERIFY: 88a11534 auto
-// OFFSET: 0x00978400
 void CSimpleButton::CreateScriptMetaTable() {
     CSimpleButton::s_metatable = FrameScript_Object::CreateScriptMetaTable(FrameScript_GetContext(), &CSimpleButton::RegisterScriptMethods);
 }
 
-// STATIC: 0x00B2D418
 static FrameScript_Method s_ScriptMethods[] = {
     { "Enable", &Script_Enable },
     { "Disable", &Script_Disable },
@@ -622,8 +543,6 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "SetMotionScriptsWhileDisabled", &Script_SetMotionScriptsWhileDisabled },
 };
 
-// VERIFY: 99ad8db9 auto
-// OFFSET: 0x00977040
 void CSimpleButton::RegisterScriptMethods(lua_State* L) {
     CSimpleFrame::RegisterScriptMethods(L);
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));

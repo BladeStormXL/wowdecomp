@@ -1,5 +1,4 @@
-#ifndef TOOLS_RENDERBENCH_IMAGE_H
-#define TOOLS_RENDERBENCH_IMAGE_H
+#pragma once
 
 #include <cstdint>
 #include <vector>
@@ -29,5 +28,3 @@ struct ImageDifference {
  * @param amplify    factor on the differences drawn in the difference picture
  */
 bool ImageCompare(const Image& a, const Image& b, uint32_t threshold, uint32_t amplify, ImageDifference& result, Image& difference);
-
-#endif

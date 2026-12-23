@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_PARTYFRAME_H
-#define WOW_SOURCE_UI_PARTYFRAME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -64,17 +63,17 @@ constexpr int32_t MAX_PARTY_MEMBER_AURAS = 64;
 
 class CGPartyPetState {
     public:
-    /* 0000 */ WOWGUID m_guid;
-    /* 0008 */ char m_name[80];
-    /* 0058 */ uint8_t m_powerType;
-    /* 0059 */ uint8_t unused_0059;
-    /* 005A */ uint16_t m_displayId;
-    /* 005C */ uint32_t m_health;
-    /* 0060 */ uint32_t m_maxHealth;
-    /* 0064 */ uint16_t m_power;
-    /* 0066 */ uint16_t m_maxPower;
-    /* 0068 */ int32_t m_auras[MAX_PARTY_MEMBER_AURAS];
-    /* 0168 */ uint8_t m_auraFlags[MAX_PARTY_MEMBER_AURAS];
+    WOWGUID m_guid;
+    char m_name[80];
+    uint8_t m_powerType;
+    uint8_t unused_0059;
+    uint16_t m_displayId;
+    uint32_t m_health;
+    uint32_t m_maxHealth;
+    uint16_t m_power;
+    uint16_t m_maxPower;
+    int32_t m_auras[MAX_PARTY_MEMBER_AURAS];
+    uint8_t m_auraFlags[MAX_PARTY_MEMBER_AURAS];
 };
 
 class CGPartyMemberState {
@@ -123,29 +122,29 @@ class CGPartyMemberState {
         GROUP_UPDATE_FLAG_ALL = 0xFFFFFFFF,
     };
 
-    /* 0000 */ WOWGUID m_guid;
-    /* 0008 */ uint16_t m_flags;
-    /* 000A */ uint8_t m_powerType;
-    /* 000B */ uint8_t unused_000B;
-    /* 000C */ uint32_t m_health;
-    /* 0010 */ uint32_t m_maxHealth;
-    /* 0014 */ uint16_t m_power;
-    /* 0016 */ uint16_t m_maxPower;
-    /* 0018 */ uint16_t m_level;
-    /* 001A */ uint16_t m_zoneID;
-    /* 001C */ int16_t m_posX;
-    /* 001E */ int16_t m_posY;
-    /* 0020 */ int32_t m_auras[MAX_PARTY_MEMBER_AURAS];
-    /* 0120 */ uint8_t m_auraFlags[MAX_PARTY_MEMBER_AURAS];
-    /* 0160 */ CGPartyPetState m_pet;
-    /* 0308 */ uint32_t m_vehicleSeatId;
-    /* 030C */ uint32_t unused_030C;
+    WOWGUID m_guid;
+    uint16_t m_flags;
+    uint8_t m_powerType;
+    uint8_t unused_000B;
+    uint32_t m_health;
+    uint32_t m_maxHealth;
+    uint16_t m_power;
+    uint16_t m_maxPower;
+    uint16_t m_level;
+    uint16_t m_zoneID;
+    int16_t m_posX;
+    int16_t m_posY;
+    int32_t m_auras[MAX_PARTY_MEMBER_AURAS];
+    uint8_t m_auraFlags[MAX_PARTY_MEMBER_AURAS];
+    CGPartyPetState m_pet;
+    uint32_t m_vehicleSeatId;
+    uint32_t unused_030C;
 };
 
 struct PartyReadyCheckInfo {
-    /* 0000 */ WOWGUID m_guid;
-    /* 0008 */ int32_t m_pending;
-    /* 000C */ BOOL m_ready;
+    WOWGUID m_guid;
+    int32_t m_pending;
+    BOOL m_ready;
 };
 
 class CGPartyInfo {
@@ -261,8 +260,6 @@ int32_t Packet_SMSG_INSTANCE_SAVE_CREATED(void* param, NETMESSAGE msgId, uint32_
 int32_t Packet_SMSG_PLAYER_DIFFICULTY_CHANGE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
 int32_t CCommand_SetDifficulty(const char* command, const char* arguments);
 
-// VERIFY: d7980a8a auto
-// OFFSET: 0x00572420
 // Inline in PartyFrame.h (12213 asserts it at line 63); 3.3.5a also keeps this out-of-line copy.
 inline CGPartyMemberState* CGPartyInfo::GetMemberState(uint32_t index) {
     STORM_ASSERT(index < sizeof(CGPartyInfo::m_remoteStats) / sizeof(CGPartyInfo::m_remoteStats[0]));
@@ -273,5 +270,3 @@ inline CGPartyMemberState* CGPartyInfo::GetMemberState(uint32_t index) {
 
     return nullptr;
 }
-
-#endif

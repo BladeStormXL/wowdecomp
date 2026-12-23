@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SERVICES_RIBBONEMITTER_H
-#define ENGINE_SOURCE_SERVICES_RIBBONEMITTER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -15,12 +14,12 @@
 class C44Matrix;
 
 struct CRibbonMat {
-    /* 0000 */ uint32_t lit : 1;
+    uint32_t lit : 1;
     uint32_t m_fogged : 1;
     uint32_t m_depthTest : 1;
     uint32_t m_depthWrite : 1;
     uint32_t m_cull : 1;
-    /* 0004 */ uint32_t blendMode;
+    uint32_t blendMode;
 
     CRibbonMat();
 };
@@ -42,52 +41,51 @@ class CRibbonEmitter {
     };
 
     private:
-    /* 0000 */ int32_t m_refCount;
-    /* 0004 */ TSGrowableArray<float> m_edges; // Ring of edge ages in seconds; newly interpolated ages can be negative.
-    /* 0014 */ uint32_t m_writePos; // Next emitted edge's slot.
-    /* 0018 */ uint32_t m_readPos; // Oldest live edge's slot.
-    /* 001C */ float m_edgeFraction; // Fractional edge emission carried between updates.
-    /* 0020 */ C3Vector m_prevPos;
-    /* 002C */ C3Vector m_localPos; // Translation subtracted from the render world matrix.
-    /* 0038 */ TSGrowableArray<CGxVertexPCT0> m_gxVertices;
-    /* 0048 */ TSGrowableArray<uint16_t> m_gxIndices;
-    /* 0058 */ float m_ooLifeSpan; // "oo" = "one over": 1 / edge lifetime in seconds.
-    /* 005C */ float m_tmpDU; // U span of one texture-atlas column.
-    /* 0060 */ float m_tmpDV; // V span of one texture-atlas row.
-    /* 0064 */ float m_ooTmpDU; // Reciprocal of the column's U span (1 / m_tmpDU).
-    /* 0068 */ float m_ooTmpDV; // Reciprocal of the row's V span (1 / m_tmpDV).
-    /* 006C */ CAaRect m_texSlotBox; // UV bounds of the selected atlas cell.
-    /* 007C */ C3Vector m_prevVertical; // Previous orientation B-axis, used for ribbon width offsets.
-    /* 0088 */ C3Vector m_currVertical; // Current orientation B-axis, not necessarily world-up.
-    /* 0094 */ C3Vector m_prevDir;
-    /* 00A0 */ C3Vector m_currDir;
-    /* 00AC */ C3Vector m_prevDirScaled; // Previous orientation C-axis scaled by distance between emission positions.
-    /* 00B8 */ C3Vector m_currDirScaled; // Current orientation C-axis scaled by the same distance.
-    /* 00C4 */ C3Vector m_below0; // Previous position minus previous vertical * m_below.
-    /* 00D0 */ C3Vector m_below1; // Current position minus current vertical * m_below.
-    /* 00DC */ C3Vector m_above0; // Previous position plus previous vertical * m_above.
-    /* 00E8 */ C3Vector m_above1; // Current position plus current vertical * m_above.
-    /* 00F4 */ CAaBox m_worldBounds;
-    /* 010C */ float m_edgesPerSec;
-    /* 0110 */ float m_edgeLifeSpan;
-    /* 0114 */ TSGrowableArray<CRibbonMat> m_materials;
-    /* 0124 */ TSGrowableArray<HTEXTURE> m_textures;
-    /* 0134 */ TSGrowableArray<uint32_t> m_replaces; // Texture replacement-type IDs, parallel to m_textures.
-    /* 0144 */ CImVector m_diffuseClr; // Packed diffuse vertex color; "Clr" abbreviates color.
-    /* 0148 */ CAaRect m_texBox; // UV bounds of the complete atlas, before row/column subdivision.
-    /* 0158 */ uint32_t m_rows;
-    /* 015C */ uint32_t m_cols;
-    /* 0160 */ uint32_t m_flags;
-    /* 0164 */ C3Vector m_currPos;
-    /* 0170 */ uint32_t m_texSlot;
-    /* 0174 */ float m_above;
-    /* 0178 */ float m_below;
-    /* 017C */ float m_gravity;
+    int32_t m_refCount;
+    TSGrowableArray<float> m_edges; // Ring of edge ages in seconds; newly interpolated ages can be negative.
+    uint32_t m_writePos; // Next emitted edge's slot.
+    uint32_t m_readPos; // Oldest live edge's slot.
+    float m_edgeFraction; // Fractional edge emission carried between updates.
+    C3Vector m_prevPos;
+    C3Vector m_localPos; // Translation subtracted from the render world matrix.
+    TSGrowableArray<CGxVertexPCT0> m_gxVertices;
+    TSGrowableArray<uint16_t> m_gxIndices;
+    float m_ooLifeSpan; // "oo" = "one over": 1 / edge lifetime in seconds.
+    float m_tmpDU; // U span of one texture-atlas column.
+    float m_tmpDV; // V span of one texture-atlas row.
+    float m_ooTmpDU; // Reciprocal of the column's U span (1 / m_tmpDU).
+    float m_ooTmpDV; // Reciprocal of the row's V span (1 / m_tmpDV).
+    CAaRect m_texSlotBox; // UV bounds of the selected atlas cell.
+    C3Vector m_prevVertical; // Previous orientation B-axis, used for ribbon width offsets.
+    C3Vector m_currVertical; // Current orientation B-axis, not necessarily world-up.
+    C3Vector m_prevDir;
+    C3Vector m_currDir;
+    C3Vector m_prevDirScaled; // Previous orientation C-axis scaled by distance between emission positions.
+    C3Vector m_currDirScaled; // Current orientation C-axis scaled by the same distance.
+    C3Vector m_below0; // Previous position minus previous vertical * m_below.
+    C3Vector m_below1; // Current position minus current vertical * m_below.
+    C3Vector m_above0; // Previous position plus previous vertical * m_above.
+    C3Vector m_above1; // Current position plus current vertical * m_above.
+    CAaBox m_worldBounds;
+    float m_edgesPerSec;
+    float m_edgeLifeSpan;
+    TSGrowableArray<CRibbonMat> m_materials;
+    TSGrowableArray<HTEXTURE> m_textures;
+    TSGrowableArray<uint32_t> m_replaces; // Texture replacement-type IDs, parallel to m_textures.
+    CImVector m_diffuseClr; // Packed diffuse vertex color; "Clr" abbreviates color.
+    CAaRect m_texBox; // UV bounds of the complete atlas, before row/column subdivision.
+    uint32_t m_rows;
+    uint32_t m_cols;
+    uint32_t m_flags;
+    C3Vector m_currPos;
+    uint32_t m_texSlot;
+    float m_above;
+    float m_below;
+    float m_gravity;
 
     void AdvanceEdge(uint32_t& edge, uint32_t amount) const; // (inferred)
 
     public:
-    // INLINED
     const CAaBox& GetWorldBounds() const { // (inferred)
         return this->m_worldBounds;
     }
@@ -119,5 +117,3 @@ class CRibbonEmitter {
     void InitInterpDeltas();
     void InterpEdge(float age, float t, uint32_t advance);
 };
-
-#endif

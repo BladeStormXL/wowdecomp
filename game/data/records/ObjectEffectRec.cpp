@@ -1,20 +1,14 @@
 #include "game/data/records/ObjectEffectRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-ObjectEffectRec::ObjectEffectRec() {
-}
+ObjectEffectRec::ObjectEffectRec() = default;
 
-ObjectEffectRec::~ObjectEffectRec() {
-}
+ObjectEffectRec::~ObjectEffectRec() = default;
 
-// VERIFY: db4a506d auto
-// OFFSET: 0x008BD530
 const char* ObjectEffectRec::GetFilename() {
     return "DBFilesClient\\ObjectEffect.dbc";
 }
 
-// VERIFY: 338da618 auto
-// OFFSET: 0x008BD540
 bool ObjectEffectRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempnameIndices[1];
 

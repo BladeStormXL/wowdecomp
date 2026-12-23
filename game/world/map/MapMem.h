@@ -1,4 +1,1 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_MAPMEM_H
-#define WOW_SOURCE_WORLDCLIENT_MAPMEM_H
-
-#endif
+#pragma once

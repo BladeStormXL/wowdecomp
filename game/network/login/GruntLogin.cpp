@@ -13,13 +13,10 @@
 #include "game/network/login/LoginResponse.h"
 #include "GameVersion.h"
 
-// INLINED
 GruntLogin::MATRIXINPUT::MATRIXINPUT() {
     this->m_prepared = false;
 }
 
-// VERIFY: 7676960d manual
-// OFFSET: 0x008CA0B0
 bool GruntLogin::Connected(const NETADDR& address) {
     this->m_loggedOn = true;
 
@@ -30,8 +27,6 @@ bool GruntLogin::Connected(const NETADDR& address) {
     return true;
 }
 
-// VERIFY: 2720463d manual
-// OFFSET: 0x008CA140
 bool GruntLogin::CantConnect() {
     this->m_loginResponse->UpdateLoginStatus(LOGIN_STATE_FAILED, LOGIN_SERVER_DOWN, nullptr, 0);
     this->m_logonStatus = LOGON_STATUS_FAILED;
@@ -42,8 +37,6 @@ bool GruntLogin::CantConnect() {
     return false;
 }
 
-// VERIFY: 7c5dddc1 manual
-// OFFSET: 0x008CA1D0
 bool GruntLogin::Disconnected() {
     this->m_loginResponse->UpdateLoginStatus(LOGIN_STATE_DISCONNECTED, LOGIN_OK, nullptr, 0);
 
@@ -58,8 +51,6 @@ bool GruntLogin::Disconnected() {
     return false;
 }
 
-// VERIFY: ca1d1b53 manual
-// OFFSET: 0x008CA580
 void GruntLogin::GetLogonMethod() {
     Grunt::ClientLink::Logon logon = {};
 
@@ -95,8 +86,6 @@ void GruntLogin::GetLogonMethod() {
     }
 }
 
-// VERIFY: eb019dfb manual
-// OFFSET: 0x008CA740
 void GruntLogin::Logon(const char* loginServer, const char* portal) {
     if (this->m_loggedOn) {
         return;
@@ -113,8 +102,6 @@ void GruntLogin::Logon(const char* loginServer, const char* portal) {
     this->m_clientLink->Connect(loginServer ? loginServer : "us.logon.worldofwarcraft.com:3724");
 }
 
-// VERIFY: 1563533a manual
-// OFFSET: [0x008CAB80, 0x008CAC20]
 GruntLogin::~GruntLogin() {
     if (this->m_matrixCoordinates) {
         delete[] this->m_matrixCoordinates;
@@ -133,15 +120,11 @@ GruntLogin::~GruntLogin() {
     }
 }
 
-// VERIFY: e258ceaa manual
-// OFFSET: 0x008CAC50
 void GruntLogin::Init(LoginResponse* loginResponse) {
     this->m_loginResponse = loginResponse;
     this->m_clientLink = new (__FILE__, __LINE__) Grunt::ClientLink(*this);
 }
 
-// VERIFY: 93a5e7e0 manual
-// OFFSET: 0x008CACA0
 GruntLogin::GruntLogin() {
     this->m_clientLink = nullptr;
     this->m_matrixChallengeCount = 0;
@@ -150,16 +133,12 @@ GruntLogin::GruntLogin() {
     this->m_matrixCommitted = new (__FILE__, __LINE__) GruntLogin::MATRIXINPUT();
 }
 
-// VERIFY: a3a49e7d auto
-// OFFSET: 0x008CAD20
 void GruntLogin::Logoff() {
     if (this->m_loggedOn) {
         this->m_clientLink->Disconnect();
     }
 }
 
-// VERIFY: 98618c23 manual
-// OFFSET: 0x008CB160
 void GruntLogin::LogonResult(Grunt::Result result, const uint8_t* sessionKey, uint32_t sessionKeyLength, uint16_t flags) {
     if (this->IsReconnect()) {
         this->m_loginResponse->HandleRealmData(1, nullptr);
@@ -280,8 +259,6 @@ LOGIN_SERVER_TYPE GruntLogin::GetLoginServerType() {
     return LOGIN_SERVER_TYPE_GRUNT;
 }
 
-// VERIFY: d9686987 auto
-// OFFSET: 0x008CA260
 void GruntLogin::GetVersionProof(const uint8_t* versionChallenge) {
     if (this->IsReconnect()) {
         uint8_t versionChecksum[20] = {};
@@ -293,8 +270,6 @@ void GruntLogin::GetVersionProof(const uint8_t* versionChallenge) {
     this->m_loginResponse->UpdateLoginStatus(this->NextSecurityState(LOGIN_STATE_FIRST_SECURITY), LOGIN_OK, nullptr, 0);
 }
 
-// VERIFY: f68bff9c auto
-// OFFSET: 0x008CA2F0
 void GruntLogin::EncodePinDigits(uint32_t seed) {
     uint8_t digits[10];
 
@@ -313,8 +288,6 @@ void GruntLogin::EncodePinDigits(uint32_t seed) {
     }
 }
 
-// VERIFY: 1be60780 auto
-// OFFSET: 0x008CA360
 void GruntLogin::SetPinInfo(bool enabled, uint32_t seed, const uint8_t* salt) {
     this->m_pinEnabled = enabled;
 
@@ -324,8 +297,6 @@ void GruntLogin::SetPinInfo(bool enabled, uint32_t seed, const uint8_t* salt) {
     }
 }
 
-// VERIFY: 49a3ec8d auto
-// OFFSET: 0x008CA3B0
 void GruntLogin::GetPinInfo(bool* required, uint8_t** clientSalt, uint8_t** clientProof) {
     STORM_ASSERT(required && clientSalt && clientProof);
 
@@ -334,8 +305,6 @@ void GruntLogin::GetPinInfo(bool* required, uint8_t** clientSalt, uint8_t** clie
     *clientProof = this->m_pinHash;
 }
 
-// VERIFY: 00c628e1 auto
-// OFFSET: 0x008CA3E0
 void GruntLogin::GetMatrixProof(bool* required, const uint8_t** clientProof) const {
     STORM_ASSERT(required && clientProof);
 
@@ -343,15 +312,11 @@ void GruntLogin::GetMatrixProof(bool* required, const uint8_t** clientProof) con
     *clientProof = this->m_matrixProof;
 }
 
-// VERIFY: 42ddcf82 auto
-// OFFSET: 0x008CA400
 void GruntLogin::SetTokenInfo(bool enabled, uint8_t required) {
     this->m_tokenEnabled = enabled;
     this->m_tokenRequired = required;
 }
 
-// VERIFY: 7861663c auto
-// OFFSET: 0x008CA420
 void GruntLogin::GetTokenInfo(bool* required, char* tokenString) {
     STORM_ASSERT(required && tokenString);
 
@@ -359,8 +324,6 @@ void GruntLogin::GetTokenInfo(bool* required, char* tokenString) {
     SStrCopy(tokenString, this->m_token, sizeof(this->m_token));
 }
 
-// VERIFY: af8b5075 manual
-// OFFSET: 0x008CA450
 void GruntLogin::ProveVersion(const uint8_t* versionChecksum) {
     if (this->m_loggedOn) {
         this->m_clientLink->ProveVersion(versionChecksum);
@@ -368,8 +331,6 @@ void GruntLogin::ProveVersion(const uint8_t* versionChecksum) {
     }
 }
 
-// VERIFY: 022f5ee3 manual
-// OFFSET: 0x008CA4F0
 LOGIN_STATE GruntLogin::NextSecurityState(LOGIN_STATE state) {
     switch (state) {
         case LOGIN_STATE_FIRST_SECURITY:
@@ -389,21 +350,15 @@ LOGIN_STATE GruntLogin::NextSecurityState(LOGIN_STATE state) {
     return LOGIN_STATE_CHECKINGVERSIONS;
 }
 
-// VERIFY: 63b104b5 auto
-// OFFSET: 0x008CA700
 void GruntLogin::Reconnect() {
     this->m_reconnect = true;
     this->m_clientLink->Connect(this->m_loginResponse->GetLoginServer());
 }
 
-// VERIFY: acb6d000 auto
-// OFFSET: 0x008CA730
 void GruntLogin::GetRealmList() {
     this->m_clientLink->GetRealmList();
 }
 
-// VERIFY: ccea54f9 auto
-// OFFSET: 0x008CA9F0
 void GruntLogin::CommitMatrix() {
     GruntLogin::MATRIXINPUT* committed = this->m_matrixCommitted;
     GruntLogin::MATRIXINPUT* input = this->m_matrixInput;
@@ -413,44 +368,30 @@ void GruntLogin::CommitMatrix() {
     memcpy(&input->m_key, &committed->m_key, sizeof(input->m_key));
 }
 
-// VERIFY: 9523577b auto
-// OFFSET: 0x008CABF0
 int32_t GruntLogin::GetServerId() {
     return this->m_clientLink->m_serverId;
 }
 
-// VERIFY: 8000f875 auto
-// OFFSET: 0x008CAC00
 const uint8_t* GruntLogin::GetVersionChallenge() {
     return this->m_versionChallenge;
 }
 
-// VERIFY: e2adbcde auto
-// OFFSET: 0x008CAAF0
 bool GruntLogin::IsTrialAccount() {
     return (this->m_clientLink->m_accountFlags & ACCOUNT_FLAGS::ACCOUNT_TRIAL) != 0;
 }
 
-// VERIFY: d289ac5b auto
-// OFFSET: 0x008CAB10
 bool GruntLogin::IsProPassAccount() {
     return (this->m_clientLink->m_accountFlags & ACCOUNT_FLAGS::ACCOUNT_PRO_PASS) != 0;
 }
 
-// VERIFY: 431ffacd auto
-// OFFSET: 0x008CAB30
 bool GruntLogin::IsGMAccount() {
     return (this->m_clientLink->m_accountFlags & ACCOUNT_FLAGS::ACCOUNT_GAME_MASTER) != 0;
 }
 
-// VERIFY: cc6621fa auto
-// OFFSET: 0x008CAC10
 const uint8_t* GruntLogin::GetKeyMap() {
     return this->m_keyMap;
 }
 
-// VERIFY: 49ea575a manual
-// OFFSET: 0x008CAD40
 void GruntLogin::SetMatrixInfo(bool enabled, uint8_t width, uint8_t height, uint8_t minDigits, uint8_t maxDigits, bool flipCoords, uint8_t challengeCount, uint64_t seed, const uint8_t* sessionKey, uint32_t sessionKeyLength) {
     this->m_matrixEnabled = enabled;
 
@@ -514,14 +455,10 @@ void GruntLogin::SetMatrixInfo(bool enabled, uint8_t width, uint8_t height, uint
     memset(this->m_matrixProof, 0, sizeof(this->m_matrixProof));
 }
 
-// VERIFY: 853abd14 auto
-// OFFSET: 0x008CA540
 int32_t GruntLogin::GetSurveyId() {
     return this->m_clientLink->m_surveyId;
 }
 
-// VERIFY: 4d5b8b79 manual
-// OFFSET: 0x008CA9B0
 void GruntLogin::RevertMatrix() {
     GruntLogin::MATRIXINPUT* input = this->m_matrixInput;
     GruntLogin::MATRIXINPUT* committed = this->m_matrixCommitted;
@@ -530,16 +467,12 @@ void GruntLogin::RevertMatrix() {
     committed->m_key = input->m_key;
 }
 
-// VERIFY: 29727393 auto
-// OFFSET: 0x008CAB40
 void GruntLogin::EnterToken(const char* token) {
     SStrCopy(this->m_token, token, sizeof(this->m_token));
     LOGIN_STATE state = this->NextSecurityState(LOGIN_STATE_TOKEN);
     this->m_loginResponse->UpdateLoginStatus(state, LOGIN_OK, nullptr, 0);
 }
 
-// VERIFY: d42deb51 auto
-// OFFSET: 0x008CAA30
 bool GruntLogin::GetMatrixInfo(uint32_t* width, uint32_t* height, uint32_t* minDigitCount, uint32_t* maxDigitCount, bool* flipCoords, uint32_t* challengeCount) {
     STORM_ASSERT(width && height && minDigitCount && maxDigitCount && flipCoords && challengeCount);
 
@@ -556,8 +489,6 @@ bool GruntLogin::GetMatrixInfo(uint32_t* width, uint32_t* height, uint32_t* minD
     return true;
 }
 
-// VERIFY: ab7f843b auto
-// OFFSET: 0x008CAA90
 bool GruntLogin::GetMatrixCoordinates(uint32_t index, uint32_t* x, uint32_t* y) {
     STORM_ASSERT(x && y);
 
@@ -573,8 +504,6 @@ bool GruntLogin::GetMatrixCoordinates(uint32_t index, uint32_t* x, uint32_t* y) 
     return true;
 }
 
-// VERIFY: 10ae7b25 manual
-// OFFSET: 0x00465870
 void GruntLogin::MATRIXINPUT::Finish(SHA1::Digest& digest) {
     STORM_ASSERT(this->m_prepared);
 
@@ -582,8 +511,6 @@ void GruntLogin::MATRIXINPUT::Finish(SHA1::Digest& digest) {
     this->m_prepared = false;
 }
 
-// VERIFY: b49b6056 manual
-// OFFSET: 0x00468F60
 static void ProcessMatrixRC4(uint8_t* data, uint32_t length, SARC4Key* key) {
     uint8_t x = key->m_x;
     uint8_t y = key->m_y;
@@ -601,7 +528,6 @@ static void ProcessMatrixRC4(uint8_t* data, uint32_t length, SARC4Key* key) {
     key->m_y = y;
 }
 
-// INLINED
 void GruntLogin::MATRIXINPUT::Process(uint8_t value) {
     STORM_ASSERT(this->m_prepared);
 
@@ -609,32 +535,22 @@ void GruntLogin::MATRIXINPUT::Process(uint8_t value) {
     this->m_hmac.Process(&value, 1);
 }
 
-// VERIFY: d046e16b auto
-// OFFSET: 0x008CA4D0
 void GruntLogin::FileAccept(bool accept, uint64_t offset) {
     this->m_clientLink->FileStatus(accept, offset);
 }
 
-// VERIFY: 50215692 auto
-// OFFSET: 0x008CA550
 void GruntLogin::SendSurveyData(uint16_t size, uint8_t* data) {
     this->m_clientLink->SendSurveyData(size, data);
 }
 
-// VERIFY: d5f0969d auto
-// OFFSET: 0x008CA560
 void GruntLogin::SendSurveyFailed() {
     this->m_clientLink->SendSurveyFailed();
 }
 
-// VERIFY: e0ac23d3 auto
-// OFFSET: 0x008CA570
 void GruntLogin::FileComplete(bool success) {
     this->m_clientLink->FileComplete();
 }
 
-// VERIFY: 20c829de manual
-// OFFSET: 0x008CA7F0
 int32_t GruntLogin::Wait(const char* message, LoginData& loginData) {
     while (this->m_logonStatus == LOGON_STATUS_PENDING) {
         OsSleep(100);
@@ -651,8 +567,6 @@ int32_t GruntLogin::Wait(const char* message, LoginData& loginData) {
     return this->m_logonStatus == LOGON_STATUS_SUCCESS;
 }
 
-// VERIFY: 66d294df manual
-// OFFSET: 0x008CA880
 void GruntLogin::EnterPIN(int32_t count, uint8_t* digits) {
     char pin[12];
 
@@ -679,22 +593,16 @@ void GruntLogin::EnterPIN(int32_t count, uint8_t* digits) {
     this->m_loginResponse->UpdateLoginStatus(this->NextSecurityState(LOGIN_STATE_PIN), LOGIN_OK, nullptr, 0);
 }
 
-// VERIFY: b2336d08 auto
-// OFFSET: 0x008CAFA0
 void GruntLogin::EnterMatrix(uint8_t value) {
     GruntLogin::MATRIXINPUT* input = this->m_matrixCommitted;
     input->Process(value);
 }
 
-// VERIFY: be3941c2 auto
-// OFFSET: 0x008CAFE0
 void GruntLogin::FinalizeMatrix() {
     this->m_matrixInput->Finish(*reinterpret_cast<SHA1::Digest*>(this->m_matrixProof));
     this->m_loginResponse->UpdateLoginStatus(this->NextSecurityState(LOGIN_STATE_MATRIX), LOGIN_OK, nullptr, 0);
 }
 
-// VERIFY: 2aeb1ed6 manual
-// OFFSET: 0x008CB020
 void GruntLogin::ReconnectResult(Grunt::Result result, const uint8_t* sessionKey, uint32_t sessionKeyLength, uint16_t flags) {
     if (!this->IsReconnect()) {
         this->m_logonStatus = LOGON_STATUS_FAILED;

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_AUCTIONHOUSE_H
-#define WOW_SOURCE_UI_AUCTIONHOUSE_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -27,32 +26,32 @@ struct AuctionSortCriteria {
         BUYOUT = 10,
     };
 
-    /* 0000 */ COLUMN m_column;
-    /* 0004 */ int32_t m_reverse;
-    /* 0008 */ BOOL m_valid;
+    COLUMN m_column;
+    int32_t m_reverse;
+    BOOL m_valid;
 };
 
 struct AuctionSellItem {
-    /* 0000 */ WOWGUID m_guid;
-    /* 0008 */ uint32_t m_count;
-    /* 000C */ uint32_t unused_000C;
+    WOWGUID m_guid;
+    uint32_t m_count;
+    uint32_t unused_000C;
 };
 
 struct OutbidItemInfo {
-    /* 0000 */ int32_t m_auctionHouseID;
-    /* 0004 */ int32_t m_auctionID;
+    int32_t m_auctionHouseID;
+    int32_t m_auctionID;
 };
 
 struct AuctionItemClass {
-    /* 0000 */ ITEM_CLASS m_classID;
-    /* 0004 */ BOOL m_hasSubClasses;
+    ITEM_CLASS m_classID;
+    BOOL m_hasSubClasses;
 };
 
 struct AuctionInvType {
-    /* 0000 */ int32_t m_invType;
-    /* 0004 */ char m_token[32];
-    /* 0024 */ BOOL m_showForMiscArmor;  // listed under armor subclass 0 (Miscellaneous) (name inferred)
-    /* 0028 */ BOOL m_hideForTypedArmor; // not listed under other armor subclasses, except cloaks under Cloth (name inferred)
+    int32_t m_invType;
+    char m_token[32];
+    BOOL m_showForMiscArmor;  // listed under armor subclass 0 (Miscellaneous) (name inferred)
+    BOOL m_hideForTypedArmor; // not listed under other armor subclasses, except cloaks under Cloth (name inferred)
 };
 
 struct AuctionItemInfo {
@@ -63,31 +62,31 @@ struct AuctionItemInfo {
         SOLD = 1,
     };
 
-    /* 0000 */ int32_t m_auctionHouseID;
-    /* 0004 */ uint32_t m_auctionID;
-    /* 0008 */ uint32_t m_itemID;
-    /* 000C */ uint32_t m_enchantID[NUM_ENCHANTMENTS];
-    /* 0028 */ uint32_t m_enchantDuration[NUM_ENCHANTMENTS];
-    /* 0044 */ uint32_t m_enchantCharges[NUM_ENCHANTMENTS];
-    /* 0060 */ uint32_t m_randomPropertyID;
-    /* 0064 */ uint32_t m_suffixFactor;
-    /* 0068 */ uint32_t m_count;
-    /* 006C */ uint32_t m_spellCharges;
-    /* 0070 */ uint32_t m_flags;
-    /* 0074 */ uint32_t unused_0074;
-    /* 0078 */ WOWGUID m_owner;
-    /* 0080 */ uint32_t m_minBid;
-    /* 0084 */ uint32_t m_minIncrement;
-    /* 0088 */ uint32_t m_buyout;
-    /* 008C */ uint32_t m_expireTime;
-    /* 0090 */ WOWGUID m_bidder;
-    /* 0098 */ uint32_t m_bid;
-    /* 009C */ SALE_STATE m_sold;
+    int32_t m_auctionHouseID;
+    uint32_t m_auctionID;
+    uint32_t m_itemID;
+    uint32_t m_enchantID[NUM_ENCHANTMENTS];
+    uint32_t m_enchantDuration[NUM_ENCHANTMENTS];
+    uint32_t m_enchantCharges[NUM_ENCHANTMENTS];
+    uint32_t m_randomPropertyID;
+    uint32_t m_suffixFactor;
+    uint32_t m_count;
+    uint32_t m_spellCharges;
+    uint32_t m_flags;
+    uint32_t unused_0074;
+    WOWGUID m_owner;
+    uint32_t m_minBid;
+    uint32_t m_minIncrement;
+    uint32_t m_buyout;
+    uint32_t m_expireTime;
+    WOWGUID m_bidder;
+    uint32_t m_bid;
+    SALE_STATE m_sold;
 };
 
 struct AuctionNotifyInfo {
-    /* 0000 */ int32_t m_randomPropertyID;
-    /* 0004 */ int32_t m_error;
+    int32_t m_randomPropertyID;
+    int32_t m_error;
 };
 
 class CGAuctionHouse {
@@ -271,5 +270,3 @@ void AuctionSellItemQueryCallback(int32_t id, const WOWGUID& guid, void* param, 
 int32_t FindItemForAuction(WOWGUID item, uint32_t count);
 int32_t FindSellableItems(int32_t itemId);
 uint32_t CalculateAuctionDeposit(uint32_t depositRate, uint32_t sellPrice, uint32_t runTime);
-
-#endif

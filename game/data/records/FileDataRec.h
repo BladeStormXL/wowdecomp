@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_FILEDATAREC_H
-#define WOW_SOURCE_DB_REC_FILEDATAREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,9 +8,9 @@ class SFileImpl;
 
 class FileDataRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_filename;
-    /* 0008 */ const char* m_filepath;
+    int32_t m_id;
+    const char* m_filename;
+    const char* m_filepath;
 
     FileDataRec();
     ~FileDataRec();
@@ -38,5 +37,3 @@ class FileDataRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

@@ -13,71 +13,50 @@
 #include "engine/blizzard-core/threads/Thread.h"
 #include "engine/blizzard-core/system/Time.h"
 
-// STATIC: 0x00AB93EC
 static System_Log::UsingLog s_usingLog;
 
-// STATIC: 0x00B33C59
 bool System_Log::s_threadRunning;
 
-// STATIC: 0x00B33C5A
 bool System_Log::s_threadDone;
 
-// STATIC: 0x00B33C5C
 Blizzard::Lock::Mutex System_Log::s_mutex;
 
-// STATIC: 0x00B33C74
 int32_t System_Log::s_state;
 
-// STATIC: 0x00B33C78
 int32_t System_Log::s_prefCount;
 
-// STATIC: 0x00B33C7C
 uint32_t System_Log::s_stringPoolSize;
 
-// STATIC: 0x00B33C80
 Blizzard::Time::Timestamp System_Log::s_startTime;
 
-// STATIC: 0x00B33C88
 Blizzard::Thread::ThreadRecord* System_Log::s_thread;
 
-// STATIC: 0x00B33C8C
 uint32_t System_Log::s_stringPoolUsed;
 
-// STATIC: 0x00B33C90
 System_Log::Pref* System_Log::s_Prefs;
 
-// STATIC: 0x00B33C94
 char* System_Log::s_stringPool;
 
-// STATIC: 0x00B33C98
 System_Log::LogFile System_Log::s_logs[16];
 
-// VERIFY: ecc5fd89 auto
-// OFFSET: 0x004283F0
 char* System_Log::GetPreamble(int32_t logClass) {
     char* (*preamble)() = s_Prefs[logClass].m_preamble;
 
     return preamble ? preamble() : s_Prefs[0].m_preamble();
 }
 
-// VERIFY: 4955f092 auto
-// OFFSET: 0x00428420
 char* System_Log::GetDayHeader(int32_t logClass) {
     char* (*dayHeader)() = s_Prefs[logClass].m_dayHeader;
 
     return dayHeader ? dayHeader() : s_Prefs[0].m_dayHeader();
 }
 
-// VERIFY: dd4b1e41 auto
-// OFFSET: 0x0042E200
 void System_Log::PrintTimestamp(FILE* file, Blizzard::Time::Timestamp time) {
     Blizzard::Time::TimeRec rec;
     Blizzard::Time::BreakTime(time, rec);
     fprintf(file, "%02d:%02d:%02d.%04d ", rec.hour, rec.minute, rec.second, rec.nanosecond / 100000);
 }
 
-// VERIFY: 7f6c133f manual
-// OFFSET: 0x0042E250
 int32_t System_Log::FindBest(const char* name, uint32_t now) {
     int32_t freeIndex = -1;
     int32_t oldestOpen = -1;
@@ -125,8 +104,6 @@ int32_t System_Log::FindBest(const char* name, uint32_t now) {
     return index;
 }
 
-// VERIFY: 515229bb manual
-// OFFSET: 0x00432F00
 bool Blizzard::Log::Expand(int32_t logClass, const char* name, char* dst, int32_t count, bool createDirectory) {
     Blizzard::Time::TimeRec rec;
     Blizzard::Time::BreakTime(System_Log::s_startTime, rec);
@@ -219,8 +196,6 @@ bool Blizzard::Log::Expand(int32_t logClass, const char* name, char* dst, int32_
     return true;
 }
 
-// VERIFY: 3899484a manual
-// OFFSET: 0x00433220
 const char* System_Log::Intern(const char* str) {
     char* pool = s_stringPool;
     char* newPool = nullptr;
@@ -311,8 +286,6 @@ const char* System_Log::Intern(const char* str) {
     return result;
 }
 
-// VERIFY: f7bbf413 manual
-// OFFSET: 0x00438560
 bool System_Log::Reopen(int32_t logClass, const char* name, FILE*& file, int32_t& index, bool binary) {
     uint32_t now = static_cast<uint32_t>(Blizzard::Time::Milliseconds());
     index = FindBest(name, now);
@@ -383,8 +356,6 @@ bool System_Log::Reopen(int32_t logClass, const char* name, FILE*& file, int32_t
     return true;
 }
 
-// VERIFY: 66a2d90b manual
-// OFFSET: 0x00438800
 void System_Log::FlushLogs(bool force) {
     uint32_t now = static_cast<uint32_t>(Blizzard::Time::Milliseconds());
 
@@ -422,8 +393,6 @@ void System_Log::FlushLogs(bool force) {
     }
 }
 
-// VERIFY: 95fb2713 manual
-// OFFSET: 0x00439FE0
 void System_Log::IVPrintf(bool locked, int32_t logClass, const char* name, const char* format, va_list args) {
     FILE* file;
     int32_t index;
@@ -442,8 +411,6 @@ void System_Log::IVPrintf(bool locked, int32_t logClass, const char* name, const
     s_logs[index].m_lastWrite = static_cast<uint32_t>(Blizzard::Time::Milliseconds());
 }
 
-// VERIFY: d7bec52d manual
-// OFFSET: 0x0043A070
 void System_Log::Init(int32_t logClass) {
     if (s_prefCount > logClass) {
         return;
@@ -499,8 +466,6 @@ void System_Log::Init(int32_t logClass) {
     s_prefCount = logClass + 1;
 }
 
-// VERIFY: 88e9144c manual
-// OFFSET: 0x0044CC50
 void System_Log::ShutdownProc() {
     if (s_state <= 0) {
         return;
@@ -521,8 +486,6 @@ void System_Log::ShutdownProc() {
     free(s_stringPool);
 }
 
-// VERIFY: 78f12fb8 auto
-// OFFSET: 0x004519B0
 bool System_Log::Acquire(int32_t logClass) {
     if (s_state < 0) {
         return false;
@@ -542,8 +505,6 @@ bool System_Log::Acquire(int32_t logClass) {
     return true;
 }
 
-// VERIFY: a3c2e8bc manual
-// OFFSET: 0x00451BB0
 void Blizzard::Log::Printf(int32_t logClass, const char* name, const char* format, ...) {
     va_list args;
     va_start(args, format);
@@ -559,8 +520,6 @@ void Blizzard::Log::Printf(int32_t logClass, const char* name, const char* forma
     va_end(args);
 }
 
-// VERIFY: e571c9ce manual
-// OFFSET: 0x00451C10
 void Blizzard::Log::Flush(int32_t logClass) {
     if (System_Log::Acquire(logClass)) {
         System_Log::FlushLogs(true);
@@ -568,7 +527,6 @@ void Blizzard::Log::Flush(int32_t logClass) {
     }
 }
 
-// INLINED
 System_Log::UsingLog::UsingLog() : Blizzard::Using::Use("Blizzard::Log") {
     System_Using::Intern(this->m_name)->shutdownproc = System_Log::ShutdownProc;
     Blizzard::Using::DependsOn("Blizzard::Log", "Blizzard::File");

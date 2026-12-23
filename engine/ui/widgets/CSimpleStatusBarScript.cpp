@@ -9,21 +9,15 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// VERIFY: bbf92432 auto
-// OFFSET: 0x00971A20
 void CSimpleStatusBar::CreateScriptMetaTable() {
     CSimpleStatusBar::s_metatable = FrameScript_Object::CreateScriptMetaTable(FrameScript_GetContext(), &CSimpleStatusBar::RegisterScriptMethods);
 }
 
-// VERIFY: d47cea3b auto
-// OFFSET: 0x009711D0
 void CSimpleStatusBar::DestroyScriptMetaTable() {
     luaL_unref(FrameScript_GetContext(), LUA_REGISTRYINDEX, CSimpleStatusBar::s_metatable);
     CSimpleStatusBar::s_metatable = LUA_NOREF;
 }
 
-// VERIFY: e80dba42 auto
-// OFFSET: 0x00971200
 void CSimpleStatusBar::GetStatusBarColor(CImVector& color) {
     if (this->m_barTexture) {
         this->m_barTexture->GetVertexColor(color);
@@ -32,8 +26,6 @@ void CSimpleStatusBar::GetStatusBarColor(CImVector& color) {
     }
 }
 
-// VERIFY: 568374ea manual
-// OFFSET: 0x00971240
 static int32_t Script_GetOrientation(lua_State* L) {
     CSimpleStatusBar* statusBar = static_cast<CSimpleStatusBar*>(FrameScript_GetObjectThis(L, CSimpleStatusBar::GetObjectType()));
 
@@ -41,8 +33,6 @@ static int32_t Script_GetOrientation(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 11d8df2f auto
-// OFFSET: 0x00971290
 static int32_t Script_SetOrientation(lua_State* L) {
     CSimpleStatusBar* statusBar = static_cast<CSimpleStatusBar*>(FrameScript_GetObjectThis(L, CSimpleStatusBar::GetObjectType()));
 
@@ -64,8 +54,6 @@ static int32_t Script_SetOrientation(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 4c6a8df5 manual
-// OFFSET: 0x00971360
 static int32_t Script_GetMinMaxValues(lua_State* L) {
     CSimpleStatusBar* statusBar = static_cast<CSimpleStatusBar*>(FrameScript_GetObjectThis(L, CSimpleStatusBar::GetObjectType()));
 
@@ -74,8 +62,6 @@ static int32_t Script_GetMinMaxValues(lua_State* L) {
     return 2;
 }
 
-// VERIFY: b0ef1fa1 auto
-// OFFSET: 0x009713C0
 static int32_t Script_SetMinMaxValues(lua_State* L) {
     CSimpleStatusBar* statusBar = static_cast<CSimpleStatusBar*>(FrameScript_GetObjectThis(L, CSimpleStatusBar::GetObjectType()));
 
@@ -102,8 +88,6 @@ static int32_t Script_SetMinMaxValues(lua_State* L) {
     return 0;
 }
 
-// VERIFY: b2934178 manual
-// OFFSET: 0x009714F0
 static int32_t Script_GetValue(lua_State* L) {
     CSimpleStatusBar* statusBar = static_cast<CSimpleStatusBar*>(FrameScript_GetObjectThis(L, CSimpleStatusBar::GetObjectType()));
 
@@ -111,8 +95,6 @@ static int32_t Script_GetValue(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 1d4b150d auto
-// OFFSET: 0x00971540
 static int32_t Script_SetValue(lua_State* L) {
     CSimpleStatusBar* statusBar = static_cast<CSimpleStatusBar*>(FrameScript_GetObjectThis(L, CSimpleStatusBar::GetObjectType()));
 
@@ -126,8 +108,6 @@ static int32_t Script_SetValue(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 707dc1f0 manual
-// OFFSET: 0x009715D0
 static int32_t Script_GetStatusBarTexture(lua_State* L) {
     CSimpleStatusBar* statusBar = static_cast<CSimpleStatusBar*>(FrameScript_GetObjectThis(L, CSimpleStatusBar::GetObjectType()));
     CSimpleTexture* texture = statusBar->GetStatusBarTexture();
@@ -141,8 +121,6 @@ static int32_t Script_GetStatusBarTexture(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b8a2b959 auto
-// OFFSET: 0x00971650
 static int32_t Script_SetStatusBarTexture(lua_State* L) {
     CSimpleStatusBar* statusBar = static_cast<CSimpleStatusBar*>(FrameScript_GetObjectThis(L, CSimpleStatusBar::GetObjectType()));
     uint32_t drawLayer = 2;
@@ -187,8 +165,6 @@ static int32_t Script_SetStatusBarTexture(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 868d0054 manual
-// OFFSET: 0x00971800
 static int32_t Script_GetStatusBarColor(lua_State* L) {
     CSimpleStatusBar* statusBar = static_cast<CSimpleStatusBar*>(FrameScript_GetObjectThis(L, CSimpleStatusBar::GetObjectType()));
     CImVector color;
@@ -201,8 +177,6 @@ static int32_t Script_GetStatusBarColor(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 1075e690 manual
-// OFFSET: 0x00971910
 static int32_t Script_SetStatusBarColor(lua_State* L) {
     CSimpleStatusBar* statusBar = static_cast<CSimpleStatusBar*>(FrameScript_GetObjectThis(L, CSimpleStatusBar::GetObjectType()));
     CImVector color;
@@ -212,8 +186,6 @@ static int32_t Script_SetStatusBarColor(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 46f71f60 auto
-// OFFSET: 0x00971970
 static int32_t Script_GetRotatesTexture(lua_State* L) {
     CSimpleStatusBar* statusBar = static_cast<CSimpleStatusBar*>(FrameScript_GetObjectThis(L, CSimpleStatusBar::GetObjectType()));
 
@@ -226,8 +198,6 @@ static int32_t Script_GetRotatesTexture(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d044810d manual
-// OFFSET: 0x009719D0
 static int32_t Script_SetRotatesTexture(lua_State* L) {
     CSimpleStatusBar* statusBar = static_cast<CSimpleStatusBar*>(FrameScript_GetObjectThis(L, CSimpleStatusBar::GetObjectType()));
 
@@ -235,7 +205,6 @@ static int32_t Script_SetRotatesTexture(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00B2CDB8
 static FrameScript_Method s_ScriptMethods[] = {
     { "GetOrientation", &Script_GetOrientation },
     { "SetOrientation", &Script_SetOrientation },
@@ -251,8 +220,6 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "SetRotatesTexture", &Script_SetRotatesTexture },
 };
 
-// VERIFY: 405c2e64 auto
-// OFFSET: 0x009711B0
 void CSimpleStatusBar::RegisterScriptMethods(lua_State* L) {
     CSimpleFrame::RegisterScriptMethods(L);
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));

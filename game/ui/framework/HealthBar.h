@@ -1,4 +1,1 @@
-#ifndef WOW_SOURCE_UIUTIL_HEALTHBAR_H
-#define WOW_SOURCE_UIUTIL_HEALTHBAR_H
-
-#endif
+#pragma once

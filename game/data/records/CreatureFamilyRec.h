@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_CREATUREFAMILYREC_H
-#define WOW_SOURCE_DB_REC_CREATUREFAMILYREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -12,17 +11,17 @@ constexpr int32_t NUM_CREATURE_FAMILY_SKILL_LINES = 2;
 
 class CreatureFamilyRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ float m_minScale;
-    /* 0008 */ int32_t m_minScaleLevel;
-    /* 000C */ float m_maxScale;
-    /* 0010 */ int32_t m_maxScaleLevel;
-    /* 0014 */ int32_t m_skillLine [NUM_CREATURE_FAMILY_SKILL_LINES];
-    /* 001C */ int32_t m_petFoodMask;
-    /* 0020 */ int32_t m_petTalentType;
-    /* 0024 */ int32_t m_categoryEnumID;
-    /* 0028 */ const char* m_name;
-    /* 002C */ const char* m_iconFile;
+    int32_t m_ID;
+    float m_minScale;
+    int32_t m_minScaleLevel;
+    float m_maxScale;
+    int32_t m_maxScaleLevel;
+    int32_t m_skillLine [NUM_CREATURE_FAMILY_SKILL_LINES];
+    int32_t m_petFoodMask;
+    int32_t m_petTalentType;
+    int32_t m_categoryEnumID;
+    const char* m_name;
+    const char* m_iconFile;
 
     CreatureFamilyRec();
     ~CreatureFamilyRec();
@@ -49,5 +48,3 @@ class CreatureFamilyRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

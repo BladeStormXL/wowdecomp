@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_CRANDOM_H
-#define ENGINE_SOURCE_TEMPEST_CRANDOM_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -10,8 +9,8 @@
 
 class CRndSeed {
     public:
-    /* 0000 */ uint32_t rndacc;
-    /* 0004 */ uint32_t rndvls;
+    uint32_t rndacc;
+    uint32_t rndvls;
 
     CRndSeed() = default;
     CRndSeed(uint32_t seed);
@@ -64,5 +63,3 @@ inline uint32_t CRandom::dice_(uint32_t sides, uint32_t rolls, CRndSeed& seed) {
 
     return total;
 }
-
-#endif

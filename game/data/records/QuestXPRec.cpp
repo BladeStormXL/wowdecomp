@@ -1,14 +1,10 @@
 #include "game/data/records/QuestXPRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-QuestXPRec::QuestXPRec() {
-}
+QuestXPRec::QuestXPRec() = default;
 
-QuestXPRec::~QuestXPRec() {
-}
+QuestXPRec::~QuestXPRec() = default;
 
-// VERIFY: 711ec0fc auto
-// OFFSET: 0x008B5300
 const char* QuestXPRec::GetFilename() {
     return "DBFilesClient\\QuestXP.dbc";
 }

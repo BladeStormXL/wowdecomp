@@ -1,7 +1,5 @@
 #include "engine/math/geometry/CiRect.h"
 
-// VERIFY: 224583e3 manual
-// OFFSET: 0x00683A20
 CiRect operator&(const CiRect& l, const CiRect& r) {
     int32_t maxX = l.maxX >= r.maxX ? r.maxX : l.maxX;
     int32_t maxY = l.maxY >= r.maxY ? r.maxY : l.maxY;
@@ -16,8 +14,6 @@ CiRect operator&(const CiRect& l, const CiRect& r) {
     return result;
 }
 
-// VERIFY: 3daad48c manual
-// OFFSET: 0x00683A80
 CiRect CiRect::operator&=(const CiRect& r) {
     *this = *this & r;
     return *this;

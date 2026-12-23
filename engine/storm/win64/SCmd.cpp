@@ -10,14 +10,12 @@
 #define SCMD_STRING_SYNTAX_INCORRECT 0x5202
 #define SCMD_STRING_RESPONSE_FILE 0x5203
 
-// STATIC: 0x00A39F84
 static const char* const s_errorstr[3] = {
     "Invalid argument: %s",
     "The syntax of the command is incorrect.",
     "Unable to open response file: %s",
 };
 
-// OFFSET: 0x00772C90
 void GenerateError(void (STORMAPI* errorcallback)(_CMDERROR*), uint32_t errorcode, const char* itemstring) {
     uint32_t index;
     UINT stringid;
@@ -68,7 +66,6 @@ void GenerateError(void (STORMAPI* errorcallback)(_CMDERROR*), uint32_t errorcod
     errorcallback(&data);
 }
 
-// OFFSET: 0x00772DA0
 int32_t ProcessFile(const char* filename, _PROCESSING* processing, CMDDEF** nextarg, int32_t (STORMAPI* extracallback)(const char*), void (STORMAPI* errorcallback)(_CMDERROR*)) {
     HANDLE file = CreateFileA(filename, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
 
@@ -94,7 +91,6 @@ int32_t ProcessFile(const char* filename, _PROCESSING* processing, CMDDEF** next
     return result;
 }
 
-// OFFSET: 0x00773990
 int32_t STORMAPI SCmdProcessCommandLine(int32_t (STORMAPI* extracallback)(const char*), void (STORMAPI* errorcallback)(_CMDERROR*)) {
     return SCmdProcess(GetCommandLineA(), 1, extracallback, errorcallback);
 }

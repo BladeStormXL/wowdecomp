@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_RESISTANCESREC_H
-#define WOW_SOURCE_DB_REC_RESISTANCESREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -15,10 +14,10 @@ enum RESISTANCE_FLAGS : int32_t {
 
 class ResistancesRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ RESISTANCE_FLAGS m_flags;
-    /* 0008 */ int32_t m_FizzleSoundID;
-    /* 000C */ const char* m_name_lang;
+    int32_t m_ID;
+    RESISTANCE_FLAGS m_flags;
+    int32_t m_FizzleSoundID;
+    const char* m_name_lang;
 
     ResistancesRec();
     ~ResistancesRec();
@@ -45,5 +44,3 @@ class ResistancesRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

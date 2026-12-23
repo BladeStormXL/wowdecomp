@@ -2,20 +2,14 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-SkillLineRec::SkillLineRec() {
-}
+SkillLineRec::SkillLineRec() = default;
 
-SkillLineRec::~SkillLineRec() {
-}
+SkillLineRec::~SkillLineRec() = default;
 
-// VERIFY: 6b1cd64e auto
-// OFFSET: 0x008B5EB0
 const char* SkillLineRec::GetFilename() {
     return "DBFilesClient\\SkillLine.dbc";
 }
 
-// VERIFY: 8a831634 auto
-// OFFSET: 0x008B5EC0
 bool SkillLineRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempdisplayName_langIndices[16];
     uint32_t tempdisplayName_flag;

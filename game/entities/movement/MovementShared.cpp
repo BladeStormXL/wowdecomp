@@ -16,17 +16,12 @@
 #include "game/entities/movement/Movement_C.h"
 #include "game/entities/objects/Types.h"
 
-// STATIC: 0x00B2D9E8
 float CMovementShared::s_terminalVelocity = 60.148003f;
 
-// STATIC: 0x00B2D9EC
 float CMovementShared::s_safeFallTerminalVelocity = 7.0f;
 
-// STATIC: 0x00B2D9F0
 float CMovementShared::s_twoPi = TWO_PI;
 
-// VERIFY: d453c161 auto
-// OFFSET: 0x00986F00
 float __stdcall CMovementShared::CalcFallDistance(float time, int32_t safeFall, float velocity) {
     float terminal = safeFall ? s_safeFallTerminalVelocity : s_terminalVelocity;
 
@@ -42,8 +37,6 @@ float __stdcall CMovementShared::CalcFallDistance(float time, int32_t safeFall, 
     return time * (velocity + time * 9.6455526f);
 }
 
-// VERIFY: dde025a2 auto
-// OFFSET: 0x00987680
 void CMovementShared::StopAllLogging() {
     CMovementGlobals* globals = MovementGetGlobals();
 
@@ -53,8 +46,6 @@ void CMovementShared::StopAllLogging() {
     }
 }
 
-// VERIFY: e332dc35 auto
-// OFFSET: 0x00988220
 float CMovementShared::TimeToFallDistance(float distance, int32_t safeFall) {
     float terminal = safeFall ? s_safeFallTerminalVelocity : s_terminalVelocity;
     float accelTime = 0.051837362f * terminal;
@@ -71,8 +62,6 @@ float CMovementShared::TimeToFallDistance(float distance, int32_t safeFall) {
     return (distance - accelDistance) / terminal + accelTime;
 }
 
-// VERIFY: 9850a93f auto
-// OFFSET: 0x0098C580
 CMovementShared::CMovementShared(const WOWGUID& transportGuid, const C3Vector& position, float facing, const WOWGUID& ownerGuid) : CPassenger(transportGuid, position, ownerGuid), m_groundNormal(0.0f, 0.0f, 1.0f), m_anchorPos(position) {
     this->m_flags = MOVEMENTFLAG_NONE;
     this->m_moveFlags2 = MOVEFLAG2_NONE;
@@ -101,16 +90,12 @@ CMovementShared::CMovementShared(const WOWGUID& transportGuid, const C3Vector& p
     this->m_hoverHeight = 1.0f;
 }
 
-// VERIFY: 6ed825ce auto
-// OFFSET: 0x009880C0
 void CMovementShared::CalcCurrentSpeed(BOOL force) {
     if (!(this->m_flags & MOVEMENTFLAG_FALLING) || force) {
         this->m_currentSpeed = this->GetBaseSpeed(force);
     }
 }
 
-// VERIFY: 252ae672 manual
-// OFFSET: 0x00987E30
 void CMovementShared::CalcDirection() {
     float facing = this->m_anchorFacing;
     C2Vector dir2D;
@@ -134,8 +119,6 @@ void CMovementShared::CalcDirection() {
     }
 }
 
-// VERIFY: 440441da manual
-// OFFSET: 0x0098B5D0
 void CMovementShared::ComputeSplineDurationModifier(float progress) {
     CMoveSpline* spline = this->m_spline;
 
@@ -174,8 +157,6 @@ void CMovementShared::ComputeSplineDurationModifier(float progress) {
     }
 }
 
-// VERIFY: dfbd51e3 manual
-// OFFSET: 0x00987EF0
 void CMovementShared::CalcDirection(BOOL force) {
     if ((this->m_flags & MOVEMENTFLAG_FALLING) && !force) {
         return;
@@ -248,14 +229,10 @@ void CMovementShared::CalcDirection(BOOL force) {
     }
 }
 
-// VERIFY: 68c901ff manual
-// OFFSET: 0x00986F70
 float CMovementShared::CalcFallStartElevation(uint32_t time) const {
     return CalcFallDistance(time * 0.001f, this->m_flags & MOVEMENTFLAG_SAFE_FALL, this->m_fallVelocity) + this->m_position.z;
 }
 
-// VERIFY: bf39d893 manual
-// OFFSET: 0x00987D20
 float CMovementShared::CalcSplineHeight(uint32_t time, float z) const {
     if (!time) {
         return z;
@@ -290,8 +267,6 @@ float CMovementShared::CalcSplineHeight(uint32_t time, float z) const {
     return height;
 }
 
-// VERIFY: 77349147 manual
-// OFFSET: 0x00988280
 float CMovementShared::CalcTimeFallen(float distance, int32_t upward) const {
     float terminal = (this->m_flags & MOVEMENTFLAG_SAFE_FALL) ? s_safeFallTerminalVelocity : s_terminalVelocity;
     float velocity = this->m_fallVelocity;
@@ -333,8 +308,6 @@ float CMovementShared::CalcTimeFallen(float distance, int32_t upward) const {
     return result;
 }
 
-// VERIFY: 02812862 manual
-// OFFSET: 0x0075EE00
 BOOL CMovementShared::CanCollideWhileFlying() const {
     if (this->IsSplineFlyerOrFlyingOrSwimming()) {
         return 1;
@@ -359,8 +332,6 @@ BOOL CMovementShared::CanCollideWhileFlying() const {
     return 1;
 }
 
-// VERIFY: cad9b548 manual
-// OFFSET: 0x0098AE90
 int32_t CMovementShared::ChangeFlightBackSpeed(float speed) {
     if (fabs(speed - this->m_flightBackSpeed) < 0.00000023841858f) {
         return 0;
@@ -372,8 +343,6 @@ int32_t CMovementShared::ChangeFlightBackSpeed(float speed) {
     return 1;
 }
 
-// VERIFY: 525d42d2 manual
-// OFFSET: 0x0098AC40
 int32_t CMovementShared::ChangeFlightSpeed(float speed) {
     if (fabs(speed - this->m_flightSpeed) < 0.00000023841858f) {
         return 0;
@@ -385,8 +354,6 @@ int32_t CMovementShared::ChangeFlightSpeed(float speed) {
     return 1;
 }
 
-// VERIFY: ce302667 manual
-// OFFSET: 0x00989E80
 int32_t CMovementShared::ChangePitchRate(float rate) {
     if (fabs(rate - this->m_pitchRate) < 0.00000023841858f) {
         return 0;
@@ -397,8 +364,6 @@ int32_t CMovementShared::ChangePitchRate(float rate) {
     return 1;
 }
 
-// VERIFY: 03d5fe82 manual
-// OFFSET: 0x0098A300
 int32_t CMovementShared::ChangeRunBackSpeed(float speed) {
     if (fabs(speed - this->m_runBackSpeed) < 0.00000023841858f) {
         return 0;
@@ -410,8 +375,6 @@ int32_t CMovementShared::ChangeRunBackSpeed(float speed) {
     return 1;
 }
 
-// VERIFY: c93de573 manual
-// OFFSET: 0x0098A0B0
 int32_t CMovementShared::ChangeRunSpeed(float speed) {
     if (fabs(speed - this->m_runSpeed) < 0.00000023841858f) {
         return 0;
@@ -423,8 +386,6 @@ int32_t CMovementShared::ChangeRunSpeed(float speed) {
     return 1;
 }
 
-// VERIFY: 517aee95 manual
-// OFFSET: 0x0098A9F0
 int32_t CMovementShared::ChangeSwimBackSpeed(float speed) {
     if (fabs(speed - this->m_swimBackSpeed) < 0.00000023841858f) {
         return 0;
@@ -436,8 +397,6 @@ int32_t CMovementShared::ChangeSwimBackSpeed(float speed) {
     return 1;
 }
 
-// VERIFY: 7a624ff9 manual
-// OFFSET: 0x0098A7A0
 int32_t CMovementShared::ChangeSwimSpeed(float speed) {
     if (fabs(speed - this->m_swimSpeed) < 0.00000023841858f) {
         return 0;
@@ -449,8 +408,6 @@ int32_t CMovementShared::ChangeSwimSpeed(float speed) {
     return 1;
 }
 
-// VERIFY: 8197cb37 manual
-// OFFSET: 0x00989C50
 int32_t CMovementShared::ChangeTurnRate(float rate) {
     if (fabs(rate - this->m_turnRate) < 0.00000023841858f) {
         return 0;
@@ -461,8 +418,6 @@ int32_t CMovementShared::ChangeTurnRate(float rate) {
     return 1;
 }
 
-// VERIFY: c9422bef manual
-// OFFSET: 0x0098A550
 int32_t CMovementShared::ChangeWalkSpeed(float speed) {
     if (fabs(speed - this->m_walkSpeed) < 0.00000023841858f) {
         return 0;
@@ -474,14 +429,10 @@ int32_t CMovementShared::ChangeWalkSpeed(float speed) {
     return 1;
 }
 
-// VERIFY: 62c08b57 auto
-// OFFSET: 0x009872B0
 void CMovementShared::ClearSplineEnabled() {
     this->m_flags &= ~MOVEMENTFLAG_SPLINE_ENABLED;
 }
 
-// VERIFY: 376f5cc2 manual
-// OFFSET: 0x0098B310
 int32_t CMovementShared::EnableGravity(BOOL enable) {
     uint32_t flags = this->m_flags;
     uint32_t newFlags = enable ? flags & ~MOVEMENTFLAG_DISABLE_GRAVITY : flags | MOVEMENTFLAG_DISABLE_GRAVITY;
@@ -495,8 +446,6 @@ int32_t CMovementShared::EnableGravity(BOOL enable) {
     return 1;
 }
 
-// VERIFY: 35440c64 auto
-// OFFSET: 0x00987440
 void CMovementShared::FeatherFall(BOOL enable) {
     if (enable) {
         this->m_flags |= MOVEMENTFLAG_SAFE_FALL;
@@ -505,16 +454,12 @@ void CMovementShared::FeatherFall(BOOL enable) {
     }
 }
 
-// VERIFY: f78ee919 manual
-// OFFSET: 0x00988BA0
 void CMovementShared::ForceStopStrafe() {
     this->m_flags &= ~(MOVEMENTFLAG_STRAFE_LEFT | MOVEMENTFLAG_STRAFE_RIGHT | MOVEMENTFLAG_PENDING_STRAFE_STOP);
     this->CalcCurrentSpeed(0);
     this->UpdateAnchors(0);
 }
 
-// VERIFY: 2cec3052 manual
-// OFFSET: 0x00987570
 float CMovementShared::GetBaseSpeed(int32_t walk) const {
     uint32_t flags = this->m_flags;
 
@@ -559,8 +504,6 @@ float CMovementShared::GetBaseSpeed(int32_t walk) const {
     return this->m_runSpeed;
 }
 
-// VERIFY: 5cf4c226 auto
-// OFFSET: 0x00986FB0
 float CMovementShared::GetDistanceFallen() const {
     CMoveSpline* spline = this->m_spline;
 
@@ -582,8 +525,6 @@ float CMovementShared::GetDistanceFallen() const {
     return distance;
 }
 
-// VERIFY: d47196c8 manual
-// OFFSET: 0x00986E10
 float CMovementShared::GetFeatherFallVelocity() const {
     float terminal = (this->m_flags & MOVEMENTFLAG_SAFE_FALL) ? s_safeFallTerminalVelocity : s_terminalVelocity;
     float velocity = this->m_fallVelocity;
@@ -601,14 +542,10 @@ float CMovementShared::GetFeatherFallVelocity() const {
     return velocity;
 }
 
-// VERIFY: 1929122f manual
-// OFFSET: 0x00986DE0
 float CMovementShared::GetModifiedSplineDuration() const {
     return this->m_spline->duration * this->m_spline->durationMod;
 }
 
-// VERIFY: f513badf manual
-// OFFSET: 0x006E9870
 NETMESSAGE CMovementShared::GetMoveEventMsgId(uint32_t oldFlags, BOOL ignoreJump) const {
     uint32_t flags = this->m_flags;
     uint32_t changed = flags ^ oldFlags;
@@ -640,8 +577,6 @@ NETMESSAGE CMovementShared::GetMoveEventMsgId(uint32_t oldFlags, BOOL ignoreJump
     return MSG_MOVE_STOP;
 }
 
-// VERIFY: 7e64f279 auto
-// OFFSET: 0x00987460
 void CMovementShared::Hover(BOOL enable) {
     if (enable) {
         this->m_flags = this->m_flags & ~MOVEMENTFLAG_SPLINE_ELEVATION | MOVEMENTFLAG_HOVER;
@@ -650,8 +585,6 @@ void CMovementShared::Hover(BOOL enable) {
     }
 }
 
-// VERIFY: 3866bcdb manual
-// OFFSET: 0x00723350
 BOOL CMovementShared::IsFalling() const {
     uint32_t flags = this->m_flags;
 
@@ -680,8 +613,6 @@ BOOL CMovementShared::IsFalling() const {
     return 1;
 }
 
-// VERIFY: a2dcabe3 auto
-// OFFSET: 0x006EABA0
 BOOL CMovementShared::IsFallingSwimmingFlying() const {
     if (this->IsGravityDisabled()) {
         return 1;
@@ -690,8 +621,6 @@ BOOL CMovementShared::IsFallingSwimmingFlying() const {
     return (this->m_flags & (MOVEMENTFLAG_FALLING | MOVEMENTFLAG_SWIMMING | MOVEMENTFLAG_FLYING)) != 0;
 }
 
-// VERIFY: 3688d9cf auto
-// OFFSET: 0x006E9AD0
 BOOL CMovementShared::IsGravityDisabled() const {
     CMoveSpline* spline = this->m_spline;
 
@@ -708,14 +637,10 @@ BOOL CMovementShared::IsGravityDisabled() const {
     return (this->m_moveFlags2 & MOVEFLAG2_DISABLE_GRAVITY) || (this->m_flags & MOVEMENTFLAG_DISABLE_GRAVITY);
 }
 
-// VERIFY: bc4424ec manual
-// OFFSET: 0x00986EA0
 BOOL CMovementShared::IsJumpingUp() const {
     return (this->m_flags & MOVEMENTFLAG_FALLING) && 0.0f != this->m_fallVelocity && this->m_fallVelocity * -0.051837362f > this->m_fallTimeMs * 0.001f;
 }
 
-// VERIFY: df155953 manual
-// OFFSET: 0x006E9A70
 BOOL CMovementShared::IsOnFallingSpline() const {
     CMoveSpline* spline = this->m_spline;
 
@@ -726,8 +651,6 @@ BOOL CMovementShared::IsOnFallingSpline() const {
     return 0;
 }
 
-// VERIFY: 5918282d manual
-// OFFSET: 0x004F5260
 BOOL CMovementShared::IsSplineFlyer() const {
     CMoveSpline* spline = this->m_spline;
 
@@ -738,8 +661,6 @@ BOOL CMovementShared::IsSplineFlyer() const {
     return 0;
 }
 
-// VERIFY: 45332d36 manual
-// OFFSET: 0x006E9AA0
 BOOL CMovementShared::IsOnParabolicSpline() const {
     CMoveSpline* spline = this->m_spline;
 
@@ -750,14 +671,10 @@ BOOL CMovementShared::IsOnParabolicSpline() const {
     return 0;
 }
 
-// VERIFY: 80c031fa auto
-// OFFSET: 0x004F5240
 BOOL CMovementShared::IsSplineMover() const {
     return this->m_spline && !(this->m_spline->flags & SPLINEFLAG_NO_SPLINE);
 }
 
-// VERIFY: 1e461b71 auto
-// OFFSET: 0x0075EDA0
 BOOL CMovementShared::IsSplineFlyerOrFlyingOrSwimming() const {
     if (this->IsGravityDisabled()) {
         return 1;
@@ -766,8 +683,6 @@ BOOL CMovementShared::IsSplineFlyerOrFlyingOrSwimming() const {
     return (this->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK) != 0;
 }
 
-// VERIFY: bc1f2fdd manual
-// OFFSET: 0x00716110
 C3Vector CMovementShared::GetDestination() const {
     if (this->m_spline) {
         return this->m_spline->finalDestination;
@@ -776,8 +691,6 @@ C3Vector CMovementShared::GetDestination() const {
     return this->m_position;
 }
 
-// VERIFY: 1fb3fd04 auto
-// OFFSET: 0x0071C660
 BOOL CMovementShared::IsSplineFlyerOrSwimmingOrSafeFalling() const {
     if (this->IsGravityDisabled()) {
         return 1;
@@ -786,8 +699,6 @@ BOOL CMovementShared::IsSplineFlyerOrSwimmingOrSafeFalling() const {
     return (this->m_flags & (MOVEMENTFLAG_SWIMMING | MOVEMENTFLAG_SAFE_FALL)) != 0;
 }
 
-// VERIFY: 034517b9 manual
-// OFFSET: 0x0071C6C0
 BOOL CMovementShared::IsSplineFlyerOrHovering() const {
     if (this->IsGravityDisabled()) {
         return 1;
@@ -796,8 +707,6 @@ BOOL CMovementShared::IsSplineFlyerOrHovering() const {
     return (this->m_flags & MOVEMENTFLAG_HOVER) != 0;
 }
 
-// VERIFY: 5facc0ca auto
-// OFFSET: 0x0071C720
 BOOL CMovementShared::IsSplineFlyerOrHoveringFlyingOrSwimming() const {
     if (this->IsGravityDisabled()) {
         return 1;
@@ -806,8 +715,6 @@ BOOL CMovementShared::IsSplineFlyerOrHoveringFlyingOrSwimming() const {
     return (this->m_flags & (MOVEMENTFLAG_SWIMMING | MOVEMENTFLAG_FLYING | MOVEMENTFLAG_HOVER)) != 0;
 }
 
-// VERIFY: 925c466e manual
-// OFFSET: 0x00987700
 void CMovementShared::PlotAscendDescend(float dt, C3Vector* move) const {
     float vertical = 0.70710677f;
     float y = this->m_moveDir2D.y * 0.70710677f;
@@ -820,8 +727,6 @@ void CMovementShared::PlotAscendDescend(float dt, C3Vector* move) const {
     *move = C3Vector(this->m_moveDir2D.x * 0.70710677f * dt * speed, y * dt * speed, speed * (vertical * dt));
 }
 
-// VERIFY: b4c5c178 manual
-// OFFSET: 0x00987770
 float CMovementShared::PlotFacing(float dt) const {
     uint32_t flags = this->m_flags;
     float rate;
@@ -847,8 +752,6 @@ float CMovementShared::PlotFacing(float dt) const {
     return facing;
 }
 
-// VERIFY: 757fdadc manual
-// OFFSET: 0x00987A00
 void CMovementShared::PlotHorzCircularPosition(float dt, C3Vector* move) const {
     uint32_t flags = this->m_flags;
     float speed = this->m_currentSpeed;
@@ -893,8 +796,6 @@ void CMovementShared::PlotHorzCircularPosition(float dt, C3Vector* move) const {
     }
 }
 
-// VERIFY: 2a9c308f manual
-// OFFSET: 0x009877D0
 float CMovementShared::PlotPitch(float dt) const {
     uint32_t flags = this->m_flags;
     float rate;
@@ -914,8 +815,6 @@ float CMovementShared::PlotPitch(float dt) const {
     return fmod((double)(rate * dt + this->m_anchorPitch), (double)s_twoPi);
 }
 
-// VERIFY: 30021875 manual
-// OFFSET: 0x00987820
 void CMovementShared::PlotSpiralPosition(float dt, C3Vector* move) const {
     uint32_t flags = this->m_flags;
     float speed = this->m_currentSpeed;
@@ -962,15 +861,11 @@ void CMovementShared::PlotSpiralPosition(float dt, C3Vector* move) const {
     move->z = (pitchRadius - pitchCos * pitchRadius) * this->m_pitchCos + pitchRadius * pitchSin * this->m_pitchSin;
 }
 
-// VERIFY: ff4b8c73 manual
-// OFFSET: 0x009876B0
 void CMovementShared::PlotStraight(float dt, C3Vector* move) const {
     float speed = this->m_currentSpeed;
     *move = C3Vector(this->m_moveDir.x * dt * speed, this->m_moveDir.y * dt * speed, dt * this->m_moveDir.z * speed);
 }
 
-// VERIFY: 1d4a74d1 manual
-// OFFSET: 0x00987B50
 uint32_t CMovementShared::PlotUnitMovement(uint32_t time, C3Vector* move, float* facing, float* pitch) const {
     if (!time) {
         return this->m_flags & MOVEMENTFLAG_MOVING_MASK;
@@ -1070,8 +965,6 @@ uint32_t CMovementShared::PlotUnitMovement(uint32_t time, C3Vector* move, float*
     return this->m_flags & MOVEMENTFLAG_MOVING_MASK;
 }
 
-// VERIFY: 3bed1026 manual
-// OFFSET: 0x00987950
 void CMovementShared::PlotVertCircularPosition(float dt, C3Vector* move) const {
     uint32_t flags = this->m_flags;
     float rate;
@@ -1099,8 +992,6 @@ void CMovementShared::PlotVertCircularPosition(float dt, C3Vector* move) const {
     move->z = up * this->m_pitchCos + forward * this->m_pitchSin;
 }
 
-// VERIFY: 335e6fe7 auto
-// OFFSET: 0x00987410
 void CMovementShared::PostFeatherFall() {
     if (this->m_flags & MOVEMENTFLAG_FALLING) {
         this->m_fallVelocity = this->GetFeatherFallVelocity();
@@ -1109,8 +1000,6 @@ void CMovementShared::PostFeatherFall() {
     }
 }
 
-// VERIFY: f5fd7b56 manual
-// OFFSET: 0x00987050
 float CMovementShared::RelDistanceFallen(uint32_t time, float z) const {
     uint32_t flags = this->m_flags;
     float velocity = this->m_fallVelocity;
@@ -1122,8 +1011,6 @@ float CMovementShared::RelDistanceFallen(uint32_t time, float z) const {
     return CalcFallDistance(time * 0.001f, flags & MOVEMENTFLAG_SAFE_FALL, velocity);
 }
 
-// VERIFY: 8e4bbbe3 auto
-// OFFSET: 0x009873A0
 void CMovementShared::ResetSpline(uint32_t splineId, uint32_t splineFlags) {
     if ((splineFlags & SPLINEFLAG_TRANSPORT_EXIT) && (this->m_flags & MOVEMENTFLAG_ROOT)) {
         this->m_flags = this->m_flags & ~MOVEMENTFLAG_ROOT | MOVEMENTFLAG_PENDING_ROOT;
@@ -1136,8 +1023,6 @@ void CMovementShared::ResetSpline(uint32_t splineId, uint32_t splineFlags) {
     this->m_spline->spline.SetPoints(nullptr, 0);
 }
 
-// VERIFY: 2de7f07c manual
-// OFFSET: 0x0098B0E0
 void CMovementShared::SetRunMode(int32_t run) {
     if (run) {
         this->m_flags &= ~MOVEMENTFLAG_WALKING;
@@ -1149,14 +1034,10 @@ void CMovementShared::SetRunMode(int32_t run) {
     this->CalcCurrentSpeed(0);
 }
 
-// VERIFY: f03ebca4 auto
-// OFFSET: 0x009872A0
 void CMovementShared::SetSplineEnabled() {
     this->m_flags |= MOVEMENTFLAG_SPLINE_ENABLED;
 }
 
-// VERIFY: eb9a83e4 auto
-// OFFSET: 0x0098B590
 void CMovementShared::SetAnimTierInTrans(BOOL enable) {
     if (enable) {
         this->m_moveFlags2 |= MOVEFLAG2_ANIM_TIER_IN_TRANS;
@@ -1165,8 +1046,6 @@ void CMovementShared::SetAnimTierInTrans(BOOL enable) {
     }
 }
 
-// VERIFY: 9e882e99 auto
-// OFFSET: 0x0098B570
 void CMovementShared::SetJumpSplineInAir(BOOL enable) {
     if (enable) {
         this->m_moveFlags2 |= MOVEFLAG2_JUMP_SPLINE_IN_AIR;
@@ -1175,8 +1054,6 @@ void CMovementShared::SetJumpSplineInAir(BOOL enable) {
     }
 }
 
-// VERIFY: 7691e079 auto
-// OFFSET: 0x0098B5B0
 void CMovementShared::SetVehicleExitVoluntary(BOOL enable) {
     if (enable) {
         this->m_moveFlags2 |= MOVEFLAG2_VEHICLE_EXIT_VOLUNTARY;
@@ -1185,8 +1062,6 @@ void CMovementShared::SetVehicleExitVoluntary(BOOL enable) {
     }
 }
 
-// VERIFY: b3738b01 manual
-// OFFSET: 0x00988A20
 int32_t CMovementShared::StartMove(int32_t forward, BOOL force) {
     this->m_flags &= ~(MOVEMENTFLAG_PENDING_STOP | MOVEMENTFLAG_PENDING_FORWARD | MOVEMENTFLAG_PENDING_BACKWARD);
     uint32_t flags = this->m_flags;
@@ -1220,8 +1095,6 @@ int32_t CMovementShared::StartMove(int32_t forward, BOOL force) {
     return 1;
 }
 
-// VERIFY: 8361f43c manual
-// OFFSET: 0x00989220
 void CMovementShared::StartPitch(int32_t up) {
     uint32_t flags = this->m_flags;
 
@@ -1234,8 +1107,6 @@ void CMovementShared::StartPitch(int32_t up) {
     this->UpdateAnchors(0);
 }
 
-// VERIFY: 7f7081f3 manual
-// OFFSET: 0x00988DF0
 void CMovementShared::StartTurn(int32_t left) {
     if (left) {
         this->m_flags = this->m_flags & ~MOVEMENTFLAG_TURN_MASK | MOVEMENTFLAG_TURN_LEFT;
@@ -1247,8 +1118,6 @@ void CMovementShared::StartTurn(int32_t left) {
     this->UpdateAnchors(0);
 }
 
-// VERIFY: a15f6480 manual
-// OFFSET: 0x00989940
 int32_t CMovementShared::StopAscensionDescension() {
     uint32_t flags = this->m_flags;
 
@@ -1262,8 +1131,6 @@ int32_t CMovementShared::StopAscensionDescension() {
     return 1;
 }
 
-// VERIFY: 8df60ffb manual
-// OFFSET: 0x00988490
 void CMovementShared::StopFalling() {
     uint32_t flags = this->m_flags;
     uint32_t falling = flags & MOVEMENTFLAG_FALLING;
@@ -1282,8 +1149,6 @@ void CMovementShared::StopFalling() {
     this->CalcCurrentSpeed(0);
 }
 
-// VERIFY: 7f3f6747 manual
-// OFFSET: 0x009886E0
 void CMovementShared::StopFallingAlwaysAnchor() {
     if (this->m_flags & MOVEMENTFLAG_FALLING) {
         this->m_flags &= ~MOVEMENTFLAG_FALL_MASK;
@@ -1297,8 +1162,6 @@ void CMovementShared::StopFallingAlwaysAnchor() {
     this->CalcCurrentSpeed(0);
 }
 
-// VERIFY: 0fa8b83d manual
-// OFFSET: 0x00989450
 int32_t CMovementShared::StopPitch() {
     uint32_t flags = this->m_flags;
 
@@ -1311,8 +1174,6 @@ int32_t CMovementShared::StopPitch() {
     return 1;
 }
 
-// VERIFY: adc50747 manual
-// OFFSET: 0x00989010
 int32_t CMovementShared::StopTurn() {
     uint32_t flags = this->m_flags;
 
@@ -1325,8 +1186,6 @@ int32_t CMovementShared::StopTurn() {
     return 1;
 }
 
-// VERIFY: af214771 auto
-// OFFSET: 0x00986E80
 float CMovementShared::TimeToJumpPeak() const {
     if (this->m_flags & MOVEMENTFLAG_FALLING) {
         return this->m_fallVelocity * -0.051837362f;
@@ -1335,8 +1194,6 @@ float CMovementShared::TimeToJumpPeak() const {
     return 0.0f;
 }
 
-// VERIFY: 1e261ca6 auto
-// OFFSET: 0x009881D0
 void CMovementShared::UpdateAnchors(BOOL force) {
     this->m_anchorFacing = this->m_facing;
     this->m_anchorPos = this->m_position;
@@ -1346,8 +1203,6 @@ void CMovementShared::UpdateAnchors(BOOL force) {
     MovementNotifyZoneMgr(*this->m_ownerGuid);
 }
 
-// VERIFY: 49695001 manual
-// OFFSET: 0x00988920
 void CMovementShared::UpdateBaseStatus(const CMovementStatus& status) {
     this->m_position = status.position;
     this->m_anchorPos = status.position;
@@ -1360,8 +1215,6 @@ void CMovementShared::UpdateBaseStatus(const CMovementStatus& status) {
     this->CalcCurrentSpeed(0);
 }
 
-// VERIFY: 1171cfab auto
-// OFFSET: 0x0075CF80
 void CMovementShared::UpdateFallingFar() {
     uint32_t flags = this->m_flags;
 
@@ -1378,10 +1231,8 @@ void CMovementShared::UpdateFallingFar() {
     }
 }
 
-// VERIFY: 23497d62 manual
-// OFFSET: 0x00988990
 void CMovementShared::UpdateFallState(const CMovementStatus& update) {
-    STORM_ASSERT(int(update.fallTime) >= 0); // 12213: "int(update.timeFallen) >= 0"
+    STORM_ASSERT(int(update.fallTime) >= 0);
 
     this->m_fallTimeMs = update.fallTime;
     this->m_fallVelocity = update.zSpeed;
@@ -1394,8 +1245,6 @@ void CMovementShared::UpdateFallState(const CMovementStatus& update) {
     this->m_currentSpeed = update.xySpeed;
 }
 
-// VERIFY: 5452bd48 manual
-// OFFSET: 0x009872C0
 uint64_t CMovementShared::UpdateTransportStatus(const CMovementStatus& status) {
     WOWGUID transport = *(const WOWGUID*)&status.transportGuid;
 
@@ -1416,8 +1265,6 @@ uint64_t CMovementShared::UpdateTransportStatus(const CMovementStatus& status) {
     return transport.m_guid;
 }
 
-// VERIFY: a88b400e manual
-// OFFSET: 0x009873F0
 void CMovementShared::WalkOnWater(BOOL enable) {
     if (enable) {
         this->m_flags |= MOVEMENTFLAG_WATERWALKING;
@@ -1426,26 +1273,18 @@ void CMovementShared::WalkOnWater(BOOL enable) {
     }
 }
 
-// VERIFY: ad77b25c auto
-// OFFSET: 0x006E6EA0
 C3Vector CMovementShared::GetPosition() const {
     return CPassenger::GetPosition(this->m_position);
 }
 
-// VERIFY: 85c9efaf auto
-// OFFSET: 0x00987D00
 uint32_t CMovementShared::PlotUnitMovement(uint32_t time, C3Vector* move) {
     return this->PlotUnitMovement(time, move, &this->m_facing, &this->m_pitch);
 }
 
-// VERIFY: 311937c1 auto
-// OFFSET: 0x009870D0
 float CMovementShared::RelDistanceFallen(uint32_t time) const {
     return this->RelDistanceFallen(time, this->m_position.z);
 }
 
-// VERIFY: fe244ccd auto
-// OFFSET: 0x0098C480
 void CMovementShared::SetFacing(float facing) {
     WOWGUID transport = *(const WOWGUID*)&this->m_transportGUID;
     float transportFacing = transport ? MovementGetTransportFacing(transport) : 0.0f;
@@ -1463,8 +1302,6 @@ void CMovementShared::SetFacing(float facing) {
     this->m_flags &= ~MOVEMENTFLAG_TURN_MASK;
 }
 
-// VERIFY: 2924c0f9 manual
-// OFFSET: 0x00989BC0
 int32_t CMovementShared::SetPitch(float pitch) {
     if (fabs(pitch - this->m_pitch) < 9.5367432e-7f) {
         this->m_flags &= ~MOVEMENTFLAG_PITCH_MASK;
@@ -1489,8 +1326,6 @@ int32_t CMovementShared::SetPitch(float pitch) {
     return 1;
 }
 
-// VERIFY: dabb60f1 auto
-// OFFSET: 0x00989B70
 void CMovementShared::SetRawFacing(float facing) {
     if (!(fabs(facing - this->m_facing) < 9.5367432e-7f)) {
         int32_t falling = this->m_flags & MOVEMENTFLAG_FALLING;
@@ -1504,8 +1339,6 @@ void CMovementShared::SetRawFacing(float facing) {
     this->m_flags &= ~MOVEMENTFLAG_TURN_MASK;
 }
 
-// VERIFY: e1cfb82a manual
-// OFFSET: 0x009898E0
 int32_t CMovementShared::StartAscensionDescension(int32_t ascend) {
     uint32_t flags = this->m_flags;
 
@@ -1519,8 +1352,6 @@ int32_t CMovementShared::StartAscensionDescension(int32_t ascend) {
     return 1;
 }
 
-// VERIFY: 531a9f71 auto
-// OFFSET: 0x00988370
 int32_t CMovementShared::StartFalling(float velocity) {
     if (this->m_flags & (MOVEMENTFLAG_ONTRANSPORT | MOVEMENTFLAG_ROOT)) {
         return 0;
@@ -1543,8 +1374,6 @@ int32_t CMovementShared::StartFalling(float velocity) {
     return 1;
 }
 
-// VERIFY: bf0343ac manual
-// OFFSET: 0x00989890
 int32_t CMovementShared::StartFlight() {
     uint32_t flags = this->m_flags;
 
@@ -1558,8 +1387,6 @@ int32_t CMovementShared::StartFlight() {
     return 1;
 }
 
-// VERIFY: 3deb3e94 auto
-// OFFSET: 0x00988DC0
 int32_t CMovementShared::StopStrafe(uint32_t moveFlags) {
     if (!(moveFlags & MOVEMENTFLAG_STRAFE_MASK) || (this->m_flags & MOVEMENTFLAG_FALLING)) {
         return 0;
@@ -1569,8 +1396,6 @@ int32_t CMovementShared::StopStrafe(uint32_t moveFlags) {
     return 1;
 }
 
-// VERIFY: 7d2f8dfe manual
-// OFFSET: 0x0098C4F0
 void CMovementShared::TryRoot() {
     uint32_t flags = this->m_flags;
 
@@ -1589,8 +1414,6 @@ void CMovementShared::TryRoot() {
     this->CalcCurrentSpeed(0);
 }
 
-// VERIFY: a740421a manual
-// OFFSET: 0x00988B00
 int32_t CMovementShared::StartStrafe(int32_t left) {
     this->m_flags &= ~(MOVEMENTFLAG_PENDING_STRAFE_STOP | MOVEMENTFLAG_PENDING_STRAFE_LEFT | MOVEMENTFLAG_PENDING_STRAFE_RIGHT);
     uint32_t flags = this->m_flags;
@@ -1624,8 +1447,6 @@ int32_t CMovementShared::StartStrafe(int32_t left) {
     return 1;
 }
 
-// VERIFY: ffa99d8e manual
-// OFFSET: 0x009880F0
 C3Vector CMovementShared::GetDirection() const {
     WOWGUID transport = *(const WOWGUID*)&this->m_transportGUID;
 
@@ -1642,8 +1463,6 @@ C3Vector CMovementShared::GetDirection() const {
         this->m_moveDir.x * matrix.a2 + matrix.c2 * this->m_moveDir.z + matrix.b2 * this->m_moveDir.y);
 }
 
-// VERIFY: 64bfd6f8 manual
-// OFFSET: 0x00987490
 C3Vector CMovementShared::GetGroundNormal() const {
     WOWGUID transport = *(const WOWGUID*)&this->m_transportGUID;
 
@@ -1660,8 +1479,6 @@ C3Vector CMovementShared::GetGroundNormal() const {
         this->m_groundNormal.x * matrix.a2 + matrix.c2 * this->m_groundNormal.z + matrix.b2 * this->m_groundNormal.y);
 }
 
-// VERIFY: f9c9cd25 auto
-// OFFSET: 0x00987140
 void CMovementShared::GetMoveStatus(NETMESSAGE msgId, uint32_t gameTime, CMovementStatus* status) const {
     status->gameTime = gameTime;
     status->moveExtraFlags = this->m_moveFlags2;
@@ -1702,7 +1519,7 @@ void CMovementShared::GetMoveStatus(NETMESSAGE msgId, uint32_t gameTime, CMoveme
     status->fallTime = this->m_fallTimeMs;
 
     if (status->moveFlags & MOVEMENTFLAG_FALLING) {
-        STORM_ASSERT(static_cast<int32_t>(status->fallTime) >= 0); // 12213: "int(status->timeFallen) >= 0"
+        STORM_ASSERT(static_cast<int32_t>(status->fallTime) >= 0);
         status->zSpeed = this->m_fallVelocity;
         status->sinAngle = this->m_moveDir2D.x;
         status->cosAngle = this->m_moveDir2D.y;
@@ -1714,8 +1531,6 @@ void CMovementShared::GetMoveStatus(NETMESSAGE msgId, uint32_t gameTime, CMoveme
     }
 }
 
-// VERIFY: 422385bb manual
-// OFFSET: 0x00989660
 void CMovementShared::StartSwim() {
     this->m_flags = (this->m_flags & ~(MOVEMENTFLAG_SWIMMING | MOVEMENTFLAG_FLYING | MOVEMENTFLAG_SPLINE_ELEVATION)) | MOVEMENTFLAG_SWIMMING;
     this->UpdateAnchors(0);
@@ -1723,8 +1538,6 @@ void CMovementShared::StartSwim() {
     this->CalcCurrentSpeed(0);
 }
 
-// VERIFY: 60f68e18 manual
-// OFFSET: 0x0098BD10
 void CMovementShared::ForceStopMove(int32_t tryFall) {
     this->m_flags &= ~(MOVEMENTFLAG_FORWARD | MOVEMENTFLAG_BACKWARD | MOVEMENTFLAG_PENDING_STOP);
     this->CalcCurrentSpeed(0);
@@ -1739,8 +1552,6 @@ void CMovementShared::ForceStopMove(int32_t tryFall) {
     }
 }
 
-// VERIFY: a09b3274 manual
-// OFFSET: 0x009883F0
 int32_t CMovementShared::Jump(int32_t checkHover) {
     if (checkHover && (this->m_flags & MOVEMENTFLAG_HOVER) && !(this->m_flags & MOVEMENTFLAG_SWIMMING)) {
         return 0;
@@ -1770,8 +1581,6 @@ int32_t CMovementShared::Jump(int32_t checkHover) {
     return 1;
 }
 
-// VERIFY: e9407a9e manual
-// OFFSET: 0x0098C240
 void CMovementShared::StopFlying() {
     this->m_flags &= ~(MOVEMENTFLAG_PITCH_UP | MOVEMENTFLAG_PITCH_DOWN | MOVEMENTFLAG_ASCENDING | MOVEMENTFLAG_DESCENDING | MOVEMENTFLAG_FLYING);
     this->m_anchorPitch = 0.0f;
@@ -1781,8 +1590,6 @@ void CMovementShared::StopFlying() {
     this->UpdateAnchors(0);
 }
 
-// VERIFY: e4f266ce auto
-// OFFSET: 0x0098BF80
 int32_t CMovementShared::StopStrafe() {
     uint32_t flags = this->m_flags;
 
@@ -1808,8 +1615,6 @@ int32_t CMovementShared::StopStrafe() {
     return 1;
 }
 
-// VERIFY: 0a61949c manual
-// OFFSET: 0x0098BFF0
 void CMovementShared::StopSwim() {
     if (this->m_moveFlags2 & MOVEFLAG2_ALWAYS_ALLOW_PITCHING) {
         this->m_flags &= ~(MOVEMENTFLAG_SWIMMING | MOVEMENTFLAG_ASCENDING | MOVEMENTFLAG_DESCENDING);
@@ -1824,8 +1629,6 @@ void CMovementShared::StopSwim() {
     this->UpdateAnchors(0);
 }
 
-// VERIFY: 8cee2ec0 auto
-// OFFSET: 0x0098B710
 int32_t CMovementShared::TryStartFalling() {
     if (this->IsFallingSwimmingFlying()) {
         return 0;
@@ -1834,8 +1637,6 @@ int32_t CMovementShared::TryStartFalling() {
     return this->StartFalling(0.0f);
 }
 
-// VERIFY: d5bfa4f5 manual
-// OFFSET: 0x0098C550
 void CMovementShared::UnRoot(int32_t tryFall) {
     this->m_flags &= ~(MOVEMENTFLAG_ROOT | MOVEMENTFLAG_PENDING_ROOT);
 
@@ -1844,8 +1645,6 @@ void CMovementShared::UnRoot(int32_t tryFall) {
     }
 }
 
-// VERIFY: c57f9a1e auto
-// OFFSET: 0x0098C770
 void CMovementShared::OnSpline(uint32_t timePassed, const C3Vector* points, uint32_t count, uint32_t duration, uint32_t splineFlags, uint32_t splineId) {
     STORM_ASSERT(m_spline);
 
@@ -1880,8 +1679,6 @@ void CMovementShared::OnSpline(uint32_t timePassed, const C3Vector* points, uint
     this->m_spline->verticalAcceleration = 0.0f;
 }
 
-// VERIFY: 79ac262b auto
-// OFFSET: 0x0098C8D0
 int32_t CMovementShared::StopMove() {
     uint32_t flags = this->m_flags;
 
@@ -1907,8 +1704,6 @@ int32_t CMovementShared::StopMove() {
     return 1;
 }
 
-// VERIFY: d8b7a48c auto
-// OFFSET: 0x0098C8A0
 int32_t CMovementShared::StopMove(uint32_t moveFlags) {
     if (!(moveFlags & MOVEMENTFLAG_MOVE_MASK) || (this->m_flags & MOVEMENTFLAG_FALLING)) {
         return 0;
@@ -1918,8 +1713,6 @@ int32_t CMovementShared::StopMove(uint32_t moveFlags) {
     return 1;
 }
 
-// VERIFY: 238f6d7a auto
-// OFFSET: 0x00990370
 int32_t AckMessageNeedsIndex(uint32_t msgId) {
     return msgId == CMSG_FORCE_MOVE_ROOT_ACK
         || msgId == CMSG_FORCE_MOVE_UNROOT_ACK
@@ -1944,8 +1737,6 @@ int32_t AckMessageNeedsIndex(uint32_t msgId) {
         || msgId == CMSG_MOVE_SET_COLLISION_HGT_ACK;
 }
 
-// VERIFY: 16a6e259 auto
-// OFFSET: 0x00990420
 BOOL IsAckMessage(uint32_t msgId) {
     return msgId == CMSG_FORCE_MOVE_ROOT_ACK
         || msgId == CMSG_FORCE_MOVE_UNROOT_ACK
@@ -1971,8 +1762,6 @@ BOOL IsAckMessage(uint32_t msgId) {
         || msgId == CMSG_MOVE_SET_COLLISION_HGT_ACK;
 }
 
-// VERIFY: 46e794c2 manual
-// OFFSET: 0x009904E0
 BOOL IsMessageAllowedWhileOnSpline(uint32_t msgId) {
     switch (msgId) {
         case MSG_MOVE_START_SWIM:
@@ -1989,8 +1778,6 @@ BOOL IsMessageAllowedWhileOnSpline(uint32_t msgId) {
     }
 }
 
-// VERIFY: c48ff64a auto
-// OFFSET: 0x0098B730
 void CMovementShared::RemoveSpline() {
     this->m_moveFlags2 &= ~MOVEFLAG2_JUMP_SPLINE_IN_AIR;
 
@@ -2007,8 +1794,6 @@ void CMovementShared::RemoveSpline() {
     }
 }
 
-// VERIFY: 19d887a8 manual
-// OFFSET: 0x0098B770
 void CMovementShared::TransformSpline(const C44Matrix& matrix, float facing) {
     *reinterpret_cast<C3Vector*>(this->m_spline->face.m_point) *= matrix;
     this->m_spline->face.m_angle = CMath::normalizeangle0to2pi_(this->m_spline->face.m_angle + facing);
@@ -2023,8 +1808,6 @@ void CMovementShared::TransformSpline(const C44Matrix& matrix, float facing) {
     this->m_spline->spline.SetPoints(points.data(), static_cast<uint32_t>(points.size()));
 }
 
-// VERIFY: 4a68cfb3 manual
-// OFFSET: 0x0098B850
 void CMovementShared::TransportTransform(const C44Matrix& matrix, float facing, const C3Vector& oldPosition) {
     this->m_fallStartZ = matrix.b2 * oldPosition.y + matrix.c2 * this->m_fallStartZ + matrix.a2 * oldPosition.x + matrix.d2;
     this->m_stepUpStartZ = matrix.b2 * oldPosition.y + matrix.a2 * oldPosition.x + this->m_stepUpStartZ * matrix.c2 + matrix.d2;
@@ -2045,8 +1828,6 @@ void CMovementShared::TransportTransform(const C44Matrix& matrix, float facing, 
     }
 }
 
-// VERIFY: cf40ac09 auto
-// OFFSET: 0x0098B9A0
 float CMovementShared::RemoveFromTransportFinish(const C44Matrix& matrix, float facing, const C3Vector& oldPosition) {
     this->TransportTransform(matrix, facing, oldPosition);
     this->m_link.Unlink();
@@ -2055,8 +1836,6 @@ float CMovementShared::RemoveFromTransportFinish(const C44Matrix& matrix, float 
     return facing;
 }
 
-// VERIFY: 2195bbbc auto
-// OFFSET: 0x0098BA20
 float CMovementShared::AddToTransport(WOWGUID transport, C44Matrix* inverse, C44Matrix* transportMatrix) {
     C3Vector oldPosition = this->m_position;
     float facing = CPassenger::AddToTransport(transport, inverse, transportMatrix);
@@ -2065,8 +1844,6 @@ float CMovementShared::AddToTransport(WOWGUID transport, C44Matrix* inverse, C44
     return facing;
 }
 
-// VERIFY: e9c7d6c2 manual
-// OFFSET: 0x0098BA90
 void CMovementShared::Teleport(const C3Vector& position, float facing, int32_t removeSpline) {
     this->m_position = position;
     this->m_facing = facing;
@@ -2093,16 +1870,12 @@ void CMovementShared::Teleport(const C3Vector& position, float facing, int32_t r
     }
 }
 
-// VERIFY: cdc954ca auto
-// OFFSET: 0x0098C730
 float CMovementShared::RemoveFromTransport(C44Matrix* matrix) {
     C3Vector oldPosition = this->m_position;
     float facing = CPassenger::RemoveFromTransport(matrix);
     return this->RemoveFromTransportFinish(*matrix, facing, oldPosition);
 }
 
-// VERIFY: 78c2f0a4 manual
-// OFFSET: 0x0098C940
 void CMovementShared::ConvertCurrentSplineToLoopingSpline(uint32_t timePassed) {
     CMoveSpline* spline = this->m_spline;
 
@@ -2133,8 +1906,6 @@ void CMovementShared::ConvertCurrentSplineToLoopingSpline(uint32_t timePassed) {
     MovementDelSpline(spline);
 }
 
-// VERIFY: 022de096 manual
-// OFFSET: 0x0098CA00
 uint32_t CMovementShared::PlotUnitSplineMovement(uint32_t time, C3Vector* position) {
     *position = this->m_position;
 
@@ -2269,8 +2040,6 @@ uint32_t CMovementShared::PlotUnitSplineMovement(uint32_t time, C3Vector* positi
     return 1;
 }
 
-// VERIFY: 4ba8163d manual
-// OFFSET: 0x009870F0
 void CMovementShared::AddSpline(const C3Vector& position) {
     if (!this->m_spline) {
         this->m_spline = MovementNewSpline();
@@ -2280,8 +2049,6 @@ void CMovementShared::AddSpline(const C3Vector& position) {
     this->m_spline->finalDestination = position;
 }
 
-// VERIFY: 088e12ab manual
-// OFFSET: 0x006E9A60
 void CMovementShared::ResetFallOnControlLoss() {
     if (!(this->m_flags & MOVEMENTFLAG_PENDING_ROOT)) {
         return;
@@ -2296,8 +2063,6 @@ void CMovementShared::ResetFallOnControlLoss() {
     }
 }
 
-// VERIFY: 6c0feab8 manual
-// OFFSET: 0x0098C670
 void CMovementShared::Disable() {
     this->m_moveFlags2 &= ~MOVEFLAG2_JUMP_SPLINE_IN_AIR;
 

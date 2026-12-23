@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UIUTIL_ADDONS_H
-#define WOW_SOURCE_UIUTIL_ADDONS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -17,38 +16,38 @@ enum ADDON_ENABLE_STATE : int32_t {
 
 struct UIADDON : public TSHashObject<UIADDON, HASHKEY_STRI> {
     struct METADATA : public TSHashObject<UIADDON::METADATA, HASHKEY_STRI> {
-        /* 0018 */ char* m_value;
+        char* m_value;
 
         ~METADATA();
     };
 
-    /* 0018 */ bool m_loading;
-    /* 0019 */ bool m_loaded;
-    /* 001A */ uint8_t unused_001A[2];
-    /* 001C */ uint32_t m_interfaceVersion;
-    /* 0020 */ uint32_t m_revision;
-    /* 0024 */ UIADDON_SECURITY m_status;
-    /* 0028 */ bool m_secure;
-    /* 0029 */ bool m_blizzard;
-    /* 002A */ bool m_signed;
-    /* 002B */ bool m_enabledByDefault;
-    /* 002C */ bool m_loadOnDemand;
-    /* 002D */ bool m_checkingLoadable;
-    /* 002E */ uint8_t unused_002E[2];
-    /* 0030 */ char* m_url;
-    /* 0034 */ uint32_t m_numFiles;
-    /* 0038 */ TSGrowableArray<char*> m_optionalDeps;
-    /* 0048 */ TSGrowableArray<char*> m_requiredDeps;
-    /* 0058 */ TSGrowableArray<char*> m_loadWith;
-    /* 0068 */ TSGrowableArray<char*> m_loadManagers;
-    /* 0078 */ TSGrowableArray<char*> m_savedVariables;
-    /* 0088 */ TSGrowableArray<char*> m_savedVariablesPerCharacter;
-    /* 0098 */ TSGrowableArray<UIADDON*> m_loadWithMe;
-    /* 00A8 */ TSHashTable<UIADDON::METADATA, HASHKEY_STRI> m_metadata;
-    /* 00D0 */ bool m_outOfDate;
-    /* 00D1 */ bool m_hasPublicKey;
-    /* 00D2 */ uint8_t m_publicKey [256];
-    /* 01D2 */ uint8_t m_digest[18];
+    bool m_loading;
+    bool m_loaded;
+    uint8_t unused_001A[2];
+    uint32_t m_interfaceVersion;
+    uint32_t m_revision;
+    UIADDON_SECURITY m_status;
+    bool m_secure;
+    bool m_blizzard;
+    bool m_signed;
+    bool m_enabledByDefault;
+    bool m_loadOnDemand;
+    bool m_checkingLoadable;
+    uint8_t unused_002E[2];
+    char* m_url;
+    uint32_t m_numFiles;
+    TSGrowableArray<char*> m_optionalDeps;
+    TSGrowableArray<char*> m_requiredDeps;
+    TSGrowableArray<char*> m_loadWith;
+    TSGrowableArray<char*> m_loadManagers;
+    TSGrowableArray<char*> m_savedVariables;
+    TSGrowableArray<char*> m_savedVariablesPerCharacter;
+    TSGrowableArray<UIADDON*> m_loadWithMe;
+    TSHashTable<UIADDON::METADATA, HASHKEY_STRI> m_metadata;
+    bool m_outOfDate;
+    bool m_hasPublicKey;
+    uint8_t m_publicKey [256];
+    uint8_t m_digest[18];
 
     UIADDON();
     ~UIADDON();
@@ -59,14 +58,14 @@ struct UIADDON : public TSHashObject<UIADDON, HASHKEY_STRI> {
 };
 
 struct ADDONSTATE : public TSHashObject<ADDONSTATE, HASHKEY_STRI> {
-    /* 0018 */ bool m_enabled;
+    bool m_enabled;
 };
 
 struct ADDONSTATELIST : public TSLinkedNode<ADDONSTATELIST> {
-    /* 0008 */ char* m_name;
-    /* 000C */ bool m_dirty;
-    /* 000D */ uint8_t unused_000D[3];
-    /* 0010 */ TSHashTable<ADDONSTATE, HASHKEY_STRI> m_states;
+    char* m_name;
+    bool m_dirty;
+    uint8_t unused_000D[3];
+    TSHashTable<ADDONSTATE, HASHKEY_STRI> m_states;
 
     ~ADDONSTATELIST();
 };
@@ -74,5 +73,3 @@ struct ADDONSTATELIST : public TSLinkedNode<ADDONSTATELIST> {
 void DeleteInterfaceFiles();
 void GetAddOnInfoRequest(CDataStore* msg);
 void SetAddOnInfoRequest(CDataStore* msg);
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_C4PLANE_H
-#define ENGINE_SOURCE_TEMPEST_C4PLANE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -7,11 +6,9 @@
 
 class C4Plane {
     public:
-    /* 0000 */ C3Vector n;
-    /* 000C */ float d;
+    C3Vector n;
+    float d;
 
     C4Plane();
     void From3Pos(const C3Vector& p0, const C3Vector& p1, const C3Vector& p2);
 };
-
-#endif

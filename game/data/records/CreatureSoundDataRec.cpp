@@ -1,20 +1,14 @@
 #include "game/data/records/CreatureSoundDataRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-CreatureSoundDataRec::CreatureSoundDataRec() {
-}
+CreatureSoundDataRec::CreatureSoundDataRec() = default;
 
-CreatureSoundDataRec::~CreatureSoundDataRec() {
-}
+CreatureSoundDataRec::~CreatureSoundDataRec() = default;
 
-// VERIFY: 762752b4 auto
-// OFFSET: 0x008ADBB0
 const char* CreatureSoundDataRec::GetFilename() {
     return "DBFilesClient\\CreatureSoundData.dbc";
 }
 
-// VERIFY: cce59143 auto
-// OFFSET: 0x008ADBC0
 bool CreatureSoundDataRec::Read(SFileImpl* file, const char* stringBuffer) {
     if (!SFileReadTyped(file, &this->m_ID)
         | !SFileReadTyped(file, &this->m_soundExertionID)

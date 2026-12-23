@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_TERRAINTYPESOUNDSREC_H
-#define WOW_SOURCE_DB_REC_TERRAINTYPESOUNDSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,7 +8,7 @@ class SFileImpl;
 
 class TerrainTypeSoundsRec {
     public:
-    /* 0000 */ int32_t m_ID;
+    int32_t m_ID;
 
     TerrainTypeSoundsRec();
     ~TerrainTypeSoundsRec();
@@ -36,5 +35,3 @@ class TerrainTypeSoundsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

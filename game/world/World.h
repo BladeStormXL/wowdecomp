@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_WORLD_H
-#define WOW_SOURCE_WORLDCLIENT_WORLD_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -105,7 +104,7 @@ enum WORLD_QUERY_FLAGS : uint32_t {
                                         | WORLD_QUERY_OBJECT_RENDER | WORLD_QUERY_OBJECT_UNKNOWN_0x400000 | WORLD_QUERY_VISIBLE_OPAQUE,
 };
 
-typedef void (*CALLBACK_FUNC)(float, void*);
+using CALLBACK_FUNC = void (*)(float, void*);
 
 class CChunkLiquid;
 class CDetailDoodadInst;
@@ -116,11 +115,11 @@ class CMapDoodadDefMapChunkLink;
 
 class CMapDoodadDefMapChunkLink {
     public:
-    /* 0000 */ uint32_t m_objectIndex;
-    /* 0004 */ CMapDoodadDef* m_owner;
-    /* 0008 */ CMapBaseObj* m_ref;
-    /* 000C */ TSLink<CMapDoodadDefMapChunkLink> m_refLink;
-    /* 0014 */ TSLink<CMapDoodadDefMapChunkLink> m_ownerLink;
+    uint32_t m_objectIndex;
+    CMapDoodadDef* m_owner;
+    CMapBaseObj* m_ref;
+    TSLink<CMapDoodadDefMapChunkLink> m_refLink;
+    TSLink<CMapDoodadDefMapChunkLink> m_ownerLink;
 };
 
 class CDestructibleProxy;
@@ -133,30 +132,30 @@ struct SMOFog;
 
 class CSortEntry {
     public:
-    /* 0000 */ TSList<CMapChunk, TSGetExplicitLink<CMapChunk> > chunkList;
-    /* 000C */ TSList<CMapObjDefGroup, TSGetExplicitLink<CMapObjDefGroup> > mapObjDefGroupList;
-    /* 0018 */ TSList<CMapEntity, TSGetExplicitLink<CMapEntity> > entityList;
-    /* 0024 */ TSList<CMapDoodadDef, TSGetExplicitLink<CMapDoodadDef> > doodadDefList;
-    /* 0030 */ TSList<CChunkLiquid, TSGetExplicitLink<CChunkLiquid> > liquidList;
-    /* 003C */ TSList<CWorldOccluder, TSGetExplicitLink<CWorldOccluder> > occluderList;
-    /* 0048 */ TSList<CWorldAntiOccluder, TSGetExplicitLink<CWorldAntiOccluder> > antiOccluderList;
-    /* 0054 */ TSList<CMapChunk, TSGetExplicitLink<CMapChunk> > chunkOcclusionList;
-    /* 0060 */ TSList<void> portalList;
+    TSList<CMapChunk, TSGetExplicitLink<CMapChunk> > chunkList;
+    TSList<CMapObjDefGroup, TSGetExplicitLink<CMapObjDefGroup> > mapObjDefGroupList;
+    TSList<CMapEntity, TSGetExplicitLink<CMapEntity> > entityList;
+    TSList<CMapDoodadDef, TSGetExplicitLink<CMapDoodadDef> > doodadDefList;
+    TSList<CChunkLiquid, TSGetExplicitLink<CChunkLiquid> > liquidList;
+    TSList<CWorldOccluder, TSGetExplicitLink<CWorldOccluder> > occluderList;
+    TSList<CWorldAntiOccluder, TSGetExplicitLink<CWorldAntiOccluder> > antiOccluderList;
+    TSList<CMapChunk, TSGetExplicitLink<CMapChunk> > chunkOcclusionList;
+    TSList<void> portalList;
 
     CSortEntry();
 };
 
 struct OcclusionVolumeData {
-    /* 0000 */ CAaBox m_bounds;
-    /* 0018 */ C3Vector* m_positions;
-    /* 001C */ uint32_t m_positionCount;
+    CAaBox m_bounds;
+    C3Vector* m_positions;
+    uint32_t m_positionCount;
 };
 
 struct WorldOccluderData {
-    /* 0000 */ int32_t m_mapId;
-    /* 0004 */ CAaBox m_bounds;
-    /* 001C */ C3Vector* m_verts;
-    /* 0020 */ uint32_t m_count;
+    int32_t m_mapId;
+    CAaBox m_bounds;
+    C3Vector* m_verts;
+    uint32_t m_count;
 
     WorldOccluderData(int32_t mapId, float depth, C3Vector* verts, uint32_t count);
 };
@@ -170,9 +169,9 @@ struct OcclusionVolume {
         UNKNOWN_2 = 0x2,
     };
 
-    /* 0000 */ int32_t m_mapID;
-    /* 0004 */ uint32_t m_flags; // FLAGS
-    /* 0008 */ OcclusionVolumeData m_data;
+    int32_t m_mapID;
+    uint32_t m_flags; // FLAGS
+    OcclusionVolumeData m_data;
 };
 
 struct SPortalExt {
@@ -184,26 +183,26 @@ struct SPortalExt {
         F_NO_OCCLUSION = 0x10, // Forwarded to TransformAndClipVerts.
     };
 
-    /* 0000 */ uint16_t flags;
-    /* 0002 */ uint16_t unused_0002;
-    /* 0004 */ CRect rect;
-    /* 0014 */ uint32_t stamp;
-    /* 0018 */ uint32_t pad;
+    uint16_t flags;
+    uint16_t unused_0002;
+    CRect rect;
+    uint32_t stamp;
+    uint32_t pad;
 };
 
 struct WorldStatus {
-    /* 0000 */ uint32_t m_prepareAll;
-    /* 0004 */ uint32_t m_chunksChanged;
+    uint32_t m_prepareAll;
+    uint32_t m_chunksChanged;
 };
 
 struct SWModelFadeout {
-    /* 0000 */ CMapEntity* m_entity;
-    /* 0004 */ uint32_t m_startTime;
-    /* 0008 */ float m_alpha;
-    /* 000C */ uint32_t unused_000C;
-    /* 0010 */ WOWGUID m_transportGuid;
-    /* 0018 */ C44Matrix m_localTransform;
-    /* 0058 */ TSLink<SWModelFadeout> m_link;
+    CMapEntity* m_entity;
+    uint32_t m_startTime;
+    float m_alpha;
+    uint32_t unused_000C;
+    WOWGUID m_transportGuid;
+    C44Matrix m_localTransform;
+    TSLink<SWModelFadeout> m_link;
 };
 
 extern TSExplicitList<SWModelFadeout, offsetof(SWModelFadeout, m_link)> s_fadeoutList;
@@ -372,34 +371,34 @@ class CWorldScene {
     static void SetupLighting(CM2Lighting* lighting, C3Vector* view);
     static void SetCameraTarget(CMapEntity* entity, WOWGUID transportGuid);
 
-    /* 0000 */ uint8_t unused_0000[16];
-    /* 0010 */ uint32_t unused_0010;
-    /* 0014 */ uint8_t unused_0014[24];
-    /* 002C */ uint32_t unused_002C;
-    /* 0030 */ uint8_t unused_0030[28];
-    /* 004C */ uint32_t unused_004C;
-    /* 0050 */ uint8_t unused_0050[32];
-    /* 0070 */ uint32_t unused_0070;
-    /* 0074 */ uint8_t unused_0074[4];
-    /* 0078 */ uint32_t unused_0078;
-    /* 007C */ uint32_t unused_007C;
-    /* 0080 */ uint8_t unused_0080[8];
-    /* 0088 */ uint32_t unused_0088;
-    /* 008C */ uint8_t unused_008C[36];
-    /* 00B0 */ uint32_t unused_00B0;
-    /* 00B4 */ uint8_t unused_00B4[64];
-    /* 00F4 */ uint32_t unused_00F4;
-    /* 00F8 */ uint8_t unused_00F8[36];
-    /* 011C */ uint32_t unused_011C;
-    /* 0120 */ uint8_t unused_0120[16];
-    /* 0130 */ uint32_t unused_0130;
-    /* 0134 */ uint32_t unused_0134;
-    /* 0138 */ uint8_t unused_0138[52];
-    /* 016C */ uint32_t unused_016C;
-    /* 0170 */ uint8_t unused_0170[84];
-    /* 01C4 */ uint32_t unused_01C4;
-    /* 01C8 */ uint8_t unused_01C8[28];
-    /* 01E4 */ uint32_t unused_01E4;
+    uint8_t unused_0000[16];
+    uint32_t unused_0010;
+    uint8_t unused_0014[24];
+    uint32_t unused_002C;
+    uint8_t unused_0030[28];
+    uint32_t unused_004C;
+    uint8_t unused_0050[32];
+    uint32_t unused_0070;
+    uint8_t unused_0074[4];
+    uint32_t unused_0078;
+    uint32_t unused_007C;
+    uint8_t unused_0080[8];
+    uint32_t unused_0088;
+    uint8_t unused_008C[36];
+    uint32_t unused_00B0;
+    uint8_t unused_00B4[64];
+    uint32_t unused_00F4;
+    uint8_t unused_00F8[36];
+    uint32_t unused_011C;
+    uint8_t unused_0120[16];
+    uint32_t unused_0130;
+    uint32_t unused_0134;
+    uint8_t unused_0138[52];
+    uint32_t unused_016C;
+    uint8_t unused_0170[84];
+    uint32_t unused_01C4;
+    uint8_t unused_01C8[28];
+    uint32_t unused_01E4;
 
     private:
     static void RenderHorizon();
@@ -445,46 +444,46 @@ namespace World {
         };
 
         struct Model {
-            /* 0000 */ const char* m_name;
-            /* 0004 */ int32_t m_depth;
-            /* 0008 */ CAaBox m_bbox;
-            /* 0020 */ CAaSphere m_sphere;
-            /* 0030 */ uint32_t m_numGeometryBatches;
-            /* 0034 */ uint32_t m_numPrimitives;
-            /* 0038 */ uint32_t m_numOtherBatches;
-            /* 003C */ uint32_t m_numBones;
-            /* 0040 */ uint32_t m_numLights;
-            /* 0044 */ uint32_t m_numCurrentLights;
-            /* 0048 */ uint32_t m_attachmentId;
-            /* 004C */ float m_attachmentScale;
-            /* 0050 */ CM2Model* m_model;
-            /* 0054 */ uint32_t m_numCombinableBatches;
-            /* 0058 */ uint32_t m_instanceCountMax;
-            /* 005C */ const char* m_groupName;
-            /* 0060 */ uint32_t m_groupNum;
-            /* 0064 */ uint32_t m_groupFlags;
-            /* 0068 */ int32_t m_doodadSet;
+            const char* m_name;
+            int32_t m_depth;
+            CAaBox m_bbox;
+            CAaSphere m_sphere;
+            uint32_t m_numGeometryBatches;
+            uint32_t m_numPrimitives;
+            uint32_t m_numOtherBatches;
+            uint32_t m_numBones;
+            uint32_t m_numLights;
+            uint32_t m_numCurrentLights;
+            uint32_t m_attachmentId;
+            float m_attachmentScale;
+            CM2Model* m_model;
+            uint32_t m_numCombinableBatches;
+            uint32_t m_instanceCountMax;
+            const char* m_groupName;
+            uint32_t m_groupNum;
+            uint32_t m_groupFlags;
+            int32_t m_doodadSet;
         };
 
         struct Parent {
-            /* 0000 */ const char* m_name;
-            /* 0004 */ const char* m_groupName;
-            /* 0008 */ C2iVector m_chunkOffset;
+            const char* m_name;
+            const char* m_groupName;
+            C2iVector m_chunkOffset;
         };
 
-        /* 0000 */ int32_t m_type; // TYPE
-        /* 0004 */ uint32_t m_numModels;
-        /* 0008 */ uint32_t m_numParents;
-        /* 000C */ Model m_models[16];
-        /* 06CC */ Parent m_parents[8];
-        /* 074C */ CAaBox m_bbox;
-        /* 0764 */ CAaSphere m_sphere;
-        /* 0774 */ C3Vector m_labelPos;
+        int32_t m_type; // TYPE
+        uint32_t m_numModels;
+        uint32_t m_numParents;
+        Model m_models[16];
+        Parent m_parents[8];
+        CAaBox m_bbox;
+        CAaSphere m_sphere;
+        C3Vector m_labelPos;
     };
 
     struct LiquidQueryResult {
-        /* 0000 */ int32_t m_liquidType;
-        /* 0004 */ C3Vector m_offset;
+        int32_t m_liquidType;
+        C3Vector m_offset;
     };
 
     extern CALLBACK_FUNC s_loadProgressCallback;
@@ -499,10 +498,10 @@ namespace World {
 
     class ObjectCollisionData {
         public:
-        /* 0000 */ CM2Model* m_model;
-        /* 0004 */ CAaBox m_bounds;
-        /* 001C */ float m_scale;
-        /* 0020 */ C44Matrix m_mat;
+        CM2Model* m_model;
+        CAaBox m_bounds;
+        float m_scale;
+        C44Matrix m_mat;
 
         ObjectCollisionData();
     };
@@ -732,5 +731,3 @@ extern float s_viewerLiquidDepth;
 extern uint32_t s_liquidTypeId;
 
 extern int32_t s_disableAreaAmbient;
-
-#endif

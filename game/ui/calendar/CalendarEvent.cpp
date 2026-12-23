@@ -24,26 +24,18 @@
 #include "game/ui/framework/Types.h"
 #include "game/network/client-services/ClientServices.h"
 
-// STATIC: 0x00AD1684
 static const char* s_eventRepeatStrings[CALENDAR_REPEAT::NUM_CALENDAR_REPEATS] = { "CALENDAR_REPEAT_NEVER", "CALENDAR_REPEAT_WEEKLY", "CALENDAR_REPEAT_BIWEEKLY", "CALENDAR_REPEAT_MONTHLY" };
 
-// STATIC: 0x00AD1694
 static const char* s_eventTypeStrings[CALENDAR_TYPE::NUM_CALENDAR_TYPES] = { "CALENDAR_TYPE_RAID", "CALENDAR_TYPE_DUNGEON", "CALENDAR_TYPE_PVP", "CALENDAR_TYPE_MEETING", "CALENDAR_TYPE_OTHER" };
 
-// STATIC: 0x00AD16A8
 static const char* s_eventStatusStrings[CALENDAR_STATUS::NUM_CALENDAR_STATUS_STRINGS] = { "CALENDAR_STATUS_INVITED", "CALENDAR_STATUS_ACCEPTED", "CALENDAR_STATUS_DECLINED", "CALENDAR_STATUS_CONFIRMED", "CALENDAR_STATUS_OUT", "CALENDAR_STATUS_STANDBY", "CALENDAR_STATUS_SIGNEDUP", "CALENDAR_STATUS_NOT_SIGNEDUP", "CALENDAR_STATUS_TENTATIVE" };
 
-// STATIC: 0x00AD16CC
 static const int32_t s_inviteStatusOrder[CALENDAR_STATUS::NUM_CALENDAR_STATUS_STRINGS] = { 9, 3, 6, 1, 7, 4, 2, 8, 5 };
 
-// STATIC: 0x00AD16F0
 static uint32_t s_inviteSortType;
 
-// STATIC: 0x00C243B4
 static InviteSortCriterion s_inviteSortCriteria[NUM_INVITE_SORT_CRITERIA];
 
-// VERIFY: 92e9c97a auto
-// OFFSET: 0x005F1000
 const char* GetEventStatusString(uint32_t status) {
     if (status == CALENDAR_STATUS::CALENDAR_STATUS_NOT_SIGNEDUP || status >= CALENDAR_STATUS::NUM_CALENDAR_STATUS_STRINGS) {
         return nullptr;
@@ -52,20 +44,14 @@ const char* GetEventStatusString(uint32_t status) {
     return s_eventStatusStrings[status];
 }
 
-// VERIFY: 4baec31b manual
-// OFFSET: 0x005F1020
 const char* GetEventTypeString(uint32_t type) {
     return type < CALENDAR_TYPE::NUM_CALENDAR_TYPES ? s_eventTypeStrings[type] : nullptr;
 }
 
-// VERIFY: 92b48cfb manual
-// OFFSET: 0x005F1040
 const char* GetEventRepeatString(uint32_t repeat) {
     return repeat < CALENDAR_REPEAT::NUM_CALENDAR_REPEATS ? s_eventRepeatStrings[repeat] : nullptr;
 }
 
-// VERIFY: d2656ad2 manual
-// OFFSET: 0x005F1060
 void CGCalendarEvent::Clear() {
     this->m_eventID = 0;
     this->m_numInvites = 0;
@@ -99,8 +85,6 @@ void CGCalendarEvent::Clear() {
     }
 }
 
-// VERIFY: 29a5cc3a auto
-// OFFSET: 0x005F1130
 void CGCalendarEvent::SetTitle(const char* title) {
     if (title && SStrCmp(title, this->m_title, STORM_MAX_STR)) {
         ScrubString(title, this->m_title, 32, sizeof(this->m_title), SCRUB_FLAG_TRUNCATE_NEWLINES);
@@ -108,8 +92,6 @@ void CGCalendarEvent::SetTitle(const char* title) {
     }
 }
 
-// VERIFY: e8f3857e auto
-// OFFSET: 0x005F1180
 void CGCalendarEvent::SetDescription(const char* description) {
     if (description && SStrCmp(description, this->m_description, STORM_MAX_STR)) {
         ScrubString(description, this->m_description, 256, sizeof(this->m_description), SCRUB_FLAG_NONE);
@@ -117,8 +99,6 @@ void CGCalendarEvent::SetDescription(const char* description) {
     }
 }
 
-// VERIFY: d2c0193e auto
-// OFFSET: 0x005F11D0
 void CGCalendarEvent::SetType(uint32_t type) {
     if (type < CALENDAR_TYPE::NUM_CALENDAR_TYPES && type != this->m_type) {
         this->m_type = type;
@@ -126,8 +106,6 @@ void CGCalendarEvent::SetType(uint32_t type) {
     }
 }
 
-// VERIFY: 36d2d1c6 auto
-// OFFSET: 0x005F1200
 void CGCalendarEvent::SetRepeatOption(uint32_t repeatOption) {
     if (repeatOption < CALENDAR_REPEAT::NUM_CALENDAR_REPEATS && repeatOption != this->m_repeatOption) {
         this->m_repeatOption = repeatOption;
@@ -135,8 +113,6 @@ void CGCalendarEvent::SetRepeatOption(uint32_t repeatOption) {
     }
 }
 
-// VERIFY: 88a5717b auto
-// OFFSET: 0x005F1230
 void CGCalendarEvent::SetSize(uint32_t size) {
     if (!(this->m_flags & CALENDAR_EVENT_FLAGS::CALENDAR_EVENT_FLAG_GUILD_MASK) && size > 1 && size != this->m_maxSize) {
         this->m_maxSize = size;
@@ -144,8 +120,6 @@ void CGCalendarEvent::SetSize(uint32_t size) {
     }
 }
 
-// VERIFY: 6d782fef auto
-// OFFSET: 0x005F1260
 bool CGCalendarEvent::SetDate(uint32_t month, uint32_t monthDay, uint32_t year) {
     if (month != this->m_date.m_month || monthDay != this->m_date.m_monthDay || year != this->m_date.m_year) {
         this->m_changed = 1;
@@ -154,8 +128,6 @@ bool CGCalendarEvent::SetDate(uint32_t month, uint32_t monthDay, uint32_t year) 
     return this->m_date.SetDate(month, monthDay, year);
 }
 
-// VERIFY: 0faa2884 auto
-// OFFSET: 0x005F12A0
 bool CGCalendarEvent::SetTime(uint32_t hour, uint32_t minute) {
     if (hour != this->m_date.m_hour || minute != this->m_date.m_minute) {
         this->m_changed = 1;
@@ -164,8 +136,6 @@ bool CGCalendarEvent::SetTime(uint32_t hour, uint32_t minute) {
     return this->m_date.SetHourAndMinutes(hour, minute);
 }
 
-// VERIFY: 908baeb8 auto
-// OFFSET: 0x005F12E0
 bool CGCalendarEvent::SetLockoutDate(uint32_t month, uint32_t monthDay, uint32_t year) {
     if (this->m_flags & CALENDAR_EVENT_FLAGS::CALENDAR_EVENT_FLAG_GUILD_MASK) {
         return false;
@@ -178,8 +148,6 @@ bool CGCalendarEvent::SetLockoutDate(uint32_t month, uint32_t monthDay, uint32_t
     return this->m_lockoutDate.SetDate(month, monthDay, year);
 }
 
-// VERIFY: f9a4b158 auto
-// OFFSET: 0x005F1340
 bool CGCalendarEvent::SetLockoutTime(uint32_t hour, uint32_t minute) {
     if (this->m_flags & CALENDAR_EVENT_FLAGS::CALENDAR_EVENT_FLAG_GUILD_MASK) {
         return false;
@@ -192,8 +160,6 @@ bool CGCalendarEvent::SetLockoutTime(uint32_t hour, uint32_t minute) {
     return this->m_lockoutDate.SetHourAndMinutes(hour, minute);
 }
 
-// VERIFY: fe57aa62 auto
-// OFFSET: 0x005F1390
 void CGCalendarEvent::SetTextureID(int32_t textureID) {
     if (textureID != this->m_textureID) {
         this->m_textureID = textureID;
@@ -201,8 +167,6 @@ void CGCalendarEvent::SetTextureID(int32_t textureID) {
     }
 }
 
-// VERIFY: dd189781 auto
-// OFFSET: 0x005F13B0
 void CGCalendarEvent::SetFlag(uint32_t flag) {
     if (!(this->m_flags & flag)) {
         this->m_flags |= flag;
@@ -210,8 +174,6 @@ void CGCalendarEvent::SetFlag(uint32_t flag) {
     }
 }
 
-// VERIFY: 86c68769 auto
-// OFFSET: 0x005F13E0
 void CGCalendarEvent::ClearFlag(uint32_t flag) {
     if (this->m_flags & flag) {
         this->m_flags &= ~flag;
@@ -219,14 +181,10 @@ void CGCalendarEvent::ClearFlag(uint32_t flag) {
     }
 }
 
-// VERIFY: eec371c3 auto
-// OFFSET: 0x005F1410
 void CGCalendarEvent::SetSignalType(CGCalendarEvent::INVITE_SIGNAL_TYPE signalType) {
     this->m_signalType = signalType;
 }
 
-// VERIFY: 6949882a auto
-// OFFSET: 0x005F14B0
 bool CGCalendarEvent::ProcessUpdateEvent(CDataStore* msg) {
     msg->Get(this->m_flags);
     uint32_t date;
@@ -248,8 +206,6 @@ bool CGCalendarEvent::ProcessUpdateEvent(CDataStore* msg) {
     return true;
 }
 
-// VERIFY: 614ecd10 manual
-// OFFSET: 0x005F1580
 void CGCalendarEvent::InviteRemoved(WOWGUID guid) {
     uint32_t count = this->m_numInvites;
 
@@ -283,8 +239,6 @@ void CGCalendarEvent::InviteRemoved(WOWGUID guid) {
     this->m_invites.m_data[index] = invite;
 }
 
-// VERIFY: 8174b978 manual
-// OFFSET: 0x005F1600
 void CGCalendarEvent::UpdateInviteStatus(WOWGUID guid, uint8_t status, uint32_t responseTime) {
     for (uint32_t i = 0; i < this->m_numInvites; i++) {
         if (this->m_invites.m_data[i]->m_guid == guid) {
@@ -300,8 +254,6 @@ void CGCalendarEvent::UpdateInviteStatus(WOWGUID guid, uint8_t status, uint32_t 
     }
 }
 
-// VERIFY: 81059cc6 manual
-// OFFSET: 0x005F1670
 void CGCalendarEvent::UpdateInviteNotes(WOWGUID guid, const char* notes) {
     for (uint32_t i = 0; i < this->m_numInvites; i++) {
         if (this->m_invites.m_data[i]->m_guid == guid) {
@@ -312,8 +264,6 @@ void CGCalendarEvent::UpdateInviteNotes(WOWGUID guid, const char* notes) {
     }
 }
 
-// VERIFY: 465fbdb7 manual
-// OFFSET: 0x005F16E0
 bool CGCalendarEvent::CanModerate(uint32_t index) {
     if (index >= this->m_numInvites) {
         return false;
@@ -327,8 +277,6 @@ bool CGCalendarEvent::CanModerate(uint32_t index) {
     return true;
 }
 
-// VERIFY: 84687b6b manual
-// OFFSET: 0x005F1720
 static int32_t QSortInvites(const void* a, const void* b) {
     const EventInviteInfo* left = *static_cast<EventInviteInfo* const*>(a);
     const EventInviteInfo* right = *static_cast<EventInviteInfo* const*>(b);
@@ -411,8 +359,6 @@ static int32_t QSortInvites(const void* a, const void* b) {
     return result;
 }
 
-// VERIFY: 90a7ac86 manual
-// OFFSET: 0x005F1980
 bool CGCalendarEvent::SortInvites(uint32_t criterion, bool toggle) {
     for (uint32_t i = 0; i < NUM_INVITE_SORT_CRITERIA; i++) {
         if (i == criterion) {
@@ -434,8 +380,6 @@ bool CGCalendarEvent::SortInvites(uint32_t criterion, bool toggle) {
     return true;
 }
 
-// VERIFY: 73a7a685 auto
-// OFFSET: 0x005F1A00
 void CGCalendarEvent::SelectInvite(uint32_t index) {
     if (index > this->m_numInvites) {
         return;
@@ -464,8 +408,6 @@ static bool TakeAwaitedName(CGCalendarEvent* event, uint64_t guid) {
     return true;
 }
 
-// VERIFY: 23acd6ad auto
-// OFFSET: 0x005F1B10
 static void InviteNameCacheCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     CGCalendarEvent* event = static_cast<CGCalendarEvent*>(param);
 
@@ -506,16 +448,12 @@ static void InviteNameCacheCallback(int32_t id, const WOWGUID& guid, void* param
     }
 }
 
-// VERIFY: ee9836e6 manual
-// OFFSET: 0x005F1B30
 bool CGCalendarEvent::IsModerator() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     WOWGUID guid = player ? player->m_obj->m_guid : WOWGUID();
     return this->m_moderatorInviteID || guid == this->m_creatorGUID;
 }
 
-// VERIFY: f351fca2 manual
-// OFFSET: 0x005F1B90
 bool CGCalendarEvent::AddEvent() {
     if (!this->m_new) {
         return false;
@@ -593,8 +531,6 @@ bool CGCalendarEvent::AddEvent() {
     return true;
 }
 
-// VERIFY: 8a244fb3 manual
-// OFFSET: 0x005F1E30
 bool CGCalendarEvent::RemoveEvent() {
     if (!this->IsModerator()) {
         CGCalendar::CalendarError("CALENDAR_ERROR_PERMISSIONS", 0);
@@ -611,8 +547,6 @@ bool CGCalendarEvent::RemoveEvent() {
     return true;
 }
 
-// VERIFY: e23e4de8 manual
-// OFFSET: 0x005F1EF0
 bool CGCalendarEvent::Update() {
     if (!this->m_changed) {
         return false;
@@ -646,8 +580,6 @@ bool CGCalendarEvent::Update() {
     return true;
 }
 
-// VERIFY: d6e6845f manual
-// OFFSET: 0x005F2070
 bool CGCalendarEvent::Invite(const char* name) {
     if (this->m_flags & CALENDAR_EVENT_FLAGS::CALENDAR_EVENT_FLAG_GUILD_ANNOUNCEMENT) {
         CGCalendar::CalendarError("CALENDAR_ERROR_INVITES_DISABLED", 0);
@@ -689,8 +621,6 @@ bool CGCalendarEvent::Invite(const char* name) {
     return true;
 }
 
-// VERIFY: dd21d29e manual
-// OFFSET: 0x005F2220
 bool CGCalendarEvent::RemoveInvite(uint32_t index) {
     if (index >= this->m_numInvites) {
         return false;
@@ -733,8 +663,6 @@ bool CGCalendarEvent::RemoveInvite(uint32_t index) {
     return true;
 }
 
-// VERIFY: 0ee03c7a manual
-// OFFSET: 0x005F23B0
 bool CGCalendarEvent::RemoveInviteByGUID(WOWGUID guid) {
     if (!guid) {
         return false;
@@ -749,8 +677,6 @@ bool CGCalendarEvent::RemoveInviteByGUID(WOWGUID guid) {
     return this->RemoveInvite(index);
 }
 
-// VERIFY: 0c93d50a manual
-// OFFSET: 0x005F23F0
 bool CGCalendarEvent::InviteRSVP(uint32_t status) {
     if (this->m_new || (status != CALENDAR_STATUS::CALENDAR_STATUS_ACCEPTED && status != CALENDAR_STATUS::CALENDAR_STATUS_DECLINED && status != CALENDAR_STATUS::CALENDAR_STATUS_TENTATIVE)) {
         return false;
@@ -790,8 +716,6 @@ bool CGCalendarEvent::InviteRSVP(uint32_t status) {
     return true;
 }
 
-// VERIFY: dbc2b3c0 manual
-// OFFSET: 0x005F2530
 bool CGCalendarEvent::SignUp(uint8_t tentative) {
     if (this->m_new) {
         return false;
@@ -818,8 +742,6 @@ bool CGCalendarEvent::SignUp(uint8_t tentative) {
     return true;
 }
 
-// VERIFY: 62b551de manual
-// OFFSET: 0x005F2640
 void CGCalendarEvent::UpdateInviteModeratorStatus(WOWGUID guid, uint8_t status) {
     for (uint32_t i = 0; i < this->m_numInvites; i++) {
         if (this->m_invites.m_data[i]->m_guid != guid) {
@@ -842,8 +764,6 @@ void CGCalendarEvent::UpdateInviteModeratorStatus(WOWGUID guid, uint8_t status) 
     }
 }
 
-// VERIFY: 1bbde5a8 manual
-// OFFSET: 0x005F26F0
 bool CGCalendarEvent::CanSetInviteStatus(uint32_t index, uint32_t status) {
     if (!this->IsModerator() || index >= this->m_numInvites || status >= CALENDAR_STATUS::NUM_CALENDAR_STATUS_STRINGS || !status || status == CALENDAR_STATUS::CALENDAR_STATUS_SIGNEDUP || status == CALENDAR_STATUS::CALENDAR_STATUS_NOT_SIGNEDUP) {
         return false;
@@ -856,8 +776,6 @@ bool CGCalendarEvent::CanSetInviteStatus(uint32_t index, uint32_t status) {
     return status != this->m_invites.m_data[index]->m_status;
 }
 
-// VERIFY: b4129b9f manual
-// OFFSET: 0x005F2750
 void CGCalendarEvent::SetInviteStatus(uint32_t index, uint32_t status) {
     if (!this->CanSetInviteStatus(index, status)) {
         return;
@@ -882,8 +800,6 @@ void CGCalendarEvent::SetInviteStatus(uint32_t index, uint32_t status) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: a301db27 auto
-// OFFSET: 0x005F2860
 void CGCalendarEvent::SetModeratorStatus(uint32_t index, uint32_t status) {
     if (!this->IsModerator()) {
         CGCalendar::CalendarError("CALENDAR_ERROR_PERMISSIONS", 0);
@@ -917,14 +833,10 @@ void CGCalendarEvent::SetModeratorStatus(uint32_t index, uint32_t status) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 8f99c58f auto
-// OFFSET: 0x005F29E0
 CGCalendarEvent::CGCalendarEvent() {
     this->Clear();
 }
 
-// VERIFY: 4a90c632 manual
-// OFFSET: 0x005F2A20
 CGCalendarEvent::CGCalendarEvent(WOWGUID guid, uint8_t level, int32_t calendarType) {
     this->Clear();
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
@@ -968,8 +880,6 @@ CGCalendarEvent::CGCalendarEvent(WOWGUID guid, uint8_t level, int32_t calendarTy
     this->m_new = 1;
 }
 
-// VERIFY: c5c54e9d manual
-// OFFSET: 0x005F2B70
 CGCalendarEvent::~CGCalendarEvent() {
     uint32_t count = this->m_invites.Count();
 
@@ -989,8 +899,6 @@ CGCalendarEvent::~CGCalendarEvent() {
     this->m_invites.Clear();
 }
 
-// VERIFY: 28fcc58f manual
-// OFFSET: 0x005F2C00
 bool CGCalendarEvent::ProcessGetEvent(CDataStore* msg, int32_t* status) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     WOWGUID playerGuid = player ? player->m_obj->m_guid : WOWGUID();
@@ -1093,8 +1001,6 @@ bool CGCalendarEvent::ProcessGetEvent(CDataStore* msg, int32_t* status) {
     return true;
 }
 
-// VERIFY: 5e4995f1 manual
-// OFFSET: 0x005F2F90
 bool CGCalendarEvent::ProcessInitialInviteList(CDataStore* msg) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     WOWGUID playerGuid = player ? player->m_obj->m_guid : WOWGUID();
@@ -1186,8 +1092,6 @@ bool CGCalendarEvent::ProcessInitialInviteList(CDataStore* msg) {
     return true;
 }
 
-// VERIFY: c8c66049 manual
-// OFFSET: 0x005F32B0
 void CGCalendarEvent::AddInvite(uint64_t inviteID, WOWGUID guid, uint8_t level, uint8_t status, uint8_t inviteType, uint32_t responseTime) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     WOWGUID playerGuid = player ? player->m_obj->m_guid : WOWGUID();
@@ -1229,8 +1133,6 @@ void CGCalendarEvent::AddInvite(uint64_t inviteID, WOWGUID guid, uint8_t level, 
     FrameScript_SignalEvent(SCRIPT_EVENT_CALENDAR_UPDATE_INVITE_LIST, nullptr);
 }
 
-// VERIFY: 2583e5f4 manual
-// OFFSET: 0x005B8D60
 EventInviteInfo* CGCalendarEvent::GetInvite(WOWGUID guid) {
     for (uint32_t i = 0; i < this->m_numInvites; i++) {
         if (this->m_invites.m_data[i]->m_guid == guid) {
@@ -1241,8 +1143,6 @@ EventInviteInfo* CGCalendarEvent::GetInvite(WOWGUID guid) {
     return nullptr;
 }
 
-// VERIFY: d87c9eac manual
-// OFFSET: 0x005B8DC0
 int32_t CGCalendarEvent::GetInviteIndex(WOWGUID guid) {
     for (uint32_t i = 0; i < this->m_numInvites; i++) {
         if (this->m_invites.m_data[i]->m_guid == guid) {
@@ -1253,8 +1153,6 @@ int32_t CGCalendarEvent::GetInviteIndex(WOWGUID guid) {
     return -1;
 }
 
-// VERIFY: db0dd3af manual
-// OFFSET: 0x005B8E00
 int32_t CGCalendarEvent::GetSelectedInviteIndex() {
     for (uint32_t i = 0; i < this->m_numInvites; i++) {
         if (this->m_invites.m_data[i]->m_inviteID == this->m_selectedInviteID) {

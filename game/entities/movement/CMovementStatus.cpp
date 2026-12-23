@@ -2,8 +2,6 @@
 #include "game/entities/movement/CMovementStatus.h"
 #include "game/entities/objects/Types.h"
 
-// VERIFY: be14d437 manual
-// OFFSET: 0x004F4CA0
 uint32_t CMovementStatus::Skip(CDataStore* msg) {
     uint32_t moveFlags = MOVEMENTFLAG_NONE;
     msg->Get(moveFlags);
@@ -40,8 +38,6 @@ uint32_t CMovementStatus::Skip(CDataStore* msg) {
     return moveFlags;
 }
 
-// VERIFY: 36f32364 auto
-// OFFSET: 0x004F4C50
 CMovementStatus::CMovementStatus() {
     this->gameTime = 0;
     this->transportGuid = WOWGUID();
@@ -66,8 +62,6 @@ CMovementStatus::CMovementStatus() {
     this->splineElevation = 0.0f;
 }
 
-// VERIFY: 69fc2cd0 manual
-// OFFSET: 0x004F4D40
 CDataStore& operator>>(CDataStore& msg, CMovementStatus& status) {
     CDataStore& data = msg.Get(status.moveFlags).Get(status.moveExtraFlags).Get(status.gameTime);
     data.Get(status.position.x);
@@ -118,8 +112,6 @@ CDataStore& operator>>(CDataStore& msg, CMovementStatus& status) {
     return msg;
 }
 
-// VERIFY: 54e83d99 auto
-// OFFSET: 0x004F4ED0
 CDataStore& operator<<(CDataStore& msg, const CMovementStatus& status) {
     CDataStore& header = msg.Put(status.moveFlags).Put(status.moveExtraFlags).Put(status.gameTime);
     header.Put(status.position.x);

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CRENDERBATCH_H
-#define ENGINE_SOURCE_FRAME_CRENDERBATCH_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -17,17 +16,17 @@ class CSimpleFontString;
 class CSimpleTexture;
 
 struct RENDERCALLBACKNODE : public TSLinkedNode<RENDERCALLBACKNODE> {
-    /* 0008 */ void (*m_callback)(void* param);
-    /* 000C */ void* param;
+    void (*m_callback)(void* param);
+    void* param;
 };
 
 class CRenderBatch {
     public:
-    /* 0004 */ uint32_t m_count;
-    /* 0008 */ TSGrowableArray<CSimpleBatchedMesh> m_texturelist;
-    /* 0018 */ CGxStringBatch* m_stringbatch;
-    /* 001C */ TSList<RENDERCALLBACKNODE, TSGetLink<RENDERCALLBACKNODE> > m_callbacks;
-    /* 0028 */ TSLink<CRenderBatch> m_renderLink;
+    uint32_t m_count;
+    TSGrowableArray<CSimpleBatchedMesh> m_texturelist;
+    CGxStringBatch* m_stringbatch;
+    TSList<RENDERCALLBACKNODE, TSGetLink<RENDERCALLBACKNODE> > m_callbacks;
+    TSLink<CRenderBatch> m_renderLink;
 
     virtual ~CRenderBatch();
 
@@ -39,5 +38,3 @@ class CRenderBatch {
     void QueueFontString(CSimpleFontString* string);
     void QueueTexture(CSimpleTexture* texture);
 };
-
-#endif

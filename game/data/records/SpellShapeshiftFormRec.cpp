@@ -2,20 +2,14 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-SpellShapeshiftFormRec::SpellShapeshiftFormRec() {
-}
+SpellShapeshiftFormRec::SpellShapeshiftFormRec() = default;
 
-SpellShapeshiftFormRec::~SpellShapeshiftFormRec() {
-}
+SpellShapeshiftFormRec::~SpellShapeshiftFormRec() = default;
 
-// VERIFY: 7b442026 auto
-// OFFSET: 0x008B8C50
 const char* SpellShapeshiftFormRec::GetFilename() {
     return "DBFilesClient\\SpellShapeshiftForm.dbc";
 }
 
-// VERIFY: 709c268e auto
-// OFFSET: 0x008B8C60
 bool SpellShapeshiftFormRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempname_langIndices[16];
     uint32_t tempname_flag;

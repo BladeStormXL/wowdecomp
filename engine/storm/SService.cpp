@@ -2,24 +2,19 @@
 #include <cstdint>
 #include "engine/storm/storm.h"
 
-// INLINED: [0x0077EC47->0x0077EC57]
 static int32_t ISMemGetAllocator(va_list arglist) {
     *va_arg(arglist, uint32_t*) = SMEM_ALLOCATOR_SYSTEM;
     return 1;
 }
 
-// INLINED: [0x0077EC65->0x0077EC67]
 static int32_t ISMemGenerateReport(va_list arglist) {
     return 0;
 }
 
-// INLINED: [0x0077EC65->0x0077EC67]
 static int32_t ISMemMarkAllHeaps(va_list arglist) {
     return 0;
 }
 
-// VERIFY: 0e4c94fd manual
-// OFFSET: 0x0077EC00
 static int32_t ISStrI64ToString(va_list arglist) {
     int64_t num = va_arg(arglist, int64_t);
     char* buf = va_arg(arglist, char*);
@@ -28,8 +23,6 @@ static int32_t ISStrI64ToString(va_list arglist) {
     return 1;
 }
 
-// VERIFY: ab470637 manual
-// OFFSET: 0x0077EC30
 int32_t StormCallService(int32_t selector, ...) {
     va_list arglist;
     va_start(arglist, selector);

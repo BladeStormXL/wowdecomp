@@ -28,44 +28,30 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "engine/ui/xml/LoadXML.h"
 
-// STATIC: 0x00BD19B8
 uint8_t CGBarberShop::m_barberShopEnabled;
 
-// STATIC: 0x00BD19B9
 uint8_t CGBarberShop::m_helmHidden;
 
-// STATIC: 0x00ACC784
 int32_t CGBarberShop::m_prevView = CGCamera::VIEW_THIRD_PERSON_D;
 
-// STATIC: 0x00ACC788
 float CGBarberShop::m_minCameraDistance = 1.0f;
 
-// STATIC: 0x00BD19BA
 uint8_t CGBarberShop::m_initialized;
 
-// STATIC: 0x00BD19BB
 uint8_t CGBarberShop::m_resetPortrait;
 
-// STATIC: 0x00BD19AC
 STYLEREC* CGBarberShop::m_currentHairStyle;
 
-// STATIC: 0x00BD19B0
 STYLEREC* CGBarberShop::m_currentFacialStyle;
 
-// STATIC: 0x00BD19B4
 STYLEREC* CGBarberShop::m_currentSkinColor;
 
-// STATIC: 0x00BD19C4
 TSHashTable<USEABLESTYLE, HASHKEY_NONE> CGBarberShop::m_useableStyles;
 
-// VERIFY: 28b6e499 auto
-// OFFSET: 0x0052E480
 float CGBarberShop::GetMinCameraDistance() {
     return CGBarberShop::m_minCameraDistance;
 }
 
-// VERIFY: 8a411dd0 auto
-// OFFSET: 0x0052E490
 const BarberShopStyleRec* CGBarberShop::GetCurrentStyle(BARBER_SHOP_STYLE_TYPE type) {
     switch (type) {
         case BARBER_SHOP_HAIR_STYLE:
@@ -79,15 +65,11 @@ const BarberShopStyleRec* CGBarberShop::GetCurrentStyle(BARBER_SHOP_STYLE_TYPE t
     return nullptr;
 }
 
-// VERIFY: 6b04b74f auto
-// OFFSET: 0x0052E4D0
 void CGBarberShop::AppearanceApplied() {
     Script_SendUniqueSignal(SCRIPT_EVENT_BARBER_SHOP_APPEARANCE_APPLIED);
     CGBarberShop::m_resetPortrait = 1;
 }
 
-// VERIFY: 1f780087 auto
-// OFFSET: 0x0052E5B0
 int32_t Packet_SMSG_BARBER_SHOP_RESULT(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t result = CGBarberShop::APPLY_RESULT::BARBER_RESULT_NOT_READ;
     msg->Get(result);
@@ -110,8 +92,6 @@ int32_t Packet_SMSG_BARBER_SHOP_RESULT(void* param, NETMESSAGE msgId, uint32_t t
     return 1;
 }
 
-// VERIFY: 80924c98 manual
-// OFFSET: 0x0052F7D0
 void CGBarberShop::Reset() {
     if (!CGBarberShop::m_barberShopEnabled) {
         return;
@@ -152,8 +132,6 @@ void CGBarberShop::Reset() {
     CGBarberShop::ResetAppearance();
 }
 
-// VERIFY: 054a94e9 manual
-// OFFSET: 0x0052F9B0
 int32_t CGBarberShop::Packet_SMSG_ENABLE_BARBER_SHOP(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -244,8 +222,6 @@ int32_t CGBarberShop::Packet_SMSG_ENABLE_BARBER_SHOP(void* param, NETMESSAGE msg
     return 1;
 }
 
-// VERIFY: 09bc12d2 manual
-// OFFSET: 0x0052FC80
 void CGBarberShop::SetNextBarberShopStyle(BARBER_SHOP_STYLE_TYPE type, bool backward) {
     if (!CGBarberShop::m_barberShopEnabled) {
         return;
@@ -309,16 +285,12 @@ void CGBarberShop::SetNextBarberShopStyle(BARBER_SHOP_STYLE_TYPE type, bool back
     component->RenderPrep(1);
 }
 
-// VERIFY: 1a363132 auto
-// OFFSET: 0x0052FE60
 void CGBarberShop::InitializeGame() {
     ClientServices::SetMessageHandler(SMSG_ENABLE_BARBER_SHOP, Packet_SMSG_ENABLE_BARBER_SHOP, nullptr);
     ClientServices::SetMessageHandler(SMSG_BARBER_SHOP_RESULT, Packet_SMSG_BARBER_SHOP_RESULT, nullptr);
     CGBarberShop::m_initialized = 0;
 }
 
-// VERIFY: d45ddf6d manual
-// OFFSET: 0x0052F760
 STYLEREC* CGBarberShop::GetStyle(BARBER_SHOP_STYLE_TYPE type, int32_t race, int32_t sex, int32_t data) {
     HASHKEY_NONE key;
     USEABLESTYLE* useable = CGBarberShop::m_useableStyles.Ptr(type, key);
@@ -338,8 +310,6 @@ STYLEREC* CGBarberShop::GetStyle(BARBER_SHOP_STYLE_TYPE type, int32_t race, int3
     return nullptr;
 }
 
-// VERIFY: fdac6219 manual
-// OFFSET: 0x0052FE90
 void CGBarberShop::EnterWorld() {
     if (CGBarberShop::m_initialized) {
         return;
@@ -372,8 +342,6 @@ void CGBarberShop::EnterWorld() {
     CGBarberShop::m_currentSkinColor = CGBarberShop::GetStyle(BARBER_SHOP_SKIN_COLOR, player->m_unit->raceID, player->m_player->sex, player->m_player->skinID);
 }
 
-// VERIFY: 066af30d manual
-// OFFSET: 0x0052E630
 void CGBarberShop::ResetAppearance() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -394,8 +362,6 @@ void CGBarberShop::ResetAppearance() {
     component->m_data.model2->IsDrawable(1, 1);
 }
 
-// VERIFY: fb38ad28 manual
-// OFFSET: 0x0052E790
 bool CGBarberShop::IsCurrentStyle(BARBER_SHOP_STYLE_TYPE type) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     CCharacterComponent* component = player->m_characterComponent;
@@ -418,8 +384,6 @@ bool CGBarberShop::IsCurrentStyle(BARBER_SHOP_STYLE_TYPE type) {
     }
 }
 
-// VERIFY: 436b6807 manual
-// OFFSET: 0x0052E9F0
 void CGBarberShop::DisableBarberShop() {
     if (!CGBarberShop::m_barberShopEnabled) {
         return;
@@ -485,8 +449,6 @@ void CGBarberShop::DisableBarberShop() {
     }
 }
 
-// VERIFY: ba4d94bb manual
-// OFFSET: 0x0052EBA0
 int32_t CGBarberShop::GetTotalCost() {
     if (!CGBarberShop::m_barberShopEnabled) {
         return 0;
@@ -523,8 +485,6 @@ int32_t CGBarberShop::GetTotalCost() {
     return cost;
 }
 
-// VERIFY: 1c20fe76 manual
-// OFFSET: 0x0052EDA0
 void CGBarberShop::ApplyAppearanceChange() {
     if (!CGBarberShop::m_barberShopEnabled) {
         return;
@@ -569,8 +529,6 @@ void CGBarberShop::ApplyAppearanceChange() {
     ClientServices::SendPacket(&msg);
 }
 
-// VERIFY: 51a462fe auto
-// OFFSET: 0x0052F060
 void CGBarberShop::ShutdownGame() {
     CGBarberShop::m_initialized = 0;
     CGBarberShop::m_useableStyles.InternalClear(0);
@@ -578,21 +536,15 @@ void CGBarberShop::ShutdownGame() {
     ClientServices::ClearMessageHandler(SMSG_BARBER_SHOP_RESULT);
 }
 
-// VERIFY: a8bfef3b manual
-// OFFSET: 0x0052F190
 USEABLESTYLE::~USEABLESTYLE() {
     this->m_styles.Clear();
 }
 
-// VERIFY: 350bfeb0 auto
-// OFFSET: 0x0052E4F0
 static int32_t Script_CanAlterSkin(lua_State* L) {
     lua_pushboolean(L, CGBarberShop::HasSkinColorStyle());
     return 1;
 }
 
-// VERIFY: edda00c4 manual
-// OFFSET: 0x0052E850
 static int32_t Script_GetBarberShopStyleInfo(lua_State* L) {
     if (!CGBarberShop::IsEnabled()) {
         return 0;
@@ -639,36 +591,26 @@ static int32_t Script_GetBarberShopStyleInfo(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 1b6918c6 auto
-// OFFSET: 0x0052ED60
 static int32_t Script_GetBarberShopTotalCost(lua_State* L) {
     lua_pushinteger(L, CGBarberShop::GetTotalCost());
     return 1;
 }
 
-// VERIFY: ed3c2281 auto
-// OFFSET: 0x0052ED80
 static int32_t Script_CancelBarberShop(lua_State* L) {
     CGBarberShop::DisableBarberShop();
     return 0;
 }
 
-// VERIFY: 8d6f7910 auto
-// OFFSET: 0x0052EEF0
 static int32_t Script_ApplyBarberShopStyle(lua_State* L) {
     CGBarberShop::ApplyAppearanceChange();
     return 0;
 }
 
-// VERIFY: 600e509f auto
-// OFFSET: 0x0052F900
 static int32_t Script_BarberShopReset(lua_State* L) {
     CGBarberShop::Reset();
     return 1;
 }
 
-// VERIFY: 969003f7 manual
-// OFFSET: 0x0052FDD0
 static int32_t Script_SetNextBarberShopStyle(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetNextBarberShopStyle(type[, backward])");
@@ -685,21 +627,16 @@ static int32_t Script_SetNextBarberShopStyle(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 270ee40e auto
-// OFFSET: 0x0052E9B0
 static int32_t Script_GetHairCustomization(lua_State* L) {
     lua_pushstring(L, CGPlayer_C::GetHairCustomizationName());
     return 1;
 }
 
-// VERIFY: eceedfeb auto
-// OFFSET: 0x0052E9D0
 static int32_t Script_GetFacialHairCustomization(lua_State* L) {
     lua_pushstring(L, CGPlayer_C::GetFacialHairCustomizationName());
     return 1;
 }
 
-// STATIC: 0x00ACC790
 static FrameScript_Method s_ScriptFunctions[] = {
     { "GetBarberShopStyleInfo", &Script_GetBarberShopStyleInfo },
     { "SetNextBarberShopStyle", &Script_SetNextBarberShopStyle },
@@ -712,16 +649,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "CanAlterSkin", &Script_CanAlterSkin },
 };
 
-// VERIFY: 5397546f auto
-// OFFSET: 0x0052E520
 void CGBarberShop::RegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 86a5e76c auto
-// OFFSET: 0x0052E550
 void CGBarberShop::UnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

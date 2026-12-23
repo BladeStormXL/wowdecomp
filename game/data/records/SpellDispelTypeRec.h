@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SPELLDISPELTYPEREC_H
-#define WOW_SOURCE_DB_REC_SPELLDISPELTYPEREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,11 +8,11 @@ class SFileImpl;
 
 class SpellDispelTypeRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ const char* m_name_lang;
-    /* 0008 */ int32_t m_mask;
-    /* 000C */ int32_t m_immunityPossible;
-    /* 0010 */ const char* m_internalName;
+    int32_t m_ID;
+    const char* m_name_lang;
+    int32_t m_mask;
+    int32_t m_immunityPossible;
+    const char* m_internalName;
 
     SpellDispelTypeRec();
     ~SpellDispelTypeRec();
@@ -40,5 +39,3 @@ class SpellDispelTypeRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

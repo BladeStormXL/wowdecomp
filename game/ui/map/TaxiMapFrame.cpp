@@ -29,65 +29,44 @@
 #include "engine/ui/regions/CSimpleTexture.h"
 #include "engine/math/cmath.h"
 
-// STATIC: 0x00C0D7E0
 HTEXTURE CGTaxiMap::m_mapTexture;
 
-// STATIC: 0x00C0D7E4
 static int32_t s_numNodes;
 
-// STATIC: 0x00C0DC30
 static TSGrowableArray<TaxiWaypoint> s_taxiNodes;
 
-// STATIC: 0x00C0DC80
 TSFixedArray<RouteLines> CGTaxiMap::m_routeLines;
 
-// STATIC: 0x00C0DBF0
 WOWGUID CGTaxiMap::m_unit;
 
-// STATIC: 0x00C9EA98
 uint32_t CGTaxiMap::m_maxNodeID;
 
-// STATIC: 0x00C9EA9C
 uint32_t CGTaxiMap::m_nodeMaskSize;
 
-// STATIC: 0x00C0D7E8
 static int32_t s_mapID;
 
-// STATIC: 0x00C0D7EC
 static TaxiNodesRec* s_currentNode;
 
-// STATIC: 0x00C0DBF8
 static float s_taxiMinY;
 
-// STATIC: 0x00C0DBFC
 static float s_taxiMinX;
 
-// STATIC: 0x00C0DC00
 static float s_taxiMaxY;
 
-// STATIC: 0x00C0DC04
 static float s_taxiMaxX;
 
-// STATIC: 0x00ACF250
 static int32_t s_selectedNode = -1;
 
-// STATIC: 0x00C0DC08
 static TSHashTable<TAXIPATHNODESCLIENT, HASHKEY_NONE> s_pathNodes;
 
-// STATIC: 0x00C0DC40
 static TSGrowableArray<uint64_t> s_nodeMask;
 
-// STATIC: 0x00C0DC50
 static TSFixedArray<TaxiPathCost> s_paths;
 
-// STATIC: 0x00C0DC60
 static TSGrowableArray<TAXILINE> s_taxiLines;
 
-// STATIC: 0x00C0DC70
 static TSGrowableArray<uint8_t> s_unused_C0DC70;
 
-// VERIFY: cc1d814f auto
-// OFFSET: 0x00590690
 static float GetNodeX(const TaxiNodesRec* node) {
     int32_t mapID;
     float x;
@@ -97,8 +76,6 @@ static float GetNodeX(const TaxiNodesRec* node) {
     return x;
 }
 
-// VERIFY: 447c51c1 auto
-// OFFSET: 0x005906D0
 static float GetNodeY(const TaxiNodesRec* node) {
     int32_t mapID;
     float x;
@@ -108,8 +85,6 @@ static float GetNodeY(const TaxiNodesRec* node) {
     return y;
 }
 
-// VERIFY: d44e9914 manual
-// OFFSET: 0x00590B20
 static TaxiNodesRec* GetNodeMaskBit(int32_t nodeID, uint32_t* word, uint32_t* bit) {
     TaxiNodesRec* node = g_taxiNodesDB.GetRecord(nodeID);
 
@@ -122,14 +97,10 @@ static TaxiNodesRec* GetNodeMaskBit(int32_t nodeID, uint32_t* word, uint32_t* bi
     return node;
 }
 
-// VERIFY: c6845cea manual
-// OFFSET: 0x00590B60
 bool TaxiRouteExists(uint32_t from, uint32_t to) {
     return from && from <= CGTaxiMap::m_maxNodeID && to && to <= CGTaxiMap::m_maxNodeID && s_paths.m_data[from - 1].m_paths.m_data[to - 1];
 }
 
-// VERIFY: 88b381ab manual
-// OFFSET: 0x00590BA0
 void CGTaxiMap::CloseMap() {
     if (!CGTaxiMap::m_unit) {
         return;
@@ -148,8 +119,6 @@ void CGTaxiMap::CloseMap() {
     FrameScript_SignalEvent(SCRIPT_EVENT_TAXIMAP_CLOSED, nullptr);
 }
 
-// VERIFY: 8f7e4a2e manual
-// OFFSET: 0x00590C30
 static uint32_t GetRouteSegmentCount(uint32_t index) {
     if (index >= static_cast<uint32_t>(s_numNodes)) {
         return 0;
@@ -164,8 +133,6 @@ static uint32_t GetRouteSegmentCount(uint32_t index) {
     return 1;
 }
 
-// VERIFY: 4ceda8f7 auto
-// OFFSET: 0x00590C70
 const char* CGTaxiMap::TaxiNodeType(uint32_t index) {
     if (index >= static_cast<uint32_t>(s_numNodes)) {
         return "NONE";
@@ -191,8 +158,6 @@ const char* CGTaxiMap::TaxiNodeType(uint32_t index) {
     return "DISTANT";
 }
 
-// VERIFY: dec4ac64 manual
-// OFFSET: 0x00591350
 int32_t TaxiNodeCost(uint32_t index) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -231,8 +196,6 @@ int32_t TaxiNodeCost(uint32_t index) {
     return node.m_costs[0];
 }
 
-// VERIFY: 7511acec manual
-// OFFSET: 0x005914B0
 void CGTaxiMap::TakeTaxiNode(uint32_t index) {
     if (index >= static_cast<uint32_t>(s_numNodes)) {
         return;
@@ -264,8 +227,6 @@ void CGTaxiMap::TakeTaxiNode(uint32_t index) {
     }
 }
 
-// VERIFY: 61e9c22c manual
-// OFFSET: 0x00591AD0
 void CGTaxiMap::TaxiNodeSetCurrent(uint32_t index) {
     s_selectedNode = -1;
 
@@ -319,8 +280,6 @@ void CGTaxiMap::TaxiNodeSetCurrent(uint32_t index) {
     }
 }
 
-// VERIFY: bc697e9d manual
-// OFFSET: 0x005924B0
 static bool LoadMapTexture() {
     char fileName[260];
     SStrPrintf(fileName, sizeof(fileName), "Interface\\TaxiFrame\\TAXIMAP%d.blp", s_mapID);
@@ -338,8 +297,6 @@ static bool LoadMapTexture() {
     return CGTaxiMap::m_mapTexture != nullptr;
 }
 
-// VERIFY: 87846e76 manual
-// OFFSET: 0x00592580
 float CGTaxiMap::CalculateAccurateDistance(uint32_t index, uint32_t parent) {
     float distance = 0.0f;
     const TaxiPathRec* path = s_paths.m_data[s_taxiNodes.m_data[parent].m_rec->m_ID - 1].m_paths.m_data[s_taxiNodes.m_data[index].m_rec->m_ID - 1];
@@ -377,20 +334,16 @@ float CGTaxiMap::CalculateAccurateDistance(uint32_t index, uint32_t parent) {
     return distance;
 }
 
-// INLINED
 // Name inferred: TaxiNodes m_mountCreatureID values of the Horde flight masters' mounts.
 static bool IsHordeTaxiMount(int32_t creatureId) {
     return creatureId == 2224 || creatureId == 3574 || creatureId == 19917 || creatureId == 34709;
 }
 
-// INLINED
 // Name inferred: TaxiNodes m_mountCreatureID values of the Alliance flight masters' mounts.
 static bool IsAllianceTaxiMount(int32_t creatureId) {
     return creatureId == 3837 || creatureId == 541 || creatureId == 28360 || creatureId == 28361 || creatureId == 31315;
 }
 
-// VERIFY: 48c16c0c manual
-// OFFSET: 0x005926C0
 void CGTaxiMap::RecursePath(uint32_t iToNode, uint32_t parent, int32_t cost) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     TaxiNodesRec* node = s_taxiNodes.m_data[iToNode].m_rec;
@@ -433,7 +386,6 @@ void CGTaxiMap::RecursePath(uint32_t iToNode, uint32_t parent, int32_t cost) {
         delete[] info.m_piPath;
         info.m_piPath = new (__FILE__, __LINE__) uint32_t[hops];
     } else {
-        // 12213: "s_taxiNodes[iToNode].m_piPath == __null"
         STORM_ASSERT(s_taxiNodes[iToNode].m_piPath == nullptr);
         info.m_piPath = new (__FILE__, __LINE__) uint32_t[hops];
         info.m_reachable = 1;
@@ -466,8 +418,6 @@ void CGTaxiMap::RecursePath(uint32_t iToNode, uint32_t parent, int32_t cost) {
     }
 }
 
-// VERIFY: cb0f9231 manual
-// OFFSET: 0x00592BB0
 void CGTaxiMap::GeneratePaths() {
     uint32_t iCurrentID = 0;
 
@@ -478,7 +428,6 @@ void CGTaxiMap::GeneratePaths() {
         }
     }
 
-    // 12213: "s_taxiNodes[iCurrentID].m_piPath == __null"
     STORM_ASSERT(s_taxiNodes[iCurrentID].m_piPath == nullptr);
     TaxiWaypoint& node = s_taxiNodes.m_data[iCurrentID];
     for (uint32_t i = 0; i < sizeof(node.m_costs) / sizeof(node.m_costs[0]); i++) {
@@ -500,22 +449,17 @@ void CGTaxiMap::GeneratePaths() {
     }
 }
 
-// INLINED
 int32_t CGTaxiMap::GetNumNodes() {
     return s_numNodes;
 }
 
-// INLINED
 const TaxiWaypoint& CGTaxiMap::GetNode(uint32_t index) {
     return s_taxiNodes[index];
 }
 
-// VERIFY: 6e322ad9 manual
-// OFFSET: 0x005932E0
 void CGTaxiMap::SetupMap(const WOWGUID& unit, int32_t node, const uint64_t* nodeMask) {
     if (CGTaxiMap::m_unit == unit) {
         STORM_ASSERT(s_currentNode);
-        // 12213: "s_currentNode->m_ID == (int)node"
         STORM_ASSERT(s_currentNode->m_ID == node);
         return;
     }
@@ -610,7 +554,6 @@ void CGTaxiMap::SetupMap(const WOWGUID& unit, int32_t node, const uint64_t* node
             info.m_reachable = 0;
             info.m_distance = 100000000.0f;
             s_numNodes++;
-            // 12213: "s_numNodes <= CGPlayer_C::MAX_TAXINODES"
             STORM_ASSERT(s_numNodes <= s_taxiNodes.Count());
         }
 
@@ -656,8 +599,6 @@ void CGTaxiMap::SetupMap(const WOWGUID& unit, int32_t node, const uint64_t* node
     }
 }
 
-// VERIFY: d4891602 manual
-// OFFSET: 0x005938D0
 void CGTaxiMap::InitializeGame() {
     uint32_t maxNodeID = g_taxiNodesDB.GetMaxID();
     uint32_t maskSize = (maxNodeID >> 6) + 1;
@@ -710,8 +651,6 @@ void CGTaxiMap::InitializeGame() {
     }
 }
 
-// VERIFY: 7b70e52d manual
-// OFFSET: 0x00591A10
 void CGTaxiMap::FreeRouteLines() {
     if (CGTaxiMap::m_mapTexture) {
         HandleClose(reinterpret_cast<HOBJECT>(CGTaxiMap::m_mapTexture));
@@ -727,22 +666,16 @@ void CGTaxiMap::FreeRouteLines() {
     s_numNodes = 0;
 }
 
-// VERIFY: 7911d34a auto
-// OFFSET: 0x005920D0
 void CGTaxiMap::ShutdownGame() {
     s_pathNodes.InternalClear(0);
     CGTaxiMap::FreeRouteLines();
 }
 
-// VERIFY: 93b0ba02 auto
-// OFFSET: 0x00591AC0
 void CGTaxiMap::LeaveWorld() {
     CGTaxiMap::FreeRouteLines();
     CGTaxiMap::CloseMap();
 }
 
-// VERIFY: 70a6c64a manual
-// OFFSET: 0x00590D10
 static int32_t Script_SetTaxiMap(lua_State* L) {
     if (CGTaxiMap::m_mapTexture) {
         HTEXTURE texture = CGTaxiMap::m_mapTexture;
@@ -752,15 +685,11 @@ static int32_t Script_SetTaxiMap(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 341f53fa manual
-// OFFSET: 0x00590710
 static int32_t Script_NumTaxiNodes(lua_State* L) {
     lua_pushnumber(L, CGTaxiMap::GetNumNodes());
     return 1;
 }
 
-// VERIFY: f86dd911 manual
-// OFFSET: 0x00590D60
 static int32_t Script_TaxiNodeName(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: TaxiNodeName(slot)");
@@ -778,8 +707,6 @@ static int32_t Script_TaxiNodeName(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 39b322e3 auto
-// OFFSET: 0x00590E00
 static int32_t Script_TaxiNodePosition(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: TaxiNodePosition(slot)");
@@ -800,8 +727,6 @@ static int32_t Script_TaxiNodePosition(lua_State* L) {
     return 2;
 }
 
-// VERIFY: ce65bfe9 manual
-// OFFSET: 0x005911C0
 static int32_t Script_GetNumRoutes(lua_State* L) {
     uint32_t index = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
     uint32_t routes;
@@ -817,8 +742,6 @@ static int32_t Script_GetNumRoutes(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d1dc00e8 manual
-// OFFSET: 0x00590F40
 static int32_t Script_TaxiGetSrcX(lua_State* L) {
     int32_t line = static_cast<int32_t>(lua_tonumber(L, 2)) - 1;
     int32_t node = static_cast<int32_t>(lua_tonumber(L, 1)) - 1;
@@ -834,8 +757,6 @@ static int32_t Script_TaxiGetSrcX(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 7476c291 manual
-// OFFSET: 0x00590FE0
 static int32_t Script_TaxiGetSrcY(lua_State* L) {
     int32_t line = static_cast<int32_t>(lua_tonumber(L, 2)) - 1;
     int32_t node = static_cast<int32_t>(lua_tonumber(L, 1)) - 1;
@@ -851,8 +772,6 @@ static int32_t Script_TaxiGetSrcY(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8a72d78b manual
-// OFFSET: 0x00591080
 static int32_t Script_TaxiGetDestX(lua_State* L) {
     int32_t line = static_cast<int32_t>(lua_tonumber(L, 2)) - 1;
     int32_t node = static_cast<int32_t>(lua_tonumber(L, 1)) - 1;
@@ -868,8 +787,6 @@ static int32_t Script_TaxiGetDestX(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9f2e4158 manual
-// OFFSET: 0x00591120
 static int32_t Script_TaxiGetDestY(lua_State* L) {
     int32_t line = static_cast<int32_t>(lua_tonumber(L, 2)) - 1;
     int32_t node = static_cast<int32_t>(lua_tonumber(L, 1)) - 1;
@@ -885,15 +802,11 @@ static int32_t Script_TaxiGetDestY(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 80d905ad auto
-// OFFSET: 0x00590EC0
 static int32_t Script_CloseTaxiMap(lua_State* L) {
     CGTaxiMap::CloseMap();
     return 0;
 }
 
-// VERIFY: a6b4fd5b auto
-// OFFSET: 0x00590ED0
 static int32_t Script_TaxiNodeGetType(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: TaxiNodeGetType(slot)");
@@ -905,8 +818,6 @@ static int32_t Script_TaxiNodeGetType(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9565b7c3 auto
-// OFFSET: 0x005915E0
 static int32_t Script_TaxiNodeCost(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: TaxiNodeCost(slot)");
@@ -924,8 +835,6 @@ static int32_t Script_TaxiNodeCost(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 113b9a85 auto
-// OFFSET: 0x00591680
 static int32_t Script_TakeTaxiNode(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: TakeTaxiNode(slot)");
@@ -937,8 +846,6 @@ static int32_t Script_TakeTaxiNode(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 81d3cf0d auto
-// OFFSET: 0x00591E60
 static int32_t Script_TaxiNodeSetCurrent(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: TaxiNodeSetCurrent(slot)");
@@ -950,7 +857,6 @@ static int32_t Script_TaxiNodeSetCurrent(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00ACF258
 static FrameScript_Method s_ScriptFunctions[] = {
     { "SetTaxiMap", &Script_SetTaxiMap },
     { "NumTaxiNodes", &Script_NumTaxiNodes },
@@ -968,16 +874,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "GetNumRoutes", &Script_GetNumRoutes },
 };
 
-// VERIFY: 8e9fe376 auto
-// OFFSET: 0x00590750
 void CGTaxiMap::RegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: a19c6364 auto
-// OFFSET: 0x00590780
 void CGTaxiMap::UnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_CONTAINER_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_CONTAINER_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -11,7 +10,7 @@
 class CGContainer_C : public CGItem_C, public CGContainer {
     public:
     static void Initialize();
-    /* 0760 */ CGBag_C m_bag;
+    CGBag_C m_bag;
 
     ~CGContainer_C() override;
     const CGBag_C* GetBag() const override;
@@ -22,5 +21,3 @@ class CGContainer_C : public CGItem_C, public CGContainer {
     int32_t GetFreeSlots() const;
     void SetStorage(uint32_t* storage, uint32_t* saved);
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_ITEMCLASSREC_H
-#define WOW_SOURCE_DB_REC_ITEMCLASSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -16,11 +15,11 @@ enum ITEM_CLASS_FLAGS : int32_t {
 
 class ItemClassRec {
     public:
-    /* 0000 */ ITEM_CLASS m_classID;
-    /* 0004 */ int32_t m_subclassMapID;
-    /* 0008 */ ITEM_CLASS_FLAGS m_flags;
-    /* 000C */ const char* m_className_lang;
-    /* 0010 */ int32_t m_generatedID;
+    ITEM_CLASS m_classID;
+    int32_t m_subclassMapID;
+    ITEM_CLASS_FLAGS m_flags;
+    const char* m_className_lang;
+    int32_t m_generatedID;
 
     ItemClassRec();
     ~ItemClassRec();
@@ -47,5 +46,3 @@ class ItemClassRec {
         this->m_generatedID = id;
     }
 };
-
-#endif

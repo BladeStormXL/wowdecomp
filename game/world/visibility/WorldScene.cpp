@@ -138,121 +138,83 @@
 #include "engine/graphics/shader-effects/Types.h"
 #include "game/world/visibility/WorldView.h"
 
-// STATIC: 0x00ADF350
 float CWorldScene::s_fadeSizeDefault[5] = { 1.0f, 4.0f, 15.0f, 100.0f, 100000.0f };
 
-// STATIC: 0x00ADF364
 float CWorldScene::s_fadeDistDefault[5] = { 30.0f, 100.0f, 200.0f, 750.0f, 1250.0f };
 
-// STATIC: 0x00ADF38C
 float CWorldScene::s_fadeRangeDefault[5] = { 5.0f, 10.0f, 15.0f, 20.0f, 50.0f };
 
-// STATIC: 0x00ADF3A0
 float CWorldScene::s_fadeDist[5] = { 30.0f, 100.0f, 200.0f, 750.0f, 1250.0f };
 
-// STATIC: 0x00ADF3C8
 float CWorldScene::s_fadeDistMin[5] = { 25.0f, 90.0f, 185.0f, 730.0f, 1200.0f };
 
-// STATIC: 0x00ADF3DC
 float CWorldScene::s_fadeDistMinSqr[5] = { 625.0f, 8100.0f, 34225.0f, 532900.0f, 1440000.0f };
 
-// STATIC: 0x00CDD200
 static CWFrustum unk_CDD200;
 
-// STATIC: 0x00CD8F40
 static int32_t unk_CD8F40;
 
-// STATIC: 0x00CD8628
 static char s_debugMapName[260];
 
-// STATIC: 0x00CD8730
 static char s_debugMapChunk[64];
 
-// STATIC: 0x00CDD380
 static C3Vector* s_clipInVerts[32];
 
-// STATIC: 0x00CDD300
 static C3Vector* s_clipOutVerts[32];
 
-// STATIC: 0x00ADEEE8
 static float s_horizonMinZ = 0.998046875f;
 
-// STATIC: 0x00ADEEEC
 static float s_horizonMaxZ = 0.9990234375f;
 
 
-// STATIC: 0x00ADF6A8
 TSExplicitList<CWFrustum, offsetof(CWFrustum, link)> CWorldScene::frustumFreeList;
 
-// STATIC: 0x00B2EB68
 GxuScene CWorldScene::s_unk_B2EB68;
 
-// STATIC: 0x00CD8610
 Liquid::CRenderer* CWorldScene::s_liquidRenderer;
 
-// STATIC: 0x00CD8614
 HTEXTURE CWorldScene::s_defaultBlendTexture;
 
-// STATIC: 0x00CD8618
 HTEXTURE CWorldScene::s_defaultTexture;
 
-// STATIC: 0x00CD877C
 float CWorldScene::s_fogFovPadding;
 
-// STATIC: 0x00CD8794
 uint32_t s_liquidTypeId;
 
-// STATIC: 0x00CD87A8
 CMapEntity* CWorldScene::camTargetEntity;
 
-// STATIC: 0x00CD87B0
 int32_t CWorldScene::s_cullPassStamp;
 
 CEntityVisibleSet CWorldScene::s_visibleSet;
 CEntityVisibleSet CWorldScene::s_hiddenSet;
 
-// STATIC: 0x00CD8F5C
 C3Vector CWorldScene::s_activeWorldView;
 
-// STATIC: 0x00CD8F68
 C3Vector CWorldScene::camTarget;
 
-// STATIC: 0x00D1C420
 CMapObjDef* CWorldScene::s_curMapObjDef;
 
-// VERIFY: f64c99f7 auto
-// OFFSET: 0x0078FAE0
 void CWorldScene::GetFrustumCorners(C3Vector* corners) {
     memcpy(corners, CWorldScene::s_frustumCorners, sizeof(CWorldScene::s_frustumCorners));
 }
 
-// VERIFY: 9d92b389 auto
-// OFFSET: 0x0078FB00
 void CWorldScene::FrustumXform(C44Matrix& mat) {
     CWorldScene::frustumStack[CWorldScene::frustumIndex].Transform(mat);
 }
 
-// VERIFY: ad5c1827 auto
-// OFFSET: 0x0078FB20
 int32_t CWorldScene::FrustumCull(CAaBox* box) {
     return CWorldScene::frustumStack[CWorldScene::frustumIndex].Cull(*box) == WorldCull_outside;
 }
 
-// VERIFY: 7ebc59b0 auto
-// OFFSET: 0x0078FB50
 void CWorldScene::FrustumPop() {
     STORM_ASSERT(frustumIndex > 0);
     CWorldScene::frustumIndex--;
 }
 
-// VERIFY: d93d3390 auto
-// OFFSET: 0x00790620
 float CWorldScene::DistanceToCamPlaneXY(const C3Vector* pos) {
     return pos->y * CWorldScene::camPlaneXY.n.y + pos->z * CWorldScene::camPlaneXY.n.z + pos->x * CWorldScene::camPlaneXY.n.x + CWorldScene::camPlaneXY.d;
 }
 
-// VERIFY: a1ada3aa manual
-// OFFSET: 0x00790650
 void CWorldScene::GetNearestCornerToCamera(CAaBox* box, C3Vector* outCorner) {
     outCorner->x = (CWorldScene::camTarget.x >= CWorldScene::s_activeWorldView.x)
                        ? box->b.x
@@ -267,8 +229,6 @@ void CWorldScene::GetNearestCornerToCamera(CAaBox* box, C3Vector* outCorner) {
                        : box->t.z;
 }
 
-// VERIFY: 827ec2fa manual
-// OFFSET: 0x007906C0
 void CSortTable::BuildPlanes(const C3Vector& dir, const C3Vector& origin) {
     float dist = 0.0f;
 
@@ -282,8 +242,6 @@ void CSortTable::BuildPlanes(const C3Vector& dir, const C3Vector& origin) {
     }
 }
 
-// VERIFY: 96c18245 manual
-// OFFSET: 0x00790920
 void CWorldScene::UpdateViewerLiquid() {
     s_viewerLiquidDepth = 0.0f;
     int32_t liquidType = 0;
@@ -330,8 +288,6 @@ void CWorldScene::UpdateViewerLiquid() {
     Liquid::InvalidateProceduralTextures();
 }
 
-// VERIFY: a0789a2d auto
-// OFFSET: 0x00790A80
 void CWorldScene::RenderLiquidPass() {
     PROFILE_ZONE_N("Liquids");
     CWorldScene::ApplyFogState();
@@ -343,20 +299,14 @@ void CWorldScene::RenderLiquidPass() {
     CMap::RenderWaterRipples();
 }
 
-// VERIFY: 58728bc0 auto
-// OFFSET: 0x00790AB0
 void CWorldScene::MergeIntoWorldRect(CPortalView* portalView) {
     CWorldScene::s_worldPortalView.Merge(*portalView);
 }
 
-// VERIFY: f4c2895d auto
-// OFFSET: 0x00790AD0
 void CWorldScene::MergeIntoFrustumRect(CPortalView* portalView) {
     CWorldScene::frustumPortalView.Merge(*portalView);
 }
 
-// VERIFY: d2772b54 manual
-// OFFSET: 0x00790AF0
 void CWorldScene::FrustumSet(CRect* rect) {
     C3Vector corners[8];
 
@@ -390,8 +340,6 @@ void CWorldScene::FrustumSet(CRect* rect) {
     CWorldScene::frustumStack[CWorldScene::frustumIndex].CalcPlanesFromCorners(corners);
 }
 
-// VERIFY: 65468f88 manual
-// OFFSET: 0x00790E20
 void __fastcall CWorldScene::FrustumSet(const C3Vector* corners, const CRect& rect) {
     C3Vector frustumCorners[8];
 
@@ -430,14 +378,10 @@ void __fastcall CWorldScene::FrustumSet(const C3Vector* corners, const CRect& re
     CWorldScene::frustumStack[CWorldScene::frustumIndex].CalcPlanesFromCorners(frustumCorners);
 }
 
-// VERIFY: d9802889 auto
-// OFFSET: 0x00791100
 void CWorldScene::FrustumSet(CFrustum* frustum) {
     static_cast<CFrustum&>(CWorldScene::frustumStack[CWorldScene::frustumIndex]) = *frustum;
 }
 
-// VERIFY: 939d636d auto
-// OFFSET: 0x00791120
 int32_t CWorldScene::FrustumCull(const C3Vector& center, float radius) {
     CAaSphere sphere;
     sphere.c = center;
@@ -446,8 +390,6 @@ int32_t CWorldScene::FrustumCull(const C3Vector& center, float radius) {
     return CWorldScene::frustumStack[CWorldScene::frustumIndex].Cull(sphere) == WorldCull_outside;
 }
 
-// VERIFY: e94a022f auto
-// OFFSET: 0x00791170
 void CWorldScene::BuildHorizonProjection(C44Matrix* projection) {
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
     float farZ = camera->m_clipRange.h;
@@ -455,8 +397,6 @@ void CWorldScene::BuildHorizonProjection(C44Matrix* projection) {
     GxuXformCreateProjection_Exact(fov * 0.6f, camera->m_aspect, farZ - 50.0f, World::s_horizonFarClipScale * World::farClip, *projection);
 }
 
-// VERIFY: 0fc0d93c manual
-// OFFSET: 0x007911D0
 void CWorldScene::CullModelRecursive(CM2Model* model) {
     CAaBox box = model->GetCurrentBoundingBox();
     model->m_runtimeFlags = (model->m_runtimeFlags & ~M2_FLAGS::M2_CULLED) | ((CWorldScene::frustumStack[CWorldScene::frustumIndex].Cull(box) == WorldCull_outside) << M2_BITS::M2_BIT_CULLED);
@@ -466,8 +406,6 @@ void CWorldScene::CullModelRecursive(CM2Model* model) {
     }
 }
 
-// VERIFY: c07aad22 manual
-// OFFSET: 0x00791240
 void CWorldScene::CullModelSplitBody(CM2Model* model, uint32_t boneId, int32_t skip) {
     if (skip) {
         model->m_runtimeFlags &= ~M2_FLAGS::M2_CULLED;
@@ -482,12 +420,9 @@ void CWorldScene::CullModelSplitBody(CM2Model* model, uint32_t boneId, int32_t s
     }
 }
 
-// VERIFY: 95a6852b manual
-// OFFSET: 0x00791380
 bool World::NDCClip(C3Vector* verts, uint32_t p_inCount, C3Vector*** outVerts, uint32_t* outCount) {
     static const uint32_t POOL_SIZE = 32;
 
-    // STATIC: 0x00CDD400
     static C3Vector sPointPool[POOL_SIZE];
 
     ClipInfo infos[32];
@@ -595,8 +530,6 @@ bool World::NDCClip(C3Vector* verts, uint32_t p_inCount, C3Vector*** outVerts, u
     return true;
 }
 
-// VERIFY: 6cb64bd1 manual
-// OFFSET: 0x00791640
 bool World::NDCXform(CFrustum* frustum, C44Matrix* out, bool includeTranslation) {
     C3Vector* corners = frustum->corners;
 
@@ -642,16 +575,12 @@ bool World::NDCXform(CFrustum* frustum, C44Matrix* out, bool includeTranslation)
     return true;
 }
 
-// VERIFY: 4c456906 auto
-// OFFSET: 0x00791950
 void CWorldScene::FrustumPush() {
     STORM_ASSERT(frustumIndex < (32 - 1));
     CWorldScene::frustumIndex++;
     static_cast<CFrustum&>(CWorldScene::frustumStack[CWorldScene::frustumIndex]) = CWorldScene::frustumStack[CWorldScene::frustumIndex - 1];
 }
 
-// VERIFY: 11ca4f8e manual
-// OFFSET: 0x00791980
 void CWorldScene::CullHorizon(CRect* rect) {
     if (!(CWorld::enables & Enables::Enable_LowDetail)) {
         return;
@@ -688,8 +617,6 @@ void CWorldScene::CullHorizon(CRect* rect) {
     g_theGxDevicePtr->XformSetProjection(savedProjection);
 }
 
-// VERIFY: b484c5b7 manual
-// OFFSET: 0x00791CB0
 void CWorldScene::AddDoodadDefModelToModelScene(CMapDoodadDef* doodadDef) {
     STORM_ASSERT(doodadDef->model);
 
@@ -746,8 +673,6 @@ void CWorldScene::AddDoodadDefModelToModelScene(CMapDoodadDef* doodadDef) {
     doodadDef->model->SetFadeAlpha(alpha);
 }
 
-// VERIFY: a0dbf924 manual
-// OFFSET: 0x00792360
 void CBarrier::AddBarrierConvexPoly(C3Vector* verts, uint32_t count, float radius, C44Matrix* mat, int32_t flip, int32_t oneSided) {
     if (!this->m_mode || this->m_verts.Count() > 1000) {
         return;
@@ -858,8 +783,6 @@ void CBarrier::AddBarrierConvexPoly(C3Vector* verts, uint32_t count, float radiu
     }
 }
 
-// VERIFY: ee050906 auto
-// OFFSET: 0x007927E0
 void CWorldView::AddOccluder(const C3Vector& a, const C3Vector& b) {
     if (CWorldScene::camVec.z < -0.9f || CWorldScene::camVec.z > 0.9f) {
         return;
@@ -945,8 +868,6 @@ void CWorldView::AddOccluder(const C3Vector& a, const C3Vector& b) {
     CWorldScene::sortTable.table[bucket].occluderList.LinkToTail(occluder);
 }
 
-// VERIFY: 300a631e auto
-// OFFSET: 0x00792AD0
 void CWorldScene::AddMapObjDefGroup(CMapObjDef* mapObjDef, CMapObjDefGroup* mapObjDefGroup) {
     STORM_ASSERT(mapObjDef);
     STORM_ASSERT(mapObjDefGroup);
@@ -987,8 +908,6 @@ void CWorldScene::AddMapObjDefGroup(CMapObjDef* mapObjDef, CMapObjDefGroup* mapO
     CWorldScene::sortTable.table[bucket].mapObjDefGroupList.LinkToTail(mapObjDefGroup);
 }
 
-// VERIFY: 0086281a manual
-// OFFSET: 0x00792BD0
 void CWorldScene::ComputeExteriorSortDistances() {
     CMapObjDefGroup* group = CWorldScene::sortTable.moveableMapObjDefGroupList.Head();
 
@@ -1017,8 +936,6 @@ void CWorldScene::ComputeExteriorSortDistances() {
     }
 }
 
-// VERIFY: 7ea57828 manual
-// OFFSET: 0x00792D80
 void CWorldScene::AddMapChunkToRenderList(CMapChunk* chunk, C3Vector* pos) {
     STORM_ASSERT(chunk);
 
@@ -1030,8 +947,6 @@ void CWorldScene::AddMapChunkToRenderList(CMapChunk* chunk, C3Vector* pos) {
     }
 }
 
-// VERIFY: b58d1116 manual
-// OFFSET: 0x00792DF0
 void CWorldScene::AddToDistanceBucket(CChunkLiquid* liquid, const C3Vector& pos) {
     STORM_ASSERT(liquid);
 
@@ -1050,8 +965,6 @@ void CWorldScene::AddToDistanceBucket(CChunkLiquid* liquid, const C3Vector& pos)
     CWorldScene::sortTable.table[bucket].liquidList.LinkToTail(liquid);
 }
 
-// VERIFY: e6c442dd manual
-// OFFSET: 0x00792E60
 void CWorldScene::AddEntityToSortTable(CMapEntity* entity) {
     uint32_t flags = entity->staticFlags;
 
@@ -1084,26 +997,18 @@ void CWorldScene::AddEntityToSortTable(CMapEntity* entity) {
     CWorldScene::sortTable.table[bucket].entityList.LinkToHead(entity);
 }
 
-// VERIFY: 82a2066d auto
-// OFFSET: 0x00792F60
 void CWorldScene::AddHorizonChunk(CMapAreaLow* area) {
     CWorldScene::sortTable.visLowDetailAreaList.LinkToTail(area);
 }
 
-// VERIFY: d71b0b88 auto
-// OFFSET: 0x00792F80
 void CWorldScene::AddHorizonMapObjDef(CMapObjDef* def) {
     CWorldScene::sortTable.visLowDetailMapObjDefList.LinkToTail(def);
 }
 
-// VERIFY: 140835b8 auto
-// OFFSET: 0x00792FA0
 void CWorldScene::AddChunkToSortList(CDetailDoodadInst* inst) {
     CWorldScene::sortTable.visDetailDoodadList.LinkToTail(inst);
 }
 
-// VERIFY: 648c17d7 manual
-// OFFSET: 0x00792FC0
 uint32_t CWorldScene::AddViewerGroup(TSGrowableArray<uint32_t>* groups, uint32_t group) {
     uint32_t count = groups->Count();
 
@@ -1227,8 +1132,6 @@ int32_t CWorldScene::RunEntityCallback(CMapEntity* entity, uint32_t flags) {
     return !entity->m_func || entity->m_func(entity->funcParam, flags, entity->funcParam64, entity->funcParam32);
 }
 
-// VERIFY: 3118c690 manual
-// OFFSET: 0x00793060
 void CWorldScene::CullEntitys(CSortEntry* sortEntry) {
     STORM_ASSERT(sortEntry);
 
@@ -1261,8 +1164,6 @@ void CWorldScene::CullEntitys(CSortEntry* sortEntry) {
     s_entityCanLink = 1;
 }
 
-// VERIFY: 91948de5 manual
-// OFFSET: 0x00793270
 void CWorldScene::CullEntitysInterior(TSList<CMapBaseObjLink, TSGetExplicitLink<CMapBaseObjLink> >* linkList, CWFrustum* frustum, BOOL force, int32_t interior) {
     s_entityCanLink = 0;
 
@@ -1308,8 +1209,6 @@ void CWorldScene::CullEntitysInterior(TSList<CMapBaseObjLink, TSGetExplicitLink<
     s_entityCanLink = 1;
 }
 
-// VERIFY: e5eeddd6 manual
-// OFFSET: 0x00793450
 void CWorldScene::UpdateSortedModels() {
     PROFILE_ZONE_N("Sort models");
     CMapEntity* entity = static_cast<CMapEntity*>(CWorldScene::sortTable.nonVisEntityList.Head());
@@ -1393,8 +1292,6 @@ void CWorldScene::RunHiddenEntity(uint32_t slot) {
     }
 }
 
-// VERIFY: b0cc1bd0 auto
-// OFFSET: 0x007935A0
 void CWorldScene::CullLiquid(CSortEntry* entry) {
     if (!(CWorld::enables & Enables::Enable_Water)) {
         CChunkLiquid* liquid = entry->liquidList.Head();
@@ -1427,8 +1324,6 @@ void CWorldScene::CullLiquid(CSortEntry* entry) {
     }
 }
 
-// VERIFY: 672d50fa manual
-// OFFSET: 0x00793760
 void CWorldScene::UpdateOcclusion(CSortEntry* entry) {
     if (!(CWorld::enables & Enables::Enable_Culling)) {
         entry->chunkOcclusionList.UnlinkAll();
@@ -1487,8 +1382,6 @@ void CWorldScene::UpdateOcclusion(CSortEntry* entry) {
     }
 }
 
-// VERIFY: a400f932 manual
-// OFFSET: 0x00793980
 void CWorldScene::RenderEntitys() {
     PROFILE_ZONE_N("Entities");
     int32_t streaming = SFile::IsStreamingMode();
@@ -1532,8 +1425,6 @@ void CWorldScene::RenderEntitys() {
     }
 }
 
-// VERIFY: edc7b1e9 manual
-// OFFSET: 0x00793B10
 void CWorldScene::RenderChunksSolid() {
     CMapRenderChunk::SetShaders(0, 0);
 
@@ -1566,8 +1457,6 @@ void CWorldScene::RenderChunksSolid() {
     }
 }
 
-// VERIFY: 18ef6719 manual
-// OFFSET: 0x00793C30
 void CWorldScene::RenderChunksZoneDebug() {
     CMapRenderChunk::SetShaders(0, 0);
 
@@ -1588,8 +1477,6 @@ void CWorldScene::RenderChunksZoneDebug() {
     }
 }
 
-// VERIFY: 8ead38ba manual
-// OFFSET: 0x00793D20
 void CWorldScene::PrepareLiquidInstances() {
     PROFILE_ZONE_N("Liquid instances");
     CMapObjDefGroup* mapObjDefGroup = CWorldScene::sortTable.visMapObjDefGroupLiquidList.Head();
@@ -1677,8 +1564,6 @@ void CWorldScene::PrepareLiquidInstances() {
     }
 }
 
-// VERIFY: 065faca9 manual
-// OFFSET: 0x00794250
 void CSortTable::Clear() {
     for (uint32_t i = 0; i < 64; i++) {
         CSortEntry& sortEntry = this->table[i];
@@ -1721,8 +1606,6 @@ void CSortTable::Clear() {
     this->visLowDetailMapObjDefList.UnlinkAll();
 }
 
-// VERIFY: fbff50c3 auto
-// OFFSET: 0x00795400
 void CWorldScene::Update(C3Vector* camPos, C3Vector* camTarget) {
 #if defined(WOWDECOMP_ASSERTIONS)
     CMath::checkfloats(&camPos->x, 3, "CWorldScene::Update: position", -9.9999996e24f, 9.9999996e24f); // 12213
@@ -1735,7 +1618,7 @@ void CWorldScene::Update(C3Vector* camPos, C3Vector* camTarget) {
     }
 
     CWorldScene::s_interiorGroupRendered = 0;
-    CWorldScene::s_interiorSkybox = 0;
+    CWorldScene::s_interiorSkybox = nullptr;
     CWorldScene::s_worldPortalView = CPortalView();
     CWorldScene::frustumPortalView = CPortalView();
     CWorldScene::s_exteriorPortalViews.SetCount(0);
@@ -1844,20 +1727,14 @@ void CWorldScene::Update(C3Vector* camPos, C3Vector* camTarget) {
     CWorldScene::s_unk_B2EB68.Update(OsGetAsyncTimeMs());
 }
 
-// VERIFY: a6801f6f auto
-// OFFSET: 0x00795D00
 void CWorldScene::PushExteriorPortalView(CPortalView* portalView) {
     CWorldScene::s_exteriorPortalViews.Add(1, portalView);
 }
 
-// VERIFY: 7373a38b auto
-// OFFSET: 0x00795D20
 void CWorldScene::PushPortalView(CPortalView* portalView) {
     CWorldScene::s_portalViews.Add(1, portalView);
 }
 
-// VERIFY: 7852eb0b auto
-// OFFSET: 0x00795D40
 void CWorldScene::LocateViewer3() {
     CWorldScene::s_viewerMapObjDef = nullptr;
     CWorldScene::s_viewerMovedMapObjDef = nullptr;
@@ -1949,8 +1826,6 @@ void CWorldScene::LocateViewer3() {
     }
 }
 
-// VERIFY: 545e3065 manual
-// OFFSET: 0x00795F80
 void CWorldScene::RenderHorizon() {
     PROFILE_ZONE_N("Horizon");
     C44Matrix savedProjection;
@@ -2022,8 +1897,6 @@ void CWorldScene::RenderHorizon() {
     g_theGxDevicePtr->XformSetProjection(savedProjection);
 }
 
-// VERIFY: a040cfec manual
-// OFFSET: 0x007964A0
 void CWorldScene::RenderMapObjDefGroups() {
     PROFILE_ZONE_N("Buildings");
     g_theGxDevicePtr->RsPush();
@@ -2090,8 +1963,6 @@ void CWorldScene::RenderMapObjDefGroups() {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 4e07fb4f manual
-// OFFSET: 0x007968D0
 void CWorldScene::CreateInversePortalList() {
     CRect rects[2][64];
     uint32_t counts[2];
@@ -2191,8 +2062,6 @@ void CWorldScene::CreateInversePortalList() {
     }
 }
 
-// VERIFY: 5846aa37 manual
-// OFFSET: 0x00796C10
 void CWorldScene::RenderPortalList(TSGrowableArray<CPortalView>* views, int32_t interior) {
     PROFILE_ZONE_N("Building interiors");
     if (!views->Count()) {
@@ -2323,8 +2192,6 @@ void CWorldScene::RenderPortalList(TSGrowableArray<CPortalView>* views, int32_t 
     g_theGxDevicePtr->XformSetView(view);
 }
 
-// VERIFY: 3633b96c manual
-// OFFSET: 0x00797280
 void CWorldScene::RenderOccluders() {
     CWorldOccluder* occluder = CWorldScene::sortTable.visOccluderList.Head();
 
@@ -2415,8 +2282,6 @@ void CWorldScene::RenderOccluders() {
     GxXformPop(GxXform_World);
 }
 
-// VERIFY: 5a09ddbc manual
-// OFFSET: 0x007976A0
 void CWorldScene::RenderDebugFrustum() {
     if (!unk_CD8F40) {
         return;
@@ -2560,8 +2425,6 @@ void CWorldScene::RenderDebugFrustum() {
     GxXformPop(GxXform_World);
 }
 
-// VERIFY: bcfb85c1 auto
-// OFFSET: 0x00798310
 void CWorldScene::Destroy() {
     if (CWorldScene::s_defaultTexture) {
         HandleClose(reinterpret_cast<HOBJECT>(CWorldScene::s_defaultTexture));
@@ -2591,8 +2454,6 @@ void CWorldScene::Destroy() {
     s_antiOccluderFreeList.Clear();
 }
 
-// VERIFY: bccacfe8 manual
-// OFFSET: 0x007983B0
 CWFrustum* CWorldScene::AllocFrustum() {
     CWFrustum* frustum = CWorldScene::frustumFreeList.Head();
 
@@ -2608,8 +2469,6 @@ CWFrustum* CWorldScene::AllocFrustum() {
     return frustum;
 }
 
-// VERIFY: 09b34ce3 manual
-// OFFSET: 0x007984A0
 void CWorldScene::RenderDetailDoodads() {
     PROFILE_ZONE_N("Detail doodads");
     g_theGxDevicePtr->RsPush();
@@ -2656,8 +2515,6 @@ void CWorldScene::RenderDetailDoodads() {
     CWorldScene::RenderDebugFrustum();
 }
 
-// VERIFY: 4aaed5dd manual
-// OFFSET: 0x007987A0
 void CWorldScene::CullDoodads(CSortEntry* sortEntry, uint16_t fadeLevel) {
     STORM_ASSERT(sortEntry);
 
@@ -2704,8 +2561,6 @@ void CWorldScene::CullDoodads(CSortEntry* sortEntry, uint16_t fadeLevel) {
     }
 }
 
-// VERIFY: 1d148ad8 manual
-// OFFSET: 0x007989C0
 void CWorldScene::RenderChunksSinglePass() {
     TSExplicitList<CMapRenderChunk, offsetof(CMapRenderChunk, m_renderChunkLink)> renderChunkNormalList;
 
@@ -2790,8 +2645,6 @@ void CWorldScene::RenderChunksSinglePass() {
     STORM_ASSERT(renderChunkNormalList.Head() == NULL);
 }
 
-// VERIFY: 981a5585 manual
-// OFFSET: 0x00798DA0
 void CWorldScene::RenderChunks() {
     PROFILE_ZONE_N("Terrain");
     g_theGxDevicePtr->RsPush();
@@ -2858,8 +2711,6 @@ void CWorldScene::RenderChunks() {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 8c4ec802 manual
-// OFFSET: 0x00799310
 void CWorldScene::AddMapObjDefGroupToSortTable(uint32_t groupNum, void* param) {
     CMapObjDef* mapObjDef = static_cast<CMapObjDef*>(param);
     STORM_ASSERT(mapObjDef);
@@ -2896,8 +2747,6 @@ void CWorldScene::AddMapObjDefGroupToSortTable(uint32_t groupNum, void* param) {
     mapObjDefGroup->frustumList.LinkToTail(frustum);
 }
 
-// VERIFY: dfda4d02 manual
-// OFFSET: 0x00799430
 CSortEntry::CSortEntry() {
     this->chunkList.SetLinkOffset(offsetof(CMapChunk, sortListLink));
     this->mapObjDefGroupList.SetLinkOffset(offsetof(CMapObjDefGroup, tableLink));
@@ -2910,8 +2759,6 @@ CSortEntry::CSortEntry() {
     this->portalList.SetLinkOffset(8);
 }
 
-// VERIFY: 09edb72e manual
-// OFFSET: 0x007997D0
 void CWorldScene::Initialize() {
     CBarrier::Initialize();
 
@@ -2943,8 +2790,6 @@ void CWorldScene::Initialize() {
     STORM_ASSERT(s_defaultBlendTexture);
 }
 
-// VERIFY: 45953486 auto
-// OFFSET: 0x0078F570
 void CWorldScene::ScaleFadeDist(float scale) {
     CWorldView::s_fadeSize[0] = CWorldScene::s_fadeSizeDefault[0];
     CWorldScene::s_fadeDist[0] = CWorldScene::s_fadeDistDefault[0];
@@ -2977,8 +2822,6 @@ void CWorldScene::ScaleFadeDist(float scale) {
     CWorldScene::s_fadeDistMinSqr[4] = CWorldScene::s_fadeDistMin[4] * CWorldScene::s_fadeDistMin[4];
 }
 
-// VERIFY: 8dcf7c04 manual
-// OFFSET: 0x007998A0
 void CWorldScene::AddDoodadDefs(TSList<CMapBaseObjLink, TSGetExplicitLink<CMapBaseObjLink> >* linkList, uint32_t index) {
     if (!(CWorld::enables & Enables::Enable_Doodads)) {
         return;
@@ -3010,8 +2853,6 @@ void CWorldScene::AddDoodadDefs(TSList<CMapBaseObjLink, TSGetExplicitLink<CMapBa
     }
 }
 
-// VERIFY: 9f2071e4 manual
-// OFFSET: 0x00799980
 void CWorldScene::CullDoodadsExterior(TSList<CMapBaseObjLink, TSGetExplicitLink<CMapBaseObjLink> >* linkList, uint8_t fadeLevel) {
     CMapBaseObjLink* link = linkList->Head();
 
@@ -3056,8 +2897,6 @@ void CWorldScene::CullDoodadsExterior(TSList<CMapBaseObjLink, TSGetExplicitLink<
     }
 }
 
-// VERIFY: c1e21c79 manual
-// OFFSET: 0x00799B70
 void CWorldScene::CullDoodadsInterior(TSList<CMapBaseObjLink, TSGetExplicitLink<CMapBaseObjLink> >* linkList, CWFrustum* frustum, uint16_t fadeLevel, int32_t interior) {
     for (CMapBaseObjLink* link = linkList->Head(); link; link = linkList->Next(link)) {
         CMapDoodadDef* doodadDef = static_cast<CMapDoodadDef*>(link->owner);
@@ -3114,8 +2953,6 @@ void CWorldScene::CullDoodadsInterior(TSList<CMapBaseObjLink, TSGetExplicitLink<
     }
 }
 
-// VERIFY: 1b6761ad manual
-// OFFSET: 0x00799D40
 void CWorldScene::CullChunks(CSortEntry* sortEntry, uint32_t index) {
     STORM_ASSERT(sortEntry);
 
@@ -3181,8 +3018,6 @@ void CWorldScene::CullChunks(CSortEntry* sortEntry, uint32_t index) {
     }
 }
 
-// VERIFY: 19b0b167 manual
-// OFFSET: 0x00799F80
 void CWorldScene::CullThroughPortal(CRect* rect) {
     STORM_ASSERT(frustumIndex < (32 - 1));
     CWorldScene::frustumIndex++;
@@ -3225,8 +3060,6 @@ void CWorldScene::CullThroughPortal(CRect* rect) {
     CWorldScene::frustumIndex--;
 }
 
-// VERIFY: 520d6234 manual
-// OFFSET: 0x0079A160
 void CWorldScene::CullMapObjDefGroups(CSortEntry* sortEntry, CRect* rect, uint32_t index) {
     STORM_ASSERT(sortEntry);
 
@@ -3261,8 +3094,6 @@ void CWorldScene::CullMapObjDefGroups(CSortEntry* sortEntry, CRect* rect, uint32
     }
 }
 
-// VERIFY: da3cee1d manual
-// OFFSET: 0x0079A260
 void CWorldScene::CullMapObjDefGroup() {
     for (CMapObjDefGroup* group = CWorldScene::sortTable.visMapObjDefGroupList.Head(); group; group = CWorldScene::sortTable.visMapObjDefGroupList.Next(group)) {
         CMapBaseObjLink* parentLink = group->m_parentLinkList.Head();
@@ -3284,8 +3115,6 @@ void CWorldScene::CullMapObjDefGroup() {
     }
 }
 
-// VERIFY: ce664a92 manual
-// OFFSET: 0x0079A320
 CSortTable::CSortTable() {
     for (uint32_t i = 0; i < 64; i++) {
         this->bucketPlanes[i].x = 0.0f;
@@ -3304,8 +3133,6 @@ CSortTable::CSortTable() {
     this->visLowDetailMapObjDefList.SetLinkOffset(offsetof(CMapObjDef, m_visLink));
 }
 
-// VERIFY: 4e2f336e manual
-// OFFSET: 0x0079A790
 void CWorldScene::CullSortTable(CRect* rect) {
     PROFILE_ZONE_N("Culling");
     CWorldScene::CreateOcclusionVolumes(&CWorldScene::s_activeWorldView, CWorldScene::s_frustumCorners, 0);
@@ -3331,8 +3158,6 @@ void CWorldScene::CullSortTable(CRect* rect) {
     CWorldScene::frustumIndex--;
 }
 
-// VERIFY: cd492c82 manual
-// OFFSET: 0x0079A870
 void CWorldScene::Render(const C3Vector& cameraPos, float time
 ) {
     PROFILE_ZONE_N("World scene render");
@@ -3571,20 +3396,14 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
     }
 }
 
-// STATIC: 0x00CD85F8
 CM2Model* CBarrier::s_sparkles[4];
 
-// STATIC: 0x00CD8608
 HTEXTURE CBarrier::s_pattern;
 
-// STATIC: 0x00CD860C
 HTEXTURE CBarrier::s_mask;
 
-// STATIC: 0x00CDD79C
 static float s_patternPhase;
 
-// VERIFY: 5b06e6d6 auto
-// OFFSET: 0x00790900
 CGxVertexPCT0T1::CGxVertexPCT0T1() {
     this->m_t0x = 0.0f;
     this->m_t0y = 0.0f;
@@ -3592,8 +3411,6 @@ CGxVertexPCT0T1::CGxVertexPCT0T1() {
     this->m_t1y = 0.0f;
 }
 
-// VERIFY: 758e6fc9 manual
-// OFFSET: 0x007944C0
 void CBarrier::AddAxisAlignedWall(const C2Vector& start, const C2Vector& end, float radius) {
     if (!this->m_mode) {
         return;
@@ -3633,8 +3450,6 @@ void CBarrier::AddAxisAlignedWall(const C2Vector& start, const C2Vector& end, fl
     this->AddBarrierConvexPoly(quad, 4, radius, nullptr, 0, 0);
 }
 
-// VERIFY: d2c5f0b9 manual
-// OFFSET: 0x007946D0
 void CBarrier::AddBarrier(const CAaBox& box, float radius) {
     if (!this->m_mode || !box.IsValid()) {
         return;
@@ -3686,8 +3501,6 @@ void CBarrier::AddBarrier(const CAaBox& box, float radius) {
     this->AddBarrierConvexPoly(quad, 4, radius, nullptr, 0, 0);
 }
 
-// VERIFY: dba1cd72 auto
-// OFFSET: 0x00794AD0
 void CBarrier::AddBarrierMapObjDefGroup(CMapObjDefGroup* mapObjDefGroup, float radius) {
     if (!this->m_mode) {
         return;
@@ -3707,8 +3520,6 @@ void CBarrier::AddBarrierMapObjDefGroup(CMapObjDefGroup* mapObjDefGroup, float r
     this->m_groups.Add(1, &mapObjDefGroup);
 }
 
-// VERIFY: 6badcb93 manual
-// OFFSET: 0x00799730
 void CBarrier::Initialize() {
     CGxTexFlags flags;
     CStatus status;
@@ -3723,8 +3534,6 @@ void CBarrier::Initialize() {
     CBarrier::s_pattern = TextureCreate("XTextures\\FX\\LBTBarrier", flags, &status, 0);
 }
 
-// VERIFY: f774ccf6 manual
-// OFFSET: 0x0078F510
 void CBarrier::Destroy() {
     for (uint32_t i = 0; i < sizeof(CBarrier::s_sparkles) / sizeof(CBarrier::s_sparkles[0]); i++) {
         if (CBarrier::s_sparkles[i]) {
@@ -3744,8 +3553,6 @@ void CBarrier::Destroy() {
     }
 }
 
-// VERIFY: 52b19b7e manual
-// OFFSET: 0x00794B50
 void CBarrier::Render(const C3Vector& viewerPos, float elapsedSec) {
     if (!this->m_mode || !this->m_verts.Count()) {
         return;

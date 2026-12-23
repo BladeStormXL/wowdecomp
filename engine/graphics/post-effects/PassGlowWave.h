@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FFX_PASSGLOWWAVE_H
-#define ENGINE_SOURCE_FFX_PASSGLOWWAVE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -20,8 +19,8 @@ class PassGlowWave : public PassGlowBase {
 
     static FFX::Tex ffxtexWave;
 
-    /* 0034 */ SHADER_VARIANT m_shaderIndex;
-    /* 0038 */ CGxShader* m_shaders[SHADER_VARIANT::VARIANT_COUNT];
+    SHADER_VARIANT m_shaderIndex;
+    CGxShader* m_shaders[SHADER_VARIANT::VARIANT_COUNT];
 
     ~PassGlowWave() override;
     bool Valid() override;
@@ -29,5 +28,3 @@ class PassGlowWave : public PassGlowBase {
 
     PassGlowWave(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend);
 };
-
-#endif

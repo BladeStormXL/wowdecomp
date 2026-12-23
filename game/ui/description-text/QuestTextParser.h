@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_QUESTTEXTPARSER_H
-#define WOW_SOURCE_UI_QUESTTEXTPARSER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -13,15 +12,15 @@ class SpellItemEnchantmentRec;
 class SpellRec;
 
 struct SpellVariables {
-    /* 0000 */ char m_name[16];
-    /* 0010 */ char m_text[32];
-    /* 0030 */ float m_value;
-    /* 0034 */ int32_t m_intValue;
+    char m_name[16];
+    char m_text[32];
+    float m_value;
+    int32_t m_intValue;
 };
 
 struct MathFunction {
-    /* 0000 */ const char* m_name;
-    /* 0004 */ int32_t m_argCount;
+    const char* m_name;
+    int32_t m_argCount;
 };
 
 extern TSGrowableArray<SpellVariables> s_spellVariables;
@@ -31,5 +30,3 @@ bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record,
 void GenderConditional(char* buffer, uint32_t size, int32_t gender, const CGUnit_C* unit, const NameCache* name, const char** cursor);
 int32_t SpellParserParseText(const SpellRec* spell, char* buffer, uint32_t size, int32_t parsePet, int32_t parseUnit, int32_t spellLevel, BOOL useAuraDescription, int32_t scale, int32_t noModifiers);
 int32_t SpellItemEnchantmentParseText(const SpellItemEnchantmentRec* enchant, char* buffer, uint32_t size, int32_t value);
-
-#endif

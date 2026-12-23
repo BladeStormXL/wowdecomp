@@ -5,13 +5,10 @@
 #include "engine/storm/storm.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// STATIC: 0x00B4997C
 int32_t CScriptObject::s_objectType;
 
-// STATIC: 0x00AC1024
 const char* CScriptObject::s_objectTypeName = "Object";
 
-// INLINED
 int32_t CScriptObject::GetObjectType() {
     if (!CScriptObject::s_objectType) {
         CScriptObject::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -20,26 +17,18 @@ int32_t CScriptObject::GetObjectType() {
     return CScriptObject::s_objectType;
 }
 
-// VERIFY: f2b689c9 auto
-// OFFSET: 0x00431E80
 const char* CScriptObject::GetName() {
     return this->m_name.m_str;
 }
 
-// VERIFY: e5cfe9cd auto
-// OFFSET: 0x00482AF0
 bool CScriptObject::IsA(int32_t type) {
     return type == CScriptObject::s_objectType;
 }
 
-// VERIFY: e9087c82 manual
-// OFFSET: 0x00482B10
 bool CScriptObject::IsA(const char* typeName) {
     return SStrCmpI(typeName, CScriptObject::s_objectTypeName, STORM_MAX_STR) == 0;
 }
 
-// VERIFY: 47f143d5 auto
-// OFFSET: 0x0048B540
 void CScriptObject::CreateName(const char* source, char* dest, uint32_t destSize) {
     if (SStrCmpI(source, "$parent", SStrLen("$parent"))) {
         SStrCopy(dest, source, destSize);
@@ -60,8 +49,6 @@ void CScriptObject::CreateName(const char* source, char* dest, uint32_t destSize
     SStrPack(dest, source + SStrLen("$parent"), destSize);
 }
 
-// VERIFY: 2ff9c5ff auto
-// OFFSET: 0x0048B5F0
 CScriptObject* CScriptObject::GetScriptObjectByName(const char* name, int32_t type) {
     lua_State* L = FrameScript_GetContext();
 
@@ -84,19 +71,12 @@ CScriptObject* CScriptObject::GetScriptObjectByName(const char* name, int32_t ty
     return nullptr;
 }
 
-// VERIFY: fc546e73 manual
-// OFFSET: 0x0048B680
-CScriptObject::CScriptObject() {
-}
+CScriptObject::CScriptObject() = default;
 
-// VERIFY: edffba21 auto
-// OFFSET: 0x0048B6B0
 const char* CScriptObject::GetObjectTypeName() {
     return CScriptObject::s_objectTypeName;
 }
 
-// VERIFY: 4a318446 auto
-// OFFSET: 0x0048B6C0
 void CScriptObject::SetName(const char* name) {
     if (this->m_name.m_str) {
         this->UnregisterScriptObject(this->m_name.m_str);
@@ -111,8 +91,6 @@ void CScriptObject::SetName(const char* name) {
     }
 }
 
-// VERIFY: 09d59e9f manual
-// OFFSET: [0x0048B730, 0x0048B760]
 CScriptObject::~CScriptObject() {
     if (this->m_name.m_str) {
         this->UnregisterScriptObject(this->m_name.m_str);

@@ -6,14 +6,10 @@
 #include "engine/math/geometry/CAaSphere.h"
 #include "engine/math/geometry/CFrustum.h"
 
-// VERIFY: e0dd73d2 auto
-// OFFSET: 0x00983990
 void CFrustum::Extents(CAaBox& box) {
     box = CAaBox::Bounding(this->corners, NUM_CORNERS);
 }
 
-// VERIFY: 835d8937 auto
-// OFFSET: 0x009839E0
 // The original takes a plane at a time. Four at a time here, with the same operations in the same order: the results are
 // the same to the bit.
 WorldCullStatus CFrustum::Cull(const CAaBox& box) {
@@ -53,8 +49,6 @@ WorldCullStatus CFrustum::Cull(const CAaBox& box) {
     return outside(x, y, z, d) ? WorldCull_outside : WorldCull_notOutside;
 }
 
-// VERIFY: 93cc8ec1 auto
-// OFFSET: 0x00983A60
 WorldCullStatus CFrustum::CullInv(const CAaBox& box) {
     const C3Vector* extremes[2] = { &box.t, &box.b };
 
@@ -72,8 +66,6 @@ WorldCullStatus CFrustum::CullInv(const CAaBox& box) {
     return WorldCull_notOutside;
 }
 
-// VERIFY: 2f6339ef manual
-// OFFSET: 0x00983AE0
 void CFrustum::Translate(const C3Vector& v) {
     for (uint32_t i = 0; i < NUM_CORNERS; i++) {
         this->corners[i] += v;
@@ -87,8 +79,6 @@ void CFrustum::Translate(const C3Vector& v) {
     this->lookAt += v;
 }
 
-// VERIFY: b3982b68 manual
-// OFFSET: 0x00983D20
 WorldCullStatus CFrustum::Cull(const CAaSphere& sphere) {
     float limit = -sphere.r;
 
@@ -103,8 +93,6 @@ WorldCullStatus CFrustum::Cull(const CAaSphere& sphere) {
     return WorldCull_notOutside;
 }
 
-// VERIFY: 3dfc1f7d manual
-// OFFSET: 0x00983D70
 void CFrustum::Cull(const C3Vector& point, uint8_t& outside) const {
     outside = 0;
 
@@ -117,8 +105,6 @@ void CFrustum::Cull(const C3Vector& point, uint8_t& outside) const {
     }
 }
 
-// VERIFY: ccfad69b manual
-// OFFSET: 0x00983E70
 void CFrustum::CalcPlanesFromCorners() {
     this->planes[P_TOP].From3Pos(this->corners[NEAR_UL], this->corners[FAR_UL], this->corners[FAR_UR]);
     this->planes[P_BOTTOM].From3Pos(this->corners[NEAR_LL], this->corners[FAR_LR], this->corners[FAR_LL]);
@@ -132,8 +118,6 @@ void CFrustum::CalcPlanesFromCorners() {
     this->planes[P_NEAR].d = -(this->planes[P_NEAR].n.z * this->corners[NEAR_UR].z + this->planes[P_NEAR].n.y * this->corners[NEAR_UR].y + this->planes[P_NEAR].n.x * this->corners[NEAR_UR].x);
 }
 
-// VERIFY: 88718e38 auto
-// OFFSET: 0x00983F40
 void CFrustum::Transform(const C44Matrix& m) {
     for (uint32_t i = 0; i < NUM_CORNERS; i++) {
         this->corners[i] *= m;
@@ -145,8 +129,6 @@ void CFrustum::Transform(const C44Matrix& m) {
     this->lookAt *= m;
 }
 
-// VERIFY: 75e79820 auto
-// OFFSET: 0x00983FB0
 WorldCullStatus CFrustum::Cull(const C3Vector& center, float radius) {
     CAaSphere sphere;
     sphere.c = center;
@@ -154,8 +136,6 @@ WorldCullStatus CFrustum::Cull(const C3Vector& center, float radius) {
     return this->Cull(sphere);
 }
 
-// VERIFY: 0ece7724 manual
-// OFFSET: 0x00601650
 CFrustum::CFrustum() {
     for (uint32_t i = 0; i < NUM_PLANES; i++) {
         this->planes[i].n.x = 0.0f;
@@ -181,8 +161,6 @@ CFrustum::CFrustum() {
     this->lookUp.z = 0.0f;
 }
 
-// VERIFY: 6f48db85 manual
-// OFFSET: 0x00983FE0
 CFrustum::CFrustum(const C3Vector* corners) {
     for (uint32_t i = 0; i < NUM_PLANES; i++) {
         this->planes[i].n.x = 0.0f;
@@ -198,8 +176,6 @@ CFrustum::CFrustum(const C3Vector* corners) {
     this->CalcPlanesFromCorners();
 }
 
-// VERIFY: 6d9a59ac manual
-// OFFSET: 0x00984240
 void CFrustum::CalcPlanesFromCorners(const C3Vector* corners) {
     for (uint32_t i = 0; i < NUM_CORNERS; i++) {
         this->corners[i] = corners[i];
@@ -208,8 +184,6 @@ void CFrustum::CalcPlanesFromCorners(const C3Vector* corners) {
     this->CalcPlanesFromCorners();
 }
 
-// VERIFY: 1bd5200d auto
-// OFFSET: 0x00790020
 CFrustum& CFrustum::operator=(const CFrustum& source) {
     if (this != &source) {
         for (uint32_t i = 0; i < NUM_PLANES; i++) {
@@ -232,8 +206,6 @@ CFrustum& CFrustum::operator=(const CFrustum& source) {
     return *this;
 }
 
-// VERIFY: cc1bdc3a manual
-// OFFSET: 0x007BA960
 void CFrustum::InvertPlanes() {
     for (uint32_t i = 0; i < NUM_PLANES; i++) {
         this->planes[i].n.x = -this->planes[i].n.x;
@@ -243,8 +215,6 @@ void CFrustum::InvertPlanes() {
     }
 }
 
-// VERIFY: aa9403a2 auto
-// OFFSET: 0x007BAAA0
 void CFrustum::SwapCorners() {
     C3Vector corner = this->corners[NEAR_LL];
     this->corners[NEAR_LL] = this->corners[NEAR_LR];

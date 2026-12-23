@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_PARTICULATE_H
-#define WOW_SOURCE_WORLDCLIENT_PARTICULATE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -8,8 +7,8 @@
 
 
 struct LiquidParticle {
-    /* 0000 */ C3Vector m_position;
-    /* 000C */ float m_size;
+    C3Vector m_position;
+    float m_size;
 };
 
 class Particulate {
@@ -29,23 +28,21 @@ class Particulate {
     void InitMovement();
 
     struct Movement {
-        /* 0000 */ C3Vector dir; // Normalized direction of the sinusoidal displacement.
-        /* 000C */ float freq; // Frequency: phase in cycles is elapsed time multiplied by this value.
-        /* 0010 */ float time; // Elapsed time since InitMovement last reset the motion.
-        /* 0014 */ float amplitude; // Amplitude of the per-update displacement.
+        C3Vector dir; // Normalized direction of the sinusoidal displacement.
+        float freq; // Frequency: phase in cycles is elapsed time multiplied by this value.
+        float time; // Elapsed time since InitMovement last reset the motion.
+        float amplitude; // Amplitude of the per-update displacement.
     };
 
-    /* 0000 */ LiquidParticle particles [4000];
-    /* FA00 */ uint32_t maxParticles;
-    /* FA04 */ C3Vector prevCameraPos;
-    /* FA10 */ HTEXTURE texture;
-    /* FA14 */ uint8_t enabled;
-    /* FA15 */ uint8_t padding [3];
-    /* FA18 */ float particleSize;
-    /* FA1C */ float spawnAreaSize;
-    /* FA20 */ float unkFloat1;
-    /* FA24 */ uint32_t liquidType;
-    /* FA28 */ Movement movement;
+    LiquidParticle particles [4000];
+    uint32_t maxParticles;
+    C3Vector prevCameraPos;
+    HTEXTURE texture;
+    uint8_t enabled;
+    uint8_t padding [3];
+    float particleSize;
+    float spawnAreaSize;
+    float unkFloat1;
+    uint32_t liquidType;
+    Movement movement;
 };
-
-#endif

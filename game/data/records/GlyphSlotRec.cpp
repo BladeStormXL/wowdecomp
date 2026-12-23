@@ -1,14 +1,10 @@
 #include "game/data/records/GlyphSlotRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-GlyphSlotRec::GlyphSlotRec() {
-}
+GlyphSlotRec::GlyphSlotRec() = default;
 
-GlyphSlotRec::~GlyphSlotRec() {
-}
+GlyphSlotRec::~GlyphSlotRec() = default;
 
-// VERIFY: 1c374d19 auto
-// OFFSET: 0x008AFE00
 const char* GlyphSlotRec::GetFilename() {
     return "DBFilesClient\\GlyphSlot.dbc";
 }

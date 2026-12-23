@@ -1,14 +1,10 @@
 #include "game/data/records/SpellDescriptionVariablesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SpellDescriptionVariablesRec::SpellDescriptionVariablesRec() {
-}
+SpellDescriptionVariablesRec::SpellDescriptionVariablesRec() = default;
 
-SpellDescriptionVariablesRec::~SpellDescriptionVariablesRec() {
-}
+SpellDescriptionVariablesRec::~SpellDescriptionVariablesRec() = default;
 
-// VERIFY: 4635fe8b auto
-// OFFSET: 0x008B7A60
 const char* SpellDescriptionVariablesRec::GetFilename() {
     return "DBFilesClient\\SpellDescriptionVariables.dbc";
 }

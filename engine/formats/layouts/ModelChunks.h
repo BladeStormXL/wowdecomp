@@ -1,5 +1,4 @@
-#ifndef ENGINE_FORMATS_LAYOUTS_MODELCHUNKS_H
-#define ENGINE_FORMATS_LAYOUTS_MODELCHUNKS_H
+#pragma once
 
 #include "engine/formats/Chunks.h"
 
@@ -155,5 +154,3 @@ inline constexpr ChunkCatalog SKELETON{ "skeleton (skel)", TagOrder::AsRead, SKE
 inline constexpr ChunkCatalog BONE_SET{ "bone set (bone)", TagOrder::AsRead, BONE_SET_RULES };
 
 } // namespace Formats::Models
-
-#endif

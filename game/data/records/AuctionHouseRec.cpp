@@ -2,20 +2,14 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-AuctionHouseRec::AuctionHouseRec() {
-}
+AuctionHouseRec::AuctionHouseRec() = default;
 
-AuctionHouseRec::~AuctionHouseRec() {
-}
+AuctionHouseRec::~AuctionHouseRec() = default;
 
-// VERIFY: 9d03984b auto
-// OFFSET: 0x008AA110
 const char* AuctionHouseRec::GetFilename() {
     return "DBFilesClient\\AuctionHouse.dbc";
 }
 
-// VERIFY: 7a54e65c auto
-// OFFSET: 0x008AAAB0
 bool AuctionHouseRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempname_langIndices[16];
     uint32_t tempname_flag;

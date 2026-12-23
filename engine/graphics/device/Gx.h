@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_GX_H
-#define ENGINE_SOURCE_GX_GX_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -49,15 +48,14 @@ class GxuDrawListItem {
 
 struct GxDrawListEntry {
     public:
-    /* 0000 */ GxuDrawListItem* m_item;
-    /* 0004 */ float m_depth;
-    /* 0008 */ uint32_t m_vtxStream;
+    GxuDrawListItem* m_item;
+    float m_depth;
+    uint32_t m_vtxStream;
 
     GxDrawListEntry();
 };
 
 CGxDevice* CreateGxDevice(GxWindowProc windowProc, const CGxFormat& format);
-// INLINED
 inline const CGxCaps& GxCaps() {
     return g_theGxDevicePtr->Caps();
 }
@@ -75,25 +73,21 @@ char* GxBufLock(CGxBuf* buf);
 void GxBufUnlock(CGxBuf* buf, uint32_t size);
 void GxBufDestroy(CGxBuf* buf);
 
-// INLINED
 inline bool GxBufValid(const CGxBuf* buf) {
     STORM_ASSERT(buf);
     return buf->m_hasData && buf->m_valid;
 }
 
-// INLINED
 inline CGxPool* GxBufPool(const CGxBuf* buf) {
     STORM_ASSERT(buf);
     return buf->m_pool;
 }
 
-// INLINED
 inline uint32_t GxPoolSize(const CGxPool* pool) {
     STORM_ASSERT(pool);
     return static_cast<uint32_t>(pool->m_size);
 }
 
-// INLINED
 inline CGxBuf* GxBufCreate(CGxPool* pool, uint32_t itemSize, uint32_t itemCount, uint32_t base) {
     STORM_ASSERT(pool);
     STORM_ASSERT(itemSize * itemCount);
@@ -102,7 +96,6 @@ inline CGxBuf* GxBufCreate(CGxPool* pool, uint32_t itemSize, uint32_t itemCount,
     return g_theGxDevicePtr->BufCreate(pool, itemSize, itemCount, base);
 }
 
-// INLINED
 inline void GxBufSizeSet(CGxBuf* buf, uint32_t itemSize, uint32_t itemCount) {
     STORM_ASSERT(buf);
     STORM_ASSERT(itemSize * itemCount);
@@ -111,7 +104,6 @@ inline void GxBufSizeSet(CGxBuf* buf, uint32_t itemSize, uint32_t itemCount) {
     g_theGxDevicePtr->BufSizeSet(buf, itemSize, itemCount);
 }
 
-// INLINED
 inline void GxBufBaseSet(CGxBuf* buf, uint32_t base) { // (inferred)
     STORM_ASSERT(buf);
     STORM_ASSERT(base < 0x7FFFFFFF);
@@ -198,5 +190,3 @@ void GxXformViewProjNativeTranspose(C44Matrix& matrix);
 uint32_t GxCalcTexelStrideInBytes(EGxTexFormat format, uint32_t width);
 uint32_t GxVertexAttribOffset(EGxVertexBufferFormat format, EGxVertexAttrib attrib);
 uint32_t GxVertexSize(EGxVertexBufferFormat format);
-
-#endif

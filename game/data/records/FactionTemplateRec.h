@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_FACTIONTEMPLATEREC_H
-#define WOW_SOURCE_DB_REC_FACTIONTEMPLATEREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -28,14 +27,14 @@ enum FACTION_GROUP_MASK : int32_t {
 
 class FactionTemplateRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_faction;
-    /* 0008 */ int32_t m_flags; // FACTION_TEMPLATE_FLAGS
-    /* 000C */ int32_t m_factionGroup; // FACTION_GROUP_MASK
-    /* 0010 */ int32_t m_friendGroup;
-    /* 0014 */ int32_t m_enemyGroup;
-    /* 0018 */ int32_t m_enemies [NUM_FACTION_TEMPLATE_RELATIONS];
-    /* 0028 */ int32_t m_friend [NUM_FACTION_TEMPLATE_RELATIONS];
+    int32_t m_ID;
+    int32_t m_faction;
+    int32_t m_flags; // FACTION_TEMPLATE_FLAGS
+    int32_t m_factionGroup; // FACTION_GROUP_MASK
+    int32_t m_friendGroup;
+    int32_t m_enemyGroup;
+    int32_t m_enemies [NUM_FACTION_TEMPLATE_RELATIONS];
+    int32_t m_friend [NUM_FACTION_TEMPLATE_RELATIONS];
 
     FactionTemplateRec();
     ~FactionTemplateRec();
@@ -62,5 +61,3 @@ class FactionTemplateRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

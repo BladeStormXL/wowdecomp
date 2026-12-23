@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_CINEMATICCAMERAREC_H
-#define WOW_SOURCE_DB_REC_CINEMATICCAMERAREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,11 +8,11 @@ class SFileImpl;
 
 class CinematicCameraRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ const char* m_model;
-    /* 0008 */ int32_t m_soundID;
-    /* 000C */ float m_origin [3];
-    /* 0018 */ float m_originFacing;
+    int32_t m_ID;
+    const char* m_model;
+    int32_t m_soundID;
+    float m_origin [3];
+    float m_originFacing;
 
     CinematicCameraRec();
     ~CinematicCameraRec();
@@ -40,5 +39,3 @@ class CinematicCameraRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

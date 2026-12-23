@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_GMTICKETCATEGORYREC_H
-#define WOW_SOURCE_DB_REC_GMTICKETCATEGORYREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,8 +8,8 @@ class SFileImpl;
 
 class GMTicketCategoryRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_category;
+    int32_t m_id;
+    const char* m_category;
 
     GMTicketCategoryRec();
     ~GMTicketCategoryRec();
@@ -37,5 +36,3 @@ class GMTicketCategoryRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

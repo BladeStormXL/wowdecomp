@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_ITEM_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_ITEM_C_H
+#pragma once
 
 #include "game/entities/appearance/Types.h"
 
@@ -19,13 +18,13 @@ class ItemGroupSoundsRec;
 class LockRec;
 
 struct INVENTORYART : public TSHashObject<INVENTORYART, HASHKEY_NONE> {
-    /* 0018 */ char* texture;
+    char* texture;
 
     ~INVENTORYART();
 };
 
 struct ITEMBYNAME : public TSHashObject<ITEMBYNAME, HASHKEY_UTF8I> {
-    /* 0018 */ int32_t m_itemId;
+    int32_t m_itemId;
 };
 
 int32_t GetItemIDByName(const char* name);
@@ -50,13 +49,13 @@ class CGItem_C : public CGObject_C, public CGItem {
         static const int32_t NUM_REFUND_ITEMS = 5;
         static const int32_t REFUND_PERIOD_SECONDS = 7200;
 
-        /* 0000 */ uint32_t m_money;
-        /* 0004 */ uint32_t m_honorPoints;
-        /* 0008 */ uint32_t m_arenaPoints;
-        /* 000C */ uint32_t m_itemId [NUM_REFUND_ITEMS];
-        /* 0020 */ uint32_t m_itemCount [NUM_REFUND_ITEMS];
-        /* 0034 */ uint32_t unknown_0034;
-        /* 0038 */ uint32_t m_purchasePlayedTime; // Played-time baseline; readers add the refund period.
+        uint32_t m_money;
+        uint32_t m_honorPoints;
+        uint32_t m_arenaPoints;
+        uint32_t m_itemId [NUM_REFUND_ITEMS];
+        uint32_t m_itemCount [NUM_REFUND_ITEMS];
+        uint32_t unknown_0034;
+        uint32_t m_purchasePlayedTime; // Played-time baseline; readers add the refund period.
     };
 
     static char* BuildItemName(char* buffer, uint32_t size, int32_t itemId, int32_t randomPropertiesId);
@@ -69,21 +68,21 @@ class CGItem_C : public CGObject_C, public CGItem {
     static void GetInventoryArtPath(char* buffer, uint32_t size, int32_t displayId);
     void GetInventoryArtPath(char* buffer, uint32_t size) const;
 
-    /* 0394 */ uint32_t m_itemFlags;
-    /* 0398 */ CGUnitVirtualItem m_virtualItem;
+    uint32_t m_itemFlags;
+    CGUnitVirtualItem m_virtualItem;
     private:
     static constexpr int32_t NUM_ITEM_ENCHANTMENTS = CGItemData::NUM_ENCHANTMENTS;
 
-    /* 03A0 */ uint32_t m_expirationTime;
-    /* 03A4 */ uint32_t m_enchantmentExpiration [NUM_ITEM_ENCHANTMENTS];
+    uint32_t m_expirationTime;
+    uint32_t m_enchantmentExpiration [NUM_ITEM_ENCHANTMENTS];
 
     public:
-    /* 03D4 */ ItemPurchaseData* m_itemPurchaseData;
+    ItemPurchaseData* m_itemPurchaseData;
     private:
-    /* 03D8 */ const ItemGroupSoundsRec* m_groupSounds;
+    const ItemGroupSoundsRec* m_groupSounds;
 
     public:
-    /* 03DC */ uint8_t unknown_03DC [4];
+    uint8_t unknown_03DC [4];
 
     ~CGItem_C() override;
     void PostReenable() override;
@@ -157,5 +156,3 @@ class CGItem_C : public CGObject_C, public CGItem {
     static WOWGUID s_bindOnUseTarget;
     static WOWGUID s_bindOnUseItem;
 };
-
-#endif

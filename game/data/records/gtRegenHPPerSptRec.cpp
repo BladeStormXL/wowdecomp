@@ -1,14 +1,10 @@
 #include "game/data/records/gtRegenHPPerSptRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-gtRegenHPPerSptRec::gtRegenHPPerSptRec() {
-}
+gtRegenHPPerSptRec::gtRegenHPPerSptRec() = default;
 
-gtRegenHPPerSptRec::~gtRegenHPPerSptRec() {
-}
+gtRegenHPPerSptRec::~gtRegenHPPerSptRec() = default;
 
-// VERIFY: 5b46113a auto
-// OFFSET: 0x008B0040
 const char* gtRegenHPPerSptRec::GetFilename() {
     return "DBFilesClient\\gtRegenHPPerSpt.dbc";
 }

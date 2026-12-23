@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_MAPRENDERCHUNK_H
-#define WOW_SOURCE_WORLDCLIENT_MAPRENDERCHUNK_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -29,22 +28,22 @@ class CMapChunkBuf;
 
 class CMapChunkBuf {
     public:
-    /* 0000 */ CGxBuf* m_vertexBuf;
-    /* 0004 */ CGxBuf* m_indexBuf;
-    /* 0008 */ CMapRenderChunk* m_renderChunk;
-    /* 000C */ CMapChunkBufBlock* m_block;
-    /* 0010 */ uint32_t m_batchFlags; // BATCH_PAIR_* bits of the owning render chunk
-    /* 0014 */ TSLink<CMapChunkBuf> m_link;
+    CGxBuf* m_vertexBuf;
+    CGxBuf* m_indexBuf;
+    CMapRenderChunk* m_renderChunk;
+    CMapChunkBufBlock* m_block;
+    uint32_t m_batchFlags; // BATCH_PAIR_* bits of the owning render chunk
+    TSLink<CMapChunkBuf> m_link;
 
     CMapChunkBuf();
 };
 
 class CMapChunkBufBlock {
     public:
-    /* 0000 */ uint32_t m_vertexCount;
-    /* 0004 */ CMapChunkBuf m_bufs [2];
-    /* 003C */ TSLink<CMapChunkBufBlock> m_link;
-    /* 0044 */ TSLink<CMapChunkBufBlock> m_bufLink;
+    uint32_t m_vertexCount;
+    CMapChunkBuf m_bufs [2];
+    TSLink<CMapChunkBufBlock> m_link;
+    TSLink<CMapChunkBufBlock> m_bufLink;
 
     CMapChunkBufBlock();
     ~CMapChunkBufBlock();
@@ -52,12 +51,12 @@ class CMapChunkBufBlock {
 
 class CMapRenderChunkLayer {
     public:
-    /* 0000 */ int16_t flags;
-    /* 0002 */ int16_t layerIndex;
-    /* 0004 */ HTEXTURE diffuseTexture;
-    /* 0008 */ int32_t textureId;
-    /* 000C */ HTEXTURE blendTexture;
-    /* 0010 */ CMapRenderChunk* owner;
+    int16_t flags;
+    int16_t layerIndex;
+    HTEXTURE diffuseTexture;
+    int32_t textureId;
+    HTEXTURE blendTexture;
+    CMapRenderChunk* owner;
 
     CMapRenderChunkLayer();
 #if defined(WOWDECOMP_ASSERTIONS)
@@ -87,7 +86,7 @@ class CMapRenderChunk {
 
     struct SLayerAlpha;
     struct SVertexShaderConstants;
-    typedef void (*RenderLayersFunc)(CMapRenderChunk* renderChunk);
+    using RenderLayersFunc = void (*)(CMapRenderChunk* renderChunk);
 
     static int32_t s_bPoolsDirty;
     static EGxVertexBufferFormat s_gxBufVertexFormat;
@@ -153,19 +152,19 @@ class CMapRenderChunk {
     static void __stdcall RecreateAlphaBitsFixed8888Mip0(CImVector* dst, uint32_t size, SLayerAlpha* layer, uint8_t* shadowMap);
     static void __stdcall RecreateAlphaBitsFixed8888Mip1(CImVector* dst, uint32_t size, SLayerAlpha* layer, uint8_t* shadowMap);
 
-    /* 0000 */ TSLink<CMapRenderChunk> m_renderChunkLink;
-    /* 0008 */ uint8_t m_batchFlags; // BATCH_FLAGS
-    /* 0009 */ uint8_t m_nLayers;
-    /* 000A */ int16_t m_layerFlags;
-    /* 000C */ float m_lastUpdateTime;
-    /* 0010 */ CMapChunk* m_chunks [MAP_CHUNKS_PER_RENDER_BATCH];
-    /* 0018 */ C3Vector m_vec1;
-    /* 0024 */ CAaSphere m_sphere;
-    /* 0034 */ CMapRenderChunkLayer m_layers [4];
-    /* 0084 */ HTEXTURE m_shaderTexture;
-    /* 0088 */ HTEXTURE m_shadowTexture;
-    /* 008C */ CMapChunkBuf* m_buf;
-    /* 0090 */ CGxBatch m_batch;
+    TSLink<CMapRenderChunk> m_renderChunkLink;
+    uint8_t m_batchFlags; // BATCH_FLAGS
+    uint8_t m_nLayers;
+    int16_t m_layerFlags;
+    float m_lastUpdateTime;
+    CMapChunk* m_chunks [MAP_CHUNKS_PER_RENDER_BATCH];
+    C3Vector m_vec1;
+    CAaSphere m_sphere;
+    CMapRenderChunkLayer m_layers [4];
+    HTEXTURE m_shaderTexture;
+    HTEXTURE m_shadowTexture;
+    CMapChunkBuf* m_buf;
+    CGxBatch m_batch;
 
     ~CMapRenderChunk();
     CMapRenderChunk();
@@ -203,29 +202,29 @@ class CMapRenderChunk {
 
 struct CMapRenderChunk::SVertexShaderConstants {
     struct SPointLight {
-        /* 0000 */ C3Vector m_position;
-        /* 000C */ float m_positionW;
-        /* 0010 */ C3Vector m_color;
-        /* 001C */ float m_colorW;
-        /* 0020 */ C3Vector m_attenuation;
-        /* 002C */ float m_attenuationW;
+        C3Vector m_position;
+        float m_positionW;
+        C3Vector m_color;
+        float m_colorW;
+        C3Vector m_attenuation;
+        float m_attenuationW;
     };
 
-    /* 0000 */ C44Matrix m_worldView;
-    /* 0040 */ C44Matrix m_projection;
-    /* 0080 */ C44Matrix m_viewTranspose;
-    /* 00C0 */ C4Vector m_fog;
-    /* 00D0 */ C4Vector m_texOffset [4];
-    /* 0110 */ C4Vector m_texScale [6];
-    /* 0170 */ C4Vector m_position;
-    /* 0180 */ C4Vector m_sunDir;
-    /* 0190 */ C3Vector m_sunAmbient;
-    /* 019C */ float m_sunAmbientW;
-    /* 01A0 */ C3Vector m_sunDiffuse;
-    /* 01AC */ float m_sunDiffuseW;
-    /* 01B0 */ C3Vector m_sunSpecular;
-    /* 01BC */ float m_sunSpecularW;
-    /* 01C0 */ SPointLight m_pointLights [3];
+    C44Matrix m_worldView;
+    C44Matrix m_projection;
+    C44Matrix m_viewTranspose;
+    C4Vector m_fog;
+    C4Vector m_texOffset [4];
+    C4Vector m_texScale [6];
+    C4Vector m_position;
+    C4Vector m_sunDir;
+    C3Vector m_sunAmbient;
+    float m_sunAmbientW;
+    C3Vector m_sunDiffuse;
+    float m_sunDiffuseW;
+    C3Vector m_sunSpecular;
+    float m_sunSpecularW;
+    SPointLight m_pointLights [3];
 };
 
 struct SMMapHeader {
@@ -240,14 +239,12 @@ struct SMMapHeader {
         BIG_ALPHA_BIT_INDEX = 2,
     };
 
-    /* 0000 */ uint32_t flags;
-    /* 0004 */ uint32_t something;
-    /* 0008 */ uint32_t unused [6];
+    uint32_t flags;
+    uint32_t something;
+    uint32_t unused [6];
 };
 
 struct CMapRenderChunk::SLayerAlpha {
-    /* 0000 */ uint32_t m_flags;
-    /* 0004 */ uint8_t* m_alpha;
+    uint32_t m_flags;
+    uint8_t* m_alpha;
 };
-
-#endif

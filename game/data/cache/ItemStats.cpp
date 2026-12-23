@@ -3,7 +3,6 @@
 #include "engine/storm/storm.h"
 #include <cstring>
 
-// INLINED
 ItemStats::ItemStats() {
     this->m_description = nullptr;
     for (uint32_t i = 0; i < NUM_NAMES; i++) {
@@ -11,8 +10,6 @@ ItemStats::ItemStats() {
     }
 }
 
-// VERIFY: 8d459023 manual
-// OFFSET: [0x00668020, 0x00668860]
 ItemStats::~ItemStats() {
     for (uint32_t i = 0; i < NUM_NAMES; i++) {
         if (this->m_name[i]) {
@@ -25,8 +22,6 @@ ItemStats::~ItemStats() {
     }
 }
 
-// VERIFY: eb115b6b manual
-// OFFSET: 0x0098D910
 void ItemStats_C::Unpack(CDataStore* msg) {
     char name[400];
     char description[1024];
@@ -173,8 +168,6 @@ void ItemStats_C::Unpack(CDataStore* msg) {
     msg->Get(this->m_holidayId);
 }
 
-// VERIFY: 4da68567 auto
-// OFFSET: 0x0098DDB0
 void ItemStats::Pack(CDataStore* msg) {
     msg->Put(this->m_class);
     msg->Put(this->m_subClass);
@@ -280,8 +273,6 @@ void ItemStats::Pack(CDataStore* msg) {
     msg->Put(this->m_holidayId);
 }
 
-// VERIFY: 3cdca47e auto
-// OFFSET: 0x004FD200
 const char* ItemStats_C::GetName(int32_t index) const {
     const char* name = this->m_name[index];
 

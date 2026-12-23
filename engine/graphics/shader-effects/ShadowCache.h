@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SHADEREFFECT_SHADOWCACHE_H
-#define ENGINE_SOURCE_SHADEREFFECT_SHADOWCACHE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -16,21 +15,21 @@
 class CGxTex;
 struct CShadowCacheQueryData;
 
-typedef void (*ShadowMatrixCallback)(C3Vector& center, float radius, C44Matrix& matrix, C3Vector& direction, int32_t band);
-typedef void (*ShadowFrustumCallback)(CFrustum& frustum, C44Matrix& matrix, const C3Vector& direction, CShadowCacheQueryData& data, int32_t band);
-typedef int32_t (*ShadowQueryCallback)(CShadowCacheQueryData& data, uint32_t frame);
-typedef void (*ShadowUpdateCallback)(const C3Vector& pos, BOOL useCullFrustum);
-typedef int32_t (*ShadowRenderCallback)(CShadowCacheQueryData& data, int32_t band, CGxTex* target, CGxTex* colorTarget, C3Vector& direction);
+using ShadowMatrixCallback = void (*)(C3Vector& center, float radius, C44Matrix& matrix, C3Vector& direction, int32_t band);
+using ShadowFrustumCallback = void (*)(CFrustum& frustum, C44Matrix& matrix, const C3Vector& direction, CShadowCacheQueryData& data, int32_t band);
+using ShadowQueryCallback = int32_t (*)(CShadowCacheQueryData& data, uint32_t frame);
+using ShadowUpdateCallback = void (*)(const C3Vector& pos, BOOL useCullFrustum);
+using ShadowRenderCallback = int32_t (*)(CShadowCacheQueryData& data, int32_t band, CGxTex* target, CGxTex* colorTarget, C3Vector& direction);
 
 struct CShadowBand {
-    /* 0000 */ HTEXTURE m_textures[2];
-    /* 0008 */ float m_radius;
-    /* 000C */ float m_updateDistance;
-    /* 0010 */ C3Vector m_lastPos;
-    /* 001C */ C3Vector m_pos;
-    /* 0028 */ C3Vector m_dir;
-    /* 0034 */ uint32_t m_updateCount;
-    /* 0038 */ uint32_t m_current;
+    HTEXTURE m_textures[2];
+    float m_radius;
+    float m_updateDistance;
+    C3Vector m_lastPos;
+    C3Vector m_pos;
+    C3Vector m_dir;
+    uint32_t m_updateCount;
+    uint32_t m_current;
     /// The light the map was drawn with: a map kept from an earlier frame is read with the light of its own time.
     C3Vector m_sunDir;
 
@@ -48,22 +47,22 @@ struct CShadowCacheQueryData {
         QUERY_WORLD_MASK = QUERY_BILLBOARDED | QUERY_STATIC,
     };
 
-    /* 0000 */ int32_t m_queryFlags[3]; // QUERY_FLAGS
-    /* 000C */ int32_t m_active[3];
-    /* 0018 */ int32_t m_useCullFrustum[3];
-    /* 0024 */ CAaBox m_extents[3];
-    /* 006C */ CFrustum m_frustums[3];
-    /* 0348 */ CFrustum m_cullFrustums[3];
-    /* 0624 */ CFrustum m_bandFrustums[3];
-    /* 0900 */ CRect m_cullRects[3]; // Normalized scissor bounds, native minY/minX/maxY/maxX order.
-    /* 0930 */ C3Vector m_pos[3];
-    /* 0954 */ uint8_t m_textureIndex[3];
-    /* 0958 */ float m_radius[3];
-    /* 0964 */ float m_bounds[3][4];
-    /* 0994 */ float m_texBounds[3][4];
-    /* 09C4 */ C44Matrix m_matrices[3];
-    /* 0A84 */ int32_t m_lastBand;
-    /* 0A88 */ BOOL m_useFrustum;
+    int32_t m_queryFlags[3]; // QUERY_FLAGS
+    int32_t m_active[3];
+    int32_t m_useCullFrustum[3];
+    CAaBox m_extents[3];
+    CFrustum m_frustums[3];
+    CFrustum m_cullFrustums[3];
+    CFrustum m_bandFrustums[3];
+    CRect m_cullRects[3]; // Normalized scissor bounds, native minY/minX/maxY/maxX order.
+    C3Vector m_pos[3];
+    uint8_t m_textureIndex[3];
+    float m_radius[3];
+    float m_bounds[3][4];
+    float m_texBounds[3][4];
+    C44Matrix m_matrices[3];
+    int32_t m_lastBand;
+    BOOL m_useFrustum;
 
     CShadowCacheQueryData();
 };
@@ -142,5 +141,3 @@ class CShadowCache {
     static int32_t Update(const C3Vector& pos, BOOL useCullFrustum);
     static int32_t ValidateShadowMode(EShadowMode mode);
 };
-
-#endif

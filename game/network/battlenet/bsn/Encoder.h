@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_BATTLENET_BSN_ENCODER_H
-#define WOW_SOURCE_BATTLENET_BSN_ENCODER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -8,9 +7,9 @@
 namespace BSN {
 class Encoder {
     public:
-    /* 0004 */ uint8_t* m_data;
-    /* 0008 */ uint32_t m_size;
-    /* 000C */ uint32_t m_position;
+    uint8_t* m_data;
+    uint32_t m_size;
+    uint32_t m_position;
 
     virtual ~Encoder();
     virtual void Flush();
@@ -25,9 +24,9 @@ class Encoder {
 
 class Decoder {
     public:
-    /* 0004 */ const uint8_t* m_data;
-    /* 0008 */ uint32_t m_size;
-    /* 000C */ uint32_t m_position;
+    const uint8_t* m_data;
+    uint32_t m_size;
+    uint32_t m_position;
 
     virtual ~Decoder();
     virtual int32_t Fill();
@@ -39,7 +38,7 @@ class Decoder {
 
 class SizeEncoder {
     public:
-    /* 0004 */ uint32_t m_size;
+    uint32_t m_size;
 
     virtual ~SizeEncoder();
 
@@ -61,5 +60,3 @@ class SizeEncoder : public BSN::SizeEncoder {
 };
 }
 }
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_NET_NETCLIENT_NETCLIENT_H
-#define WOW_SOURCE_NET_NETCLIENT_NETCLIENT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -20,51 +19,51 @@ class ClntObjMgr;
 
 class ClntObjMgr {
     public:
-    /* 0000 */ TSHashTable<CGObject_C, CHashKeyGUID> m_objects;
-    /* 0028 */ TSHashTable<CGObject_C, CHashKeyGUID> m_lazyCleanupObjects;
-    /* 0050 */ TSList<CGObject_C> m_lazyCleanupFifo [7];
-    /* 00A4 */ TSList<CGObject_C> m_visibleObjects;
-    /* 00B0 */ TSList<CGObject_C> m_reenabledObjects;
-    /* 00BC */ uint8_t unused_00BC[4];
-    /* 00C0 */ WOWGUID m_activePlayer;
-    /* 00C8 */ PLAYER_TYPE m_type;
-    /* 00CC */ uint32_t m_mapID;
-    /* 00D0 */ ClientConnection* m_net;
-    /* 00D4 */ uint8_t unused_00D4[4];
+    TSHashTable<CGObject_C, CHashKeyGUID> m_objects;
+    TSHashTable<CGObject_C, CHashKeyGUID> m_lazyCleanupObjects;
+    TSList<CGObject_C> m_lazyCleanupFifo [7];
+    TSList<CGObject_C> m_visibleObjects;
+    TSList<CGObject_C> m_reenabledObjects;
+    uint8_t unused_00BC[4];
+    WOWGUID m_activePlayer;
+    PLAYER_TYPE m_type;
+    uint32_t m_mapID;
+    ClientConnection* m_net;
+    uint8_t unused_00D4[4];
 };
 
 class AuthenticationChallenge {
     public:
-    /* 0000 */ uint32_t m_serverSeed;
-    /* 0004 */ uint32_t unused_0004;
-    /* 0008 */ uint64_t m_proof;
+    uint32_t m_serverSeed;
+    uint32_t unused_0004;
+    uint64_t m_proof;
 };
 
 struct LoginData {
-    /* 0000 */ char m_account [1280];
-    /* 0500 */ int32_t m_loginServerID;
-    /* 0504 */ uint8_t m_sessionKey [40];
-    /* 052C */ int32_t m_loginServerType;
+    char m_account [1280];
+    int32_t m_loginServerID;
+    uint8_t m_sessionKey [40];
+    int32_t m_loginServerType;
 };
 
-typedef int32_t (* MESSAGE_HANDLER_interface )(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+using MESSAGE_HANDLER_interface = int32_t (*  )(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
 
-typedef MESSAGE_HANDLER_interface MESSAGE_HANDLER;
+using MESSAGE_HANDLER = MESSAGE_HANDLER_interface;
 
 class NetClient;
 
 struct NETEVENTQUEUENODE : public TSLinkedNode<NETEVENTQUEUENODE> {
-    /* 0008 */ EVENTID m_eventId;
-    /* 000C */ uint32_t m_timeReceived;
-    /* 0010 */ void* m_data;
-    /* 0014 */ uint32_t m_dataSize;
+    EVENTID m_eventId;
+    uint32_t m_timeReceived;
+    void* m_data;
+    uint32_t m_dataSize;
 };
 
 class NETEVENTQUEUE {
     private:
-    /* 0000 */ NetClient* m_client;
-    /* 0004 */ SCritSect m_critSect;
-    /* 002C */ TSList<NETEVENTQUEUENODE> m_eventQueue;
+    NetClient* m_client;
+    SCritSect m_critSect;
+    TSList<NETEVENTQUEUENODE> m_eventQueue;
 
     public:
     NETEVENTQUEUE(NetClient* client);
@@ -78,14 +77,12 @@ class NetClient : public WowConnectionResponse {
     friend class ClientServices; // (inferred) uses Connect
     friend class NETEVENTQUEUE;
 
-    // INLINED
     int32_t AddRef() { // (inferred)
         int32_t newval = this->m_refCount.Increment();
         STORM_ASSERT(newval > 0);
         return newval;
     }
 
-    // INLINED
     int32_t DelRef() { // (inferred)
         int32_t newval = this->m_refCount.Decrement();
         STORM_ASSERT(newval >= 0);
@@ -95,38 +92,38 @@ class NetClient : public WowConnectionResponse {
     static uint32_t s_clientCount;
 
     struct HELDMESSAGE : public TSLinkedNode<NetClient::HELDMESSAGE> {
-        /* 0008 */ CDataStore m_msg;
+        CDataStore m_msg;
 
         ~HELDMESSAGE();
     };
 
     protected:
-    /* 0004 */ LoginData m_loginData;
+    LoginData m_loginData;
 
     private:
-    /* 0534 */ NETSTATE m_netState;
-    /* 0538 */ bool m_suspended;
-    /* 0539 */ uint8_t unused_0539[3];
-    /* 053C */ MESSAGE_HANDLER m_handlers [NUM_MSG_TYPES];
-    /* 19B8 */ void* m_handlerParams [NUM_MSG_TYPES];
-    /* 2E34 */ NETEVENTQUEUE* m_netEventQueue;
-    /* 2E38 */ WowConnection* m_serverConnection;
-    /* 2E3C */ WowConnection* m_newConnection;
-    /* 2E40 */ uint32_t m_redirectKey;
-    /* 2E44 */ ATOMIC32 m_refCount;
-    /* 2E48 */ bool m_deleteMe;
-    /* 2E49 */ uint8_t unused_2E49[3];
-    /* 2E4C */ uint32_t m_pingSent;
-    /* 2E50 */ uint32_t m_pingSequence;
-    /* 2E54 */ uint32_t m_latency [16];
-    /* 2E94 */ uint32_t m_latencyStart;
-    /* 2E98 */ uint32_t m_latencyEnd;
-    /* 2E9C */ uint32_t m_bytesSent;
-    /* 2EA0 */ uint32_t m_bytesReceived;
-    /* 2EA4 */ uint32_t m_connectedTimestamp;
-    /* 2EA8 */ SCritSect m_pingLock;
-    /* 2ED0 */ ClntObjMgr* m_objMgr;
-    /* 2ED4 */ TSList<NetClient::HELDMESSAGE> m_heldMessages;
+    NETSTATE m_netState;
+    bool m_suspended;
+    uint8_t unused_0539[3];
+    MESSAGE_HANDLER m_handlers [NUM_MSG_TYPES];
+    void* m_handlerParams [NUM_MSG_TYPES];
+    NETEVENTQUEUE* m_netEventQueue;
+    WowConnection* m_serverConnection;
+    WowConnection* m_newConnection;
+    uint32_t m_redirectKey;
+    ATOMIC32 m_refCount;
+    bool m_deleteMe;
+    uint8_t unused_2E49[3];
+    uint32_t m_pingSent;
+    uint32_t m_pingSequence;
+    uint32_t m_latency [16];
+    uint32_t m_latencyStart;
+    uint32_t m_latencyEnd;
+    uint32_t m_bytesSent;
+    uint32_t m_bytesReceived;
+    uint32_t m_connectedTimestamp;
+    SCritSect m_pingLock;
+    ClntObjMgr* m_objMgr;
+    TSList<NetClient::HELDMESSAGE> m_heldMessages;
 
     public:
     ~NetClient() override;
@@ -164,7 +161,7 @@ class NetClient : public WowConnectionResponse {
      * Gets the whole messages whose number the table of handlers does not hold, the two bytes of the number read. It
      * answers nonzero when it took the message. One for all the connections, null by default.
      */
-    typedef int32_t (*UNKNOWN_MESSAGE_HANDLER)(uint32_t msgId, uint32_t timeReceived, CDataStore* msg);
+    using UNKNOWN_MESSAGE_HANDLER = int32_t (*)(uint32_t msgId, uint32_t timeReceived, CDataStore* msg);
     static UNKNOWN_MESSAGE_HANDLER s_unknownMessageHandler;
 
     void PollEventQueue();
@@ -184,31 +181,29 @@ class NetClient : public WowConnectionResponse {
 
 class CNetClient {
     public:
-    /* 0000 */ uint32_t unused_0000;
-    /* 0004 */ uint8_t unused_0004[1328];
-    /* 0534 */ uint32_t unused_0534;
-    /* 0538 */ uint8_t unused_0538[4];
-    /* 053C */ uint32_t unused_053C;
-    /* 0540 */ uint8_t unused_0540[5240];
-    /* 19B8 */ uint32_t unused_19B8;
-    /* 19BC */ uint8_t unused_19BC[5244];
-    /* 2E38 */ uint32_t unused_2E38;
-    /* 2E3C */ uint8_t unused_2E3C[256];
-    /* 2F3C */ uint32_t unused_2F3C;
-    /* 2F40 */ uint8_t unused_2F40[4];
-    /* 2F44 */ uint32_t unused_2F44;
-    /* 2F48 */ uint32_t unused_2F48;
-    /* 2F4C */ uint32_t unused_2F4C;
-    /* 2F50 */ uint32_t unused_2F50;
-    /* 2F54 */ uint32_t unused_2F54;
-    /* 2F58 */ uint8_t unused_2F58[1];
-    /* 2F59 */ uint8_t unused_2F59;
-    /* 2F5A */ uint8_t unused_2F5A[2];
-    /* 2F5C */ uint32_t unused_2F5C;
+    uint32_t unused_0000;
+    uint8_t unused_0004[1328];
+    uint32_t unused_0534;
+    uint8_t unused_0538[4];
+    uint32_t unused_053C;
+    uint8_t unused_0540[5240];
+    uint32_t unused_19B8;
+    uint8_t unused_19BC[5244];
+    uint32_t unused_2E38;
+    uint8_t unused_2E3C[256];
+    uint32_t unused_2F3C;
+    uint8_t unused_2F40[4];
+    uint32_t unused_2F44;
+    uint32_t unused_2F48;
+    uint32_t unused_2F4C;
+    uint32_t unused_2F50;
+    uint32_t unused_2F54;
+    uint8_t unused_2F58[1];
+    uint8_t unused_2F59;
+    uint8_t unused_2F5A[2];
+    uint32_t unused_2F5C;
 };
 
 struct NETCLIENTNODE : public TSLinkedNode<NETCLIENTNODE> {
-    /* 0008 */ NetClient* client;
+    NetClient* client;
 };
-
-#endif

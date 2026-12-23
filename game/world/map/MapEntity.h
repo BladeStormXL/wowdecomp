@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_MAPENTITY_H
-#define WOW_SOURCE_WORLDCLIENT_MAPENTITY_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -16,8 +15,8 @@ namespace World { struct LiquidQueryResult; }
 
 class FogQ {
     public:
-    /* 0000 */ float dist;
-    /* 0004 */ uint32_t subscript;
+    float dist;
+    uint32_t subscript;
 };
 
 class FogQueue : public CPriorityQ<FogQ, FogQ> {
@@ -32,23 +31,23 @@ class WMOAreaTableRec;
 struct CMapEntity : public CMapStaticEntity {
     ~CMapEntity() override;
     void Tick();
-    /* 0090 */ int32_t (*m_func)(void*, uint32_t, uint64_t, uintptr_t);
-    /* 0094 */ void* funcParam;
-    /* 0098 */ uint64_t funcParam64;
-    /* 00A0 */ uintptr_t funcParam32;
-    /* 00A4 */ uint32_t splitBodyBone; // CWorldScene::CullModelSplitBody bone (the unit torso key bone)
-    /* 00A8 */ C3Vector unused_00A8;
-    /* 00B4 */ uint32_t frameSlot; // port: slot + 1 in a CEntityVisibleSet of CWorldScene this frame, 0 for none
-    /* 00B8 */ int32_t groundType;
-    /* 00BC */ uint16_t liquidType;
-    /* 00BE */ uint16_t unused_00BE;
-    /* 00C0 */ CImVector targetAmbientColor;
-    /* 00C4 */ float targetDiffuseLightScale;
-    /* 00C8 */ TSLink<CMapEntity> sortEntryLink;
+    int32_t (*m_func)(void*, uint32_t, uint64_t, uintptr_t);
+    void* funcParam;
+    uint64_t funcParam64;
+    uintptr_t funcParam32;
+    uint32_t splitBodyBone; // CWorldScene::CullModelSplitBody bone (the unit torso key bone)
+    C3Vector unused_00A8;
+    uint32_t frameSlot; // port: slot + 1 in a CEntityVisibleSet of CWorldScene this frame, 0 for none
+    int32_t groundType;
+    uint16_t liquidType;
+    uint16_t unused_00BE;
+    CImVector targetAmbientColor;
+    float targetDiffuseLightScale;
+    TSLink<CMapEntity> sortEntryLink;
 
     static int32_t QueryCameraFog(SMOFog* fog, CMapObjDef** mapObjDef, uint8_t* found, TSGrowableArray<uint32_t>** groups, float* distance);
 
-    virtual bool QueryInteriorLighting(CMapObjDef* mapObjDef, int32_t groupNum, uint32_t* faceIndex, C3Vector* pos);
+    bool QueryInteriorLighting(CMapObjDef* mapObjDef, int32_t groupNum, uint32_t* faceIndex, C3Vector* pos) override;
 
     CMapEntity();
     int32_t QueryInterior();
@@ -65,5 +64,3 @@ struct CMapEntity : public CMapStaticEntity {
 
 // Cleared by CWorldScene while it walks the entity lists; CMap::UpdateEntity asserts it (inferred).
 extern int32_t s_entityCanLink;
-
-#endif

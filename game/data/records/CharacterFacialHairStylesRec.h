@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_CHARACTERFACIALHAIRSTYLESREC_H
-#define WOW_SOURCE_DB_REC_CHARACTERFACIALHAIRSTYLESREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -18,11 +17,11 @@ class CharacterFacialHairStylesRec {
         COUNT = 5,
     };
 
-    /* 0000 */ int32_t m_raceID;
-    /* 0004 */ int32_t m_sexID;
-    /* 0008 */ int32_t m_VariationID;
-    /* 000C */ int32_t m_geoset [GEOSET_INDEX::COUNT];
-    /* 0020 */ int32_t m_generatedID;
+    int32_t m_raceID;
+    int32_t m_sexID;
+    int32_t m_VariationID;
+    int32_t m_geoset [GEOSET_INDEX::COUNT];
+    int32_t m_generatedID;
 
     CharacterFacialHairStylesRec();
     ~CharacterFacialHairStylesRec();
@@ -49,5 +48,3 @@ class CharacterFacialHairStylesRec {
         this->m_generatedID = id;
     }
 };
-
-#endif

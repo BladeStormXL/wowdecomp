@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GXU_TYPES_H
-#define ENGINE_SOURCE_GXU_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -50,35 +49,33 @@ enum QUOTEDCODE {
 };
 
 struct QUOTEDCODEINFO {
-    /* 0000 */ uint32_t m_ignoreFlag;
-    /* 0004 */ char m_code;
-    /* 0008 */ int32_t m_escaped;
+    uint32_t m_ignoreFlag;
+    char m_code;
+    int32_t m_escaped;
 };
 
 struct GRADIENTINFO {
-    /* 0000 */ uint8_t m_texturePage;
-    /* 0004 */ uint32_t m_vertIndex;
+    uint8_t m_texturePage;
+    uint32_t m_vertIndex;
 };
 
 struct GXUFONTHYPERLINKINFO {
-    /* 0000 */ float lineHeight;
-    /* 0004 */ float indentation;
-    /* 0008 */ float baseLineHeight;
-    /* 000C */ float right;
-    /* 0010 */ const char* linkData;
-    /* 0014 */ uint32_t linkDataLength;
-    /* 0018 */ const char* linkText;
-    /* 001C */ uint32_t linkTextLength;
-    /* 0020 */ const char* colorCode;
-    /* 0024 */ uint32_t colorCodeLength;
+    float lineHeight;
+    float indentation;
+    float baseLineHeight;
+    float right;
+    const char* linkData;
+    uint32_t linkDataLength;
+    const char* linkText;
+    uint32_t linkTextLength;
+    const char* colorCode;
+    uint32_t colorCodeLength;
 
     GXUFONTHYPERLINKINFO();
 };
 
 struct HFACE__ {
-    /* 0000 */ int32_t unused;
+    int32_t unused;
 };
 
-typedef HFACE__* HFACE;
-
-#endif
+using HFACE = HFACE__*;

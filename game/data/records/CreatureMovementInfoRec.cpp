@@ -1,14 +1,10 @@
 #include "game/data/records/CreatureMovementInfoRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-CreatureMovementInfoRec::CreatureMovementInfoRec() {
-}
+CreatureMovementInfoRec::CreatureMovementInfoRec() = default;
 
-CreatureMovementInfoRec::~CreatureMovementInfoRec() {
-}
+CreatureMovementInfoRec::~CreatureMovementInfoRec() = default;
 
-// VERIFY: 841623ee auto
-// OFFSET: 0x008ADBA0
 const char* CreatureMovementInfoRec::GetFilename() {
     return "DBFilesClient\\CreatureMovementInfo.dbc";
 }

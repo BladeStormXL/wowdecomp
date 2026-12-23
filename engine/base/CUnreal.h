@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_CUNREAL_H
-#define ENGINE_SOURCE_BASE_CUNREAL_H
+#pragma once
 
 #include <cstdint>
 
@@ -16,10 +15,8 @@ class CUnreal {
     static CUnreal Reciprocal(const CUnreal& a);
     static CUnreal Round(const CUnreal& value);
 
-    /* 0000 */ uint32_t bits;
+    uint32_t bits;
 };
 
 CUnreal operator*(const CUnreal& l, const CUnreal& r);
 CUnreal operator+(const CUnreal& l, const CUnreal& r);
-
-#endif

@@ -2,14 +2,10 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-SpellFocusObjectRec::SpellFocusObjectRec() {
-}
+SpellFocusObjectRec::SpellFocusObjectRec() = default;
 
-SpellFocusObjectRec::~SpellFocusObjectRec() {
-}
+SpellFocusObjectRec::~SpellFocusObjectRec() = default;
 
-// VERIFY: 9619ad76 auto
-// OFFSET: 0x008B7DB0
 const char* SpellFocusObjectRec::GetFilename() {
     return "DBFilesClient\\SpellFocusObject.dbc";
 }

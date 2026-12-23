@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEBUTTON_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEBUTTON_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -108,41 +107,41 @@ class CSimpleButton : public CSimpleFrame {
     static int32_t GetObjectType();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 029C */ uint32_t m_lastClickTime;
-    /* 02A0 */ uint64_t m_clickAction;
-    /* 02A8 */ CSimpleButtonState m_state : 4;
-    /* 02A8 */ uint32_t m_inClick : 1;
-    /* 02A8 */ uint32_t m_stateLocked : 1;
-    /* 02A8 */ int32_t m_motionScriptsWhileDisabled : 1;
-    /* 02AC */ CSimpleFontString* m_fontString;
-    /* 02B0 */ CSimpleFont* m_normalFont;
-    /* 02B4 */ CSimpleFont* m_highlightFont;
-    /* 02B8 */ CSimpleFont* m_disabledFont;
-    /* 02BC */ C2Vector m_pushedTextOffset;
-    /* 02C4 */ CSimpleTexture* m_stateTextures[3];
-    /* 02D0 */ CSimpleTexture* m_activeTexture;
-    /* 02D4 */ CSimpleTexture* m_highlightTexture;
-    /* 02D8 */ FrameScript_Object::ScriptIx m_onPreClick;
-    /* 02E0 */ FrameScript_Object::ScriptIx m_onClick;
-    /* 02E8 */ FrameScript_Object::ScriptIx m_onPostClick;
-    /* 02F0 */ FrameScript_Object::ScriptIx m_onDoubleClick;
+    uint32_t m_lastClickTime;
+    uint64_t m_clickAction;
+    CSimpleButtonState m_state : 4;
+    uint32_t m_inClick : 1;
+    uint32_t m_stateLocked : 1;
+    int32_t m_motionScriptsWhileDisabled : 1;
+    CSimpleFontString* m_fontString;
+    CSimpleFont* m_normalFont;
+    CSimpleFont* m_highlightFont;
+    CSimpleFont* m_disabledFont;
+    C2Vector m_pushedTextOffset;
+    CSimpleTexture* m_stateTextures[3];
+    CSimpleTexture* m_activeTexture;
+    CSimpleTexture* m_highlightTexture;
+    FrameScript_Object::ScriptIx m_onPreClick;
+    FrameScript_Object::ScriptIx m_onClick;
+    FrameScript_Object::ScriptIx m_onPostClick;
+    FrameScript_Object::ScriptIx m_onDoubleClick;
 
-    virtual ~CSimpleButton();
-    virtual int32_t GetScriptMetaTable();
-    virtual FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data);
-    virtual bool IsA(int32_t type);
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
-    virtual void GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse);
-    virtual void UnregisterRegion(CSimpleRegion* region);
-    virtual void OnLayerHide();
-    virtual void OnLayerCursorEnter(int32_t motion);
-    virtual void OnLayerCursorExit(int32_t motion, BOOL releaseMouse);
-    virtual int32_t OnLayerMouseDown(const CMouseEvent& evt, const char* btn);
-    virtual int32_t OnLayerMouseUp(const CMouseEvent& evt, const char* btn);
-    virtual void OnDragStart(const CMouseEvent& evt);
-    virtual void LockHighlight(int32_t lock);
-    virtual void LoadXML(XMLNode* node, CStatus* status);
+    ~CSimpleButton() override;
+    int32_t GetScriptMetaTable() override;
+    FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) override;
+    bool IsA(int32_t type) override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
+    void GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse) override;
+    void UnregisterRegion(CSimpleRegion* region) override;
+    void OnLayerHide() override;
+    void OnLayerCursorEnter(int32_t motion) override;
+    void OnLayerCursorExit(int32_t motion, BOOL releaseMouse) override;
+    int32_t OnLayerMouseDown(const CMouseEvent& evt, const char* btn) override;
+    int32_t OnLayerMouseUp(const CMouseEvent& evt, const char* btn) override;
+    void OnDragStart(const CMouseEvent& evt) override;
+    void LockHighlight(int32_t lock) override;
+    void LoadXML(XMLNode* node, CStatus* status) override;
     virtual void Enable(BOOL enabled);
     virtual void OnClick(const char* btn, int32_t down);
     virtual void OnDoubleClick(const char* btn);
@@ -166,5 +165,3 @@ class CSimpleButton : public CSimpleFrame {
 
 const char* GetMouseButtonName(uint32_t button);
 uint64_t MouseButtonStringToBitmask(const char* string);
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_CREATUREDISPLAYINFOREC_H
-#define WOW_SOURCE_DB_REC_CREATUREDISPLAYINFOREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -12,20 +11,20 @@ constexpr int32_t NUM_CREATURE_TEXTURE_VARIATIONS = 3;
 
 class CreatureDisplayInfoRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_modelID;
-    /* 0008 */ int32_t m_soundID;
-    /* 000C */ int32_t m_extendedDisplayInfoID;
-    /* 0010 */ float m_creatureModelScale;
-    /* 0014 */ int32_t m_creatureModelAlpha;
-    /* 0018 */ const char* m_textureVariation [NUM_CREATURE_TEXTURE_VARIATIONS]; // max 259 bytes with the folder of CreatureModelData ModelName: strcpy into a 260-byte path
-    /* 0024 */ const char* m_portraitTextureName;
-    /* 0028 */ int32_t m_sizeClass;
-    /* 002C */ int32_t m_bloodID;
-    /* 0030 */ int32_t m_npcsoundID;
-    /* 0034 */ int32_t m_particleColorID;
-    /* 0038 */ int32_t m_creatureGeosetData;
-    /* 003C */ int32_t m_objectEffectPackageID;
+    int32_t m_ID;
+    int32_t m_modelID;
+    int32_t m_soundID;
+    int32_t m_extendedDisplayInfoID;
+    float m_creatureModelScale;
+    int32_t m_creatureModelAlpha;
+    const char* m_textureVariation [NUM_CREATURE_TEXTURE_VARIATIONS]; // max 259 bytes with the folder of CreatureModelData ModelName: strcpy into a 260-byte path
+    const char* m_portraitTextureName;
+    int32_t m_sizeClass;
+    int32_t m_bloodID;
+    int32_t m_npcsoundID;
+    int32_t m_particleColorID;
+    int32_t m_creatureGeosetData;
+    int32_t m_objectEffectPackageID;
 
     CreatureDisplayInfoRec();
     ~CreatureDisplayInfoRec();
@@ -52,5 +51,3 @@ class CreatureDisplayInfoRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

@@ -11,14 +11,10 @@
 
 static const float WATER_SPEC_EXP = 6.0f;
 
-// STATIC: 0x00D44CA8
 Liquid::VSConstants Liquid::s_vsConstants;
 
-// STATIC: 0x00B24120
 Liquid::PSConstants Liquid::s_psConstants;
 
-// VERIFY: ea58aa9f manual
-// OFFSET: 0x008A32F0
 void Liquid::SetShaderTransforms(const C3Vector& cameraPos, const C44Matrix& transform) {
     C44Matrix view;
     GxXformView(view);
@@ -44,8 +40,6 @@ void Liquid::SetShaderTransforms(const C3Vector& cameraPos, const C44Matrix& tra
     Liquid::s_psConstants.m_cameraPos.w = 1.0f;
 }
 
-// VERIFY: ab5711b4 manual
-// OFFSET: 0x008A34B0
 C44Matrix* Liquid::GetTexScrollMtx(const C2Vector& speed) {
     float u = 0.0f;
     float v = 0.0f;
@@ -61,7 +55,6 @@ C44Matrix* Liquid::GetTexScrollMtx(const C2Vector& speed) {
         v = static_cast<float>(time % period) / static_cast<float>(period);
     }
 
-    // STATIC: 0x00D450D8
     static C44Matrix s_matrix;
 
     s_matrix.d0 = u;
@@ -71,8 +64,6 @@ C44Matrix* Liquid::GetTexScrollMtx(const C2Vector& speed) {
     return &s_matrix;
 }
 
-// VERIFY: 0ef940ce manual
-// OFFSET: 0x008A38B0
 void Liquid::SetShaderLighting(const CM2Lighting& lighting) {
     C44Matrix view;
     GxXformView(view);
@@ -144,8 +135,6 @@ void Liquid::SetShaderLighting(const CM2Lighting& lighting) {
     Liquid::s_psConstants.m_fogColor.w = 1.0f;
 }
 
-// VERIFY: e12a4641 auto
-// OFFSET: 0x008A3DA0
 void Liquid::SetShaderConstants() {
     g_theGxDevicePtr->ShaderConstantsSet(GxSh_Vertex, 0, reinterpret_cast<const float*>(&Liquid::s_vsConstants), 46);
     g_theGxDevicePtr->ShaderConstantsSet(GxSh_Pixel, 0, reinterpret_cast<const float*>(&Liquid::s_psConstants), 6);
@@ -155,47 +144,38 @@ static constexpr uint32_t MAX_DIR_WAVES = 3;
 static constexpr uint32_t MAX_RAD_WAVES = 3;
 
 struct VSWaveConstants {
-    /* 0000 */ float m_directionalPhase[4];
-    /* 0010 */ float m_circularPhase[4];
-    /* 0020 */ C4Vector m_directionalWaves[MAX_DIR_WAVES];
-    /* 0050 */ float unk_0050[4];
-    /* 0060 */ float unk_0060[4];
-    /* 0070 */ C4Vector m_circularWaves[MAX_RAD_WAVES];
-    /* 00A0 */ float unk_00A0[4];
-    /* 00B0 */ float unk_00B0[4];
+    float m_directionalPhase[4];
+    float m_circularPhase[4];
+    C4Vector m_directionalWaves[MAX_DIR_WAVES];
+    float unk_0050[4];
+    float unk_0060[4];
+    C4Vector m_circularWaves[MAX_RAD_WAVES];
+    float unk_00A0[4];
+    float unk_00B0[4];
 };
 
 struct PSProcWaterConstants {
-    /* 0000 */ C4Vector m_sunDir;
-    /* 0010 */ C4Vector m_sunAmbient;
-    /* 0020 */ C4Vector m_sunDiffuse;
-    /* 0030 */ C4Vector m_sunSpecular;
-    /* 0040 */ float m_params[8];
+    C4Vector m_sunDir;
+    C4Vector m_sunAmbient;
+    C4Vector m_sunDiffuse;
+    C4Vector m_sunSpecular;
+    float m_params[8];
 };
 
-// STATIC: 0x00D44C34
 static int32_t s_materialProcWaterRefCnt;
 
-// STATIC: 0x00D4505C
 CDataAllocator Liquid::s_procWaterFFPAllocator(sizeof(Liquid::CMaterialProcWaterFFP), 8);
 
-// STATIC: 0x00D45048
 CDataAllocator Liquid::s_procWaterAllocator(sizeof(Liquid::CMaterialProcWater), 8);
 
-// STATIC: 0x00D44C24
 CGxShader* Liquid::CMaterialProcWater::s_vertexShaders[4];
 
-// STATIC: 0x00D44C20
 CGxShader* Liquid::CMaterialProcWater::s_pixelShader;
 
-// STATIC: 0x00D44C48
 static PSProcWaterConstants s_psProcWaterConstants;
 
-// STATIC: 0x00D44F88
 static VSWaveConstants s_vsWaveConstants;
 
-// VERIFY: 241af1fe manual
-// OFFSET: 0x008A3620
 static void SetDirectionalWave(uint32_t idx, const C2Vector& direction, float unknown3, float unknown4, float unknown5, float speed) {
     STORM_ASSERT(idx < MAX_DIR_WAVES);
 
@@ -211,8 +191,6 @@ static void SetDirectionalWave(uint32_t idx, const C2Vector& direction, float un
     s_vsWaveConstants.unk_0050[idx] = 1.0f / (unknown4 < 0.001f ? 0.001f : unknown4);
 }
 
-// VERIFY: ffbfd269 manual
-// OFFSET: 0x008A3710
 // SetRadialWave (inferred)
 static void SetRadialWave(uint32_t idx, const C2Vector& unknown2, const C2Vector& unknown3, float unknown4, float unknown5, float unknown6, float speed) {
     STORM_ASSERT(idx < MAX_RAD_WAVES);
@@ -232,8 +210,6 @@ static void SetRadialWave(uint32_t idx, const C2Vector& unknown2, const C2Vector
     s_vsWaveConstants.unk_00B0[idx] = unknown6;
 }
 
-// VERIFY: e47f29d4 manual
-// OFFSET: 0x008A3810
 void Liquid::SetProcWaterParams(float liquidFloat11, float liquidFloat12, float liquidFloat13, float liquidFloat14, float liquidFloat15, float liquidFloat16, float liquidFloat17) {
     float* params = s_psProcWaterConstants.m_params;
     params[0] = 1.0f / (liquidFloat11 < 0.001f ? 0.001f : liquidFloat11);
@@ -246,8 +222,6 @@ void Liquid::SetProcWaterParams(float liquidFloat11, float liquidFloat12, float 
     params[7] = 0.0f;
 }
 
-// VERIFY: e928fbf9 auto
-// OFFSET: 0x008A3C90
 void Liquid::SetProcWaterLighting(const CM2Lighting& lighting) {
     s_psProcWaterConstants.m_sunDir.x = -lighting.m_sunDir.x;
     s_psProcWaterConstants.m_sunDir.y = -lighting.m_sunDir.y;
@@ -270,15 +244,11 @@ void Liquid::SetProcWaterLighting(const CM2Lighting& lighting) {
     s_psProcWaterConstants.m_sunSpecular.w = 50.0f;
 }
 
-// VERIFY: 4d2354fa auto
-// OFFSET: 0x008A3DE0
 void Liquid::CMaterialProcWater::Release() {
     this->~CMaterialProcWater();
     Liquid::s_procWaterAllocator.PutData(this, nullptr, 0);
 }
 
-// VERIFY: 624c4ea8 auto
-// OFFSET: 0x008A3E00
 Liquid::CMaterialProcWater::CMaterialProcWater() {
     if (s_materialProcWaterRefCnt++ == 0) {
         char name[256];
@@ -289,8 +259,6 @@ Liquid::CMaterialProcWater::CMaterialProcWater() {
     }
 }
 
-// VERIFY: 0b2449de manual
-// OFFSET: [0x008A3EC0, 0x008A4740]
 Liquid::CMaterialProcWater::~CMaterialProcWater() {
     STORM_ASSERT(s_materialProcWaterRefCnt > 0);
 
@@ -307,29 +275,21 @@ Liquid::CMaterialProcWater::~CMaterialProcWater() {
     }
 }
 
-// VERIFY: c2386692 auto
-// OFFSET: 0x008A3F30
 void Liquid::CMaterialProcWaterFFP::Release() {
     this->~CMaterialProcWaterFFP();
     Liquid::s_procWaterFFPAllocator.PutData(this, nullptr, 0);
 }
 
-// VERIFY: 065234f4 auto
-// OFFSET: 0x008A4710
 Liquid::CMaterialProcWater* Liquid::CMaterialProcWater::Create() {
     void* mem = Liquid::s_procWaterAllocator.GetData(0, ".?AVCMaterialProcWater@Liquid@@", SLOG_OBJECT);
     return mem ? new (mem) Liquid::CMaterialProcWater() : nullptr;
 }
 
-// VERIFY: 3eec8265 auto
-// OFFSET: 0x008A4770
 Liquid::CMaterialProcWaterFFP* Liquid::CMaterialProcWaterFFP::Create() {
     void* mem = Liquid::s_procWaterFFPAllocator.GetData(0, ".?AVCMaterialProcWaterFFP@Liquid@@", SLOG_OBJECT);
     return mem ? new (mem) Liquid::CMaterialProcWaterFFP() : nullptr;
 }
 
-// VERIFY: be2b8036 manual
-// OFFSET: 0x008A48F0
 void Liquid::CMaterialProcWater::Render(Liquid::IEnvironment* environment, Liquid::IGeomFactory* geomFactory, Liquid::IInstanceParams* waveManager, const C3Vector& cameraPos, const C44Matrix* transform, const CAaSphere* bounds, Liquid::CMaterialSettings* settings) {
     CGxTex* texture0 = settings->GetTexture(0, 1250);
 
@@ -493,8 +453,6 @@ void Liquid::CMaterialProcWater::Render(Liquid::IEnvironment* environment, Liqui
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 3685e63c manual
-// OFFSET: 0x008A5170
 void Liquid::CMaterialProcWaterFFP::Render(Liquid::IEnvironment* environment, Liquid::IGeomFactory* geomFactory, Liquid::IInstanceParams* waveManager, const C3Vector& cameraPos, const C44Matrix* transform, const CAaSphere* bounds, Liquid::CMaterialSettings* settings) {
     CGxTex* texture0 = settings->GetTexture(4, 1250);
 
@@ -570,42 +528,29 @@ void Liquid::CMaterialProcWaterFFP::Render(Liquid::IEnvironment* environment, Li
     g_theGxDevicePtr->RsPop();
 }
 
-// STATIC: 0x00D44C38
 static int32_t s_materialWaterRefCnt;
 
-// STATIC: 0x00D44C3C
 static int32_t s_materialWaterNoSpecRefCnt;
 
-// STATIC: 0x00D45098
 CDataAllocator Liquid::s_waterFFPAllocator(sizeof(Liquid::CMaterialWaterFFP), 8);
 
-// STATIC: 0x00D45084
 CDataAllocator Liquid::s_waterNoSpecAllocator(sizeof(Liquid::CMaterialWaterNoSpec), 8);
 
-// STATIC: 0x00D45070
 CDataAllocator Liquid::s_waterAllocator(sizeof(Liquid::CMaterialWater), 8);
 
-// STATIC: 0x00D44C10
 CGxShader* Liquid::CMaterialWater::s_vertexShaders[4];
 
-// STATIC: 0x00D44C0C
 CGxShader* Liquid::CMaterialWater::s_pixelShader;
 
-// STATIC: 0x00D44BFC
 CGxShader* Liquid::CMaterialWaterNoSpec::s_vertexShaders[4];
 
-// STATIC: 0x00D44BF8
 CGxShader* Liquid::CMaterialWaterNoSpec::s_pixelShader;
 
-// VERIFY: 65c05f6d auto
-// OFFSET: 0x008A3F50
 void Liquid::CMaterialWater::Release() {
     this->~CMaterialWater();
     Liquid::s_waterAllocator.PutData(this, nullptr, 0);
 }
 
-// VERIFY: 05103905 auto
-// OFFSET: 0x008A3F70
 Liquid::CMaterialWater::CMaterialWater() {
     if (s_materialWaterRefCnt++ == 0) {
         g_theGxDevicePtr->ShaderCreate(Liquid::CMaterialWater::s_vertexShaders, GxSh_Vertex, "Shaders\\Vertex", "vsLiquidWater", 4);
@@ -613,8 +558,6 @@ Liquid::CMaterialWater::CMaterialWater() {
     }
 }
 
-// VERIFY: 181045ab manual
-// OFFSET: [0x008A3FE0, 0x008A47C0]
 Liquid::CMaterialWater::~CMaterialWater() {
     STORM_ASSERT(s_materialWaterRefCnt > 0);
 
@@ -631,15 +574,11 @@ Liquid::CMaterialWater::~CMaterialWater() {
     }
 }
 
-// VERIFY: 894fb61f auto
-// OFFSET: 0x008A4050
 void Liquid::CMaterialWaterNoSpec::Release() {
     this->~CMaterialWaterNoSpec();
     Liquid::s_waterNoSpecAllocator.PutData(this, nullptr, 0);
 }
 
-// VERIFY: 4a9ff4b4 auto
-// OFFSET: 0x008A4070
 Liquid::CMaterialWaterNoSpec::CMaterialWaterNoSpec() {
     if (s_materialWaterNoSpecRefCnt++ == 0) {
         g_theGxDevicePtr->ShaderCreate(Liquid::CMaterialWaterNoSpec::s_vertexShaders, GxSh_Vertex, "Shaders\\Vertex", "vsLiquidWaterNoSpec", 4);
@@ -647,8 +586,6 @@ Liquid::CMaterialWaterNoSpec::CMaterialWaterNoSpec() {
     }
 }
 
-// VERIFY: eafe186b manual
-// OFFSET: [0x008A40E0, 0x008A4820]
 Liquid::CMaterialWaterNoSpec::~CMaterialWaterNoSpec() {
     STORM_ASSERT(s_materialWaterNoSpecRefCnt > 0);
 
@@ -665,36 +602,26 @@ Liquid::CMaterialWaterNoSpec::~CMaterialWaterNoSpec() {
     }
 }
 
-// VERIFY: 6511eac6 auto
-// OFFSET: 0x008A4150
 void Liquid::CMaterialWaterFFP::Release() {
     this->~CMaterialWaterFFP();
     Liquid::s_waterFFPAllocator.PutData(this, nullptr, 0);
 }
 
-// VERIFY: eb81c4d7 auto
-// OFFSET: 0x008A4790
 Liquid::CMaterialWater* Liquid::CMaterialWater::Create() {
     void* mem = Liquid::s_waterAllocator.GetData(0, ".?AVCMaterialWater@Liquid@@", SLOG_OBJECT);
     return mem ? new (mem) Liquid::CMaterialWater() : nullptr;
 }
 
-// VERIFY: c1099507 auto
-// OFFSET: 0x008A47F0
 Liquid::CMaterialWaterNoSpec* Liquid::CMaterialWaterNoSpec::Create() {
     void* mem = Liquid::s_waterNoSpecAllocator.GetData(0, ".?AVCMaterialWaterNoSpec@Liquid@@", SLOG_OBJECT);
     return mem ? new (mem) Liquid::CMaterialWaterNoSpec() : nullptr;
 }
 
-// VERIFY: f4a31f53 auto
-// OFFSET: 0x008A4850
 Liquid::CMaterialWaterFFP* Liquid::CMaterialWaterFFP::Create() {
     void* mem = Liquid::s_waterFFPAllocator.GetData(0, ".?AVCMaterialWaterFFP@Liquid@@", SLOG_OBJECT);
     return mem ? new (mem) Liquid::CMaterialWaterFFP() : nullptr;
 }
 
-// VERIFY: a882be97 manual
-// OFFSET: 0x008A5590
 void Liquid::CMaterialWater::Render(Liquid::IEnvironment* environment, Liquid::IGeomFactory* geomFactory, Liquid::IInstanceParams* waveManager, const C3Vector& cameraPos, const C44Matrix* transform, const CAaSphere* bounds, Liquid::CMaterialSettings* settings) {
     CGxTex* texture1 = settings->GetTexture(0, settings->GetInt(1));
 
@@ -765,8 +692,6 @@ void Liquid::CMaterialWater::Render(Liquid::IEnvironment* environment, Liquid::I
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: b899ce66 manual
-// OFFSET: 0x008A5900
 void Liquid::CMaterialWaterNoSpec::Render(Liquid::IEnvironment* environment, Liquid::IGeomFactory* geomFactory, Liquid::IInstanceParams* waveManager, const C3Vector& cameraPos, const C44Matrix* transform, const CAaSphere* bounds, Liquid::CMaterialSettings* settings) {
     CGxTex* texture1 = settings->GetTexture(0, settings->GetInt(1));
 
@@ -837,8 +762,6 @@ void Liquid::CMaterialWaterNoSpec::Render(Liquid::IEnvironment* environment, Liq
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 556f1caa manual
-// OFFSET: 0x008A5C70
 void Liquid::CMaterialWaterFFP::Render(Liquid::IEnvironment* environment, Liquid::IGeomFactory* geomFactory, Liquid::IInstanceParams* waveManager, const C3Vector& cameraPos, const C44Matrix* transform, const CAaSphere* bounds, Liquid::CMaterialSettings* settings) {
     CGxTex* texture1 = settings->GetTexture(0, settings->GetInt(1));
 
@@ -914,30 +837,21 @@ void Liquid::CMaterialWaterFFP::Render(Liquid::IEnvironment* environment, Liquid
     g_theGxDevicePtr->RsPop();
 }
 
-// STATIC: 0x00D450C0
 CDataAllocator Liquid::s_magmaFFPAllocator(sizeof(Liquid::CMaterialMagmaFFP), 8);
 
-// STATIC: 0x00D450AC
 CDataAllocator Liquid::s_magmaAllocator(sizeof(Liquid::CMaterialMagma), 8);
 
-// STATIC: 0x00D44C40
 int32_t Liquid::CMaterialMagma::s_refCount;
 
-// STATIC: 0x00D44BF4
 CGxShader* Liquid::CMaterialMagma::s_vertexShader;
 
-// STATIC: 0x00D44BF0
 CGxShader* Liquid::CMaterialMagma::s_pixelShader;
 
-// VERIFY: c1ce3d88 auto
-// OFFSET: 0x008A4170
 void Liquid::CMaterialMagma::Release() {
     this->~CMaterialMagma();
     Liquid::s_magmaAllocator.PutData(this, nullptr, 0);
 }
 
-// VERIFY: a8322b3f auto
-// OFFSET: 0x008A4190
 Liquid::CMaterialMagma::CMaterialMagma() {
     if (Liquid::CMaterialMagma::s_refCount++ == 0) {
         g_theGxDevicePtr->ShaderCreate(&Liquid::CMaterialMagma::s_vertexShader, GxSh_Vertex, "Shaders\\Vertex", "vsLiquidMagma", 1);
@@ -945,8 +859,6 @@ Liquid::CMaterialMagma::CMaterialMagma() {
     }
 }
 
-// VERIFY: 90d48f71 auto
-// OFFSET: [0x008A4200, 0x008A48A0]
 Liquid::CMaterialMagma::~CMaterialMagma() {
     if (Liquid::CMaterialMagma::s_refCount-- == 1) {
         if (Liquid::CMaterialMagma::s_vertexShader) {
@@ -959,29 +871,21 @@ Liquid::CMaterialMagma::~CMaterialMagma() {
     }
 }
 
-// VERIFY: 98a0bedc auto
-// OFFSET: 0x008A4260
 void Liquid::CMaterialMagmaFFP::Release() {
     this->~CMaterialMagmaFFP();
     Liquid::s_magmaFFPAllocator.PutData(this, nullptr, 0);
 }
 
-// VERIFY: 7e8b3bec auto
-// OFFSET: 0x008A4870
 Liquid::CMaterialMagma* Liquid::CMaterialMagma::Create() {
     void* mem = Liquid::s_magmaAllocator.GetData(0, ".?AVCMaterialMagma@Liquid@@", SLOG_OBJECT);
     return mem ? new (mem) Liquid::CMaterialMagma() : nullptr;
 }
 
-// VERIFY: db3efd66 auto
-// OFFSET: 0x008A48D0
 Liquid::CMaterialMagmaFFP* Liquid::CMaterialMagmaFFP::Create() {
     void* mem = Liquid::s_magmaFFPAllocator.GetData(0, ".?AVCMaterialMagmaFFP@Liquid@@", SLOG_OBJECT);
     return mem ? new (mem) Liquid::CMaterialMagmaFFP() : nullptr;
 }
 
-// VERIFY: b5c1ce43 manual
-// OFFSET: 0x008A6090
 void Liquid::CMaterialMagma::Render(Liquid::IEnvironment* environment, Liquid::IGeomFactory* geomFactory, Liquid::IInstanceParams* waveManager, const C3Vector& cameraPos, const C44Matrix* transform, const CAaSphere* bounds, Liquid::CMaterialSettings* settings) {
     CGxTex* texture0 = settings->GetTexture(0, 1250);
 
@@ -1029,8 +933,6 @@ void Liquid::CMaterialMagma::Render(Liquid::IEnvironment* environment, Liquid::I
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 35b378c5 manual
-// OFFSET: 0x008A6350
 void Liquid::CMaterialMagmaFFP::Render(Liquid::IEnvironment* environment, Liquid::IGeomFactory* geomFactory, Liquid::IInstanceParams* waveManager, const C3Vector& cameraPos, const C44Matrix* transform, const CAaSphere* bounds, Liquid::CMaterialSettings* settings) {
     CGxTex* texture0 = settings->GetTexture(0, 1250);
 

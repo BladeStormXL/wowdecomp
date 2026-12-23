@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UIUTIL_CSIMPLECAMERA_H
-#define WOW_SOURCE_UIUTIL_CSIMPLECAMERA_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -14,12 +13,12 @@ class CSimpleCamera {
     public:
     void SetFacing(const C3Vector& forward);
     void SetFacing(const C3Vector& forward, const C3Vector& up);
-    /* 0004 */ CM2Scene* m_scene;
-    /* 0008 */ C3Vector m_position;
-    /* 0014 */ C33Matrix m_facing;
-    /* 0038 */ CRange m_clipRange;
-    /* 0040 */ float m_fov;
-    /* 0044 */ float m_aspect;
+    CM2Scene* m_scene;
+    C3Vector m_position;
+    C33Matrix m_facing;
+    CRange m_clipRange;
+    float m_fov;
+    float m_aspect;
 
     virtual float FOV() const;
     virtual C3Vector Forward() const;
@@ -33,5 +32,3 @@ class CSimpleCamera {
     void SetScreenAspect(const CRect& rect);
     void SetGxProjectionAndView(const CRect& projectionRect);
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_POLYCLIPPER_H
-#define WOW_SOURCE_WORLDCLIENT_POLYCLIPPER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -14,27 +13,27 @@ class PolyClipper {
 
     class PCDataProxy {
         public:
-        /* 0000 */ mutable void* m_data;
-        /* 0004 */ const PCDataProxy* m_a;
-        /* 0008 */ const PCDataProxy* m_b;
-        /* 000C */ float m_t;
+        mutable void* m_data;
+        const PCDataProxy* m_a;
+        const PCDataProxy* m_b;
+        float m_t;
 
         void* GetData(void* (*lerp)(const void*, const void*, float)) const;
     };
 
     class PCVertex {
         public:
-        /* 0000 */ C3Vector m_pos;
-        /* 000C */ PCDataProxy m_proxy;
-        /* 001C */ int32_t m_edges[2];
-        /* 0024 */ uint32_t m_stamp;
-        /* 0028 */ float m_dist;
+        C3Vector m_pos;
+        PCDataProxy m_proxy;
+        int32_t m_edges[2];
+        uint32_t m_stamp;
+        float m_dist;
     };
 
     class PCEdge {
         public:
-        /* 0000 */ int32_t m_verts[2];
-        /* 0008 */ bool m_clipped;
+        int32_t m_verts[2];
+        bool m_clipped;
     };
 
     enum {
@@ -42,12 +41,12 @@ class PolyClipper {
         MAX_EDGE_BUFFER_SIZE = 16,
     };
 
-    /* 0000 */ PCVertex m_verts[MAX_VTX_BUFFER_SIZE];
-    /* 0580 */ PCEdge m_edges[MAX_EDGE_BUFFER_SIZE];
-    /* 0640 */ int32_t m_vtxCnt;
-    /* 0644 */ int32_t m_edgeCnt;
-    /* 0648 */ uint32_t m_stamp;
-    /* 064C */ int32_t m_firstEdge;
+    PCVertex m_verts[MAX_VTX_BUFFER_SIZE];
+    PCEdge m_edges[MAX_EDGE_BUFFER_SIZE];
+    int32_t m_vtxCnt;
+    int32_t m_edgeCnt;
+    uint32_t m_stamp;
+    int32_t m_firstEdge;
 
     public:
     PolyClipper();
@@ -61,12 +60,12 @@ class PolyClipper {
 
 class PCResultsIterator {
     private:
-    /* 0000 */ const PolyClipper* m_clipper;
-    /* 0004 */ void* (*m_lerp)(const void*, const void*, float);
-    /* 0008 */ int32_t m_front;
-    /* 000C */ int32_t m_back;
-    /* 0010 */ uint32_t m_step;
-    /* 0014 */ bool m_finished;
+    const PolyClipper* m_clipper;
+    void* (*m_lerp)(const void*, const void*, float);
+    int32_t m_front;
+    int32_t m_back;
+    uint32_t m_step;
+    bool m_finished;
 
     public:
     PCResultsIterator(const PolyClipper* clipper, void* (*lerp)(const void*, const void*, float));
@@ -75,5 +74,3 @@ class PCResultsIterator {
     bool HasFinished() const;
     void Next();
 };
-
-#endif

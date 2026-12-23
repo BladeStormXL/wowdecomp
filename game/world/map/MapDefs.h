@@ -1,5 +1,4 @@
-#ifndef WOW_COMMON_MAPDEFS_H
-#define WOW_COMMON_MAPDEFS_H
+#pragma once
 
 // The world map is a 64 x 64 grid of areas (ADT tiles).
 static const int MAP_AREAS_PER_AXIS = 64;
@@ -106,5 +105,3 @@ static const float CBDIVISOR = 0.03f;
 
 static const float OO_COORD_TO_SHADOW = 1.92f;
 static const float HALF_SMOLTILE_SIZE = 2.0833333f;
-
-#endif

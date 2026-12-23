@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GLUE_TYPES_H
-#define WOW_SOURCE_GLUE_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -51,14 +50,14 @@ enum CharEnumFlags : uint32_t {
 };
 
 struct CharacterPreferences {
-    /* 0000 */ uint32_t m_raceID;
-    /* 0004 */ uint32_t m_sexID;
-    /* 0008 */ uint32_t m_classId;
-    /* 000C */ uint32_t m_hairColorId;
-    /* 0010 */ uint32_t m_skinID;
-    /* 0014 */ uint32_t m_faceId;
-    /* 0018 */ uint32_t m_facialHairId;
-    /* 001C */ uint32_t m_hairStyleId;
+    uint32_t m_raceID;
+    uint32_t m_sexID;
+    uint32_t m_classId;
+    uint32_t m_hairColorId;
+    uint32_t m_skinID;
+    uint32_t m_faceId;
+    uint32_t m_facialHairId;
+    uint32_t m_hairStyleId;
 };
 
 #define GLUE_SCRIPT_EVENTS(EVENT) \
@@ -128,5 +127,3 @@ enum GLUE_IDLE_STATE {
     IDLE_13 = 13,
     IDLE_14 = 14,
 };
-
-#endif

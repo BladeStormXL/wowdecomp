@@ -34,10 +34,8 @@
 #include "engine/ui/script/FrameScript_Object.h"
 #include "game/ui/input/MODIFIEDCLICK.h"
 
-// STATIC: 0x00ACDF1C
 static CGUIBindingsStatus s_bindingsStatus;
 
-// STATIC: 0x00ACDF30
 static const char* s_keyNames[31] = {
     "SPACE",
     "NUMPADPLUS",
@@ -72,7 +70,6 @@ static const char* s_keyNames[31] = {
     "JOYHATLEFT",
 };
 
-// STATIC: 0x00ACDFAC
 static BINDINGPREFIX s_numberedKeys[6] = {
     { "F", 1 },
     { "NUMPAD", 6 },
@@ -82,33 +79,24 @@ static BINDINGPREFIX s_numberedKeys[6] = {
     { "JOYBUTTON", 9 },
 };
 
-// STATIC: 0x00ACDFDC
 static BINDINGPREFIX s_modifierPrefixes[3] = {
     { "SHIFT-", 6 },
     { "CTRL-", 5 },
     { "ALT-", 4 },
 };
 
-// STATIC: 0x00BEADD4
 static uint32_t s_loadPendingMask;
 
-// STATIC: 0x00BEADD8
 CGUIBindings* CGUIBindings::s_bindings;
 
-// STATIC: 0x00BEADDC
 static uint16_t s_initRound;
 
-// STATIC: 0x00BEADE8
 static TSHashTable<CLICKFRAME, HASHKEY_STR> s_clickFrames;
 
-// STATIC: 0x00BEAE10
 static char s_keyName[8];
 
-// STATIC: 0x00BEAE18
 static char s_bindKey[2];
 
-// VERIFY: ba836cb5 manual
-// OFFSET: 0x0055DAB0
 static BOOL IsValidKeyName(const char* key) {
     bool found;
 
@@ -159,8 +147,6 @@ static BOOL IsValidKeyName(const char* key) {
     return 0;
 }
 
-// VERIFY: 532ce7dd manual
-// OFFSET: 0x0055DD10
 static const char* GetKeyName(KEY key) {
     if (key > KEY_SPACE && key < KEY_NUMPAD0) {
         sputu8(key, s_keyName);
@@ -267,8 +253,6 @@ static const char* GetKeyName(KEY key) {
     }
 }
 
-// VERIFY: 54f763fe auto
-// OFFSET: 0x00812F60
 void CGUIBindingsStatus::Add(STATUS_TYPE severity, const char* format, ...) {
     char buffer[512];
 
@@ -280,20 +264,16 @@ void CGUIBindingsStatus::Add(STATUS_TYPE severity, const char* format, ...) {
     DebugLog(buffer);
 }
 
-// INLINED
 KEYCOMMAND::KEYCOMMAND() {
     this->function = -1;
 }
 
-// INLINED
 KEYCOMMAND::~KEYCOMMAND() {
     if (this->function != -1) {
         FrameScript_ReleaseFunction(this->function);
     }
 }
 
-// VERIFY: 5ba4a2e0 manual
-// OFFSET: 0x00560300
 OVERRIDEKEYBINDING::~OVERRIDEKEYBINDING() {
     for (int32_t i = 0; i < 2; i++) {
         this->m_lists[i].Clear();
@@ -302,8 +282,6 @@ OVERRIDEKEYBINDING::~OVERRIDEKEYBINDING() {
     this->m_freeList.Clear();
 }
 
-// VERIFY: 2b1c7395 manual
-// OFFSET: 0x0055E5E0
 KEYBINDING* OVERRIDEKEYBINDING::GetActiveBinding() {
     for (int32_t i = 1; i >= 0; i--) {
         OVERRIDEKEYBINDINGENTRY* entry = this->m_lists[i].Head();
@@ -316,8 +294,6 @@ KEYBINDING* OVERRIDEKEYBINDING::GetActiveBinding() {
     return nullptr;
 }
 
-// VERIFY: b85e16f3 manual
-// OFFSET: 0x005603D0
 void OVERRIDEKEYBINDING::SetOverrideBinding(void* owner, int32_t priority, const char* command) {
     for (int32_t i = 1; i >= 0; i--) {
         for (OVERRIDEKEYBINDINGENTRY* entry = this->m_lists[i].Head(); entry; entry = this->m_lists[i].Next(entry)) {
@@ -342,8 +318,6 @@ void OVERRIDEKEYBINDING::SetOverrideBinding(void* owner, int32_t priority, const
     }
 }
 
-// VERIFY: 124eeff1 manual
-// OFFSET: 0x0055D990
 int32_t CGUIBindings::AddMetaPrefix(uint32_t modifiers, char*& binding, int32_t& maxLen) {
     if ((modifiers & META_KEY_ALT) == META_KEY_ALT) {
         SStrCopy(binding, "ALT-", maxLen);
@@ -398,8 +372,6 @@ int32_t CGUIBindings::AddMetaPrefix(uint32_t modifiers, char*& binding, int32_t&
     return maxLen >= 0;
 }
 
-// VERIFY: ab10c553 auto
-// OFFSET: 0x0055D860
 void CGUIBindings::AddModifiers(uint32_t& modifiers, const char*& binding) {
     while (*binding) {
         if (!SStrCmpI(binding, "LSHIFT", 6)) {
@@ -439,8 +411,6 @@ void CGUIBindings::AddModifiers(uint32_t& modifiers, const char*& binding) {
     }
 }
 
-// VERIFY: 47da3e12 manual
-// OFFSET: 0x005620F0
 void CGUIBindings::Initialize() {
     STORM_ASSERT(!s_bindings);
 
@@ -452,8 +422,6 @@ void CGUIBindings::Initialize() {
     } while (!s_initRound);
 }
 
-// VERIFY: d92b1b48 auto
-// OFFSET: 0x0055E2C0
 char* CGUIBindings::KeyEventToString(const CKeyEvent& evt, char* binding, int32_t maxLen) {
     uint32_t modifiers = evt.metaKeyState;
     KEY key = evt.key;
@@ -482,8 +450,6 @@ char* CGUIBindings::KeyEventToString(const CKeyEvent& evt, char* binding, int32_
     return result;
 }
 
-// VERIFY: a69aade2 auto
-// OFFSET: 0x005643B0
 void CGUIBindings::LoadBindings() {
     void* data;
 
@@ -510,8 +476,6 @@ void CGUIBindings::LoadBindings() {
     LoadAccountData(ACCOUNT_DATA_TYPE::ACCOUNT_DATA_CHARACTER_BINDINGS, CGUIBindings::LoadBindingsCallback, reinterpret_cast<void*>(static_cast<uintptr_t>((s_initRound << 16) | BINDING_SET_CHARACTER)));
 }
 
-// VERIFY: f3c499e6 auto
-// OFFSET: 0x005641C0
 void CGUIBindings::LoadBindings(BINDING_SET set, const char* data) {
     CGUIBindings* bindings = CGUIBindings::s_bindings;
     STORM_ASSERT(bindings);
@@ -562,8 +526,6 @@ void CGUIBindings::LoadBindings(BINDING_SET set, const char* data) {
     }
 }
 
-// VERIFY: d999a639 manual
-// OFFSET: 0x00564310
 void CGUIBindings::LoadBindingsCallback(HOSFILE localFile, HOSFILE file, void* param) {
     uint32_t value = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(param));
 
@@ -599,8 +561,6 @@ void CGUIBindings::LoadBindingsCallback(HOSFILE localFile, HOSFILE file, void* p
     }
 }
 
-// VERIFY: 05b9e548 auto
-// OFFSET: 0x0055E340
 char* CGUIBindings::MouseEventToString(const CMouseEvent& evt, char* string, int32_t maxLen) {
     char* result = string;
 
@@ -651,8 +611,6 @@ char* CGUIBindings::MouseEventToString(const CMouseEvent& evt, char* string, int
     return nullptr;
 }
 
-// VERIFY: c00232fd manual
-// OFFSET: 0x0055F3D0
 void CGUIBindings::SaveBindings() {
     if (s_loadPendingMask) {
         return;
@@ -669,8 +627,6 @@ void CGUIBindings::SaveBindings() {
     }
 }
 
-// VERIFY: 43abd8af auto
-// OFFSET: 0x0055F3A0
 void CGUIBindings::SaveBindingsCallback(HOSFILE localFile, HOSFILE file, void* param) {
     BINDING_SET set = static_cast<BINDING_SET>(reinterpret_cast<uintptr_t>(param));
 
@@ -684,8 +640,6 @@ void CGUIBindings::SaveBindingsCallback(HOSFILE localFile, HOSFILE file, void* p
     }
 }
 
-// VERIFY: 1db2ae9b manual
-// OFFSET: 0x00562820
 void CGUIBindings::Shutdown() {
     if (CGUIBindings::s_bindings) {
         delete CGUIBindings::s_bindings;
@@ -696,8 +650,6 @@ void CGUIBindings::Shutdown() {
     s_initRound++;
 }
 
-// VERIFY: 44863edd manual
-// OFFSET: 0x0055D740
 void CGUIBindings::StripModifiers(uint32_t& modifiers, const char* binding) {
     while (*binding) {
         if (!SStrCmpI(binding, "LSHIFT", 6)) {
@@ -737,8 +689,6 @@ void CGUIBindings::StripModifiers(uint32_t& modifiers, const char* binding) {
     }
 }
 
-// VERIFY: 58990057 manual
-// OFFSET: 0x00561B80
 CGUIBindings::CGUIBindings() {
     this->m_numCommands = 0;
     this->m_numHiddenCommands = 0;
@@ -749,8 +699,6 @@ CGUIBindings::CGUIBindings() {
     this->m_bindingModeToggles = 0;
 }
 
-// VERIFY: 1ca0f84e manual
-// OFFSET: 0x00561C60
 CGUIBindings::~CGUIBindings() {
     this->m_commands.Clear();
 
@@ -762,8 +710,6 @@ CGUIBindings::~CGUIBindings() {
     this->m_modifiedClicks.Clear();
 }
 
-// VERIFY: 407933af manual
-// OFFSET: 0x0055F430
 void CGUIBindings::AdjustCommandKeyIndices(BINDING_SET set, BINDING_MODE mode, const char* command, int32_t index) {
     for (KEYBINDING* binding = this->m_bindings[set].m_fulllist.Head(); binding; binding = this->m_bindings[set].m_fulllist.Next(binding)) {
         if (this->GetBindingCommand(binding, mode) && !SStrCmpI(this->GetBindingCommand(binding, mode), command, STORM_MAX_STR) && this->GetBindingIndex(binding, mode) > index) {
@@ -772,8 +718,6 @@ void CGUIBindings::AdjustCommandKeyIndices(BINDING_SET set, BINDING_MODE mode, c
     }
 }
 
-// VERIFY: db6813cd manual
-// OFFSET: 0x00562ED0
 int32_t CGUIBindings::Bind(BINDING_SET set, BINDING_MODE mode, const char* key, const char* command) {
     if (!CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_BINDING)) {
         return 0;
@@ -851,8 +795,6 @@ int32_t CGUIBindings::Bind(BINDING_SET set, BINDING_MODE mode, const char* key, 
     return 1;
 }
 
-// VERIFY: ede45eb3 auto
-// OFFSET: 0x005604F0
 void CGUIBindings::ClearOverrideBindings(void* owner, bool checkPermission) {
     if (checkPermission && !CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_BINDING)) {
         return;
@@ -863,8 +805,6 @@ void CGUIBindings::ClearOverrideBindings(void* owner, bool checkPermission) {
     }
 }
 
-// VERIFY: 62581540 manual
-// OFFSET: 0x00562990
 CSimpleFrame* GetClickFrame(lua_State* L, const char* name, uint32_t length) {
     char* buffer = static_cast<char*>(alloca(length + 1));
     memcpy(buffer, name, length);
@@ -921,8 +861,6 @@ CSimpleFrame* GetClickFrame(lua_State* L, const char* name, uint32_t length) {
     return entry->m_frame;
 }
 
-// VERIFY: d1b98282 manual
-// OFFSET: 0x00562B80
 void CGUIBindings::CopyBindings(BINDING_SET source, BINDING_SET dest) {
     if (!CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_BINDING)) {
         return;
@@ -955,8 +893,6 @@ void CGUIBindings::CopyBindings(BINDING_SET source, BINDING_SET dest) {
     }
 }
 
-// VERIFY: 9ac6f481 auto
-// OFFSET: 0x0055E550
 void CGUIBindings::EnableBindingMode(BINDING_MODE mode, BOOL enable) {
     if (!mode) {
         return;
@@ -987,8 +923,6 @@ void CGUIBindings::EnableBindingMode(BINDING_MODE mode, BOOL enable) {
     }
 }
 
-// VERIFY: 3bf1ffd2 manual
-// OFFSET: 0x0055F860
 int32_t CGUIBindings::ExecCommand(const char* command, BOOL isDown, float pressure, BOOL allowPressure, BOOL isPressure, BOOL isAngle, float angle, float precision, const char* taint) {
     if (!command || !*command) {
         return 0;
@@ -1028,8 +962,6 @@ int32_t CGUIBindings::ExecCommand(const char* command, BOOL isDown, float pressu
     return 1;
 }
 
-// VERIFY: 9242eb88 manual
-// OFFSET: 0x00563150
 int32_t CGUIBindings::ExecKey(uint32_t modifiers, const char* key, BOOL isDown, BOOL allowPressure, BINDING_MODE mode) {
     char reducedKey[128];
     KEYBINDING* binding = this->GetReducedKeyBinding(mode, key, reducedKey, sizeof(reducedKey));
@@ -1143,8 +1075,6 @@ int32_t CGUIBindings::ExecKey(uint32_t modifiers, const char* key, BOOL isDown, 
     return result;
 }
 
-// VERIFY: 6088c7f1 manual
-// OFFSET: 0x00562D60
 void CGUIBindings::FinishLoadBindings() {
     this->m_dirtySets = 0;
     this->m_saveSet = this->m_bindings[BINDING_SET_CHARACTER].m_fulllist.Head() ? BINDING_SET_CHARACTER : BINDING_SET_ACCOUNT;
@@ -1158,8 +1088,6 @@ void CGUIBindings::FinishLoadBindings() {
     }
 }
 
-// VERIFY: 43101d83 manual
-// OFFSET: 0x0055E470
 const char* CGUIBindings::GetBindingCommand(KEYBINDING* binding, BINDING_MODE mode) {
     if (mode != BINDING_MODE_ACTIVE) {
         return binding->data[mode].m_command.m_str;
@@ -1174,8 +1102,6 @@ const char* CGUIBindings::GetBindingCommand(KEYBINDING* binding, BINDING_MODE mo
     return nullptr;
 }
 
-// VERIFY: 1a473fbd manual
-// OFFSET: 0x0055E4E0
 int32_t CGUIBindings::GetBindingIndex(KEYBINDING* binding, BINDING_MODE mode) {
     if (mode != BINDING_MODE_ACTIVE) {
         return binding->data[mode].m_index;
@@ -1190,10 +1116,8 @@ int32_t CGUIBindings::GetBindingIndex(KEYBINDING* binding, BINDING_MODE mode) {
     return -1;
 }
 
-// VERIFY: c27df5c9 manual
-// OFFSET: 0x0055E700
 void CGUIBindings::GetCommand(int32_t index, const char** command) {
-    STORM_ASSERT(index >= 0 && index < this->m_numCommands);  // 12213: "index >= 0 && index < GetNumCommands()"
+    STORM_ASSERT(index >= 0 && index < this->m_numCommands);
 
     for (KEYCOMMAND* keyCommand = this->m_commands.m_fulllist.Head(); keyCommand; keyCommand = this->m_commands.m_fulllist.Next(keyCommand)) {
         if (keyCommand->index == index) {
@@ -1203,8 +1127,6 @@ void CGUIBindings::GetCommand(int32_t index, const char** command) {
     }
 }
 
-// VERIFY: 1f7084ce auto
-// OFFSET: 0x00562490
 const char* CGUIBindings::GetCommandAction(BINDING_MODE mode, const char* key, int32_t checkOverride) {
     if (!key || !*key) {
         return nullptr;
@@ -1241,8 +1163,6 @@ const char* CGUIBindings::GetCommandAction(BINDING_MODE mode, const char* key, i
     return nullptr;
 }
 
-// VERIFY: 56d73fa6 auto
-// OFFSET: 0x0055E750
 const char* CGUIBindings::GetCommandKey(BINDING_MODE mode, const char* command, int32_t index) {
     for (KEYBINDING* binding = this->m_bindings[BINDING_SET_CURRENT].m_fulllist.Head(); binding; binding = this->m_bindings[BINDING_SET_CURRENT].m_fulllist.Next(binding)) {
         if (this->GetBindingCommand(binding, mode) && !SStrCmpI(this->GetBindingCommand(binding, mode), command, STORM_MAX_STR) && this->GetBindingIndex(binding, mode) == index) {
@@ -1253,8 +1173,6 @@ const char* CGUIBindings::GetCommandKey(BINDING_MODE mode, const char* command, 
     return nullptr;
 }
 
-// VERIFY: 78943d44 auto
-// OFFSET: 0x00562140
 KEYBINDING* CGUIBindings::GetKeyBinding(BINDING_MODE mode, const char* key) {
     if (!key || !*key) {
         return nullptr;
@@ -1325,8 +1243,6 @@ KEYBINDING* CGUIBindings::GetKeyBinding(BINDING_MODE mode, const char* key) {
     return binding;
 }
 
-// VERIFY: e14318ed manual
-// OFFSET: 0x0055E870
 const char* CGUIBindings::GetModifiedClick(int32_t index) {
     int32_t i = 0;
 
@@ -1339,8 +1255,6 @@ const char* CGUIBindings::GetModifiedClick(int32_t index) {
     return nullptr;
 }
 
-// VERIFY: dc978c8a manual
-// OFFSET: 0x0055E7E0
 int32_t CGUIBindings::GetNumCommandKeys(BINDING_SET set, BINDING_MODE mode, const char* command) {
     int32_t count = 0;
 
@@ -1353,8 +1267,6 @@ int32_t CGUIBindings::GetNumCommandKeys(BINDING_SET set, BINDING_MODE mode, cons
     return count;
 }
 
-// VERIFY: 59504db4 auto
-// OFFSET: 0x005622E0
 KEYBINDING* CGUIBindings::GetReducedKeyBinding(BINDING_MODE mode, const char* key, char* reducedKey, uint32_t maxLength) {
     char modifiers[3][32];
     uint32_t numModifiers = 0;
@@ -1402,8 +1314,6 @@ KEYBINDING* CGUIBindings::GetReducedKeyBinding(BINDING_MODE mode, const char* ke
     return nullptr;
 }
 
-// VERIFY: ced91a43 manual
-// OFFSET: 0x0055F940
 BOOL CGUIBindings::IsModifiedClick(const char* action) {
     int32_t result = 0;
 
@@ -1471,8 +1381,6 @@ BOOL CGUIBindings::IsModifiedClick(const char* action) {
     return result;
 }
 
-// VERIFY: ff16c8cb manual
-// OFFSET: 0x00564760
 int32_t CGUIBindings::Load(const char* file, MD5_CTX* md5, CStatus* status) {
     if (!status) {
         status = &s_bindingsStatus;
@@ -1510,8 +1418,6 @@ int32_t CGUIBindings::Load(const char* file, MD5_CTX* md5, CStatus* status) {
     return 1;
 }
 
-// VERIFY: d9323b50 manual
-// OFFSET: 0x00564470
 void CGUIBindings::LoadBinding(const char* file, XMLNode* node, CStatus* status) {
     const char* name = node->GetAttributeByName("name");
     const char* body = node->m_body;
@@ -1587,8 +1493,6 @@ void CGUIBindings::LoadBinding(const char* file, XMLNode* node, CStatus* status)
     }
 }
 
-// VERIFY: fc4c9587 manual
-// OFFSET: 0x00562DD0
 void CGUIBindings::LoadModifiedClick(const char* file, XMLNode* node, CStatus* status) {
     const char* action = node->GetAttributeByName("action");
 
@@ -1612,8 +1516,6 @@ void CGUIBindings::LoadModifiedClick(const char* file, XMLNode* node, CStatus* s
     }
 }
 
-// VERIFY: df565680 manual
-// OFFSET: 0x0055F1B0
 void CGUIBindings::SaveBindings(BINDING_SET set, HOSFILE file) {
     char buffer[1024];
     uint32_t written;
@@ -1655,8 +1557,6 @@ void CGUIBindings::SaveBindings(BINDING_SET set, HOSFILE file) {
     }
 }
 
-// VERIFY: 39c35a34 manual
-// OFFSET: 0x00563480
 void CGUIBindings::SetOverrideBinding(void* owner, int32_t priority, const char* key, const char* command, bool checkPermission) {
     if (checkPermission && !CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_BINDING)) {
         return;
@@ -1671,8 +1571,6 @@ void CGUIBindings::SetOverrideBinding(void* owner, int32_t priority, const char*
     binding->SetOverrideBinding(owner, priority, command);
 }
 
-// VERIFY: 5d989985 manual
-// OFFSET: 0x0055DF30
 int32_t MouseButtonToIndex(uint32_t button) {
     switch (button) {
         case MOUSEBUTTON::MOUSE_BUTTON_LEFT:
@@ -1742,8 +1640,6 @@ int32_t MouseButtonToIndex(uint32_t button) {
     }
 }
 
-// VERIFY: 47894222 manual
-// OFFSET: 0x007DC010
 MOUSEBUTTON StringToMouseButton(const char* string) {
     if (!string || !*string) {
         return MOUSE_BUTTON_NONE;
@@ -1876,8 +1772,6 @@ MOUSEBUTTON StringToMouseButton(const char* string) {
     return MOUSE_BUTTON_NONE;
 }
 
-// VERIFY: d3396ade manual
-// OFFSET: 0x005EEC20
 MOUSEBUTTON IndexToMouseButton(uint32_t index) {
     switch (index) {
         case 1:
@@ -1978,8 +1872,6 @@ MOUSEBUTTON IndexToMouseButton(uint32_t index) {
     }
 }
 
-// VERIFY: 47beb07e auto
-// OFFSET: 0x0055E9B0
 static int32_t Script_GetBindingKey(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetBindingKey(\"COMMAND\"[, mode])");
@@ -2010,8 +1902,6 @@ static int32_t Script_GetBindingKey(lua_State* L) {
     return count;
 }
 
-// VERIFY: 81c3e64f auto
-// OFFSET: 0x0055DC00
 static int32_t Script_GetNumBindings(lua_State* L) {
     CGUIBindings* bindings = CGUIBindings::s_bindings;
     STORM_ASSERT(bindings);
@@ -2020,8 +1910,6 @@ static int32_t Script_GetNumBindings(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d8644d01 auto
-// OFFSET: 0x0055DC30
 static int32_t Script_GetCurrentBindingSet(lua_State* L) {
     CGUIBindings* bindings = CGUIBindings::s_bindings;
     STORM_ASSERT(bindings);
@@ -2030,8 +1918,6 @@ static int32_t Script_GetCurrentBindingSet(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9d1e9643 auto
-// OFFSET: 0x0055DC60
 static int32_t Script_GetNumModifiedClickActions(lua_State* L) {
     CGUIBindings* bindings = CGUIBindings::s_bindings;
     STORM_ASSERT(bindings);
@@ -2040,8 +1926,6 @@ static int32_t Script_GetNumModifiedClickActions(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 4918368e auto
-// OFFSET: 0x00564070
 static int32_t Script_LoadBindings(lua_State* L) {
     CGUIBindings* bindings = CGUIBindings::s_bindings;
     STORM_ASSERT(bindings);
@@ -2057,8 +1941,6 @@ static int32_t Script_LoadBindings(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9a8cf3bd manual
-// OFFSET: 0x0055EA70
 static int32_t Script_GetModifiedClickAction(lua_State* L) {
     CGUIBindings* bindings = CGUIBindings::s_bindings;
     STORM_ASSERT(bindings);
@@ -2072,8 +1954,6 @@ static int32_t Script_GetModifiedClickAction(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 56bf68fd auto
-// OFFSET: 0x0055FCC0
 static int32_t Script_IsModifiedClick(lua_State* L) {
     CGUIBindings* bindings = CGUIBindings::s_bindings;
     STORM_ASSERT(bindings);
@@ -2087,8 +1967,6 @@ static int32_t Script_IsModifiedClick(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a6e5f57d auto
-// OFFSET: 0x005640C0
 static int32_t Script_SaveBindings(lua_State* L) {
     int32_t set = static_cast<int32_t>(lua_tonumber(L, 1));
 
@@ -2110,8 +1988,6 @@ static int32_t Script_SaveBindings(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9e9a649e auto
-// OFFSET: 0x0055FB90
 static int32_t Script_SetModifiedClick(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: SetModifiedClick(\"action\", \"binding\")");
@@ -2133,8 +2009,6 @@ static int32_t Script_SetModifiedClick(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 8c63faae auto
-// OFFSET: 0x0055FC20
 static int32_t Script_GetModifiedClick(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetModifiedClick(\"action\")");
@@ -2158,8 +2032,6 @@ static int32_t Script_GetModifiedClick(lua_State* L) {
     return 1;
 }
 
-// VERIFY: faa35395 auto
-// OFFSET: 0x00562550
 static int32_t Script_GetBindingAction(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetBindingAction(\"KEY\"[, checkOverride][, mode])");
@@ -2190,8 +2062,6 @@ static int32_t Script_GetBindingAction(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 783d8193 auto
-// OFFSET: 0x00560560
 static int32_t Script_ClearOverrideBindings(lua_State* L) {
     CGUIBindings* bindings = CGUIBindings::s_bindings;
     STORM_ASSERT(bindings);
@@ -2213,8 +2083,6 @@ static int32_t Script_ClearOverrideBindings(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9b83a5dc manual
-// OFFSET: 0x005625F0
 static int32_t Script_GetBindingByKey(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetBindingByKey(\"action\"[, mode])");
@@ -2245,8 +2113,6 @@ static int32_t Script_GetBindingByKey(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 23d2b797 manual
-// OFFSET: 0x0055FAD0
 static int32_t Script_RunBinding(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: RunBinding(\"COMMAND\")");
@@ -2271,8 +2137,6 @@ static int32_t Script_RunBinding(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 8dba3261 auto
-// OFFSET: 0x00563520
 static int32_t Script_SetBinding(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: SetBinding(\"KEY\"[, \"COMMAND\"][, mode])");
@@ -2304,8 +2168,6 @@ static int32_t Script_SetBinding(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ed0ea2f2 auto
-// OFFSET: 0x0055E8D0
 static int32_t Script_GetBinding(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetBinding(index[, mode])");
@@ -2339,8 +2201,6 @@ static int32_t Script_GetBinding(lua_State* L) {
     return count + 1;
 }
 
-// VERIFY: 44fa649a auto
-// OFFSET: 0x00563A90
 static int32_t Script_SetOverrideBinding(lua_State* L) {
     CScriptObject* owner = nullptr;
 
@@ -2369,8 +2229,6 @@ static int32_t Script_SetOverrideBinding(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 72a9de4c auto
-// OFFSET: 0x005635E0
 static int32_t Script_SetBindingSpell(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: SetBindingSpell(\"KEY\", \"spellname\"[, mode])");
@@ -2405,8 +2263,6 @@ static int32_t Script_SetBindingSpell(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e02e1678 auto
-// OFFSET: 0x00563700
 static int32_t Script_SetBindingItem(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: SetBindingItem(\"KEY\", \"itemname\"[, mode])");
@@ -2441,8 +2297,6 @@ static int32_t Script_SetBindingItem(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a6cf9194 auto
-// OFFSET: 0x00563820
 static int32_t Script_SetBindingMacro(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: SetBindingMacro(\"KEY\", \"macroname\"|macroid[, mode])");
@@ -2477,8 +2331,6 @@ static int32_t Script_SetBindingMacro(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 93460342 auto
-// OFFSET: 0x00563940
 static int32_t Script_SetBindingClick(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: SetBindingClick(\"KEY\", \"buttonName\"[, \"mouseButton\"][, mode])");
@@ -2519,8 +2371,6 @@ static int32_t Script_SetBindingClick(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8c961e80 auto
-// OFFSET: 0x00563B80
 static int32_t Script_SetOverrideBindingSpell(lua_State* L) {
     CScriptObject* owner = nullptr;
 
@@ -2547,8 +2397,6 @@ static int32_t Script_SetOverrideBindingSpell(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7ede6409 auto
-// OFFSET: 0x00563CB0
 static int32_t Script_SetOverrideBindingItem(lua_State* L) {
     CScriptObject* owner = nullptr;
 
@@ -2575,8 +2423,6 @@ static int32_t Script_SetOverrideBindingItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 08f60cfe auto
-// OFFSET: 0x00563DE0
 static int32_t Script_SetOverrideBindingMacro(lua_State* L) {
     CScriptObject* owner = nullptr;
 
@@ -2603,8 +2449,6 @@ static int32_t Script_SetOverrideBindingMacro(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 12320864 auto
-// OFFSET: 0x00563F10
 static int32_t Script_SetOverrideBindingClick(lua_State* L) {
     CScriptObject* owner = nullptr;
 
@@ -2637,8 +2481,6 @@ static int32_t Script_SetOverrideBindingClick(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 848027c4 manual
-// OFFSET: 0x00564130
 static int32_t Script_GetClickFrame(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetClickFrame(\"name\")");
@@ -2657,7 +2499,6 @@ static int32_t Script_GetClickFrame(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00ACDE38
 static FrameScript_Method s_ScriptFunctions[] = {
     { "GetNumBindings", &Script_GetNumBindings },
     { "GetBinding", &Script_GetBinding },
@@ -2687,16 +2528,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "GetClickFrame", &Script_GetClickFrame },
 };
 
-// VERIFY: 8e440f04 auto
-// OFFSET: 0x0055DC90
 void UIBindingsRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 3982d8aa auto
-// OFFSET: 0x0055DCC0
 void UIBindingsUnegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

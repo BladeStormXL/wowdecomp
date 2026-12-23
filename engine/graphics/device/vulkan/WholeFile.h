@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_VULKAN_WHOLEFILE_H
-#define ENGINE_SOURCE_GX_VULKAN_WHOLEFILE_H
+#pragma once
 
 #include <cstddef>
 #include <string>
@@ -17,5 +16,3 @@ namespace GxVk {
 bool WriteWholeFile(const std::string& file, const void* data, size_t bytes);
 
 } // namespace GxVk
-
-#endif

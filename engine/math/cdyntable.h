@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_CDYNTABLE_H
-#define ENGINE_SOURCE_TEMPEST_CDYNTABLE_H
+#pragma once
 
 #include <cstdint>
 #include <cstring>
@@ -76,9 +75,7 @@ class CDynTable : public CMemBlockT<T> {
     }
 
     private:
-    /* 0014 */ uint32_t chunk;
-    /* 0018 */ uint32_t capacity;
-    /* 001C */ uint32_t iused;
+    uint32_t chunk;
+    uint32_t capacity;
+    uint32_t iused;
 };
-
-#endif

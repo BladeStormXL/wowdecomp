@@ -19,80 +19,60 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// VERIFY: 95333f8a manual
-// OFFSET: 0x004A6EA0
 static int32_t Script_Play(lua_State* L) {
     CSimpleAnimGroup* group = static_cast<CSimpleAnimGroup*>(FrameScript_GetObjectThis(L, CSimpleAnimGroup::GetObjectType()));
     group->Play();
     return 0;
 }
 
-// VERIFY: 25f9edb3 manual
-// OFFSET: 0x004A6EE0
 static int32_t Script_Pause(lua_State* L) {
     CSimpleAnimGroup* group = static_cast<CSimpleAnimGroup*>(FrameScript_GetObjectThis(L, CSimpleAnimGroup::GetObjectType()));
     group->Pause();
     return 0;
 }
 
-// VERIFY: 6d4002c3 manual
-// OFFSET: 0x004A6F20
 static int32_t Script_Stop(lua_State* L) {
     CSimpleAnimGroup* group = static_cast<CSimpleAnimGroup*>(FrameScript_GetObjectThis(L, CSimpleAnimGroup::GetObjectType()));
     group->Stop(true);
     return 0;
 }
 
-// VERIFY: ad2f4202 manual
-// OFFSET: 0x004A6F60
 static int32_t Script_Finish(lua_State* L) {
     CSimpleAnimGroup* group = static_cast<CSimpleAnimGroup*>(FrameScript_GetObjectThis(L, CSimpleAnimGroup::GetObjectType()));
     group->Finish();
     return 0;
 }
 
-// VERIFY: 3f6c5bdc manual
-// OFFSET: 0x004A6FA0
 static int32_t Script_GetProgress(lua_State* L) {
     CSimpleAnimGroup* group = static_cast<CSimpleAnimGroup*>(FrameScript_GetObjectThis(L, CSimpleAnimGroup::GetObjectType()));
     lua_pushnumber(L, group->m_elapsed / group->m_duration);
     return 1;
 }
 
-// VERIFY: 1a1fa5ce manual
-// OFFSET: 0x004A6FF0
 static int32_t Script_IsDone(lua_State* L) {
     CSimpleAnimGroup* group = static_cast<CSimpleAnimGroup*>(FrameScript_GetObjectThis(L, CSimpleAnimGroup::GetObjectType()));
     lua_pushboolean(L, group->IsDone());
     return 1;
 }
 
-// VERIFY: c1e4dcb4 manual
-// OFFSET: 0x004A7040
 static int32_t Script_IsPaused(lua_State* L) {
     CSimpleAnimGroup* group = static_cast<CSimpleAnimGroup*>(FrameScript_GetObjectThis(L, CSimpleAnimGroup::GetObjectType()));
     lua_pushboolean(L, group->IsPaused());
     return 1;
 }
 
-// VERIFY: abd9dfba manual
-// OFFSET: 0x004A7090
 static int32_t Script_IsPendingFinish(lua_State* L) {
     CSimpleAnimGroup* group = static_cast<CSimpleAnimGroup*>(FrameScript_GetObjectThis(L, CSimpleAnimGroup::GetObjectType()));
     lua_pushboolean(L, group->IsFinishRequested());
     return 1;
 }
 
-// VERIFY: 61a8b07d manual
-// OFFSET: 0x004A70E0
 static int32_t Script_GetDuration(lua_State* L) {
     CSimpleAnimGroup* group = static_cast<CSimpleAnimGroup*>(FrameScript_GetObjectThis(L, CSimpleAnimGroup::GetObjectType()));
     lua_pushnumber(L, group->m_duration);
     return 1;
 }
 
-// VERIFY: 723f9d56 auto
-// OFFSET: 0x004A7130
 static int32_t Script_SetLooping(lua_State* L) {
     CSimpleAnimGroup* group = static_cast<CSimpleAnimGroup*>(FrameScript_GetObjectThis(L, CSimpleAnimGroup::GetObjectType()));
 
@@ -114,24 +94,18 @@ static int32_t Script_SetLooping(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3ab31767 manual
-// OFFSET: 0x004A71F0
 static int32_t Script_GetLooping(lua_State* L) {
     CSimpleAnimGroup* group = static_cast<CSimpleAnimGroup*>(FrameScript_GetObjectThis(L, CSimpleAnimGroup::GetObjectType()));
     lua_pushstring(L, LoopTypeToString(static_cast<SimpleAnimLoopType>(group->m_loopType)));
     return 1;
 }
 
-// VERIFY: 252a4ecf manual
-// OFFSET: 0x004A7240
 static int32_t Script_GetLoopState(lua_State* L) {
     CSimpleAnimGroup* group = static_cast<CSimpleAnimGroup*>(FrameScript_GetObjectThis(L, CSimpleAnimGroup::GetObjectType()));
     lua_pushstring(L, LoopStateToString(static_cast<SimpleAnimLoopState>(group->m_loopState)));
     return 1;
 }
 
-// VERIFY: 20ea4d5f manual
-// OFFSET: 0x004A7290
 static int32_t Script_GetMaxOrder(lua_State* L) {
     CSimpleAnimGroup* group = static_cast<CSimpleAnimGroup*>(FrameScript_GetObjectThis(L, CSimpleAnimGroup::GetObjectType()));
     int32_t order = group->GetMaxAnimOrder() + 1;
@@ -139,8 +113,6 @@ static int32_t Script_GetMaxOrder(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ec7b6810 auto
-// OFFSET: 0x004A72F0
 static int32_t Script_SetInitialOffset(lua_State* L) {
     CSimpleAnimGroup* group = static_cast<CSimpleAnimGroup*>(FrameScript_GetObjectThis(L, CSimpleAnimGroup::GetObjectType()));
 
@@ -160,8 +132,6 @@ static int32_t Script_SetInitialOffset(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9c974d46 manual
-// OFFSET: 0x004A73E0
 static int32_t Script_GetInitialOffset(lua_State* L) {
     CSimpleAnimGroup* group = static_cast<CSimpleAnimGroup*>(FrameScript_GetObjectThis(L, CSimpleAnimGroup::GetObjectType()));
 
@@ -175,8 +145,6 @@ static int32_t Script_GetInitialOffset(lua_State* L) {
     return 2;
 }
 
-// VERIFY: b6d7b6d7 auto
-// OFFSET: 0x004A7480
 static int32_t Script_HasScript(lua_State* L) {
     CSimpleAnimGroup* group = static_cast<CSimpleAnimGroup*>(FrameScript_GetObjectThis(L, CSimpleAnimGroup::GetObjectType()));
 
@@ -197,8 +165,6 @@ static int32_t Script_HasScript(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 78cae4b1 auto
-// OFFSET: 0x004A7540
 static int32_t Script_GetScript(lua_State* L) {
     CSimpleAnimGroup* group = static_cast<CSimpleAnimGroup*>(FrameScript_GetObjectThis(L, CSimpleAnimGroup::GetObjectType()));
 
@@ -230,8 +196,6 @@ static int32_t Script_GetScript(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 7ee7ae6c auto
-// OFFSET: 0x004A7650
 static int32_t Script_SetScript(lua_State* L) {
     CSimpleAnimGroup* group = static_cast<CSimpleAnimGroup*>(FrameScript_GetObjectThis(L, CSimpleAnimGroup::GetObjectType()));
 
@@ -261,8 +225,6 @@ static int32_t Script_SetScript(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a3fa046a auto
-// OFFSET: 0x004A7780
 static int32_t Script_HookScript(lua_State* L) {
     CSimpleAnimGroup* group = static_cast<CSimpleAnimGroup*>(FrameScript_GetObjectThis(L, CSimpleAnimGroup::GetObjectType()));
 
@@ -333,16 +295,12 @@ static int32_t Script_HookScript(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 582b2e24 manual
-// OFFSET: 0x004A7AA0
 static int32_t Script_IsPlaying(lua_State* L) {
     CSimpleAnimGroup* group = static_cast<CSimpleAnimGroup*>(FrameScript_GetObjectThis(L, CSimpleAnimGroup::GetObjectType()));
     lua_pushboolean(L, group->m_loopState && !group->IsPaused());
     return 1;
 }
 
-// VERIFY: 994740f8 manual
-// OFFSET: 0x004A7B00
 static int32_t Script_GetAnimations(lua_State* L) {
     CSimpleAnimGroup* group = static_cast<CSimpleAnimGroup*>(FrameScript_GetObjectThis(L, CSimpleAnimGroup::GetObjectType()));
     TSExplicitList<CSimpleAnim, offsetof(CSimpleAnim, m_link)>* animations = &group->m_animations;
@@ -370,8 +328,6 @@ static int32_t Script_GetAnimations(lua_State* L) {
     return count;
 }
 
-// VERIFY: d865b0ab manual
-// OFFSET: 0x004A7E00
 static int32_t Script_CreateAnimation(lua_State* L) {
     CSimpleAnimGroup* group = static_cast<CSimpleAnimGroup*>(FrameScript_GetObjectThis(L, CSimpleAnimGroup::GetObjectType()));
     const char* type = "Animation";
@@ -463,20 +419,15 @@ static int32_t Script_CreateAnimation(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d2ab9274 auto
-// OFFSET: 0x004A79B0
 void CSimpleAnimGroup::CreateScriptMetaTable() {
     CSimpleAnimGroup::s_metatable = FrameScript_Object::CreateScriptMetaTable(FrameScript_GetContext(), &CSimpleAnimGroup::RegisterScriptMethods);
 }
 
-// VERIFY: 0807309e auto
-// OFFSET: 0x004A4ED0
 void CSimpleAnimGroup::DestroyScriptMetaTable() {
     luaL_unref(FrameScript_GetContext(), LUA_REGISTRYINDEX, CSimpleAnimGroup::s_metatable);
     CSimpleAnimGroup::s_metatable = LUA_NOREF;
 }
 
-// STATIC: 0x00AC1AB8
 static FrameScript_Method s_ScriptMethods[] = {
     { "Play", &Script_Play },
     { "Pause", &Script_Pause },
@@ -502,8 +453,6 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "HookScript", &Script_HookScript },
 };
 
-// VERIFY: 33724c0a auto
-// OFFSET: 0x004A4EB0
 void CSimpleAnimGroup::RegisterScriptMethods(lua_State* L) {
     CScriptObject::RegisterScriptMethods(L);
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));

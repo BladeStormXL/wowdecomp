@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SERVICES_TYPES_H
-#define ENGINE_SOURCE_SERVICES_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -16,26 +15,26 @@ class CAsyncObject {
     using POST_CALLBACK = void (__cdecl *)(void*);
 
     // Field names from the 12213 assertions; userArg, userPostUnloadCallback, queuedFrame, priority and link inferred.
-    /* 0000 */ SFileImpl* file;
-    /* 0004 */ void* buffer;
-    /* 0008 */ uint32_t size;
-    /* 000C */ void* userArg;
-    /* 0010 */ POST_CALLBACK userPostloadCallback;
-    /* 0014 */ POST_CALLBACK userPostUnloadCallback;
+    SFileImpl* file;
+    void* buffer;
+    uint32_t size;
+    void* userArg;
+    POST_CALLBACK userPostloadCallback;
+    POST_CALLBACK userPostUnloadCallback;
     /// Set to have the bytes turned into what the owner keeps before the post-load call: it runs on a job thread,
     /// with userParseArg, and must touch nothing else. It runs even when the read is cancelled meanwhile.
     POST_CALLBACK userParseCallback;
     void* userParseArg;
-    /* 0018 */ CAsyncQueue* queue;
-    /* 001C */ uint32_t queuedFrame;
-    /* 0020 */ uint8_t priority;
-    /* 0021 */ int8_t isProcessed;
-    /* 0022 */ int8_t isRead;
-    /* 0023 */ int8_t isCurrent;
-    /* 0024 */ int8_t m_char24;
-    /* 0025 */ int8_t m_char25;
-    /* 0026 */ uint16_t m_padding;
-    /* 0028 */ TSLink<CAsyncObject> link;
+    CAsyncQueue* queue;
+    uint32_t queuedFrame;
+    uint8_t priority;
+    int8_t isProcessed;
+    int8_t isRead;
+    int8_t isCurrent;
+    int8_t m_char24;
+    int8_t m_char25;
+    uint16_t m_padding;
+    TSLink<CAsyncObject> link;
 
     BOOL IsPending() const;
 };
@@ -76,34 +75,34 @@ enum TEXTBLOCK_STYLE_FLAGS : uint32_t {
 };
 
 struct HTEXTBLOCK__ {
-    /* 0000 */ int32_t unused;
+    int32_t unused;
 };
 
-typedef HTEXTBLOCK__* HTEXTBLOCK;
+using HTEXTBLOCK = HTEXTBLOCK__*;
 
 struct HTEXTFONT__ {
-    /* 0000 */ int32_t unused;
+    int32_t unused;
 };
 
-typedef HTEXTFONT__* HTEXTFONT;
+using HTEXTFONT = HTEXTFONT__*;
 
 struct HTEXTURE__ {
-    /* 0000 */ int32_t unused;
+    int32_t unused;
 };
 
 struct HCAMERA__ {
-    /* 0000 */ int32_t unused;
+    int32_t unused;
 };
 
-typedef HCAMERA__* HCAMERA;
+using HCAMERA = HCAMERA__*;
 
 struct HDATAMGR__ {
-    /* 0000 */ int32_t unused;
+    int32_t unused;
 };
 
-typedef HDATAMGR__* HDATAMGR;
+using HDATAMGR = HDATAMGR__*;
 
-typedef HTEXTURE__* HTEXTURE;
+using HTEXTURE = HTEXTURE__*;
 
 enum PIXEL_FORMAT {
     PIXEL_DXT1 = 0,
@@ -120,5 +119,3 @@ enum PIXEL_FORMAT {
     PIXEL_BC5 = 11,
     NUM_PIXEL_FORMATS = 12,
 };
-
-#endif

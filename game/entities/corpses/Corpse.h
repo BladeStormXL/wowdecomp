@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_CORPSE_H
-#define WOW_SOURCE_OBJECT_CORPSE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -37,8 +36,8 @@ class CGCorpse {
         return GetDataSize() / sizeof(uint32_t);
     }
 
-    /* 0000 */ CGCorpseData* m_corpse;
-    /* 0004 */ void* m_corpseMirror;
+    CGCorpseData* m_corpse;
+    void* m_corpseMirror;
 };
 
 class CGCorpseData {
@@ -67,21 +66,18 @@ class CGCorpseData {
 
 
     static const int32_t NUM_FIELDS = 30;
-    /* 0000 */ WOWGUID m_corpseFieldOwner;
-    /* 0008 */ WOWGUID m_corpseFieldParty;
-    /* 0010 */ uint32_t m_corpseFieldDisplayId;
-    /* 0014 */ uint32_t m_corpseFieldItem [19];
-    /* 0060 */ uint8_t m_corpseFieldBytes1 [4];
-    /* 0064 */ uint8_t m_corpseFieldBytes2 [4];
-    /* 0068 */ uint32_t m_corpseFieldGuild;
-    /* 006C */ uint32_t m_corpseFieldFlags;
-    /* 0070 */ uint32_t m_corpseFieldDynamicFlags;
-    /* 0074 */ uint32_t m_corpseFieldPad;
+    WOWGUID m_corpseFieldOwner;
+    WOWGUID m_corpseFieldParty;
+    uint32_t m_corpseFieldDisplayId;
+    uint32_t m_corpseFieldItem [19];
+    uint8_t m_corpseFieldBytes1 [4];
+    uint8_t m_corpseFieldBytes2 [4];
+    uint32_t m_corpseFieldGuild;
+    uint32_t m_corpseFieldFlags;
+    uint32_t m_corpseFieldDynamicFlags;
+    uint32_t m_corpseFieldPad;
 };
 
-// INLINED
 inline uint32_t CGCorpse::GetDataSize() {
     return sizeof(CGObjectData) + sizeof(CGCorpseData);
 }
-
-#endif

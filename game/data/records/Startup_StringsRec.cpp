@@ -2,20 +2,14 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-Startup_StringsRec::Startup_StringsRec() {
-}
+Startup_StringsRec::Startup_StringsRec() = default;
 
-Startup_StringsRec::~Startup_StringsRec() {
-}
+Startup_StringsRec::~Startup_StringsRec() = default;
 
-// VERIFY: d5cac60d auto
-// OFFSET: 0x00464090
 const char* Startup_StringsRec::GetFilename() {
     return "DBFilesClient\\Startup_Strings.dbc";
 }
 
-// VERIFY: 33e52feb auto
-// OFFSET: 0x004640A0
 bool Startup_StringsRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempnameIndices[1];
     uint32_t tempmessage_langIndices[16];

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_CHARBASEINFOREC_H
-#define WOW_SOURCE_DB_REC_CHARBASEINFOREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,9 +8,9 @@ class SFileImpl;
 
 class CharBaseInfoRec {
     public:
-    /* 0000 */ int8_t m_raceID;
-    /* 0001 */ int8_t m_classID;
-    /* 0004 */ int32_t m_generatedID;
+    int8_t m_raceID;
+    int8_t m_classID;
+    int32_t m_generatedID;
 
     CharBaseInfoRec();
     ~CharBaseInfoRec();
@@ -38,5 +37,3 @@ class CharBaseInfoRec {
         this->m_generatedID = id;
     }
 };
-
-#endif

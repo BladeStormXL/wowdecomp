@@ -19,16 +19,12 @@
 #include "engine/blizzard-core/text/String.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00B38344
 Blizzard::Thread::LocalObject<System_SFile::RawReadInfo> System_SFile::s_rawReadInfo;
 
-// STATIC: 0x00B3858C
 uint32_t System_SFile::s_threadingMode;
 
-// STATIC: 0x00AB9090
 static const char* s_specialFiles[3] = { "(signature)", "(listfile)", "(attributes)" };
 
-// INLINED
 System_SFile::RawReadInfo::RawReadInfo() {
     this->m_retryNative = false;
 }
@@ -39,20 +35,14 @@ void STORMAPI SFile::CreateOverlapped(SOVERLAPPED* overlapped) {
 void STORMAPI SFile::DestroyOverlapped(SOVERLAPPED* overlapped) {
 }
 
-// VERIFY: 65f10e31 auto
-// OFFSET: 0x00426E20
 bool System_SFile::CheckCrc(void* context, uint32_t crc) {
     return crc == static_cast<IOMpqArchiveUnit*>(context)->m_blockEntry.m_crc;
 }
 
-// VERIFY: dc1be6b1 auto
-// OFFSET: 0x00426FD0
 void Blizzard::Mopaq::SFileSetThreadingMode(uint32_t mode) {
     System_SFile::s_threadingMode = mode;
 }
 
-// VERIFY: 07c1b49c manual
-// OFFSET: 0x00437310
 IOUnit* System_SFile::OpenFileUnit(IOUnitContainer* container, const char* path, int32_t mode) {
     if (mode & 0x40) {
         return System_Mopaq::OpenDiskFile(container, path, mode);
@@ -61,14 +51,10 @@ IOUnit* System_SFile::OpenFileUnit(IOUnitContainer* container, const char* path,
     return IOFileUnit::Create(container, path, mode);
 }
 
-// VERIFY: 66befaed auto
-// OFFSET: 0x00437340
 IOUnit* System_SFile::CreateRangeUnit(IOUnitContainer* container, int64_t start, int64_t end, IOUnit* next) {
     return IORangeUnit::Create(container, start, end, next);
 }
 
-// VERIFY: 3c889fb5 manual
-// OFFSET: 0x004609B0
 int32_t Blizzard::Mopaq::SFileOpenFileEx(System_SFile::ARCHIVEREC* handle, const char* name, const Blizzard::Util::Digest<16>& md5, uint32_t flags, IOMopaqUnit** result) {
     IOMopaqUnit* file = nullptr;
     *result = nullptr;
@@ -202,15 +188,11 @@ fail:
     return found;
 }
 
-// VERIFY: fc7d831c manual
-// OFFSET: 0x00426E60
 int32_t Blizzard::Mopaq::SFileOpenFileEx(System_SFile::ARCHIVEREC* handle, const char* name, uint32_t flags, IOMopaqUnit** result) {
     Blizzard::Util::Digest<16> md5 = System_SFile::s_emptyMd5;
     return SFileOpenFileEx(handle, name, md5, flags, result);
 }
 
-// VERIFY: 019950a8 manual
-// OFFSET: 0x00426F70
 uint32_t Blizzard::Mopaq::SFileGetFileSize(IOMopaqUnit* file, uint32_t* sizeHigh) {
     int64_t size = 0;
 
@@ -221,8 +203,6 @@ uint32_t Blizzard::Mopaq::SFileGetFileSize(IOMopaqUnit* file, uint32_t* sizeHigh
     return -1;
 }
 
-// VERIFY: 7d8723e2 auto
-// OFFSET: 0x00426FA0
 bool Blizzard::Mopaq::SFileWriteFile(IOMopaqUnit* file, const void* data, uint32_t size) {
     if (!file->Write(data, file->m_position, size)) {
         return false;
@@ -232,14 +212,10 @@ bool Blizzard::Mopaq::SFileWriteFile(IOMopaqUnit* file, const void* data, uint32
     return true;
 }
 
-// VERIFY: 3d1301e5 auto
-// OFFSET: 0x004321A0
 bool Blizzard::Mopaq::SFileCloseFile(IOMopaqUnit* file) {
     return file->Release();
 }
 
-// VERIFY: 653d5feb manual
-// OFFSET: 0x0045A1E0
 bool Blizzard::Mopaq::SFileGetArchiveName(System_SFile::ARCHIVEREC* handle, char* name, uint32_t size) {
     *name = '\0';
 
@@ -255,15 +231,11 @@ bool Blizzard::Mopaq::SFileGetArchiveName(System_SFile::ARCHIVEREC* handle, char
     return true;
 }
 
-// VERIFY: 77e33064 manual
-// OFFSET: 0x0042BF00
 bool Blizzard::Mopaq::SFileUnloadFile(void* data) {
     SMemFree(data, __FILE__, __LINE__, 0);
     return true;
 }
 
-// VERIFY: 678ca972 manual
-// OFFSET: 0x0045A4B0
 bool Blizzard::Mopaq::SFileReadFile(IOMopaqUnit* file, void* buffer, uint32_t count, uint32_t* bytesRead) {
     uint32_t read = 0;
     bool result = file->Read(buffer, file->m_position, count, &read);
@@ -305,8 +277,6 @@ bool Blizzard::Mopaq::SFileReadFile(IOMopaqUnit* file, void* buffer, uint32_t co
     return result;
 }
 
-// VERIFY: dd4a5d22 manual
-// OFFSET: 0x0045A610
 int32_t Blizzard::Mopaq::SFileFileIsLocal(IOMopaqUnit* file, int32_t flags) {
     if (!file) {
         return SFILE_LOCAL_YES;
@@ -335,8 +305,6 @@ int32_t Blizzard::Mopaq::SFileFileIsLocal(IOMopaqUnit* file, int32_t flags) {
     return Blizzard::Streaming::CheckFileRange(name, offset, size, path, flags);
 }
 
-// VERIFY: 672505f5 manual
-// OFFSET: 0x0045B5A0
 bool Blizzard::Mopaq::SFileLoadFile(System_SFile::ARCHIVEREC* handle, const char* name, void** data, uint32_t* size, uint32_t extra, uint32_t flags) {
     uint8_t* buffer = nullptr;
     *data = nullptr;
@@ -375,8 +343,6 @@ bool Blizzard::Mopaq::SFileLoadFile(System_SFile::ARCHIVEREC* handle, const char
     return *data != nullptr;
 }
 
-// VERIFY: d17c29b0 manual
-// OFFSET: 0x00426A40
 bool System_SFile::ListfileParser::Next() {
     this->m_token = this->m_data + this->m_pos;
 
@@ -408,13 +374,10 @@ bool System_SFile::ListfileParser::Next() {
     return false;
 }
 
-// INLINED
 System_SFile::ListfileParser::~ListfileParser() {
     SMemFree(this->m_data, __FILE__, __LINE__, 0);
 }
 
-// VERIFY: 9cda92e4 manual
-// OFFSET: 0x0045B6A0
 bool System_SFile::ARCHIVEREC::FillNewHashTable(int32_t hashBits) {
     ListfileParser parser;
     parser.m_special = 0;
@@ -448,8 +411,6 @@ bool System_SFile::ARCHIVEREC::FillNewHashTable(int32_t hashBits) {
     return true;
 }
 
-// VERIFY: 97ac8f92 manual
-// OFFSET: 0x00426EB0
 int32_t Blizzard::Mopaq::SFileSetFilePointer(IOMopaqUnit* file, int32_t distance, int32_t* distanceHigh, uint32_t method) {
     if (method == 0) {
         file->m_position = distance;

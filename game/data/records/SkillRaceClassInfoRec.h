@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SKILLRACECLASSINFOREC_H
-#define WOW_SOURCE_DB_REC_SKILLRACECLASSINFOREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -28,14 +27,14 @@ enum SKILL_RACE_CLASS_FLAGS : int32_t {
 
 class SkillRaceClassInfoRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_skillID;
-    /* 0008 */ int32_t m_raceMask;
-    /* 000C */ int32_t m_classMask;
-    /* 0010 */ SKILL_RACE_CLASS_FLAGS m_flags;
-    /* 0014 */ int32_t m_minLevel;
-    /* 0018 */ int32_t m_skillTierID;
-    /* 001C */ int32_t m_skillCostIndex;
+    int32_t m_id;
+    int32_t m_skillID;
+    int32_t m_raceMask;
+    int32_t m_classMask;
+    SKILL_RACE_CLASS_FLAGS m_flags;
+    int32_t m_minLevel;
+    int32_t m_skillTierID;
+    int32_t m_skillCostIndex;
 
     SkillRaceClassInfoRec();
     ~SkillRaceClassInfoRec();
@@ -62,5 +61,3 @@ class SkillRaceClassInfoRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

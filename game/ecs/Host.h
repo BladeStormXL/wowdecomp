@@ -1,5 +1,4 @@
-#ifndef GAME_ECS_HOST_H
-#define GAME_ECS_HOST_H
+#pragma once
 
 // Inner header of the Ecs library: the only place, with its sources, that sees flecs.
 
@@ -190,5 +189,3 @@ namespace Ecs {
     void DetachComponents(ecs_entity_t entity);
     void SendFields(Table* table, const std::vector<ext_field_change>& changes);
 }
-
-#endif

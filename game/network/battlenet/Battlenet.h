@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_BATTLENET_BATTLENET_H
-#define WOW_SOURCE_BATTLENET_BATTLENET_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -27,19 +26,19 @@ void Teardown();
 
 namespace IP4 {
 struct Address {
-    /* 0000 */ uint8_t m_value[4];
+    uint8_t m_value[4];
 };
 
 struct AddressPort {
-    /* 0000 */ uint8_t m_address[4];
-    /* 0004 */ uint8_t m_port[2];
+    uint8_t m_address[4];
+    uint8_t m_port[2];
 };
 }
 
 namespace Client {
 struct DNSInfo {
-    /* 0000 */ BSN::Array<IP4::Address, 127> m_addresses;
-    /* 0200 */ BSN::AsciiString<255> m_name;
+    BSN::Array<IP4::Address, 127> m_addresses;
+    BSN::AsciiString<255> m_name;
 };
 }
 
@@ -62,9 +61,9 @@ enum EVENT_TYPE : uint8_t {
 
 struct Header {
     struct Source {
-        /* 0000 */ bool m_exists;
-        /* 0004 */ uint32_t m_adapter;
-        /* 0008 */ uint32_t m_event;
+        bool m_exists;
+        uint32_t m_adapter;
+        uint32_t m_event;
     };
 
     struct Target {
@@ -74,13 +73,13 @@ struct Header {
             TYPE_ADAPTER = 1, // m_value is an event adapter index.
         };
 
-        /* 0000 */ uint32_t m_type; // TYPE
-        /* 0004 */ uint32_t m_value;
+        uint32_t m_type; // TYPE
+        uint32_t m_value;
     };
 
-    /* 0000 */ uint8_t m_eventType; // EVENT_TYPE
-    /* 0004 */ Source m_source;
-    /* 0010 */ Target m_destination;
+    uint8_t m_eventType; // EVENT_TYPE
+    Source m_source;
+    Target m_destination;
 
     Header();
 };
@@ -119,7 +118,7 @@ class SystemServer {
 
 class EventSubscriber {
     public:
-    /* 0004 */ BSN::FourCC m_eventId;
+    BSN::FourCC m_eventId;
 
     virtual void RecvEvent(const Event::Header& header, const BSN::EncodedObject* data) = 0;
     virtual ~EventSubscriber();
@@ -152,8 +151,8 @@ class Library {
 
 class WindowsLibrary : public Library {
     public:
-    /* 0004 */ void* m_module;
-    /* 0008 */ Allocator* m_allocator;
+    void* m_module;
+    Allocator* m_allocator;
 
     void Destroy() override;
     ~WindowsLibrary() override;
@@ -168,8 +167,6 @@ template <class T>
 void Delete(T* object);
 }
 
-// VERIFY: 4e792b5b auto
-// OFFSET: 0x008C65F0<Battlenet::TumorManager>
 template <class T>
 void Battlenet::Allocator::Delete(T*& object) {
     if (object) {
@@ -179,7 +176,6 @@ void Battlenet::Allocator::Delete(T*& object) {
     }
 }
 
-// INLINED
 template <class T>
 void Battlenet::Delete(T* object) {
     Allocator* allocator = Battlenet::g_allocator;
@@ -189,5 +185,3 @@ void Battlenet::Delete(T* object) {
         allocator->Free(object);
     }
 }
-
-#endif

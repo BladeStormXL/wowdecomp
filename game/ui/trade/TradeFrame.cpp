@@ -28,86 +28,58 @@
 #include "game/entities/items/Item.h"
 #include "game/ui/tooltips/Tooltip.h"
 
-// STATIC: 0x00BFA680
 WOWGUID CGTradeInfo::m_enchantingItem;
 
-// STATIC: 0x00BFA658
 WOWGUID CGTradeInfo::m_tradingPlayer;
 
-// STATIC: 0x00BFA400
 int32_t CGTradeInfo::m_targetDurability[NUM_TRADE_SLOTS];
 
-// STATIC: 0x00BFA41C
 int32_t CGTradeInfo::m_targetMaxDurability[NUM_TRADE_SLOTS];
 
-// STATIC: 0x00BFA438
 int32_t CGTradeInfo::m_targetLockID[NUM_TRADE_SLOTS];
 
-// STATIC: 0x00BFA454
 int32_t CGTradeInfo::m_targetRandomPropertyID[NUM_TRADE_SLOTS];
 
-// STATIC: 0x00BFA470
 int32_t CGTradeInfo::m_targetSuffixFactor[NUM_TRADE_SLOTS];
 
-// STATIC: 0x00BFA48C
 int32_t CGTradeInfo::m_targetSpellCharges[NUM_TRADE_SLOTS];
 
-// STATIC: 0x00BFA4A8
 WOWGUID CGTradeInfo::m_targetGiftCreator[NUM_TRADE_SLOTS];
 
-// STATIC: 0x00BFA4E0
 int32_t CGTradeInfo::m_targetWrapped[NUM_TRADE_SLOTS];
 
-// STATIC: 0x00BFA4FC
 int32_t CGTradeInfo::m_targetEnchant[NUM_TRADE_SLOTS];
 
-// STATIC: 0x00BFA518
 WOWGUID CGTradeInfo::m_targetCreator[NUM_TRADE_SLOTS];
 
-// STATIC: 0x00BFA550
 int32_t CGTradeInfo::m_targetSocketEnchants[NUM_TRADE_SLOTS][3];
 
-// STATIC: 0x00BFA5A4
 int32_t CGTradeInfo::m_targetCount[NUM_TRADE_SLOTS];
 
-// STATIC: 0x00BFA5C0
 int32_t CGTradeInfo::m_targetItemID[NUM_TRADE_SLOTS];
 
-// STATIC: 0x00BFA5DC
 uint8_t CGTradeInfo::m_playerItemContainerSlot[NUM_TRADE_SLOTS];
 
-// STATIC: 0x00BFA5E8
 WOWGUID CGTradeInfo::m_playerItemContainer[NUM_TRADE_SLOTS];
 
-// STATIC: 0x00BFA620
 WOWGUID CGTradeInfo::m_playerItems[NUM_TRADE_SLOTS];
 
-// STATIC: 0x00BFA660
 int32_t CGTradeInfo::m_playerAccepted;
 
-// STATIC: 0x00BFA664
 int32_t CGTradeInfo::m_targetAccepted;
 
-// STATIC: 0x00BFA668
 int32_t CGTradeInfo::m_lastPlayerEnchantSpell;
 
-// STATIC: 0x00BFA66C
 int32_t CGTradeInfo::m_lastTargetEnchantSpell;
 
-// STATIC: 0x00BFA670
 int32_t CGTradeInfo::m_lastPlayerMoney;
 
-// STATIC: 0x00BFA674
 int32_t CGTradeInfo::m_lastTargetMoney;
 
-// STATIC: 0x00BFA678
 int32_t CGTradeInfo::m_supressMoneyEvent;
 
-// STATIC: 0x00CA0B68
 PlayerTradeState CGTradeInfo::m_playerTrade;
 
-// VERIFY: 2df8b30b manual
-// OFFSET: 0x0050F470
 int32_t CGTradeInfo::GetTargetEnchant(uint32_t slot) {
     if (slot > TRADE_SLOT_NONTRADED) {
         return 0;
@@ -116,8 +88,6 @@ int32_t CGTradeInfo::GetTargetEnchant(uint32_t slot) {
     return CGTradeInfo::m_targetEnchant[slot];
 }
 
-// VERIFY: 185ffecc auto
-// OFFSET: 0x00586010
 void CGTradeInfo::GetPlayerItem(uint32_t slot, WOWGUID& item, WOWGUID& container, uint8_t& containerSlot) {
     item = slot > TRADE_SLOT_NONTRADED ? WOWGUID() : CGTradeInfo::m_playerItems[slot];
 
@@ -130,16 +100,12 @@ void CGTradeInfo::GetPlayerItem(uint32_t slot, WOWGUID& item, WOWGUID& container
     }
 }
 
-// VERIFY: efb17c1b auto
-// OFFSET: 0x00586080
 void TradeItemStatsCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         FrameScript_SignalEvent(SCRIPT_EVENT_TRADE_UPDATE, nullptr);
     }
 }
 
-// VERIFY: 81ca5d00 auto
-// OFFSET: 0x005860A0
 void CGTradeInfo::EnterWorld() {
     CGTradeInfo::m_tradingPlayer = WOWGUID();
     CGTradeInfo::m_playerAccepted = 0;
@@ -173,8 +139,6 @@ void CGTradeInfo::EnterWorld() {
     }
 }
 
-// VERIFY: 67fa8d09 auto
-// OFFSET: 0x005863C0
 void CGTradeInfo::UpdatePlayerItem(WOWGUID guid) {
     if (!guid) {
         return;
@@ -188,8 +152,6 @@ void CGTradeInfo::UpdatePlayerItem(WOWGUID guid) {
     }
 }
 
-// VERIFY: f90faa11 manual
-// OFFSET: 0x005869A0
 int32_t CGTradeInfo::SetPlayerItem(uint32_t slot, WOWGUID item, WOWGUID container, uint8_t containerSlot) {
     if (slot > TRADE_SLOT_NONTRADED) {
         return 0;
@@ -220,20 +182,14 @@ int32_t CGTradeInfo::SetPlayerItem(uint32_t slot, WOWGUID item, WOWGUID containe
     return 1;
 }
 
-// VERIFY: 9d5cff16 auto
-// OFFSET: 0x00703CB0
 uint32_t CGTradeInfo::GetPlayerTradeMoney() {
     return CGTradeInfo::m_playerTrade.m_money[0];
 }
 
-// VERIFY: 37c94e9a auto
-// OFFSET: 0x00703CC0
 uint32_t CGTradeInfo::GetTargetTradeMoney() {
     return CGTradeInfo::m_playerTrade.m_money[1];
 }
 
-// VERIFY: b09af206 manual
-// OFFSET: 0x005864D0
 bool CGTradeInfo::IsItemBeingTraded(WOWGUID item) {
     if (!CGTradeInfo::m_tradingPlayer) {
         return false;
@@ -248,8 +204,6 @@ bool CGTradeInfo::IsItemBeingTraded(WOWGUID item) {
     return false;
 }
 
-// VERIFY: 369a38df auto
-// OFFSET: 0x00586390
 static void SetTargetAccepted(int32_t accepted) {
     if (CGTradeInfo::m_targetAccepted != accepted) {
         CGTradeInfo::m_targetAccepted = accepted;
@@ -257,8 +211,6 @@ static void SetTargetAccepted(int32_t accepted) {
     }
 }
 
-// VERIFY: e8e301ad auto
-// OFFSET: 0x00586410
 void CGTradeInfo::DenyPlayerItem(int32_t index) {
     if (index == 255) {
         CGTradeInfo::m_lastPlayerMoney = 0;
@@ -268,7 +220,7 @@ void CGTradeInfo::DenyPlayerItem(int32_t index) {
     }
 
     STORM_ASSERT(index >= 0);
-    STORM_ASSERT(index < NUM_TRADE_SLOTS); // 12213: "index < MAX_TRADE_ITEMS"
+    STORM_ASSERT(index < NUM_TRADE_SLOTS);
 
     if (index < 0 || index >= NUM_TRADE_SLOTS) {
         return;
@@ -281,8 +233,6 @@ void CGTradeInfo::DenyPlayerItem(int32_t index) {
     FrameScript_SignalEvent(SCRIPT_EVENT_TRADE_PLAYER_ITEM_CHANGED, "%d", index + 1);
 }
 
-// VERIFY: aaae39b8 manual
-// OFFSET: 0x005864A0
 void CGTradeInfo::UnlockTradeItems() {
     for (uint32_t i = 0; i < NUM_TRADE_SLOTS; i++) {
         if (CGTradeInfo::m_playerItems[i]) {
@@ -291,8 +241,6 @@ void CGTradeInfo::UnlockTradeItems() {
     }
 }
 
-// VERIFY: 001d35c0 auto
-// OFFSET: 0x00586520
 int32_t CGTradeInfo::GetGameError(int32_t error, int32_t target) {
     switch (error) {
         case BAG_FULL:
@@ -312,8 +260,6 @@ int32_t CGTradeInfo::GetGameError(int32_t error, int32_t target) {
     }
 }
 
-// VERIFY: fa685c0b auto
-// OFFSET: 0x00586930
 void CGTradeInfo::PlayerAccept() {
     if (CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_TRADE_ACCEPT) && CGTradeInfo::m_playerAccepted) {
         CGTradeInfo::m_playerAccepted = 0;
@@ -327,8 +273,6 @@ void CGTradeInfo::PlayerAccept() {
     }
 }
 
-// VERIFY: 5320b972 manual
-// OFFSET: 0x00586AA0
 void CGTradeInfo::RemovePlayerItem(WOWGUID item) {
     if (!item) {
         return;
@@ -342,8 +286,6 @@ void CGTradeInfo::RemovePlayerItem(WOWGUID item) {
     }
 }
 
-// VERIFY: 617d1e5d auto
-// OFFSET: 0x00586B50
 void CGTradeInfo::AddCursorItem(int32_t bound) {
     WOWGUID item;
     WOWGUID container;
@@ -383,8 +325,6 @@ void CGTradeInfo::AddCursorItem(int32_t bound) {
     }
 }
 
-// VERIFY: 65a17914 auto
-// OFFSET: 0x00586C00
 void CGTradeInfo::SetEnchantingItem(CGItem_C* item) {
     if (CGTradeInfo::m_enchantingItem) {
         CGGameUI::UnlockItem(CGTradeInfo::m_enchantingItem);
@@ -401,8 +341,6 @@ void CGTradeInfo::SetEnchantingItem(CGItem_C* item) {
     }
 }
 
-// VERIFY: b172eb13 manual
-// OFFSET: 0x00586DC0
 void CGTradeInfo::OnTradeUpdated(const TRADE_ITEM* items) {
     CGTradeInfo::PlayerAccept();
 
@@ -466,8 +404,6 @@ void CGTradeInfo::OnTradeUpdated(const TRADE_ITEM* items) {
     }
 }
 
-// VERIFY: 6820d853 auto
-// OFFSET: 0x005870A0
 void CGTradeInfo::SetTradePartner(WOWGUID partner, int32_t suppressMoneyEvent) {
     if (!partner) {
         if (CGTradeInfo::m_tradingPlayer) {
@@ -542,8 +478,6 @@ void CGTradeInfo::SetTradePartner(WOWGUID partner, int32_t suppressMoneyEvent) {
     FrameScript_SignalEvent(SCRIPT_EVENT_TRADE_SHOW, nullptr);
 }
 
-// VERIFY: 15291c4e auto
-// OFFSET: 0x005873E0
 void CGTradeInfo::HandleTradeMessage(TRADE_STATUS status, int32_t bagResult, int32_t target, int32_t itemId, uint8_t slot) {
     switch (status) {
         case TRADE_STATUS_PLAYER_BUSY:
@@ -693,8 +627,6 @@ void CGTradeInfo::HandleTradeMessage(TRADE_STATUS status, int32_t bagResult, int
     }
 }
 
-// VERIFY: bbebe902 manual
-// OFFSET: 0x005877B0
 bool CGTradeInfo::AddPlayerItem(WOWGUID item, WOWGUID container, uint8_t slot) {
     CGItem_C* object = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(item, TYPE_ITEM, __FILE__, __LINE__));
     uint32_t index = 0;
@@ -749,16 +681,12 @@ bool CGTradeInfo::AddPlayerItem(WOWGUID item, WOWGUID container, uint8_t slot) {
     return true;
 }
 
-// VERIFY: 20baf230 manual
-// OFFSET: 0x005880C0
 void CGTradeInfo::LeaveWorld() {
     CGTradeInfo::UnlockTradeItems();
     CGTradeInfo::SetTradePartner(WOWGUID(), 0);
     Trade_C_CancelTrade();
 }
 
-// VERIFY: 35618cea auto
-// OFFSET: 0x00586730
 static int32_t Script_CancelTradeAccept(lua_State* L) {
     if (CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_TRADE_ACCEPT) && CGTradeInfo::m_playerAccepted) {
         CGTradeInfo::m_playerAccepted = 0;
@@ -769,23 +697,17 @@ static int32_t Script_CancelTradeAccept(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2d9f2b3c manual
-// OFFSET: 0x00586780
 static int32_t Script_GetPlayerTradeMoney(lua_State* L) {
     uint32_t money = CGTradeInfo::m_tradingPlayer ? CGTradeInfo::GetPlayerTradeMoney() : 0;
     lua_pushnumber(L, money);
     return 1;
 }
 
-// VERIFY: 89405660 manual
-// OFFSET: 0x005867D0
 static int32_t Script_GetTargetTradeMoney(lua_State* L) {
     lua_pushnumber(L, CGTradeInfo::GetTargetTradeMoney());
     return 1;
 }
 
-// VERIFY: 0ea1cc12 manual
-// OFFSET: 0x005865F0
 static int32_t Script_GetTradeTargetItemLink(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTradeTargetItemLink(index)");
@@ -821,8 +743,6 @@ static int32_t Script_GetTradeTargetItemLink(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 54f3c718 auto
-// OFFSET: 0x005866E0
 static int32_t Script_AcceptTrade(lua_State* L) {
     if (CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_TRADE_ACCEPT) && CGTradeInfo::m_playerAccepted != 1) {
         CGTradeInfo::m_playerAccepted = 1;
@@ -833,8 +753,6 @@ static int32_t Script_AcceptTrade(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2f99e941 auto
-// OFFSET: 0x00586810
 static int32_t Script_PickupTradeMoney(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: PickupTradeMoney(amount)");
@@ -851,8 +769,6 @@ static int32_t Script_PickupTradeMoney(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ac0f520f auto
-// OFFSET: 0x00586870
 static int32_t Script_SetTradeMoney(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetTradeMoney(amount)");
@@ -863,8 +779,6 @@ static int32_t Script_SetTradeMoney(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 28feac8a manual
-// OFFSET: 0x00586C80
 static int32_t Script_ClickTargetTradeButton(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: ClickTargetTradeButton(index)");
@@ -882,8 +796,6 @@ static int32_t Script_ClickTargetTradeButton(lua_State* L) {
     return 0;
 }
 
-// VERIFY: aa5fb0e2 auto
-// OFFSET: 0x00586D00
 static int32_t Script_GetTradePlayerItemLink(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTradePlayerItemLink(index)");
@@ -902,8 +814,6 @@ static int32_t Script_GetTradePlayerItemLink(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e1fe08df auto
-// OFFSET: 0x00586D90
 static int32_t Script_AddTradeMoney(lua_State* L) {
     if (CGGameUI::m_cursorMoney && CGTradeInfo::AddMoney(CGGameUI::m_cursorMoney)) {
         CGGameUI::ClearCursor(1, 0);
@@ -912,8 +822,6 @@ static int32_t Script_AddTradeMoney(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 73f06b5f auto
-// OFFSET: 0x00587940
 static int32_t Script_CloseTrade(lua_State* L) {
     if (!CGTradeInfo::m_supressMoneyEvent) {
         FrameScript_SignalEvent(SCRIPT_EVENT_PLAYER_TRADE_MONEY, nullptr);
@@ -935,8 +843,6 @@ static int32_t Script_CloseTrade(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 161558e0 manual
-// OFFSET: 0x005879D0
 static int32_t Script_ClickTradeButton(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: ClickTradeButton(index)");
@@ -1031,8 +937,6 @@ static int32_t Script_ClickTradeButton(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 8c588e45 auto
-// OFFSET: 0x00587C60
 static int32_t Script_GetTradeTargetItemInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTradeTargetItemInfo(index)");
@@ -1087,8 +991,6 @@ static int32_t Script_GetTradeTargetItemInfo(lua_State* L) {
     return 6;
 }
 
-// VERIFY: 3df471df auto
-// OFFSET: 0x00587EB0
 static int32_t Script_GetTradePlayerItemInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTradePlayerItemInfo(index)");
@@ -1136,7 +1038,6 @@ static int32_t Script_GetTradePlayerItemInfo(lua_State* L) {
     return 5;
 }
 
-// STATIC: 0x00ACEDB0
 static FrameScript_Method s_ScriptFunctions[] = {
     { "CloseTrade", &Script_CloseTrade },
     { "ClickTradeButton", &Script_ClickTradeButton },
@@ -1154,16 +1055,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "SetTradeMoney", &Script_SetTradeMoney },
 };
 
-// VERIFY: d36bca96 auto
-// OFFSET: 0x005868E0
 void TradeInfoRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 936871e9 auto
-// OFFSET: 0x00586910
 void TradeInfoUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

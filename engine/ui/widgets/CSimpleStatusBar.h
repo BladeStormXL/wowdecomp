@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLESTATUSBAR_H
-#define ENGINE_SOURCE_FRAME_CSIMPLESTATUSBAR_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -30,16 +29,16 @@ class CSimpleStatusBar : public CSimpleFrame {
     static void DestroyScriptMetaTable();
     static int32_t GetObjectType();
 
-    virtual ~CSimpleStatusBar();
-    virtual int32_t GetScriptMetaTable();
-    virtual FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data);
-    virtual bool IsA(int32_t type);
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
-    virtual void GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse);
-    virtual void UnregisterRegion(CSimpleRegion* region);
-    virtual void OnLayerUpdate(float elapsedSec);
-    virtual void LoadXML(XMLNode* node, CStatus* status);
+    ~CSimpleStatusBar() override;
+    int32_t GetScriptMetaTable() override;
+    FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) override;
+    bool IsA(int32_t type) override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
+    void GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse) override;
+    void UnregisterRegion(CSimpleRegion* region) override;
+    void OnLayerUpdate(float elapsedSec) override;
+    void LoadXML(XMLNode* node, CStatus* status) override;
     virtual void SetValue(float value);
     virtual void SetStatusBarColor(const CImVector& color);
     virtual float GetAnimValue() const;
@@ -65,20 +64,18 @@ class CSimpleStatusBar : public CSimpleFrame {
     static const char* s_objectTypeName;
     void RunOnMinMaxChangedScript();
 
-    /* 029C */ uint32_t m_changed : 1;
-    /* 029C */ uint32_t m_rangeSet : 1;
-    /* 029C */ uint32_t m_valueSet : 1;
-    /* 029C */ uint32_t m_rotatesTexture : 1;
-    /* 02A0 */ float m_minValue;
-    /* 02A4 */ float m_maxValue;
-    /* 02A8 */ float m_value;
-    /* 02AC */ CSimpleTexture* m_barTexture;
-    /* 02B0 */ ORIENTATION m_orientation;
-    /* 02B4 */ FrameScript_Object::ScriptIx m_onValueChanged;
-    /* 02BC */ FrameScript_Object::ScriptIx m_onMinMaxChanged;
+    uint32_t m_changed : 1;
+    uint32_t m_rangeSet : 1;
+    uint32_t m_valueSet : 1;
+    uint32_t m_rotatesTexture : 1;
+    float m_minValue;
+    float m_maxValue;
+    float m_value;
+    CSimpleTexture* m_barTexture;
+    ORIENTATION m_orientation;
+    FrameScript_Object::ScriptIx m_onValueChanged;
+    FrameScript_Object::ScriptIx m_onMinMaxChanged;
 
     public:
     static void RegisterScriptMethods(lua_State* L);
 };
-
-#endif

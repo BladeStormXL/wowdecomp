@@ -3,8 +3,6 @@
 #include <ctime>
 #include "engine/math/cmath.h"
 
-// VERIFY: 20bd83da manual
-// OFFSET: 0x007F6AA0
 static void GenerateRandomValues(_RandomSeed* seed) {
     uint32_t a = seed->m_a;
     uint32_t b = seed->m_b;
@@ -43,8 +41,6 @@ static void GenerateRandomValues(_RandomSeed* seed) {
     seed->m_a = a;
 }
 
-// VERIFY: f330564e auto
-// OFFSET: 0x007F6C10
 static void SeedRandomValues(_RandomSeed* seed, int32_t value) {
     seed->m_b = 0;
     seed->m_a = 0;
@@ -64,8 +60,6 @@ static void SeedRandomValues(_RandomSeed* seed, int32_t value) {
     seed->m_count = 256;
 }
 
-// VERIFY: c41f952f manual
-// OFFSET: 0x007F6C70
 void InitializeRandomSeed(_RandomSeed* seed, uint32_t value) {
     if (value) {
         srand(value);
@@ -76,8 +70,6 @@ void InitializeRandomSeed(_RandomSeed* seed, uint32_t value) {
     SeedRandomValues(seed, rand());
 }
 
-// VERIFY: 78b9370d manual
-// OFFSET: 0x007F6CC0
 static double GetRandomFraction(_RandomSeed* seed) {
     int32_t count = seed->m_count--;
     uint32_t value;
@@ -93,8 +85,6 @@ static double GetRandomFraction(_RandomSeed* seed) {
     return value * 2.3283064e-10f;
 }
 
-// VERIFY: c890b33b manual
-// OFFSET: 0x007F6D10
 uint32_t GetRandomValue(uint32_t max, _RandomSeed* seed) {
     float value = static_cast<float>(GetRandomFraction(seed) * max);
     uint32_t result = CMath::fint_(value - 0.5f);

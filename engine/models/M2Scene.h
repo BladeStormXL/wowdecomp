@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_MODEL2_M2SCENE_H
-#define ENGINE_SOURCE_MODEL2_M2SCENE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -22,9 +21,9 @@ class CShaderEffect;
 
 class M2HitRec {
     public:
-    /* 0000 */ CM2Model* m_model;
-    /* 0004 */ CRange m_interval; // Near/far distances along the query ray, clamped to its length.
-    /* 000C */ uint32_t m_priority;
+    CM2Model* m_model;
+    CRange m_interval; // Near/far distances along the query ray, clamped to its length.
+    uint32_t m_priority;
 };
 
 struct M2Element {
@@ -36,26 +35,26 @@ struct M2Element {
         OPTIMIZED = 0x4, // Uses the model's own optimized vertex and index buffers.
     };
 
-    /* 0000 */ M2_ELEMENT_TYPE m_type;
-    /* 0004 */ CM2Model* m_model;
-    /* 0008 */ uint32_t m_flags;
-    /* 000C */ float m_alpha;
-    /* 0010 */ float m_sortDepth;
-    /* 0014 */ float m_depth;
+    M2_ELEMENT_TYPE m_type;
+    CM2Model* m_model;
+    uint32_t m_flags;
+    float m_alpha;
+    float m_sortDepth;
+    float m_depth;
     union {
-        /* 0018 */ int32_t index;
-        /* 0018 */ CParticleEmitter2* emitter;
+        int32_t index;
+        CParticleEmitter2* emitter;
     };
-    /* 001C */ uint32_t m_count;
-    /* 0020 */ uint32_t m_doodadKey; // The first element seen of its group.
-    /* 0024 */ int32_t m_priorityPlane;
-    /* 0028 */ M2Batch* m_batch;
-    /* 002C */ M2SkinSection* m_skinSection;
-    /* 0030 */ CShaderEffect* m_effect;
-    /* 0034 */ uint32_t m_vertexPermute;
-    /* 0038 */ uint32_t m_pixelPermute;
-    /* 003C */ uint32_t m_shadowValue;
-    /* 0040 */ uint32_t m_sortKey; // The run of additive elements it is in. For the first of a doodad group, the least model number of the group.
+    uint32_t m_count;
+    uint32_t m_doodadKey; // The first element seen of its group.
+    int32_t m_priorityPlane;
+    M2Batch* m_batch;
+    M2SkinSection* m_skinSection;
+    CShaderEffect* m_effect;
+    uint32_t m_vertexPermute;
+    uint32_t m_pixelPermute;
+    uint32_t m_shadowValue;
+    uint32_t m_sortKey; // The run of additive elements it is in. For the first of a doodad group, the least model number of the group.
 };
 
 class CM2Scene {
@@ -68,38 +67,38 @@ class CM2Scene {
         PROCESSING_CALLBACKS = 4,
     };
 
-    /* 0000 */ int32_t m_refCount;
-    /* 0004 */ CM2Cache* m_cache;
-    /* 0008 */ CM2Model* m_modelList;
-    /* 000C */ uint32_t m_time;
-    /* 0010 */ uint32_t m_timeDelta;
-    /* 0014 */ uint32_t m_frameStamp;
-    /* 0018 */ float m_float18;
-    /* 001C */ uint32_t m_flags;
-    /* 0020 */ CM2Light* m_lightList;
-    /* 0024 */ CM2Light** m_lightGrid;
-    /* 0028 */ CM2Model* m_animateList;
-    /* 002C */ CM2Model* m_drawList;
-    /* 0030 */ CM2Model* m_particleList;
-    /* 0034 */ TSGrowableArray<M2Element> m_elements;
-    /* 0044 */ TSGrowableArray<uint32_t> m_doodadElements;
-    /* 0054 */ TSGrowableArray<uint32_t> m_passElements [3];
-    /* 0084 */ C44Matrix m_view;
-    /* 00C4 */ C44Matrix m_viewInv;
-    /* 0104 */ void (*m_projectTextureCallback)(const CAaBox&, const CImVector&, int32_t, void*, int32_t);
-    /* 0108 */ void* m_projectTextureParam;
-    /* 010C */ int32_t (*m_projectPositionCallback)(const C3Vector&, float&, void*);
-    /* 0110 */ void* m_projectPositionParam;
-    /* 0114 */ CM2Model* m_hitList;
-    /* 0118 */ M2HitRec* m_hitRecs;
-    /* 011C */ uint32_t* m_hitOrder;
-    /* 0120 */ uint32_t m_hitCapacity;
-    /* 0124 */ C3Vector* m_hitVerts;
-    /* 0128 */ uint32_t m_hitVertCapacity;
-    /* 012C */ M2HitRec m_lastHit;
-    /* 013C */ void* m_lastHitOwner;
-    /* 0140 */ uint32_t m_liquidTypeId;
-    /* 0144 */ uint32_t m_passMask;
+    int32_t m_refCount;
+    CM2Cache* m_cache;
+    CM2Model* m_modelList;
+    uint32_t m_time;
+    uint32_t m_timeDelta;
+    uint32_t m_frameStamp;
+    float m_float18;
+    uint32_t m_flags;
+    CM2Light* m_lightList;
+    CM2Light** m_lightGrid;
+    CM2Model* m_animateList;
+    CM2Model* m_drawList;
+    CM2Model* m_particleList;
+    TSGrowableArray<M2Element> m_elements;
+    TSGrowableArray<uint32_t> m_doodadElements;
+    TSGrowableArray<uint32_t> m_passElements [3];
+    C44Matrix m_view;
+    C44Matrix m_viewInv;
+    void (*m_projectTextureCallback)(const CAaBox&, const CImVector&, int32_t, void*, int32_t);
+    void* m_projectTextureParam;
+    int32_t (*m_projectPositionCallback)(const C3Vector&, float&, void*);
+    void* m_projectPositionParam;
+    CM2Model* m_hitList;
+    M2HitRec* m_hitRecs;
+    uint32_t* m_hitOrder;
+    uint32_t m_hitCapacity;
+    C3Vector* m_hitVerts;
+    uint32_t m_hitVertCapacity;
+    M2HitRec m_lastHit;
+    void* m_lastHitOwner;
+    uint32_t m_liquidTypeId;
+    uint32_t m_passMask;
     TSGrowableArray<CM2Model*> m_animateRoots; // The models of m_animateList attached to no other, only valid inside Animate.
 
     static uint32_t s_optFlags;
@@ -113,7 +112,6 @@ class CM2Scene {
     void AdvanceTime(uint32_t delta);
     void AllocateSpaceForHitList();
 
-    // INLINED
     int32_t IsHitTesting() const {
         return (this->m_flags & HIT_TEST_ACTIVE) != 0;
     }
@@ -162,5 +160,3 @@ extern const uint32_t s_localLighting[M2BLEND_COUNT];
 uint32_t ParticleBlendToM2Blend(uint32_t blend);
 uint32_t ParticleFlagsToM2Flags(uint32_t flags);
 void M2BlendBoneMatrices(const C44Matrix* bones, ubyte4 weights, ubyte4 indices, C44Matrix* result);
-
-#endif

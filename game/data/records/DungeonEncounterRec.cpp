@@ -2,20 +2,14 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-DungeonEncounterRec::DungeonEncounterRec() {
-}
+DungeonEncounterRec::DungeonEncounterRec() = default;
 
-DungeonEncounterRec::~DungeonEncounterRec() {
-}
+DungeonEncounterRec::~DungeonEncounterRec() = default;
 
-// VERIFY: dbe18553 auto
-// OFFSET: 0x008AE9D0
 const char* DungeonEncounterRec::GetFilename() {
     return "DBFilesClient\\DungeonEncounter.dbc";
 }
 
-// VERIFY: 493962aa auto
-// OFFSET: 0x008AE9E0
 bool DungeonEncounterRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempname_langIndices[16];
     uint32_t tempname_flag;

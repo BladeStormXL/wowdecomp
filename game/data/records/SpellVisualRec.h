@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SPELLVISUALREC_H
-#define WOW_SOURCE_DB_REC_SPELLVISUALREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -51,34 +50,34 @@ enum SPELL_VISUAL_FOLLOW_GROUND_FLAGS : int32_t {
 
 class SpellVisualRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_precastKit;
-    /* 0008 */ int32_t m_castKit;
-    /* 000C */ int32_t m_impactKit;
-    /* 0010 */ int32_t m_stateKit;
-    /* 0014 */ int32_t m_stateDoneKit;
-    /* 0018 */ int32_t m_channelKit;
-    /* 001C */ BOOL m_hasMissile;
-    /* 0020 */ int32_t m_missileModel;
-    /* 0024 */ int32_t m_missilePathType;
-    /* 0028 */ int32_t m_missileDestinationAttachment;
-    /* 002C */ int32_t m_missileSound;
-    /* 0030 */ int32_t m_animEventSoundID;
-    /* 0034 */ int32_t m_flags; // SPELL_VISUAL_FLAGS
-    /* 0038 */ int32_t m_casterImpactKit;
-    /* 003C */ int32_t m_targetImpactKit;
-    /* 0040 */ int32_t m_missileAttachment;
-    /* 0044 */ int32_t m_missileFollowGroundHeight;
-    /* 0048 */ int32_t m_missileFollowGroundDropSpeed;
-    /* 004C */ int32_t m_missileFollowGroundApproach;
-    /* 0050 */ int32_t m_missileFollowGroundFlags;
-    /* 0054 */ int32_t m_missileMotion;
-    /* 0058 */ int32_t m_missileTargetingKit;
-    /* 005C */ int32_t m_instantAreaKit;
-    /* 0060 */ int32_t m_impactAreaKit;
-    /* 0064 */ int32_t m_persistentAreaKit;
-    /* 0068 */ float m_missileCastOffset [3];
-    /* 0074 */ float m_missileImpactOffset [3];
+    int32_t m_ID;
+    int32_t m_precastKit;
+    int32_t m_castKit;
+    int32_t m_impactKit;
+    int32_t m_stateKit;
+    int32_t m_stateDoneKit;
+    int32_t m_channelKit;
+    BOOL m_hasMissile;
+    int32_t m_missileModel;
+    int32_t m_missilePathType;
+    int32_t m_missileDestinationAttachment;
+    int32_t m_missileSound;
+    int32_t m_animEventSoundID;
+    int32_t m_flags; // SPELL_VISUAL_FLAGS
+    int32_t m_casterImpactKit;
+    int32_t m_targetImpactKit;
+    int32_t m_missileAttachment;
+    int32_t m_missileFollowGroundHeight;
+    int32_t m_missileFollowGroundDropSpeed;
+    int32_t m_missileFollowGroundApproach;
+    int32_t m_missileFollowGroundFlags;
+    int32_t m_missileMotion;
+    int32_t m_missileTargetingKit;
+    int32_t m_instantAreaKit;
+    int32_t m_impactAreaKit;
+    int32_t m_persistentAreaKit;
+    float m_missileCastOffset [3];
+    float m_missileImpactOffset [3];
 
     SpellVisualRec();
     ~SpellVisualRec();
@@ -105,5 +104,3 @@ class SpellVisualRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

@@ -5,25 +5,18 @@
 #include "engine/platform/Gui.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00D41620
 static HWND s_GxDevWindow;
 
-// STATIC: 0x00D4161C
 static HINSTANCE s_appInstance;
 
-// STATIC: 0x00D41624
 static HWND s_globalTips;
 
-// STATIC: 0x00D4163C
 static TSGrowableArray<COsDialog*> s_dialogs;
 
-// STATIC: 0x00D4164C
 static TSGrowableArray<COsMenuBar*> s_menubars;
 
-// STATIC: 0x00B1D34C
 static int32_t s_menuHotkeysEnabled = 1;
 
-// INLINED
 int32_t COsDialog::OnEvent(int32_t itemId, int32_t notifyCode, int32_t code) {
     if (this->mCallbackInfo.function) {
         OsGuiCallbackParams params;
@@ -37,7 +30,6 @@ int32_t COsDialog::OnEvent(int32_t itemId, int32_t notifyCode, int32_t code) {
     return 1;
 }
 
-// OFFSET: 0x0086C520
 int32_t COsControl::SendEvent(int32_t inEvent, int32_t inCode) {
     if (this->OnEvent(this->mID, inEvent, inCode)) {
         return 1;
@@ -50,7 +42,6 @@ int32_t COsControl::SendEvent(int32_t inEvent, int32_t inCode) {
     return 0;
 }
 
-// OFFSET: 0x0086C590
 static int32_t sIsCharacterAllowed(char c, uint32_t filters) {
     uint8_t ch = static_cast<uint8_t>(c);
 
@@ -91,12 +82,10 @@ static int32_t sIsCharacterAllowed(char c, uint32_t filters) {
     return (filters & OSGUI_FILTER_PRINTABLE_ASCII) && ch <= 0x7E;
 }
 
-// INLINED
 OsGuiHandle COsTreeView::GetEditControl() {
     return reinterpret_cast<void*>(SendMessageA(static_cast<HWND>(this->mHandle), TVM_GETEDITCONTROL, 0, 0));
 }
 
-// OFFSET: 0x0086C600
 BOOL COsTreeView::IsCharacterAllowed(char inChar) {
     if (!this->GetEditControl()) {
         return 1;
@@ -135,7 +124,6 @@ void OsGuiAdjustWindowRect(RECT& rect, uint32_t style, OsGuiHandle window) {
     AdjustWindowRectEx(&rect, style, FALSE, 0);
 }
 
-// OFFSET: 0x0086C650
 void OsGuiSetWindowTitle(OsGuiHandle window, const char* title) {
     uint32_t length = SUniConvertUTF8to16Len(title, STORM_MAX_STR, nullptr);
     uint16_t* wideTitle = static_cast<uint16_t*>(_alloca(length * sizeof(uint16_t)));
@@ -144,11 +132,10 @@ void OsGuiSetWindowTitle(OsGuiHandle window, const char* title) {
     SetWindowTextW(static_cast<HWND>(window), reinterpret_cast<const wchar_t*>(wideTitle));
 }
 
-// OFFSET: 0x0086C6A0
 OsGuiHandle OsGuiGetWindow(int32_t type) {
     switch (type) {
         case OSGUI_WINDOW_TYPE_GX:
-            STORM_ASSERT(s_GxDevWindow); // 3.0: "s_GxDevWindow"
+            STORM_ASSERT(s_GxDevWindow);
             return s_GxDevWindow;
 
         case OSGUI_WINDOW_TYPE_ACTIVE:
@@ -162,12 +149,10 @@ OsGuiHandle OsGuiGetWindow(int32_t type) {
     }
 }
 
-// OFFSET: 0x0086C6D0
 void OsGuiSetGxWindow(OsGuiHandle window) {
     s_GxDevWindow = static_cast<HWND>(window);
 }
 
-// OFFSET: 0x0086C6E0
 int32_t OsGuiMessageBox(OsGuiHandle parentWindow, int32_t style, const char* message, const char* title) {
     uint32_t messageLength = SUniConvertUTF8to16Len(message, STORM_MAX_STR, nullptr);
     uint16_t* wideMessage = static_cast<uint16_t*>(_alloca(messageLength * sizeof(uint16_t)));
@@ -217,9 +202,8 @@ int32_t OsGuiMessageBox(OsGuiHandle parentWindow, int32_t style, const char* mes
     }
 }
 
-// OFFSET: 0x0086C7D0
 int32_t OsGuiIsModifierKeyDown(int32_t inKey) {
-    STORM_ASSERT(inKey >= 0 && inKey < OSGUI_NUM_MOD_KEYS); // 3.0: "inKey >= 0 && inKey < OSGUI_NUM_MOD_KEYS"
+    STORM_ASSERT(inKey >= 0 && inKey < OSGUI_NUM_MOD_KEYS);
 
     switch (inKey) {
         case OSGUI_KEY_CONTROL:
@@ -235,21 +219,18 @@ int32_t OsGuiIsModifierKeyDown(int32_t inKey) {
             break;
     }
 
-    STORM_ASSERT(0); // 3.0: "0"
+    STORM_ASSERT(0);
     return 0;
 }
 
-// INLINED
 void OsGuiBeep() {
     MessageBeep(0);
 }
 
-// INLINED
 static COsDialog* sGetOsGuiPointer(void* window) {
     return static_cast<COsDialog*>(GetPropA(static_cast<HWND>(window), "OsGuiPointer"));
 }
 
-// INLINED
 BOOL COsEditBox::IsCharacterAllowed(char c) {
     if (!this->mFiltersEnabled) {
         return 1;
@@ -258,27 +239,22 @@ BOOL COsEditBox::IsCharacterAllowed(char c) {
     return sIsCharacterAllowed(c, this->mFilters);
 }
 
-// INLINED
 int32_t COsTabControl::GetNumItems() {
     return static_cast<int32_t>(SendMessageA(static_cast<HWND>(this->mHandle), TCM_GETITEMCOUNT, 0, 0));
 }
 
-// INLINED
 OsGuiHandle COsDialog::GetParentWindow() {
     return GetParent(static_cast<HWND>(this->mHandle));
 }
 
-// INLINED
 BOOL COsDialog::HasFlag(uint32_t flag) {
     return (this->mFlags & flag) != 0;
 }
 
-// INLINED
 BOOL COsDialog::IsInFront() {
     return this->mHandle == OsGuiGetWindow(OSGUI_WINDOW_TYPE_FRONT);
 }
 
-// OFFSET: 0x0086C840
 COsControl* COsDialog::FindControl(OsGuiHandle handle) {
     for (uint32_t i = 0; i < this->mControls.Count(); i++) {
         if (this->mControls[i]->IsHandleFromControl(handle)) {
@@ -289,7 +265,6 @@ COsControl* COsDialog::FindControl(OsGuiHandle handle) {
     return nullptr;
 }
 
-// OFFSET: 0x0086C890
 int32_t COsDialog::OnCancel() {
     if (!this->mCancelButton || this->mCancelButton->OnEvent(this->mCancelButton->mID, 0, 0)) {
         return 1;
@@ -298,7 +273,6 @@ int32_t COsDialog::OnCancel() {
     return this->OnEvent(this->mCancelButton->mID, 0, 0);
 }
 
-// OFFSET: 0x0086C900
 int32_t COsTabControl::OnControlTab() {
     int32_t shift = OsGuiIsModifierKeyDown(OSGUI_KEY_SHIFT);
     int32_t value = this->GetValue();
@@ -320,7 +294,6 @@ int32_t COsTabControl::OnControlTab() {
     return 1;
 }
 
-// OFFSET: 0x0086C980
 int32_t COsDialog::OnControlTab() {
     int32_t count = this->mControls.Count();
 
@@ -334,7 +307,6 @@ int32_t COsDialog::OnControlTab() {
     return 0;
 }
 
-// OFFSET: 0x0086C9C0
 int32_t COsDialog::ProcessMessage(void* message) {
     MSG* msg = static_cast<MSG*>(message);
 
@@ -378,7 +350,6 @@ int32_t COsDialog::ProcessMessage(void* message) {
     return IsDialogMessageA(static_cast<HWND>(this->mHandle), msg);
 }
 
-// OFFSET: 0x0086CB00
 int32_t OsGuiProcessMessage(void* message) {
     MSG* msg = static_cast<MSG*>(message);
 

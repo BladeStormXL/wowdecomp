@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_OS_TIMEMANAGER_H
-#define ENGINE_SOURCE_OS_TIMEMANAGER_H
+#pragma once
 
 #include <cstdint>
 
@@ -32,18 +31,18 @@ class OsTimeManager {
         TimingTestError_MethodForced = 5, // SystemMethod2 requested after calibration chose SystemMethod1
     };
 
-    /* 0000 */ double scaleToMs;
-    /* 0008 */ OsTimeManager::TimingMethod activeMethod; // 3.0: "activeMethod"
-    /* 000C */ uint32_t timingTestError; // TimingTestError
-    /* 0010 */ int64_t performanceFrequency;
-    /* 0018 */ double timeBegin;
+    double scaleToMs;
+    OsTimeManager::TimingMethod activeMethod;
+    uint32_t timingTestError; // TimingTestError
+    int64_t performanceFrequency;
+    double timeBegin;
 
     OsTimeManager(OsTimeManager::TimingMethod desiredMethod);
     uint64_t Snapshot();
 
     private:
     OsTimeManager::TimingMethod Calibrate();
-    void SetTimingMethod(OsTimeManager::TimingMethod method); // INLINED (name inferred)
+    void SetTimingMethod(OsTimeManager::TimingMethod method);
 };
 
 uint32_t OsTimeGetTestError();
@@ -55,5 +54,3 @@ int64_t OsGetAsyncClocksPerSecond();
 void OsTimeManagerCreate(OsTimeManager::TimingMethod method);
 void OsTimeManagerDestroy();
 void OsSleep(uint32_t milliseconds);
-
-#endif

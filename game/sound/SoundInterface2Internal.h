@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_SOUNDINTERFACE_SOUNDINTERFACE2INTERNAL_H
-#define WOW_SOURCE_SOUNDINTERFACE_SOUNDINTERFACE2INTERNAL_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -12,23 +11,23 @@ class SoundEntriesAdvancedRec;
 
 class SOUNDKITDEF {
     public:
-    /* 0000 */ const char* m_name;
-    /* 0004 */ char* m_files[10];
-    /* 002C */ float m_minDistance;
-    /* 0030 */ float m_distanceCutoff;
-    /* 0034 */ float m_volume;
-    /* 0038 */ int32_t m_id;
-    /* 003C */ uint32_t m_flags; // SOUND_ENTRY_FLAGS
-    /* 0040 */ int32_t m_numFiles;
-    /* 0044 */ int32_t m_lastIndex;
-    /* 0048 */ int32_t m_frequencies[10];
-    /* 0070 */ int32_t m_weights[10];
-    /* 0098 */ SESoundGroup m_pInitialSoundGroup;
-    /* 009C */ SESoundGroup m_pSoundGroup;
-    /* 00A0 */ int32_t m_pendingIndex;
-    /* 00A4 */ int32_t m_downloadPending;
-    /* 00A8 */ int32_t m_advancedId;
-    /* 00AC */ SoundEntriesAdvancedRec* m_advanced;
+    const char* m_name;
+    char* m_files[10];
+    float m_minDistance;
+    float m_distanceCutoff;
+    float m_volume;
+    int32_t m_id;
+    uint32_t m_flags; // SOUND_ENTRY_FLAGS
+    int32_t m_numFiles;
+    int32_t m_lastIndex;
+    int32_t m_frequencies[10];
+    int32_t m_weights[10];
+    SESoundGroup m_pInitialSoundGroup;
+    SESoundGroup m_pSoundGroup;
+    int32_t m_pendingIndex;
+    int32_t m_downloadPending;
+    int32_t m_advancedId;
+    SoundEntriesAdvancedRec* m_advanced;
 
     SOUNDKITDEF();
     ~SOUNDKITDEF();
@@ -37,26 +36,24 @@ class SOUNDKITDEF {
 };
 
 struct SOUNDKITLOOKUP : public TSHashObject<SOUNDKITLOOKUP, HASHKEY_STRI> {
-    /* 0018 */ int32_t m_soundKitId;
+    int32_t m_soundKitId;
 };
 
 struct ZONESOUNDOVERRIDELOOKUP : public TSHashObject<ZONESOUNDOVERRIDELOOKUP, HASHKEY_STRI> {
-    /* 0018 */ int32_t m_zoneIntroMusicId;
-    /* 001C */ int32_t m_zoneMusicId;
-    /* 0020 */ int32_t m_soundAmbienceId;
-    /* 0024 */ int32_t m_soundProviderPreferencesId;
+    int32_t m_zoneIntroMusicId;
+    int32_t m_zoneMusicId;
+    int32_t m_soundAmbienceId;
+    int32_t m_soundProviderPreferencesId;
 };
 
 class WorldStateZoneSoundOverride {
     public:
-    /* 0000 */ int32_t m_areaId;
-    /* 0004 */ int32_t m_wmoAreaId;
-    /* 0008 */ int32_t m_worldStateId;
-    /* 000C */ int32_t m_worldStateValue;
-    /* 0010 */ int32_t m_zoneIntroMusicId;
-    /* 0014 */ int32_t m_zoneMusicId;
-    /* 0018 */ int32_t m_soundAmbienceId;
-    /* 001C */ int32_t m_soundProviderPreferencesId;
+    int32_t m_areaId;
+    int32_t m_wmoAreaId;
+    int32_t m_worldStateId;
+    int32_t m_worldStateValue;
+    int32_t m_zoneIntroMusicId;
+    int32_t m_zoneMusicId;
+    int32_t m_soundAmbienceId;
+    int32_t m_soundProviderPreferencesId;
 };
-
-#endif

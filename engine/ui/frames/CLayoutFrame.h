@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CLAYOUTFRAME_H
-#define ENGINE_SOURCE_FRAME_CLAYOUTFRAME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -61,23 +60,23 @@ class CLayoutFrame {
     };
 
     struct FRAMENODE : public TSLinkedNode<FRAMENODE> {
-        /* 0008 */ CLayoutFrame* frame;
-        /* 000C */ uint32_t dependency;
+        CLayoutFrame* frame;
+        uint32_t dependency;
     };
 
     static void ResizePending();
 
-    /* 0004 */ TSLink<CLayoutFrame> m_resizeLink;
-    /* 000C */ CFramePoint* m_points[FRAMEPOINT_NUMPOINTS];
-    /* 0030 */ TSList<CLayoutFrame::FRAMENODE, TSGetLink<CLayoutFrame::FRAMENODE> > m_resizeList;
-    /* 003C */ GuardFlags m_guard; // Guards recursive frame-point queries.
-    /* 0040 */ uint32_t m_layoutFlags;
-    /* 0044 */ CRect m_rect;
-    /* 0054 */ float m_width;
-    /* 0058 */ float m_height;
-    /* 005C */ float m_layoutScale;
-    /* 0060 */ float m_layoutDepth;
-    /* 0064 */ CRect m_resizeRect;
+    TSLink<CLayoutFrame> m_resizeLink;
+    CFramePoint* m_points[FRAMEPOINT_NUMPOINTS];
+    TSList<CLayoutFrame::FRAMENODE, TSGetLink<CLayoutFrame::FRAMENODE> > m_resizeList;
+    GuardFlags m_guard; // Guards recursive frame-point queries.
+    uint32_t m_layoutFlags;
+    CRect m_rect;
+    float m_width;
+    float m_height;
+    float m_layoutScale;
+    float m_layoutDepth;
+    CRect m_resizeRect;
 
     virtual ~CLayoutFrame();
     virtual void LoadXML(XMLNode* node, CStatus* status);
@@ -117,7 +116,7 @@ class CLayoutFrame {
     float GetLayoutScale() const { return this->m_layoutScale; }
     // INLINED (name inferred): 12213 CLayoutFrame.h point lookup.
     CFramePoint* GetPoint(uint32_t whichPoint) const {
-        STORM_ASSERT(whichPoint < sizeof(this->m_points) / sizeof(this->m_points[0])); // 12213: "whichPoint < ARRSIZE(m_points)"
+        STORM_ASSERT(whichPoint < sizeof(this->m_points) / sizeof(this->m_points[0]));
         return this->m_points[whichPoint];
     }
     int32_t GetRect(CRect* rect);
@@ -151,5 +150,3 @@ class CLayoutFrame {
 };
 
 void GetRectFramePoints(const CRect& rect, C2Vector* points);
-
-#endif

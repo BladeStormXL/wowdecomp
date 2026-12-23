@@ -1,12 +1,9 @@
 #include "engine/platform/BLLLoader.h"
 
-// INLINED
 BLLLoader::~BLLLoader() {
     this->Unload();
 }
 
-// VERIFY: 41b5b6fb manual
-// OFFSET: 0x00872320
 void* BLLLoader::GetExport(int32_t ordinal) {
     uint8_t* image = this->m_image;
 

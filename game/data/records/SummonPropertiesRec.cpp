@@ -1,14 +1,10 @@
 #include "game/data/records/SummonPropertiesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SummonPropertiesRec::SummonPropertiesRec() {
-}
+SummonPropertiesRec::SummonPropertiesRec() = default;
 
-SummonPropertiesRec::~SummonPropertiesRec() {
-}
+SummonPropertiesRec::~SummonPropertiesRec() = default;
 
-// VERIFY: e7470c1d auto
-// OFFSET: 0x008B9950
 const char* SummonPropertiesRec::GetFilename() {
     return "DBFilesClient\\SummonProperties.dbc";
 }

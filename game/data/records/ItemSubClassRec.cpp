@@ -2,20 +2,14 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-ItemSubClassRec::ItemSubClassRec() {
-}
+ItemSubClassRec::ItemSubClassRec() = default;
 
-ItemSubClassRec::~ItemSubClassRec() {
-}
+ItemSubClassRec::~ItemSubClassRec() = default;
 
-// VERIFY: dbf5b208 auto
-// OFFSET: 0x008B12D0
 const char* ItemSubClassRec::GetFilename() {
     return "DBFilesClient\\ItemSubClass.dbc";
 }
 
-// VERIFY: 988cfb78 auto
-// OFFSET: 0x008B12E0
 bool ItemSubClassRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempdisplayName_langIndices[16];
     uint32_t tempdisplayName_flag;

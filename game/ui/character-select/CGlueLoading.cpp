@@ -5,23 +5,16 @@
 #include "game/entities/appearance/CharacterComponent.h"
 #include "game/app/LoadingScreen.h"
 
-// STATIC: 0x00B6B4A0
 uint32_t CGlueLoading::m_loadStartTime;
 
-// STATIC: 0x00B6B4A4
 uint32_t CGlueLoading::m_loadCompleteTime;
 
-// STATIC: 0x00B6B4A8
 int32_t CGlueLoading::m_loadState;
 
-// STATIC: 0x00B6B4AC
 float CGlueLoading::m_startProgress;
 
-// STATIC: 0x00B6B4B0
 float CGlueLoading::m_loadProgress;
 
-// VERIFY: 961ab384 auto
-// OFFSET: 0x004E68E0
 float CGlueLoading::ComputeLoadProgress(CCharacterComponent* component, int64_t& loaded, int64_t& total) {
     loaded = 0;
     total = 0;
@@ -38,8 +31,6 @@ float CGlueLoading::ComputeLoadProgress(CCharacterComponent* component, int64_t&
     return 0.0f;
 }
 
-// VERIFY: 18ba530c auto
-// OFFSET: 0x004E6940
 int32_t CGlueLoading::Idle(CCharacterComponent* component) {
     uint32_t time = OsGetAsyncTimeMs();
     float elapsed = (time - CGlueLoading::m_loadStartTime) * 0.001f;
@@ -110,8 +101,6 @@ int32_t CGlueLoading::Idle(CCharacterComponent* component) {
     return 1;
 }
 
-// VERIFY: 57ed6fc9 manual
-// OFFSET: 0x004E6AE0
 void CGlueLoading::StartLoad(CCharacterComponent* component, BOOL keepProgress) {
     if (SFile::IsTrial()) {
         int64_t loaded;

@@ -29,8 +29,7 @@ CGxDeviceVulkan::CGxDeviceVulkan() : m_world(std::make_unique<WorldRendererVulka
     this->DeviceCreateStreamBufs();
 }
 
-CGxDeviceVulkan::~CGxDeviceVulkan() {
-}
+CGxDeviceVulkan::~CGxDeviceVulkan() = default;
 
 int32_t CGxDeviceVulkan::DeviceCreate(GxWindowProc windowProc, const CGxFormat& format) {
     this->m_ownhwnd = 1;

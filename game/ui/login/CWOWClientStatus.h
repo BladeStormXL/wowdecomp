@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GLUE_CWOWCLIENTSTATUS_H
-#define WOW_SOURCE_GLUE_CWOWCLIENTSTATUS_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -8,12 +7,10 @@
 
 class CWOWClientStatus : public CStatus {
     public:
-    /* 0014 */ HSLOG m_log;
+    HSLOG m_log;
 
-    virtual ~CWOWClientStatus();
+    ~CWOWClientStatus() override;
 
     CWOWClientStatus(const char* logFileName);
     CWOWClientStatus(const char* logFileName, BOOL append);
 };
-
-#endif

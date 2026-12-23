@@ -17,57 +17,39 @@
 #include "engine/event/CSBasePriorityQueue.h"
 
 namespace Event {
-    // STATIC: 0x00AC0DC0
     static volatile long s_threadListContention = -1;
 
-    // STATIC: 0x00AC0DC4
     static TSList<EvtThread, TSGetLink<EvtThread> > s_threadList;
 
-    // STATIC: 0x00B417C4
     static EvtContext* s_currentEvtContext;
 
-    // STATIC: 0x00B417C8
     static uint32_t s_mainThread;
 
-    // STATIC: 0x00B417CC
     static int32_t s_originalThreadPriority;
 
-    // STATIC: 0x00B417D0
     static volatile long s_interactiveCount;
 
-    // STATIC: 0x00B417D4
     static uint32_t s_threadSlotCount;
 
-    // STATIC: 0x00B417D8
     static EvtThread** s_threadSlots;
 
-    // STATIC: 0x00B417DC
     static SCritSect* s_threadSlotCritsects;
 
-    // STATIC: 0x00B417E0
     static int32_t s_netServer;
 
-    // STATIC: 0x00B417E8
     static SCritSect s_threadListCritsect;
 
-    // STATIC: 0x00B41810
     static TSGrowableArray<SThread*> s_schedulerThreads;
 
-    // STATIC: 0x00B41820
     static SEvent s_startEvent(1, 0);
 
-    // STATIC: 0x00B41824
     static SEvent s_shutdownEvent(1, 0);
 }
 
-// VERIFY: 77804885 auto
-// OFFSET: 0x0047D0A0
 void CloseContext(EvtContext* context) {
     context->SchedClose();
 }
 
-// VERIFY: db640a01 auto
-// OFFSET: 0x0047D950
 uint32_t STORMAPI WaitPumpingNetwork(void* param) {
     SSyncObject* event = static_cast<SSyncObject*>(param);
 
@@ -78,8 +60,6 @@ uint32_t STORMAPI WaitPumpingNetwork(void* param) {
     return 0;
 }
 
-// VERIFY: 1ec768f9 manual
-// OFFSET: 0x0047D990
 void IEvtSchedulerShutdown() {
     Event::s_shutdownEvent.Set();
 
@@ -100,8 +80,6 @@ void IEvtSchedulerShutdown() {
     Event::s_threadListCritsect.Leave();
 }
 
-// VERIFY: d9dbe259 auto
-// OFFSET: 0x0047DB40
 int32_t SynthesizeInitialize(EvtContext* context) {
     if (context->SchedGetFlags() & EvtContext::SCHED_INITIALIZED) {
         return 0;
@@ -114,8 +92,6 @@ int32_t SynthesizeInitialize(EvtContext* context) {
     return 1;
 }
 
-// VERIFY: b9c7171f manual
-// OFFSET: 0x0047DB70
 void IEvtDispatchUpdate(EvtContext* context, uint32_t currTime, float elapsedSec) {
     bool closed = context->SchedGetClosed();
 
@@ -128,8 +104,6 @@ void IEvtDispatchUpdate(EvtContext* context, uint32_t currTime, float elapsedSec
     }
 }
 
-// VERIFY: 8e0d29f6 manual
-// OFFSET: 0x0047DBC0
 void SynthesizeIdle(EvtContext* context, uint32_t currTime, float elapsedSec) {
     bool closed = context->SchedGetClosed();
 
@@ -146,8 +120,6 @@ void SynthesizeIdle(EvtContext* context, uint32_t currTime, float elapsedSec) {
     }
 }
 
-// VERIFY: 9966efd0 manual
-// OFFSET: 0x0047DC20
 void SynthesizePoll(EvtContext* context) {
     bool closed = context->SchedGetClosed();
 
@@ -156,8 +128,6 @@ void SynthesizePoll(EvtContext* context) {
     }
 }
 
-// VERIFY: 9ce6122c manual
-// OFFSET: 0x0047DC50
 void SynthesizePaint(EvtContext* context) {
     bool closed = context->SchedGetClosed();
 
@@ -167,16 +137,11 @@ void SynthesizePaint(EvtContext* context) {
     }
 }
 
-// VERIFY: f0d6cd9f auto
-// OFFSET: 0x0047DC90
 int32_t IEvtSchedulerIsContextInteractive(EvtContext* context) {
     return (context->SchedGetFlags() & EvtContext::SCHED_INTERACTIVE) != 0;
 }
 
-// VERIFY: 17d819bf manual
-// OFFSET: 0x0047DCA0
 void EventForceIdleProcessing() {
-    // STATIC: 0x00B417C0
     static int32_t s_watchdogStarted;
 
     EvtContext* context = Event::s_currentEvtContext;
@@ -206,8 +171,6 @@ void EventForceIdleProcessing() {
     SynthesizePaint(context);
 }
 
-// VERIFY: 0a77dcc6 manual
-// OFFSET: 0x0047DEA0
 void IEvtSchedulerDestroy() {
     if (!Event::s_threadSlotCount) {
         return;
@@ -249,8 +212,8 @@ void IEvtSchedulerDestroy() {
         delete Event::s_schedulerThreads[i - 1];
     }
 
-    STORM_ASSERT(!Event::s_threadList.Head()); // 12213: "!s_threadList.Head()"
-    STORM_ASSERT(Event::s_interactiveCount == 0); // 12213: "s_interactiveCount == 0"
+    STORM_ASSERT(!Event::s_threadList.Head());
+    STORM_ASSERT(Event::s_interactiveCount == 0);
     Event::s_schedulerThreads.Clear();
 
     delete[] Event::s_threadSlots;
@@ -262,8 +225,6 @@ void IEvtSchedulerDestroy() {
     Event::s_threadSlotCount = 0;
 }
 
-// VERIFY: 6432e730 manual
-// OFFSET: 0x0047E2F0
 void SynthesizeDestroy(EvtContext* context) {
     SynthesizeInitialize(context);
     STORM_ASSERT(context->SchedGetClosed());
@@ -279,7 +240,7 @@ void SynthesizeDestroy(EvtContext* context) {
     IEvtQueueDispatchAll(context);
     IEvtQueueDispatch(context, EVENT_ID_DESTROY, nullptr);
 
-    STORM_ASSERT(context->IsCurrentContext()); // 12213: "IsCurrentContext()"
+    STORM_ASSERT(context->IsCurrentContext());
     OsCallResetContext(context->m_callContext);
     PropSelectContext(nullptr);
 
@@ -293,8 +254,6 @@ void SynthesizeDestroy(EvtContext* context) {
     }
 }
 
-// VERIFY: f62020ab manual
-// OFFSET: 0x0047E5A0
 EvtContext* GetNextContext(uint32_t hThread) {
     Event::s_threadSlotCritsects[hThread].Enter();
     EvtThread* thread = Event::s_threadSlots[hThread];
@@ -309,8 +268,6 @@ EvtContext* GetNextContext(uint32_t hThread) {
     return context;
 }
 
-// VERIFY: 8a197959 manual
-// OFFSET: 0x0047E680
 EvtContext::EvtContext(uint32_t flags, uint32_t idleTime, uint32_t schedWeight, void* callContext, int32_t startWatchdog) : m_timerQueue(offsetof(EvtTimer, targetTime)) {
     this->m_currTime = 0;
     this->m_schedState = SCHEDSTATE_ACTIVE;
@@ -327,8 +284,6 @@ EvtContext::EvtContext(uint32_t flags, uint32_t idleTime, uint32_t schedWeight, 
     this->m_startWatchdog = startWatchdog;
 }
 
-// VERIFY: a33f23a6 manual
-// OFFSET: [0x0047F6C0, 0x0047F920]
 EvtContext::~EvtContext() {
     for (uint32_t i = 0; i < EVENTIDS; i++) {
         this->m_queueHandlerList[i].Clear();
@@ -346,8 +301,6 @@ EvtContext::~EvtContext() {
     OsCallDestroyContext(this->m_callContext);
 }
 
-// VERIFY: 1a6d7021 manual
-// OFFSET: 0x0047E910
 uint32_t InitializeSchedulerThread() {
     InterlockedIncrement(&Event::s_threadListContention);
     Event::s_threadListCritsect.Enter();
@@ -388,8 +341,6 @@ uint32_t InitializeSchedulerThread() {
     return slot;
 }
 
-// VERIFY: 9941be06 manual
-// OFFSET: 0x0047EA70
 void DestroySchedulerThread(uint32_t hThread) {
     TSGrowableArray<EvtContext*> contexts;
 
@@ -430,8 +381,6 @@ void DestroySchedulerThread(uint32_t hThread) {
     }
 }
 
-// VERIFY: 534e2696 manual
-// OFFSET: 0x0047EC10
 HEVENTCONTEXT AttachContextToThread(EvtContext* context) {
     HEVENTCONTEXT handle = nullptr;
 
@@ -470,8 +419,6 @@ HEVENTCONTEXT AttachContextToThread(EvtContext* context) {
     return handle;
 }
 
-// VERIFY: 06f63a78 manual
-// OFFSET: 0x0047ED30
 void DetachContextFromThread(uint32_t hThread, EvtContext* context) {
     InterlockedIncrement(&Event::s_threadListContention);
     Event::s_threadListCritsect.Enter();
@@ -499,8 +446,6 @@ void DetachContextFromThread(uint32_t hThread, EvtContext* context) {
     InterlockedDecrement(&Event::s_threadListContention);
 }
 
-// VERIFY: 86cbefd2 manual
-// OFFSET: 0x0047EDF0
 void PutContext(uint32_t nextWakeTime, uint32_t newSmoothWeight, EvtContext* context, uint32_t hThread) {
     context->m_schedNextWakeTime.SetVal(nextWakeTime);
 
@@ -586,8 +531,6 @@ void PutContext(uint32_t nextWakeTime, uint32_t newSmoothWeight, EvtContext* con
     }
 }
 
-// VERIFY: 6f17c9b6 manual
-// OFFSET: 0x0047EFF0
 int32_t SchedulerThreadProcProcess(uint32_t hThread, int32_t* watchdogStarted) {
     if (SGetCurrentThreadPriority() != Event::s_originalThreadPriority) {
         SSetCurrentThreadPriority(Event::s_originalThreadPriority);
@@ -719,7 +662,7 @@ int32_t SchedulerThreadProcProcess(uint32_t hThread, int32_t* watchdogStarted) {
         }
     }
 
-    STORM_ASSERT(context->IsCurrentContext()); // 12213: "IsCurrentContext()"
+    STORM_ASSERT(context->IsCurrentContext());
     OsCallResetContext(context->m_callContext);
     PropSelectContext(nullptr);
 
@@ -728,8 +671,6 @@ int32_t SchedulerThreadProcProcess(uint32_t hThread, int32_t* watchdogStarted) {
     return 0;
 }
 
-// VERIFY: 1a5d245f auto
-// OFFSET: 0x0047F230
 uint32_t STORMAPI SchedulerThreadProc(void* mainThread) {
     uint32_t hThread;
 
@@ -758,16 +699,12 @@ uint32_t STORMAPI SchedulerThreadProc(void* mainThread) {
     return 0;
 }
 
-// VERIFY: 1a6d8e94 auto
-// OFFSET: 0x0047F2D0
 void IEvtSchedulerProcess() {
     Event::s_startEvent.Set();
     SchedulerThreadProc(reinterpret_cast<void*>(1));
     Event::s_mainThread = 0;
 }
 
-// VERIFY: b3031e06 manual
-// OFFSET: 0x0047F2F0
 void IEvtSchedulerInitialize(uint32_t threadCount, int32_t netServer) {
     if (Event::s_threadSlotCount) {
         DebugLog("IEvtScheduler already initialized");
@@ -811,8 +748,6 @@ void IEvtSchedulerInitialize(uint32_t threadCount, int32_t netServer) {
     }
 }
 
-// VERIFY: da7dda2f manual
-// OFFSET: 0x0047F5C0
 HEVENTCONTEXT IEvtSchedulerCreateContext(int32_t interactive, EVENTHANDLERFUNC initializeHandler, EVENTHANDLERFUNC destroyHandler, uint32_t idleTime, uint32_t debugFlags) {
     if (idleTime < 1) {
         idleTime = 1;
@@ -843,8 +778,6 @@ HEVENTCONTEXT IEvtSchedulerCreateContext(int32_t interactive, EVENTHANDLERFUNC i
     return AttachContextToThread(context);
 }
 
-// VERIFY: 95aa06ab auto
-// OFFSET: 0x0047DE10
 CSBasePriorityQueue::~CSBasePriorityQueue() {
     for (uint32_t i = 0; i < this->Count(); i++) {
         CSBasePriority* priority = this->Link(this->m_data[i]);
@@ -853,8 +786,6 @@ CSBasePriorityQueue::~CSBasePriorityQueue() {
     }
 }
 
-// VERIFY: 3c6be56a auto
-// OFFSET: 0x0047E120
 void CSBasePriorityQueue::Enqueue(void* val) {
     uint32_t index = this->Count();
     this->New();
@@ -882,8 +813,6 @@ void CSBasePriorityQueue::Enqueue(void* val) {
     priority->m_queue = this;
 }
 
-// VERIFY: 10e10768 manual
-// OFFSET: 0x0047E1D0
 void CSBasePriorityQueue::Remove(uint32_t index) {
     CSBasePriority* removed = this->Link(this->m_data[index]);
     removed->m_queue = nullptr;

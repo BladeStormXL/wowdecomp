@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_GAMEUI_H
-#define WOW_SOURCE_UI_GAMEUI_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -134,11 +133,11 @@ extern CVar* g_predictedHealthCVar;
 extern const char* g_macroTaint;
 
 struct UIErrorInfo {
-    /* 0000 */ const char* m_token;
-    /* 0004 */ ERROR_TEXT_PLACEMENT m_type;
-    /* 0008 */ const char* m_sound;
-    /* 000C */ VOCALUISOUNDS m_vocalError;
-    /* 0010 */ int32_t m_chatType;
+    const char* m_token;
+    ERROR_TEXT_PLACEMENT m_type;
+    const char* m_sound;
+    VOCALUISOUNDS m_vocalError;
+    int32_t m_chatType;
 };
 
 struct SAVEDVARIABLE : public TSHashObject<SAVEDVARIABLE, HASHKEY_STR> {
@@ -149,12 +148,12 @@ class CM2Model;
 class CinematicCameraRec;
 class CinematicSequencesRec;
 struct CinematicInfo {
-    /* 0000 */ CinematicSequencesRec* m_sequence;
-    /* 0004 */ SI2SoundHandle m_music;
-    /* 0018 */ uint32_t m_cameraIndex;
-    /* 001C */ CinematicCameraRec* m_camera;
-    /* 0020 */ SI2SoundHandle m_cameraMusic;
-    /* 0034 */ uint32_t unused_0034;
+    CinematicSequencesRec* m_sequence;
+    SI2SoundHandle m_music;
+    uint32_t m_cameraIndex;
+    CinematicCameraRec* m_camera;
+    SI2SoundHandle m_cameraMusic;
+    uint32_t unused_0034;
 };
 
 // END_REFUND event argument and EndRefund script argument: which refund-ending action the
@@ -176,7 +175,7 @@ class CGGameUI {
     static void CancelMirrorTimers();
     static void SaveSavedVariables();
     struct THREATMAP : public TSHashObject<THREATMAP, CHashKeyGUID> {
-        /* 0020 */ TSGrowableArray<WOWGUID> m_units;
+        TSGrowableArray<WOWGUID> m_units;
 
         uint8_t ComputeMaxThreatLevel(const WOWGUID& guid);
         void RemoveUnit(const WOWGUID& guid);
@@ -472,41 +471,41 @@ void EnableFadingScreen(float duration, void (*callback)(void*), void* param);
 void SendRequestPetInfo();
 
 struct CObjectTrackEvent {
-    /* 0000 */ WOWGUID guid;
-    /* 0008 */ WOWGUID prevGuid;
+    WOWGUID guid;
+    WOWGUID prevGuid;
 };
 
 struct CSpriteClickEvent {
-    /* 0000 */ WOWGUID guid;
-    /* 0008 */ MOUSEBUTTON button;
+    WOWGUID guid;
+    MOUSEBUTTON button;
 };
 
 struct CTerrainClickEvent {
-    /* 0000 */ WOWGUID guid;
-    /* 0008 */ C3Vector point;
-    /* 0014 */ MOUSEBUTTON button;
+    WOWGUID guid;
+    C3Vector point;
+    MOUSEBUTTON button;
 };
 
 struct MirrorTimerInfo {
-    /* 0000 */ UNIT_MIRROR_TIMER m_type;
-    /* 0004 */ int32_t m_value;
-    /* 0008 */ int32_t m_maxValue;
-    /* 000C */ int32_t m_scale;
-    /* 0010 */ BOOL m_paused;
-    /* 0014 */ int32_t m_spellId;
-    /* 0018 */ uint32_t m_startTime;
+    UNIT_MIRROR_TIMER m_type;
+    int32_t m_value;
+    int32_t m_maxValue;
+    int32_t m_scale;
+    BOOL m_paused;
+    int32_t m_spellId;
+    uint32_t m_startTime;
 };
 
 struct CapturePointUIManagerNode : public TSLinkedNode<CapturePointUIManagerNode> {
-    /* 0008 */ WOWGUID m_guid;
-    /* 0010 */ uint32_t m_radiusSquared;
-    /* 0014 */ uint32_t m_worldState;
+    WOWGUID m_guid;
+    uint32_t m_radiusSquared;
+    uint32_t m_worldState;
 };
 
 class CCapturePointUIManager {
     public:
-    /* 0000 */ TSList<CapturePointUIManagerNode, TSGetLink<CapturePointUIManagerNode>> m_nodes;
-    /* 000C */ uint32_t m_nextWarningTime;
+    TSList<CapturePointUIManagerNode, TSGetLink<CapturePointUIManagerNode>> m_nodes;
+    uint32_t m_nextWarningTime;
 
     void AddCapturePoint(CGGameObject_C* object, uint32_t worldState, uint32_t radius);
     void RemoveCapturePoint(CGGameObject_C* object);
@@ -536,15 +535,15 @@ void LoadAccountVariables();
 void LoadPlacedFrames(HOSFILE localFile, HOSFILE cacheFile, void* param);
 void LoadSavedVariables(CStatus* status);
 struct TaintStackFrame {
-    /* 0000 */ lua_Debug m_debug;
-    /* 0064 */ const char* m_objectName;
+    lua_Debug m_debug;
+    const char* m_objectName;
 };
 
 struct TaintEvent : public TSHashObject<TaintEvent, HASHKEY_STR> {
-    /* 0018 */ int32_t m_type; // LUA_TAINTEVENT_*
-    /* 001C */ const char* m_name;
-    /* 0020 */ const char* m_taint;
-    /* 0024 */ TSGrowableArray<TaintStackFrame> m_stack;
+    int32_t m_type; // LUA_TAINTEVENT_*
+    const char* m_name;
+    const char* m_taint;
+    TSGrowableArray<TaintStackFrame> m_stack;
 };
 
 void LoadScriptFunctions();
@@ -612,5 +611,3 @@ extern float s_inspectDistSq;
 extern float s_followDistSq;
 
 void OnGxRestartClearWorld();
-
-#endif

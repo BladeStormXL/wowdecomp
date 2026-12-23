@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_C2VECTOR_H
-#define ENGINE_SOURCE_TEMPEST_C2VECTOR_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -8,8 +7,8 @@ class C3Vector;
 
 class C2Vector {
     public:
-    /* 0000 */ float x;
-    /* 0004 */ float y;
+    float x;
+    float y;
 
     C2Vector();
     C2Vector(float x, float y);
@@ -17,5 +16,3 @@ class C2Vector {
     void Normalize();
     void NormalizeSafe();
 };
-
-#endif

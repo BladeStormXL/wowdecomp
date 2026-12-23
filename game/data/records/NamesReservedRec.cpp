@@ -1,14 +1,10 @@
 #include "game/data/records/NamesReservedRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-NamesReservedRec::NamesReservedRec() {
-}
+NamesReservedRec::NamesReservedRec() = default;
 
-NamesReservedRec::~NamesReservedRec() {
-}
+NamesReservedRec::~NamesReservedRec() = default;
 
-// VERIFY: f5e3e3c2 auto
-// OFFSET: 0x008BCC00
 const char* NamesReservedRec::GetFilename() {
     return "DBFilesClient\\NamesReserved.dbc";
 }

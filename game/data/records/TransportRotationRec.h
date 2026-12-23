@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_TRANSPORTROTATIONREC_H
-#define WOW_SOURCE_DB_REC_TRANSPORTROTATIONREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,10 +8,10 @@ class SFileImpl;
 
 class TransportRotationRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_gameObjectsID;
-    /* 0008 */ int32_t m_TimeIndex;
-    /* 000C */ float m_rot [4];
+    int32_t m_id;
+    int32_t m_gameObjectsID;
+    int32_t m_TimeIndex;
+    float m_rot [4];
 
     TransportRotationRec();
     ~TransportRotationRec();
@@ -39,5 +38,3 @@ class TransportRotationRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

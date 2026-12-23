@@ -11,12 +11,10 @@
 #include "game/network/client-services/ClientServices.h"
 #include "game/network/download/FileDownload.h"
 
-// STATIC: 0x009F6498
 static const uint8_t s_patchExponent[4] = {
     0x01, 0x00, 0x01, 0x00,
 };
 
-// STATIC: 0x00AC4538
 static uint8_t s_patchModulus[256] = {
     0x4F, 0x6F, 0xD4, 0x65, 0x56, 0x85, 0x88, 0xD9, 0xAA, 0xE6, 0xF7, 0x05, 0x72, 0xBB, 0x2A, 0x20,
     0xE0, 0x24, 0x38, 0x2B, 0x77, 0xB3, 0x3D, 0xC2, 0xD3, 0x2D, 0x52, 0x5C, 0xB7, 0xA3, 0x0F, 0xE6,
@@ -36,23 +34,16 @@ static uint8_t s_patchModulus[256] = {
     0xE8, 0xFD, 0xA6, 0x33, 0x10, 0xD1, 0x12, 0x8F, 0x05, 0x80, 0xDA, 0x42, 0x57, 0x0C, 0xEB, 0xC0,
 };
 
-// STATIC: 0x00B6A990
 float CGlueMgr::m_patchDownloadProgress;
 
-// STATIC: 0x00B6A994
 uint32_t CGlueMgr::m_patchLastUpdate;
 
-// STATIC: 0x00B6A998
 uint32_t CGlueMgr::m_patchStartTime;
 
-// STATIC: 0x00B6B25C
 FileDownload* CGlueMgr::m_patchDownload;
 
-// STATIC: 0x00B6B260
 bool CGlueMgr::m_deleteLocalPatch;
 
-// VERIFY: 434eb4cd auto
-// OFFSET: 0x004E4F70
 bool CGlueMgr::PatchDownloadExtractCommand(SArchive* archive, const char* name) {
     void* data;
     uint32_t size;
@@ -76,8 +67,6 @@ bool CGlueMgr::PatchDownloadExtractCommand(SArchive* archive, const char* name) 
     return true;
 }
 
-// VERIFY: 81f1800c auto
-// OFFSET: 0x004E5000
 bool CGlueMgr::PatchDownloadDeleteCommand(const char* path) {
     if (OsFileExists(path)) {
         if (SStrCmpI(path, "wow-patch.mpq", STORM_MAX_STR)) {
@@ -96,8 +85,6 @@ bool CGlueMgr::PatchDownloadDeleteCommand(const char* path) {
     return true;
 }
 
-// VERIFY: 068cd41b auto
-// OFFSET: 0x004E5070
 bool CGlueMgr::PatchDownloadExecutePrepatch(SArchive* archive) {
     bool result = true;
     void* data = nullptr;
@@ -132,22 +119,16 @@ bool CGlueMgr::PatchDownloadExecutePrepatch(SArchive* archive) {
     return result;
 }
 
-// VERIFY: 0f7aecd2 auto
-// OFFSET: 0x004E51C0
 void CGlueMgr::PatchDownloadFeed(const uint8_t* data, uint32_t size) {
     if (CGlueMgr::m_patchDownload) {
         CGlueMgr::m_patchDownload->Proceed(data, size);
     }
 }
 
-// VERIFY: 60c4342c auto
-// OFFSET: 0x004E51E0
 size_t CGlueMgr::GetPatchFolder(char* buffer, uint32_t size) {
     return SStrCopy(buffer, OsFileGetDownloadFolder(), size);
 }
 
-// VERIFY: 95e3f756 auto
-// OFFSET: 0x004E5200
 void CGlueMgr::PatchDownloadStart() {
     FrameScript_SignalEvent(GLUE_EVENT_CLOSE_STATUS_DIALOG, nullptr);
     CGlueMgr::m_idleState = IDLE_12;
@@ -190,8 +171,6 @@ void CGlueMgr::PatchDownloadStart() {
     }
 }
 
-// VERIFY: a565d49b auto
-// OFFSET: 0x004E53A0
 void CGlueMgr::PatchDownloadCancel() {
     CGlueMgr::m_patchDownload->StopDownload();
 
@@ -211,8 +190,6 @@ void CGlueMgr::PatchDownloadCancel() {
     CGlueMgr::SetScreen("login");
 }
 
-// VERIFY: 70646025 manual
-// OFFSET: 0x004E5420
 void CGlueMgr::PatchFailed(DOWNLOAD_FAILURE_REASON reason, uint32_t data) {
     ClientServices::LoginConnection()->Logoff();
     CGlueMgr::m_idleState = IDLE_NONE;
@@ -238,8 +215,6 @@ void CGlueMgr::PatchFailed(DOWNLOAD_FAILURE_REASON reason, uint32_t data) {
     FrameScript_SignalEvent(GLUE_EVENT_OPEN_STATUS_DIALOG, "%s%s", "OKAY", text);
 }
 
-// VERIFY: f78c1cd2 manual
-// OFFSET: 0x004E54D0
 void CGlueMgr::PatchDownloadIdle() {
     switch (CGlueMgr::m_patchDownload->GetStatus()) {
         case FILE_DOWNLOAD_STATUS_COMPLETE: {
@@ -329,8 +304,6 @@ void CGlueMgr::PatchDownloadIdle() {
     }
 }
 
-// VERIFY: 8c2017c4 manual
-// OFFSET: 0x004E5730
 void CGlueMgr::PatchDownloadApply() {
     char currentDirectory[260];
     OsGetCurrentDirectory(sizeof(currentDirectory), currentDirectory);

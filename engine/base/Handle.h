@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_HANDLE_H
-#define ENGINE_SOURCE_BASE_HANDLE_H
+#pragma once
 
 #include <cstdint>
 #include "engine/base/Types.h"
@@ -7,7 +6,7 @@
 
 class CHandleObject {
     public:
-    /* 0004 */ int32_t m_refcount;
+    int32_t m_refcount;
 
     virtual ~CHandleObject();
     virtual const char* GetObjectName();
@@ -31,5 +30,3 @@ CHandleObject* HandleDereference(HOBJECT handle);
 void HandleDestroy();
 HOBJECT HandleDuplicate(HOBJECT handle);
 void HandleInitialize();
-
-#endif

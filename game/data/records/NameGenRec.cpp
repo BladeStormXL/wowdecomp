@@ -1,20 +1,14 @@
 #include "game/data/records/NameGenRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-NameGenRec::NameGenRec() {
-}
+NameGenRec::NameGenRec() = default;
 
-NameGenRec::~NameGenRec() {
-}
+NameGenRec::~NameGenRec() = default;
 
-// VERIFY: fb9f5723 auto
-// OFFSET: 0x008B4810
 const char* NameGenRec::GetFilename() {
     return "DBFilesClient\\NameGen.dbc";
 }
 
-// VERIFY: 2ec8bb08 manual
-// OFFSET: 0x008B4820
 bool NameGenRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempnameIndices[1];
 

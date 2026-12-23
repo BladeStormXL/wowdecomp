@@ -10,16 +10,12 @@
 #include "game/world/time/FrameTime.h"
 #include <typeinfo>
 
-// STATIC: 0x00D38074
 static uint32_t s_count;
 
-// STATIC: 0x00D38078
 static CDataAllocator s_freeSwings(sizeof(SWING), 8);
 
-// STATIC: 0x00D3808C
 static CDataAllocator s_freeTrails(sizeof(WTOBJECT), 128);
 
-// INLINED
 WTOBJECT::~WTOBJECT() {
     if (this->m_model) {
         CM2Model* model = this->m_model;
@@ -34,8 +30,6 @@ WTOBJECT::~WTOBJECT() {
     }
 }
 
-// VERIFY: c3c7b136 auto
-// OFFSET: 0x007E4BC0
 void WeaponTrailsShutdown() {
     STORM_ASSERT(!s_count);
 
@@ -43,8 +37,6 @@ void WeaponTrailsShutdown() {
     s_freeSwings.Clear(typeid(SWING).name(), SLOG_OBJECT, 1);
 }
 
-// VERIFY: 38b83c0d auto
-// OFFSET: 0x007E4BF0
 WTOBJECT* WeaponTrailCreate(CM2Model* model) {
     s_count++;
     WTOBJECT* trail = static_cast<WTOBJECT*>(s_freeTrails.GetData(0, typeid(WTOBJECT).name(), SLOG_OBJECT));
@@ -59,8 +51,6 @@ WTOBJECT* WeaponTrailCreate(CM2Model* model) {
     return trail;
 }
 
-// VERIFY: 254754a7 auto
-// OFFSET: 0x007E4CC0
 void WeaponTrailClose(WTOBJECT* trail) {
     STORM_ASSERT(s_count);
 
@@ -68,8 +58,6 @@ void WeaponTrailClose(WTOBJECT* trail) {
     s_freeTrails.Delete(trail);
 }
 
-// VERIFY: 918160ea manual
-// OFFSET: 0x007E4B70
 void SWING::FillVertices(CImVector color, uint8_t fade, CGxVertexPC* vertices) {
     for (int32_t i = this->m_tail; i < this->m_head; i++, vertices++) {
         vertices->p = this->m_points[i & 0x7F];
@@ -82,16 +70,12 @@ void SWING::FillVertices(CImVector color, uint8_t fade, CGxVertexPC* vertices) {
     }
 }
 
-// VERIFY: b7752821 manual
-// OFFSET: 0x007E4C30
 SWING::SWING() {
     this->m_tail = 0;
     this->m_head = 0;
     *reinterpret_cast<uint32_t*>(&this->m_color) = 0;
 }
 
-// VERIFY: 76207940 manual
-// OFFSET: 0x007E4CE0
 bool SWING::BuildVertexBuffer(uint32_t time, const C3Vector& top, const C3Vector& bottom) {
     uint32_t elapsed = time - this->m_startTime;
 
@@ -176,8 +160,6 @@ bool SWING::BuildVertexBuffer(uint32_t time, const C3Vector& top, const C3Vector
     return true;
 }
 
-// VERIFY: 1e058dc3 auto
-// OFFSET: 0x007E4F50
 static void WeaponTrailCallback(CM2Model* model, const CM2Lighting* lighting, void* arg) {
     if (!model->HasEvent(M2_EVENT_ID::WeaponTrailBottom_WTB) || !model->HasEvent(M2_EVENT_ID::WeaponTrailTop_WTT)) {
         return;
@@ -197,8 +179,6 @@ static void WeaponTrailCallback(CM2Model* model, const CM2Lighting* lighting, vo
     }
 }
 
-// VERIFY: 2687134f auto
-// OFFSET: 0x007E4FF0
 void WTOBJECT::SetDrawTrail(const uint32_t* color, uint32_t duration) {
     if (this->m_swing) {
         this->m_swing->m_tail = 0;
@@ -223,8 +203,6 @@ void WTOBJECT::SetDrawTrail(const uint32_t* color, uint32_t duration) {
     this->m_swing->m_lastTime = this->m_swing->m_startTime;
 }
 
-// VERIFY: b37df885 auto
-// OFFSET: 0x007E5080
 void WeaponTrailSetDrawTrail(WTOBJECT* trail, const uint32_t* color, uint32_t duration) {
     if (duration && trail) {
         trail->SetDrawTrail(color, duration);

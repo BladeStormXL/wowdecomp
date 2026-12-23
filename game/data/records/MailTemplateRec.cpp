@@ -2,20 +2,14 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-MailTemplateRec::MailTemplateRec() {
-}
+MailTemplateRec::MailTemplateRec() = default;
 
-MailTemplateRec::~MailTemplateRec() {
-}
+MailTemplateRec::~MailTemplateRec() = default;
 
-// VERIFY: cb8f39f0 auto
-// OFFSET: 0x008B3580
 const char* MailTemplateRec::GetFilename() {
     return "DBFilesClient\\MailTemplate.dbc";
 }
 
-// VERIFY: 5953eb3f auto
-// OFFSET: 0x008B3590
 bool MailTemplateRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempsubject_langIndices[16];
     uint32_t tempsubject_flag;

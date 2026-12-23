@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GXU_GXUFONTMISCCLASSES_H
-#define ENGINE_SOURCE_GXU_GXUFONTMISCCLASSES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -19,17 +18,17 @@ struct CGxFont;
 struct CGxPool;
 
 struct GLYPHBITMAPDATA {
-    /* 0000 */ void* m_data;
-    /* 0004 */ uint32_t m_dataSize;
-    /* 0008 */ uint32_t m_glyphWidth;
-    /* 000C */ uint32_t m_glyphHeight;
-    /* 0010 */ uint32_t m_glyphCellWidth;
-    /* 0014 */ float m_glyphAdvance;
-    /* 0018 */ float m_glyphBearing;
-    /* 001C */ uint32_t m_glyphPitch;
-    /* 0020 */ int32_t m_yOffset;
-    /* 0024 */ uint32_t m_yStart;
-    /* 0028 */ CRect m_textureCoords;
+    void* m_data;
+    uint32_t m_dataSize;
+    uint32_t m_glyphWidth;
+    uint32_t m_glyphHeight;
+    uint32_t m_glyphCellWidth;
+    float m_glyphAdvance;
+    float m_glyphBearing;
+    uint32_t m_glyphPitch;
+    int32_t m_yOffset;
+    uint32_t m_yStart;
+    CRect m_textureCoords;
 
     GLYPHBITMAPDATA();
     ~GLYPHBITMAPDATA();
@@ -37,13 +36,13 @@ struct GLYPHBITMAPDATA {
 };
 
 struct CHARCODEDESC : public TSHashObject<CHARCODEDESC, HASHKEY_NONE> {
-    /* 0018 */ TSLink<CHARCODEDESC> textureRowLink;
-    /* 0020 */ TSLink<CHARCODEDESC> fontGlyphLink;
-    /* 0028 */ uint32_t textureNumber;
-    /* 002C */ uint32_t rowNumber;
-    /* 0030 */ uint32_t glyphStartPixel;
-    /* 0034 */ uint32_t glyphEndPixel;
-    /* 0038 */ GLYPHBITMAPDATA bitmapData;
+    TSLink<CHARCODEDESC> textureRowLink;
+    TSLink<CHARCODEDESC> fontGlyphLink;
+    uint32_t textureNumber;
+    uint32_t rowNumber;
+    uint32_t glyphStartPixel;
+    uint32_t glyphEndPixel;
+    GLYPHBITMAPDATA bitmapData;
 
     CHARCODEDESC();
     void GenerateTextureCoords(uint32_t rowNumber, uint32_t glyphSide);
@@ -63,8 +62,8 @@ struct TEXTLINETEXTURE : public TSLinkedNode<TEXTLINETEXTURE> {
     static void Recycle(TEXTLINETEXTURE* ptr);
     static void Shutdown();
 
-    /* 0008 */ TSGrowableArray<VERT> m_verts;
-    /* 0018 */ TSGrowableArray<CImVector> m_colors;
+    TSGrowableArray<VERT> m_verts;
+    TSGrowableArray<CImVector> m_colors;
 
     TEXTLINETEXTURE();
     ~TEXTLINETEXTURE();
@@ -81,8 +80,8 @@ struct BATCHEDRENDERFONTDESC : public TSHashObject<BATCHEDRENDERFONTDESC, HASHKE
     static void Shutdown();
     static CGxVertexPCT0* UnlockVertexPtrAndRender(CGxBuf*& buf, int32_t numVerts);
 
-    /* 0018 */ CGxFont* face;
-    /* 001C */ TSExplicitList<CGxString, offsetof(CGxString, m_batchedStringLink)> m_strings;
+    CGxFont* face;
+    TSExplicitList<CGxString, offsetof(CGxString, m_batchedStringLink)> m_strings;
 
     ~BATCHEDRENDERFONTDESC();
     void RenderBatch();
@@ -96,8 +95,8 @@ struct CGxStringBatch : public TSLinkedNode<CGxStringBatch> {
         BATCH_CLEAR_STRINGS_AFTER_RENDER = 2,
     };
 
-    /* 0008 */ uint32_t m_flags;
-    /* 000C */ TSHashTable<BATCHEDRENDERFONTDESC, HASHKEY_PTR> m_fontBatch;
+    uint32_t m_flags;
+    TSHashTable<BATCHEDRENDERFONTDESC, HASHKEY_PTR> m_fontBatch;
 
     CGxStringBatch();
     void AddString(CGxString* string);
@@ -105,8 +104,8 @@ struct CGxStringBatch : public TSLinkedNode<CGxStringBatch> {
 };
 
 struct TEXTURECACHEROW {
-    /* 0000 */ uint32_t widestFreeSlot;
-    /* 0004 */ TSExplicitList<CHARCODEDESC, offsetof(CHARCODEDESC, textureRowLink)> m_glyphlist;
+    uint32_t widestFreeSlot;
+    TSExplicitList<CHARCODEDESC, offsetof(CHARCODEDESC, textureRowLink)> m_glyphlist;
 
     TEXTURECACHEROW();
     CHARCODEDESC* CreateNewDesc(GLYPHBITMAPDATA* data, uint32_t rowNumber, uint32_t glyphCellHeight);
@@ -117,10 +116,10 @@ struct TEXTURECACHE {
     private:
     friend struct CGxFont;
 
-    /* 0000 */ HTEXTURE m_texture;
-    /* 0004 */ CGxFont* m_theFace;
-    /* 0008 */ uint8_t m_anyDirtyGlyphs;
-    /* 000C */ TSFixedArray<TEXTURECACHEROW> m_textureRows;
+    HTEXTURE m_texture;
+    CGxFont* m_theFace;
+    uint8_t m_anyDirtyGlyphs;
+    TSFixedArray<TEXTURECACHEROW> m_textureRows;
 
     void WriteGlyphToTexture(CHARCODEDESC* glyph);
 
@@ -142,5 +141,3 @@ struct TEXTURECACHE {
     void PasteGlyphOutlinedMonochrome(const GLYPHBITMAPDATA& data, uint16_t* dest);
     void PasteGlyph(const GLYPHBITMAPDATA& bitmapData, uint16_t* dest);
 };
-
-#endif

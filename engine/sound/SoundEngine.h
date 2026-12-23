@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOUND_SOUNDENGINE_H
-#define ENGINE_SOUND_SOUNDENGINE_H
+#pragma once
 
 // The game's sounds: a handle a sound, named volume groups, fades on the game's clock, the cache of decoded files.
 // The mixing itself is in engine/audio. Every function is called from the game's thread.
@@ -171,5 +170,3 @@ class SE2 {
     static void UnlockSoundList();
     static void Log_Write(const char* format, ...) __attribute__((format(printf, 1, 2)));
 };
-
-#endif

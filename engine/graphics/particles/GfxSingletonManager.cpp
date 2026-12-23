@@ -9,23 +9,16 @@
 #include "engine/storm/storm.h"
 #include "engine/math/crandom.h"
 
-// STATIC: 0x00B2D678
 static float s_scaler = 1.0f;
 
-// STATIC: 0x00DCE8CC
 ParticleSystemManager* ParticleSystemManager::s_instance;
 
-// STATIC: 0x00DCE8D0
 RibbonManager* RibbonManager::s_instance;
 
-// VERIFY: 824e6114 auto
-// OFFSET: 0x00980ED0
 float ParticleSystemManager::GetScaler() {
     return s_scaler;
 }
 
-// VERIFY: 5b9d99cc auto
-// OFFSET: 0x00980F70
 void ParticleSystemManager::SetScaler(float scaler) {
     if (scaler < 0.0f) {
         s_scaler = 0.0f;
@@ -36,8 +29,6 @@ void ParticleSystemManager::SetScaler(float scaler) {
     }
 }
 
-// VERIFY: d3a1f51e manual
-// OFFSET: 0x00981000
 void ParticleSystemManager::Flush() {
     for (uint32_t i = this->emitters.Count(); i; i--) {
         this->emitters[i - 1]->DecRef();
@@ -64,8 +55,6 @@ void ParticleSystemManager::Flush() {
     this->pendingEmitters2.m_count = 0;
 }
 
-// VERIFY: 2e8d51c6 auto
-// OFFSET: 0x00981090
 CParticleEmitter2* ParticleSystemManager::DuplicateEmitter(const CParticleEmitter2* emitter, int32_t copyParticles) {
     if (!emitter) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -79,8 +68,6 @@ CParticleEmitter2* ParticleSystemManager::DuplicateEmitter(const CParticleEmitte
     return duplicate;
 }
 
-// VERIFY: 9ed5c945 auto
-// OFFSET: 0x009810E0
 void RibbonManager::Flush() {
     for (uint32_t i = this->emitters.Count(); i; i--) {
         this->emitters[i - 1]->DecRef();
@@ -95,8 +82,6 @@ void RibbonManager::Flush() {
     this->pendingEmitters.m_count = 0;
 }
 
-// VERIFY: 61e3c1a1 manual
-// OFFSET: 0x00981130
 ParticleSystemManager* ParticleSystemManager::GetInstance() {
     if (ParticleSystemManager::s_instance) {
         return ParticleSystemManager::s_instance;
@@ -112,19 +97,15 @@ ParticleSystemManager* ParticleSystemManager::GetInstance() {
     }
 
     CParticleEmitter2::Init();
-    STORM_ASSERT(ParticleSystemManager::s_instance); // 12213: "manager"
+    STORM_ASSERT(ParticleSystemManager::s_instance);
 
     return ParticleSystemManager::s_instance;
 }
 
-// VERIFY: fb3884dd manual
-// OFFSET: 0x00981200
 ParticleSystemManager::~ParticleSystemManager() {
     this->Flush();
 }
 
-// VERIFY: eda66b90 manual
-// OFFSET: 0x00981270
 void ParticleSystemManager::Destroy() {
     if (ParticleSystemManager::s_instance) {
         CParticleEmitter2::Destroy();
@@ -134,14 +115,11 @@ void ParticleSystemManager::Destroy() {
     ParticleSystemManager::s_instance = nullptr;
 }
 
-// VERIFY: ef3840e9 manual
-// OFFSET: 0x009812B0
 void RibbonManager::Destroy() {
     delete RibbonManager::s_instance;
     RibbonManager::s_instance = nullptr;
 }
 
-// INLINED
 RibbonManager::~RibbonManager() {
     this->Flush();
 }

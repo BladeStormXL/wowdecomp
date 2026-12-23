@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_GAMETABLESREC_H
-#define WOW_SOURCE_DB_REC_GAMETABLESREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,10 +8,10 @@ class SFileImpl;
 
 class GameTablesRec {
     public:
-    /* 0000 */ const char* m_name;
-    /* 0004 */ int32_t m_numRows;
-    /* 0008 */ int32_t m_numColumns;
-    /* 000C */ int32_t m_generatedID;
+    const char* m_name;
+    int32_t m_numRows;
+    int32_t m_numColumns;
+    int32_t m_generatedID;
 
     GameTablesRec();
     ~GameTablesRec();
@@ -39,5 +38,3 @@ class GameTablesRec {
         this->m_generatedID = id;
     }
 };
-
-#endif

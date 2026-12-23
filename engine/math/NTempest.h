@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_NTEMPEST_H
-#define ENGINE_SOURCE_TEMPEST_NTEMPEST_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -39,5 +38,3 @@ namespace NTempest {
 void HSVtoRGB(const C3Vector& hsv, C3Vector& rgb);
 float PerlinNoise2D(float x, float y, int32_t octaves);
 void RGBtoHSV(const C3Vector& rgb, C3Vector& hsv);
-
-#endif

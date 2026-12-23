@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_LIGHTSKYBOXREC_H
-#define WOW_SOURCE_DB_REC_LIGHTSKYBOXREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -18,9 +17,9 @@ enum LIGHT_SKYBOX_FLAGS : int32_t {
 
 class LightSkyboxRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_name;
-    /* 0008 */ int32_t m_flags; // LIGHT_SKYBOX_FLAGS
+    int32_t m_id;
+    const char* m_name;
+    int32_t m_flags; // LIGHT_SKYBOX_FLAGS
 
     LightSkyboxRec();
     ~LightSkyboxRec();
@@ -47,5 +46,3 @@ class LightSkyboxRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

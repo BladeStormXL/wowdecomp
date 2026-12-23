@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_WORLD_PROGRAMS_RECORDS_H
-#define ENGINE_SOURCE_GX_WORLD_PROGRAMS_RECORDS_H
+#pragma once
 
 // The records our own programs draw the world with, in tables the GPU reads by address. Read by C++ and by HLSL.
 //
@@ -197,7 +196,5 @@ static_assert(sizeof(TablesGpu) == 176);
 static_assert(sizeof(WorldPush) == 128);
 
 } // namespace GxVk
-
-#endif
 
 #endif

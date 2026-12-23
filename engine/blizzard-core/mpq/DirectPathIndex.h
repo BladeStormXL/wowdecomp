@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_DIRECTPATHINDEX_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_DIRECTPATHINDEX_H
+#pragma once
 
 #include <cstdint>
 #include <mutex>
@@ -44,5 +43,3 @@ class DirectPathIndex {
 };
 
 }
-
-#endif

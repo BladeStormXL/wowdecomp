@@ -36,10 +36,8 @@
 #include "game/world/map/CMap.h"
 #include "game/world/World.h"
 
-// STATIC: 0x00B4ADB4
 static TSHashTable<DSP_CHAIN_HEAD_LOOKUP, HASHKEY_STRI> s_dspChains;
 
-// STATIC: 0x00B24180
 static const char* s_raceFileNames[NUM_PLAYABLE_RACES] = {
     nullptr,
     "Human",    // RACE_HUMAN
@@ -56,8 +54,6 @@ static const char* s_raceFileNames[NUM_PLAYABLE_RACES] = {
 };
 
 
-// VERIFY: 4b244940 auto
-// OFFSET: 0x004CD9D0
 static bool TranslateDspType(SI2_DSP_TYPE type, audio::EffectKind& kind) {
     switch (type) {
         case SI2_DSP_TYPE_PITCHSHIFT:
@@ -85,20 +81,16 @@ static bool TranslateDspType(SI2_DSP_TYPE type, audio::EffectKind& kind) {
     }
 }
 
-// INLINED
 SI2DspNode::SI2DspNode() {
     this->m_dsp = 0;
     this->m_type = SI2_DSP_TYPE_UNINITIALIZED;
 }
 
-// INLINED
 SI2DspChainHead::SI2DspChainHead() {
     this->m_channelGroup = 0;
     this->m_expireTime = 0.1f;
 }
 
-// VERIFY: a83589e1 manual
-// OFFSET: 0x004CDA20
 void SI2::DK_GetPlayerFilterName(const CGUnit_C* pUnit, char* pszFilterName, uint32_t size) {
     STORM_ASSERT(pUnit);
     STORM_ASSERT(pszFilterName);
@@ -107,8 +99,6 @@ void SI2::DK_GetPlayerFilterName(const CGUnit_C* pUnit, char* pszFilterName, uin
     SStrPrintf(pszFilterName, size, "Death Knight %s %s", s_raceFileNames[race], pUnit->m_unit->sex ? "Female" : "Male");
 }
 
-// VERIFY: 3a7e7c8c manual
-// OFFSET: 0x004CDC80
 void SI2::DSP_MakeDSPsExpire(float elapsed) {
     for (DSP_CHAIN_HEAD_LOOKUP* head = s_dspChains.m_fulllist.Head(); head; head = s_dspChains.m_fulllist.Next(head)) {
         if (SE2::GetChannelGroupNumChannels(head->m_chain.m_channelGroup)) {
@@ -129,8 +119,6 @@ void SI2::DSP_MakeDSPsExpire(float elapsed) {
     }
 }
 
-// VERIFY: 427289d5 manual
-// OFFSET: 0x004CDD40
 void SI2::DSP_ShutDown() {
     for (DSP_CHAIN_HEAD_LOOKUP* head = s_dspChains.m_fulllist.Head(); head; head = s_dspChains.m_fulllist.Next(head)) {
         for (SI2DspNode* node = head->m_chain.m_nodes.Head(); node; node = head->m_chain.m_nodes.Next(node)) {
@@ -149,8 +137,6 @@ void SI2::DSP_ShutDown() {
     s_dspChains.Clear();
 }
 
-// VERIFY: 015e69f4 manual
-// OFFSET: 0x004CDF70
 void SI2::DSP_CreateDsp(const char* pszDspChainName, SI2_DSP_TYPE type, const float* afParams) {
     STORM_ASSERT(pszDspChainName);
     STORM_ASSERT(afParams);
@@ -232,8 +218,6 @@ void SI2::DSP_CreateDsp(const char* pszDspChainName, SI2_DSP_TYPE type, const fl
     }
 }
 
-// VERIFY: e4c6f172 manual
-// OFFSET: 0x004CE250
 void SI2::DSP_AttachCustomDspChain(SESound* pSound, const char* name) {
     STORM_ASSERT(pSound);
 
@@ -251,8 +235,6 @@ void SI2::DSP_AttachCustomDspChain(SESound* pSound, const char* name) {
     SE2::AddSoundToEffectChain(pSound, head->m_chain.m_channelGroup);
 }
 
-// VERIFY: 1f3d2404 manual
-// OFFSET: 0x004CE7C0
 void SI2::DSP_Init() {
     for (int32_t i = 0; i < g_soundFilterDB.GetNumRecords(); i++) {
         SoundFilterRec* pRec = g_soundFilterDB.GetRecordByIndex(i);

@@ -9,10 +9,8 @@
 #include "engine/blizzard-core/files/Filestack_Streaming.h"
 #include "engine/blizzard-core/memory/MemoryStorm.h"
 
-// STATIC: 0x00AB9345
 static bool s_stackedClose = true;
 
-// OFFSET: 0x00458C50
 Blizzard::File::StreamRecord* FileStack_Streaming::StreamingOpen(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     m_key = Blizzard::Streaming::ResolveFilePath(std::string(parms->m_path));
     m_file = Blizzard::Streaming::ManifestInfo::GetFileItem(m_key);
@@ -98,7 +96,6 @@ Blizzard::File::StreamRecord* FileStack_Streaming::StreamingOpen(Blizzard::File:
     return file;
 }
 
-// OFFSET: 0x0045A6F0
 bool System_File::Stacked::stream_close(Blizzard::File::Filesystem* fs, FileParms* parms) {
     Blizzard::File::StreamRecord* file = parms->m_stream;
 

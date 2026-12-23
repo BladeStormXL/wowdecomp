@@ -1,14 +1,10 @@
 #include "game/data/records/gtCombatRatingsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-gtCombatRatingsRec::gtCombatRatingsRec() {
-}
+gtCombatRatingsRec::gtCombatRatingsRec() = default;
 
-gtCombatRatingsRec::~gtCombatRatingsRec() {
-}
+gtCombatRatingsRec::~gtCombatRatingsRec() = default;
 
-// VERIFY: 027d8a92 auto
-// OFFSET: 0x008AFF90
 const char* gtCombatRatingsRec::GetFilename() {
     return "DBFilesClient\\gtCombatRatings.dbc";
 }

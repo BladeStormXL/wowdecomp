@@ -18,20 +18,14 @@
 #include "game/ui/abilities/SpellBookFrame.h"
 #include "game/spells/Spell_C.h"
 
-// STATIC: 0x00C22B58
 static WOWGUID s_duelArbiter;
 
-// STATIC: 0x00C22B60
 WOWGUID CGDuelInfo::m_dueler;
 
-// STATIC: 0x00C22B68
 static uint32_t s_countdown;
 
-// STATIC: 0x00C22B6C
 static uint32_t s_countdownTimer;
 
-// VERIFY: 516f4f57 auto
-// OFFSET: 0x005CFA50
 int32_t Packet_SMSG_DUEL_COUNTDOWN(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t countdown;
     msg->Get(countdown);
@@ -46,8 +40,6 @@ int32_t Packet_SMSG_DUEL_COUNTDOWN(void* param, NETMESSAGE msgId, uint32_t time,
     return 1;
 }
 
-// VERIFY: ed3c6531 auto
-// OFFSET: 0x005CFA90
 int32_t Packet_SMSG_DUEL_COMPLETE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint8_t completed;
     msg->Get(completed);
@@ -70,8 +62,6 @@ int32_t Packet_SMSG_DUEL_COMPLETE(void* param, NETMESSAGE msgId, uint32_t time, 
     return 1;
 }
 
-// VERIFY: a77809b9 auto
-// OFFSET: 0x005CFB20
 int32_t Packet_SMSG_DUEL_WINNER(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint8_t retreat;
     char winner[48];
@@ -93,8 +83,6 @@ int32_t Packet_SMSG_DUEL_WINNER(void* param, NETMESSAGE msgId, uint32_t time, CD
     return 1;
 }
 
-// VERIFY: 484d7c26 manual
-// OFFSET: 0x005CFBD0
 void CGDuelInfo::AcceptDuel() {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_DUEL_ACCEPTED));
@@ -103,8 +91,6 @@ void CGDuelInfo::AcceptDuel() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 2481bb12 manual
-// OFFSET: 0x005CFC50
 void CGDuelInfo::CancelDuel() {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_DUEL_CANCELLED));
@@ -113,8 +99,6 @@ void CGDuelInfo::CancelDuel() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 019988e7 manual
-// OFFSET: 0x005CFCD0
 int32_t Packet_SMSG_DUEL_REQUESTED(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     msg->Get(s_duelArbiter.m_guid);
     WOWGUID requester;
@@ -142,8 +126,6 @@ int32_t Packet_SMSG_DUEL_REQUESTED(void* param, NETMESSAGE msgId, uint32_t time,
     return 1;
 }
 
-// VERIFY: 7eda6e31 auto
-// OFFSET: 0x005CFDD0
 void CGDuelInfo::InitializeGame() {
     ClientServices::SetMessageHandler(SMSG_DUEL_REQUESTED, Packet_SMSG_DUEL_REQUESTED, nullptr);
     ClientServices::SetMessageHandler(SMSG_DUEL_OUT_OF_BOUNDS, Packet_SMSG_DUEL_OUTOFBOUNDS, nullptr);
@@ -153,8 +135,6 @@ void CGDuelInfo::InitializeGame() {
     ClientServices::SetMessageHandler(SMSG_DUEL_WINNER, Packet_SMSG_DUEL_WINNER, nullptr);
 }
 
-// VERIFY: 254771ff auto
-// OFFSET: 0x005CF870
 int32_t CGDuelInfo::ProcessCountdown(const void* data, void* param) {
     char buffer[3000];
     SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat("DUEL_COUNTDOWN", -1, GENDER_NOT_APPLICABLE), s_countdown);
@@ -169,22 +149,16 @@ int32_t CGDuelInfo::ProcessCountdown(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: 88d0e305 auto
-// OFFSET: 0x005CF910
 int32_t Packet_SMSG_DUEL_OUTOFBOUNDS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     FrameScript_SignalEvent(SCRIPT_EVENT_DUEL_OUTOFBOUNDS, nullptr);
     return 1;
 }
 
-// VERIFY: 2993a7cd auto
-// OFFSET: 0x005CF930
 int32_t Packet_SMSG_DUEL_INBOUNDS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     FrameScript_SignalEvent(SCRIPT_EVENT_DUEL_INBOUNDS, nullptr);
     return 1;
 }
 
-// VERIFY: 0f292ee9 auto
-// OFFSET: 0x005CF830
 void CGDuelInfo::ShutdownGame() {
     ClientServices::ClearMessageHandler(SMSG_DUEL_REQUESTED);
     ClientServices::ClearMessageHandler(SMSG_DUEL_OUT_OF_BOUNDS);
@@ -194,8 +168,6 @@ void CGDuelInfo::ShutdownGame() {
     ClientServices::ClearMessageHandler(SMSG_DUEL_WINNER);
 }
 
-// VERIFY: d4b09e29 auto
-// OFFSET: 0x005CFA10
 void CGDuelInfo::LeaveWorld() {
     s_duelArbiter = WOWGUID();
 
@@ -205,8 +177,6 @@ void CGDuelInfo::LeaveWorld() {
     }
 }
 
-// VERIFY: e096e57b auto
-// OFFSET: 0x005CF950
 static int32_t Script_StartDuel(lua_State* L) {
     int32_t exact = StringToBOOL(L, 2, 0);
     WOWGUID guid = CGGameUI::ClosestObjectMatch(lua_tolstring(L, 1, nullptr), TYPE_PLAYER, UNIT_TARGET_ANY, exact, FLT_MAX, 0);
@@ -219,37 +189,28 @@ static int32_t Script_StartDuel(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 1edda63a auto
-// OFFSET: 0x005CFDB0
 static int32_t Script_AcceptDuel(lua_State* L) {
     CGDuelInfo::AcceptDuel();
     return 0;
 }
 
-// VERIFY: e610485b auto
-// OFFSET: 0x005CFDC0
 static int32_t Script_CancelDuel(lua_State* L) {
     CGDuelInfo::CancelDuel();
     return 0;
 }
 
-// STATIC: 0x00AD0AC4
 static FrameScript_Method s_ScriptFunctions[] = {
     { "StartDuel", &Script_StartDuel },
     { "AcceptDuel", &Script_AcceptDuel },
     { "CancelDuel", &Script_CancelDuel },
 };
 
-// VERIFY: edf0fec6 auto
-// OFFSET: 0x005CF9C0
 void DuelInfoRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 413cb106 auto
-// OFFSET: 0x005CF9F0
 void DuelInfoUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

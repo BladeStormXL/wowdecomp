@@ -2,20 +2,14 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-WorldSafeLocsRec::WorldSafeLocsRec() {
-}
+WorldSafeLocsRec::WorldSafeLocsRec() = default;
 
-WorldSafeLocsRec::~WorldSafeLocsRec() {
-}
+WorldSafeLocsRec::~WorldSafeLocsRec() = default;
 
-// VERIFY: 76e180ef auto
-// OFFSET: 0x008BBEF0
 const char* WorldSafeLocsRec::GetFilename() {
     return "DBFilesClient\\WorldSafeLocs.dbc";
 }
 
-// VERIFY: 1581896c auto
-// OFFSET: 0x008BBF00
 bool WorldSafeLocsRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempAreaName_langIndices[16];
     uint32_t tempAreaName_flag;

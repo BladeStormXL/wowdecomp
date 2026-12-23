@@ -1,5 +1,4 @@
-#ifndef ENGINE_FORMATS_BYTES_H
-#define ENGINE_FORMATS_BYTES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -118,5 +117,3 @@ class Records {
 };
 
 } // namespace Formats
-
-#endif

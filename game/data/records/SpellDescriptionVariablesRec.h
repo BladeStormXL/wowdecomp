@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SPELLDESCRIPTIONVARIABLESREC_H
-#define WOW_SOURCE_DB_REC_SPELLDESCRIPTIONVARIABLESREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,8 +8,8 @@ class SFileImpl;
 
 class SpellDescriptionVariablesRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_variables;
+    int32_t m_id;
+    const char* m_variables;
 
     SpellDescriptionVariablesRec();
     ~SpellDescriptionVariablesRec();
@@ -37,5 +36,3 @@ class SpellDescriptionVariablesRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

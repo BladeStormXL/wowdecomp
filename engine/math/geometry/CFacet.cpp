@@ -1,7 +1,5 @@
 #include "engine/math/geometry/CFacet.h"
 
-// VERIFY: 9b1e41ee manual
-// OFFSET: 0x005FED80
 CFacet::CFacet(float value) {
     this->plane.n.x = 0.0f;
     this->plane.n.y = 0.0f;
@@ -10,8 +8,6 @@ CFacet::CFacet(float value) {
     this->Set(value);
 }
 
-// VERIFY: 990c102f manual
-// OFFSET: 0x00983940
 CFacet::CFacet(const C3Vector& v0, const C3Vector& v1, const C3Vector& v2) {
     this->vertices[0] = v0;
     this->vertices[1] = v1;
@@ -19,8 +15,6 @@ CFacet::CFacet(const C3Vector& v0, const C3Vector& v1, const C3Vector& v2) {
     this->plane.From3Pos(v0, v1, v2);
 }
 
-// VERIFY: 943bd1be manual
-// OFFSET: 0x009838D0
 void CFacet::Set(float value) {
     this->vertices[2].x = value;
     this->vertices[1].x = value;

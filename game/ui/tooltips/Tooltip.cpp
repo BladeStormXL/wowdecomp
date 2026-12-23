@@ -149,55 +149,38 @@ static const float YOFFSET = 10.24f;
 static const float WORDWRAP_MIN_WIDTH = 230.4f;
 static const float TOOLTIP_FADE_TIME = 2.0f;
 
-// STATIC: 0x00AD2AAC
 static const char* s_spellLinkColorString = "|cff71d5ff";
 
-// STATIC: 0x00AD2AA4
 static const char* s_glyphLinkColorString = "|cff66bbff";
 
-// STATIC: 0x00AD2AB0
 static const char* s_talentLinkColorString = "|cff4e96f7";
 
-// STATIC: 0x00C5CF4C
 int32_t CGTooltip::s_objectType;
 
-// STATIC: 0x00AD2D08
 int32_t CGTooltip::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00AD2A84
 static const char* s_itemQualityColorStrings[ITEM_QUALITY::NUM_ITEM_QUALITIES] = { "|cff9d9d9d", "|cffffffff", "|cff1eff00", "|cff0070dd", "|cffa335ee", "|cffff8000", "|cffe6cc80", "|cffe6cc80" };
 
-// STATIC: 0x00AD2D2C
 uint32_t s_tooltipTitleColor = 0xFFFFD200;
 
-// STATIC: 0x00AD2D30
 uint32_t s_tooltipTextColor = COLOR_WHITE_ARGB;
 
-// STATIC: 0x00AD2D34
 static uint32_t s_tooltipRedColor = 0xFFFF2020;
 
-// STATIC: 0x00AD2D38
 static uint32_t s_tooltipGrayColor = COLOR_GRAY_128_ARGB;
 
-// STATIC: 0x00AD2D40
 static uint32_t s_tooltipGreenColor = COLOR_GREEN_ARGB;
 
-// STATIC: 0x00AD2D70
 static uint32_t s_threatStatusColors[5] = { COLOR_WHITE_ARGB, 0xFFB0B0B0, 0xFFFFFF77, 0xFFFF9900, COLOR_RED_ARGB };
 
-// STATIC: 0x00AD2E6C
 static const char* s_classificationTokens[NUM_CREATURE_CLASSIFICATIONS] = { nullptr, "ELITE", "ELITE", nullptr, nullptr, nullptr };
 
-// STATIC: 0x00AD2D84
 static uint32_t s_itemQualityColors[ITEM_QUALITY::NUM_ITEM_QUALITIES] = { 0xFF9D9D9D, COLOR_WHITE_ARGB, 0xFF1EFF00, 0xFF0070DD, 0xFFA335EE, 0xFFFF8000, 0xFFE6CC80, 0xFFE6CC80 };
 
-// STATIC: 0x00AD2ADC
 const char* CGTooltip::s_objectTypeName = "GameTooltip";
 
-// STATIC: 0x00C5D354
 CDataAllocator CGTooltip::s_tooltipHeap(sizeof(CGTooltip), 5);
 
-// STATIC: 0x00AD2A68
 static const char* s_questDifficultyColorStrings[5] = {
     "|cffff2020",
     "|cffff8040",
@@ -206,64 +189,44 @@ static const char* s_questDifficultyColorStrings[5] = {
     "|cff808080",
 };
 
-// STATIC: 0x00AD2D48
 static uint32_t s_tooltipBrightRedColor = COLOR_RED_ARGB;
 
-// STATIC: 0x00AD2D50
 static uint32_t s_tooltipItemSetColor = 0xFFFFFF97;
 
-// STATIC: 0x00AD2D54
 static uint32_t s_skillColors[5] = { COLOR_GRAY_128_ARGB, 0xFF40C040, COLOR_YELLOW_ARGB, 0xFFFF8040, 0xFFFF2020 };
 
-// STATIC: 0x00AD2DA4
 static uint32_t s_tooltipGlyphColor = 0xFF66BBFF;
 
-// STATIC: 0x00AD2DA8
 static uint32_t s_tooltipRefundColor = 0xFF00CCFF;
 
-// STATIC: 0x00AD2DAC
 static uint32_t s_tooltipTradeColor = 0xFF00CCFF;
 
-// STATIC: 0x00AD2D3C
 static uint32_t s_tooltipDisenchantColor = 0xFF88AAFF;
 
-// STATIC: 0x00AD2AC8
 static const char* s_colorblindSuffixes[5] = { "", "[+] ", "[++] ", "[+++] ", "[-] " };
 
-// STATIC: 0x00AD2A54
 static const char* s_colorStrings[4] = { "|cffffffff", "|cff808080", "|cffff2020", "|cff00ff00" };
 
-// STATIC: 0x00AC7FD8
 const char* s_inventoryTypeTokens[INVTYPE_COUNT] = { "", "INVTYPE_HEAD", "INVTYPE_NECK", "INVTYPE_SHOULDER", "INVTYPE_BODY", "INVTYPE_CHEST", "INVTYPE_WAIST", "INVTYPE_LEGS", "INVTYPE_FEET", "INVTYPE_WRIST", "INVTYPE_HAND", "INVTYPE_FINGER", "INVTYPE_TRINKET", "INVTYPE_WEAPON", "INVTYPE_SHIELD", "INVTYPE_RANGED", "INVTYPE_CLOAK", "INVTYPE_2HWEAPON", "INVTYPE_BAG", "INVTYPE_TABARD", "INVTYPE_ROBE", "INVTYPE_WEAPONMAINHAND", "INVTYPE_WEAPONOFFHAND", "INVTYPE_HOLDABLE", "INVTYPE_AMMO", "INVTYPE_THROWN", "INVTYPE_RANGEDRIGHT", "INVTYPE_QUIVER", "INVTYPE_RELIC" };
 
-// STATIC: 0x00AD6640
 const char* s_itemModTokens[NUM_ITEM_MOD_TYPES] = { "ITEM_MOD_MANA", "ITEM_MOD_HEALTH", "", "ITEM_MOD_AGILITY", "ITEM_MOD_STRENGTH", "ITEM_MOD_INTELLECT", "ITEM_MOD_SPIRIT", "ITEM_MOD_STAMINA", "", "", "", "", "ITEM_MOD_DEFENSE_SKILL_RATING", "ITEM_MOD_DODGE_RATING", "ITEM_MOD_PARRY_RATING", "ITEM_MOD_BLOCK_RATING", "ITEM_MOD_HIT_MELEE_RATING", "ITEM_MOD_HIT_RANGED_RATING", "ITEM_MOD_HIT_SPELL_RATING", "ITEM_MOD_CRIT_MELEE_RATING", "ITEM_MOD_CRIT_RANGED_RATING", "ITEM_MOD_CRIT_SPELL_RATING", "ITEM_MOD_HIT_TAKEN_MELEE_RATING", "ITEM_MOD_HIT_TAKEN_RANGED_RATING", "ITEM_MOD_HIT_TAKEN_SPELL_RATING", "ITEM_MOD_CRIT_TAKEN_MELEE_RATING", "ITEM_MOD_CRIT_TAKEN_RANGED_RATING", "ITEM_MOD_CRIT_TAKEN_SPELL_RATING", "ITEM_MOD_HASTE_MELEE_RATING", "ITEM_MOD_HASTE_RANGED_RATING", "ITEM_MOD_HASTE_SPELL_RATING", "ITEM_MOD_HIT_RATING", "ITEM_MOD_CRIT_RATING", "ITEM_MOD_HIT_TAKEN_RATING", "ITEM_MOD_CRIT_TAKEN_RATING", "ITEM_MOD_RESILIENCE_RATING", "ITEM_MOD_HASTE_RATING", "ITEM_MOD_EXPERTISE_RATING", "ITEM_MOD_ATTACK_POWER", "ITEM_MOD_RANGED_ATTACK_POWER", "", "ITEM_MOD_SPELL_HEALING_DONE", "ITEM_MOD_SPELL_DAMAGE_DONE", "ITEM_MOD_MANA_REGENERATION", "ITEM_MOD_ARMOR_PENETRATION_RATING", "ITEM_MOD_SPELL_POWER", "ITEM_MOD_HEALTH_REGEN", "ITEM_MOD_SPELL_PENETRATION", "ITEM_MOD_BLOCK_VALUE" };
 
-// STATIC: 0x00A248F8
 static const int32_t s_attackPowerGroup[3] = { STAT_SUMMARY_MELEE_ATTACK_POWER, STAT_SUMMARY_RANGED_ATTACK_POWER, STAT_SUMMARY_ITEM_MOD + ITEM_MOD_MANA_REGENERATION };
 
-// STATIC: 0x00A24900
 static const int32_t s_manaRegenGroup[3] = { STAT_SUMMARY_ITEM_MOD + ITEM_MOD_MANA_REGENERATION, STAT_SUMMARY_ITEM_MOD + ITEM_MOD_HASTE_MELEE_RATING, STAT_SUMMARY_ITEM_MOD + ITEM_MOD_HASTE_RANGED_RATING };
 
-// STATIC: 0x00A24904
 static const int32_t s_hasteRatingGroup[3] = { STAT_SUMMARY_ITEM_MOD + ITEM_MOD_HASTE_MELEE_RATING, STAT_SUMMARY_ITEM_MOD + ITEM_MOD_HASTE_RANGED_RATING, STAT_SUMMARY_ITEM_MOD + ITEM_MOD_HASTE_SPELL_RATING };
 
-// STATIC: 0x00A24910
 static const int32_t s_critTakenRatingGroup[3] = { STAT_SUMMARY_ITEM_MOD + ITEM_MOD_CRIT_TAKEN_MELEE_RATING, STAT_SUMMARY_ITEM_MOD + ITEM_MOD_CRIT_TAKEN_RANGED_RATING, STAT_SUMMARY_ITEM_MOD + ITEM_MOD_CRIT_TAKEN_SPELL_RATING };
 
-// STATIC: 0x00A2491C
 static const int32_t s_hitTakenRatingGroup[3] = { STAT_SUMMARY_ITEM_MOD + ITEM_MOD_HIT_TAKEN_MELEE_RATING, STAT_SUMMARY_ITEM_MOD + ITEM_MOD_HIT_TAKEN_RANGED_RATING, STAT_SUMMARY_ITEM_MOD + ITEM_MOD_HIT_TAKEN_SPELL_RATING };
 
-// STATIC: 0x00A24928
 static const int32_t s_critRatingGroup[3] = { STAT_SUMMARY_ITEM_MOD + ITEM_MOD_CRIT_MELEE_RATING, STAT_SUMMARY_ITEM_MOD + ITEM_MOD_CRIT_RANGED_RATING, STAT_SUMMARY_ITEM_MOD + ITEM_MOD_CRIT_SPELL_RATING };
 
-// STATIC: 0x00A24934
 static const int32_t s_hitRatingGroup[3] = { STAT_SUMMARY_ITEM_MOD + ITEM_MOD_HIT_MELEE_RATING, STAT_SUMMARY_ITEM_MOD + ITEM_MOD_HIT_RANGED_RATING, STAT_SUMMARY_ITEM_MOD + ITEM_MOD_HIT_SPELL_RATING };
 
-// STATIC: 0x00A24940
 static const int32_t s_spellPowerGroup[2] = { STAT_SUMMARY_ITEM_MOD + ITEM_MOD_SPELL_DAMAGE_DONE, STAT_SUMMARY_ITEM_MOD + ITEM_MOD_SPELL_HEALING_DONE };
 
-// STATIC: 0x00AD2DC8
 // Item mod type summarized for each COMBAT_RATING; -1 has no summary entry.
 static const int32_t s_combatRatingStats[NUM_COMBAT_RATINGS] = {
     ITEM_MOD_WEAPON_RATING, // CR_WEAPON_SKILL
@@ -293,16 +256,12 @@ static const int32_t s_combatRatingStats[NUM_COMBAT_RATINGS] = {
     ITEM_MOD_ARMOR_PENETRATION_RATING, // CR_ARMOR_PENETRATION
 };
 
-// STATIC: 0x00AD2A64
 static const char* s_negativeDeltaColor = "|cffff2020";
 
-// STATIC: 0x00AD2EBC
 static int32_t s_comparisonIndex = 1;
 
-// STATIC: 0x00AD6704
 const char* s_socketColorNames[5] = { "Meta", "Red", "Yellow", "Blue", "Major" };
 
-// STATIC: 0x00A262F0
 static const int32_t s_primaryStatOrder[11] = {
     ITEM_MOD_STRENGTH,
     ITEM_MOD_AGILITY,
@@ -317,7 +276,6 @@ static const int32_t s_primaryStatOrder[11] = {
     ITEM_MOD_FOCUS,
 };
 
-// STATIC: 0x00A25F78
 static const int32_t s_spellStatOrder[37] = {
     ITEM_MOD_DEFENSE_SKILL_RATING,
     ITEM_MOD_DODGE_RATING,
@@ -358,52 +316,36 @@ static const int32_t s_spellStatOrder[37] = {
     ITEM_MOD_BLOCK_VALUE,
 };
 
-// STATIC: 0x00C5CF48
 static const ItemSetRec* s_sortItemSet;
 
-// STATIC: 0x00AD2AB4
 static const char* s_gemColorTokens[5] = { nullptr, "META_GEM", "RED_GEM", "YELLOW_GEM", "BLUE_GEM" };
 
-// STATIC: 0x00A246E0
 static const int32_t s_gemColorIndices[5] = { -1, 0, 1, 2, 3 };
 
-// STATIC: 0x00AD2A5C
 static const char* s_tooltipRedColorString = "|cffff2020";
 
-// STATIC: 0x00AD2EA0
 static const char* s_powerCostTokens[7] = { "MANA_COST", "RAGE_COST", "FOCUS_COST", "ENERGY_COST", "HAPPINESS_COST", "RUNE_COST", "RUNIC_POWER_COST" };
 
-// STATIC: 0x00AD2E84
 static const char* s_useAllPowerTokens[7] = { "SPELL_USE_ALL_MANA", "SPELL_USE_ALL_RAGE", "SPELL_USE_ALL_FOCUS", "SPELL_USE_ALL_ENERGY", "SPELL_USE_ALL_HAPPINESS", "SPELL_USE_ALL_RUNE", nullptr };
 
-// STATIC: 0x00C5CF50
 static char s_itemLink[1024];
 
-// STATIC: 0x00AD2D4C
 static uint32_t s_tooltipObjectBackdropColor = 0xFF002E5A;
 
-// STATIC: 0x00AD2DB0
 static uint32_t s_frameStackMouseColors[2] = { 0xFFFF9966, 0xFFDDDD88 };
 
-// STATIC: 0x00AD2DB8
 static uint32_t s_frameStackColors[2] = { 0xFF6699FF, 0xFF88DDDD };
 
-// STATIC: 0x00AD2DC0
 static uint32_t s_frameStackHiddenColors[2] = { 0xFF666666, 0xFF999999 };
 
-// STATIC: 0x00C5D368
 static TSGrowableArray<FrameStackInfo> s_frameStack;
 
-// VERIFY: e25b476e auto
-// OFFSET: 0x0061B5B0
 void CGItemStatsSummary::Create() {
     memset(this->m_stats, 0, sizeof(this->m_stats));
     this->m_dps = 0.0f;
     this->m_flags = SUMMARY_FLAGS::ITEM_SUMMARY_PARSED_NONE;
 }
 
-// VERIFY: 7ea645b6 manual
-// OFFSET: 0x0061B5E0
 void CGItemStatsSummary::AddSpellEffects(const SpellRec* spell) {
     if (!(spell->m_attributes & SPELL_ATTR0::SPELL_ATTR0_PASSIVE)) {
         return;
@@ -432,7 +374,6 @@ void CGItemStatsSummary::AddSpellEffects(const SpellRec* spell) {
                 break;
 
             case SPELL_AURA_MOD_POWER_REGEN:
-                // 12213: "srec.m_effectMiscValue[j] < NUM_POWER_TYPES"
                 STORM_ASSERT(spell->m_effectMiscValue[j] < NUM_POWER_TYPES);
                 this->m_stats[STAT_SUMMARY_POWER_REGEN + misc] += value;
                 break;
@@ -480,8 +421,6 @@ void CGItemStatsSummary::AddSpellEffects(const SpellRec* spell) {
     }
 }
 
-// VERIFY: 8aff4a3b auto
-// OFFSET: 0x0061B8E0
 void CGItemStatsSummary::AddResistances(const ItemStats_C* stats) {
     STORM_ASSERT(!(m_flags & ITEM_SUMMARY_PARSED_RESISTANCES));
     this->m_flags |= SUMMARY_FLAGS::ITEM_SUMMARY_PARSED_RESISTANCES;
@@ -491,8 +430,6 @@ void CGItemStatsSummary::AddResistances(const ItemStats_C* stats) {
     }
 }
 
-// VERIFY: 1662301b manual
-// OFFSET: 0x0061B930
 void CGItemStatsSummary::GetSocketFlags(const ItemStats_C* stats) {
     STORM_ASSERT(!(m_flags & ITEM_SUMMARY_PARSED_NUM_GEMS));
     this->m_flags |= SUMMARY_FLAGS::ITEM_SUMMARY_PARSED_NUM_GEMS;
@@ -518,8 +455,6 @@ void CGItemStatsSummary::GetSocketFlags(const ItemStats_C* stats) {
     }
 }
 
-// VERIFY: 59d9b28c manual
-// OFFSET: 0x0061B990
 void CGItemStatsSummary::AddStatMods(const ItemStats_C* stats) {
     STORM_ASSERT(!(m_flags & ITEM_SUMMARY_PARSED_BASIC_STATS));
     this->m_flags |= SUMMARY_FLAGS::ITEM_SUMMARY_PARSED_BASIC_STATS;
@@ -538,8 +473,6 @@ void CGItemStatsSummary::AddStatMods(const ItemStats_C* stats) {
     }
 }
 
-// VERIFY: d44a4a8d manual
-// OFFSET: 0x0061B9E0
 void CGItemStatsSummary::MakeStatNamesPretty(int32_t stat, const int32_t* group, uint32_t count, int32_t merge) {
     int32_t value = this->m_stats[stat];
     int32_t previous = 0;
@@ -561,8 +494,6 @@ void CGItemStatsSummary::MakeStatNamesPretty(int32_t stat, const int32_t* group,
     }
 }
 
-// VERIFY: 7fc47552 auto
-// OFFSET: 0x0061BA90
 void CGItemStatsSummary::CleanStatNames() {
     if (this->m_stats[STAT_SUMMARY_MELEE_ATTACK_POWER] == this->m_stats[STAT_SUMMARY_FERAL_ATTACK_POWER]) {
         this->m_stats[STAT_SUMMARY_FERAL_ATTACK_POWER] = 0;
@@ -578,8 +509,6 @@ void CGItemStatsSummary::CleanStatNames() {
     this->MakeStatNamesPretty(STAT_SUMMARY_ATTACK_POWER, s_attackPowerGroup, 2, 1);
 }
 
-// VERIFY: e5cf160b auto
-// OFFSET: 0x0061BB20
 char* CGItem_C::GetStatName(uint32_t stat, char* buffer, int32_t size) {
     if (stat >= STAT_SUMMARY_ITEM_MOD && stat < STAT_SUMMARY_BLOCK_VALUE) {
         SStrPrintf(buffer, size, "%s%s", s_itemModTokens[stat - STAT_SUMMARY_ITEM_MOD], "_SHORT");
@@ -636,8 +565,6 @@ char* CGItem_C::GetStatName(uint32_t stat, char* buffer, int32_t size) {
     return buffer;
 }
 
-// VERIFY: 1bfb61f6 manual
-// OFFSET: 0x0061BF10
 static int32_t HealthUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     CSimpleStatusBar* statusbar = static_cast<CSimpleStatusBar*>(param);
     STORM_ASSERT(statusbar);
@@ -652,8 +579,6 @@ static int32_t HealthUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t 
     return 1;
 }
 
-// VERIFY: 30f0882c manual
-// OFFSET: 0x0061BF80
 static int32_t ObjHealthUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     CSimpleStatusBar* statusbar = static_cast<CSimpleStatusBar*>(param);
     STORM_ASSERT(statusbar);
@@ -668,8 +593,6 @@ static int32_t ObjHealthUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32
     return 1;
 }
 
-// VERIFY: a6e35840 auto
-// OFFSET: 0x0061BFF0
 const char* CGTooltip::GetAchievementHyperlink(int32_t achievementId, WOWGUID guid, int32_t completed, WowTime time, int32_t criteria1, int32_t criteria2, int32_t criteria3, int32_t criteria4) {
     AchievementRec* achievement = g_achievementDB.GetRecord(achievementId);
 
@@ -683,15 +606,12 @@ const char* CGTooltip::GetAchievementHyperlink(int32_t achievementId, WOWGUID gu
     return s_itemLink;
 }
 
-// INLINED
 void CGTooltip::operator delete(void* ptr) {
     if (ptr) {
         CGTooltip::s_tooltipHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// VERIFY: 7ff12d51 auto
-// OFFSET: 0x00514410
 int32_t CGTooltip::GetObjectType() {
     if (!CGTooltip::s_objectType) {
         CGTooltip::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -700,8 +620,6 @@ int32_t CGTooltip::GetObjectType() {
     return CGTooltip::s_objectType;
 }
 
-// VERIFY: 4591e9ef auto
-// OFFSET: 0x0050F590
 void ItemLinkInfo::Clear() {
     this->m_itemId = 0;
     memset(this->m_enchants, 0, sizeof(this->m_enchants));
@@ -723,8 +641,6 @@ void ItemLinkInfo::Clear() {
     this->m_maxStackCount = -1;
 }
 
-// VERIFY: 280704e6 auto
-// OFFSET: 0x0050F630
 int32_t ItemLinkInfo::GetItemIdFromLink(const char* link) {
     this->Clear();
     const char* cursor = SStrStr(link, "item:");
@@ -801,25 +717,19 @@ int32_t ItemLinkInfo::GetItemIdFromLink(const char* link) {
     return this->m_itemId;
 }
 
-// VERIFY: bd6b1c11 auto
-// OFFSET: 0x005143A0
 CSimpleFrame* CGTooltip::Create(CSimpleFrame* parent) {
-    STORM_ASSERT_FATAL(sizeof(CGTooltip) <= CGTooltip::s_tooltipHeap.m_bytesPerData); // 3.0: "bytes <= s_tooltipHeap.BytesPerData()"
+    STORM_ASSERT_FATAL(sizeof(CGTooltip) <= CGTooltip::s_tooltipHeap.m_bytesPerData);
 
     void* data = CGTooltip::s_tooltipHeap.GetData(0, typeid(CGTooltip).name(), SLOG_OBJECT);
     return data ? new (data) CGTooltip(parent) : nullptr;
 }
 
-// VERIFY: bd81ee98 auto
-// OFFSET: 0x005143F0
 void CGTooltip::SetDefaultAnchor() {
     if (this->m_onTooltipSetDefaultAnchor.m_luaRef) {
         this->RunScript(this->m_onTooltipSetDefaultAnchor, 0, nullptr);
     }
 }
 
-// VERIFY: b6747482 auto
-// OFFSET: 0x0061A280
 FrameScript_Object::ScriptIx* CGTooltip::GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) {
     FrameScript_Object::ScriptIx* script = CSimpleFrame::GetScriptByName(name, data);
 
@@ -871,8 +781,6 @@ FrameScript_Object::ScriptIx* CGTooltip::GetScriptByName(const char* name, Frame
     return nullptr;
 }
 
-// VERIFY: 38ecbe18 auto
-// OFFSET: 0x0061A400
 void CGTooltip::GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse) {
     FrameScript_Object::GetScriptTime(L, this->m_onTooltipSetDefaultAnchor, time, count);
     FrameScript_Object::GetScriptTime(L, this->m_onTooltipCleared, time, count);
@@ -887,8 +795,6 @@ void CGTooltip::GetScriptTime(lua_State* L, double* time, uint32_t* count, int32
     CSimpleFrame::GetScriptTime(L, time, count, recurse);
 }
 
-// VERIFY: fd8d870d auto
-// OFFSET: 0x0061A510
 const CImVector* CGTooltip::GetItemQualityColor(uint32_t quality) {
     if (quality >= sizeof(s_itemQualityColors) / sizeof(s_itemQualityColors[0])) {
         quality = ITEM_QUALITY::ITEM_QUALITY_COMMON;
@@ -897,8 +803,6 @@ const CImVector* CGTooltip::GetItemQualityColor(uint32_t quality) {
     return reinterpret_cast<const CImVector*>(&s_itemQualityColors[quality]);
 }
 
-// VERIFY: 334f5517 auto
-// OFFSET: 0x0061A530
 const char* CGTooltip::GetItemQualityColorString(uint32_t quality) {
     if (quality >= sizeof(s_itemQualityColorStrings) / sizeof(s_itemQualityColorStrings[0])) {
         quality = ITEM_QUALITY::ITEM_QUALITY_COMMON;
@@ -907,8 +811,6 @@ const char* CGTooltip::GetItemQualityColorString(uint32_t quality) {
     return s_itemQualityColorStrings[quality];
 }
 
-// VERIFY: 217f6dcb manual
-// OFFSET: 0x0061B040
 void CGTooltip::ResetPosition(BOOL force) {
     if (!this->m_owner || this->m_anchorType == ANCHOR_PRESERVE) {
         return;
@@ -956,8 +858,6 @@ void CGTooltip::ResetPosition(BOOL force) {
     }
 }
 
-// VERIFY: 5e00a252 auto
-// OFFSET: 0x0061B290
 void CGTooltip::FadeOut() {
     if (this->m_anchorType == ANCHOR_CURSOR || this->m_anchorType == ANCHOR_CURSOR_RIGHT) {
         this->HideThis();
@@ -968,8 +868,6 @@ void CGTooltip::FadeOut() {
     }
 }
 
-// VERIFY: 5d77733c manual
-// OFFSET: 0x0061B2E0
 void CGTooltip::OnLayerUpdate(float elapsedSec) {
     CSimpleFrame::OnLayerUpdate(elapsedSec);
 
@@ -1010,8 +908,6 @@ void CGTooltip::OnLayerUpdate(float elapsedSec) {
     }
 }
 
-// VERIFY: f1de934c manual
-// OFFSET: 0x0061C620
 void CGTooltip::ClearTooltip() {
     if (this->m_healthGuid != WOWGUID()) {
         if (this->m_unitGuid != WOWGUID()) {
@@ -1073,8 +969,6 @@ void CGTooltip::ClearTooltip() {
     }
 }
 
-// VERIFY: 994304f7 manual
-// OFFSET: 0x0061CAF0
 void CGTooltip::CalculateSize() {
     if (!this->m_owner) {
         return;
@@ -1204,8 +1098,6 @@ void CGTooltip::CalculateSize() {
     this->Resize(1);
 }
 
-// VERIFY: 49557c47 auto
-// OFFSET: 0x0061CFF0
 int32_t CGTooltip::ShowThis() {
     if (!this->m_owner || !this->m_numLines) {
         this->Hide();
@@ -1218,8 +1110,6 @@ int32_t CGTooltip::ShowThis() {
     return CSimpleFrame::ShowThis();
 }
 
-// VERIFY: 14f9b7d7 manual
-// OFFSET: 0x0061DEE0
 CGTooltip::CGTooltip(CSimpleFrame* parent) : CSimpleFrame(parent) {
     this->m_itemLinkInfo.Clear();
     this->m_padding = 0.0f;
@@ -1255,20 +1145,14 @@ CGTooltip::CGTooltip(CSimpleFrame* parent) : CSimpleFrame(parent) {
     this->m_statusBar = nullptr;
 }
 
-// VERIFY: c7c9afc0 auto
-// OFFSET: 0x0061E0B0
 const char* CGTooltip::GetObjectTypeName() {
     return CGTooltip::s_objectTypeName;
 }
 
-// VERIFY: e430a47c auto
-// OFFSET: 0x0061E0C0
 int32_t CGTooltip::GetScriptMetaTable() {
     return CGTooltip::s_metatable;
 }
 
-// VERIFY: f9970628 auto
-// OFFSET: [0x0061E0D0, 0x0061E160, 0x0061F910]
 CGTooltip::~CGTooltip() {
     if (this->m_healthGuid != WOWGUID() && ClntObjMgrGetCurrent()) {
         if (this->m_unitGuid != WOWGUID()) {
@@ -1279,20 +1163,14 @@ CGTooltip::~CGTooltip() {
     }
 }
 
-// VERIFY: 870e83bb auto
-// OFFSET: 0x0061E0E0
 bool CGTooltip::IsA(int32_t type) {
     return type == CGTooltip::s_objectType || type == CSimpleFrame::s_objectType || type == CScriptRegion::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: 92061154 auto
-// OFFSET: 0x0061E120
 bool CGTooltip::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CGTooltip::s_objectTypeName, STORM_MAX_STR) || CSimpleFrame::IsA(typeName);
 }
 
-// VERIFY: 6c7a9cf3 auto
-// OFFSET: 0x0061EA00
 void CGTooltip::SetOwner(CSimpleFrame* owner, TOOLTIP_ANCHORPOINT anchorType, float offsetX, float offsetY) {
     this->ClearTooltip();
     this->SetFrameAlpha(255);
@@ -1314,15 +1192,11 @@ void CGTooltip::SetOwner(CSimpleFrame* owner, TOOLTIP_ANCHORPOINT anchorType, fl
     this->ResetPosition(1);
 }
 
-// VERIFY: 499594c2 auto
-// OFFSET: 0x0061EB20
 int32_t CGTooltip::HideThis() {
     this->SetOwner(nullptr, ANCHOR_LEFT, 0.0f, 0.0f);
     return CSimpleFrame::HideThis();
 }
 
-// VERIFY: 82cc22f3 auto
-// OFFSET: 0x0061F2B0
 void CGItemStatsSummary::AddEnchantEffect(ITEM_ENCHANTMENT_EFFECT type, int32_t arg, int32_t amount) {
     switch (type) {
         case ITEM_ENCHANTMENT_EFFECT::ENCHANTMENT_EFFECT_EQUIP_SPELL: {
@@ -1353,8 +1227,6 @@ void CGItemStatsSummary::AddEnchantEffect(ITEM_ENCHANTMENT_EFFECT type, int32_t 
     }
 }
 
-// VERIFY: a73b50c1 auto
-// OFFSET: 0x0061F350
 void CGItemStatsSummary::ScanEnchantSpells(const ItemStats_C* stats) {
     STORM_ASSERT(!(m_flags & ITEM_SUMMARY_PARSED_AURAS));
     this->m_flags |= SUMMARY_FLAGS::ITEM_SUMMARY_PARSED_AURAS;
@@ -1372,8 +1244,6 @@ void CGItemStatsSummary::ScanEnchantSpells(const ItemStats_C* stats) {
     }
 }
 
-// VERIFY: 6294a102 manual
-// OFFSET: 0x0061F410
 void CGItemStatsSummary::AccumulateDpsStat(const ItemStats_C* stats) {
     STORM_ASSERT(!(m_flags & ITEM_SUMMARY_PARSED_WEAPON_DPS));
     this->m_flags |= SUMMARY_FLAGS::ITEM_SUMMARY_PARSED_WEAPON_DPS;
@@ -1388,8 +1258,6 @@ void CGItemStatsSummary::AccumulateDpsStat(const ItemStats_C* stats) {
     }
 }
 
-// VERIFY: 4f967d8e auto
-// OFFSET: 0x0061F4C0
 void CGItemStatsSummary::AccumulateStats(const ItemStats_C* stats) {
     this->AddStatMods(stats);
     this->ScanEnchantSpells(stats);
@@ -1402,8 +1270,6 @@ void CGItemStatsSummary::AccumulateStats(const ItemStats_C* stats) {
     this->AccumulateDpsStat(stats);
 }
 
-// VERIFY: b9de4bb7 manual
-// OFFSET: 0x0061F550
 void CGItemStatsSummary::FillOutScalingItem(const ItemStats_C* stats, int32_t level) {
     STORM_ASSERT(!(m_flags & ITEM_SUMMARY_PARSED_SCALING_ITEM));
     this->m_flags |= SUMMARY_FLAGS::ITEM_SUMMARY_PARSED_SCALING_ITEM;
@@ -1472,24 +1338,18 @@ void CGItemStatsSummary::FillOutScalingItem(const ItemStats_C* stats, int32_t le
     }
 }
 
-// VERIFY: e578015f auto
-// OFFSET: 0x0061F940
 void CGItemStatsSummary::AddEnchantment(const SpellItemEnchantmentRec* enchant) {
     for (uint32_t i = 0; i < NUM_SPELL_ITEM_ENCHANTMENT_EFFECTS; i++) {
         this->AddEnchantEffect(enchant->m_effect[i], enchant->m_effectArg[i], (enchant->m_effectPointsMin[i] + enchant->m_effectPointsMax[i]) / 2);
     }
 }
 
-// VERIFY: f46f01b2 auto
-// OFFSET: 0x0061F980
 void CGItemStatsSummary::AddEnchantment(const SpellItemEnchantmentRec* enchant, int32_t amount) {
     for (uint32_t i = 0; i < NUM_SPELL_ITEM_ENCHANTMENT_EFFECTS; i++) {
         this->AddEnchantEffect(enchant->m_effect[i], enchant->m_effectArg[i], amount);
     }
 }
 
-// VERIFY: b5f42f92 manual
-// OFFSET: 0x0061FA20
 void CGItemStatsSummary::FillOutRandomProperties(int32_t randomPropertiesId, uint32_t seed) {
     STORM_ASSERT(!(m_flags & ITEM_SUMMARY_PARSED_RANDOM_PROPERTIES));
     this->m_flags |= SUMMARY_FLAGS::ITEM_SUMMARY_PARSED_RANDOM_PROPERTIES;
@@ -1528,8 +1388,6 @@ void CGItemStatsSummary::FillOutRandomProperties(int32_t randomPropertiesId, uin
     }
 }
 
-// VERIFY: 37802838 manual
-// OFFSET: 0x0061FB30
 void CGTooltip::PostLoadXML(XMLNode* node, CStatus* status) {
     CSimpleFrame::PostLoadXML(node, status);
 
@@ -1578,8 +1436,6 @@ void CGTooltip::PostLoadXML(XMLNode* node, CStatus* status) {
     this->m_statusBar = static_cast<CSimpleStatusBar*>(CScriptObject::GetScriptObjectByName(buffer, CSimpleStatusBar::GetObjectType()));
 }
 
-// VERIFY: d942bcf0 manual
-// OFFSET: 0x0061E830
 void CGTooltip::GetSummonedByString(CGUnit_C* unit, char* buffer, uint32_t size) {
     if (!unit || !buffer) {
         return;
@@ -1630,8 +1486,6 @@ void CGTooltip::GetSummonedByString(CGUnit_C* unit, char* buffer, uint32_t size)
     SStrPrintf(buffer, size, FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE), GetObjectNameFromGuid(owner));
 }
 
-// VERIFY: 4411ff17 auto
-// OFFSET: 0x0061FE30
 void CGTooltip::AddFontStrings(CSimpleFontString* left, CSimpleFontString* right) {
     STORM_ASSERT(left && right);
 
@@ -1644,8 +1498,6 @@ void CGTooltip::AddFontStrings(CSimpleFontString* left, CSimpleFontString* right
     this->m_lineWrap.m_data[this->m_maxLines - 1] = 0;
 }
 
-// VERIFY: c9a37f57 manual
-// OFFSET: 0x0061FEC0
 void CGTooltip::AddLine(const char* leftText, const char* rightText, const CImVector& leftColor, const CImVector& rightColor, int32_t wrapped) {
     if ((!leftText || !*leftText) && (!rightText || !*rightText)) {
         return;
@@ -1706,8 +1558,6 @@ void CGTooltip::AddLine(const char* leftText, const char* rightText, const CImVe
     this->m_lineWrap.m_data[this->m_numLines++] = lineWrap;
 }
 
-// VERIFY: 77aa9693 auto
-// OFFSET: 0x006206D0
 int32_t CGItemStatsSummary::Create(CGItem_C* item, int32_t level) {
     this->Create();
     WOWGUID none = WOWGUID();
@@ -1729,8 +1579,6 @@ int32_t CGItemStatsSummary::Create(CGItem_C* item, int32_t level) {
     return 1;
 }
 
-// VERIFY: fe542a77 manual
-// OFFSET: 0x006207A0
 int32_t CGItemStatsSummary::Fill(const char* link) {
     this->Create();
     int32_t randomPropertiesId = 0;
@@ -1843,8 +1691,6 @@ lookup:
     return 1;
 }
 
-// VERIFY: 6f35979f manual
-// OFFSET: 0x00621070
 int32_t CGTooltip::SetUnit(const WOWGUID& guid, BOOL showHealth, const WOWGUID& healthGuid, BOOL hideOffline) {
     const CImVector& titleColor = *reinterpret_cast<const CImVector*>(&s_tooltipTitleColor);
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
@@ -2313,8 +2159,6 @@ int32_t CGTooltip::SetUnit(const WOWGUID& guid, BOOL showHealth, const WOWGUID& 
     return result;
 }
 
-// VERIFY: 047a2a17 manual
-// OFFSET: 0x00622410
 void CGTooltip::SetCorpse(const WOWGUID& guid) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
 
@@ -2339,8 +2183,6 @@ void CGTooltip::SetCorpse(const WOWGUID& guid) {
     }
 }
 
-// VERIFY: cbeee45f manual
-// OFFSET: 0x0061E540
 const char* CGTooltip::GetQuestDifficultyColorString(int32_t level) {
     CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2369,8 +2211,6 @@ const char* CGTooltip::GetQuestDifficultyColorString(int32_t level) {
     return s_questDifficultyColorStrings[4];
 }
 
-// VERIFY: a380ef23 auto
-// OFFSET: 0x0061DDD0
 void TooltipUnitNameCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (!success) {
         return;
@@ -2387,8 +2227,6 @@ void TooltipUnitNameCallback(int32_t id, const WOWGUID& guid, void* param, bool 
     }
 }
 
-// VERIFY: 456c6e01 auto
-// OFFSET: 0x0061EAB0
 void CGTooltip::AppendText(const char* text) {
     if (!this->m_numLines) {
         return;
@@ -2406,8 +2244,6 @@ void CGTooltip::AppendText(const char* text) {
     this->CalculateSize();
 }
 
-// VERIFY: 8fe663a0 manual
-// OFFSET: 0x0061E290
 const char* CGTooltip::CreateItemLink(int32_t itemId, uint32_t quality, int32_t enchant, const int32_t* gems, int32_t randomPropertiesId, int32_t seed) {
     uint32_t level = 0;
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
@@ -2428,8 +2264,6 @@ const char* CGTooltip::CreateItemLink(int32_t itemId, uint32_t quality, int32_t 
     return s_itemLink;
 }
 
-// VERIFY: ffe3f14b manual
-// OFFSET: 0x0061E3A0
 const char* CGTooltip::GetItemHyperlinkString(CGItem_C* item) {
     if (!item) {
         return nullptr;
@@ -2463,16 +2297,12 @@ const char* CGTooltip::GetItemHyperlinkString(CGItem_C* item) {
     return CGTooltip::CreateItemLink(item->m_obj->m_entryID, stats ? stats->m_quality : 1, enchant, gems, randomPropertiesId, seed);
 }
 
-// VERIFY: 55852bae auto
-// OFFSET: 0x0061A190
 int32_t FormatString(const char* token, int32_t count, FRAMESCRIPT_GENDER gender, char* buffer, uint32_t size) {
     const char* text = FrameScript_GetText(token, count, gender);
     SStrCopy(buffer, text, size);
     return *text != '\0';
 }
 
-// VERIFY: e0b2f2ad auto
-// OFFSET: 0x0061A960
 int32_t TimeFractionBelow(float time, float fraction) {
     double value;
 
@@ -2490,8 +2320,6 @@ int32_t TimeFractionBelow(float time, float fraction) {
     return scaled - floor(value) < fraction;
 }
 
-// VERIFY: 49b20620 manual
-// OFFSET: 0x0061A9E0
 void CGTooltip::GetDurationString(char* buffer, uint32_t size, uint64_t time, const char* token, const char* prefix, int32_t roundUp, int32_t seconds) {
     if (!buffer || !token) {
         return;
@@ -2540,8 +2368,6 @@ void CGTooltip::GetDurationString(char* buffer, uint32_t size, uint64_t time, co
     }
 }
 
-// VERIFY: 2e33ff12 manual
-// OFFSET: 0x0061AEE0
 void CGTooltip::GetFloatDurationString(char* buffer, uint32_t size, float time, const char* token, const char* prefix) {
     static float s_msPerHour = 3600000.0f;
     static float s_msPerDay = 24.0f * s_msPerHour;
@@ -2579,8 +2405,6 @@ void CGTooltip::GetFloatDurationString(char* buffer, uint32_t size, float time, 
     }
 }
 
-// VERIFY: 74ea258e auto
-// OFFSET: 0x0061DD60
 void TooltipSpellCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (!success) {
         return;
@@ -2599,8 +2423,6 @@ void TooltipSpellCallback(int32_t id, const WOWGUID& guid, void* param, bool suc
     }
 }
 
-// VERIFY: 73537865 manual
-// OFFSET: 0x006224F0
 int32_t CGTooltip::AddTalentPrereqs(const TalentRec* talent, CGTalentGroup_C* group, BOOL isInspect, BOOL isPet, BOOL usePreview) {
     const CImVector& redColor = *reinterpret_cast<const CImVector*>(&s_tooltipRedColor);
     char text[256];
@@ -2676,8 +2498,6 @@ int32_t CGTooltip::AddTalentPrereqs(const TalentRec* talent, CGTalentGroup_C* gr
     return met;
 }
 
-// VERIFY: 5d06b108 manual
-// OFFSET: 0x00622800
 void CGTooltip::AddTalentLearnText(const TalentRec* talent, CGTalentGroup_C* group, int32_t prereqsMet, int32_t rank, int32_t maxRank, BOOL isInspect, BOOL useRank, BOOL isPet, BOOL usePreview) {
     const CImVector& redColor = *reinterpret_cast<const CImVector*>(&s_tooltipRedColor);
     const CImVector& greenColor = *reinterpret_cast<const CImVector*>(&s_tooltipGreenColor);
@@ -2713,7 +2533,6 @@ void CGTooltip::AddTalentLearnText(const TalentRec* talent, CGTalentGroup_C* gro
     }
 }
 
-// INLINED
 static int32_t SetSpellPowerCost(char* cost, const SpellRec* spell, const CGUnit_C* caster, int32_t powerCost, const PowerDisplayRec* display) {
     char format[128];
     int32_t costPerSecond = Spell_C_GetPowerCostPerSecond(spell, caster);
@@ -2775,7 +2594,6 @@ static int32_t SetSpellPowerCost(char* cost, const SpellRec* spell, const CGUnit
     return powerCost;
 }
 
-// INLINED
 static void FormatSpellRange(char* range, float minRange, float maxRange, float enemyMinRange, const char* side) {
     char format[128];
     char distance[32];
@@ -2800,7 +2618,6 @@ static void FormatSpellRange(char* range, float minRange, float maxRange, float 
     }
 }
 
-// INLINED
 static void AddSpellRangeLines(CGTooltip* tooltip, const SpellRec* spell, CGUnit_C* caster, BOOL brief, char* cost, char* range) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     float enemyMin = 0.0f;
@@ -2862,7 +2679,6 @@ static void AddSpellRangeLines(CGTooltip* tooltip, const SpellRec* spell, CGUnit
     tooltip->AddLine(cost, range, textColor, textColor, 0);
 }
 
-// INLINED
 static int32_t AddSpellCastTimeLine(CGTooltip* tooltip, const SpellRec* spell, BOOL isPet, BOOL isInspect, int32_t powerCost, int32_t cooldown) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     char castTime[128];
@@ -2909,7 +2725,6 @@ static int32_t AddSpellCastTimeLine(CGTooltip* tooltip, const SpellRec* spell, B
     return 0;
 }
 
-// INLINED
 static void AddSpellToolLine(CGTooltip* tooltip, const SpellRec* spell, CGPlayer_C* player, BOOL brief) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     char text[4096];
@@ -2981,7 +2796,6 @@ static void AddSpellToolLine(CGTooltip* tooltip, const SpellRec* spell, CGPlayer
     }
 }
 
-// INLINED
 static void AddSpellEquippedItemLine(CGTooltip* tooltip, const SpellRec* spell, CGPlayer_C* player, BOOL brief, BOOL isPet) {
     char items[512];
     char format[128];
@@ -3048,7 +2862,6 @@ static void AddSpellEquippedItemLine(CGTooltip* tooltip, const SpellRec* spell, 
     tooltip->AddLine(text, nullptr, color, color, 1);
 }
 
-// INLINED
 static void AddSpellFormLine(CGTooltip* tooltip, const SpellRec* spell, CGUnit_C* caster, BOOL brief) {
     char forms[512];
     char format[128];
@@ -3101,7 +2914,6 @@ static void AddSpellFormLine(CGTooltip* tooltip, const SpellRec* spell, CGUnit_C
     tooltip->AddLine(text, nullptr, color, color, 0);
 }
 
-// INLINED
 static void AddSpellReputationLine(CGTooltip* tooltip, const SpellRec* spell, CGPlayer_C* player, BOOL brief) {
     char token[128];
     char text[128];
@@ -3124,7 +2936,6 @@ static void AddSpellReputationLine(CGTooltip* tooltip, const SpellRec* spell, CG
     tooltip->AddLine(text, nullptr, color, color, 0);
 }
 
-// INLINED
 static void AddSpellReagentLine(CGTooltip* tooltip, const SpellRec* spell, CGPlayer_C* player, BOOL brief) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     char text[4096];
@@ -3177,7 +2988,6 @@ static void AddSpellReagentLine(CGTooltip* tooltip, const SpellRec* spell, CGPla
     }
 }
 
-// INLINED
 static int32_t AddSpellEffectChanceLine(CGTooltip* tooltip, const SpellRec* spell, CGPlayer_C* player, BOOL isTradeSkill) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     char text[128];
@@ -3220,7 +3030,6 @@ static int32_t AddSpellEffectChanceLine(CGTooltip* tooltip, const SpellRec* spel
     return 1;
 }
 
-// INLINED
 static void AddSpellUseAllPowerLine(CGTooltip* tooltip, const SpellRec* spell, const PowerDisplayRec* display) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     char power[256];
@@ -3237,8 +3046,6 @@ static void AddSpellUseAllPowerLine(CGTooltip* tooltip, const SpellRec* spell, c
     tooltip->AddLine(text, nullptr, textColor, textColor, 0);
 }
 
-// VERIFY: 9ae7315a manual
-// OFFSET: 0x006237C0
 void CGTooltip::AddDeltaHeader(int32_t* first) {
     if (!*first) {
         return;
@@ -3250,8 +3057,6 @@ void CGTooltip::AddDeltaHeader(int32_t* first) {
     *first = 0;
 }
 
-// VERIFY: 2d962f56 auto
-// OFFSET: 0x00623810
 void CGTooltip::AddColoredItemStat(int32_t value, const char* name, int32_t* first) {
     if (!value) {
         return;
@@ -3265,8 +3070,6 @@ void CGTooltip::AddColoredItemStat(int32_t value, const char* name, int32_t* fir
     this->AddLine(text, nullptr, textColor, textColor, 0);
 }
 
-// VERIFY: 8edeac88 manual
-// OFFSET: 0x006238A0
 int32_t CGTooltip::SetSpell(int32_t spellId, BOOL brief, uint32_t cooldown, BOOL isPet, BOOL showRank, BOOL isInspect, BOOL useRank, const TalentRec* talent, CGTalentGroup_C* talentGroup, BOOL append, BOOL usePreview, int32_t spellRank, int32_t rank, int32_t maxRank, BOOL showLearn) {
     const CImVector& titleColor = *reinterpret_cast<const CImVector*>(&s_tooltipTitleColor);
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
@@ -3447,14 +3250,10 @@ int32_t CGTooltip::SetSpell(int32_t spellId, BOOL brief, uint32_t cooldown, BOOL
     return result;
 }
 
-// VERIFY: dc2ceb4a auto
-// OFFSET: 0x006081D0
 CGItemStatsSummary::CGItemStatsSummary() {
     this->Create();
 }
 
-// VERIFY: 16a2d627 auto
-// OFFSET: 0x0061A0D0
 void CGTooltip::AddMoney(int32_t money, int32_t maxMoney) {
     if (!this->m_onTooltipAddMoney.m_luaRef) {
         return;
@@ -3472,8 +3271,6 @@ void CGTooltip::AddMoney(int32_t money, int32_t maxMoney) {
     this->RunScript(this->m_onTooltipAddMoney, 2, nullptr);
 }
 
-// VERIFY: 37e7fe43 auto
-// OFFSET: 0x0061A1C0
 static const char* GetColorblindSuffix(int32_t index) {
     CVar* colorblindMode = CVar::Lookup("colorblindMode");
 
@@ -3484,8 +3281,6 @@ static const char* GetColorblindSuffix(int32_t index) {
     return "";
 }
 
-// VERIFY: 3cef9206 auto
-// OFFSET: 0x0061A1F0
 static const CImVector* GetSkillColor(int32_t required, int32_t current, const char** suffix) {
     int32_t index = 4;
 
@@ -3510,8 +3305,6 @@ static const CImVector* GetSkillColor(int32_t required, int32_t current, const c
     return reinterpret_cast<const CImVector*>(&s_skillColors[index]);
 }
 
-// VERIFY: c9abb8d7 auto
-// OFFSET: 0x0061A600
 static int32_t SortItemSetBonuses(const void* a, const void* b) {
     uint8_t first = *static_cast<const uint8_t*>(a);
     uint8_t second = *static_cast<const uint8_t*>(b);
@@ -3529,8 +3322,6 @@ static int32_t SortItemSetBonuses(const void* a, const void* b) {
     return first < second ? -1 : 1;
 }
 
-// VERIFY: 3d9b5b4c auto
-// OFFSET: 0x0061A650
 int32_t GetScalingStatBudget(const ScalingStatValuesRec* values, uint32_t flags) {
     if (!values) {
         return 0;
@@ -3559,8 +3350,6 @@ int32_t GetScalingStatBudget(const ScalingStatValuesRec* values, uint32_t flags)
     return 0;
 }
 
-// VERIFY: 68b9f580 manual
-// OFFSET: 0x0061A6B0
 int32_t GetScalingStatArmor(const ScalingStatValuesRec* values, uint32_t flags) {
     if (!values) {
         return 0;
@@ -3598,8 +3387,6 @@ int32_t GetScalingStatArmor(const ScalingStatValuesRec* values, uint32_t flags) 
     return 0;
 }
 
-// VERIFY: 716dc312 auto
-// OFFSET: 0x0061A830
 void GetScalingStatDamage(const ScalingStatValuesRec* values, uint32_t flags, float* minDamage, float* maxDamage) {
     float dps = 0.0f;
 
@@ -3649,8 +3436,6 @@ void GetScalingStatDamage(const ScalingStatValuesRec* values, uint32_t flags, fl
     *maxDamage = dps * (variance + 1.0f);
 }
 
-// VERIFY: 64b947f2 manual
-// OFFSET: 0x0061A8F0
 int32_t GetFeralAttackPower(const ItemStats_C* stats, float damage) {
     if (stats->m_inventoryType >= INVTYPE_COUNT) {
         return 0;
@@ -3667,8 +3452,6 @@ int32_t GetFeralAttackPower(const ItemStats_C* stats, float damage) {
     return 0;
 }
 
-// VERIFY: 7d08691d manual
-// OFFSET: 0x0061ABF0
 void CGTooltip::GetItemDurationString(char* buffer, uint32_t size, uint64_t time, const char* token) {
     if (!buffer || !token) {
         return;
@@ -3722,8 +3505,6 @@ void CGTooltip::GetItemDurationString(char* buffer, uint32_t size, uint64_t time
     SStrPrintf(buffer, size, FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE), text);
 }
 
-// VERIFY: 5b4cf4a8 manual
-// OFFSET: 0x0061B4F0
 void __stdcall CGTooltip::FormatStringForXML(const char* text, char* buffer) {
     int32_t length = strlen(text);
     const char* processed = LanguageProcess(text);
@@ -3759,8 +3540,6 @@ void __stdcall CGTooltip::FormatStringForXML(const char* text, char* buffer) {
     buffer[out] = '\0';
 }
 
-// VERIFY: 2fdbd3e2 manual
-// OFFSET: 0x0061C0B0
 int32_t GetEnchantmentConditionText(CGPlayer_C* player, const SpellItemEnchantmentRec* enchant, char* buffer, uint32_t size, int32_t newline) {
     *buffer = '\0';
 
@@ -3894,8 +3673,6 @@ int32_t GetEnchantmentConditionText(CGPlayer_C* player, const SpellItemEnchantme
     return allMet;
 }
 
-// VERIFY: 05aca7fe manual
-// OFFSET: 0x0061C8B0
 void CGTooltip::AddTexture(const char* texture, const CAaRect& coords, const CImVector& color) {
     uint32_t index = this->m_numTextures;
 
@@ -3942,8 +3719,6 @@ void CGTooltip::AddTexture(const char* texture, const CAaRect& coords, const CIm
     this->m_textureLines[this->m_numTextures++] = line;
 }
 
-// VERIFY: c9ca1286 manual
-// OFFSET: 0x0061E740
 int32_t CGTooltip::GetDisplayedScalingItemLevel(const ItemStats_C* stats, const ItemLinkInfo* link, WOWGUID target, int32_t minimumLevel) {
     ScalingStatDistributionRec* distribution = g_scalingStatDistributionDB.GetRecord(stats->m_scalingStatDistribution);
     int32_t level = 0;
@@ -3978,8 +3753,6 @@ int32_t CGTooltip::GetDisplayedScalingItemLevel(const ItemStats_C* stats, const 
     return level > 1 ? level : 1;
 }
 
-// VERIFY: 12a957b9 manual
-// OFFSET: 0x00623590
 void CGTooltip::AddSpellReagents(const SpellRec* spell, const char* token, void (*callback)(int32_t id, const WOWGUID& guid, void* param, bool success)) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     char line[4096];
@@ -4033,8 +3806,6 @@ void CGTooltip::AddSpellReagents(const SpellRec* spell, const char* token, void 
     }
 }
 
-// VERIFY: c31b22a0 auto
-// OFFSET: 0x00623760
 int32_t CGTooltip::SetItemNoStats() {
     const CImVector& redColor = *reinterpret_cast<const CImVector*>(&s_tooltipRedColor);
     this->AddLine(FrameScript_GetText("RETRIEVING_ITEM_INFO", -1, GENDER_NOT_APPLICABLE), nullptr, redColor, redColor, 0);
@@ -4048,8 +3819,6 @@ int32_t CGTooltip::SetItemNoStats() {
     return 0;
 }
 
-// VERIFY: 8eac5de9 manual
-// OFFSET: 0x00625F00
 int32_t SetTooltipUnitAura(CGTooltip* tooltip, ScriptAuraInfo* info) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(info->m_guid, TYPE_UNIT, __FILE__, __LINE__));
 
@@ -4154,8 +3923,6 @@ int32_t SetTooltipUnitAura(CGTooltip* tooltip, ScriptAuraInfo* info) {
     return 0;
 }
 
-// VERIFY: fd306634 auto
-// OFFSET: 0x006265C0
 int32_t CGItemStatsSummary::Create(const ItemStats_C* stats, const ItemLinkInfo* link, int32_t level) {
     this->Create();
 
@@ -4175,8 +3942,6 @@ int32_t CGItemStatsSummary::Create(const ItemStats_C* stats, const ItemLinkInfo*
     return 1;
 }
 
-// VERIFY: 38b9e6db auto
-// OFFSET: 0x00626650
 void TooltipItemCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (!success) {
         return;
@@ -4196,8 +3961,6 @@ void TooltipItemCallback(int32_t id, const WOWGUID& guid, void* param, bool succ
     }
 }
 
-// VERIFY: b16ac8ce auto
-// OFFSET: 0x006276E0
 bool ResolveItemSetItem(ItemSetTooltipData* data, int32_t pass, int32_t itemId, int32_t slot) {
     ItemStats_C* stats = g_itemDBCache.GetRecord(itemId, WOWGUID{ 0 }, &TooltipItemCallback, data->m_tooltip, true);
 
@@ -4238,7 +4001,6 @@ bool ResolveItemSetItem(ItemSetTooltipData* data, int32_t pass, int32_t itemId, 
     return true;
 }
 
-// INLINED
 static void AddItemNameLines(CGTooltip* tooltip, const ItemStats_C* stats, int32_t itemId, int32_t randomPropertiesId, int32_t nameOnly, BOOL append, int32_t destroyGem) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     const CImVector& grayColor = *reinterpret_cast<const CImVector*>(&s_tooltipGrayColor);
@@ -4273,7 +4035,6 @@ static void AddItemNameLines(CGTooltip* tooltip, const ItemStats_C* stats, int32
     }
 }
 
-// INLINED
 static bool AddItemPetitionLines(CGTooltip* tooltip, CGItem_C* item, const WOWGUID* itemGuid) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     char text[4096];
@@ -4314,7 +4075,6 @@ static bool AddItemPetitionLines(CGTooltip* tooltip, CGItem_C* item, const WOWGU
     return true;
 }
 
-// INLINED
 static void AddItemLockLines(CGTooltip* tooltip, const ItemStats_C* stats, CGItem_C* item, const LockRec* lock) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     char text[4096];
@@ -4401,7 +4161,6 @@ static void AddItemLockLines(CGTooltip* tooltip, const ItemStats_C* stats, CGIte
     }
 }
 
-// INLINED
 static const LockRec* AddItemBindLines(CGTooltip* tooltip, const ItemStats_C* stats, CGItem_C* item, const WOWGUID* requester, int32_t skipLock) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     char text[4096];
@@ -4527,7 +4286,6 @@ static const LockRec* AddItemBindLines(CGTooltip* tooltip, const ItemStats_C* st
     return lock;
 }
 
-// INLINED
 static void AddItemTypeLines(CGTooltip* tooltip, const ItemStats_C* stats, CGPlayer_C* player, const ScalingStatValuesRec* values, const ScalingStatDistributionRec* distribution) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     const CImVector& redColor = *reinterpret_cast<const CImVector*>(&s_tooltipRedColor);
@@ -4672,7 +4430,6 @@ static void AddItemTypeLines(CGTooltip* tooltip, const ItemStats_C* stats, CGPla
     }
 }
 
-// INLINED
 static float AddItemDamageLines(CGTooltip* tooltip, const ItemStats_C* stats, const ScalingStatValuesRec* values) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     char text[1024];
@@ -4762,7 +4519,6 @@ static float AddItemDamageLines(CGTooltip* tooltip, const ItemStats_C* stats, co
     return average;
 }
 
-// INLINED
 static void AddItemArmorAndStatLines(CGTooltip* tooltip, const ItemStats_C* stats, const ScalingStatValuesRec* values, const ScalingStatDistributionRec* distribution) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     const CImVector& greenColor = *reinterpret_cast<const CImVector*>(&s_tooltipGreenColor);
@@ -4875,7 +4631,6 @@ static void AddItemArmorAndStatLines(CGTooltip* tooltip, const ItemStats_C* stat
     }
 }
 
-// INLINED
 static int32_t AddItemSocketLines(CGTooltip* tooltip, const ItemStats_C* stats, CGItem_C* item, CGPlayer_C* player, CGPlayer_C* ownerPlayer, WOWGUID owner, int32_t socketPreview, int32_t numSockets, int32_t* useSpell, int32_t* useCharges, const SpellItemEnchantmentRec** useEnchant) {
     const CImVector& titleColor = *reinterpret_cast<const CImVector*>(&s_tooltipTitleColor);
     const CImVector& redColor = *reinterpret_cast<const CImVector*>(&s_tooltipRedColor);
@@ -5235,7 +4990,6 @@ static int32_t AddItemSocketLines(CGTooltip* tooltip, const ItemStats_C* stats, 
     return needsUpdate;
 }
 
-// INLINED
 static void AddItemStaticSocketLines(CGTooltip* tooltip, const ItemStats_C* stats) {
     const CImVector& grayColor = *reinterpret_cast<const CImVector*>(&s_tooltipGrayColor);
     const CImVector& greenColor = *reinterpret_cast<const CImVector*>(&s_tooltipGreenColor);
@@ -5285,7 +5039,6 @@ static void AddItemStaticSocketLines(CGTooltip* tooltip, const ItemStats_C* stat
     }
 }
 
-// INLINED
 static void AddItemGemLines(CGTooltip* tooltip, const ItemStats_C* stats, CGPlayer_C* player, int32_t destroyGem) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     const CImVector& redColor = *reinterpret_cast<const CImVector*>(&s_tooltipRedColor);
@@ -5326,7 +5079,6 @@ static void AddItemGemLines(CGTooltip* tooltip, const ItemStats_C* stats, CGPlay
     }
 }
 
-// INLINED
 static int32_t AddItemDurabilityLines(CGTooltip* tooltip, const ItemStats_C* stats, CGItem_C* item, int32_t wrapped, int32_t socketPreview) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     const CImVector& redColor = *reinterpret_cast<const CImVector*>(&s_tooltipRedColor);
@@ -5394,7 +5146,6 @@ static int32_t AddItemDurabilityLines(CGTooltip* tooltip, const ItemStats_C* sta
     return needsUpdate;
 }
 
-// INLINED
 static void AddItemRaceClassLines(CGTooltip* tooltip, const ItemStats_C* stats, CGPlayer_C* player) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     const CImVector& redColor = *reinterpret_cast<const CImVector*>(&s_tooltipRedColor);
@@ -5527,7 +5278,6 @@ static void AddItemRaceClassLines(CGTooltip* tooltip, const ItemStats_C* stats, 
     }
 }
 
-// INLINED
 static void AddItemLevelLines(CGTooltip* tooltip, const ItemStats_C* stats, CGPlayer_C* player, const ScalingStatDistributionRec* distribution, int32_t displayedLevel) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     const CImVector& redColor = *reinterpret_cast<const CImVector*>(&s_tooltipRedColor);
@@ -5561,7 +5311,6 @@ static void AddItemLevelLines(CGTooltip* tooltip, const ItemStats_C* stats, CGPl
     }
 }
 
-// INLINED
 static void AddItemRequirementLines(CGTooltip* tooltip, const ItemStats_C* stats, CGPlayer_C* player, int32_t itemId, const WOWGUID* requester) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     const CImVector& redColor = *reinterpret_cast<const CImVector*>(&s_tooltipRedColor);
@@ -5714,7 +5463,6 @@ static void AddItemRequirementLines(CGTooltip* tooltip, const ItemStats_C* stats
     }
 }
 
-// INLINED
 static int32_t CollectItemSetData(CGTooltip* tooltip, const ItemSetRec* set, CGPlayer_C* player, CGPlayer_C* ownerPlayer, int32_t* equipped, int32_t* numItems, int32_t* numEquipped) {
     ItemSetTooltipData data;
     data.m_tooltip = tooltip;
@@ -5789,7 +5537,6 @@ static int32_t CollectItemSetData(CGTooltip* tooltip, const ItemSetRec* set, CGP
     return player->MeetsItemSetSkill(set);
 }
 
-// INLINED
 static void AddItemSpellStatLines(CGTooltip* tooltip, const ItemStats_C* stats, CGPlayer_C* player, const ScalingStatValuesRec* values, const ScalingStatDistributionRec* distribution, float averageDamage) {
     const CImVector& greenColor = *reinterpret_cast<const CImVector*>(&s_tooltipGreenColor);
     char format[1024];
@@ -5895,7 +5642,6 @@ static void AddItemSpellStatLines(CGTooltip* tooltip, const ItemStats_C* stats, 
     }
 }
 
-// INLINED
 static int32_t AddItemSpellTriggerLines(CGTooltip* tooltip, const ItemStats_C* stats, CGItem_C* item, int32_t hideCharges, FILE* stream) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     const CImVector& greenColor = *reinterpret_cast<const CImVector*>(&s_tooltipGreenColor);
@@ -6102,7 +5848,6 @@ static int32_t AddItemSpellTriggerLines(CGTooltip* tooltip, const ItemStats_C* s
     return isRecipe;
 }
 
-// INLINED
 static void AddItemSetLines(CGTooltip* tooltip, const ItemSetRec* set, CGPlayer_C* player, const int32_t* equipped, int32_t numItems, int32_t numEquipped, int32_t skillOk, FILE* stream) {
     const CImVector& titleColor = *reinterpret_cast<const CImVector*>(&s_tooltipTitleColor);
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
@@ -6213,7 +5958,6 @@ static void AddItemSetLines(CGTooltip* tooltip, const ItemSetRec* set, CGPlayer_
     }
 }
 
-// INLINED
 static void AddItemUseEnchantLine(CGTooltip* tooltip, CGPlayer_C* player, int32_t useSpell, int32_t useCharges, const SpellItemEnchantmentRec* onUseEnchantRec) {
     const CImVector& redColor = *reinterpret_cast<const CImVector*>(&s_tooltipRedColor);
     const CImVector& greenColor = *reinterpret_cast<const CImVector*>(&s_tooltipGreenColor);
@@ -6291,7 +6035,6 @@ static void AddItemUseEnchantLine(CGTooltip* tooltip, CGPlayer_C* player, int32_
     }
 }
 
-// INLINED
 static void AddItemCreatorLines(CGTooltip* tooltip, const ItemStats_C* stats, CGItem_C* item, int32_t wrapped) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     const CImVector& greenColor = *reinterpret_cast<const CImVector*>(&s_tooltipGreenColor);
@@ -6360,7 +6103,6 @@ static void AddItemCreatorLines(CGTooltip* tooltip, const ItemStats_C* stats, CG
     }
 }
 
-// INLINED
 static void AddItemDisenchantLine(CGTooltip* tooltip, const ItemStats_C* stats, CGPlayer_C* player) {
     const CImVector& redColor = *reinterpret_cast<const CImVector*>(&s_tooltipRedColor);
     const CImVector& disenchantColor = *reinterpret_cast<const CImVector*>(&s_tooltipDisenchantColor);
@@ -6391,7 +6133,6 @@ static void AddItemDisenchantLine(CGTooltip* tooltip, const ItemStats_C* stats, 
     tooltip->AddLine(text, nullptr, *color, *color, 0);
 }
 
-// INLINED
 static int32_t AddItemTradeLines(CGTooltip* tooltip, const ItemStats_C* stats, CGItem_C* item, CGPlayer_C* player) {
     const CImVector& titleColor = *reinterpret_cast<const CImVector*>(&s_tooltipTitleColor);
     const CImVector& refundColor = *reinterpret_cast<const CImVector*>(&s_tooltipRefundColor);
@@ -6445,7 +6186,6 @@ static int32_t AddItemTradeLines(CGTooltip* tooltip, const ItemStats_C* stats, C
     return refundable;
 }
 
-// INLINED
 static void AddItemSellPrice(CGTooltip* tooltip, const ItemStats_C* stats, CGItem_C* item, CGPlayer_C* player) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     int32_t price = stats->m_sellPrice;
@@ -6514,8 +6254,6 @@ static void AddItemSellPrice(CGTooltip* tooltip, const ItemStats_C* stats, CGIte
     }
 }
 
-// VERIFY: 3c6e8093 manual
-// OFFSET: 0x006277F0
 int32_t CGTooltip::SetItem(int32_t itemId, const WOWGUID* requester, const WOWGUID* itemGuid, int32_t nameOnly, int32_t compare, BOOL useLinkInfo, BOOL append, WOWGUID owner, int32_t socketPreview, FILE* stream, int32_t hideCharges, const ItemLinkInfo* link, int32_t minimumLevel, int32_t skipLock, int32_t skipSellPrice) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     const CImVector& titleColor = *reinterpret_cast<const CImVector*>(&s_tooltipTitleColor);
@@ -6787,15 +6525,11 @@ int32_t CGTooltip::SetItem(int32_t itemId, const WOWGUID* requester, const WOWGU
     return needsUpdate;
 }
 
-// VERIFY: 223b2ae6 auto
-// OFFSET: 0x0061E360
 const char* CGTooltip::GetItemHyperlinkString(int32_t itemId, uint32_t quality, int32_t enchant, int32_t randomPropertiesId, int32_t seed) {
     int32_t gems[3] = { 0 };
     return CGTooltip::CreateItemLink(itemId, quality, enchant, gems, randomPropertiesId, seed);
 }
 
-// VERIFY: 2118de6f auto
-// OFFSET: 0x0061E5C0
 const char* CGTooltip::GetQuestLink(int32_t questId, int32_t level) {
     WOWGUID none = { 0 };
     QuestCache* quest = g_questDBCache.GetRecord(questId, none, nullptr, nullptr, false);
@@ -6809,8 +6543,6 @@ const char* CGTooltip::GetQuestLink(int32_t questId, int32_t level) {
     return s_itemLink;
 }
 
-// VERIFY: 0e99f273 auto
-// OFFSET: 0x0061E4B0
 const char* CGTooltip::GetSpellLink(int32_t spellId) {
     SpellRec spell;
 
@@ -6822,8 +6554,6 @@ const char* CGTooltip::GetSpellLink(int32_t spellId) {
     return s_itemLink;
 }
 
-// VERIFY: 83eb3194 auto
-// OFFSET: 0x0061A550
 const char* CGTooltip::GetTalentHyperlinkString(const TalentRec* talent, const char* name, int32_t rank) {
     if (!talent || !name) {
         return "";
@@ -6833,8 +6563,6 @@ const char* CGTooltip::GetTalentHyperlinkString(const TalentRec* talent, const c
     return s_itemLink;
 }
 
-// VERIFY: 884f5bd4 auto
-// OFFSET: 0x0061E650
 const char* CGTooltip::GetGlyphLink(int32_t slotId, int32_t glyphId) {
     GlyphSlotRec* slot = g_glyphSlotDB.GetRecord(slotId);
     GlyphPropertiesRec* glyph = g_glyphPropertiesDB.GetRecord(glyphId);
@@ -6853,8 +6581,6 @@ const char* CGTooltip::GetGlyphLink(int32_t slotId, int32_t glyphId) {
     return s_itemLink;
 }
 
-// VERIFY: ed6fe309 manual
-// OFFSET: 0x00622BA0
 void CGTooltip::SetGlyph(int32_t slotId, int32_t glyphId, BOOL enabled, int32_t hideRemove, int32_t parseUnit) {
     const CImVector& titleColor = *reinterpret_cast<const CImVector*>(&s_tooltipTitleColor);
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
@@ -6906,8 +6632,6 @@ void CGTooltip::SetGlyph(int32_t slotId, int32_t glyphId, BOOL enabled, int32_t 
     this->Show();
 }
 
-// VERIFY: a6d7c47a manual
-// OFFSET: 0x00626E20
 void CGTooltip::SetTalent(const TalentRec* talent, CGTalentGroup_C* group, BOOL isInspect, BOOL useRank, int32_t rank, BOOL isPet, BOOL usePreview) {
     if (!talent) {
         this->Hide();
@@ -7009,15 +6733,11 @@ void CGTooltip::SetTalent(const TalentRec* talent, CGTalentGroup_C* group, BOOL 
     this->Show();
 }
 
-// VERIFY: 17b021d1 auto
-// OFFSET: 0x006201C0
 void CGTooltip::AddLine(const char* leftText, const char* rightText, int32_t wrapped) {
     const CImVector& titleColor = *reinterpret_cast<const CImVector*>(&s_tooltipTitleColor);
     this->AddLine(leftText, rightText, titleColor, titleColor, wrapped);
 }
 
-// VERIFY: 1678db84 auto
-// OFFSET: 0x0062D930
 int32_t CGTooltip::SetItemDelta(const CGItemStatsSummary* summary, BOOL append) {
     if (!append) {
         this->ClearTooltip();
@@ -7057,8 +6777,6 @@ int32_t CGTooltip::SetItemDelta(const CGItemStatsSummary* summary, BOOL append) 
     return 1;
 }
 
-// VERIFY: 39a89fbc manual
-// OFFSET: 0x00630C70
 int32_t CGItemStatsSummary::CreateFromTooltip(CGTooltip* tooltip) {
     CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(tooltip->m_itemGuid, TYPE_ITEM, __FILE__, __LINE__));
 
@@ -7078,8 +6796,6 @@ int32_t CGItemStatsSummary::CreateFromTooltip(CGTooltip* tooltip) {
     return 1;
 }
 
-// VERIFY: 153be78f manual
-// OFFSET: 0x00630D20
 int32_t CGTooltip::SetMacro(uint32_t macroId) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     this->ClearTooltip();
@@ -7151,8 +6867,6 @@ int32_t CGTooltip::SetMacro(uint32_t macroId) {
     return 0;
 }
 
-// VERIFY: a5127ade auto
-// OFFSET: 0x0061A4F0
 const uint32_t* CGTooltip::GetThreatStateColor(uint32_t status) {
     if (status >= 5) {
         status = 1;
@@ -7161,8 +6875,6 @@ const uint32_t* CGTooltip::GetThreatStateColor(uint32_t status) {
     return &s_threatStatusColors[status];
 }
 
-// VERIFY: a3a22009 auto
-// OFFSET: 0x0061DBC0
 CGItemStatsSummary CGItemStatsSummary::operator-(const CGItemStatsSummary& other) const {
     CGItemStatsSummary result;
     result.Create();
@@ -7176,8 +6888,6 @@ CGItemStatsSummary CGItemStatsSummary::operator-(const CGItemStatsSummary& other
     return result;
 }
 
-// VERIFY: e2f9e6ae auto
-// OFFSET: 0x0061DD20
 void TooltipCorpseCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (!success) {
         return;
@@ -7193,8 +6903,6 @@ void TooltipCorpseCallback(int32_t id, const WOWGUID& guid, void* param, bool su
     }
 }
 
-// VERIFY: 746c613d manual
-// OFFSET: 0x00631590
 int32_t CGItemStatsSummary::GetItemComparison(CGTooltip* first, CGTooltip* second, CGItemStatsSummary* result) {
     struct ComparisonEntry {
         CGItemStatsSummary m_summary;
@@ -7270,8 +6978,6 @@ int32_t CGItemStatsSummary::GetItemComparison(CGTooltip* first, CGTooltip* secon
     return 1;
 }
 
-// VERIFY: 09f37021 manual
-// OFFSET: 0x00631850
 int32_t SetCompareItem(CGTooltip* tooltip, uint32_t itemId, int32_t offset, int32_t shift, CGTooltip* compare) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     WOWGUID none = WOWGUID();
@@ -7372,8 +7078,6 @@ int32_t SetCompareItem(CGTooltip* tooltip, uint32_t itemId, int32_t offset, int3
     return 1;
 }
 
-// VERIFY: 2c134cf7 manual
-// OFFSET: 0x0061A5B0
 static int32_t QSortFrameStack(const void* a, const void* b) {
     STORM_ASSERT(a);
     STORM_ASSERT(b);
@@ -7400,8 +7104,6 @@ static int32_t QSortFrameStack(const void* a, const void* b) {
     return SStrCmpI(infoA->m_name, infoB->m_name, STORM_MAX_STR);
 }
 
-// VERIFY: eedaf448 auto
-// OFFSET: 0x0061DCE0
 void TooltipObjectCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (!success) {
         return;
@@ -7417,8 +7119,6 @@ void TooltipObjectCallback(int32_t id, const WOWGUID& guid, void* param, bool su
     }
 }
 
-// VERIFY: 18827091 auto
-// OFFSET: 0x0061DE20
 void TooltipQuestCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (!success) {
         return;
@@ -7433,8 +7133,6 @@ void TooltipQuestCallback(int32_t id, const WOWGUID& guid, void* param, bool suc
     }
 }
 
-// VERIFY: b4a0294d manual
-// OFFSET: 0x0061DE50
 void TooltipAchievementCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (!success) {
         return;
@@ -7449,8 +7147,6 @@ void TooltipAchievementCallback(int32_t id, const WOWGUID& guid, void* param, bo
     }
 }
 
-// VERIFY: 32b57856 manual
-// OFFSET: 0x00620950
 void CGTooltip::AddEmpathyText(CGUnit_C* unit, char* buffer, uint32_t size) {
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
     int32_t minDamage = static_cast<int32_t>(unit->m_unit->unitFieldMindamage);
@@ -7559,8 +7255,6 @@ void CGTooltip::AddEmpathyText(CGUnit_C* unit, char* buffer, uint32_t size) {
     }
 }
 
-// VERIFY: fa5a7b6d auto
-// OFFSET: 0x00620EE0
 void CGTooltip::AddSkinnableText(CGUnit_C* unit, char* buffer, uint32_t size) {
     *buffer = '\0';
     CImVector color = *reinterpret_cast<const CImVector*>(&s_skillColors[4]);
@@ -7627,8 +7321,6 @@ void CGTooltip::AddSkinnableText(CGUnit_C* unit, char* buffer, uint32_t size) {
     }
 }
 
-// VERIFY: 214e3d9a auto
-// OFFSET: 0x00622960
 int32_t CGTooltip::SetQuest(int32_t questId) {
     const CImVector& titleColor = *reinterpret_cast<const CImVector*>(&s_tooltipTitleColor);
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
@@ -7690,8 +7382,6 @@ int32_t CGTooltip::SetQuest(int32_t questId) {
     return 1;
 }
 
-// VERIFY: b202b707 manual
-// OFFSET: 0x00622DD0
 int32_t CGTooltip::SetEquipmentSet(uint32_t setId) {
     const CImVector& titleColor = *reinterpret_cast<const CImVector*>(&s_tooltipTitleColor);
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
@@ -7777,8 +7467,6 @@ int32_t CGTooltip::SetEquipmentSet(uint32_t setId) {
     return 0;
 }
 
-// VERIFY: ccbe79da manual
-// OFFSET: 0x006230D0
 void CGTooltip::SetFrameStack(bool showHidden) {
     const CImVector& titleColor = *reinterpret_cast<const CImVector*>(&s_tooltipTitleColor);
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
@@ -7894,8 +7582,6 @@ void CGTooltip::SetFrameStack(bool showHidden) {
     s_frameStack.m_count = 0;
 }
 
-// VERIFY: 21654104 auto
-// OFFSET: 0x00625350
 void CGTooltip::SetBuff(int32_t spellId, int32_t spellLevel, int32_t stackCount, int32_t auraFlags, int32_t parseUnit, int32_t parsePet) {
     const CImVector& titleColor = *reinterpret_cast<const CImVector*>(&s_tooltipTitleColor);
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
@@ -7932,8 +7618,6 @@ void CGTooltip::SetBuff(int32_t spellId, int32_t spellLevel, int32_t stackCount,
     }
 }
 
-// VERIFY: 96f1d53f manual
-// OFFSET: 0x00626720
 void CGTooltip::SetObject(const WOWGUID& guid) {
     const CImVector& titleColor = *reinterpret_cast<const CImVector*>(&s_tooltipTitleColor);
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
@@ -8123,8 +7807,6 @@ void CGTooltip::SetObject(const WOWGUID& guid) {
     }
 }
 
-// VERIFY: b08d75d5 manual
-// OFFSET: 0x00627220
 int32_t CGTooltip::SetAchievement(int32_t achievementId, WOWGUID guid, bool completed, WowTime time, uint32_t criteria1, uint32_t criteria2, uint32_t criteria3, uint32_t criteria4, BOOL fromNameCallback) {
     const CImVector& titleColor = *reinterpret_cast<const CImVector*>(&s_tooltipTitleColor);
     const CImVector& textColor = *reinterpret_cast<const CImVector*>(&s_tooltipTextColor);
@@ -8242,8 +7924,6 @@ int32_t CGTooltip::SetAchievement(int32_t achievementId, WOWGUID guid, bool comp
     return 1;
 }
 
-// VERIFY: 30f18f7b manual
-// OFFSET: 0x0061A150
 static int32_t ReadTexCoordArgs(lua_State* L, int32_t index, CAaRect& coords) {
     coords.minY = static_cast<float>(lua_tonumber(L, index));
     coords.maxY = static_cast<float>(lua_tonumber(L, index + 1));
@@ -8252,14 +7932,10 @@ static int32_t ReadTexCoordArgs(lua_State* L, int32_t index, CAaRect& coords) {
     return index + 4;
 }
 
-// VERIFY: 321f8a1a auto
-// OFFSET: 0x0061B470
 static int32_t FindItemByGUID(const CGItem_C* item, void* param) {
     return item->m_obj->m_guid == *static_cast<WOWGUID*>(param);
 }
 
-// VERIFY: f6c0cb74 auto
-// OFFSET: 0x0061D040
 static int32_t Script_SetMinimumWidth(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -8275,8 +7951,6 @@ static int32_t Script_SetMinimumWidth(lua_State* L) {
     return 0;
 }
 
-// VERIFY: df833e20 auto
-// OFFSET: 0x0061D0D0
 static int32_t Script_GetMinimumWidth(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     lua_pushnumber(L, tooltip->m_minimumWidth);
@@ -8290,8 +7964,6 @@ static int32_t Script_GetMinimumWidth(lua_State* L) {
     return 2;
 }
 
-// VERIFY: dc0e015c auto
-// OFFSET: 0x0061D150
 static int32_t Script_SetPadding(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     float padding = lua_tonumber(L, 2);
@@ -8299,16 +7971,12 @@ static int32_t Script_SetPadding(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 8db86c86 auto
-// OFFSET: 0x0061D1C0
 static int32_t Script_GetPadding(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     lua_pushnumber(L, tooltip->m_padding);
     return 1;
 }
 
-// VERIFY: 3d13683a auto
-// OFFSET: 0x0061D210
 static int32_t Script_IsOwned(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -8343,8 +8011,6 @@ static int32_t Script_IsOwned(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ef7a4d10 manual
-// OFFSET: 0x0061D350
 static int32_t Script_GetOwner(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     CSimpleFrame* owner = tooltip->m_owner;
@@ -8358,32 +8024,24 @@ static int32_t Script_GetOwner(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a61b06c0 auto
-// OFFSET: 0x0061D7D0
 static int32_t Script_ClearLines(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     tooltip->ClearTooltip();
     return 0;
 }
 
-// VERIFY: 1c7c58ca manual
-// OFFSET: 0x0061D940
 static int32_t Script_FadeOut(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     tooltip->FadeOut();
     return 0;
 }
 
-// VERIFY: 95095d7d manual
-// OFFSET: 0x0061D9C0
 static int32_t Script_NumLines(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     lua_pushnumber(L, tooltip->m_numLines);
     return 1;
 }
 
-// VERIFY: 0c5c962a manual
-// OFFSET: 0x0061F1F0
 static int32_t Script_IsEquippedItem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
@@ -8398,21 +8056,15 @@ static int32_t Script_IsEquippedItem(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c0a54dc6 auto
-// OFFSET: 0x0061B4C0
 void CGTooltip::DestroyScriptMetaTable() {
     luaL_unref(FrameScript_GetContext(), LUA_REGISTRYINDEX, CGTooltip::s_metatable);
     CGTooltip::s_metatable = LUA_NOREF;
 }
 
-// VERIFY: fdbe92dc auto
-// OFFSET: 0x0061DBA0
 void CGTooltip::CreateScriptMetaTable() {
     CGTooltip::s_metatable = FrameScript_Object::CreateScriptMetaTable(FrameScript_GetContext(), &CGTooltip::RegisterScriptMethods);
 }
 
-// VERIFY: 3d12aa78 auto
-// OFFSET: 0x0061EB40
 static int32_t Script_SetOwner(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     tooltip->Hide();
@@ -8495,8 +8147,6 @@ static int32_t Script_SetOwner(lua_State* L) {
     return 0;
 }
 
-// VERIFY: b3dfdf72 auto
-// OFFSET: 0x00620340
 static int32_t Script_AddLine(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     const char* text = nullptr;
@@ -8515,8 +8165,6 @@ static int32_t Script_AddLine(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 33c79c5a manual
-// OFFSET: 0x006204E0
 static int32_t Script_SetText(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -8540,8 +8188,6 @@ static int32_t Script_SetText(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 46a6c27d auto
-// OFFSET: 0x006203F0
 static int32_t Script_AddDoubleLine(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     const char* left = nullptr;
@@ -8570,8 +8216,6 @@ static int32_t Script_AddDoubleLine(lua_State* L) {
     return 0;
 }
 
-// VERIFY: b8889e5f manual
-// OFFSET: 0x0061EE90
 static int32_t Script_AppendText(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -8585,8 +8229,6 @@ static int32_t Script_AppendText(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2fd5996e manual
-// OFFSET: 0x006259E0
 static int32_t Script_SetSpell(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     uint32_t slot;
@@ -8621,8 +8263,6 @@ static int32_t Script_SetSpell(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 12bc9108 manual
-// OFFSET: 0x00625630
 static int32_t Script_SetShapeshift(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -8664,8 +8304,6 @@ static int32_t Script_SetShapeshift(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ed4d980b manual
-// OFFSET: 0x00625B90
 static int32_t Script_SetSpellByID(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     int32_t spellId;
@@ -8695,8 +8333,6 @@ static int32_t Script_SetSpellByID(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e0a3c738 manual
-// OFFSET: 0x0062DAE0
 static int32_t Script_SetHyperlink(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -8888,8 +8524,6 @@ static int32_t Script_SetHyperlink(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d3c4ca9b manual
-// OFFSET: 0x0062E050
 static int32_t Script_SetInventoryItem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -9006,8 +8640,6 @@ static int32_t Script_SetInventoryItem(lua_State* L) {
     return 3;
 }
 
-// VERIFY: eb0546cd manual
-// OFFSET: 0x0062F420
 static int32_t Script_SetBagItem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
@@ -9094,8 +8726,6 @@ static int32_t Script_SetBagItem(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 92d6cbe1 manual
-// OFFSET: 0x00625D00
 static int32_t Script_SetGlyph(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -9115,8 +8745,6 @@ static int32_t Script_SetGlyph(lua_State* L) {
     return 0;
 }
 
-// VERIFY: bb661fe0 manual
-// OFFSET: 0x0062F740
 static int32_t Script_SetTalent(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -9144,8 +8772,6 @@ static int32_t Script_SetTalent(lua_State* L) {
     return 0;
 }
 
-// VERIFY: dc5da273 manual
-// OFFSET: 0x00631000
 static int32_t Script_SetAction(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -9326,8 +8952,6 @@ done:
     return 1;
 }
 
-// VERIFY: c5b104e7 auto
-// OFFSET: 0x00626240
 static int32_t Script_SetUnitAura(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     ScriptAuraInfo info;
@@ -9341,8 +8965,6 @@ static int32_t Script_SetUnitAura(lua_State* L) {
     return SetTooltipUnitAura(tooltip, &info);
 }
 
-// VERIFY: 51f1907f manual
-// OFFSET: 0x00631B60
 static int32_t Script_SetHyperlinkCompareItem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -9384,8 +9006,6 @@ static int32_t Script_SetHyperlinkCompareItem(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3266ed80 manual
-// OFFSET: 0x0062E520
 static int32_t Script_SetLootItem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -9422,8 +9042,6 @@ static int32_t Script_SetLootItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 4a9b0c14 manual
-// OFFSET: 0x006300A0
 static int32_t Script_SetLootRollItem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -9448,8 +9066,6 @@ static int32_t Script_SetLootRollItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 85edc8da auto
-// OFFSET: 0x0061DA20
 static int32_t Script_IsUnit(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -9469,8 +9085,6 @@ static int32_t Script_IsUnit(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 18424f75 manual
-// OFFSET: 0x0061EF10
 static int32_t Script_GetItem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -9514,8 +9128,6 @@ static int32_t Script_GetItem(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 65b5ead8 manual
-// OFFSET: 0x0061D810
 static int32_t Script_AddTexture(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     const char* texture = nullptr;
@@ -9549,8 +9161,6 @@ static int32_t Script_AddTexture(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 07131868 auto
-// OFFSET: 0x0061D650
 static int32_t Script_GetAnchorType(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -9605,8 +9215,6 @@ static int32_t Script_GetAnchorType(lua_State* L) {
     }
 }
 
-// VERIFY: 90320666 auto
-// OFFSET: 0x00625940
 static int32_t Script_TooltipSetTracking(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     tooltip->ClearTooltip();
@@ -9629,9 +9237,6 @@ static int32_t Script_TooltipSetTracking(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00AD2AE0
-// VERIFY: b7d41ab7 auto
-// OFFSET: 0x0061D3D0
 static int32_t Script_SetAnchorType(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -9699,8 +9304,6 @@ static int32_t Script_SetAnchorType(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 16f43b69 manual
-// OFFSET: 0x0061DAD0
 static int32_t Script_GetUnit(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     WOWGUID guid = tooltip->m_unitGuid;
@@ -9724,8 +9327,6 @@ static int32_t Script_GetUnit(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 209cfc2d auto
-// OFFSET: 0x0061F0F0
 static int32_t Script_GetSpell(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     int32_t count = 0;
@@ -9748,8 +9349,6 @@ static int32_t Script_GetSpell(lua_State* L) {
     return count;
 }
 
-// VERIFY: 9905ae95 manual
-// OFFSET: 0x006201F0
 static int32_t Script_AddFontStrings(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     CSimpleFontString* strings[2];
@@ -9781,8 +9380,6 @@ static int32_t Script_AddFontStrings(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 263db1d7 manual
-// OFFSET: 0x006205C0
 static int32_t Script_SetTotem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -9807,8 +9404,6 @@ static int32_t Script_SetTotem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d1c75157 manual
-// OFFSET: 0x00625470
 static int32_t Script_SetPetAction(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -9847,8 +9442,6 @@ static int32_t Script_SetPetAction(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a1f2ad30 manual
-// OFFSET: 0x006257C0
 static int32_t Script_SetPossession(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -9888,8 +9481,6 @@ static int32_t Script_SetPossession(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c5678e1d auto
-// OFFSET: 0x00625E10
 static int32_t Script_SetUnit(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -9911,8 +9502,6 @@ static int32_t Script_SetUnit(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d9810071 auto
-// OFFSET: 0x006262C0
 static int32_t Script_SetUnitBuff(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     ScriptAuraInfo info;
@@ -9926,8 +9515,6 @@ static int32_t Script_SetUnitBuff(lua_State* L) {
     return SetTooltipUnitAura(tooltip, &info);
 }
 
-// VERIFY: 1ceddf4b auto
-// OFFSET: 0x00626350
 static int32_t Script_SetUnitDebuff(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     ScriptAuraInfo info;
@@ -9941,8 +9528,6 @@ static int32_t Script_SetUnitDebuff(lua_State* L) {
     return SetTooltipUnitAura(tooltip, &info);
 }
 
-// VERIFY: d2a5d303 manual
-// OFFSET: 0x006263E0
 static int32_t Script_SetQuestRewardSpell(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -9953,8 +9538,6 @@ static int32_t Script_SetQuestRewardSpell(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3f811e34 auto
-// OFFSET: 0x00626440
 static int32_t Script_SetQuestLogRewardSpell(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     WOWGUID none = WOWGUID();
@@ -9967,8 +9550,6 @@ static int32_t Script_SetQuestLogRewardSpell(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d655aaef manual
-// OFFSET: 0x0062E670
 static int32_t Script_SetQuestItem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     const char* type;
@@ -9993,8 +9574,6 @@ static int32_t Script_SetQuestItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 40524ae9 manual
-// OFFSET: 0x0062E790
 static int32_t Script_SetQuestLogItem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     const char* type;
@@ -10024,8 +9603,6 @@ static int32_t Script_SetQuestLogItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0d337e4c auto
-// OFFSET: 0x0062E900
 static int32_t Script_SetTrainerService(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     TrainerServiceInfo* service;
@@ -10067,8 +9644,6 @@ static int32_t Script_SetTrainerService(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0c5a503b manual
-// OFFSET: 0x0062EAE0
 static int32_t Script_SetTradeSkillItem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     uint32_t index;
@@ -10131,8 +9706,6 @@ static int32_t Script_SetTradeSkillItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: be3a2c61 manual
-// OFFSET: 0x0062ED70
 static int32_t Script_SetMerchantItem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -10154,8 +9727,6 @@ static int32_t Script_SetMerchantItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d770233b manual
-// OFFSET: 0x0062EE70
 static int32_t Script_SetMerchantCostItem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -10194,8 +9765,6 @@ static int32_t Script_SetMerchantCostItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 6906e91a manual
-// OFFSET: 0x0062EFF0
 static int32_t Script_SetTradePlayerItem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -10242,8 +9811,6 @@ static int32_t Script_SetTradePlayerItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 75ef8454 manual
-// OFFSET: 0x0062F1E0
 static int32_t Script_SetTradeTargetItem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -10298,8 +9865,6 @@ static int32_t Script_SetTradeTargetItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7939b284 manual
-// OFFSET: 0x0062F8B0
 static int32_t Script_SetSendMailItem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     uint32_t index;
@@ -10330,8 +9895,6 @@ static int32_t Script_SetSendMailItem(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 117fc8ce manual
-// OFFSET: 0x0062F9E0
 static int32_t Script_SetInboxItem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -10402,8 +9965,6 @@ static int32_t Script_SetInboxItem(lua_State* L) {
     return 1;
 }
 
-// VERIFY: fc10993a manual
-// OFFSET: 0x0062FC20
 static int32_t Script_SetAuctionSellItem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     WOWGUID item = CGAuctionHouse::m_sellItem;
@@ -10418,8 +9979,6 @@ static int32_t Script_SetAuctionSellItem(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e54be545 manual
-// OFFSET: 0x0062FCF0
 static int32_t Script_SetAuctionItem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -10489,8 +10048,6 @@ static int32_t Script_SetAuctionItem(lua_State* L) {
     return 1;
 }
 
-// VERIFY: dc74da5e manual
-// OFFSET: 0x006301A0
 static int32_t Script_SetSocketedItem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
     CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(CGItemSocketInfo::m_socketItem, TYPE_ITEM, __FILE__, __LINE__));
@@ -10504,8 +10061,6 @@ static int32_t Script_SetSocketedItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 83e79f79 manual
-// OFFSET: 0x00630250
 static int32_t Script_SetSocketGem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -10527,8 +10082,6 @@ static int32_t Script_SetSocketGem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 32a676a6 manual
-// OFFSET: 0x00630370
 static int32_t Script_SetExistingSocketGem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -10554,8 +10107,6 @@ static int32_t Script_SetExistingSocketGem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e89f31ca auto
-// OFFSET: 0x006304A0
 static int32_t Script_SetGuildBankItem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -10593,8 +10144,6 @@ static int32_t Script_SetGuildBankItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9d18ea8d manual
-// OFFSET: 0x006307E0
 static int32_t Script_SetBackpackToken(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -10628,8 +10177,6 @@ static int32_t Script_SetBackpackToken(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0565efa8 manual
-// OFFSET: 0x00630990
 static int32_t Script_SetQuestLogSpecialItem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -10649,8 +10196,6 @@ static int32_t Script_SetQuestLogSpecialItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7ded9ad2 manual
-// OFFSET: [0x006264D0, 0x00626546]
 static int32_t Script_SetEquipmentSet(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -10669,8 +10214,6 @@ static int32_t Script_SetEquipmentSet(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 8d7263f7 manual
-// OFFSET: 0x00626560
 static int32_t Script_SetFrameStack(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -10683,8 +10226,6 @@ static int32_t Script_SetFrameStack(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 90a12da2 manual
-// OFFSET: [0x0062FF60, 0x00630061]
 static int32_t Script_SetBuybackItem(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -10719,8 +10260,6 @@ static int32_t Script_SetBuybackItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: bcd1e677 manual
-// OFFSET: 0x00630620
 static int32_t Script_SetCurrencyToken(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -10755,8 +10294,6 @@ static int32_t Script_SetCurrencyToken(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d3d02168 manual
-// OFFSET: 0x00630A80
 static int32_t Script_SetLFGDungeonReward(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -10786,8 +10323,6 @@ static int32_t Script_SetLFGDungeonReward(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d1656f9d manual
-// OFFSET: 0x00630B90
 static int32_t Script_SetLFGCompletionReward(lua_State* L) {
     CGTooltip* tooltip = static_cast<CGTooltip*>(FrameScript_GetObjectThis(L, CGTooltip::GetObjectType()));
 
@@ -10884,8 +10419,6 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "SetLFGCompletionReward", &Script_SetLFGCompletionReward },
 };
 
-// VERIFY: 483706ce auto
-// OFFSET: 0x0061B4A0
 void CGTooltip::RegisterScriptMethods(lua_State* L) {
     CSimpleFrame::RegisterScriptMethods(L);
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));

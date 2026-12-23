@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_STORM_SOURCE_IOUNIT_IOFILEUNIT_H
-#define ENGINE_SOURCE_STORM_SOURCE_IOUNIT_IOFILEUNIT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -8,25 +7,25 @@ namespace Storm {
 
 class IORefcount {
     public:
-    /* 0004 */ IORefcount* m_refcount;
-    /* 0008 */ int32_t m_count;
+    IORefcount* m_refcount;
+    int32_t m_count;
 
     virtual ~IORefcount();
     void Release();
 };
 
 struct IOFileParam {
-    /* 0000 */ const char* m_name;
-    /* 0004 */ uint32_t m_access;
-    /* 0008 */ uint32_t m_share;
-    /* 000C */ uint32_t m_creation;
-    /* 0010 */ uint32_t m_flags;
+    const char* m_name;
+    uint32_t m_access;
+    uint32_t m_share;
+    uint32_t m_creation;
+    uint32_t m_flags;
 };
 
 class IOUnit {
     public:
-    /* 0004 */ IORefcount* m_refcount;
-    /* 0008 */ int32_t m_count;
+    IORefcount* m_refcount;
+    int32_t m_count;
 
     IOUnit();
     virtual ~IOUnit();
@@ -44,17 +43,17 @@ class IOWin32FileUnit : public IOUnit {
     public:
     static IOWin32FileUnit* Open(const IOFileParam* param);
 
-    /* 000C */ void* m_handle;
-    /* 0010 */ int64_t m_position;
+    void* m_handle;
+    int64_t m_position;
 
     IOWin32FileUnit(void* handle);
-    virtual ~IOWin32FileUnit();
-    virtual bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead);
-    virtual bool Write(const void* buffer, int64_t offset, uint32_t count);
-    virtual bool Flush();
-    virtual bool GetFileSize(int64_t* size);
-    virtual bool SetFileSize(int64_t size);
-    virtual void* Win32Handle();
+    ~IOWin32FileUnit() override;
+    bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead) override;
+    bool Write(const void* buffer, int64_t offset, uint32_t count) override;
+    bool Flush() override;
+    bool GetFileSize(int64_t* size) override;
+    bool SetFileSize(int64_t size) override;
+    void* Win32Handle() override;
 
     bool Seek(int64_t offset);
 };
@@ -63,20 +62,20 @@ class IOUnbufferedFileUnit : public IOUnit {
     public:
     static IOUnbufferedFileUnit* Open(const IOFileParam* param);
 
-    /* 000C */ IOUnit* m_unit;
-    /* 0010 */ int64_t m_size;
-    /* 0018 */ void* m_buffer;
-    /* 001C */ uint32_t m_alignMask;
-    /* 0020 */ char m_path[260];
+    IOUnit* m_unit;
+    int64_t m_size;
+    void* m_buffer;
+    uint32_t m_alignMask;
+    char m_path[260];
 
     IOUnbufferedFileUnit(void* handle, const IOFileParam* param);
-    virtual ~IOUnbufferedFileUnit();
-    virtual bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead);
-    virtual bool Write(const void* buffer, int64_t offset, uint32_t count);
-    virtual bool Flush();
-    virtual bool GetFileSize(int64_t* size);
-    virtual bool SetFileSize(int64_t size);
-    virtual void* Win32Handle();
+    ~IOUnbufferedFileUnit() override;
+    bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead) override;
+    bool Write(const void* buffer, int64_t offset, uint32_t count) override;
+    bool Flush() override;
+    bool GetFileSize(int64_t* size) override;
+    bool SetFileSize(int64_t size) override;
+    void* Win32Handle() override;
 };
 
 class IOFileUnit {
@@ -85,5 +84,3 @@ class IOFileUnit {
 };
 
 }
-
-#endif

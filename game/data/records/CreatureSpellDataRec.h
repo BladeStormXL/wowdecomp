@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_CREATURESPELLDATAREC_H
-#define WOW_SOURCE_DB_REC_CREATURESPELLDATAREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -12,9 +11,9 @@ constexpr int32_t NUM_CREATURE_SPELL_DATA_SPELLS = 4;
 
 class CreatureSpellDataRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_spells [NUM_CREATURE_SPELL_DATA_SPELLS];
-    /* 0014 */ int32_t m_availability [NUM_CREATURE_SPELL_DATA_SPELLS];
+    int32_t m_id;
+    int32_t m_spells [NUM_CREATURE_SPELL_DATA_SPELLS];
+    int32_t m_availability [NUM_CREATURE_SPELL_DATA_SPELLS];
 
     CreatureSpellDataRec();
     ~CreatureSpellDataRec();
@@ -41,5 +40,3 @@ class CreatureSpellDataRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

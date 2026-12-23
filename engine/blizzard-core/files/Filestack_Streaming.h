@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_FILE_FILESTACK_STREAMING_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_FILE_FILESTACK_STREAMING_H
+#pragma once
 
 #include <cstdint>
 #include <map>
@@ -18,9 +17,9 @@ class FileItem;
 
 class FileStack_Streaming {
     public:
-    /* 0000 */ std::string m_key;
-    /* 001C */ Blizzard::Streaming::Manifests::FileItem* m_file;
-    /* 0020 */ Blizzard::Streaming::StorageEntry* m_entry;
+    std::string m_key;
+    Blizzard::Streaming::Manifests::FileItem* m_file;
+    Blizzard::Streaming::StorageEntry* m_entry;
 
     Blizzard::File::StreamRecord* InitRecord(Blizzard::File::StreamRecord* record);
     Blizzard::File::StreamRecord* StreamingOpen(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms);
@@ -30,7 +29,7 @@ class StreamDirWalk {
     public:
     static bool Callback(const Blizzard::File::ProcessDirParms& parms);
 
-    /* 0000 */ std::map<std::string, bool> m_files;
+    std::map<std::string, bool> m_files;
 
     bool Walk(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms);
 };
@@ -57,5 +56,3 @@ bool stream_shutdown(Blizzard::File::Filesystem* fs, FileParms* parms);
 
 }
 }
-
-#endif

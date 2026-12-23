@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_DURABILITYQUALITYREC_H
-#define WOW_SOURCE_DB_REC_DURABILITYQUALITYREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,8 +8,8 @@ class SFileImpl;
 
 class DurabilityQualityRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ float m_data;
+    int32_t m_id;
+    float m_data;
 
     DurabilityQualityRec();
     ~DurabilityQualityRec();
@@ -37,5 +36,3 @@ class DurabilityQualityRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

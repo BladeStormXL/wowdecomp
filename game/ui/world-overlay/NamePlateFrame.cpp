@@ -24,25 +24,18 @@
 #include "game/ui/group/RaidInfo.h"
 #include "engine/console/ConsoleVar.h"
 
-// STATIC: 0x00AA34B8
 static int32_t s_greenLevelRanges[20] = { 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8 };
 
-// STATIC: 0x00B2DA0C
 static CImVector s_friendlyPlayerColor = CImVector(COLOR_BLUE_BGRA);
 
-// STATIC: 0x00B2DA10
 static CImVector s_friendlyColor = CImVector(COLOR_GREEN_BGRA);
 
-// STATIC: 0x00B2DA14
 static CImVector s_neutralColor = CImVector(COLOR_YELLOW_BGRA);
 
-// STATIC: 0x00B2DA18
 static CImVector s_hostileColor = CImVector(COLOR_RED_BGRA);
 
-// STATIC: 0x00B2DA1C
 static CImVector s_levelTextColor = CImVector(COLOR_WHITE_BGRA);
 
-// STATIC: 0x00B2DA20
 static CImVector s_classColors[NUM_CLASSES + 1] = {
     CImVector(COLOR_BLACK_BGRA),
     CImVector(0x6D, 0x9B, 0xC6, 0xFF),
@@ -58,36 +51,26 @@ static CImVector s_classColors[NUM_CLASSES + 1] = {
     CImVector(0x0A, 0x7C, 0xFF, 0xFF),
 };
 
-// STATIC: 0x00B2DA70
 static float s_namePlateHeight = 0.025f;
 
-// STATIC: 0x00B2DA74
 static float s_namePlateWidth = 0.1f;
 
-// STATIC: 0x00DCEC44
 CDataAllocator CGNamePlateFrame::s_namePlateHeap(sizeof(CGNamePlateFrame), 5);
 
-// INLINED
 void CGNamePlateFrame::operator delete(void* ptr) {
     if (ptr) {
         CGNamePlateFrame::s_namePlateHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// VERIFY: eb556f09 auto
-// OFFSET: 0x00715C30
 CGNamePlateFrame* CGNamePlateFrame::GetNamePlateFocus() {
     return CGUnit_C::s_namePlateFocus;
 }
 
-// VERIFY: 7dfd3d5d auto
-// OFFSET: 0x0098E580
 void CGNamePlateFrame::UpdateNameDisplay(const CGUnit_C* unit) {
     this->m_unitNameText->SetText(const_cast<CGUnit_C*>(unit)->GetUnitName(nullptr, 1), 1);
 }
 
-// VERIFY: 52c6376e manual
-// OFFSET: 0x0098E5B0
 void CGNamePlateFrame::TriggerDamageFeedback() {
     CImVector color;
     color.b = 0;
@@ -98,8 +81,6 @@ void CGNamePlateFrame::TriggerDamageFeedback() {
     this->m_unitNameText->SetVertexColor(color);
 }
 
-// VERIFY: 5f61bdc3 manual
-// OFFSET: 0x0098E5F0
 static const CImVector* GetDifficultyColor(int32_t level, int32_t playerLevel) {
     static CImVector s_difficultyColors[5] = {
         CImVector(0x19, 0x19, 0xFF, 0xFF),
@@ -132,8 +113,6 @@ static const CImVector* GetDifficultyColor(int32_t level, int32_t playerLevel) {
     return &s_difficultyColors[4];
 }
 
-// VERIFY: ae6ea05c auto
-// OFFSET: 0x0098E6E0
 void CGNamePlateFrame::UpdateEliteIcon(CGUnit_C* unit) {
     uint32_t classification = unit->GetCreatureClassification();
 
@@ -146,8 +125,6 @@ void CGNamePlateFrame::UpdateEliteIcon(CGUnit_C* unit) {
     }
 }
 
-// VERIFY: 52ce0620 manual
-// OFFSET: 0x0098E740
 void CGNamePlateFrame::UpdateRaidTargetDisplay(uint32_t raidTarget) {
     if (raidTarget < CGRaidInfo::NUM_RAID_ICONS) {
         float left = static_cast<int32_t>(raidTarget & 3) * 0.25f;
@@ -167,8 +144,6 @@ void CGNamePlateFrame::UpdateRaidTargetDisplay(uint32_t raidTarget) {
     }
 }
 
-// VERIFY: 5a5b1556 auto
-// OFFSET: 0x0098E7E0
 void CGNamePlateFrame::HideCastBar() {
     if (!this->m_castBar->m_isShown) {
         return;
@@ -186,8 +161,6 @@ void CGNamePlateFrame::HideCastBar() {
     this->m_castFadeTime = 0.0f;
 }
 
-// VERIFY: d163f320 auto
-// OFFSET: 0x0098E8A0
 static int32_t GetAdjustedLevel(CGPlayer_C* player, CGUnit_C* unit) {
     int32_t level = static_cast<int32_t>(unit->m_unit->unitFieldLevel);
 
@@ -208,8 +181,6 @@ static int32_t GetAdjustedLevel(CGPlayer_C* player, CGUnit_C* unit) {
     return level >= 1 ? level : 1;
 }
 
-// VERIFY: f6ec6204 auto
-// OFFSET: 0x0098E910
 void CGNamePlateFrame::OnGainFocus() {
     this->m_namePlateGlow->m_shown = 1;
     this->m_namePlateGlow->ShowThis();
@@ -223,8 +194,6 @@ void CGNamePlateFrame::OnGainFocus() {
     this->EnableDrawLayer(4);
 }
 
-// VERIFY: ae366f46 auto
-// OFFSET: 0x0098E980
 void CGNamePlateFrame::OnLoseFocus() {
     this->m_namePlateGlow->m_shown = 0;
     this->m_namePlateGlow->HideThis();
@@ -238,8 +207,6 @@ void CGNamePlateFrame::OnLoseFocus() {
     this->DisableDrawLayer(4);
 }
 
-// VERIFY: b1bdd517 manual
-// OFFSET: 0x0098E9F0
 void CGNamePlateFrame::OnLayerUpdate(float elapsedSec) {
     if (this->m_guid == CGGameUI::m_lockedTarget) {
         this->SetFrameLevel(20, 1);
@@ -356,8 +323,6 @@ void CGNamePlateFrame::OnLayerUpdate(float elapsedSec) {
     this->m_castBar->SetValue(value);
 }
 
-// VERIFY: e2baa795 manual
-// OFFSET: 0x0098EE30
 void CGNamePlateFrame::UpdateColorDisplay(CGUnit_C* unit) {
     CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -376,8 +341,6 @@ void CGNamePlateFrame::UpdateColorDisplay(CGUnit_C* unit) {
     this->m_healthBar->SetStatusBarColor(this->m_healthBarColor);
 }
 
-// VERIFY: 127be400 manual
-// OFFSET: 0x0098EF10
 void CGNamePlateFrame::UpdateLevelDisplay(CGUnit_C* unit) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -410,8 +373,6 @@ void CGNamePlateFrame::UpdateLevelDisplay(CGUnit_C* unit) {
     this->m_levelText->SetText(text, 1);
 }
 
-// VERIFY: 41d7d52d manual
-// OFFSET: 0x0098F040
 void CGNamePlateFrame::SetCastBarValues(float minValue, float maxValue, float value, int32_t spellId, bool channel, bool notInterruptible) {
     if (maxValue < value) {
         return;
@@ -479,8 +440,6 @@ void CGNamePlateFrame::SetCastBarValues(float minValue, float maxValue, float va
     }
 }
 
-// VERIFY: d70bfefe manual
-// OFFSET: 0x0098F390
 void CGNamePlateFrame::Initialize(CGUnit_C* unit) {
     this->m_guid = unit->m_obj->m_guid;
     this->m_unitNameText->SetVertexColor(CImVector(COLOR_WHITE_BGRA));
@@ -526,8 +485,6 @@ void CGNamePlateFrame::Initialize(CGUnit_C* unit) {
     this->UpdateRaidTargetDisplay(GetRaidTargetIndexFromGuid(unit->m_obj->m_guid));
 }
 
-// VERIFY: 1dffc031 manual
-// OFFSET: 0x0098F790
 CGNamePlateFrame::CGNamePlateFrame(CSimpleFrame* parent) : CSimpleFrame(parent), m_damageFeedbackTime(0) {
     this->SetProtected();
     this->SetFrameFlag(CSimpleFrame::FrameFlags::FRAME_HIDE_SCRIPT_DEPTH, 1);
@@ -614,14 +571,14 @@ CGNamePlateFrame::CGNamePlateFrame(CSimpleFrame* parent) : CSimpleFrame(parent),
     this->m_namePlateGlow->HideThis();
 
     void* nameData = CSimpleFontString::Allocate(sizeof(CSimpleFontString));
-    this->m_unitNameText = nameData ? new (nameData) CSimpleFontString(this, 2, 1) : nullptr;
+    this->m_unitNameText = nameData ? new (nameData) CSimpleFontString(this, 2, true) : nullptr;
     this->m_unitNameText->SetFont(FrameScript_GetText("NAMEPLATE_FONT", -1, GENDER_NOT_APPLICABLE), 0.01f, 0, false);
     this->m_unitNameText->AddShadow(CImVector(COLOR_BLACK_BGRA), C2Vector(0.001f, -0.001f));
     this->m_unitNameText->SetFrame(this, 3, 1);
     this->m_unitNameText->SetPoint(FRAMEPOINT_BOTTOM, this, FRAMEPOINT_CENTER, 0.0f, 0.0f, 1);
 
     void* levelData = CSimpleFontString::Allocate(sizeof(CSimpleFontString));
-    this->m_levelText = levelData ? new (levelData) CSimpleFontString(this, 2, 1) : nullptr;
+    this->m_levelText = levelData ? new (levelData) CSimpleFontString(this, 2, true) : nullptr;
     this->m_levelText->SetFont(FrameScript_GetText("NAMEPLATE_FONT", -1, GENDER_NOT_APPLICABLE), 0.009f, 0, false);
     this->m_levelText->SetVertexColor(s_levelTextColor);
     this->m_levelText->AddShadow(CImVector(COLOR_BLACK_BGRA), C2Vector(0.001f, -0.001f));
@@ -658,7 +615,4 @@ CGNamePlateFrame::CGNamePlateFrame(CSimpleFrame* parent) : CSimpleFrame(parent),
     this->DisableEvent(SIMPLE_EVENT_MOUSE);
 }
 
-// VERIFY: 44471dc3 manual
-// OFFSET: [0x0098FFE0, 0x00990030]
-CGNamePlateFrame::~CGNamePlateFrame() {
-}
+CGNamePlateFrame::~CGNamePlateFrame() = default;

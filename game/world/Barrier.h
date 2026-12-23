@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_BARRIER_H
-#define WOW_SOURCE_WORLDCLIENT_BARRIER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -18,12 +17,12 @@ class CMapObjDefGroup;
 
 struct CGxVertexPCT0T1 {
     public:
-    /* 0000 */ C3Vector m_pos;
-    /* 000C */ CImVector m_color;
-    /* 0010 */ float m_t0x;
-    /* 0014 */ float m_t0y;
-    /* 0018 */ float m_t1x;
-    /* 001C */ float m_t1y;
+    C3Vector m_pos;
+    CImVector m_color;
+    float m_t0x;
+    float m_t0y;
+    float m_t1x;
+    float m_t1y;
 
     CGxVertexPCT0T1();
 };
@@ -31,9 +30,9 @@ struct CGxVertexPCT0T1 {
 class CBarrier {
     public:
     struct SContact {
-        /* 0000 */ C3Vector m_point;
-        /* 000C */ float m_strength;
-        /* 0010 */ C4Plane m_plane;
+        C3Vector m_point;
+        float m_strength;
+        C4Plane m_plane;
     };
 
     static void SetViewerPos(const C3Vector& position);
@@ -44,12 +43,12 @@ class CBarrier {
     static void Destroy();
     static void Initialize();
 
-    /* 0000 */ int32_t m_mode;
-    /* 0004 */ TSGrowableArray<CGxVertexPCT0T1> m_verts;
-    /* 0014 */ TSGrowableArray<SContact> m_contacts;
-    /* 0024 */ TSGrowableArray<CMapChunk*> m_chunks;
-    /* 0034 */ TSGrowableArray<CMapObjDefGroup*> m_groups;
-    /* 0044 */ C3Vector m_viewerPos;
+    int32_t m_mode;
+    TSGrowableArray<CGxVertexPCT0T1> m_verts;
+    TSGrowableArray<SContact> m_contacts;
+    TSGrowableArray<CMapChunk*> m_chunks;
+    TSGrowableArray<CMapObjDefGroup*> m_groups;
+    C3Vector m_viewerPos;
 
     void AddAxisAlignedWall(const C2Vector& start, const C2Vector& end, float radius);
     void AddBarrier(const CAaBox& box, float radius);
@@ -57,5 +56,3 @@ class CBarrier {
     void AddBarrierMapObjDefGroup(CMapObjDefGroup* mapObjDefGroup, float radius);
     void Render(const C3Vector& viewerPos, float elapsedSec);
 };
-
-#endif

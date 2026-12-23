@@ -1,14 +1,10 @@
 #include "game/data/records/DurabilityQualityRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-DurabilityQualityRec::DurabilityQualityRec() {
-}
+DurabilityQualityRec::DurabilityQualityRec() = default;
 
-DurabilityQualityRec::~DurabilityQualityRec() {
-}
+DurabilityQualityRec::~DurabilityQualityRec() = default;
 
-// VERIFY: e635c809 auto
-// OFFSET: 0x008AEDB0
 const char* DurabilityQualityRec::GetFilename() {
     return "DBFilesClient\\DurabilityQuality.dbc";
 }

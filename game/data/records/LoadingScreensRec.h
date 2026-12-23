@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_LOADINGSCREENSREC_H
-#define WOW_SOURCE_DB_REC_LOADINGSCREENSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -10,10 +9,10 @@ class SFileImpl;
 
 class LoadingScreensRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_name;
-    /* 0008 */ const char* m_fileName;
-    /* 000C */ BOOL m_hasWideScreen;
+    int32_t m_id;
+    const char* m_name;
+    const char* m_fileName;
+    BOOL m_hasWideScreen;
 
     LoadingScreensRec();
     ~LoadingScreensRec();
@@ -40,5 +39,3 @@ class LoadingScreensRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

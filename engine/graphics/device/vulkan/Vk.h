@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_VULKAN_VK_H
-#define ENGINE_SOURCE_GX_VULKAN_VK_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -80,5 +79,3 @@ struct ImageDesc {
 };
 
 } // namespace GxVk
-
-#endif

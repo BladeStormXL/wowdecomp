@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_OBJECTEFFECTGROUPREC_H
-#define WOW_SOURCE_DB_REC_OBJECTEFFECTGROUPREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,8 +8,8 @@ class SFileImpl;
 
 class ObjectEffectGroupRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_name;
+    int32_t m_id;
+    const char* m_name;
 
     ObjectEffectGroupRec();
     ~ObjectEffectGroupRec();
@@ -37,5 +36,3 @@ class ObjectEffectGroupRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

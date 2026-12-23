@@ -1,5 +1,4 @@
-#ifndef WOW_COMMON_LIGHTNING_H
-#define WOW_COMMON_LIGHTNING_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -14,10 +13,10 @@
 
 
 struct LightningJoint {
-    /* 0000 */ C3Vector m_pos;
-    /* 000C */ C3Vector m_smoothPos;
-    /* 0018 */ C3Vector m_velocity;
-    /* 0024 */ float m_jumpTimer;
+    C3Vector m_pos;
+    C3Vector m_smoothPos;
+    C3Vector m_velocity;
+    float m_jumpTimer;
 };
 
 class CLightning {
@@ -39,29 +38,29 @@ class CLightning {
     private:
     friend class CLightningManager; // (inferred)
 
-    /* 0000 */ C3Vector mSrcPos;
-    /* 000C */ C3Vector mDstPos;
-    /* 0018 */ CImVector mColor;
-    /* 001C */ const SpellChainEffectsRec* mRec;
-    /* 0020 */ TSFixedArray<LightningJoint> mJoints;
-    /* 002C */ TSFixedArray<C3Vector> mPoints;
-    /* 0038 */ TSFixedArray<C3Vector> mPositions;
-    /* 0044 */ TSFixedArray<C2Vector> mTexCoords;
-    /* 0050 */ TSFixedArray<CImVector> mColors;
-    /* 005C */ TSFixedArray<uint16_t> mIndices;
-    /* 0068 */ CAaBox mBounds;
-    /* 0080 */ float mTexOffset;
-    /* 0084 */ HTEXTURE mTexture;
-    /* 0088 */ LightningCoordUpdateData mCoordUpdateData;
-    /* 0090 */ uint32_t mFlags;
-    /* 0094 */ float mWaveAngle;
-    /* 0098 */ float mWaveSpin;
-    /* 009C */ float mWavePhase;
-    /* 00A0 */ float mArcAngle;
-    /* 00A4 */ float mArcSpin;
-    /* 00A8 */ float mFlickerTimer;
-    /* 00AC */ float mPulsePos;
-    /* 00B0 */ float mTexRandom;
+    C3Vector mSrcPos;
+    C3Vector mDstPos;
+    CImVector mColor;
+    const SpellChainEffectsRec* mRec;
+    TSFixedArray<LightningJoint> mJoints;
+    TSFixedArray<C3Vector> mPoints;
+    TSFixedArray<C3Vector> mPositions;
+    TSFixedArray<C2Vector> mTexCoords;
+    TSFixedArray<CImVector> mColors;
+    TSFixedArray<uint16_t> mIndices;
+    CAaBox mBounds;
+    float mTexOffset;
+    HTEXTURE mTexture;
+    LightningCoordUpdateData mCoordUpdateData;
+    uint32_t mFlags;
+    float mWaveAngle;
+    float mWaveSpin;
+    float mWavePhase;
+    float mArcAngle;
+    float mArcSpin;
+    float mFlickerTimer;
+    float mPulsePos;
+    float mTexRandom;
 
     CLightning();
     ~CLightning();
@@ -104,11 +103,9 @@ class CLightningManager {
     private:
     static constexpr uintptr_t NOTUSEDFLAG = 1;
 
-    /* 0000 */ TSGrowableArray<CLightning*> mLiveBolts;
-    /* 0010 */ TSGrowableArray<uint32_t> mFreeList;
+    TSGrowableArray<CLightning*> mLiveBolts;
+    TSGrowableArray<uint32_t> mFreeList;
 
     public:
     void SetCoordUpdate(uint32_t boltId, void (*coordUpdate)(void*, uint32_t, C3Vector*, C3Vector*), void* param); // (inferred)
 };
-
-#endif

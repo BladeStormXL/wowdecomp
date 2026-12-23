@@ -1,11 +1,10 @@
-#ifndef ENGINE_SOURCE_OS_PATH_H
-#define ENGINE_SOURCE_OS_PATH_H
+#pragma once
 
 #include <cstdint>
 
 class CommandLineUTF8 {
     public:
-    /* 0000 */ char* m_commandLine;
+    char* m_commandLine;
 
     CommandLineUTF8();
     ~CommandLineUTF8();
@@ -19,5 +18,3 @@ void OsGetExePath(char* path, uint32_t size);
 char* OsPathFindExtensionWithoutDot(char* path);
 uint32_t OsPathGetRootChars(const char* path);
 void OsPathStripFilename(char* path);
-
-#endif

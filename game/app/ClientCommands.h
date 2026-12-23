@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_CLIENTCOMMANDS_H
-#define WOW_SOURCE_CLIENTCOMMANDS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -39,9 +38,9 @@ class GameClientCommands : public CommandContainer {
 
 class CommandManager {
     public:
-    /* 0000 */ CommandContainer* m_containers[8];
-    /* 0020 */ uint32_t m_containerCount;
-    /* 0024 */ ClientConnection* m_rc;
+    CommandContainer* m_containers[8];
+    uint32_t m_containerCount;
+    ClientConnection* m_rc;
 
     CommandManager() {
         this->m_containerCount = 0;
@@ -66,5 +65,3 @@ int32_t CCommand_ToggleCloak(const char* command, const char* arguments);
 int32_t CCommand_ToggleHelm(const char* command, const char* arguments);
 int32_t CCommand_TogglePlayer(const char* command, const char* arguments);
 int32_t CCommand_WorldTeleport(const char* command, const char* arguments);
-
-#endif

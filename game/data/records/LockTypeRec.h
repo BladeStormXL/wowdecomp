@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_LOCKTYPEREC_H
-#define WOW_SOURCE_DB_REC_LOCKTYPEREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,11 +8,11 @@ class SFileImpl;
 
 class LockTypeRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ const char* m_name_lang;
-    /* 0008 */ const char* m_resourceName_lang;
-    /* 000C */ const char* m_verb_lang;
-    /* 0010 */ const char* m_cursorName;
+    int32_t m_ID;
+    const char* m_name_lang;
+    const char* m_resourceName_lang;
+    const char* m_verb_lang;
+    const char* m_cursorName;
 
     LockTypeRec();
     ~LockTypeRec();
@@ -40,5 +39,3 @@ class LockTypeRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

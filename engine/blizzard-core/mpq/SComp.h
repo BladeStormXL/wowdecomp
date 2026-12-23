@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_SCOMP_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_SCOMP_H
+#pragma once
 
 #include <cstdint>
 #include "engine/blizzard-core/mpq/Types.h"
@@ -9,35 +8,35 @@ bool LzmaMemDecode(const uint8_t* source, uint32_t sourceSize, uint8_t* dest, ui
 
 namespace System_SComp {
 
-typedef void (*Compressor)(void* dest, uint32_t* destSize, const void* source, uint32_t sourceSize, uint32_t* hint, uint8_t level);
-typedef int32_t (*Decompressor)(void* dest, uint32_t* destSize, const void* source, uint32_t sourceSize);
+using Compressor = void (*)(void* dest, uint32_t* destSize, const void* source, uint32_t sourceSize, uint32_t* hint, uint8_t level);
+using Decompressor = int32_t (*)(void* dest, uint32_t* destSize, const void* source, uint32_t sourceSize);
 
 struct COMPRESSOR {
-    /* 0000 */ uint32_t m_type;
-    /* 0004 */ Compressor m_func;
+    uint32_t m_type;
+    Compressor m_func;
 };
 
 class BufferPool {
     public:
-    /* 0000 */ uint8_t* m_base;
-    /* 0004 */ uint32_t m_size;
-    /* 0008 */ uint32_t m_count;
-    /* 000C */ uint32_t m_used;
+    uint8_t* m_base;
+    uint32_t m_size;
+    uint32_t m_count;
+    uint32_t m_used;
 
     uint8_t* Alloc();
 };
 
 struct PkwareBuffer {
-    /* 0000 */ uint8_t* m_output;
-    /* 0004 */ uint32_t m_outputPos;
-    /* 0008 */ uint32_t m_outputSize;
-    /* 000C */ const uint8_t* m_input;
-    /* 0010 */ uint32_t m_inputSize;
+    uint8_t* m_output;
+    uint32_t m_outputPos;
+    uint32_t m_outputSize;
+    const uint8_t* m_input;
+    uint32_t m_inputSize;
 };
 
 struct ZlibAllocBuffer {
-    /* 00000 */ uint8_t m_buffer[300000];
-    /* 493E0 */ uint8_t* m_next;
+    uint8_t m_buffer[300000];
+    uint8_t* m_next;
 };
 
 extern Blizzard::Thread::LocalObject<ZlibAllocBuffer> s_zlibAllocBuffer;
@@ -63,5 +62,3 @@ int zlib_compress(uint8_t* dest, uint32_t* destLen, const uint8_t* source, uint3
 int zlib_decompress(uint8_t* dest, uint32_t* destLen, const uint8_t* source, uint32_t sourceLen);
 
 }
-
-#endif

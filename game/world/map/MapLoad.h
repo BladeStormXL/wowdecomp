@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_MAPLOAD_H
-#define WOW_SOURCE_WORLDCLIENT_MAPLOAD_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -150,28 +149,28 @@ class CMapStaticEntity : public CMapBaseObj {
         CULL_UNTESTED = 2, // Not reached by the cull pass (initial state, or beyond the sort table).
     };
 
-    /* 0024 */ uint8_t fadeLevel;
-    /* 0025 */ uint8_t culled; // CULL_STATE
-    /* 0026 */ uint8_t unused_0026;
-    /* 0027 */ uint8_t unused_0027;
-    /* 0028 */ uint8_t shadowStamps[3];
-    /* 002B */ uint8_t unused_002B;
-    /* 002C */ int32_t queryTag; // CMap::s_queryTag of the last query that visited this object
-    /* 0030 */ float distanceToCamera;
-    /* 0034 */ CM2Model* model;
-    /* 0038 */ CAaSphere sphere;
-    /* 0048 */ CAaBox bbox;
-    /* 0060 */ C3Vector visCenter;
-    /* 006C */ C3Vector position;
-    /* 0078 */ float scale;
-    /* 007C */ uint32_t staticFlags; // MAP_STATIC_FLAGS
-    /* 0080 */ float liquidHeight;
-    /* 0084 */ CImVector m2AmbientColor;
-    /* 0088 */ CImVector m2DiffuseColor;
-    /* 008C */ float diffuseLightScale;
+    uint8_t fadeLevel;
+    uint8_t culled; // CULL_STATE
+    uint8_t unused_0026;
+    uint8_t unused_0027;
+    uint8_t shadowStamps[3];
+    uint8_t unused_002B;
+    int32_t queryTag; // CMap::s_queryTag of the last query that visited this object
+    float distanceToCamera;
+    CM2Model* model;
+    CAaSphere sphere;
+    CAaBox bbox;
+    C3Vector visCenter;
+    C3Vector position;
+    float scale;
+    uint32_t staticFlags; // MAP_STATIC_FLAGS
+    float liquidHeight;
+    CImVector m2AmbientColor;
+    CImVector m2DiffuseColor;
+    float diffuseLightScale;
 
-    virtual void SelectLights(CM2Lighting* lighting);
-    virtual void SelectUnderwater(CM2Lighting* lighting);
+    void SelectLights(CM2Lighting* lighting) override;
+    void SelectUnderwater(CM2Lighting* lighting) override;
     virtual bool QueryInteriorLighting(CMapObjDef* mapObjDef, int32_t groupNum, uint32_t* faceIndex, C3Vector* pos) = 0;
 
     CMapStaticEntity();
@@ -180,5 +179,3 @@ class CMapStaticEntity : public CMapBaseObj {
 
     bool GetMapObjAndGroup(CMapObjDef*& mapObjDef, CMapObj*& mapObj, CMapObjDefGroup*& mapObjDefGroup, CMapObjGroup*& mapObjGroup, int32_t skipHidden);
 };
-
-#endif

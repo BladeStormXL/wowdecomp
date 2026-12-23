@@ -20,31 +20,22 @@
 #undef GetFreeSpace
 #undef RemoveDirectory
 
-// STATIC: 0x00AB912C
 System_File::IOFunc System_File::read_func = System_File::read_first;
 
-// STATIC: 0x00AB91B4
 System_File::IOFunc System_File::write_func = System_File::write_first;
 
-// STATIC: 0x00B38A5C
 bool System_File::s_read_init;
 
-// STATIC: 0x00B38A60
 Blizzard::Lock::Atomic System_File::s_readInitCount;
 
-// STATIC: 0x00B38A64
 bool System_File::s_write_init;
 
-// STATIC: 0x00B38A68
 Blizzard::Lock::Atomic System_File::s_writeInitCount;
 
-// STATIC: 0x00B332B0
 Blizzard::Lock::Mutex System_File::s_ioMutex;
 
-// STATIC: 0x00B3327C
 Blizzard::Lock::Mutex* System_File::s_ioLock;
 
-// OFFSET: 0x00427C20
 int32_t System_File::ToNativeAttributes(int32_t attributes) {
     int32_t result = (attributes & Blizzard::File::ATTRIBUTE_READONLY) != 0 ? FILE_ATTRIBUTE_READONLY : 0;
 
@@ -75,7 +66,6 @@ int32_t System_File::ToNativeAttributes(int32_t attributes) {
     return result;
 }
 
-// OFFSET: 0x00427C70
 int32_t System_File::FromNativeAttributes(int32_t attributes) {
     int32_t result = (attributes & FILE_ATTRIBUTE_READONLY) != 0 ? Blizzard::File::ATTRIBUTE_READONLY : 0;
 
@@ -106,7 +96,6 @@ int32_t System_File::FromNativeAttributes(int32_t attributes) {
     return result;
 }
 
-// OFFSET: 0x00427CC0
 bool System_File::ReadP(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     OVERLAPPED overlapped;
     overlapped.Offset = static_cast<DWORD>(parms->m_pos);
@@ -118,7 +107,6 @@ bool System_File::ReadP(Blizzard::File::Filesystem* fs, System_File::Stacked::Fi
     return read_func(parms->m_stream, parms->m_buffer, &overlapped, &parms->m_amount);
 }
 
-// OFFSET: 0x00427D10
 bool System_File::WriteP(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     OVERLAPPED overlapped;
     overlapped.Offset = static_cast<DWORD>(parms->m_pos);
@@ -130,7 +118,6 @@ bool System_File::WriteP(Blizzard::File::Filesystem* fs, System_File::Stacked::F
     return write_func(parms->m_stream, parms->m_buffer, &overlapped, &parms->m_amount);
 }
 
-// OFFSET: 0x0042D620
 bool System_File::Close(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     Blizzard::File::StreamRecord* stream = parms->m_stream;
 
@@ -143,7 +130,6 @@ bool System_File::Close(Blizzard::File::Filesystem* fs, System_File::Stacked::Fi
     return true;
 }
 
-// OFFSET: 0x004325C0
 bool System_File::GetRootChars(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     const char* path = parms->m_path;
     Blizzard::Memory::TempBuffer<char, 256> buffer((path ? static_cast<uint32_t>(strlen(path)) : 0) + 1);
@@ -182,7 +168,6 @@ bool System_File::GetRootChars(Blizzard::File::Filesystem* fs, System_File::Stac
     return true;
 }
 
-// OFFSET: 0x00435580
 void System_File::GetFileInfoByFile(Blizzard::File::StreamRecord* file) {
     if (file->m_infoValid) {
         return;
@@ -226,7 +211,6 @@ void System_File::GetFileInfoByFile(Blizzard::File::StreamRecord* file) {
     file->m_infoValid = true;
 }
 
-// OFFSET: 0x004356B0
 bool System_File::Exists(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     char path[1024];
     Blizzard::String::MakeBackslashPath(parms->m_path, path, sizeof(path));
@@ -249,7 +233,6 @@ bool System_File::Exists(Blizzard::File::Filesystem* fs, System_File::Stacked::F
     return true;
 }
 
-// OFFSET: 0x00435790
 bool System_File::MakeAbsolutePath(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     char buffer[1024];
 
@@ -270,7 +253,6 @@ bool System_File::MakeAbsolutePath(Blizzard::File::Filesystem* fs, System_File::
     return true;
 }
 
-// OFFSET: 0x00435890
 bool System_File::Move(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     char src[1024];
     char dst[1024];
@@ -283,7 +265,6 @@ bool System_File::Move(Blizzard::File::Filesystem* fs, System_File::Stacked::Fil
     return MoveFileA(oldName.m_data, newName.m_data) != 0;
 }
 
-// OFFSET: 0x004359C0
 bool System_File::Delete(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     char path[1024];
     Blizzard::String::MakeBackslashPath(parms->m_path, path, sizeof(path));
@@ -293,7 +274,6 @@ bool System_File::Delete(Blizzard::File::Filesystem* fs, System_File::Stacked::F
     return DeleteFileA(name.m_data) != 0;
 }
 
-// OFFSET: 0x00454870
 bool System_File::read_overlapped(Blizzard::File::StreamRecord* file, void* buffer, OVERLAPPED* overlapped, int32_t* count) {
     if (file->m_fileHandle == INVALID_HANDLE_VALUE) {
         Blizzard::File::SetLastError(8);
@@ -318,7 +298,6 @@ bool System_File::read_overlapped(Blizzard::File::StreamRecord* file, void* buff
     return false;
 }
 
-// OFFSET: 0x00454910
 bool System_File::write_overlapped(Blizzard::File::StreamRecord* file, void* buffer, OVERLAPPED* overlapped, int32_t* count) {
     if (file->m_fileHandle == INVALID_HANDLE_VALUE) {
         Blizzard::File::SetLastError(8);
@@ -344,7 +323,6 @@ bool System_File::write_overlapped(Blizzard::File::StreamRecord* file, void* buf
     return false;
 }
 
-// OFFSET: 0x004549B0
 bool System_File::ToCreateFlags(uint32_t flags, DWORD* sharemode, DWORD* desiredaccess, DWORD* creationdisposition, DWORD* flagsandattributes) {
     *sharemode = (flags >> 2) & 3;
     *desiredaccess = ((flags * 4) | (flags & 2)) << 29;
@@ -363,7 +341,6 @@ bool System_File::ToCreateFlags(uint32_t flags, DWORD* sharemode, DWORD* desired
     return true;
 }
 
-// OFFSET: 0x00454A50
 bool System_File::SetWorkingDirectory(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     if (!parms->m_path) {
         Blizzard::File::SetLastError(8);
@@ -375,14 +352,12 @@ bool System_File::SetWorkingDirectory(Blizzard::File::Filesystem* fs, System_Fil
     return SetCurrentDirectoryA(name.m_data) != 0;
 }
 
-// OFFSET: 0x00454AC0
 bool System_File::Create(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     Blizzard::File::SetLastError(9);
 
     return false;
 }
 
-// OFFSET: 0x00454AE0
 bool System_File::GetWorkingDirectory(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     if (!parms->m_cwdbuf || parms->m_cwdbuflen <= 0) {
         Blizzard::File::SetLastError(8);
@@ -397,7 +372,6 @@ bool System_File::GetWorkingDirectory(Blizzard::File::Filesystem* fs, System_Fil
     return true;
 }
 
-// OFFSET: 0x00454B50
 bool System_File::ProcessDirFast(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     void* cookie = parms->m_cookie;
     const char* path = parms->m_path;
@@ -444,7 +418,6 @@ bool System_File::ProcessDirFast(Blizzard::File::Filesystem* fs, System_File::St
     return true;
 }
 
-// OFFSET: 0x00454CB0
 bool System_File::Flush(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     if (parms->m_stream->m_fileHandle == INVALID_HANDLE_VALUE) {
         Blizzard::File::SetLastError(8);
@@ -454,7 +427,6 @@ bool System_File::Flush(Blizzard::File::Filesystem* fs, System_File::Stacked::Fi
     return FlushFileBuffers(parms->m_stream->m_fileHandle) != 0;
 }
 
-// OFFSET: 0x00454CF0
 bool System_File::GetFileInfo(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     if (parms->m_path) {
         WIN32_FILE_ATTRIBUTE_DATA data;
@@ -504,7 +476,6 @@ bool System_File::GetFileInfo(Blizzard::File::Filesystem* fs, System_File::Stack
     return false;
 }
 
-// OFFSET: 0x00454E70
 bool System_File::GetFreeSpace(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     const char* path = parms->m_path;
 
@@ -553,7 +524,6 @@ bool System_File::GetFreeSpace(Blizzard::File::Filesystem* fs, System_File::Stac
     return false;
 }
 
-// OFFSET: 0x00454FD0
 bool System_File::GetPos(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     Blizzard::File::StreamRecord* stream = parms->m_stream;
     LONG high;
@@ -569,7 +539,6 @@ bool System_File::GetPos(Blizzard::File::Filesystem* fs, System_File::Stacked::F
     return true;
 }
 
-// OFFSET: 0x00455050
 bool System_File::IsAbsolutePath(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     const char* path = parms->m_path;
 
@@ -582,7 +551,6 @@ bool System_File::IsAbsolutePath(Blizzard::File::Filesystem* fs, System_File::St
     return false;
 }
 
-// OFFSET: 0x004550C0
 bool System_File::IsReadOnly(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     DWORD attributes;
 
@@ -600,7 +568,6 @@ bool System_File::IsReadOnly(Blizzard::File::Filesystem* fs, System_File::Stacke
     return false;
 }
 
-// OFFSET: 0x00455130
 bool System_File::CreateDirectory(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     bool recursive = parms->m_recursive;
     const char* path = parms->m_path;
@@ -681,7 +648,6 @@ bool System_File::CreateDirectory(Blizzard::File::Filesystem* fs, System_File::S
     return error == ERROR_ALREADY_EXISTS || error == ERROR_ACCESS_DENIED;
 }
 
-// OFFSET: 0x004554C0
 bool System_File::Copy(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     bool overwrite = parms->m_overwrite;
     char src[1024];
@@ -743,7 +709,6 @@ done:
     return result;
 }
 
-// OFFSET: 0x00455730
 bool System_File::Open(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     int32_t mode = parms->m_mode;
     char path[1024];
@@ -796,12 +761,10 @@ bool System_File::Open(Blizzard::File::Filesystem* fs, System_File::Stacked::Fil
     return true;
 }
 
-// OFFSET: 0x004558F0
 bool System_File::Read(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     return read_overlapped(parms->m_stream, parms->m_buffer, nullptr, &parms->m_amount);
 }
 
-// OFFSET: 0x00455910
 bool System_File::RemoveDirectory(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     const char* path = parms->m_path;
 
@@ -822,7 +785,6 @@ bool System_File::RemoveDirectory(Blizzard::File::Filesystem* fs, System_File::S
     return RemoveDirectoryA(name.m_data) != 0;
 }
 
-// OFFSET: 0x00455A30
 bool System_File::SetCacheMode(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     Blizzard::File::StreamRecord* stream = parms->m_stream;
     stream->m_mode = parms->m_mode | (stream->m_mode & ~0x40);
@@ -853,7 +815,6 @@ bool System_File::SetCacheMode(Blizzard::File::Filesystem* fs, System_File::Stac
     return true;
 }
 
-// OFFSET: 0x00455B10
 bool System_File::SetEOF(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     int64_t pos = parms->m_pos;
     Blizzard::File::StreamRecord* stream = parms->m_stream;
@@ -871,7 +832,6 @@ bool System_File::SetEOF(Blizzard::File::Filesystem* fs, System_File::Stacked::F
     return result != 0;
 }
 
-// OFFSET: 0x00455BA0
 bool System_File::SetAttributes(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     if (parms->m_has.m_all & 0x10) {
         Blizzard::Time::Timestamp time = parms->m_info->m_modTime;
@@ -914,7 +874,6 @@ bool System_File::SetAttributes(Blizzard::File::Filesystem* fs, System_File::Sta
     return parms->m_has.m_all == 0;
 }
 
-// OFFSET: 0x00455CA0
 bool System_File::SetPos(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     Blizzard::File::StreamRecord* stream = parms->m_stream;
     LONG low = static_cast<LONG>(parms->m_pos);
@@ -934,12 +893,10 @@ bool System_File::SetPos(Blizzard::File::Filesystem* fs, System_File::Stacked::F
     return SetFilePointer(stream->m_fileHandle, low, &high, method) != INVALID_SET_FILE_POINTER || !GetLastError();
 }
 
-// OFFSET: 0x00455D20
 bool System_File::Write(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     return write_overlapped(parms->m_stream, parms->m_buffer, nullptr, &parms->m_amount);
 }
 
-// OFFSET: 0x00457820
 bool System_File::read_locked(Blizzard::File::StreamRecord* file, void* buffer, OVERLAPPED* overlapped, int32_t* count) {
     Blizzard::Lock::ScopedMutex lock(*s_ioLock);
 
@@ -952,7 +909,6 @@ bool System_File::read_locked(Blizzard::File::StreamRecord* file, void* buffer, 
     return read_overlapped(file, buffer, nullptr, count);
 }
 
-// OFFSET: 0x00457910
 bool System_File::write_locked(Blizzard::File::StreamRecord* file, void* buffer, OVERLAPPED* overlapped, int32_t* count) {
     Blizzard::Lock::ScopedMutex lock(*s_ioLock);
 
@@ -965,7 +921,6 @@ bool System_File::write_locked(Blizzard::File::StreamRecord* file, void* buffer,
     return write_overlapped(file, buffer, nullptr, count);
 }
 
-// OFFSET: 0x00459910
 void System_File::detect_io_mode() {
     OSVERSIONINFOA info;
     info.dwOSVersionInfoSize = sizeof(info);
@@ -982,7 +937,6 @@ void System_File::detect_io_mode() {
     }
 }
 
-// OFFSET: 0x0045B440
 bool System_File::read_first(Blizzard::File::StreamRecord* file, void* buffer, OVERLAPPED* overlapped, int32_t* count) {
     if (!s_read_init) {
         if (s_readInitCount.Increment() == 1) {
@@ -998,7 +952,6 @@ bool System_File::read_first(Blizzard::File::StreamRecord* file, void* buffer, O
     return read_func(file, buffer, overlapped, count);
 }
 
-// OFFSET: 0x0045B490
 bool System_File::write_first(Blizzard::File::StreamRecord* file, void* buffer, OVERLAPPED* overlapped, int32_t* count) {
     if (!s_write_init) {
         if (s_writeInitCount.Increment() == 1) {
@@ -1014,7 +967,6 @@ bool System_File::write_first(Blizzard::File::StreamRecord* file, void* buffer, 
     return write_func(file, buffer, overlapped, count);
 }
 
-// OFFSET: 0x00433590
 void System_File::FromNativeName(char* buffer, uint32_t buffersize, const char* str) {
     uint32_t length = str ? static_cast<uint32_t>(strlen(str)) : 0;
     Blizzard::Memory::TempBuffer<uint16_t, 300> wide(length + 1);

@@ -44,47 +44,32 @@
 #include "engine/ui/xml/LoadXML.h"
 #include "game/sound/SoundInterface2.h"
 
-// STATIC: 0x00C234DC
 int32_t CGPetInfo::m_attackingTarget;
 
-// STATIC: 0x00C234E0
 int32_t CGPetInfo::m_possessSpell;
 
-// STATIC: 0x00C234E4
 uint8_t CGPetInfo::m_comboPoints;
 
-// STATIC: 0x00C234E8
 WOWGUID CGPetInfo::m_comboTarget;
 
-// STATIC: 0x00C234F8
 TSGrowableArray<WOWGUID> s_pets;
 
-// STATIC: 0x00C23508
 PetAction CGPetInfo::m_actions[NUM_PET_ACTION_SLOTS];
 
-// STATIC: 0x00C234C8
 uint32_t CGPetInfo::m_petMode;
 
-// STATIC: 0x00A1A860
 static const char s_petModeTokens[NUM_PET_MODES][32] = { "PASSIVE", "DEFENSIVE", "AGGRESSIVE" };
 
-// STATIC: 0x00A1A8C0
 static const char s_petOrdersTokens[NUM_PET_ORDERS][32] = { "WAIT", "FOLLOW", "ATTACK", "DISMISS" };
 
-// STATIC: 0x00C234CC
 uint32_t CGPetInfo::m_expirationTime;
 
-// STATIC: 0x00C234D0
 WOWGUID CGPetInfo::m_pet;
 
-// STATIC: 0x00C234D8
 uint32_t CGPetInfo::m_petBarState;
 
-// STATIC: 0x00C23530
 static TSGrowableArray<PetAction> s_petSpellActions;
 
-// VERIFY: bce460de auto
-// OFFSET: 0x005D32F0
 void PetAction::SetAutocast(bool enable) {
     if (enable) {
         this->m_action |= AutocastFlags::AUTOCAST_ENABLED;
@@ -93,20 +78,14 @@ void PetAction::SetAutocast(bool enable) {
     }
 }
 
-// VERIFY: a9652c6a auto
-// OFFSET: 0x005D3070
 void CGPetInfo::ShowGrid() {
     FrameScript_SignalEvent(SCRIPT_EVENT_PET_BAR_SHOWGRID, nullptr);
 }
 
-// VERIFY: 0f361a6f auto
-// OFFSET: 0x005D3080
 void CGPetInfo::HideGrid() {
     FrameScript_SignalEvent(SCRIPT_EVENT_PET_BAR_HIDEGRID, nullptr);
 }
 
-// VERIFY: b4168bca manual
-// OFFSET: 0x005D3390
 WOWGUID CGPetInfo::GetPet(uint32_t index) {
     if (index >= s_pets.m_count) {
         return WOWGUID();
@@ -115,8 +94,6 @@ WOWGUID CGPetInfo::GetPet(uint32_t index) {
     return s_pets.m_data[index];
 }
 
-// VERIFY: b990bce8 manual
-// OFFSET: 0x005D4650
 void CGPetInfo::PetClearTarget() {
     if (!CGPetInfo::m_attackingTarget) {
         return;
@@ -130,8 +107,6 @@ void CGPetInfo::PetClearTarget() {
     CGPetInfo::m_attackingTarget = 0;
 }
 
-// VERIFY: 9cd6d950 auto
-// OFFSET: 0x005D3520
 uint8_t CGPetInfo::GetComboPoints(WOWGUID target) {
     if (!target) {
         target = CGGameUI::m_lockedTarget;
@@ -144,8 +119,6 @@ uint8_t CGPetInfo::GetComboPoints(WOWGUID target) {
     return 0;
 }
 
-// VERIFY: 61b1e561 manual
-// OFFSET: 0x005D6E60
 void SendRequestPetInfo() {
     CGPetInfo::SetPet(WOWGUID(), 0, 0);
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
@@ -167,28 +140,20 @@ void SendRequestPetInfo() {
     CGPetInfo::FindPossessedSpell();
 }
 
-// VERIFY: cf365005 auto
-// OFFSET: 0x005D3050
 const char* CGPetInfo::GetModeToken(uint32_t id) {
     STORM_ASSERT(id < ARRSIZE(s_petModeTokens));
     return s_petModeTokens[id];
 }
 
-// VERIFY: 5d255e3f auto
-// OFFSET: 0x005D3060
 const char* CGPetInfo::GetOrdersToken(uint32_t id) {
     STORM_ASSERT(id < ARRSIZE(s_petOrdersTokens));
     return s_petOrdersTokens[id];
 }
 
-// VERIFY: 804722ba auto
-// OFFSET: 0x005D3090
 void CGPetInfo::UpdateCooldowns() {
     FrameScript_SignalEvent(SCRIPT_EVENT_PET_BAR_UPDATE_COOLDOWN, nullptr);
 }
 
-// VERIFY: 5862d15e manual
-// OFFSET: 0x005D33C0
 WOWGUID CGPetInfo::GetTarget() {
     CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
 
@@ -199,14 +164,10 @@ WOWGUID CGPetInfo::GetTarget() {
     return WOWGUID();
 }
 
-// VERIFY: 41802278 manual
-// OFFSET: 0x005D64F0
 void CGPetInfo::SetPetCount(uint32_t count) {
     s_pets.SetCount(count);
 }
 
-// VERIFY: d7ee5cd7 manual
-// OFFSET: 0x005D3FD0
 int32_t CGPetInfo::PetActionSlotUsable(const PetAction* action) {
     if (!action) {
         return 1;
@@ -267,8 +228,6 @@ int32_t CGPetInfo::PetActionSlotUsable(const PetAction* action) {
     return 1;
 }
 
-// VERIFY: 9ae639f9 auto
-// OFFSET: 0x005D41B0
 BOOL CGPetInfo::IsAttackAction(uint32_t index) {
     const PetAction* action = GetPetAction(index);
 
@@ -279,8 +238,6 @@ BOOL CGPetInfo::IsAttackAction(uint32_t index) {
     return 0;
 }
 
-// VERIFY: c296d650 auto
-// OFFSET: 0x005D6D90
 void CGPetInfo::InitializeGame() {
     CGPetInfo::m_pet = WOWGUID();
     CGPetInfo::m_expirationTime = 0;
@@ -299,8 +256,6 @@ void CGPetInfo::InitializeGame() {
     ClientServices::SetMessageHandler(SMSG_PET_GUIDS, Packet_SMSG_PET_GUIDS, nullptr);
 }
 
-// VERIFY: b893299b manual
-// OFFSET: 0x005D35B0
 BOOL CGPetInfo::IsPetBarUsed() {
     if (!s_pets.Count() || !s_pets.m_data[0]) {
         return 0;
@@ -310,8 +265,6 @@ BOOL CGPetInfo::IsPetBarUsed() {
     return !pet || (pet->IsPetBarUsed() && pet->m_unit->unitFieldHealth > 0 && (!CGPetInfo::m_petBarState || CGPetInfo::m_possessSpell || pet->CanGainXP()));
 }
 
-// VERIFY: b0b8cd1a manual
-// OFFSET: 0x005D3560
 PetAction* CGPetInfo::FindSpellByID(int32_t spellId) {
     for (uint32_t i = 0; i < NUM_PET_ACTION_SLOTS; i++) {
         uint32_t action = CGPetInfo::m_actions[i].m_action;
@@ -325,8 +278,6 @@ PetAction* CGPetInfo::FindSpellByID(int32_t spellId) {
     return nullptr;
 }
 
-// VERIFY: 16cfdcd2 auto
-// OFFSET: 0x005D30E0
 void CGPetInfo::SetPossessedSpell(int32_t spellId) {
     int32_t previous = CGPetInfo::m_possessSpell;
     CGPetInfo::m_possessSpell = spellId;
@@ -340,8 +291,6 @@ void CGPetInfo::SetPossessedSpell(int32_t spellId) {
     }
 }
 
-// VERIFY: fdc38389 manual
-// OFFSET: 0x005D3410
 PetAction* CGPetInfo::GetPetSpellAction(int32_t spellId) {
     for (uint32_t i = s_petSpellActions.m_count; i; ) {
         i--;
@@ -354,8 +303,6 @@ PetAction* CGPetInfo::GetPetSpellAction(int32_t spellId) {
     return nullptr;
 }
 
-// VERIFY: c7df8253 manual
-// OFFSET: 0x005D3450
 void CGPetInfo::UpdatePetSpellAction(const PetAction* action) {
     uint32_t value = action->m_action;
 
@@ -373,8 +320,6 @@ void CGPetInfo::UpdatePetSpellAction(const PetAction* action) {
     }
 }
 
-// VERIFY: 4970332e manual
-// OFFSET: 0x005D4C30
 int32_t Packet_Group_7(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     char name[512];
     uint32_t spellId;
@@ -422,8 +367,6 @@ int32_t Packet_Group_7(void* param, NETMESSAGE msgId, uint32_t time, CDataStore*
     return 1;
 }
 
-// VERIFY: f2816ce6 auto
-// OFFSET: 0x005D4DA0
 int32_t Packet_SMSG_PET_ACTION_FEEDBACK(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint8_t feedback;
     msg->Get(feedback);
@@ -466,8 +409,6 @@ int32_t Packet_SMSG_PET_ACTION_FEEDBACK(void* param, NETMESSAGE msgId, uint32_t 
     return 1;
 }
 
-// VERIFY: b1d9078d manual
-// OFFSET: 0x005D5AD0
 int32_t CGPetInfo::SetAction(uint32_t index, const PetAction& action, int32_t save) {
     STORM_ASSERT(index < ARRSIZE(m_actions));
 
@@ -544,8 +485,6 @@ int32_t CGPetInfo::SetAction(uint32_t index, const PetAction& action, int32_t sa
     return swap < 0;
 }
 
-// VERIFY: f67f93cb manual
-// OFFSET: 0x005D5D20
 void CGPetInfo::SetAutocast(uint32_t index, BOOL enable) {
     if (!CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_CAST_SPELL) || !CGPetInfo::PetActionsUsable(false)) {
         return;
@@ -568,8 +507,6 @@ void CGPetInfo::SetAutocast(uint32_t index, BOOL enable) {
     FrameScript_SignalEvent(SCRIPT_EVENT_PET_BAR_UPDATE, nullptr);
 }
 
-// VERIFY: ad93780d manual
-// OFFSET: 0x005D5E10
 void CGPetInfo::SetSpellAutocast(int32_t spellId, BOOL enable) {
     if (!CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_CAST_SPELL) || !CGPetInfo::PetActionsUsable(false)) {
         return;
@@ -609,24 +546,18 @@ void CGPetInfo::SetSpellAutocast(int32_t spellId, BOOL enable) {
     FrameScript_SignalEvent(SCRIPT_EVENT_PET_BAR_UPDATE, nullptr);
 }
 
-// VERIFY: c40a54ec auto
-// OFFSET: 0x005D2FF0
 void CGPetInfo::SetPetMode(uint32_t mode) {
     STORM_ASSERT(mode < 256);
     CGPetInfo::m_petMode = mode | (CGPetInfo::m_petMode & ~PET_MODE_MASK);
     FrameScript_SignalEvent(SCRIPT_EVENT_PET_BAR_UPDATE, nullptr);
 }
 
-// VERIFY: a72652ae auto
-// OFFSET: 0x005D3020
 void CGPetInfo::SetPetOrders(uint32_t orders) {
     STORM_ASSERT(orders < 256);
     CGPetInfo::m_petMode = (orders << PET_ORDERS_SHIFT) | (CGPetInfo::m_petMode & (PET_MODE_FLAG_UNKNOWN_27 | PET_MODE_MASK));
     FrameScript_SignalEvent(SCRIPT_EVENT_PET_BAR_UPDATE, nullptr);
 }
 
-// VERIFY: d8b1283c manual
-// OFFSET: 0x005D3E80
 bool CGPetInfo::PetActionsUsable(bool ignoreControl) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -661,8 +592,6 @@ bool CGPetInfo::PetActionsUsable(bool ignoreControl) {
     return false;
 }
 
-// VERIFY: 06236977 manual
-// OFFSET: 0x005D4210
 void CGPetInfo::SendPetAction(const PetAction& action, const WOWGUID& target, BOOL useGiven) {
     if (!CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_CAST_SPELL)) {
         return;
@@ -770,7 +699,7 @@ void CGPetInfo::SendPetAction(const PetAction& action, const WOWGUID& target, BO
             for (uint32_t i = 0; i < s_pets.m_count; i++) {
                 CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(i), TYPE_UNIT, __FILE__, __LINE__));
 
-                if (unit && unit->VerifyAttackIconPressed(&actionTarget, useGiven, 1, 1, false)) {
+                if (unit && unit->VerifyAttackIconPressed(&actionTarget, useGiven, 1, true, false)) {
                     CGPetInfo::m_attackingTarget = 1;
                 }
             }
@@ -800,8 +729,6 @@ void CGPetInfo::SendPetAction(const PetAction& action, const WOWGUID& target, BO
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 409f5050 manual
-// OFFSET: 0x005D6020
 void CGPetInfo::PlaceAction(const PetAction& action, uint32_t index) {
     PetAction* current = GetPetAction(index);
     PetAction previous;
@@ -812,8 +739,6 @@ void CGPetInfo::PlaceAction(const PetAction& action, uint32_t index) {
     }
 }
 
-// VERIFY: 1c67be1e auto
-// OFFSET: 0x005D64A0
 void CGPetInfo::PickupAction(uint32_t index, int32_t sendToServer) {
     if (index < NUM_PET_ACTION_SLOTS) {
         PetAction action;
@@ -822,14 +747,10 @@ void CGPetInfo::PickupAction(uint32_t index, int32_t sendToServer) {
     }
 }
 
-// VERIFY: 992c0fb5 auto
-// OFFSET: 0x005D64D0
 void CGPetInfo::PlaceCursorAction(PetAction action, uint32_t index) {
     CGPetInfo::PlaceAction(action, index);
 }
 
-// VERIFY: 4d63ce45 manual
-// OFFSET: 0x005D62A0
 void CGPetInfo::FindPossessedSpell() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -880,8 +801,6 @@ void CGPetInfo::FindPossessedSpell() {
     }
 }
 
-// VERIFY: ca9049e0 manual
-// OFFSET: 0x005D6B90
 int32_t Packet_SMSG_PET_SPELLS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     for (uint32_t i = 0; i < NUM_PET_ACTION_SLOTS; i++) {
         CGPetInfo::m_actions[i].m_action = 0;
@@ -951,28 +870,20 @@ int32_t Packet_SMSG_PET_SPELLS(void* param, NETMESSAGE msgId, uint32_t time, CDa
     return 1;
 }
 
-// VERIFY: 920e2dde auto
-// OFFSET: 0x005D3120
 int32_t Packet_SMSG_PET_BROKEN(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     CGGameUI::DisplayError(ERR_PET_BROKEN);
     return 1;
 }
 
-// VERIFY: 859710c8 auto
-// OFFSET: 0x005D3140
 int32_t Packet_SMSG_PET_RENAMEABLE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     FrameScript_SignalEvent(SCRIPT_EVENT_PET_RENAMEABLE, nullptr);
     return 1;
 }
 
-// VERIFY: 2c74fc11 manual
-// OFFSET: 0x005D3240
 static int32_t PetTempActionBarCallback(uint32_t index, const void* data) {
     return index < NUM_PET_ACTION_SLOTS ? index | CGActionBar::ACTION_TAG_PET_ACTION : 0;
 }
 
-// VERIFY: adc6dd8d auto
-// OFFSET: 0x005D34B0
 void CGPetInfo::SetComboPoints(WOWGUID target, uint8_t points) {
     CGPetInfo::m_comboTarget = target;
     CGPetInfo::m_comboPoints = points;
@@ -981,8 +892,6 @@ void CGPetInfo::SetComboPoints(WOWGUID target, uint8_t points) {
     FrameScript_SignalEvent(SCRIPT_EVENT_PET_BAR_UPDATE_USABLE, nullptr);
 }
 
-// VERIFY: 0f67ae3d manual
-// OFFSET: 0x005D46F0
 void CGPetInfo::PetDismiss() {
     if (!CGPetInfo::PetActionsUsable(false)) {
         return;
@@ -1029,8 +938,6 @@ void CGPetInfo::PetDismiss() {
     FrameScript_SignalEvent(SCRIPT_EVENT_PET_DISMISS_START, "%d", 10000);
 }
 
-// VERIFY: 344c914b manual
-// OFFSET: 0x005D4900
 void CGPetInfo::PetAbandon() {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_PET_ABANDON));
@@ -1047,8 +954,6 @@ void CGPetInfo::PetAbandon() {
     }
 }
 
-// VERIFY: 3feade6b manual
-// OFFSET: 0x005D4A00
 void CGPetInfo::PetRename(const char* name, const char* declinedNames) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_PET_RENAME));
@@ -1070,8 +975,6 @@ void CGPetInfo::PetRename(const char* name, const char* declinedNames) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 1003d217 manual
-// OFFSET: 0x005D4AD0
 void CGPetInfo::UpdatePetTempBar() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     int32_t active = 0;
@@ -1091,8 +994,6 @@ void CGPetInfo::UpdatePetTempBar() {
     FrameScript_SignalEvent(SCRIPT_EVENT_PET_BAR_UPDATE, nullptr);
 }
 
-// VERIFY: 5d3e1ddc auto
-// OFFSET: 0x005D6550
 int32_t Packet_SMSG_PET_GUIDS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t count = msg->heldCount<uint32_t>(8);
     CGPetInfo::SetPetCount(count);
@@ -1109,8 +1010,6 @@ int32_t Packet_SMSG_PET_GUIDS(void* param, NETMESSAGE msgId, uint32_t time, CDat
     return 1;
 }
 
-// VERIFY: 138ffa1d manual
-// OFFSET: 0x005D6900
 void CGPetInfo::SetPet(WOWGUID pet, uint32_t expiration, int32_t family) {
     BOOL changed = CGPetInfo::m_pet != pet;
     CGPetInfo::m_pet = pet;
@@ -1189,16 +1088,12 @@ void CGPetInfo::SetPet(WOWGUID pet, uint32_t expiration, int32_t family) {
     }
 }
 
-// VERIFY: 833963cb auto
-// OFFSET: 0x005D4620
 void CGPetInfo::PetAttackTarget(const WOWGUID& target, BOOL useGiven) {
     PetAction action;
     action.m_action = 0x7000002;
     CGPetInfo::SendPetAction(action, target, useGiven);
 }
 
-// VERIFY: 317c171a manual
-// OFFSET: 0x005D3630
 int32_t Packet_SMSG_PET_MODE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID pet;
     uint32_t mode;
@@ -1213,8 +1108,6 @@ int32_t Packet_SMSG_PET_MODE(void* param, NETMESSAGE msgId, uint32_t time, CData
     return 1;
 }
 
-// VERIFY: a7d77109 manual
-// OFFSET: 0x005D36A0
 int32_t Packet_SMSG_PET_UPDATE_COMBO_POINTS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     SmartGUID pet;
     SmartGUID target;
@@ -1230,8 +1123,6 @@ int32_t Packet_SMSG_PET_UPDATE_COMBO_POINTS(void* param, NETMESSAGE msgId, uint3
     return 1;
 }
 
-// VERIFY: 8d48f08a manual
-// OFFSET: 0x005D30A0
 void CGPetInfo::SetIsAttackingTarget(int32_t attacking) {
     if (attacking) {
         FrameScript_SignalEvent(SCRIPT_EVENT_PET_ATTACK_START, nullptr);
@@ -1242,8 +1133,6 @@ void CGPetInfo::SetIsAttackingTarget(int32_t attacking) {
     }
 }
 
-// VERIFY: 62a49fb5 auto
-// OFFSET: 0x005D2F90
 void CGPetInfo::ShutdownGame() {
     ClientServices::ClearMessageHandler(SMSG_PET_SPELLS_MESSAGE);
     ClientServices::ClearMessageHandler(SMSG_PET_LEARNED_SPELLS);
@@ -1256,8 +1145,6 @@ void CGPetInfo::ShutdownGame() {
     ClientServices::ClearMessageHandler(SMSG_PET_GUIDS);
 }
 
-// VERIFY: 92931bd9 auto
-// OFFSET: 0x005D3360
 void CGPetInfo::LeaveWorld() {
     int32_t possessSpell = CGPetInfo::m_possessSpell;
     CGPetInfo::m_possessSpell = 0;
@@ -1267,8 +1154,6 @@ void CGPetInfo::LeaveWorld() {
     }
 }
 
-// VERIFY: d3a2ff98 manual
-// OFFSET: 0x005D4EC0
 static int32_t Script_GetPetActionInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetPetActionInfo(index)");
@@ -1384,22 +1269,16 @@ static int32_t Script_GetPetActionInfo(lua_State* L) {
     return 7;
 }
 
-// VERIFY: ab3a26c1 auto
-// OFFSET: 0x005D5640
 static int32_t Script_PetStopAttack(lua_State* L) {
     CGPetInfo::PetClearTarget();
     return 0;
 }
 
-// VERIFY: 6841a93e auto
-// OFFSET: 0x005D3160
 static int32_t Script_IsPetAttackActive(lua_State* L) {
     lua_pushboolean(L, CGPetInfo::m_attackingTarget);
     return 1;
 }
 
-// VERIFY: c4e057ce manual
-// OFFSET: 0x005D3180
 static int32_t Script_GetPetTimeRemaining(lua_State* L) {
     uint32_t expiration = CGPetInfo::GetExpirationTime();
 
@@ -1413,8 +1292,6 @@ static int32_t Script_GetPetTimeRemaining(lua_State* L) {
     return 1;
 }
 
-// VERIFY: cab5e1fd manual
-// OFFSET: 0x005D3780
 static int32_t Script_PetCanBeAbandoned(lua_State* L) {
     CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
 
@@ -1427,8 +1304,6 @@ static int32_t Script_PetCanBeAbandoned(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2e7b5ffe manual
-// OFFSET: 0x005D3820
 static int32_t Script_PetCanBeDismissed(lua_State* L) {
     CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
     SummonPropertiesRec* properties;
@@ -1442,8 +1317,6 @@ static int32_t Script_PetCanBeDismissed(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a98e1721 manual
-// OFFSET: 0x005D38C0
 static int32_t Script_PetCanBeRenamed(lua_State* L) {
     CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
 
@@ -1456,8 +1329,6 @@ static int32_t Script_PetCanBeRenamed(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d37eccba manual
-// OFFSET: 0x005D3CE0
 static int32_t Script_GetPetIcon(lua_State* L) {
     CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
     CreatureFamilyRec* family;
@@ -1471,8 +1342,6 @@ static int32_t Script_GetPetIcon(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 80fd0a13 manual
-// OFFSET: 0x005D3960
 static int32_t Script_HasPetUI(lua_State* L) {
     CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
 
@@ -1493,8 +1362,6 @@ static int32_t Script_HasPetUI(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 4ac52271 manual
-// OFFSET: 0x005D3A20
 static int32_t Script_GetPetExperience(lua_State* L) {
     CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
 
@@ -1509,8 +1376,6 @@ static int32_t Script_GetPetExperience(lua_State* L) {
     return 2;
 }
 
-// VERIFY: e7c0a80b manual
-// OFFSET: 0x005D5A10
 static int32_t Script_IsPetAttackAction(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: IsPetAttackAction(index)");
@@ -1521,8 +1386,6 @@ static int32_t Script_IsPetAttackAction(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 50d858a4 manual
-// OFFSET: 0x005D5280
 static int32_t Script_GetPetActionCooldown(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetPetActionCooldown(index)");
@@ -1549,8 +1412,6 @@ static int32_t Script_GetPetActionCooldown(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 716497e3 auto
-// OFFSET: 0x005D3720
 static int32_t Script_PetHasActionBar(lua_State* L) {
     if (s_pets.Count() && s_pets.m_data[0] && !(CGActionBar::GetTemporaryActionBarFlags() & CGActionBar::TEMP_PAGE_PET) && CGPetInfo::IsPetBarUsed()) {
         lua_pushnumber(L, 1.0);
@@ -1561,8 +1422,6 @@ static int32_t Script_PetHasActionBar(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 1775c19c manual
-// OFFSET: 0x005D5820
 static int32_t Script_GetPossessInfo(lua_State* L) {
     if (lua_tonumber(L, 1) == 0.0) {
         luaL_error(L, "Usage: GetPossessInfo(index)");
@@ -1618,9 +1477,6 @@ static int32_t Script_GetPossessInfo(lua_State* L) {
     return 3;
 }
 
-// STATIC: 0x00AD0C30
-// VERIFY: 2920ba20 manual
-// OFFSET: 0x005D3B00
 static int32_t Script_GetPetHappiness(lua_State* L) {
     CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
     PetPersonalityRec* personality;
@@ -1637,8 +1493,6 @@ static int32_t Script_GetPetHappiness(lua_State* L) {
     return 2;
 }
 
-// VERIFY: c0d0f3b9 manual
-// OFFSET: 0x005D3BD0
 static int32_t Script_GetPetFoodTypes(lua_State* L) {
     int32_t count = 0;
     CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
@@ -1666,8 +1520,6 @@ static int32_t Script_GetPetFoodTypes(lua_State* L) {
     return count;
 }
 
-// VERIFY: 05982c17 manual
-// OFFSET: 0x005D3D80
 static int32_t Script_GetPetTalentTree(lua_State* L) {
     CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
     CreatureFamilyRec* family;
@@ -1687,8 +1539,6 @@ static int32_t Script_GetPetTalentTree(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 5f419e5d auto
-// OFFSET: 0x005D53C0
 static int32_t Script_GetPetActionsUsable(lua_State* L) {
     if (CGPetInfo::PetActionsUsable(false)) {
         lua_pushnumber(L, 1.0);
@@ -1699,8 +1549,6 @@ static int32_t Script_GetPetActionsUsable(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 81f687fb manual
-// OFFSET: 0x005D5400
 static int32_t Script_GetPetActionSlotUsable(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetPetActionSlotsUsable(index)");
@@ -1716,8 +1564,6 @@ static int32_t Script_GetPetActionSlotUsable(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 4e6f97af auto
-// OFFSET: 0x005D54C0
 static int32_t Script_PetPassiveMode(lua_State* L) {
     WOWGUID target = WOWGUID();
     PetAction action;
@@ -1726,8 +1572,6 @@ static int32_t Script_PetPassiveMode(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 556ce6f4 auto
-// OFFSET: 0x005D54F0
 static int32_t Script_PetDefensiveMode(lua_State* L) {
     WOWGUID target = WOWGUID();
     PetAction action;
@@ -1736,8 +1580,6 @@ static int32_t Script_PetDefensiveMode(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 115b2ebe auto
-// OFFSET: 0x005D5520
 static int32_t Script_PetAggressiveMode(lua_State* L) {
     WOWGUID target = WOWGUID();
     PetAction action;
@@ -1746,8 +1588,6 @@ static int32_t Script_PetAggressiveMode(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0797ff1f auto
-// OFFSET: 0x005D5550
 static int32_t Script_PetWait(lua_State* L) {
     WOWGUID target = WOWGUID();
     PetAction action;
@@ -1756,8 +1596,6 @@ static int32_t Script_PetWait(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5b55975e auto
-// OFFSET: 0x005D5580
 static int32_t Script_PetFollow(lua_State* L) {
     WOWGUID target = WOWGUID();
     PetAction action;
@@ -1766,8 +1604,6 @@ static int32_t Script_PetFollow(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 4e80b8d7 auto
-// OFFSET: 0x005D55B0
 static int32_t Script_PetAttack(lua_State* L) {
     BOOL useGiven = 0;
     WOWGUID target = WOWGUID();
@@ -1787,22 +1623,16 @@ static int32_t Script_PetAttack(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9128a6d3 auto
-// OFFSET: 0x005D5650
 static int32_t Script_PetAbandon(lua_State* L) {
     CGPetInfo::PetAbandon();
     return 0;
 }
 
-// VERIFY: b649ae2a auto
-// OFFSET: 0x005D5660
 static int32_t Script_PetDismiss(lua_State* L) {
     CGPetInfo::PetDismiss();
     return 0;
 }
 
-// VERIFY: f2305b6f manual
-// OFFSET: 0x005D5670
 static int32_t Script_PetRename(lua_State* L) {
     const char* name = lua_tolstring(L, 1, nullptr);
     CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
@@ -1856,8 +1686,6 @@ static int32_t Script_PetRename(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 608c8214 manual
-// OFFSET: 0x005D65C0
 static int32_t Script_PickupPetAction(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: PickupPetAction(index)");
@@ -1903,8 +1731,6 @@ static int32_t Script_PickupPetAction(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a3190f42 auto
-// OFFSET: 0x005D66F0
 static int32_t Script_TogglePetAutocast(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: TogglePetAutocast(index)");
@@ -1931,8 +1757,6 @@ static int32_t Script_TogglePetAutocast(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 31323429 manual
-// OFFSET: 0x005D67B0
 static int32_t Script_CastPetAction(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CastPetAction(index, target)");
@@ -2007,16 +1831,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "IsPetAttackAction", &Script_IsPetAttackAction },
 };
 
-// VERIFY: c9cfe2ae auto
-// OFFSET: 0x005D31F0
 void PetInfoRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: dfb5a269 auto
-// OFFSET: 0x005D3220
 void PetInfoUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

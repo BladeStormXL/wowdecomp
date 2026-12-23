@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEMESSAGESCROLLFRAME_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEMESSAGESCROLLFRAME_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -26,21 +25,21 @@ class CSimpleFontStringRecord : public CSimpleFontString, public TRefCnt {
     public:
     static void operator delete(void* ptr);
 
-    virtual ~CSimpleFontStringRecord();
+    ~CSimpleFontStringRecord() override;
 
     CSimpleFontStringRecord(CSimpleFrame* frame, uint32_t drawLayer, bool show);
 };
 
 class CSimpleMessageScrollFrameLine {
     public:
-    /* 0000 */ char* string;
-    /* 0004 */ CImVector color;
-    /* 0008 */ BOOL isVisible;
-    /* 000C */ float timeLeft;
-    /* 0010 */ float fadeLeft;
-    /* 0014 */ int32_t typeID;
-    /* 0018 */ int32_t accessID;
-    /* 001C */ int32_t extraData;
+    char* string;
+    CImVector color;
+    BOOL isVisible;
+    float timeLeft;
+    float fadeLeft;
+    int32_t typeID;
+    int32_t accessID;
+    int32_t extraData;
 
     CSimpleMessageScrollFrameLine();
     ~CSimpleMessageScrollFrameLine();
@@ -48,10 +47,10 @@ class CSimpleMessageScrollFrameLine {
 
 class CSimpleMessageScrollFrameDisplayNode : public TRefCnt {
     public:
-    /* 0008 */ CSimpleFontStringRecord* string;
-    /* 000C */ CSimpleMessageScrollFrameLine* line;
+    CSimpleFontStringRecord* string;
+    CSimpleMessageScrollFrameLine* line;
 
-    virtual ~CSimpleMessageScrollFrameDisplayNode();
+    ~CSimpleMessageScrollFrameDisplayNode() override;
 
     CSimpleMessageScrollFrameDisplayNode();
     CSimpleMessageScrollFrameDisplayNode(const CSimpleMessageScrollFrameDisplayNode& source);
@@ -74,41 +73,41 @@ class CSimpleMessageScrollFrame : public CSimpleHyperlinkedFrame, public CSimple
     static int32_t GetObjectType();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 02BC */ int32_t m_numMessages;
-    /* 02C0 */ int32_t m_maxMessages;
-    /* 02C4 */ int32_t m_currentLine;
-    /* 02C8 */ int32_t m_currentScroll;
-    /* 02CC */ int32_t m_numDisplayed;
-    /* 02D0 */ int32_t m_atTop;
-    /* 02D4 */ int32_t m_atBottom;
-    /* 02D8 */ int32_t m_textMaxSize;
-    /* 02DC */ CSimpleFontedFrameFont* m_font;
-    /* 02E0 */ int32_t m_fading;
-    /* 02E4 */ float m_timeVisible;
-    /* 02E8 */ float m_fadeDuration;
-    /* 02EC */ CRect m_messageFrameArea;
-    /* 02FC */ CRect m_messageFrameInset;
-    /* 030C */ TSGrowableArray<CSimpleMessageScrollFrameLine> m_lines;
-    /* 031C */ TSGrowableArray<CSimpleMessageScrollFrameDisplayNode> m_displayNodes;
-    /* 032C */ TSExplicitList<CSimpleHyperlinkButton, offsetof(CSimpleHyperlinkButton, m_hyperlinkLink)> m_hyperlinks;
-    /* 0338 */ int32_t m_hyperlinksDirty;
-    /* 033C */ FrameScript_Object::ScriptIx m_onMessageScrollChanged;
-    /* 0344 */ SimpleMessageFrameInsertMode m_insertMode;
-    /* 0348 */ bool m_hyperlinksEnabled;
+    int32_t m_numMessages;
+    int32_t m_maxMessages;
+    int32_t m_currentLine;
+    int32_t m_currentScroll;
+    int32_t m_numDisplayed;
+    int32_t m_atTop;
+    int32_t m_atBottom;
+    int32_t m_textMaxSize;
+    CSimpleFontedFrameFont* m_font;
+    int32_t m_fading;
+    float m_timeVisible;
+    float m_fadeDuration;
+    CRect m_messageFrameArea;
+    CRect m_messageFrameInset;
+    TSGrowableArray<CSimpleMessageScrollFrameLine> m_lines;
+    TSGrowableArray<CSimpleMessageScrollFrameDisplayNode> m_displayNodes;
+    TSExplicitList<CSimpleHyperlinkButton, offsetof(CSimpleHyperlinkButton, m_hyperlinkLink)> m_hyperlinks;
+    int32_t m_hyperlinksDirty;
+    FrameScript_Object::ScriptIx m_onMessageScrollChanged;
+    SimpleMessageFrameInsertMode m_insertMode;
+    bool m_hyperlinksEnabled;
 
-    virtual ~CSimpleMessageScrollFrame();
-    virtual int32_t GetScriptMetaTable();
-    virtual FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data);
-    virtual bool IsA(int32_t type);
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
-    virtual void GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse);
-    virtual void OnLayerShow();
-    virtual void OnLayerUpdate(float elapsedSec);
-    virtual void OnScreenSizeChanged();
-    virtual void LoadXML(XMLNode* node, CStatus* status);
-    virtual void OnFrameSizeChanged(const CRect& rect);
-    virtual void FontUpdated(CSimpleFontedFrameFont* font, int32_t flags);
+    ~CSimpleMessageScrollFrame() override;
+    int32_t GetScriptMetaTable() override;
+    FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) override;
+    bool IsA(int32_t type) override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
+    void GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse) override;
+    void OnLayerShow() override;
+    void OnLayerUpdate(float elapsedSec) override;
+    void OnScreenSizeChanged() override;
+    void LoadXML(XMLNode* node, CStatus* status) override;
+    void OnFrameSizeChanged(const CRect& rect) override;
+    void FontUpdated(CSimpleFontedFrameFont* font, int32_t flags) override;
 
     CSimpleMessageScrollFrame(CSimpleFrame* parent, int32_t maxLines);
     void AddMessage(const char* text, const CImVector& color, int32_t typeID, int32_t addToTop, int32_t accessID, int32_t extraData);
@@ -137,5 +136,3 @@ class CSimpleMessageScrollFrame : public CSimpleHyperlinkedFrame, public CSimple
     void ScrollMessages(int32_t scroll);
     void UpdateNode(CSimpleMessageScrollFrameDisplayNode* node, CSimpleMessageScrollFrameLine* line, int32_t resetTimers);
 };
-
-#endif

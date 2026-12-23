@@ -1,20 +1,14 @@
 #include "game/data/records/GameObjectDisplayInfoRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-GameObjectDisplayInfoRec::GameObjectDisplayInfoRec() {
-}
+GameObjectDisplayInfoRec::GameObjectDisplayInfoRec() = default;
 
-GameObjectDisplayInfoRec::~GameObjectDisplayInfoRec() {
-}
+GameObjectDisplayInfoRec::~GameObjectDisplayInfoRec() = default;
 
-// VERIFY: 72ed8f7b auto
-// OFFSET: 0x008AFB90
 const char* GameObjectDisplayInfoRec::GetFilename() {
     return "DBFilesClient\\GameObjectDisplayInfo.dbc";
 }
 
-// VERIFY: 5d917f4b auto
-// OFFSET: 0x008AFBA0
 bool GameObjectDisplayInfoRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempmodelNameIndices[1];
 

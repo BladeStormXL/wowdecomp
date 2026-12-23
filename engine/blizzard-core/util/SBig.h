@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_UTIL_SBIG_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_UTIL_SBIG_H
+#pragma once
 
 #include <cstdint>
 #include <vector>
@@ -9,8 +8,8 @@ namespace Blizzard {
 
 class BigBuffer {
     public:
-    /* 0000 */ mutable std::vector<uint32_t> m_data;
-    /* 0010 */ uint32_t m_offset;
+    mutable std::vector<uint32_t> m_data;
+    uint32_t m_offset;
 
     BigBuffer();
     uint32_t& operator[](uint32_t index);
@@ -28,8 +27,8 @@ class BigBuffer {
 
 class BigStack {
     public:
-    /* 0000 */ BigBuffer m_buffer[16];
-    /* 0140 */ uint32_t m_used;
+    BigBuffer m_buffer[16];
+    uint32_t m_used;
 
     BigStack();
     ~BigStack();
@@ -41,9 +40,9 @@ class BigStack {
 
 class BigData {
     public:
-    /* 0000 */ BigBuffer m_primary;
-    /* 0014 */ mutable BigStack m_stack;
-    /* 0158 */ mutable std::vector<uint8_t> m_output;
+    BigBuffer m_primary;
+    mutable BigStack m_stack;
+    mutable std::vector<uint8_t> m_output;
 
     std::vector<uint8_t>& Output() const;
     BigBuffer& Primary();
@@ -53,7 +52,7 @@ class BigData {
 
 class BigNum {
     public:
-    /* 0000 */ BigData* m_data;
+    BigData* m_data;
 
     BigNum();
     ~BigNum();
@@ -65,8 +64,8 @@ class BigNum {
 namespace Crypt {
 class RSA {
     public:
-    /* 0000 */ BigNum m_modulus;
-    /* 0004 */ BigNum m_exponent;
+    BigNum m_modulus;
+    BigNum m_exponent;
 
     void Prepare(const void* modulus, uint32_t mLength, const void* exponent, uint32_t eLength);
     void Process(uint8_t* data, uint32_t length);
@@ -77,8 +76,8 @@ namespace Util {
 template <class T>
 class Array {
     public:
-    /* 0000 */ uint32_t m_count;
-    /* 0004 */ T* m_data;
+    uint32_t m_count;
+    T* m_data;
 
     Array();
     void SetCount(uint32_t count);
@@ -86,12 +85,12 @@ class Array {
 }
 
 struct SSignatureData {
-    /* 0000 */ uint32_t modulusSize;
-    /* 0004 */ uint32_t pubExponentSize;
-    /* 0008 */ uint32_t magicBufferUsed;
-    /* 000C */ uint32_t magicBufferSize;
-    /* 0010 */ Util::Array<uint8_t> magicBuffer;
-    /* 0018 */ SHA1 sha;
+    uint32_t modulusSize;
+    uint32_t pubExponentSize;
+    uint32_t magicBufferUsed;
+    uint32_t magicBufferSize;
+    Util::Array<uint8_t> magicBuffer;
+    SHA1 sha;
 };
 
 void SBigDel(BigData* num);
@@ -106,15 +105,12 @@ void SSignatureVerifyStream_ProvideData(SSignatureData* token, const uint8_t* da
 
 }
 
-// INLINED
 template <class T>
 Blizzard::Util::Array<T>::Array() {
     this->m_data = nullptr;
     this->m_count = 0;
 }
 
-// VERIFY: e1586fec manual
-// OFFSET: 0x0042EA40<uint8_t>
 template <class T>
 void Blizzard::Util::Array<T>::SetCount(uint32_t count) {
     if (count) {
@@ -139,5 +135,3 @@ void Blizzard::Util::Array<T>::SetCount(uint32_t count) {
 
     this->m_count = count;
 }
-
-#endif

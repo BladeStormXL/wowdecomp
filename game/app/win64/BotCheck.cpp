@@ -8,7 +8,6 @@
 #include "game/network/client-services/AccountData.h"
 #include "game/ui/social/FriendList.h"
 
-// OFFSET: 0x004046C0
 void AdditionalCheck1() {
     if (!s_botCheckEnabled || s_botCheckDelay <= 0 || s_botCheckDelay > 420) {
         return;
@@ -40,11 +39,9 @@ void AdditionalCheck1() {
     }
 }
 
-// OFFSET: 0x004042C0
 void InitTokenSeed(const uint8_t* key) {
 }
 
-// OFFSET: 0x006B9670
 int32_t Packet_SMSG_CHECK_FOR_BOTS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint8_t key[16];
     msg->GetArray(key, sizeof(key));
@@ -56,6 +53,5 @@ uint8_t AdditionalCheck1Scan(const AdditionalCheckInterface* iface, int32_t unus
     return 0;
 }
 
-// OFFSET: 0x009C56E0
 void LoadEncryptedModule(const uint8_t* key, uint32_t length, void (*callback)()) {
 }

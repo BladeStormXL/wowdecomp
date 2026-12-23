@@ -10,20 +10,14 @@
 #include "game/entities/units/Unit_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 
-// VERIFY: 88e41fa1 auto
-// OFFSET: 0x004CFB50
 void SI2::SetPitch(SI2SoundHandle* object, float pitch) {
     object->m_sound.SetPitch(pitch);
 }
 
-// VERIFY: f573d0ba auto
-// OFFSET: 0x004CFB70
 void SI2::Detach(SI2SoundHandle* object) {
     object->m_sound.Detach();
 }
 
-// VERIFY: f4fa7734 manual
-// OFFSET: 0x004CFC10
 SI2_RESULT SI2::PlayFoleySound(int32_t materialId, const C3Vector* position, int32_t self) {
     MaterialRec* material = g_materialDB.GetRecord(materialId);
 
@@ -56,8 +50,6 @@ SI2_RESULT SI2::PlayFoleySound(int32_t materialId, const C3Vector* position, int
     return SI2::PlaySoundKit(material->m_foleySoundID, listenerAtCharacter == 0 ? &soundPosition : nullptr, nullptr, &properties, 0, nullptr, 1, 0);
 }
 
-// VERIFY: 9dd45739 manual
-// OFFSET: 0x004CFE00
 BOOL SI2::IsTooCloseToExistingSoundKit(int32_t soundKitId, const C3Vector* position) {
     SEChannelInfo info[512];
     uint32_t hardwareCount;

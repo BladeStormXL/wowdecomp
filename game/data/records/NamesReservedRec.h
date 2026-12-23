@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_NAMESRESERVEDREC_H
-#define WOW_SOURCE_DB_REC_NAMESRESERVEDREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,9 +8,9 @@ class SFileImpl;
 
 class NamesReservedRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ const char* m_Name;
-    /* 0008 */ int32_t m_language;
+    int32_t m_ID;
+    const char* m_Name;
+    int32_t m_language;
 
     NamesReservedRec();
     ~NamesReservedRec();
@@ -38,5 +37,3 @@ class NamesReservedRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

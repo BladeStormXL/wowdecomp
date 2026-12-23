@@ -18,30 +18,21 @@
 #include "game/world/time/FrameTime.h"
 #include "game/world/World.h"
 
-// STATIC: 0x00ADB5D8
 static const uint32_t s_unitSoundChance[NUM_UNITSOUNDTYPES] = { 70, 100, 60, 100, 100, 40, 100, 100, 100, 100, 100, 100, 100, 0 };
 
-// STATIC: 0x00CA12D0
 static CVar* s_cvFootstepSounds;
 
-// STATIC: 0x00CA12D4
 static uint32_t s_lastStandSoundTime;
 
-// STATIC: 0x00CA12D8
 static TSFixedArray<DEATTHUDSOUNDINFO> s_deathThudSounds[5];
 
-// STATIC: 0x00ADB630
 static const float s_attachmentHeights[MODEL_ATTACHMENT_ID::NUM_ATTACH_SLOTS] = { 1.0f, 1.0f, 1.0f, 1.5f, 1.5f, 1.8f, 1.8f, 0.5f, 0.5f, 1.0f, 1.0f, 2.0f, 1.5f, 1.0f, 1.0f, 1.0f, 1.0f, 2.0f, 2.5f, 0.0f, 2.0f, 1.5f, 1.5f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 3.0f, 1.5f, 1.5f, 1.0f, 1.0f, 1.5f, 1.0f, 1.0f, 2.5f, 1.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f };
 
-// STATIC: 0x00ADB674
 static float s_emoteSoundHeight = 2.0f;
 
-// INLINED
 inline DEATTHUDSOUNDINFO::DEATTHUDSOUNDINFO() : landSound(0), waterSound(0) {
 }
 
-// VERIFY: 1674f405 manual
-// OFFSET: 0x00747760
 static void UnitSoundLoadDeathThuds() {
     int32_t maxSoundId = g_terrainTypeSoundsDB.GetMaxID();
 
@@ -60,8 +51,6 @@ static void UnitSoundLoadDeathThuds() {
     }
 }
 
-// VERIFY: d5edf73b manual
-// OFFSET: 0x00746540
 void CGUnit_C::SetImpactKitEffect(bool offhand, const ATTACKROUNDINFO* info, const C3Vector* position) {
     CGUnit_C* attacker = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(info->attacker, TYPE_UNIT, __FILE__, __LINE__));
     const CGUnitVirtualItem* weapon = attacker
@@ -75,8 +64,6 @@ void CGUnit_C::SetImpactKitEffect(bool offhand, const ATTACKROUNDINFO* info, con
     }
 }
 
-// VERIFY: 37583731 manual
-// OFFSET: 0x00747860
 void UnitSoundInitialize() {
     UnitSoundLoadDeathThuds();
 
@@ -93,16 +80,12 @@ void UnitSoundInitialize() {
     }
 }
 
-// VERIFY: e952682c manual
-// OFFSET: 0x00747810
 void UnitSoundShutdown() {
     for (int32_t i = 0; i < 5; i++) {
         s_deathThudSounds[i].Clear();
     }
 }
 
-// VERIFY: 7e015e11 auto
-// OFFSET: 0x007461E0
 int32_t GetSoundID(const CreatureSoundDataRec* soundData, UNITSOUNDTYPE soundType) {
     if (!soundData) {
         return 0;
@@ -139,8 +122,6 @@ int32_t GetSoundID(const CreatureSoundDataRec* soundData, UNITSOUNDTYPE soundTyp
     }
 }
 
-// VERIFY: dab78e5a auto
-// OFFSET: 0x007464A0
 int32_t CheckUnitSoundTimer(UNITSOUNDTYPE soundType) {
     if (soundType == UNITSOUNDTYPE_STAND) {
         if (static_cast<int32_t>(FrameTime::s_curTimeMs - s_lastStandSoundTime - 10000) < 0) {
@@ -153,8 +134,6 @@ int32_t CheckUnitSoundTimer(UNITSOUNDTYPE soundType) {
     return 1;
 }
 
-// VERIFY: fcb45083 auto
-// OFFSET: 0x007462E0
 void CGUnit_C::PlayFidgetSound(uint32_t fidgetNumber) {
     const CreatureSoundDataRec* soundData = this->GetSoundData();
 
@@ -173,8 +152,6 @@ void CGUnit_C::PlayFidgetSound(uint32_t fidgetNumber) {
     SI2::PlaySoundKit(soundKitId, &position, nullptr, nullptr, 0, nullptr, 1, 0);
 }
 
-// VERIFY: 339e65d9 auto
-// OFFSET: 0x00746610
 void CGUnit_C::PlayDeathThud() {
     C3Vector position = this->GetPosition();
     int32_t liquidType;
@@ -210,8 +187,6 @@ void CGUnit_C::PlayDeathThud() {
     SI2::PlaySoundKit(soundKitId, &position, nullptr, nullptr, 0, nullptr, 1, 0);
 }
 
-// VERIFY: 8792f0f0 auto
-// OFFSET: 0x007471A0
 void CGUnit_C::HandlePlayStandSound(uint32_t eventId, int32_t unused3) {
     switch (eventId) {
         case M2_EVENT_ID::PlayFidgetSound1_FD1:
@@ -241,8 +216,6 @@ void CGUnit_C::HandlePlayStandSound(uint32_t eventId, int32_t unused3) {
     }
 }
 
-// VERIFY: 73f75c40 manual
-// OFFSET: 0x00747240
 void CGUnit_C::HandleFootfallAnimEvent(const C3Vector& position) {
     if ((this->m_unit->visFlags & UNIT_VIS_FLAG_CREEP) || (this->m_movementData.m_flags & MOVEMENTFLAG_HOVER)) {
         return;
@@ -265,8 +238,6 @@ void CGUnit_C::HandleFootfallAnimEvent(const C3Vector& position) {
     }
 }
 
-// VERIFY: 63312a72 manual
-// OFFSET: 0x00747310
 void CGUnit_C::PlayUnitSound(UNITSOUNDTYPE soundType, BOOL force) {
 #if defined(WOWDECOMP_ASSERTIONS)
     if (!force) {
@@ -321,14 +292,10 @@ void CGUnit_C::PlayUnitSound(UNITSOUNDTYPE soundType, BOOL force) {
     }
 }
 
-// VERIFY: 12476da9 auto
-// OFFSET: 0x00746340
 void CGUnit_C::KillCreatureLoopSound() {
     SI2::StopSound(&this->m_loopSound, 0, 0.5f, 1);
 }
 
-// VERIFY: f678b1e1 auto
-// OFFSET: 0x00746360
 bool CGUnit_C::GetWeaponSwingType(bool offhand, WEAPONSWING_SOUNDTYPES* swingType) const {
     if (!this->GetVirtualItemDisplayID(static_cast<VIRTUAL_MONSTER_SLOT>(offhand == false))) {
         *swingType = WEAPONSWING_LIGHT;
@@ -350,16 +317,12 @@ bool CGUnit_C::GetWeaponSwingType(bool offhand, WEAPONSWING_SOUNDTYPES* swingTyp
     return subClass != nullptr;
 }
 
-// VERIFY: f4e40cf7 auto
-// OFFSET: 0x007465E0
 void CGUnit_C::PlayStandSound() {
     if (this->m_obj->m_guid != ClntObjMgrGetActivePlayer()) {
         this->PlayUnitSound(UNITSOUNDTYPE_STAND, 0);
     }
 }
 
-// VERIFY: d0b7eaae manual
-// OFFSET: 0x00746720
 void CGUnit_C::PlaySplashSound(const C3Vector* position) {
     static CVar* s_listenerAtCharacter = CVar::Lookup("Sound_ListenerAtCharacter");
 
@@ -389,8 +352,6 @@ void CGUnit_C::PlaySplashSound(const C3Vector* position) {
     SI2::PlaySoundKit(this->m_splashSoundKitId, listenerAtCharacter ? nullptr : position, nullptr, &properties, 0, nullptr, 1, 0);
 }
 
-// VERIFY: 5cdf8669 auto
-// OFFSET: 0x00746900
 int32_t CGUnit_C::GetNewNPCSoundCount(int32_t count, int32_t* soundKitId, int32_t* soundIndex) const {
     if (!this->m_displayInfo) {
         return -1;
@@ -419,8 +380,6 @@ int32_t CGUnit_C::GetNewNPCSoundCount(int32_t count, int32_t* soundKitId, int32_
     return 0;
 }
 
-// VERIFY: e49e815c auto
-// OFFSET: 0x007469C0
 void CGUnit_C::PlayAISound(int32_t soundKitId) {
     SI2::StopSound(&this->m_npcSound, 1, -1.0f, 1);
 
@@ -439,8 +398,6 @@ void CGUnit_C::PlayAISound(int32_t soundKitId) {
     }
 }
 
-// VERIFY: 055965ad auto
-// OFFSET: 0x00746AD0
 void CGUnit_C::PlayEmoteStateSound(const C3Vector* position) {
     EmotesRec* emote = g_emotesDB.GetRecord(this->m_unit->unitNpcEmotestate);
 
@@ -449,8 +406,6 @@ void CGUnit_C::PlayEmoteStateSound(const C3Vector* position) {
     }
 }
 
-// VERIFY: 13e3e5f1 auto
-// OFFSET: 0x00746BD0
 C3Vector CGUnit_C::GetAttachmentPosition(uint32_t attachId, const C3Vector* offset) {
     CM2Model* model = this->m_worldModel;
 
@@ -484,8 +439,6 @@ C3Vector CGUnit_C::GetAttachmentPosition(uint32_t attachId, const C3Vector* offs
     return position;
 }
 
-// VERIFY: 972d06e0 auto
-// OFFSET: 0x00747000
 void CGUnit_C::PlayTextEmoteSound(uint32_t emote, uint32_t emoteNum) {
     CVar* cvar = CVar::Lookup("Sound_EnableEmoteSounds");
 
@@ -514,8 +467,6 @@ void CGUnit_C::PlayTextEmoteSound(uint32_t emote, uint32_t emoteNum) {
     this->PlayEmoteSound(soundKitId, false, emoteNum);
 }
 
-// VERIFY: 9c20bca8 auto
-// OFFSET: 0x00746280
 int32_t CreatureSoundDataGetFidgetSound(const CreatureSoundDataRec* rec, uint32_t index) {
     if (rec && index < 5) {
         return rec->m_soundFidget[index];
@@ -524,8 +475,6 @@ int32_t CreatureSoundDataGetFidgetSound(const CreatureSoundDataRec* rec, uint32_
     return 0;
 }
 
-// VERIFY: 9a579a40 auto
-// OFFSET: 0x007462A0
 float CreatureSoundDataGetFidgetDelayMin(const CreatureSoundDataRec* rec) {
     if (rec) {
         return rec->m_fidgetDelaySeconds.l;
@@ -534,8 +483,6 @@ float CreatureSoundDataGetFidgetDelayMin(const CreatureSoundDataRec* rec) {
     return 0.0f;
 }
 
-// VERIFY: e79c80f1 auto
-// OFFSET: 0x007462C0
 float CreatureSoundDataGetFidgetDelayMax(const CreatureSoundDataRec* rec) {
     if (rec) {
         return rec->m_fidgetDelaySeconds.h;
@@ -544,8 +491,6 @@ float CreatureSoundDataGetFidgetDelayMax(const CreatureSoundDataRec* rec) {
     return 0.0f;
 }
 
-// VERIFY: b66560c6 auto
-// OFFSET: 0x007463E0
 uint32_t CGUnit_C::GetImpactType() const {
     if (this->m_soundData && this->m_soundData->m_creatureImpactType < 4) {
         return s_impactTypes[this->m_soundData->m_creatureImpactType];
@@ -554,8 +499,6 @@ uint32_t CGUnit_C::GetImpactType() const {
     return 0;
 }
 
-// VERIFY: 22593312 auto
-// OFFSET: 0x007464D0
 void CGUnit_C::PlayFoleySound() {
     STORM_ASSERT(m_modelData);
 
@@ -567,8 +510,6 @@ void CGUnit_C::PlayFoleySound() {
     }
 }
 
-// VERIFY: 034a2c24 auto
-// OFFSET: 0x007467F0
 void CGUnit_C::CheckLoopSound() {
     const CreatureSoundDataRec* soundData = this->GetSoundData();
 
@@ -592,8 +533,6 @@ void CGUnit_C::CheckLoopSound() {
     SI2::StopSound(&this->m_loopSound, 0, 0.5f, 1);
 }
 
-// VERIFY: c9c84a2c manual
-// OFFSET: 0x00746B30
 SI2_SOUND_GROUP CGUnit_C::GetUnitSoundKitIndex(UNITSOUNDTYPE soundType) const {
     switch (soundType) {
         case UNITSOUNDTYPE_EXERTION:
@@ -610,8 +549,6 @@ SI2_SOUND_GROUP CGUnit_C::GetUnitSoundKitIndex(UNITSOUNDTYPE soundType) const {
     }
 }
 
-// VERIFY: bae0a2ba manual
-// OFFSET: 0x00746D60
 void CGUnit_C::PlayEmoteSound(int32_t soundKitId, bool checkCVars, int32_t fileIndex) {
     if ((this->m_obj->m_type & TYPE_PLAYER) && this->m_unit->unitFieldHealth <= 0) {
         return;
@@ -684,8 +621,6 @@ void CGUnit_C::PlayEmoteSound(int32_t soundKitId, bool checkCVars, int32_t fileI
     }
 }
 
-// VERIFY: b56823a7 manual
-// OFFSET: 0x007470D0
 void CGUnit_C::PlayDismountSound() {
     static CVar* s_listenerAtCharacter = CVar::Lookup("Sound_ListenerAtCharacter");
 
@@ -716,8 +651,6 @@ void CGUnit_C::PlayDismountSound() {
     SI2::PlaySoundKit(s_dismountSoundKitId, listenerAtCharacter ? nullptr : &position, nullptr, &properties, 0, nullptr, 1, 0);
 }
 
-// VERIFY: 82755190 auto
-// OFFSET: 0x007474B0
 void CGUnit_C::OnAiReaction(int32_t reaction) {
     if (reaction == AI_REACTION_SOUND_DEATH && this->m_stats && (this->m_stats->m_typeFlags & CREATURE_TYPE_FLAGS::CREATURE_TYPE_FLAG_NO_DEATH_SCREAM)) {
         return;

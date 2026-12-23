@@ -1,25 +1,18 @@
 #include "game/entities/objects/Object.h"
 #include "game/entities/objects/MirrorCheck.h"
 
-// STATIC: 0x00AC47D8
 const uint32_t CGObject::s_savedFields[CGObject::NUM_SAVED_FIELDS] = {
     OBJECT_FIELD_ENTRY,
     OBJECT_FIELD_SCALE_X,
     OBJECT_FIELD_PADDING,
 };
 
-// INLINED
-CGObject::~CGObject() {
-}
+CGObject::~CGObject() = default;
 
-// VERIFY: 47fea3cc auto
-// OFFSET: 0x004F4A10
 int32_t CGObject::TotalFieldsSaved() {
     return sizeof(CGObject::s_savedFields) / sizeof(CGObject::s_savedFields[0]);
 }
 
-// VERIFY: bfa51ea9 auto
-// OFFSET: 0x004F4A20
 int32_t CGObject::GetSavedIndexFromDataIndex(uint32_t index, uint32_t count, uint32_t unused_local) {
 #if defined(WOWDECOMP_ASSERTIONS)
     // Assertion builds only: the objectmirror.h checks, see MirrorCheck.h.

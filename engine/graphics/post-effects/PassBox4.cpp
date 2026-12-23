@@ -4,8 +4,6 @@
 #include "engine/graphics/device/Gx.h"
 #include "engine/graphics/textures/Texture.h"
 
-// VERIFY: 41d87533 auto
-// OFFSET: 0x008C1F70
 PassBox4::PassBox4(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend) : FFX::Pass(inputs, count, output, blend) {
     this->m_shaderIndex = FFX::SHADER_TEXCOORD::NORMALIZED_COORDS;
 
@@ -16,8 +14,6 @@ PassBox4::PassBox4(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend
     g_theGxDevicePtr->ShaderCreate(this->m_shaders, GxSh_Pixel, "Shaders\\Pixel", "FFXBox4", sizeof(this->m_shaders) / sizeof(this->m_shaders[0]));
 }
 
-// VERIFY: 787961fc manual
-// OFFSET: [0x008C1FE0, 0x008C21B0]
 PassBox4::~PassBox4() {
     for (uint32_t i = 0; i < sizeof(this->m_shaders) / sizeof(this->m_shaders[0]); i++) {
         if (this->m_shaders[i]) {
@@ -26,15 +22,11 @@ PassBox4::~PassBox4() {
     }
 }
 
-// VERIFY: bf921836 manual
-// OFFSET: 0x008C2020
 bool PassBox4::Valid() {
     CGxShader* shader = this->m_shaders[this->m_shaderIndex];
     return (shader ? shader->Valid() : 0) != 0;
 }
 
-// VERIFY: 3361e6e6 manual
-// OFFSET: 0x008C2040
 void PassBox4::Execute() {
     static C2Vector s_offsets[4] = {
         C2Vector(-1.5f, -1.5f),

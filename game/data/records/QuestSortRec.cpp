@@ -2,14 +2,10 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-QuestSortRec::QuestSortRec() {
-}
+QuestSortRec::QuestSortRec() = default;
 
-QuestSortRec::~QuestSortRec() {
-}
+QuestSortRec::~QuestSortRec() = default;
 
-// VERIFY: 087755af auto
-// OFFSET: 0x008B52F0
 const char* QuestSortRec::GetFilename() {
     return "DBFilesClient\\QuestSort.dbc";
 }

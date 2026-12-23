@@ -1,5 +1,4 @@
-#ifndef GAME_WORLD_BUILDINGS_BUILDINGDATA_H
-#define GAME_WORLD_BUILDINGS_BUILDINGDATA_H
+#pragma once
 
 #include <algorithm>
 #include <cstddef>
@@ -424,5 +423,3 @@ struct BuildingGroup {
         return this->nodeFaces32.empty() ? this->nodeFaces16[at] : this->nodeFaces32[at];
     }
 };
-
-#endif

@@ -1,14 +1,10 @@
 #include "game/data/records/DungeonMapRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-DungeonMapRec::DungeonMapRec() {
-}
+DungeonMapRec::DungeonMapRec() = default;
 
-DungeonMapRec::~DungeonMapRec() {
-}
+DungeonMapRec::~DungeonMapRec() = default;
 
-// VERIFY: 6e4c6357 auto
-// OFFSET: 0x008AED10
 const char* DungeonMapRec::GetFilename() {
     return "DBFilesClient\\DungeonMap.dbc";
 }

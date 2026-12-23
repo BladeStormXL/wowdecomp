@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_BAG_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_BAG_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -120,23 +119,23 @@ enum BAG_RESULT : int32_t {
 class CGItem_C;
 
 struct BAGSLOTRANGE {
-    /* 0000 */ uint32_t m_first;
-    /* 0004 */ uint32_t m_last;
+    uint32_t m_first;
+    uint32_t m_last;
 };
 
 struct ItemTypeCountParam {
-    /* 0000 */ int32_t m_itemId;
-    /* 0004 */ int32_t m_count;
+    int32_t m_itemId;
+    int32_t m_count;
 };
 
 class ItemStats_C;
 
 class CGBag_C {
     public:
-    /* 0000 */ int32_t m_numSlots;
-    /* 0004 */ WOWGUID* m_slots;
-    /* 0008 */ WOWGUID m_guid;
-    /* 0010 */ uint8_t m_hasBank;
+    int32_t m_numSlots;
+    WOWGUID* m_slots;
+    WOWGUID m_guid;
+    uint8_t m_hasBank;
 
     int32_t FindItemSlot(const CGItem_C* item) const;
     int32_t FindItemSlot(WOWGUID guid) const;
@@ -171,5 +170,3 @@ int32_t FindItemIDCallback(const CGItem_C* item, void* param);
 int32_t FindItemClassCallback(const CGItem_C* item, void* param);
 int32_t GetItemLimitCategoryCallback(const CGItem_C* item, void* param);
 int32_t GetDisplayErrorByInventoryError(int32_t error);
-
-#endif

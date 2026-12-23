@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_CGGAMEOBJECT_C_TYPE_FISHINGHOLE_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_CGGAMEOBJECT_C_TYPE_FISHINGHOLE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -7,10 +6,8 @@
 
 class CGGameObject_C_Type_FishingHole : public CGGameObject_C_TypeAnimated {
     public:
-    virtual bool CanHighlight() const;
-    virtual bool CanUse() const;
+    bool CanHighlight() const override;
+    bool CanUse() const override;
 
     CGGameObject_C_Type_FishingHole(CGGameObject_C* owner);
 };
-
-#endif

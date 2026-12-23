@@ -1,20 +1,14 @@
 #include "game/data/records/SpellMissileMotionRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SpellMissileMotionRec::SpellMissileMotionRec() {
-}
+SpellMissileMotionRec::SpellMissileMotionRec() = default;
 
-SpellMissileMotionRec::~SpellMissileMotionRec() {
-}
+SpellMissileMotionRec::~SpellMissileMotionRec() = default;
 
-// VERIFY: 1146fd6c auto
-// OFFSET: 0x008B84F0
 const char* SpellMissileMotionRec::GetFilename() {
     return "DBFilesClient\\SpellMissileMotion.dbc";
 }
 
-// VERIFY: 957e3870 auto
-// OFFSET: 0x008B8500
 bool SpellMissileMotionRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempnameIndices[1];
     uint32_t tempscriptBodyIndices[1];

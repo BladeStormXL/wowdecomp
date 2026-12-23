@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_SHADOWQUERY_H
-#define WOW_SOURCE_WORLDCLIENT_SHADOWQUERY_H
+#pragma once
 
 #include <cstdint>
 #include "engine/graphics/shader-effects/ShadowCache.h"
@@ -17,11 +16,11 @@ extern CVar* g_shadowInstancing;
 extern CVar* g_shadowStaticMaps;
 
 struct ShadowQueryBuffers {
-    /* 0000 */ uint32_t m_groupCount;
-    /* 0004 */ CMapObjGroup** m_groups;
-    /* 0008 */ C44Matrix** m_groupMatrices; // Parallel owner world-matrix pointers, one per group.
-    /* 000C */ CModelBatchList m_untextured;
-    /* 0018 */ CModelBatchList m_textured;
+    uint32_t m_groupCount;
+    CMapObjGroup** m_groups;
+    C44Matrix** m_groupMatrices; // Parallel owner world-matrix pointers, one per group.
+    CModelBatchList m_untextured;
+    CModelBatchList m_textured;
 };
 
 class CShadowQuery {
@@ -57,5 +56,3 @@ class CShadowQuery {
     static void RenderCasters(CShadowCacheQueryData& data, int32_t band, CGxTex* target, CGxTex* colorTarget, C3Vector& direction, bool clear);
     static int32_t RenderCallback(CShadowCacheQueryData& data, int32_t band, CGxTex* target, CGxTex* colorTarget, C3Vector& direction);
 };
-
-#endif

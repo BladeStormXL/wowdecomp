@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GXU_GXUFONTFONT_H
-#define ENGINE_SOURCE_GXU_GXUFONTFONT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -11,7 +10,7 @@
 
 class KERNINGHASHKEY {
     public:
-    /* 0000 */ uint32_t code;
+    uint32_t code;
 
     KERNINGHASHKEY& operator=(const KERNINGHASHKEY& key);
     bool operator==(const KERNINGHASHKEY& key);
@@ -24,9 +23,9 @@ struct KERNNODE : public TSHashObject<KERNNODE, KERNINGHASHKEY> {
         KERN_PROPORTIONAL_SPACING = 0x2,
     };
 
-    /* 0018 */ uint32_t flags;
-    /* 001C */ float proporportionalSpacing;
-    /* 0020 */ float fixedWidthSpacing;
+    uint32_t flags;
+    float proporportionalSpacing;
+    float fixedWidthSpacing;
 };
 
 struct CGxFont : public TSLinkedNode<CGxFont> {
@@ -44,19 +43,19 @@ struct CGxFont : public TSLinkedNode<CGxFont> {
     friend struct CGxString;
     friend float GxuFontGetOneToOneHeight(CGxFont* font);
 
-    /* 0008 */ TSExplicitList<CGxString, offsetof(CGxString, m_fontStringLink)> m_strings;
-    /* 0014 */ TSHashTable<CHARCODEDESC, HASHKEY_NONE> m_activeCharacters;
-    /* 003C */ TSHashTable<KERNNODE, KERNINGHASHKEY> m_kernInfo;
-    /* 0064 */ TSExplicitList<CHARCODEDESC, offsetof(CHARCODEDESC, fontGlyphLink)> m_activeCharacterCache;
-    /* 0070 */ HFACE m_faceHandle;
-    /* 0074 */ char m_fontName[260];
-    /* 0178 */ uint32_t m_cellHeight;
-    /* 017C */ uint32_t m_baseline;
-    /* 0180 */ uint32_t m_fontFlags;
-    /* 0184 */ float m_fontHeight;
-    /* 0188 */ float m_pixelsPerUnit;
-    /* 018C */ TEXTURECACHE m_textureCache[8];
-    /* 024C */ uint32_t m_pixSize;
+    TSExplicitList<CGxString, offsetof(CGxString, m_fontStringLink)> m_strings;
+    TSHashTable<CHARCODEDESC, HASHKEY_NONE> m_activeCharacters;
+    TSHashTable<KERNNODE, KERNINGHASHKEY> m_kernInfo;
+    TSExplicitList<CHARCODEDESC, offsetof(CHARCODEDESC, fontGlyphLink)> m_activeCharacterCache;
+    HFACE m_faceHandle;
+    char m_fontName[260];
+    uint32_t m_cellHeight;
+    uint32_t m_baseline;
+    uint32_t m_fontFlags;
+    float m_fontHeight;
+    float m_pixelsPerUnit;
+    TEXTURECACHE m_textureCache[8];
+    uint32_t m_pixSize;
 
     static float FindNearestFixedSize(FT_Face face, float height);
 
@@ -79,5 +78,3 @@ struct CGxFont : public TSLinkedNode<CGxFont> {
     void RegisterEvictNotice(uint32_t pageNumber);
     int32_t UpdateDimensions();
 };
-
-#endif

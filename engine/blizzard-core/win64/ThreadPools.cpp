@@ -5,7 +5,6 @@
 #include "engine/blizzard-core/threads/Thread.h"
 #include "engine/blizzard-core/threads/ThreadLocalStorage.h"
 
-// OFFSET: 0x0044B7B0
 System_Thread::ThreadWorker::~ThreadWorker() {
     Blizzard::Lock::EventSet(this->m_wakeEvent.m_event);
     Blizzard::Lock::EventWaitForever(this->m_readyEvent.m_event);
@@ -18,7 +17,6 @@ System_Thread::ThreadWorker::~ThreadWorker() {
     }
 }
 
-// OFFSET: 0x0044B860
 uint32_t System_Thread::ThreadWorker::Executive(void* param) {
     ThreadWorker* worker = static_cast<ThreadWorker*>(param);
 
@@ -64,7 +62,6 @@ uint32_t System_Thread::ThreadWorker::Executive(void* param) {
     return 0;
 }
 
-// OFFSET: 0x00450D80
 bool System_Thread::ThreadWorker::Start(Blizzard::Thread::ThreadPoolRecord* pool, int32_t flags, int32_t stackSize) {
     if (!Blizzard::Thread::Create(Executive, this, &this->m_thread, "Blizzard Thread Pool Worker", flags, stackSize)) {
         return false;

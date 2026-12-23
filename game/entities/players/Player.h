@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_PLAYER_H
-#define WOW_SOURCE_OBJECT_PLAYER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -88,22 +87,22 @@ struct PlayerQuestLogEntry {
         return this->m_counts[n];
     }
 
-    /* 0000 */ uint32_t m_questId;
-    /* 0004 */ uint32_t m_state;
+    uint32_t m_questId;
+    uint32_t m_state;
     private:
-    /* 0008 */ uint16_t m_counts [QUESTLOG_FLAGS_NUM_COUNTS];
+    uint16_t m_counts [QUESTLOG_FLAGS_NUM_COUNTS];
 
     public:
-    /* 0010 */ uint32_t m_time;
+    uint32_t m_time;
 };
 
 struct PlayerSkillInfo {
-    /* 0000 */ uint16_t m_skillId;
-    /* 0002 */ uint16_t m_step;
-    /* 0004 */ uint16_t m_rank;
-    /* 0006 */ uint16_t m_maxRank;
-    /* 0008 */ uint16_t m_tempBonus;
-    /* 000A */ uint16_t m_permBonus;
+    uint16_t m_skillId;
+    uint16_t m_step;
+    uint16_t m_rank;
+    uint16_t m_maxRank;
+    uint16_t m_tempBonus;
+    uint16_t m_permBonus;
 };
 
 class CGPlayer {
@@ -133,8 +132,8 @@ class CGPlayer {
     }
     static int32_t TotalRemoteFieldsSaved();
 
-    /* 0000 */ CGPlayerLocalData* m_player;
-    /* 0004 */ void* m_playerMirror;
+    CGPlayerLocalData* m_player;
+    void* m_playerMirror;
 
     float GetDrunknessTurnValue();
     BOOL HasZoneExplored(int32_t zone);
@@ -143,29 +142,29 @@ class CGPlayer {
 
 class CGPlayerData {
     public:
-    /* 0000 */ WOWGUID playerDuelArbiter;
-    /* 0008 */ PLAYER_FLAGS playerFlags;
-    /* 000C */ uint32_t playerGuildid;
-    /* 0010 */ uint32_t playerGuildrank;
-    /* 0014 */ uint8_t skinID; // PLAYER_BYTES byte 0.
-    /* 0015 */ uint8_t faceID; // PLAYER_BYTES byte 1.
-    /* 0016 */ uint8_t hairStyleID; // PLAYER_BYTES byte 2.
-    /* 0017 */ uint8_t hairColorID; // PLAYER_BYTES byte 3.
-    /* 0018 */ uint8_t facialHairStyleID; // PLAYER_BYTES_2 byte 0.
-    /* 0019 */ uint8_t playerByte19Unknown; // PLAYER_BYTES_2 byte 1. Meaning unverified.
-    /* 001A */ uint8_t numBankSlots; // PLAYER_BYTES_2 byte 2.
-    /* 001B */ uint8_t restState; // PLAYER_BYTES_2 byte 3.
-    /* 001C */ uint8_t sex; // PLAYER_BYTES_3 byte 0.
-    /* 001D */ uint8_t inebriation; // PLAYER_BYTES_3 byte 1.
-    /* 001E */ uint8_t pvpMedal; // PLAYER_BYTES_3 byte 2.
-    /* 001F */ uint8_t arenaFaction; // PLAYER_BYTES_3 byte 3.
-    /* 0020 */ uint32_t playerDuelTeam;
-    /* 0024 */ uint32_t playerGuildTimestamp;
-    /* 0028 */ PlayerQuestLogEntry playerQuestLog [MAX_QUESTLOG_QUESTS];
-    /* 021C */ VisibleItem_C playerVisibleItems [19];
-    /* 02B4 */ uint32_t playerChosenTitle;
-    /* 02B8 */ int32_t playerFakeInebriation;
-    /* 02BC */ uint32_t playerFieldPad0;
+    WOWGUID playerDuelArbiter;
+    PLAYER_FLAGS playerFlags;
+    uint32_t playerGuildid;
+    uint32_t playerGuildrank;
+    uint8_t skinID; // PLAYER_BYTES byte 0.
+    uint8_t faceID; // PLAYER_BYTES byte 1.
+    uint8_t hairStyleID; // PLAYER_BYTES byte 2.
+    uint8_t hairColorID; // PLAYER_BYTES byte 3.
+    uint8_t facialHairStyleID; // PLAYER_BYTES_2 byte 0.
+    uint8_t playerByte19Unknown; // PLAYER_BYTES_2 byte 1. Meaning unverified.
+    uint8_t numBankSlots; // PLAYER_BYTES_2 byte 2.
+    uint8_t restState; // PLAYER_BYTES_2 byte 3.
+    uint8_t sex; // PLAYER_BYTES_3 byte 0.
+    uint8_t inebriation; // PLAYER_BYTES_3 byte 1.
+    uint8_t pvpMedal; // PLAYER_BYTES_3 byte 2.
+    uint8_t arenaFaction; // PLAYER_BYTES_3 byte 3.
+    uint32_t playerDuelTeam;
+    uint32_t playerGuildTimestamp;
+    PlayerQuestLogEntry playerQuestLog [MAX_QUESTLOG_QUESTS];
+    VisibleItem_C playerVisibleItems [19];
+    uint32_t playerChosenTitle;
+    int32_t playerFakeInebriation;
+    uint32_t playerFieldPad0;
 };
 
 class CGPlayerLocalData : public CGPlayerData {
@@ -458,86 +457,85 @@ class CGPlayerLocalData : public CGPlayerData {
     };
 
 
-    /* 02C0 */ WOWGUID m_playerFieldInvSlotHead [23];
-    /* 0378 */ WOWGUID m_playerFieldPackSlot1 [16];
-    /* 03F8 */ WOWGUID m_playerFieldBankSlot1 [28];
-    /* 04D8 */ WOWGUID m_playerFieldBankbagSlot1 [7];
-    /* 0510 */ WOWGUID m_playerFieldVendorbuybackSlot1 [NUM_BUYBACK_SLOTS];
-    /* 0570 */ WOWGUID m_playerFieldKeyringSlot1 [32];
-    /* 0670 */ WOWGUID m_playerFieldCurrencytokenSlot1 [32];
-    /* 0770 */ WOWGUID m_playerFarsight;
-    /* 0778 */ uint64_t m_playerFieldKnownTitles [3];
-    /* 0790 */ WOWGUID m_playerFieldKnownCurrencies;
-    /* 0798 */ uint32_t m_playerXp;
-    /* 079C */ uint32_t m_playerNextLevelXp;
-    /* 07A0 */ PlayerSkillInfo m_playerSkillInfo [NUM_PLAYER_SKILLS];
-    /* 0DA0 */ int32_t m_playerCharacterPoints [2];
-    /* 0DA8 */ uint32_t m_playerTrackCreatures;
-    /* 0DAC */ uint32_t m_playerTrackResources;
-    /* 0DB0 */ float m_playerBlockPercentage;
-    /* 0DB4 */ float m_playerDodgePercentage;
-    /* 0DB8 */ float m_playerParryPercentage;
-    /* 0DBC */ uint32_t m_playerExpertise;
-    /* 0DC0 */ uint32_t m_playerOffhandExpertise;
-    /* 0DC4 */ float m_playerCritPercentage;
-    /* 0DC8 */ float m_playerRangedCritPercentage;
-    /* 0DCC */ float m_playerOffhandCritPercentage;
-    /* 0DD0 */ float m_playerSpellCritPercentage1 [SPELL_SCHOOL::NUM_SPELL_SCHOOLS];
-    /* 0DEC */ uint32_t m_playerShieldBlock;
-    /* 0DF0 */ float m_playerShieldBlockCritPercentage;
-    /* 0DF4 */ uint8_t m_playerExploredZones1 [512];
-    /* 0FF4 */ uint32_t m_playerRestStateExperience;
-    /* 0FF8 */ uint32_t m_playerFieldCoinage;
-    /* 0FFC */ uint32_t m_playerFieldModDamageDonePos [SPELL_SCHOOL::NUM_SPELL_SCHOOLS];
-    /* 1018 */ uint32_t m_playerFieldModDamageDoneNeg [SPELL_SCHOOL::NUM_SPELL_SCHOOLS];
-    /* 1034 */ uint32_t m_playerFieldModDamageDonePct [SPELL_SCHOOL::NUM_SPELL_SCHOOLS];
-    /* 1050 */ uint32_t m_playerFieldModHealingDonePos;
-    /* 1054 */ float m_playerFieldModHealingPct;
-    /* 1058 */ float m_playerFieldModHealingDonePct;
-    /* 105C */ uint32_t m_playerFieldModTargetResistance;
-    /* 1060 */ uint32_t m_playerFieldModTargetPhysicalResistance;
-    /* 1064 */ uint8_t m_playerLocalFlags;
-    /* 1065 */ uint8_t m_grantableLevels;
-    /* 1066 */ uint8_t m_actionBarToggles;
-    /* 1067 */ uint8_t m_maxPvpRank;
-    /* 1068 */ uint32_t m_playerAmmoId;
-    /* 106C */ uint32_t m_playerSelfResSpell;
-    /* 1070 */ uint32_t m_playerFieldPvpMedals;
-    /* 1074 */ uint32_t m_playerFieldBuybackPrice1 [NUM_BUYBACK_SLOTS];
-    /* 10A4 */ uint32_t m_playerFieldBuybackTimestamp1 [NUM_BUYBACK_SLOTS];
-    /* 10D4 */ uint16_t m_playerFieldKills [2];
-    /* 10D8 */ uint32_t m_playerFieldTodayContribution;
-    /* 10DC */ uint32_t m_playerFieldYesterdayContribution;
-    /* 10E0 */ uint32_t m_playerFieldLifetimeHonorbaleKills;
+    WOWGUID m_playerFieldInvSlotHead [23];
+    WOWGUID m_playerFieldPackSlot1 [16];
+    WOWGUID m_playerFieldBankSlot1 [28];
+    WOWGUID m_playerFieldBankbagSlot1 [7];
+    WOWGUID m_playerFieldVendorbuybackSlot1 [NUM_BUYBACK_SLOTS];
+    WOWGUID m_playerFieldKeyringSlot1 [32];
+    WOWGUID m_playerFieldCurrencytokenSlot1 [32];
+    WOWGUID m_playerFarsight;
+    uint64_t m_playerFieldKnownTitles [3];
+    WOWGUID m_playerFieldKnownCurrencies;
+    uint32_t m_playerXp;
+    uint32_t m_playerNextLevelXp;
+    PlayerSkillInfo m_playerSkillInfo [NUM_PLAYER_SKILLS];
+    int32_t m_playerCharacterPoints [2];
+    uint32_t m_playerTrackCreatures;
+    uint32_t m_playerTrackResources;
+    float m_playerBlockPercentage;
+    float m_playerDodgePercentage;
+    float m_playerParryPercentage;
+    uint32_t m_playerExpertise;
+    uint32_t m_playerOffhandExpertise;
+    float m_playerCritPercentage;
+    float m_playerRangedCritPercentage;
+    float m_playerOffhandCritPercentage;
+    float m_playerSpellCritPercentage1 [SPELL_SCHOOL::NUM_SPELL_SCHOOLS];
+    uint32_t m_playerShieldBlock;
+    float m_playerShieldBlockCritPercentage;
+    uint8_t m_playerExploredZones1 [512];
+    uint32_t m_playerRestStateExperience;
+    uint32_t m_playerFieldCoinage;
+    uint32_t m_playerFieldModDamageDonePos [SPELL_SCHOOL::NUM_SPELL_SCHOOLS];
+    uint32_t m_playerFieldModDamageDoneNeg [SPELL_SCHOOL::NUM_SPELL_SCHOOLS];
+    uint32_t m_playerFieldModDamageDonePct [SPELL_SCHOOL::NUM_SPELL_SCHOOLS];
+    uint32_t m_playerFieldModHealingDonePos;
+    float m_playerFieldModHealingPct;
+    float m_playerFieldModHealingDonePct;
+    uint32_t m_playerFieldModTargetResistance;
+    uint32_t m_playerFieldModTargetPhysicalResistance;
+    uint8_t m_playerLocalFlags;
+    uint8_t m_grantableLevels;
+    uint8_t m_actionBarToggles;
+    uint8_t m_maxPvpRank;
+    uint32_t m_playerAmmoId;
+    uint32_t m_playerSelfResSpell;
+    uint32_t m_playerFieldPvpMedals;
+    uint32_t m_playerFieldBuybackPrice1 [NUM_BUYBACK_SLOTS];
+    uint32_t m_playerFieldBuybackTimestamp1 [NUM_BUYBACK_SLOTS];
+    uint16_t m_playerFieldKills [2];
+    uint32_t m_playerFieldTodayContribution;
+    uint32_t m_playerFieldYesterdayContribution;
+    uint32_t m_playerFieldLifetimeHonorbaleKills;
     union {
         // Keep the packed view for whole-word tests and update-field representation.
-        /* 10E4 */ uint32_t m_packedOverrideRegenVision;
+        uint32_t m_packedOverrideRegenVision;
         struct {
-            /* 10E4 */ uint16_t m_overrideSpellsID;
-            /* 10E6 */ uint8_t m_powerRegenDisabledMask;
-            /* 10E7 */ uint8_t m_auraVision;
+            uint16_t m_overrideSpellsID;
+            uint8_t m_powerRegenDisabledMask;
+            uint8_t m_auraVision;
         };
     };
-    /* 10E8 */ uint32_t m_playerFieldWatchedFactionIndex;
-    /* 10EC */ uint32_t m_playerFieldCombatRating1 [COMBAT_RATING::NUM_COMBAT_RATINGS];
-    /* 1150 */ uint32_t m_playerFieldArenaTeamInfo11 [MAX_ARENA_TEAMS * NUM_ARENA_TEAM_INFO_FIELDS];
-    /* 11A4 */ uint32_t m_playerFieldHonorCurrency;
-    /* 11A8 */ uint32_t m_playerFieldArenaCurrency;
-    /* 11AC */ uint32_t m_playerFieldMaxLevel;
-    /* 11B0 */ uint32_t m_playerFieldDailyQuests1 [MAX_DAILY_QUESTS];
+    uint32_t m_playerFieldWatchedFactionIndex;
+    uint32_t m_playerFieldCombatRating1 [COMBAT_RATING::NUM_COMBAT_RATINGS];
+    uint32_t m_playerFieldArenaTeamInfo11 [MAX_ARENA_TEAMS * NUM_ARENA_TEAM_INFO_FIELDS];
+    uint32_t m_playerFieldHonorCurrency;
+    uint32_t m_playerFieldArenaCurrency;
+    uint32_t m_playerFieldMaxLevel;
+    uint32_t m_playerFieldDailyQuests1 [MAX_DAILY_QUESTS];
     private:
     friend class CGPlayer; // (inferred)
     static constexpr int32_t NUM_RUNE_TYPES = 4;
-    /* 1214 */ float m_playerRuneRegen1 [NUM_RUNE_TYPES];
-    /* 1224 */ uint32_t m_playerNoReagentCost1 [NUM_SPELL_CLASSES_MASK];
-    /* 1230 */ uint32_t m_playerFieldGlyphSlots1 [6];
-    /* 1248 */ uint32_t m_playerFieldGlyphs1 [6];
-    /* 1260 */ uint32_t m_playerGlyphsEnabled;
+    float m_playerRuneRegen1 [NUM_RUNE_TYPES];
+    uint32_t m_playerNoReagentCost1 [NUM_SPELL_CLASSES_MASK];
+    uint32_t m_playerFieldGlyphSlots1 [6];
+    uint32_t m_playerFieldGlyphs1 [6];
+    uint32_t m_playerGlyphsEnabled;
     public:
-    /* 1264 */ uint32_t m_playerPetSpellPower;
+    uint32_t m_playerPetSpellPower;
 };
 
-// INLINED
 inline float CGPlayer::GetRuneRegen(int32_t i) const {
 #if defined(WOWDECOMP_ASSERTIONS)
     constexpr int32_t NUM_RUNE_TYPES = CGPlayerLocalData::NUM_RUNE_TYPES;
@@ -546,38 +544,30 @@ inline float CGPlayer::GetRuneRegen(int32_t i) const {
     return this->m_player->m_playerRuneRegen1[i];
 }
 
-// INLINED
 inline uint32_t CGPlayer::GetNoReagentCostMask(int32_t i) const {
     STORM_ASSERT(i >= 0 && i < NUM_SPELL_CLASSES_MASK);
     return this->m_player->m_playerNoReagentCost1[i];
 }
 
-// INLINED
 inline uint32_t CGPlayer::GetGlyphSlot(uint32_t index) const {
     STORM_ASSERT(index < 6);
     return this->m_player->m_playerFieldGlyphSlots1[index];
 }
 
-// INLINED
 inline uint32_t CGPlayer::GetGlyph(uint32_t index) const {
     STORM_ASSERT(index < 6);
     return this->m_player->m_playerFieldGlyphs1[index];
 }
 
-// INLINED
 inline bool CGPlayer::IsGlyphSlotEnabled(uint32_t index) const {
     STORM_ASSERT(index < 6);
     return (this->m_player->m_playerGlyphsEnabled & (1 << index)) != 0;
 }
 
-// INLINED
 inline uint32_t CGPlayer::GetGlyphFieldIndex(uint32_t offset) {
     return (offset - offsetof(CGPlayerLocalData, m_playerFieldGlyphs1)) / sizeof(uint32_t);
 }
 
-// INLINED
 inline uint32_t CGPlayer::GetDataSize() {
     return sizeof(CGObjectData) + sizeof(CGUnitData) + sizeof(CGPlayerLocalData);
 }
-
-#endif

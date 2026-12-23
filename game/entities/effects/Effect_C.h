@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_EFFECT_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_EFFECT_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -87,50 +86,50 @@ class CEffect {
     static void Destroy();
     static void DrawFishingString(CM2Model* model, const CM2Lighting* lighting, void* arg);
 
-    /* 0000 */ CM2Model* m_model;
-    /* 0004 */ CM2Model* m_fishingPoleModel;
-    /* 0008 */ WOWGUID m_sourceGuid;
-    /* 0010 */ WOWGUID m_targetGuid;
-    /* 0018 */ uint32_t m_spellId;
-    /* 001C */ const SpellVisualKitRec* m_kitRec;
-    /* 0020 */ const SpellVisualEffectNameRec* m_effectRec;
-    /* 0024 */ int32_t m_attachmentId;
-    /* 0028 */ C3Vector m_offset;
-    /* 0034 */ SI2SoundHandle m_soundKitObject;
-    /* 0048 */ uint32_t m_flags;
-    /* 004C */ LightningObject* m_lightning [12];
-    /* 007C */ uint32_t unknown_007C;
-    /* 0080 */ uint32_t unknown_0080;
-    /* 0084 */ uint32_t unknown_0084;
-    /* 0088 */ float m_facing;
-    /* 008C */ int32_t m_lightningAttachment;
-    /* 0090 */ MountTransitionObject* m_mountTransition;
-    /* 0094 */ int32_t m_pendingCacheId;
-    /* 0098 */ int32_t m_displayId;
-    /* 009C */ int32_t m_itemSlot;
-    /* 00A0 */ uint32_t m_fadeTime;
-    /* 00A4 */ C3Vector m_position;
-    /* 00B0 */ C3Vector m_worldPosition;
-    /* 00BC */ uint32_t unknown_00BC;
-    /* 00C0 */ WOWGUID m_transportGuid;
-    /* 00C8 */ uint32_t m_startTime;
-    /* 00CC */ uint32_t m_expireTime;
-    /* 00D0 */ uint32_t unk_00D0;
-    /* 00D4 */ uint32_t m_attachToModel;
-    /* 00D8 */ uint32_t m_attachToMount;
-    /* 00DC */ uint32_t unknown_00DC;
-    /* 00E0 */ float unknown_00E0;
-    /* 00E4 */ float unknown_00E4;
-    /* 00E8 */ float m_alpha;
-    /* 00EC */ CImVector m_color;
-    /* 00F0 */ CMapEntity* m_mapEntity;
-    /* 00F4 */ int32_t m_refCount;
-    /* 00F8 */ uint32_t m_lightningRefs;
-    /* 00FC */ int32_t m_lightningState;
-    /* 0100 */ const SpellVisualKitModelAttachRec* m_attachRec;
-    /* 0104 */ CEffect** m_prevLink;
-    /* 0108 */ CEffect* m_next;
-    /* 010C */ uint32_t unknown_010C;
+    CM2Model* m_model;
+    CM2Model* m_fishingPoleModel;
+    WOWGUID m_sourceGuid;
+    WOWGUID m_targetGuid;
+    uint32_t m_spellId;
+    const SpellVisualKitRec* m_kitRec;
+    const SpellVisualEffectNameRec* m_effectRec;
+    int32_t m_attachmentId;
+    C3Vector m_offset;
+    SI2SoundHandle m_soundKitObject;
+    uint32_t m_flags;
+    LightningObject* m_lightning [12];
+    uint32_t unknown_007C;
+    uint32_t unknown_0080;
+    uint32_t unknown_0084;
+    float m_facing;
+    int32_t m_lightningAttachment;
+    MountTransitionObject* m_mountTransition;
+    int32_t m_pendingCacheId;
+    int32_t m_displayId;
+    int32_t m_itemSlot;
+    uint32_t m_fadeTime;
+    C3Vector m_position;
+    C3Vector m_worldPosition;
+    uint32_t unknown_00BC;
+    WOWGUID m_transportGuid;
+    uint32_t m_startTime;
+    uint32_t m_expireTime;
+    uint32_t unk_00D0;
+    uint32_t m_attachToModel;
+    uint32_t m_attachToMount;
+    uint32_t unknown_00DC;
+    float unknown_00E0;
+    float unknown_00E4;
+    float m_alpha;
+    CImVector m_color;
+    CMapEntity* m_mapEntity;
+    int32_t m_refCount;
+    uint32_t m_lightningRefs;
+    int32_t m_lightningState;
+    const SpellVisualKitModelAttachRec* m_attachRec;
+    CEffect** m_prevLink;
+    CEffect* m_next;
+    uint32_t unknown_010C;
 
     CEffect();
     ~CEffect();
@@ -166,5 +165,3 @@ class CEffect {
 
 const SpellVisualEffectNameRec* GetSpecialSpellVisualEffectNameRec(int32_t effect);
 int32_t SpecialUnitEffectsInitialize();
-
-#endif

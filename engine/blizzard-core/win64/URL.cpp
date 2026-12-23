@@ -8,10 +8,8 @@
 #include "engine/blizzard-core/threads/Thread.h"
 #include "engine/blizzard-core/text/Unicode.h"
 
-// STATIC: 0x00B38010
 static HINTERNET s_session;
 
-// OFFSET: 0x0042CA00
 static uint32_t ReadResponseData(void* param) {
     Blizzard::URL::HttpRequest* request = static_cast<Blizzard::URL::HttpRequest*>(param);
 
@@ -138,7 +136,6 @@ static uint32_t ReadResponseData(void* param) {
     return 0;
 }
 
-// OFFSET: 0x0042CD80
 Blizzard::URL::HttpRequest::~HttpRequest() {
     CloseHandle(this->m_dataEvent);
     CloseHandle(this->m_completeEvent);
@@ -146,7 +143,6 @@ Blizzard::URL::HttpRequest::~HttpRequest() {
     CloseHandle(this->m_connectEvent);
 }
 
-// OFFSET: 0x0042CDC0
 static HINTERNET ConnectServer(Blizzard::URL::HttpRequest* request, const char* serverName, INTERNET_PORT serverPort) {
     request->m_state = Blizzard::URL::HttpRequest::STATE_CONNECTING;
 
@@ -167,7 +163,6 @@ static HINTERNET ConnectServer(Blizzard::URL::HttpRequest* request, const char* 
     return connect;
 }
 
-// OFFSET: 0x00437840
 Blizzard::URL::HttpRequest::HttpRequest() {
     this->m_connectEvent = CreateEventA(nullptr, FALSE, FALSE, nullptr);
     this->m_requestEvent = CreateEventA(nullptr, FALSE, FALSE, nullptr);
@@ -184,7 +179,6 @@ Blizzard::URL::HttpRequest::HttpRequest() {
     this->m_status = Blizzard::URL::DownloadCallback::DOWNLOAD_SUCCESS;
 }
 
-// OFFSET: 0x00451290
 static void CALLBACK InternetCallback(HINTERNET internet, DWORD_PTR context, DWORD internetStatus, LPVOID statusInformation, DWORD statusInformationLength) {
     Blizzard::URL::HttpRequest* request = reinterpret_cast<Blizzard::URL::HttpRequest*>(context);
 
@@ -245,7 +239,6 @@ static void CALLBACK InternetCallback(HINTERNET internet, DWORD_PTR context, DWO
     }
 }
 
-// OFFSET: 0x00451420
 static HINTERNET GetSession() {
     if (!s_session) {
         s_session = InternetOpenA("Blizzard Web Client", INTERNET_OPEN_TYPE_PRECONFIG, nullptr, nullptr, INTERNET_FLAG_ASYNC);
@@ -263,7 +256,6 @@ static HINTERNET GetSession() {
     return s_session;
 }
 
-// OFFSET: 0x00451470
 bool Blizzard::URL::DownloadURL(const char* url, DownloadCallback* callback) {
     char hostName[1024];
     char urlPath[1024];

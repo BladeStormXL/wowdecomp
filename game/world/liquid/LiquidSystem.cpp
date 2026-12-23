@@ -14,69 +14,46 @@
 #include <cstdlib>
 #include "engine/graphics/device/CGxLight.h"
 
-// STATIC: 0x00D43B34
 CDataAllocator Liquid::s_instanceAllocator(sizeof(Liquid::CInstance), 0x20);
 
-// STATIC: 0x00B23F64
 float Liquid::s_worldCoordScale = 1.0f;
 
-// STATIC: 0x00B23F68
 int32_t Liquid::s_specularEnabled = 1;
 
-// STATIC: 0x00D439E8
 IDatabase<LiquidMaterialRec>* Liquid::s_liquidMaterialDB;
 
-// STATIC: 0x00D439EC
 IDatabase<LiquidTypeRec>* Liquid::s_liquidTypeDB;
 
-// STATIC: 0x00D439F0
 char Liquid::s_shaderPath[256];
 
-// STATIC: 0x00D43AF0
 int32_t Liquid::s_shadersEnabled;
 
-// STATIC: 0x00D43AF4
 int32_t Liquid::s_useCameraRelativeCoords;
 
-// STATIC: 0x00D43AF8
 int32_t Liquid::s_settingsBankRefCount;
 
-// STATIC: 0x00D43AFC
 int32_t Liquid::s_materialBankRefCount;
 
-// VERIFY: 96a38663 manual
-// OFFSET: 0x008A32C0
-Liquid::IEnvironment::~IEnvironment() {
-}
+Liquid::IEnvironment::~IEnvironment() = default;
 
-// INLINED
-Liquid::IGeomFactory::~IGeomFactory() {
-}
+Liquid::IGeomFactory::~IGeomFactory() = default;
 
-// INLINED
-Liquid::IInstanceParams::~IInstanceParams() {
-}
+Liquid::IInstanceParams::~IInstanceParams() = default;
 
-// INLINED
-Liquid::IMaterial::~IMaterial() {
-}
+Liquid::IMaterial::~IMaterial() = default;
 
-// INLINED
 inline void Liquid::CSettingsBank::Initialize() {
     if (++Liquid::s_settingsBankRefCount == 1) {
         STORM_ASSERT(m_settings.Count() == 0);
     }
 }
 
-// INLINED
 inline void Liquid::CMaterialBank::Initialize() {
     if (++Liquid::s_materialBankRefCount == 1) {
         STORM_ASSERT(m_materials.Count() == 0);
     }
 }
 
-// VERIFY: afda035c auto
-// OFFSET: 0x008A1770
 int32_t Liquid::Initialize(BOOL useCameraRelativeCoords, float worldCoordScale, int32_t shadersEnabled, const char* shaderPostfix, IDatabase<LiquidTypeRec>* liquidTypeDB, IDatabase<LiquidMaterialRec>* liquidMaterialDB) {
     STORM_ASSERT(SStrLen(shaderPostfix) < 256 - 1);
 
@@ -92,8 +69,6 @@ int32_t Liquid::Initialize(BOOL useCameraRelativeCoords, float worldCoordScale, 
     return 1;
 }
 
-// VERIFY: 6bde3ced manual
-// OFFSET: 0x008A2400
 void Liquid::Shutdown() {
     int32_t count = Liquid::s_materialBankRefCount--;
     Liquid::s_liquidTypeDB = nullptr;
@@ -109,50 +84,34 @@ void Liquid::Shutdown() {
     Liquid::s_instanceAllocator.Clear(".?AVCInstance@Liquid@@", SLOG_OBJECT, 1);
 }
 
-// VERIFY: 58e8bcb0 auto
-// OFFSET: 0x008A1700
 void Liquid::CInstance::AddRef() {
     this->m_refCount++;
 }
 
-// VERIFY: 01aeb3b0 manual
-// OFFSET: 0x008A1710
 void Liquid::CInstance::Purge() {
     this->m_geomFactory->Purge();
 }
 
-// VERIFY: 0c7c5584 auto
-// OFFSET: 0x008A1720
 void Liquid::SetShadersEnabled(BOOL enabled) {
     Liquid::s_shadersEnabled = enabled;
 }
 
-// VERIFY: 6952e6f0 auto
-// OFFSET: 0x008A1730
 void Liquid::SetSpecularEnabled(BOOL enabled) {
     Liquid::s_specularEnabled = enabled;
 }
 
-// VERIFY: e803d76a auto
-// OFFSET: 0x008A1740
 int32_t Liquid::UseCameraRelativeCoords() {
     return Liquid::s_useCameraRelativeCoords;
 }
 
-// VERIFY: d02f3d04 auto
-// OFFSET: 0x008A1750
 float Liquid::WorldCoordScale() {
     return Liquid::s_worldCoordScale;
 }
 
-// VERIFY: 2174e15a auto
-// OFFSET: 0x008A1760
 const char* Liquid::GetShaderSuffix() {
     return Liquid::s_shaderPath;
 }
 
-// VERIFY: 6413183d manual
-// OFFSET: 0x008A1A40
 Liquid::CInstance::CInstance() {
     this->m_material = nullptr;
     this->m_settings = nullptr;
@@ -164,8 +123,6 @@ Liquid::CInstance::CInstance() {
     this->m_refCount = 1;
 }
 
-// VERIFY: dfea0c3c manual
-// OFFSET: 0x008A1AC0
 void Liquid::CInstance::Release() {
     if (this->m_refCount-- == 1) {
         this->m_geomFactory->Release();
@@ -179,18 +136,13 @@ void Liquid::CInstance::Release() {
     }
 }
 
-// VERIFY: 43d6fc45 auto
-// OFFSET: 0x008A1B00
 Liquid::CInstance* Liquid::CInstance::Create() {
     void* mem = Liquid::s_instanceAllocator.GetData(0, ".?AVCInstance@Liquid@@", SLOG_OBJECT);
     return mem ? new (mem) Liquid::CInstance() : nullptr;
 }
 
-// STATIC: 0x00D43B24
 TSGrowableArray<Liquid::IMaterial*> Liquid::CMaterialBank::m_materials;
 
-// VERIFY: 8e2d4258 manual
-// OFFSET: 0x008A1F50
 void Liquid::CMaterialBank::Destroy() {
     for (uint32_t i = 0; i < Liquid::CMaterialBank::m_materials.Count(); i++) {
         if (Liquid::CMaterialBank::m_materials[i]) {
@@ -201,8 +153,6 @@ void Liquid::CMaterialBank::Destroy() {
     Liquid::CMaterialBank::m_materials.SetCount(0);
 }
 
-// VERIFY: 5f91fa25 auto
-// OFFSET: 0x008A4280
 void Liquid::ClearMaterials() {
     Liquid::s_procWaterAllocator.Clear(".?AVCMaterialProcWater@Liquid@@", SLOG_OBJECT, 1);
     Liquid::s_procWaterFFPAllocator.Clear(".?AVCMaterialProcWaterFFP@Liquid@@", SLOG_OBJECT, 1);
@@ -213,8 +163,6 @@ void Liquid::ClearMaterials() {
     Liquid::s_magmaFFPAllocator.Clear(".?AVCMaterialMagmaFFP@Liquid@@", SLOG_OBJECT, 1);
 }
 
-// VERIFY: 85245160 auto
-// OFFSET: 0x008A1FA0
 Liquid::IMaterial* Liquid::CMaterialBank::GetMaterial(uint32_t liquidType) {
     STORM_ASSERT(liquidType);
 
@@ -232,7 +180,7 @@ Liquid::IMaterial* Liquid::CMaterialBank::GetMaterial(uint32_t liquidType) {
         }
 
         SysMsgPrintf(SYSMSG_ERROR, SYSMSG_FILTER_WORLD, "Material Bank: Liquid type [%d] not found, defaulting to water!", liquidType);
-        STORM_ASSERT(liquidType != LIQUID_TYPE_WATER); // 12213: "liquidType!=1"
+        STORM_ASSERT(liquidType != LIQUID_TYPE_WATER);
         liquidType = LIQUID_TYPE_WATER;
     }
 
@@ -292,29 +240,20 @@ enum LiquidTextureCounts : uint32_t {
     NUM_LIQUID_TEX_FRAMES = 30,
 };
 
-// VERIFY: c119ee84 auto
-// OFFSET: 0x008A16C0
 int32_t Liquid::CMaterialSettings::GetInt(uint32_t intIdx) const {
     STORM_ASSERT(intIdx < INT_CNT);
 
     return this->m_ints[intIdx];
 }
 
-// VERIFY: 7e415766 auto
-// OFFSET: 0x008A16E0
 float Liquid::CMaterialSettings::GetFloat(uint32_t floatIdx) const {
     STORM_ASSERT(floatIdx < FLOAT_CNT);
 
     return this->m_floats[floatIdx];
 }
 
-// VERIFY: 64d572f1 manual
-// OFFSET: 0x008A1C90
-Liquid::CMaterialSettings::~CMaterialSettings() {
-}
+Liquid::CMaterialSettings::~CMaterialSettings() = default;
 
-// VERIFY: 0f1ff559 manual
-// OFFSET: 0x008A1D00
 void Liquid::CMaterialSettings::Destroy() {
     for (uint32_t i = 0; i < 6; i++) {
         for (uint32_t j = 0; j < this->m_textures[i].Count(); j++) {
@@ -331,8 +270,6 @@ void Liquid::CMaterialSettings::Destroy() {
     }
 }
 
-// VERIFY: d9c082b2 manual
-// OFFSET: 0x008A1D60
 CGxTex* Liquid::CMaterialSettings::GetTexture(uint32_t texIdx, uint32_t period) {
     STORM_ASSERT(texIdx < TEXTURE_CNT);
 
@@ -399,13 +336,8 @@ CGxTex* Liquid::CMaterialSettings::GetTexture(uint32_t texIdx, uint32_t period) 
     return TextureGetGxTex(textures->m_data[CMath::fint_(frame - 0.5f)], 1, nullptr);
 }
 
-// VERIFY: 7226420f manual
-// OFFSET: 0x008A2100
-Liquid::CMaterialSettings::CMaterialSettings() {
-}
+Liquid::CMaterialSettings::CMaterialSettings() = default;
 
-// VERIFY: d19ea806 manual
-// OFFSET: 0x008A2450
 void Liquid::CMaterialSettings::InitTexture() {
     for (uint32_t i = 0; i < 6; i++) {
         this->m_texturesReady[i] = 0;
@@ -478,19 +410,13 @@ void Liquid::CMaterialSettings::InitTexture() {
     }
 }
 
-// STATIC: 0x00B23F6C
 Liquid::CRenderer::DrawListSorter Liquid::CRenderer::s_drawListSorter[2] = {
     Liquid::CRenderer::CompareOpaque,
     Liquid::CRenderer::CompareTransparent
 };
 
-// VERIFY: 3d910c8b manual
-// OFFSET: 0x00791910
-Liquid::CRenderer::~CRenderer() {
-}
+Liquid::CRenderer::~CRenderer() = default;
 
-// VERIFY: c8176254 manual
-// OFFSET: 0x008A1980
 int32_t Liquid::CRenderer::CompareOpaque(const void* a, const void* b) {
     const Liquid::CInstance* l = static_cast<const Liquid::CInstance*>(a);
     const Liquid::CInstance* r = static_cast<const Liquid::CInstance*>(b);
@@ -530,8 +456,6 @@ int32_t Liquid::CRenderer::CompareOpaque(const void* a, const void* b) {
     return 0;
 }
 
-// VERIFY: abfe3e46 manual
-// OFFSET: 0x008A19E0
 int32_t Liquid::CRenderer::CompareTransparent(const void* a, const void* b) {
     const Liquid::CInstance* l = static_cast<const Liquid::CInstance*>(a);
     const Liquid::CInstance* r = static_cast<const Liquid::CInstance*>(b);
@@ -571,8 +495,6 @@ int32_t Liquid::CRenderer::CompareTransparent(const void* a, const void* b) {
     return 0;
 }
 
-// VERIFY: f6fe74d2 manual
-// OFFSET: 0x008A20C0
 void Liquid::CRenderer::Draw(Liquid::CInstance* instance) {
     if (!instance->m_queued) {
         this->m_drawList[instance->m_settings->m_transparent != 0].New(instance);
@@ -580,8 +502,6 @@ void Liquid::CRenderer::Draw(Liquid::CInstance* instance) {
     }
 }
 
-// VERIFY: d17a0633 manual
-// OFFSET: 0x008A2240
 void Liquid::CRenderer::Flush(const C3Vector& cameraPos, uint32_t pass) {
     CGxLight lights[4];
 
@@ -610,8 +530,6 @@ void Liquid::CRenderer::Flush(const C3Vector& cameraPos, uint32_t pass) {
     }
 }
 
-// VERIFY: 520282aa manual
-// OFFSET: 0x005EEB70
 void Liquid::CRenderer::Validate() {
 #if defined(WOWDECOMP_ASSERTIONS)
     for (uint32_t i = 0; i < ARRSIZE(m_drawList); i++) {
@@ -620,14 +538,10 @@ void Liquid::CRenderer::Validate() {
 #endif
 }
 
-// STATIC: 0x00D43B00
 CDataAllocator Liquid::s_settingsAllocator(sizeof(Liquid::CMaterialSettings), 0x20);
 
-// STATIC: 0x00D43B14
 TSGrowableArray<Liquid::CMaterialSettings*> Liquid::CSettingsBank::m_settings;
 
-// VERIFY: 1d70e7aa manual
-// OFFSET: 0x008A2380
 void Liquid::CSettingsBank::Destroy() {
     if (!--Liquid::s_settingsBankRefCount) {
         for (uint32_t i = 0; i < Liquid::CSettingsBank::m_settings.Count(); i++) {
@@ -646,8 +560,6 @@ void Liquid::CSettingsBank::Destroy() {
     Liquid::s_settingsAllocator.Clear(".?AVCMaterialSettings@Liquid@@", SLOG_OBJECT, 1);
 }
 
-// VERIFY: 2a7eaf1c manual
-// OFFSET: 0x008A2780
 void Liquid::CSettingsBank::ResetTextures() {
     for (uint32_t i = 0; i < Liquid::CSettingsBank::m_settings.Count(); i++) {
         if (Liquid::CSettingsBank::m_settings[i]) {
@@ -657,8 +569,6 @@ void Liquid::CSettingsBank::ResetTextures() {
     }
 }
 
-// VERIFY: b281ff61 manual
-// OFFSET: 0x008A27C0
 bool Liquid::CSettingsBank::UpdateRecord(Liquid::CMaterialSettings* settings, uint32_t liquidType) {
     settings->Destroy();
 
@@ -675,7 +585,7 @@ bool Liquid::CSettingsBank::UpdateRecord(Liquid::CMaterialSettings* settings, ui
     }
 
     for (uint32_t i = 0; i < 6; i++) {
-        STORM_ASSERT(SStrLen(rec->m_texture[i]) < CMaterialSettings::MAX_TEXNAME_LEN); // 12213: "SStrLen(rec->m_texture[i])<MAX_TEXNAME_LEN"
+        STORM_ASSERT(SStrLen(rec->m_texture[i]) < CMaterialSettings::MAX_TEXNAME_LEN);
         const char* src = rec->m_texture[i];
         char* dst = settings->m_textureNames[i];
 
@@ -700,8 +610,6 @@ bool Liquid::CSettingsBank::UpdateRecord(Liquid::CMaterialSettings* settings, ui
     return true;
 }
 
-// VERIFY: f18ac9d9 auto
-// OFFSET: 0x008A28F0
 Liquid::CMaterialSettings* Liquid::CSettingsBank::GetSettings(uint32_t liquidType) {
     STORM_ASSERT(liquidType);
 
@@ -720,7 +628,7 @@ Liquid::CMaterialSettings* Liquid::CSettingsBank::GetSettings(uint32_t liquidTyp
         }
 
         SysMsgPrintf(SYSMSG_ERROR, SYSMSG_FILTER_WORLD, "Settings Bank: Liquid type [%d] not found, defaulting to water!", liquidType);
-        STORM_ASSERT(liquidType != LIQUID_TYPE_WATER); // 12213: "liquidType!=1"
+        STORM_ASSERT(liquidType != LIQUID_TYPE_WATER);
         liquidType = LIQUID_TYPE_WATER;
     }
 

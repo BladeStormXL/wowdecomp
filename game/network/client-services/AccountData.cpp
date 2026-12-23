@@ -14,7 +14,6 @@
 #include "game/app/Client.h"
 #include "engine/event/Event.h"
 
-// STATIC: 0x00AD94E0
 static AccountDataInfo s_accountData[ACCOUNT_DATA_TYPE::NUM_ACCOUNT_DATA_TYPES] = {
     { false, true, nullptr, "config-cache.wtf", "config-cache.old", "synchronizeConfig" },
     { false, false, nullptr, "config-cache.wtf", "config-cache.old", "synchronizeConfig" },
@@ -26,17 +25,12 @@ static AccountDataInfo s_accountData[ACCOUNT_DATA_TYPE::NUM_ACCOUNT_DATA_TYPES] 
     { false, false, nullptr, "chat-cache.txt", "chat-cache.old", nullptr }
 };
 
-// STATIC: 0x00C7BFF0
 static uint32_t s_accountDataTime;
 
-// STATIC: 0x00C7BFF8
 static int32_t s_clearGlobalConfig;
 
-// STATIC: 0x00C7BFFC
 static int32_t s_clearCharacterConfig;
 
-// VERIFY: 4934bdac auto
-// OFFSET: 0x006B8AB0
 static int32_t CopyAccountFile(bool global, const char* source, const char* dest) {
     char sourcePath[260];
     char destPath[260];
@@ -61,8 +55,6 @@ static int32_t CopyAccountFile(bool global, const char* source, const char* dest
 // The most a packet of account data may unpack to.
 static const uint32_t MAX_ACCOUNT_DATA_SIZE = 16 * 1024 * 1024;
 
-// VERIFY: e89d2711 auto
-// OFFSET: 0x006B8B90
 static bool AccountFilePath(bool global, const char* fileName, bool write, char* path, uint32_t pathSize) {
     const char* accountName = ClientServices::GetAccountName();
 
@@ -134,8 +126,6 @@ static HOSFILE OpenAccountFile(bool global, const char* fileName, bool write) {
     return OsCreateFile(path, OS_GENERIC_READ, 0, OS_OPEN_EXISTING, OS_FILE_ATTRIBUTE_NORMAL, OS_FILE_TYPE_ANY);
 }
 
-// VERIFY: e5cad552 auto
-// OFFSET: 0x006B8CA0
 static void MD5AccountFile(const char* fileName, uint8_t* digest, bool global) {
     memset(digest, 0, 16);
 
@@ -163,8 +153,6 @@ static void MD5AccountFile(const char* fileName, uint8_t* digest, bool global) {
     OsCloseFile(file);
 }
 
-// VERIFY: 862af76a manual
-// OFFSET: 0x006B8D40
 static void LoadCachedChecksums(bool global) {
     uint32_t count = 0;
 
@@ -203,8 +191,6 @@ static void LoadCachedChecksums(bool global) {
     }
 }
 
-// VERIFY: e5255567 manual
-// OFFSET: 0x006B8EE0
 static void SaveCachedChecksums(bool global) {
     HOSFILE file = OpenAccountFile(global, "cache.md5", true);
 
@@ -226,8 +212,6 @@ static void SaveCachedChecksums(bool global) {
     OsCloseFile(file);
 }
 
-// VERIFY: f49c9f62 auto
-// OFFSET: 0x006B8F50
 static void UpdateCachedChecksum(int32_t type, int32_t time) {
     STORM_ASSERT(s_accountData[type].initialized);
     AccountDataInfo& info = s_accountData[type];
@@ -243,8 +227,6 @@ static void UpdateCachedChecksum(int32_t type, int32_t time) {
     SaveCachedChecksums(info.accountWide);
 }
 
-// VERIFY: 72a9a2be auto
-// OFFSET: 0x006B8FC0
 static int32_t Packet_SMSG_UPDATE_ACCOUNT_DATA_COMPLETE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t type;
     msg->Get(type);
@@ -255,8 +237,6 @@ static int32_t Packet_SMSG_UPDATE_ACCOUNT_DATA_COMPLETE(void* param, NETMESSAGE 
     return 1;
 }
 
-// VERIFY: 682b8825 manual
-// OFFSET: 0x006B9020
 void AccountDataDestroy(bool global) {
     for (uint32_t i = 0; i < sizeof(s_accountData) / sizeof(s_accountData[0]); i++) {
         if (s_accountData[i].accountWide == global) {
@@ -266,8 +246,6 @@ void AccountDataDestroy(bool global) {
     }
 }
 
-// VERIFY: 58c5c9b7 auto
-// OFFSET: 0x006B9050
 void LoadAccountData(int32_t type, ACCOUNTDATALOADFUNC func, void* param) {
     AccountDataInfo& info = s_accountData[type];
 
@@ -291,15 +269,11 @@ void LoadAccountData(int32_t type, ACCOUNTDATALOADFUNC func, void* param) {
     }
 }
 
-// VERIFY: ac27b46e auto
-// OFFSET: 0x006B90E0
 void SetClearConfigData(int32_t clear) {
     s_clearGlobalConfig = clear;
     s_clearCharacterConfig = clear;
 }
 
-// VERIFY: 61aba3c9 manual
-// OFFSET: 0x006B9100
 void UploadAccountData(int32_t type) {
     STORM_ASSERT(s_accountData[type].initialized);
 
@@ -370,8 +344,6 @@ void UploadAccountData(int32_t type) {
     UpdateCachedChecksum(type, time);
 }
 
-// VERIFY: 7b7683e2 manual
-// OFFSET: 0x006B92C0
 void DownloadAccountData(int32_t type) {
     STORM_ASSERT(s_accountData[type].initialized);
 
@@ -384,8 +356,6 @@ void DownloadAccountData(int32_t type) {
     s_accountData[type].downloading = true;
 }
 
-// VERIFY: e1dd25e9 manual
-// OFFSET: 0x006B9340
 static int32_t SaveTimerHandler(const void* data, void* param) {
     int32_t type = static_cast<int32_t>(reinterpret_cast<intptr_t>(param));
     STORM_ASSERT(s_accountData[type].initialized);
@@ -405,8 +375,6 @@ static int32_t SaveTimerHandler(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: c002fa95 auto
-// OFFSET: 0x006B9440
 static void ScheduleAccountDataSave(int32_t type) {
     STORM_ASSERT(s_accountData[type].initialized);
     AccountDataInfo& info = s_accountData[type];
@@ -432,8 +400,6 @@ static void ScheduleAccountDataSave(int32_t type) {
     info.saveTimer = ClientSetTimer(30000, SaveTimerHandler, reinterpret_cast<void*>(static_cast<intptr_t>(type)));
 }
 
-// VERIFY: fe34ba05 manual
-// OFFSET: 0x006B94C0
 static int32_t Packet_SMSG_ACCOUNT_DATA_TIMES(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t serverTime = 0;
     msg->Get(serverTime);
@@ -457,7 +423,7 @@ static int32_t Packet_SMSG_ACCOUNT_DATA_TIMES(void* param, NETMESSAGE msgId, uin
     STORM_ASSERT(remaining >= 0);
 
     if (static_cast<uint32_t>(remaining) != numTimeBits * sizeof(uint32_t)) {
-        STORM_ASSERT(uint32_t(remaining) == sizeof(uint32_t) * numTimeBits);  // 12213: "uint(remaining) == sizeof(UINT)*numTimeBits"
+        STORM_ASSERT(uint32_t(remaining) == sizeof(uint32_t) * numTimeBits);
         return 1;
     }
 
@@ -509,8 +475,6 @@ static int32_t Packet_SMSG_ACCOUNT_DATA_TIMES(void* param, NETMESSAGE msgId, uin
     return 1;
 }
 
-// VERIFY: d5e85999 manual
-// OFFSET: 0x006B9730
 static int32_t Packet_SMSG_UPDATE_ACCOUNT_DATA(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     msg->Get(guid.m_guid);
@@ -570,18 +534,15 @@ static int32_t Packet_SMSG_UPDATE_ACCOUNT_DATA(void* param, NETMESSAGE msgId, ui
 }
 
 #if defined(WOWDECOMP_ASSERTIONS)
-// INLINED
 static bool IsAccountWideData(ACCOUNT_DATA_TYPE type) {
     return type == ACCOUNT_DATA_GLOBAL_CONFIG || type == ACCOUNT_DATA_GLOBAL_BINDINGS || type == ACCOUNT_DATA_GLOBAL_MACROS;
 }
 #endif
 
-// VERIFY: d11d72c6 auto
-// OFFSET: 0x006B9900
 void AccountDataInitializeBasicSystem() {
 #if defined(WOWDECOMP_ASSERTIONS)
     for (uint32_t i = 0; i < sizeof(s_accountData) / sizeof(s_accountData[0]); i++) {
-        STORM_ASSERT(s_accountData[i].accountWide == IsAccountWideData((ACCOUNT_DATA_TYPE)i)); // 12213: "s_accountData[i].accountWide == IsAccountWideData((ACCOUNT_DATA)i)"
+        STORM_ASSERT(s_accountData[i].accountWide == IsAccountWideData((ACCOUNT_DATA_TYPE)i));
     }
 #endif
 
@@ -592,8 +553,6 @@ void AccountDataInitializeBasicSystem() {
     ClientServices::SetMessageHandler(SMSG_CHECK_FOR_BOTS, Packet_SMSG_CHECK_FOR_BOTS, nullptr);
 }
 
-// VERIFY: 04a1fda3 auto
-// OFFSET: 0x006B8FF0
 void AccountDataShutdownBasicSystem() {
     ClientServices::ClearMessageHandler(SMSG_ACCOUNT_DATA_TIMES);
     ClientServices::ClearMessageHandler(SMSG_UPDATE_ACCOUNT_DATA);
@@ -601,8 +560,6 @@ void AccountDataShutdownBasicSystem() {
     ClientServices::ClearMessageHandler(SMSG_CHECK_FOR_BOTS);
 }
 
-// VERIFY: bc2420a0 manual
-// OFFSET: 0x006B9970
 void AccountDataInitialize(bool global) {
     for (uint32_t i = 0; i < sizeof(s_accountData) / sizeof(s_accountData[0]); i++) {
         CVar::Register(s_accountData[i].cvarName, nullptr, CVAR_FLAGS::CVAR_NONE, "1", nullptr, CATEGORY_DEFAULT, false, nullptr, false);
@@ -665,8 +622,6 @@ void AccountDataInitialize(bool global) {
     }
 }
 
-// VERIFY: 8182067a auto
-// OFFSET: 0x006B9B90
 void AccountDataFlush() {
     for (int32_t i = 0; i < static_cast<int32_t>(sizeof(s_accountData) / sizeof(s_accountData[0])); i++) {
         if (s_accountData[i].saveTimer) {
@@ -676,8 +631,6 @@ void AccountDataFlush() {
     }
 }
 
-// VERIFY: aad4b10d auto
-// OFFSET: 0x006B9BE0
 void SaveAccountData(int32_t type, ACCOUNTDATALOADFUNC func, void* param) {
     AccountDataInfo& info = s_accountData[type];
 
@@ -700,8 +653,6 @@ void SaveAccountData(int32_t type, ACCOUNTDATALOADFUNC func, void* param) {
     ScheduleAccountDataSave(type);
 }
 
-// VERIFY: 7c0bceb5 manual
-// OFFSET: 0x006B9C60
 void UploadAccountData() {
     AccountDataFlush();
 
@@ -715,8 +666,6 @@ void UploadAccountData() {
     }
 }
 
-// VERIFY: 5a1491a5 manual
-// OFFSET: 0x006B9CA0
 void DownloadAccountData() {
     AccountDataFlush();
 

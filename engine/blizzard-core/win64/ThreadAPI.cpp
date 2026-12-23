@@ -3,7 +3,6 @@
 #include <windows.h>
 #include "engine/blizzard-core/threads/Thread.h"
 
-// OFFSET: 0x0044B770
 bool Blizzard::Thread::Close(ThreadRecord* thread) {
     if (thread->m_refCount.Decrement() > 0) {
         return true;
@@ -20,7 +19,6 @@ bool Blizzard::Thread::Close(ThreadRecord* thread) {
     return true;
 }
 
-// OFFSET: 0x0042E6B0
 bool Blizzard::Thread::WaitForever(ThreadRecord* thread) {
     if (thread->m_state < 0) {
         return true;

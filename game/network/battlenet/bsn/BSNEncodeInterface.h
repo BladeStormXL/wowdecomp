@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_BATTLENET_BSN_BSNENCODEINTERFACE_H
-#define WOW_SOURCE_BATTLENET_BSN_BSNENCODEINTERFACE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,10 +8,10 @@
 
 namespace BSN {
 struct EncodeContext {
-    /* 0000 */ const Protocol::Protocol* m_protocol;
-    /* 0004 */ uint32_t m_typeId;
-    /* 0008 */ uint32_t m_header;
-    /* 000C */ void* m_data;
+    const Protocol::Protocol* m_protocol;
+    uint32_t m_typeId;
+    uint32_t m_header;
+    void* m_data;
 
     void ResolveType();
 };
@@ -95,12 +94,12 @@ class BSNPrimitiveEncoder : public PrimitiveEncoder {
 class BSNPrimitiveWalker {
     public:
     struct Context {
-        /* 0000 */ const Protocol::Protocol* m_protocol;
-        /* 0004 */ uint32_t m_typeId;
-        /* 0008 */ const PrimitiveEncoder* m_sourceEncoder;
-        /* 000C */ const EncodeContext* m_sourceContext;
-        /* 0010 */ const PrimitiveEncoder* m_targetEncoder;
-        /* 0014 */ EncodeContext* m_targetContext;
+        const Protocol::Protocol* m_protocol;
+        uint32_t m_typeId;
+        const PrimitiveEncoder* m_sourceEncoder;
+        const EncodeContext* m_sourceContext;
+        const PrimitiveEncoder* m_targetEncoder;
+        EncodeContext* m_targetContext;
     };
 
     static int32_t Walk(BSNPrimitiveWalker& walker, const Context& context);
@@ -127,7 +126,7 @@ class BSNPrimitiveWalker {
 
 class EncodedObject {
     public:
-    /* 0004 */ uint32_t m_refCount;
+    uint32_t m_refCount;
 
     virtual ~EncodedObject();
     virtual uint32_t GetEncodingType() const = 0;
@@ -146,9 +145,9 @@ class EncodedObject {
 template <class T, class P>
 class BSNEncodedObject : public EncodedObject {
     public:
-    /* 0008 */ T m_data;
-    /* 0008+T */ BSNPrimitiveEncoder m_encoder;
-    /* 000C+T */ EncodeContext m_context;
+    T m_data;
+    BSNPrimitiveEncoder m_encoder;
+    EncodeContext m_context;
 
     ~BSNEncodedObject() override;
     uint32_t GetEncodingType() const override;
@@ -164,8 +163,8 @@ class BSNEncodedObject : public EncodedObject {
 template <class T, class P, int32_t ONSTACK>
 class BSNEncodedObjectPtr : public EncodedObject {
     public:
-    /* 0008 */ BSNPrimitiveEncoder m_encoder;
-    /* 000C */ EncodeContext m_context;
+    BSNPrimitiveEncoder m_encoder;
+    EncodeContext m_context;
 
     ~BSNEncodedObjectPtr() override;
     uint32_t GetEncodingType() const override;
@@ -178,8 +177,6 @@ class BSNEncodedObjectPtr : public EncodedObject {
 };
 }
 
-// VERIFY: 7567f6df manual
-// OFFSET: [0x00532CC0<Battlenet::Toon::FullName, Protocol>, 0x00532D70<Battlenet::Friends::FriendsOfFriendList, Protocol>, 0x00537A60<Battlenet::Friends::FriendInviteContainer, Protocol>, 0x008C6BD0<Battlenet::Event::Update::Invoke, Protocol>, 0x008C6EB0<Battlenet::Event::Larva::Invoke, Protocol>]
 template <class T, class P>
 BSN::BSNEncodedObject<T, P>::BSNEncodedObject() {
     this->m_context.m_protocol = &P::s_protocol;
@@ -188,8 +185,6 @@ BSN::BSNEncodedObject<T, P>::BSNEncodedObject() {
     this->m_context.ResolveType();
 }
 
-// VERIFY: af0c9998 auto
-// OFFSET: [0x005328E0<Battlenet::Chat::MemberList, Protocol>, 0x005329B0<Battlenet::Friends::FriendInvite, Protocol>, 0x00532A80<Battlenet::Presence::FieldVal, Protocol>, 0x00532B40<Battlenet::Presence::BlockList, Protocol>, 0x00532BF0<Battlenet::Presence::FieldUpdate, Protocol>]
 template <class T, class P>
 BSN::BSNEncodedObject<T, P>::BSNEncodedObject(const EncodedObject* source) {
     this->m_context.m_protocol = &P::s_protocol;
@@ -202,48 +197,34 @@ BSN::BSNEncodedObject<T, P>::BSNEncodedObject(const EncodedObject* source) {
     }
 }
 
-// VERIFY: d66fa723 manual
-// OFFSET: [0x00532960<Battlenet::Chat::MemberList, Protocol>, 0x00532A20<Battlenet::Friends::FriendInvite, Protocol>, 0x00532B00<Battlenet::Presence::FieldVal, Protocol>, 0x00532BB0<Battlenet::Presence::BlockList, Protocol>, 0x00532C80<Battlenet::Presence::FieldUpdate, Protocol>, 0x00532D30<Battlenet::Toon::FullName, Protocol>, 0x00532DD0<Battlenet::Friends::FriendsOfFriendList, Protocol>, 0x00537AF0<Battlenet::Friends::FriendInviteContainer, Protocol>, 0x008C6C40<Battlenet::Event::Update::Invoke, Protocol>, 0x008C6F30<Battlenet::Event::Larva::Invoke, Protocol>, 0x009C25A0<Battlenet::Event::Header, Protocol>]
 template <class T, class P>
-BSN::BSNEncodedObject<T, P>::~BSNEncodedObject() {
-}
+BSN::BSNEncodedObject<T, P>::~BSNEncodedObject() = default;
 
-// VERIFY: fa821c7f auto
-// OFFSET: 0x008C8DE0
 template <class T, class P>
 uint32_t BSN::BSNEncodedObject<T, P>::GetEncodingType() const {
     return 1;
 }
 
-// VERIFY: 2a27d6bc auto
-// OFFSET: [0x00532940<Battlenet::Chat::MemberList, Protocol>, 0x00532990<Battlenet::Presence::BlockList, Protocol>, 0x00532AF0<Battlenet::Presence::FieldVal, Protocol>, 0x00532C60<Battlenet::Presence::FieldUpdate, Protocol>, 0x00532C70<Battlenet::Friends::FriendInvite, Protocol>, 0x00532D10<Battlenet::Toon::FullName, Protocol>, 0x00532DB0<Battlenet::Friends::FriendsOfFriendList, Protocol>, 0x00537AD0<Battlenet::Friends::FriendInviteContainer, Protocol>, 0x00662470<Battlenet::Event::Header, Protocol>, 0x008C6C20<Battlenet::Event::Update::Invoke, Protocol>, 0x008C6F10<Battlenet::Event::Larva::Invoke, Protocol>]
 template <class T, class P>
 const BSN::PrimitiveEncoder* BSN::BSNEncodedObject<T, P>::GetEncoder() const {
     return &this->m_encoder;
 }
 
-// VERIFY: 56f20e47 auto
-// OFFSET: [0x005329A0<Battlenet::Presence::BlockList, Protocol>, 0x00532A10<Battlenet::Friends::FriendInvite, Protocol>, 0x00532C70<Battlenet::Presence::FieldUpdate, Protocol>, 0x00532D20<Battlenet::Toon::FullName, Protocol>, 0x00532DC0<Battlenet::Friends::FriendsOfFriendList, Protocol>, 0x00537AE0<Battlenet::Friends::FriendInviteContainer, Protocol>, 0x00714230<Battlenet::Chat::MemberList, Protocol>, 0x008C6C30<Battlenet::Event::Update::Invoke, Protocol>, 0x008C6F20<Battlenet::Event::Larva::Invoke, Protocol>, 0x00978BE0<Battlenet::Presence::FieldVal, Protocol>, 0x009C2590<Battlenet::Event::Header, Protocol>]
 template <class T, class P>
 BSN::EncodeContext* BSN::BSNEncodedObject<T, P>::GetContext() {
     return &this->m_context;
 }
 
-// VERIFY: a189645b auto
-// OFFSET: [0x005329A0<Battlenet::Presence::BlockList, Protocol>, 0x00532A10<Battlenet::Friends::FriendInvite, Protocol>, 0x00532C70<Battlenet::Presence::FieldUpdate, Protocol>, 0x00532D20<Battlenet::Toon::FullName, Protocol>, 0x00532DC0<Battlenet::Friends::FriendsOfFriendList, Protocol>, 0x00537AE0<Battlenet::Friends::FriendInviteContainer, Protocol>, 0x00714230<Battlenet::Chat::MemberList, Protocol>, 0x008C6C30<Battlenet::Event::Update::Invoke, Protocol>, 0x008C6F20<Battlenet::Event::Larva::Invoke, Protocol>, 0x00978BE0<Battlenet::Presence::FieldVal, Protocol>, 0x009C2590<Battlenet::Event::Header, Protocol>]
 template <class T, class P>
 const BSN::EncodeContext* BSN::BSNEncodedObject<T, P>::GetContext() const {
     return &this->m_context;
 }
 
-// VERIFY: 9953dd3a auto
-// OFFSET: 0x00532950
 template <class T, class P>
 void BSN::BSNEncodedObject<T, P>::Destroy() const {
     delete this;
 }
 
-// INLINED
 template <class T, class P, int32_t ONSTACK>
 BSN::BSNEncodedObjectPtr<T, P, ONSTACK>::BSNEncodedObjectPtr(const T* data) {
     this->m_context.m_protocol = &P::s_protocol;
@@ -252,42 +233,29 @@ BSN::BSNEncodedObjectPtr<T, P, ONSTACK>::BSNEncodedObjectPtr(const T* data) {
     this->m_context.ResolveType();
 }
 
-// VERIFY: d5d4c71f manual
-// OFFSET: 0x009C1FE0
 template <class T, class P, int32_t ONSTACK>
-BSN::BSNEncodedObjectPtr<T, P, ONSTACK>::~BSNEncodedObjectPtr() {
-}
+BSN::BSNEncodedObjectPtr<T, P, ONSTACK>::~BSNEncodedObjectPtr() = default;
 
-// VERIFY: f934db2f auto
-// OFFSET: 0x008C8DE0
 template <class T, class P, int32_t ONSTACK>
 uint32_t BSN::BSNEncodedObjectPtr<T, P, ONSTACK>::GetEncodingType() const {
     return 1;
 }
 
-// VERIFY: 8761f830 auto
-// OFFSET: 0x008C6C80
 template <class T, class P, int32_t ONSTACK>
 const BSN::PrimitiveEncoder* BSN::BSNEncodedObjectPtr<T, P, ONSTACK>::GetEncoder() const {
     return &this->m_encoder;
 }
 
-// VERIFY: 45425827 auto
-// OFFSET: 0x009C1FD0
 template <class T, class P, int32_t ONSTACK>
 BSN::EncodeContext* BSN::BSNEncodedObjectPtr<T, P, ONSTACK>::GetContext() {
     return &this->m_context;
 }
 
-// VERIFY: 1564967c auto
-// OFFSET: 0x009C1FD0
 template <class T, class P, int32_t ONSTACK>
 const BSN::EncodeContext* BSN::BSNEncodedObjectPtr<T, P, ONSTACK>::GetContext() const {
     return &this->m_context;
 }
 
-// VERIFY: a7da6e0e auto
-// OFFSET: [0x00532950, 0x00532A60]
 template <class T, class P, int32_t ONSTACK>
 void BSN::BSNEncodedObjectPtr<T, P, ONSTACK>::Destroy() const {
     if (ONSTACK) {
@@ -297,5 +265,3 @@ void BSN::BSNEncodedObjectPtr<T, P, ONSTACK>::Destroy() const {
 
     delete this;
 }
-
-#endif

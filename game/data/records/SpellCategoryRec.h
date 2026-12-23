@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SPELLCATEGORYREC_H
-#define WOW_SOURCE_DB_REC_SPELLCATEGORYREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -25,8 +24,8 @@ enum SPELL_CATEGORY_FLAGS : int32_t {
 
 class SpellCategoryRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_flags;
+    int32_t m_id;
+    int32_t m_flags;
 
     SpellCategoryRec();
     ~SpellCategoryRec();
@@ -53,5 +52,3 @@ class SpellCategoryRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

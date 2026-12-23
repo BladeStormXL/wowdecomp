@@ -11,7 +11,6 @@
 #include "game/data/records/TransportPhysicsRec.h"
 #include "game/entities/units/Types.h"
 
-// INLINED
 ShipPath::ShipPath() {
     this->m_physics = nullptr;
     this->m_taxiPathId = 0xFFFFFFFF;
@@ -25,8 +24,6 @@ ShipPath::ShipPath() {
     this->unused_003E = 0;
 }
 
-// VERIFY: 09b64bdb auto
-// OFFSET: 0x007F92F0
 void ShipPath::Init(uint32_t taxiPathId, float moveSpeed, float accelRate, const TransportPhysicsRec* physics) {
     this->m_shipSpeed = moveSpeed;
     this->m_taxiPathId = taxiPathId;
@@ -36,8 +33,6 @@ void ShipPath::Init(uint32_t taxiPathId, float moveSpeed, float accelRate, const
     this->m_physics = physics;
 }
 
-// VERIFY: 41a1523f manual
-// OFFSET: 0x007F7FC0
 void ShipPath::SetTotalPathTime(uint32_t time) {
     this->m_totalPathTime = time;
 
@@ -46,8 +41,6 @@ void ShipPath::SetTotalPathTime(uint32_t time) {
     }
 }
 
-// VERIFY: b2be9152 auto
-// OFFSET: 0x007F7AD0
 static int32_t FindFirstPathNode(uint32_t pathId) {
     int32_t high = g_taxiPathNodeDB.GetNumRecords();
     int32_t low = 0;
@@ -78,8 +71,6 @@ static int32_t FindFirstPathNode(uint32_t pathId) {
     return -1;
 }
 
-// VERIFY: 3e217ff8 manual
-// OFFSET: 0x007F8180
 template <>
 void ShipPathArray<C3Vector>::SetCount(uint32_t count) {
     if (count == this->m_count) {
@@ -93,8 +84,6 @@ void ShipPathArray<C3Vector>::SetCount(uint32_t count) {
     this->m_count = count;
 }
 
-// VERIFY: 7897cce3 manual
-// OFFSET: 0x007F90F0
 void ShipPath::BuildLegs() {
     ShipPathArray<C3Vector> points;
     points.m_data = static_cast<C3Vector*>(alloca(0x3000));
@@ -194,8 +183,6 @@ void ShipPath::BuildLegs() {
 #endif
 }
 
-// VERIFY: b35e3ee1 manual
-// OFFSET: 0x007F7A60
 uint32_t ShipPath::LegTimeAccel(float distance) {
     float invAccel = 1.0f / this->m_accelRate;
     float accelTime = invAccel * this->m_shipSpeed;
@@ -212,8 +199,6 @@ uint32_t ShipPath::LegTimeAccel(float distance) {
     return static_cast<uint32_t>(time * 1000.0f);
 }
 
-// VERIFY: db975c72 manual
-// OFFSET: 0x007F8660
 void ShipPath::AddLeg(ShipPathArray<C3Vector>& pathPoints, const ShipPathArray<ShipPathPause>& pauses, const ShipPathArray<ShipPathEvent>& events, int32_t leg) {
     STORM_ASSERT(pathPoints.Count() > 0);
 
@@ -367,8 +352,6 @@ void ShipPath::AddLeg(ShipPathArray<C3Vector>& pathPoints, const ShipPathArray<S
     pathLeg->m_endTime = this->m_totalPathTime;
 }
 
-// VERIFY: c8996cba manual
-// OFFSET: 0x007F77D0
 bool ShipPath::TimeInRange(uint32_t start, uint32_t end, uint32_t time) {
     if (end == start) {
         return end == time;
@@ -385,8 +368,6 @@ bool ShipPath::TimeInRange(uint32_t start, uint32_t end, uint32_t time) {
     return true;
 }
 
-// VERIFY: c709f2c7 manual
-// OFFSET: 0x007F7810
 uint32_t ShipPath::GetPathTime(uint32_t time) const {
     uint32_t total = this->m_totalPathTime;
 
@@ -403,8 +384,6 @@ uint32_t ShipPath::GetPathTime(uint32_t time) const {
     return pathTime;
 }
 
-// VERIFY: 96558271 auto
-// OFFSET: 0x007F7840
 uint32_t ShipPath::UpdatePathTime(uint32_t time, uint32_t elapsed, int32_t absolute) {
     uint32_t total = this->m_totalPathTime;
 
@@ -434,8 +413,6 @@ uint32_t ShipPath::UpdatePathTime(uint32_t time, uint32_t elapsed, int32_t absol
     return pathTime;
 }
 
-// VERIFY: 316a0013 manual
-// OFFSET: 0x007F7660
 float ShipPath::GetDecelDistance(float t, float segTime, uint32_t* sequence, float* speed) {
     float accelTime = this->m_shipSpeed / this->m_accelRate;
     float decelTime = segTime >= accelTime ? accelTime : segTime;
@@ -454,8 +431,6 @@ float ShipPath::GetDecelDistance(float t, float segTime, uint32_t* sequence, flo
     return dt * ((startSpeed + startSpeed - this->m_accelRate * dt) * 0.5f) + cruiseTime * this->m_shipSpeed;
 }
 
-// VERIFY: b5ad35a3 manual
-// OFFSET: 0x007F76F0
 float ShipPath::GetAccelDecelDistance(float t, float segTime, uint32_t* sequence, float* speed) {
     float accelTime = this->m_shipSpeed / this->m_accelRate;
     float rampTime = segTime * 0.5f;
@@ -484,8 +459,6 @@ float ShipPath::GetAccelDecelDistance(float t, float segTime, uint32_t* sequence
     return rampTime * (0.5f * peak) + dt * ((peak * 2.0f - this->m_accelRate * dt) * 0.5f) + (segTime - 2.0f * rampTime) * this->m_shipSpeed;
 }
 
-// VERIFY: 5639ad48 manual
-// OFFSET: 0x007F7B30
 void ShipPath::GetRollAndPitch(uint32_t time, float speed, float turn, C3Vector* position, float* roll, float* pitch) {
     STORM_ASSERT(roll && pitch);
 
@@ -529,8 +502,6 @@ void ShipPath::GetRollAndPitch(uint32_t time, float speed, float turn, C3Vector*
     }
 }
 
-// VERIFY: 0f888a8c auto
-// OFFSET: 0x007F7DD0
 void ShipPath::ComputeRollAndPitch(float speed, float facing, float distance, uint32_t leg, float turn, uint32_t time, C3Vector* position, float* roll, float* pitch) {
     if (speed > 0.0f) {
         float low = this->m_physics->m_speedDampThresh * 0.15f;
@@ -590,8 +561,6 @@ void ShipPath::ComputeRollAndPitch(float speed, float facing, float distance, ui
     this->GetRollAndPitch(time, speed, turn, position, roll, pitch);
 }
 
-// VERIFY: bebfa321 manual
-// OFFSET: 0x007F82B0
 void ShipPath::GetPosition(uint32_t time, uint32_t elapsed, int32_t* mapId, uint32_t* sequence, C3Vector* position, float* facing, uint32_t* leg, float* roll, float* pitch, int32_t absolute) {
     C44Matrix frame;
     uint32_t pathTime = this->UpdatePathTime(time, elapsed, absolute);
@@ -713,8 +682,6 @@ frame:
     *mapId = this->m_leg.m_data[*leg].m_mapId;
 }
 
-// VERIFY: 574c5d75 auto
-// OFFSET: 0x007F78C0
 void ShipPath::SetTimeOffsetToPoint(uint32_t time, uint32_t point) {
     uint32_t total = this->m_totalPathTime;
     uint32_t current = time % total;
@@ -726,8 +693,6 @@ void ShipPath::SetTimeOffsetToPoint(uint32_t time, uint32_t point) {
     }
 }
 
-// VERIFY: ef046ea6 manual
-// OFFSET: 0x007F7D30
 void ShipPath::FindLegAndSegment(uint32_t pathTime, uint32_t* leg, uint32_t* segment) {
     for (uint32_t i = 0; i < this->m_leg.m_count; i++) {
         ShipPath::Leg& current = this->m_leg.m_data[i];
@@ -751,8 +716,6 @@ void ShipPath::FindLegAndSegment(uint32_t pathTime, uint32_t* leg, uint32_t* seg
     *segment = 0;
 }
 
-// VERIFY: f3f0526d manual
-// OFFSET: 0x007F8000
 void ShipPath::WaitAtNextPausePoint(uint32_t time, bool pause) {
     uint32_t total = this->m_totalPathTime;
 
@@ -784,8 +747,6 @@ void ShipPath::WaitAtNextPausePoint(uint32_t time, bool pause) {
     this->unused_003E = 0;
 }
 
-// VERIFY: defabc1a manual
-// OFFSET: 0x007F80A0
 void ShipPath::WaitAtCurrentLocation(uint32_t time) {
     uint32_t total = this->m_totalPathTime;
 
@@ -809,8 +770,6 @@ void ShipPath::WaitAtCurrentLocation(uint32_t time) {
     this->m_waitTime = (entry.m_time + entry.m_delay) % total;
 }
 
-// VERIFY: 18f10a1b manual
-// OFFSET: 0x007F8120
 void ShipPath::SetTimeOffset(uint32_t time, float progress) {
     if (!this->m_totalPathTime) {
         return;

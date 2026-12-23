@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_AREAGROUPREC_H
-#define WOW_SOURCE_DB_REC_AREAGROUPREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -12,9 +11,9 @@ constexpr int32_t NUM_AREA_GROUP_AREAS = 6;
 
 class AreaGroupRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_areaID [NUM_AREA_GROUP_AREAS];
-    /* 001C */ int32_t m_nextAreaID;
+    int32_t m_id;
+    int32_t m_areaID [NUM_AREA_GROUP_AREAS];
+    int32_t m_nextAreaID;
 
     AreaGroupRec();
     ~AreaGroupRec();
@@ -41,5 +40,3 @@ class AreaGroupRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

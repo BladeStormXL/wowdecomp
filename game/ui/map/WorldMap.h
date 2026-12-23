@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_WORLDMAP_H
-#define WOW_SOURCE_UI_WORLDMAP_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -15,48 +14,48 @@ class CSimpleModel;
 class WorldMapContinentRec;
 
 struct DebugElement {
-    /* 0000 */ int32_t unused_0000;
-    /* 0004 */ int32_t unused_0004;
-    /* 0008 */ int32_t m_array1 [6];
-    /* 0020 */ int32_t m_array2 [4];
-    /* 0030 */ int32_t m_computed48;
-    /* 0034 */ int32_t m_computed52;
-    /* 0038 */ int32_t m_computed56;
-    /* 003C */ int32_t m_extra60;
-    /* 0040 */ int32_t m_extra64;
-    /* 0044 */ int32_t m_extra68;
-    /* 0048 */ float m_extra76;
-    /* 004C */ void* unused_004C;
-    /* 0050 */ int32_t unused_0050;
-    /* 0054 */ int32_t unused_0054;
-    /* 0058 */ int32_t unused_0058;
-    /* 005C */ int32_t unused_005C;
-    /* 0060 */ int32_t unused_0060;
-    /* 0064 */ int32_t unused_0064;
-    /* 0068 */ int32_t unused_0068;
+    int32_t unused_0000;
+    int32_t unused_0004;
+    int32_t m_array1 [6];
+    int32_t m_array2 [4];
+    int32_t m_computed48;
+    int32_t m_computed52;
+    int32_t m_computed56;
+    int32_t m_extra60;
+    int32_t m_extra64;
+    int32_t m_extra68;
+    float m_extra76;
+    void* unused_004C;
+    int32_t unused_0050;
+    int32_t unused_0054;
+    int32_t unused_0058;
+    int32_t unused_005C;
+    int32_t unused_0060;
+    int32_t unused_0064;
+    int32_t unused_0068;
 };
 
 struct WorldMapContinentInfo {
-    /* 00000 */ int32_t mapID;
-    /* 00004 */ int32_t areaID;
-    /* 00008 */ TSFixedArray<int32_t> zones;
-    /* 00014 */ uint32_t m_zoneMap[128][128];
+    int32_t mapID;
+    int32_t areaID;
+    TSFixedArray<int32_t> zones;
+    uint32_t m_zoneMap[128][128];
     // WorldMapContinent.dbc boundaries scaled into world map coordinates, and its world map ID.
-    /* 10014 */ float topBoundary;
-    /* 10018 */ float leftBoundary;
-    /* 1001C */ float bottomBoundary;
-    /* 10020 */ float rightBoundary;
-    /* 10024 */ int32_t worldMapID;
+    float topBoundary;
+    float leftBoundary;
+    float bottomBoundary;
+    float rightBoundary;
+    int32_t worldMapID;
 
     WorldMapContinentInfo();
 };
 
 struct WorldMapLandmarkInfo {
-    /* 0000 */ int32_t id;
-    /* 0004 */ float x;
-    /* 0008 */ float y;
-    /* 000C */ BOOL isGraveyard;
-    /* 0010 */ BOOL isGossip;
+    int32_t id;
+    float x;
+    float y;
+    BOOL isGraveyard;
+    BOOL isGossip;
 };
 
 bool WorldMapTransformPosition(int32_t mapID, float x, float y, int32_t* outMapID, float* outX, float* outY, int32_t* outDungeonMapID);
@@ -123,7 +122,6 @@ class CGWorldMap {
 void WorldMapRegisterScriptFunctions();
 void WorldMapUnregisterScriptFunctions();
 
-// INLINED
 inline WorldMapContinentInfo::WorldMapContinentInfo() {
     this->topBoundary = 0.0f;
     this->leftBoundary = 0.0f;
@@ -132,5 +130,3 @@ inline WorldMapContinentInfo::WorldMapContinentInfo() {
 }
 
 int32_t PlayerExploredZonesUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param);
-
-#endif

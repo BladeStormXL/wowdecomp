@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_WORLDPARAM_H
-#define WOW_SOURCE_WORLDCLIENT_WORLDPARAM_H
+#pragma once
 
 #include <cstdint>
 #include "game/app/console/ConsoleDevice.h"
@@ -79,5 +78,3 @@ class CWorldParam {
     static bool TexLodBiasCallback(CVar* var, const char* oldValue, const char* value, void* arg);
     static bool WaterLodCallback(CVar* var, const char* oldValue, const char* newValue, void* arg);
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SERVICES_SYSMESSAGE_H
-#define ENGINE_SOURCE_SERVICES_SYSMESSAGE_H
+#pragma once
 
 #include <cstdarg>
 #include <cstdint>
@@ -7,11 +6,11 @@
 #include "engine/base/Status.h"
 
 struct SYSMSGSEVERITY {
-    /* 0000 */ uint8_t m_red;
-    /* 0001 */ uint8_t m_green;
-    /* 0002 */ uint8_t m_blue;
-    /* 0003 */ uint8_t unused_0003;
-    /* 0004 */ float m_duration;
+    uint8_t m_red;
+    uint8_t m_green;
+    uint8_t m_blue;
+    uint8_t unused_0003;
+    float m_duration;
 };
 
 // SysMsgPrintf filter bits; bit i is s_filterNames[i] used by the ErrorFilter CVar.
@@ -46,5 +45,3 @@ int32_t SysMsgGetMinDisplayLevel();
 void SysMsgSetFilter(uint32_t filter);
 void SysMsgSetMaxDisplayLevel(int32_t level);
 void SysMsgSetMinDisplayLevel(int32_t level);
-
-#endif

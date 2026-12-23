@@ -5,11 +5,8 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00D43408
 TSHashTable<CShaderEffect, HASHKEY_STRI> CShaderEffectManager::m_ShaderList;
 
-// VERIFY: 554f80ac manual
-// OFFSET: 0x008764D0
 void CShaderEffectManager::DestroyAllEffects() {
     CShaderEffect* effect = CShaderEffectManager::m_ShaderList.m_fulllist.Head();
 
@@ -18,14 +15,10 @@ void CShaderEffectManager::DestroyAllEffects() {
     }
 }
 
-// VERIFY: e6522edb auto
-// OFFSET: 0x00876530
 CShaderEffect* CShaderEffectManager::GetEffect(const char* name) {
     return CShaderEffectManager::m_ShaderList.Ptr(name);
 }
 
-// VERIFY: 82eb3c99 manual
-// OFFSET: 0x00876BE0
 CShaderEffect* CShaderEffectManager::CreateEffect(const char* name) {
     CShaderEffect* pEffect = CShaderEffectManager::m_ShaderList.Ptr(name);
     STORM_ASSERT(!pEffect);
@@ -33,8 +26,6 @@ CShaderEffect* CShaderEffectManager::CreateEffect(const char* name) {
     return CShaderEffectManager::m_ShaderList.New(name, 0, 0);
 }
 
-// VERIFY: 156a1818 manual
-// OFFSET: 0x00876CA0
 void CShaderEffectManager::ParseEffectCallback(const CShaderEffectParser::ParsedEffect& effect, void* param) {
     CShaderEffect* shaderEffect = CShaderEffectManager::m_ShaderList.New(effect.name, 0, 0);
     STORM_ASSERT(effect.fixedFuncPassCount <= 1);
@@ -48,8 +39,6 @@ void CShaderEffectManager::ParseEffectCallback(const CShaderEffectParser::Parsed
     }
 }
 
-// VERIFY: c6a3a3f5 manual
-// OFFSET: 0x00876D90
 void CShaderEffectManager::AddEffectFile(const char* fileName) {
     char path[256];
     sprintf(path, "Shaders\\Effects\\%s", fileName);

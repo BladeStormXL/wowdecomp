@@ -42,12 +42,10 @@ static void CreateEntryBuffers(GxuBufferCache::BufferEntry& entry) {
     entry.m_buffer = g_theGxDevicePtr->BufCreate(entry.m_pool, entry.m_itemSize, entry.m_itemCnt, 0);
 }
 
-// TOOL: 4.1 0x00AE5810
 GxuBufferCache::~GxuBufferCache() {
     this->ReleaseCache();
 }
 
-// TOOL: 4.1 0x00AE6010
 // With a valid handle the entry must describe the same buffer; a lost pool/buffer pair is recreated in place. With
 // INVALID_HANDLE a new entry is appended. Returns the entry's handle either way.
 uint32_t GxuBufferCache::CreateBuffer(uint32_t handle, EGxPoolTarget target, uint32_t itemSize, uint32_t itemCnt) {
@@ -81,7 +79,6 @@ uint32_t GxuBufferCache::CreateBuffer(uint32_t handle, EGxPoolTarget target, uin
     return index;
 }
 
-// TOOL: 4.1 0x00AE59E0
 // True when the handle names a live buffer that holds data. A buffer the device invalidated (reset) is freed here so
 // the next CreateBuffer rebuilds it.
 bool GxuBufferCache::Exists(uint32_t handle) {
@@ -107,7 +104,6 @@ bool GxuBufferCache::Exists(uint32_t handle) {
     return false;
 }
 
-// TOOL: 4.1 0x00AE5E20
 CGxBuf* GxuBufferCache::AcquireBuffer(uint32_t handle) {
     GXU_ASSERT(handle < this->m_allocatedBuffers.Count());
 
@@ -118,7 +114,6 @@ CGxBuf* GxuBufferCache::AcquireBuffer(uint32_t handle) {
     return entry.m_buffer;
 }
 
-// TOOL: 4.1 0x00AE5BF0
 void GxuBufferCache::ReleaseBuffer(uint32_t handle) {
     GXU_ASSERT(handle < this->m_allocatedBuffers.Count());
 
@@ -127,7 +122,6 @@ void GxuBufferCache::ReleaseBuffer(uint32_t handle) {
     entry.m_refs--;
 }
 
-// TOOL: 4.1 0x00AE5860
 // Frees every entry's buffer and pool. 4.1 keeps the entries (and so the handles the factories hold); this port drops
 // them too, so the factories' handles are reset by GxuShutdownDebugShapeDrawer at the same time.
 void GxuBufferCache::ReleaseCache() {

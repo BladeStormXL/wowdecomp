@@ -1,6 +1,5 @@
 #include "game/data/db/WowClientDB.h"
 
-// INLINED
 WowClientDB_Base::WowClientDB_Base() {
     this->m_loaded = 0;
     this->m_nNumRecords = 0;
@@ -9,8 +8,5 @@ WowClientDB_Base::WowClientDB_Base() {
     this->m_strings = nullptr;
 }
 
-// VERIFY: b5021150 manual
-// OFFSET: 0x008C6780
-WowClientDB_Base::~WowClientDB_Base() {
-}
+WowClientDB_Base::~WowClientDB_Base() = default;
 

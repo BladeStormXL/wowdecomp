@@ -2,20 +2,14 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-CharTitlesRec::CharTitlesRec() {
-}
+CharTitlesRec::CharTitlesRec() = default;
 
-CharTitlesRec::~CharTitlesRec() {
-}
+CharTitlesRec::~CharTitlesRec() = default;
 
-// VERIFY: e4946604 auto
-// OFFSET: 0x008AAF30
 const char* CharTitlesRec::GetFilename() {
     return "DBFilesClient\\CharTitles.dbc";
 }
 
-// VERIFY: 470cc4ce auto
-// OFFSET: 0x008AAF40
 bool CharTitlesRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempname_langIndices[16];
     uint32_t tempname_flag;

@@ -4,35 +4,27 @@
 #include "engine/base/Status.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00AC0CE4
 static CStatus s_errorList;
 
-// INLINED
 CStatus::STATUSENTRY::~STATUSENTRY() {
     if (this->text) {
         SMemFree(this->text, __FILE__, __LINE__, 0);
     }
 }
 
-// INLINED
 CStatus::CStatus() {
     this->m_highestSeverity = STATUS_INFO;
 }
 
-// INLINED
 void CStatus::Clear() {
     this->m_statusList.Clear();
     this->m_highestSeverity = STATUS_INFO;
 }
 
-// VERIFY: d83a4f5e auto
-// OFFSET: 0x0047C090
 CStatus& GetGlobalStatusObj() {
     return s_errorList;
 }
 
-// VERIFY: 8cc1593d manual
-// OFFSET: 0x0047C0A0
 void CStatus::Add(const CStatus& source) {
     CStatus& src = const_cast<CStatus&>(source);
 
@@ -41,14 +33,10 @@ void CStatus::Add(const CStatus& source) {
     }
 }
 
-// VERIFY: d9203a7f manual
-// OFFSET: 0x0047C0F0
 int32_t CStatus::IsEmpty() {
     return this->m_statusList.Head() == nullptr;
 }
 
-// VERIFY: d68224ab manual
-// OFFSET: 0x0047C110
 char* CStatus::GetErrorStr(char* buffer, size_t bufchars, STATUS_TYPE minSeverity, const char* separator) {
     STORM_ASSERT(buffer);
 
@@ -82,8 +70,6 @@ char* CStatus::GetErrorStr(char* buffer, size_t bufchars, STATUS_TYPE minSeverit
     return buffer;
 }
 
-// VERIFY: 2dc1dd20 manual
-// OFFSET: 0x0047C1D0
 uint32_t CStatus::GetErrorStrLen(STATUS_TYPE minSeverity, const char* separator) {
     size_t separatorchars = 0;
     uint32_t length = 0;
@@ -101,8 +87,6 @@ uint32_t CStatus::GetErrorStrLen(STATUS_TYPE minSeverity, const char* separator)
     return length;
 }
 
-// VERIFY: ccc312bc manual
-// OFFSET: 0x0047C240
 char* CStatus::GetErrorStrAlloc(STATUS_TYPE minSeverity, const char* separator) {
     size_t bufchars = this->GetErrorStrLen(minSeverity, separator) + 1;
     char* buffer = static_cast<char*>(SMemAlloc(bufchars, __FILE__, __LINE__, 0));
@@ -114,8 +98,6 @@ char* CStatus::GetErrorStrAlloc(STATUS_TYPE minSeverity, const char* separator) 
     return buffer;
 }
 
-// VERIFY: c97894d9 manual
-// OFFSET: 0x0047C290
 void CStatus::Prepend(STATUS_TYPE severity, const char* format, ...) {
     char buffer[256];
     memset(buffer, 0, sizeof(buffer));
@@ -143,8 +125,6 @@ void CStatus::Prepend(STATUS_TYPE severity, const char* format, ...) {
     }
 }
 
-// VERIFY: 29d4c2bf manual
-// OFFSET: 0x0047C360
 void CStatus::Add(STATUS_TYPE severity, const char* format, ...) {
     char buffer[256];
     memset(buffer, 0, sizeof(buffer));
@@ -172,8 +152,6 @@ void CStatus::Add(STATUS_TYPE severity, const char* format, ...) {
     }
 }
 
-// VERIFY: 25d08b32 manual
-// OFFSET: [0x0047C500, 0x0055F830]
 CStatus::~CStatus() {
     this->Clear();
 }

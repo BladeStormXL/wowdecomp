@@ -31,8 +31,6 @@
 #include "engine/memory/CDataAllocator.h"
 #include "game/sound/SoundInterface2.h"
 
-// VERIFY: 5d30506f manual
-// OFFSET: 0x007C3020
 void CMapDoodadDef::Purge(CMapDoodadDef* doodadDef) {
     if (doodadDef->m_refCount) {
         return;
@@ -51,8 +49,6 @@ void CMapDoodadDef::Purge(CMapDoodadDef* doodadDef) {
     CMap::FreeDoodadDef(doodadDef);
 }
 
-// VERIFY: 04f6c26e manual
-// OFFSET: 0x007C3150
 void CMap::PurgeMapObjDefGroup(CMapObjDefGroup* mapObjDefGroup) {
     for (CMapBaseObjLink* link = mapObjDefGroup->doodadDefLinkList.Head(); link;) {
         CMapBaseObjLink* next = mapObjDefGroup->doodadDefLinkList.Next(link);
@@ -87,8 +83,6 @@ void CMap::PurgeMapObjDefGroup(CMapObjDefGroup* mapObjDefGroup) {
     CMap::FreeMapObjDefGroup(mapObjDefGroup);
 }
 
-// VERIFY: e0cd9ea4 manual
-// OFFSET: 0x007C3250
 void CMap::PurgeMapObjDef(CMapObjDef* mapObjDef) {
     if (mapObjDef->m_refCount) {
         return;
@@ -128,8 +122,6 @@ void CMap::PurgeMapObjDef(CMapObjDef* mapObjDef) {
     }
 }
 
-// VERIFY: d0968beb manual
-// OFFSET: 0x007C3370
 void CMapChunk::Purge() {
     if (this->m_renderChunk) {
         CMap::FreeRenderChunk(this->m_renderChunk);
@@ -197,15 +189,11 @@ void CMapChunk::Purge() {
     }
 }
 
-// VERIFY: ed92c35f auto
-// OFFSET: 0x007C35D0
 void CMapArea::PurgeChunk(CMapChunk* chunk) {
     chunk->Purge();
     CMap::FreeChunk(chunk);
 }
 
-// VERIFY: 3489b6fa manual
-// OFFSET: 0x007C35F0
 void CMapArea::Purge() {
     if (this->asyncObject) {
         if (!AsyncFile::Cancel(this->asyncObject, CMapArea::FreeAsyncObject)) {
@@ -242,16 +230,12 @@ void CMapArea::Purge() {
     }
 }
 
-// VERIFY: ad81d8da auto
-// OFFSET: 0x007C3700
 void CMap::PurgeArea(CMapArea* area) {
     CMap::RemoveAreaFromTable(area);
     area->Purge();
     CMap::FreeArea(area);
 }
 
-// VERIFY: e2dae8ec manual
-// OFFSET: 0x007C3730
 void CMap::PurgeMaps() {
     CMapBaseObjLink* link = CMap::areaLinkList.Head();
 

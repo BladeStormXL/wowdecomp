@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SPELLRUNECOSTREC_H
-#define WOW_SOURCE_DB_REC_SPELLRUNECOSTREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,11 +8,11 @@ class SFileImpl;
 
 class SpellRuneCostRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_blood;
-    /* 0008 */ int32_t m_unholy;
-    /* 000C */ int32_t m_frost;
-    /* 0010 */ int32_t m_runicPower;
+    int32_t m_id;
+    int32_t m_blood;
+    int32_t m_unholy;
+    int32_t m_frost;
+    int32_t m_runicPower;
 
     SpellRuneCostRec();
     ~SpellRuneCostRec();
@@ -40,5 +39,3 @@ class SpellRuneCostRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

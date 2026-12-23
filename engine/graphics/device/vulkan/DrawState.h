@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_CGXDEVICEVULKAN_DRAWSTATE_H
-#define ENGINE_SOURCE_GX_CGXDEVICEVULKAN_DRAWSTATE_H
+#pragma once
 
 #include <cstdint>
 #include <memory>
@@ -322,5 +321,3 @@ struct CGxDeviceVulkan::DrawState {
         }
     }
 };
-
-#endif

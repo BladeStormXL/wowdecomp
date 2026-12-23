@@ -20,10 +20,8 @@ static const float DEFAULT_NEARZ = 8.0f;
 static const float DEFAULT_FOV = HALF_PI;
 static const float DEFAULT_SCREEN_FRUSTUM_LENGTH = 500.0f;
 
-// STATIC: 0x00B4A304
 static float s_inv2Pi = 1.0f / TWO_PI;
 
-// INLINED
 CBaseManaged::CBaseManaged() {
     this->m_dataTypeId = CBaseManaged::DATA_TYPE::UNKNOWN_0;
     this->m_flags = 0;
@@ -38,21 +36,16 @@ void CBaseManaged::Update(float time) {
 void CBaseManaged::Validate(float time) {
 }
 
-// INLINED
 CAngle::CAngle(float angle) : TManaged<float>(0.0f) {
     this->Set_(angle);
 }
 
-// VERIFY: a5190ff5 manual
-// OFFSET: 0x004BEC90
 void CAngle::Set_(const float& angle) {
     TManaged<float>::Set_(this->ClampTo2Pi(angle));
     this->m_cos = cos(this->m_data);
     this->m_sin = sin(this->m_data);
 }
 
-// VERIFY: 72a398ea auto
-// OFFSET: 0x004BECF0
 void CCamera::SetupWorldProjection(const CRect& projectionRect, uint32_t flags) {
     C44Matrix projection;
     GxuXformCreateProjection_SG(this->m_fov.m_data, (projectionRect.maxX - projectionRect.minX) / (projectionRect.maxY - projectionRect.minY), this->m_zNear.m_data, this->m_zFar.m_data, projection);
@@ -68,8 +61,6 @@ void CCamera::SetupWorldProjection(const CRect& projectionRect, uint32_t flags) 
     CShaderEffect::UpdateProjMatrix();
 }
 
-// VERIFY: 5a7761be auto
-// OFFSET: 0x004BEE60
 void CameraSetupScreenProjection(const CRect& rect, const C2Vector& offset, float depth) {
     float centerX = (rect.minX + rect.maxX) * 0.5f;
     float centerY = 0.5f * (rect.minY + rect.maxY);
@@ -99,8 +90,6 @@ void CameraSetupScreenProjection(const CRect& rect, const C2Vector& offset, floa
     GxXformSetView(view);
 }
 
-// VERIFY: 523f309e auto
-// OFFSET: 0x004BF0C0
 void CameraSetupWorldProjection(HCAMERA camera, const CRect& rect, uint32_t flags) {
     CCamera* cameraPtr = reinterpret_cast<CCamera*>(camera);
 
@@ -112,8 +101,6 @@ void CameraSetupWorldProjection(HCAMERA camera, const CRect& rect, uint32_t flag
     cameraPtr->SetupWorldProjection(rect, flags);
 }
 
-// VERIFY: 6c58d581 manual
-// OFFSET: 0x004BF0F0
 void CameraGetLineSegment(float x, float y, C3Vector* start, C3Vector* end) {
     if (!start || !end || !(x >= 0.0f) || !(x <= 1.0f) || !(y >= 0.0f) || !(y <= 1.0f)) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -151,23 +138,14 @@ void CameraGetLineSegment(float x, float y, C3Vector* start, C3Vector* end) {
     end->z = farLeftZ + (farRightZ - farLeftZ) * x;
 }
 
-// VERIFY: a8b9e377 manual
-// OFFSET: 0x004BF660
-CBaseManaged::~CBaseManaged() {
-}
+CBaseManaged::~CBaseManaged() = default;
 
-// VERIFY: 11178118 manual
-// OFFSET: [0x004BF6D0, 0x004BF740]
-CDataMgr::~CDataMgr() {
-}
+CDataMgr::~CDataMgr() = default;
 
-// INLINED
 CDataMgr::CDataMgr(uint32_t count) {
     this->m_managedArray.SetCount(count);
 }
 
-// VERIFY: a7d7446b manual
-// OFFSET: 0x004BF770
 CCamera::CCamera() : CDataMgr(9), m_position(C3Vector(DEFAULT_DIST, 0.0f, 0.0f)), m_target(C3Vector(0.0f, 0.0f, 0.0f)), m_distance(DEFAULT_DIST), m_zFar(DEFAULT_FARZ), m_zNear(DEFAULT_NEARZ), m_aoa(0.0f), m_fov(DEFAULT_FOV), m_roll(0.0f), m_rotation(0.0f) {
     this->AddManaged(&this->m_position, 7, 0);
     this->AddManaged(&this->m_target, 8, 0);
@@ -180,8 +158,6 @@ CCamera::CCamera() : CDataMgr(9), m_position(C3Vector(DEFAULT_DIST, 0.0f, 0.0f))
     this->AddManaged(&this->m_rotation, 6, 0);
 }
 
-// VERIFY: d759f72d auto
-// OFFSET: 0x004BFCA0
 HCAMERA CameraCreate() {
     void* mem = SMemAlloc(sizeof(CCamera), "HCAMERA", SLOG_OBJECT, 0);
     CCamera* camera = mem ? new (mem) CCamera : nullptr;
@@ -193,8 +169,6 @@ HCAMERA CameraCreate() {
     return reinterpret_cast<HCAMERA>(HandleCreate(camera, "HCAMERA"));
 }
 
-// VERIFY: 2e746ce9 manual
-// OFFSET: 0x004BFCE0
 HCAMERA CameraDuplicate(HCAMERA source) {
     CCamera* srcPtr = reinterpret_cast<CCamera*>(source);
 
@@ -240,8 +214,6 @@ HCAMERA CameraDuplicate(HCAMERA source) {
     return reinterpret_cast<HCAMERA>(HandleCreate(camera, "HCAMERA"));
 }
 
-// VERIFY: 1384d21a auto
-// OFFSET: 0x004C1140
 float CAngle::ClampTo2Pi(float angle) {
     float turns = static_cast<float>(static_cast<int32_t>(angle * s_inv2Pi)) * TWO_PI;
 
@@ -252,7 +224,4 @@ float CAngle::ClampTo2Pi(float angle) {
     return angle - turns;
 }
 
-// VERIFY: e9e02e6c manual
-// OFFSET: [0x004BFA50, 0x004BFC70]
-CCamera::~CCamera() {
-}
+CCamera::~CCamera() = default;

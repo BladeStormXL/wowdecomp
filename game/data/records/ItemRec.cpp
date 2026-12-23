@@ -1,14 +1,10 @@
 #include "game/data/records/ItemRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-ItemRec::ItemRec() {
-}
+ItemRec::ItemRec() = default;
 
-ItemRec::~ItemRec() {
-}
+ItemRec::~ItemRec() = default;
 
-// VERIFY: e84cbade auto
-// OFFSET: 0x008B02C0
 const char* ItemRec::GetFilename() {
     return "DBFilesClient\\Item.dbc";
 }

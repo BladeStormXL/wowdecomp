@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_NPCSOUNDSREC_H
-#define WOW_SOURCE_DB_REC_NPCSOUNDSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -10,8 +9,8 @@ class SFileImpl;
 
 class NPCSoundsRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_SoundID [NPCSOUNDS::NUM_NPCSOUNDS];
+    int32_t m_ID;
+    int32_t m_SoundID [NPCSOUNDS::NUM_NPCSOUNDS];
 
     NPCSoundsRec();
     ~NPCSoundsRec();
@@ -38,5 +37,3 @@ class NPCSoundsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

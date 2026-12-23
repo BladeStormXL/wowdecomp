@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_MAILINFO_H
-#define WOW_SOURCE_UI_MAILINFO_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -20,37 +19,37 @@ enum MAIL_MESSAGE_TYPE : int32_t {
 };
 
 struct MailSenderInfo {
-    /* 0000 */ WOWGUID m_guid;
-    /* 0008 */ int32_t m_entry;
-    /* 000C */ int32_t m_messageType; // MAIL_MESSAGE_TYPE
-    /* 0010 */ int32_t m_stationery;
-    /* 0014 */ float m_timeLeft;
+    WOWGUID m_guid;
+    int32_t m_entry;
+    int32_t m_messageType; // MAIL_MESSAGE_TYPE
+    int32_t m_stationery;
+    float m_timeLeft;
 };
 
 struct StationeryInfo {
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_itemID;
-    /* 0008 */ BOOL m_isDefault;
-    /* 000C */ int32_t unused_000C;
-    /* 0010 */ WOWGUID m_itemGUID;
+    int32_t m_id;
+    int32_t m_itemID;
+    BOOL m_isDefault;
+    int32_t unused_000C;
+    WOWGUID m_itemGUID;
 };
 
 struct MailAttachmentInfo {
     static const int32_t NUM_ENCHANTMENTS = 7;
 
-    /* 0000 */ uint32_t m_itemGuid;
-    /* 0004 */ int32_t m_itemID;
-    /* 0008 */ int32_t m_randomPropertiesID;
-    /* 000C */ uint32_t m_suffixFactor;
-    /* 0010 */ uint32_t unused_0010;
-    /* 0014 */ uint32_t m_count;
-    /* 0018 */ int32_t m_spellCharges;
-    /* 001C */ int32_t m_enchantIDs[NUM_ENCHANTMENTS];
-    /* 0038 */ uint32_t m_enchantDurations[NUM_ENCHANTMENTS];
-    /* 0054 */ int32_t m_enchantCharges[NUM_ENCHANTMENTS];
-    /* 0070 */ uint32_t m_maxDurability;
-    /* 0074 */ uint32_t m_durability;
-    /* 0078 */ uint32_t m_unlocked; // passed as SetItem skipLock, like ITEM_DFLAG_UNLOCKED (name inferred)
+    uint32_t m_itemGuid;
+    int32_t m_itemID;
+    int32_t m_randomPropertiesID;
+    uint32_t m_suffixFactor;
+    uint32_t unused_0010;
+    uint32_t m_count;
+    int32_t m_spellCharges;
+    int32_t m_enchantIDs[NUM_ENCHANTMENTS];
+    uint32_t m_enchantDurations[NUM_ENCHANTMENTS];
+    int32_t m_enchantCharges[NUM_ENCHANTMENTS];
+    uint32_t m_maxDurability;
+    uint32_t m_durability;
+    uint32_t m_unlocked; // passed as SetItem skipLock, like ITEM_DFLAG_UNLOCKED (name inferred)
 };
 
 struct MailboxMessageInfo {
@@ -69,34 +68,34 @@ struct MailboxMessageInfo {
 
     static const int32_t MAX_ATTACHMENTS = 16;
 
-    /* 0000 */ int32_t m_messageID;
-    /* 0004 */ int32_t m_messageType; // MAIL_MESSAGE_TYPE
-    /* 0008 */ WOWGUID m_sender;
-    /* 0010 */ int32_t m_senderEntry;
-    /* 0014 */ char m_subject[SUBJECT_BUFFER_SIZE];
-    /* 0114 */ char m_body[BODY_BUFFER_SIZE];
-    /* 2054 */ int32_t m_package;
-    /* 2058 */ int32_t m_stationery;
-    /* 205C */ int32_t m_money;
-    /* 2060 */ int32_t m_cod;
-    /* 2064 */ uint32_t m_flags;
-    /* 2068 */ float m_expireTime;
-    /* 206C */ char m_invoiceSubject[SUBJECT_BUFFER_SIZE];
-    /* 216C */ int32_t m_invoiceItemID;
-    /* 2170 */ int32_t m_invoiceRandomPropertiesID;
-    /* 2174 */ int32_t m_invoiceType;
-    /* 2178 */ int32_t m_mailTemplateID;
-    /* 217C */ uint32_t m_invoiceValue;
-    /* 2180 */ MailAttachmentInfo m_attachments[MAX_ATTACHMENTS];
-    /* 2940 */ uint32_t m_deletePending;
-    /* 2944 */ uint32_t unused_2944;
+    int32_t m_messageID;
+    int32_t m_messageType; // MAIL_MESSAGE_TYPE
+    WOWGUID m_sender;
+    int32_t m_senderEntry;
+    char m_subject[SUBJECT_BUFFER_SIZE];
+    char m_body[BODY_BUFFER_SIZE];
+    int32_t m_package;
+    int32_t m_stationery;
+    int32_t m_money;
+    int32_t m_cod;
+    uint32_t m_flags;
+    float m_expireTime;
+    char m_invoiceSubject[SUBJECT_BUFFER_SIZE];
+    int32_t m_invoiceItemID;
+    int32_t m_invoiceRandomPropertiesID;
+    int32_t m_invoiceType;
+    int32_t m_mailTemplateID;
+    uint32_t m_invoiceValue;
+    MailAttachmentInfo m_attachments[MAX_ATTACHMENTS];
+    uint32_t m_deletePending;
+    uint32_t unused_2944;
 };
 
 struct SendMailItem {
-    /* 0000 */ WOWGUID m_guid;
-    /* 0008 */ WOWGUID m_container;
-    /* 0010 */ uint8_t m_slot;
-    /* 0011 */ uint8_t unused_0011[7];
+    WOWGUID m_guid;
+    WOWGUID m_container;
+    uint8_t m_slot;
+    uint8_t unused_0011[7];
 };
 
 class CGMailInfo {
@@ -254,5 +253,3 @@ int32_t GetNumAttachments(const MailboxMessageInfo* message);
 const char* GetSenderName(int32_t entry, int32_t type, WOWGUID guid, int32_t stationery);
 void SendItemQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success);
 void InboxItemQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success);
-
-#endif

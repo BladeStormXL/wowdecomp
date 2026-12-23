@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAMESCRIPT_FRAMESCRIPT_H
-#define ENGINE_SOURCE_FRAMESCRIPT_FRAMESCRIPT_H
+#pragma once
 
 #include <cstdarg>
 #include <cstddef>
@@ -16,17 +15,17 @@ struct MD5_CTX;
 class CStatus;
 
 struct EVENTLISTENERNODE : public TSLinkedNode<EVENTLISTENERNODE> {
-    /* 0008 */ FrameScript_Object* object;
+    FrameScript_Object* object;
 };
 
 struct FrameScript_EventObject : public TSHashObject<FrameScript_EventObject, HASHKEY_CONSTSTRI> {
     public:
-    /* 0018 */ TSList<EVENTLISTENERNODE> m_listeners;
-    /* 0024 */ TSList<EVENTLISTENERNODE> m_unregisterListeners;
-    /* 0030 */ TSList<EVENTLISTENERNODE> m_registerListeners;
-    /* 0040 */ int64_t m_timeUsed;
-    /* 0048 */ uint32_t m_signalCount;
-    /* 004C */ uint32_t m_pendingSignalCount;
+    TSList<EVENTLISTENERNODE> m_listeners;
+    TSList<EVENTLISTENERNODE> m_unregisterListeners;
+    TSList<EVENTLISTENERNODE> m_registerListeners;
+    int64_t m_timeUsed;
+    uint32_t m_signalCount;
+    uint32_t m_pendingSignalCount;
 
     FrameScript_EventObject();
     ~FrameScript_EventObject();
@@ -91,5 +90,3 @@ uint32_t FrameScript_GetEventCount();
 int32_t FrameScript_GetEventIndex(const char* name, int32_t hint);
 void SetDecimalConversion(int32_t convert);
 void vFrameScript_SignalEvent(uint32_t index, const char* format, va_list args);
-
-#endif

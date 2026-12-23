@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_MODEL2_M2BONEERROR_H
-#define ENGINE_SOURCE_MODEL2_M2BONEERROR_H
+#pragma once
 
 #include <cstdint>
 #include "engine/models/M2Data.h"
@@ -62,5 +61,3 @@ inline const char* M2FindBoneError(const M2Data& data, const M2SkinProfile& skin
 
     return nullptr;
 }
-
-#endif

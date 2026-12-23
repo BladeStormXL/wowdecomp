@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_KNOWLEDGEBASE_H
-#define WOW_SOURCE_UI_KNOWLEDGEBASE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -15,14 +14,14 @@ struct lua_State;
 
 class CGKnowledgeBase {
     public:
-    /* 0000 */ uint8_t unused_0000[4];
-    /* 0004 */ uint32_t unused_0004;
-    /* 0008 */ uint8_t unused_0008[44];
-    /* 0034 */ uint32_t unused_0034;
-    /* 0038 */ uint8_t unused_0038[8];
-    /* 0040 */ uint32_t unused_0040;
-    /* 0044 */ uint8_t unused_0044[4];
-    /* 0048 */ uint32_t unused_0048;
+    uint8_t unused_0000[4];
+    uint32_t unused_0004;
+    uint8_t unused_0008[44];
+    uint32_t unused_0034;
+    uint8_t unused_0038[8];
+    uint32_t unused_0040;
+    uint8_t unused_0044[4];
+    uint32_t unused_0048;
 };
 
 class CKBPage {
@@ -49,16 +48,16 @@ class CKBPage {
     protected:
     static bool _LoadingCallback(void* param, const char* data, uint32_t size, bool done, HTTPError::ErrorCode error);
 
-    /* 0004 */ PAGE_STATE m_eState;
+    PAGE_STATE m_eState;
     private:
-    /* 0008 */ SCritSect m_lock;
-    /* 0030 */ CDynamicString* m_data;
+    SCritSect m_lock;
+    CDynamicString* m_data;
     protected:
-    /* 0034 */ XMLTree* m_pXMLTree;
+    XMLTree* m_pXMLTree;
     private:
-    /* 0038 */ CKBPage* m_pLoadingQueue_Next;
+    CKBPage* m_pLoadingQueue_Next;
     protected:
-    /* 003C */ uint32_t m_inQueue;
+    uint32_t m_inQueue;
 
     int32_t _BeginLoading();
 
@@ -92,5 +91,3 @@ class CKBPage {
 
 void KnowledgeBase_RegisterScriptFunctions();
 void KnowledgeBase_UnregisterScriptFunctions();
-
-#endif

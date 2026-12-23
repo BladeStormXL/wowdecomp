@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_WORLD_PROGRAMS_FORMULAS_H
-#define ENGINE_SOURCE_GX_WORLD_PROGRAMS_FORMULAS_H
+#pragma once
 
 // What the programs of World.hlsl compute, by number. Read by C++ and by HLSL.
 
@@ -22,5 +21,3 @@
 #define GXVK_WORLD_CONSTANT_FORMULA 0
 #define GXVK_WORLD_CONSTANT_INPUTS 1 // the inputs the vertex format has (GXVK_INPUT_*), a bit each
 #define GXVK_WORLD_CONSTANTS 2
-
-#endif

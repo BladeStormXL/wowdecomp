@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_CMEMBLOCK_H
-#define ENGINE_SOURCE_TEMPEST_CMEMBLOCK_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -8,21 +7,21 @@
 class CMemBlock : public CEntity {
     public:
     CMemBlock(uint32_t size, uint32_t offset, const char* name, int32_t line);
-    virtual ~CMemBlock();
+    ~CMemBlock() override;
     bool Resize(uint32_t size, bool keep);
 
     protected:
     bool IsValid() const { return this->mem_ != nullptr; } // (inferred)
 
     private:
-    /* 0004 */ uint8_t* mem_;
-    /* 0008 */ uint32_t size_;
+    uint8_t* mem_;
+    uint32_t size_;
 
     protected:
-    /* 000C */ uint8_t* mem;
+    uint8_t* mem;
 
     private:
-    /* 0010 */ uint32_t size;
+    uint32_t size;
 
     void Free(); // (inferred)
 
@@ -41,5 +40,3 @@ class CMemBlockT : public CMemBlock {
         : CMemBlock(size, offset, name, line) {
     }
 };
-
-#endif

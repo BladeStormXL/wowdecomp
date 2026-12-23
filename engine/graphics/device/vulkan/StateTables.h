@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_VULKAN_STATETABLES_H
-#define ENGINE_SOURCE_GX_VULKAN_STATETABLES_H
+#pragma once
 
 #include "engine/graphics/device/Types.h"
 #include "engine/graphics/device/shader-translator/Interface.h"
@@ -74,5 +73,3 @@ inline constexpr VkFormat ATTRIBUTE_FORMATS[GxVertexAttribTypes_Last] = {
 };
 
 } // namespace GxVk
-
-#endif

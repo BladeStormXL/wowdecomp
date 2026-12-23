@@ -12,42 +12,31 @@
 #include "game/app/Client.h"
 #include "game/app/Hardware.h"
 
-// STATIC: 0x00ADBE24
 static CpuHardware s_cpuHwSettings[] = {
     { 0, 0, 0, 0, 0, 0 },
     { 1, 1, 1, 1, 1, 1 },
 };
 
-// STATIC: 0x00ADBE54
 static SoundHardware s_soundHwSettings = { 1, false };
 
-// STATIC: 0x00ADBE5C
 static uint32_t s_detailDoodadDensity[] = { 8, 12, 16, 24 };
 
-// STATIC: 0x00ADBE6C
 static bool s_animatingDoodads[] = { false, false, false, true };
 
-// STATIC: 0x00ADBE70
 static uint32_t s_waterLOD[] = { 0, 0, 0, 1 };
 
-// STATIC: 0x00ADBE80
 static float s_particleDensity[] = { 0.3f, 0.4f, 0.5f, 0.6f, 0.9f, 1.0f, 1.0f, 1.0f };
 
-// STATIC: 0x00ADBEA0
 static float s_unitDrawDist[] = { 35.0f, 50.0f, 50.0f, 75.0f, 75.0f, 300.0f, 300.0f, 300.0f };
 
-// STATIC: 0x00ADBEC0
 static float s_smallCull[] = { 0.08f, 0.08f, 0.07f, 0.07f, 0.07f, 0.07f, 0.04f, 0.04f };
 
-// STATIC: 0x00ADBEE0
 static float s_distCull[] = { 350.0f, 350.0f, 400.0f, 400.0f, 450.0f, 450.0f, 500.0f, 500.0f };
 
-// STATIC: 0x00ADBF00
 static float s_farClip[] = { 200.0f, 277.0f, 300.0f, 350.0f, 350.0f, 400.0f, 450.0f, 550.0f, 450.0f, 777.0f };
 
 static const char* const s_hwRegNames[] = { "HWMemIdx", "HWVideoID", "HWSoundIdx" };
 
-// STATIC: 0x00CABE98
 static CGxFormat s_formats[] = {
     CGxFormat(false, { 640, 480 }, CGxFormat::Fmt_Rgb565, CGxFormat::Fmt_Ds160, 60, 1, false, true, true, 0),
     CGxFormat(false, { 800, 600 }, CGxFormat::Fmt_Rgb565, CGxFormat::Fmt_Ds160, 60, 1, false, true, true, 0),
@@ -104,8 +93,6 @@ void ConsoleDetectSetDefaultsFormat(DefaultSettings& defaults, const Hardware& h
     defaults.format = &DefaultFormat(hardware);
 }
 
-// VERIFY: d4b42eb1 auto
-// OFFSET: 0x0076B540
 static void SetVideoIdx(Hardware& hardware) {
     for (int32_t i = 1; i < g_videoHardwareDB.GetNumRecords(); i++) {
         const VideoHardwareRec* rec = g_videoHardwareDB.GetRecordByIndex(i);
@@ -117,8 +104,6 @@ static void SetVideoIdx(Hardware& hardware) {
     }
 }
 
-// VERIFY: b9267b57 manual
-// OFFSET: 0x0076B5A0
 static void ShowFatalMessageBox(int32_t stringID, const char* message) {
     Startup_StringsRec* titleRec = g_startup_StringsDB.GetRecord(MSG_TITLE_WOW);
     const char* caption = titleRec ? titleRec->m_message : "World of Warcraft";
@@ -167,8 +152,6 @@ void ConsoleDetectSaveHardware(const Hardware& hardware, bool& changed) {
     SRegSaveValue("World of Warcraft\\Client", s_hwRegNames[2], 0, hardware.soundIdx);
 }
 
-// VERIFY: 7f8168dc manual
-// OFFSET: 0x0076BA30
 void ConsoleDetectDetectHardware(Hardware& hardware, bool& changed) {
     if (OsIsRemoteSession()) {
         ShowFatalMessageBox(MSG_REMOTE_DESKTOP, "Running World of Warcraft through a Remote Desktop connection is not supported.  Exiting program.");
@@ -199,7 +182,7 @@ void ConsoleDetectDetectHardware(Hardware& hardware, bool& changed) {
     hardware.soundIdx = 0;
     hardware.cpuHw = &s_cpuHwSettings[hardware.cpuIdx];
     hardware.videoHw = g_videoHardwareDB.GetRecord(hardware.videoIdx);
-    STORM_ASSERT(hardware.videoHw); // 3.0: "hardware.videoHw"
+    STORM_ASSERT(hardware.videoHw);
     hardware.soundHw = &s_soundHwSettings;
 
     ConsoleDetectSaveHardware(hardware, changed);

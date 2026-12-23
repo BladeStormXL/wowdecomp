@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEHYPERLINKEDFRAME_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEHYPERLINKEDFRAME_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -18,14 +17,14 @@ struct lua_State;
 
 class CSimpleHyperlinkedFrame : public CSimpleFrame {
     public:
-    /* 029C */ uint8_t m_inHyperlinkScript;
-    /* 02A0 */ FrameScript_Object::ScriptIx m_onHyperlinkEnter;
-    /* 02A8 */ FrameScript_Object::ScriptIx m_onHyperlinkLeave;
-    /* 02B0 */ FrameScript_Object::ScriptIx m_onHyperlinkClick;
+    uint8_t m_inHyperlinkScript;
+    FrameScript_Object::ScriptIx m_onHyperlinkEnter;
+    FrameScript_Object::ScriptIx m_onHyperlinkLeave;
+    FrameScript_Object::ScriptIx m_onHyperlinkClick;
 
-    virtual ~CSimpleHyperlinkedFrame();
-    virtual FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data);
-    virtual void GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse);
+    ~CSimpleHyperlinkedFrame() override;
+    FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) override;
+    void GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse) override;
     virtual void OnHyperlinkEnter(const char* link, const char* text);
     virtual void OnHyperlinkLeave(const char* link, const char* text);
     virtual void OnHyperlinkClick(const char* link, const char* text, const char* btn);
@@ -46,17 +45,15 @@ class CSimpleHyperlinkButton : public CSimpleButton {
 
     static void operator delete(void* ptr);
 
-    /* 02F8 */ char* m_linkData;
-    /* 02FC */ char* m_linkText;
-    /* 0300 */ TSLink<CSimpleHyperlinkButton> m_hyperlinkLink;
+    char* m_linkData;
+    char* m_linkText;
+    TSLink<CSimpleHyperlinkButton> m_hyperlinkLink;
 
-    virtual ~CSimpleHyperlinkButton();
-    virtual void OnLayerCursorEnter(int32_t motion);
-    virtual void OnLayerCursorExit(int32_t motion, BOOL releaseMouse);
-    virtual void OnClick(const char* btn, int32_t down);
+    ~CSimpleHyperlinkButton() override;
+    void OnLayerCursorEnter(int32_t motion) override;
+    void OnLayerCursorExit(int32_t motion, BOOL releaseMouse) override;
+    void OnClick(const char* btn, int32_t down) override;
 
     CSimpleHyperlinkButton(CSimpleHyperlinkedFrame* parent);
     void SetHyperlink(CSimpleFontString* string, const GXUFONTHYPERLINKINFO* hyperlink);
 };
-
-#endif

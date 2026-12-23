@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SCRN_PERF_H
-#define ENGINE_SOURCE_SCRN_PERF_H
+#pragma once
 
 // Debug feature (restoration): the performance display of the 0.5.3 client (ENGINE\Source\Scrn\PERF.CPP; also in
 // 0.9.1), compiled out of 3.3.5, which keeps the Lua functions that drive it (TogglePerformanceDisplay,
@@ -33,7 +32,5 @@ void ScrnPerfToggleDisplayedValues();
 void ScrnPerfResetTimePeaks();
 // 0.5.3 0x0046DE30: a function that writes the last line.
 void ScrnPerfSetTextFunction(void (*func)(char* text, int32_t size, void* param), void* param);
-
-#endif
 
 #endif

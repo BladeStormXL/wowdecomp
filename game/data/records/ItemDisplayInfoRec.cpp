@@ -1,22 +1,14 @@
 #include "game/data/records/ItemDisplayInfoRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-// VERIFY: 0ee255b8 auto
-// OFFSET: 0x008B7DA0
-ItemDisplayInfoRec::ItemDisplayInfoRec() {
-}
+ItemDisplayInfoRec::ItemDisplayInfoRec() = default;
 
-ItemDisplayInfoRec::~ItemDisplayInfoRec() {
-}
+ItemDisplayInfoRec::~ItemDisplayInfoRec() = default;
 
-// VERIFY: cb832f53 auto
-// OFFSET: 0x008A7FC0
 const char* ItemDisplayInfoRec::GetFilename() {
     return "DBFilesClient\\ItemDisplayInfo.dbc";
 }
 
-// VERIFY: 2d331053 manual
-// OFFSET: 0x008A7FD0
 bool ItemDisplayInfoRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempmodelNameIndices[2];
     uint32_t tempmodelTextureIndices[2];

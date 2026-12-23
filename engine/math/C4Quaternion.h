@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_C4QUATERNION_H
-#define ENGINE_SOURCE_TEMPEST_C4QUATERNION_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -11,7 +10,7 @@ class C44Matrix;
 class C4Quaternion;
 
 struct C4QuaternionCompressed {
-    /* 0000 */ int64_t m_packed;
+    int64_t m_packed;
 
     C4QuaternionCompressed& operator=(const C4Quaternion& q);
 };
@@ -26,10 +25,10 @@ class C4Quaternion {
     static C4Quaternion Nlerp(float t, const C4Quaternion& a, const C4Quaternion& b);
     static C4Quaternion Slerp(float t, const C4Quaternion& a, const C4Quaternion& b);
 
-    /* 0000 */ float x;
-    /* 0004 */ float y;
-    /* 0008 */ float z;
-    /* 000C */ float w;
+    float x;
+    float y;
+    float z;
+    float w;
 
     C4Quaternion() = default;
     float& operator[](uint32_t sub) {
@@ -44,5 +43,3 @@ class C4Quaternion {
 };
 
 C4Quaternion operator*(const C4Quaternion& l, const C4Quaternion& r);
-
-#endif

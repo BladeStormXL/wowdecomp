@@ -2,8 +2,6 @@
 #include "engine/math/geometry/C3Ray.h"
 #include "engine/math/cmath.h"
 
-// VERIFY: a5d6e75f manual
-// OFFSET: 0x00985200
 C3Ray C3Ray::FromStartEnd(const C3Vector& start, const C3Vector& end, bool normalize) {
     float x = end.x - start.x;
     float y = end.y - start.y;

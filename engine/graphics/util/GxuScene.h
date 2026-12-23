@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GXU_GXUSCENE_H
-#define ENGINE_SOURCE_GXU_GXUSCENE_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/stpl.h"
@@ -16,12 +15,10 @@ class GxuSceneObject {
 class GxuScene {
     public:
     void Render();
-    /* 0004 */ TSGrowableArray<GxuSceneObject*> m_sceneObjects;
-    /* 0014 */ uint32_t m_lastUpdateTime;
+    TSGrowableArray<GxuSceneObject*> m_sceneObjects;
+    uint32_t m_lastUpdateTime;
 
     virtual ~GxuScene();
     void Clear();
     void Update(uint32_t time);
 };
-
-#endif

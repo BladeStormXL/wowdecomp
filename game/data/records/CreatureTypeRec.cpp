@@ -2,20 +2,14 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-CreatureTypeRec::CreatureTypeRec() {
-}
+CreatureTypeRec::CreatureTypeRec() = default;
 
-CreatureTypeRec::~CreatureTypeRec() {
-}
+CreatureTypeRec::~CreatureTypeRec() = default;
 
-// VERIFY: ed16d44b auto
-// OFFSET: 0x008AE030
 const char* CreatureTypeRec::GetFilename() {
     return "DBFilesClient\\CreatureType.dbc";
 }
 
-// VERIFY: 196c25a6 auto
-// OFFSET: 0x008AE040
 bool CreatureTypeRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempname_langIndices[16];
     uint32_t tempname_flag;

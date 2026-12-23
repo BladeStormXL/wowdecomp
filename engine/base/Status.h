@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_STATUS_H
-#define ENGINE_SOURCE_BASE_STATUS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -10,15 +9,15 @@
 class CStatus {
     public:
     struct STATUSENTRY {
-        /* 0000 */ char* text;
-        /* 0004 */ STATUS_TYPE severity;
-        /* 0008 */ TSLink<CStatus::STATUSENTRY> link;
+        char* text;
+        STATUS_TYPE severity;
+        TSLink<CStatus::STATUSENTRY> link;
 
         ~STATUSENTRY();
     };
 
-    /* 0004 */ TSExplicitList<CStatus::STATUSENTRY, offsetof(CStatus::STATUSENTRY, link)> m_statusList;
-    /* 0010 */ STATUS_TYPE m_highestSeverity;
+    TSExplicitList<CStatus::STATUSENTRY, offsetof(CStatus::STATUSENTRY, link)> m_statusList;
+    STATUS_TYPE m_highestSeverity;
 
     virtual ~CStatus();
     virtual void Display();
@@ -35,5 +34,3 @@ class CStatus {
 };
 
 CStatus& GetGlobalStatusObj();
-
-#endif

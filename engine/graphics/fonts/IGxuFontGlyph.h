@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GXU_IGXUFONTGLYPH_H
-#define ENGINE_SOURCE_GXU_IGXUFONTGLYPH_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -8,5 +7,3 @@
 struct GLYPHBITMAPDATA;
 
 bool IGxuFontGlyphRenderGlyph(FT_Face face, uint32_t pixelSize, uint32_t code, uint32_t baseline, GLYPHBITMAPDATA* dataPtr, int32_t monochrome, uint32_t padding);
-
-#endif

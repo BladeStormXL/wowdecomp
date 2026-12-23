@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_CGGAMEOBJECT_C_TYPE_CAPTUREPOINT_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_CGGAMEOBJECT_C_TYPE_CAPTUREPOINT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -7,13 +6,11 @@
 
 class CGGameObject_C_Type_CapturePoint : public CGGameObject_C_TypeAnimated {
     public:
-    virtual bool CanHighlight() const;
-    virtual bool CanUse() const;
-    virtual void PostInitWithStats();
-    virtual void Reenable();
-    virtual void Disable();
+    bool CanHighlight() const override;
+    bool CanUse() const override;
+    void PostInitWithStats() override;
+    void Reenable() override;
+    void Disable() override;
 
     CGGameObject_C_Type_CapturePoint(CGGameObject_C* owner);
 };
-
-#endif

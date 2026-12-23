@@ -31,11 +31,8 @@
 #define HH(a, b, c, d, x, s, ac) { (a) += H((b), (c), (d)) + (x) + (uint32_t)(ac); (a) = ROTATE_LEFT((a), (s)); (a) += (b); }
 #define II(a, b, c, d, x, s, ac) { (a) += I((b), (c), (d)) + (x) + (uint32_t)(ac); (a) = ROTATE_LEFT((a), (s)); (a) += (b); }
 
-// STATIC: 0x00ADE968
 static uint8_t PADDING[64] = { 0x80 };
 
-// VERIFY: 6581b87a manual
-// OFFSET: 0x007709F0
 uint8_t* MD5::ToArray(uint8_t* array) const {
     if (array) {
         memcpy(array, this->val, sizeof(this->val));
@@ -44,8 +41,6 @@ uint8_t* MD5::ToArray(uint8_t* array) const {
     return array;
 }
 
-// VERIFY: 45750078 manual
-// OFFSET: 0x00770A20
 const MD5& MD5::operator=(const char* str) {
     for (int32_t i = 0; i < 4; ++i) {
         uint32_t value = 0;
@@ -72,20 +67,16 @@ const MD5& MD5::operator=(const char* str) {
     return *this;
 }
 
-// VERIFY: cfe9c14c auto
-// OFFSET: 0x00770C70
 MD5::MD5(char* str) {
     *this = str;
 }
 
-// INLINED
 static void Decode(uint32_t* output, const uint8_t* input, uint32_t len) {
     for (uint32_t i = 0, j = 0; j < len; i++, j += 4) {
         output[i] = static_cast<uint32_t>(input[j]) | (static_cast<uint32_t>(input[j + 1]) << 8) | (static_cast<uint32_t>(input[j + 2]) << 16) | (static_cast<uint32_t>(input[j + 3]) << 24);
     }
 }
 
-// INLINED
 static void Encode(uint8_t* output, const uint32_t* input, uint32_t len) {
     for (uint32_t i = 0, j = 0; j < len; i++, j += 4) {
         output[j] = static_cast<uint8_t>(input[i] & 0xFF);
@@ -95,8 +86,6 @@ static void Encode(uint8_t* output, const uint32_t* input, uint32_t len) {
     }
 }
 
-// VERIFY: fb13b4ee auto
-// OFFSET: 0x00779340
 void MD5Init(MD5_CTX* context) {
     context->count[0] = context->count[1] = 0;
     context->state[0] = 0x67452301;
@@ -105,8 +94,6 @@ void MD5Init(MD5_CTX* context) {
     context->state[3] = 0x10325476;
 }
 
-// VERIFY: d05abf4a manual
-// OFFSET: 0x00779370
 static void MD5Transform(uint32_t state[4], const uint8_t block[64]) {
     uint32_t a = state[0];
     uint32_t b = state[1];
@@ -192,8 +179,6 @@ static void MD5Transform(uint32_t state[4], const uint8_t block[64]) {
     memset(x, 0, sizeof(x));
 }
 
-// VERIFY: 2d3acce0 auto
-// OFFSET: 0x00779A30
 void MD5Update(MD5_CTX* context, const uint8_t* input, uint32_t inputLen) {
     uint32_t index = (context->count[0] >> 3) & 0x3F;
 
@@ -222,8 +207,6 @@ void MD5Update(MD5_CTX* context, const uint8_t* input, uint32_t inputLen) {
     memcpy(&context->buffer[index], &input[i], inputLen - i);
 }
 
-// VERIFY: 9952e256 manual
-// OFFSET: 0x00779AE0
 void MD5Final(uint8_t digest[16], MD5_CTX* context) {
     uint8_t bits[8];
     Encode(bits, context->count, 8);

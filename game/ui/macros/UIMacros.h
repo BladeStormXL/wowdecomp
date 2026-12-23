@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_UIMACROS_H
-#define WOW_SOURCE_UI_UIMACROS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -22,26 +21,26 @@ struct MacroCommand {
         EQUIP_TO_SLOT = 6,
     };
 
-    /* 0000 */ TYPE m_type;
-    /* 0004 */ MacroSubstring m_text;
+    TYPE m_type;
+    MacroSubstring m_text;
 };
 
 struct MACRONODE : public TSHashObject<MACRONODE, HASHKEY_NONE> {
     public:
-    /* 0018 */ uint32_t id;
-    /* 001C */ uint32_t type; // MACRO_SET_*
-    /* 0020 */ char name[64];
-    /* 0060 */ char icon[256];
-    /* 0160 */ char body[1024];
-    /* 0560 */ uint32_t actionBarCount;
-    /* 0564 */ int32_t spellID;
-    /* 0568 */ int32_t itemID;
-    /* 056C */ int32_t spellFlags;
-    /* 0570 */ uint32_t showTooltip;
-    /* 0574 */ uint32_t dynamic;
-    /* 0578 */ WOWGUID target;
-    /* 0580 */ TSGrowableArray<MacroCommand> commands;
-    /* 0590 */ TSLink<MACRONODE> dynamicLink;
+    uint32_t id;
+    uint32_t type; // MACRO_SET_*
+    char name[64];
+    char icon[256];
+    char body[1024];
+    uint32_t actionBarCount;
+    int32_t spellID;
+    int32_t itemID;
+    int32_t spellFlags;
+    uint32_t showTooltip;
+    uint32_t dynamic;
+    WOWGUID target;
+    TSGrowableArray<MacroCommand> commands;
+    TSLink<MACRONODE> dynamicLink;
 
     MACRONODE();
     ~MACRONODE();
@@ -112,5 +111,3 @@ extern const char* s_macroIconPath;
 extern TSGrowableArray<char*> s_macroIcons;
 extern TSGrowableArray<char*> s_macroItemIcons;
 uint32_t GetNumMacroIcons();
-
-#endif

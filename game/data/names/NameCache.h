@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_NAMECACHE_H
-#define WOW_SOURCE_GAME_GAMECLIENT_NAMECACHE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -24,17 +23,17 @@ class NameCache {
     static const uint32_t s_cacheVersion = 4;
 
     struct DeclinedNames {
-        /* 0000 */ char m_names[NUM_DECLENSIONS][64];
+        char m_names[NUM_DECLENSIONS][64];
     };
 
-    /* 0000 */ char m_name[48];
-    /* 0030 */ NameCache::DeclinedNames* m_declinedNames;
-    /* 0034 */ char m_realmName[256];
-    /* 0134 */ uint32_t unused_0134;
-    /* 0138 */ WOWGUID m_guid;
-    /* 0140 */ uint32_t m_race;
-    /* 0144 */ uint32_t m_sex;
-    /* 0148 */ uint32_t m_class;
+    char m_name[48];
+    NameCache::DeclinedNames* m_declinedNames;
+    char m_realmName[256];
+    uint32_t unused_0134;
+    WOWGUID m_guid;
+    uint32_t m_race;
+    uint32_t m_sex;
+    uint32_t m_class;
 
     NameCache();
     ~NameCache();
@@ -43,5 +42,3 @@ class NameCache {
     void Unpack(CDataStore* msg);
     char* FullName(char* buffer, uint32_t size);
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSCRIPTOBJECT_H
-#define ENGINE_SOURCE_FRAME_CSCRIPTOBJECT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -15,12 +14,12 @@ class CScriptObject : public FrameScript_Object {
     static CScriptObject* GetScriptObjectByName(const char* name, int32_t type);
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 0014 */ RCString m_name;
+    RCString m_name;
 
-    virtual ~CScriptObject();
-    virtual const char* GetName();
+    ~CScriptObject() override;
+    const char* GetName() override;
     virtual CScriptObject* GetScriptObjectParent() = 0;
-    virtual bool IsA(int32_t type);
+    bool IsA(int32_t type) override;
     virtual bool IsA(const char* typeName);
     virtual const char* GetObjectTypeName();
 
@@ -30,5 +29,3 @@ class CScriptObject : public FrameScript_Object {
 };
 
 CScriptObject* FrameScript_GetObjectThis(lua_State* L, int32_t type);
-
-#endif

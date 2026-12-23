@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SPELLRADIUSREC_H
-#define WOW_SOURCE_DB_REC_SPELLRADIUSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,10 +8,10 @@ class SFileImpl;
 
 class SpellRadiusRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ float m_radius;
-    /* 0008 */ float m_radiusPerLevel;
-    /* 000C */ float m_radiusMax;
+    int32_t m_ID;
+    float m_radius;
+    float m_radiusPerLevel;
+    float m_radiusMax;
 
     SpellRadiusRec();
     ~SpellRadiusRec();
@@ -39,5 +38,3 @@ class SpellRadiusRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

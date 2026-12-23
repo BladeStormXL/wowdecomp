@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_MATERIALREC_H
-#define WOW_SOURCE_DB_REC_MATERIALREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -17,11 +16,11 @@ enum MATERIAL_FLAGS : int32_t {
 
 class MaterialRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ MATERIAL_FLAGS m_flags;
-    /* 0008 */ int32_t m_foleySoundID;
-    /* 000C */ int32_t m_sheatheSoundID;
-    /* 0010 */ int32_t m_unsheatheSoundID;
+    int32_t m_id;
+    MATERIAL_FLAGS m_flags;
+    int32_t m_foleySoundID;
+    int32_t m_sheatheSoundID;
+    int32_t m_unsheatheSoundID;
 
     MaterialRec();
     ~MaterialRec();
@@ -48,5 +47,3 @@ class MaterialRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

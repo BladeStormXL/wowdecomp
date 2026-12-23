@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SKILLLINEREC_H
-#define WOW_SOURCE_DB_REC_SKILLLINEREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -21,14 +20,14 @@ enum SKILL_LINE_ID : int32_t {
 
 class SkillLineRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_categoryID;
-    /* 0008 */ int32_t m_skillCostsID;
-    /* 000C */ const char* m_displayName_lang;
-    /* 0010 */ const char* m_description;
-    /* 0014 */ int32_t m_spellIconID;
-    /* 0018 */ const char* m_alternateVerb;
-    /* 001C */ BOOL m_canLink;
+    int32_t m_ID;
+    int32_t m_categoryID;
+    int32_t m_skillCostsID;
+    const char* m_displayName_lang;
+    const char* m_description;
+    int32_t m_spellIconID;
+    const char* m_alternateVerb;
+    BOOL m_canLink;
 
     SkillLineRec();
     ~SkillLineRec();
@@ -55,5 +54,3 @@ class SkillLineRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

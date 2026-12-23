@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_PETNAMECACHE_H
-#define WOW_SOURCE_GAME_GAMECLIENT_PETNAMECACHE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -12,13 +11,13 @@ class PetNameCache {
     static const uint32_t s_cacheVersion = 1;
 
     struct DeclinedNames {
-        /* 0000 */ char m_names[NUM_DECLENSIONS][96];
+        char m_names[NUM_DECLENSIONS][96];
     };
 
-    /* 0000 */ char m_name[80];
-    /* 0050 */ PetNameCache::DeclinedNames* m_declinedNames;
-    /* 0054 */ uint32_t m_petNumber;
-    /* 0058 */ uint32_t m_timestamp;
+    char m_name[80];
+    PetNameCache::DeclinedNames* m_declinedNames;
+    uint32_t m_petNumber;
+    uint32_t m_timestamp;
 
     PetNameCache();
     ~PetNameCache();
@@ -26,5 +25,3 @@ class PetNameCache {
     void Pack(CDataStore* msg);
     void Unpack(CDataStore* msg);
 };
-
-#endif

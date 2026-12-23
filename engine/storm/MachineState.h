@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_STORM_SOURCE_MACHINESTATE_H
-#define ENGINE_SOURCE_STORM_SOURCE_MACHINESTATE_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -25,5 +24,3 @@ void LogMachineState(uint32_t flags, void (*callback)(void*, const char*, ...), 
 int32_t LogMiniDump(void* logfile, EXCEPTION_POINTERS* exceptionpointers, uint32_t count, const char** strings);
 int32_t LogMiniDumpIsAvailable();
 void UnloadMachineStateSymbols();
-
-#endif

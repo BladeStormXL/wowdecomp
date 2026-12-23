@@ -6,13 +6,10 @@
 #include "game/network/Types.h"
 #include "game/network/client-services/ClientServices.h"
 
-// STATIC: 0x00D31A58
 static uint32_t s_lastProcessTime;
 
-// STATIC: 0x00D31A60
 static SCritSect s_wardenCritSect;
 
-// OFFSET: 0x007DA850
 static int32_t ReceiveWardenData(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     if (msgId != SMSG_WARDEN_DATA) {
         return 0;
@@ -28,21 +25,18 @@ static int32_t ReceiveWardenData(void* param, NETMESSAGE msgId, uint32_t time, C
     return 1;
 }
 
-// OFFSET: 0x007DA3D0
 void WardenClient_Process() {
     s_wardenCritSect.Enter();
     s_lastProcessTime = OsGetAsyncTimeMs();
     s_wardenCritSect.Leave();
 }
 
-// OFFSET: 0x007DA420
 void WardenClient_Destroy() {
     s_wardenCritSect.Enter();
     ClientServices::ClearMessageHandler(SMSG_WARDEN_DATA);
     s_wardenCritSect.Leave();
 }
 
-// OFFSET: 0x007DA8C0
 bool WardenClient_Initialize() {
     s_wardenCritSect.Enter();
     WardenClient_Destroy();
@@ -53,7 +47,6 @@ bool WardenClient_Initialize() {
     return false;
 }
 
-// OFFSET: 0x007DA190
 CDataStore& operator<<(CDataStore& msg, const CWardenKey& key) {
     for (uint32_t i = 0; i < sizeof(key.m_key); i++) {
         msg.Put(key.m_key[i]);
@@ -62,7 +55,6 @@ CDataStore& operator<<(CDataStore& msg, const CWardenKey& key) {
     return msg;
 }
 
-// OFFSET: 0x007DA1C0
 CDataStore& operator>>(CDataStore& msg, CWardenKey& key) {
     for (uint32_t i = 0; i < sizeof(key.m_key); i++) {
         msg.Get(key.m_key[i]);
@@ -71,20 +63,17 @@ CDataStore& operator>>(CDataStore& msg, CWardenKey& key) {
     return msg;
 }
 
-// OFFSET: 0x007DA1F0
 WardenCachedModule::WardenCachedModule() {
     this->m_size = 0;
     this->m_data = nullptr;
 }
 
-// OFFSET: 0x007DA200
 WardenCachedModule::~WardenCachedModule() {
     if (this->m_data) {
         SMemFree(this->m_data, __FILE__, __LINE__, 0);
     }
 }
 
-// OFFSET: 0x007DA220
 void WardenCachedModule::Pack(CDataStore* msg) {
     msg->Put(this->m_data ? this->m_size : 0);
 
@@ -93,7 +82,6 @@ void WardenCachedModule::Pack(CDataStore* msg) {
     }
 }
 
-// OFFSET: 0x007DA260
 void WardenCachedModule::Unpack(CDataStore* msg) {
     msg->Get(this->m_size);
 

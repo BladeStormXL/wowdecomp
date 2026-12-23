@@ -1,14 +1,13 @@
-#ifndef ENGINE_SOURCE_OS_OSVERSIONHASH_H
-#define ENGINE_SOURCE_OS_OSVERSIONHASH_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/stpl.h"
 
 class OsFileVersionInfo {
     public:
-    /* 0000 */ TSFixedArray<uint8_t> m_data;
-    /* 000C */ uint16_t m_fileVersion[4];
-    /* 0014 */ uint16_t m_productVersion[4];
+    TSFixedArray<uint8_t> m_data;
+    uint16_t m_fileVersion[4];
+    uint16_t m_productVersion[4];
 
     OsFileVersionInfo(const char* filename);
 };
@@ -21,7 +20,7 @@ class IOsVersionHashCallback {
 template <class T>
 class IOsVersionHashCallback2 : public IOsVersionHashCallback {
     public:
-    /* 0004 */ T* m_object;
+    T* m_object;
 
     IOsVersionHashCallback2(T* object);
     void Process(const void* data, uint32_t size) override;
@@ -35,36 +34,31 @@ struct OsVersionHashEntry {
         ZEROES = 3
     };
 
-    /* 0000 */ uint32_t m_offset;
-    /* 0004 */ uint32_t m_size;
-    /* 0008 */ TYPE m_type;
-    /* 000C */ uint32_t m_param;
+    uint32_t m_offset;
+    uint32_t m_size;
+    TYPE m_type;
+    uint32_t m_param;
 };
 
 class OsVersionHash {
     public:
-    /* 0000 */ OsVersionHashEntry* m_entries;
-    /* 0004 */ uint32_t m_count;
-    /* 0008 */ uint32_t m_capacity;
+    OsVersionHashEntry* m_entries;
+    uint32_t m_count;
+    uint32_t m_capacity;
 
     OsVersionHash();
     ~OsVersionHash();
     bool AddEntry(const OsVersionHashEntry& entry);
-    const OsVersionHashEntry& Entry(uint32_t index) const; // INLINED (name inferred)
+    const OsVersionHashEntry& Entry(uint32_t index) const;
 };
 
 int32_t IOsVersionChecksum(IOsVersionHashCallback& callback, const char* name, int32_t isExecutable);
 
-// INLINED
 template <class T>
 IOsVersionHashCallback2<T>::IOsVersionHashCallback2(T* object) : m_object(object) {
 }
 
-// VERIFY: 99333a2f auto
-// OFFSET: 0x006B9CE0
 template <class T>
 void IOsVersionHashCallback2<T>::Process(const void* data, uint32_t size) {
     this->m_object->Process(data, size);
 }
-
-#endif

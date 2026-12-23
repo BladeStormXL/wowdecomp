@@ -5,13 +5,11 @@
 #include "engine/blizzard-core/files/File.h"
 #include "engine/blizzard-core/text/String.h"
 
-// OFFSET: 0x0042E100
 void System_Streaming::HttpCallback::Completed(Blizzard::URL::DownloadCallback::Status status) {
     this->m_status = status;
     SetEvent(this->m_event);
 }
 
-// OFFSET: 0x00439ED0
 System_Streaming::HttpCallback::HttpCallback() {
     this->m_data.reserve(1024);
     this->m_data.erase(this->m_data.begin(), this->m_data.end());
@@ -21,12 +19,10 @@ System_Streaming::HttpCallback::HttpCallback() {
     this->m_event = CreateEventA(nullptr, FALSE, FALSE, nullptr);
 }
 
-// OFFSET: 0x00439F80
 System_Streaming::HttpCallback::~HttpCallback() {
     CloseHandle(this->m_event);
 }
 
-// OFFSET: 0x004567A0
 bool Blizzard::Streaming::FileManifest::ReadIndirectFile(const char* url) {
     System_Streaming::HttpCallback* callback = new System_Streaming::HttpCallback();
 
@@ -72,7 +68,6 @@ bool Blizzard::Streaming::FileManifest::ReadIndirectFile(const char* url) {
     return result;
 }
 
-// OFFSET: 0x00459050
 bool Blizzard::Streaming::Transport::ReadIndirectFile(const char* url) {
     System_Streaming::HttpCallback* callback = new System_Streaming::HttpCallback();
 
@@ -119,7 +114,6 @@ bool Blizzard::Streaming::Transport::ReadIndirectFile(const char* url) {
     return result;
 }
 
-// OFFSET: 0x00459400
 bool Blizzard::Streaming::SourceManifest::ReadIndirectFile(const char* url) {
     System_Streaming::HttpCallback* callback = new System_Streaming::HttpCallback();
 
@@ -166,7 +160,6 @@ bool Blizzard::Streaming::SourceManifest::ReadIndirectFile(const char* url) {
     return result;
 }
 
-// OFFSET: 0x00461430
 bool Blizzard::Streaming::ManifestInfo::ReadIndirectFile(const char* url) {
     System_Streaming::HttpCallback* callback = new System_Streaming::HttpCallback();
 

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FFX_PASSBOX4_H
-#define ENGINE_SOURCE_FFX_PASSBOX4_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,8 +8,8 @@ class CGxShader;
 
 class PassBox4 : public FFX::Pass {
     public:
-    /* 0030 */ FFX::SHADER_TEXCOORD m_shaderIndex;
-    /* 0034 */ CGxShader* m_shaders[FFX::SHADER_TEXCOORD::TEXCOORD_COUNT];
+    FFX::SHADER_TEXCOORD m_shaderIndex;
+    CGxShader* m_shaders[FFX::SHADER_TEXCOORD::TEXCOORD_COUNT];
 
     ~PassBox4() override;
     bool Valid() override;
@@ -18,5 +17,3 @@ class PassBox4 : public FFX::Pass {
 
     PassBox4(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend);
 };
-
-#endif

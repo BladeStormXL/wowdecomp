@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_BARBERSHOP_H
-#define WOW_SOURCE_UI_BARBERSHOP_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -62,5 +61,3 @@ class CGBarberShop {
     static STYLEREC* GetStyle(BARBER_SHOP_STYLE_TYPE type, int32_t race, int32_t sex, int32_t data);
     static int32_t Packet_SMSG_ENABLE_BARBER_SHOP(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg); // Private static callback (inferred).
 };
-
-#endif

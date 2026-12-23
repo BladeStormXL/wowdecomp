@@ -89,8 +89,6 @@
 #include "game/world/shadows/ProjectTex.h"
 #include "game/data/records/TerrainTypeRec.h"
 
-// VERIFY: 2d4db79f manual
-// OFFSET: 0x007BDB10
 void CMapDoodadDef::UpdateBounds() {
     CAaBox box;
     CAaSphere sphere;
@@ -153,8 +151,6 @@ void CMapDoodadDef::UpdateBounds() {
     }
 }
 
-// VERIFY: f560b093 manual
-// OFFSET: 0x007C1150
 void CMapDoodadDef::SelectLights(CM2Lighting* lighting) {
     if (this->flags & MAPOBJ_FLAG_INTERIOR) {
         lighting->AddAmbient(C3Vector(this->m2AmbientColor));
@@ -183,8 +179,6 @@ void CMapDoodadDef::SelectLights(CM2Lighting* lighting) {
     }
 }
 
-// VERIFY: fc0f43f4 manual
-// OFFSET: 0x007C21E0
 CMapDoodadDef::CMapDoodadDef() {
     this->AddType(CMapBaseObj::Type_DoodadDef);
     this->model = nullptr;
@@ -194,8 +188,6 @@ CMapDoodadDef::CMapDoodadDef() {
     this->wmoSpecialDoodadSet = 0;
 }
 
-// VERIFY: cf40d12f manual
-// OFFSET: 0x007C23F0
 void CMapDoodadDef::SelectUnderwater(CM2Lighting* lighting) {
     if (!(this->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_LIQUID_QUERY_CACHED)) {
         this->staticFlags = (this->staticFlags & ~MAP_STATIC_FLAGS::MAP_STATIC_FLAG_LIQUID_CACHE_MASK) | MAP_STATIC_FLAGS::MAP_STATIC_FLAG_LIQUID_QUERY_CACHED;
@@ -255,10 +247,7 @@ void CMapDoodadDef::SelectUnderwater(CM2Lighting* lighting) {
     this->CMapStaticEntity::SelectUnderwater(lighting);
 }
 
-// VERIFY: c4018711 auto
-// OFFSET: 0x007C2A70
 void CMap::LinkStaticEntitySingle2(CMapStaticEntity* entity) {
-    // 12213: "entity->visCenter != C3Vector(9999999.9f)"
     STORM_ASSERT(entity->visCenter != C3Vector(9999999.9f, 9999999.9f, 9999999.9f));
 
     C3Vector top(entity->visCenter.x, entity->visCenter.y, entity->visCenter.z + 0.1f);
@@ -318,8 +307,6 @@ void CMap::LinkStaticEntitySingle2(CMapStaticEntity* entity) {
     CMap::ClassifyStaticEntityLink(entity, lighting[lightingIndex].mapObjDef, lighting[lightingIndex].group, lighting[lightingIndex].faceIndex, &pos);
 }
 
-// VERIFY: 68d8dacb manual
-// OFFSET: 0x007C2BF0
 void CMap::LinkStaticEntityMultiple2ToMapObjDefExterior(CMapStaticEntity* entity) {
     for (CMapObjDef* mapObjDef = CMap::mapObjDefHash.m_fulllist.Head(); mapObjDef; mapObjDef = CMap::mapObjDefHash.Next(mapObjDef)) {
         if (mapObjDef->flags & MAPOBJ_FLAG_DISABLED) {
@@ -350,8 +337,6 @@ void CMap::LinkStaticEntityMultiple2ToMapObjDefExterior(CMapStaticEntity* entity
     }
 }
 
-// VERIFY: 3091ac75 manual
-// OFFSET: 0x007C2D30
 void CMap::LinkStaticEntityMultiple2ToMapObjDefInterior(CMapStaticEntity* entity, CMapObjDef* mapObjDef, CMapObjDefGroup* mapObjDefGroup) {
     CMapObj* mapObj = mapObjDef->mapObj;
 
@@ -377,8 +362,6 @@ void CMap::LinkStaticEntityMultiple2ToMapObjDefInterior(CMapStaticEntity* entity
     }
 }
 
-// VERIFY: e348a76f auto
-// OFFSET: 0x007C2E70
 void CMap::LinkStaticEntityMultiple2(CMapStaticEntity* entity) {
     C3Vector top(entity->visCenter.x, entity->visCenter.y, entity->visCenter.z + 4.0f);
     C3Vector bottom(entity->visCenter.x, entity->visCenter.y, entity->visCenter.z - 1000.0f);
@@ -412,8 +395,6 @@ void CMap::LinkStaticEntityMultiple2(CMapStaticEntity* entity) {
     }
 }
 
-// VERIFY: 9bd1ba20 manual
-// OFFSET: 0x007BDA70
 void CMapDoodadDef::CreateModel(const char* fileName, CMapDoodadDef* doodadDef, BOOL waitForLoad, BOOL initializeOnDemand) {
     CM2Model* model = World::s_m2Scene->CreateModel(fileName, initializeOnDemand ? CM2Model::INSTANCE_INITIALIZE_ON_DEMAND : 0);
     doodadDef->model = model;
@@ -433,8 +414,6 @@ void CMapDoodadDef::CreateModel(const char* fileName, CMapDoodadDef* doodadDef, 
     }
 }
 
-// VERIFY: 5cc39abd manual
-// OFFSET: 0x007C1380
 void CMapDoodadDef::Update(const C44Matrix& newMat) {
     if (!this->model) {
         return;
@@ -479,8 +458,6 @@ void CMapDoodadDef::Update(const C44Matrix& newMat) {
     SI2::Set3DPosition(&this->soundKitObject, &this->position);
 }
 
-// VERIFY: 33a4955f manual
-// OFFSET: 0x007C1C40
 bool CMapDoodadDef::QueryInteriorLighting(CMapObjDef* mapObjDef, int32_t groupNum, uint32_t* faceIndex, C3Vector* pos) {
     CImVector color;
     *reinterpret_cast<uint32_t*>(&color) = 0;
@@ -527,7 +504,4 @@ bool CMapDoodadDef::QueryInteriorLighting(CMapObjDef* mapObjDef, int32_t groupNu
     return result;
 }
 
-// VERIFY: aa96dd41 manual
-// OFFSET: [0x007C2350, 0x007C2E40]
-CMapDoodadDef::~CMapDoodadDef() {
-}
+CMapDoodadDef::~CMapDoodadDef() = default;

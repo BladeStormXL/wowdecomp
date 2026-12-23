@@ -16,26 +16,20 @@
 #include "engine/storm/storm.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
 
-// STATIC: 0x00DCE490
 CDataAllocator CSimpleMessageFrame::s_simpleMessageHeap(sizeof(CSimpleMessageFrame), 5);
 
-// STATIC: 0x00B2D148
 int32_t CSimpleMessageFrame::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00DCE48C
 int32_t CSimpleMessageFrame::s_objectType;
 
-// STATIC: 0x00B2CC1C
 const char* CSimpleMessageFrame::s_objectTypeName = "MessageFrame";
 
-// INLINED
 void CSimpleMessageFrame::operator delete(void* ptr) {
     if (ptr) {
         CSimpleMessageFrame::s_simpleMessageHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// INLINED
 int32_t CSimpleMessageFrame::GetObjectType() {
     if (!CSimpleMessageFrame::s_objectType) {
         CSimpleMessageFrame::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -44,8 +38,6 @@ int32_t CSimpleMessageFrame::GetObjectType() {
     return CSimpleMessageFrame::s_objectType;
 }
 
-// VERIFY: 81e718f6 manual
-// OFFSET: 0x00967DB0
 void CSimpleMessageFrame::SetTimeVisible(float seconds) {
     for (uint32_t i = 0; i < this->m_rows; i++) {
         CSimpleMessageFrameLineNode* node = this->m_lines[i].stringNode;
@@ -58,8 +50,6 @@ void CSimpleMessageFrame::SetTimeVisible(float seconds) {
     this->m_timeVisible = seconds;
 }
 
-// VERIFY: 7de4c0d6 manual
-// OFFSET: 0x00967E00
 void CSimpleMessageFrame::SetFadeDuration(float duration) {
     for (uint32_t i = 0; i < this->m_rows; i++) {
         CSimpleMessageFrameLineNode* node = this->m_lines[i].stringNode;
@@ -72,7 +62,6 @@ void CSimpleMessageFrame::SetFadeDuration(float duration) {
     this->m_fadeDuration = duration;
 }
 
-// INLINED
 void CSimpleMessageFrame::HideLineNode(CSimpleMessageFrameLineNode* node) {
     if (node->isVisible) {
         CSimpleFontString* string = node->string;
@@ -85,7 +74,6 @@ void CSimpleMessageFrame::HideLineNode(CSimpleMessageFrameLineNode* node) {
     }
 }
 
-// INLINED
 void CSimpleMessageFrame::ShowLineNode(CSimpleMessageFrameLineNode* node, float timeVisible, float fadeDuration) {
     STORM_ASSERT(!node->isVisible);
 
@@ -99,8 +87,6 @@ void CSimpleMessageFrame::ShowLineNode(CSimpleMessageFrameLineNode* node, float 
     STORM_ASSERT(m_numVisible <= m_rows);
 }
 
-// VERIFY: 043a2fa3 manual
-// OFFSET: 0x00967FE0
 void CSimpleMessageFrame::ScrollMessages(uint32_t start) {
     CSimpleMessageFrameLineNode* lastNode = this->m_lines[this->m_rows - 1].stringNode;
     uint32_t i = this->m_rows - 1;
@@ -118,8 +104,6 @@ void CSimpleMessageFrame::ScrollMessages(uint32_t start) {
     this->HideLineNode(lastNode);
 }
 
-// VERIFY: e46e5584 manual
-// OFFSET: 0x009680F0
 CSimpleMessageFrameLineNode::CSimpleMessageFrameLineNode() {
     this->timeLeft = 0.0f;
     this->fadeLeft = 0.0f;
@@ -141,13 +125,10 @@ CSimpleMessageFrameLineNode::CSimpleMessageFrameLineNode() {
     }
 }
 
-// VERIFY: 7fe78925 manual
-// OFFSET: 0x00968180
 CSimpleMessageFrameLineNode::~CSimpleMessageFrameLineNode() {
     delete this->string;
 }
 
-// INLINED
 CSimpleMessageFrameLine::CSimpleMessageFrameLine() {
     this->stringNode = new (SMemAlloc(sizeof(CSimpleMessageFrameLineNode), __FILE__, __LINE__, 0)) CSimpleMessageFrameLineNode();
     this->stringNode->m_refcnt++;
@@ -155,7 +136,6 @@ CSimpleMessageFrameLine::CSimpleMessageFrameLine() {
     this->offsetY = 0.0f;
 }
 
-// INLINED
 CSimpleMessageFrameLine::CSimpleMessageFrameLine(const CSimpleMessageFrameLine& source) {
     this->stringNode = source.stringNode;
     this->stringNode->m_refcnt++;
@@ -163,15 +143,12 @@ CSimpleMessageFrameLine::CSimpleMessageFrameLine(const CSimpleMessageFrameLine& 
     this->offsetY = source.offsetY;
 }
 
-// INLINED
 CSimpleMessageFrameLine::~CSimpleMessageFrameLine() {
     if (--this->stringNode->m_refcnt == 0) {
         this->stringNode->DeleteSelf();
     }
 }
 
-// VERIFY: eedfdb44 manual
-// OFFSET: 0x00968210
 void CSimpleMessageFrame::AddPendingMessage(const char* text, const CImVector& color) {
     if (!text) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -204,8 +181,6 @@ void CSimpleMessageFrame::AddPendingMessage(const char* text, const CImVector& c
     }
 }
 
-// VERIFY: a94a901f manual
-// OFFSET: 0x009684F0
 CSimpleMessageFrame::CSimpleMessageFrame(CSimpleFrame* parent) : CSimpleFrame(parent) {
     this->m_messageFrameArea.minY = 0.0f;
     this->m_messageFrameArea.minX = 0.0f;
@@ -225,32 +200,22 @@ CSimpleMessageFrame::CSimpleMessageFrame(CSimpleFrame* parent) : CSimpleFrame(pa
     this->m_fadeDuration = DEFAULT_FADE_DURATION;
 }
 
-// VERIFY: 6c8073c0 auto
-// OFFSET: 0x00968610
 const char* CSimpleMessageFrame::GetObjectTypeName() {
     return CSimpleMessageFrame::s_objectTypeName;
 }
 
-// VERIFY: e51cd05e auto
-// OFFSET: 0x00968620
 int32_t CSimpleMessageFrame::GetScriptMetaTable() {
     return CSimpleMessageFrame::s_metatable;
 }
 
-// VERIFY: 2b059924 auto
-// OFFSET: 0x00968640
 bool CSimpleMessageFrame::IsA(int32_t type) {
     return type == CSimpleMessageFrame::s_objectType || type == CSimpleFrame::s_objectType || type == CScriptRegion::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: e420b1cc auto
-// OFFSET: 0x00968680
 bool CSimpleMessageFrame::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CSimpleMessageFrame::s_objectTypeName, STORM_MAX_STR) || CSimpleFrame::IsA(typeName);
 }
 
-// VERIFY: 9bdafef4 manual
-// OFFSET: 0x009686C0
 void CSimpleMessageFrame::AddMessage(const char* text, const CImVector& color) {
     if (!text) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -262,8 +227,6 @@ void CSimpleMessageFrame::AddMessage(const char* text, const CImVector& color) {
     message->color = color;
 }
 
-// VERIFY: aa6d7e1c manual
-// OFFSET: 0x00968710
 void CSimpleMessageFrame::ClearPending() {
     for (uint32_t i = this->m_pendingMessages.Count(); i;) {
         char* text = this->m_pendingMessages[--i].text;
@@ -278,8 +241,6 @@ void CSimpleMessageFrame::ClearPending() {
     this->m_pendingMessages.Clear();
 }
 
-// VERIFY: ca437c53 manual
-// OFFSET: 0x00968790
 void CSimpleMessageFrame::UpdateRect() {
     if (!(this->m_layoutFlags & CLayoutFrame::LayoutFlags::LAYOUT_RECT_VALID)) {
         return;
@@ -346,8 +307,6 @@ void CSimpleMessageFrame::UpdateRect() {
     }
 }
 
-// VERIFY: 859dfddb manual
-// OFFSET: 0x00968A60
 void CSimpleMessageFrame::OnLayerUpdate(float elapsedSec) {
     CSimpleFrame::OnLayerUpdate(elapsedSec);
 
@@ -403,31 +362,23 @@ void CSimpleMessageFrame::OnLayerUpdate(float elapsedSec) {
     }
 }
 
-// VERIFY: 8904645e auto
-// OFFSET: [0x00968630, 0x00968C10, 0x00968D70]
 CSimpleMessageFrame::~CSimpleMessageFrame() {
     this->m_lines.Clear();
     this->ClearPending();
     delete this->m_font;
 }
 
-// VERIFY: 3758e948 auto
-// OFFSET: 0x00968C90
 void CSimpleMessageFrame::FontUpdated(CSimpleFontedFrameFont* font, int32_t flags) {
     if (flags & (FLAG_FONT_UPDATE | FLAG_SPACING_UPDATE)) {
         this->UpdateRect();
     }
 }
 
-// VERIFY: ad40c94c auto
-// OFFSET: 0x00968CB0
 void CSimpleMessageFrame::SetInsertMode(SimpleMessageFrameInsertMode mode) {
     this->m_insertMode = mode;
     this->UpdateRect();
 }
 
-// VERIFY: d4cfd810 auto
-// OFFSET: 0x00968CD0
 void CSimpleMessageFrame::Clear() {
     for (uint32_t i = 0; i < this->m_rows; i++) {
         this->HideLineNode(this->m_lines[i].stringNode);
@@ -436,15 +387,11 @@ void CSimpleMessageFrame::Clear() {
     this->ClearPending();
 }
 
-// VERIFY: a8bce361 auto
-// OFFSET: 0x00968D50
 void CSimpleMessageFrame::OnFrameSizeChanged(const CRect& rect) {
     CSimpleFrame::OnFrameSizeChanged(rect);
     this->UpdateRect();
 }
 
-// VERIFY: f7468239 manual
-// OFFSET: 0x00968DA0
 void CSimpleMessageFrame::LoadXML(XMLNode* node, CStatus* status) {
     CSimpleFrame::LoadXML(node, status);
 

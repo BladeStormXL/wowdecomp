@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_STREAMING_STREAMING_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_STREAMING_STREAMING_H
+#pragma once
 
 #include <cstdint>
 #include <map>
@@ -18,59 +17,59 @@ namespace Blizzard {
 namespace Streaming {
 
 struct Completion {
-    /* 0000 */ Blizzard::Lock::Event* m_event;
-    /* 0004 */ int32_t m_result;
-    /* 0008 */ bool m_done;
-    /* 0009 */ bool m_success;
+    Blizzard::Lock::Event* m_event;
+    int32_t m_result;
+    bool m_done;
+    bool m_success;
 };
 
 #pragma pack(push, 4)
 struct StorageBlock {
-    /* 0000 */ int32_t m_state;
-    /* 0004 */ int64_t m_offset;
-    /* 000C */ int64_t m_storeOffset;
-    /* 0014 */ int64_t m_partOffset;
-    /* 001C */ int32_t m_size;
+    int32_t m_state;
+    int64_t m_offset;
+    int64_t m_storeOffset;
+    int64_t m_partOffset;
+    int32_t m_size;
 };
 #pragma pack(pop)
 
 struct StorageEntry {
-    /* 0000 */ std::string m_path;
-    /* 001C */ std::string m_version;
-    /* 0038 */ bool m_closed;
-    /* 0039 */ bool m_headerWritten;
-    /* 003A */ bool m_parsed;
-    /* 003C */ int32_t m_flags;
-    /* 0040 */ int64_t m_size;
-    /* 0048 */ int64_t m_storeSize;
-    /* 0050 */ int32_t m_blockSize;
-    /* 0054 */ std::vector<uint8_t> m_locality;
-    /* 0064 */ std::vector<StorageBlock> m_blocks;
-    /* 0078 */ int64_t m_headerOffset;
-    /* 0080 */ Blizzard::File::StreamRecord* m_file;
-    /* 0084 */ int32_t m_openCount;
-    /* 0088 */ Blizzard::Lock::Mutex m_lock;
-    /* 00A0 */ int32_t m_released;
-    /* 00A4 */ int32_t m_refCount;
+    std::string m_path;
+    std::string m_version;
+    bool m_closed;
+    bool m_headerWritten;
+    bool m_parsed;
+    int32_t m_flags;
+    int64_t m_size;
+    int64_t m_storeSize;
+    int32_t m_blockSize;
+    std::vector<uint8_t> m_locality;
+    std::vector<StorageBlock> m_blocks;
+    int64_t m_headerOffset;
+    Blizzard::File::StreamRecord* m_file;
+    int32_t m_openCount;
+    Blizzard::Lock::Mutex m_lock;
+    int32_t m_released;
+    int32_t m_refCount;
 };
 
 #pragma pack(push, 1)
 struct StorageHeader {
-    /* 0000 */ char m_path[260];
-    /* 0104 */ char m_version[32];
-    /* 0124 */ int32_t m_flags;
-    /* 0128 */ uint8_t m_closed;
-    /* 0129 */ int64_t m_size;
-    /* 0131 */ int64_t m_storeSize;
-    /* 0139 */ int32_t m_blockSize;
-    /* 013D */ int32_t m_blockCount;
+    char m_path[260];
+    char m_version[32];
+    int32_t m_flags;
+    uint8_t m_closed;
+    int64_t m_size;
+    int64_t m_storeSize;
+    int32_t m_blockSize;
+    int32_t m_blockCount;
 };
 
 struct StorageBlockRecord {
-    /* 0000 */ int32_t m_state;
-    /* 0004 */ int64_t m_offset;
-    /* 000C */ int64_t m_storeOffset;
-    /* 0014 */ int32_t m_size;
+    int32_t m_state;
+    int64_t m_offset;
+    int64_t m_storeOffset;
+    int32_t m_size;
 };
 #pragma pack(pop)
 
@@ -79,36 +78,36 @@ struct PartFileHeader {
     // The only m_magic RebuildHeader writes; ParseFile rebuilds any other.
     static const int32_t MAGIC = 2;
 
-    /* 0000 */ int32_t m_magic;
-    /* 0004 */ char m_version[32];
-    /* 0024 */ int32_t m_flags;
-    /* 0028 */ int64_t m_size;
-    /* 0030 */ int32_t m_blockSize;
+    int32_t m_magic;
+    char m_version[32];
+    int32_t m_flags;
+    int64_t m_size;
+    int32_t m_blockSize;
 };
 
 struct PartBlockRecord {
-    /* 0000 */ int32_t m_state;
-    /* 0004 */ int64_t m_storeOffset;
-    /* 000C */ int64_t m_partOffset;
+    int32_t m_state;
+    int64_t m_storeOffset;
+    int64_t m_partOffset;
 };
 #pragma pack(pop)
 
 struct LoadRange {
-    /* 0000 */ int64_t m_offset;
-    /* 0008 */ int32_t m_size;
-    /* 0010 */ int64_t m_blockOffset;
-    /* 0018 */ int32_t m_blockSize;
-    /* 001C */ int32_t m_state;
+    int64_t m_offset;
+    int32_t m_size;
+    int64_t m_blockOffset;
+    int32_t m_blockSize;
+    int32_t m_state;
 };
 
 struct WriteRequest {
-    /* 0000 */ Blizzard::File::Filesystem* m_fs;
-    /* 0004 */ int32_t m_pending;
-    /* 0008 */ Blizzard::File::StreamRecord* m_file;
-    /* 000C */ StorageEntry* m_entry;
-    /* 0010 */ uint8_t* m_data;
-    /* 0018 */ int64_t m_offset;
-    /* 0020 */ int32_t m_size;
+    Blizzard::File::Filesystem* m_fs;
+    int32_t m_pending;
+    Blizzard::File::StreamRecord* m_file;
+    StorageEntry* m_entry;
+    uint8_t* m_data;
+    int64_t m_offset;
+    int32_t m_size;
 };
 
 // FILE_THREAD_CMD::m_type; named from the Streaming function that queues
@@ -120,35 +119,35 @@ enum FILE_THREAD_CMD_TYPE : int32_t {
 };
 
 struct FILE_THREAD_CMD {
-    /* 0000 */ Blizzard::File::Filesystem* m_fs;
-    /* 0004 */ int32_t m_type; // FILE_THREAD_CMD_TYPE
-    /* 0008 */ Blizzard::File::StreamRecord* m_file;
-    /* 000C */ LoadRange* m_range;
-    /* 0010 */ Completion* m_completion;
+    Blizzard::File::Filesystem* m_fs;
+    int32_t m_type; // FILE_THREAD_CMD_TYPE
+    Blizzard::File::StreamRecord* m_file;
+    LoadRange* m_range;
+    Completion* m_completion;
 };
 
 struct DigestState {
-    /* 0000 */ int32_t m_state; // SFILE_LOCAL_*, as stored by CheckFileRange
-    /* 0004 */ int32_t m_priority;
+    int32_t m_state; // SFILE_LOCAL_*, as stored by CheckFileRange
+    int32_t m_priority;
 };
 
 struct ProgressSample {
-    /* 0000 */ int64_t m_bytes;
-    /* 0008 */ uint32_t m_time;
+    int64_t m_bytes;
+    uint32_t m_time;
 };
 
-typedef void (*PROGRESSCALLBACK)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, int32_t);
+using PROGRESSCALLBACK = void (*)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, int32_t);
 
 class DownloadProgress {
     public:
-    /* 0000 */ int64_t m_total;
-    /* 0008 */ int64_t m_downloaded;
-    /* 0010 */ int64_t m_streamed;
-    /* 0018 */ uint32_t m_lastTime;
-    /* 0020 */ ProgressSample m_samples[51];
-    /* 0350 */ uint32_t m_index;
-    /* 0354 */ PROGRESSCALLBACK m_callback;
-    /* 0358 */ bool m_enabled;
+    int64_t m_total;
+    int64_t m_downloaded;
+    int64_t m_streamed;
+    uint32_t m_lastTime;
+    ProgressSample m_samples[51];
+    uint32_t m_index;
+    PROGRESSCALLBACK m_callback;
+    bool m_enabled;
 
     DownloadProgress();
     ~DownloadProgress();
@@ -158,9 +157,9 @@ class DownloadProgress {
     void Sample(uint32_t time);
 };
 
-typedef std::map<Blizzard::Util::Digest<16>, DigestState> DigestStateMap;
-typedef std::map<std::string, std::string> PathMap;
-typedef std::map<std::string, StorageEntry> StorageEntryMap;
+using DigestStateMap = std::map<Blizzard::Util::Digest<16>, DigestState>;
+using PathMap = std::map<std::string, std::string>;
+using StorageEntryMap = std::map<std::string, StorageEntry>;
 
 extern Blizzard::Time::Timestamp s_elapsedSinceStart;
 extern int64_t s_statBytesRead;
@@ -240,5 +239,3 @@ void SetActiveDataSource(bool restore);
 void StartDataPreloadThread();
 void StreamingSetEnabled(bool enabled);
 float StreamingGetLoadFraction(int32_t raceID);
-
-#endif

@@ -4,14 +4,10 @@
 #include "engine/storm/storm.h"
 #include "game/app/Client.h"
 
-// VERIFY: 204ba559 auto
-// OFFSET: 0x00401200
 static int32_t CompareStrings(const void* a, const void* b, void* context) {
     return -SStrCmpI(*static_cast<char* const*>(a), *static_cast<char* const*>(b), STORM_MAX_STR);
 }
 
-// VERIFY: b136b0d2 manual
-// OFFSET: 0x00405A10
 int32_t PatchFiles::EnumPatchArchives(OS_FILE_DATA& data, void* param) {
     PatchFiles* files = static_cast<PatchFiles*>(param);
 
@@ -24,8 +20,6 @@ int32_t PatchFiles::EnumPatchArchives(OS_FILE_DATA& data, void* param) {
     return 0;
 }
 
-// VERIFY: 4fd60074 manual
-// OFFSET: 0x00405AB0
 PatchFiles::PatchFiles(const char* locale, bool flag) {
     PATCHARCHIVESPEC specs[12] = {
         { 0, 0, false, "Data\\", PATCH_ARCHIVE_PATTERN },
@@ -75,8 +69,6 @@ PatchFiles::PatchFiles(const char* locale, bool flag) {
     }
 }
 
-// VERIFY: ff9d1c1e manual
-// OFFSET: 0x00405D70
 PatchFiles::~PatchFiles() {
     for (uint32_t i = 0; i < this->m_files.Count(); i++) {
         if (this->m_files[i]) {

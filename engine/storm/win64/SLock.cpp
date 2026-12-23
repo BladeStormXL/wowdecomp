@@ -6,50 +6,36 @@
 
 #define SLOCK_SPIN_NOPS() __asm__ volatile(".rept 40\n\tnop\n\t.endr")
 
-// STATIC: 0x00ADE8B8
 static uint32_t s_spinCount = 1;
 
-// STATIC: 0x00CAE988
 static volatile LONG s_eventCount[2];
 
-// STATIC: 0x00CAE990
 static volatile LONG s_freeIndex[2];
 
-// STATIC: 0x00CAE998
 static volatile LONG s_allocIndex[2];
 
-// STATIC: 0x00CAE9A0
 static volatile LONG s_eventIds[2][2048];
 
-// STATIC: 0x00CB29A0
 static HANDLE s_events[2][1024];
 
-// STATIC: 0x00CB49A0
 static int32_t s_refCount;
 
-// STATIC: 0x00CB49A4
 static CInitCritSect s_refCritsect;
 
-// STATIC: [0x00CB49C8, 0x00CB5DC8]
 template <class T>
 CDebugLockEntry TDebugLock<T>::s_entries[CDebugLock::MAX_ENTRIES];
 
-// STATIC: [0x00CB71C8<CDebugSCritSect>, 0x00CB71F0<CDebugSRWLock>]
 template <class T>
 uint32_t TDebugLock<T>::s_freeEntry;
 
-// STATIC: [0x00CB71CC<CDebugSCritSect>, 0x00CB71F4<CDebugSRWLock>]
 template <class T>
 CInitCritSect TDebugLock<T>::s_critsect;
 
-// STATIC: [0x00CB71EC<CDebugSCritSect>, 0x00CB7214<CDebugSRWLock>]
 template <class T>
 CDebugLock* TDebugLock<T>::s_lockList;
 
-// STATIC: 0x00CB7218
 static volatile LONG s_stallCount;
 
-// OFFSET: 0x007741D0
 void SRWLock::IInitialize() {
     for (uint32_t type = 0; type < 2; type++) {
         for (uint32_t i = 0; i < 1024; i++) {
@@ -70,7 +56,6 @@ void SRWLock::IInitialize() {
     SServerInitialize();
 }
 
-// OFFSET: 0x007742D0
 void SRWLock::IDestroy() {
     for (uint32_t type = 0; type < 2; type++) {
         for (uint32_t i = 0; i < 1024; i++) {
@@ -87,7 +72,6 @@ void SRWLock::IDestroy() {
     SServerDestroy();
 }
 
-// OFFSET: 0x00774360
 uint32_t SRWLock::IAllocEvent(uint32_t type) {
     if (InterlockedDecrement(&s_eventCount[type]) < 0) {
         DebugLog("IAllocEvent: too many %s event allocs", type ? "SUMREVTYPE" : "SUAREVTYPE");
@@ -119,7 +103,6 @@ uint32_t SRWLock::IAllocEvent(uint32_t type) {
     return event;
 }
 
-// OFFSET: 0x00774410
 void SRWLock::IFreeEvent(uint32_t event, uint32_t type, int32_t reset) {
     if (InterlockedIncrement(&s_eventCount[type]) > 1024) {
         DebugLog("IFreeEvent: too many %s event frees", type ? "SUMREVTYPE" : "SUAREVTYPE");
@@ -153,7 +136,6 @@ void SRWLock::IFreeEvent(uint32_t event, uint32_t type, int32_t reset) {
     }
 }
 
-// OFFSET: 0x007744F0
 uint32_t SRWLock::IAddWaiter(volatile LONG* waiters, uint32_t type, uint32_t increment) {
     uint32_t event = IAllocEvent(type);
     LONG value = InterlockedCompareExchange(waiters, event, 0);
@@ -170,7 +152,6 @@ uint32_t SRWLock::IAddWaiter(volatile LONG* waiters, uint32_t type, uint32_t inc
     return event;
 }
 
-// OFFSET: 0x00774550
 int32_t SRWLock::IRemoveWaiter(volatile LONG* waiters, uint32_t expected, uint32_t type, uint32_t decrement) {
     LONG value = InterlockedCompareExchange(waiters, 0, expected);
 
@@ -186,7 +167,6 @@ int32_t SRWLock::IRemoveWaiter(volatile LONG* waiters, uint32_t expected, uint32
     return 1;
 }
 
-// INLINED
 inline void SRWLock::SUNNLockLeave(volatile SUNNLOCK* sunnlock) {
     sunnlock->m_state = 1;
 
@@ -197,7 +177,6 @@ inline void SRWLock::SUNNLockLeave(volatile SUNNLOCK* sunnlock) {
     }
 }
 
-// OFFSET: 0x007745B0
 void SRWLock::SURWLockLeave(volatile SURWLOCK* surwlock, int32_t fromwriting) {
     if (fromwriting) {
         SUNNLockLeave(&surwlock->m_mutex);
@@ -206,47 +185,38 @@ void SRWLock::SURWLockLeave(volatile SURWLOCK* surwlock, int32_t fromwriting) {
     }
 }
 
-// OFFSET: 0x00774620
 SCritSect::SCritSect() {
     InitializeCriticalSection(&this->m_critsect);
 }
 
-// OFFSET: 0x00774630
 SCritSect::~SCritSect() {
     DeleteCriticalSection(&this->m_critsect);
 }
 
-// OFFSET: 0x00774640
 void SCritSect::Enter() {
     EnterCriticalSection(&this->m_critsect);
 }
 
-// OFFSET: 0x00774650
 void SCritSect::Leave() {
     LeaveCriticalSection(&this->m_critsect);
 }
 
-// OFFSET: 0x00921A00
 SSyncObject::SSyncObject() {
     this->m_opaqueData = nullptr;
 }
 
-// OFFSET: 0x00774660
 void CSRWLock::Leave(int32_t fromwriting) {
     SRWLock::SURWLockLeave(&this->m_opaqueData, fromwriting);
 }
 
-// OFFSET: 0x00774680
 int32_t SSyncObject::Valid() {
     return this->m_opaqueData != nullptr;
 }
 
-// OFFSET: 0x00774690
 uint32_t SSyncObject::Wait(uint32_t timeoutMs) {
     return WaitForSingleObject(this->m_opaqueData, timeoutMs);
 }
 
-// OFFSET: 0x007746B0
 uint32_t STORMAPI SSyncObject::WaitMultiplePtr(uint32_t count, SSyncObject** objects, int32_t waitAll, uint32_t timeout) {
     HANDLE handles[MAXIMUM_WAIT_OBJECTS];
 
@@ -265,17 +235,14 @@ uint32_t STORMAPI SSyncObject::WaitMultiplePtr(uint32_t count, SSyncObject** obj
     return WaitForMultipleObjects(handleCount, handles, waitAll, timeout);
 }
 
-// OFFSET: 0x00774720
 int32_t SEvent::Set() {
     return SetEvent(this->m_opaqueData);
 }
 
-// OFFSET: 0x00774730
 int32_t SEvent::Reset() {
     return ResetEvent(this->m_opaqueData);
 }
 
-// OFFSET: 0x00774740
 int32_t SThread::Create(uint32_t (STORMAPI* threadProc)(void*), void* param, SThread& thread, char* threadName, uint32_t stackSize) {
     uint32_t threadId;
 #ifdef WOWDECOMP_PROFILING
@@ -287,7 +254,6 @@ int32_t SThread::Create(uint32_t (STORMAPI* threadProc)(void*), void* param, STh
     return thread.m_opaqueData != nullptr;
 }
 
-// OFFSET: 0x00774770
 int32_t SThread::SetPriority(int32_t priority) {
     static const int32_t priorities[] = { THREAD_PRIORITY_LOWEST, THREAD_PRIORITY_BELOW_NORMAL, THREAD_PRIORITY_NORMAL, THREAD_PRIORITY_ABOVE_NORMAL, THREAD_PRIORITY_HIGHEST, THREAD_PRIORITY_TIME_CRITICAL };
 
@@ -298,12 +264,10 @@ int32_t SThread::SetPriority(int32_t priority) {
     return 0;
 }
 
-// OFFSET: 0x007747A0
 int32_t SSemaphore::Signal(uint32_t count) {
     return ReleaseSemaphore(this->m_opaqueData, count, nullptr);
 }
 
-// OFFSET: 0x007747C0
 void SMutex::Create(int32_t initialOwner, const char* name) {
     if (this->m_opaqueData) {
         CloseHandle(this->m_opaqueData);
@@ -317,12 +281,10 @@ void SMutex::Create(int32_t initialOwner, const char* name) {
     }
 }
 
-// OFFSET: 0x00774810
 int32_t SMutex::Release() {
     return ReleaseMutex(this->m_opaqueData);
 }
 
-// INLINED
 inline void SRWLock::IOsRWLockIncRef() {
     s_refCritsect.Enter();
 
@@ -333,7 +295,6 @@ inline void SRWLock::IOsRWLockIncRef() {
     s_refCritsect.Leave();
 }
 
-// INLINED
 inline void SRWLock::IOsRWLockDecRef() {
     s_refCritsect.Enter();
 
@@ -344,14 +305,12 @@ inline void SRWLock::IOsRWLockDecRef() {
     s_refCritsect.Leave();
 }
 
-// INLINED
 inline void SRWLock::SURWLockInitialize(volatile SURWLOCK* surwlock) {
     surwlock->m_mutex.m_state = 1;
     surwlock->m_mutex.m_event = 0;
     surwlock->m_readerEvent = 0;
 }
 
-// INLINED
 inline void SRWLock::SURWLockDelete(volatile SURWLOCK* surwlock) {
     surwlock->m_mutex.m_state = 0;
 
@@ -368,19 +327,16 @@ inline void SRWLock::SURWLockDelete(volatile SURWLOCK* surwlock) {
     }
 }
 
-// OFFSET: 0x00774820
 CSRWLock::CSRWLock() {
     SRWLock::IOsRWLockIncRef();
     SRWLock::SURWLockInitialize(&this->m_opaqueData);
 }
 
-// OFFSET: 0x00774870
 CSRWLock::~CSRWLock() {
     SRWLock::SURWLockDelete(&this->m_opaqueData);
     SRWLock::IOsRWLockDecRef();
 }
 
-// OFFSET: 0x007748E0
 SSyncObject::~SSyncObject() {
     if (this->m_opaqueData) {
         CloseHandle(this->m_opaqueData);
@@ -395,7 +351,6 @@ void SSyncObject::Close() {
     }
 }
 
-// OFFSET: 0x00774900
 SEvent::SEvent(int32_t manualReset, int32_t initialValue) {
     this->m_opaqueData = CreateEventA(nullptr, manualReset, initialValue, nullptr);
 
@@ -404,17 +359,14 @@ SEvent::SEvent(int32_t manualReset, int32_t initialValue) {
     }
 }
 
-// OFFSET: 0x00774940
 SSemaphore::SSemaphore(int32_t initialCount, int32_t maximumCount) {
     this->m_opaqueData = CreateSemaphoreA(nullptr, initialCount, maximumCount, nullptr);
 }
 
-// OFFSET: 0x00774970
 SMutex::SMutex() {
     this->Create(0, nullptr);
 }
 
-// OFFSET: [0x007749A0, 0x00774AD0]
 template <class T>
 void TDebugLock<T>::LockEntries() {
     if (s_critsect.Enter()) {
@@ -428,7 +380,6 @@ void TDebugLock<T>::LockEntries() {
     }
 }
 
-// OFFSET: [0x007749F0, 0x00774B20]
 template <class T>
 void TDebugLock<T>::DumpEntries(CDebugLock* lock) {
     CDebugLockEntry* entry = nullptr;
@@ -459,7 +410,6 @@ void TDebugLock<T>::DumpEntries(CDebugLock* lock) {
     }
 }
 
-// OFFSET: 0x00774C00
 void CDebugSCritSect::DumpAllEntries() {
     LockEntries();
 
@@ -472,7 +422,6 @@ void CDebugSCritSect::DumpAllEntries() {
     s_critsect.Leave();
 }
 
-// OFFSET: 0x00774C50
 void CDebugSRWLock::DumpAllEntries() {
     LockEntries();
 
@@ -485,7 +434,6 @@ void CDebugSRWLock::DumpAllEntries() {
     s_critsect.Leave();
 }
 
-// OFFSET: 0x00774CA0
 void SRWLock::SUNNLockEnter(volatile SUNNLOCK* sunnlock) {
     if (!sunnlock->m_event) {
         uint32_t spin = s_spinCount;
@@ -529,7 +477,6 @@ void SRWLock::SUNNLockEnter(volatile SUNNLOCK* sunnlock) {
     }
 }
 
-// OFFSET: 0x00774DA0
 void SRWLock::SURWLockEnter(volatile SURWLOCK* surwlock, int32_t forwriting) {
     if (forwriting) {
         SUNNLockEnter(&surwlock->m_mutex);
@@ -574,7 +521,6 @@ void SRWLock::SURWLockEnter(volatile SURWLOCK* surwlock, int32_t forwriting) {
     }
 }
 
-// OFFSET: 0x00774E80
 void CSRWLock::Enter(int32_t forwriting) {
     SRWLock::SURWLockEnter(&this->m_opaqueData, forwriting);
 }

@@ -9,66 +9,47 @@
 #include "engine/storm/storm.h"
 #include "engine/math/cmath.h"
 
-// STATIC: 0x00AD982C
 static uint8_t s_dirty = 1;
 
-// STATIC: 0x00AD9830
 static uint32_t s_maxLights = 4;
 
-// STATIC: 0x00AD9868
 static float s_gridRound = 0.5f;
 
-// STATIC: 0x00AD986C
 static float s_gridSize = 1024.0f;
 
-// STATIC: 0x00AD9870
 static float s_gridHalfSize = 512.0f;
 
-// STATIC: 0x00AD9874
 static TSList<CGxuLight, TSGetLink<CGxuLight> > s_lights;
 
-// STATIC: 0x00AD9880
 static TSList<CGxuLight, TSGetLink<CGxuLight> > s_freeLights;
 
-// STATIC: 0x00AD988C
 static TSExplicitList<CGxuLightLink, offsetof(CGxuLightLink, m_lightLink)> s_freeLinks;
 
-// STATIC: 0x00AD9898
 static CLightList s_globalLights;
 
-// STATIC: 0x00C7C028
 static uint32_t s_lastHashval;
 
-// STATIC: 0x00C7C030
 static uint32_t s_frame;
 
-// STATIC: 0x00C7C040
 static TSHashTableReuse<CLightList, HASHKEY_DWORD> s_lightGrid;
 
-// STATIC: 0x00C7C074
 static CGxuLightQueue s_lightQueue({ 32, 32 });
 
 static void GxuLightInitializeImpl() {
 }
 
-// VERIFY: f3382317 auto
-// OFFSET: 0x006BB510
 static CGxLight* GxuLightLockImpl(CGxuLight* light) {
     light->m_lockCount++;
 
     return &light->m_light;
 }
 
-// VERIFY: 8a90a392 auto
-// OFFSET: 0x006BB520
 static void GxuLightSetEnabledImpl(CGxuLight* light, bool enabled) {
     CGxLight* gxLight = GxuLightLock(light);
     gxLight->m_flags ^= (enabled ^ gxLight->m_flags) & CGxLight::FLAGS::F_ENABLED;
     GxuLightUnlock(light);
 }
 
-// VERIFY: fac290f6 auto
-// OFFSET: 0x006BB550
 static int32_t GxuLightGetEnabledImpl(CGxuLight* light) {
     int32_t enabled = GxuLightLock(light)->m_flags & CGxLight::FLAGS::F_ENABLED;
     GxuLightUnlock(light);
@@ -76,8 +57,6 @@ static int32_t GxuLightGetEnabledImpl(CGxuLight* light) {
     return enabled;
 }
 
-// VERIFY: d402ee7a auto
-// OFFSET: 0x006BB580
 static void GxuLightSetMaxLightsImpl(uint32_t maxLights) {
     s_maxLights = maxLights;
 
@@ -86,14 +65,10 @@ static void GxuLightSetMaxLightsImpl(uint32_t maxLights) {
     }
 }
 
-// VERIFY: d75edb97 auto
-// OFFSET: 0x006BB5A0
 static float GxuLightGetGridSizeImpl() {
     return s_gridSize;
 }
 
-// VERIFY: fd3c112d auto
-// OFFSET: 0x006BB5B0
 static void GxuLightSetGridSizeImpl(float bucketSize) {
     STORM_ASSERT(bucketSize > 0.0f);
 
@@ -102,14 +77,10 @@ static void GxuLightSetGridSizeImpl(float bucketSize) {
     GxuLightInvalidate();
 }
 
-// VERIFY: 81504112 auto
-// OFFSET: 0x006BB5D0
 static void GxuLightInvalidateImpl() {
     s_dirty = 1;
 }
 
-// VERIFY: 53003b8d manual
-// OFFSET: 0x006BB5E0
 float CGxuLight::CalcIntensity(const C3Vector& point, float linearAttenuation, float quadraticAttenuation) {
     C3Vector delta = point - this->m_light.m_dir;
     float distance = CMath::sqrt_(delta.SquaredMag());
@@ -120,13 +91,8 @@ float CGxuLight::CalcIntensity(const C3Vector& point, float linearAttenuation, f
     return ambientMag + intensity;
 }
 
-// VERIFY: 99f107c6 manual
-// OFFSET: 0x006BB6D0
-CGxuLightLink::~CGxuLightLink() {
-}
+CGxuLightLink::~CGxuLightLink() = default;
 
-// VERIFY: 7f7c46e8 manual
-// OFFSET: 0x006BB750
 void CGxuLight::ClearLinks() {
     CGxuLightLink* link = this->m_links.Head();
 
@@ -149,8 +115,6 @@ void CGxuLight::ClearLinks() {
     }
 }
 
-// VERIFY: 87d08be1 manual
-// OFFSET: 0x006BB970
 CGxuLightLink* CGxuLight::NewLink() {
     CGxuLightLink* link = s_freeLinks.Head();
 
@@ -164,13 +128,8 @@ CGxuLightLink* CGxuLight::NewLink() {
     return link;
 }
 
-// VERIFY: ac47e974 manual
-// OFFSET: 0x006BBA50
-CLightList::~CLightList() {
-}
+CLightList::~CLightList() = default;
 
-// VERIFY: ff5460b5 manual
-// OFFSET: 0x006BBAA0
 static void GxuLightDestroyImpl(CGxuLight* light) {
     s_dirty = 1;
     s_lights.UnlinkNode(light);
@@ -178,17 +137,11 @@ static void GxuLightDestroyImpl(CGxuLight* light) {
     s_freeLights.LinkToTail(light);
 }
 
-// VERIFY: 4e8645ef manual
-// OFFSET: 0x006BBB60
-CGxuLight::~CGxuLight() {
-}
+CGxuLight::~CGxuLight() = default;
 
-// INLINED
 CGxuLight::CGxuLight() : m_lockCount(0) {
 }
 
-// VERIFY: 919d9cac manual
-// OFFSET: 0x006BBEC0
 static CGxuLight* GxuLightCreateImpl() {
     CGxuLight* light = s_freeLights.Head();
 
@@ -203,8 +156,6 @@ static CGxuLight* GxuLightCreateImpl() {
     return light;
 }
 
-// VERIFY: 442981c1 manual
-// OFFSET: 0x006BBF40
 static void GxuLightApplyImpl(float x, float y, int32_t unused, const C3Vector& viewPos, uint32_t maxLights) {
     if (!s_lights.Head()) {
         return;
@@ -249,18 +200,14 @@ static void GxuLightApplyImpl(float x, float y, int32_t unused, const C3Vector& 
     s_lastHashval = hashval;
 }
 
-// VERIFY: 1d2dd109 manual
-// OFFSET: 0x006BC360
 static void GxuLightShutdownImpl() {
-    STORM_ASSERT(!s_lights.Head()); // 12213: "!CGxuLight::s_lights.Head()"
+    STORM_ASSERT(!s_lights.Head());
 
     s_lightGrid.Destroy();
     s_freeLights.Clear();
     s_freeLinks.Clear();
 }
 
-// VERIFY: 7579993a manual
-// OFFSET: 0x006BC960
 static void GxuLightUnlockImpl(CGxuLight* light) {
     light->m_lockCount--;
     s_dirty = 1;
@@ -333,46 +280,31 @@ static void GxuLightUnlockImpl(CGxuLight* light) {
     }
 }
 
-// STATIC: 0x00AD9834
 void (*GxuLightInitialize)() = GxuLightInitializeImpl;
 
-// STATIC: 0x00AD9838
 void (*GxuLightShutdown)() = GxuLightShutdownImpl;
 
-// STATIC: 0x00AD983C
 CGxuLight* (*GxuLightCreate)() = GxuLightCreateImpl;
 
-// STATIC: 0x00AD9840
 void (*GxuLightDestroy)(CGxuLight* light) = GxuLightDestroyImpl;
 
-// STATIC: 0x00AD9844
 CGxLight* (*GxuLightLock)(CGxuLight* light) = GxuLightLockImpl;
 
-// STATIC: 0x00AD9848
 void (*GxuLightUnlock)(CGxuLight* light) = GxuLightUnlockImpl;
 
-// STATIC: 0x00AD984C
 void (*GxuLightApply)(float x, float y, int32_t unused, const C3Vector& viewPos, uint32_t maxLights) = GxuLightApplyImpl;
 
-// STATIC: 0x00AD9850
 int32_t (*GxuLightGetEnabled)(CGxuLight* light) = GxuLightGetEnabledImpl;
 
-// STATIC: 0x00AD9854
 void (*GxuLightSetEnabled)(CGxuLight* light, bool enabled) = GxuLightSetEnabledImpl;
 
-// STATIC: 0x00AD9858
 void (*GxuLightSetMaxLights)(uint32_t maxLights) = GxuLightSetMaxLightsImpl;
 
-// STATIC: 0x00AD985C
 float (*GxuLightGetGridSize)() = GxuLightGetGridSizeImpl;
 
-// STATIC: 0x00AD9860
 void (*GxuLightSetGridSize)(float gridSize) = GxuLightSetGridSizeImpl;
 
-// STATIC: 0x00AD9864
 void (*GxuLightInvalidate)() = GxuLightInvalidateImpl;
 
-// VERIFY: 78842f2d manual
-// OFFSET: 0x006BB8F0
 CGxuLightQueue::CGxuLightQueue(const uint32_t (&params)[2]) : CPriorityQ<CGxuLight*, CGxuLight>(params) {
 }

@@ -1,5 +1,4 @@
-#ifndef WOW_COMMON_WOWTIME_H
-#define WOW_COMMON_WOWTIME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -7,12 +6,12 @@
 class CDataStore;
 
 struct DBDATESTRUCT {
-    /* 0000 */ uint16_t m_year;
-    /* 0002 */ uint8_t m_month;
-    /* 0003 */ uint8_t m_day;
-    /* 0004 */ uint8_t m_hour;
-    /* 0005 */ uint8_t m_minute;
-    /* 0006 */ uint8_t m_second;
+    uint16_t m_year;
+    uint8_t m_month;
+    uint8_t m_day;
+    uint8_t m_hour;
+    uint8_t m_minute;
+    uint8_t m_second;
 };
 
 class WowTime {
@@ -24,14 +23,14 @@ class WowTime {
     static void WowEncodeTime(uint32_t& value, int32_t minute, int32_t hour, int32_t weekday, int32_t monthday, int32_t month, int32_t year, int32_t flags);
     static char* WowGetTimeString(const WowTime* time, char* buffer, int32_t maxlen);
 
-    /* 0000 */ int32_t m_minute;
-    /* 0004 */ int32_t m_hour;
-    /* 0008 */ int32_t m_weekDay;
-    /* 000C */ int32_t m_monthDay;
-    /* 0010 */ int32_t m_month;
-    /* 0014 */ int32_t m_year;
-    /* 0018 */ int32_t m_flags;
-    /* 001C */ int32_t m_tzHours;
+    int32_t m_minute;
+    int32_t m_hour;
+    int32_t m_weekDay;
+    int32_t m_monthDay;
+    int32_t m_month;
+    int32_t m_year;
+    int32_t m_flags;
+    int32_t m_tzHours;
 
     WowTime();
     void AddDays(int32_t days, bool keepTime);
@@ -76,5 +75,3 @@ class WowTime {
 };
 
 CDataStore& operator>>(CDataStore& msg, WowTime& time);
-
-#endif

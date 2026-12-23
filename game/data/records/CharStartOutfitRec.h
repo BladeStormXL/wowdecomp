@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_CHARSTARTOUTFITREC_H
-#define WOW_SOURCE_DB_REC_CHARSTARTOUTFITREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -12,14 +11,14 @@ constexpr int32_t NUM_CHAR_START_OUTFIT_ITEMS = 24;
 
 class CharStartOutfitRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int8_t m_raceID;
-    /* 0005 */ int8_t m_classID;
-    /* 0006 */ int8_t m_sexID;
-    /* 0007 */ int8_t m_outfitID;
-    /* 0008 */ int32_t m_ItemID [NUM_CHAR_START_OUTFIT_ITEMS];
-    /* 0068 */ int32_t m_DisplayItemID [NUM_CHAR_START_OUTFIT_ITEMS];
-    /* 00C8 */ int32_t m_InventoryType [NUM_CHAR_START_OUTFIT_ITEMS];
+    int32_t m_ID;
+    int8_t m_raceID;
+    int8_t m_classID;
+    int8_t m_sexID;
+    int8_t m_outfitID;
+    int32_t m_ItemID [NUM_CHAR_START_OUTFIT_ITEMS];
+    int32_t m_DisplayItemID [NUM_CHAR_START_OUTFIT_ITEMS];
+    int32_t m_InventoryType [NUM_CHAR_START_OUTFIT_ITEMS];
 
     CharStartOutfitRec();
     ~CharStartOutfitRec();
@@ -46,5 +45,3 @@ class CharStartOutfitRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

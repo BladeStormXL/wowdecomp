@@ -88,8 +88,6 @@
 #include "game/world/shadows/ProjectTex.h"
 #include "game/data/records/TerrainTypeRec.h"
 
-// VERIFY: 2f11b480 manual
-// OFFSET: 0x007A2070
 static int32_t CompareIntersectCandidates(const void* a, const void* b) {
     const MapObjIntersectCandidate* ca = static_cast<const MapObjIntersectCandidate*>(a);
     const MapObjIntersectCandidate* cb = static_cast<const MapObjIntersectCandidate*>(b);
@@ -103,8 +101,6 @@ static int32_t CompareIntersectCandidates(const void* a, const void* b) {
     return 0;
 }
 
-// VERIFY: 24e6cf3e auto
-// OFFSET: 0x007A20B0
 static const char* PathFileName(const char* path) {
     const char* name = path;
 
@@ -115,8 +111,6 @@ static const char* PathFileName(const char* path) {
     return name;
 }
 
-// VERIFY: 85e5829e manual
-// OFFSET: 0x007A20E0
 void CMap::VectorIntersectSX(CiRect& rect) {
     int32_t x = rect.minX;
 
@@ -133,8 +127,6 @@ void CMap::VectorIntersectSX(CiRect& rect) {
     }
 }
 
-// VERIFY: 8a929a73 manual
-// OFFSET: 0x007A2180
 void CMap::VectorIntersectSY(CiRect& rect) {
     int32_t y = rect.minY;
 
@@ -151,8 +143,6 @@ void CMap::VectorIntersectSY(CiRect& rect) {
     }
 }
 
-// VERIFY: 6d1fef26 manual
-// OFFSET: 0x007A2230
 void CMap::VectorIntersectDX(C3Vector& start, C3Vector& end, CiRect& sRect) {
     int32_t y = sRect.minY;
     float slope = (end.y - start.y) / (end.x - start.x);
@@ -203,8 +193,6 @@ void CMap::VectorIntersectDX(C3Vector& start, C3Vector& end, CiRect& sRect) {
     }
 }
 
-// VERIFY: 6264b08b manual
-// OFFSET: 0x007A23E0
 void CMap::VectorIntersectDY(C3Vector& start, C3Vector& end, CiRect& sRect) {
     float slope = (end.y - start.y) / (end.x - start.x);
     int32_t x = sRect.minX;
@@ -256,13 +244,8 @@ void CMap::VectorIntersectDY(C3Vector& start, C3Vector& end, CiRect& sRect) {
     }
 }
 
-// VERIFY: 136b6340 manual
-// OFFSET: 0x007A25A0
-World::ObjectCollisionData::ObjectCollisionData() {
-}
+World::ObjectCollisionData::ObjectCollisionData() = default;
 
-// VERIFY: 09bec685 manual
-// OFFSET: 0x007A25F0
 static void AddHitDebugModel(World::HitTestDebug* hitInfo, int32_t depth, CM2Model* model) {
     for (; model; model = model->m_attachNext) {
         if (hitInfo->m_numModels == 16) {
@@ -300,8 +283,6 @@ static void AddHitDebugModel(World::HitTestDebug* hitInfo, int32_t depth, CM2Mod
     }
 }
 
-// VERIFY: 0869a654 manual
-// OFFSET: 0x007A2760
 void CMap::VectorIntersectDoodadDefs(TSList<CMapBaseObjLink, TSGetExplicitLink<CMapBaseObjLink> >* list, uint32_t flags) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     if (flags & WORLD_QUERY_VISIBLE_OPAQUE) {
@@ -351,8 +332,6 @@ void CMap::VectorIntersectDoodadDefs(TSList<CMapBaseObjLink, TSGetExplicitLink<C
     }
 }
 
-// VERIFY: 690f8e3c manual
-// OFFSET: 0x007A2960
 void CMap::VectorIntersectEntitys(TSList<CMapBaseObjLink, TSGetExplicitLink<CMapBaseObjLink> >* list, uint32_t flags) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     if (flags & WORLD_QUERY_VISIBLE_OPAQUE) {
@@ -397,8 +376,6 @@ void CMap::VectorIntersectEntitys(TSList<CMapBaseObjLink, TSGetExplicitLink<CMap
     }
 }
 
-// VERIFY: 0e38b513 manual
-// OFFSET: 0x007A2AA0
 uint32_t CMap::QueryIntersectingModels(CM2Model** doodads, uint32_t maxDoodadsToReturn, const CAaBox& box, uint32_t flags) {
     if (!maxDoodadsToReturn) {
         return 0;
@@ -459,8 +436,6 @@ uint32_t CMap::QueryIntersectingModels(CM2Model** doodads, uint32_t maxDoodadsTo
     return numFound;
 }
 
-// VERIFY: 4b94dd93 manual
-// OFFSET: 0x007A2C60
 void CMap::SetHitTestDebug(World::HitTestDebug* hitInfo, CMapBaseObj* hitObject) {
     hitInfo->m_bbox.b.x = 0.0f;
     hitInfo->m_bbox.b.y = 0.0f;
@@ -584,8 +559,6 @@ void CMap::SetHitTestDebug(World::HitTestDebug* hitInfo, CMapBaseObj* hitObject)
     }
 }
 
-// VERIFY: a85f0fdc manual
-// OFFSET: 0x007A30D0
 bool CMap::VectorIntersect(C3Vector* start, C3Vector* end, uint32_t flags, uint32_t defIgnoreFlags, float* distance, CMapObj** outMapObj, CMapObjDef** outMapObjDef, CMapObjDefGroup** outMapObjDefGroup) {
     uint32_t modelFlags = flags & WORLD_QUERY_MODEL_MASK;
 
@@ -701,10 +674,7 @@ bool CMap::VectorIntersect(C3Vector* start, C3Vector* end, uint32_t flags, uint3
     return hit;
 }
 
-// VERIFY: 3fe9ef3a manual
-// OFFSET: 0x007A3570
 bool CMap::VectorIntersectSubChunkList(C3Vector* start, C3Vector* end, float* distance, uint32_t queryFlags, CMapChunk** hitChunk) {
-    // 12213: "queryFlags & (CWorld::WQF_allLiquidFlags | CWorld::WQF_doodadMask | CWorld::WQF_gameObjMask | CWorld::WQF_terrain | CWorld::WQF_allObjsAllGeo)"
     STORM_ASSERT(queryFlags & (WORLD_QUERY_LIQUID_MASK | WORLD_QUERY_DOODAD_MASK | WORLD_QUERY_TERRAIN | WORLD_QUERY_ALL_OBJS_ALL_GEO));
     const uint32_t* scPtr = CMap::scCollideList.m_data;
     STORM_ASSERT(scPtr);
@@ -846,8 +816,6 @@ bool CMap::VectorIntersectSubChunkList(C3Vector* start, C3Vector* end, float* di
     return true;
 }
 
-// VERIFY: 2f69e7ee auto
-// OFFSET: 0x007A39F0
 bool CMap::VectorIntersectTerrain(C3Vector* start, C3Vector* end, float* t, uint32_t queryFlags, CMapChunk** chunk) {
     float startX = -(start->y - HALF_WORLD_SIZE);
     float startY = -(start->x - HALF_WORLD_SIZE);
@@ -883,8 +851,6 @@ bool CMap::VectorIntersectTerrain(C3Vector* start, C3Vector* end, float* t, uint
     return CMap::VectorIntersectSubChunkList(start, end, t, queryFlags, chunk);
 }
 
-// VERIFY: b625f45f manual
-// OFFSET: 0x007A3B70
 bool CMap::Intersect(C3Vector* start, C3Vector* end, C3Vector* hitPoint, float* dist, uint32_t flags, World::HitTestDebug* hitInfo) {
     STORM_ASSERT(dist);
 

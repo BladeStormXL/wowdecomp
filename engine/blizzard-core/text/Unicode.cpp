@@ -3,13 +3,10 @@
 #include <windows.h>
 #include "engine/blizzard-core/text/Unicode.h"
 
-// STATIC: 0x009E5360
 const uint32_t System_Unicode::s_offsetsFromUTF8[7] = { 0x00000000, 0x00000000, 0x00003080, 0x000E2080, 0x03C82080, 0xFA082080, 0x82082080 };
 
-// STATIC: 0x009E537C
 const uint32_t System_Unicode::s_firstByteMark[7] = { 0x00, 0x00, 0xC0, 0xE0, 0xF0, 0xF8, 0xFC };
 
-// STATIC: 0x009E5398
 const uint8_t System_Unicode::s_bytesFromUTF8[256] = {
     0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
@@ -21,8 +18,6 @@ const uint8_t System_Unicode::s_bytesFromUTF8[256] = {
     3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6
 };
 
-// VERIFY: 588faabf manual
-// OFFSET: 0x00428940
 int32_t Blizzard::Unicode::ConvertUTF16to8(char* dst, uint32_t dstmaxchars, const uint16_t* src, int32_t srcmaxchars, uint32_t* dstchars, uint32_t* srcchars) {
     char* dstStart = dst;
     const uint16_t* srcStart = src;
@@ -125,8 +120,6 @@ int32_t Blizzard::Unicode::ConvertUTF16to8(char* dst, uint32_t dstmaxchars, cons
     return result;
 }
 
-// VERIFY: e28f3041 manual
-// OFFSET: 0x00428B00
 int32_t Blizzard::Unicode::ConvertUTF8to16(uint16_t* dst, uint32_t dstmaxchars, const char* src, int32_t srcmaxchars, uint32_t* dstchars, uint32_t* srcchars) {
     const uint8_t* source = reinterpret_cast<const uint8_t*>(src);
     uint16_t* dstStart = dst;

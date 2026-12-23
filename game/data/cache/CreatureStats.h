@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_CREATURESTATS_H
-#define WOW_SOURCE_OBJECT_CREATURESTATS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -75,20 +74,20 @@ class CreatureStats {
     static const int32_t NUM_QUEST_ITEMS = 6;
     static const int32_t NUM_NAMES = 4;
 
-    /* 0004 */ char* m_subName;
-    /* 0008 */ char* m_iconName;
-    /* 000C */ uint32_t m_typeFlags; // CREATURE_TYPE_FLAGS
-    /* 0010 */ uint32_t m_type;
-    /* 0014 */ uint32_t m_family;
-    /* 0018 */ CREATURE_CLASSIFICATION m_rank;
-    /* 001C */ uint32_t m_killCredit [NUM_KILL_CREDITS];
-    /* 0024 */ uint32_t m_displayId [NUM_DISPLAY_IDS];
-    /* 0034 */ float m_hpModifier;
-    /* 0038 */ float m_mpModifier;
-    /* 003C */ bool m_racialLeader;
-    /* 0040 */ uint32_t m_questItem [NUM_QUEST_ITEMS];
-    /* 0058 */ uint32_t m_movementId;
-    /* 005C */ char* m_name [NUM_NAMES];
+    char* m_subName;
+    char* m_iconName;
+    uint32_t m_typeFlags; // CREATURE_TYPE_FLAGS
+    uint32_t m_type;
+    uint32_t m_family;
+    CREATURE_CLASSIFICATION m_rank;
+    uint32_t m_killCredit [NUM_KILL_CREDITS];
+    uint32_t m_displayId [NUM_DISPLAY_IDS];
+    float m_hpModifier;
+    float m_mpModifier;
+    bool m_racialLeader;
+    uint32_t m_questItem [NUM_QUEST_ITEMS];
+    uint32_t m_movementId;
+    char* m_name [NUM_NAMES];
 
     virtual ~CreatureStats();
 
@@ -97,7 +96,6 @@ class CreatureStats {
     void Unpack(CDataStore* msg);
 };
 
-// INLINED
 inline CreatureStats::~CreatureStats() {
     for (uint32_t i = 0; i < NUM_NAMES; i++) {
         if (this->m_name[i]) {
@@ -113,5 +111,3 @@ inline CreatureStats::~CreatureStats() {
         SMemFree(this->m_iconName, __FILE__, __LINE__, 0);
     }
 }
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_PLAYER_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_PLAYER_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -32,45 +31,45 @@ struct InspectItem {
         USABLE = 0x1,
     };
 
-    /* 0000 */ WOWGUID m_creator;
-    /* 0008 */ int32_t m_itemId;
-    /* 000C */ int32_t m_enchants [12];
-    /* 003C */ int16_t m_randomPropertiesId;
-    /* 003E */ uint16_t m_flags; // FLAGS
-    /* 0040 */ uint32_t m_propertySeed;
-    /* 0044 */ uint32_t unknown_0044;
+    WOWGUID m_creator;
+    int32_t m_itemId;
+    int32_t m_enchants [12];
+    int16_t m_randomPropertiesId;
+    uint16_t m_flags; // FLAGS
+    uint32_t m_propertySeed;
+    uint32_t unknown_0044;
 };
 
 struct InspectData {
-    /* 0000 */ WOWGUID m_guid;
-    /* 0008 */ InspectItem m_items [19];
+    WOWGUID m_guid;
+    InspectItem m_items [19];
 };
 
 class ItemSetRec;
 
 struct ITEMSWAP {
-    /* 0000 */ WOWGUID srcContainer;
-    /* 0008 */ WOWGUID dstContainer;
-    /* 0010 */ uint32_t srcSlot;
-    /* 0014 */ uint32_t dstSlot;
-    /* 0018 */ int32_t itemId;
-    /* 001C */ CGItem_C* item;
+    WOWGUID srcContainer;
+    WOWGUID dstContainer;
+    uint32_t srcSlot;
+    uint32_t dstSlot;
+    int32_t itemId;
+    CGItem_C* item;
 
     ITEMSWAP();
 };
 
 struct TRADESKILLLINE : public TSHashObject<TRADESKILLLINE, HASHKEY_NONE> {
-    /* 0018 */ TSGrowableArray<int32_t> spells;
+    TSGrowableArray<int32_t> spells;
 };
 
 struct PROFICIENCYSPELL : public TSHashObject<PROFICIENCYSPELL, HASHKEY_NONE> {
-    /* 0018 */ int32_t m_spellId;
+    int32_t m_spellId;
 };
 
 struct PlayerPendingItemExpiration : public TSLinkedNode<PlayerPendingItemExpiration> {
-    /* 0008 */ WOWGUID m_itemGuid;
-    /* 0010 */ int32_t m_slot;
-    /* 0014 */ int32_t m_duration;
+    WOWGUID m_itemGuid;
+    int32_t m_slot;
+    int32_t m_duration;
 };
 
 struct MerchantItem;
@@ -86,18 +85,18 @@ enum LOOT_SLOT_TYPE : int32_t {
 };
 
 struct PlayerLootItem {
-    /* 0000 */ int32_t m_itemId;
-    /* 0004 */ int32_t m_displayId;
-    /* 0008 */ int32_t m_count;
-    /* 000C */ int32_t m_randomSuffix;
-    /* 0010 */ int32_t m_randomPropertyId;
-    /* 0014 */ int32_t m_slotType; // LOOT_SLOT_TYPE
+    int32_t m_itemId;
+    int32_t m_displayId;
+    int32_t m_count;
+    int32_t m_randomSuffix;
+    int32_t m_randomPropertyId;
+    int32_t m_slotType; // LOOT_SLOT_TYPE
 };
 
 struct PlayerDance {
-    /* 0000 */ int16_t* m_moves;
-    /* 0004 */ int32_t m_start;
-    /* 0008 */ int32_t m_count;
+    int16_t* m_moves;
+    int32_t m_start;
+    int32_t m_count;
 };
 
 class DanceMovesRec;
@@ -322,31 +321,31 @@ class CGPlayer_C : public CGUnit_C, public CGPlayer {
     static bool UnitIsTrivial(const CGUnit_C* unit);
     static void __stdcall UnSilencePlayer(WOWGUID guid, bool silence);
 
-    /* 1854 */ int32_t unknown_1854;
-    /* 1858 */ uint32_t m_combatModeFlags;
-    /* 185C */ TSHashTable<TRADESKILLLINE, HASHKEY_NONE> m_tradeSkillLines;
-    /* 1884 */ TSHashTable<PROFICIENCYSPELL, HASHKEY_NONE> m_proficiencySpells;
-    /* 18AC */ TSExplicitList<PlayerPendingItemExpiration, 0> m_pendingItemExpirations;
-    /* 18B8 */ uint32_t m_pendingItemCacheCount;
-    /* 18BC */ TSGrowableArray<int32_t> m_equipBypassSkills;
-    /* 18CC */ TSGrowableArray<int32_t> m_companionSpells;
-    /* 18DC */ uint32_t unknown_18DC;
-    /* 18E0 */ WOWGUID m_lootTarget;
-    /* 18E8 */ uint8_t m_autoLoot;
-    /* 18E9 */ uint8_t unknown_18E9 [3];
-    /* 18EC */ uint32_t unknown_18EC;
-    /* 18F0 */ CGBag_C m_bag;
-    /* 1908 */ CGUnitVirtualItem m_virtualItems [NUM_VIRTUAL_MONSTER_SLOTS];
-    /* 1920 */ UNITSTANDSTATE m_clientStandState;
-    /* 1924 */ int32_t m_gemCounts [4]; // Equipped gems per SOCKET_COLOR bit index.
-    /* 1934 */ uint32_t m_combatModeTime;
-    /* 1938 */ WOWGUID m_combatTarget;
-    /* 1940 */ uint32_t m_pvpCooldownTimestamp;
-    /* 1944 */ PlayerDance* m_dance;
-    /* 1948 */ int32_t m_danceMoveIndex;
-    /* 194C */ int32_t m_playedTime;
-    /* 1950 */ uint32_t m_playedTimeBase;
-    /* 1954 */ uint32_t m_actionButtonsPending;
+    int32_t unknown_1854;
+    uint32_t m_combatModeFlags;
+    TSHashTable<TRADESKILLLINE, HASHKEY_NONE> m_tradeSkillLines;
+    TSHashTable<PROFICIENCYSPELL, HASHKEY_NONE> m_proficiencySpells;
+    TSExplicitList<PlayerPendingItemExpiration, 0> m_pendingItemExpirations;
+    uint32_t m_pendingItemCacheCount;
+    TSGrowableArray<int32_t> m_equipBypassSkills;
+    TSGrowableArray<int32_t> m_companionSpells;
+    uint32_t unknown_18DC;
+    WOWGUID m_lootTarget;
+    uint8_t m_autoLoot;
+    uint8_t unknown_18E9 [3];
+    uint32_t unknown_18EC;
+    CGBag_C m_bag;
+    CGUnitVirtualItem m_virtualItems [NUM_VIRTUAL_MONSTER_SLOTS];
+    UNITSTANDSTATE m_clientStandState;
+    int32_t m_gemCounts [4]; // Equipped gems per SOCKET_COLOR bit index.
+    uint32_t m_combatModeTime;
+    WOWGUID m_combatTarget;
+    uint32_t m_pvpCooldownTimestamp;
+    PlayerDance* m_dance;
+    int32_t m_danceMoveIndex;
+    int32_t m_playedTime;
+    uint32_t m_playedTimeBase;
+    uint32_t m_actionButtonsPending;
 
     ~CGPlayer_C() override;
     void Disable() override;
@@ -536,7 +535,6 @@ class CGPlayer_C : public CGUnit_C, public CGPlayer {
     void FillPartyMemberState(CGPartyMemberState* state);
     static uint32_t BuildPartyMemberStatsChanges(const CGPartyMemberState* oldState, const CGPartyMemberState* newState);
     static void DispatchPartyMemberStatsChanges(const WOWGUID& guid, uint32_t changes, const CGPartyMemberState* oldState, const CGPartyMemberState* newState);
-    // INLINED
     uint32_t GetDuelTeam() const {
         return this->m_player->playerDuelTeam;
     }
@@ -573,17 +571,17 @@ class PlaySpellVisuaKitData {
         NONE = -1,
     };
 
-    /* 0000 */ const SpellRec* m_spellRec;
-    /* 0004 */ const SpellVisualKitRec* m_impactVisualKit;
-    /* 0008 */ SPELL_VISUAL_KIT_TYPE m_kitType;
-    /* 000C */ C3Vector* m_position;
-    /* 0010 */ WOWGUID m_transportGUID;
-    /* 0018 */ BOOL m_playAnim;
-    /* 001C */ BOOL m_harmful;
-    /* 0020 */ BOOL m_skipBeamWait;
-    /* 0024 */ uint32_t m_lightningAttachment;
-    /* 0028 */ WOWGUID m_someGUID;
-    /* 0030 */ uint32_t m_effectFadeTime;
+    const SpellRec* m_spellRec;
+    const SpellVisualKitRec* m_impactVisualKit;
+    SPELL_VISUAL_KIT_TYPE m_kitType;
+    C3Vector* m_position;
+    WOWGUID m_transportGUID;
+    BOOL m_playAnim;
+    BOOL m_harmful;
+    BOOL m_skipBeamWait;
+    uint32_t m_lightningAttachment;
+    WOWGUID m_someGUID;
+    uint32_t m_effectFadeTime;
 
     PlaySpellVisuaKitData(const SpellRec* spellRec, const SpellVisualKitRec* impactVisualKit, SPELL_VISUAL_KIT_TYPE kitType);
 };
@@ -735,5 +733,3 @@ enum AURA_CHANGE_MODEL_FLAGS : uint32_t {
 
 uint32_t GetVisibleAuraEffectDisplay();
 uint32_t GetVisibleAuraEffectFlags();
-
-#endif

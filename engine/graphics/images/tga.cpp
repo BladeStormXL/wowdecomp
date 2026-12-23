@@ -6,7 +6,6 @@
 #include "engine/platform/OsFile.h"
 #include "engine/storm/storm.h"
 
-// INLINED
 CTgaFile::CTgaFile() {
     this->m_file = nullptr;
     this->m_image = nullptr;
@@ -15,38 +14,30 @@ CTgaFile::CTgaFile() {
     this->m_colorMap = nullptr;
 }
 
-// INLINED
 CTgaFile::~CTgaFile() {
     this->Close();
 }
 
-// INLINED
 uint32_t CTgaFile::AlphaBits() const {
     return this->m_header.desc.m_bAlphaChannelBits;
 }
 
-// INLINED
 int32_t CTgaFile::BytesPerPixel() const {
     return (this->m_header.bPixelDepth + 7) / 8;
 }
 
-// INLINED
 uint32_t CTgaFile::Height() const {
     return this->m_header.wHeight;
 }
 
-// INLINED
 BOOL CTgaFile::IsTopDown() const {
     return this->m_header.desc.m_bTopBottomOrder;
 }
 
-// INLINED
 uint32_t CTgaFile::Width() const {
     return this->m_header.wWidth;
 }
 
-// VERIFY: ebdf4fdf manual
-// OFFSET: 0x006AA350
 uint32_t CTgaFile::ColorMapEntryBytes() {
     int32_t bits = this->m_header.bColorMapEntrySize / 3;
 
@@ -57,14 +48,10 @@ uint32_t CTgaFile::ColorMapEntryBytes() {
     return 3 * bits / 8;
 }
 
-// VERIFY: 473a99ae manual
-// OFFSET: 0x006AA380
 uint32_t CTgaFile::ColorMapBytes() {
     return this->m_header.wColorMapEntries * this->ColorMapEntryBytes();
 }
 
-// VERIFY: ff3c9ea4 auto
-// OFFSET: 0x006AA3B0
 int32_t CTgaFile::ValidateColorDepth() {
     if (this->m_header.bPixelDepth - this->AlphaBits() == 24) {
         return 1;
@@ -75,14 +62,10 @@ int32_t CTgaFile::ValidateColorDepth() {
     return 0;
 }
 
-// VERIFY: 9527dbf2 manual
-// OFFSET: 0x006AA3E0
 uint32_t CTgaFile::PreImageBytes() {
     return sizeof(TGAHeader) + this->m_header.bIDLength + this->ColorMapBytes();
 }
 
-// VERIFY: 624d1043 manual
-// OFFSET: 0x006AA420
 void CTgaFile::AddAlphaChannel(uint8_t* pAlphaData, uint8_t* pNoAlphaData, const uint8_t* alpha) {
     uint32_t pixels = this->Width() * this->Height();
 
@@ -108,8 +91,6 @@ void CTgaFile::AddAlphaChannel(uint8_t* pAlphaData, uint8_t* pNoAlphaData, const
     this->m_imageBytes = this->Width() * this->Height() * this->BytesPerPixel();
 }
 
-// VERIFY: 2da73a68 manual
-// OFFSET: 0x006AA520
 int32_t CTgaFile::ReadRawImage(uint32_t flags) {
     int32_t addAlpha = (flags & 1) && !this->AlphaBits() ? 1 : 0;
 
@@ -132,8 +113,6 @@ int32_t CTgaFile::ReadRawImage(uint32_t flags) {
     return 1;
 }
 
-// VERIFY: 6803203f manual
-// OFFSET: 0x006AA630
 int32_t CTgaFile::RLEDecompressImage(uint8_t* pRLEData, uint8_t* pData) {
     STORM_ASSERT(pRLEData);
 
@@ -172,8 +151,6 @@ int32_t CTgaFile::RLEDecompressImage(uint8_t* pRLEData, uint8_t* pData) {
     return 1;
 }
 
-// VERIFY: c8c32a57 manual
-// OFFSET: 0x006AA700
 int32_t CTgaFile::SetTopDown(int32_t set) {
     if (set) {
         if (this->IsTopDown()) {
@@ -205,8 +182,6 @@ int32_t CTgaFile::SetTopDown(int32_t set) {
     return 1;
 }
 
-// VERIFY: e8b28006 auto
-// OFFSET: 0x006AA820
 uint8_t* CTgaFile::Image() {
     if (!this->m_image) {
         SErrSetLastError(0xF720007F);
@@ -216,8 +191,6 @@ uint8_t* CTgaFile::Image() {
     return this->m_image;
 }
 
-// VERIFY: 76a8714f auto
-// OFFSET: 0x006AA840
 TGA32Pixel* CTgaFile::ImageTGA32Pixel() {
     if (!this->m_image) {
         SErrSetLastError(0xF720007F);
@@ -232,8 +205,6 @@ TGA32Pixel* CTgaFile::ImageTGA32Pixel() {
     return reinterpret_cast<TGA32Pixel*>(this->m_image);
 }
 
-// VERIFY: 186ad0ea manual
-// OFFSET: 0x006AA870
 int32_t CTgaFile::RemoveAlphaChannels() {
     if (!this->m_image) {
         SErrSetLastError(0xF720007F);
@@ -270,8 +241,6 @@ int32_t CTgaFile::RemoveAlphaChannels() {
     return 1;
 }
 
-// VERIFY: 57c94d27 manual
-// OFFSET: 0x006AA950
 int32_t CTgaFile::SetImage(const void* bits, uint16_t width, uint16_t height, uint8_t pixelDepth, uint8_t alphaBits, int32_t topBottomOrder, int32_t leftRightOrder) {
     if (!bits || (pixelDepth != 32 && pixelDepth != 24) || (alphaBits && alphaBits != 8)) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -306,8 +275,6 @@ int32_t CTgaFile::SetImage(const void* bits, uint16_t width, uint16_t height, ui
     return 1;
 }
 
-// VERIFY: 10a5f209 manual
-// OFFSET: 0x006AAA70
 int32_t CTgaFile::CountRun(const uint8_t* pImage, int32_t nMax) {
     int32_t bytesPerPixel = this->BytesPerPixel();
     int32_t run = 0;
@@ -330,8 +297,6 @@ int32_t CTgaFile::CountRun(const uint8_t* pImage, int32_t nMax) {
     return run;
 }
 
-// VERIFY: 4aec56da manual
-// OFFSET: 0x006AAB70
 int32_t CTgaFile::RleCompressLine(uint8_t** uncompressed, uint8_t** compressed) {
     uint8_t* in = *uncompressed;
     uint8_t* out = *compressed;
@@ -382,8 +347,6 @@ int32_t CTgaFile::RleCompressLine(uint8_t** uncompressed, uint8_t** compressed) 
     return 1;
 }
 
-// VERIFY: 37799519 manual
-// OFFSET: 0x006AACE0
 int32_t CTgaFile::Compress() {
     if (!this->m_image) {
         SErrSetLastError(0xF7200081);
@@ -420,8 +383,6 @@ int32_t CTgaFile::Compress() {
     return 1;
 }
 
-// VERIFY: 6d8bf332 manual
-// OFFSET: 0x006AADE0
 int32_t CTgaFile::Write(const char* path) {
     if (!path) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -459,8 +420,6 @@ int32_t CTgaFile::Write(const char* path) {
     return result;
 }
 
-// VERIFY: 7fb86d57 manual
-// OFFSET: 0x006AAF40
 void CTgaFile::Close() {
     if (this->m_image) {
         SMemFree(this->m_image, __FILE__, __LINE__, 0);
@@ -488,8 +447,6 @@ void CTgaFile::Close() {
     this->m_colorMap = nullptr;
 }
 
-// VERIFY: 3fd6ee84 manual
-// OFFSET: 0x006AAFB0
 int32_t CTgaFile::Open(const char* fileName, int32_t flags) {
     if (!fileName || !*fileName) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -539,8 +496,6 @@ int32_t CTgaFile::Open(const char* fileName, int32_t flags) {
     return 1;
 }
 
-// VERIFY: e42758f1 manual
-// OFFSET: 0x006AB0E0
 void CTgaFile::ConvertColorMapped(uint32_t flags) {
     uint8_t* indices = this->m_image;
     uint32_t pixelDepth = this->AlphaBits() + 24;
@@ -569,8 +524,6 @@ void CTgaFile::ConvertColorMapped(uint32_t flags) {
     }
 }
 
-// VERIFY: e3c0914e manual
-// OFFSET: 0x006AB220
 int32_t CTgaFile::ReadRleImage(uint32_t flags) {
     int32_t addAlpha = (flags & 1) && !this->AlphaBits() ? 1 : 0;
     STORM_ASSERT(this->m_image == NULL);
@@ -614,8 +567,6 @@ int32_t CTgaFile::ReadRleImage(uint32_t flags) {
     return 1;
 }
 
-// VERIFY: a86156e1 manual
-// OFFSET: 0x006AB390
 int32_t CTgaFile::AddAlphaChannel(const void* pImg) {
     if (!this->m_image) {
         SErrSetLastError(0xF720007F);
@@ -644,8 +595,6 @@ int32_t CTgaFile::AddAlphaChannel(const void* pImg) {
     return 1;
 }
 
-// VERIFY: 94d6cd9e auto
-// OFFSET: 0x006AB450
 int32_t CTgaFile::ReadColorMappedImage(uint32_t flags) {
     if (!this->m_header.bColorMapType) {
         SErrSetLastError(0xF7200084);
@@ -661,8 +610,6 @@ int32_t CTgaFile::ReadColorMappedImage(uint32_t flags) {
     return result;
 }
 
-// VERIFY: 68530b8f manual
-// OFFSET: 0x006AB4B0
 int32_t CTgaFile::LoadImageData(uint32_t flags) {
     if (this->m_image) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);

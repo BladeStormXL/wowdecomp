@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAMEXML_FRAMEXML_H
-#define ENGINE_SOURCE_FRAMEXML_FRAMEXML_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -14,18 +13,18 @@ struct XMLTree;
 
 class CFrameXMLStatus : public CStatus {
     public:
-    virtual void Add(STATUS_TYPE severity, const char* format, ...);
+    void Add(STATUS_TYPE severity, const char* format, ...) override;
 };
 
 struct FrameFactoryNode : public TSHashObject<FrameFactoryNode, HASHKEY_STRI> {
-    /* 0018 */ CSimpleFrame* (*m_factory)(CSimpleFrame* parent);
-    /* 001C */ bool m_unique;
+    CSimpleFrame* (*m_factory)(CSimpleFrame* parent);
+    bool m_unique;
 };
 
 struct HashedNode : public TSHashObject<HashedNode, HASHKEY_STRI> {
-    /* 0018 */ XMLNode* node;
-    /* 001C */ const char* taint;
-    /* 0020 */ bool busy;
+    XMLNode* node;
+    const char* taint;
+    bool busy;
 
     ~HashedNode();
 };
@@ -58,5 +57,3 @@ void FrameXML_RegisterLoadProgressCallback(void (*callback)(float progress, void
 void FrameXML_ReleaseHashNode(const char* name);
 void FrameXML_SetDebugLevel(int32_t level);
 void FrameXML_StoreHashNode(XMLNode* node, const char* name, const char* taint, CStatus* status);
-
-#endif

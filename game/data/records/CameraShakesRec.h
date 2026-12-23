@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_CAMERASHAKESREC_H
-#define WOW_SOURCE_DB_REC_CAMERASHAKESREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -11,14 +10,14 @@ enum CGCameraDir : int32_t;
 
 class CameraShakesRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ CGCameraShakeType m_shakeType;
-    /* 0008 */ CGCameraDir m_direction;
-    /* 000C */ float m_amplitude;
-    /* 0010 */ float m_frequency;
-    /* 0014 */ float m_duration;
-    /* 0018 */ float m_phase;
-    /* 001C */ float m_coefficient;
+    int32_t m_ID;
+    CGCameraShakeType m_shakeType;
+    CGCameraDir m_direction;
+    float m_amplitude;
+    float m_frequency;
+    float m_duration;
+    float m_phase;
+    float m_coefficient;
 
     CameraShakesRec();
     ~CameraShakesRec();
@@ -45,5 +44,3 @@ class CameraShakesRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

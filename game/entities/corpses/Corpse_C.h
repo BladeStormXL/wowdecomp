@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_CORPSE_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_CORPSE_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -17,7 +16,7 @@ class CM2Model;
 class CGCorpse_C : public CGObject_C, public CGCorpse {
     public:
     static void Initialize();
-    /* 00D8 */ CPassenger m_passenger;
+    CPassenger m_passenger;
 
     ~CGCorpse_C() override;
     BOOL ShouldFadeout() override;
@@ -52,12 +51,12 @@ class CGCorpse_C : public CGObject_C, public CGCorpse {
         DROWNED_POSE = 0x2,
     };
 
-    /* 0270 */ CCharacterComponent* m_component;
-    /* 0274 */ C3Vector m_groundNormal;
-    /* 0280 */ uint32_t m_corpseFlags;
-    /* 0284 */ float m_selectionRadius;
-    /* 0288 */ CM2Model* m_lootEffect;
-    /* 028C */ uint8_t unknown_028C [4];
+    CCharacterComponent* m_component;
+    C3Vector m_groundNormal;
+    uint32_t m_corpseFlags;
+    float m_selectionRadius;
+    CM2Model* m_lootEffect;
+    uint8_t unknown_028C [4];
 
     bool IsClaimed() const {
         return (this->m_corpse->m_corpseFieldFlags & CORPSE_FIELD_FLAGS::CORPSE_FIELD_FLAG_BONES) != 0;
@@ -70,5 +69,3 @@ class CGCorpse_C : public CGObject_C, public CGCorpse {
     static int32_t CorpseDynamicFlagUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param);
     static int32_t CorpseFlagUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param);
 };
-
-#endif

@@ -1,20 +1,14 @@
 #include "game/data/records/SpellMissileRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SpellMissileRec::SpellMissileRec() {
-}
+SpellMissileRec::SpellMissileRec() = default;
 
-SpellMissileRec::~SpellMissileRec() {
-}
+SpellMissileRec::~SpellMissileRec() = default;
 
-// VERIFY: 72fad47e auto
-// OFFSET: 0x008B8300
 const char* SpellMissileRec::GetFilename() {
     return "DBFilesClient\\SpellMissile.dbc";
 }
 
-// VERIFY: d6152bc1 auto
-// OFFSET: 0x008B8310
 bool SpellMissileRec::Read(SFileImpl* file, const char* stringBuffer) {
     if (!SFileReadTyped(file, &this->m_id)
         | !SFileReadTyped(file, &this->m_flags)

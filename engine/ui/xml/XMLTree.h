@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAMEXML_XMLTREE_H
-#define ENGINE_SOURCE_FRAMEXML_XMLTREE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -13,14 +12,14 @@ class XMLNodeData;
 struct XMLTree;
 
 struct POSITION {
-    /* 0000 */ uint32_t m_lineNumber;
-    /* 0004 */ uint32_t m_columnNumber;
+    uint32_t m_lineNumber;
+    uint32_t m_columnNumber;
 };
 
 class CXMLAttribute {
     public:
-    /* 0000 */ RCString m_name;
-    /* 000C */ RCString m_value;
+    RCString m_name;
+    RCString m_value;
 };
 
 class XMLNodeData {
@@ -31,15 +30,15 @@ class XMLNodeData {
 
 class XMLNode {
     public:
-    /* 0000 */ XMLNodeData* m_userData;
-    /* 0004 */ XMLNode* m_parent;
-    /* 0008 */ XMLNode* m_child;
-    /* 000C */ RCString m_name;
-    /* 0018 */ char* m_body;
-    /* 001C */ uint32_t m_bodyLen;
-    /* 0020 */ TSGrowableArray<CXMLAttribute> m_attributes;
-    /* 0030 */ uint32_t m_offset;
-    /* 0034 */ XMLNode* m_next;
+    XMLNodeData* m_userData;
+    XMLNode* m_parent;
+    XMLNode* m_child;
+    RCString m_name;
+    char* m_body;
+    uint32_t m_bodyLen;
+    TSGrowableArray<CXMLAttribute> m_attributes;
+    uint32_t m_offset;
+    XMLNode* m_next;
 
     static CDataAllocator s_XMLNodeHeap;
 
@@ -57,13 +56,11 @@ class XMLNode {
 };
 
 struct XMLTree {
-    /* 0000 */ XMLNode* m_root;
-    /* 0004 */ XMLNode* m_current;
+    XMLNode* m_root;
+    XMLNode* m_current;
 };
 
 void XMLTree_Cleanup();
 void XMLTree_Free(XMLTree* tree);
 XMLNode* XMLTree_GetRoot(XMLTree* tree);
 XMLTree* XMLTree_Load(const char* data, uint32_t size);
-
-#endif

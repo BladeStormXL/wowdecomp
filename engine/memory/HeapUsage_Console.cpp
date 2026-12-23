@@ -7,8 +7,6 @@
 #include "engine/storm/storm.h"
 #include "engine/memory/ObjectAlloc.h"
 
-// VERIFY: ac858bec manual
-// OFFSET: 0x004D27E0
 static int32_t HeapUsage(const char* command, const char* arguments) {
     char buffer[50000];
     char line[2048];
@@ -63,8 +61,6 @@ static int32_t HeapUsage2(const char* command, const char* arguments) {
     return 1;
 }
 
-// VERIFY: 267b1512 auto
-// OFFSET: 0x004D2A30
 void HeapUsageInitialize() {
     ConsoleCommandRegister("HeapUsage", HeapUsage, CATEGORY_GAME, nullptr);
     ConsoleCommandRegister("MemUsage", MemUsage, CATEGORY_GAME, nullptr);

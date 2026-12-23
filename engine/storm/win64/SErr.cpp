@@ -42,23 +42,22 @@ class TSListWinHeap : public TSList<T, TGetLink> {
 };
 
 struct APPFATINFO {
-    /* 0000 */ const char* filename;
-    /* 0004 */ int32_t linenumber;
-    /* 0008 */ uint32_t threadId;
+    const char* filename;
+    int32_t linenumber;
+    uint32_t threadId;
 };
 
 struct HANDLER : TSLinkedNode<HANDLER> {
-    /* 0008 */ int32_t (STORMAPI* handler)(uint32_t, const char*, const char*, int32_t, const char*);
+    int32_t (STORMAPI* handler)(uint32_t, const char*, const char*, int32_t, const char*);
 };
 
 struct _MSGSRC {
-    /* 0000 */ uint16_t facility;
-    /* 0002 */ uint16_t reserved;
-    /* 0004 */ HINSTANCE module;
-    /* 0008 */ _MSGSRC* next;
+    uint16_t facility;
+    uint16_t reserved;
+    HINSTANCE module;
+    _MSGSRC* next;
 };
 
-// STATIC: 0x00A39AD8
 static const char* const s_displaystr[20] = {
     "ERROR #%u (0x%08x) %s",
     "This application has encountered a critical error:\n\n%s\n",
@@ -82,49 +81,34 @@ static const char* const s_displaystr[20] = {
     "Missing Debugging DLL"
 };
 
-// STATIC: 0x00ADE858
 static LONG s_critsectinit = -1;
 
-// STATIC: 0x00ADE85C
 static TSListWinHeap<HANDLER> s_handlerlist;
 
-// STATIC: 0x00CAD7E8
 static EXCEPTION_POINTERS* s_exceptionPointers;
 
-// STATIC: 0x00CAD7EC
 static CRITICAL_SECTION s_exceptioncritsect;
 
-// STATIC: 0x00CAD804
 static int32_t s_displaying;
 
-// STATIC: 0x00CAD808
 static CRITICAL_SECTION s_critsect;
 
-// STATIC: 0x00CAD820
 static APPFATINFO s_appFatInfo;
 
-// STATIC: 0x00CAD82C
 static _MSGSRC* s_msgsrchead;
 
-// STATIC: 0x00CAD830
 static int32_t s_msgsrcinit;
 
-// STATIC: 0x00CAD834
 static uint32_t s_lasterror;
 
-// STATIC: 0x00CAD838
 static char s_logtitle[128];
 
-// STATIC: 0x00CAD8B8
 static int32_t (STORMAPI* s_logCallback)(char*, uint32_t);
 
-// STATIC: 0x00CAD8BC
 static uint32_t s_noMiniDumps;
 
-// STATIC: 0x00CAD8C0
 static char s_logLastFile[MAX_PATH];
 
-// INLINED
 template <class T, class TGetLink>
 T* TSListWinHeap<T, TGetLink>::NewNode(uint32_t location, size_t extrabytes, uint32_t flags) {
     T* node = new (HeapAlloc(GetProcessHeap(), HEAP_GENERATE_EXCEPTIONS, sizeof(T) + extrabytes)) T;
@@ -142,7 +126,6 @@ static __declspec(noinline) void RaiseBreakpoint() {
     __debugbreak();
 }
 
-// OFFSET: 0x00427010
 static void Breakpoint() {
     __try {
         RaiseBreakpoint();
@@ -150,9 +133,7 @@ static void Breakpoint() {
     }
 }
 
-// OFFSET: 0x00770F70
 static const char* GetErrorString(uint32_t id) {
-    // STATIC: 0x00CAD9C8
     static char buffer[256];
 
     if (!LoadStringA(StormGetInstance(), id + SERR_STRING_BASE, buffer, sizeof(buffer))) {
@@ -162,7 +143,6 @@ static const char* GetErrorString(uint32_t id) {
     return buffer;
 }
 
-// OFFSET: 0x00770FA0
 static void AddStormFacility(uint16_t facility) {
     _MSGSRC** tail = &s_msgsrchead;
 
@@ -176,14 +156,12 @@ static void AddStormFacility(uint16_t facility) {
     (*tail)->next = nullptr;
 }
 
-// INLINED
 inline void AddStormMessages() {
     AddStormFacility(STORM_FACILITY);
     AddStormFacility(_FACDD);
     AddStormFacility(_FACDS);
 }
 
-// OFFSET: 0x00770FF0
 static void InternalEnterCriticalSection(CRITICAL_SECTION* critsect) {
     if (InterlockedIncrement(&s_critsectinit)) {
         InterlockedDecrement(&s_critsectinit);
@@ -195,18 +173,15 @@ static void InternalEnterCriticalSection(CRITICAL_SECTION* critsect) {
     EnterCriticalSection(critsect);
 }
 
-// INLINED
 inline void InternalLeaveCriticalSection(CRITICAL_SECTION* critsect) {
     LeaveCriticalSection(critsect);
 }
 
-// OFFSET: 0x00771040
 void SErrInitialize() {
     g_opt.serrleaksilentwarning = 1;
     SRegLoadValue("Internal", "No Minidumps", 0, &s_noMiniDumps);
 }
 
-// OFFSET: 0x00771070
 static int32_t CanBreakToDebugger() {
     int32_t result = 0;
     HMODULE kernel = LoadLibraryA("KERNEL32.DLL");
@@ -224,7 +199,6 @@ static int32_t CanBreakToDebugger() {
     return result;
 }
 
-// OFFSET: 0x007710B0
 static void WriteLine(void* param, const char* format, ...) {
     char buffer[512];
     va_list args;
@@ -238,7 +212,6 @@ static void WriteLine(void* param, const char* format, ...) {
     WriteFile(param, buffer, static_cast<DWORD>(SStrLen(buffer)), &byteswritten, nullptr);
 }
 
-// OFFSET: 0x00771130
 static void WriteMessageToLog(HANDLE logfile, const char* message) {
     uint32_t length = static_cast<uint32_t>(SStrLen(message));
     char* buffer = static_cast<char*>(alloca(2 * length + 4));
@@ -270,7 +243,6 @@ static void WriteMessageToLog(HANDLE logfile, const char* message) {
     WriteFile(logfile, buffer, pos, &byteswritten, nullptr);
 }
 
-// INLINED
 inline int32_t MakeDirectory(const char* path) {
     if (CreateDirectoryA(path, nullptr)) {
         return 1;
@@ -291,7 +263,6 @@ inline int32_t MakeDirectory(const char* path) {
     return (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
 }
 
-// OFFSET: 0x007711C0
 static HANDLE CreateErrorLogFile(const char* suffix, const char* ext, char* logpath, uint32_t logpathchars, const SYSTEMTIME* time) {
     char logfilename[MAX_PATH];
     char exefullpath[MAX_PATH];
@@ -323,7 +294,6 @@ static HANDLE CreateErrorLogFile(const char* suffix, const char* ext, char* logp
     return CreateFileA(logpath, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
 }
 
-// OFFSET: 0x007712D0
 static HANDLE CreateErrorLog(const char* suffix, const char* message, const SYSTEMTIME* time) {
     char logpath[MAX_PATH];
     SYSTEMTIME localTime;
@@ -357,7 +327,6 @@ static HANDLE CreateErrorLog(const char* suffix, const char* message, const SYST
     return logfile;
 }
 
-// OFFSET: 0x007713B0
 static const char* SErrGetErrorText(uint32_t errorcode) {
     switch (errorcode) {
         case STORM_ERROR_ASSERTION:
@@ -389,7 +358,6 @@ static const char* SErrGetErrorText(uint32_t errorcode) {
     }
 }
 
-// OFFSET: 0x007714E0
 static void GetExceptionNameWin32(uint32_t exceptioncode, char* buffer, uint32_t buffersize) {
     switch (exceptioncode) {
         case EXCEPTION_ACCESS_VIOLATION:
@@ -470,17 +438,14 @@ static void GetExceptionNameWin32(uint32_t exceptioncode, char* buffer, uint32_t
     }
 }
 
-// OFFSET: 0x007717E0
 uint32_t STORMAPI SErrGetLastError() {
     return s_lasterror;
 }
 
-// OFFSET: 0x007717F0
 int32_t STORMAPI SErrIsDisplayingError() {
     return s_displaying;
 }
 
-// OFFSET: 0x00771800
 void STORMAPI SErrPrepareAppFatal(const char* filename, int32_t linenumber) {
     InternalEnterCriticalSection(&s_critsect);
     s_appFatInfo.filename = filename;
@@ -489,27 +454,23 @@ void STORMAPI SErrPrepareAppFatal(const char* filename, int32_t linenumber) {
     InternalLeaveCriticalSection(&s_critsect);
 }
 
-// OFFSET: 0x00771870
 void STORMAPI SErrSetLastError(uint32_t errorcode) {
     s_lasterror = errorcode;
     SetLastError(errorcode);
 }
 
-// OFFSET: 0x00771890
 void STORMAPI SErrSetLogTitleString(const char* title) {
     InternalEnterCriticalSection(&s_critsect);
     SStrCopy(s_logtitle, title, sizeof(s_logtitle));
     InternalLeaveCriticalSection(&s_critsect);
 }
 
-// OFFSET: 0x00771900
 void STORMAPI SErrSetLogCallback(int32_t (STORMAPI* callback)(char*, uint32_t)) {
     InternalEnterCriticalSection(&s_critsect);
     s_logCallback = callback;
     InternalLeaveCriticalSection(&s_critsect);
 }
 
-// OFFSET: 0x00771960
 int32_t STORMAPI SErrGetLogLastPath(char* buf, uint32_t size) {
     InternalEnterCriticalSection(&s_critsect);
     int32_t result = 0;
@@ -524,7 +485,6 @@ int32_t STORMAPI SErrGetLogLastPath(char* buf, uint32_t size) {
     return result;
 }
 
-// OFFSET: 0x007719E0
 static int32_t UndecorateObjectName(const char* source, char* dest, uint32_t destchars) {
     if (SStrLen(source) < 6) {
         return 0;
@@ -563,7 +523,6 @@ static int32_t UndecorateObjectName(const char* source, char* dest, uint32_t des
     return 1;
 }
 
-// OFFSET: 0x00771A80
 int32_t STORMAPI SErrGetErrorStr(uint32_t errorcode, char* buffer, uint32_t bufferchars) {
     if (!buffer || !bufferchars) {
         SErrSetLastError(ERROR_INVALID_PARAMETER);
@@ -597,14 +556,12 @@ int32_t STORMAPI SErrGetErrorStr(uint32_t errorcode, char* buffer, uint32_t buff
     return FormatMessageA(module ? FORMAT_MESSAGE_FROM_HMODULE : FORMAT_MESSAGE_FROM_SYSTEM, module, errorcode, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), buffer, bufferchars, nullptr) != 0;
 }
 
-// OFFSET: 0x00771B80
 void STORMAPI SErrRegisterHandler(int32_t (STORMAPI* handler)(uint32_t, const char*, const char*, int32_t, const char*)) {
     InternalEnterCriticalSection(&s_critsect);
     s_handlerlist.NewNode(TSLIST_LINK_AFTER, 0, 0x8000000)->handler = handler;
     InternalLeaveCriticalSection(&s_critsect);
 }
 
-// OFFSET: 0x00771C90
 int32_t STORMAPI SErrDestroy() {
     s_handlerlist.Clear();
 
@@ -627,11 +584,8 @@ int32_t STORMAPI SErrDestroy() {
     return 1;
 }
 
-// OFFSET: 0x00771D10
 int32_t STORMAPI SErrDisplayError(uint32_t errorcode, const char* filename, int32_t linenumber, const char* description, int32_t recoverable, uint32_t exitcode, uint32_t unknown) {
-    // STATIC: 0x00CAE934
     static int32_t lastlinenumber;
-    // STATIC: 0x00CAE938
     static const char* lastfilename;
 
     if (g_opt.unk_0028) {
@@ -649,15 +603,12 @@ int32_t STORMAPI SErrDisplayError(uint32_t errorcode, const char* filename, int3
 
     s_displaying = 1;
 
-    // STATIC: 0x00CAE830
     static char appfilename[MAX_PATH];
-    // STATIC: 0x00CAE728
     static char appname[MAX_PATH];
     appfilename[0] = 0;
     appname[0] = 0;
     GetModuleFileNameA(nullptr, appfilename, sizeof(appfilename));
 
-    // STATIC: 0x00CAE5E8
     static WIN32_FIND_DATAA findfiledata;
     memset(&findfiledata, 0, sizeof(findfiledata));
 
@@ -673,7 +624,6 @@ int32_t STORMAPI SErrDisplayError(uint32_t errorcode, const char* filename, int3
         *SStrChrR(appname, '.') = 0;
     }
 
-    // STATIC: 0x00CAE4E8
     static char errorstr[256];
     errorstr[0] = 0;
     SErrGetErrorStr(errorcode, errorstr, sizeof(errorstr));
@@ -682,20 +632,15 @@ int32_t STORMAPI SErrDisplayError(uint32_t errorcode, const char* filename, int3
         SStrPrintf(errorstr, sizeof(errorstr), GetErrorString(SERR_STR_ERROR), errorcode, errorcode, SErrGetErrorText(errorcode));
     }
 
-    // STATIC: 0x00CAE4E0
     static const char* localnameptr = filename;
-    // STATIC: 0x00CAE3E0
     static char localnamebuffer[256];
 
     if (localnameptr && *localnameptr && (linenumber == SLOG_OBJECT || linenumber == SLOG_HANDLE) && UndecorateObjectName(localnameptr, localnamebuffer, sizeof(localnamebuffer))) {
         localnameptr = localnamebuffer;
     }
 
-    // STATIC: 0x00CADBE0
     static char outstr[2048];
-    // STATIC: 0x00ADE884
     static char* outptr = outstr;
-    // STATIC: 0x00ADE880
     static char* outend = outstr + sizeof(outstr);
 
     if (localnameptr) {
@@ -755,14 +700,12 @@ int32_t STORMAPI SErrDisplayError(uint32_t errorcode, const char* filename, int3
         LoadMachineStateSymbols();
         InternalEnterCriticalSection(&s_exceptioncritsect);
 
-        // STATIC: 0x00CADBDC
         static EXCEPTION_POINTERS* exceptionPointers = s_exceptionPointers;
         s_exceptionPointers = nullptr;
         InternalLeaveCriticalSection(&s_exceptioncritsect);
 
         CONTEXT* context = exceptionPointers ? exceptionPointers->ContextRecord : nullptr;
 
-        // STATIC: 0x00CADBCC
         static SYSTEMTIME time;
         GetLocalTime(&time);
 
@@ -781,7 +724,6 @@ int32_t STORMAPI SErrDisplayError(uint32_t errorcode, const char* filename, int3
         }
 
         if (LogMiniDumpIsAvailable() && !s_noMiniDumps) {
-            // STATIC: 0x00CADAC8
             static char logpath[MAX_PATH];
             HANDLE dumpfile = CreateErrorLogFile(suffix, "dmp", logpath, sizeof(logpath), &time);
 
@@ -888,11 +830,8 @@ int32_t STORMAPI SErrDisplayError(uint32_t errorcode, const char* filename, int3
     return 0;
 }
 
-// OFFSET: 0x00772670
 void STORMAPI SErrReportNamedResourceLeak(const char* handlename, const char* resourcename) {
-    // STATIC: 0x00CAE940
     static int32_t checked;
-    // STATIC: 0x00CAE93C
     static uint32_t debugmode;
 
     if (!checked) {
@@ -939,7 +878,6 @@ static __declspec(noinline) void ReportExceptionWin32(EXCEPTION_POINTERS* except
     SErrDisplayError(STORM_ERROR_FATAL, buffer, SLOG_EXCEPTION, message, 0, 1, 0x11111111);
 }
 
-// OFFSET: 0x00772760
 static LONG WINAPI ExceptionFilterWin32(EXCEPTION_POINTERS* exceptionpointers) {
     InternalEnterCriticalSection(&s_exceptioncritsect);
 
@@ -973,7 +911,6 @@ static LONG WINAPI ExceptionFilterWin32(EXCEPTION_POINTERS* exceptionpointers) {
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
-// OFFSET: 0x007729B0
 void SErrDisplayAppFatalCustomV(uint32_t errorcode, const char* format, va_list args) {
     const char* filename = nullptr;
     int32_t linenumber = 0;
@@ -997,21 +934,18 @@ void SErrDisplayAppFatalCustomV(uint32_t errorcode, const char* format, va_list 
     StormExitProcess(1);
 }
 
-// OFFSET: 0x00772A80
 void SErrDisplayAppFatalCustom(uint32_t errorcode, const char* format, ...) {
     va_list args;
     va_start(args, format);
     SErrDisplayAppFatalCustomV(errorcode, format, args);
 }
 
-// OFFSET: 0x00772AA0
 void SErrDisplayAppFatal(const char* format, ...) {
     va_list args;
     va_start(args, format);
     SErrDisplayAppFatalCustomV(STORM_ERROR_FATAL_CONDITION, format, args);
 }
 
-// OFFSET: 0x00772AC0
 int32_t SErrDisplayErrorFmt(uint32_t errorcode, const char* filename, int32_t linenumber, int32_t recoverable, uint32_t exitcode, const char* format, ...) {
     char buffer[2048];
     va_list args;
@@ -1023,12 +957,10 @@ int32_t SErrDisplayErrorFmt(uint32_t errorcode, const char* filename, int32_t li
     return SErrDisplayError(errorcode, filename, linenumber, buffer, recoverable, exitcode, 0x11111111);
 }
 
-// OFFSET: 0x00772B20
 void STORMAPI SErrCatchUnhandledExceptions() {
     SetUnhandledExceptionFilter(ExceptionFilterWin32);
 }
 
-// OFFSET: 0x008889B0
 void SErrDisplayAppFatalMessage(const char* message, const char* filename, int32_t linenumber) {
     SErrPrepareAppFatal(filename, linenumber);
     SErrDisplayAppFatal("%s", message);

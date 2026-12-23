@@ -1,20 +1,14 @@
 #include "game/data/records/ItemVisualsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-ItemVisualsRec::ItemVisualsRec() {
-}
+ItemVisualsRec::ItemVisualsRec() = default;
 
-ItemVisualsRec::~ItemVisualsRec() {
-}
+ItemVisualsRec::~ItemVisualsRec() = default;
 
-// VERIFY: f20ffeed auto
-// OFFSET: 0x008B1940
 const char* ItemVisualsRec::GetFilename() {
     return "DBFilesClient\\ItemVisuals.dbc";
 }
 
-// VERIFY: 8e950615 auto
-// OFFSET: 0x008B1950
 bool ItemVisualsRec::Read(SFileImpl* file, const char* stringBuffer) {
     if (!SFileReadTyped(file, &this->m_ID)
         | !SFileReadTyped(file, &this->m_Slot)) {

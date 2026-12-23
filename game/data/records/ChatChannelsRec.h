@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_CHATCHANNELSREC_H
-#define WOW_SOURCE_DB_REC_CHATCHANNELSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -26,11 +25,11 @@ enum CHAT_CHANNEL_FLAGS : int32_t {
 
 class ChatChannelsRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ CHAT_CHANNEL_FLAGS m_flags;
-    /* 0008 */ int32_t m_factionGroup;
-    /* 000C */ const char* m_name;
-    /* 0010 */ const char* m_shortcut;
+    int32_t m_id;
+    CHAT_CHANNEL_FLAGS m_flags;
+    int32_t m_factionGroup;
+    const char* m_name;
+    const char* m_shortcut;
 
     ChatChannelsRec();
     ~ChatChannelsRec();
@@ -57,5 +56,3 @@ class ChatChannelsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

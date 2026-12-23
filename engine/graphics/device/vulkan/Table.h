@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_VULKAN_TABLE_H
-#define ENGINE_SOURCE_GX_VULKAN_TABLE_H
+#pragma once
 
 #include <algorithm>
 #include <atomic>
@@ -326,5 +325,3 @@ class Table {
 };
 
 } // namespace GxVk
-
-#endif

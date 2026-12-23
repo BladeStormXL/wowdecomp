@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_TABLES_H
-#define WOW_SOURCE_GAME_GAMECLIENT_TABLES_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/storm.h"
@@ -33,10 +32,10 @@ class ClientGameTableBase {
     void Initialize();
 
     private:
-    /* 0004 */ const char* m_name;
+    const char* m_name;
 
     protected:
-    /* 0008 */ const GameTablesRec* m_info;
+    const GameTablesRec* m_info;
 };
 
 template <class T>
@@ -47,24 +46,19 @@ class ClientGameTable : public ClientGameTableBase {
     ClientGameTable(const char* name, WowClientDB<T>* db);
 
     private:
-    /* 000C */ WowClientDB<T>* m_db;
+    WowClientDB<T>* m_db;
 };
 
-// INLINED
 template <class T>
 ClientGameTable<T>::ClientGameTable(const char* name, WowClientDB<T>* db) : ClientGameTableBase(name) {
     this->m_db = db;
 }
 
-// VERIFY: 2e38a015 auto
-// OFFSET: [0x007F69B0, 0x007F69E0]
 template <class T>
 float ClientGameTable<T>::EvaluateTable(uint32_t rowIndex, uint32_t columnIndex) {
-    STORM_ASSERT(rowIndex < static_cast<uint32_t>(m_info->m_numRows)); // 12213: "rowIndex < (uint)m_info->m_numRows"
-    STORM_ASSERT(columnIndex < static_cast<uint32_t>(m_info->m_numColumns)); // 12213: "columnIndex < (uint)m_info->m_numColumns"
+    STORM_ASSERT(rowIndex < static_cast<uint32_t>(m_info->m_numRows));
+    STORM_ASSERT(columnIndex < static_cast<uint32_t>(m_info->m_numColumns));
     const T* rec = this->m_db->GetRecord(rowIndex + columnIndex * this->m_info->m_numRows);
     STORM_ASSERT(rec);
     return rec->m_data;
 }
-
-#endif

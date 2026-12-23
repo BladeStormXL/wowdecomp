@@ -2,20 +2,14 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-AreaPOIRec::AreaPOIRec() {
-}
+AreaPOIRec::AreaPOIRec() = default;
 
-AreaPOIRec::~AreaPOIRec() {
-}
+AreaPOIRec::~AreaPOIRec() = default;
 
-// VERIFY: 3252b06a auto
-// OFFSET: 0x008A95A0
 const char* AreaPOIRec::GetFilename() {
     return "DBFilesClient\\AreaPOI.dbc";
 }
 
-// VERIFY: a276845d auto
-// OFFSET: 0x008A95B0
 bool AreaPOIRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempname_langIndices[16];
     uint32_t tempname_flag;

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_FFXEFFECTS_H
-#define WOW_SOURCE_GAME_GAMECLIENT_FFXEFFECTS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -7,7 +6,7 @@
 
 class EffectDeath : public FFX::Effect {
     public:
-    virtual ~EffectDeath();
+    ~EffectDeath() override;
 
     EffectDeath();
 };
@@ -20,7 +19,7 @@ class EffectNetherWorld : public FFX::Effect {
         PASS_COUNT = 2,
     };
 
-    virtual ~EffectNetherWorld();
+    ~EffectNetherWorld() override;
     void End() override;
 
     EffectNetherWorld();
@@ -35,14 +34,12 @@ class EffectSwirlingFog : public FFX::Effect {
         PASS_COUNT = 3,
     };
 
-    /* 001C */ FFX::Tex m_fogTex;
-    /* 0038 */ FFX::Tex m_seedTex;
+    FFX::Tex m_fogTex;
+    FFX::Tex m_seedTex;
 
-    virtual ~EffectSwirlingFog();
+    ~EffectSwirlingFog() override;
     void SetParameters(int32_t count, const int32_t* params) override;
 
     EffectSwirlingFog();
     void Reset();
 };
-
-#endif

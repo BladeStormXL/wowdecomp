@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_STABLEINFO_H
-#define WOW_SOURCE_UI_STABLEINFO_H
+#pragma once
 
 #include <cstdint>
 #include "game/network/Types.h"
@@ -25,12 +24,12 @@ enum STABLE_PET_STATE : uint8_t {
 };
 
 struct StablePetInfo {
-    /* 0000 */ uint32_t m_petNumber;
-    /* 0004 */ uint32_t m_level;
-    /* 0008 */ int32_t m_entry;
-    /* 000C */ char m_name[80];
-    /* 005C */ STABLE_PET_STATE m_state;
-    /* 005D */ uint8_t unused_005D[3];
+    uint32_t m_petNumber;
+    uint32_t m_level;
+    int32_t m_entry;
+    char m_name[80];
+    STABLE_PET_STATE m_state;
+    uint8_t unused_005D[3];
 };
 
 class CGStableInfo {
@@ -58,5 +57,3 @@ class CDataStore;
 
 int32_t Packet_MSG_LIST_STABLED_PETS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
 int32_t Packet_SMSG_STABLE_RESULT(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
-
-#endif

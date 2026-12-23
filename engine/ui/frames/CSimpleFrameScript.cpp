@@ -27,8 +27,6 @@
 #include "third-party/lua-5.1/src/lua.h"
 #include "game/ui/input/UIBindings.h"
 
-// VERIFY: a331a2d8 manual
-// OFFSET: 0x0049E5B0
 static int32_t Script_GetTitleRegion(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
     CSimpleTitleRegion* titleRegion = frame->m_titleRegion;
@@ -42,8 +40,6 @@ static int32_t Script_GetTitleRegion(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a960983a auto
-// OFFSET: 0x0049E630
 static int32_t Script_CreateTitleRegion(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
     CSimpleTitleRegion* titleRegion = frame->m_titleRegion;
@@ -62,8 +58,6 @@ static int32_t Script_CreateTitleRegion(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3033acd4 manual
-// OFFSET: 0x004A2010
 static int32_t Script_CreateTexture(lua_State* L) {
     XMLNode* inheritNode = nullptr;
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
@@ -124,8 +118,6 @@ static int32_t Script_CreateTexture(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e8e49864 manual
-// OFFSET: 0x004A2240
 static int32_t Script_CreateFontString(lua_State* L) {
     XMLNode* inheritNode = nullptr;
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
@@ -194,8 +186,6 @@ static int32_t Script_CreateFontString(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a2154491 auto
-// OFFSET: 0x0049E700
 static int32_t Script_GetBoundsRect(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
     CRect rect = { FLT_MAX, FLT_MAX, 0.0f, 0.0f };
@@ -215,8 +205,6 @@ static int32_t Script_GetBoundsRect(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 754a3d6c manual
-// OFFSET: 0x004A1E80
 static int32_t Script_GetNumRegions(lua_State* L) {
     uint32_t count = 0;
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
@@ -229,8 +217,6 @@ static int32_t Script_GetNumRegions(lua_State* L) {
     return 1;
 }
 
-// VERIFY: bd6ee0f5 manual
-// OFFSET: 0x004A1F10
 static int32_t Script_GetRegions(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
     int32_t count = 0;
@@ -252,8 +238,6 @@ static int32_t Script_GetRegions(lua_State* L) {
     return count;
 }
 
-// VERIFY: bc25e0de manual
-// OFFSET: 0x004A2490
 static int32_t Script_GetNumChildren(lua_State* L) {
     uint32_t count = 0;
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
@@ -266,8 +250,6 @@ static int32_t Script_GetNumChildren(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 5247ce8d manual
-// OFFSET: 0x004A2510
 static int32_t Script_GetChildren(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
     int32_t count = 0;
@@ -291,8 +273,6 @@ static int32_t Script_GetChildren(lua_State* L) {
     return count;
 }
 
-// VERIFY: 4b50cd06 manual
-// OFFSET: 0x0049E830
 static int32_t Script_GetFrameStrata(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -300,8 +280,6 @@ static int32_t Script_GetFrameStrata(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8fa95d1a manual
-// OFFSET: 0x0049E880
 static int32_t Script_SetFrameStrata(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -329,8 +307,6 @@ static int32_t Script_SetFrameStrata(lua_State* L) {
     return 0;
 }
 
-// VERIFY: afff24c6 manual
-// OFFSET: 0x0049E980
 static int32_t Script_GetFrameLevel(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -338,8 +314,6 @@ static int32_t Script_GetFrameLevel(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2dedbf38 manual
-// OFFSET: 0x0049E9D0
 static int32_t Script_SetFrameLevel(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -367,8 +341,6 @@ static int32_t Script_SetFrameLevel(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 24a44dfc auto
-// OFFSET: 0x0049EAB0
 static int32_t Script_HasScript(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -389,8 +361,6 @@ static int32_t Script_HasScript(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 6acdff0d auto
-// OFFSET: 0x0049EB70
 static int32_t Script_GetScript(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -422,8 +392,6 @@ static int32_t Script_GetScript(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 95f390db auto
-// OFFSET: 0x0049EC80
 static int32_t Script_SetScript(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -453,8 +421,6 @@ static int32_t Script_SetScript(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 287347b4 auto
-// OFFSET: 0x0049EDB0
 static int32_t Script_HookScript(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -525,8 +491,6 @@ static int32_t Script_HookScript(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0a32559b manual
-// OFFSET: 0x0049EFE0
 static int32_t Script_RegisterEvent(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -540,8 +504,6 @@ static int32_t Script_RegisterEvent(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 1edce814 manual
-// OFFSET: 0x0049F060
 static int32_t Script_UnregisterEvent(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -555,8 +517,6 @@ static int32_t Script_UnregisterEvent(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ea0c6858 manual
-// OFFSET: 0x0049F0E0
 static int32_t Script_RegisterAllEvents(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -564,8 +524,6 @@ static int32_t Script_RegisterAllEvents(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a0775ed2 manual
-// OFFSET: 0x0049F120
 static int32_t Script_UnregisterAllEvents(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -573,8 +531,6 @@ static int32_t Script_UnregisterAllEvents(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d19d3294 manual
-// OFFSET: 0x0049F160
 static int32_t Script_IsEventRegistered(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -593,8 +549,6 @@ static int32_t Script_IsEventRegistered(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 42b41dfb manual
-// OFFSET: 0x0049F210
 static int32_t Script_AllowAttributeChanges(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -605,8 +559,6 @@ static int32_t Script_AllowAttributeChanges(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5986af16 auto
-// OFFSET: 0x0049F260
 static int32_t Script_CanChangeAttribute(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -619,8 +571,6 @@ static int32_t Script_CanChangeAttribute(lua_State* L) {
     return 1;
 }
 
-// VERIFY: da0c30ad manual
-// OFFSET: 0x0049F2D0
 static int32_t Script_GetAttribute(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -750,8 +700,6 @@ static int32_t Script_GetAttribute(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 0e32dc1d auto
-// OFFSET: 0x0049F610
 static int32_t Script_SetAttribute(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -797,8 +745,6 @@ static int32_t Script_SetAttribute(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2a342b1f manual
-// OFFSET: 0x0049F790
 static int32_t Script_GetEffectiveScale(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -806,8 +752,6 @@ static int32_t Script_GetEffectiveScale(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 4c57c3d1 manual
-// OFFSET: 0x0049F7D0
 static int32_t Script_GetScale(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -815,8 +759,6 @@ static int32_t Script_GetScale(lua_State* L) {
     return 1;
 }
 
-// VERIFY: adb5dccc manual
-// OFFSET: 0x0049F820
 static int32_t Script_SetScale(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -844,8 +786,6 @@ static int32_t Script_SetScale(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 64ebae78 manual
-// OFFSET: 0x0049F900
 static int32_t Script_GetEffectiveAlpha(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -854,8 +794,6 @@ static int32_t Script_GetEffectiveAlpha(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a54be776 manual
-// OFFSET: 0x0049F980
 static int32_t Script_GetAlpha(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -863,8 +801,6 @@ static int32_t Script_GetAlpha(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 01f637f0 manual
-// OFFSET: 0x0049F9E0
 static int32_t Script_SetAlpha(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -886,8 +822,6 @@ static int32_t Script_SetAlpha(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0dd1fea4 manual
-// OFFSET: 0x0049FAB0
 static int32_t Script_GetID(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -895,8 +829,6 @@ static int32_t Script_GetID(lua_State* L) {
     return 1;
 }
 
-// VERIFY: f0877b88 manual
-// OFFSET: 0x0049FB00
 static int32_t Script_SetID(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -916,8 +848,6 @@ static int32_t Script_SetID(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 8a7deb8f auto
-// OFFSET: 0x0049FBB0
 static int32_t Script_SetToplevel(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -931,8 +861,6 @@ static int32_t Script_SetToplevel(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 985841a3 auto
-// OFFSET: 0x0049FC30
 static int32_t Script_IsToplevel(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -945,8 +873,6 @@ static int32_t Script_IsToplevel(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 105092bf auto
-// OFFSET: 0x0049FC90
 static int32_t Script_EnableDrawLayer(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
     uint32_t drawLayer = 2;
@@ -959,8 +885,6 @@ static int32_t Script_EnableDrawLayer(lua_State* L) {
     return 0;
 }
 
-// VERIFY: b06b8e8b auto
-// OFFSET: 0x0049FD00
 static int32_t Script_DisableDrawLayer(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
     uint32_t drawLayer = 2;
@@ -973,8 +897,6 @@ static int32_t Script_DisableDrawLayer(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f7adca17 auto
-// OFFSET: 0x0049FD70
 static int32_t Script_Show(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -988,8 +910,6 @@ static int32_t Script_Show(lua_State* L) {
     return 0;
 }
 
-// VERIFY: cd733f36 auto
-// OFFSET: 0x0049FDD0
 static int32_t Script_Hide(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1003,8 +923,6 @@ static int32_t Script_Hide(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 6895f0d3 auto
-// OFFSET: 0x0049FE30
 static int32_t Script_IsVisible(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1017,8 +935,6 @@ static int32_t Script_IsVisible(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 1c358ce5 auto
-// OFFSET: 0x0049FE90
 static int32_t Script_IsShown(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1031,8 +947,6 @@ static int32_t Script_IsShown(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 1266fd3b auto
-// OFFSET: 0x0049FEF0
 static int32_t Script_Raise(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1046,8 +960,6 @@ static int32_t Script_Raise(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e0dae823 auto
-// OFFSET: 0x0049FF50
 static int32_t Script_Lower(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1061,8 +973,6 @@ static int32_t Script_Lower(lua_State* L) {
     return 0;
 }
 
-// VERIFY: be552d32 auto
-// OFFSET: 0x0049FFB0
 static int32_t Script_GetHitRectInsets(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1080,8 +990,6 @@ static int32_t Script_GetHitRectInsets(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 978a6468 auto
-// OFFSET: 0x004A0090
 static int32_t Script_SetHitRectInsets(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1110,8 +1018,6 @@ static int32_t Script_SetHitRectInsets(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 16d0f612 auto
-// OFFSET: 0x004A0230
 static int32_t Script_GetClampRectInsets(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1129,8 +1035,6 @@ static int32_t Script_GetClampRectInsets(lua_State* L) {
     return 4;
 }
 
-// VERIFY: b63fefda auto
-// OFFSET: 0x004A0310
 static int32_t Script_SetClampRectInsets(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1153,8 +1057,6 @@ static int32_t Script_SetClampRectInsets(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 1412bfc6 manual
-// OFFSET: 0x004A0480
 static int32_t Script_GetMinResize(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
     CRect bounds = frame->m_resizeRect;
@@ -1165,8 +1067,6 @@ static int32_t Script_GetMinResize(lua_State* L) {
     return 2;
 }
 
-// VERIFY: cb5dfa41 auto
-// OFFSET: 0x004A0520
 static int32_t Script_SetMinResize(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
     CRect bounds = frame->m_resizeRect;
@@ -1186,8 +1086,6 @@ static int32_t Script_SetMinResize(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a538f7cc manual
-// OFFSET: 0x004A0640
 static int32_t Script_GetMaxResize(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
     CRect bounds = frame->m_resizeRect;
@@ -1198,8 +1096,6 @@ static int32_t Script_GetMaxResize(lua_State* L) {
     return 2;
 }
 
-// VERIFY: b6a4680e auto
-// OFFSET: 0x004A06E0
 static int32_t Script_SetMaxResize(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
     CRect bounds = frame->m_resizeRect;
@@ -1219,8 +1115,6 @@ static int32_t Script_SetMaxResize(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 917ab7d3 manual
-// OFFSET: 0x004A0800
 static int32_t Script_SetMovable(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1228,8 +1122,6 @@ static int32_t Script_SetMovable(lua_State* L) {
     return 0;
 }
 
-// VERIFY: dd01c476 auto
-// OFFSET: 0x004A0850
 static int32_t Script_IsMovable(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1242,8 +1134,6 @@ static int32_t Script_IsMovable(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a268a2c0 manual
-// OFFSET: 0x004A08C0
 static int32_t Script_SetDontSavePosition(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1251,8 +1141,6 @@ static int32_t Script_SetDontSavePosition(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5284d4fe auto
-// OFFSET: 0x004A0910
 static int32_t Script_GetDontSavePosition(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1265,8 +1153,6 @@ static int32_t Script_GetDontSavePosition(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 5d104c1c manual
-// OFFSET: 0x004A0980
 static int32_t Script_SetResizable(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1274,8 +1160,6 @@ static int32_t Script_SetResizable(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7bdfa91f auto
-// OFFSET: 0x004A09D0
 static int32_t Script_IsResizable(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1288,8 +1172,6 @@ static int32_t Script_IsResizable(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9cf30e0a auto
-// OFFSET: 0x004A0A40
 static int32_t Script_StartMoving(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1314,8 +1196,6 @@ static int32_t Script_StartMoving(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 37d00c11 auto
-// OFFSET: 0x004A0B10
 static int32_t Script_StartSizing(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1346,8 +1226,6 @@ static int32_t Script_StartSizing(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 371dc747 manual
-// OFFSET: 0x004A0C20
 static int32_t Script_StopMovingOrSizing(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
     CSimpleTop* top = frame->m_simpleTop;
@@ -1359,8 +1237,6 @@ static int32_t Script_StopMovingOrSizing(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3ea1c472 auto
-// OFFSET: 0x004A0C70
 static int32_t Script_SetUserPlaced(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1374,8 +1250,6 @@ static int32_t Script_SetUserPlaced(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 91daf374 auto
-// OFFSET: 0x004A0D00
 static int32_t Script_IsUserPlaced(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1388,8 +1262,6 @@ static int32_t Script_IsUserPlaced(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 7f7fa83b manual
-// OFFSET: 0x004A0D70
 static int32_t Script_SetClampedToScreen(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1397,8 +1269,6 @@ static int32_t Script_SetClampedToScreen(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 567c57a2 auto
-// OFFSET: 0x004A0DC0
 static int32_t Script_IsClampedToScreen(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1411,8 +1281,6 @@ static int32_t Script_IsClampedToScreen(lua_State* L) {
     return 1;
 }
 
-// VERIFY: cb95c496 auto
-// OFFSET: 0x004A0E20
 static int32_t Script_RegisterForDrag(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
     uint32_t buttons = 0;
@@ -1425,8 +1293,6 @@ static int32_t Script_RegisterForDrag(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9efb8fdc auto
-// OFFSET: 0x004A0EC0
 static int32_t Script_EnableKeyboard(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1447,8 +1313,6 @@ static int32_t Script_EnableKeyboard(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 71851cc6 manual
-// OFFSET: 0x004A0F60
 static int32_t Script_IsKeyboardEnabled(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1461,8 +1325,6 @@ static int32_t Script_IsKeyboardEnabled(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2c085835 auto
-// OFFSET: 0x004A0FD0
 static int32_t Script_EnableMouse(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1481,8 +1343,6 @@ static int32_t Script_EnableMouse(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 4b5eab9b manual
-// OFFSET: 0x004A1060
 static int32_t Script_IsMouseEnabled(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1495,8 +1355,6 @@ static int32_t Script_IsMouseEnabled(lua_State* L) {
     return 1;
 }
 
-// VERIFY: cf928975 auto
-// OFFSET: 0x004A10D0
 static int32_t Script_EnableMouseWheel(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1515,8 +1373,6 @@ static int32_t Script_EnableMouseWheel(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e5a1e6f9 manual
-// OFFSET: 0x004A1160
 static int32_t Script_IsMouseWheelEnabled(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1529,8 +1385,6 @@ static int32_t Script_IsMouseWheelEnabled(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 63f09962 auto
-// OFFSET: 0x004A11D0
 static int32_t Script_EnableJoystick(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1549,8 +1403,6 @@ static int32_t Script_EnableJoystick(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ea522235 manual
-// OFFSET: 0x004A1260
 static int32_t Script_IsJoystickEnabled(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1563,8 +1415,6 @@ static int32_t Script_IsJoystickEnabled(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b6dbd478 auto
-// OFFSET: 0x004A12D0
 static int32_t Script_GetBackdrop(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
     CBackdropGenerator* backdrop = frame->m_backdropGenerator;
@@ -1644,8 +1494,6 @@ static int32_t Script_GetBackdrop(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 738e45f8 manual
-// OFFSET: 0x004A15A0
 static int32_t Script_SetBackdrop(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1773,8 +1621,6 @@ static int32_t Script_SetBackdrop(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7c7423df manual
-// OFFSET: 0x004A19A0
 static int32_t Script_GetBackdropColor(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
     CBackdropGenerator* backdrop = frame->m_backdropGenerator;
@@ -1792,8 +1638,6 @@ static int32_t Script_GetBackdropColor(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 6a2539aa auto
-// OFFSET: 0x004A1A80
 static int32_t Script_SetBackdropColor(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
     CImVector color;
@@ -1807,8 +1651,6 @@ static int32_t Script_SetBackdropColor(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 30dbb765 manual
-// OFFSET: 0x004A1AF0
 static int32_t Script_GetBackdropBorderColor(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
     CBackdropGenerator* backdrop = frame->m_backdropGenerator;
@@ -1826,8 +1668,6 @@ static int32_t Script_GetBackdropBorderColor(lua_State* L) {
     return 4;
 }
 
-// VERIFY: c0bee394 auto
-// OFFSET: 0x004A1BD0
 static int32_t Script_SetBackdropBorderColor(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
     CImVector color;
@@ -1841,8 +1681,6 @@ static int32_t Script_SetBackdropBorderColor(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0177d245 manual
-// OFFSET: 0x004A1C40
 static int32_t Script_SetDepth(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1856,8 +1694,6 @@ static int32_t Script_SetDepth(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c5dd7db9 manual
-// OFFSET: 0x004A1CC0
 static int32_t Script_GetDepth(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1869,8 +1705,6 @@ static int32_t Script_GetDepth(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 1ad27240 manual
-// OFFSET: 0x004A1D20
 static int32_t Script_GetEffectiveDepth(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1882,8 +1716,6 @@ static int32_t Script_GetEffectiveDepth(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 63402433 manual
-// OFFSET: 0x004A1D80
 static int32_t Script_IgnoreDepth(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1897,8 +1729,6 @@ static int32_t Script_IgnoreDepth(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 721e2faf auto
-// OFFSET: 0x004A1E00
 static int32_t Script_IsIgnoringDepth(lua_State* L) {
     CSimpleFrame* frame = static_cast<CSimpleFrame*>(FrameScript_GetObjectThis(L, CSimpleFrame::GetObjectType()));
 
@@ -1911,20 +1741,15 @@ static int32_t Script_IsIgnoringDepth(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e54f54a8 auto
-// OFFSET: 0x004A1E60
 void CSimpleFrame::CreateScriptMetaTable() {
     CSimpleFrame::s_metatable = FrameScript_Object::CreateScriptMetaTable(FrameScript_GetContext(), &CSimpleFrame::RegisterScriptMethods);
 }
 
-// VERIFY: d0ab2718 auto
-// OFFSET: 0x0049E560
 void CSimpleFrame::DestroyScriptMetaTable() {
     luaL_unref(FrameScript_GetContext(), LUA_REGISTRYINDEX, CSimpleFrame::s_metatable);
     CSimpleFrame::s_metatable = LUA_NOREF;
 }
 
-// STATIC: 0x00AC1550
 static FrameScript_Method s_ScriptMethods[] = {
     { "GetTitleRegion", &Script_GetTitleRegion },
     { "CreateTitleRegion", &Script_CreateTitleRegion },
@@ -2013,8 +1838,6 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "IsIgnoringDepth", &Script_IsIgnoringDepth },
 };
 
-// VERIFY: c7ad299d auto
-// OFFSET: 0x0049E540
 void CSimpleFrame::RegisterScriptMethods(lua_State* L) {
     CScriptRegion::RegisterScriptMethods(L);
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));

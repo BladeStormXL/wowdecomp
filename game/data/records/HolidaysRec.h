@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_HOLIDAYSREC_H
-#define WOW_SOURCE_DB_REC_HOLIDAYSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -22,18 +21,18 @@ static const uint32_t MAX_HOLIDAY_DATES = 26;
 
 class HolidaysRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_duration [MAX_HOLIDAY_DURATIONS];
-    /* 002C */ int32_t m_date [MAX_HOLIDAY_DATES];
-    /* 0094 */ int32_t m_region;
-    /* 0098 */ int32_t m_looping;
-    /* 009C */ int32_t m_calendarFlags [MAX_HOLIDAY_DURATIONS];
-    /* 00C4 */ int32_t m_holidayNameID;
-    /* 00C8 */ int32_t m_holidayDescriptionID;
-    /* 00CC */ const char* m_textureFileName;
-    /* 00D0 */ int32_t m_priority;
-    /* 00D4 */ int32_t m_calendarFilterType; // ENUM HOLIDAY_CALENDAR_FILTER_TYPE
-    /* 00D8 */ int32_t m_flags;
+    int32_t m_id;
+    int32_t m_duration [MAX_HOLIDAY_DURATIONS];
+    int32_t m_date [MAX_HOLIDAY_DATES];
+    int32_t m_region;
+    int32_t m_looping;
+    int32_t m_calendarFlags [MAX_HOLIDAY_DURATIONS];
+    int32_t m_holidayNameID;
+    int32_t m_holidayDescriptionID;
+    const char* m_textureFileName;
+    int32_t m_priority;
+    int32_t m_calendarFilterType; // ENUM HOLIDAY_CALENDAR_FILTER_TYPE
+    int32_t m_flags;
 
     HolidaysRec();
     ~HolidaysRec();
@@ -60,5 +59,3 @@ class HolidaysRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

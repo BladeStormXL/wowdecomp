@@ -17,32 +17,22 @@
 #include "game/data/records/WorldStateUIRec.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
 
-// STATIC: 0x00BE8F40
 uint32_t CGWorldStateInfo::m_nextUITimeUpdate;
 
-// STATIC: 0x00BE8F44
 uint32_t CGWorldStateInfo::m_UITimeOffset;
 
-// STATIC: 0x00BE8F48
 uint32_t CGWorldStateInfo::m_nextUpdateTime;
 
-// STATIC: 0x00BE8F4C
 int32_t CGWorldStateInfo::m_subAreaID;
 
-// STATIC: 0x00BE8F50
 int32_t CGWorldStateInfo::m_areaID;
 
-// STATIC: 0x00BE8F54
 int32_t CGWorldStateInfo::m_mapID;
 
-// STATIC: 0x00BE8F58
 TSHashTable<WORLDSTATE, HASHKEY_NONE> CGWorldStateInfo::m_worldStates;
 
-// STATIC: 0x00BE8F80
 TSGrowableArray<CGWorldStateInfo::WorldStateUIData> CGWorldStateInfo::m_worldStateUI;
 
-// VERIFY: 50fb45a8 auto
-// OFFSET: 0x00548570
 void CGWorldStateInfo::InitializeGame() {
     CGWorldStateInfo::m_mapID = -1;
     CGWorldStateInfo::m_areaID = 0;
@@ -51,14 +41,10 @@ void CGWorldStateInfo::InitializeGame() {
     CGWorldStateInfo::m_nextUITimeUpdate = 0;
 }
 
-// VERIFY: a62d0161 auto
-// OFFSET: 0x00548700
 int32_t CGWorldStateInfo::GetUITime() {
     return CGWorldStateInfo::m_UITimeOffset + static_cast<int32_t>(time(nullptr));
 }
 
-// VERIFY: dd8a89da auto
-// OFFSET: 0x00548D10
 int32_t GetWorldState(int32_t id) {
     WORLDSTATE* state = CGWorldStateInfo::m_worldStates.Ptr(id, HASHKEY_NONE());
 
@@ -69,8 +55,6 @@ int32_t GetWorldState(int32_t id) {
     return 0;
 }
 
-// VERIFY: 8d223bd3 manual
-// OFFSET: 0x00548760
 static void SendWorldStateUITimerUpdate() {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_UI_TIME_REQUEST));
@@ -78,8 +62,6 @@ static void SendWorldStateUITimerUpdate() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: eeea7d70 auto
-// OFFSET: 0x005488F0
 void CheckEventWorldStateUITimerUpdate() {
     uint32_t now = OsGetAsyncTimeMs();
 
@@ -102,8 +84,6 @@ void CheckEventWorldStateUITimerUpdate() {
     }
 }
 
-// VERIFY: 7e04e5b5 auto
-// OFFSET: 0x00548970
 bool CGWorldStateInfo::InitWorldStates(uint32_t mapId, uint32_t zoneId, uint32_t areaId) {
     if (mapId == static_cast<uint32_t>(CGWorldStateInfo::m_mapID) && zoneId == static_cast<uint32_t>(CGWorldStateInfo::m_areaID) && areaId == static_cast<uint32_t>(CGWorldStateInfo::m_subAreaID)) {
         return false;
@@ -116,8 +96,6 @@ bool CGWorldStateInfo::InitWorldStates(uint32_t mapId, uint32_t zoneId, uint32_t
     return true;
 }
 
-// VERIFY: 3f42a7fa manual
-// OFFSET: 0x00549440
 bool CGWorldStateInfo::SetWorldState(uint32_t state, uint32_t value) {
     WORLDSTATE* worldState = CGWorldStateInfo::m_worldStates.Ptr(state, HASHKEY_NONE());
 
@@ -139,14 +117,10 @@ bool CGWorldStateInfo::SetWorldState(uint32_t state, uint32_t value) {
     return true;
 }
 
-// VERIFY: 597548a3 auto
-// OFFSET: 0x005486E0
 void CGWorldStateInfo::OnUITime(uint32_t time) {
     CGWorldStateInfo::m_UITimeOffset = time - static_cast<uint32_t>(::time(nullptr));
 }
 
-// VERIFY: f7de346e manual
-// OFFSET: 0x005487D0
 void CGWorldStateInfo::ResetWorldStateUI() {
     CGWorldStateInfo::m_worldStateUI.m_count = 0;
 
@@ -175,15 +149,11 @@ void CGWorldStateInfo::ResetWorldStateUI() {
     }
 }
 
-// VERIFY: 52346cc7 manual
-// OFFSET: 0x00548B20
 void CGWorldStateInfo::ShutdownGame() {
     CGWorldStateInfo::m_worldStates.InternalClear(0);
     CGWorldStateInfo::m_worldStateUI.Clear();
 }
 
-// VERIFY: 78ef8608 auto
-// OFFSET: 0x005770D0
 bool WorldStateParseText(const char* text, char* buffer, uint32_t size) {
     if (!text) {
         return false;
@@ -241,15 +211,11 @@ bool WorldStateParseText(const char* text, char* buffer, uint32_t size) {
     return error == 0;
 }
 
-// VERIFY: f57c55c3 manual
-// OFFSET: 0x00548720
 static int32_t Script_GetNumWorldStateUI(lua_State* L) {
     lua_pushnumber(L, CGWorldStateInfo::m_worldStateUI.m_count);
     return 1;
 }
 
-// VERIFY: 7bc72600 manual
-// OFFSET: 0x00548D40
 int32_t Script_GetWorldStateUIInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetWorldStateUIInfo(index)");
@@ -293,22 +259,17 @@ int32_t Script_GetWorldStateUIInfo(lua_State* L) {
     return 11;
 }
 
-// STATIC: 0x00ACD0D0
 static FrameScript_Method s_ScriptFunctions[] = {
     { "GetNumWorldStateUI", &Script_GetNumWorldStateUI },
     { "GetWorldStateUIInfo", &Script_GetWorldStateUIInfo },
 };
 
-// VERIFY: 30669ada auto
-// OFFSET: 0x005485B0
 void WorldStateInfoRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 385383dc auto
-// OFFSET: 0x005485E0
 void WorldStateInfoUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

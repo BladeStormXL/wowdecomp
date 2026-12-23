@@ -1,20 +1,14 @@
 #include "game/data/records/CreatureDisplayInfoExtraRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-CreatureDisplayInfoExtraRec::CreatureDisplayInfoExtraRec() {
-}
+CreatureDisplayInfoExtraRec::CreatureDisplayInfoExtraRec() = default;
 
-CreatureDisplayInfoExtraRec::~CreatureDisplayInfoExtraRec() {
-}
+CreatureDisplayInfoExtraRec::~CreatureDisplayInfoExtraRec() = default;
 
-// VERIFY: 9078a98f auto
-// OFFSET: 0x008AD010
 const char* CreatureDisplayInfoExtraRec::GetFilename() {
     return "DBFilesClient\\CreatureDisplayInfoExtra.dbc";
 }
 
-// VERIFY: f714f2d2 auto
-// OFFSET: 0x008AD020
 bool CreatureDisplayInfoExtraRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempBakeNameIndices[1];
 

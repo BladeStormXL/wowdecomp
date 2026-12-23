@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CHARACTERMODELBASE_H
-#define WOW_SOURCE_UI_CHARACTERMODELBASE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -28,11 +27,11 @@ class CGCharacterModelBase : public CSimpleModel {
     static int32_t GetObjectType();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 0368 */ WOWGUID m_unitGuid;
-    /* 0370 */ uint32_t m_sequenceSet;
-    /* 0374 */ uint32_t m_sequenceResetTime;
-    /* 0378 */ const CreatureStats_C* m_creatureStats;
-    /* 037C */ uint32_t unused_037C;
+    WOWGUID m_unitGuid;
+    uint32_t m_sequenceSet;
+    uint32_t m_sequenceResetTime;
+    const CreatureStats_C* m_creatureStats;
+    uint32_t unused_037C;
 
     ~CGCharacterModelBase() override;
     int32_t GetScriptMetaTable() override;
@@ -56,5 +55,3 @@ class CGCharacterModelBase : public CSimpleModel {
     protected:
     void ConfigureCamera();
 };
-
-#endif

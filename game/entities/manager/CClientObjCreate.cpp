@@ -1,8 +1,6 @@
 #include "engine/base/CDataStore.h"
 #include "game/entities/manager/CClientObjCreate.h"
 
-// VERIFY: e0224246 auto
-// OFFSET: 0x004D3A80
 void CClientObjCreate::Skip(CDataStore* msg) {
     uint16_t flags = 0;
     msg->Get(flags);
@@ -68,15 +66,12 @@ void CClientObjCreate::Skip(CDataStore* msg) {
     }
 }
 
-// INLINED
 CClientObjCreate::CClientObjCreate() {
     this->updateFlags = OBJECT_UPDATE_FLAGS::UPDATEFLAG_NONE;
     this->attackTarget = WOWGUID();
     this->packedRotation = 0;
 }
 
-// VERIFY: 3e2ce9a0 manual
-// OFFSET: 0x004D3890
 int32_t CClientObjCreate::Get(CDataStore* msg) {
     uint16_t flags = 0;
     msg->Get(flags);

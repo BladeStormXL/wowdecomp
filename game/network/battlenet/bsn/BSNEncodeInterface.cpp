@@ -2,8 +2,6 @@
 #include <cstring>
 #include <malloc.h>
 
-// VERIFY: 2c86983e manual
-// OFFSET: 0x00530B00
 void BSN::EncodeContext::ResolveType() {
     if (!this->m_protocol || !this->m_typeId) {
         return;
@@ -17,19 +15,12 @@ void BSN::EncodeContext::ResolveType() {
     }
 }
 
-// VERIFY: 1cd08270 manual
-// OFFSET: 0x00531150
-BSN::PrimitiveEncoder::~PrimitiveEncoder() {
-}
+BSN::PrimitiveEncoder::~PrimitiveEncoder() = default;
 
-// VERIFY: c9d390cd auto
-// OFFSET: 0x008BE480
 uint32_t BSN::BSNPrimitiveEncoder::GetContextSize() const {
     return sizeof(EncodeContext);
 }
 
-// VERIFY: 78a347d2 manual
-// OFFSET: 0x00889420
 BSN::EncodeContext* BSN::BSNPrimitiveEncoder::ConstructContext(void* memory) const {
     if (!memory) {
         return nullptr;
@@ -43,13 +34,9 @@ BSN::EncodeContext* BSN::BSNPrimitiveEncoder::ConstructContext(void* memory) con
     return context;
 }
 
-// VERIFY: 2b1d3d87 auto
-// OFFSET: 0x00632050
 void BSN::BSNPrimitiveEncoder::DestroyContext(EncodeContext* context) const {
 }
 
-// VERIFY: ca67d88c manual
-// OFFSET: 0x00889060
 uint64_t BSN::BSNPrimitiveEncoder::GetUInt(const EncodeContext* context) const {
     uint64_t value;
 
@@ -68,14 +55,10 @@ uint64_t BSN::BSNPrimitiveEncoder::GetUInt(const EncodeContext* context) const {
     return 0;
 }
 
-// VERIFY: 89060b43 auto
-// OFFSET: 0x00889100
 int64_t BSN::BSNPrimitiveEncoder::GetInt(const EncodeContext* context) const {
     return this->GetUInt(context);
 }
 
-// VERIFY: b12cc6f5 auto
-// OFFSET: 0x00889110
 bool BSN::BSNPrimitiveEncoder::GetBool(const EncodeContext* context) const {
     if (context->m_header != BSN::META_BOOL) {
         return false;
@@ -87,8 +70,6 @@ bool BSN::BSNPrimitiveEncoder::GetBool(const EncodeContext* context) const {
     return value != 0;
 }
 
-// VERIFY: 94855040 auto
-// OFFSET: 0x00889170
 double BSN::BSNPrimitiveEncoder::GetReal(const EncodeContext* context) const {
     if (context->m_header == BSN::META_REAL32) {
         BSN::Protocol::Meta::Real32 meta(context->m_protocol, context->m_typeId);
@@ -103,8 +84,6 @@ double BSN::BSNPrimitiveEncoder::GetReal(const EncodeContext* context) const {
     return 0.0;
 }
 
-// VERIFY: da6fb5a5 manual
-// OFFSET: 0x00889450
 uint32_t BSN::BSNPrimitiveEncoder::GetFourCC(const EncodeContext* context) const {
     if (context->m_header != BSN::META_FOURCC) {
         return 0;
@@ -114,8 +93,6 @@ uint32_t BSN::BSNPrimitiveEncoder::GetFourCC(const EncodeContext* context) const
     return reinterpret_cast<AdapterGetFourCC>(const_cast<void*>(meta.m_codeInfo[0]))(context->m_data);
 }
 
-// VERIFY: 5d67be71 auto
-// OFFSET: 0x00889490
 uint32_t BSN::BSNPrimitiveEncoder::GetStringLength(const EncodeContext* context) const {
     if (context->m_header == BSN::META_ASCII_STRING) {
         BSN::Protocol::Meta::AsciiString meta(context->m_protocol, context->m_typeId);
@@ -130,8 +107,6 @@ uint32_t BSN::BSNPrimitiveEncoder::GetStringLength(const EncodeContext* context)
     return 0;
 }
 
-// VERIFY: 471108be manual
-// OFFSET: 0x00889500
 bool BSN::BSNPrimitiveEncoder::GetString(const EncodeContext* context, char* buffer, uint32_t maxLength) const {
     STORM_ASSERT(maxLength > 0);
 
@@ -165,8 +140,6 @@ bool BSN::BSNPrimitiveEncoder::GetString(const EncodeContext* context, char* buf
     return false;
 }
 
-// VERIFY: 53abd1d2 manual
-// OFFSET: 0x008895D0
 uint32_t BSN::BSNPrimitiveEncoder::GetBitArrayLength(const EncodeContext* context) const {
     if (context->m_header != BSN::META_BIT_ARRAY) {
         return 0;
@@ -176,8 +149,6 @@ uint32_t BSN::BSNPrimitiveEncoder::GetBitArrayLength(const EncodeContext* contex
     return reinterpret_cast<AdapterGetLength>(const_cast<void*>(meta.m_codeInfo[0]))(context->m_data);
 }
 
-// VERIFY: 8283051f auto
-// OFFSET: 0x00889610
 bool BSN::BSNPrimitiveEncoder::GetBitArray(const EncodeContext* context, uint8_t* buffer, uint32_t bits) const {
     if (context->m_header != BSN::META_BIT_ARRAY) {
         return false;
@@ -194,8 +165,6 @@ bool BSN::BSNPrimitiveEncoder::GetBitArray(const EncodeContext* context, uint8_t
     return true;
 }
 
-// VERIFY: d604ed4a manual
-// OFFSET: 0x00889680
 uint32_t BSN::BSNPrimitiveEncoder::GetBlobLength(const EncodeContext* context) const {
     if (context->m_header != BSN::META_BLOB) {
         return 0;
@@ -205,8 +174,6 @@ uint32_t BSN::BSNPrimitiveEncoder::GetBlobLength(const EncodeContext* context) c
     return reinterpret_cast<AdapterGetLength>(const_cast<void*>(meta.m_codeInfo[0]))(context->m_data);
 }
 
-// VERIFY: 19cebf40 auto
-// OFFSET: 0x008896C0
 bool BSN::BSNPrimitiveEncoder::GetBlob(const EncodeContext* context, uint8_t* buffer, uint32_t size) const {
     if (context->m_header != BSN::META_BLOB) {
         return false;
@@ -223,8 +190,6 @@ bool BSN::BSNPrimitiveEncoder::GetBlob(const EncodeContext* context, uint8_t* bu
     return true;
 }
 
-// VERIFY: cf04e8bf manual
-// OFFSET: 0x00889730
 bool BSN::BSNPrimitiveEncoder::GetMemberContext(const EncodeContext* context, const char* name, EncodeContext* member) const {
     member->m_protocol = context->m_protocol;
 
@@ -296,8 +261,6 @@ bool BSN::BSNPrimitiveEncoder::GetMemberContext(const EncodeContext* context, co
     return false;
 }
 
-// VERIFY: a771d440 auto
-// OFFSET: 0x00889920
 bool BSN::BSNPrimitiveEncoder::GetElementContext(const EncodeContext* context, uint32_t index, EncodeContext* element) const {
     element->m_protocol = context->m_protocol;
 
@@ -319,8 +282,6 @@ bool BSN::BSNPrimitiveEncoder::GetElementContext(const EncodeContext* context, u
     return true;
 }
 
-// VERIFY: 2ff35390 auto
-// OFFSET: 0x008899A0
 bool BSN::BSNPrimitiveEncoder::GetChoiceName(const EncodeContext* context, char* buffer, uint32_t size) const {
     if (context->m_header == BSN::META_CHOICE) {
         BSN::Protocol::Meta::Choice meta(context->m_protocol, context->m_typeId);
@@ -345,8 +306,6 @@ bool BSN::BSNPrimitiveEncoder::GetChoiceName(const EncodeContext* context, char*
     return false;
 }
 
-// VERIFY: e10235e0 manual
-// OFFSET: 0x00889A50
 uint32_t BSN::BSNPrimitiveEncoder::GetArrayLength(const EncodeContext* context) const {
     if (context->m_header != BSN::META_ARRAY) {
         return 0;
@@ -356,8 +315,6 @@ uint32_t BSN::BSNPrimitiveEncoder::GetArrayLength(const EncodeContext* context) 
     return reinterpret_cast<AdapterGetLength>(const_cast<void*>(meta.m_codeInfo[1]))(context->m_data);
 }
 
-// VERIFY: e85768a5 manual
-// OFFSET: 0x00889A90
 bool BSN::BSNPrimitiveEncoder::GetOptional(const EncodeContext* context) const {
     if (context->m_header != BSN::META_OPTIONAL) {
         return false;
@@ -367,8 +324,6 @@ bool BSN::BSNPrimitiveEncoder::GetOptional(const EncodeContext* context) const {
     return reinterpret_cast<AdapterGetExists>(const_cast<void*>(meta.m_codeInfo[0]))(context->m_data);
 }
 
-// VERIFY: 249005f2 manual
-// OFFSET: 0x008891D0
 bool BSN::BSNPrimitiveEncoder::SetUInt(EncodeContext* context, uint64_t value) const {
     if (context->m_header == BSN::META_INT) {
         BSN::Protocol::Meta::Int meta(context->m_protocol, context->m_typeId);
@@ -392,14 +347,10 @@ bool BSN::BSNPrimitiveEncoder::SetUInt(EncodeContext* context, uint64_t value) c
     return false;
 }
 
-// VERIFY: ffa44e1e auto
-// OFFSET: 0x00889290
 bool BSN::BSNPrimitiveEncoder::SetInt(EncodeContext* context, int64_t value) const {
     return this->SetUInt(context, value);
 }
 
-// VERIFY: 2fa56178 manual
-// OFFSET: 0x008892B0
 bool BSN::BSNPrimitiveEncoder::SetBool(EncodeContext* context, bool value) const {
     if (context->m_header != BSN::META_BOOL) {
         return false;
@@ -410,8 +361,6 @@ bool BSN::BSNPrimitiveEncoder::SetBool(EncodeContext* context, bool value) const
     return true;
 }
 
-// VERIFY: 99da62a2 auto
-// OFFSET: 0x00889300
 bool BSN::BSNPrimitiveEncoder::SetReal(EncodeContext* context, double value) const {
     if (context->m_header == BSN::META_REAL32) {
         *static_cast<float*>(context->m_data) = static_cast<float>(value);
@@ -426,8 +375,6 @@ bool BSN::BSNPrimitiveEncoder::SetReal(EncodeContext* context, double value) con
     return false;
 }
 
-// VERIFY: 853384b7 manual
-// OFFSET: 0x00889BC0
 bool BSN::BSNPrimitiveEncoder::SetFourCC(EncodeContext* context, uint32_t value) const {
     if (context->m_header != BSN::META_FOURCC) {
         return false;
@@ -438,8 +385,6 @@ bool BSN::BSNPrimitiveEncoder::SetFourCC(EncodeContext* context, uint32_t value)
     return true;
 }
 
-// VERIFY: 86bd315b auto
-// OFFSET: 0x00889AD0
 bool BSN::BSNPrimitiveEncoder::SetString(EncodeContext* context, const char* value) const {
     if (context->m_header == BSN::META_ASCII_STRING) {
         BSN::Protocol::Meta::AsciiString meta(context->m_protocol, context->m_typeId);
@@ -468,8 +413,6 @@ bool BSN::BSNPrimitiveEncoder::SetString(EncodeContext* context, const char* val
     return false;
 }
 
-// VERIFY: 4bf86d27 auto
-// OFFSET: 0x00889C10
 bool BSN::BSNPrimitiveEncoder::SetBitArray(EncodeContext* context, const uint8_t* data, uint32_t bits) const {
     if (context->m_header != BSN::META_BIT_ARRAY) {
         return false;
@@ -485,8 +428,6 @@ bool BSN::BSNPrimitiveEncoder::SetBitArray(EncodeContext* context, const uint8_t
     return true;
 }
 
-// VERIFY: 6dd0c075 auto
-// OFFSET: 0x00889C80
 bool BSN::BSNPrimitiveEncoder::SetBlob(EncodeContext* context, const uint8_t* data, uint32_t size) const {
     if (context->m_header != BSN::META_BLOB) {
         return false;
@@ -502,14 +443,10 @@ bool BSN::BSNPrimitiveEncoder::SetBlob(EncodeContext* context, const uint8_t* da
     return true;
 }
 
-// VERIFY: d7d51bdb auto
-// OFFSET: 0x00889340
 bool BSN::BSNPrimitiveEncoder::SetStruct(EncodeContext* context, const char* name) const {
     return context->m_header == BSN::META_STRUCT;
 }
 
-// VERIFY: 41903193 manual
-// OFFSET: 0x00889CF0
 bool BSN::BSNPrimitiveEncoder::SetChoice(EncodeContext* context, const char* typeName, const char* choiceName) const {
     if (context->m_header != BSN::META_CHOICE) {
         return false;
@@ -539,8 +476,6 @@ bool BSN::BSNPrimitiveEncoder::SetChoice(EncodeContext* context, const char* typ
     return true;
 }
 
-// VERIFY: 53c575c3 auto
-// OFFSET: 0x00889DA0
 bool BSN::BSNPrimitiveEncoder::SetArray(EncodeContext* context, uint32_t length) const {
     if (context->m_header != BSN::META_ARRAY) {
         return false;
@@ -556,8 +491,6 @@ bool BSN::BSNPrimitiveEncoder::SetArray(EncodeContext* context, uint32_t length)
     return true;
 }
 
-// VERIFY: 38a7a061 manual
-// OFFSET: 0x00889E00
 bool BSN::BSNPrimitiveEncoder::SetOptional(EncodeContext* context, bool exists) const {
     if (context->m_header != BSN::META_OPTIONAL) {
         return false;
@@ -568,8 +501,6 @@ bool BSN::BSNPrimitiveEncoder::SetOptional(EncodeContext* context, bool exists) 
     return true;
 }
 
-// VERIFY: 284266a9 auto
-// OFFSET: 0x00889360
 bool BSN::BSNPrimitiveEncoder::WalkAndSet(const PrimitiveEncoder* encoder, EncodeContext* context, const EncodeContext* source) const {
     if (!source->m_protocol->HasDumpInfo()) {
         return false;
@@ -585,12 +516,10 @@ bool BSN::BSNPrimitiveEncoder::WalkAndSet(const PrimitiveEncoder* encoder, Encod
 
     BSNPrimitiveWalker walker;
     int32_t r = walker.Copy(walkContext);
-    STORM_ASSERT(r == BSN::WALK_VALID); // 12213: "r == BSNPrimitiveWalker::VALID"
+    STORM_ASSERT(r == BSN::WALK_VALID);
     return r == BSN::WALK_VALID;
 }
 
-// VERIFY: c490c34a auto
-// OFFSET: 0x008893C0
 bool BSN::BSNPrimitiveEncoder::WalkAndGet(const PrimitiveEncoder* encoder, const EncodeContext* source, EncodeContext* context) const {
     if (!context->m_protocol->HasDumpInfo()) {
         return false;
@@ -606,23 +535,16 @@ bool BSN::BSNPrimitiveEncoder::WalkAndGet(const PrimitiveEncoder* encoder, const
 
     BSNPrimitiveWalker walker;
     int32_t r = walker.Copy(walkContext);
-    STORM_ASSERT(r == BSN::WALK_VALID); // 12213: "r == BSNPrimitiveWalker::VALID"
+    STORM_ASSERT(r == BSN::WALK_VALID);
     return r == BSN::WALK_VALID;
 }
 
-// VERIFY: 671c3b71 manual
-// OFFSET: 0x0077A200
-BSN::BSNPrimitiveWalker::~BSNPrimitiveWalker() {
-}
+BSN::BSNPrimitiveWalker::~BSNPrimitiveWalker() = default;
 
-// VERIFY: 48a98202 auto
-// OFFSET: 0x0088A2D0
 int32_t BSN::BSNPrimitiveWalker::Copy(const Context& context) {
     return BSN::BSNPrimitiveWalker::Walk(*this, context);
 }
 
-// VERIFY: c98743b2 auto
-// OFFSET: 0x0088A2F0
 int32_t BSN::BSNPrimitiveWalker::Array(const Protocol::Meta::Array& meta, const Context& context) {
     const PrimitiveEncoder* sourceEncoder = context.m_sourceEncoder;
     const EncodeContext* sourceContext = context.m_sourceContext;
@@ -669,30 +591,22 @@ int32_t BSN::BSNPrimitiveWalker::Array(const Protocol::Meta::Array& meta, const 
     return result;
 }
 
-// VERIFY: ef743b63 manual
-// OFFSET: 0x0088A470
 int32_t BSN::BSNPrimitiveWalker::BitArray(const Protocol::Meta::BitArray& meta, const Context& context) {
     uint32_t bits = context.m_sourceEncoder->GetBitArrayLength(context.m_sourceContext);
     uint8_t* buffer = static_cast<uint8_t*>(_alloca((bits + 7) >> 3));
     return !context.m_sourceEncoder->GetBitArray(context.m_sourceContext, buffer, bits) || !context.m_targetEncoder->SetBitArray(context.m_targetContext, buffer, bits);
 }
 
-// VERIFY: c297a372 manual
-// OFFSET: 0x0088A4E0
 int32_t BSN::BSNPrimitiveWalker::Blob(const Protocol::Meta::Blob& meta, const Context& context) {
     uint32_t size = context.m_sourceEncoder->GetBlobLength(context.m_sourceContext);
     uint8_t* buffer = static_cast<uint8_t*>(_alloca(size));
     return !context.m_sourceEncoder->GetBlob(context.m_sourceContext, buffer, size) || !context.m_targetEncoder->SetBlob(context.m_targetContext, buffer, size);
 }
 
-// VERIFY: 89ea671d manual
-// OFFSET: 0x0088A550
 int32_t BSN::BSNPrimitiveWalker::Bool(const Protocol::Meta::Bool& meta, const Context& context) {
     return !context.m_targetEncoder->SetBool(context.m_targetContext, context.m_sourceEncoder->GetBool(context.m_sourceContext));
 }
 
-// VERIFY: 3b9d061b manual
-// OFFSET: 0x0088A590
 int32_t BSN::BSNPrimitiveWalker::Choice(const Protocol::Meta::Choice& meta, const Context& context) {
     char name[1024];
 
@@ -746,26 +660,18 @@ int32_t BSN::BSNPrimitiveWalker::Choice(const Protocol::Meta::Choice& meta, cons
     return result;
 }
 
-// VERIFY: b4715f8e manual
-// OFFSET: 0x0088A770
 int32_t BSN::BSNPrimitiveWalker::FourCC(const Protocol::Meta::FourCC& meta, const Context& context) {
     return !context.m_targetEncoder->SetFourCC(context.m_targetContext, context.m_sourceEncoder->GetFourCC(context.m_sourceContext));
 }
 
-// VERIFY: 201b2d12 manual
-// OFFSET: 0x0088A7B0
 int32_t BSN::BSNPrimitiveWalker::Int(const Protocol::Meta::Int& meta, const Context& context) {
     return !context.m_targetEncoder->SetInt(context.m_targetContext, context.m_sourceEncoder->GetInt(context.m_sourceContext));
 }
 
-// VERIFY: e67aa21e manual
-// OFFSET: 0x0088A7B0
 int32_t BSN::BSNPrimitiveWalker::Enum(const Protocol::Meta::Enum& meta, const Context& context) {
     return !context.m_targetEncoder->SetInt(context.m_targetContext, context.m_sourceEncoder->GetInt(context.m_sourceContext));
 }
 
-// VERIFY: 66ab0209 auto
-// OFFSET: 0x0088A7F0
 int32_t BSN::BSNPrimitiveWalker::Optional(const Protocol::Meta::Optional& meta, const Context& context) {
     const PrimitiveEncoder* sourceEncoder = context.m_sourceEncoder;
     const EncodeContext* sourceContext = context.m_sourceContext;
@@ -799,20 +705,14 @@ int32_t BSN::BSNPrimitiveWalker::Optional(const Protocol::Meta::Optional& meta, 
     return result;
 }
 
-// VERIFY: f3a78d35 manual
-// OFFSET: 0x0088A930
 int32_t BSN::BSNPrimitiveWalker::Real32(const Protocol::Meta::Real32& meta, const Context& context) {
     return !context.m_targetEncoder->SetReal(context.m_targetContext, context.m_sourceEncoder->GetReal(context.m_sourceContext));
 }
 
-// VERIFY: de69fa9f manual
-// OFFSET: 0x0088A930
 int32_t BSN::BSNPrimitiveWalker::Real64(const Protocol::Meta::Real64& meta, const Context& context) {
     return !context.m_targetEncoder->SetReal(context.m_targetContext, context.m_sourceEncoder->GetReal(context.m_sourceContext));
 }
 
-// VERIFY: e2743af6 auto
-// OFFSET: 0x0088A970
 int32_t BSN::BSNPrimitiveWalker::Struct(const Protocol::Meta::Struct& meta, const Context& context) {
     const PrimitiveEncoder* sourceEncoder = context.m_sourceEncoder;
     const EncodeContext* sourceContext = context.m_sourceContext;
@@ -865,32 +765,24 @@ int32_t BSN::BSNPrimitiveWalker::Struct(const Protocol::Meta::Struct& meta, cons
     return result;
 }
 
-// VERIFY: 7bd05265 manual
-// OFFSET: 0x0088AB10
 int32_t BSN::BSNPrimitiveWalker::AsciiString(const Protocol::Meta::AsciiString& meta, const Context& context) {
     uint32_t size = context.m_sourceEncoder->GetStringLength(context.m_sourceContext) + 1;
     char* buffer = static_cast<char*>(_alloca(size));
     return !context.m_sourceEncoder->GetString(context.m_sourceContext, buffer, size) || !context.m_targetEncoder->SetString(context.m_targetContext, buffer);
 }
 
-// VERIFY: 9a3f3973 manual
-// OFFSET: 0x0088AB10
 int32_t BSN::BSNPrimitiveWalker::String(const Protocol::Meta::String& meta, const Context& context) {
     uint32_t size = context.m_sourceEncoder->GetStringLength(context.m_sourceContext) + 1;
     char* buffer = static_cast<char*>(_alloca(size));
     return !context.m_sourceEncoder->GetString(context.m_sourceContext, buffer, size) || !context.m_targetEncoder->SetString(context.m_targetContext, buffer);
 }
 
-// VERIFY: 4edd3aac auto
-// OFFSET: 0x0088AB80
 int32_t BSN::BSNPrimitiveWalker::User(const Protocol::Meta::User& meta, const Context& context) {
     Context user = context;
     user.m_typeId = meta.m_userTypeId;
     return BSN::BSNPrimitiveWalker::Walk(*this, user);
 }
 
-// VERIFY: 503d7eef auto
-// OFFSET: 0x0088ABD0
 int32_t BSN::BSNPrimitiveWalker::Walk(BSNPrimitiveWalker& walker, const Context& context) {
     switch (BSN::Protocol::Meta::PeekHeaderEnum(context.m_protocol, context.m_typeId)) {
         case BSN::META_ARRAY:
@@ -931,37 +823,25 @@ int32_t BSN::BSNPrimitiveWalker::Walk(BSNPrimitiveWalker& walker, const Context&
     }
 }
 
-// INLINED
 BSN::EncodedObject::EncodedObject() : m_refCount(0) {
 }
 
-// VERIFY: a47520f6 manual
-// OFFSET: 0x00530AD0
-BSN::EncodedObject::~EncodedObject() {
-}
+BSN::EncodedObject::~EncodedObject() = default;
 
-// VERIFY: 3ffdb1e2 manual
-// OFFSET: 0x00530A20
 bool BSN::EncodedObject::WalkAndGet(const EncodedObject* source) {
     const PrimitiveEncoder* encoder = this->GetEncoder();
     return encoder->WalkAndGet(source->GetEncoder(), source->GetContext(), this->GetContext());
 }
 
-// VERIFY: 46c247d7 manual
-// OFFSET: 0x00530A70
 bool BSN::EncodedObject::WalkAndSet(EncodedObject* target) const {
     const PrimitiveEncoder* encoder = this->GetEncoder();
     return encoder->WalkAndSet(target->GetEncoder(), target->GetContext(), this->GetContext());
 }
 
-// VERIFY: 238a3ef0 auto
-// OFFSET: 0x00530B70
 void BSN::EncodedObject::IncRef() const {
     const_cast<EncodedObject*>(this)->m_refCount++;
 }
 
-// VERIFY: 66c35562 manual
-// OFFSET: 0x00530AC0
 void BSN::EncodedObject::DecRef() const {
     if (const_cast<EncodedObject*>(this)->m_refCount-- == 1) {
         this->Destroy();

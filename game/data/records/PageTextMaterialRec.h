@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_PAGETEXTMATERIALREC_H
-#define WOW_SOURCE_DB_REC_PAGETEXTMATERIALREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,8 +8,8 @@ class SFileImpl;
 
 class PageTextMaterialRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ const char* m_name;
+    int32_t m_ID;
+    const char* m_name;
 
     PageTextMaterialRec();
     ~PageTextMaterialRec();
@@ -37,5 +36,3 @@ class PageTextMaterialRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_CREATUREMOVEMENTINFOREC_H
-#define WOW_SOURCE_DB_REC_CREATUREMOVEMENTINFOREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,8 +8,8 @@ class SFileImpl;
 
 class CreatureMovementInfoRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ float m_smoothFacingChaseRate;
+    int32_t m_id;
+    float m_smoothFacingChaseRate;
 
     CreatureMovementInfoRec();
     ~CreatureMovementInfoRec();
@@ -37,5 +36,3 @@ class CreatureMovementInfoRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

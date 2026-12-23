@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_BANKBAGSLOTPRICESREC_H
-#define WOW_SOURCE_DB_REC_BANKBAGSLOTPRICESREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,8 +8,8 @@ class SFileImpl;
 
 class BankBagSlotPricesRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_Cost;
+    int32_t m_ID;
+    int32_t m_Cost;
 
     BankBagSlotPricesRec();
     ~BankBagSlotPricesRec();
@@ -37,5 +36,3 @@ class BankBagSlotPricesRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

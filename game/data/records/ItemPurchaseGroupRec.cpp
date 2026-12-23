@@ -2,20 +2,14 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-ItemPurchaseGroupRec::ItemPurchaseGroupRec() {
-}
+ItemPurchaseGroupRec::ItemPurchaseGroupRec() = default;
 
-ItemPurchaseGroupRec::~ItemPurchaseGroupRec() {
-}
+ItemPurchaseGroupRec::~ItemPurchaseGroupRec() = default;
 
-// VERIFY: 9b10a37a auto
-// OFFSET: 0x008B0450
 const char* ItemPurchaseGroupRec::GetFilename() {
     return "DBFilesClient\\ItemPurchaseGroup.dbc";
 }
 
-// VERIFY: 41f67dfa auto
-// OFFSET: 0x008B0460
 bool ItemPurchaseGroupRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempname_langIndices[16];
     uint32_t tempname_flag;

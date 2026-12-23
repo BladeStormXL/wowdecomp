@@ -1,20 +1,14 @@
 #include "game/data/records/ChatProfanityRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-ChatProfanityRec::ChatProfanityRec() {
-}
+ChatProfanityRec::ChatProfanityRec() = default;
 
-ChatProfanityRec::~ChatProfanityRec() {
-}
+ChatProfanityRec::~ChatProfanityRec() = default;
 
-// VERIFY: a7be01b0 auto
-// OFFSET: 0x008ABA90
 const char* ChatProfanityRec::GetFilename() {
     return "DBFilesClient\\ChatProfanity.dbc";
 }
 
-// VERIFY: d01fb327 auto
-// OFFSET: 0x008BCB60
 bool ChatProfanityRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t temptextIndices[1];
 

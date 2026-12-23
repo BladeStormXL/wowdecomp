@@ -14,53 +14,52 @@
 #include "engine/math/cmath.h"
 
 struct W32JoystickRange {
-    /* 0000 */ LONG m_min;
-    /* 0004 */ LONG m_max;
+    LONG m_min;
+    LONG m_max;
 };
 
 struct W32JoystickStick {
-    /* 0000 */ int32_t m_xAxis;
-    /* 0004 */ int32_t m_yAxis;
+    int32_t m_xAxis;
+    int32_t m_yAxis;
 };
 
 struct W32JoystickHat {
-    /* 0000 */ bool m_enabled;
-    /* 0004 */ int32_t m_buttons[4];
+    bool m_enabled;
+    int32_t m_buttons[4];
 };
 
 struct W32JoystickMouseMode {
-    /* 0000 */ int32_t m_enabled;
-    /* 0004 */ int32_t m_stick;
-    /* 0008 */ float m_speed;
-    /* 000C */ int32_t m_leftButton;
-    /* 0010 */ int32_t m_rightButton;
-    /* 0014 */ uint32_t m_lastTime;
-    /* 0018 */ C2Vector m_accumulated;
+    int32_t m_enabled;
+    int32_t m_stick;
+    float m_speed;
+    int32_t m_leftButton;
+    int32_t m_rightButton;
+    uint32_t m_lastTime;
+    C2Vector m_accumulated;
 };
 
 struct W32Joystick {
-    /* 0000 */ DIDEVICEINSTANCEA m_instance;
-    /* 0244 */ IDirectInputDevice8A* m_device;
-    /* 0248 */ bool m_buffered;
-    /* 0249 */ bool m_relative;
-    /* 024C */ LONG m_lastAxes[8];
-    /* 026C */ uint32_t m_axisMask;
-    /* 0270 */ W32JoystickRange m_ranges[8];
-    /* 02B0 */ uint32_t m_buttonCount;
-    /* 02B4 */ uint32_t m_sliderCount;
-    /* 02B8 */ uint32_t m_povCount;
-    /* 02BC */ W32JoystickStick m_sticks[4];
-    /* 02DC */ bool m_stickAxis[8];
-    /* 02E4 */ bool m_sliderAxis[8];
-    /* 02EC */ W32JoystickHat m_hats[4];
-    /* 033C */ bool m_hatButton[32];
-    /* 035C */ W32JoystickMouseMode m_mouseMode;
-    /* 037C */ uint32_t m_stateIndex;
-    /* 0380 */ DIJOYSTATE m_states[2];
-    /* 0420 */ int32_t m_axes[2][8];
+    DIDEVICEINSTANCEA m_instance;
+    IDirectInputDevice8A* m_device;
+    bool m_buffered;
+    bool m_relative;
+    LONG m_lastAxes[8];
+    uint32_t m_axisMask;
+    W32JoystickRange m_ranges[8];
+    uint32_t m_buttonCount;
+    uint32_t m_sliderCount;
+    uint32_t m_povCount;
+    W32JoystickStick m_sticks[4];
+    bool m_stickAxis[8];
+    bool m_sliderAxis[8];
+    W32JoystickHat m_hats[4];
+    bool m_hatButton[32];
+    W32JoystickMouseMode m_mouseMode;
+    uint32_t m_stateIndex;
+    DIJOYSTATE m_states[2];
+    int32_t m_axes[2][8];
 };
 
-// STATIC: 0x00B1D4B4
 static const char* s_relativeDevices[] = {
     "SpaceNavigator",
     "SpaceNavigator for Notebooks",
@@ -69,16 +68,12 @@ static const char* s_relativeDevices[] = {
     "SpacePilot",
 };
 
-// STATIC: 0x00B1D4C8
 static W32JoystickMouseMode s_defaultMouseMode = { 1, 0, 1.5f, 0, 1, 0 };
 
-// STATIC: 0x00D41890
 static IDirectInput8A* s_directInput;
 
-// STATIC: 0x00D41894
 static TSGrowableArray<W32Joystick> s_joysticks;
 
-// OFFSET: 0x00870060
 static void ResetState(W32Joystick* joystick, DIJOYSTATE* state) {
     LONG* axes = &state->lX;
 
@@ -95,7 +90,6 @@ static void ResetState(W32Joystick* joystick, DIJOYSTATE* state) {
     }
 }
 
-// OFFSET: 0x00870240
 static BOOL CALLBACK EnumObjectsCallback(LPCDIDEVICEOBJECTINSTANCEA object, LPVOID ref) {
     W32Joystick* joystick = static_cast<W32Joystick*>(ref);
     int32_t axis = -1;
@@ -147,7 +141,6 @@ static BOOL CALLBACK EnumObjectsCallback(LPCDIDEVICEOBJECTINSTANCEA object, LPVO
     return DIENUM_CONTINUE;
 }
 
-// OFFSET: 0x00870420
 void OsJoystickMapStick(OsJoystickID index, int32_t stick, int32_t xAxis, int32_t yAxis) {
     if (index >= OsJoystickCount()) {
         return;
@@ -163,7 +156,6 @@ void OsJoystickMapStick(OsJoystickID index, int32_t stick, int32_t xAxis, int32_
     }
 }
 
-// OFFSET: 0x008705C0
 static BOOL CALLBACK EnumDevicesCallback(LPCDIDEVICEINSTANCEA instance, LPVOID ref) {
     W32Joystick* joystick = s_joysticks.New();
     memset(joystick, 0, sizeof(W32Joystick));
@@ -188,7 +180,6 @@ static BOOL CALLBACK EnumDevicesCallback(LPCDIDEVICEINSTANCEA instance, LPVOID r
     return DIENUM_CONTINUE;
 }
 
-// OFFSET: 0x008706E0
 uint32_t OsJoystickCount() {
     if (!s_joysticks.Count()) {
         if (DirectInput8Create(GetModuleHandleA(nullptr), DIRECTINPUT_VERSION, IID_IDirectInput8A, reinterpret_cast<void**>(&s_directInput), nullptr) < 0) {
@@ -201,7 +192,6 @@ uint32_t OsJoystickCount() {
     return s_joysticks.Count();
 }
 
-// OFFSET: 0x00870730
 OsJoystickID OsJoystickOpen(OsJoystickID index) {
     if (index >= OsJoystickCount()) {
         return 0xFFFFFFFF;
@@ -239,7 +229,6 @@ OsJoystickID OsJoystickOpen(OsJoystickID index) {
     return 0xFFFFFFFF;
 }
 
-// OFFSET: 0x00870840
 void OsJoystickClose(OsJoystickID index) {
     if (index >= OsJoystickCount()) {
         return;
@@ -253,7 +242,6 @@ void OsJoystickClose(OsJoystickID index) {
     }
 }
 
-// OFFSET: 0x00870890
 char* OsJoystickGetName(OsJoystickID index, char* buffer, uint32_t size) {
     if (index >= OsJoystickCount()) {
         return nullptr;
@@ -270,7 +258,6 @@ char* OsJoystickGetName(OsJoystickID index, char* buffer, uint32_t size) {
     return buffer;
 }
 
-// OFFSET: 0x008708D0
 void OsJoystickMapSlider(OsJoystickID index, int32_t axis) {
     if (index >= OsJoystickCount()) {
         return;
@@ -283,7 +270,6 @@ void OsJoystickMapSlider(OsJoystickID index, int32_t axis) {
     }
 }
 
-// OFFSET: 0x00870910
 void OsJoystickMapHat(OsJoystickID index, int32_t hat, int32_t up, int32_t right, int32_t down, int32_t left) {
     if (index >= OsJoystickCount()) {
         return;
@@ -304,7 +290,6 @@ void OsJoystickMapHat(OsJoystickID index, int32_t hat, int32_t up, int32_t right
     }
 }
 
-// OFFSET: 0x008709E0
 void OsJoystickSetMouseMode(OsJoystickID index, BOOL enable) {
     if (index >= OsJoystickCount()) {
         return;
@@ -353,7 +338,6 @@ void OsJoystickSetMouseMode(OsJoystickID index, BOOL enable) {
     }
 }
 
-// OFFSET: 0x00870B00
 void OsJoystickConfigureMouseMode(OsJoystickID index, int32_t stick, int32_t leftButton, int32_t rightButton, float speed) {
     if (index >= OsJoystickCount()) {
         return;
@@ -369,7 +353,6 @@ void OsJoystickConfigureMouseMode(OsJoystickID index, int32_t stick, int32_t lef
     }
 }
 
-// OFFSET: 0x00870B80
 static void PollJoystick(uint32_t index, BOOL active) {
     if (index >= OsJoystickCount()) {
         return;
@@ -676,7 +659,6 @@ static void PollJoystick(uint32_t index, BOOL active) {
     }
 }
 
-// OFFSET: 0x008714B0
 void OsPollJoysticks(BOOL active) {
     for (uint32_t i = 0; i < s_joysticks.Count(); i++) {
         PollJoystick(i, active);

@@ -1,25 +1,17 @@
 #include "game/network/battlenet/bsn/Encoder.h"
 #include <cstring>
 
-// VERIFY: 6ad2f43e manual
-// OFFSET: 0x009C1820
-BSN::Encoder::~Encoder() {
-}
+BSN::Encoder::~Encoder() = default;
 
-// VERIFY: 9e566c27 auto
-// OFFSET: 0x005EEB70
 void BSN::Encoder::Flush() {
 }
 
-// VERIFY: 59f54676 manual
-// OFFSET: 0x009C2A90
 void BSN::Encoder::SetData(void* data, uint32_t bytes) {
     this->m_data = static_cast<uint8_t*>(data);
     this->m_size = 8 * bytes;
     this->m_position = 0;
 }
 
-// INLINED
 int32_t BSN::Encoder::PutBits(uint32_t bits, uint32_t value) {
     uint32_t remaining = bits;
 
@@ -55,14 +47,10 @@ int32_t BSN::Encoder::PutBits(uint32_t bits, uint32_t value) {
     }
 }
 
-// VERIFY: 340d8567 manual
-// OFFSET: 0x009C2AC0
 int32_t BSN::Encoder::PutUInt32(uint32_t value) {
     return this->PutBits(32, value);
 }
 
-// VERIFY: 6e56aceb manual
-// OFFSET: 0x009C2B70
 int32_t BSN::Encoder::PutData(uint32_t bits, const uint8_t* data) {
     if ((this->m_position & 7) == 0 && bits >= 8) {
         do {
@@ -125,8 +113,6 @@ int32_t BSN::Encoder::PutData(uint32_t bits, const uint8_t* data) {
     return this->PutBits(total, value);
 }
 
-// VERIFY: 763968dc manual
-// OFFSET: 0x009C2DC0
 int32_t BSN::Encoder::Align() {
     uint32_t position = this->m_position;
     uint32_t aligned = (position + 7) & ~7u;
@@ -166,8 +152,6 @@ int32_t BSN::Encoder::Align() {
     }
 }
 
-// VERIFY: 9225c4f4 manual
-// OFFSET: 0x009C2E70
 int32_t BSN::Encoder::PutAlignedData(uint32_t bytes, const uint8_t* data) {
     int32_t result = this->Align();
 
@@ -178,27 +162,18 @@ int32_t BSN::Encoder::PutAlignedData(uint32_t bytes, const uint8_t* data) {
     return this->PutData(8 * bytes, data);
 }
 
-// VERIFY: bf7f2ea1 manual
-// OFFSET: 0x009C1850
-BSN::Decoder::~Decoder() {
-}
+BSN::Decoder::~Decoder() = default;
 
-// VERIFY: fc1e5dd8 auto
-// OFFSET: 0x008E5250
 int32_t BSN::Decoder::Fill() {
     return BSN::CODEC_VALID;
 }
 
-// VERIFY: 879e63dc manual
-// OFFSET: 0x009C2A90
 void BSN::Decoder::SetData(const void* data, uint32_t bytes) {
     this->m_data = static_cast<const uint8_t*>(data);
     this->m_size = 8 * bytes;
     this->m_position = 0;
 }
 
-// VERIFY: 98ba4b34 manual
-// OFFSET: 0x009C2EA0
 int32_t BSN::Decoder::GetData(uint32_t bits, uint8_t* data) {
     if ((this->m_position & 7) == 0 && bits >= 8) {
         do {
@@ -341,23 +316,14 @@ int32_t BSN::Decoder::GetData(uint32_t bits, uint8_t* data) {
     return BSN::CODEC_VALID;
 }
 
-// VERIFY: ba215381 manual
-// OFFSET: 0x009C30F0
 int32_t BSN::Decoder::GetAlignedData(uint32_t bytes, uint8_t* data) {
     this->m_position = (this->m_position + 7) & ~7u;
     return this->GetData(8 * bytes, data);
 }
 
-// INLINED
 BSN::SizeEncoder::SizeEncoder() : m_size(0) {
 }
 
-// VERIFY: af9cc010 manual
-// OFFSET: 0x0077A200
-BSN::SizeEncoder::~SizeEncoder() {
-}
+BSN::SizeEncoder::~SizeEncoder() = default;
 
-// VERIFY: 79ac8543 manual
-// OFFSET: 0x009C1880
-BSN::Hard::SizeEncoder::~SizeEncoder() {
-}
+BSN::Hard::SizeEncoder::~SizeEncoder() = default;

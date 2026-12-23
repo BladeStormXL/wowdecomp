@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_IOUNIT_IOUNIT_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_IOUNIT_IOUNIT_H
+#pragma once
 
 #include <cstdint>
 #include "engine/blizzard-core/threads/Lock.h"
@@ -8,10 +7,10 @@ class IOUnitContainer;
 
 class IOUnit {
     public:
-    /* 0004 */ IOUnit* m_next;
-    /* 0008 */ bool m_ownsMemory;
-    /* 0009 */ uint8_t unused_0009[3];
-    /* 000C */ Blizzard::Lock::Atomic m_refCount;
+    IOUnit* m_next;
+    bool m_ownsMemory;
+    uint8_t unused_0009[3];
+    Blizzard::Lock::Atomic m_refCount;
 
     virtual uint32_t GetType() = 0;
     virtual bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead);
@@ -45,13 +44,13 @@ class IORangeUnit : public IOUnitWithIdentifier<'rang'> {
     public:
     static IORangeUnit* Create(IOUnitContainer* container, int64_t start, int64_t end, IOUnit* next);
 
-    /* 0010 */ int64_t m_start;
-    /* 0018 */ int64_t m_end;
+    int64_t m_start;
+    int64_t m_end;
 
-    virtual bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead);
-    virtual bool Write(const void* buffer, int64_t offset, uint32_t count);
-    virtual bool GetFileSize(int64_t* size);
-    virtual bool SetFileSize(int64_t size);
+    bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead) override;
+    bool Write(const void* buffer, int64_t offset, uint32_t count) override;
+    bool GetFileSize(int64_t* size) override;
+    bool SetFileSize(int64_t size) override;
 
     IORangeUnit(int64_t start, int64_t end, bool ownsMemory, IOUnit* next);
     bool Clamp(int64_t* offset, uint32_t* count, uint32_t* bytesRead);
@@ -62,18 +61,16 @@ class IOLockUnit : public IOUnitWithIdentifier<'lock'> {
     static IOLockUnit* Create(IOUnitContainer* container, uint32_t flags, IOUnit* next);
     static IOLockUnit* Create(IOUnitContainer* container, IOUnit* next);
 
-    /* 0010 */ Blizzard::Lock::Mutex* m_mutex;
-    /* 0014 */ Blizzard::Lock::Mutex m_ownMutex;
+    Blizzard::Lock::Mutex* m_mutex;
+    Blizzard::Lock::Mutex m_ownMutex;
 
-    virtual bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead);
-    virtual bool Write(const void* buffer, int64_t offset, uint32_t count);
-    virtual bool Flush();
-    virtual bool GetFileSize(int64_t* size);
-    virtual bool SetFileSize(int64_t size);
-    virtual void* Win32Handle();
-    virtual ~IOLockUnit();
+    bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead) override;
+    bool Write(const void* buffer, int64_t offset, uint32_t count) override;
+    bool Flush() override;
+    bool GetFileSize(int64_t* size) override;
+    bool SetFileSize(int64_t size) override;
+    void* Win32Handle() override;
+    ~IOLockUnit() override;
 
     IOLockUnit(IOUnit* next, bool ownsMemory);
 };
-
-#endif

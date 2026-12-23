@@ -19,35 +19,28 @@ struct ModelBlobChunk { // (inferred)
 
 }
 
-// STATIC: 0x00B4A270
 static CModelBlob* s_modelBlob;
 
-// STATIC: 0x00B4A274
 static TSHashTableReuse<CModelBlob::CHashEntry, HASHKEY_MODELBLOBFILE> s_modelBlobHT;
 
-// INLINED
 HASHKEY_MODELBLOBFILE::HASHKEY_MODELBLOBFILE() {
     this->m_filename = nullptr;
 }
 
-// INLINED
 bool HASHKEY_MODELBLOBFILE::operator==(const HASHKEY_MODELBLOBFILE& key) const {
     return !SStrCmpI(this->m_filename, key.m_filename, 260);
 }
 
-// INLINED
 CModelBlob::CHashEntry::CHashEntry() {
     this->m_blob = nullptr;
     this->m_entry = nullptr;
 }
 
-// INLINED
 CModelBlob::CHashEntry::~CHashEntry() {
     this->m_blob = nullptr;
     this->m_entry = nullptr;
 }
 
-// INLINED
 CModelBlob::CModelBlob(const char* fileName) {
     this->m_fileData = nullptr;
     this->m_entries = nullptr;
@@ -56,8 +49,6 @@ CModelBlob::CModelBlob(const char* fileName) {
     this->Load(fileName);
 }
 
-// VERIFY: e1be90a5 manual
-// OFFSET: 0x004BAF60
 CModelBlob::~CModelBlob() {
     if (this->m_fileData) {
         SMemFree(this->m_fileData, __FILE__, __LINE__, 0);
@@ -69,8 +60,6 @@ CModelBlob::~CModelBlob() {
     s_modelBlobHT.Clear();
 }
 
-// VERIFY: a7881e40 auto
-// OFFSET: 0x004BB1C0
 void ModelBlobDestroy() {
     if (s_modelBlob) {
         delete s_modelBlob;
@@ -78,8 +67,6 @@ void ModelBlobDestroy() {
     }
 }
 
-// VERIFY: 74063afe manual
-// OFFSET: 0x004BB370
 int32_t CModelBlob::Query(const char* modelName, C3Vector& min, C3Vector& max) {
     uint32_t hashval = SStrHashHT(modelName);
     HASHKEY_MODELBLOBFILE key;
@@ -96,8 +83,6 @@ int32_t CModelBlob::Query(const char* modelName, C3Vector& min, C3Vector& max) {
     return 1;
 }
 
-// VERIFY: 7fa98d10 auto
-// OFFSET: 0x004BB3E0
 int32_t ModelBlobQuery(const char* modelName, C3Vector& min, C3Vector& max) {
     if (!s_modelBlob) {
         return 0;
@@ -106,8 +91,6 @@ int32_t ModelBlobQuery(const char* modelName, C3Vector& min, C3Vector& max) {
     return s_modelBlob->Query(modelName, min, max);
 }
 
-// VERIFY: 8ef8f2aa manual
-// OFFSET: 0x004BBA70
 void CModelBlob::HashBlobEntry(SEntry* entry) {
     const char* name = this->m_stringTable + entry->m_filenameOffset;
     uint32_t hashval = SStrHashHT(name);
@@ -123,8 +106,6 @@ void CModelBlob::HashBlobEntry(SEntry* entry) {
     hashEntry->m_entry = entry;
 }
 
-// VERIFY: 3c3bf082 manual
-// OFFSET: 0x004BBB20
 void CModelBlob::Load(const char* fileName) {
     SFileImpl* file = nullptr;
     SErrSetLastError(0);
@@ -145,18 +126,18 @@ void CModelBlob::Load(const char* fileName) {
     SFileCloseFile(file);
 
     const auto* chunkHdr = reinterpret_cast<const ModelBlobChunk*>(this->m_fileData);
-    STORM_ASSERT(chunkHdr->token == ModelBlobChunk::MBVR); // 12213: "chunkHdr->token == 'MBVR'"
+    STORM_ASSERT(chunkHdr->token == ModelBlobChunk::MBVR);
 
     auto* boundsData = this->m_fileData + sizeof(*chunkHdr) + chunkHdr->size;
     chunkHdr = reinterpret_cast<const ModelBlobChunk*>(boundsData);
-    STORM_ASSERT(chunkHdr->token == ModelBlobChunk::MBBB); // 12213: "chunkHdr->token == 'MBBB'"
+    STORM_ASSERT(chunkHdr->token == ModelBlobChunk::MBBB);
     uint32_t chunkSize = chunkHdr->size;
     this->m_entries = reinterpret_cast<SEntry*>(boundsData + sizeof(*chunkHdr));
     this->m_entryCount = chunkSize / sizeof(SEntry);
 
     const auto* namesData = reinterpret_cast<const uint8_t*>(this->m_entries) + chunkSize;
     chunkHdr = reinterpret_cast<const ModelBlobChunk*>(namesData);
-    STORM_ASSERT(chunkHdr->token == ModelBlobChunk::MBFN); // 12213: "chunkHdr->token == 'MBFN'"
+    STORM_ASSERT(chunkHdr->token == ModelBlobChunk::MBFN);
     this->m_stringTable = reinterpret_cast<const char*>(namesData + sizeof(*chunkHdr));
 
     SEntry* entry = this->m_entries;
@@ -166,8 +147,6 @@ void CModelBlob::Load(const char* fileName) {
     }
 }
 
-// VERIFY: b703c86f manual
-// OFFSET: 0x004BBC20
 int32_t ModelBlobLoad(const char* fileName) {
     if (s_modelBlob) {
         delete s_modelBlob;

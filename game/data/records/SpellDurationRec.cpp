@@ -1,14 +1,10 @@
 #include "game/data/records/SpellDurationRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SpellDurationRec::SpellDurationRec() {
-}
+SpellDurationRec::SpellDurationRec() = default;
 
-SpellDurationRec::~SpellDurationRec() {
-}
+SpellDurationRec::~SpellDurationRec() = default;
 
-// VERIFY: 953ff3e4 auto
-// OFFSET: 0x008B7D80
 const char* SpellDurationRec::GetFilename() {
     return "DBFilesClient\\SpellDuration.dbc";
 }

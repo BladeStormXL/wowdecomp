@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_ACTIONBARFRAME_H
-#define WOW_SOURCE_UI_ACTIONBARFRAME_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -141,5 +140,3 @@ BOOL IsStackableAucItem(uint32_t slot);
 BOOL IsMultiCastSpellForSlot(int32_t slot, const SpellRec* spell, int32_t* category);
 void ActionBarRegisterScriptFunctions();
 void ActionBarUnregisterScriptFunctions();
-
-#endif

@@ -35,42 +35,29 @@
 #include "game/network/Types.h"
 #include "engine/ui/xml/LoadXML.h"
 
-// STATIC: 0x00C1DC98
 int32_t CGActionBar::m_slotNoMana[CGActionBar::NUM_ACTION_SLOTS];
 
-// STATIC: 0x00C1DED8
 int32_t CGActionBar::m_slotUsable[CGActionBar::NUM_ACTION_SLOTS];
 
-// STATIC: 0x00C1E118
 int32_t CGActionBar::m_slotItemCount[CGActionBar::NUM_ACTION_SLOTS];
 
-// STATIC: 0x00C1E358
 uint32_t CGActionBar::m_slotActions[CGActionBar::NUM_ACTION_SLOTS];
 
-// STATIC: 0x00C1E59C
 int32_t CGActionBar::m_bonusBarOffset;
 
-// STATIC: 0x00C1E5A0
 uint32_t CGActionBar::m_tempPageActiveFlags;
 
-// STATIC: 0x00C1E598
 uint32_t CGActionBar::m_currentPage;
 
-// VERIFY: b0c0fee1 auto
-// OFFSET: 0x005A7A80
 void CGActionBar::HideGrid() {
     FrameScript_SignalEvent(SCRIPT_EVENT_ACTIONBAR_HIDEGRID, nullptr);
 }
 
-// VERIFY: a8f31305 auto
-// OFFSET: 0x005648A0
 BOOL CGActionBar::IsMacro(uint32_t slot) {
     uint32_t action = CGActionBar::m_slotActions[slot];
     return action && (action & ACTION_MASK::ACTION_MASK_TAG) == ACTION_TAG::ACTION_TAG_MACRO;
 }
 
-// VERIFY: 4dbd4b01 manual
-// OFFSET: 0x005648D0
 uint32_t CGActionBar::GetMacroID(uint32_t slot) {
     uint32_t action = CGActionBar::m_slotActions[slot];
 
@@ -81,29 +68,21 @@ uint32_t CGActionBar::GetMacroID(uint32_t slot) {
     return 0;
 }
 
-// VERIFY: 0d7360f9 auto
-// OFFSET: 0x005A7890
 BOOL CGActionBar::IsItem(uint32_t slot) {
     uint32_t action = CGActionBar::m_slotActions[slot];
     return action && (action & ACTION_MASK::ACTION_MASK_TAG) == ACTION_TAG::ACTION_TAG_ITEM;
 }
 
-// VERIFY: 2927bc93 auto
-// OFFSET: 0x005A78C0
 BOOL CGActionBar::IsPetAction(uint32_t slot) {
     uint32_t action = CGActionBar::m_slotActions[slot];
     return action && (action & ACTION_MASK::ACTION_MASK_TAG) == ACTION_TAG::ACTION_TAG_PET_ACTION;
 }
 
-// VERIFY: ac5a6409 auto
-// OFFSET: 0x005A78F0
 BOOL CGActionBar::IsEquipmentSet(uint32_t slot) {
     uint32_t action = CGActionBar::m_slotActions[slot];
     return action && (action & ACTION_MASK::ACTION_MASK_TAG) == ACTION_TAG::ACTION_TAG_EQUIPMENT_SET;
 }
 
-// VERIFY: b18cab5c auto
-// OFFSET: 0x005A7950
 int32_t CGActionBar::GetEquipmentSetID(uint32_t slot) {
     uint32_t action = CGActionBar::m_slotActions[slot];
 
@@ -114,14 +93,10 @@ int32_t CGActionBar::GetEquipmentSetID(uint32_t slot) {
     return -1;
 }
 
-// VERIFY: e56c7d55 auto
-// OFFSET: 0x005A7A40
 BOOL CGActionBar::HasMacro(uint32_t slot) {
     return CGUIMacros::GetMacroIndexByID(CGActionBar::m_slotActions[slot] & ACTION_MASK::ACTION_MASK_MACRO_ID) != -1;
 }
 
-// VERIFY: 6f49ff29 auto
-// OFFSET: 0x005A8070
 int32_t CGActionBar::GetItem(uint32_t slot) {
     if (slot >= sizeof(CGActionBar::m_slotActions) / sizeof(CGActionBar::m_slotActions[0])) {
         return 0;
@@ -142,8 +117,6 @@ int32_t CGActionBar::GetItem(uint32_t slot) {
     return 0;
 }
 
-// VERIFY: 272afc23 manual
-// OFFSET: 0x005A86B0
 CGItem_C* CGActionBar::FindUseEnchantItemPtr(int32_t itemId) {
     if (CGItem_C::GetUseSpell(itemId)) {
         return nullptr;
@@ -164,8 +137,6 @@ CGItem_C* CGActionBar::FindUseEnchantItemPtr(int32_t itemId) {
     return item;
 }
 
-// VERIFY: 1114cca9 auto
-// OFFSET: 0x005A8C30
 int32_t CGActionBar::GetSpell(uint32_t slot, int32_t& petSpell) {
     petSpell = 0;
 
@@ -203,8 +174,6 @@ int32_t CGActionBar::GetSpell(uint32_t slot, int32_t& petSpell) {
     return 0;
 }
 
-// VERIFY: 356cf1ff manual
-// OFFSET: 0x005A95E0
 int32_t CGActionBar::ActionHasRange(uint32_t slot) {
     if (slot > (CGActionBar::NUM_ACTION_SLOTS - 1)) {
         return 0;
@@ -235,8 +204,6 @@ int32_t CGActionBar::ActionHasRange(uint32_t slot) {
     return 1;
 }
 
-// VERIFY: c3489cdd auto
-// OFFSET: 0x005A96D0
 BOOL CGActionBar::IsAttackAction(uint32_t slot) {
     if (slot >= sizeof(CGActionBar::m_slotActions) / sizeof(CGActionBar::m_slotActions[0])) {
         return 0;
@@ -252,8 +219,6 @@ BOOL CGActionBar::IsAttackAction(uint32_t slot) {
     return 0;
 }
 
-// VERIFY: 67ae0d31 auto
-// OFFSET: 0x005A9760
 BOOL CGActionBar::IsRangedAttackAction(uint32_t slot) {
     if (slot >= sizeof(CGActionBar::m_slotActions) / sizeof(CGActionBar::m_slotActions[0])) {
         return 0;
@@ -269,8 +234,6 @@ BOOL CGActionBar::IsRangedAttackAction(uint32_t slot) {
     return 0;
 }
 
-// VERIFY: 22df6d59 manual
-// OFFSET: 0x005A9E20
 int32_t CGActionBar::UpdateUsableAction(uint32_t slot, int32_t& noMana) {
     noMana = 0;
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
@@ -425,8 +388,6 @@ int32_t CGActionBar::UpdateUsableAction(uint32_t slot, int32_t& noMana) {
     return 0;
 }
 
-// VERIFY: dc4895e6 auto
-// OFFSET: 0x005AA470
 void CGActionBar::UpdateUsable() {
     BOOL changed = 0;
 
@@ -446,8 +407,6 @@ void CGActionBar::UpdateUsable() {
     }
 }
 
-// VERIFY: 321887df auto
-// OFFSET: 0x005A80E0
 int32_t CGActionBar::GetPetActionSpell(uint32_t slot) {
     uint32_t action = CGActionBar::m_slotActions[slot];
     uint32_t index = action && (action & ACTION_MASK::ACTION_MASK_TAG) == ACTION_TAG::ACTION_TAG_PET_ACTION ? action & ACTION_MASK::ACTION_MASK_PET_ACTION_INDEX : 0;
@@ -473,8 +432,6 @@ int32_t CGActionBar::GetPetActionSpell(uint32_t slot) {
     return petAction & PetAction::PackingMasks::ID_MASK;
 }
 
-// VERIFY: 1b3f1725 auto
-// OFFSET: 0x005A89B0
 int32_t CGActionBar::GetItemSpell(uint32_t slot) {
     int32_t itemId = CGActionBar::GetItem(slot);
     int32_t spell = CGItem_C::GetUseSpell(itemId);
@@ -492,8 +449,6 @@ int32_t CGActionBar::GetItemSpell(uint32_t slot) {
     return item->GetEnchantmentSpell(SPELL_EFFECT_NONE);
 }
 
-// VERIFY: f09a82bf auto
-// OFFSET: 0x005A89F0
 int32_t CGActionBar::GetMacroSpell(uint32_t slot, int32_t& petSpell) {
     uint32_t action = CGActionBar::m_slotActions[slot];
     uint32_t id = action && (action & ACTION_MASK::ACTION_MASK_TAG) == ACTION_TAG::ACTION_TAG_MACRO ? action & ACTION_MASK::ACTION_MASK_MACRO_ID : 0;
@@ -511,15 +466,11 @@ int32_t CGActionBar::GetMacroSpell(uint32_t slot, int32_t& petSpell) {
     return macro->spellID;
 }
 
-// VERIFY: 3cf4ef31 auto
-// OFFSET: 0x005A7860
 BOOL CGActionBar::IsSpell(uint32_t slot) {
     uint32_t action = CGActionBar::m_slotActions[slot];
     return action && !(action & ACTION_MASK::ACTION_MASK_TAG);
 }
 
-// VERIFY: 9a0d1665 auto
-// OFFSET: 0x005A7980
 uint32_t CGPetInfo::GetPetMode() {
     if (CGPetInfo::m_petMode & CGPetInfo::PET_MODE_FLAG_UNKNOWN_27) {
         return 0;
@@ -528,8 +479,6 @@ uint32_t CGPetInfo::GetPetMode() {
     return static_cast<uint8_t>(CGPetInfo::m_petMode);
 }
 
-// VERIFY: 385d5d88 auto
-// OFFSET: 0x005A79A0
 PetAction* GetPetAction(uint32_t index) {
     if (CGPetInfo::GetPet(0) && index < sizeof(CGPetInfo::m_actions) / sizeof(CGPetInfo::m_actions[0])) {
         return &CGPetInfo::m_actions[index];
@@ -538,14 +487,10 @@ PetAction* GetPetAction(uint32_t index) {
     return nullptr;
 }
 
-// VERIFY: f0baee3c auto
-// OFFSET: 0x005A7A70
 void CGActionBar::ShowGrid() {
     FrameScript_SignalEvent(SCRIPT_EVENT_ACTIONBAR_SHOWGRID, nullptr);
 }
 
-// VERIFY: efb36ab0 auto
-// OFFSET: 0x005A7AE0
 static int32_t GetMultiCastTotemCategory(int32_t slot) {
     if (slot < CGActionBar::MULTICAST_ACTION_FIRST || slot >= sizeof(CGActionBar::m_slotActions) / sizeof(CGActionBar::m_slotActions[0])) {
         return 0;
@@ -565,8 +510,6 @@ static int32_t GetMultiCastTotemCategory(int32_t slot) {
     return 0;
 }
 
-// VERIFY: 6d9ca407 auto
-// OFFSET: 0x005A7B50
 uint32_t CGActionBar::GetMultiCastSlotMaskForTotemCategory(int32_t category) {
     switch (category) {
         case TOTEM_CATEGORY_EARTH_TOTEM:
@@ -584,8 +527,6 @@ uint32_t CGActionBar::GetMultiCastSlotMaskForTotemCategory(int32_t category) {
     return 0;
 }
 
-// VERIFY: 48490470 manual
-// OFFSET: 0x005A7BC0
 BOOL IsMultiCastSpellForSlot(int32_t slot, const SpellRec* spell, int32_t* category) {
     int32_t totem = (spell->m_attributesExG & SPELL_ATTR7::SPELL_ATTR7_CAN_BE_MULTI_CAST) ? 1 : 0;
     *category = GetMultiCastTotemCategory(slot);
@@ -603,14 +544,10 @@ BOOL IsMultiCastSpellForSlot(int32_t slot, const SpellRec* spell, int32_t* categ
     return 0;
 }
 
-// VERIFY: 84bcf960 auto
-// OFFSET: 0x005A7CB0
 void CGActionBar::UpdateSelection() {
     FrameScript_SignalEvent(SCRIPT_EVENT_ACTIONBAR_UPDATE_STATE, nullptr);
 }
 
-// VERIFY: 437cce19 auto
-// OFFSET: 0x005A8160
 BOOL CGActionBar::HasAction(uint32_t slot) {
     uint32_t action = CGActionBar::m_slotActions[slot];
 
@@ -637,8 +574,6 @@ BOOL CGActionBar::HasAction(uint32_t slot) {
     return CGActionBar::GetPetActionSpell(slot) != 0;
 }
 
-// VERIFY: 08b2d00e manual
-// OFFSET: 0x005A84D0
 const char* CGActionBar::GetAttackTexture() {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -672,14 +607,11 @@ const char* CGActionBar::GetAttackTexture() {
         return "Interface\\Buttons\\Spell-Reset";
     }
 
-    // STATIC: 0x00C1E5A8
     static char s_texture[260];
     item->GetInventoryArtPath(s_texture, sizeof(s_texture));
     return s_texture;
 }
 
-// VERIFY: 26633ab9 manual
-// OFFSET: 0x005A85E0
 const char* CGActionBar::GetRangedTexture() {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -699,14 +631,11 @@ const char* CGActionBar::GetRangedTexture() {
         return nullptr;
     }
 
-    // STATIC: 0x00C1E6B0
     static char s_texture[260];
     item->GetInventoryArtPath(s_texture, sizeof(s_texture));
     return s_texture;
 }
 
-// VERIFY: 36690456 manual
-// OFFSET: 0x005A8A60
 int32_t CGActionBar::CalculateItemCount(int32_t itemId) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -750,8 +679,6 @@ int32_t CGActionBar::CalculateItemCount(int32_t itemId) {
     return count;
 }
 
-// VERIFY: 2be59043 manual
-// OFFSET: 0x005A8E40
 void CGActionBar::GetCooldown(int32_t slot, uint32_t& start, uint32_t& duration, uint32_t& enable) {
     start = 0;
     duration = 0;
@@ -784,17 +711,13 @@ void CGActionBar::GetCooldown(int32_t slot, uint32_t& start, uint32_t& duration,
     }
 }
 
-// VERIFY: 109f816f auto
-// OFFSET: 0x005A97F0
 const char* CGActionBar::GetTexture(int32_t slot) {
     if (slot < 0 || slot >= sizeof(CGActionBar::m_slotActions) / sizeof(CGActionBar::m_slotActions[0])) {
         return nullptr;
     }
 
-    // STATIC: 0x00C1E8BC
     static const char* s_iconPath = ClientDBStringLookup(SLOOKUP_INVENTORYICONPATH);
 
-    // STATIC: 0x00C1E7B8
     static char s_texture[260];
 
     if (!CGActionBar::m_slotActions[slot]) {
@@ -892,8 +815,6 @@ const char* CGActionBar::GetTexture(int32_t slot) {
     return nullptr;
 }
 
-// VERIFY: 8513f070 auto
-// OFFSET: 0x005AA240
 BOOL CGActionBar::IsCurrentAction(int32_t slot) {
     if (slot < 0 || slot >= sizeof(CGActionBar::m_slotActions) / sizeof(CGActionBar::m_slotActions[0]) || !CGActionBar::m_slotActions[slot]) {
         return 0;
@@ -947,8 +868,6 @@ BOOL CGActionBar::IsCurrentAction(int32_t slot) {
     return Spell_C_IsCurrentSpell(CGActionBar::GetSpell(slot, petSpell));
 }
 
-// VERIFY: b884f81a manual
-// OFFSET: 0x005AA390
 void CGActionBar::SlotChanged(int32_t slot, int32_t sendToServer, BOOL silent) {
     if (slot < 0 || slot >= sizeof(CGActionBar::m_slotActions) / sizeof(CGActionBar::m_slotActions[0])) {
         return;
@@ -972,16 +891,12 @@ void CGActionBar::SlotChanged(int32_t slot, int32_t sendToServer, BOOL silent) {
     }
 }
 
-// VERIFY: 87a7805d auto
-// OFFSET: 0x005AADB0
 void ItemStatsCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         CGActionBar::UpdateItem(id);
     }
 }
 
-// VERIFY: b0ac32c1 auto
-// OFFSET: 0x005AADD0
 void CGActionBar::RemoveMacroActions(uint32_t macroId) {
     if (!macroId) {
         return;
@@ -997,8 +912,6 @@ void CGActionBar::RemoveMacroActions(uint32_t macroId) {
     }
 }
 
-// VERIFY: bd659b06 manual
-// OFFSET: 0x005AAE20
 void CGActionBar::RemoveEquipmentSet(uint32_t id) {
     if (id > 9) {
         return;
@@ -1014,8 +927,6 @@ void CGActionBar::RemoveEquipmentSet(uint32_t id) {
     }
 }
 
-// VERIFY: 8e72a9c5 manual
-// OFFSET: 0x005AAE80
 void CGActionBar::SetAction(int32_t slot, uint32_t action, int32_t sendToServer, BOOL silent) {
     if (slot < 0 || slot >= sizeof(CGActionBar::m_slotActions) / sizeof(CGActionBar::m_slotActions[0])) {
         return;
@@ -1066,8 +977,6 @@ void CGActionBar::SetAction(int32_t slot, uint32_t action, int32_t sendToServer,
     CGActionBar::SlotChanged(slot, sendToServer, silent);
 }
 
-// VERIFY: 5c508967 manual
-// OFFSET: 0x005AB120
 void CGActionBar::PutActionInSlot(int32_t slot) {
     if (slot < 0 || slot >= sizeof(CGActionBar::m_slotActions) / sizeof(CGActionBar::m_slotActions[0])) {
         return;
@@ -1270,8 +1179,6 @@ void CGActionBar::PutActionInSlot(int32_t slot) {
     CGActionBar::SetAction(slot, action, 1, 0);
 }
 
-// VERIFY: 2e4eae48 manual
-// OFFSET: 0x005AB9D0
 void CGActionBar::UpdateMultiCastBar() {
     if (s_cvAutoFilledMultiCastSlots) {
         int32_t filled = s_cvAutoFilledMultiCastSlots->m_intValue;
@@ -1306,8 +1213,6 @@ void CGActionBar::UpdateMultiCastBar() {
     Script_SendUniqueSignal(SCRIPT_EVENT_UPDATE_MULTI_CAST_ACTIONBAR);
 }
 
-// VERIFY: d16e1aa6 manual
-// OFFSET: 0x005ABBC0
 void CGActionBar::UseAction(int32_t slot, const WOWGUID& target, const char* button) {
     if (slot < 0 || slot >= sizeof(CGActionBar::m_slotActions) / sizeof(CGActionBar::m_slotActions[0])) {
         return;
@@ -1391,8 +1296,6 @@ void CGActionBar::UseAction(int32_t slot, const WOWGUID& target, const char* but
     }
 }
 
-// VERIFY: cb09cbdf auto
-// OFFSET: 0x005A7C50
 static int32_t FormHasActionBar(const SpellShapeshiftFormRec* form) {
     if (!form) {
         return 0;
@@ -1407,8 +1310,6 @@ static int32_t FormHasActionBar(const SpellShapeshiftFormRec* form) {
     return 0;
 }
 
-// VERIFY: 1f6e9776 manual
-// OFFSET: 0x005A83C0
 void CGActionBar::UpdateBonusBar() {
     int32_t offset = 0;
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
@@ -1442,8 +1343,6 @@ void CGActionBar::UpdateBonusBar() {
     }
 }
 
-// VERIFY: de5be03c auto
-// OFFSET: 0x005AC0E0
 void CGActionBar::EnterWorld() {
     CGActionBar::UpdateUsable();
     CGActionBar::UpdateShapeShiftBar();
@@ -1451,8 +1350,6 @@ void CGActionBar::EnterWorld() {
     CGActionBar::UpdateBonusBar();
 }
 
-// VERIFY: a12b35d4 auto
-// OFFSET: 0x005A79D0
 void CGActionBar::InitializeGame() {
     memset(CGActionBar::m_slotActions, 0, sizeof(CGActionBar::m_slotActions));
     memset(CGActionBar::m_slotUsable, 0, sizeof(CGActionBar::m_slotUsable));
@@ -1463,8 +1360,6 @@ void CGActionBar::InitializeGame() {
     CGActionBar::m_tempPageActiveFlags = CGActionBar::TEMP_PAGE_NONE;
 }
 
-// VERIFY: 8aaa3eee manual
-// OFFSET: 0x005AA4E0
 void CGActionBar::UpdateAttackAction() {
     for (uint32_t i = 0; i < CGActionBar::NUM_ACTION_SLOTS; i++) {
         if (CGActionBar::IsAttackAction(i)) {
@@ -1476,8 +1371,6 @@ void CGActionBar::UpdateAttackAction() {
     }
 }
 
-// VERIFY: 360c7e77 manual
-// OFFSET: 0x005AA550
 void CGActionBar::UpdateRangedAttackAction() {
     for (uint32_t i = 0; i < CGActionBar::NUM_ACTION_SLOTS; i++) {
         if (CGActionBar::IsRangedAttackAction(i)) {
@@ -1489,8 +1382,6 @@ void CGActionBar::UpdateRangedAttackAction() {
     }
 }
 
-// VERIFY: 7f087db2 manual
-// OFFSET: 0x005A8470
 BOOL IsStackableAucItem(uint32_t slot) {
     if (slot > (CGActionBar::NUM_ACTION_SLOTS - 1)) {
         return 0;
@@ -1501,8 +1392,6 @@ BOOL IsStackableAucItem(uint32_t slot) {
     return stats && stats->m_stackable > 1;
 }
 
-// VERIFY: e7c2b372 manual
-// OFFSET: 0x005A88B0
 BOOL CGActionBar::IsEquippedAction(uint32_t slot) {
     if (slot > (CGActionBar::NUM_ACTION_SLOTS - 1)) {
         return 0;
@@ -1528,8 +1417,6 @@ BOOL CGActionBar::IsEquippedAction(uint32_t slot) {
     return bag->FindItemOfType(itemId, flags) || ((flags & BAG_SEARCH_REQUIRE_CHARGES) && !bag->FindItemOfType(itemId, BAG_SEARCH_REQUIRE_CHARGES) && bag->FindItemOfType(itemId, flags & ~BAG_SEARCH_REQUIRE_CHARGES));
 }
 
-// VERIFY: 20f78ef5 manual
-// OFFSET: 0x005A9360
 BOOL CGActionBar::IsConsumableAction(uint32_t slot) {
     if (slot > (CGActionBar::NUM_ACTION_SLOTS - 1)) {
         return 0;
@@ -1568,14 +1455,10 @@ BOOL CGActionBar::IsConsumableAction(uint32_t slot) {
     return 0;
 }
 
-// VERIFY: 167e06af auto
-// OFFSET: 0x005A7CC0
 void CGActionBar::SignalUpdateCooldown() {
     FrameScript_SignalEvent(SCRIPT_EVENT_ACTIONBAR_UPDATE_COOLDOWN, nullptr);
 }
 
-// VERIFY: 243b49e9 manual
-// OFFSET: 0x005AAB10
 void CGActionBar::OnAuraChanged(int32_t spellId) {
     if (!spellId) {
         return;
@@ -1590,8 +1473,6 @@ void CGActionBar::OnAuraChanged(int32_t spellId) {
     }
 }
 
-// VERIFY: 8f9b1721 manual
-// OFFSET: 0x005A7920
 uint32_t CGActionBar::GetSlotSpellAction(uint32_t slot) {
     uint32_t action = CGActionBar::m_slotActions[slot];
 
@@ -1602,8 +1483,6 @@ uint32_t CGActionBar::GetSlotSpellAction(uint32_t slot) {
     return 0;
 }
 
-// VERIFY: eaef0f5d auto
-// OFFSET: 0x005A7C80
 static BOOL HasOverrideSpellData(const OverrideSpellDataRec* rec) {
     if (!rec) {
         return 0;
@@ -1618,8 +1497,6 @@ static BOOL HasOverrideSpellData(const OverrideSpellDataRec* rec) {
     return 0;
 }
 
-// VERIFY: 5c0eac99 auto
-// OFFSET: 0x005A7CF0
 static int32_t GetOverrideSpell(uint32_t index, const void* data) {
     if (data && index < MAX_OVERRIDE_SPELLS) {
         return static_cast<const OverrideSpellDataRec*>(data)->m_spells[index];
@@ -1628,8 +1505,6 @@ static int32_t GetOverrideSpell(uint32_t index, const void* data) {
     return 0;
 }
 
-// VERIFY: 4f453604 manual
-// OFFSET: 0x005ABB40
 void CGActionBar::UpdateOverrideSpellBar() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     OverrideSpellDataRec* rec;
@@ -1642,8 +1517,6 @@ void CGActionBar::UpdateOverrideSpellBar() {
     }
 }
 
-// VERIFY: a5c3e3b2 auto
-// OFFSET: 0x005AAB90
 void CGActionBar::RemoveMacro(int32_t spellId) {
     for (uint32_t i = 0; i < CGActionBar::NUM_ACTION_SLOTS; i++) {
         int32_t petSpell;
@@ -1663,8 +1536,6 @@ void CGActionBar::RemoveMacro(int32_t spellId) {
     }
 }
 
-// VERIFY: 751f1f9d manual
-// OFFSET: 0x005AAA00
 void CGActionBar::UpdateEquipmentSet(uint32_t id) {
     if (id > 9) {
         return;
@@ -1683,8 +1554,6 @@ void CGActionBar::UpdateEquipmentSet(uint32_t id) {
     }
 }
 
-// VERIFY: d191a5f1 manual
-// OFFSET: 0x005AAA90
 void CGActionBar::RemoveAction(uint32_t slot) {
     if (static_cast<int32_t>(slot) < 0 || slot >= CGActionBar::NUM_ACTION_SLOTS) {
         return;
@@ -1708,8 +1577,6 @@ void CGActionBar::RemoveAction(uint32_t slot) {
     CGActionBar::SlotChanged(slot, 1, 0);
 }
 
-// VERIFY: 9df78218 auto
-// OFFSET: 0x005AA920
 void CGActionBar::UpdateMacro(uint32_t macroId) {
     if (!macroId) {
         return;
@@ -1744,8 +1611,6 @@ void CGActionBar::UpdateMacro(uint32_t macroId) {
     }
 }
 
-// VERIFY: c1c240db auto
-// OFFSET: 0x005A7C20
 void CGActionBar::SetTemporaryActionBarFlags(uint32_t flags, BOOL enable) {
     if (enable) {
         CGActionBar::m_tempPageActiveFlags |= flags;
@@ -1754,8 +1619,6 @@ void CGActionBar::SetTemporaryActionBarFlags(uint32_t flags, BOOL enable) {
     }
 }
 
-// VERIFY: 990974c3 auto
-// OFFSET: 0x005AB800
 void CGActionBar::UpdateTemporaryActionBar(int32_t (*getSpell)(uint32_t index, const void* data), const void* data) {
     if (!getSpell) {
         return;
@@ -1766,8 +1629,6 @@ void CGActionBar::UpdateTemporaryActionBar(int32_t (*getSpell)(uint32_t index, c
     }
 }
 
-// VERIFY: c3611dc4 manual
-// OFFSET: 0x005A8D30
 void CGActionBar::UpdateUsablePower() {
     CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     SpellRec spell;
@@ -1801,8 +1662,6 @@ void CGActionBar::UpdateUsablePower() {
     }
 }
 
-// VERIFY: 6a47ffb3 auto
-// OFFSET: 0x005A7CD0
 static int32_t GetFormPresetSpell(uint32_t index, const void* data) {
     const SpellShapeshiftFormRec* form = static_cast<const SpellShapeshiftFormRec*>(data);
 
@@ -1813,8 +1672,6 @@ static int32_t GetFormPresetSpell(uint32_t index, const void* data) {
     return 0;
 }
 
-// VERIFY: 82a1fae7 manual
-// OFFSET: 0x005ABAC0
 void CGActionBar::UpdateShapeShiftBar() {
     CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     SpellShapeshiftFormRec* form;
@@ -1827,8 +1684,6 @@ void CGActionBar::UpdateShapeShiftBar() {
     }
 }
 
-// VERIFY: 3645420e manual
-// OFFSET: 0x005A9470
 BOOL CGActionBar::IsAutoRepeatAction(uint32_t slot) {
     if (slot > (CGActionBar::NUM_ACTION_SLOTS - 1)) {
         return 0;
@@ -1840,8 +1695,6 @@ BOOL CGActionBar::IsAutoRepeatAction(uint32_t slot) {
     return spellId && !petSpell && (Spell_C_GetAutoRepeatingSpell() == spellId || Spell_C_GetAutoRangedCombatSpell() == spellId);
 }
 
-// VERIFY: 7fa85525 manual
-// OFFSET: 0x005A94C0
 BOOL CGActionBar::HasValidTarget(uint32_t slot, WOWGUID target, int32_t* inRange) {
     if (slot > (CGActionBar::NUM_ACTION_SLOTS - 1)) {
         return 0;
@@ -1873,8 +1726,6 @@ BOOL CGActionBar::HasValidTarget(uint32_t slot, WOWGUID target, int32_t* inRange
     return 0;
 }
 
-// VERIFY: 5e49e6d0 manual
-// OFFSET: 0x005AA5C0
 void CGActionBar::UpdateItem(int32_t itemId) {
     if (!itemId) {
         return;
@@ -1993,8 +1844,6 @@ void CGActionBar::UpdateItem(int32_t itemId) {
     }
 }
 
-// VERIFY: b69420a0 manual
-// OFFSET: 0x005AE4F0
 bool CGActionBar::IsEquipmentSetValid(int32_t setId) {
     for (EQUIPMENT_SET_NODE* node = CGEquipmentManager::s_equipmentSets.Head(); node; node = CGEquipmentManager::s_equipmentSets.Next(node)) {
         if (node->m_set->m_id == setId) {
@@ -2005,8 +1854,6 @@ bool CGActionBar::IsEquipmentSetValid(int32_t setId) {
     return false;
 }
 
-// VERIFY: 82e513fa manual
-// OFFSET: 0x005ABE70
 void CGActionBar::PickupAction(uint32_t slot) {
     if (slot > (CGActionBar::NUM_ACTION_SLOTS - 1) || !CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_ACTION_MANIPULATION) || (slot >= CGActionBar::TEMP_ACTION_FIRST && slot < CGActionBar::MULTICAST_ACTION_FIRST)) {
         return;
@@ -2043,13 +1890,9 @@ void CGActionBar::PickupAction(uint32_t slot) {
     }
 }
 
-// VERIFY: 01a1fb58 auto
-// OFFSET: 0x005EEB70
 void CGActionBar::ShutdownGame() {
 }
 
-// VERIFY: 58205ae6 auto
-// OFFSET: 0x005A7A90
 int32_t CGActionBar::GetMacroItem(uint32_t slot) {
     uint32_t action = CGActionBar::m_slotActions[slot];
     uint32_t macroId = (action && (action & ACTION_MASK::ACTION_MASK_TAG) == ACTION_TAG::ACTION_TAG_MACRO) ? action & ACTION_MASK::ACTION_MASK_MACRO_ID : 0;
@@ -2062,8 +1905,6 @@ int32_t CGActionBar::GetMacroItem(uint32_t slot) {
     return 0;
 }
 
-// VERIFY: 8c44577f auto
-// OFFSET: 0x005AAFD0
 void CGActionBar::ReplaceSpell(int32_t oldSpell, int32_t newSpell) {
     SpellRec newRec;
     int32_t found = g_spellDB.GetRecord(newSpell, &newRec);
@@ -2105,8 +1946,6 @@ void CGActionBar::ReplaceSpell(int32_t oldSpell, int32_t newSpell) {
     }
 }
 
-// VERIFY: c90d9c09 auto
-// OFFSET: 0x005AAC00
 void CGActionBar::UpdateCritter(int32_t critter) {
     if (!critter) {
         return;
@@ -2133,13 +1972,9 @@ void CGActionBar::UpdateCritter(int32_t critter) {
     }
 }
 
-// VERIFY: 8b8940d1 auto
-// OFFSET: 0x005EEB70
 void CGActionBar::LeaveWorld() {
 }
 
-// VERIFY: 67a7662a manual
-// OFFSET: 0x005A7E60
 static int32_t Script_IsUsableAction(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: IsUsableAction(slot)");
@@ -2165,8 +2000,6 @@ static int32_t Script_IsUsableAction(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 4790f532 manual
-// OFFSET: 0x005A8220
 static int32_t Script_HasAction(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: HasAction(slot)");
@@ -2184,8 +2017,6 @@ static int32_t Script_HasAction(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 5b1d9a76 manual
-// OFFSET: 0x005A8F10
 static int32_t Script_GetActionInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetActionInfo(slot)");
@@ -2262,8 +2093,6 @@ static int32_t Script_GetActionInfo(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 850abda9 auto
-// OFFSET: 0x005A91C0
 static int32_t Script_GetActionCooldown(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetActionCooldown(slot)");
@@ -2281,8 +2110,6 @@ static int32_t Script_GetActionCooldown(lua_State* L) {
     return 3;
 }
 
-// VERIFY: bfeed94d manual
-// OFFSET: 0x005A9B30
 static int32_t Script_GetActionTexture(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetActionTexture(slot)");
@@ -2301,8 +2128,6 @@ static int32_t Script_GetActionTexture(lua_State* L) {
     return 1;
 }
 
-// VERIFY: f8a66885 manual
-// OFFSET: 0x005AAD40
 static int32_t Script_IsCurrentAction(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: IsCurrentAction(slot)");
@@ -2320,8 +2145,6 @@ static int32_t Script_IsCurrentAction(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8e7de78a manual
-// OFFSET: 0x005AC090
 static int32_t Script_PickupAction(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: PickupAction(slot)");
@@ -2332,8 +2155,6 @@ static int32_t Script_PickupAction(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 215bdca3 manual
-// OFFSET: 0x005AC000
 static int32_t Script_UseAction(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: UseAction(slot, [, target] [, button])");
@@ -2350,8 +2171,6 @@ static int32_t Script_UseAction(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9530d833 auto
-// OFFSET: 0x005A7D90
 static int32_t Script_GetActionText(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetActionText(slot)");
@@ -2387,15 +2206,11 @@ static int32_t Script_GetActionText(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b41a956b manual
-// OFFSET: 0x005A7F20
 static int32_t Script_GetBonusBarOffset(lua_State* L) {
     lua_pushnumber(L, CGActionBar::GetBonusBarOffset());
     return 1;
 }
 
-// VERIFY: ce8c7e12 auto
-// OFFSET: 0x005A7FD0
 static int32_t Script_GetActionBarPage(lua_State* L) {
     if (CGActionBar::GetTemporaryActionBarFlags()) {
         lua_pushinteger(L, 1);
@@ -2406,8 +2221,6 @@ static int32_t Script_GetActionBarPage(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 0c959dd9 manual
-// OFFSET: 0x005AB840
 static int32_t Script_PlaceAction(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: PlaceAction(slot)");
@@ -2424,8 +2237,6 @@ static int32_t Script_PlaceAction(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ce325702 auto
-// OFFSET: 0x005A7F60
 static int32_t Script_ChangeActionBarPage(lua_State* L) {
     int32_t page = static_cast<int32_t>(lua_tonumber(L, 1)) - 1;
 
@@ -2443,8 +2254,6 @@ static int32_t Script_ChangeActionBarPage(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ceaea837 manual
-// OFFSET: 0x005A7D10
 static int32_t Script_GetActionCount(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetActionCount(slot)");
@@ -2457,8 +2266,6 @@ static int32_t Script_GetActionCount(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 040fd28e manual
-// OFFSET: 0x005A8790
 static int32_t Script_GetActionBarToggles(lua_State* L) {
     uint8_t toggles = 0;
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
@@ -2480,8 +2287,6 @@ static int32_t Script_GetActionBarToggles(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 7688b79a manual
-// OFFSET: 0x005A8290
 static int32_t Script_SetActionBarToggles(lua_State* L) {
     uint8_t toggles = 0;
 
@@ -2499,8 +2304,6 @@ static int32_t Script_SetActionBarToggles(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 143d6bd7 manual
-// OFFSET: 0x005A8BC0
 static int32_t Script_IsEquippedAction(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: IsEquippedAction(slot)");
@@ -2518,8 +2321,6 @@ static int32_t Script_IsEquippedAction(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b8c643c7 manual
-// OFFSET: 0x005A9C80
 static int32_t Script_IsConsumableAction(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: IsConsumableAction(slot)");
@@ -2537,8 +2338,6 @@ static int32_t Script_IsConsumableAction(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 58dd316d manual
-// OFFSET: 0x005A8720
 static int32_t Script_IsStackableAction(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: IsStackableAction(slot)");
@@ -2556,8 +2355,6 @@ static int32_t Script_IsStackableAction(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 7b77eb8c auto
-// OFFSET: 0x005A8820
 static int32_t Script_IsPossessBarVisible(lua_State* L) {
     int32_t spellId = CGPetInfo::m_possessSpell;
 
@@ -2572,15 +2369,11 @@ static int32_t Script_IsPossessBarVisible(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 690fc1a3 auto
-// OFFSET: 0x005B71E0
 static int32_t Script_GetMultiCastBarOffset(lua_State* L) {
     lua_pushnumber(L, CGActionBar::MULTICAST_PAGE_OFFSET);
     return 1;
 }
 
-// VERIFY: 1c1ed01b manual
-// OFFSET: 0x005A9BA0
 static int32_t Script_IsAttackAction(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: IsAttackAction(slot)");
@@ -2598,8 +2391,6 @@ static int32_t Script_IsAttackAction(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 394bbc6f manual
-// OFFSET: 0x005A9C10
 static int32_t Script_IsAutoRepeatAction(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: IsAutorepeatAction(slot)");
@@ -2617,8 +2408,6 @@ static int32_t Script_IsAutoRepeatAction(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a6dadaad manual
-// OFFSET: 0x005A9D50
 static int32_t Script_IsActionInRange(lua_State* L) {
     if (lua_isnumber(L, 1)) {
         int32_t slot = static_cast<int32_t>(lua_tonumber(L, 1));
@@ -2636,8 +2425,6 @@ static int32_t Script_IsActionInRange(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 795b8c46 manual
-// OFFSET: 0x005A8330
 static int32_t Script_GetMultiCastTotemSpells(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetMultiCastTotemSpells(slot)");
@@ -2662,8 +2449,6 @@ static int32_t Script_GetMultiCastTotemSpells(lua_State* L) {
     return count;
 }
 
-// VERIFY: 48073d98 manual
-// OFFSET: 0x005A9290
 static int32_t Script_GetActionAutocast(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetActionAutocast(slot)");
@@ -2690,8 +2475,6 @@ static int32_t Script_GetActionAutocast(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 3af652b3 auto
-// OFFSET: 0x005A9CF0
 static int32_t Script_ActionHasRange(lua_State* L) {
     if (lua_isnumber(L, 1) && CGActionBar::ActionHasRange(static_cast<int32_t>(lua_tonumber(L, 1)) - 1)) {
         lua_pushnumber(L, 1.0);
@@ -2702,8 +2485,6 @@ static int32_t Script_ActionHasRange(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 583a8b5c manual
-// OFFSET: 0x005AB8A0
 static int32_t Script_SetMultiCastSpell(lua_State* L) {
     if (!lua_isnumber(L, 1) && !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: SetMultiCastSpell(slot, spellID)");
@@ -2749,7 +2530,6 @@ static int32_t Script_SetMultiCastSpell(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00ACF9E0
 static FrameScript_Method s_ScriptFunctions[] = {
     { "GetActionInfo", &Script_GetActionInfo },
     { "GetActionTexture", &Script_GetActionTexture },
@@ -2781,16 +2561,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "SetMultiCastSpell", &Script_SetMultiCastSpell },
 };
 
-// VERIFY: 3766f2a3 auto
-// OFFSET: 0x005A8020
 void ActionBarRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: f87c01bd auto
-// OFFSET: 0x005A8050
 void ActionBarUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

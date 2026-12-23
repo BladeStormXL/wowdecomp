@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_REPUTATIONINFO_H
-#define WOW_SOURCE_UI_REPUTATIONINFO_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -33,37 +32,37 @@ enum FACTION_FLAGS : uint8_t {
 };
 
 struct FactionStanding {
-    /* 0000 */ int32_t m_factionId;
-    /* 0004 */ uint8_t m_flags; // FACTION_FLAGS
-    /* 0005 */ uint8_t unused_0005[3];
-    /* 0008 */ int32_t m_base;
-    /* 000C */ int32_t m_standing;
+    int32_t m_factionId;
+    uint8_t m_flags; // FACTION_FLAGS
+    uint8_t unused_0005[3];
+    int32_t m_base;
+    int32_t m_standing;
 };
 
 struct ReputationInfo {
-    /* 0000 */ int32_t m_repListId;
-    /* 0004 */ int32_t m_factionId;
-    /* 0008 */ BOOL m_isHeader;
-    /* 000C */ uint32_t m_headerIndex;
-    /* 0010 */ int32_t m_parent;
+    int32_t m_repListId;
+    int32_t m_factionId;
+    BOOL m_isHeader;
+    uint32_t m_headerIndex;
+    int32_t m_parent;
 };
 
 struct FactionHeader {
-    /* 0000 */ int32_t m_factionId;
-    /* 0004 */ int32_t m_count;
-    /* 0008 */ int32_t m_parent;
-    /* 000C */ int32_t m_collapsed;
+    int32_t m_factionId;
+    int32_t m_count;
+    int32_t m_parent;
+    int32_t m_collapsed;
 };
 
 struct PlayerForcedReaction {
-    /* 0000 */ int32_t m_factionId;
-    /* 0004 */ UNIT_REACTION m_reaction;
+    int32_t m_factionId;
+    UNIT_REACTION m_reaction;
 };
 
 class CGReputationInfo {
     public:
     struct FACTION : public TSHashObject<FACTION, HASHKEY_NONE> {
-        /* 0018 */ TSGrowableArray<const FactionRec*> m_children;
+        TSGrowableArray<const FactionRec*> m_children;
     };
 
     static TSGrowableArray<const FactionRec*>* GetFactionChildren(int32_t faction);
@@ -124,5 +123,3 @@ void ReputationInfoRegisterScriptFunctions();
 void ReputationInfoUnregisterScriptFunctions();
 
 int32_t GetRepListRepValue(int32_t faction);
-
-#endif

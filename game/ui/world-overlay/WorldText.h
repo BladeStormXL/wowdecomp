@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_WORLDTEXT_H
-#define WOW_SOURCE_GAME_GAMECLIENT_WORLDTEXT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -27,34 +26,34 @@ enum WORLDTEXT_STYLE : uint32_t {
 };
 
 struct WORLDTEXTTYPE {
-    /* 0000 */ float m_ascendDistance;
-    /* 0004 */ uint32_t m_fadeInTime;
-    /* 0008 */ uint32_t m_fadeOutStart;
-    /* 000C */ uint32_t m_duration;
-    /* 0010 */ float m_startHeight;
-    /* 0014 */ float m_endHeight;
-    /* 0018 */ CImVector m_color;
+    float m_ascendDistance;
+    uint32_t m_fadeInTime;
+    uint32_t m_fadeOutStart;
+    uint32_t m_duration;
+    float m_startHeight;
+    float m_endHeight;
+    CImVector m_color;
 };
 
 struct SWorldTextIcon {
-    /* 0000 */ C3Vector m_position;
-    /* 000C */ float m_size;
-    /* 0010 */ CImVector m_color;
-    /* 0014 */ HTEXTURE m_texture;
+    C3Vector m_position;
+    float m_size;
+    CImVector m_color;
+    HTEXTURE m_texture;
 };
 
 struct WORLDTEXTSTRING : public CHandleObject {
-    /* 0008 */ WORLDTEXT_STYLE m_type; // NUM_WORLDTEXTTYPES is the initial unset marker; live styles index the table.
-    /* 000C */ float halfWidth;
-    /* 0010 */ float halfHeight;
-    /* 0014 */ C3Vector position;
-    /* 0020 */ CImVector color;
-    /* 0024 */ uint32_t startTime;
-    /* 0028 */ CGxString* m_string;
-    /* 002C */ float fontHeight;
-    /* 0030 */ C3Vector screenPosition;
-    /* 003C */ char text[64];
-    /* 007C */ int32_t pvpRank;
+    WORLDTEXT_STYLE m_type; // NUM_WORLDTEXTTYPES is the initial unset marker; live styles index the table.
+    float halfWidth;
+    float halfHeight;
+    C3Vector position;
+    CImVector color;
+    uint32_t startTime;
+    CGxString* m_string;
+    float fontHeight;
+    C3Vector screenPosition;
+    char text[64];
+    int32_t pvpRank;
 
     ~WORLDTEXTSTRING() override;
 
@@ -74,5 +73,3 @@ float WorldTextGetAscendDistance(uint32_t type);
 uint32_t WorldTextGetType(WORLDTEXTSTRING* text);
 void WorldTextRenderBatch();
 bool WorldTextUpdate(WORLDTEXTSTRING* text, uint32_t time);
-
-#endif

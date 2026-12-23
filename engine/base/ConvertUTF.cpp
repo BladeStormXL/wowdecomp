@@ -11,10 +11,8 @@
 #define UNI_HALF_SHIFT 10
 #define UNI_HALF_BASE 0x10000
 
-// STATIC: 0x009E9DB0
 static const uint32_t offsetsFromUTF8[6] = { 0x00000000, 0x00003080, 0x000E2080, 0x03C82080, 0xFA082080, 0x82082080 };
 
-// STATIC: 0x009E9DC8
 static const uint8_t trailingBytesForUTF8[256] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -26,11 +24,8 @@ static const uint8_t trailingBytesForUTF8[256] = {
     2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5
 };
 
-// STATIC: 0x009E9EC8
 static const uint32_t firstByteMark[7] = { 0x00, 0x00, 0xC0, 0xE0, 0xF0, 0xF8, 0xFC };
 
-// VERIFY: bf13a16b manual
-// OFFSET: 0x0047B9E0
 int32_t ConvertUTF16toUTF8(char* dst, uint32_t dstmaxchars, const uint16_t* src, uint32_t srcmaxchars, uint32_t* dstChars, uint32_t* srcChars) {
     char* dstStart = dst;
     const uint16_t* srcStart = src;
@@ -133,8 +128,6 @@ int32_t ConvertUTF16toUTF8(char* dst, uint32_t dstmaxchars, const uint16_t* src,
     return result;
 }
 
-// VERIFY: ba59e8bd manual
-// OFFSET: 0x0047BBA0
 int32_t ConvertUTF8toUTF16(uint16_t* dst, uint32_t dstmaxchars, const char* src, uint32_t srcMaxChars, uint32_t* dstChars, uint32_t* srcChars) {
     uint16_t* dstStart = dst;
     const uint8_t* source = reinterpret_cast<const uint8_t*>(src);
@@ -221,8 +214,6 @@ int32_t ConvertUTF8toUTF16(uint16_t* dst, uint32_t dstmaxchars, const char* src,
     return result;
 }
 
-// VERIFY: e60cd645 manual
-// OFFSET: [0x0047BD40, 0x00852210]
 uint32_t sgetu8(const uint8_t* strptr, int32_t* chars) {
     if (chars) {
         *chars = 0;
@@ -286,8 +277,6 @@ uint32_t sgetu8(const uint8_t* strptr, int32_t* chars) {
     return c;
 }
 
-// VERIFY: 1fa47a7d manual
-// OFFSET: [0x0047BE50, 0x00852320]
 char* sputu8(uint32_t c, char* strptr) {
     if (!strptr) {
         return strptr;

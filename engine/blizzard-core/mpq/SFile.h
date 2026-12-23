@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_SFILE_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_SFILE_H
+#pragma once
 
 #include <cstdint>
 #include "engine/blizzard-core/util/Digest.h"
@@ -14,20 +13,20 @@ namespace System_SFile {
 class ARCHIVEREC;
 
 struct RawReadInfo {
-    /* 0000 */ bool m_retryNative;
+    bool m_retryNative;
 
     RawReadInfo();
 };
 
 struct ListfileParser {
-    /* 0000 */ char* m_data;
-    /* 0004 */ uint32_t m_pos;
-    /* 0008 */ uint32_t m_size;
-    /* 000C */ uint32_t m_special;
-    /* 0010 */ char unused_0010[260];
-    /* 0114 */ const char* m_token;
-    /* 0118 */ bool m_isSpecial;
-    /* 0119 */ uint8_t unused_0119[3];
+    char* m_data;
+    uint32_t m_pos;
+    uint32_t m_size;
+    uint32_t m_special;
+    char unused_0010[260];
+    const char* m_token;
+    bool m_isSpecial;
+    uint8_t unused_0119[3];
 
     ~ListfileParser();
     bool Next();
@@ -67,5 +66,3 @@ bool SFileWriteFile(IOMopaqUnit* file, const void* data, uint32_t size);
 
 }
 }
-
-#endif

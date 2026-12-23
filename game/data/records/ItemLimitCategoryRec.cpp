@@ -2,20 +2,14 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-ItemLimitCategoryRec::ItemLimitCategoryRec() {
-}
+ItemLimitCategoryRec::ItemLimitCategoryRec() = default;
 
-ItemLimitCategoryRec::~ItemLimitCategoryRec() {
-}
+ItemLimitCategoryRec::~ItemLimitCategoryRec() = default;
 
-// VERIFY: 9bb2606b auto
-// OFFSET: 0x008B0430
 const char* ItemLimitCategoryRec::GetFilename() {
     return "DBFilesClient\\ItemLimitCategory.dbc";
 }
 
-// VERIFY: 47076016 auto
-// OFFSET: 0x008BA2D0
 bool ItemLimitCategoryRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempname_langIndices[16];
     uint32_t tempname_flag;

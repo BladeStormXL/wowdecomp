@@ -6,31 +6,22 @@
 #include "engine/storm/storm.h"
 #include "GameVersion.h"
 
-// STATIC: 0x00ADBD48
 EXECMODE s_execState = EXECMODE::EM_NOTACTIVE;
 
-// STATIC: 0x00CA1A28
 static char s_execBuffer[0x2000];
 
-// STATIC: 0x00CA3A28
 char g_commandHistory[32][1024];
 
-// STATIC: 0x00CABA28
 uint32_t g_commandHistoryIndex;
 
-// STATIC: 0x00CABA2C
 COMMANDHANDLER g_defaultCommand;
 
-// STATIC: 0x00CABA30
 TSHashTable<CONSOLECOMMAND, HASHKEY_CONSTSTRI> g_consoleCommandHash;
 
-// STATIC: 0x00CABA58
 static char s_commandName[64];
 
-// STATIC: 0x00ADBC6C
 static const char* s_noHelpText = "No help yet";
 
-// STATIC: 0x00ADBC70
 static CATEGORYINFO s_categories[NUM_CATEGORIES] = {
     { CATEGORY_DEBUG, "debug" },
     { CATEGORY_GRAPHICS, "graphics" },
@@ -43,24 +34,18 @@ static CATEGORYINFO s_categories[NUM_CATEGORIES] = {
     { CATEGORY_GM, "gm" },
 };
 
-// VERIFY: 62a5fb46 auto
-// OFFSET: 0x00768410
 static int32_t ConsoleCommand_Quit(const char* command, const char* arguments) {
     ConsolePostClose();
 
     return 1;
 }
 
-// VERIFY: a074ad54 auto
-// OFFSET: 0x00768420
 static int32_t ConsoleCommand_Ver(const char* command, const char* arguments) {
     ConsoleWrite("WoW [Release] Build " GAME_BUILD_STRING " (" GAME_BUILD_DATE ")", DEFAULT_COLOR);
 
     return 1;
 }
 
-// VERIFY: 021fc29a manual
-// OFFSET: 0x00768660
 static int32_t ConsoleCommand_Help(const char* command, const char* arguments) {
     if (!*arguments) {
         char buffer[512] = { 0 };
@@ -142,26 +127,18 @@ static int32_t ConsoleCommand_SetMap(const char* command, const char* arguments)
     return 1;
 }
 
-// VERIFY: 2d898524 auto
-// OFFSET: 0x00768440
 const char* ConsoleCommandHistory(uint32_t index) {
     return g_commandHistory[(g_commandHistoryIndex - index - 1) & 31];
 }
 
-// VERIFY: af8b52a7 auto
-// OFFSET: 0x0095BFB0
 uint32_t ConsoleCommandHistoryDepth() {
     return sizeof(g_commandHistory) / sizeof(g_commandHistory[0]);
 }
 
-// VERIFY: 34cad70f manual
-// OFFSET: 0x007685C0
 void ConsoleCommandDestroy() {
     g_consoleCommandHash.Clear();
 }
 
-// VERIFY: 4f3a49b3 manual
-// OFFSET: 0x00768900
 CONSOLECOMMAND* ParseCommand(const char* commandLine, const char** command, char* arguments, uint32_t argsbytes) {
     STORM_ASSERT(commandLine);
 
@@ -207,8 +184,6 @@ CONSOLECOMMAND* ParseCommand(const char* commandLine, const char** command, char
     return g_consoleCommandHash.Ptr(s_commandName);
 }
 
-// VERIFY: ab158368 auto
-// OFFSET: 0x007689E0
 void ConsoleCommandUnregister(const char* command) {
     if (!command) {
         return;
@@ -221,8 +196,6 @@ void ConsoleCommandUnregister(const char* command) {
     }
 }
 
-// VERIFY: 10548ffd manual
-// OFFSET: 0x00768A20
 int32_t ConsoleCommandComplete(const char* partial, const char** previous, int32_t direction) {
     STORM_ASSERT(previous);
 
@@ -254,14 +227,10 @@ int32_t ConsoleCommandComplete(const char* partial, const char** previous, int32
     return 0;
 }
 
-// VERIFY: 1884998c auto
-// OFFSET: 0x00768AE0
 void ConsoleCommandWriteHelp(const char* command) {
     ConsoleCommand_Help("help", command);
 }
 
-// VERIFY: 9528b391 manual
-// OFFSET: 0x00769100
 int32_t ConsoleCommandRegister(const char* command, COMMANDHANDLER handler, CATEGORY category, const char* helpText) {
     if (SStrLen(command) >= sizeof(s_commandName) || g_consoleCommandHash.Ptr(command)) {
         return 0;
@@ -275,8 +244,6 @@ int32_t ConsoleCommandRegister(const char* command, COMMANDHANDLER handler, CATE
     return 1;
 }
 
-// VERIFY: 29f09bfc auto
-// OFFSET: 0x007691C0
 void ConsoleInitializeClientCommand() {
     ConsoleCommandRegister("help", ConsoleCommand_Help, CATEGORY_CONSOLE, "Provides help information about a command.");
     ConsoleCommandRegister("quit", ConsoleCommand_Quit, CATEGORY_DEFAULT, nullptr);
@@ -284,8 +251,6 @@ void ConsoleInitializeClientCommand() {
     ConsoleCommandRegister("setmap", ConsoleCommand_SetMap, CATEGORY_DEFAULT, nullptr);
 }
 
-// VERIFY: e5a78592 auto
-// OFFSET: 0x0076B2A0
 int32_t AddLineToExecFile(const char* line) {
     if (s_execState == EXECMODE::EM_PROMPTOVERWRITE) {
         if (*line == 'n') {
@@ -323,8 +288,6 @@ int32_t AddLineToExecFile(const char* line) {
     return 0;
 }
 
-// VERIFY: 92bdf171 auto
-// OFFSET: 0x0076B3B0
 void AddToHistory(const char* command) {
     SStrCopy(g_commandHistory[g_commandHistoryIndex], command, sizeof(g_commandHistory[0]));
     g_commandHistoryIndex = (g_commandHistoryIndex + 1) & 31;

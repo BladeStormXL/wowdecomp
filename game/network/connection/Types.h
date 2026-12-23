@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_NET_NETCLIENT_TYPES_H
-#define WOW_SOURCE_NET_NETCLIENT_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -18,5 +17,3 @@ enum PLAYER_TYPE {
     PLAYER_NORMAL = 0,
     PLAYER_BOT = 1,
 };
-
-#endif

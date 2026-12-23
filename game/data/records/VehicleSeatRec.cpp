@@ -1,20 +1,14 @@
 #include "game/data/records/VehicleSeatRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-VehicleSeatRec::VehicleSeatRec() {
-}
+VehicleSeatRec::VehicleSeatRec() = default;
 
-VehicleSeatRec::~VehicleSeatRec() {
-}
+VehicleSeatRec::~VehicleSeatRec() = default;
 
-// VERIFY: 6f693d65 auto
-// OFFSET: 0x008BAD50
 const char* VehicleSeatRec::GetFilename() {
     return "DBFilesClient\\VehicleSeat.dbc";
 }
 
-// VERIFY: f1d4806f auto
-// OFFSET: 0x008BAD60
 bool VehicleSeatRec::Read(SFileImpl* file, const char* stringBuffer) {
     if (!SFileReadTyped(file, &this->m_id)
         | !SFileReadTyped(file, &this->m_flags)

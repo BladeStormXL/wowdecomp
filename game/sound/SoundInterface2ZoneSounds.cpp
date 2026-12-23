@@ -14,46 +14,34 @@
 #include "game/sound/SoundInterface2.h"
 #include "game/ui/framework/GameUI.h"
 
-// STATIC: 0x00AC3878
 static AMBIENCE s_zoneSoundTimeOfDay = AMB_NIGHT;
 
-// STATIC: 0x00B4AAB0
 static SI2ZoneSoundInfo s_zoneSounds[SI2::ZONE_SOUND_TYPE::NUM_SOURCE_SLOTS];
 
 struct SI2ZoneMusicTimer {
-    /* 0000 */ int32_t m_soundKitId;
-    /* 0004 */ int32_t m_silenceMin; // Normal music: minimum delay in ms; intro music: repeat delay in minutes.
-    /* 0008 */ int32_t m_silenceMax; // Normal music: maximum delay in ms; zero for intro music.
+    int32_t m_soundKitId;
+    int32_t m_silenceMin; // Normal music: minimum delay in ms; intro music: repeat delay in minutes.
+    int32_t m_silenceMax; // Normal music: maximum delay in ms; zero for intro music.
 };
 
-// STATIC: 0x00B4AC3C
 static SI2SoundHandle s_scriptMusic;
 
-// STATIC: 0x00B4AC50
 static SI2ZoneSoundPair s_zoneAmbience;
 
-// STATIC: 0x00B4AC90
 static SI2ZoneSoundPair s_zoneMusic;
 
-// STATIC: 0x00B4ACD0
 TSGrowableArray<uint32_t> SI2::sm_aIntroMusicNextValidPlayTime;
 
-// STATIC: 0x00AC3864
 static int32_t s_overrideChunkX = -1;
 
-// STATIC: 0x00AC3868
 static int32_t s_overrideMapID = -1;
 
-// STATIC: 0x00AC386C
 static int32_t s_overrideChunkY = -1;
 
-// STATIC: 0x00AC3870
 static int32_t s_overrideSubchunkY = -1;
 
-// STATIC: 0x00AC3874
 static int32_t s_overrideSubchunkX = -1;
 
-// INLINED
 SI2ZoneSoundInfo::SI2ZoneSoundInfo() {
     this->m_music[AMB_DAY] = -1;
     this->m_music[AMB_NIGHT] = -1;
@@ -66,12 +54,8 @@ SI2ZoneSoundInfo::SI2ZoneSoundInfo() {
     this->m_reverb = -1;
 }
 
-// INLINED
-SI2ZoneSoundInfo::~SI2ZoneSoundInfo() {
-}
+SI2ZoneSoundInfo::~SI2ZoneSoundInfo() = default;
 
-// VERIFY: e6578ba5 manual
-// OFFSET: 0x004C8590
 int32_t SI2::GetZoneReverb() {
     for (int32_t i = SI2::ZONE_SOUND_TYPE::SOURCE_OVERRIDE; i >= 0; i--) {
         if (s_zoneSounds[i].m_reverb < 0) {
@@ -92,27 +76,19 @@ int32_t SI2::GetZoneReverb() {
     return 0;
 }
 
-// VERIFY: 368f23da auto
-// OFFSET: 0x004C85F0
 void SI2::StopZoneAmbience() {
     s_zoneAmbience.Stop(1);
 }
 
-// VERIFY: 481f5672 auto
-// OFFSET: 0x004C8600
 void SI2::SetPlayerInside(bool inside) {
     SI2::sm_bPlayerInside = inside;
 }
 
-// VERIFY: b619fbdd auto
-// OFFSET: 0x004C8610
 void SI2::SetWeatherKitID(int32_t soundKitId) {
     s_zoneSounds[SI2::ZONE_SOUND_TYPE::SOURCE_WEATHER].m_ambience[AMB_DAY] = soundKitId;
     s_zoneSounds[SI2::ZONE_SOUND_TYPE::SOURCE_WEATHER].m_ambience[AMB_NIGHT] = soundKitId;
 }
 
-// VERIFY: 92518c26 auto
-// OFFSET: 0x004C8630
 void SI2::SetUnderwaterStatus(int32_t underwater) {
     int32_t unchanged = underwater == SI2::sm_bCameraIsUnderwater;
     SI2::sm_bCameraIsUnderwater = underwater;
@@ -122,35 +98,25 @@ void SI2::SetUnderwaterStatus(int32_t underwater) {
     SI2::UpdateReverb();
 }
 
-// VERIFY: 8cc2bd07 auto
-// OFFSET: 0x004C8670
 BOOL SI2::IsUnderwater() {
     return SI2::sm_bCameraIsUnderwater;
 }
 
-// VERIFY: 3dfce48c auto
-// OFFSET: 0x004C8680
 void SI2::StopLuaMusic() {
     SI2::StopSound(&s_scriptMusic, 0, 0.5f, 1);
     SI2::sm_bLuaMusicPlaying = 0;
 }
 
-// VERIFY: 527bb7b0 auto
-// OFFSET: 0x004C86B0
 void SI2::SetZoneReverb(SI2::ZONE_SOUND_TYPE type, int32_t reverb) {
     s_zoneSounds[type].m_reverb = reverb;
     SI2::ApplyReverbSettings();
 }
 
-// VERIFY: 53308ceb auto
-// OFFSET: 0x004C86D0
 void SI2::SetZoneUnderwaterReverb(int32_t reverb) {
     s_zoneSounds[SI2::ZONE_SOUND_TYPE::SOURCE_UNDERWATER].m_reverb = reverb;
     SI2::ApplyReverbSettings();
 }
 
-// VERIFY: a9775166 auto
-// OFFSET: 0x004C86F0
 int32_t SI2::GetDesiredAmbienceKitID(SI2::ZONE_SOUND_TYPE* type) {
     static CVar* s_enableAllSound = CVar::Lookup("Sound_EnableAllSound");
     static CVar* s_enableAmbience = CVar::Lookup("Sound_EnableAmbience");
@@ -178,8 +144,6 @@ int32_t SI2::GetDesiredAmbienceKitID(SI2::ZONE_SOUND_TYPE* type) {
     return 0;
 }
 
-// VERIFY: 40642125 auto
-// OFFSET: 0x004C87D0
 int32_t SI2::ZoneMusicDelayElapsed(SI2::ZONE_SOUND_TYPE type) {
     if (type && type != SI2::ZONE_SOUND_TYPE::SOURCE_CHUNK_OVERRIDE && type != SI2::ZONE_SOUND_TYPE::SOURCE_WORLD_STATE) {
         return 1;
@@ -190,8 +154,6 @@ int32_t SI2::ZoneMusicDelayElapsed(SI2::ZONE_SOUND_TYPE type) {
     return (s_zoneMusicNoDelay && s_zoneMusicNoDelay->m_intValue) || OsGetAsyncTimeMs() >= SI2::sm_nextZoneMusicTime;
 }
 
-// VERIFY: 97d2bfe2 auto
-// OFFSET: 0x004C8830
 int32_t SI2::IntroMusicOkToPlay(int32_t soundKitId, SI2::ZONE_SOUND_TYPE type) {
     if (soundKitId == s_zoneMusic.GetPlayingSoundKitId() || (type != SI2::ZONE_SOUND_TYPE::SI2ZONESOUNDTYPE_INTRO && type != SI2::ZONE_SOUND_TYPE::SI2ZONESOUNDTYPE_INTRO_OVERRIDE && type != SI2::ZONE_SOUND_TYPE::SI2ZONESOUNDTYPE_INTRO_WORLDSTATEOVERRIDE)) {
         return 1;
@@ -218,8 +180,6 @@ int32_t SI2::IntroMusicOkToPlay(int32_t soundKitId, SI2::ZONE_SOUND_TYPE type) {
     return now >= SI2::sm_aIntroMusicNextValidPlayTime[soundKitId];
 }
 
-// VERIFY: 17672894 auto
-// OFFSET: 0x004C88B0
 int32_t SI2::GetDesiredMusicKitID(SI2::ZONE_SOUND_TYPE* type, int32_t* silenceMin, int32_t* silenceMax) {
     static CVar* s_enableAllSound = CVar::Lookup("Sound_EnableAllSound");
     static CVar* s_enableMusic = CVar::Lookup("Sound_EnableMusic");
@@ -303,8 +263,6 @@ int32_t SI2::GetDesiredMusicKitID(SI2::ZONE_SOUND_TYPE* type, int32_t* silenceMi
     return 0;
 }
 
-// VERIFY: e4136c86 manual
-// OFFSET: 0x004C8AB0
 void SI2::ZoneMusicFinished(SESound* sound, void* param) {
     SI2ZoneMusicTimer* pCallbackData = static_cast<SI2ZoneMusicTimer*>(param);
     STORM_ASSERT(pCallbackData);
@@ -327,8 +285,6 @@ void SI2::ZoneMusicFinished(SESound* sound, void* param) {
     delete pCallbackData;
 }
 
-// VERIFY: 4b8e2a85 manual
-// OFFSET: 0x004C8C90
 void SI2::SetZoneAmbienceID(SI2::ZONE_SOUND_TYPE type, int32_t soundAmbienceId) {
     SoundAmbienceRec* rec = g_soundAmbienceDB.GetRecord(soundAmbienceId);
 
@@ -341,8 +297,6 @@ void SI2::SetZoneAmbienceID(SI2::ZONE_SOUND_TYPE type, int32_t soundAmbienceId) 
     }
 }
 
-// VERIFY: 436a05e0 manual
-// OFFSET: 0x004C8CF0
 void SI2::SetZoneIntroMusicID(SI2::ZONE_SOUND_TYPE eType, int32_t zoneIntroMusicId) {
     STORM_ASSERT(eType == SI2ZONESOUNDTYPE_INTRO || eType == SI2ZONESOUNDTYPE_INTRO_OVERRIDE || eType == SI2ZONESOUNDTYPE_INTRO_WORLDSTATEOVERRIDE);
 
@@ -363,8 +317,6 @@ void SI2::SetZoneIntroMusicID(SI2::ZONE_SOUND_TYPE eType, int32_t zoneIntroMusic
     }
 }
 
-// VERIFY: 8c58a8a2 manual
-// OFFSET: 0x004C8D80
 void SI2::SetZoneMusicID(SI2::ZONE_SOUND_TYPE eType, int32_t zoneMusicId) {
     STORM_ASSERT(eType != SI2ZONESOUNDTYPE_INTRO && eType != SI2ZONESOUNDTYPE_INTRO_OVERRIDE && eType != SI2ZONESOUNDTYPE_INTRO_WORLDSTATEOVERRIDE);
 
@@ -399,15 +351,11 @@ void SI2::SetZoneMusicID(SI2::ZONE_SOUND_TYPE eType, int32_t zoneMusicId) {
     }
 }
 
-// VERIFY: c27c3281 manual
-// OFFSET: 0x004C8FA0
 void SI2::SetOverrideZoneSounds(int32_t soundAmbienceId, int32_t zoneMusicId) {
     SI2::SetZoneAmbienceID(SI2::ZONE_SOUND_TYPE::SOURCE_OVERRIDE, soundAmbienceId);
     SI2::SetZoneMusicID(SI2::ZONE_SOUND_TYPE::SOURCE_OVERRIDE, zoneMusicId);
 }
 
-// VERIFY: 039f2ed0 auto
-// OFFSET: 0x004C8FC0
 SI2_RESULT SI2::PlayUISound(int32_t soundKitId) {
     static int32_t s_voiceChatOn = SI2::LookupSoundKitId("VoiceChatOn");
     static int32_t s_voiceChatOff = SI2::LookupSoundKitId("VoiceChatOff");
@@ -426,8 +374,6 @@ SI2_RESULT SI2::PlayUISound(int32_t soundKitId) {
     return SI2::PlaySoundKit(soundKitId, nullptr, nullptr, &properties, 0, nullptr, 1, 0);
 }
 
-// VERIFY: cf1057e2 manual
-// OFFSET: 0x004C9080
 void SI2::IntroMusicFinished(SESound* sound, void* param) {
     SI2ZoneMusicTimer* pCallbackData = static_cast<SI2ZoneMusicTimer*>(param);
     STORM_ASSERT(pCallbackData);
@@ -442,8 +388,6 @@ void SI2::IntroMusicFinished(SESound* sound, void* param) {
     delete pCallbackData;
 }
 
-// VERIFY: a0e10314 manual
-// OFFSET: 0x004C90C0
 void SI2::AIMusicFinished(SESound* sound, void* param) {
     s_zoneSounds[SI2::ZONE_SOUND_TYPE::SOURCE_AI].m_music[AMB_DAY] = -1;
     s_zoneSounds[SI2::ZONE_SOUND_TYPE::SOURCE_AI].m_music[AMB_NIGHT] = -1;
@@ -460,8 +404,6 @@ void SI2::AIMusicFinished(SESound* sound, void* param) {
     }
 }
 
-// VERIFY: 26708b3b manual
-// OFFSET: 0x004C9110
 SI2_RESULT SI2::PlaySoundFile(const char* filename, SI2_SOUND_GROUP group) {
     static CVar* s_enableAllSound = CVar::Lookup("Sound_EnableAllSound");
 
@@ -503,8 +445,6 @@ SI2_RESULT SI2::PlaySoundFile(const char* filename, SI2_SOUND_GROUP group) {
     return SI2_OK;
 }
 
-// VERIFY: 14578d5d auto
-// OFFSET: 0x004C92B0
 void SI2::PlayAIMusic(int32_t soundKitId) {
     s_zoneSounds[SI2::ZONE_SOUND_TYPE::SOURCE_AI].m_silenceMin[AMB_DAY] = 0;
     s_zoneSounds[SI2::ZONE_SOUND_TYPE::SOURCE_AI].m_silenceMin[AMB_NIGHT] = 0;
@@ -517,8 +457,6 @@ void SI2::PlayAIMusic(int32_t soundKitId) {
     s_zoneSounds[SI2::ZONE_SOUND_TYPE::SOURCE_AI].m_music[AMB_NIGHT] = soundKitId;
 }
 
-// VERIFY: 759593c5 auto
-// OFFSET: 0x004C92F0
 void SI2::StopAIMusic() {
     s_zoneSounds[SI2::ZONE_SOUND_TYPE::SOURCE_AI].m_music[AMB_DAY] = -1;
     s_zoneSounds[SI2::ZONE_SOUND_TYPE::SOURCE_AI].m_music[AMB_NIGHT] = -1;
@@ -531,8 +469,6 @@ void SI2::StopAIMusic() {
     s_zoneSounds[SI2::ZONE_SOUND_TYPE::SOURCE_AI].m_reverb = -1;
 }
 
-// VERIFY: 373e56ae manual
-// OFFSET: 0x004C9330
 void SI2::InitZoneIntros() {
     uint32_t count = g_soundEntriesDB.GetMaxID() + 1;
     SI2::sm_aIntroMusicNextValidPlayTime.SetCount(count);
@@ -542,8 +478,6 @@ void SI2::InitZoneIntros() {
     }
 }
 
-// VERIFY: 65b668bf auto
-// OFFSET: 0x004C93B0
 void SI2::StopAllMusic() {
     s_zoneMusic.Stop(1);
     SI2::StopSound(&s_scriptMusic, 0, 0.5f, 1);
@@ -560,32 +494,22 @@ void SI2::StopAllMusic() {
     s_zoneSounds[SI2::ZONE_SOUND_TYPE::SOURCE_AI].m_reverb = -1;
 }
 
-// VERIFY: 7a4f127b auto
-// OFFSET: 0x004C9420
 void SI2::FreeZoneIntros() {
     SI2::sm_aIntroMusicNextValidPlayTime.Clear();
 }
 
-// VERIFY: c8ca0148 manual
-// OFFSET: 0x004C9460
 SI2ZoneSoundPair::SI2ZoneSoundPair() {
     this->m_current = 0;
     this->m_next = 1;
 }
 
-// VERIFY: 28bfbf51 manual
-// OFFSET: 0x004C94B0
-SI2ZoneSoundPair::~SI2ZoneSoundPair() {
-}
+SI2ZoneSoundPair::~SI2ZoneSoundPair() = default;
 
-// INLINED
 SI2ZoneSound::SI2ZoneSound() {
     this->m_soundKitId = 0;
     this->m_type = SI2::ZONE_SOUND_TYPE::SOURCE_NONE;
 }
 
-// VERIFY: d03f2e4b manual
-// OFFSET: 0x004C9910
 int32_t SI2::ZoneSoundsUpdate(const void* data, void* param) {
     PROFILE_ZONE_N("Sound zone");
     AMBIENCE timeOfDay = g_clientGameTime.IsDaytime() ? AMB_DAY : AMB_NIGHT;
@@ -689,15 +613,11 @@ int32_t SI2::ZoneSoundsUpdate(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: cf894244 auto
-// OFFSET: 0x004C9BD0
 void SI2::InitZoneSoundsHandler() {
     EventRegister(EVENT_ID_IDLE, SI2::ZoneSoundsUpdate);
     EventRegister(EVENT_ID_IDLE, SI2::HandleWaterSounds);
 }
 
-// VERIFY: 3ebdde4f manual
-// OFFSET: 0x004C9BF0
 void SI2::ShutdownZoneSoundsHandler() {
     EventUnregister(EVENT_ID_IDLE, SI2::ZoneSoundsUpdate);
     s_zoneAmbience.Stop(1);
@@ -706,8 +626,6 @@ void SI2::ShutdownZoneSoundsHandler() {
     SE2::SetReverb(audio::ReverbProperties());
 }
 
-// VERIFY: a49403c9 manual
-// OFFSET: 0x004C68E0
 void SI2::OverrideZoneSounds() {
     int32_t mapId;
     int32_t chunkX;

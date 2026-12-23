@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSERVICES_BATTLENETLOGIN_H
-#define WOW_SOURCE_WOWSERVICES_BATTLENETLOGIN_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -83,29 +82,29 @@ class BattlenetLogin : public Login {
     };
 
     struct BN_EVENT : public TSLinkedNode<BattlenetLogin::BN_EVENT> {
-        /* 0008 */ BN_EVENT_ID m_id;
-        /* 000C */ void* m_data;
-        /* 0010 */ int32_t m_size;
+        BN_EVENT_ID m_id;
+        void* m_data;
+        int32_t m_size;
     };
 
     struct BN_REALM : public TSLinkedNode<BattlenetLogin::BN_REALM> {
-        /* 0008 */ REALM_INFO m_info;
+        REALM_INFO m_info;
     };
 
     struct GameAccount {
-        /* 0000 */ uint32_t m_region;
-        /* 0004 */ char m_name[256];
+        uint32_t m_region;
+        char m_name[256];
     };
 
     struct PatchInstruction {
-        /* 0000 */ char m_patch[255];
+        char m_patch[255];
     };
 
     struct RealmCharacterCount {
-        /* 0000 */ uint32_t m_region;
-        /* 0004 */ uint32_t m_battlegroup;
-        /* 0008 */ uint32_t m_id;
-        /* 000C */ uint32_t m_count;
+        uint32_t m_region;
+        uint32_t m_battlegroup;
+        uint32_t m_id;
+        uint32_t m_count;
     };
 
     static bool s_monolithicComponent;
@@ -113,31 +112,31 @@ class BattlenetLogin : public Login {
 
     static void LogConnectionStatus(const char* format, ...);
 
-    /* 10F0 */ BattlenetApplication* m_application;
-    /* 10F4 */ uint32_t m_moduleId;
-    /* 10F8 */ int32_t m_logonResult;
-    /* 10FC */ RealmCharacterCount* m_realmCharacterCounts;
-    /* 1100 */ uint32_t m_realmCharacterCountCount;
-    /* 1104 */ TSList<BattlenetLogin::BN_REALM> m_realms;
-    /* 1110 */ bool m_realmListRequested;
-    /* 1111 */ uint8_t unused_1111[3];
-    /* 1114 */ uint32_t m_joinRealmId;
-    /* 1118 */ SCritSect m_realmLock;
-    /* 1140 */ TSGrowableArray<BattlenetLogin::GameAccount> m_gameAccounts;
-    /* 1150 */ SCritSect m_gameAccountLock;
-    /* 1178 */ uint32_t m_gameAccountSelected;
-    /* 117C */ TSGrowableArray<BattlenetLogin::PatchInstruction> m_patchInstructions;
-    /* 118C */ SCritSect m_patchInstructionLock;
-    /* 11B4 */ uint32_t unused_11B4;
-    /* 11B8 */ uint32_t m_accountFlags;
-    /* 11BC */ uint32_t m_accountFlags2;
-    /* 11C0 */ bool m_surveyPending;
-    /* 11C1 */ uint8_t unused_11C1[3];
-    /* 11C4 */ uint32_t m_surveyTime;
-    /* 11C8 */ TSList<BattlenetLogin::BN_EVENT> m_events [2];
-    /* 11E0 */ SCritSect m_eventLock;
-    /* 1208 */ uint32_t m_eventIndex;
-    /* 120C */ int32_t m_serviceState;
+    BattlenetApplication* m_application;
+    uint32_t m_moduleId;
+    int32_t m_logonResult;
+    RealmCharacterCount* m_realmCharacterCounts;
+    uint32_t m_realmCharacterCountCount;
+    TSList<BattlenetLogin::BN_REALM> m_realms;
+    bool m_realmListRequested;
+    uint8_t unused_1111[3];
+    uint32_t m_joinRealmId;
+    SCritSect m_realmLock;
+    TSGrowableArray<BattlenetLogin::GameAccount> m_gameAccounts;
+    SCritSect m_gameAccountLock;
+    uint32_t m_gameAccountSelected;
+    TSGrowableArray<BattlenetLogin::PatchInstruction> m_patchInstructions;
+    SCritSect m_patchInstructionLock;
+    uint32_t unused_11B4;
+    uint32_t m_accountFlags;
+    uint32_t m_accountFlags2;
+    bool m_surveyPending;
+    uint8_t unused_11C1[3];
+    uint32_t m_surveyTime;
+    TSList<BattlenetLogin::BN_EVENT> m_events [2];
+    SCritSect m_eventLock;
+    uint32_t m_eventIndex;
+    int32_t m_serviceState;
 
     bool Connected(const NETADDR& address) override;
     bool Disconnected() override;
@@ -209,11 +208,11 @@ class BattlenetLogin : public Login {
 
 class BattlenetApplication : public Battlenet::Application, public WowConnectionResponse {
     public:
-    /* 0010 */ uint32_t m_connection;
-    /* 0014 */ Battlenet::IP4::AddressPort m_localAddress;
-    /* 001A */ Battlenet::IP4::AddressPort m_remoteAddress;
-    /* 0020 */ BattlenetLogin* m_login;
-    /* 0024 */ WowConnection* m_wowConnection;
+    uint32_t m_connection;
+    Battlenet::IP4::AddressPort m_localAddress;
+    Battlenet::IP4::AddressPort m_remoteAddress;
+    BattlenetLogin* m_login;
+    WowConnection* m_wowConnection;
 
     void RecvEvent(const Battlenet::Event::Header& header, const BSN::EncodedObject* data) override;
     ~BattlenetApplication() override;
@@ -237,5 +236,3 @@ class BattlenetApplication : public Battlenet::Application, public WowConnection
 
     BattlenetApplication();
 };
-
-#endif

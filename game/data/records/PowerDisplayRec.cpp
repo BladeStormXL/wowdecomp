@@ -1,20 +1,14 @@
 #include "game/data/records/PowerDisplayRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-PowerDisplayRec::PowerDisplayRec() {
-}
+PowerDisplayRec::PowerDisplayRec() = default;
 
-PowerDisplayRec::~PowerDisplayRec() {
-}
+PowerDisplayRec::~PowerDisplayRec() = default;
 
-// VERIFY: ba658dad auto
-// OFFSET: 0x008B50E0
 const char* PowerDisplayRec::GetFilename() {
     return "DBFilesClient\\PowerDisplay.dbc";
 }
 
-// VERIFY: 14710959 manual
-// OFFSET: 0x008B50F0
 bool PowerDisplayRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempglobalStringBaseTagIndices[1];
 

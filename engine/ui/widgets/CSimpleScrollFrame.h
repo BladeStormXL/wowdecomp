@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLESCROLLFRAME_H
-#define ENGINE_SOURCE_FRAME_CSIMPLESCROLLFRAME_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -33,27 +32,27 @@ class CSimpleScrollFrame : public CSimpleFrame {
     static int32_t GetObjectType();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 029C */ uint32_t m_scrollChildUpdate;
-    /* 02A0 */ CSimpleFrame* m_scrollChild;
-    /* 02A4 */ C2Vector m_scrollRange;
-    /* 02AC */ C2Vector m_scrollOffset;
-    /* 02B4 */ FrameScript_Object::ScriptIx m_onHorizontalScroll;
-    /* 02BC */ FrameScript_Object::ScriptIx m_onVerticalScroll;
-    /* 02C4 */ FrameScript_Object::ScriptIx m_onScrollRangeChanged;
+    uint32_t m_scrollChildUpdate;
+    CSimpleFrame* m_scrollChild;
+    C2Vector m_scrollRange;
+    C2Vector m_scrollOffset;
+    FrameScript_Object::ScriptIx m_onHorizontalScroll;
+    FrameScript_Object::ScriptIx m_onVerticalScroll;
+    FrameScript_Object::ScriptIx m_onScrollRangeChanged;
 
-    virtual ~CSimpleScrollFrame();
-    virtual int32_t GetScriptMetaTable();
-    virtual FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data);
-    virtual bool IsA(int32_t type);
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
-    virtual void GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse);
-    virtual bool GetBoundsRect(CRect& rect);
-    virtual void OnLayerUpdate(float elapsedSec);
-    virtual void OnFrameRender(CRenderBatch* batch, uint32_t layer);
-    virtual void OnFrameSizeChanged(float w, float h);
-    virtual void UnparentFrame(CSimpleFrame* child);
-    virtual void LoadXML(XMLNode* node, CStatus* status);
+    ~CSimpleScrollFrame() override;
+    int32_t GetScriptMetaTable() override;
+    FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) override;
+    bool IsA(int32_t type) override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
+    void GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse) override;
+    bool GetBoundsRect(CRect& rect) override;
+    void OnLayerUpdate(float elapsedSec) override;
+    void OnFrameRender(CRenderBatch* batch, uint32_t layer) override;
+    void OnFrameSizeChanged(float w, float h) override;
+    void UnparentFrame(CSimpleFrame* child) override;
+    void LoadXML(XMLNode* node, CStatus* status) override;
 
     CSimpleScrollFrame(CSimpleFrame* parent);
     void RunOnHorizontalScrollScript();
@@ -68,5 +67,3 @@ class CSimpleScrollFrame : public CSimpleFrame {
     void UpdateScrollChild();
     void UpdateScrollChildRect(float w, float h);
 };
-
-#endif

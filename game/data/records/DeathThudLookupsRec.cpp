@@ -1,14 +1,10 @@
 #include "game/data/records/DeathThudLookupsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-DeathThudLookupsRec::DeathThudLookupsRec() {
-}
+DeathThudLookupsRec::DeathThudLookupsRec() = default;
 
-DeathThudLookupsRec::~DeathThudLookupsRec() {
-}
+DeathThudLookupsRec::~DeathThudLookupsRec() = default;
 
-// VERIFY: 9abd5533 auto
-// OFFSET: 0x008AE670
 const char* DeathThudLookupsRec::GetFilename() {
     return "DBFilesClient\\DeathThudLookups.dbc";
 }

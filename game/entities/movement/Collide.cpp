@@ -37,23 +37,19 @@
 #include "game/app/DebugFeatures.h"
 #include "game/entities/movement/Movement.h"
 
-// STATIC: 0x00A37F3C
 static const uint8_t s_volumeEdges[32] = { 0, 1, 0, 2, 0, 3, 0, 4, 1, 2, 2, 3, 3, 4, 4, 1, 1, 5, 2, 6, 3, 7, 4, 8, 5, 6, 6, 7, 7, 8, 8, 5 };
 
-// STATIC: 0x00ADBA34
 static World::FacetData s_moveFacets;
 
-// STATIC: 0x00ADBA54
 static World::FacetData s_liquidFacets;
 
-// STATIC: 0x00CA1660
 static CAaBox s_queryBox;
 
 
 struct CClippedTriangle {
-    /* 0000 */ C3Vector m_v [15];
-    /* 00B4 */ int32_t m_flags [15];
-    /* 00F0 */ int32_t m_count;
+    C3Vector m_v [15];
+    int32_t m_flags [15];
+    int32_t m_count;
 
     CClippedTriangle() = default;
     CClippedTriangle(const CClippedTriangle& source);
@@ -62,7 +58,6 @@ struct CClippedTriangle {
 #if defined(WOWDECOMP_ASSERTIONS)
 // Assertion builds only. 12213 reads and grows CClippedTriangle through checked accessors (Collide.cpp:68 index,
 // :130 Add, :52 copy constructor); the release reaches the arrays directly, so the checks stand alone here.
-// INLINED (inferred)
 static inline void CheckClippedIndex(const CClippedTriangle* poly, uint32_t index) {
     if (index >= static_cast<uint32_t>(poly->m_count)) {
         SErrPrepareAppFatal(__FILE__, __LINE__);
@@ -70,7 +65,6 @@ static inline void CheckClippedIndex(const CClippedTriangle* poly, uint32_t inde
     }
 }
 
-// INLINED (inferred)
 static inline void CheckClippedAdd(const CClippedTriangle* poly) {
     if (static_cast<uint32_t>(poly->m_count) >= ARRSIZE(poly->m_v)) {
         SErrPrepareAppFatal(__FILE__, __LINE__);
@@ -101,16 +95,12 @@ static inline void ValidateCollisionPosition(const CMovement_C* mover, const C3V
     (void)valid;
 }
 
-// VERIFY: 4c1da1d0 auto
-// OFFSET: 0x0075B560
 static void Swap(C4Plane& a, C4Plane& b) {
     C4Plane temp = a;
     a = b;
     b = temp;
 }
 
-// VERIFY: 216c2ed6 manual
-// OFFSET: 0x0075B610
 CClippedTriangle::CClippedTriangle(const CClippedTriangle& source) {
 #if defined(WOWDECOMP_ASSERTIONS)
     if (static_cast<uint32_t>(source.m_count) > ARRSIZE(source.m_v)) {
@@ -123,14 +113,10 @@ CClippedTriangle::CClippedTriangle(const CClippedTriangle& source) {
     memcpy(this->m_flags, source.m_flags, sizeof(int32_t) * source.m_count);
 }
 
-// VERIFY: 6455122b auto
-// OFFSET: 0x0075B690
 static BOOL IsSurfaceTooSteep(uint32_t facet) {
     return s_moveFacets.facets.m_data[facet].plane.n.z <= 0.64278764f;
 }
 
-// VERIFY: 8257420a manual
-// OFFSET: 0x0075B6C0
 static BOOL IsTooSteepForUnit(const CGUnit_C* unit, uint32_t facet) {
     if (unit->IsClientControlled()) {
         return !(s_moveFacets.facets.m_data[facet].plane.n.z > 0.64278764f);
@@ -139,8 +125,6 @@ static BOOL IsTooSteepForUnit(const CGUnit_C* unit, uint32_t facet) {
     return !(s_moveFacets.facets.m_data[facet].plane.n.z > 0.17364818f);
 }
 
-// VERIFY: 83e9ad0d manual
-// OFFSET: 0x0075B710
 static void ClipPolygonToPlane(CClippedTriangle* poly, int32_t planeIndex, const C4Plane& plane) {
     STORM_ASSERT(poly);
 
@@ -234,8 +218,6 @@ static void ClipPolygonToPlane(CClippedTriangle* poly, int32_t planeIndex, const
     }
 }
 
-// VERIFY: 8a756579 auto
-// OFFSET: 0x0075BB00
 static int32_t ClipPolygonToFrustum(CClippedTriangle& polygon, const CAaBox& box) {
     C4Plane plane;
 
@@ -286,8 +268,6 @@ static int32_t ClipPolygonToFrustum(CClippedTriangle& polygon, const CAaBox& box
     return polygon.m_count != 0;
 }
 
-// VERIFY: ad914dd6 manual
-// OFFSET: 0x0075BC50
 static int32_t ExtrudeTriangle(const C3Vector* vertices, const uint8_t* indices, const C3Vector& normal, C4Plane* planes, const C3Vector& offset) {
     uint32_t next[3] = { 1, 2, 0 };
     uint32_t prev[3] = { 2, 0, 1 };
@@ -340,8 +320,6 @@ static int32_t ExtrudeTriangle(const C3Vector* vertices, const uint8_t* indices,
     return 1;
 }
 
-// VERIFY: 7d38609a manual
-// OFFSET: 0x0075BE80
 static int32_t ComputeDistanceToMoveImpl(const C3Vector* vertices, const C3Vector& normal, const C3Vector& move, C4Plane* planes, const uint8_t* indices) {
     for (uint32_t i = 0; i < 4; i++) {
         const C3Vector& v0 = vertices[indices[i]];
@@ -391,8 +369,6 @@ static int32_t ComputeDistanceToMoveImpl(const C3Vector* vertices, const C3Vecto
     return 1;
 }
 
-// VERIFY: 17a4a601 manual
-// OFFSET: 0x0075C0B0
 static int32_t ClipGenericPolygon(CClippedTriangle& polygon, const C4Plane* planes, uint32_t planeIndex, float* distance, const C3Vector& direction) {
     float best = *distance;
     int32_t behind = 1;
@@ -451,8 +427,6 @@ static int32_t ClipGenericPolygon(CClippedTriangle& polygon, const C4Plane* plan
     return 1;
 }
 
-// VERIFY: ae5e5bd7 manual
-// OFFSET: 0x0075C5A0
 static int32_t ClipMovementPyramid(World::FacetData* facets, const C3Vector& direction, const C4Plane* clipPlanes, uint32_t clipCount, const C4Plane* planes, uint32_t planeIndex, float* distance, uint32_t* facetIndex) {
     BOOL found = 0;
     CClippedTriangle polygon;
@@ -493,8 +467,6 @@ static int32_t ClipMovementPyramid(World::FacetData* facets, const C3Vector& dir
     return found;
 }
 
-// VERIFY: 87ab8510 auto
-// OFFSET: 0x0075C6F0
 static int32_t PolygonAtPoint(const CClippedTriangle& polygon, const C3Vector& point) {
     for (uint32_t i = 0; i < static_cast<uint32_t>(polygon.m_count); i++) {
         float dy = point.y - polygon.m_v[i].y;
@@ -509,8 +481,6 @@ static int32_t PolygonAtPoint(const CClippedTriangle& polygon, const C3Vector& p
     return 1;
 }
 
-// VERIFY: 31d8651a manual
-// OFFSET: 0x0075C750
 static int32_t ClipCollisionBox(const CAaBox& box) {
     CClippedTriangle polygon;
     polygon.m_count = 3;
@@ -528,8 +498,6 @@ static int32_t ClipCollisionBox(const CAaBox& box) {
     return 0;
 }
 
-// VERIFY: dd41383e manual
-// OFFSET: 0x0075C800
 static int32_t ClipBoxAgainstPlanes(const C3Vector& position, const C4Plane* planes, uint32_t count) {
     CClippedTriangle polygon;
     polygon.m_count = 3;
@@ -555,8 +523,6 @@ static int32_t ClipBoxAgainstPlanes(const C3Vector& position, const C4Plane* pla
     return 0;
 }
 
-// VERIFY: 5ec7444f manual
-// OFFSET: 0x0075C8F0
 void CMovement_C::BuildCollisionVolumePlanes(const C3Vector& position, float height, float radius, C4Plane* planes) const {
     planes[0].n.x = -1.0f;
     planes[0].n.y = 0.0f;
@@ -596,8 +562,6 @@ void CMovement_C::BuildCollisionVolumePlanes(const C3Vector& position, float hei
     planes[8].d = position.z * 0.4756366f + position.x * 0.0f + position.y * 0.87964189f;
 }
 
-// VERIFY: 44c1133a manual
-// OFFSET: 0x0075CA80
 void CMovement_C::BuildCollisionVolume(const C3Vector& position, float height, C4Plane* planes, C3Vector* points, uint8_t* faces) const {
     this->BuildCollisionVolumePlanes(position, height, this->m_collisionRadius, planes);
 
@@ -647,8 +611,6 @@ void CMovement_C::BuildCollisionVolume(const C3Vector& position, float height, C
     faces[31] = 1;
 }
 
-// VERIFY: 366620da auto
-// OFFSET: 0x0075CD00
 void CMovement_C::BuildCollisionBox(const C3Vector& position, CAaBox& box) const {
     box.b = position;
     box.t = position;
@@ -659,8 +621,6 @@ void CMovement_C::BuildCollisionBox(const C3Vector& position, CAaBox& box) const
     box.t.z = this->m_collisionHeight + box.t.z;
 }
 
-// VERIFY: d0f45239 manual
-// OFFSET: 0x0075CD70
 static void __stdcall DistanceToMovePyramid(World::FacetData* facets, const C3Vector& direction, float distance, const C3Vector& move, const C4Plane* volumePlanes, const C3Vector* volumePoints, const uint8_t* volumeFaces, uint32_t* facetIndex, C4Plane* hitPlanes, uint32_t* hitCount, float* hitDistance) {
     C4Plane extruded[4];
 
@@ -706,8 +666,6 @@ static void __stdcall DistanceToMovePyramid(World::FacetData* facets, const C3Ve
     }
 }
 
-// VERIFY: ddb278fe manual
-// OFFSET: 0x0075CFE0
 BOOL CMovement_C::IsFacetOverhead(uint32_t facet) const {
     float left = this->m_position.x - this->m_collisionRadius;
     float right = this->m_collisionRadius + this->m_position.x;
@@ -726,8 +684,6 @@ BOOL CMovement_C::IsFacetOverhead(uint32_t facet) const {
     return 0;
 }
 
-// VERIFY: 72d79c45 manual
-// OFFSET: 0x0075D0A0
 static int32_t WalkableFacetEnclosesPoint(uint32_t facet, const C3Vector& point) {
     C4Plane planes[4];
 
@@ -750,8 +706,6 @@ static int32_t WalkableFacetEnclosesPoint(uint32_t facet, const C3Vector& point)
     return 1;
 }
 
-// VERIFY: 6248f542 manual
-// OFFSET: 0x0075D1C0
 uint32_t CMovement_C::UseWalkableRedirection(uint32_t facet, int32_t* cleared) {
     if (cleared) {
         *cleared = 0;
@@ -782,8 +736,6 @@ uint32_t CMovement_C::UseWalkableRedirection(uint32_t facet, int32_t* cleared) {
     return this->m_flags & MOVEMENTFLAG_SPLINE_ELEVATION;
 }
 
-// VERIFY: c4ba2cd0 manual
-// OFFSET: 0x0075D2D0
 BOOL CMovement_C::IsFacetWall(uint32_t facet) const {
     const CFacet& data = s_moveFacets.facets.m_data[facet];
 
@@ -794,16 +746,12 @@ BOOL CMovement_C::IsFacetWall(uint32_t facet) const {
     return data.plane.n.z >= 0.0f || -data.plane.n.z <= 0.64278764f;
 }
 
-// VERIFY: 2873d0d7 manual
-// OFFSET: 0x0075D340
 BOOL CMovement_C::IsSlopeFallable(uint32_t facet, const C3Vector& move) const {
     C3Vector point(this->m_position.x + move.x, this->m_position.y + move.y, this->m_position.z + move.z);
     float threshold = this->m_unit->IsClientControlled() ? 0.64278764f : 0.17364818f;
     return threshold < s_moveFacets.facets.m_data[facet].plane.n.z && WalkableFacetEnclosesPoint(facet, point);
 }
 
-// VERIFY: e09f1b08 auto
-// OFFSET: 0x0075D3C0
 void CMovement_C::MoveSplineMoverWithoutCollision(const C3Vector& position, uint32_t time, uint32_t elapsed) {
     float dx = position.x - this->m_position.x;
     float dy = position.y - this->m_position.y;
@@ -834,8 +782,6 @@ void CMovement_C::MoveSplineMoverWithoutCollision(const C3Vector& position, uint
     this->CallMoveEventHandlers(elapsed + time, 0, this->m_flags, this->m_moveFlags2, 0, 0);
 }
 
-// VERIFY: 8c383a35 manual
-// OFFSET: 0x0075D4B0
 static void ComputeSteepSurfacePushNormalHelper(uint32_t facet, const C3Vector& direction, C3Vector& edge, const C3Vector& point) {
     uint32_t next[3] = { 1, 2, 0 };
     float best = FLT_MAX;
@@ -880,8 +826,6 @@ static void ComputeSteepSurfacePushNormalHelper(uint32_t facet, const C3Vector& 
     }
 }
 
-// VERIFY: 00078aa3 auto
-// OFFSET: 0x0075D680
 static void IntersectPlanes(const C4Plane& plane0, const C4Plane& plane1, const C4Plane& plane2, C3Vector& point) {
     C33Matrix m(plane0.n.x, plane0.n.y, plane0.n.z, plane1.n.x, plane1.n.y, plane1.n.z, plane2.n.x, plane2.n.y, plane2.n.z);
     float d0 = -plane0.d;
@@ -893,8 +837,6 @@ static void IntersectPlanes(const C4Plane& plane0, const C4Plane& plane1, const 
     point.z = d1 * inverse.c1 + d2 * inverse.c2 + d0 * inverse.c0;
 }
 
-// VERIFY: 2f98d9fc manual
-// OFFSET: 0x0075D740
 int32_t CMovement_C::ComputeSteepSurfacePushNormalImpl(const C4Plane& plane) const {
     float top = this->m_collisionRadius * 1.849399f;
     C3Vector points[5];
@@ -913,8 +855,6 @@ int32_t CMovement_C::ComputeSteepSurfacePushNormalImpl(const C4Plane& plane) con
     return 0;
 }
 
-// VERIFY: 08eb7639 manual
-// OFFSET: 0x0075D890
 int32_t CMovement_C::PlaneIntersectsVolume(const C4Plane& plane) const {
     float top = this->m_collisionRadius * 1.849399f;
     C3Vector points[9];
@@ -942,8 +882,6 @@ int32_t CMovement_C::PlaneIntersectsVolume(const C4Plane& plane) const {
     return 0;
 }
 
-// VERIFY: 5e0b6fee manual
-// OFFSET: 0x0075DB00
 C3Vector CMovement_C::PushOffObstacleEdge(const C3Vector& point, const C3Vector& direction, uint32_t facet) const {
     const CFacet& data = s_moveFacets.facets.m_data[facet];
 
@@ -1012,8 +950,6 @@ C3Vector CMovement_C::PushOffObstacleEdge(const C3Vector& point, const C3Vector&
     return push;
 }
 
-// VERIFY: e400573b auto
-// OFFSET: 0x0075DE40
 static int32_t CheckFallingConditions(const C4Plane* planes, uint32_t count) {
     for (uint32_t i = 0; i < count; i++) {
         if (fabs(planes[i].n.z - 1.0f) < 0.00000095367432f) {
@@ -1024,8 +960,6 @@ static int32_t CheckFallingConditions(const C4Plane* planes, uint32_t count) {
     return 0;
 }
 
-// VERIFY: 4a5e4d0d auto
-// OFFSET: 0x0075DE80
 static int32_t GetBoxPushNormal(const C4Plane* planes, uint32_t count, C3Vector& normal) {
     if (!count || count > 4) {
         return 0;
@@ -1076,8 +1010,6 @@ static int32_t GetBoxPushNormal(const C4Plane* planes, uint32_t count, C3Vector&
     return 1;
 }
 
-// VERIFY: 193562a4 manual
-// OFFSET: 0x0075E040
 int32_t CMovement_C::CheckFallImpactThreshold(float timeFallen, float elapsed, const C3Vector& move, BOOL force) const {
     if (force) {
         return 1;
@@ -1104,8 +1036,6 @@ int32_t CMovement_C::CheckFallImpactThreshold(float timeFallen, float elapsed, c
     return 0;
 }
 
-// VERIFY: db4836af manual
-// OFFSET: 0x0075E0C0
 C3Vector CMovement_C::CalcRunWalkWalkableObstaclePush(const C3Vector& move, float* scale, C3Vector normal, BOOL useAltNormal, const C3Vector& altNormal) const {
     if (useAltNormal && normal.z <= 0.64278764f && !(fabs(altNormal.z * altNormal.z + altNormal.y * altNormal.y + altNormal.x * altNormal.x) < 2.3841858e-7f)) {
         normal.x = -altNormal.x;
@@ -1142,8 +1072,6 @@ C3Vector CMovement_C::CalcRunWalkWalkableObstaclePush(const C3Vector& move, floa
     return C3Vector(0.0f * result, 0.0f * result, result);
 }
 
-// VERIFY: 5e433e2e manual
-// OFFSET: 0x0075E250
 C3Vector CMovement_C::CalcRunWalkBlockingObstaclePush(const C3Vector& move, float dt, float maxDistance, const C3Vector& normal) const {
     if (normal.z < 0.0f && -normal.z > 0.64278764f) {
         return C3Vector(0.0f, 0.0f, 0.0f);
@@ -1180,8 +1108,6 @@ C3Vector CMovement_C::CalcRunWalkBlockingObstaclePush(const C3Vector& move, floa
     return C3Vector(resultX, resultY, 0.0f);
 }
 
-// VERIFY: 987977e3 manual
-// OFFSET: 0x0075E3D0
 uint32_t CMovement_C::GetFacetQueryFlags() const {
     uint32_t flags = WORLD_QUERY_COLLISION_MASK;
 
@@ -1216,8 +1142,6 @@ uint32_t CMovement_C::GetFacetQueryFlags() const {
     return flags;
 }
 
-// VERIFY: 124c195e auto
-// OFFSET: 0x0075E480
 int32_t CMovement_C::CollisionBoxDoesntFit(const CAaBox& box) {
     uint32_t flags = this->GetFacetQueryFlags();
     s_queryBox = box;
@@ -1229,8 +1153,6 @@ int32_t CMovement_C::CollisionBoxDoesntFit(const CAaBox& box) {
     return ClipCollisionBox(box);
 }
 
-// VERIFY: a677f218 manual
-// OFFSET: 0x0075E500
 int32_t CMovement_C::BoxDoesntFit(float height, float radius) {
     uint32_t flags = this->GetFacetQueryFlags();
     s_queryBox.b = C3Vector(-radius, -radius, 0.0f);
@@ -1252,8 +1174,6 @@ int32_t CMovement_C::BoxDoesntFit(float height, float radius) {
     return ClipBoxAgainstPlanes(this->m_position, planes, 9);
 }
 
-// VERIFY: a48843dc manual
-// OFFSET: 0x0075E760
 C3Vector CMovement_C::GetSteepSurfacePushNormal(uint32_t facet, const C4Plane* planes, uint32_t count) {
     if (count == 1) {
         if (this->PlaneIntersectsVolume(s_moveFacets.facets.m_data[facet].plane)) {
@@ -1292,8 +1212,6 @@ C3Vector CMovement_C::GetSteepSurfacePushNormal(uint32_t facet, const C4Plane* p
     return s_moveFacets.facets.m_data[facet].plane.n;
 }
 
-// VERIFY: 52bf037e auto
-// OFFSET: 0x0075E9C0
 C2Vector CMovement_C::CalcFallObstaclePush(const C3Vector& direction, float distance, float maxDistance, uint32_t facet, const C4Plane* planes, uint32_t numSidesHit) {
     STORM_ASSERT(numSidesHit > 0);
 
@@ -1321,8 +1239,6 @@ C2Vector CMovement_C::CalcFallObstaclePush(const C3Vector& direction, float dist
     return C2Vector(push.x * (scale + 0.001f), push.y * (scale + 0.001f));
 }
 
-// VERIFY: 98dc8a0f auto
-// OFFSET: 0x0075EB00
 float CMovement_C::GetTimeJustFallen(float elapsed, float timeFallen, C3Vector* move, float* distance, BOOL force, float speed) {
     int32_t impact = this->CheckFallImpactThreshold(timeFallen, elapsed, *move, force);
     float moveTime = 0.0f;
@@ -1358,8 +1274,6 @@ float CMovement_C::GetTimeJustFallen(float elapsed, float timeFallen, C3Vector* 
     return remaining;
 }
 
-// VERIFY: d19c5dcd manual
-// OFFSET: 0x0075EC10
 static C3Vector __stdcall GetGroundNormal(const C4Plane* planes, uint32_t count) {
     CClippedTriangle polygon;
     polygon.m_count = 3;
@@ -1407,8 +1321,6 @@ static C3Vector __stdcall GetGroundNormal(const C4Plane* planes, uint32_t count)
     return C3Vector(x * scale, y * scale, z * scale);
 }
 
-// VERIFY: 0c0e2026 manual
-// OFFSET: 0x0075EE60
 void CMovement_C::GroundNormal() {
     C4Plane planes[6];
     planes[0].n = C3Vector(1.0f, 0.0f, 0.0f);
@@ -1426,8 +1338,6 @@ void CMovement_C::GroundNormal() {
     this->m_groundNormal = ::GetGroundNormal(planes, 6);
 }
 
-// VERIFY: a537acac manual
-// OFFSET: 0x0075EFE0
 void CMovement_C::SnapToGroundIfCloseEnough() {
     if (!(this->m_flags & MOVEMENTFLAG_ROOT) || this->m_transportGUID.m_guid) {
         return;
@@ -1448,8 +1358,6 @@ void CMovement_C::SnapToGroundIfCloseEnough() {
     }
 }
 
-// VERIFY: bf3ee7a3 manual
-// OFFSET: 0x0075F0A0
 int32_t CMovement_C::ValidateTestVsFacetQuery(C3Vector move) const {
     C44Matrix transform;
     C3Vector position = this->m_position;
@@ -1517,8 +1425,6 @@ int32_t CMovement_C::ValidateTestVsFacetQuery(C3Vector move) const {
     return 1;
 }
 
-// VERIFY: db3a9a26 manual
-// OFFSET: 0x0075F520
 int32_t CMovement_C::GetCurrentHoverHeight(float* height, int32_t* noGround, uint64_t* facetId) const {
     C4Plane hitPlanes[7];
 
@@ -1579,8 +1485,6 @@ int32_t CMovement_C::GetCurrentHoverHeight(float* height, int32_t* noGround, uin
     return 1;
 }
 
-// VERIFY: 03ee7346 manual
-// OFFSET: 0x0075F9D0
 int32_t CMovement_C::DistanceToMove(World::FacetData* facets, const C3Vector& direction, float distance, uint32_t* facetIndex, C4Plane* planes, uint32_t* planeCount, float* moveDistance, const C3Vector* position) const {
     *planeCount = 0;
 
@@ -1678,8 +1582,6 @@ int32_t CMovement_C::DistanceToMove(World::FacetData* facets, const C3Vector& di
     return 1;
 }
 
-// VERIFY: 802c4c4c manual
-// OFFSET: 0x0075FF90
 int32_t CMovement_C::GetMoveFacets(float distance, uint32_t elapsed, C3Vector direction) {
     C44Matrix transform;
     C3Vector position = this->m_position;
@@ -1824,8 +1726,6 @@ int32_t CMovement_C::GetMoveFacets(float distance, uint32_t elapsed, C3Vector di
     return 1;
 }
 
-// VERIFY: 4286b6ab manual
-// OFFSET: 0x00760720
 void CMovement_C::PassengerMove(uint32_t time, uint32_t elapsed, float distance, const C3Vector& direction, const C44Matrix& transportMatrix) {
     STORM_ASSERT(m_transportGUID);
 
@@ -1895,8 +1795,6 @@ void CMovement_C::PassengerMove(uint32_t time, uint32_t elapsed, float distance,
     globals->m_transportTime = savedTime;
 }
 
-// VERIFY: 394468db manual
-// OFFSET: 0x00760B40
 uint32_t CMovement_C::Swim(uint32_t time, uint32_t elapsed, float distance, C3Vector direction) {
     if (this->m_transportGUID && this->m_link.IsLinked() && this->SetTransport(WOWGUID())) {
         return 0;
@@ -2019,8 +1917,6 @@ anchors:
     return elapsed;
 }
 
-// VERIFY: beee8c35 manual
-// OFFSET: 0x00760FC0
 CMovement_C::FALL_RESULT CMovement_C::TryFallingDown(float timeFallen, C3Vector* move, float* distance, C2Vector* push, uint64_t* facetId, int32_t* onSlope, int32_t* landed) {
     *landed = 0;
     *onSlope = 0;
@@ -2079,8 +1975,6 @@ CMovement_C::FALL_RESULT CMovement_C::TryFallingDown(float timeFallen, C3Vector*
     return FALL_RESULT_HIT;
 }
 
-// VERIFY: 8938b491 manual
-// OFFSET: 0x007612B0
 uint32_t CMovement_C::FallDown(uint32_t time, uint32_t elapsed, C3Vector move, BOOL notify) {
     float timeFallen = 0.0f;
     float totalTime = elapsed * 0.001f;
@@ -2273,8 +2167,6 @@ finish:
     return used;
 }
 
-// VERIFY: 730a0c34 auto
-// OFFSET: 0x007618B0
 uint32_t CMovement_C::Fall(uint32_t time, uint32_t timeIncrement, float distance, const C2Vector& direction) {
     if ((this->m_transportGUID && this->m_link.IsLinked() && this->SetTransport(WOWGUID())) || !timeIncrement) {
         return 0;
@@ -2306,8 +2198,6 @@ uint32_t CMovement_C::Fall(uint32_t time, uint32_t timeIncrement, float distance
     return timeUsed;
 }
 
-// VERIFY: 1467b615 auto
-// OFFSET: 0x007619C0
 int32_t CMovement_C::WillPassObstacle(const C2Vector& direction, const C3Vector& position, float height) {
     uint32_t time = static_cast<uint32_t>(CMath::sqrt_((height + height) * 0.051837362f) * 1000.0f);
     MoveState state;
@@ -2331,8 +2221,6 @@ int32_t CMovement_C::WillPassObstacle(const C2Vector& direction, const C3Vector&
     return length >= this->m_collisionRadius && dx * (1.0f / length) * direction.x + dy * (1.0f / length) * direction.y > 0.98480773f;
 }
 
-// VERIFY: 095a88eb manual
-// OFFSET: 0x00761B00
 int32_t CMovement_C::AttemptStepUp(const C2Vector& direction, C3Vector normal) {
     C3Vector saved = this->m_position;
     C4Plane planes[7];
@@ -2454,8 +2342,6 @@ int32_t CMovement_C::AttemptStepUp(const C2Vector& direction, C3Vector normal) {
     return 1;
 }
 
-// VERIFY: cc14d44a manual
-// OFFSET: 0x007620F0
 uint32_t CMovement_C::TraceSurface(uint32_t time, uint32_t elapsed, float distance, const C2Vector& direction) {
     if (fabs(distance) < 0.00000095367432f) {
         return elapsed;
@@ -2707,8 +2593,6 @@ fall:
     return elapsed;
 }
 
-// VERIFY: 90ecaafa manual
-// OFFSET: 0x00762980
 uint32_t CMovement_C::HoverMove(uint32_t time, uint32_t elapsed, float distance, C3Vector direction) {
     if (!elapsed) {
         return 0;
@@ -2862,8 +2746,6 @@ transport:
     return elapsed;
 }
 
-// VERIFY: 9ba90a88 manual
-// OFFSET: 0x00762E00
 uint32_t CMovement_C::CollideRequestMove(uint32_t time, uint32_t timeElapsed, C3Vector move) {
     if (!timeElapsed) {
         return 0;

@@ -1,14 +1,10 @@
 #include "game/data/records/SpellCastTimesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SpellCastTimesRec::SpellCastTimesRec() {
-}
+SpellCastTimesRec::SpellCastTimesRec() = default;
 
-SpellCastTimesRec::~SpellCastTimesRec() {
-}
+SpellCastTimesRec::~SpellCastTimesRec() = default;
 
-// VERIFY: 6a927c5b auto
-// OFFSET: 0x008B72A0
 const char* SpellCastTimesRec::GetFilename() {
     return "DBFilesClient\\SpellCastTimes.dbc";
 }

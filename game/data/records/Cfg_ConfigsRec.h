@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_CFG_CONFIGSREC_H
-#define WOW_SOURCE_DB_REC_CFG_CONFIGSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,11 +8,11 @@ class SFileImpl;
 
 class Cfg_ConfigsRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_realmType;
-    /* 0008 */ int32_t m_playerKillingAllowed;
-    /* 000C */ int32_t m_roleplaying;
-    /* 0010 */ int32_t m_generatedID;
+    int32_t m_id;
+    int32_t m_realmType;
+    int32_t m_playerKillingAllowed;
+    int32_t m_roleplaying;
+    int32_t m_generatedID;
 
     Cfg_ConfigsRec();
     ~Cfg_ConfigsRec();
@@ -40,5 +39,3 @@ class Cfg_ConfigsRec {
         this->m_generatedID = id;
     }
 };
-
-#endif

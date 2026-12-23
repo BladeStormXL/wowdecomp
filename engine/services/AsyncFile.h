@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SERVICES_ASYNCFILE_H
-#define ENGINE_SOURCE_SERVICES_ASYNCFILE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -10,9 +9,9 @@
 
 class CAsyncQueue : public TSLinkedNode<CAsyncQueue> {
     public:
-    /* 0008 */ TSExplicitList<CAsyncObject, offsetof(CAsyncObject, link)> readList;
-    /* 0014 */ TSExplicitList<CAsyncObject, offsetof(CAsyncObject, link)> m_staleList;
-    /* 0020 */ int32_t m_frameLimited;
+    TSExplicitList<CAsyncObject, offsetof(CAsyncObject, link)> readList;
+    TSExplicitList<CAsyncObject, offsetof(CAsyncObject, link)> m_staleList;
+    int32_t m_frameLimited;
     /// Raised when an object joins one of the lists, and to stop the thread.
     Signal m_work;
 
@@ -21,9 +20,9 @@ class CAsyncQueue : public TSLinkedNode<CAsyncQueue> {
 
 class CAsyncThread : public TSLinkedNode<CAsyncThread> {
     public:
-    /* 0008 */ SThread thread;
-    /* 000C */ CAsyncQueue* queue;
-    /* 0010 */ CAsyncObject* currentObject;
+    SThread thread;
+    CAsyncQueue* queue;
+    CAsyncObject* currentObject;
 };
 
 class AsyncFile {
@@ -53,5 +52,3 @@ void AsyncFileReadWait(CAsyncObject* object);
  */
 void AsyncFileReadWaitForRead(uint32_t timeoutMs);
 void AsyncFileReadWaitAll();
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_LOADINGSCREENTAXISPLINESREC_H
-#define WOW_SOURCE_DB_REC_LOADINGSCREENTAXISPLINESREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,11 +8,11 @@ class SFileImpl;
 
 class LoadingScreenTaxiSplinesRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_pathID;
-    /* 0008 */ float m_locx [8];
-    /* 0028 */ float m_locy [8];
-    /* 0048 */ int32_t m_legIndex;
+    int32_t m_id;
+    int32_t m_pathID;
+    float m_locx [8];
+    float m_locy [8];
+    int32_t m_legIndex;
 
     LoadingScreenTaxiSplinesRec();
     ~LoadingScreenTaxiSplinesRec();
@@ -40,5 +39,3 @@ class LoadingScreenTaxiSplinesRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

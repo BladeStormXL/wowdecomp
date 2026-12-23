@@ -1,14 +1,10 @@
 #include "game/data/records/GlyphPropertiesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-GlyphPropertiesRec::GlyphPropertiesRec() {
-}
+GlyphPropertiesRec::GlyphPropertiesRec() = default;
 
-GlyphPropertiesRec::~GlyphPropertiesRec() {
-}
+GlyphPropertiesRec::~GlyphPropertiesRec() = default;
 
-// VERIFY: 5aa8bb62 auto
-// OFFSET: 0x008AFDF0
 const char* GlyphPropertiesRec::GetFilename() {
     return "DBFilesClient\\GlyphProperties.dbc";
 }

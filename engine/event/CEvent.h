@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_EVENT_CEVENT_H
-#define ENGINE_SOURCE_EVENT_CEVENT_H
+#pragma once
 
 #include <cstdint>
 #include "engine/base/RefCount.h"
@@ -11,10 +10,8 @@ enum : uint32_t {
 
 class CEvent : public TRefCnt {
     public:
-    /* 0008 */ uint32_t id;
-    /* 000C */ void* param;
+    uint32_t id;
+    void* param;
 
     CEvent();
 };
-
-#endif

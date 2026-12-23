@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_OBJECTEFFECTMODIFIERREC_H
-#define WOW_SOURCE_DB_REC_OBJECTEFFECTMODIFIERREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,11 +8,11 @@ class SFileImpl;
 
 class ObjectEffectModifierRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_inputType; // CObjectEffectModifier::INPUT_TYPE
-    /* 0008 */ int32_t m_mapType; // CObjectEffectModifier::MAP_TYPE
-    /* 000C */ int32_t m_outputType; // CObjectEffectModifier::OUTPUT_TYPE
-    /* 0010 */ float m_param [4];
+    int32_t m_id;
+    int32_t m_inputType; // CObjectEffectModifier::INPUT_TYPE
+    int32_t m_mapType; // CObjectEffectModifier::MAP_TYPE
+    int32_t m_outputType; // CObjectEffectModifier::OUTPUT_TYPE
+    float m_param [4];
 
     ObjectEffectModifierRec();
     ~ObjectEffectModifierRec();
@@ -40,5 +39,3 @@ class ObjectEffectModifierRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

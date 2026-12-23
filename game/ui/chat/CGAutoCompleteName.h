@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CGAUTOCOMPLETENAME_H
-#define WOW_SOURCE_UI_CGAUTOCOMPLETENAME_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/stpl.h"
@@ -19,11 +18,11 @@ enum AUTOCOMPLETE_FLAGS : uint32_t {
 };
 
 struct AUTOCOMPLETE_NAMENODE : public TSLinkedNode<AUTOCOMPLETE_NAMENODE> {
-    /* 0008 */ char m_name[308];
-    /* 013C */ uint32_t m_flags;
-    /* 0140 */ uint32_t m_lastUsed;
-    /* 0144 */ uint32_t m_presenceId;
-    /* 0148 */ WOWGUID m_guid;
+    char m_name[308];
+    uint32_t m_flags;
+    uint32_t m_lastUsed;
+    uint32_t m_presenceId;
+    WOWGUID m_guid;
 };
 
 class CGAutoCompleteName {
@@ -52,5 +51,3 @@ class CGAutoCompleteName {
 
 void AutoCompleteRegisterScriptFunctions();
 void AutoCompleteUnregisterScriptFunctions();
-
-#endif

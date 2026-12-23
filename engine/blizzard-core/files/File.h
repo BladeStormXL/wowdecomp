@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_FILE_FILE_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_FILE_FILE_H
+#pragma once
 
 #include "engine/blizzard-core/system/Using.h"
 #include <cstdint>
@@ -61,8 +60,8 @@ namespace File {
 namespace RemoveDirectoryAndContents_Internal {
 
 struct State {
-    /* 0000 */ bool m_success;
-    /* 0001 */ bool m_removeReadOnly;
+    bool m_success;
+    bool m_removeReadOnly;
 
     bool Remove(const char* path, bool removeReadOnly);
 };
@@ -81,15 +80,15 @@ class UsingFile : public Blizzard::Using::Use {
 };
 
 struct FileError {
-    /* 0000 */ int32_t m_lastError;
-    /* 0004 */ uint32_t unused_0004;
-    /* 0008 */ Blizzard::Debug::ErrorStackRecord* m_errorStack;
+    int32_t m_lastError;
+    uint32_t unused_0004;
+    Blizzard::Debug::ErrorStackRecord* m_errorStack;
 
     FileError();
     ~FileError();
 };
 
-typedef bool (*IOFunc)(Blizzard::File::StreamRecord* file, void* buffer, OVERLAPPED* overlapped, int32_t* count);
+using IOFunc = bool (*)(Blizzard::File::StreamRecord* file, void* buffer, OVERLAPPED* overlapped, int32_t* count);
 
 extern Blizzard::Thread::LocalObject<FileError> s_error;
 extern const Blizzard::File::FileInfo s_noinfo;
@@ -199,5 +198,3 @@ bool null_writep(Blizzard::File::Filesystem* fs, FileParms* parms);
 
 }
 }
-
-#endif

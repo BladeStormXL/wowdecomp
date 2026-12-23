@@ -1,4 +1,1 @@
-#ifndef WOW_SOURCE_OBJECT_ITEMNAME_H
-#define WOW_SOURCE_OBJECT_ITEMNAME_H
-
-#endif
+#pragma once

@@ -20,13 +20,9 @@
 void CMapArea::Destroy() {
 }
 
-// VERIFY: 2c619432 manual
-// OFFSET: 0x005EEB70
 void CMapArea::Initialize() {
 }
 
-// VERIFY: 28aeb8e8 auto
-// OFFSET: 0x007C2FF0
 void CMapArea::FreeAsyncObject(CAsyncObject* object) {
     void* buffer = object->buffer;
     uint32_t size = object->size;
@@ -34,14 +30,10 @@ void CMapArea::FreeAsyncObject(CAsyncObject* object) {
     CMapArea::FreeAsyncLoadBuffer(buffer, size);
 }
 
-// VERIFY: bafcd5df auto
-// OFFSET: 0x007D6690
 bool CWorldScene::InsideFrustumRect(CiRect* rect) {
     return rect->minX <= CWorldScene::s_frustumChunkRect.maxX && rect->minY <= CWorldScene::s_frustumChunkRect.maxY && rect->maxX >= CWorldScene::s_frustumChunkRect.minX && rect->maxY >= CWorldScene::s_frustumChunkRect.minY;
 }
 
-// VERIFY: 8d38ed01 manual
-// OFFSET: 0x007D6810
 void CMapArea::BatchChunks(const C2iVector& pos) {
     int32_t index = MAP_CHUNKS_PER_AREA_AXIS * pos.y + pos.x;
 
@@ -111,10 +103,8 @@ void CMapArea::BatchChunks(const C2iVector& pos) {
     }
 }
 
-// VERIFY: bb694f33 manual
-// OFFSET: 0x007D6980
 void CMapArea::LoadTerrainTexture(CMapAreaTexture& mapAreaTexture, int32_t textureId) {
-    STORM_ASSERT(mapAreaTexture.m_texture == NULL);  // 12213: "mapAreaTexture.m_texture == __null"
+    STORM_ASSERT(mapAreaTexture.m_texture == NULL);
 
     bool shaders = g_theGxDevicePtr->Caps().m_texTarget[1] && g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Vertex] && g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel];
 
@@ -137,7 +127,7 @@ void CMapArea::LoadTerrainTexture(CMapAreaTexture& mapAreaTexture, int32_t textu
         }
     } else {
         char fileName[256];
-        STORM_ASSERT((SStrLen(mapAreaTexture.m_texName) + 2) < sizeof(fileName)); // 12213: "(SStrLen(mapAreaTexture.m_texName) + 2) < 260"
+        STORM_ASSERT((SStrLen(mapAreaTexture.m_texName) + 2) < sizeof(fileName));
         SStrCopy(fileName, mapAreaTexture.m_texName, STORM_MAX_STR);
         char* dot = SStrChrR(fileName, '.');
         STORM_ASSERT(dot);
@@ -146,8 +136,6 @@ void CMapArea::LoadTerrainTexture(CMapAreaTexture& mapAreaTexture, int32_t textu
     }
 }
 
-// VERIFY: 3fc00f06 manual
-// OFFSET: 0x007D6A90
 void CMapArea::PurgeChunks(CiRect* chunkRect) {
     int32_t minY = chunkRect->minY - this->tileChunkIndex.y;
     int32_t minX = chunkRect->minX - this->tileChunkIndex.x;
@@ -167,8 +155,6 @@ void CMapArea::PurgeChunks(CiRect* chunkRect) {
     }
 }
 
-// VERIFY: 4696cf2f manual
-// OFFSET: 0x007D6B30
 CMapChunk* CMapArea::PrepareChunk(int32_t x, int32_t y) {
     STORM_ASSERT(GetChunk(x, y) == NULL);
 
@@ -199,8 +185,6 @@ CMapChunk* CMapArea::PrepareChunk(int32_t x, int32_t y) {
     return chunk;
 }
 
-// VERIFY: b5606f47 manual
-// OFFSET: 0x007D6BF0
 void CMapArea::Update(int32_t addToScene, CiRect* chunkRect) {
 
     for (int32_t chunkY = chunkRect->minY; chunkY <= chunkRect->maxY; chunkY++) {
@@ -235,8 +219,6 @@ void CMapArea::Update(int32_t addToScene, CiRect* chunkRect) {
     }
 }
 
-// VERIFY: 1e0fb652 manual
-// OFFSET: 0x007D6D20
 void CMapArea::LoadTextures(char* texNames, uint32_t size) {
     STORM_ASSERT(texNames);
 
@@ -266,14 +248,12 @@ void CMapArea::LoadTextures(char* texNames, uint32_t size) {
     } while (offset < size);
 }
 
-// VERIFY: 2e3ea90a manual
-// OFFSET: 0x007D6EF0
 void CMapArea::ProcessIffChunks() {
     STORM_ASSERT(CMap::bActive);
-    STORM_ASSERT(this->rawAreaData);  // 12213: "data"
+    STORM_ASSERT(this->rawAreaData);
 
     SIffChunk* mIffChunk = static_cast<SIffChunk*>(this->rawAreaData);
-    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MVER); // 12213: "mIffChunk->token == 'MVER'"
+    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MVER);
 #if defined(WOWDECOMP_ASSERTIONS)
     const uint32_t adtVersion = *reinterpret_cast<const uint32_t*>(&mIffChunk->data);
     STORM_ASSERT(adtVersion == 0x0012);
@@ -281,43 +261,43 @@ void CMapArea::ProcessIffChunks() {
 
     auto* headerChunk = reinterpret_cast<SIffChunk*>(reinterpret_cast<uint8_t*>(&mIffChunk->data) + mIffChunk->size);
     mIffChunk = headerChunk;
-    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MHDR); // 12213: "mIffChunk->token == 'MHDR'"
+    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MHDR);
     uint8_t* header = reinterpret_cast<uint8_t*>(&headerChunk->data);
     this->header = reinterpret_cast<SMAreaHeader*>(header);
     mIffChunk = reinterpret_cast<SIffChunk*>(header + this->header->mcin);
-    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MCIN); // 12213: "mIffChunk->token == 'MCIN'"
+    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MCIN);
     this->chunkInfo = reinterpret_cast<SMChunkInfo*>(&mIffChunk->data);
     mIffChunk = reinterpret_cast<SIffChunk*>(header + this->header->mtex);
-    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MTEX); // 12213: "mIffChunk->token == 'MTEX'"
+    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MTEX);
     char* textureNames = reinterpret_cast<char*>(&mIffChunk->data);
     mIffChunk = reinterpret_cast<SIffChunk*>(header + this->header->mddf);
-    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MDDF); // 12213: "mIffChunk->token == 'MDDF'"
+    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MDDF);
     this->doodadDef = reinterpret_cast<SMDoodadDef*>(&mIffChunk->data);
     mIffChunk = reinterpret_cast<SIffChunk*>(header + this->header->modf);
-    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MODF); // 12213: "mIffChunk->token == 'MODF'"
+    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MODF);
     this->mapObjDef = reinterpret_cast<SMMapObjDef*>(&mIffChunk->data);
     mIffChunk = reinterpret_cast<SIffChunk*>(header + this->header->mmdx);
-    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MMDX); // 12213: "mIffChunk->token == 'MMDX'"
+    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MMDX);
     this->m2FileNames = reinterpret_cast<char*>(&mIffChunk->data);
     mIffChunk = reinterpret_cast<SIffChunk*>(header + this->header->mwmo);
-    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MWMO); // 12213: "mIffChunk->token == 'MWMO'"
+    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MWMO);
     this->wmoFileNames = reinterpret_cast<char*>(&mIffChunk->data);
     mIffChunk = reinterpret_cast<SIffChunk*>(header + this->header->mmid);
-    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MMID); // 12213: "mIffChunk->token == 'MMID'"
+    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MMID);
     this->modelFilenamesOffsets = reinterpret_cast<uint32_t*>(&mIffChunk->data);
     mIffChunk = reinterpret_cast<SIffChunk*>(header + this->header->mwid);
-    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MWID); // 12213: "mIffChunk->token == 'MWID'"
+    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MWID);
     this->wmoFilenamesOffsets = reinterpret_cast<uint32_t*>(&mIffChunk->data);
 
     if (this->header->flags & SMAreaHeader::FLAGS::HAS_FLYING_BBOX) {
         mIffChunk = reinterpret_cast<SIffChunk*>(header + this->header->mfbo);
-        STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MFBO); // 12213: "mIffChunk->token == 'MFBO'"
+        STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MFBO);
         this->flyingBbox = reinterpret_cast<int16_t*>(&mIffChunk->data);
     }
 
     if (this->header->mh2o) {
         mIffChunk = reinterpret_cast<SIffChunk*>(header + this->header->mh2o);
-        STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MH2O); // 12213: "mIffChunk->token == 'MH2O'"
+        STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MH2O);
         if (mIffChunk->size) {
             void* mem = SMemAlloc(sizeof(Liquid::CAreaData), __FILE__, __LINE__, 0);
             Liquid::CAreaData* liquid = mem ? new (mem) Liquid::CAreaData(nullptr) : nullptr;
@@ -328,7 +308,7 @@ void CMapArea::ProcessIffChunks() {
 
     if (this->header->mtxf) {
         mIffChunk = reinterpret_cast<SIffChunk*>(header + this->header->mtxf);
-        STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MTXF); // 12213: "mIffChunk->token == 'MTXF'"
+        STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MTXF);
         this->textureFlags = reinterpret_cast<int32_t*>(&mIffChunk->data);
     }
 
@@ -338,8 +318,6 @@ void CMapArea::ProcessIffChunks() {
     this->mapObjDefCount = reinterpret_cast<SIffChunk*>(header + this->header->modf)->size / sizeof(SMMapObjDef);
 }
 
-// VERIFY: ff270d7a auto
-// OFFSET: 0x007D7020
 void CMapArea::AsyncCallback(void* param) {
     CMapArea* area = static_cast<CMapArea*>(param);
 
@@ -349,8 +327,6 @@ void CMapArea::AsyncCallback(void* param) {
     area->adtFile = nullptr;
 }
 
-// VERIFY: e0ce6011 manual
-// OFFSET: 0x007D7050
 CMapArea::CMapArea() {
     this->index.x = 0;
     this->index.y = 0;
@@ -377,8 +353,6 @@ CMapArea::CMapArea() {
     this->liquid = nullptr;
 }
 
-// VERIFY: 09d8cf56 auto
-// OFFSET: 0x007D7150
 void CMapArea::Load(const char* fileName) {
     CMap::SafeOpen(fileName, &this->adtFile);
     this->rawAreaDataSize = SFileGetFileSize(this->adtFile, nullptr);
@@ -400,8 +374,6 @@ namespace {
 
 }
 
-// VERIFY: e54d69d6 manual
-// OFFSET: [0x007D6E10, 0x007D7120]
 CMapArea::~CMapArea() {
     STORM_ASSERT(adtFile == NULL);
     STORM_ASSERT(asyncObject == NULL);

@@ -1,14 +1,10 @@
 #include "game/data/records/gtNPCManaCostScalerRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-gtNPCManaCostScalerRec::gtNPCManaCostScalerRec() {
-}
+gtNPCManaCostScalerRec::gtNPCManaCostScalerRec() = default;
 
-gtNPCManaCostScalerRec::~gtNPCManaCostScalerRec() {
-}
+gtNPCManaCostScalerRec::~gtNPCManaCostScalerRec() = default;
 
-// VERIFY: a51e1e9c auto
-// OFFSET: 0x008B0000
 const char* gtNPCManaCostScalerRec::GetFilename() {
     return "DBFilesClient\\gtNPCManaCostScaler.dbc";
 }

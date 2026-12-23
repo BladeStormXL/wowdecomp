@@ -2,14 +2,10 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-GMTicketCategoryRec::GMTicketCategoryRec() {
-}
+GMTicketCategoryRec::GMTicketCategoryRec() = default;
 
-GMTicketCategoryRec::~GMTicketCategoryRec() {
-}
+GMTicketCategoryRec::~GMTicketCategoryRec() = default;
 
-// VERIFY: cf165486 auto
-// OFFSET: 0x008AFEA0
 const char* GMTicketCategoryRec::GetFilename() {
     return "DBFilesClient\\GMTicketCategory.dbc";
 }

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_MIRRORCHECK_H
-#define WOW_SOURCE_OBJECT_MIRRORCHECK_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/storm.h"
@@ -12,7 +11,6 @@
 // type; this helper (name inferred) stands in for those copies. 12213 names each dword from its own table, with "_X"
 // for the second dword of a GUID; the expanded field descriptors give the field name for every dword instead.
 
-// INLINED (inferred)
 inline const char* MirrorFieldName(const CGFieldDescriptor* descriptors, uint32_t numDescriptors, uint32_t index) {
     return index < numDescriptors ? descriptors[index].m_name : "<invalid>";
 }
@@ -37,6 +35,4 @@ inline void MirrorCheckSavedRange(const uint32_t* fields, uint32_t numFields, ui
         }
     }
 }
-#endif
-
 #endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FFX_EFFECTGLOW_H
-#define ENGINE_SOURCE_FFX_EFFECTGLOW_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -23,15 +22,13 @@ class EffectGlow : public FFX::Effect {
         ALTERNATE_PASSES = 1,
     };
 
-    /* 001C */ TSGrowableArray<FFX::Pass*> m_altPasses;
-    /* 002C */ PASS_SEQUENCE m_mode;
+    TSGrowableArray<FFX::Pass*> m_altPasses;
+    PASS_SEQUENCE m_mode;
 
-    virtual ~EffectGlow();
-    virtual bool Valid();
-    virtual void Execute();
-    virtual void SetParameters(int32_t count, const int32_t* params);
+    ~EffectGlow() override;
+    bool Valid() override;
+    void Execute() override;
+    void SetParameters(int32_t count, const int32_t* params) override;
 
     EffectGlow();
 };
-
-#endif

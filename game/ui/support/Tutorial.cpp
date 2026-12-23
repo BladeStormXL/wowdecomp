@@ -13,17 +13,12 @@
 #include "third-party/lua-5.1/src/lua.h"
 #include "game/ui/framework/GameUI.h"
 
-// STATIC: 0x00BD19F0
 static int32_t s_tutorialsCompleted[TUTORIAL::NUM_TUTORIALS];
 
-// STATIC: 0x00BD1AE0
 TSBitField<TSFixedArray<uint32_t> > CGTutorial::m_tutorialShown;
 
-// STATIC: 0x00BD1AF0
 TSBitField<TSFixedArray<uint32_t> > CGTutorial::m_tutorialFlags;
 
-// VERIFY: 101b433c manual
-// OFFSET: 0x00530920
 int32_t CGTutorial::OnTutorialFlags(void* param, NETMESSAGE msgId, uint32_t eventTime, CDataStore* msg) {
     uint32_t bytes = msg->remaining();
     void* data;
@@ -34,13 +29,9 @@ int32_t CGTutorial::OnTutorialFlags(void* param, NETMESSAGE msgId, uint32_t even
     return 1;
 }
 
-// VERIFY: fc48c140 auto
-// OFFSET: 0x005EEB70
 void CGTutorial::InitializeGame() {
 }
 
-// VERIFY: 964f2a5a auto
-// OFFSET: 0x00530100
 static int32_t AddCompletedTutorial(uint32_t tutorial) {
     int32_t index = 0;
 
@@ -62,8 +53,6 @@ static int32_t AddCompletedTutorial(uint32_t tutorial) {
     return index;
 }
 
-// VERIFY: 6889e9a0 manual
-// OFFSET: 0x00530450
 void CGTutorial::FlagTutorial(uint32_t tutorial) {
     if (CGTutorial::m_tutorialFlags.IsSet(tutorial)) {
         return;
@@ -80,8 +69,6 @@ void CGTutorial::FlagTutorial(uint32_t tutorial) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 42da6124 manual
-// OFFSET: 0x00530510
 void CGTutorial::ClearTutorials() {
     if (CGTutorial::m_tutorialShown.m_numBits) {
         memset(CGTutorial::m_tutorialShown.m_array.m_data, 0xFF, sizeof(uint32_t) * CGTutorial::m_tutorialShown.m_array.m_count);
@@ -114,8 +101,6 @@ void CGTutorial::ClearTutorials() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 0e473917 manual
-// OFFSET: 0x00530630
 void CGTutorial::ResetTutorials() {
     if (CGTutorial::m_tutorialShown.m_numBits) {
         memset(CGTutorial::m_tutorialShown.m_array.m_data, 0, sizeof(uint32_t) * CGTutorial::m_tutorialShown.m_array.m_count);
@@ -132,8 +117,6 @@ void CGTutorial::ResetTutorials() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 2e754cd0 manual
-// OFFSET: 0x00530840
 void CGTutorial::TriggerTutorial(uint32_t tutorial) {
     if (!CGTutorial::m_tutorialShown.m_numBits) {
         return;
@@ -153,8 +136,6 @@ void CGTutorial::TriggerTutorial(uint32_t tutorial) {
     }
 }
 
-// VERIFY: fab94e36 manual
-// OFFSET: 0x005303A0
 void CGTutorial::LoadFlaggedTutorials() {
     memset(s_tutorialsCompleted, 0, sizeof(s_tutorialsCompleted));
     CVarIntListWrapper list(CVar::Lookup("flaggedTutorials"));
@@ -167,13 +148,9 @@ void CGTutorial::LoadFlaggedTutorials() {
     list.Commit();
 }
 
-// VERIFY: 01796b88 auto
-// OFFSET: 0x005EEB70
 void CGTutorial::ShutdownGame() {
 }
 
-// VERIFY: 9e9dfba8 manual
-// OFFSET: 0x00530140
 int32_t CGTutorial::GetNextCompletedTutorial(int32_t tutorial) {
     bool found = false;
 
@@ -190,8 +167,6 @@ int32_t CGTutorial::GetNextCompletedTutorial(int32_t tutorial) {
     return TUTORIAL::NUM_TUTORIALS;
 }
 
-// VERIFY: 26a4dcd7 manual
-// OFFSET: 0x00530190
 int32_t CGTutorial::GetPrevCompletedTutorial(int32_t tutorial) {
     bool found = false;
 
@@ -208,8 +183,6 @@ int32_t CGTutorial::GetPrevCompletedTutorial(int32_t tutorial) {
     return 0;
 }
 
-// VERIFY: f7491634 manual
-// OFFSET: 0x00530300
 void CGTutorial::SaveFlaggedTutorials() {
     CVarIntListWrapper list(CVar::Lookup("flaggedTutorials"));
 
@@ -224,8 +197,6 @@ void CGTutorial::SaveFlaggedTutorials() {
     list.Commit();
 }
 
-// VERIFY: 9c38a03a manual
-// OFFSET: 0x00530750
 static int32_t Script_FlagTutorial(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: FlagTutorial(\"tutorial\")");
@@ -241,8 +212,6 @@ static int32_t Script_FlagTutorial(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d7a5866c manual
-// OFFSET: 0x005308D0
 static int32_t Script_TriggerTutorial(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: TriggerTutorial(\"tutorial\")");
@@ -258,8 +227,6 @@ static int32_t Script_TriggerTutorial(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f778febd auto
-// OFFSET: 0x005307A0
 static int32_t Script_IsTutorialFlagged(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: Trigger(\"tutorial\")");
@@ -281,8 +248,6 @@ static int32_t Script_IsTutorialFlagged(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c71cc525 auto
-// OFFSET: 0x00530700
 static int32_t Script_CanResetTutorials(lua_State* L) {
     for (uint32_t i = CGTutorial::m_tutorialShown.m_array.m_count; i; ) {
         i--;
@@ -297,22 +262,16 @@ static int32_t Script_CanResetTutorials(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 7bfe935d auto
-// OFFSET: 0x00530820
 static int32_t Script_ClearTutorials(lua_State* L) {
     CGTutorial::ClearTutorials();
     return 0;
 }
 
-// VERIFY: 545db5cf auto
-// OFFSET: 0x00530830
 static int32_t Script_ResetTutorials(lua_State* L) {
     CGTutorial::ResetTutorials();
     return 0;
 }
 
-// VERIFY: 53babe68 manual
-// OFFSET: 0x005301D0
 static int32_t Script_GetNextCompleatedTutorial(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetNextCompleatedTutorial(\"tutorial\")");
@@ -330,8 +289,6 @@ static int32_t Script_GetNextCompleatedTutorial(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 15b806a3 manual
-// OFFSET: 0x00530240
 static int32_t Script_GetPrevCompleatedTutorial(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetPrevCompleatedTutorial(\"tutorial\")");
@@ -349,7 +306,6 @@ static int32_t Script_GetPrevCompleatedTutorial(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00ACC868
 static FrameScript_Method s_ScriptFunctions[] = {
     { "CanResetTutorials", &Script_CanResetTutorials },
     { "FlagTutorial", &Script_FlagTutorial },
@@ -361,16 +317,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "GetPrevCompleatedTutorial", &Script_GetPrevCompleatedTutorial },
 };
 
-// VERIFY: 901ffa76 auto
-// OFFSET: 0x005302B0
 void TutorialRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 32936793 auto
-// OFFSET: 0x005302E0
 void TutorialUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

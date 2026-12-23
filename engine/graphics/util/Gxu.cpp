@@ -10,8 +10,6 @@
 #include "engine/math/geometry/CRect.h"
 #include "engine/math/cmath.h"
 
-// VERIFY: 4c6a7536 manual
-// OFFSET: 0x006BF370
 void GxuXformCreateProjection_Exact(float fovyInRadians, float aspect, float minZ, float maxZ, C44Matrix& dst) {
     if (!(fovyInRadians > 0.0f && fovyInRadians < PI)) {
         DebugLog("\"%s\", %s = %g", "fovyInRadians > 0.0f && fovyInRadians < PI", "fovyInRadians", fovyInRadians);
@@ -53,8 +51,6 @@ void GxuXformCreateProjection_Exact(float fovyInRadians, float aspect, float min
     dst.d3 = 0.0f;
 }
 
-// VERIFY: 027cbdd8 manual
-// OFFSET: 0x006BF4C0
 void GxuXformCreateOrtho(float minX, float maxX, float minY, float maxY, float minZ, float maxZ, C44Matrix& dst) {
     if (maxX == minX) {
         DebugValidate("minX != maxX");
@@ -92,8 +88,6 @@ void GxuXformCreateOrtho(float minX, float maxX, float minY, float maxY, float m
     dst.d3 = 1.0f;
 }
 
-// VERIFY: 18789a10 manual
-// OFFSET: 0x006BF5B0
 void GxuXformCreateOrthoDepth(float minX, float maxX, float minY, float maxY, float minZ, float maxZ, C44Matrix& dst) {
     if (maxX == minX) {
         DebugValidate("minX != maxX");
@@ -132,8 +126,6 @@ void GxuXformCreateOrthoDepth(float minX, float maxX, float minY, float maxY, fl
     dst.d3 = 1.0f;
 }
 
-// VERIFY: 659431cb auto
-// OFFSET: 0x006BF6D0
 void GxuXformCalcFrustumCorners(const C44Matrix& view, const C44Matrix& proj, C3Vector* corners) {
     C44Matrix invView = view.Inverse(view.Determinant());
     C44Matrix invProj = proj.Inverse(proj.Determinant());
@@ -244,8 +236,6 @@ void GxuXformCalcFrustumCorners(const C44Matrix& view, const C44Matrix& proj, C3
     }
 }
 
-// VERIFY: 2b243284 manual
-// OFFSET: 0x006BFB60
 int32_t GxuXformCalc3dScreenCoords(uint32_t count, const C3Vector* points, C3Vector* screen) {
     CRect rect = { 0.0f, 0.0f, 0.0f, 0.0f };
     C44Matrix viewProj;
@@ -281,10 +271,7 @@ int32_t GxuXformCalc3dScreenCoords(uint32_t count, const C3Vector* points, C3Vec
     return 1;
 }
 
-// VERIFY: ad3a494d manual
-// OFFSET: 0x006BFDA0
 void GxuUpdateSingleColorTexture(EGxTexCommand command, uint32_t width, uint32_t h, uint32_t d, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
-    // STATIC: 0x00C7D1B0
     static CImVector s_texels[64];
 
     switch (command) {
@@ -308,8 +295,6 @@ void GxuUpdateSingleColorTexture(EGxTexCommand command, uint32_t width, uint32_t
     }
 }
 
-// VERIFY: 12b54d96 auto
-// OFFSET: 0x006BFE00
 void GxuXformCreateProjection_SG(float fovyInRadians, float aspect, float minZ, float maxZ, C44Matrix& dst) {
     float scale = aspect * aspect + 1.0f;
     scale = CMath::sqrt_(scale);
@@ -318,8 +303,6 @@ void GxuXformCreateProjection_SG(float fovyInRadians, float aspect, float minZ, 
     GxuXformCreateProjection_Exact(scale, aspect, minZ, maxZ, dst);
 }
 
-// VERIFY: dd24cd86 manual
-// OFFSET: 0x006BFE60
 void GxuXformCreateLookAtSgCompat(const C3Vector& eye, const C3Vector& center, const C3Vector& up, C44Matrix& dst) {
     dst = C44Matrix();
 
@@ -348,8 +331,6 @@ void GxuXformCreateLookAtSgCompat(const C3Vector& eye, const C3Vector& center, c
     dst.Translate(-eye);
 }
 
-// VERIFY: e3cf6940 manual
-// OFFSET: 0x006C0050
 void GxuXformCreateLookAtXXX(const C3Vector& eye, const C3Vector& center, const C3Vector& up, C44Matrix& dst) {
     dst = C44Matrix();
 

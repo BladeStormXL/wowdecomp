@@ -1,14 +1,10 @@
 #include "game/data/records/FootprintTexturesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-FootprintTexturesRec::FootprintTexturesRec() {
-}
+FootprintTexturesRec::FootprintTexturesRec() = default;
 
-FootprintTexturesRec::~FootprintTexturesRec() {
-}
+FootprintTexturesRec::~FootprintTexturesRec() = default;
 
-// VERIFY: cff07304 auto
-// OFFSET: 0x008AF9E0
 const char* FootprintTexturesRec::GetFilename() {
     return "DBFilesClient\\FootprintTextures.dbc";
 }

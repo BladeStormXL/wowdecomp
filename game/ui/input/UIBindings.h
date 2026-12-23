@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_UIBINDINGS_H
-#define WOW_SOURCE_UI_UIBINDINGS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -27,29 +26,29 @@ class XMLNode;
 struct lua_State;
 
 struct BINDINGPREFIX {
-    /* 0000 */ const char* m_prefix;
-    /* 0004 */ uint32_t m_length;
+    const char* m_prefix;
+    uint32_t m_length;
 };
 
 struct KEYCOMMAND : public TSHashObject<KEYCOMMAND, HASHKEY_STRI> {
-    /* 0018 */ int32_t index;
-    /* 001C */ int32_t function;
-    /* 0020 */ int32_t runOnUp;
-    /* 0024 */ int32_t pressure;
-    /* 0028 */ int32_t angle;
+    int32_t index;
+    int32_t function;
+    int32_t runOnUp;
+    int32_t pressure;
+    int32_t angle;
 
     KEYCOMMAND();
     ~KEYCOMMAND();
 };
 
 struct OVERRIDEKEYBINDINGENTRY : public TSLinkedNode<OVERRIDEKEYBINDINGENTRY> {
-    /* 0008 */ void* m_owner;
-    /* 000C */ KEYBINDING m_binding;
+    void* m_owner;
+    KEYBINDING m_binding;
 };
 
 struct OVERRIDEKEYBINDING : public TSHashObject<OVERRIDEKEYBINDING, HASHKEY_STRI> {
-    /* 0018 */ TSList<OVERRIDEKEYBINDINGENTRY> m_lists [2];
-    /* 0030 */ TSList<OVERRIDEKEYBINDINGENTRY> m_freeList;
+    TSList<OVERRIDEKEYBINDINGENTRY> m_lists [2];
+    TSList<OVERRIDEKEYBINDINGENTRY> m_freeList;
 
     ~OVERRIDEKEYBINDING();
     KEYBINDING* GetActiveBinding();
@@ -57,12 +56,12 @@ struct OVERRIDEKEYBINDING : public TSHashObject<OVERRIDEKEYBINDING, HASHKEY_STRI
 };
 
 struct CLICKFRAME : public TSHashObject<CLICKFRAME, HASHKEY_STR> {
-    /* 0018 */ CSimpleFrame* m_frame;
+    CSimpleFrame* m_frame;
 };
 
 class CGUIBindingsStatus : public CStatus {
     public:
-    virtual void Add(STATUS_TYPE severity, const char* format, ...);
+    void Add(STATUS_TYPE severity, const char* format, ...) override;
 };
 
 class CGUIBindings {
@@ -82,19 +81,19 @@ class CGUIBindings {
     static void Shutdown();
     static void StripModifiers(uint32_t& modifiers, const char* binding);
 
-    /* 0000 */ int32_t m_numCommands;
-    /* 0004 */ int32_t m_numHiddenCommands;
-    /* 0008 */ int32_t m_numModifiedClicks;
-    /* 000C */ TSHashTable<KEYCOMMAND, HASHKEY_STRI> m_commands;
-    /* 0034 */ TSHashTable<KEYBINDING, HASHKEY_STRI> m_bindings [4];
-    /* 00D4 */ TSHashTable<OVERRIDEKEYBINDING, HASHKEY_STRI> m_overrideBindings;
-    /* 00FC */ TSHashTable<MODIFIEDCLICK, HASHKEY_STRI> m_modifiedClicks;
-    /* 0124 */ int32_t m_saveSet;
-    /* 0128 */ uint32_t m_dirtySets;
-    /* 012C */ int32_t m_keyStateOverride;
-    /* 0130 */ uint32_t m_heldModifiers;
-    /* 0134 */ uint32_t m_bindingModeMask;
-    /* 0138 */ uint32_t m_bindingModeToggles;
+    int32_t m_numCommands;
+    int32_t m_numHiddenCommands;
+    int32_t m_numModifiedClicks;
+    TSHashTable<KEYCOMMAND, HASHKEY_STRI> m_commands;
+    TSHashTable<KEYBINDING, HASHKEY_STRI> m_bindings [4];
+    TSHashTable<OVERRIDEKEYBINDING, HASHKEY_STRI> m_overrideBindings;
+    TSHashTable<MODIFIEDCLICK, HASHKEY_STRI> m_modifiedClicks;
+    int32_t m_saveSet;
+    uint32_t m_dirtySets;
+    int32_t m_keyStateOverride;
+    uint32_t m_heldModifiers;
+    uint32_t m_bindingModeMask;
+    uint32_t m_bindingModeToggles;
 
     CGUIBindings();
     ~CGUIBindings();
@@ -133,5 +132,3 @@ MOUSEBUTTON StringToMouseButton(const char* string);
 
 void UIBindingsRegisterScriptFunctions();
 void UIBindingsUnegisterScriptFunctions();
-
-#endif

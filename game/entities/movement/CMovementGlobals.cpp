@@ -1,8 +1,6 @@
 #include "game/entities/movement/MovementGlobals.h"
 #include "game/entities/movement/Movement.h"
 
-// VERIFY: 9f9d453f manual
-// OFFSET: 0x006EC000
 CMovementGlobals::~CMovementGlobals() {
     if (this->movementLog) {
         fclose(this->movementLog);

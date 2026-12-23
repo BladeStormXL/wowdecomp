@@ -5,8 +5,6 @@
 #include "engine/math/CImVector.h"
 #include "engine/math/cmath.h"
 
-// VERIFY: 237e1aa1 auto
-// OFFSET: 0x00407990
 C3Vector operator+(const C3Vector& l, const C3Vector& r) {
     C3Vector result;
     result.x = l.x + r.x;
@@ -15,16 +13,12 @@ C3Vector operator+(const C3Vector& l, const C3Vector& r) {
     return result;
 }
 
-// VERIFY: 1e8771a4 manual
-// OFFSET: 0x00408260
 void C3Vector::Zero() {
     this->x = 0.0f;
     this->y = 0.0f;
     this->z = 0.0f;
 }
 
-// VERIFY: a755af8a auto
-// OFFSET: 0x00482970
 C3Vector& C3Vector::operator+=(const C3Vector& v) {
     this->x = v.x + this->x;
     this->y = v.y + this->y;
@@ -32,8 +26,6 @@ C3Vector& C3Vector::operator+=(const C3Vector& v) {
     return *this;
 }
 
-// VERIFY: a9b58487 auto
-// OFFSET: 0x004829A0
 C3Vector operator-(const C3Vector& l, const C3Vector& r) {
     C3Vector result;
     result.x = l.x - r.x;
@@ -42,20 +34,14 @@ C3Vector operator-(const C3Vector& l, const C3Vector& r) {
     return result;
 }
 
-// VERIFY: 023d5589 manual
-// OFFSET: 0x004BF500
 bool operator==(const C3Vector& l, const C3Vector& r) {
     return r.x == l.x && r.y == l.y && r.z == l.z;
 }
 
-// VERIFY: 935caed1 manual
-// OFFSET: 0x004BF540
 bool operator!=(const C3Vector& l, const C3Vector& r) {
     return r.x != l.x || r.y != l.y || r.z != l.z;
 }
 
-// VERIFY: c262d6dc auto
-// OFFSET: 0x004C1D20
 C3Vector C3Vector::operator-() const {
     C3Vector result;
     result.x = -this->x;
@@ -64,8 +50,6 @@ C3Vector C3Vector::operator-() const {
     return result;
 }
 
-// VERIFY: 681282c6 manual
-// OFFSET: 0x004C3420
 void C3Vector::Normalize() {
     float scale = 1.0f / CMath::sqrt_(this->z * this->z + this->y * this->y + this->x * this->x);
     this->x = this->x * scale;
@@ -73,8 +57,6 @@ void C3Vector::Normalize() {
     this->z = scale * this->z;
 }
 
-// VERIFY: a70c3daa auto
-// OFFSET: 0x004C35A0
 C3Vector& C3Vector::operator*=(float s) {
     this->x = this->x * s;
     this->y = this->y * s;
@@ -82,8 +64,6 @@ C3Vector& C3Vector::operator*=(float s) {
     return *this;
 }
 
-// VERIFY: 2eb2846f auto
-// OFFSET: 0x004C35D0
 C3Vector& C3Vector::operator/=(float s) {
     float scale = 1.0f / s;
     this->x = this->x * scale;
@@ -92,8 +72,6 @@ C3Vector& C3Vector::operator/=(float s) {
     return *this;
 }
 
-// VERIFY: 460f2c58 manual
-// OFFSET: 0x004C3600
 void C3Vector::NormalizeSafe() {
     float length = this->z * this->z + this->y * this->y + this->x * this->x;
 
@@ -105,8 +83,6 @@ void C3Vector::NormalizeSafe() {
     }
 }
 
-// VERIFY: 5d5f694d auto
-// OFFSET: 0x005FEC70
 C3Vector C3Vector::Cross(const C3Vector& a, const C3Vector& b) {
     C3Vector result;
     result.x = b.z * a.y - a.z * b.y;
@@ -115,8 +91,6 @@ C3Vector C3Vector::Cross(const C3Vector& a, const C3Vector& b) {
     return result;
 }
 
-// VERIFY: 8d879f2a manual
-// OFFSET: 0x00714D10
 C3Vector C3Vector::Min(const C3Vector& a, const C3Vector& b) {
     C3Vector result;
     float z = b.z <= a.z ? b.z : a.z;
@@ -127,8 +101,6 @@ C3Vector C3Vector::Min(const C3Vector& a, const C3Vector& b) {
     return result;
 }
 
-// VERIFY: 552b0392 manual
-// OFFSET: 0x00714D70
 C3Vector C3Vector::Max(const C3Vector& a, const C3Vector& b) {
     C3Vector result;
     float z = b.z >= a.z ? b.z : a.z;
@@ -139,24 +111,18 @@ C3Vector C3Vector::Max(const C3Vector& a, const C3Vector& b) {
     return result;
 }
 
-// VERIFY: 0c1cd6c4 manual
-// OFFSET: 0x00982950
 C3Vector::C3Vector(const C4Vector& v) {
     this->x = v.x;
     this->y = v.y;
     this->z = v.z;
 }
 
-// VERIFY: 6a482f8d manual
-// OFFSET: 0x00982970
 C3Vector::C3Vector(const CImVector& color) {
     this->x = color.r * ONE_OVER_255;
     this->y = color.g * ONE_OVER_255;
     this->z = ONE_OVER_255 * color.b;
 }
 
-// VERIFY: 6cb56de3 manual
-// OFFSET: 0x009829B0
 C3Vector::EAxis C3Vector::MajorAxis() const {
     float y = fabs(this->y);
     float x = fabs(this->x);
@@ -173,13 +139,10 @@ C3Vector::EAxis C3Vector::MajorAxis() const {
     return C3AXIS_Z;
 }
 
-// INLINED
 float C3Vector::Mag() const {
     return CMath::sqrt_(this->SquaredMag());
 }
 
-// VERIFY: 8564aa4a manual
-// OFFSET: 0x009829F0
 C3Vector::EAxis C3Vector::MinorAxis() const {
     float y = fabs(this->y);
     float x = fabs(this->x);
@@ -200,13 +163,10 @@ C3Vector::EAxis C3Vector::MinorAxis() const {
     return C3AXIS_X;
 }
 
-// INLINED
 float C3Vector::SquaredMag() const {
     return this->y * this->y + this->x * this->x + this->z * this->z;
 }
 
-// VERIFY: e6f533b8 auto
-// OFFSET: 0x004C3650
 C3Vector operator%(const C3Vector& l, const C2Vector& r) {
     C3Vector result;
     result.x = -(r.y * l.z);
@@ -215,8 +175,6 @@ C3Vector operator%(const C3Vector& l, const C2Vector& r) {
     return result;
 }
 
-// VERIFY: cba1ea5b auto
-// OFFSET: 0x005FECF0
 float C3Vector::Distance(const C3Vector& a, const C3Vector& b) {
     float dy = a.y - b.y;
     float dz = a.z - b.z;
@@ -224,8 +182,6 @@ float C3Vector::Distance(const C3Vector& a, const C3Vector& b) {
     return CMath::sqrt_(dx * dx + dz * dz + dy * dy);
 }
 
-// VERIFY: 9db61a8f auto
-// OFFSET: 0x004BEC40
 C3Vector operator*(const C3Vector& l, float r) {
     C3Vector result;
     result.x = l.x * r;
@@ -234,20 +190,14 @@ C3Vector operator*(const C3Vector& l, float r) {
     return result;
 }
 
-// VERIFY: ac16577f auto
-// OFFSET: 0x007E2CE0
 void C3Vector::Minimize(const C3Vector& v) {
     *this = C3Vector::Min(*this, v);
 }
 
-// VERIFY: 1831a383 auto
-// OFFSET: 0x007E2D20
 void C3Vector::Maximize(const C3Vector& v) {
     *this = C3Vector::Max(*this, v);
 }
 
-// VERIFY: a2bee705 auto
-// OFFSET: 0x00568680
 C3Vector& C3Vector::operator-=(const C3Vector& v) {
     this->x = this->x - v.x;
     this->y = this->y - v.y;
@@ -255,8 +205,6 @@ C3Vector& C3Vector::operator-=(const C3Vector& v) {
     return *this;
 }
 
-// VERIFY: ae255bb1 auto
-// OFFSET: 0x00978B70
 void C3Vector::FlushDenormals() {
     if (0.0f != this->x && fabs(this->x) < 0.0000000099999999f) {
         this->x = 0.0f;

@@ -2,14 +2,10 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-LanguagesRec::LanguagesRec() {
-}
+LanguagesRec::LanguagesRec() = default;
 
-LanguagesRec::~LanguagesRec() {
-}
+LanguagesRec::~LanguagesRec() = default;
 
-// VERIFY: 53328a24 auto
-// OFFSET: 0x008B1A50
 const char* LanguagesRec::GetFilename() {
     return "DBFilesClient\\Languages.dbc";
 }

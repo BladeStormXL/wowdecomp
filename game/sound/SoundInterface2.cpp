@@ -34,7 +34,6 @@
 #include "game/world/map/CMap.h"
 #include "game/world/World.h"
 
-// STATIC: 0x009F2010
 const char SI2::s_channelGroupNames[SI2_SOUND_GROUP_COUNT][32] = {
     "SFX",
     "MUSIC",
@@ -56,7 +55,6 @@ const char SI2::s_channelGroupNames[SI2_SOUND_GROUP_COUNT][32] = {
     "SFX",
 };
 
-// STATIC: 0x009F2268
 const int32_t SI2::s_channelGroupMaxSounds[SI2_SOUND_GROUP_COUNT] = {
     0x7FFFFFFF,
     0x7FFFFFFF,
@@ -78,41 +76,28 @@ const int32_t SI2::s_channelGroupMaxSounds[SI2_SOUND_GROUP_COUNT] = {
     4,
 };
 
-// STATIC: 0x00AC384C
 static float s_subchunkRound = 0.5f;
 
-// STATIC: 0x00B4A340
 int32_t SI2::s_channelGroupNumSounds[SI2_SOUND_GROUP_COUNT];
 
-// STATIC: 0x00B4A390
 TSGrowableArray<uint32_t> SI2::s_suppressors;
 
-// STATIC: 0x00B4A3E4
 static float s_chaosRestartTimer;
 
-// STATIC: 0x00B4A3E8
 static float s_chaosTimer;
 
-// STATIC: 0x00B4A3EC
 static int32_t s_chaosElapsedMs;
 
-// STATIC: 0x00B4AA94
 int32_t SI2::sm_bPlayerInside;
 
-// STATIC: 0x00B4AA98
 int32_t SI2::sm_bCameraIsUnderwater;
 
-// STATIC: 0x00B4AA9C
 int32_t SI2::sm_bUnderwaterChanged;
 
-// STATIC: 0x00B4AAA0
 uint32_t SI2::sm_nextZoneMusicTime;
 
-// STATIC: 0x00B4AAA4
 int32_t SI2::sm_bLuaMusicPlaying;
 
-// VERIFY: 8cb9a901 manual
-// OFFSET: 0x004C5B60
 static int32_t GetDownloadPriority(SI2_SOUND_GROUP group) {
     if (group <= SI2_SOUND_GROUP_SFX || group > SI2_SOUND_GROUP_AMBIENCE) {
         return 5;
@@ -121,8 +106,6 @@ static int32_t GetDownloadPriority(SI2_SOUND_GROUP group) {
     return 6;
 }
 
-// VERIFY: 964e6036 auto
-// OFFSET: 0x004C5990
 void SE2SoundKitProperties::ResetToDefaults() {
     this->m_volume = -1.0f;
     this->m_volumeScale = 1.0f;
@@ -152,56 +135,38 @@ void SE2SoundKitProperties::ResetToDefaults() {
     this->m_checkStreaming = SFile::IsStreamingMode() != 0;
 }
 
-// VERIFY: 24efb61f manual
-// OFFSET: 0x004C5A20
 float SI2::GetChannelGroupVolume(SI2_SOUND_GROUP group) {
     return SE2::GetChannelGroupVolume(SI2::s_channelGroupNames[group]);
 }
 
-// VERIFY: e2c427b3 auto
-// OFFSET: 0x004C5A40
 void SI2::SetChannelGroupVolume(SI2_SOUND_GROUP group, float volume) {
     SE2::SetChannelGroupVolume(SI2::s_channelGroupNames[group], volume);
 }
 
-// VERIFY: 44756337 auto
-// OFFSET: 0x004C5A60
 int32_t SI2::GetNumInputDrivers(int32_t chatSystem) {
     return SE2::GetNumInputDrivers(chatSystem);
 }
 
-// VERIFY: fc888c05 auto
-// OFFSET: 0x004C5A70
 int32_t SI2::GetNumInputDrivers_Cached(int32_t chatSystem) {
     return SE2::GetNumInputDrivers_Cached(chatSystem);
 }
 
-// VERIFY: 7129b2b8 auto
-// OFFSET: 0x004C5A80
 bool SI2::GetInputDriverName(int32_t index, char* name, int32_t nameLength, int32_t chatSystem) {
     return SE2::GetInputDriverName(index, name, nameLength, chatSystem);
 }
 
-// VERIFY: 13e146d1 auto
-// OFFSET: 0x004C5A90
 bool SI2::GetInputDriverName_Cached(int32_t index, char* name, int32_t nameLength, int32_t chatSystem) {
     return SE2::GetInputDriverName_Cached(index, name, nameLength, chatSystem);
 }
 
-// VERIFY: 13fd08cb auto
-// OFFSET: 0x004C5AA0
 int32_t SI2::GetNumOutputDrivers(int32_t chatSystem) {
     return SE2::GetNumOutputDrivers(chatSystem);
 }
 
-// VERIFY: 7fd5990c auto
-// OFFSET: 0x004C5AB0
 int32_t SI2::GetNumOutputDrivers_Cached(int32_t chatSystem) {
     return SE2::GetNumOutputDrivers_Cached(chatSystem);
 }
 
-// VERIFY: ab40eaf2 manual
-// OFFSET: 0x004C5AC0
 bool SI2::GetOutputDriverName(int32_t index, char* name, int32_t nameLength, int32_t chatSystem) {
     if (index < 0) {
         index = 0;
@@ -210,8 +175,6 @@ bool SI2::GetOutputDriverName(int32_t index, char* name, int32_t nameLength, int
     return SE2::GetOutputDriverName(index, name, nameLength, chatSystem);
 }
 
-// VERIFY: 59635ee4 manual
-// OFFSET: 0x004C5AF0
 bool SI2::GetOutputDriverName_Cached(int32_t index, char* name, int32_t nameLength, int32_t chatSystem) {
     if (index < 0) {
         index = 0;
@@ -220,15 +183,11 @@ bool SI2::GetOutputDriverName_Cached(int32_t index, char* name, int32_t nameLeng
     return SE2::GetOutputDriverName_Cached(index, name, nameLength, chatSystem);
 }
 
-// VERIFY: 8c87872b auto
-// OFFSET: 0x004C5B20
 int32_t SI2::SetListenerAttributes(const C3Vector* position, const C3Vector* forward, const C3Vector* up, const C3Vector* velocity) {
     SE2::SetListenerAttributes(position, forward, up, velocity);
     return 0;
 }
 
-// VERIFY: ae8eb23a manual
-// OFFSET: 0x004C5B40
 int32_t SI2::GetListenerPosition(C3Vector* position) {
     if (!position) {
         return 1;
@@ -238,14 +197,10 @@ int32_t SI2::GetListenerPosition(C3Vector* position) {
     return 0;
 }
 
-// VERIFY: 899d19d3 auto
-// OFFSET: 0x004C5B80
 void SI2::StopAllSounds() {
     SE2::StopAllSounds(0);
 }
 
-// VERIFY: 696f4de8 auto
-// OFFSET: 0x004C5B90
 int32_t SI2::Set3DPosition(SI2SoundHandle* object, const C3Vector* position) {
     if (object->m_advancedId) {
         SI2::SetAdvancedSoundPosition(object->m_advancedId, position);
@@ -255,21 +210,15 @@ int32_t SI2::Set3DPosition(SI2SoundHandle* object, const C3Vector* position) {
     return 0;
 }
 
-// VERIFY: 8ab4a07a auto
-// OFFSET: 0x004C5BC0
 int32_t SI2::SetVolume(SI2SoundHandle* object, float volume) {
     object->m_sound.SetVolume(volume);
     return 0;
 }
 
-// VERIFY: ff3bc1d9 auto
-// OFFSET: 0x004C5BE0
 bool SI2::IsPlaying(SI2SoundHandle* object) {
     return object->m_sound.IsPlaying();
 }
 
-// VERIFY: 2a2ff92d auto
-// OFFSET: 0x004C5BF0
 uint32_t SI2::IsSoundKitLooping(int32_t soundKitId) {
     SOUNDKITDEF* def = SI2::GetSoundKitDef(soundKitId);
 
@@ -280,8 +229,6 @@ uint32_t SI2::IsSoundKitLooping(int32_t soundKitId) {
     return def->m_flags & SOUND_ENTRY_FLAG_LOOPING;
 }
 
-// VERIFY: dd9e9845 manual
-// OFFSET: 0x004C5C10
 SI2_SOUND_USAGE SI2::GetSoundKitUsage(int32_t soundKitId) {
     SOUNDKITDEF* def = SI2::GetSoundKitDef(soundKitId);
 
@@ -292,14 +239,10 @@ SI2_SOUND_USAGE SI2::GetSoundKitUsage(int32_t soundKitId) {
     return SI2_SOUND_USAGE_ONESHOT;
 }
 
-// VERIFY: 9ff69350 manual
-// OFFSET: 0x004C5C40
 bool SI2::IsLooping(SI2SoundHandle* object) {
     return object->m_sound.IsLooping();
 }
 
-// VERIFY: 3dddcdd1 auto
-// OFFSET: 0x004C5C60
 int32_t SI2::GetNumSoundsInSoundKit(int32_t soundKitId) {
     SOUNDKITDEF* def = SI2::GetSoundKitDef(soundKitId);
 
@@ -310,8 +253,6 @@ int32_t SI2::GetNumSoundsInSoundKit(int32_t soundKitId) {
     return def->m_numFiles;
 }
 
-// VERIFY: c2c19ed1 auto
-// OFFSET: 0x004C5C80
 SI2_RESULT SI2::AttachToObject(SI2SoundHandle* object, WOWGUID guid) {
     if (!object->m_sound.Is3D()) {
         return SI2_ERR_NOT_3D;
@@ -321,32 +262,22 @@ SI2_RESULT SI2::AttachToObject(SI2SoundHandle* object, WOWGUID guid) {
     return SI2_OK;
 }
 
-// VERIFY: f1864be0 auto
-// OFFSET: 0x004C5CC0
 void SI2::StopAllSounds(float fadeOutTime) {
     SE2::StopAllSounds(SI2::s_channelGroupNames[SI2_SOUND_GROUP_SFX], fadeOutTime);
 }
 
-// VERIFY: 218e92b2 auto
-// OFFSET: 0x004C5CE0
 SI2::ZONE_SOUND_TYPE SI2ZoneSoundPair::GetCurrentType() const {
     return this->m_sounds[this->m_current].m_type;
 }
 
-// VERIFY: 702244e3 manual
-// OFFSET: 0x004C5D00
 bool SI2ZoneSoundPair::IsPlaying() {
     return this->m_sounds[this->m_current].m_object.m_sound.IsPlaying();
 }
 
-// VERIFY: 1c86efa7 auto
-// OFFSET: 0x004C5D20
 void SI2ZoneSoundPair::SetFinishedCallback(void (*callback)(SESound*, void*), void* param) {
     this->m_sounds[this->m_current].m_object.m_sound.SetFinishedCallback2(callback, param);
 }
 
-// VERIFY: 0f619923 auto
-// OFFSET: 0x004C5DC0
 int32_t SI2::OnFocusChanged(const void* data, void* param) {
     static CVar* s_enableSoundWhenGameIsInBG = CVar::Lookup("Sound_EnableSoundWhenGameIsInBG");
 
@@ -370,8 +301,6 @@ int32_t SI2::OnFocusChanged(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: e5b8f14f manual
-// OFFSET: 0x004C5F00
 static C3Vector RandomListenerOffset() {
     C3Vector listener;
     listener.x = 0.0f;
@@ -389,8 +318,6 @@ static C3Vector RandomListenerOffset() {
     return C3Vector(x + listener.x, y + listener.y, z + listener.z);
 }
 
-// VERIFY: 26e5585d manual
-// OFFSET: 0x004C6230
 int32_t SI2::ShutDown(int32_t restart) {
     EventUnregister(EVENT_ID_FOCUS, SI2::OnFocusChanged);
     EventUnregister(EVENT_ID_POLL, SI2::UpdateAdvancedSounds);
@@ -425,8 +352,6 @@ int32_t SI2::ShutDown(int32_t restart) {
     return 0;
 }
 
-// VERIFY: a240cc52 auto
-// OFFSET: 0x004C62B0
 void SI2::SoundFinished(SESound* sound, void* param) {
     SI2SoundUserData* userData = static_cast<SI2SoundUserData*>(sound->GetUserData());
 
@@ -454,8 +379,6 @@ void SI2::SoundFinished(SESound* sound, void* param) {
     }
 }
 
-// VERIFY: 551d00f9 auto
-// OFFSET: 0x004C6330
 SI2_RESULT SI2::ResetSoundKitVariants(const char* name) {
     int32_t soundKitId = SI2::LookupSoundKitId(name);
 
@@ -478,8 +401,6 @@ SI2_RESULT SI2::ResetSoundKitVariants(const char* name) {
     return SI2_OK;
 }
 
-// VERIFY: 2c0f24c2 auto
-// OFFSET: 0x004C6390
 int32_t SI2::StopSound(SI2SoundHandle* object, BOOL immediate, float fadeOutTime, int32_t stopAdvanced) {
     SI2SoundUserData* userData = static_cast<SI2SoundUserData*>(object->m_sound.GetUserData());
 
@@ -507,8 +428,6 @@ int32_t SI2::StopSound(SI2SoundHandle* object, BOOL immediate, float fadeOutTime
     return 0;
 }
 
-// VERIFY: 8b75cf26 manual
-// OFFSET: 0x004C6410
 int32_t SI2ZoneSoundPair::GetPlayingSoundKitId() {
     if (this->IsPlaying()) {
         return this->m_sounds[this->m_current].m_soundKitId;
@@ -517,8 +436,6 @@ int32_t SI2ZoneSoundPair::GetPlayingSoundKitId() {
     return 0;
 }
 
-// VERIFY: 71a7805b manual
-// OFFSET: 0x004C6450
 void SI2ZoneSoundPair::Stop(BOOL immediate) {
     SI2::StopSound(&this->m_sounds[this->m_current].m_object, immediate, -1.0f, 1);
     this->m_sounds[this->m_current].m_type = SI2::ZONE_SOUND_TYPE::SOURCE_NONE;
@@ -529,8 +446,6 @@ void SI2ZoneSoundPair::Stop(BOOL immediate) {
     this->m_sounds[this->m_next].m_soundKitId = 0;
 }
 
-// VERIFY: 42b96170 auto
-// OFFSET: 0x004C6500
 SI2SoundUserData::SI2SoundUserData() {
     this->m_name = nullptr;
     this->m_soundKitId = 0;
@@ -540,8 +455,6 @@ SI2SoundUserData::SI2SoundUserData() {
     this->m_advancedId = 0;
 }
 
-// VERIFY: d9247093 manual
-// OFFSET: 0x004C6520
 SI2SoundUserData::~SI2SoundUserData() {
     this->m_name = nullptr;
     this->m_soundKitId = 0;
@@ -551,14 +464,10 @@ SI2SoundUserData::~SI2SoundUserData() {
     this->m_advancedId = 0;
 }
 
-// VERIFY: 43b346c5 auto
-// OFFSET: 0x00532950
 void SI2SoundUserData::Release() {
     delete this;
 }
 
-// VERIFY: a4a74c7f manual
-// OFFSET: 0x004C6560
 void SI2::ValidateOutputDriver() {
     char name[256];
     char current[256];
@@ -585,14 +494,10 @@ void SI2::ValidateOutputDriver() {
     }
 }
 
-// VERIFY: bc4053ef auto
-// OFFSET: 0x004C6700
 void SI2::RegisterDeviceChangeHandler() {
     EventRegister(EVENT_ID_POLL, SI2::HandleSoundDeviceChange);
 }
 
-// VERIFY: 5c43095a manual
-// OFFSET: 0x004C6A40
 SI2_RESULT SI2::PlaySoundKit(int32_t soundKitId, const C3Vector* position, SI2SoundHandle* object, SE2SoundKitProperties* properties, uint32_t advancedId, uint32_t* soundId, int32_t checkDistance, BOOL keepPlaying) {
     if (soundKitId <= 0) {
         return SI2_ERR_INVALID_SOUND_KIT;
@@ -836,8 +741,6 @@ SI2_RESULT SI2::PlaySoundKit(int32_t soundKitId, const C3Vector* position, SI2So
     return SI2_OK;
 }
 
-// VERIFY: 4ec0a358 manual
-// OFFSET: 0x004C7140
 SI2_RESULT SI2ZoneSoundPair::Transition(int32_t soundKitId, SI2::ZONE_SOUND_TYPE type, SE2SoundKitProperties* properties, BOOL immediate, float fadeOutTime) {
     if (type >= SI2::ZONE_SOUND_TYPE::NUM_SOURCE_SLOTS) {
         SI2::StopSound(&this->m_sounds[this->m_current].m_object, 0, -1.0f, 1);
@@ -907,23 +810,17 @@ SI2_RESULT SI2ZoneSoundPair::Transition(int32_t soundKitId, SI2::ZONE_SOUND_TYPE
     return result;
 }
 
-// VERIFY: 212be192 auto
-// OFFSET: 0x004C7410
 SI2SoundHandle::SI2SoundHandle() {
     this->m_advancedId = 0;
     this->unused_0010 = 0;
 }
 
-// VERIFY: 19a1e756 auto
-// OFFSET: 0x004C7440
 SI2SoundHandle::~SI2SoundHandle() {
     if (this->m_advancedId) {
         SI2::StopAdvancedSound(this->m_advancedId);
     }
 }
 
-// VERIFY: cf497004 auto
-// OFFSET: 0x004C74A0
 SI2_RESULT SI2::PlaySoundKit(const char* name, const C3Vector* position, SI2SoundHandle* object, SE2SoundKitProperties* properties) {
     if (!SE2::IsInitialized()) {
         return SI2_ERR_SOUND_DISABLED;
@@ -938,8 +835,6 @@ SI2_RESULT SI2::PlaySoundKit(const char* name, const C3Vector* position, SI2Soun
     return SI2::PlaySoundKit(soundKitId, position, object, properties, 0, nullptr, 1, 0);
 }
 
-// VERIFY: 1522defd manual
-// OFFSET: 0x004C74F0
 int32_t SI2::ChaosModeUpdate(const void* data, void* param) {
     static CVar* s_chaosMode = CVar::Lookup("Sound_ChaosMode");
 
@@ -1213,8 +1108,6 @@ int32_t SI2::ChaosModeUpdate(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: 3e5c36df auto
-// OFFSET: 0x004C82E0
 SI2_RESULT SI2::Init(int32_t restart) {
     if (CmdLineGetBool(static_cast<CMDOPT>(CMD_NO_SOUND))) {
         SI2::RegisterSoundEngineCVars();
@@ -1310,8 +1203,6 @@ SI2_RESULT SI2::Init(int32_t restart) {
     return SI2_OK;
 }
 
-// VERIFY: db4e7763 manual
-// OFFSET: 0x004CFF30
 void SI2::PlaySpellFizzleSound(uint32_t spellId, const void* object) {
     if (!object) {
         return;
@@ -1338,8 +1229,6 @@ void SI2::PlaySpellFizzleSound(uint32_t spellId, const void* object) {
     }
 }
 
-// VERIFY: d94cc51b manual
-// OFFSET: 0x004C6710
 void SI2::ForceUpdateZoneSounds() {
     CGObject_C* unit = ClntObjMgrObjectPtr(CGUnit_C::s_activeMover, TYPE_UNIT, __FILE__, __LINE__);
 
@@ -1382,8 +1271,6 @@ void SI2::ForceUpdateZoneSounds() {
 }
 
 
-// VERIFY: 34fea195 manual
-// OFFSET: 0x004C5D60
 bool SI2::GetObjectPosition(uint64_t guid, C3Vector* position) {
     CGObject_C* object = ClntObjMgrObjectPtr(WOWGUID{ guid }, TYPE_OBJECT, __FILE__, __LINE__);
 
@@ -1399,8 +1286,6 @@ bool SI2::GetObjectPosition(uint64_t guid, C3Vector* position) {
     return object != nullptr;
 }
 
-// VERIFY: 94fd8429 manual
-// OFFSET: 0x004C6810
 int32_t SI2::GetChunkLocation(int32_t* mapId, int32_t* chunkX, int32_t* chunkY, int32_t* subchunkX, int32_t* subchunkY) {
     *mapId = World::QueryMapId();
     CGObject_C* player = ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__);
@@ -1422,8 +1307,6 @@ int32_t SI2::GetChunkLocation(int32_t* mapId, int32_t* chunkX, int32_t* chunkY, 
     return 1;
 }
 
-// VERIFY: 8858e33e auto
-// OFFSET: 0x004C66B0
 int32_t SI2::HandleSoundDeviceChange(const void* data, void* param) {
     EventUnregister(EVENT_ID_POLL, SI2::HandleSoundDeviceChange);
     CSimpleMovieFrame::AudioDeviceChanged_ShutDown();

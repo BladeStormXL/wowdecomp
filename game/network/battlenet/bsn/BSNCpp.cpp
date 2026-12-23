@@ -1,6 +1,5 @@
 #include "game/network/battlenet/bsn/Protocol.h"
 
-// STATIC: 0x00A50650
 const BSN::Utf8Sequence BSN::s_utf8Sequences[9] = {
     { 1, { { 0x01, 0x7F }, { 0x00, 0x00 }, { 0x00, 0x00 }, { 0x00, 0x00 } } },
     { 2, { { 0xC2, 0xDF }, { 0x80, 0xBF }, { 0x00, 0x00 }, { 0x00, 0x00 } } },
@@ -13,13 +12,10 @@ const BSN::Utf8Sequence BSN::s_utf8Sequences[9] = {
     { 4, { { 0xF4, 0xF4 }, { 0x80, 0x8F }, { 0x80, 0xBF }, { 0x80, 0xBF } } },
 };
 
-// INLINED
 BSN::FourCC::FourCC() {
     this->m_value = 0;
 }
 
-// VERIFY: 612ba6d5 manual
-// OFFSET: 0x008BFD00
 BSN::FourCC::FourCC(const char* string) {
     this->m_value = 0;
 
@@ -28,8 +24,6 @@ BSN::FourCC::FourCC(const char* string) {
     }
 }
 
-// VERIFY: 7945e18c auto
-// OFFSET: 0x005309C0
 void BSN::FourCC::ToString(char* dest, uint32_t size) const {
     uint32_t index = 3;
 
@@ -52,8 +46,6 @@ void BSN::FourCC::ToString(char* dest, uint32_t size) const {
     }
 }
 
-// VERIFY: f06c475f auto
-// OFFSET: 0x00888F70
 uint32_t BSN::AsciiStringCopy(char* dest, const char* source, uint32_t maxLength) {
     char* out = dest;
 
@@ -71,8 +63,6 @@ uint32_t BSN::AsciiStringCopy(char* dest, const char* source, uint32_t maxLength
     return static_cast<uint32_t>(out - dest);
 }
 
-// VERIFY: 65b62442 manual
-// OFFSET: 0x00888FB0
 uint32_t BSN::UTF8StringCopy(char* dest, const char* source, uint32_t maxChars, uint32_t& length) {
     char* out = dest;
     uint32_t count = 0;
@@ -123,8 +113,6 @@ uint32_t BSN::UTF8StringCopy(char* dest, const char* source, uint32_t maxChars, 
     return count;
 }
 
-// VERIFY: 0ff918da auto
-// OFFSET: 0x0088A240
 void BSN::Cpp::ReadInt(const void* data, uint32_t size, bool isSigned, uint64_t& value) {
     const uint8_t* bytes = static_cast<const uint8_t*>(data);
 
@@ -140,8 +128,6 @@ void BSN::Cpp::ReadInt(const void* data, uint32_t size, bool isSigned, uint64_t&
     }
 }
 
-// VERIFY: 2efe51e9 auto
-// OFFSET: 0x0088A2A0
 void BSN::Cpp::WriteInt(uint64_t value, uint32_t size, void* data) {
     uint8_t* bytes = static_cast<uint8_t*>(data);
 

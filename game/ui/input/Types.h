@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UIUTIL_TYPES_H
-#define WOW_SOURCE_UIUTIL_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -213,5 +212,3 @@ enum PENDING_DEFAULT_ACTION {
 };
 
 using CGInputReleaseAction = PENDING_DEFAULT_ACTION;
-
-#endif

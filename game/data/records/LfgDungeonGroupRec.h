@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_LFGDUNGEONGROUPREC_H
-#define WOW_SOURCE_DB_REC_LFGDUNGEONGROUPREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,11 +8,11 @@ class SFileImpl;
 
 class LfgDungeonGroupRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_name;
-    /* 0008 */ int32_t m_orderIndex;
-    /* 000C */ int32_t m_parentGroupID;
-    /* 0010 */ int32_t m_typeID;
+    int32_t m_id;
+    const char* m_name;
+    int32_t m_orderIndex;
+    int32_t m_parentGroupID;
+    int32_t m_typeID;
 
     LfgDungeonGroupRec();
     ~LfgDungeonGroupRec();
@@ -40,5 +39,3 @@ class LfgDungeonGroupRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

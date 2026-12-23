@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_DETAILDOODAD_H
-#define WOW_SOURCE_WORLDCLIENT_DETAILDOODAD_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -59,50 +58,50 @@ class CDetailDoodad {
 
 struct CDetailDoodad::SShaderConstants {
     struct SPointLight {
-        /* 0000 */ C3Vector m_position;
-        /* 000C */ float m_positionW;
-        /* 0010 */ C3Vector m_color;
-        /* 001C */ float m_colorW;
-        /* 0020 */ C3Vector m_attenuation;
-        /* 002C */ float m_attenuationW;
+        C3Vector m_position;
+        float m_positionW;
+        C3Vector m_color;
+        float m_colorW;
+        C3Vector m_attenuation;
+        float m_attenuationW;
     };
 
-    /* 0000 */ C44Matrix m_worldView;
-    /* 0040 */ C44Matrix m_projection;
-    /* 0080 */ C4Vector m_fog;
-    /* 0090 */ C4Vector m_fade;
-    /* 00A0 */ C4Vector m_sunDir;
-    /* 00B0 */ C3Vector m_sunAmbient;
-    /* 00BC */ float m_sunAmbientW;
-    /* 00C0 */ C3Vector m_sunDiffuse;
-    /* 00CC */ float m_sunDiffuseW;
-    /* 00D0 */ C3Vector m_sunSpecular;
-    /* 00DC */ float m_sunSpecularW;
-    /* 00E0 */ SPointLight m_pointLights [3];
+    C44Matrix m_worldView;
+    C44Matrix m_projection;
+    C4Vector m_fog;
+    C4Vector m_fade;
+    C4Vector m_sunDir;
+    C3Vector m_sunAmbient;
+    float m_sunAmbientW;
+    C3Vector m_sunDiffuse;
+    float m_sunDiffuseW;
+    C3Vector m_sunSpecular;
+    float m_sunSpecularW;
+    SPointLight m_pointLights [3];
 };
 
 class CDetailDoodadInstAdd {
     public:
-    /* 0000 */ uint16_t unused_0000;
-    /* 0002 */ uint16_t m_triIndex;
-    /* 0004 */ uint32_t m_doodadId;
-    /* 0008 */ C3Vector m_position;
-    /* 0014 */ float m_rotation;
-    /* 0018 */ float m_scale;
-    /* 001C */ C3Vector m_normal;
-    /* 0028 */ CImVector m_color;
+    uint16_t unused_0000;
+    uint16_t m_triIndex;
+    uint32_t m_doodadId;
+    C3Vector m_position;
+    float m_rotation;
+    float m_scale;
+    C3Vector m_normal;
+    CImVector m_color;
 
     CDetailDoodadInstAdd();
 };
 
 class CDetailDoodadInstBatch {
     public:
-    /* 0000 */ HTEXTURE m_texture;
-    /* 0004 */ uint32_t m_vertexCount;
-    /* 0008 */ uint32_t m_indexCount;
-    /* 000C */ CGxBuf* m_vertexBuf;
-    /* 0010 */ CGxBuf* m_indexBuf;
-    /* 0014 */ TSGrowableArray<CDetailDoodadInstAdd> m_adds;
+    HTEXTURE m_texture;
+    uint32_t m_vertexCount;
+    uint32_t m_indexCount;
+    CGxBuf* m_vertexBuf;
+    CGxBuf* m_indexBuf;
+    TSGrowableArray<CDetailDoodadInstAdd> m_adds;
 
     CDetailDoodadInstBatch();
     ~CDetailDoodadInstBatch();
@@ -115,11 +114,11 @@ class CDetailDoodadInstBatch {
 
 class CDetailDoodadInst {
     public:
-    /* 0000 */ int32_t objectIndex;
-    /* 0004 */ CDetailDoodadInstBatch batches[4];
-    /* 0094 */ uint32_t age;
-    /* 0098 */ CMapChunk* chunk;
-    /* 009C */ TSLink<CDetailDoodadInst> link;
+    int32_t objectIndex;
+    CDetailDoodadInstBatch batches[4];
+    uint32_t age;
+    CMapChunk* chunk;
+    TSLink<CDetailDoodadInst> link;
 
     CDetailDoodadInst();
     ~CDetailDoodadInst();
@@ -130,11 +129,8 @@ class CDetailDoodadInst {
     void Free();
 };
 
-// INLINED
-inline CDetailDoodadInstAdd::CDetailDoodadInstAdd() {
-}
+inline CDetailDoodadInstAdd::CDetailDoodadInstAdd() = default;
 
-// INLINED
 inline void CDetailDoodadInstBatch::FreeBuffers() {
     if (!this->m_vertexBuf) {
         return;
@@ -154,7 +150,6 @@ inline void CDetailDoodadInstBatch::FreeBuffers() {
     this->m_vertexBuf = nullptr;
 }
 
-// INLINED
 inline void CDetailDoodadInstBatch::Free() {
     this->m_texture = nullptr;
     this->m_vertexCount = 0;
@@ -164,13 +159,8 @@ inline void CDetailDoodadInstBatch::Free() {
     this->FreeBuffers();
 }
 
-// INLINED
 inline CDetailDoodadInstBatch::~CDetailDoodadInstBatch() {
     this->Free();
-    // 12213: "m_vertexBuf == __null"
     STORM_ASSERT(m_vertexBuf == nullptr);
-    // 12213: "m_indexBuf == __null"
     STORM_ASSERT(m_indexBuf == nullptr);
 }
-
-#endif

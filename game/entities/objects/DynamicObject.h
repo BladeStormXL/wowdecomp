@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_DYNAMICOBJECT_H
-#define WOW_SOURCE_OBJECT_DYNAMICOBJECT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -18,8 +17,8 @@ class CGDynamicObject {
         return GetDataSize() / sizeof(uint32_t);
     }
 
-    /* 0000 */ CGDynamicObjectData* m_dynamicObject;
-    /* 0004 */ void* m_dynamicObjectMirror;
+    CGDynamicObjectData* m_dynamicObject;
+    void* m_dynamicObjectMirror;
 };
 
 class CGDynamicObjectData {
@@ -41,16 +40,13 @@ class CGDynamicObjectData {
 
 
     static const int32_t NUM_FIELDS = 6;
-    /* 0000 */ WOWGUID m_caster;
-    /* 0008 */ uint8_t m_bytes[4];
-    /* 000C */ uint32_t m_spellID;
-    /* 0010 */ float m_radius;
-    /* 0014 */ uint32_t m_castTime;
+    WOWGUID m_caster;
+    uint8_t m_bytes[4];
+    uint32_t m_spellID;
+    float m_radius;
+    uint32_t m_castTime;
 };
 
-// INLINED
 inline uint32_t CGDynamicObject::GetDataSize() {
     return sizeof(CGObjectData) + sizeof(CGDynamicObjectData);
 }
-
-#endif

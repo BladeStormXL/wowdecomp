@@ -1,20 +1,14 @@
 #include "game/data/records/GameObjectArtKitRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-GameObjectArtKitRec::GameObjectArtKitRec() {
-}
+GameObjectArtKitRec::GameObjectArtKitRec() = default;
 
-GameObjectArtKitRec::~GameObjectArtKitRec() {
-}
+GameObjectArtKitRec::~GameObjectArtKitRec() = default;
 
-// VERIFY: 36883ae2 auto
-// OFFSET: 0x008AFA00
 const char* GameObjectArtKitRec::GetFilename() {
     return "DBFilesClient\\GameObjectArtKit.dbc";
 }
 
-// VERIFY: a11db924 manual
-// OFFSET: 0x008AFA10
 bool GameObjectArtKitRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t temptextureVariationIndices[3];
     uint32_t tempattachModelIndices[4];

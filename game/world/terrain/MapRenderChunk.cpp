@@ -28,104 +28,70 @@
 #include "game/world/World.h"
 #include <malloc.h>
 
-// STATIC: 0x00AEEBF8
 static uint32_t s_maxVertexCount = TERRAIN_CHUNK_VERTEX_COUNT;
 
-// STATIC: 0x00AEEC18
 static uint16_t s_chunkBatchIndexCount = TERRAIN_INDEX_COUNT_PER_CHUNK;
 
-// STATIC: 0x00A3FFF4
 static const uint32_t s_nibbleMask[2] = { 0x0F, 0xF0 };
 
-// STATIC: 0x00A3FFFC
 static const uint32_t s_nibbleShift[2] = { 4, 0 };
 
-// STATIC: 0x00A40004
 static const uint32_t s_nibbleUnshift[2] = { 0, 4 };
 
-// STATIC: 0x00A4000C
 static const uint32_t s_bitMask[8] = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80 };
 
-// STATIC: 0x00A4002C
 static const uint32_t s_bitShift[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 
-// STATIC: 0x00A4004C
 static const uint8_t s_shadowAlpha[2] = { 0xFF, 0x00 };
 
-// STATIC: 0x00AEE214
 static uint16_t s_shadowTexel[2] = { 0x0000, 0xFFFF };
 
-// STATIC: 0x00D1CED8
 static uint8_t s_alphaRowBuf[4][64];
 
-// STATIC: 0x00D1CFD8
 static uint8_t s_defaultShadowRow[64];
 
-// STATIC: 0x00D1D018
 static uint8_t s_defaultAlphaRow[64];
 
-// STATIC: 0x00AEEC70
 TSExplicitList<CMapChunkBufBlock, offsetof(CMapChunkBufBlock, m_link)> CMapRenderChunk::s_chunkBufBlockFreeList;
 
-// STATIC: 0x00AEEC7C
 TSExplicitList<CMapChunkBufBlock, offsetof(CMapChunkBufBlock, m_bufLink)> CMapRenderChunk::s_bufList;
 
-// STATIC: 0x00AEEC88
 TSExplicitList<CMapChunkBuf, offsetof(CMapChunkBuf, m_link)> CMapRenderChunk::s_renderChunkBufFreeList;
 
-// STATIC: 0x00AEEC60
 CGxBatch CMapRenderChunk::s_chunkBatch;
 
-// STATIC: 0x00D1D058
 int32_t CMapRenderChunk::s_bPoolsDirty;
 
-// STATIC: 0x00D1D05C
 uint32_t CMapRenderChunk::s_pnEstimateIndex;
 
-// STATIC: 0x00D1D060
 uint32_t CMapRenderChunk::s_pnEstimateVertex;
 
-// STATIC: 0x00D1D064
 CGxPool* CMapRenderChunk::s_gxIndexPool;
 
-// STATIC: 0x00D1D068
 CGxPool* CMapRenderChunk::s_gxVertexPool;
 
-// STATIC: 0x00D1D06C
 EGxVertexBufferFormat CMapRenderChunk::s_gxBufVertexFormat;
 
-// STATIC: 0x00D1D070
 CGxShader* CMapRenderChunk::s_currentShader[4];
 
-// STATIC: 0x00D1D080
 CGxShader* CMapRenderChunk::s_currentShaderX[4];
 
-// STATIC: 0x00D1D090
 CGxShader* CMapRenderChunk::s_pixelShader[2];
 
-// STATIC: 0x00D1D098
 uint32_t CMapRenderChunk::s_defaultTex[8192];
 
-// STATIC: 0x00D25098
 CMapRenderChunk::RenderLayersFunc CMapRenderChunk::s_renderLayersFunc;
 
-// STATIC: 0x00D2509C
 CImVector CMapRenderChunk::s_fogColor;
 
-// STATIC: 0x00D250A0
 CMapRenderChunk::SVertexShaderConstants CMapRenderChunk::s_vertexShaderConsts;
 
-// STATIC: 0x00D252F0
 TSGrowableArray<CMapChunkBufBlock> CMapRenderChunk::s_chunkBlockArray;
 
-// VERIFY: b7c2a1ad auto
-// OFFSET: 0x007B7320
 void CMapRenderChunk::SetDirty() {
     CMapRenderChunk::s_bPoolsDirty = 1;
 }
 
-// VERIFY: b36ae9fd auto
-// OFFSET: 0x007BA340
 void CMapRenderChunk::Initialize() {
     CMapRenderChunk::s_bPoolsDirty = 1;
     CMapRenderChunk::s_gxBufVertexFormat = GxVBF_PN;
@@ -143,8 +109,6 @@ void CMapRenderChunk::Initialize() {
     memset(s_defaultShadowRow, 0, sizeof(s_defaultShadowRow));
 }
 
-// VERIFY: 73f06b5c manual
-// OFFSET: 0x007BA5A0
 void CMapRenderChunk::Destroy() {
     CMapRenderChunk::DestroyBufs();
     CMapRenderChunk::s_pnEstimateVertex = 0;
@@ -162,8 +126,6 @@ void CMapRenderChunk::Destroy() {
     }
 }
 
-// VERIFY: 61c7e992 manual
-// OFFSET: 0x007BA3D0
 void CMapRenderChunk::DestroyBufs() {
     CMapChunkBuf* buf = CMapRenderChunk::s_renderChunkBufFreeList.Head();
 
@@ -215,7 +177,6 @@ void CMapRenderChunk::DestroyBufs() {
     CMapRenderChunk::s_chunkBlockArray.SetCount(0);
 }
 
-// INLINED
 CMapChunkBuf::CMapChunkBuf() {
     this->m_vertexBuf = nullptr;
     this->m_indexBuf = nullptr;
@@ -224,20 +185,15 @@ CMapChunkBuf::CMapChunkBuf() {
     this->m_batchFlags = 0;
 }
 
-// INLINED
 CMapChunkBufBlock::CMapChunkBufBlock() {
     this->m_vertexCount = 0;
 }
 
-// VERIFY: 1baa8ad1 auto
-// OFFSET: 0x007B7330
 void CMapRenderChunk::SetVertexFormat(EGxVertexBufferFormat format) {
     CMapRenderChunk::s_gxBufVertexFormat = format;
     CMapRenderChunk::s_bPoolsDirty = 1;
 }
 
-// VERIFY: 75114f19 auto
-// OFFSET: 0x007B7350
 void CMapRenderChunk::FreeLayers() {
     for (uint32_t i = 0; i < this->m_nLayers; i++) {
         CMapRenderChunkLayer& layer = this->m_layers[i];
@@ -265,8 +221,6 @@ void CMapRenderChunk::FreeLayers() {
     }
 }
 
-// VERIFY: 6909fb20 auto
-// OFFSET: 0x007B73E0
 void CMapRenderChunk::UpdateLoaded() {
     for (int32_t i = 0; i < this->m_nLayers; i++) {
         if (!TextureGetGxTex(this->m_layers[i].diffuseTexture, 0, nullptr)) {
@@ -277,8 +231,6 @@ void CMapRenderChunk::UpdateLoaded() {
     this->m_batchFlags |= BATCH_FLAGS::BATCH_LAYER_TEXTURES_LOADED;
 }
 
-// VERIFY: ef5458ef auto
-// OFFSET: 0x007B7A70
 HTEXTURE CMapRenderChunk::AllocTexture(uint32_t width, uint32_t height, void* userArg, GxTexUserFunc userFunc, EGxTexFormat format, EGxTexFormat dataFormat) {
     EGxTexFormat texFormat;
 
@@ -294,8 +246,6 @@ HTEXTURE CMapRenderChunk::AllocTexture(uint32_t width, uint32_t height, void* us
     return TextureCreate(GxTex_2d, width, height, 0, texFormat, dataFormat, flags, userArg, userFunc, "TerrainBlend", 0);
 }
 
-// VERIFY: 686076da auto
-// OFFSET: 0x007B7AF0
 void CMapRenderChunk::AddBatch(CMapChunk* chunk1, CMapChunk* chunk2, C3Vector* position, uint8_t flags) {
     this->m_chunks[0] = chunk1;
     this->m_chunks[1] = chunk2;
@@ -315,8 +265,6 @@ void CMapRenderChunk::AddBatch(CMapChunk* chunk1, CMapChunk* chunk2, C3Vector* p
     this->m_sphere.c = center;
 }
 
-// VERIFY: c9761f91 auto
-// OFFSET: 0x007B7BD0
 void CMapRenderChunk::SelectLights(CM2Lighting* lighting) {
     lighting->AddLight(&CMap::s_mapLight->light);
 
@@ -326,8 +274,6 @@ void CMapRenderChunk::SelectLights(CM2Lighting* lighting) {
     lighting->SetFog(fogColor, info->fog.start, info->fog.end, info->fog.density);
 }
 
-// VERIFY: bc2de872 manual
-// OFFSET: 0x007B9250
 void CMapRenderChunk::CreateLayer(CMapArea* area, SMLayer* layer, int32_t checkDuplicate) {
     STORM_ASSERT(area);
     STORM_ASSERT(layer);
@@ -368,8 +314,6 @@ void CMapRenderChunk::CreateLayer(CMapArea* area, SMLayer* layer, int32_t checkD
     this->m_nLayers++;
 }
 
-// VERIFY: 6c5dc3eb manual
-// OFFSET: 0x007B9340
 CMapChunkBuf* CMapRenderChunk::AllocBuf(int32_t flags, CMapRenderChunk* renderChunk) {
     if (flags & BATCH_FLAGS::BATCH_PAIR_MASK) {
         CMapChunkBufBlock* block = CMapRenderChunk::s_chunkBufBlockFreeList.Head();
@@ -443,8 +387,6 @@ CMapChunkBuf* CMapRenderChunk::AllocBuf(int32_t flags, CMapRenderChunk* renderCh
     return buf;
 }
 
-// VERIFY: e18a2023 manual
-// OFFSET: 0x007B9560
 void CMapRenderChunk::PurgeChunkBufBlocks() {
     for (uint32_t i = 0; i < CMapRenderChunk::s_chunkBlockArray.Count(); i++) {
         CMapChunkBufBlock* block = &CMapRenderChunk::s_chunkBlockArray[i];
@@ -486,8 +428,6 @@ void CMapRenderChunk::PurgeChunkBufBlocks() {
     }
 }
 
-// VERIFY: 92303a74 manual
-// OFFSET: 0x007B9690
 CMapRenderChunk::CMapRenderChunk() {
     this->m_sphere.c = C3Vector();
     this->m_sphere.r = 0.0f;
@@ -507,8 +447,6 @@ CMapRenderChunk::CMapRenderChunk() {
     this->m_buf = nullptr;
 }
 
-// VERIFY: fad72c2f manual
-// OFFSET: 0x007B9770
 void CMapRenderChunk::CreateLayers() {
     int32_t chunkCount = 1;
 
@@ -541,7 +479,6 @@ void CMapRenderChunk::CreateLayers() {
     this->m_layerFlags |= RENDER_FLAGS::FLAG_LAYER_TEXTURES_DIRTY;
 }
 
-// INLINED
 // FreeChunkBuf (inferred).
 static inline void FreeChunkBuf(CMapChunkBuf* buf) {
     STORM_ASSERT(buf);
@@ -558,8 +495,6 @@ static inline void FreeChunkBuf(CMapChunkBuf* buf) {
     buf->m_renderChunk = nullptr;
 }
 
-// VERIFY: eb3e1413 auto
-// OFFSET: 0x007B9830
 void CMapRenderChunk::FreeBuf() {
     CMapChunkBuf* chunkBuf = this->m_buf;
 
@@ -571,13 +506,8 @@ void CMapRenderChunk::FreeBuf() {
     this->m_buf = nullptr;
 }
 
-// VERIFY: c324fde5 manual
-// OFFSET: 0x007B9CB0
-CMapChunkBufBlock::~CMapChunkBufBlock() {
-}
+CMapChunkBufBlock::~CMapChunkBufBlock() = default;
 
-// VERIFY: a8d77235 manual
-// OFFSET: 0x007B9D60
 CMapRenderChunk::~CMapRenderChunk() {
     this->FreeBuf();
     this->FreeLayers();
@@ -598,8 +528,6 @@ CMapRenderChunk::~CMapRenderChunk() {
     STORM_ASSERT(m_shadowTexture == NULL);
     STORM_ASSERT(m_buf == NULL);
 }
-// VERIFY: 2d552482 manual
-// OFFSET: 0x007BA600
 void CMapRenderChunk::UpdatePools() {
     if (!CMapRenderChunk::s_bPoolsDirty) {
         return;
@@ -632,7 +560,6 @@ void CMapRenderChunk::UpdatePools() {
     CMapRenderChunk::s_bPoolsDirty = 0;
 }
 
-// INLINED
 CMapRenderChunkLayer::CMapRenderChunkLayer() {
     this->flags = SMLayer::LAYER_FLAGS::NONE;
     this->layerIndex = 0;
@@ -643,7 +570,6 @@ CMapRenderChunkLayer::CMapRenderChunkLayer() {
 }
 
 #if defined(WOWDECOMP_ASSERTIONS)
-// INLINED
 CMapRenderChunkLayer::~CMapRenderChunkLayer() {
     STORM_ASSERT(blendTexture == 0);
     STORM_ASSERT(diffuseTexture == 0);
@@ -651,8 +577,6 @@ CMapRenderChunkLayer::~CMapRenderChunkLayer() {
 }
 #endif
 
-// VERIFY: d15abdb3 auto
-// OFFSET: 0x007B7420
 uint8_t* CMapRenderChunk::DecodeAlphaRLE(uint8_t* src, uint8_t* dst, int32_t count) {
     int32_t srcIndex = 0;
     int32_t dstIndex = 0;
@@ -682,8 +606,6 @@ uint8_t* CMapRenderChunk::DecodeAlphaRLE(uint8_t* src, uint8_t* dst, int32_t cou
     return &src[srcIndex];
 }
 
-// VERIFY: 425713a6 auto
-// OFFSET: 0x007B74A0
 void CMapRenderChunk::SetupAlphaRows(uint8_t** shadowCursor, uint8_t** shadowRow, SLayerAlpha* layers, uint32_t size, uint8_t** alphaRows) {
     if (*shadowCursor) {
         *shadowRow = *shadowCursor;
@@ -705,8 +627,6 @@ void CMapRenderChunk::SetupAlphaRows(uint8_t** shadowCursor, uint8_t** shadowRow
     }
 }
 
-// VERIFY: 900e0dee auto
-// OFFSET: 0x007B7530
 void CMapRenderChunk::SetupAlphaRows4444(uint32_t size, uint8_t** shadowRow, uint8_t** alphaRows, SLayerAlpha* layers, uint8_t** shadowCursor) {
     if (*shadowCursor) {
         *shadowRow = *shadowCursor;
@@ -725,8 +645,6 @@ void CMapRenderChunk::SetupAlphaRows4444(uint32_t size, uint8_t** shadowRow, uin
     }
 }
 
-// VERIFY: 25ebba41 manual
-// OFFSET: 0x007B75B0
 void __stdcall CMapRenderChunk::UnpackAlphaBitsFixed4444Mip0(uint16_t* dst, uint32_t size, SLayerAlpha* layer) {
     uint8_t* alphaData = layer->m_alpha;
     uint32_t i = 0;
@@ -740,8 +658,6 @@ void __stdcall CMapRenderChunk::UnpackAlphaBitsFixed4444Mip0(uint16_t* dst, uint
     }
 }
 
-// VERIFY: ede6e802 manual
-// OFFSET: 0x007B7620
 void __stdcall CMapRenderChunk::UnpackAlphaBitsFixed4444Mip1(uint16_t* dst, uint32_t size, SLayerAlpha* layer) {
     uint8_t* alphaData = layer->m_alpha;
     uint32_t i = 0;
@@ -766,8 +682,6 @@ void __stdcall CMapRenderChunk::UnpackAlphaBitsFixed4444Mip1(uint16_t* dst, uint
     }
 }
 
-// VERIFY: 152a7dd5 manual
-// OFFSET: 0x007B76F0
 void __stdcall CMapRenderChunk::UnpackAlphaBitsUnfixed4444Mip0(uint16_t* dst, uint32_t size, SLayerAlpha* layer) {
     uint8_t* alphaData = layer->m_alpha;
     uint32_t i = 0;
@@ -798,8 +712,6 @@ void __stdcall CMapRenderChunk::UnpackAlphaBitsUnfixed4444Mip0(uint16_t* dst, ui
     *dst = texel;
 }
 
-// VERIFY: 8998a684 manual
-// OFFSET: 0x007B77D0
 void __stdcall CMapRenderChunk::UnpackAlphaBitsUnfixed4444Mip1(uint16_t* dst, uint32_t size, SLayerAlpha* layer) {
     uint8_t* alphaData = layer->m_alpha;
     uint32_t i = 0;
@@ -815,8 +727,6 @@ void __stdcall CMapRenderChunk::UnpackAlphaBitsUnfixed4444Mip1(uint16_t* dst, ui
     }
 }
 
-// VERIFY: 3a09a0ac manual
-// OFFSET: 0x007B7860
 void CMapRenderChunk::CollectLayerAlphaPtrs(CMapChunk* chunk, SLayerAlpha* layers) {
     for (uint32_t i = 0; i < 4; i++) {
         layers[i].m_alpha = nullptr;
@@ -833,8 +743,6 @@ void CMapRenderChunk::CollectLayerAlphaPtrs(CMapChunk* chunk, SLayerAlpha* layer
     }
 }
 
-// VERIFY: c03f753e manual
-// OFFSET: 0x007B7930
 void __stdcall CMapRenderChunk::ExpandShadowBitsToTexels(uint16_t* dst, uint32_t size, uint8_t* shadowMap) {
     uint32_t i = 0;
 
@@ -847,8 +755,6 @@ void __stdcall CMapRenderChunk::ExpandShadowBitsToTexels(uint16_t* dst, uint32_t
     }
 }
 
-// VERIFY: e6e2d775 manual
-// OFFSET: 0x007B79A0
 void __stdcall CMapRenderChunk::ExpandShadowBitsToTexelsMip(uint16_t* dst, uint32_t size, uint8_t* shadowMap) {
     uint32_t i = 0;
 
@@ -872,8 +778,6 @@ void __stdcall CMapRenderChunk::ExpandShadowBitsToTexelsMip(uint16_t* dst, uint3
     }
 }
 
-// VERIFY: 3cd77f91 manual
-// OFFSET: 0x007B7C60
 void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsFixed8888Mip0(CImVector* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, int32_t alphaSlot, uint8_t* shadowMap) {
     CImVector* dst = dstBase + dstOffset;
 
@@ -908,8 +812,6 @@ void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsFixed8888Mip0(CImVector* ds
     }
 }
 
-// VERIFY: 57dc0019 manual
-// OFFSET: 0x007B7DC0
 void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsFixed8888Mip1(CImVector* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, int32_t alphaSlot, uint8_t* shadowMap) {
     CImVector* dst = dstBase + dstOffset;
 
@@ -978,8 +880,6 @@ void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsFixed8888Mip1(CImVector* ds
     }
 }
 
-// VERIFY: ddfa67aa manual
-// OFFSET: 0x007B8070
 void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsFixed4444Mip0(uint16_t* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, uint8_t* shadowMap) {
     uint16_t* dst = dstBase + dstOffset;
 
@@ -1002,8 +902,6 @@ void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsFixed4444Mip0(uint16_t* dst
     }
 }
 
-// VERIFY: 17932350 manual
-// OFFSET: 0x007B8190
 void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsFixed4444Mip1(uint16_t* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, uint8_t* shadowMap) {
     uint16_t* dst = dstBase + dstOffset;
 
@@ -1046,8 +944,6 @@ void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsFixed4444Mip1(uint16_t* dst
     }
 }
 
-// VERIFY: 3b181805 manual
-// OFFSET: 0x007B84A0
 void CMapRenderChunk::PackAlphaShadow4444(uint16_t* dst, uint8_t** alphaRows, uint8_t* shadowRow, uint32_t size) {
     uint16_t texel = 0;
     uint32_t x = 0;
@@ -1066,8 +962,6 @@ void CMapRenderChunk::PackAlphaShadow4444(uint16_t* dst, uint8_t** alphaRows, ui
     dst[x] = texel;
 }
 
-// VERIFY: d74fae7b manual
-// OFFSET: 0x007B85A0
 void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsUnfixed4444Mip0(uint16_t* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, uint8_t* shadowMap) {
     uint16_t* dst = dstBase + dstOffset;
     uint8_t* shadowRow = nullptr;
@@ -1082,8 +976,6 @@ void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsUnfixed4444Mip0(uint16_t* d
     CMapRenderChunk::PackAlphaShadow4444(dst, alphaRows, shadowRow, size);
 }
 
-// VERIFY: 81a839dc manual
-// OFFSET: 0x007B8620
 void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsUnfixed4444Mip1(uint16_t* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, uint8_t* shadowMap) {
     uint16_t* dst = dstBase + dstOffset;
 
@@ -1111,8 +1003,6 @@ void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsUnfixed4444Mip1(uint16_t* d
     }
 }
 
-// VERIFY: 0b452c5b manual
-// OFFSET: 0x007B87F0
 void CMapRenderChunk::UnpackAlphaShadowBits(void* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, int32_t alphaSlot, uint8_t* shadowMap, int32_t genFormat, int32_t doNotFixAlphaMap) {
     if (doNotFixAlphaMap) {
         if (genFormat == 3) {
@@ -1143,8 +1033,6 @@ void CMapRenderChunk::UnpackAlphaShadowBits(void* dstBase, int32_t dstOffset, in
     }
 }
 
-// VERIFY: b610665e manual
-// OFFSET: 0x007B88D0
 void __stdcall CMapRenderChunk::RecreateAlphaBitsFixed8888Mip0(CImVector* dst, uint32_t size, SLayerAlpha* layer, uint8_t* shadowMap) {
     for (uint32_t y = 0; y < size; y++) {
         uint8_t* shadowRow;
@@ -1184,8 +1072,6 @@ void __stdcall CMapRenderChunk::RecreateAlphaBitsFixed8888Mip0(CImVector* dst, u
     }
 }
 
-// VERIFY: 7b569ca8 manual
-// OFFSET: 0x007B89C0
 void __stdcall CMapRenderChunk::RecreateAlphaBitsFixed8888Mip1(CImVector* dst, uint32_t size, SLayerAlpha* layer, uint8_t* shadowMap) {
     for (uint32_t y = 0; y < size; y += 2) {
         uint8_t* shadowRow;
@@ -1267,8 +1153,6 @@ void __stdcall CMapRenderChunk::RecreateAlphaBitsFixed8888Mip1(CImVector* dst, u
     }
 }
 
-// VERIFY: 24f3ebfc manual
-// OFFSET: 0x007B8B80
 void CMapRenderChunk::UnpackAlphaBitsFixed8888Mip0(CImVector* dst, uint32_t size, uint8_t* shadowMap) {
     SLayerAlpha layers[4];
     this->CollectLayerAlphaPtrs(this->m_chunks[0], layers);
@@ -1296,8 +1180,6 @@ void CMapRenderChunk::UnpackAlphaBitsFixed8888Mip0(CImVector* dst, uint32_t size
     }
 }
 
-// VERIFY: d75a2a5a manual
-// OFFSET: 0x007B8C70
 void CMapRenderChunk::UnpackAlphaBitsFixed8888Mip1(CImVector* dst, uint32_t size, uint8_t* shadowMap) {
     SLayerAlpha layers[4];
     this->CollectLayerAlphaPtrs(this->m_chunks[0], layers);
@@ -1351,8 +1233,6 @@ void CMapRenderChunk::UnpackAlphaBitsFixed8888Mip1(CImVector* dst, uint32_t size
     }
 }
 
-// VERIFY: 4cab62df manual
-// OFFSET: 0x007B8E20
 void CMapRenderChunk::UnpackAlphaBits(void* pixels, uint32_t size, SLayerAlpha* layerAlpha, uint8_t* shadowMap, int32_t layerMode, int32_t bigAlpha) {
     STORM_ASSERT(pixels);
 
@@ -1405,8 +1285,6 @@ void CMapRenderChunk::UnpackAlphaBits(void* pixels, uint32_t size, SLayerAlpha* 
     SErrDisplayAppFatal("CMapChunk::UnpackAlphaBits(): Bad genformat.");
 }
 
-// VERIFY: 97b6c842 manual
-// OFFSET: 0x007B9890
 void CMapRenderChunk::CreateChunkLayerTex(CMapRenderChunkLayer* layer) {
     STORM_ASSERT(layer);
 
@@ -1440,7 +1318,6 @@ void CMapRenderChunk::CreateChunkLayerTex(CMapRenderChunkLayer* layer) {
     this->UnpackAlphaBits(CMapRenderChunk::s_defaultTex, 64 >> area->header->mampValue, &layerAlpha, shadowMap, genFormat, chunkFlags & SMChunk::FLAGS::DO_NOT_FIX_ALPHA_MAP);
 }
 
-// INLINED
 static inline void UnpackShadowBits(CMapRenderChunk* renderChunk, uint16_t* pixels, uint32_t size, uint8_t* shadow) {
     STORM_ASSERT(pixels);
     STORM_ASSERT(shadow);
@@ -1452,8 +1329,6 @@ static inline void UnpackShadowBits(CMapRenderChunk* renderChunk, uint16_t* pixe
     }
 }
 
-// VERIFY: ffeb78ca manual
-// OFFSET: 0x007B9950
 void CMapRenderChunk::CreateShadowTex() {
     CMapChunk* chunk = this->m_chunks[0];
     uint8_t* shadowMap = nullptr;
@@ -1468,8 +1343,6 @@ void CMapRenderChunk::CreateShadowTex() {
     UnpackShadowBits(this, reinterpret_cast<uint16_t*>(CMapRenderChunk::s_defaultTex), size, shadowMap);
 }
 
-// VERIFY: f4962761 manual
-// OFFSET: 0x007B99B0
 void CMapRenderChunk::CreateShaderTexture() {
     int32_t genFormat = 3;
 
@@ -1579,8 +1452,6 @@ void CMapRenderChunk::CreateShaderTexture() {
     this->UnpackAlphaShadowBits(CMapRenderChunk::s_defaultTex, offset, pitch, size, layerAlphas, alphaSlot, shadowMap2, genFormat, chunk2Flags & SMChunk::FLAGS::DO_NOT_FIX_ALPHA_MAP);
 }
 
-// VERIFY: ee6e5438 manual
-// OFFSET: 0x007B9BC0
 void CMapRenderChunk::UpdateLayerGxTexture(EGxTexCommand cmd, uint32_t w, uint32_t h, uint32_t d, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
     CMapRenderChunkLayer* layer = static_cast<CMapRenderChunkLayer*>(userArg);
     STORM_ASSERT(layer);
@@ -1603,8 +1474,6 @@ void CMapRenderChunk::UpdateLayerGxTexture(EGxTexCommand cmd, uint32_t w, uint32
     texels = CMapRenderChunk::s_defaultTex;
 }
 
-// VERIFY: ea80bed7 manual
-// OFFSET: 0x007B9C20
 void CMapRenderChunk::UpdateShadowGxTexture(EGxTexCommand cmd, uint32_t w, uint32_t h, uint32_t d, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
     CMapRenderChunk* renderChunk = static_cast<CMapRenderChunk*>(userArg);
     STORM_ASSERT(renderChunk);
@@ -1618,8 +1487,6 @@ void CMapRenderChunk::UpdateShadowGxTexture(EGxTexCommand cmd, uint32_t w, uint3
     texels = CMapRenderChunk::s_defaultTex;
 }
 
-// VERIFY: 03ca5953 manual
-// OFFSET: 0x007B9C60
 void CMapRenderChunk::UpdateShaderGxTexture(EGxTexCommand cmd, uint32_t w, uint32_t h, uint32_t d, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
     CMapRenderChunk* renderChunk = static_cast<CMapRenderChunk*>(userArg);
     STORM_ASSERT(renderChunk);
@@ -1640,8 +1507,6 @@ void CMapRenderChunk::UpdateShaderGxTexture(EGxTexCommand cmd, uint32_t w, uint3
     texelStrideInBytes = stride;
 }
 
-// VERIFY: db4ab7ce manual
-// OFFSET: 0x007B9DE0
 void CMapRenderChunk::AllocLayerTexture(CMapRenderChunkLayer* layer) {
     STORM_ASSERT(m_chunks[1] == NULL);
 
@@ -1679,8 +1544,6 @@ void CMapRenderChunk::AllocLayerTexture(CMapRenderChunkLayer* layer) {
     GxTexUpdate(TextureGetGxTex(texture, 1, nullptr), 0, 0, width, height, 1);
 }
 
-// VERIFY: 20e9adae auto
-// OFFSET: 0x007B9EE0
 void CMapRenderChunk::AllocShadowTexture() {
     STORM_ASSERT(m_chunks[1] == NULL);
 
@@ -1713,8 +1576,6 @@ void CMapRenderChunk::AllocShadowTexture() {
     GxTexUpdate(TextureGetGxTex(texture, 1, nullptr), 0, 0, width, height, 1);
 }
 
-// VERIFY: fad6a25c manual
-// OFFSET: 0x007B9F90
 void CMapRenderChunk::AllocShaderTexture() {
     if (this->m_shaderTexture) {
         HandleClose(reinterpret_cast<HOBJECT>(this->m_shaderTexture));
@@ -1748,8 +1609,6 @@ void CMapRenderChunk::AllocShaderTexture() {
     GxTexUpdate(TextureGetGxTex(texture, 1, nullptr), 0, 0, width, height, 1);
 }
 
-// VERIFY: 913e0d32 manual
-// OFFSET: 0x007BA050
 void CMapRenderChunk::AllocLayerTextures() {
     if (this->m_nLayers) {
         int16_t flags = this->m_layerFlags;
@@ -1780,8 +1639,6 @@ void CMapRenderChunk::AllocLayerTextures() {
     this->m_layerFlags &= ~RENDER_FLAGS::FLAG_TEXTURE_UPDATE_REQUESTS;
 }
 
-// VERIFY: dba386e8 manual
-// OFFSET: 0x005EEB70
 void CMapRenderChunk::RenderZoneDebug() {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature: the zone display (debugZones). The release body is the shared empty stub; CWorldScene::

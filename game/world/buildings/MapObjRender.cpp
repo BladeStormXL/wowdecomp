@@ -70,69 +70,48 @@
 // Name inferred: indices streamed per batch by the RenderGroup*Faces debug renderers.
 static const uint32_t FACE_DEBUG_INDEX_BATCH = 3000;
 
-// STATIC: 0x00ADFE50
 C44Matrix s_modelViewProj;
 
-// STATIC: 0x00ADFE90
 C44Matrix s_viewProj;
 
-// STATIC: 0x00ADFED0
 C44Matrix s_modelView;
 
-// STATIC: 0x00ADFF10
 C44Matrix s_mapObjToWorld;
 
-// STATIC: 0x00ADFF54
 SPortalExt s_portalExt[2048];
 
-// STATIC: 0x00CFBEB8
 int32_t s_curGroupIsInterior;
 
-// STATIC: 0x00CFBEBC
 int32_t s_cullStateValid;
 
-// STATIC: 0x00CFBEC0
 int32_t s_interiorPass;
 
-// STATIC: 0x00D1BEE4
 uint32_t s_maxPortalDepth = 10;
 
-// STATIC: 0x00D1C42C
 C3Vector s_camPosLocal;
 
-// STATIC: 0x00D1C438
 C3Vector s_camTargetLocal;
 
-// STATIC: 0x00D1C444
 C4Plane s_camPlaneLocal;
 
-// STATIC: 0x00CFBEA8
 static CMapObj::SHADOW_CONTEXT s_shadowInterior;
 
-// STATIC: 0x00CFBEB0
 static CMapObj::SHADER_FOG_MODE s_fogMode;
 
-// STATIC: 0x00D1BEF8
 static uint32_t s_lastSidnColor;
 
-// STATIC: 0x00D1BEFC
 static uint32_t s_emissiveAmbient;
 
-// STATIC: 0x00D1BEE0
 static uint32_t s_smolVertCacheSize;
 
-// STATIC: 0x00D1BF00
 static constexpr uint32_t MAX_SMOLVERTCACHE_SIZE = 64;
 
 static BuildingLiquidVertex s_smolVertCache[MAX_SMOLVERTCACHE_SIZE];
 
-// STATIC: 0x00CFBED8
 static uint16_t s_portalIndices[65536];
 
 
 
-// VERIFY: 6114c894 auto
-// OFFSET: 0x007A6D70
 BuildingMaterial* CMapObj::GetLiquidMaterial(int32_t groupIndex) {
     CMapObjGroup* group = this->GetGroup(groupIndex, 0);
 
@@ -143,8 +122,6 @@ BuildingMaterial* CMapObj::GetLiquidMaterial(int32_t groupIndex) {
     return &this->root->materials[group->liquidMaterialId];
 }
 
-// VERIFY: dd043936 manual
-// OFFSET: 0x007A6E00
 void CMapObj::SetupMapObjDefCull(C44Matrix& mat, C44Matrix& invMat, C3Vector& worldPos, C3Vector& camTarget) {
     C44Matrix world;
     C3Vector offset(-worldPos.x, -worldPos.y, -worldPos.z);
@@ -190,8 +167,6 @@ void CMapObj::SetupMapObjDefCull(C44Matrix& mat, C44Matrix& invMat, C3Vector& wo
     s_cullStateValid = 1;
 }
 
-// VERIFY: 2166e3e8 manual
-// OFFSET: 0x007A70D0
 float CMapObj::CalcPortalFarthestDistance(const BuildingPortal* portal) {
     float farthest = 0.0f;
     const C3Vector* verts = &this->root->portalVertices[portal->startVertex];
@@ -207,8 +182,6 @@ float CMapObj::CalcPortalFarthestDistance(const BuildingPortal* portal) {
     return farthest;
 }
 
-// VERIFY: ceb264eb manual
-// OFFSET: 0x007A7210
 void CMapObj::ClassifyPortalPlane(const BuildingPortal* portal, SPortalExt* portalExt) {
     float dist = portal->plane.n.y * s_camPosLocal.y + portal->plane.n.z * s_camPosLocal.z + portal->plane.n.x * s_camPosLocal.x + portal->plane.d;
 
@@ -217,8 +190,6 @@ void CMapObj::ClassifyPortalPlane(const BuildingPortal* portal, SPortalExt* port
     }
 }
 
-// VERIFY: 2cc1b7e1 manual
-// OFFSET: 0x007A72A0
 void __stdcall CWorldScene::ClipVerts(C3Vector* verts, uint32_t count, C3Vector** outVerts, uint32_t* outCount) {
     static C3Vector s_clipVerts[32];
     static CWorldScene::CLIP_SIDE s_sides[17];
@@ -298,15 +269,11 @@ void __stdcall CWorldScene::ClipVerts(C3Vector* verts, uint32_t count, C3Vector*
     *outCount = 0;
 }
 
-// VERIFY: 0d20ad08 manual
-// OFFSET: 0x007A7630
 bool CMapObj::CullBatch(BuildingBatch* batch) {
     CAaBox localBox = batch->box;
     return CWorldScene::FrustumCull(&localBox);
 }
 
-// VERIFY: 6960856a manual
-// OFFSET: 0x007A76C0
 void __stdcall CMapObj::RenderGroupCollidableFaces(CMapObjGroup* mapObjGroup) {
     CGxBuf* vertexBuf = g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, sizeof(CGxVertexPN), mapObjGroup->VertexCount());
     CGxVertexPN* vertices = reinterpret_cast<CGxVertexPN*>(g_theGxDevicePtr->BufLock(vertexBuf));
@@ -371,8 +338,6 @@ void __stdcall CMapObj::RenderGroupCollidableFaces(CMapObjGroup* mapObjGroup) {
     }
 }
 
-// VERIFY: 928e1617 manual
-// OFFSET: 0x007A7920
 void CMapObj::BuildLiquidIndices(CMapObjGroup* group, const TSGrowableArray<uint8_t>* sharedVerts, uint16_t** indices, uint16_t baseVertex) {
     int32_t rowStride = group->liquidVerts.x + sharedVerts[0].m_count;
     uint16_t lastIndex = 0;
@@ -442,8 +407,6 @@ void CMapObj::BuildLiquidIndices(CMapObjGroup* group, const TSGrowableArray<uint
     }
 }
 
-// VERIFY: bd88db75 auto
-// OFFSET: 0x007A7B00
 static void __stdcall WriteLiquidVertex(CMapObjGroup* group, const C44Matrix& matrix, const C3Vector& vertex, const BuildingLiquidVertex* liquidVert, const CImVector* color, int32_t magma, float texCoord1U, int32_t* unused, uint32_t stride, C3Vector** position, C3Vector** normal, CImVector** vertexColor, C2Vector** texCoord0, C2Vector** texCoord1) {
     const DepthCoordTable* depthTable = CMap::GetDepthCoordTable(group->GetLiquidType());
 
@@ -507,8 +470,6 @@ static void __stdcall WriteLiquidVertex(CMapObjGroup* group, const C44Matrix& ma
     }
 }
 
-// VERIFY: 5e3b42d7 manual
-// OFFSET: 0x007A7CC0
 uint16_t CMapObj::BuildLiquidVerts(CMapObjGroup* group, const C44Matrix& matrix, const CImVector* color, int32_t magma, float texCoord1U, const TSGrowableArray<uint8_t>* sharedVerts, uint32_t stride, C3Vector** position, C3Vector** normal, CImVector** vertexColor, C2Vector** texCoord0, C2Vector** texCoord1) {
     float y = group->liquidCorner.y;
     uint32_t sharedRow = 0;
@@ -556,8 +517,6 @@ uint16_t CMapObj::BuildLiquidVerts(CMapObjGroup* group, const C44Matrix& matrix,
     return (group->liquidVerts.x + sharedVerts[0].m_count) * (sharedVerts[1].m_count + group->liquidVerts.y);
 }
 
-// VERIFY: be9e0132 manual
-// OFFSET: 0x007A7E50
 static void* PolyClipVtxLerpTexCoords(const void* a, const void* b, float t) {
     STORM_ASSERT(s_smolVertCacheSize < MAX_SMOLVERTCACHE_SIZE);
 
@@ -570,8 +529,6 @@ static void* PolyClipVtxLerpTexCoords(const void* a, const void* b, float t) {
     return vert;
 }
 
-// VERIFY: 734af3f1 manual
-// OFFSET: 0x007A7F00
 static void* PolyClipVtxLerpDepth(const void* a, const void* b, float t) {
     STORM_ASSERT(s_smolVertCacheSize < MAX_SMOLVERTCACHE_SIZE);
 
@@ -583,8 +540,6 @@ static void* PolyClipVtxLerpDepth(const void* a, const void* b, float t) {
     return vert;
 }
 
-// VERIFY: 7cd73fec manual
-// OFFSET: 0x007A7F60
 uint16_t CMapObj::ClipGroupGeometry(CMapObjGroup* group, const C44Matrix& matrix, const CImVector* color, int32_t magma, float texCoord1U, uint32_t stride, C3Vector** position, C3Vector** normal, CImVector** vertexColor, C2Vector** texCoord0, C2Vector** texCoord1, uint16_t** indices, uint16_t baseVertex) {
     uint16_t nextIndex = baseVertex;
     uint16_t vertexCount = 0;
@@ -655,14 +610,10 @@ uint16_t CMapObj::ClipGroupGeometry(CMapObjGroup* group, const C44Matrix& matrix
     return vertexCount;
 }
 
-// VERIFY: 228c7c03 auto
-// OFFSET: 0x007A8430
 void CMapObj::SetEmissiveAmbient(CImVector color) {
     s_emissiveAmbient = *reinterpret_cast<uint32_t*>(&color);
 }
 
-// VERIFY: b05f7aa9 manual
-// OFFSET: 0x007A8440
 static void SetShaderFogFromDayNight(int32_t mode) {
     if (s_fogMode == mode) {
         return;
@@ -684,8 +635,6 @@ static void SetShaderFogFromDayNight(int32_t mode) {
     CShaderEffect::SetFogEnabled(1);
 }
 
-// VERIFY: 3cc915d8 auto
-// OFFSET: 0x007A84D0
 void CMapObj::SelectWorldShaders() {
     if (!CShaderEffect::s_enableShaders) {
         return;
@@ -701,8 +650,6 @@ void CMapObj::SelectWorldShaders() {
     CShaderEffect::SetShaders(vertexPermute, CShaderEffect::SelectShadowShader());
 }
 
-// VERIFY: 0016a158 manual
-// OFFSET: 0x007A8520
 void CMapObj::UpdateMaterials() {
     DayNight::DNInfo* dnInfo = DayNight::GetInfo();
 
@@ -723,8 +670,6 @@ void CMapObj::UpdateMaterials() {
     }
 }
 
-// VERIFY: b4a27992 manual
-// OFFSET: 0x007A85E0
 uint32_t CMapObj::TransformAndClipVerts(uint32_t noOcclusion, const C3Vector* verts, uint32_t vertCount, C3Vector& offset, C3Vector*& clippedVerts, uint32_t& clippedCount) {
     static C3Vector s_worldVerts[12];
 
@@ -777,8 +722,6 @@ uint32_t CMapObj::TransformAndClipVerts(uint32_t noOcclusion, const C3Vector* ve
     return 0;
 }
 
-// VERIFY: 0c534f5e manual
-// OFFSET: 0x007A8800
 void CMapObj::SetRenderModeLight() {
     CGxLight light;
     light.m_flags |= CGxLight::FLAGS::F_ENABLED;
@@ -803,8 +746,6 @@ void CMapObj::SetRenderModeLight() {
     GxRsSet(GxRs_Lighting, static_cast<int32_t>(1));
 }
 
-// VERIFY: d30bcd8f manual
-// OFFSET: 0x007A8940
 void CMapObj::SetEmissiveColor(CImVector color) {
     color.a = 0;
     uint32_t value = *reinterpret_cast<uint32_t*>(&color);
@@ -834,8 +775,6 @@ void CMapObj::SetEmissiveColor(CImVector color) {
     }
 }
 
-// VERIFY: 7e911082 manual
-// OFFSET: 0x007A8B10
 void CMapObjGroup::SetLighting(CMapObjGroup* group, uint32_t mode) {
     if (CMapObj::s_lightingMode == mode) {
         return;
@@ -918,8 +857,6 @@ void CMapObjGroup::SetLighting(CMapObjGroup* group, uint32_t mode) {
     }
 }
 
-// VERIFY: 725c9d38 auto
-// OFFSET: 0x007A8F20
 void CMapObj::AddExteriorPortalView(const BuildingPortal* portal, const BuildingPortalRef* ref, SPortalExt* ext, uint32_t destIsExterior) {
     uint16_t flags = ext->flags;
 
@@ -957,8 +894,6 @@ void CMapObj::AddExteriorPortalView(const BuildingPortal* portal, const Building
     }
 }
 
-// VERIFY: 9de874f4 manual
-// OFFSET: 0x007A9090
 void CMapObj::TransformPortal(const BuildingPortal* portal, SPortalExt* portalExt) {
     STORM_ASSERT(portal);
     STORM_ASSERT(portalExt);
@@ -989,8 +924,6 @@ void CMapObj::TransformPortal(const BuildingPortal* portal, SPortalExt* portalEx
     }
 }
 
-// VERIFY: b0d6c3f6 auto
-// OFFSET: 0x007A9160
 void CWorldScene::SetupLighting(CM2Lighting* lighting, C3Vector* view) {
     if (CShaderEffect::s_enableShaders) {
         CWorldScene::s_fogPermute = lighting->m_lightCount;
@@ -1007,8 +940,6 @@ void CWorldScene::SetupLighting(CM2Lighting* lighting, C3Vector* view) {
     s_emissiveAmbient = 0;
 }
 
-// VERIFY: fbeb8080 auto
-// OFFSET: 0x007A9200
 void CMapObj::AddInteriorPortalView(const BuildingPortal* portal, const BuildingPortalRef* ref, SPortalExt* ext, TSGrowableArray<CPortalView>* views) {
     uint16_t flags = ext->flags;
 
@@ -1044,8 +975,6 @@ void CMapObj::AddInteriorPortalView(const BuildingPortal* portal, const Building
     ext->flags |= SPortalExt::F_INTERIOR_VIEW_HANDLED;
 }
 
-// VERIFY: 8052ccf3 manual
-// OFFSET: 0x007A9380
 void CMapObj::UnifiedRender(CMapObjGroup* group, uint32_t index) {
     group->timer = 0.0f;
     group->AllocVB();
@@ -1257,8 +1186,6 @@ void CMapObj::UnifiedRender(CMapObjGroup* group, uint32_t index) {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 6ec9487c manual
-// OFFSET: 0x007A9BF0
 void CMapObj::RenderGroupLightmapTex(CMapObjGroup* group, uint32_t frustumCount) {
     g_theGxDevicePtr->RsPush();
     GxRsSet(GxRs_Lighting, 0);
@@ -1290,8 +1217,6 @@ void CMapObj::RenderGroupLightmapTex(CMapObjGroup* group, uint32_t frustumCount)
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: addd8d14 manual
-// OFFSET: 0x007A9D30
 void CMapObj::RenderGroupColorTex(CMapObjGroup* group, uint32_t frustumCount) {
     g_theGxDevicePtr->RsPush();
     GxRsSet(GxRs_Lighting, 0);
@@ -1327,8 +1252,6 @@ void CMapObj::RenderGroupColorTex(CMapObjGroup* group, uint32_t frustumCount) {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: a666e7f7 manual
-// OFFSET: 0x007A9ED0
 void CMapObj::RenderPortals(CMapObjGroup* group) {
     if (!group->portalCount) {
         return;
@@ -1383,8 +1306,6 @@ void CMapObj::RenderPortals(CMapObjGroup* group) {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 2c5531e1 manual
-// OFFSET: 0x007AA2E0
 void CMapObj::RenderGroupCollisionFaces(CMapObjGroup* group, uint32_t index) {
     if (index) {
         return;
@@ -1460,8 +1381,6 @@ void CMapObj::RenderGroupCollisionFaces(CMapObjGroup* group, uint32_t index) {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 481cfef2 manual
-// OFFSET: 0x007AA690
 void CMapObj::RenderGroupDetailFaces(CMapObjGroup* group, uint32_t index) {
     if (index) {
         return;
@@ -1537,8 +1456,6 @@ void CMapObj::RenderGroupDetailFaces(CMapObjGroup* group, uint32_t index) {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 1463fac3 manual
-// OFFSET: 0x007AAA40
 void CMapObj::RenderGroupRenderFaces(CMapObjGroup* group, uint32_t index) {
     if (index) {
         return;
@@ -1614,8 +1531,6 @@ void CMapObj::RenderGroupRenderFaces(CMapObjGroup* group, uint32_t index) {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: ac639cbe manual
-// OFFSET: 0x007AAE00
 void CMapObj::RenderGroupTransFaces(CMapObjGroup* group, uint32_t index) {
     if (index || !group->transBatchCount) {
         return;
@@ -1697,8 +1612,6 @@ void CMapObj::RenderGroupTransFaces(CMapObjGroup* group, uint32_t index) {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 46cfab1c manual
-// OFFSET: 0x007AB1E0
 void CMapObj::RenderGroupCollidable(CMapObjGroup* group, uint32_t index) {
     if (index) {
         return;
@@ -1724,8 +1637,6 @@ void CMapObj::RenderGroupCollidable(CMapObjGroup* group, uint32_t index) {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: dd167be3 manual
-// OFFSET: 0x007AB4C0
 void __stdcall CMapObj::RenderNormals(CMapObjGroup* group) {
     g_theGxDevicePtr->RsPush();
     GxRsSet(GxRs_Fog, 0);
@@ -1788,8 +1699,6 @@ void __stdcall CMapObj::RenderNormals(CMapObjGroup* group) {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: e67c38fa manual
-// OFFSET: 0x007AB760
 void CMapObj::RenderMapObjGroupsShadowMap(CMapObjGroup** groups, uint32_t count, C44Matrix** groupMatrices, const C44Matrix& translation, CFrustum& frustum) {
     CAaBox box;
     box.b.x = 0.0f;
@@ -1865,8 +1774,6 @@ void CMapObj::RenderMapObjGroupsShadowMap(CMapObjGroup** groups, uint32_t count,
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 45ac5b73 manual
-// OFFSET: 0x007ABAC0
 void CMapObj::RenderMapObjGroupsColor(CMapObjGroup** groups, uint32_t count, C44Matrix** matrices, const C44Matrix* world, const int32_t* color) {
     uint32_t vertexColor = static_cast<uint32_t>(*color);
 
@@ -1943,8 +1850,6 @@ void CMapObj::RenderMapObjGroupsColor(CMapObjGroup** groups, uint32_t count, C44
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 9c6db61b manual
-// OFFSET: 0x007ABF50
 void CMapObj::RenderGroup(int32_t groupIndex, C44Matrix& matrix, TSExplicitList<CWFrustum, offsetof(CWFrustum, link)>* frustumList) {
     CMapObjGroup* group = this->GetGroup(groupIndex, 0);
     DebugLog("%s %s", this->wmoName, group->groupName);
@@ -1997,8 +1902,6 @@ void CMapObj::RenderGroup(int32_t groupIndex, C44Matrix& matrix, TSExplicitList<
     }
 }
 
-// VERIFY: 73f59e5b manual
-// OFFSET: 0x007AC060
 void CMapObj::RenderThruPortals(uint32_t groupNum, uint32_t fromGroup, CRect& ndcRect, uint32_t depth, int32_t interior) {
     if (depth > s_maxPortalDepth) {
         return;
@@ -2171,8 +2074,6 @@ void CMapObj::RenderThruPortals(uint32_t groupNum, uint32_t fromGroup, CRect& nd
     s_coveredRects.SetCount(0);
 }
 
-// VERIFY: 687366c6 manual
-// OFFSET: 0x007AC6A0
 void CMapObj::ExteriorRender(CMapObjGroup* group, uint32_t index) {
     if (group->parent->root->flags & BuildingRoot::UNIFIED_RENDER) {
         this->UnifiedRender(group, index);
@@ -2292,8 +2193,6 @@ void CMapObj::ExteriorRender(CMapObjGroup* group, uint32_t index) {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 8a73759b manual
-// OFFSET: 0x007AC9F0
 void CMapObj::InteriorRender(CMapObjGroup* group, uint32_t index) {
     if (group->parent->root->flags & BuildingRoot::UNIFIED_RENDER) {
         this->UnifiedRender(group, index);
@@ -2451,8 +2350,6 @@ void CMapObj::InteriorRender(CMapObjGroup* group, uint32_t index) {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 9b1bf024 manual
-// OFFSET: 0x007AD020
 void CMapObj::PrepareUpdate() {
     s_portalStamp++;
     CWorldScene::s_curMapObjDef = nullptr;
@@ -2558,8 +2455,6 @@ void CMapObj::PrepareUpdate() {
     }
 }
 
-// VERIFY: d0b199c6 manual
-// OFFSET: 0x007AD1F0
 void CMapObj::RenderInterior(C44Matrix& mat, C44Matrix& invMat, C3Vector& worldPos, C3Vector& camTarget, const TSGrowableArray<uint32_t>& inGroups) {
     STORM_ASSERT(inGroups.Count());
 
@@ -2587,7 +2482,6 @@ void CMapObj::RenderInterior(C44Matrix& mat, C44Matrix& invMat, C3Vector& worldP
             continue;
         }
 
-        // 12213: "(group->flags & SMOGroup::EXTERIOR) == 0"
         STORM_ASSERT((group->flags & BuildingGroup::F_EXTERIOR) == 0);
 
         if (!(group->flags & BuildingGroup::F_EXTERIOR_CLASSIFICATION_MASK)) {
@@ -2621,8 +2515,6 @@ void CMapObj::RenderInterior(C44Matrix& mat, C44Matrix& invMat, C3Vector& worldP
     }
 }
 
-// VERIFY: 8c94ba81 auto
-// OFFSET: 0x007AD350
 void CMapObj::RenderThruPortalsExterior(C44Matrix& mat, C44Matrix& invMat, C3Vector& worldPos, C3Vector& camTarget, CRect& ndcRect, int32_t groupNum) {
     this->SetupMapObjDefCull(mat, invMat, worldPos, camTarget);
     s_interiorPass = 0;

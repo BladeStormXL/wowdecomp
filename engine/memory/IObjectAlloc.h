@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECTALLOC_IOBJECTALLOC_H
-#define WOW_SOURCE_OBJECTALLOC_IOBJECTALLOC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -17,15 +16,13 @@ class CObjectHeap {
     private:
     friend class CObjectHeapList; // Access inferred from allocation and accounting.
 
-    /* 0000 */ void* m_obj;
-    /* 0004 */ uint32_t* m_indexStack;
-    /* 0008 */ uint32_t m_allocated;
+    void* m_obj;
+    uint32_t* m_indexStack;
+    uint32_t m_allocated;
 #if defined(WOWDECOMP_ASSERTIONS)
     // Assertion builds only (3.0.2 and 4.1 keep it at 0x0C): the heap's object bytes, for Ptr's range check.
-    /* 000C */ uint32_t m_bytes;
+    uint32_t m_bytes;
 #endif
 
     void Free(); // (inferred)
 };
-
-#endif

@@ -1,4 +1,1 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_TSLINK_H
-#define WOW_SOURCE_WORLDCLIENT_TSLINK_H
-
-#endif
+#pragma once

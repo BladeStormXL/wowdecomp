@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_SKILLINFO_H
-#define WOW_SOURCE_UI_SKILLINFO_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -9,17 +8,17 @@ class SkillRaceClassInfoRec;
 struct lua_State;
 
 struct SkillLineInfo {
-    /* 0000 */ int32_t m_skillLineID;
-    /* 0004 */ int32_t m_categoryID;
-    /* 0008 */ int32_t m_expanded;
-    /* 000C */ BOOL m_unlearned; // rank 0, shown via SKILL_RACE_CLASS_FLAG_SHOW_UNLEARNED
-    /* 0010 */ int32_t m_skillUps;
+    int32_t m_skillLineID;
+    int32_t m_categoryID;
+    int32_t m_expanded;
+    BOOL m_unlearned; // rank 0, shown via SKILL_RACE_CLASS_FLAG_SHOW_UNLEARNED
+    int32_t m_skillUps;
 };
 
 struct SkillTypeInfo {
-    /* 0000 */ int32_t m_categoryID;
-    /* 0004 */ int32_t m_collapsed;
-    /* 0008 */ int32_t unused_0008;
+    int32_t m_categoryID;
+    int32_t m_collapsed;
+    int32_t unused_0008;
 };
 
 class CGSkillInfo {
@@ -48,5 +47,3 @@ class CGSkillInfo {
 
 void SkillInfoRegisterScriptFunctions();
 void SkillInfoUnregisterScriptFunctions();
-
-#endif

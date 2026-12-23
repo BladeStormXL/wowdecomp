@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_MAPBASEOBJ_H
-#define WOW_SOURCE_WORLDCLIENT_MAPBASEOBJ_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -30,17 +29,16 @@ class CMapBaseObj : public TObjectAllocMemHandle {
     // Historical Type_Area = 0x2 is not set by the current area factory.
     private:
     friend class CMap;
-    /* 0008 */ uint16_t type;
+    uint16_t type;
 
     protected:
-    /* 000A */ uint16_t m_refCount;
+    uint16_t m_refCount;
 
     public:
-    /* 000C */ MapObjFlag flags;
-    /* 0010 */ TSLink<CMapBaseObj> lameAssLink;
-    /* 0018 */ TSExplicitList<CMapBaseObjLink, offsetof(CMapBaseObjLink, ownerLink)> m_parentLinkList;
+    MapObjFlag flags;
+    TSLink<CMapBaseObj> lameAssLink;
+    TSExplicitList<CMapBaseObjLink, offsetof(CMapBaseObjLink, ownerLink)> m_parentLinkList;
 
-    // INLINED
     uint16_t GetType() const {
         return this->type;
     }
@@ -58,5 +56,3 @@ class CMapBaseObj : public TObjectAllocMemHandle {
     protected:
     void AddType(uint16_t type) { this->type |= type; } // (inferred)
 };
-
-#endif

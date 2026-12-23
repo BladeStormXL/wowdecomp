@@ -12,19 +12,14 @@
 #include "engine/math/CImVector.h"
 #include "engine/math/cmath.h"
 
-// STATIC: 0x00B1D518
 float CShadowCache::s_debugAspect = 1.0f;
 
-// STATIC: 0x00B1D51C
 int32_t CShadowCache::s_recreateTextures = 1;
 
-// STATIC: 0x00B1D520
 const float CShadowCache::s_bandRadius[3] = { 40.0f, 160.0f, 640.0f };
 
-// STATIC: 0x00B1D52C
 const float CShadowCache::s_bandUpdateDistance[3] = { 4.0f, 16.0f, 1024.0f };
 
-// STATIC: 0x00B1D538
 const char* CShadowCache::s_shadowModeDescs[NUM_SHADOW_MODES + 1] = {
     "[LOWEST]Precomputed terrain and no dynamic shadows.",
     "[LOW]Precomputed terrain and dynamic PC/NPC shadows (low-res).",
@@ -35,70 +30,48 @@ const char* CShadowCache::s_shadowModeDescs[NUM_SHADOW_MODES + 1] = {
     "[INVALID]Unsupported quality level.",
 };
 
-// STATIC: 0x00B1D554
 const uint32_t CShadowCache::s_shadowValues[NUM_SHADOW_MODES + 1] = { 0, 1, 1, 2, 2, 3, 3 };
 
-// STATIC: 0x00D43148
 HTEXTURE CShadowCache::s_intDynShadow;
 
-// STATIC: 0x00D4314C
 BOOL CShadowCache::s_needsRebuild;
 
-// STATIC: 0x00D43150
 uint32_t CShadowCache::s_shadowSize;
 
-// STATIC: 0x00D43154
 EShadowMode CShadowCache::s_shadowMode;
 
-// STATIC: 0x00D43158
 ShadowMatrixCallback CShadowCache::s_matrixCallback;
 
-// STATIC: 0x00D4315C
 ShadowFrustumCallback CShadowCache::s_frustumCallback;
 
-// STATIC: 0x00D43160
 ShadowQueryCallback CShadowCache::s_queryCallback;
 
-// STATIC: 0x00D43164
 ShadowRenderCallback CShadowCache::s_renderCallback;
 
-// STATIC: 0x00D43168
 int32_t CShadowCache::s_debugLevel;
 
-// STATIC: 0x00D4316C
 uint8_t CShadowCache::s_frameCounter;
 
-// STATIC: 0x00D43170
 CRect CShadowCache::s_extDynShadowCullRect;
 
-// STATIC: 0x00D43180
 C3Vector CShadowCache::s_sunDir;
 
-// STATIC: 0x00D4318C
 C4Vector CShadowCache::s_sunDirViewSpace;
 
-// STATIC: 0x00D4319C
 C4Vector CShadowCache::s_cutoffPlane;
 
-// STATIC: 0x00D431AC
 C4Vector CShadowCache::s_cutoffPlaneDefault;
 
-// STATIC: 0x00D431BC
 float CShadowCache::s_textureSize[2];
 
-// STATIC: 0x00D431C8
 float CShadowCache::s_shadowScale;
 
-// STATIC: 0x00D431D0
 C4Vector CShadowCache::s_pcfOffsets[8];
 
-// STATIC: 0x00D43250
 CShadowBand CShadowCache::s_extDynShadow;
 
-// STATIC: 0x00D43290
 CShadowBand CShadowCache::s_extShadowBands[3];
 
-// STATIC: 0x00D43348
 C4Vector CShadowCache::s_shadowMatrices[12];
 
 HTEXTURE CShadowCache::s_staticShadows[CShadowCache::NUM_MAPS + CShadowCache::NUM_FAR_MAPS];
@@ -114,14 +87,10 @@ uint32_t CShadowCache::s_generation;
 static void ShadowCacheTextureCallback(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t depth, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
 }
 
-// VERIFY: 1994effb auto
-// OFFSET: 0x00873F50
 uint32_t CShadowCache::GetMaxShadowMode() {
     return NUM_SHADOW_MODES - 1;
 }
 
-// VERIFY: f7bdb006 auto
-// OFFSET: 0x00873F60
 const char* CShadowCache::GetShadowModeDesc(uint32_t mode) {
     if (mode >= NUM_SHADOW_MODES + 1) {
         return CShadowCache::s_shadowModeDescs[NUM_SHADOW_MODES];
@@ -130,26 +99,18 @@ const char* CShadowCache::GetShadowModeDesc(uint32_t mode) {
     return CShadowCache::s_shadowModeDescs[mode];
 }
 
-// VERIFY: 2a55048c auto
-// OFFSET: 0x00873F80
 EShadowMode CShadowCache::GetShadowMode() {
     return CShadowCache::s_recreateTextures == 0 ? CShadowCache::s_shadowMode : SHADOW_LOWEST;
 }
 
-// VERIFY: bbdd945f auto
-// OFFSET: 0x00873FA0
 void CShadowCache::SetMatrixCallback(ShadowMatrixCallback callback) {
     CShadowCache::s_matrixCallback = callback;
 }
 
-// VERIFY: 2800d06b auto
-// OFFSET: 0x00873FB0
 void CShadowCache::SetFrustumCallback(ShadowFrustumCallback callback) {
     CShadowCache::s_frustumCallback = callback;
 }
 
-// VERIFY: 583f7889 auto
-// OFFSET: 0x00873FC0
 void CShadowCache::SetQueryCallback(ShadowQueryCallback callback) {
     CShadowCache::s_queryCallback = callback;
 }
@@ -165,39 +126,27 @@ void CShadowCache::SetUseStaticShadows(BOOL use) {
     }
 }
 
-// VERIFY: f4783dcb auto
-// OFFSET: 0x00873FD0
 void CShadowCache::SetRenderCallback(ShadowRenderCallback callback) {
     CShadowCache::s_renderCallback = callback;
 }
 
-// VERIFY: 4d6705e3 auto
-// OFFSET: 0x00873FE0
 void __fastcall CShadowCache::NotifyTexturesRecreate() {
     CShadowCache::s_recreateTextures = 1;
 }
 
-// VERIFY: 2be7bf88 auto
-// OFFSET: 0x00873FF0
 uint32_t CShadowCache::GetShadowValue() {
     return CShadowCache::s_shadowValues[CShadowCache::GetShadowMode()];
 }
 
-// VERIFY: 01640fc8 auto
-// OFFSET: 0x00874010
 void CShadowCache::SetDebugParams(float aspect, int32_t level) {
     CShadowCache::s_debugAspect = aspect;
     CShadowCache::s_debugLevel = level;
 }
 
-// VERIFY: 6a7262c7 auto
-// OFFSET: 0x00874030
 void CShadowCache::SetShadowScale(float scale) {
     CShadowCache::s_shadowScale = scale;
 }
 
-// VERIFY: 7406ae09 manual
-// OFFSET: 0x00874040
 CShadowBand::CShadowBand() {
     this->m_textures[0] = nullptr;
     this->m_textures[1] = nullptr;
@@ -211,8 +160,6 @@ CShadowBand::CShadowBand() {
     this->m_sunDir = C3Vector(0.0f, 0.0f, 0.0f);
 }
 
-// VERIFY: e21b5039 auto
-// OFFSET: 0x008740D0
 int32_t CShadowCache::ValidateShadowMode(EShadowMode mode) {
     int32_t vertexTarget = g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Vertex];
     int32_t pixelTarget = g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel];
@@ -248,8 +195,6 @@ int32_t CShadowCache::ValidateShadowMode(EShadowMode mode) {
     }
 }
 
-// VERIFY: c1d6590c auto
-// OFFSET: 0x00874210
 int32_t CShadowCache::SetShadowMode(EShadowMode mode) {
     if (!CShadowCache::ValidateShadowMode(mode)) {
         return 0;
@@ -261,8 +206,6 @@ int32_t CShadowCache::SetShadowMode(EShadowMode mode) {
     return 1;
 }
 
-// VERIFY: b392dedb manual
-// OFFSET: 0x00874240
 void CShadowCache::Destroy() {
     if (CShadowCache::s_extDynShadow.m_textures[0]) {
         HandleClose(reinterpret_cast<HOBJECT>(CShadowCache::s_extDynShadow.m_textures[0]));
@@ -303,8 +246,6 @@ void CShadowCache::Destroy() {
     g_theGxDevicePtr->RemoveTextureRecreationCallback(CShadowCache::NotifyTexturesRecreate);
 }
 
-// VERIFY: ac294af0 manual
-// OFFSET: 0x008742E0
 void CShadowCache::InitPcfOffsets() {
     float size = CShadowCache::s_shadowSize;
     CShadowCache::s_textureSize[0] = size;
@@ -346,8 +287,6 @@ void CShadowCache::InitPcfOffsets() {
     CShadowCache::s_pcfOffsets[7].w = 0.0f;
 }
 
-// VERIFY: 0ffef1a7 auto
-// OFFSET: 0x008744E0
 void CShadowCache::SetShadowMapGenericGlobal() {
     if (CShadowCache::s_recreateTextures) {
         return;
@@ -371,8 +310,6 @@ void CShadowCache::SetShadowMapGenericGlobal() {
     }
 }
 
-// VERIFY: 23abd6bb auto
-// OFFSET: 0x008745D0
 void CShadowCache::SetShadowMapGenericInterior(int32_t interior) {
     if (CShadowCache::s_recreateTextures) {
         return;
@@ -399,8 +336,6 @@ void CShadowCache::SetShadowMapGenericInterior(int32_t interior) {
     g_theGxDevicePtr->RsSet(GxRs_Texture4, texture);
 }
 
-// VERIFY: f70f0371 auto
-// OFFSET: 0x00874660
 void CShadowCache::SetShadowMapTerrain() {
     if (CShadowCache::s_recreateTextures) {
         return;
@@ -424,8 +359,6 @@ void CShadowCache::SetShadowMapTerrain() {
     }
 }
 
-// VERIFY: 0b31ef9c auto
-// OFFSET: 0x00874760
 void CShadowCache::SetShadowMapDetailDoodad() {
     if (CShadowCache::s_recreateTextures) {
         return;
@@ -451,8 +384,6 @@ void CShadowCache::SetShadowMapDetailDoodad() {
     }
 }
 
-// VERIFY: 2396207d manual
-// OFFSET: 0x00874890
 void CShadowCache::GatherBands(CShadowCacheQueryData& data, const C3Vector& pos, CFrustum& frustum, BOOL useCullFrustum) {
     uint32_t frame = 0;
 
@@ -613,8 +544,6 @@ void CShadowCache::GatherBands(CShadowCacheQueryData& data, const C3Vector& pos,
     CShadowCache::s_queryCallback(data, frame);
 }
 
-// VERIFY: bfe3e321 manual
-// OFFSET: 0x00874FB0
 void CShadowCache::RenderBands(CShadowCacheQueryData& data) {
     EShadowMode mode = CShadowCache::GetShadowMode();
 
@@ -645,8 +574,6 @@ void CShadowCache::RenderBands(CShadowCacheQueryData& data) {
     }
 }
 
-// VERIFY: 5c2fb76e manual
-// OFFSET: 0x008750B0
 void CShadowCache::PostUpdate() {
     if (!CShadowCache::s_matrixCallback || !CShadowCache::s_frustumCallback || !CShadowCache::s_queryCallback || !CShadowCache::s_renderCallback) {
         return;
@@ -707,8 +634,6 @@ void CShadowCache::PostUpdate() {
     CShadowCache::s_sunDir = sunDir;
 }
 
-// VERIFY: 6227ff43 manual
-// OFFSET: 0x008753F0
 CShadowCacheQueryData::CShadowCacheQueryData() {
     for (uint32_t i = 0; i < 3; i++) {
         this->m_cullRects[i].minY = 0.0f;
@@ -737,8 +662,6 @@ CShadowCacheQueryData::CShadowCacheQueryData() {
     this->m_lastBand = -1;
 }
 
-// VERIFY: e0449636 manual
-// OFFSET: 0x00875760
 void CShadowCache::ClearBandTextures() {
     CShadowCache::s_generation++;
 
@@ -846,8 +769,6 @@ void CShadowCache::ClearBandTextures() {
     CShadowCache::s_needsRebuild = 0;
 }
 
-// VERIFY: 53ac3144 manual
-// OFFSET: 0x00875C10
 void CShadowCache::PreUpdate(const C3Vector& sunDir) {
     CShadowCache::s_sunDir = sunDir;
 
@@ -866,8 +787,6 @@ void CShadowCache::PreUpdate(const C3Vector& sunDir) {
     CShadowCache::s_sunDirViewSpace.w = 0.0f;
 }
 
-// VERIFY: 98b606e7 manual
-// OFFSET: 0x00875D30
 void CShadowCache::Init() {
     CShadowCache::s_shadowSize = 1024;
 
@@ -954,8 +873,6 @@ void CShadowCache::Init() {
     CShadowCache::s_cutoffPlane.w = 0.0f;
 }
 
-// VERIFY: 2346cbd1 auto
-// OFFSET: 0x00875F80
 int32_t CShadowCache::Update(const C3Vector& pos, BOOL useCullFrustum) {
     int32_t recreate = CShadowCache::s_recreateTextures;
     uint32_t frame = 0;
@@ -1114,7 +1031,6 @@ int32_t CShadowCache::Update(const C3Vector& pos, BOOL useCullFrustum) {
     return 1;
 }
 
-// OFFSET: 0x00876360
 int32_t CShadowCache::Initialize() {
     CShadowCache::Init();
     return 1;

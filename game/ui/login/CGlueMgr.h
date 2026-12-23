@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GLUE_CGLUEMGR_H
-#define WOW_SOURCE_GLUE_CGLUEMGR_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -33,13 +32,13 @@ class NetClient;
 struct CVar;
 
 struct ConsoleString {
-    /* 0000 */ TSLink<ConsoleString> m_link;
-    /* 0008 */ char m_text[256];
+    TSLink<ConsoleString> m_link;
+    char m_text[256];
 };
 
 struct LoginErrorURL {
-    /* 0000 */ int32_t m_errorCode;
-    /* 0004 */ char m_url[32];
+    int32_t m_errorCode;
+    char m_url[32];
 };
 
 class CGlueMgr {
@@ -47,8 +46,8 @@ class CGlueMgr {
     public:
     static void HandleScreenshot(int32_t success);
     struct Agreements {
-        /* 0000 */ TSGrowableArray<char> m_data;
-        /* 0010 */ int32_t m_complete;
+        TSGrowableArray<char> m_data;
+        int32_t m_complete;
     };
 
     static char m_serverAlert[2048];
@@ -213,5 +212,3 @@ extern const uint8_t InterfaceKey[256];
 void CancelRealmListQuery();
 CharacterSelectionDisplay* GetCharacterInfo(int32_t index);
 void ProcessAgreement(SFileImpl* file, const char* name, CVar* cvar, bool localized);
-
-#endif

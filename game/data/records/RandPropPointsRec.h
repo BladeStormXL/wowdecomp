@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_RANDPROPPOINTSREC_H
-#define WOW_SOURCE_DB_REC_RANDPROPPOINTSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -12,10 +11,10 @@ constexpr int32_t NUM_RAND_PROP_POINTS = 5;
 
 class RandPropPointsRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_epic [NUM_RAND_PROP_POINTS];
-    /* 0018 */ int32_t m_superior [NUM_RAND_PROP_POINTS];
-    /* 002C */ int32_t m_good [NUM_RAND_PROP_POINTS];
+    int32_t m_id;
+    int32_t m_epic [NUM_RAND_PROP_POINTS];
+    int32_t m_superior [NUM_RAND_PROP_POINTS];
+    int32_t m_good [NUM_RAND_PROP_POINTS];
 
     RandPropPointsRec();
     ~RandPropPointsRec();
@@ -42,5 +41,3 @@ class RandPropPointsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

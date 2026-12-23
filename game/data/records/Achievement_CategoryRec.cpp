@@ -2,20 +2,14 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-Achievement_CategoryRec::Achievement_CategoryRec() {
-}
+Achievement_CategoryRec::Achievement_CategoryRec() = default;
 
-Achievement_CategoryRec::~Achievement_CategoryRec() {
-}
+Achievement_CategoryRec::~Achievement_CategoryRec() = default;
 
-// VERIFY: 90c83ffe auto
-// OFFSET: 0x008A9100
 const char* Achievement_CategoryRec::GetFilename() {
     return "DBFilesClient\\Achievement_Category.dbc";
 }
 
-// VERIFY: 4c221928 auto
-// OFFSET: 0x008A9110
 bool Achievement_CategoryRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempname_langIndices[16];
     uint32_t tempname_flag;

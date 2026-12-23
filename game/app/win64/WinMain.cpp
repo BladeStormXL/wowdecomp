@@ -1,10 +1,9 @@
 #include <windows.h>
 #include <cstdlib>
-#include <float.h>
+#include <cfloat>
 #include "engine/storm/storm.h"
 #include "game/app/Client.h"
 
-// STATIC: 0x00B311E8
 static LPVOID lpFiber;
 
 static void InvalidParameterHandler(const wchar_t* expression, const wchar_t* function, const wchar_t* file, unsigned int line, uintptr_t reserved) {
@@ -16,13 +15,11 @@ static bool ReturnFalse() {
 
 extern "C" int WinMainCRTStartup();
 
-// OFFSET: 0x00401000
 extern "C" int start() {
     StormRtlInitialize();
     return WinMainCRTStartup();
 }
 
-// OFFSET: 0x00406D70
 // Not named main: mingw-w64's startup code calls main when a program has one and WinMain only when it has none, and
 // WinMain is what gives the client its 8 MB stack.
 int ClientMain() {
@@ -34,13 +31,11 @@ int ClientMain() {
     return CommonMain();
 }
 
-// OFFSET: 0x0040B7D0
 static VOID CALLBACK MainFiberProc(LPVOID parameter) {
     *static_cast<int*>(parameter) = ClientMain();
     SwitchToFiber(lpFiber);
 }
 
-// OFFSET: 0x0040B7F0
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShowCmd) {
     lpFiber = ConvertThreadToFiber(nullptr);
 

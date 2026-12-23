@@ -1,5 +1,4 @@
-#ifndef TOOLS_RENDERBENCH_TEXTURES_H
-#define TOOLS_RENDERBENCH_TEXTURES_H
+#pragma once
 
 /**
  * Texture files the game's archives have none of, or that no archive should have: larger than all the client reads at a time,
@@ -28,5 +27,3 @@ TEXTURES_STATE TexturesPaint();
  * @return false when one is refused
  */
 bool TexturesCheck();
-
-#endif

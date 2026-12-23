@@ -1,14 +1,10 @@
 #include "game/data/records/ItemVisualEffectsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-ItemVisualEffectsRec::ItemVisualEffectsRec() {
-}
+ItemVisualEffectsRec::ItemVisualEffectsRec() = default;
 
-ItemVisualEffectsRec::~ItemVisualEffectsRec() {
-}
+ItemVisualEffectsRec::~ItemVisualEffectsRec() = default;
 
-// VERIFY: dd60d961 auto
-// OFFSET: 0x008B1930
 const char* ItemVisualEffectsRec::GetFilename() {
     return "DBFilesClient\\ItemVisualEffects.dbc";
 }

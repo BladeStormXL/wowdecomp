@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_TYPES_H
-#define ENGINE_SOURCE_FRAME_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -100,17 +99,17 @@ enum SimpleAnimLoopType {
 
 class CColor {
     public:
-    /* 0000 */ uint8_t m_b;
-    /* 0001 */ uint8_t m_g;
-    /* 0002 */ uint8_t m_r;
-    /* 0003 */ uint8_t m_a;
+    uint8_t m_b;
+    uint8_t m_g;
+    uint8_t m_r;
+    uint8_t m_a;
 };
 
 class CScriptRegionAnimGroupNode {
     public:
-    /* 0000 */ CScriptRegionAnimGroupNode* m_prev;
-    /* 0004 */ CScriptRegionAnimGroupNode* m_next;
-    /* 0008 */ void* m_group;
+    CScriptRegionAnimGroupNode* m_prev;
+    CScriptRegionAnimGroupNode* m_next;
+    void* m_group;
 };
 
 enum MOVERESIZE_REASON {
@@ -130,7 +129,5 @@ enum CSimpleEventType {
 };
 
 struct SIMPLEFRAMENODE : public TSLinkedNode<SIMPLEFRAMENODE> {
-    /* 0008 */ CSimpleFrame* frame;
+    CSimpleFrame* frame;
 };
-
-#endif

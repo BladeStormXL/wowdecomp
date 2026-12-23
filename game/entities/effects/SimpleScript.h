@@ -1,36 +1,35 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_SIMPLESCRIPT_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_SIMPLESCRIPT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
 #include "engine/storm/stpl.h"
 
 struct SimpleScriptFunction {
-    /* 0000 */ int32_t id;
-    /* 0004 */ int32_t luaRef;
-    /* 0008 */ int32_t inputNumberCount;
-    /* 000C */ int32_t inputStringCount;
-    /* 0010 */ int32_t outputNumberCount;
-    /* 0014 */ int32_t outputStringCount;
+    int32_t id;
+    int32_t luaRef;
+    int32_t inputNumberCount;
+    int32_t inputStringCount;
+    int32_t outputNumberCount;
+    int32_t outputStringCount;
 };
 
 struct SimpleScriptFunctionDesc {
-    /* 0000 */ const char* m_name;
-    /* 0004 */ const char** m_args;
-    /* 0008 */ const char** m_stringArgs;
-    /* 000C */ const char* m_body;
-    /* 0010 */ const char** m_returns;
-    /* 0014 */ const char** m_stringReturns;
+    const char* m_name;
+    const char** m_args;
+    const char** m_stringArgs;
+    const char* m_body;
+    const char** m_returns;
+    const char** m_stringReturns;
 };
 
 struct SimpleScriptIO {
-    /* 0000 */ int32_t numberMaxCount;
-    /* 0004 */ int32_t numberCount;
-    /* 0008 */ double* numbers; // (inferred)
-    /* 000C */ int32_t stringMaxCount;
-    /* 0010 */ uint32_t stringSize;
-    /* 0014 */ int32_t stringCount;
-    /* 0018 */ char* strings;
+    int32_t numberMaxCount;
+    int32_t numberCount;
+    double* numbers; // (inferred)
+    int32_t stringMaxCount;
+    uint32_t stringSize;
+    int32_t stringCount;
+    char* strings;
 };
 
 class CSimpleScriptManager {
@@ -39,9 +38,9 @@ class CSimpleScriptManager {
     static uint32_t s_callbackCount;
     static CSimpleScriptManager* s_instance;
 
-    /* 0000 */ int32_t m_hashMask;
-    /* 0004 */ TSGrowableArray<SimpleScriptFunction>* m_buckets;
-    /* 0008 */ int32_t m_envRef;
+    int32_t m_hashMask;
+    TSGrowableArray<SimpleScriptFunction>* m_buckets;
+    int32_t m_envRef;
 
     CSimpleScriptManager();
     void CopyGlobal(const char* name);
@@ -57,7 +56,6 @@ class CSimpleScriptManager {
     static int32_t RegisterCallback(void (*callback)(uint32_t));
     static void UnregisterCallback(void (*callback)(uint32_t));
 
-    // INLINED
     int32_t IsInited() const {
         return this->m_hashMask != -1;
     }
@@ -66,5 +64,3 @@ class CSimpleScriptManager {
     uint32_t FindFunction(int32_t id) const;
     uint32_t CreateFunction(int32_t id, const SimpleScriptFunctionDesc& desc);
 };
-
-#endif

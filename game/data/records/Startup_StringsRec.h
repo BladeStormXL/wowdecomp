@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_STARTUP_STRINGSREC_H
-#define WOW_SOURCE_DB_REC_STARTUP_STRINGSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -22,9 +21,9 @@ enum STARTUP_STRING_ID : int32_t {
 
 class Startup_StringsRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_name;
-    /* 0008 */ const char* m_message;
+    int32_t m_id;
+    const char* m_name;
+    const char* m_message;
 
     Startup_StringsRec();
     ~Startup_StringsRec();
@@ -51,5 +50,3 @@ class Startup_StringsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

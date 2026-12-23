@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLETEXTURE_H
-#define ENGINE_SOURCE_FRAME_CSIMPLETEXTURE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -59,31 +58,31 @@ class CSimpleTexture : public CSimpleRegion {
     static void Init();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 00D4 */ HTEXTURE m_texture;
-    /* 00D8 */ EGxBlend m_alphaMode;
-    /* 00DC */ CGxShader* m_shader;
-    /* 00E0 */ C3Vector m_positions [4];
-    /* 0110 */ C3Vector m_storedPositions [4];
-    /* 0140 */ C2Vector m_texCoords [4];
-    /* 0160 */ uint32_t m_textureFlags;
+    HTEXTURE m_texture;
+    EGxBlend m_alphaMode;
+    CGxShader* m_shader;
+    C3Vector m_positions [4];
+    C3Vector m_storedPositions [4];
+    C2Vector m_texCoords [4];
+    uint32_t m_textureFlags;
 
-    virtual ~CSimpleTexture();
-    virtual int32_t GetScriptMetaTable();
-    virtual bool IsA(int32_t type);
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
-    virtual void PreOnAnimUpdate();
-    virtual void AddAnimTranslation(const C2Vector& translation);
-    virtual void AddAnimRotation(FRAMEPOINT origin, const C2Vector& offset, float radians);
-    virtual void AddAnimScale(FRAMEPOINT origin, const C2Vector& offset, const C2Vector& scale);
-    virtual void Draw(CRenderBatch* batch);
-    virtual void StoreAnimPosition();
-    virtual void ResetAnimPosition();
-    virtual void LoadXML(XMLNode* node, CStatus* status);
-    virtual float GetWidth();
-    virtual float GetHeight();
-    virtual BOOL IsObjectLoaded();
-    virtual void OnFrameSizeChanged(const CRect& rect);
+    ~CSimpleTexture() override;
+    int32_t GetScriptMetaTable() override;
+    bool IsA(int32_t type) override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
+    void PreOnAnimUpdate() override;
+    void AddAnimTranslation(const C2Vector& translation) override;
+    void AddAnimRotation(FRAMEPOINT origin, const C2Vector& offset, float radians) override;
+    void AddAnimScale(FRAMEPOINT origin, const C2Vector& offset, const C2Vector& scale) override;
+    void Draw(CRenderBatch* batch) override;
+    void StoreAnimPosition() override;
+    void ResetAnimPosition() override;
+    void LoadXML(XMLNode* node, CStatus* status) override;
+    float GetWidth() override;
+    float GetHeight() override;
+    BOOL IsObjectLoaded() override;
+    void OnFrameSizeChanged(const CRect& rect) override;
 
     CSimpleTexture(CSimpleFrame* frame, uint32_t drawlayer, BOOL show);
     CGxTex* GetGxTex();
@@ -100,5 +99,3 @@ class CSimpleTexture : public CSimpleRegion {
     int32_t SetTexture(const CImVector& color);
     int32_t SetTexture(const char* fileName, int32_t wrapU, int32_t wrapV, EGxTexFilter filter, TextureImageMode mode);
 };
-
-#endif

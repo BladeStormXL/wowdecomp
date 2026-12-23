@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SPELLDIFFICULTYREC_H
-#define WOW_SOURCE_DB_REC_SPELLDIFFICULTYREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -10,8 +9,8 @@ class SFileImpl;
 
 class SpellDifficultyRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_difficultySpellID [NUM_MAP_DIFFICULTIES];
+    int32_t m_id;
+    int32_t m_difficultySpellID [NUM_MAP_DIFFICULTIES];
 
     SpellDifficultyRec();
     ~SpellDifficultyRec();
@@ -38,5 +37,3 @@ class SpellDifficultyRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

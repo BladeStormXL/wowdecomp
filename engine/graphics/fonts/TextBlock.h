@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SERVICES_TEXTBLOCK_H
-#define ENGINE_SOURCE_SERVICES_TEXTBLOCK_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -31,5 +30,3 @@ int32_t TextBlockSetGradient(HTEXTBLOCK text, int32_t start, int32_t length);
 void TextBlockSetStringPos(HTEXTBLOCK string, const C3Vector& position);
 void TextBlockUpdateColor(HTEXTBLOCK string, const CImVector& color);
 uint32_t TextBlockWrapText(HTEXTFONT font, const char* text, float fontHeight, float blockWidth, uint32_t* lineStarts, uint32_t maxLines, float shadowWidth, float scale, float unused, uint32_t flags);
-
-#endif

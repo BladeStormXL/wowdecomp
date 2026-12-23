@@ -1,14 +1,10 @@
 #include "game/data/records/UnitBloodLevelsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-UnitBloodLevelsRec::UnitBloodLevelsRec() {
-}
+UnitBloodLevelsRec::UnitBloodLevelsRec() = default;
 
-UnitBloodLevelsRec::~UnitBloodLevelsRec() {
-}
+UnitBloodLevelsRec::~UnitBloodLevelsRec() = default;
 
-// VERIFY: 22cd7205 auto
-// OFFSET: 0x008BA740
 const char* UnitBloodLevelsRec::GetFilename() {
     return "DBFilesClient\\UnitBloodLevels.dbc";
 }

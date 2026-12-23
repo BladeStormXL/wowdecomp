@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_MAPREC_H
-#define WOW_SOURCE_DB_REC_MAPREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -41,23 +40,23 @@ enum MAP_ID : int32_t {
 
 class MapRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ const char* m_Directory;
-    /* 0008 */ MAP_INSTANCE_TYPE m_instanceType;
-    /* 000C */ int32_t m_flags; // MAP_FLAGS
-    /* 0010 */ int32_t m_PVP;
-    /* 0014 */ const char* m_MapName_lang;
-    /* 0018 */ int32_t m_areaTableID;
-    /* 001C */ const char* m_mapDescription0;
-    /* 0020 */ const char* m_mapDescription1;
-    /* 0024 */ int32_t m_loadingScreenID;
-    /* 0028 */ float m_minimapIconScale;
-    /* 002C */ int32_t m_corpseMapID;
-    /* 0030 */ float m_corpse [2];
-    /* 0038 */ int32_t m_timeOfDayOverride;
-    /* 003C */ int32_t m_expansionID;
-    /* 0040 */ int32_t m_raidOffset;
-    /* 0044 */ int32_t m_maxPlayers;
+    int32_t m_ID;
+    const char* m_Directory;
+    MAP_INSTANCE_TYPE m_instanceType;
+    int32_t m_flags; // MAP_FLAGS
+    int32_t m_PVP;
+    const char* m_MapName_lang;
+    int32_t m_areaTableID;
+    const char* m_mapDescription0;
+    const char* m_mapDescription1;
+    int32_t m_loadingScreenID;
+    float m_minimapIconScale;
+    int32_t m_corpseMapID;
+    float m_corpse [2];
+    int32_t m_timeOfDayOverride;
+    int32_t m_expansionID;
+    int32_t m_raidOffset;
+    int32_t m_maxPlayers;
 
     MapRec();
     ~MapRec();
@@ -84,5 +83,3 @@ class MapRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

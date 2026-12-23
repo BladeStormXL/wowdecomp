@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CACCOUNTMSGHEADERS_H
-#define WOW_SOURCE_UI_CACCOUNTMSGHEADERS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -8,13 +7,13 @@
 
 class CAccountMsgHeaders : public CKBPage {
     public:
-    /* 0040 */ int32_t m_count;
-    /* 0044 */ CKBIterator m_iterator;
-    /* 004C */ TSGrowableArray<int32_t> m_opened;
+    int32_t m_count;
+    CKBIterator m_iterator;
+    TSGrowableArray<int32_t> m_opened;
 
-    virtual ~CAccountMsgHeaders();
-    virtual void _SendSuccessEvent();
-    virtual void _SendFailureEvent();
+    ~CAccountMsgHeaders() override;
+    void _SendSuccessEvent() override;
+    void _SendFailureEvent() override;
     int32_t LoadHeaders();
     const char* GetHeaderSubject(int32_t index);
     int32_t GetHeaderPriority(int32_t index);
@@ -29,5 +28,3 @@ extern CAccountMsgHeaders g_accountMsgHeaders;
 
 void AccountMsg_RegisterScriptFunctions();
 void AccountMsg_UnregisterScriptFunctions();
-
-#endif

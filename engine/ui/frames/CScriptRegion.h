@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSCRIPTREGION_H
-#define ENGINE_SOURCE_FRAME_CSCRIPTREGION_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -23,15 +22,15 @@ class CScriptRegion : public CScriptObject, public CLayoutFrame {
     static int32_t GetObjectType();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 0094 */ CSimpleFrame* m_parent;
-    /* 0098 */ TSExplicitList<CSimpleAnimGroup, offsetof(CSimpleAnimGroup, m_regionLink)>* m_animGroups;
-    /* 009C */ TSExplicitList<CSimpleAnimGroup, offsetof(CSimpleAnimGroup, m_playingLink)>* m_playingAnimGroups;
+    CSimpleFrame* m_parent;
+    TSExplicitList<CSimpleAnimGroup, offsetof(CSimpleAnimGroup, m_regionLink)>* m_animGroups;
+    TSExplicitList<CSimpleAnimGroup, offsetof(CSimpleAnimGroup, m_playingLink)>* m_playingAnimGroups;
 
-    virtual ~CScriptRegion();
-    virtual bool IsA(int32_t type);
-    virtual CScriptObject* GetScriptObjectParent();
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
+    ~CScriptRegion() override;
+    bool IsA(int32_t type) override;
+    CScriptObject* GetScriptObjectParent() override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
     virtual void SetParent(CSimpleFrame* parent);
     virtual bool IsDragging();
     virtual void PreOnAnimUpdate();
@@ -45,9 +44,9 @@ class CScriptRegion : public CScriptObject, public CLayoutFrame {
     virtual void AddAnimRotation(FRAMEPOINT origin, const C2Vector& offset, float radians);
     virtual void AddAnimScale(FRAMEPOINT origin, const C2Vector& offset, const C2Vector& scale);
     virtual void AddAnimAlpha(int16_t alpha);
-    virtual void LoadXML(XMLNode* node, CStatus* status);
-    virtual CLayoutFrame* GetLayoutParent();
-    virtual CLayoutFrame* GetLayoutFrameByName(const char* name);
+    void LoadXML(XMLNode* node, CStatus* status) override;
+    CLayoutFrame* GetLayoutParent() override;
+    CLayoutFrame* GetLayoutFrameByName(const char* name) override;
 
     CScriptRegion();
     void GetActiveAnimInfo(int32_t type, int32_t& active, int32_t& activeOfType);
@@ -58,5 +57,3 @@ class CScriptRegion : public CScriptObject, public CLayoutFrame {
     bool ProtectedFunctionsAllowed();
     void RegisterAnimGroup(CSimpleAnimGroup* group);
 };
-
-#endif

@@ -27,32 +27,22 @@
 #include "engine/storm/crypto/MD5.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// STATIC: 0x00AF5718
 static CFrameXMLStatus s_frameXMLStatus;
 
-// STATIC: 0x00D3F6AC
 static uint32_t s_progressTotal;
 
-// STATIC: 0x00D3F6B0
 static uint32_t s_progressFiles;
 
-// STATIC: 0x00D3F6B4
 static void* s_progressParam;
 
-// STATIC: 0x00D3F6B8
 static void (*s_progressCallback)(float progress, void* param);
 
-// STATIC: 0x00D3F6BC
 static int32_t s_debugLevel;
 
-// STATIC: 0x00D3F6C0
 static TSHashTable<HashedNode, HASHKEY_STRI> s_virtualNodes;
 
-// STATIC: 0x00D3F6E8
 static TSHashTable<FrameFactoryNode, HASHKEY_STRI> s_factories;
 
-// VERIFY: 3a773c6f auto
-// OFFSET: 0x00812530
 XMLTree* FrameXML_LoadXML(const char* filename, MD5_CTX* md5, CStatus* status) {
     void* data;
     uint32_t size;
@@ -75,20 +65,14 @@ XMLTree* FrameXML_LoadXML(const char* filename, MD5_CTX* md5, CStatus* status) {
     return tree;
 }
 
-// VERIFY: c503afd8 auto
-// OFFSET: 0x008125C0
 void FrameXML_SetDebugLevel(int32_t level) {
     s_debugLevel = level;
 }
 
-// VERIFY: b84c8d55 auto
-// OFFSET: 0x008125D0
 int32_t FrameXML_GetDebugLevel() {
     return s_debugLevel;
 }
 
-// VERIFY: 4231d5bb auto
-// OFFSET: 0x008125E0
 int32_t FrameXML_GuessNumFiles(const char* toc) {
     int32_t count = 0;
     const char* p = toc;
@@ -121,85 +105,61 @@ int32_t FrameXML_GuessNumFiles(const char* toc) {
     return count;
 }
 
-// VERIFY: c88573f9 auto
-// OFFSET: 0x00812630
 CSimpleFrame* Create_SimpleCheckButton(CSimpleFrame* parent) {
     void* data = CSimpleCheckbox::Alloc(sizeof(CSimpleCheckbox));
     return data ? new (data) CSimpleCheckbox(parent) : nullptr;
 }
 
-// VERIFY: e0d76346 auto
-// OFFSET: 0x00812660
 CSimpleFrame* Create_SimpleEditBox(CSimpleFrame* parent) {
     void* data = CSimpleEditBox::Alloc(sizeof(CSimpleEditBox));
     return data ? new (data) CSimpleEditBox(parent) : nullptr;
 }
 
-// VERIFY: 2aa2d739 auto
-// OFFSET: 0x00812690
 CSimpleFrame* Create_SimpleMessageFrame(CSimpleFrame* parent) {
     void* data = CSimpleMessageFrame::Alloc(sizeof(CSimpleMessageFrame));
     return data ? new (data) CSimpleMessageFrame(parent) : nullptr;
 }
 
-// VERIFY: 9ec2bd5d auto
-// OFFSET: 0x008126C0
 CSimpleFrame* Create_SimpleModel(CSimpleFrame* parent) {
     void* data = CSimpleModel::Alloc(sizeof(CSimpleModel));
     return data ? new (data) CSimpleModel(parent) : nullptr;
 }
 
-// VERIFY: d93ae8f1 auto
-// OFFSET: 0x008126F0
 CSimpleFrame* Create_SimpleScrollFrame(CSimpleFrame* parent) {
     void* data = CSimpleScrollFrame::Alloc(sizeof(CSimpleScrollFrame));
     return data ? new (data) CSimpleScrollFrame(parent) : nullptr;
 }
 
-// VERIFY: 2ba95665 auto
-// OFFSET: 0x00812720
 CSimpleFrame* Create_SimpleScrollingMessageFrame(CSimpleFrame* parent) {
     void* data = CSimpleMessageScrollFrame::Alloc(sizeof(CSimpleMessageScrollFrame));
     return data ? new (data) CSimpleMessageScrollFrame(parent, 8) : nullptr;
 }
 
-// VERIFY: 1a3fde32 auto
-// OFFSET: 0x00812750
 CSimpleFrame* Create_SimpleSlider(CSimpleFrame* parent) {
     void* data = CSimpleSlider::Alloc(sizeof(CSimpleSlider));
     return data ? new (data) CSimpleSlider(parent) : nullptr;
 }
 
-// VERIFY: 4bbcca61 auto
-// OFFSET: 0x00812780
 CSimpleFrame* Create_SimpleHTML(CSimpleFrame* parent) {
     void* data = CSimpleHTML::Alloc(sizeof(CSimpleHTML));
     return data ? new (data) CSimpleHTML(parent) : nullptr;
 }
 
-// VERIFY: 7fb244de auto
-// OFFSET: 0x008127B0
 CSimpleFrame* Create_SimpleStatusBar(CSimpleFrame* parent) {
     void* data = CSimpleStatusBar::Alloc(sizeof(CSimpleStatusBar));
     return data ? new (data) CSimpleStatusBar(parent) : nullptr;
 }
 
-// VERIFY: dd0cf87c auto
-// OFFSET: 0x008127E0
 CSimpleFrame* Create_SimpleColorSelect(CSimpleFrame* parent) {
     void* data = CSimpleColorSelect::Alloc(sizeof(CSimpleColorSelect));
     return data ? new (data) CSimpleColorSelect(parent) : nullptr;
 }
 
-// VERIFY: b85fa974 auto
-// OFFSET: 0x00812810
 CSimpleFrame* Create_SimpleMovieFrame(CSimpleFrame* parent) {
     void* data = CSimpleMovieFrame::Alloc(sizeof(CSimpleMovieFrame));
     return data ? new (data) CSimpleMovieFrame(parent) : nullptr;
 }
 
-// VERIFY: 1562cfb0 auto
-// OFFSET: 0x00812840
 void FrameXML_RegisterLoadProgressCallback(void (*callback)(float progress, void* param), void* param, uint32_t total) {
     s_progressCallback = callback;
     s_progressParam = param;
@@ -207,27 +167,21 @@ void FrameXML_RegisterLoadProgressCallback(void (*callback)(float progress, void
     s_progressTotal = total;
 }
 
-// VERIFY: 36e2fb88 auto
-// OFFSET: 0x00812870
 CSimpleFrame* Create_SimpleButton(CSimpleFrame* parent) {
     void* data = CSimpleButton::Alloc(sizeof(CSimpleButton));
     return data ? new (data) CSimpleButton(parent) : nullptr;
 }
 
-// INLINED
 inline void* CSimpleFrame::Alloc(size_t bytes) {
     STORM_ASSERT(bytes <= s_simpleFrameHeap.BytesPerData());
     return s_simpleFrameHeap.GetData(0, typeid(CSimpleFrame).name(), SLOG_OBJECT);
 }
 
-// VERIFY: 8993fe13 auto
-// OFFSET: 0x008128A0
 CSimpleFrame* Create_SimpleFrame(CSimpleFrame* parent) {
     void* data = CSimpleFrame::Alloc(sizeof(CSimpleFrame));
     return data ? new (data) CSimpleFrame(parent) : nullptr;
 }
 
-// INLINED
 HashedNode::~HashedNode() {
     STORM_ASSERT(!this->busy);
 
@@ -236,21 +190,15 @@ HashedNode::~HashedNode() {
     }
 }
 
-// VERIFY: f5a4d98a auto
-// OFFSET: 0x00812B90
 void FrameXML_FreeHashNodes() {
     s_virtualNodes.InternalClear(0);
 }
 
-// VERIFY: b51e4fcc auto
-// OFFSET: 0x00812BA0
 void FrameXML_ClearFactories() {
     s_factories.InternalClear(0);
     XMLTree_Cleanup();
 }
 
-// VERIFY: d21a2d6d manual
-// OFFSET: 0x00812CE0
 XMLNode* FrameXML_AcquireHashNode(const char* name, const char*& taint, bool& locked) {
     HashedNode* hashed = s_virtualNodes.Ptr(name);
 
@@ -265,16 +213,12 @@ XMLNode* FrameXML_AcquireHashNode(const char* name, const char*& taint, bool& lo
     return hashed->node;
 }
 
-// VERIFY: e53052f6 auto
-// OFFSET: 0x00812D20
 void FrameXML_ReleaseHashNode(const char* name) {
     HashedNode* hashnode = s_virtualNodes.Ptr(name);
     STORM_ASSERT(hashnode);
     hashnode->busy = false;
 }
 
-// VERIFY: 743ec1d8 auto
-// OFFSET: 0x00812F60
 void CFrameXMLStatus::Add(STATUS_TYPE severity, const char* format, ...) {
     char buffer[512];
 
@@ -286,8 +230,6 @@ void CFrameXMLStatus::Add(STATUS_TYPE severity, const char* format, ...) {
     DebugLog(buffer);
 }
 
-// VERIFY: e9a4b97a manual
-// OFFSET: 0x00812FA0
 CSimpleFrame* FrameXML_CreateFrame(XMLNode* node, CSimpleFrame* parent, CStatus* status) {
     if (s_debugLevel > 0) {
         const char* frameName = node->GetAttributeByName("name");
@@ -379,8 +321,6 @@ CSimpleFrame* FrameXML_CreateFrame(XMLNode* node, CSimpleFrame* parent, CStatus*
     return frame;
 }
 
-// VERIFY: 50a4650d manual
-// OFFSET: 0x00813BE0
 void FrameXML_StoreHashNode(XMLNode* node, const char* name, const char* taint, CStatus* status) {
     HashedNode* hashed = s_virtualNodes.Ptr(name);
 
@@ -406,8 +346,6 @@ void FrameXML_StoreHashNode(XMLNode* node, const char* name, const char* taint, 
     }
 }
 
-// VERIFY: 56caf1af manual
-// OFFSET: 0x00813D20
 int32_t FrameXML_RegisterFactory(const char* name, CSimpleFrame* (*factory)(CSimpleFrame* parent), bool unique) {
     if (s_factories.Ptr(name)) {
         return 0;
@@ -420,8 +358,6 @@ int32_t FrameXML_RegisterFactory(const char* name, CSimpleFrame* (*factory)(CSim
     return 1;
 }
 
-// VERIFY: 99b277ec auto
-// OFFSET: 0x00813DF0
 int32_t FrameXML_RegisterDefault() {
     FrameXML_RegisterFactory("Button", Create_SimpleButton, false);
     FrameXML_RegisterFactory("CheckButton", Create_SimpleCheckButton, false);
@@ -440,8 +376,6 @@ int32_t FrameXML_RegisterDefault() {
     return 1;
 }
 
-// VERIFY: 0ad0cd1b manual
-// OFFSET: 0x00813EE0
 int32_t FrameXML_ProcessFile(const char* filename, const char* wrapper, MD5_CTX* md5, CStatus* status) {
     char cleanPath[260];
 
@@ -587,8 +521,6 @@ int32_t FrameXML_ProcessFile(const char* filename, const char* wrapper, MD5_CTX*
     return 1;
 }
 
-// VERIFY: a8106274 manual
-// OFFSET: 0x00814340
 int32_t FrameXML_CreateFrames(const char* tocFile, const char* wrapper, MD5_CTX* md5, CStatus* status) {
     if (!status) {
         status = &s_frameXMLStatus;

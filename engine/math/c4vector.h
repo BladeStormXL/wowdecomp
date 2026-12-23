@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_C4VECTOR_H
-#define ENGINE_SOURCE_TEMPEST_C4VECTOR_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -8,14 +7,12 @@ class CImVector;
 
 class C4Vector {
     public:
-    /* 0000 */ float x;
-    /* 0004 */ float y;
-    /* 0008 */ float z;
-    /* 000C */ float w;
+    float x;
+    float y;
+    float z;
+    float w;
 
     C4Vector() = default;
     C4Vector(const CImVector& color);
     void NormalizeSafe();
 };
-
-#endif

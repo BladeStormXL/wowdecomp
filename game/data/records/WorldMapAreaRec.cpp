@@ -1,20 +1,14 @@
 #include "game/data/records/WorldMapAreaRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-WorldMapAreaRec::WorldMapAreaRec() {
-}
+WorldMapAreaRec::WorldMapAreaRec() = default;
 
-WorldMapAreaRec::~WorldMapAreaRec() {
-}
+WorldMapAreaRec::~WorldMapAreaRec() = default;
 
-// VERIFY: a38996c2 auto
-// OFFSET: 0x008BB800
 const char* WorldMapAreaRec::GetFilename() {
     return "DBFilesClient\\WorldMapArea.dbc";
 }
 
-// VERIFY: b517c9b5 auto
-// OFFSET: 0x008BB810
 bool WorldMapAreaRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempareaNameIndices[1];
 

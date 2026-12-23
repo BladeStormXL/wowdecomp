@@ -3,7 +3,6 @@
 #include <windows.h>
 #include "engine/platform/Time.h"
 
-// OFFSET: 0x0086D450
 int32_t OsGetTimeZone() {
     TIME_ZONE_INFORMATION information;
 
@@ -14,7 +13,6 @@ int32_t OsGetTimeZone() {
     return -information.Bias;
 }
 
-// OFFSET: 0x0086D490
 void OsGetTimeStamp(char* buffer, uint32_t size) {
     __time32_t now;
     _time32(&now);

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SHADEREFFECT_SHADEREFFECTMANAGER_H
-#define ENGINE_SOURCE_SHADEREFFECT_SHADEREFFECTMANAGER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -17,5 +16,3 @@ class CShaderEffectManager {
     static CShaderEffect* GetEffect(const char* name);
     static void ParseEffectCallback(const CShaderEffectParser::ParsedEffect& effect, void* param);
 };
-
-#endif

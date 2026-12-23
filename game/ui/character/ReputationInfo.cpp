@@ -24,41 +24,28 @@
 #include "engine/ui/script/FrameScript_Object.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
 
-// STATIC: 0x00C22B70
 FactionStanding CGReputationInfo::m_factionStandings[MAX_REPUTATION_FACTIONS];
 
-// STATIC: 0x00C23370
 FactionHeader* CGReputationInfo::m_headers[64];
 
-// STATIC: 0x00C23470
 uint32_t CGReputationInfo::m_numHeaders;
 
-// STATIC: 0x00C23474
 uint32_t CGReputationInfo::m_numFactions;
 
-// STATIC: 0x00C23478
 uint32_t CGReputationInfo::m_numShownFactions;
 
-// STATIC: 0x00C23480
 TSFixedArray<ReputationInfo*> CGReputationInfo::m_visibleFactions;
 
-// STATIC: 0x00C2348C
 TSGrowableArray<PlayerForcedReaction> CGReputationInfo::m_forcedReactions;
 
-// STATIC: 0x00C2349C
 TSHashTable<CGReputationInfo::FACTION, HASHKEY_NONE> CGReputationInfo::m_factions;
 
-// STATIC: 0x00AD0AE4
 uint32_t CGReputationInfo::m_collapsedHeaders = 0xFFFFFFFF;
 
-// STATIC: 0x00C2347C
 int32_t CGReputationInfo::m_selectedFaction;
 
-// STATIC: 0x00A2D2FC
 const int32_t CGReputationInfo::m_reactionThresholds[NUM_UNIT_REACTIONS + 1] = { -42000, -6000, -3000, 0, 3000, 9000, 21000, 42000, 43000 };
 
-// VERIFY: 9f6b81ad auto
-// OFFSET: 0x005CFE40
 int32_t CGReputationInfo::GetHeaderIndex(int32_t factionId) {
     for (uint32_t i = 0; i < CGReputationInfo::m_numHeaders; i++) {
         if (CGReputationInfo::m_headers[i]->m_factionId == factionId) {
@@ -69,8 +56,6 @@ int32_t CGReputationInfo::GetHeaderIndex(int32_t factionId) {
     return -1;
 }
 
-// VERIFY: d177c588 auto
-// OFFSET: 0x005CFE70
 uint32_t CGReputationInfo::AddHeader(int32_t factionId, int32_t parent) {
     uint32_t index;
 
@@ -96,8 +81,6 @@ uint32_t CGReputationInfo::AddHeader(int32_t factionId, int32_t parent) {
     return index;
 }
 
-// VERIFY: b9b58946 auto
-// OFFSET: 0x005CFEE0
 bool CGReputationInfo::IsHeaderDescendant(int32_t headerIndex, int32_t ancestor) {
     if (ancestor == -1) {
         return false;
@@ -120,8 +103,6 @@ bool CGReputationInfo::IsHeaderDescendant(int32_t headerIndex, int32_t ancestor)
     return false;
 }
 
-// VERIFY: 33485cca auto
-// OFFSET: 0x005D01B0
 int32_t CGReputationInfo::GetSelectedFactionIndex() {
     for (uint32_t i = 0; i < CGReputationInfo::m_numShownFactions; i++) {
         if (CGReputationInfo::m_visibleFactions.m_data[i]->m_factionId == CGReputationInfo::m_selectedFaction) {
@@ -132,8 +113,6 @@ int32_t CGReputationInfo::GetSelectedFactionIndex() {
     return -1;
 }
 
-// VERIFY: 8af10195 auto
-// OFFSET: 0x005D01F0
 uint32_t CGReputationInfo::AddFactionHeader(int32_t factionId) {
     FactionRec* faction = g_factionDB.GetRecord(factionId);
     int32_t parent;
@@ -165,8 +144,6 @@ uint32_t CGReputationInfo::AddFactionHeader(int32_t factionId) {
     return CGReputationInfo::AddHeader(factionId, parent);
 }
 
-// VERIFY: 84492ba9 manual
-// OFFSET: 0x005D0500
 static bool IsFactionPeaceForced(int32_t faction) {
     FactionRec* rec = g_factionDB.GetRecord(faction);
 
@@ -177,8 +154,6 @@ static bool IsFactionPeaceForced(int32_t faction) {
     return false;
 }
 
-// VERIFY: 5c19690d auto
-// OFFSET: 0x005D0550
 bool CGReputationInfo::IsFactionInactive(uint32_t index) {
     int32_t factionId = index <= CGReputationInfo::m_numFactions ? CGReputationInfo::m_visibleFactions.m_data[index]->m_factionId : 0;
     FactionRec* faction = g_factionDB.GetRecord(factionId);
@@ -190,8 +165,6 @@ bool CGReputationInfo::IsFactionInactive(uint32_t index) {
     return false;
 }
 
-// VERIFY: 4a87da41 manual
-// OFFSET: 0x005D0600
 UNIT_REACTION CGReputationInfo::GetFactionStandingReaction(int32_t faction) {
     FactionRec* rec = g_factionDB.GetRecord(faction);
 
@@ -228,8 +201,6 @@ UNIT_REACTION CGReputationInfo::GetFactionStandingReaction(int32_t faction) {
     return standing >= -6000 ? UNIT_REACTION_HOSTILE : UNIT_REACTION_HATED;
 }
 
-// VERIFY: df3fc44a auto
-// OFFSET: 0x005D06A0
 bool CGReputationInfo::GetForcedReaction(int32_t faction, UNIT_REACTION* reaction) {
     for (uint32_t i = 0; i < CGReputationInfo::m_forcedReactions.m_count; i++) {
         if (faction == CGReputationInfo::m_forcedReactions.m_data[i].m_factionId) {
@@ -241,8 +212,6 @@ bool CGReputationInfo::GetForcedReaction(int32_t faction, UNIT_REACTION* reactio
     return false;
 }
 
-// VERIFY: 42c0c55a auto
-// OFFSET: 0x005D04B0
 bool CGReputationInfo::IsAtWar(int32_t faction) {
     FactionRec* rec = g_factionDB.GetRecord(faction);
 
@@ -253,8 +222,6 @@ bool CGReputationInfo::IsAtWar(int32_t faction) {
     return false;
 }
 
-// VERIFY: 3681b6eb manual
-// OFFSET: 0x005D08D0
 int32_t CGReputationInfo::AddVisibleFaction(uint32_t repListId, int32_t announce) {
     for (uint32_t i = 0; i < CGReputationInfo::m_numFactions; i++) {
         if (static_cast<uint32_t>(CGReputationInfo::m_visibleFactions.m_data[i]->m_repListId) == repListId) {
@@ -296,8 +263,6 @@ int32_t CGReputationInfo::AddVisibleFaction(uint32_t repListId, int32_t announce
     return 1;
 }
 
-// VERIFY: 04c1aa90 manual
-// OFFSET: 0x005D0A10
 void CGReputationInfo::SetAtWar(int32_t faction, bool atWar) {
     uint32_t header;
 
@@ -343,8 +308,6 @@ void CGReputationInfo::SetAtWar(int32_t faction, bool atWar) {
     }
 }
 
-// VERIFY: f5e07842 manual
-// OFFSET: 0x005D0BA0
 void CGReputationInfo::SetWatchedFaction(int32_t faction) {
     FactionRec* rec = g_factionDB.GetRecord(faction);
     int32_t index = rec ? rec->m_reputationIndex : -1;
@@ -359,8 +322,6 @@ void CGReputationInfo::SetWatchedFaction(int32_t faction) {
     }
 }
 
-// VERIFY: 37feb002 manual
-// OFFSET: 0x005D0C70
 static BOOL IsPlayerWatchingFaction(int32_t faction) {
     FactionRec* rec = g_factionDB.GetRecord(faction);
     int32_t index = rec ? rec->m_reputationIndex : -1;
@@ -368,8 +329,6 @@ static BOOL IsPlayerWatchingFaction(int32_t faction) {
     return player && player->m_player->m_playerFieldWatchedFactionIndex == index;
 }
 
-// VERIFY: b62e439f manual
-// OFFSET: 0x005D0CE0
 static bool FactionHasReputationForPlayer(const FactionRec* faction) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -404,8 +363,6 @@ static bool FactionHasReputationForPlayer(const FactionRec* faction) {
     return false;
 }
 
-// VERIFY: 6161c0df manual
-// OFFSET: 0x005D02F0
 int CGReputationInfo::QSortFactions(const void* a, const void* b) {
     STORM_ASSERT(a);
     STORM_ASSERT(b);
@@ -456,8 +413,6 @@ int CGReputationInfo::QSortFactions(const void* a, const void* b) {
     return static_cast<int32_t>(leftHeader) >= static_cast<int32_t>(rightHeader) ? 1 : -1;
 }
 
-// VERIFY: ec1af981 manual
-// OFFSET: 0x005D16B0
 static bool FactionSortIsHidden(const FactionHeader* header) {
     FactionRec* faction = g_factionDB.GetRecord(header->m_factionId);
 
@@ -468,8 +423,6 @@ static bool FactionSortIsHidden(const FactionHeader* header) {
     return !FactionHasReputationForPlayer(faction) && !header->m_count;
 }
 
-// VERIFY: 07b6f7dc manual
-// OFFSET: 0x005D1710
 int CGReputationInfo::QSortFactionHeaders(const void* a, const void* b) {
     STORM_ASSERT(a);
     STORM_ASSERT(b);
@@ -527,8 +480,6 @@ int CGReputationInfo::QSortFactionHeaders(const void* a, const void* b) {
     return leftRec == nullptr ? 1 : -1;
 }
 
-// VERIFY: b8311b86 manual
-// OFFSET: 0x005D1880
 void CGReputationInfo::SortFactions() {
     for (uint32_t h = 0; h < CGReputationInfo::m_numHeaders; h++) {
         FactionHeader* header = CGReputationInfo::m_headers[h];
@@ -629,8 +580,6 @@ void CGReputationInfo::SortFactions() {
     FrameScript_SignalEvent(SCRIPT_EVENT_UPDATE_FACTION, nullptr);
 }
 
-// VERIFY: 95616e8d manual
-// OFFSET: 0x005D1C10
 void CGReputationInfo::SetFactionInactive(int32_t faction, bool inactive) {
     uint32_t header;
 
@@ -671,8 +620,6 @@ void CGReputationInfo::SetFactionInactive(int32_t faction, bool inactive) {
     CGReputationInfo::SortFactions();
 }
 
-// VERIFY: 2fb0cfa5 auto
-// OFFSET: 0x005D1D20
 void CGReputationInfo::CollapseHeader(uint32_t index, int32_t collapse) {
     if (index >= CGReputationInfo::m_numFactions || !CGReputationInfo::m_visibleFactions.m_data[index]->m_isHeader) {
         CGReputationInfo::m_collapsedHeaders = (collapse != 0) - 1;
@@ -714,8 +661,6 @@ void CGReputationInfo::CollapseHeader(uint32_t index, int32_t collapse) {
     CGReputationInfo::SortFactions();
 }
 
-// VERIFY: 9ba3a424 manual
-// OFFSET: 0x005D2BC0
 void CGReputationInfo::EnterWorld() {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -785,8 +730,6 @@ void CGReputationInfo::EnterWorld() {
     CGReputationInfo::SortFactions();
 }
 
-// VERIFY: 1ec70342 auto
-// OFFSET: 0x005D2E30
 int32_t CGReputationInfo::OnInitializeFactions(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     int32_t numFactions;
     msg->Get(reinterpret_cast<uint32_t&>(numFactions));
@@ -817,8 +760,6 @@ int32_t CGReputationInfo::OnInitializeFactions(void* param, NETMESSAGE msgId, ui
     return 1;
 }
 
-// VERIFY: a767ce2c manual
-// OFFSET: 0x005D06E0
 bool CGReputationInfo::IsChildFaction(int32_t faction) {
     for (uint32_t i = 0; i < CGReputationInfo::m_numShownFactions; i++) {
         ReputationInfo* entry = CGReputationInfo::m_visibleFactions.m_data[i];
@@ -831,8 +772,6 @@ bool CGReputationInfo::IsChildFaction(int32_t faction) {
     return false;
 }
 
-// VERIFY: 7442e639 manual
-// OFFSET: 0x005D0850
 int32_t CGReputationInfo::Packet_SMSG_SET_FACTION_ATWAR(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t repListId;
     uint8_t flags;
@@ -856,8 +795,6 @@ int32_t CGReputationInfo::Packet_SMSG_SET_FACTION_ATWAR(void* param, NETMESSAGE 
     return 1;
 }
 
-// VERIFY: 5869752b manual
-// OFFSET: 0x005D15D0
 int32_t CGReputationInfo::Packet_SMSG_SET_FORCED_REACTIONS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t count;
     msg->Get(count);
@@ -894,8 +831,6 @@ int32_t CGReputationInfo::Packet_SMSG_SET_FORCED_REACTIONS(void* param, NETMESSA
     return 1;
 }
 
-// VERIFY: 8e73460f auto
-// OFFSET: 0x005D2050
 int32_t CGReputationInfo::Packet_SMSG_SET_FACTION_VISIBLE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t repListId;
     msg->Get(repListId);
@@ -915,8 +850,6 @@ int32_t CGReputationInfo::Packet_SMSG_SET_FACTION_VISIBLE(void* param, NETMESSAG
     return 1;
 }
 
-// VERIFY: 8476881d manual
-// OFFSET: 0x005D2EB0
 void CGReputationInfo::InitializeGame() {
     ClientServices::SetMessageHandler(SMSG_INITIALIZE_FACTIONS, OnInitializeFactions, nullptr);
     ClientServices::SetMessageHandler(SMSG_SET_FACTION_AT_WAR, Packet_SMSG_SET_FACTION_ATWAR, nullptr);
@@ -934,8 +867,6 @@ void CGReputationInfo::InitializeGame() {
     }
 }
 
-// VERIFY: d8518e61 manual
-// OFFSET: 0x005D20A0
 int32_t CGReputationInfo::Packet_SMSG_SET_FACTION_STANDING(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     bool sort = false;
     bool updateQuests = false;
@@ -1057,8 +988,6 @@ int32_t CGReputationInfo::Packet_SMSG_SET_FACTION_STANDING(void* param, NETMESSA
     return 1;
 }
 
-// VERIFY: ff348b08 auto
-// OFFSET: 0x005D05B0
 int32_t GetRepListRepValue(int32_t faction) {
     FactionRec* rec = g_factionDB.GetRecord(faction);
 
@@ -1069,8 +998,6 @@ int32_t GetRepListRepValue(int32_t faction) {
     return CGReputationInfo::m_factionStandings[rec->m_reputationIndex].m_base + CGReputationInfo::m_factionStandings[rec->m_reputationIndex].m_standing;
 }
 
-// VERIFY: 74ff3b1b manual
-// OFFSET: 0x005D0DA0
 int32_t CGReputationInfo::GetFactionInfoHelper(lua_State* L, int32_t faction) {
     FactionRec* rec = g_factionDB.GetRecord(faction);
 
@@ -1195,8 +1122,6 @@ int32_t CGReputationInfo::GetFactionInfoHelper(lua_State* L, int32_t faction) {
     return 13;
 }
 
-// VERIFY: 5e6896c2 manual
-// OFFSET: 0x005D14F0
 void CGReputationInfo::ShutdownGame() {
     CGReputationInfo::m_numFactions = 0;
     CGReputationInfo::m_numShownFactions = 0;
@@ -1222,43 +1147,31 @@ void CGReputationInfo::ShutdownGame() {
     memset(CGReputationInfo::m_factionStandings, 0, sizeof(CGReputationInfo::m_factionStandings));
 }
 
-// VERIFY: 0221e7b8 manual
-// OFFSET: 0x005D2680
 TSGrowableArray<const FactionRec*>* CGReputationInfo::GetFactionChildren(int32_t faction) {
     CGReputationInfo::FACTION* node = CGReputationInfo::m_factions.Ptr(faction, HASHKEY_NONE());
     return node ? &node->m_children : nullptr;
 }
 
-// VERIFY: 8b2534a1 auto
-// OFFSET: 0x005D24C0
 void CGReputationInfo::LeaveWorld() {
     CGReputationInfo::m_forcedReactions.m_count = 0;
     CGReputationInfo::m_factions.InternalClear(0);
 }
 
-// VERIFY: 1e40863f auto
-// OFFSET: 0x005D1FC0
 static int32_t Script_CollapseAllFactionHeaders(lua_State* L) {
     CGReputationInfo::CollapseHeader(CGReputationInfo::GetNumFactions(), 1);
     return 0;
 }
 
-// VERIFY: 6b33faf0 auto
-// OFFSET: 0x005D1FE0
 static int32_t Script_ExpandAllFactionHeaders(lua_State* L) {
     CGReputationInfo::CollapseHeader(CGReputationInfo::GetNumFactions(), 0);
     return 0;
 }
 
-// VERIFY: 26793d47 manual
-// OFFSET: 0x005CFF20
 static int32_t Script_GetNumFactions(lua_State* L) {
     lua_pushnumber(L, CGReputationInfo::GetNumShownFactions());
     return 1;
 }
 
-// VERIFY: 6deeea03 auto
-// OFFSET: 0x005D1F70
 static int32_t Script_CollapseFactionHeader(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CollapseFactionHeader(index)");
@@ -1269,8 +1182,6 @@ static int32_t Script_CollapseFactionHeader(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ceb13be5 auto
-// OFFSET: 0x005D2000
 static int32_t Script_ExpandFactionHeader(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: ExpandFactionHeader(index)");
@@ -1281,8 +1192,6 @@ static int32_t Script_ExpandFactionHeader(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7c94cd2f auto
-// OFFSET: 0x005D0740
 static int32_t Script_IsFactionInactive(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: IsFactionInactive(index)");
@@ -1298,8 +1207,6 @@ static int32_t Script_IsFactionInactive(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 7d15ad95 auto
-// OFFSET: 0x005D07B0
 static int32_t Script_SetSelectedFaction(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetSelectedFaction(index)");
@@ -1313,15 +1220,11 @@ static int32_t Script_SetSelectedFaction(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 08160303 auto
-// OFFSET: 0x005D0820
 static int32_t Script_GetSelectedFaction(lua_State* L) {
     lua_pushnumber(L, CGReputationInfo::GetSelectedFactionIndex() + 1);
     return 1;
 }
 
-// VERIFY: d98fde42 manual
-// OFFSET: 0x005D1150
 static int32_t Script_GetFactionInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetFactionInfo(index)");
@@ -1333,8 +1236,6 @@ static int32_t Script_GetFactionInfo(lua_State* L) {
     return CGReputationInfo::GetFactionInfoHelper(L, faction);
 }
 
-// VERIFY: 5a6cb739 manual
-// OFFSET: 0x005D11E0
 static int32_t Script_GetFactionInfoByID(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetFactionInfoByID(id)");
@@ -1344,8 +1245,6 @@ static int32_t Script_GetFactionInfoByID(lua_State* L) {
     return CGReputationInfo::GetFactionInfoHelper(L, static_cast<int32_t>(lua_tonumber(L, 1)));
 }
 
-// VERIFY: 941cdb0b manual
-// OFFSET: 0x005D1240
 static int32_t Script_GetWatchedFactionInfo(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     FactionRec* rec = nullptr;
@@ -1379,8 +1278,6 @@ static int32_t Script_GetWatchedFactionInfo(lua_State* L) {
     return 5;
 }
 
-// VERIFY: 115d0d85 auto
-// OFFSET: 0x005D1390
 static int32_t Script_FactionToggleAtWar(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: FactionToggleAtWar(index)");
@@ -1397,8 +1294,6 @@ static int32_t Script_FactionToggleAtWar(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ca638192 auto
-// OFFSET: 0x005D1420
 static int32_t Script_SetWatchedFactionIndex(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetWatchedFactionIndex(index)");
@@ -1416,8 +1311,6 @@ static int32_t Script_SetWatchedFactionIndex(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 4581b042 auto
-// OFFSET: 0x005D1E50
 static int32_t Script_SetFactionInactive(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetFactionInactive(index)");
@@ -1437,8 +1330,6 @@ static int32_t Script_SetFactionInactive(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5b890263 auto
-// OFFSET: 0x005D1EE0
 static int32_t Script_SetFactionActive(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetFactionActive(index)");
@@ -1458,7 +1349,6 @@ static int32_t Script_SetFactionActive(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00AD0AE8
 static FrameScript_Method s_ScriptFunctions[] = {
     { "GetNumFactions", &Script_GetNumFactions },
     { "GetFactionInfo", &Script_GetFactionInfo },
@@ -1477,16 +1367,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "GetSelectedFaction", &Script_GetSelectedFaction },
 };
 
-// VERIFY: 5ad3f6ee auto
-// OFFSET: 0x005CFF60
 void ReputationInfoRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 86abcaf1 auto
-// OFFSET: 0x005CFF90
 void ReputationInfoUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

@@ -1,14 +1,10 @@
 #include "game/data/records/WorldStateZoneSoundsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-WorldStateZoneSoundsRec::WorldStateZoneSoundsRec() {
-}
+WorldStateZoneSoundsRec::WorldStateZoneSoundsRec() = default;
 
-WorldStateZoneSoundsRec::~WorldStateZoneSoundsRec() {
-}
+WorldStateZoneSoundsRec::~WorldStateZoneSoundsRec() = default;
 
-// VERIFY: 294489af auto
-// OFFSET: 0x008BCF90
 const char* WorldStateZoneSoundsRec::GetFilename() {
     return "DBFilesClient\\WorldStateZoneSounds.dbc";
 }

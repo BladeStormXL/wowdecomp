@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_DECLINEDWORDCASESREC_H
-#define WOW_SOURCE_DB_REC_DECLINEDWORDCASESREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,10 +8,10 @@ class SFileImpl;
 
 class DeclinedWordCasesRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_declinedWordID;
-    /* 0008 */ int32_t m_caseIndex;
-    /* 000C */ const char* m_declinedWord;
+    int32_t m_id;
+    int32_t m_declinedWordID;
+    int32_t m_caseIndex;
+    const char* m_declinedWord;
 
     DeclinedWordCasesRec();
     ~DeclinedWordCasesRec();
@@ -39,5 +38,3 @@ class DeclinedWordCasesRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

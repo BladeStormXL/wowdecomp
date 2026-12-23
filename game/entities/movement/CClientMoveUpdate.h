@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_CCLIENTMOVEUPDATE_H
-#define WOW_SOURCE_OBJECT_CCLIENTMOVEUPDATE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -7,22 +6,20 @@
 #include "game/entities/movement/SplineMove.h"
 
 struct CClientMoveUpdate {
-    /* 0000 */ CMovementStatus status;
-    /* 0060 */ float walkSpeed;
-    /* 0064 */ float runSpeed;
-    /* 0068 */ float runBackSpeed;
-    /* 006C */ float swimSpeed;
-    /* 0070 */ float swimBackSpeed;
-    /* 0074 */ float flightSpeed;
-    /* 0078 */ float flightBackSpeed;
-    /* 007C */ float turnRate;
-    /* 0080 */ float pitchRate;
-    /* 0084 */ uint32_t unknown_0084;
-    /* 0088 */ CMoveSpline moveSpline;
+    CMovementStatus status;
+    float walkSpeed;
+    float runSpeed;
+    float runBackSpeed;
+    float swimSpeed;
+    float swimBackSpeed;
+    float flightSpeed;
+    float flightBackSpeed;
+    float turnRate;
+    float pitchRate;
+    uint32_t unknown_0084;
+    CMoveSpline moveSpline;
 
     static void Skip(CDataStore* msg);
 };
 
 CDataStore& operator>>(CDataStore& msg, CClientMoveUpdate& update);
-
-#endif

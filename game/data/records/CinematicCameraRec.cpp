@@ -1,20 +1,14 @@
 #include "game/data/records/CinematicCameraRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-CinematicCameraRec::CinematicCameraRec() {
-}
+CinematicCameraRec::CinematicCameraRec() = default;
 
-CinematicCameraRec::~CinematicCameraRec() {
-}
+CinematicCameraRec::~CinematicCameraRec() = default;
 
-// VERIFY: dd2eea75 auto
-// OFFSET: 0x008ACE60
 const char* CinematicCameraRec::GetFilename() {
     return "DBFilesClient\\CinematicCamera.dbc";
 }
 
-// VERIFY: 1270de90 manual
-// OFFSET: 0x008ACE70
 bool CinematicCameraRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempmodelIndices[1];
 

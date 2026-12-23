@@ -5,8 +5,6 @@
 #include "engine/math/C44Matrix.h"
 #include "engine/math/C4Quaternion.h"
 
-// VERIFY: 2c41a0cf auto
-// OFFSET: 0x004C5100
 C33Matrix::C33Matrix(const C4Quaternion& q) {
     float x2 = q.x * 2.0f;
     float y2 = q.y * 2.0f;
@@ -32,8 +30,6 @@ C33Matrix::C33Matrix(const C4Quaternion& q) {
     this->c2 = 1.0f - (xx + yy);
 }
 
-// VERIFY: b2b53b75 manual
-// OFFSET: 0x004C51B0
 C33Matrix::C33Matrix(const C44Matrix& m) {
     this->a0 = m.a0;
     this->a1 = m.a1;
@@ -46,14 +42,10 @@ C33Matrix::C33Matrix(const C44Matrix& m) {
     this->c2 = m.c2;
 }
 
-// VERIFY: d8ad5f38 auto
-// OFFSET: 0x004C51F0
 float C33Matrix::Determinant() const {
     return this->c0 * this->a1 * this->b2 + this->a2 * this->b0 * this->c1 + this->c2 * this->a0 * this->b1 - this->c0 * this->a2 * this->b1 - this->c2 * this->a1 * this->b0 - this->a0 * this->c1 * this->b2;
 }
 
-// VERIFY: ec835310 auto
-// OFFSET: 0x004C5230
 void C33Matrix::Scale(float scale) {
     this->a0 = this->a0 * scale;
     this->a1 = this->a1 * scale;
@@ -66,8 +58,6 @@ void C33Matrix::Scale(float scale) {
     this->c2 = scale * this->c2;
 }
 
-// VERIFY: af8a4e61 auto
-// OFFSET: 0x004C5280
 void C33Matrix::Scale(float x, float y, float z) {
     this->a0 = this->a0 * x;
     this->a1 = this->a1 * x;
@@ -80,8 +70,6 @@ void C33Matrix::Scale(float x, float y, float z) {
     this->c2 = z * this->c2;
 }
 
-// VERIFY: 0e90d9e0 auto
-// OFFSET: 0x004C52E0
 void C33Matrix::Scale(const C3Vector& scale) {
     this->a0 = scale.x * this->a0;
     this->a1 = this->a1 * scale.x;
@@ -94,8 +82,6 @@ void C33Matrix::Scale(const C3Vector& scale) {
     this->c2 = this->c2 * scale.z;
 }
 
-// VERIFY: e785b8ba auto
-// OFFSET: 0x004C5340
 C33Matrix operator*(const C33Matrix& l, const C33Matrix& r) {
     C33Matrix result;
     result.a0 = l.a1 * r.b0 + r.c0 * l.a2 + l.a0 * r.a0;
@@ -110,8 +96,6 @@ C33Matrix operator*(const C33Matrix& l, const C33Matrix& r) {
     return result;
 }
 
-// VERIFY: 3b4df8ea auto
-// OFFSET: 0x004C5430
 C33Matrix C33Matrix::Adjoint() const {
     C33Matrix result;
     result.a0 = this->b1 * this->c2 - this->c1 * this->b2;
@@ -126,8 +110,6 @@ C33Matrix C33Matrix::Adjoint() const {
     return result;
 }
 
-// VERIFY: a0d47934 manual
-// OFFSET: 0x004C54E0
 C33Matrix C33Matrix::Inverse(float det) const {
     STORM_ASSERT(CMath::fequal_(det, 0.0f) == false);
 
@@ -147,8 +129,6 @@ C33Matrix C33Matrix::Inverse(float det) const {
     return result;
 }
 
-// VERIFY: f4d85556 manual
-// OFFSET: 0x004C5550
 C33Matrix C33Matrix::Rotation(float angle) {
     float c = cos(angle);
     float s = sin(angle);
@@ -166,8 +146,6 @@ C33Matrix C33Matrix::Rotation(float angle) {
     return result;
 }
 
-// VERIFY: 76473dcb manual
-// OFFSET: 0x004C5630
 bool C33Matrix::ToEulerAnglesZYX(float& yaw, float& pitch, float& roll) const {
     if (this->a2 >= 1.0f) {
         yaw = atan2(-this->b0, -this->c0);
@@ -190,8 +168,6 @@ bool C33Matrix::ToEulerAnglesZYX(float& yaw, float& pitch, float& roll) const {
     return true;
 }
 
-// VERIFY: b02726d2 manual
-// OFFSET: 0x004C56D0
 void C33Matrix::FromEulerAnglesZYX(float yaw, float pitch, float roll) {
     float c = cos(yaw);
     float s = sin(yaw);
@@ -248,8 +224,6 @@ void C33Matrix::FromEulerAnglesZYX(float yaw, float pitch, float roll) {
     this->c2 = product.c2;
 }
 
-// VERIFY: 3a3bfaa3 manual
-// OFFSET: 0x004C5820
 C33Matrix C33Matrix::Rotation(float angle, const C3Vector& axis, bool normalized) {
     C3Vector axis_ = axis;
 
@@ -279,14 +253,10 @@ C33Matrix C33Matrix::Rotation(float angle, const C3Vector& axis, bool normalized
     return result;
 }
 
-// VERIFY: 9e231d2c manual
-// OFFSET: 0x004C5940
 void C33Matrix::Rotate(float angle, const C3Vector& axis, bool normalized) {
     *this = Rotation(angle, axis, normalized) * *this;
 }
 
-// VERIFY: 954b78ec auto
-// OFFSET: 0x004C1D40
 C33Matrix::C33Matrix(float a0, float a1, float a2, float b0, float b1, float b2, float c0, float c1, float c2) {
     this->a0 = a0;
     this->a1 = a1;
@@ -299,8 +269,6 @@ C33Matrix::C33Matrix(float a0, float a1, float a2, float b0, float b1, float b2,
     this->c2 = c2;
 }
 
-// VERIFY: 93a6a3b6 manual
-// OFFSET: 0x004C55B0
 void C33Matrix::RotateAroundY(float angle) {
     float c = cos(angle);
     float s = sin(angle);
@@ -319,8 +287,6 @@ void C33Matrix::RotateAroundY(float angle) {
     *this = rotation * *this;
 }
 
-// VERIFY: 447150a9 auto
-// OFFSET: 0x005FED20
 C3Vector operator*(const C3Vector& v, const C33Matrix& m) {
     C3Vector result;
     result.x = m.b0 * v.y + m.c0 * v.z + v.x * m.a0;
@@ -329,8 +295,6 @@ C3Vector operator*(const C3Vector& v, const C33Matrix& m) {
     return result;
 }
 
-// VERIFY: 50c0b42d auto
-// OFFSET: 0x0050F520
 C3Vector operator*=(C3Vector& v, const C33Matrix& m) {
     float y = m.c1 * v.z + m.b1 * v.y + m.a1 * v.x;
     float z = m.c2 * v.z + m.b2 * v.y + m.a2 * v.x;

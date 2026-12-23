@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_VULKAN_TRANSLATOR_TRANSLATOR_H
-#define ENGINE_SOURCE_GX_VULKAN_TRANSLATOR_TRANSLATOR_H
+#pragma once
 
 #include <array>
 #include <cstddef>
@@ -66,5 +65,3 @@ struct TranslateOptions {
 bool Translate(const uint8_t* code, size_t size, const TranslateOptions& options, Translation& translation, std::string* error);
 
 } // namespace GxVk
-
-#endif

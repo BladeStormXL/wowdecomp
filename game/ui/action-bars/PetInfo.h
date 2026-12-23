@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_PETINFO_H
-#define WOW_SOURCE_UI_PETINFO_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -59,7 +58,7 @@ class PetAction {
         AUTOCAST_ALLOWED = 0x80000000,
     };
 
-    /* 0000 */ uint32_t m_action; // 0.5.3 name
+    uint32_t m_action; // 0.5.3 name
 
     void SetAutocast(bool enable);
     void SetSpell(uint32_t id);
@@ -171,5 +170,3 @@ int32_t Packet_SMSG_PET_UPDATE_COMBO_POINTS(void* param, NETMESSAGE msgId, uint3
 int32_t Packet_SMSG_PET_GUIDS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
 
 extern TSGrowableArray<WOWGUID> s_pets;
-
-#endif

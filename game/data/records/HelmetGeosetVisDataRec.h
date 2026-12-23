@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_HELMETGEOSETVISDATAREC_H
-#define WOW_SOURCE_DB_REC_HELMETGEOSETVISDATAREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -12,8 +11,8 @@ constexpr int32_t NUM_HELMET_HIDE_GEOSETS = 7;
 
 class HelmetGeosetVisDataRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_hideGeoset [NUM_HELMET_HIDE_GEOSETS];
+    int32_t m_ID;
+    int32_t m_hideGeoset [NUM_HELMET_HIDE_GEOSETS];
 
     HelmetGeosetVisDataRec();
     ~HelmetGeosetVisDataRec();
@@ -40,5 +39,3 @@ class HelmetGeosetVisDataRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

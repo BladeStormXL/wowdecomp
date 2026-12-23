@@ -1,14 +1,10 @@
 #include "game/data/records/VehicleUIIndicatorRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-VehicleUIIndicatorRec::VehicleUIIndicatorRec() {
-}
+VehicleUIIndicatorRec::VehicleUIIndicatorRec() = default;
 
-VehicleUIIndicatorRec::~VehicleUIIndicatorRec() {
-}
+VehicleUIIndicatorRec::~VehicleUIIndicatorRec() = default;
 
-// VERIFY: 576f72d8 auto
-// OFFSET: 0x008A8350
 const char* VehicleUIIndicatorRec::GetFilename() {
     return "DBFilesClient\\VehicleUIIndicator.dbc";
 }

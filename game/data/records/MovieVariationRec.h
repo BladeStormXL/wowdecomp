@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_MOVIEVARIATIONREC_H
-#define WOW_SOURCE_DB_REC_MOVIEVARIATIONREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,9 +8,9 @@ class SFileImpl;
 
 class MovieVariationRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_movieID;
-    /* 0008 */ int32_t m_fileDataID;
+    int32_t m_id;
+    int32_t m_movieID;
+    int32_t m_fileDataID;
 
     MovieVariationRec();
     ~MovieVariationRec();
@@ -38,5 +37,3 @@ class MovieVariationRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

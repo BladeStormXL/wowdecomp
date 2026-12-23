@@ -50,7 +50,6 @@
 #include "game/entities/players/Player_C.h"
 #include "engine/math/cmath.h"
 
-// STATIC: 0x009F6A00
 static int32_t s_itemPriority[NUM_ITEM_SLOT][NUM_COMPONENT_SECTIONS] = {
     { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 },
     { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 },
@@ -66,109 +65,74 @@ static int32_t s_itemPriority[NUM_ITEM_SLOT][NUM_COMPONENT_SECTIONS] = {
     { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
 };
 
-// STATIC: 0x00AC4680
 static const char* s_componentSections[8] = { "ArmUpperTexture", "ArmLowerTexture", "HandTexture", "TorsoUpperTexture", "TorsoLowerTexture", "LegUpperTexture", "LegLowerTexture", "FootTexture" };
 
-// STATIC: 0x00AC46A0
 static const char* s_fileDecorations[3] = { "M", "F", "U" };
 
-// STATIC: 0x00AC46D0
 static CStatus s_status;
 
-// STATIC: 0x00AC46E4
 TSExplicitList<CCharacterComponent, 0> CCharacterComponent::s_updateList;
 
-// STATIC: 0x00AC46F0
 static TSExplicitList<CComponentRequest, offsetof(CComponentRequest, m_link)> s_threadComponentRequestList;
 
-// STATIC: 0x00AC46FC
 static TSExplicitList<CComponentRequest, offsetof(CComponentRequest, m_link)> s_threadComponentFinishedList;
 
-// STATIC: 0x00AC4708
 static TSExplicitList<CComponentRequest, offsetof(CComponentRequest, m_link)> s_requestFreeList;
 
-// STATIC: 0x00AC4714
 static TSExplicitList<CComponentMipBits, offsetof(CComponentMipBits, m_link)> s_mipBitsFreeList;
 
-// STATIC: 0x00AC4720
 static TSExplicitList<CComponentMipBits, offsetof(CComponentMipBits, m_link)> s_mipBitsCompressedFreeList;
 
-// STATIC: 0x00B6B4B8
 void (CCharacterComponent::*CCharacterComponent::s_requestFunc[NUM_COMPONENT_SECTIONS])();
 
-// STATIC: 0x00B6B4E0
 static HPROPCONTEXT s_threadPropContext;
 
-// STATIC: 0x00B6B4E4
 int32_t CCharacterComponent::s_bComponentCompression;
 
-// STATIC: 0x00B6B4E8
 int32_t CCharacterComponent::s_bComponentThread;
 
-// STATIC: 0x00B6B4EC
 static char* s_pathEnd2;
 
-// STATIC: 0x00B6B4F0
 static char* s_pathEnd;
 
-// STATIC: 0x00B6B4F4
 uint32_t CCharacterComponent::s_mipLevels;
 
-// STATIC: 0x00B6B4F8
 static char s_path2[260];
 
-// STATIC: 0x00B6B5FC
 static uint32_t s_textureSize;
 
-// STATIC: 0x00B6B600
 static char s_path[260];
 
-// STATIC: 0x00B6B704
 EGxTexFormat CCharacterComponent::s_gxFormatHigh;
 
-// STATIC: 0x00B6B708
 static char s_buffer[260];
 
-// STATIC: 0x00B6B80C
 void (CCharacterComponent::*CCharacterComponent::m_itemFunc[NUM_COMPONENT_SECTIONS])(ITEM_SLOT, const ItemDisplayInfoRec*, bool);
 
-// STATIC: 0x00B6B834
 void (CCharacterComponent::*CCharacterComponent::m_prepFunc[NUM_COMPONENT_SECTIONS])();
 
-// STATIC: 0x00B6B85C
 EGxTexFormat CCharacterComponent::s_gxFormat;
 
-// STATIC: 0x00B6B860
 uint32_t* CCharacterComponent::s_characterFacialHairStylesList;
 
-// STATIC: 0x00B6B864
 st_race* CCharacterComponent::s_chrVarArray;
 
-// STATIC: 0x00B6B868
 static MipBits* s_threadTextureBuffer;
 
-// STATIC: 0x00B6B86C
 static MipBits* s_compressedTextureBuffer;
 
-// STATIC: 0x00B6B870
 MipBits* CCharacterComponent::s_textureBuffer;
 
-// STATIC: 0x00B6B874
 uint32_t CCharacterComponent::s_chrVarArrayLength;
 
-// STATIC: 0x00B6B878
 CCharacterComponent* CCharacterComponent::m_activePlayerComponent;
 
-// STATIC: 0x00B6B880
 static uint32_t* s_componentHeap;
 
-// STATIC: 0x00B6B884
 int32_t CCharacterComponent::s_bInRenderPrep;
 
-// STATIC: 0x00B6B888
 static CompSectionInfo s_sectionInfo[NUM_COMPONENT_SECTIONS];
 
-// STATIC: 0x00B6B928
 CompSectionInfo CCharacterComponent::s_sectionInfoRaw[NUM_COMPONENT_SECTIONS] = {
     { { 0, 0 }, { 256, 128 } },
     { { 0, 128 }, { 256, 128 } },
@@ -182,26 +146,19 @@ CompSectionInfo CCharacterComponent::s_sectionInfoRaw[NUM_COMPONENT_SECTIONS] = 
     { { 0, 384 }, { 256, 128 } },
 };
 
-// STATIC: 0x00B6B9C8
 static SThread s_thread;
 
-// STATIC: 0x00B6B9CC
 static SEvent s_threadBeginEvent(0, 0);
 
-// STATIC: 0x00B6B9D0
 static SCritSect s_requestListCritSect;
 
-// STATIC: 0x00B6B9F8
 static SCritSect s_finishedListCritSect;
 
-// STATIC: 0x00B6BA20
 static SCritSect s_mipBitsCritSect;
 
 /// Raised when a set of mip buffers goes back to its free list.
 static Signal s_mipBitsFreed;
 
-// VERIFY: e87c3da6 auto
-// OFFSET: 0x00401FF0
 bool CCharacterComponent::Initialize() {
     CCharacterComponent::g_componentTextureLevelVar = CVar::Register("componentTextureLevel", "Number of mip levels used for character component textures", CVAR_FLAGS::CVAR_ARCHIVE, "8", &ComponentVarHandler, 0, false, nullptr, false);
     CCharacterComponent::g_componentThreadVar = CVar::Register("componentThread", "Multi thread character component processing", CVAR_FLAGS::CVAR_ARCHIVE, "1", &ComponentVarHandler, 0, false, nullptr, false);
@@ -232,24 +189,18 @@ bool CCharacterComponent::Initialize() {
     return CCharacterComponent::Initialize(GxTex_Rgb565, mipLevels, useThread, useCompression);
 }
 
-// VERIFY: 5682b94b manual
-// OFFSET: 0x004DFED0
 void CCharacterComponent::GetPreferences(CharacterPreferences* preferences) {
     if (preferences) {
         *preferences = this->m_data.preferences;
     }
 }
 
-// VERIFY: f0e7f328 manual
-// OFFSET: 0x004E6F90
 static int32_t CopyStringToBuffer(const char* src, char* dst) {
     strcpy(dst, src);
 
     return 1;
 }
 
-// VERIFY: 576ded8c auto
-// OFFSET: 0x004E6FB0
 HTEXTURECACHE CCharacterComponent::LoadItemComponentTexture(const ItemDisplayInfoRec* displayRec, COMPONENT_SECTIONS section) {
     SStrPrintf(s_path, sizeof(s_path), "Item\\TextureComponents\\%s\\%s_%s.blp", s_componentSections[section], displayRec->m_texture[section], s_fileDecorations[2]);
 
@@ -260,8 +211,6 @@ HTEXTURECACHE CCharacterComponent::LoadItemComponentTexture(const ItemDisplayInf
     return TextureCacheCreateTexture(s_path);
 }
 
-// VERIFY: c2d32b47 manual
-// OFFSET: 0x004E7030
 static void CompressBlockSSE(const uint8_t* src, uint32_t stride, uint32_t* out) {
     const __m128i zero = _mm_setzero_si128();
     const __m128 scale = _mm_set1_ps(1.0f / 255.0f);
@@ -383,8 +332,6 @@ static void CompressBlockSSE(const uint8_t* src, uint32_t stride, uint32_t* out)
     out[1] = indices;
 }
 
-// VERIFY: 4cd9c152 manual
-// OFFSET: 0x004E7650
 void CCharacterComponent::DestroyRenderTextures() {
     for (int32_t section = 0; section < NUM_COMPONENT_SECTIONS; section++) {
         for (int32_t layer = 0; layer < NUM_SECTION_LAYERS; layer++) {
@@ -396,14 +343,10 @@ void CCharacterComponent::DestroyRenderTextures() {
     }
 }
 
-// VERIFY: 47092af8 auto
-// OFFSET: 0x004E76D0
 CharSectionsRec* CCharacterComponent::GetSectionsRecord(CHARTEXTUREVARIATIONS variation, int32_t variationIndex, int32_t colorIndex, bool* found) {
     return ComponentGetSectionsRecord(CCharacterComponent::s_chrVarArray, this->m_data.preferences.m_raceID, this->m_data.preferences.m_sexID, variation, variationIndex, colorIndex, found);
 }
 
-// VERIFY: d8815212 manual
-// OFFSET: 0x004E7700
 void CCharacterComponent::ComponentCloseFingers(CM2Model* model, COMP_HAND_SLOT hand) {
     uint32_t first;
     uint32_t last;
@@ -421,8 +364,6 @@ void CCharacterComponent::ComponentCloseFingers(CM2Model* model, COMP_HAND_SLOT 
     }
 }
 
-// VERIFY: d95c47f8 manual
-// OFFSET: 0x004E7750
 void CCharacterComponent::ComponentOpenFingers(CM2Model* model, COMP_HAND_SLOT hand) {
     uint32_t first;
     uint32_t last;
@@ -440,8 +381,6 @@ void CCharacterComponent::ComponentOpenFingers(CM2Model* model, COMP_HAND_SLOT h
     }
 }
 
-// VERIFY: d3d12b40 auto
-// OFFSET: 0x004E7790
 void CCharacterComponent::ApplyMonsterGeosets(CM2Model* model, const CreatureDisplayInfoRec* displayRec) {
     if (!model || !displayRec || !displayRec->m_creatureGeosetData) {
         return;
@@ -459,8 +398,6 @@ void CCharacterComponent::ApplyMonsterGeosets(CM2Model* model, const CreatureDis
     model->OptimizeVisibleGeometry();
 }
 
-// VERIFY: 6f039c48 manual
-// OFFSET: 0x004E7800
 int32_t CCharacterComponent::ComposeHelmModelFilePath(const ChrRacesRec* raceRec, const ItemDisplayInfoRec* displayRec, char* buffer, uint32_t size) {
     char path[260];
     strcpy(path, "Item\\ObjectComponents\\Head\\");
@@ -487,8 +424,6 @@ int32_t CCharacterComponent::ComposeHelmModelFilePath(const ChrRacesRec* raceRec
     return 1;
 }
 
-// VERIFY: b4f875e0 manual
-// OFFSET: 0x004E7940
 MODEL_ATTACHMENT_ID CCharacterComponent::GetSheatheLink(SHEATHE_TYPE sheatheType, bool mainHand) {
     switch (sheatheType) {
         case SHEATHE_MAINHAND:
@@ -508,8 +443,6 @@ MODEL_ATTACHMENT_ID CCharacterComponent::GetSheatheLink(SHEATHE_TYPE sheatheType
     }
 }
 
-// VERIFY: 0e3f578e manual
-// OFFSET: 0x004E79A0
 void CCharacterComponent::RemoveLinkpt(CM2Model* model, MODEL_ATTACHMENT_ID link) {
     if (link == ATTACH_NONE) {
         return;
@@ -530,8 +463,6 @@ void CCharacterComponent::RemoveLinkpt(CM2Model* model, MODEL_ATTACHMENT_ID link
     }
 }
 
-// VERIFY: 91d44195 auto
-// OFFSET: 0x004E7A30
 ITEM_SLOT CCharacterComponent::GetItemSlotForInvType(INVENTORY_TYPES type) {
     STORM_ASSERT(type <= INDEX_NUMSLOTS);
 
@@ -575,8 +506,6 @@ ITEM_SLOT CCharacterComponent::GetItemSlotForInvType(INVENTORY_TYPES type) {
     }
 }
 
-// VERIFY: 3e0b0936 auto
-// OFFSET: 0x004E7AF0
 INVENTORY_SLOTS CCharacterComponent::GetInvSlotForItemSlot(ITEM_SLOT slot) {
     STORM_ASSERT(slot <= NUM_ITEM_SLOT);
 
@@ -619,8 +548,6 @@ INVENTORY_SLOTS CCharacterComponent::GetInvSlotForItemSlot(ITEM_SLOT slot) {
     }
 }
 
-// VERIFY: 751bc9a8 auto
-// OFFSET: 0x004E7B80
 int32_t CCharacterComponent::GetNumSkins(int32_t raceID, int32_t sexID, int32_t classID, COMPONENT_CONTEXT context) {
     COMPONENT_SELECTION selection = GetSelectionFromContext(context, classID);
     int32_t numColors = ComponentGetNumColors(CCharacterComponent::s_chrVarArray, raceID, sexID, CHARTEXTUREVAR_SKIN, 0);
@@ -642,8 +569,6 @@ int32_t CCharacterComponent::GetNumSkins(int32_t raceID, int32_t sexID, int32_t 
     return count;
 }
 
-// VERIFY: ab3047bb manual
-// OFFSET: 0x004E7C10
 int32_t CCharacterComponent::GetNumHairStylesForColor(int32_t raceID, int32_t sexID, int32_t classID, int32_t hairColorID, COMPONENT_CONTEXT context) {
     COMPONENT_SELECTION selection = GetSelectionFromContext(context, classID);
     int32_t numVariations = ComponentGetNumVariations(CCharacterComponent::s_chrVarArray, raceID, sexID, CHARTEXTUREVAR_HAIR);
@@ -665,8 +590,6 @@ int32_t CCharacterComponent::GetNumHairStylesForColor(int32_t raceID, int32_t se
     return count;
 }
 
-// VERIFY: b4bdb701 manual
-// OFFSET: 0x004E7CB0
 int32_t CCharacterComponent::GetNumHairColorsForStyle(int32_t raceID, int32_t sexID, int32_t classID, int32_t hairStyleID, COMPONENT_CONTEXT context) {
     COMPONENT_SELECTION selection = GetSelectionFromContext(context, classID);
     int32_t numColors = ComponentGetNumColors(CCharacterComponent::s_chrVarArray, raceID, sexID, CHARTEXTUREVAR_HAIR, hairStyleID);
@@ -688,8 +611,6 @@ int32_t CCharacterComponent::GetNumHairColorsForStyle(int32_t raceID, int32_t se
     return count;
 }
 
-// VERIFY: 6463d880 manual
-// OFFSET: 0x004E7D50
 int32_t CCharacterComponent::GetNumFacesForSkin(int32_t raceID, int32_t sexID, int32_t classID, int32_t skinID, COMPONENT_CONTEXT context) {
     COMPONENT_SELECTION selection = GetSelectionFromContext(context, classID);
     int32_t numVariations = ComponentGetNumVariations(CCharacterComponent::s_chrVarArray, raceID, sexID, CHARTEXTUREVAR_FACE);
@@ -711,8 +632,6 @@ int32_t CCharacterComponent::GetNumFacesForSkin(int32_t raceID, int32_t sexID, i
     return count;
 }
 
-// VERIFY: 4a05dc36 manual
-// OFFSET: 0x004E7DF0
 int32_t CCharacterComponent::GetNumFacialFeaturesForHairColor(int32_t raceID, int32_t sexID, int32_t classID, int32_t hairColorID, COMPONENT_CONTEXT context) {
     COMPONENT_SELECTION selection = GetSelectionFromContext(context, classID);
     int32_t numVariations = ComponentGetNumVariations(CCharacterComponent::s_chrVarArray, raceID, sexID, CHARTEXTUREVAR_FACIALHAIR);
@@ -734,8 +653,6 @@ int32_t CCharacterComponent::GetNumFacialFeaturesForHairColor(int32_t raceID, in
     return count;
 }
 
-// VERIFY: 14158ef3 manual
-// OFFSET: 0x004E7E90
 static int32_t ComponentGetSkinColor(int32_t raceID, int32_t sexID, int32_t index, COMPONENT_SELECTION selection) {
     int32_t numColors = ComponentGetNumColors(CCharacterComponent::s_chrVarArray, raceID, sexID, CHARTEXTUREVAR_SKIN, 0);
 
@@ -760,8 +677,6 @@ static int32_t ComponentGetSkinColor(int32_t raceID, int32_t sexID, int32_t inde
     return -1;
 }
 
-// VERIFY: ea087dcf manual
-// OFFSET: 0x004E7F20
 static int32_t ComponentGetHairVariation(int32_t raceID, int32_t sexID, int32_t hairColorID, int32_t index, COMPONENT_SELECTION selection) {
     int32_t numVariations = ComponentGetNumVariations(CCharacterComponent::s_chrVarArray, raceID, sexID, CHARTEXTUREVAR_HAIR);
 
@@ -786,8 +701,6 @@ static int32_t ComponentGetHairVariation(int32_t raceID, int32_t sexID, int32_t 
     return -1;
 }
 
-// VERIFY: 2ed94613 manual
-// OFFSET: 0x004E7FB0
 static int32_t ComponentGetHairColor(int32_t raceID, int32_t sexID, int32_t hairStyleID, int32_t index, COMPONENT_SELECTION selection) {
     int32_t numColors = ComponentGetNumColors(CCharacterComponent::s_chrVarArray, raceID, sexID, CHARTEXTUREVAR_HAIR, hairStyleID);
 
@@ -812,8 +725,6 @@ static int32_t ComponentGetHairColor(int32_t raceID, int32_t sexID, int32_t hair
     return -1;
 }
 
-// VERIFY: 06e939c6 manual
-// OFFSET: 0x004E8050
 static int32_t ComponentGetFaceVariation(int32_t raceID, int32_t sexID, int32_t skinID, int32_t index, COMPONENT_SELECTION selection) {
     int32_t numVariations = ComponentGetNumVariations(CCharacterComponent::s_chrVarArray, raceID, sexID, CHARTEXTUREVAR_FACE);
 
@@ -838,8 +749,6 @@ static int32_t ComponentGetFaceVariation(int32_t raceID, int32_t sexID, int32_t 
     return -1;
 }
 
-// VERIFY: 99eac5a5 manual
-// OFFSET: 0x004E80E0
 int32_t CCharacterComponent::GetNthFacialFeatureIndex(int32_t raceID, int32_t sexID, int32_t classID, int32_t hairColorID, int32_t facialHairID, int32_t index, COMPONENT_SELECTION selection) {
     bool found;
     ComponentGetSectionsRecord(CCharacterComponent::s_chrVarArray, raceID, sexID, CHARTEXTUREVAR_FACIALHAIR, facialHairID, hairColorID, &found);
@@ -875,8 +784,6 @@ int32_t CCharacterComponent::GetNthFacialFeatureIndex(int32_t raceID, int32_t se
     return -1;
 }
 
-// VERIFY: c44af7eb auto
-// OFFSET: 0x004E81C0
 char* CCharacterComponent::GetTabardBackgroundFileName(COMPONENT_SECTIONS section, int32_t background, char* buffer, int32_t size) {
     *buffer = '\0';
 
@@ -889,8 +796,6 @@ char* CCharacterComponent::GetTabardBackgroundFileName(COMPONENT_SECTIONS sectio
     return buffer;
 }
 
-// VERIFY: 1c9627fe auto
-// OFFSET: 0x004E8210
 char* CCharacterComponent::GetTabardEmblemFileName(COMPONENT_SECTIONS section, int32_t emblem, int32_t color, char* buffer, int32_t size) {
     *buffer = '\0';
 
@@ -903,8 +808,6 @@ char* CCharacterComponent::GetTabardEmblemFileName(COMPONENT_SECTIONS section, i
     return buffer;
 }
 
-// VERIFY: 81ff3b61 auto
-// OFFSET: 0x004E8260
 char* CCharacterComponent::GetTabardBorderFileName(COMPONENT_SECTIONS section, int32_t border, int32_t color, char* buffer, int32_t size) {
     *buffer = '\0';
 
@@ -917,16 +820,12 @@ char* CCharacterComponent::GetTabardBorderFileName(COMPONENT_SECTIONS section, i
     return buffer;
 }
 
-// VERIFY: 9acefab0 manual
-// OFFSET: 0x004E82B0
 void CCharacterComponent::SetItemSlotUsingAttachSlot(ITEM_SLOT itemSlot, MODEL_ATTACHMENT_ID link) {
     if (static_cast<uint32_t>(link) < NUM_ATTACH_SLOTS) {
         this->m_itemSlotForAttachSlot[link] = itemSlot;
     }
 }
 
-// VERIFY: 1db943d8 manual
-// OFFSET: 0x004E82D0
 void CCharacterComponent::PasteCrappyGreen(MipBits* dstMips, C2iVector& dstPos, uint32_t dstStride, C2iVector& srcSize, TCTEXTUREINFO& srcInfo, uint32_t srcMipLevel, int32_t dstMipOffset) {
     uint32_t width = srcSize.x;
     uint32_t height = srcSize.y;
@@ -950,8 +849,6 @@ void CCharacterComponent::PasteCrappyGreen(MipBits* dstMips, C2iVector& dstPos, 
     }
 }
 
-// VERIFY: 6c996c19 manual
-// OFFSET: 0x004E83A0
 void CCharacterComponent::PasteOpaque(HTEXTURECACHE texture, const BlpPalPixel* pal, MipBits* dstMips, C2iVector& dstPos, uint32_t dstStride, C2iVector& srcPos, C2iVector& size, TCTEXTUREINFO& srcInfo, uint32_t srcMipLevel, int32_t dstMipOffset) {
     STORM_ASSERT((int)srcInfo.width >= size.x);
     STORM_ASSERT((int)srcInfo.height >= size.y);
@@ -988,8 +885,6 @@ void CCharacterComponent::PasteOpaque(HTEXTURECACHE texture, const BlpPalPixel* 
     }
 }
 
-// VERIFY: 212be31e manual
-// OFFSET: 0x004E84F0
 void CCharacterComponent::PasteTransparent1Bit(HTEXTURECACHE texture, const BlpPalPixel* pal, MipBits* dstMips, C2iVector& dstPos, uint32_t dstStride, C2iVector& srcPos, C2iVector& size, TCTEXTUREINFO& srcInfo, uint32_t srcMipLevel, int32_t dstMipOffset) {
     STORM_ASSERT(srcPos.x == 0);
     STORM_ASSERT(srcPos.y == 0);
@@ -1030,8 +925,6 @@ void CCharacterComponent::PasteTransparent1Bit(HTEXTURECACHE texture, const BlpP
     }
 }
 
-// VERIFY: d1dc9035 manual
-// OFFSET: 0x004E8660
 void CCharacterComponent::PasteTransparent4Bit(HTEXTURECACHE texture, const BlpPalPixel* pal, MipBits* dstMips, C2iVector& dstPos, uint32_t dstStride, C2iVector& srcPos, C2iVector& srcSize, TCTEXTUREINFO& srcInfo, uint32_t srcMipLevel, int32_t dstMipOffset) {
     uint32_t srcWidth = srcInfo.width;
     uint32_t width = srcSize.x;
@@ -1073,8 +966,6 @@ void CCharacterComponent::PasteTransparent4Bit(HTEXTURECACHE texture, const BlpP
     }
 }
 
-// VERIFY: 4d979816 manual
-// OFFSET: 0x004E8840
 void CCharacterComponent::PasteTransparent8Bit(HTEXTURECACHE texture, const BlpPalPixel* pal, MipBits* dstMips, C2iVector& dstPos, uint32_t dstStride, C2iVector& srcPos, C2iVector& srcSize, TCTEXTUREINFO& srcInfo, uint32_t srcMipLevel, int32_t dstMipOffset) {
     uint32_t srcWidth = srcInfo.width;
     uint32_t width = srcSize.x;
@@ -1114,8 +1005,6 @@ void CCharacterComponent::PasteTransparent8Bit(HTEXTURECACHE texture, const BlpP
     }
 }
 
-// VERIFY: 8ec155b7 manual
-// OFFSET: 0x004E89F0
 void CCharacterComponent::PasteOpaqueScale(HTEXTURECACHE texture, MipBits* dstMips, C2iVector& dstPos, uint32_t dstStride, C2iVector& srcPos, C2iVector& srcSize, TCTEXTUREINFO& srcInfo) {
     uint32_t srcWidth = srcInfo.width;
     uint32_t width = srcSize.x;
@@ -1208,16 +1097,12 @@ void CCharacterComponent::PasteOpaqueScale(HTEXTURECACHE texture, MipBits* dstMi
     CCharacterComponent::PasteOpaque(texture, pal, dstMips, dstPos, dstStride >> 1, srcPos, srcSize, srcInfo, 0, 1);
 }
 
-// VERIFY: 049c43f4 auto
-// OFFSET: 0x004E8D30
 HTEXTURE CreateTexture(const char* fileName, CStatus* status) {
     CGxTexFlags flags(GxTex_LinearMipNearest, 0, 0, 0, 0, 0, 1);
 
     return TextureCreate(fileName, flags, status, 0);
 }
 
-// VERIFY: 11ef4f44 auto
-// OFFSET: 0x004E8D70
 void CComponentRequest::AddLayer(uint8_t section, HTEXTURECACHE texture) {
     if (this->m_layerCount < sizeof(this->m_layerTextures) / sizeof(this->m_layerTextures[0])) {
         this->m_layerTextures[this->m_layerCount] = TextureCacheCopyTexture(texture);
@@ -1225,8 +1110,6 @@ void CComponentRequest::AddLayer(uint8_t section, HTEXTURECACHE texture) {
     }
 }
 
-// VERIFY: 1e391893 auto
-// OFFSET: 0x004E8DB0
 void CComponentRequest::DestroyCachedTextures() {
     for (uint32_t i = 0; i < NUM_COMPONENT_SECTIONS; i++) {
         TextureCacheDestroyTexture(this->m_baseTextures[i]);
@@ -1242,7 +1125,6 @@ void CComponentRequest::DestroyCachedTextures() {
     this->m_layerCount = 0;
 }
 
-// INLINED
 inline void CCharacterComponent::InvalidateComponentRequest() {
     if (this->m_componentRequest) {
         this->m_componentRequest->m_flags &= ~CComponentRequest::REQUEST_FLAGS::IN_USE;
@@ -1252,24 +1134,18 @@ inline void CCharacterComponent::InvalidateComponentRequest() {
     this->m_flags &= ~FLAGS::UNKNOWN_8;
 }
 
-// VERIFY: 29f640c9 auto
-// OFFSET: 0x004E8E20
 void CCharacterComponent::SetDirtySections(uint32_t sections) {
     STORM_ASSERT(sections);
     this->m_dirtySections |= sections;
     this->InvalidateComponentRequest();
 }
 
-// VERIFY: c73fe2d4 auto
-// OFFSET: 0x004E8E50
 void CCharacterComponent::SetTexturesDirty() {
     this->m_flags |= FLAGS::TEXTURES_DIRTY;
 
     this->InvalidateComponentRequest();
 }
 
-// VERIFY: ca5f5399 auto
-// OFFSET: 0x004E8E70
 void CCharacterComponent::CreateRequestAU() {
     this->m_componentRequest->m_baseTextures[SECTION_ARM_UPPER] = TextureCacheCopyTexture(this->m_baseVariation[CHARTEXTUREVAR_SKIN].GetTexture(CharSectionsRec::TEXTURE_INDEX::SKIN_BODY));
 
@@ -1280,8 +1156,6 @@ void CCharacterComponent::CreateRequestAU() {
     }
 }
 
-// VERIFY: 48a06e0d auto
-// OFFSET: 0x004E8F00
 void CCharacterComponent::CreateRequestAL() {
     this->m_componentRequest->m_baseTextures[SECTION_ARM_LOWER] = TextureCacheCopyTexture(this->m_baseVariation[CHARTEXTUREVAR_SKIN].GetTexture(CharSectionsRec::TEXTURE_INDEX::SKIN_BODY));
 
@@ -1292,8 +1166,6 @@ void CCharacterComponent::CreateRequestAL() {
     }
 }
 
-// VERIFY: 27aef1fc auto
-// OFFSET: 0x004E8F90
 void CCharacterComponent::CreateRequestHA() {
     this->m_componentRequest->m_baseTextures[SECTION_HAND] = TextureCacheCopyTexture(this->m_baseVariation[CHARTEXTUREVAR_SKIN].GetTexture(CharSectionsRec::TEXTURE_INDEX::SKIN_BODY));
 
@@ -1302,8 +1174,6 @@ void CCharacterComponent::CreateRequestHA() {
     }
 }
 
-// VERIFY: 8b4affb8 auto
-// OFFSET: 0x004E8FF0
 void CCharacterComponent::CreateRequestHU() {
     CharSectionsRec* skinRec = this->GetSectionsRecord(CHARTEXTUREVAR_SKIN, 0, this->m_data.preferences.m_skinID, nullptr);
 
@@ -1324,8 +1194,6 @@ void CCharacterComponent::CreateRequestHU() {
     }
 }
 
-// VERIFY: 6b9fa30d auto
-// OFFSET: 0x004E90E0
 void CCharacterComponent::CreateRequestHL() {
     CharSectionsRec* skinRec = this->GetSectionsRecord(CHARTEXTUREVAR_SKIN, 0, this->m_data.preferences.m_skinID, nullptr);
 
@@ -1346,8 +1214,6 @@ void CCharacterComponent::CreateRequestHL() {
     }
 }
 
-// VERIFY: 5d1d019e manual
-// OFFSET: 0x004E91D0
 void CCharacterComponent::CreateRequestTU() {
     this->m_componentRequest->m_baseTextures[SECTION_TORSO_UPPER] = TextureCacheCopyTexture(this->m_baseVariation[CHARTEXTUREVAR_SKIN].GetTexture(CharSectionsRec::TEXTURE_INDEX::SKIN_BODY));
 
@@ -1362,8 +1228,6 @@ void CCharacterComponent::CreateRequestTU() {
     }
 }
 
-// VERIFY: 0a0fcd15 auto
-// OFFSET: 0x004E9280
 void CCharacterComponent::CreateRequestTL() {
     this->m_componentRequest->m_baseTextures[SECTION_TORSO_LOWER] = TextureCacheCopyTexture(this->m_baseVariation[CHARTEXTUREVAR_SKIN].GetTexture(CharSectionsRec::TEXTURE_INDEX::SKIN_BODY));
 
@@ -1374,8 +1238,6 @@ void CCharacterComponent::CreateRequestTL() {
     }
 }
 
-// VERIFY: c8aaa938 manual
-// OFFSET: 0x004E9310
 void CCharacterComponent::CreateRequestLU() {
     this->m_componentRequest->m_baseTextures[SECTION_LEG_UPPER] = TextureCacheCopyTexture(this->m_baseVariation[CHARTEXTUREVAR_SKIN].GetTexture(CharSectionsRec::TEXTURE_INDEX::SKIN_BODY));
 
@@ -1393,8 +1255,6 @@ void CCharacterComponent::CreateRequestLU() {
     }
 }
 
-// VERIFY: 6ef99de9 manual
-// OFFSET: 0x004E9400
 void CCharacterComponent::CreateRequestLL() {
     this->m_componentRequest->m_baseTextures[SECTION_LEG_LOWER] = TextureCacheCopyTexture(this->m_baseVariation[CHARTEXTUREVAR_SKIN].GetTexture(CharSectionsRec::TEXTURE_INDEX::SKIN_BODY));
 
@@ -1408,8 +1268,6 @@ void CCharacterComponent::CreateRequestLL() {
     }
 }
 
-// VERIFY: ce9392ca auto
-// OFFSET: 0x004E94B0
 void CCharacterComponent::CreateRequestFO() {
     this->m_componentRequest->m_baseTextures[SECTION_FOOT] = TextureCacheCopyTexture(this->m_baseVariation[CHARTEXTUREVAR_SKIN].GetTexture(CharSectionsRec::TEXTURE_INDEX::SKIN_BODY));
 
@@ -1418,11 +1276,9 @@ void CCharacterComponent::CreateRequestFO() {
     }
 }
 
-// VERIFY: b56204ff auto
-// OFFSET: 0x004E9510
 void CCharacterComponent::UpdateSections() {
-    STORM_ASSERT(m_componentRequest->m_flags & CComponentRequest::REQUEST_FLAGS::IN_USE); // 12213: "m_componentRequest->m_valid"
-    STORM_ASSERT(m_componentRequest->m_flags & CComponentRequest::REQUEST_FLAGS::FINISHED); // 12213: "m_componentRequest->m_finished"
+    STORM_ASSERT(m_componentRequest->m_flags & CComponentRequest::REQUEST_FLAGS::IN_USE);
+    STORM_ASSERT(m_componentRequest->m_flags & CComponentRequest::REQUEST_FLAGS::FINISHED);
     STORM_ASSERT(m_componentRequest->m_componentMipBits);
 
     if (this->m_flags & FLAGS::TEXTURES_DIRTY) {
@@ -1465,8 +1321,6 @@ static void ComputeMipLevels(MipBits* src, MipBits* dst) {
     }
 }
 
-// VERIFY: 1f11ee93 manual
-// OFFSET: 0x004E9D50
 void CCharacterComponent::ValidateComponentData(ComponentData* data, COMPONENT_CONTEXT context) {
     STORM_ASSERT(data);
 
@@ -1547,8 +1401,6 @@ void CCharacterComponent::ValidateComponentData(ComponentData* data, COMPONENT_C
     }
 }
 
-// VERIFY: 43fe9206 auto
-// OFFSET: 0x004EA000
 static CharacterFacialHairStylesRec* GetConditionalFacialHairStyle(CharacterPreferences* prefs) {
     for (int32_t i = 0; i < g_characterFacialHairStylesDB.GetNumRecords(); i++) {
         CharacterFacialHairStylesRec* rec = g_characterFacialHairStylesDB.GetRecordByIndex(i);
@@ -1565,8 +1417,6 @@ static CharacterFacialHairStylesRec* GetConditionalFacialHairStyle(CharacterPref
     return nullptr;
 }
 
-// VERIFY: 82a8a223 auto
-// OFFSET: 0x004EA050
 static int32_t GetConditionalGeoset(CharacterPreferences* prefs) {
     for (int32_t i = 0; i < g_charHairGeosetsDB.GetNumRecords(); i++) {
         CharHairGeosetsRec* rec = g_charHairGeosetsDB.GetRecordByIndex(i);
@@ -1587,8 +1437,6 @@ static int32_t GetConditionalGeoset(CharacterPreferences* prefs) {
     return 1;
 }
 
-// VERIFY: 4a5d8b79 manual
-// OFFSET: 0x004EA0B0
 void CCharacterComponent::ReplaceExtraSkinTexture(const char* debug) {
     if (!ComponentValidateBase(CCharacterComponent::s_chrVarArray, this->m_data.preferences.m_raceID, this->m_data.preferences.m_sexID, CHARTEXTUREVAR_SKIN, 0, this->m_data.preferences.m_skinID)) {
         return;
@@ -1609,8 +1457,6 @@ void CCharacterComponent::ReplaceExtraSkinTexture(const char* debug) {
     }
 }
 
-// VERIFY: d35306aa manual
-// OFFSET: 0x004EA150
 void CCharacterComponent::ReplaceHairTexture(int32_t hairStyleID, const char* debug) {
     if (!ComponentValidateBase(CCharacterComponent::s_chrVarArray, this->m_data.preferences.m_raceID, this->m_data.preferences.m_sexID, CHARTEXTUREVAR_HAIR, hairStyleID, this->m_data.preferences.m_hairColorId)) {
         return;
@@ -1631,8 +1477,6 @@ void CCharacterComponent::ReplaceHairTexture(int32_t hairStyleID, const char* de
     }
 }
 
-// VERIFY: 88329d82 manual
-// OFFSET: 0x004EA1F0
 void CCharacterComponent::LoadBaseVariation(CHARTEXTUREVARIATIONS variation, uint32_t index, int32_t variationIndex, int32_t colorIndex, COMPONENT_SECTIONS section, const char* debug) {
     CharacterBaseVariation& base = this->m_baseVariation[variation];
     if (HTEXTURECACHE texture = base.GetTexture(index)) {
@@ -1658,8 +1502,6 @@ void CCharacterComponent::LoadBaseVariation(CHARTEXTUREVARIATIONS variation, uin
     this->SetDirtySections(1 << section);
 }
 
-// VERIFY: 63815769 auto
-// OFFSET: 0x004EA2F0
 void CCharacterComponent::SetHairColor(int32_t hairColorID, bool loadHair, const char* debug) {
     if (!ComponentValidateBase(CCharacterComponent::s_chrVarArray, this->m_data.preferences.m_raceID, this->m_data.preferences.m_sexID, CHARTEXTUREVAR_HAIR, this->m_data.preferences.m_hairStyleId, hairColorID)) {
         return;
@@ -1687,8 +1529,6 @@ void CCharacterComponent::SetHairColor(int32_t hairColorID, bool loadHair, const
     this->LoadBaseVariation(CHARTEXTUREVAR_FACIALHAIR, CharSectionsRec::TEXTURE_INDEX::FACIAL_HAIR_UPPER, this->m_data.preferences.m_facialHairId, this->m_data.preferences.m_hairColorId, SECTION_HEAD_UPPER, debug);
 }
 
-// VERIFY: 2d880572 manual
-// OFFSET: 0x004EA3E0
 void CCharacterComponent::SetHairStyle(int32_t hairStyleID, const char* debug) {
     if (!ComponentValidateBase(CCharacterComponent::s_chrVarArray, this->m_data.preferences.m_raceID, this->m_data.preferences.m_sexID, CHARTEXTUREVAR_HAIR, hairStyleID, this->m_data.preferences.m_hairColorId)) {
         return;
@@ -1707,8 +1547,6 @@ void CCharacterComponent::SetHairStyle(int32_t hairStyleID, const char* debug) {
     this->SetDirtySections(0x300);
 }
 
-// VERIFY: 901d909d auto
-// OFFSET: 0x004EA490
 void CCharacterComponent::SetFace(int32_t faceID, bool loadHair, const char* debug) {
     if (this->m_data.flags & ComponentData::DATA_FLAGS::NPC_SKIN) {
         return;
@@ -1737,8 +1575,6 @@ void CCharacterComponent::SetFace(int32_t faceID, bool loadHair, const char* deb
     this->SetDirtySections(0x300);
 }
 
-// VERIFY: 336da2ea auto
-// OFFSET: 0x004EA590
 void CCharacterComponent::SetBeardStyle(int32_t facialHairID, bool loadVariation, const char* debug) {
     if (facialHairID < 0 || facialHairID > static_cast<int32_t>(CCharacterComponent::s_characterFacialHairStylesList[this->m_data.preferences.m_raceID * 2 + this->m_data.preferences.m_sexID])) {
         return;
@@ -1772,8 +1608,6 @@ void CCharacterComponent::SetBeardStyle(int32_t facialHairID, bool loadVariation
     this->SetDirtySections(0x300);
 }
 
-// VERIFY: 3c40af57 auto
-// OFFSET: 0x004EA6B0
 void CCharacterComponent::SetSkinColor(int32_t skinID, bool loadHair, bool renderAll, const char* debug) {
     this->m_data.preferences.m_skinID = skinID;
 
@@ -1832,8 +1666,6 @@ void CCharacterComponent::SetSkinColor(int32_t skinID, bool loadHair, bool rende
     this->m_flags &= ~FLAGS::UNKNOWN_8;
 }
 
-// VERIFY: 0266cc45 manual
-// OFFSET: 0x004EA880
 void CCharacterComponent::FreeSectionTexture(COMPONENT_SECTIONS section, int32_t layer) {
     if (layer == -1) {
         return;
@@ -1848,8 +1680,6 @@ void CCharacterComponent::FreeSectionTexture(COMPONENT_SECTIONS section, int32_t
     this->m_section[section].m_layerMask &= ~(1 << layer);
 }
 
-// VERIFY: edb8c917 auto
-// OFFSET: 0x004EA8F0
 void CCharacterComponent::ComponentUtilAddItemVisual(CM2Model* model, int32_t itemVisual) {
     while (model->m_attachList) {
         model->m_attachList->DetachFromParent();
@@ -1876,8 +1706,6 @@ void CCharacterComponent::ComponentUtilAddItemVisual(CM2Model* model, int32_t it
     }
 }
 
-// VERIFY: 7234ffe0 manual
-// OFFSET: 0x004EA9E0
 static void ReplaceParticleColor(int32_t particleColorID, CM2Model* model) {
     if (!model || !particleColorID) {
         return;
@@ -1899,8 +1727,6 @@ static void ReplaceParticleColor(int32_t particleColorID, CM2Model* model) {
     }
 }
 
-// VERIFY: a5287802 manual
-// OFFSET: 0x004EAA70
 void CCharacterComponent::AddLink(CM2Model* parent, MODEL_ATTACHMENT_ID link, const char* modelPath, const char* texturePath, int32_t itemVisual, const ItemDisplayInfoRec* displayRec) {
     if (!parent) {
         return;
@@ -1939,8 +1765,6 @@ void CCharacterComponent::AddLink(CM2Model* parent, MODEL_ATTACHMENT_ID link, co
     model->Release();
 }
 
-// VERIFY: 41de2a53 manual
-// OFFSET: 0x004EAB50
 CM2Model* CCharacterComponent::MakeAmmoModel(CM2Model* model, const ItemDisplayInfoRec* displayRec, uint32_t invType) {
     if (!displayRec) {
         return nullptr;
@@ -1987,8 +1811,6 @@ CM2Model* CCharacterComponent::MakeAmmoModel(CM2Model* model, const ItemDisplayI
     return ammoModel;
 }
 
-// VERIFY: eb4afbd7 manual
-// OFFSET: 0x004EACD0
 MODEL_ATTACHMENT_ID CCharacterComponent::AddHandItem(CM2Model* model, const ItemDisplayInfoRec* displayRec, INVENTORY_SLOTS invSlot, SHEATHE_TYPE sheatheType, bool sheathed, bool shield, bool mainHand, int32_t itemVisual) {
     if (!model || !displayRec || static_cast<uint32_t>(invSlot) > INVSLOT_TABARD) {
         return ATTACH_NONE;
@@ -2039,8 +1861,6 @@ MODEL_ATTACHMENT_ID CCharacterComponent::AddHandItem(CM2Model* model, const Item
     return link;
 }
 
-// VERIFY: 9faafec0 auto
-// OFFSET: 0x004EAF70
 void CCharacterComponent::RemoveVisuals(CM2Model* model) {
     STORM_ASSERT(model);
 
@@ -2065,8 +1885,6 @@ void CCharacterComponent::RemoveVisuals(CM2Model* model) {
     model->SetDiffuseTint(C3Vector(1.0f, 1.0f, 1.0f));
 }
 
-// VERIFY: eec03863 manual
-// OFFSET: 0x004EB070
 void CCharacterComponent::RemoveHandItem(CM2Model* model, INVENTORY_SLOTS invSlot, SHEATHE_TYPE sheatheType, bool shield) {
     if (!model || static_cast<uint32_t>(invSlot - INVSLOT_BACK) > 4) {
         return;
@@ -2091,8 +1909,6 @@ void CCharacterComponent::RemoveHandItem(CM2Model* model, INVENTORY_SLOTS invSlo
     CCharacterComponent::RemoveLinkpt(model, sheath);
 }
 
-// VERIFY: cdfacfc2 manual
-// OFFSET: 0x004EB150
 bool CCharacterComponent::SetNextSkin(COMPONENT_CONTEXT context) {
     COMPONENT_SELECTION selection = GetSelectionFromContext(context, this->m_data.preferences.m_classId);
     int32_t numColors = ComponentGetNumColors(CCharacterComponent::s_chrVarArray, this->m_data.preferences.m_raceID, this->m_data.preferences.m_sexID, CHARTEXTUREVAR_SKIN, 0);
@@ -2136,8 +1952,6 @@ bool CCharacterComponent::SetNextSkin(COMPONENT_CONTEXT context) {
     return true;
 }
 
-// VERIFY: 249fa1e9 manual
-// OFFSET: 0x004EB290
 bool CCharacterComponent::SetPrevSkin(COMPONENT_CONTEXT context) {
     COMPONENT_SELECTION selection = GetSelectionFromContext(context, this->m_data.preferences.m_classId);
     int32_t numColors = ComponentGetNumColors(CCharacterComponent::s_chrVarArray, this->m_data.preferences.m_raceID, this->m_data.preferences.m_sexID, CHARTEXTUREVAR_SKIN, 0);
@@ -2181,8 +1995,6 @@ bool CCharacterComponent::SetPrevSkin(COMPONENT_CONTEXT context) {
     return true;
 }
 
-// VERIFY: e740de70 manual
-// OFFSET: 0x004EB3E0
 bool CCharacterComponent::SetRandomSkin(COMPONENT_CONTEXT context) {
     COMPONENT_SELECTION selection = GetSelectionFromContext(context, this->m_data.preferences.m_classId);
     int32_t numSkins = CCharacterComponent::GetNumSkins(this->m_data.preferences.m_raceID, this->m_data.preferences.m_sexID, this->m_data.preferences.m_classId, context);
@@ -2198,8 +2010,6 @@ bool CCharacterComponent::SetRandomSkin(COMPONENT_CONTEXT context) {
     return true;
 }
 
-// VERIFY: 9088bbfb manual
-// OFFSET: 0x004EB470
 bool CCharacterComponent::SetRandomHairStyle(COMPONENT_CONTEXT context) {
     COMPONENT_SELECTION selection = GetSelectionFromContext(context, this->m_data.preferences.m_classId);
     int32_t numStyles = CCharacterComponent::GetNumHairStylesForColor(this->m_data.preferences.m_raceID, this->m_data.preferences.m_sexID, this->m_data.preferences.m_classId, this->m_data.preferences.m_hairColorId, context);
@@ -2215,8 +2025,6 @@ bool CCharacterComponent::SetRandomHairStyle(COMPONENT_CONTEXT context) {
     return true;
 }
 
-// VERIFY: 2f3a54f4 auto
-// OFFSET: 0x004EB500
 bool CCharacterComponent::SetNextHairColor(COMPONENT_CONTEXT context) {
     COMPONENT_SELECTION selection = GetSelectionFromContext(context, this->m_data.preferences.m_classId);
     int32_t numColors = ComponentGetNumColors(CCharacterComponent::s_chrVarArray, this->m_data.preferences.m_raceID, this->m_data.preferences.m_sexID, CHARTEXTUREVAR_HAIR, this->m_data.preferences.m_hairStyleId);
@@ -2258,8 +2066,6 @@ bool CCharacterComponent::SetNextHairColor(COMPONENT_CONTEXT context) {
     return true;
 }
 
-// VERIFY: d3df073c auto
-// OFFSET: 0x004EB5C0
 bool CCharacterComponent::SetPrevHairColor(COMPONENT_CONTEXT context) {
     COMPONENT_SELECTION selection = GetSelectionFromContext(context, this->m_data.preferences.m_classId);
     int32_t numColors = ComponentGetNumColors(CCharacterComponent::s_chrVarArray, this->m_data.preferences.m_raceID, this->m_data.preferences.m_sexID, CHARTEXTUREVAR_HAIR, this->m_data.preferences.m_hairStyleId);
@@ -2301,8 +2107,6 @@ bool CCharacterComponent::SetPrevHairColor(COMPONENT_CONTEXT context) {
     return true;
 }
 
-// VERIFY: 9837420d manual
-// OFFSET: 0x004EB680
 bool CCharacterComponent::SetRandomHairColor(COMPONENT_CONTEXT context) {
     COMPONENT_SELECTION selection = GetSelectionFromContext(context, this->m_data.preferences.m_classId);
     int32_t numColors = CCharacterComponent::GetNumHairColorsForStyle(this->m_data.preferences.m_raceID, this->m_data.preferences.m_sexID, this->m_data.preferences.m_classId, this->m_data.preferences.m_hairStyleId, context);
@@ -2318,8 +2122,6 @@ bool CCharacterComponent::SetRandomHairColor(COMPONENT_CONTEXT context) {
     return true;
 }
 
-// VERIFY: a45f4034 manual
-// OFFSET: 0x004EB710
 bool CCharacterComponent::SetNextFace(COMPONENT_CONTEXT context, int32_t colorOffset) {
     COMPONENT_SELECTION selection = GetSelectionFromContext(context, this->m_data.preferences.m_classId);
     int32_t numVariations = ComponentGetNumVariations(CCharacterComponent::s_chrVarArray, this->m_data.preferences.m_raceID, this->m_data.preferences.m_sexID, CHARTEXTUREVAR_FACE);
@@ -2382,8 +2184,6 @@ bool CCharacterComponent::SetNextFace(COMPONENT_CONTEXT context, int32_t colorOf
     return true;
 }
 
-// VERIFY: 14384726 auto
-// OFFSET: 0x004EB990
 bool CCharacterComponent::SetPrevFace(COMPONENT_CONTEXT context, int32_t colorOffset) {
     COMPONENT_SELECTION selection = GetSelectionFromContext(context, this->m_data.preferences.m_classId);
     int32_t numVariations = ComponentGetNumVariations(CCharacterComponent::s_chrVarArray, this->m_data.preferences.m_raceID, this->m_data.preferences.m_sexID, CHARTEXTUREVAR_FACE);
@@ -2446,8 +2246,6 @@ bool CCharacterComponent::SetPrevFace(COMPONENT_CONTEXT context, int32_t colorOf
     return true;
 }
 
-// VERIFY: 951a025a manual
-// OFFSET: 0x004EBC10
 bool CCharacterComponent::SetRandomFace(COMPONENT_CONTEXT context) {
     COMPONENT_SELECTION selection = GetSelectionFromContext(context, this->m_data.preferences.m_classId);
     int32_t numFaces = CCharacterComponent::GetNumFacesForSkin(this->m_data.preferences.m_raceID, this->m_data.preferences.m_sexID, this->m_data.preferences.m_classId, this->m_data.preferences.m_skinID, context);
@@ -2463,8 +2261,6 @@ bool CCharacterComponent::SetRandomFace(COMPONENT_CONTEXT context) {
     return true;
 }
 
-// VERIFY: d40caea4 manual
-// OFFSET: 0x004EBCA0
 bool CCharacterComponent::SetNextFacialFeature(COMPONENT_CONTEXT context) {
     COMPONENT_SELECTION selection = GetSelectionFromContext(context, this->m_data.preferences.m_classId);
     bool found;
@@ -2533,8 +2329,6 @@ bool CCharacterComponent::SetNextFacialFeature(COMPONENT_CONTEXT context) {
     return true;
 }
 
-// VERIFY: 5aebe048 manual
-// OFFSET: 0x004EBE80
 bool CCharacterComponent::SetPrevFacialFeature(COMPONENT_CONTEXT context) {
     COMPONENT_SELECTION selection = GetSelectionFromContext(context, this->m_data.preferences.m_classId);
     bool found;
@@ -2603,8 +2397,6 @@ bool CCharacterComponent::SetPrevFacialFeature(COMPONENT_CONTEXT context) {
     return true;
 }
 
-// VERIFY: 0a57ee92 manual
-// OFFSET: 0x004EC050
 bool CCharacterComponent::SetRandomFacialFeature(COMPONENT_CONTEXT context) {
     COMPONENT_SELECTION selection = GetSelectionFromContext(context, this->m_data.preferences.m_classId);
     int32_t numFeatures = CCharacterComponent::GetNumFacialFeaturesForHairColor(this->m_data.preferences.m_raceID, this->m_data.preferences.m_sexID, this->m_data.preferences.m_classId, this->m_data.preferences.m_hairColorId, context);
@@ -2620,8 +2412,6 @@ bool CCharacterComponent::SetRandomFacialFeature(COMPONENT_CONTEXT context) {
     return true;
 }
 
-// VERIFY: e78a94ea manual
-// OFFSET: 0x004EC0E0
 void CCharacterComponent::ClearGuildTexture(int32_t count) {
     for (int32_t layer = count; layer > 1; layer--) {
         if (this->m_section[SECTION_TORSO_UPPER].m_layerTex[layer]) {
@@ -2646,8 +2436,6 @@ void CCharacterComponent::ClearGuildTexture(int32_t count) {
     }
 }
 
-// VERIFY: 32375028 auto
-// OFFSET: 0x004EC1C0
 void CCharacterComponent::ApplyGuildColor(int32_t emblem, int32_t emblemColor, int32_t border, int32_t borderColor, int32_t background) {
     this->ClearGuildTexture(4);
 
@@ -2738,8 +2526,6 @@ void CCharacterComponent::ApplyGuildColor(int32_t emblem, int32_t emblemColor, i
     this->SetDirtySections((1 << SECTION_TORSO_UPPER) | (1 << SECTION_TORSO_LOWER));
 }
 
-// VERIFY: 5954ffe3 auto
-// OFFSET: 0x004EC510
 void CCharacterComponent::TurnOffGuildTabardPurchase() {
     if (!(this->m_flags & FLAGS::TABARD_PREVIEW)) {
         return;
@@ -2750,8 +2536,6 @@ void CCharacterComponent::TurnOffGuildTabardPurchase() {
     this->SetDirtySections((1 << SECTION_TORSO_UPPER) | (1 << SECTION_TORSO_LOWER));
 }
 
-// VERIFY: 5f4d62d3 manual
-// OFFSET: 0x004EC550
 void CCharacterComponent::Paste(HTEXTURECACHE texture, MipBits* dstMips, const C2iVector& dstPos, const C2iVector& srcPos, const C2iVector& srcSize, TCTEXTUREINFO& srcInfo, uint32_t srcMipLevel) {
     C2iVector pos = dstPos;
     C2iVector src = srcPos;
@@ -2783,8 +2567,6 @@ void CCharacterComponent::Paste(HTEXTURECACHE texture, MipBits* dstMips, const C
     }
 }
 
-// VERIFY: 4a30e6aa manual
-// OFFSET: 0x004EC690
 void CCharacterComponent::PasteTransparent1BitScale(HTEXTURECACHE texture, MipBits* dstMips, C2iVector& dstPos, uint32_t dstStride, C2iVector& srcPos, C2iVector& srcSize, TCTEXTUREINFO& srcInfo) {
     uint32_t srcRowPitch = srcInfo.width;
     uint32_t copyWidth = srcSize.x;
@@ -2918,8 +2700,6 @@ void CCharacterComponent::PasteTransparent1BitScale(HTEXTURECACHE texture, MipBi
     CCharacterComponent::PasteTransparent1Bit(texture, pal, dstMips, dstPos, dstStride >> 1, srcPos, srcSize, srcInfo, 0, 1);
 }
 
-// VERIFY: 3cc4e3c5 manual
-// OFFSET: 0x004ECC20
 void CCharacterComponent::PasteTransparent4BitScale(HTEXTURECACHE texture, MipBits* dstMips, C2iVector& dstPos, uint32_t dstStride, C2iVector& srcPos, C2iVector& size, TCTEXTUREINFO& srcInfo) {
     STORM_ASSERT(srcPos.x == 0);
     STORM_ASSERT(srcPos.y == 0);
@@ -3072,8 +2852,6 @@ void CCharacterComponent::PasteTransparent4BitScale(HTEXTURECACHE texture, MipBi
     CCharacterComponent::PasteTransparent4Bit(texture, pal, dstMips, dstPos, dstStride >> 1, srcPos, size, srcInfo, 0, 1);
 }
 
-// VERIFY: 523c6ae3 manual
-// OFFSET: 0x004ED200
 void CCharacterComponent::PasteTransparent8BitScale(HTEXTURECACHE texture, MipBits* dstMips, C2iVector& dstPos, uint32_t dstStride, C2iVector& srcPos, C2iVector& size, TCTEXTUREINFO& srcInfo) {
     STORM_ASSERT(srcPos.x == 0);
     STORM_ASSERT(srcPos.y == 0);
@@ -3205,8 +2983,6 @@ void CCharacterComponent::PasteTransparent8BitScale(HTEXTURECACHE texture, MipBi
     CCharacterComponent::PasteTransparent8Bit(texture, pal, dstMips, dstPos, dstStride >> 1, srcPos, size, srcInfo, 0, 1);
 }
 
-// VERIFY: 48812964 auto
-// OFFSET: 0x004ED640
 bool CCharacterComponent::VariationsLoaded(BOOL wait) {
     TCTEXTUREINFO info;
     info.width = 0;
@@ -3228,8 +3004,6 @@ bool CCharacterComponent::VariationsLoaded(BOOL wait) {
     return true;
 }
 
-// VERIFY: 904485bb manual
-// OFFSET: 0x004ED6D0
 bool CCharacterComponent::ItemsLoaded(BOOL wait) {
     bool loaded = true;
     TCTEXTUREINFO info;
@@ -3281,8 +3055,6 @@ bool CCharacterComponent::ItemsLoaded(BOOL wait) {
     return loaded;
 }
 
-// VERIFY: e7ea4ca9 auto
-// OFFSET: 0x004ED8C0
 static bool __stdcall ItemDisplayHasGeosetGroup(uint32_t displayID, int32_t group, ItemDisplayInfoRec& rec) {
     if (!displayID) {
         return false;
@@ -3291,8 +3063,6 @@ static bool __stdcall ItemDisplayHasGeosetGroup(uint32_t displayID, int32_t grou
     return g_itemDisplayInfoDB.GetRecord(displayID, &rec) && rec.m_geosetGroup[group];
 }
 
-// VERIFY: 197cf0f7 manual
-// OFFSET: 0x004ED900
 void CCharacterComponent::GeosRenderPrep() {
     bool eyeGlow = false;
 
@@ -3411,8 +3181,6 @@ void CCharacterComponent::GeosRenderPrep() {
     this->m_flags &= ~FLAGS::GEOSETS_DIRTY;
 }
 
-// VERIFY: f3bbc113 manual
-// OFFSET: 0x004EE0D0
 void CCharacterComponent::PrepSections() {
     for (int32_t section = 0; section < NUM_COMPONENT_SECTIONS; section++) {
         if (!((1 << section) & this->m_dirtySections)) {
@@ -3448,8 +3216,6 @@ void CCharacterComponent::PrepSections() {
     }
 }
 
-// VERIFY: bd1b190b manual
-// OFFSET: 0x004EE200
 CComponentMipBits* CCharacterComponent::AllocComponentMipBits(EGxTexFormat format) {
     s_mipBitsCritSect.Enter();
 
@@ -3464,8 +3230,6 @@ CComponentMipBits* CCharacterComponent::AllocComponentMipBits(EGxTexFormat forma
     return mipBits;
 }
 
-// VERIFY: 7bf610ab manual
-// OFFSET: 0x004EE2A0
 void CCharacterComponent::RenderPrepAll() {
     STORM_ASSERT(m_baseTexture);
 
@@ -3495,8 +3259,6 @@ void CCharacterComponent::RenderPrepAll() {
     this->m_link.Unlink();
 }
 
-// VERIFY: 9391fea1 manual
-// OFFSET: 0x004EE380
 int32_t CCharacterComponent::UpdateItemDisplay(COMPONENT_SECTIONS section, const ItemDisplayInfoRec* displayRec, int32_t priority) {
     STORM_ASSERT(priority >= 0);
 
@@ -3526,7 +3288,6 @@ int32_t CCharacterComponent::UpdateItemDisplay(COMPONENT_SECTIONS section, const
     return 1;
 }
 
-// INLINED
 inline ITEM_SLOT CCharacterComponent::GetItemSlotForInvSlot(INVENTORY_SLOTS invSlot) {
     switch (invSlot) {
         case INVSLOT_HEAD:
@@ -3567,8 +3328,6 @@ inline ITEM_SLOT CCharacterComponent::GetItemSlotForInvSlot(INVENTORY_SLOTS invS
     }
 }
 
-// VERIFY: d14b01cc manual
-// OFFSET: 0x004EE460
 void CCharacterComponent::RemoveItem(ITEM_SLOT itemSlot) {
     if (!this->m_itemDisplayID[itemSlot]) {
         return;
@@ -3647,8 +3406,6 @@ void CCharacterComponent::RemoveItem(ITEM_SLOT itemSlot) {
     }
 }
 
-// VERIFY: 9f6bde71 manual
-// OFFSET: 0x004EE6D0
 void CCharacterComponent::RemoveItemBySlot(INVENTORY_SLOTS invSlot) {
     ITEM_SLOT itemSlot = CCharacterComponent::GetItemSlotForInvSlot(invSlot);
 
@@ -3657,8 +3414,6 @@ void CCharacterComponent::RemoveItemBySlot(INVENTORY_SLOTS invSlot) {
     }
 }
 
-// VERIFY: c379cf14 manual
-// OFFSET: 0x004EEB30
 void CCharacterComponent::RemoveItemByType(INVENTORY_TYPES invType) {
     ITEM_SLOT itemSlot = CCharacterComponent::GetItemSlotForInvType(invType);
 
@@ -3667,8 +3422,6 @@ void CCharacterComponent::RemoveItemByType(INVENTORY_TYPES invType) {
     }
 }
 
-// VERIFY: 3d7c34fc manual
-// OFFSET: 0x004EEFA0
 int32_t CCharacterComponent::GetHelmModelFilePath(ItemDisplayInfoRec& rec, const ItemDisplayInfoRec*& displayRec) {
     if (!this->m_itemDisplayID[ITEMSLOT_HEAD]) {
         return 0;
@@ -3688,8 +3441,6 @@ int32_t CCharacterComponent::GetHelmModelFilePath(ItemDisplayInfoRec& rec, const
     return this->ComposeHelmModelFilePath(raceRec, &rec, s_pathEnd, 260);
 }
 
-// VERIFY: 05b10ee3 auto
-// OFFSET: 0x004EF020
 bool CCharacterComponent::IsHelmModelCorrect() {
     CM2Model* attached = this->m_data.model2->m_attachList;
 
@@ -3713,8 +3464,6 @@ bool CCharacterComponent::IsHelmModelCorrect() {
     return SStrCmpI(attached->m_shared->m_fileName, s_path, STORM_MAX_STR) == 0;
 }
 
-// VERIFY: 9417cc2f manual
-// OFFSET: 0x004EF0D0
 void CCharacterComponent::AddHelm(int32_t itemVisual) {
     ItemDisplayInfoRec rec;
     const ItemDisplayInfoRec* displayRec;
@@ -3767,8 +3516,6 @@ void CCharacterComponent::AddHelm(int32_t itemVisual) {
     }
 }
 
-// VERIFY: 596646c0 manual
-// OFFSET: 0x004EF250
 int32_t CCharacterComponent::GetQuiverModelFilePath(ItemDisplayInfoRec& rec, const ItemDisplayInfoRec*& displayRec) {
     if (!this->m_itemDisplayID[ITEMSLOT_11]) {
         return 0;
@@ -3786,8 +3533,6 @@ int32_t CCharacterComponent::GetQuiverModelFilePath(ItemDisplayInfoRec& rec, con
     return 1;
 }
 
-// VERIFY: f69cbf50 auto
-// OFFSET: 0x004EF300
 bool CCharacterComponent::IsQuiverModelCorrect() {
     CM2Model* attached = this->m_data.model2->m_attachList;
 
@@ -3811,8 +3556,6 @@ bool CCharacterComponent::IsQuiverModelCorrect() {
     return SStrCmpI(attached->m_shared->m_fileName, s_path, STORM_MAX_STR) == 0;
 }
 
-// VERIFY: 15c4da05 manual
-// OFFSET: 0x004EF3B0
 void CCharacterComponent::AddQuiver(int32_t itemVisual) {
     ItemDisplayInfoRec rec;
     const ItemDisplayInfoRec* displayRec;
@@ -3830,8 +3573,6 @@ void CCharacterComponent::AddQuiver(int32_t itemVisual) {
     CCharacterComponent::AddLink(this->m_data.model2, ATTACH_SHEATH_MAINHAND, s_path, s_path2, itemVisual, displayRec);
 }
 
-// VERIFY: 54fa8c8a manual
-// OFFSET: 0x004EF4B0
 int32_t CCharacterComponent::BuildShoulderItemPaths(ItemDisplayInfoRec& rec, const ItemDisplayInfoRec*& displayRec, char* leftModel, char* rightModel, char* leftTexture, char* rightTexture) {
     *leftModel = '\0';
     *rightModel = '\0';
@@ -3879,8 +3620,6 @@ int32_t CCharacterComponent::BuildShoulderItemPaths(ItemDisplayInfoRec& rec, con
     return 1;
 }
 
-// VERIFY: 9f80d347 auto
-// OFFSET: 0x004EF710
 int32_t CCharacterComponent::AreShoulderModelsCorrect() {
     CM2Model* left = this->m_data.model2->m_attachList;
 
@@ -3919,8 +3658,6 @@ int32_t CCharacterComponent::AreShoulderModelsCorrect() {
     return 1;
 }
 
-// VERIFY: fb7d3f74 auto
-// OFFSET: 0x004EF840
 void CCharacterComponent::AddShoulders(int32_t itemVisual) {
     ItemDisplayInfoRec rec;
     const ItemDisplayInfoRec* displayRec;
@@ -3942,8 +3679,6 @@ void CCharacterComponent::AddShoulders(int32_t itemVisual) {
     }
 }
 
-// VERIFY: 181a9fc1 auto
-// OFFSET: 0x004EF900
 void CCharacterComponent::SetHandItemDisplay(int32_t displayID, uint32_t hand, INVENTORY_SLOTS invSlot, bool shield) {
     ItemDisplayInfoRec rec;
 
@@ -3953,26 +3688,18 @@ void CCharacterComponent::SetHandItemDisplay(int32_t displayID, uint32_t hand, I
     }
 }
 
-// VERIFY: c7c8b21d auto
-// OFFSET: 0x004EF970
 void CCharacterComponent::SetMainHandItemDisplay(int32_t displayID) {
     this->SetHandItemDisplay(displayID, 0, INVSLOT_MAINHAND, false);
 }
 
-// VERIFY: 77fdc192 auto
-// OFFSET: 0x004EF990
 void CCharacterComponent::SetOffHandItemDisplay(int32_t displayID) {
     this->SetHandItemDisplay(displayID, 1, INVSLOT_OFFHAND, false);
 }
 
-// VERIFY: 38eb3fe0 auto
-// OFFSET: 0x004EF9B0
 void CCharacterComponent::SetShieldItemDisplay(int32_t displayID) {
     this->SetHandItemDisplay(displayID, 1, INVSLOT_OFFHAND, true);
 }
 
-// VERIFY: e411dd8f manual
-// OFFSET: 0x004EF9D0
 void CCharacterComponent::PasteScale(HTEXTURECACHE texture, MipBits* dstMips, const C2iVector& dstPos, const C2iVector& srcPos, const C2iVector& srcSize, TCTEXTUREINFO& srcInfo) {
     C2iVector pos = dstPos;
     C2iVector src = srcPos;
@@ -3997,8 +3724,6 @@ void CCharacterComponent::PasteScale(HTEXTURECACHE texture, MipBits* dstMips, co
     }
 }
 
-// VERIFY: 16ff2fc9 manual
-// OFFSET: 0x004EFAB0
 void CCharacterComponent::ComputeLoadProgress(int64_t& local, int64_t& total) {
     for (int32_t variation = 0; variation < CHARTEXTUREVARIATIONS_NUM; variation++) {
         for (int32_t i = 0; i < CharSectionsRec::TEXTURE_INDEX::COUNT; i++) {
@@ -4023,15 +3748,12 @@ void CCharacterComponent::ComputeLoadProgress(int64_t& local, int64_t& total) {
     }
 }
 
-// VERIFY: 5c27f786 auto
-// OFFSET: 0x004EFB80
 static bool __stdcall ItemDisplayHasGeosetGroup(uint32_t displayID, int32_t group) {
     ItemDisplayInfoRec rec;
 
     return displayID && g_itemDisplayInfoDB.GetRecord(displayID, &rec) && rec.m_geosetGroup[group];
 }
 
-// INLINED
 inline CharacterSection::CharacterSection() {
     for (int32_t layer = 0; layer < NUM_SECTION_LAYERS; layer++) {
         this->m_layerTex[layer] = nullptr;
@@ -4041,7 +3763,6 @@ inline CharacterSection::CharacterSection() {
     this->m_layerMask = 0;
 }
 
-// INLINED
 inline CharacterSection::~CharacterSection() {
     for (int32_t layer = 0; layer < NUM_SECTION_LAYERS; layer++) {
         if (this->m_layerTex[layer]) {
@@ -4053,7 +3774,6 @@ inline CharacterSection::~CharacterSection() {
     }
 }
 
-// INLINED
 inline CharacterBaseVariation::~CharacterBaseVariation() {
     HTEXTURECACHE* texture = this->m_texture;
 
@@ -4066,8 +3786,6 @@ inline CharacterBaseVariation::~CharacterBaseVariation() {
     }
 }
 
-// VERIFY: 1d57f8e3 manual
-// OFFSET: 0x004EFBE0
 CCharacterComponent::CCharacterComponent() {
     memset(this->m_baseVariation, 0, sizeof(this->m_baseVariation));
     this->m_flags |= FLAGS::INITIAL_FLAGS;
@@ -4081,8 +3799,6 @@ CCharacterComponent::CCharacterComponent() {
     this->m_data.model2 = nullptr;
 }
 
-// VERIFY: 4f3c1a66 manual
-// OFFSET: 0x004EFCA0
 CCharacterComponent::~CCharacterComponent() {
     if (this->m_componentRequest) {
         this->m_componentRequest->m_flags &= ~CComponentRequest::REQUEST_FLAGS::IN_USE;
@@ -4103,8 +3819,6 @@ CCharacterComponent::~CCharacterComponent() {
     this->m_link.Unlink();
 }
 
-// VERIFY: 87fa3e57 manual
-// OFFSET: 0x004EFDF0
 void CCharacterComponent::UpdateBaseTexture(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t face, uint32_t level, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
     STORM_ASSERT(userArg);
     CCharacterComponent* component = static_cast<CCharacterComponent*>(userArg);
@@ -4158,8 +3872,6 @@ void CCharacterComponent::UpdateBaseTexture(EGxTexCommand command, uint32_t widt
     }
 }
 
-// VERIFY: 128e28ab auto
-// OFFSET: 0x004EFED0
 void CCharacterComponent::Prep() {
     if (this->m_data.flags & ComponentData::DATA_FLAGS::NPC_SKIN) {
         if (this->m_flags & FLAGS::GEOSETS_DIRTY) {
@@ -4178,8 +3890,6 @@ void CCharacterComponent::Prep() {
     }
 }
 
-// VERIFY: f0225731 auto
-// OFFSET: 0x004EFF10
 void CCharacterComponent::CreateBaseTexture() {
     STORM_ASSERT(m_baseTexture == NULL);
     STORM_ASSERT(GetAllDirty());
@@ -4196,8 +3906,6 @@ void CCharacterComponent::CreateBaseTexture() {
     this->m_data.model2->ReplaceTexture(M2TEX_SKIN, this->m_baseTexture);
 }
 
-// VERIFY: 51c5a21d manual
-// OFFSET: 0x004EFFA0
 void CCharacterComponent::UpdateItem(ITEM_SLOT itemSlot, COMPONENT_SECTIONS section, const ItemDisplayInfoRec* displayRec, bool apply) {
     int32_t layer = s_itemPriority[itemSlot][section];
 
@@ -4268,8 +3976,6 @@ void CCharacterComponent::UpdateItem(ITEM_SLOT itemSlot, COMPONENT_SECTIONS sect
     }
 }
 
-// VERIFY: d1dcf932 manual
-// OFFSET: 0x004F01A0
 void CCharacterComponent::UpdateItemAU(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply) {
     int32_t layer = s_itemPriority[itemSlot][SECTION_ARM_UPPER];
 
@@ -4286,8 +3992,6 @@ void CCharacterComponent::UpdateItemAU(ITEM_SLOT itemSlot, const ItemDisplayInfo
     }
 }
 
-// VERIFY: 72469327 manual
-// OFFSET: 0x004F0200
 void CCharacterComponent::UpdateItemAL(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply) {
     int32_t layer = s_itemPriority[itemSlot][SECTION_ARM_LOWER];
 
@@ -4312,8 +4016,6 @@ void CCharacterComponent::UpdateItemAL(ITEM_SLOT itemSlot, const ItemDisplayInfo
     }
 }
 
-// VERIFY: b2a641bd manual
-// OFFSET: 0x004F0280
 void CCharacterComponent::UpdateItemHA(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply) {
     int32_t layer = s_itemPriority[itemSlot][SECTION_HAND];
 
@@ -4330,18 +4032,12 @@ void CCharacterComponent::UpdateItemHA(ITEM_SLOT itemSlot, const ItemDisplayInfo
     }
 }
 
-// VERIFY: 48c37d5b auto
-// OFFSET: 0x0047ADD0
 void CCharacterComponent::UpdateItemHU(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply) {
 }
 
-// VERIFY: 00cdc5bc auto
-// OFFSET: 0x0047ADD0
 void CCharacterComponent::UpdateItemHL(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply) {
 }
 
-// VERIFY: de458089 manual
-// OFFSET: 0x004F02E0
 void CCharacterComponent::UpdateItemTU(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply) {
     int32_t layer = s_itemPriority[itemSlot][SECTION_TORSO_UPPER];
 
@@ -4358,8 +4054,6 @@ void CCharacterComponent::UpdateItemTU(ITEM_SLOT itemSlot, const ItemDisplayInfo
     }
 }
 
-// VERIFY: b3ca5ecd manual
-// OFFSET: 0x004F0340
 void CCharacterComponent::UpdateItemTL(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply) {
     int32_t layer = s_itemPriority[itemSlot][SECTION_TORSO_LOWER];
 
@@ -4376,8 +4070,6 @@ void CCharacterComponent::UpdateItemTL(ITEM_SLOT itemSlot, const ItemDisplayInfo
     }
 }
 
-// VERIFY: 6227a595 manual
-// OFFSET: 0x004F03A0
 void CCharacterComponent::UpdateItemLU(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply) {
     int32_t layer = s_itemPriority[itemSlot][SECTION_LEG_UPPER];
 
@@ -4394,14 +4086,10 @@ void CCharacterComponent::UpdateItemLU(ITEM_SLOT itemSlot, const ItemDisplayInfo
     }
 }
 
-// VERIFY: 1aee57db auto
-// OFFSET: 0x004F0400
 void CCharacterComponent::UpdateItemLL(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply) {
     this->UpdateItem(itemSlot, SECTION_LEG_LOWER, displayRec, apply);
 }
 
-// VERIFY: 0de7be2d auto
-// OFFSET: 0x004F0420
 void CCharacterComponent::UpdateItemFO(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply) {
     int32_t layer = s_itemPriority[itemSlot][SECTION_FOOT];
 
@@ -4418,8 +4106,6 @@ void CCharacterComponent::UpdateItemFO(ITEM_SLOT itemSlot, const ItemDisplayInfo
     }
 }
 
-// VERIFY: 4a14bd22 auto
-// OFFSET: 0x004F0490
 bool CCharacterComponent::SetNextHairStyle(COMPONENT_CONTEXT context) {
     COMPONENT_SELECTION selection = GetSelectionFromContext(context, this->m_data.preferences.m_classId);
     int32_t numVariations = ComponentGetNumVariations(CCharacterComponent::s_chrVarArray, this->m_data.preferences.m_raceID, this->m_data.preferences.m_sexID, CHARTEXTUREVAR_HAIR);
@@ -4484,8 +4170,6 @@ bool CCharacterComponent::SetNextHairStyle(COMPONENT_CONTEXT context) {
     return true;
 }
 
-// VERIFY: bd306e5b auto
-// OFFSET: 0x004F0630
 bool CCharacterComponent::SetPrevHairStyle(COMPONENT_CONTEXT context) {
     COMPONENT_SELECTION selection = GetSelectionFromContext(context, this->m_data.preferences.m_classId);
     int32_t numVariations = ComponentGetNumVariations(CCharacterComponent::s_chrVarArray, this->m_data.preferences.m_raceID, this->m_data.preferences.m_sexID, CHARTEXTUREVAR_HAIR);
@@ -4550,8 +4234,6 @@ bool CCharacterComponent::SetPrevHairStyle(COMPONENT_CONTEXT context) {
     return true;
 }
 
-// VERIFY: f3be180c auto
-// OFFSET: 0x004F07D0
 void CCharacterComponent::PasteFromSkin(COMPONENT_SECTIONS section, HTEXTURECACHE texture, MipBits* dstMips) {
     if (!TextureCacheHasMips(texture)) {
         return;
@@ -4582,8 +4264,6 @@ void CCharacterComponent::PasteFromSkin(COMPONENT_SECTIONS section, HTEXTURECACH
     CCharacterComponent::Paste(texture, dstMips, s_sectionInfo[section].m_pos, s_sectionInfo[section].m_pos, s_sectionInfo[section].m_size, info, mipLevel);
 }
 
-// VERIFY: c9c0de88 auto
-// OFFSET: 0x004F08A0
 void CCharacterComponent::PasteToSection(COMPONENT_SECTIONS section, HTEXTURECACHE texture, MipBits* dstMips) {
     if (!TextureCacheHasMips(texture)) {
         return;
@@ -4619,8 +4299,6 @@ void CCharacterComponent::PasteToSection(COMPONENT_SECTIONS section, HTEXTURECAC
     CCharacterComponent::Paste(texture, dstMips, s_sectionInfo[section].m_pos, srcPos, s_sectionInfo[section].m_size, info, mipLevel);
 }
 
-// VERIFY: a9b97d50 auto
-// OFFSET: 0x004F0980
 CCharacterComponent* CCharacterComponent::AllocComponent() {
     uint32_t memHandle;
     void* object = nullptr;
@@ -4635,8 +4313,6 @@ CCharacterComponent* CCharacterComponent::AllocComponent() {
     return component;
 }
 
-// VERIFY: 88917dfa manual
-// OFFSET: 0x004F09D0
 void CCharacterComponent::RenderPrepAU() {
     CCharacterComponent::PasteFromSkin(SECTION_ARM_UPPER, this->m_baseVariation[CHARTEXTUREVAR_SKIN].GetTexture(CharSectionsRec::TEXTURE_INDEX::SKIN_BODY), CCharacterComponent::s_textureBuffer);
 
@@ -4647,8 +4323,6 @@ void CCharacterComponent::RenderPrepAU() {
     }
 }
 
-// VERIFY: 274a74cd manual
-// OFFSET: 0x004F0A30
 void CCharacterComponent::RenderPrepAL() {
     CCharacterComponent::PasteFromSkin(SECTION_ARM_LOWER, this->m_baseVariation[CHARTEXTUREVAR_SKIN].GetTexture(CharSectionsRec::TEXTURE_INDEX::SKIN_BODY), CCharacterComponent::s_textureBuffer);
 
@@ -4659,8 +4333,6 @@ void CCharacterComponent::RenderPrepAL() {
     }
 }
 
-// VERIFY: 7c6cc546 auto
-// OFFSET: 0x004F0A90
 void CCharacterComponent::RenderPrepHA() {
     CCharacterComponent::PasteFromSkin(SECTION_HAND, this->m_baseVariation[CHARTEXTUREVAR_SKIN].GetTexture(CharSectionsRec::TEXTURE_INDEX::SKIN_BODY), CCharacterComponent::s_textureBuffer);
 
@@ -4669,8 +4341,6 @@ void CCharacterComponent::RenderPrepHA() {
     }
 }
 
-// VERIFY: ba0a1b45 auto
-// OFFSET: 0x004F0AD0
 void CCharacterComponent::RenderPrepHU() {
     CharSectionsRec* skinRec = this->GetSectionsRecord(CHARTEXTUREVAR_SKIN, 0, this->m_data.preferences.m_skinID, nullptr);
 
@@ -4691,8 +4361,6 @@ void CCharacterComponent::RenderPrepHU() {
     }
 }
 
-// VERIFY: 617f148e auto
-// OFFSET: 0x004F0B70
 void CCharacterComponent::RenderPrepHL() {
     CharSectionsRec* skinRec = this->GetSectionsRecord(CHARTEXTUREVAR_SKIN, 0, this->m_data.preferences.m_skinID, nullptr);
 
@@ -4713,8 +4381,6 @@ void CCharacterComponent::RenderPrepHL() {
     }
 }
 
-// VERIFY: 9b31b577 manual
-// OFFSET: 0x004F0C10
 void CCharacterComponent::RenderPrepTU() {
     CCharacterComponent::PasteFromSkin(SECTION_TORSO_UPPER, this->m_baseVariation[CHARTEXTUREVAR_SKIN].GetTexture(CharSectionsRec::TEXTURE_INDEX::SKIN_BODY), CCharacterComponent::s_textureBuffer);
 
@@ -4729,8 +4395,6 @@ void CCharacterComponent::RenderPrepTU() {
     }
 }
 
-// VERIFY: 7c74bc85 manual
-// OFFSET: 0x004F0CA0
 void CCharacterComponent::RenderPrepTL() {
     CCharacterComponent::PasteFromSkin(SECTION_TORSO_LOWER, this->m_baseVariation[CHARTEXTUREVAR_SKIN].GetTexture(CharSectionsRec::TEXTURE_INDEX::SKIN_BODY), CCharacterComponent::s_textureBuffer);
 
@@ -4741,8 +4405,6 @@ void CCharacterComponent::RenderPrepTL() {
     }
 }
 
-// VERIFY: a637f73d manual
-// OFFSET: 0x004F0D00
 void CCharacterComponent::RenderPrepLU() {
     CCharacterComponent::PasteFromSkin(SECTION_LEG_UPPER, this->m_baseVariation[CHARTEXTUREVAR_SKIN].GetTexture(CharSectionsRec::TEXTURE_INDEX::SKIN_BODY), CCharacterComponent::s_textureBuffer);
 
@@ -4759,8 +4421,6 @@ void CCharacterComponent::RenderPrepLU() {
     }
 }
 
-// VERIFY: 65c5e194 manual
-// OFFSET: 0x004F0DB0
 void CCharacterComponent::RenderPrepLL() {
     CCharacterComponent::PasteFromSkin(SECTION_LEG_LOWER, this->m_baseVariation[CHARTEXTUREVAR_SKIN].GetTexture(CharSectionsRec::TEXTURE_INDEX::SKIN_BODY), CCharacterComponent::s_textureBuffer);
 
@@ -4773,8 +4433,6 @@ void CCharacterComponent::RenderPrepLL() {
     }
 }
 
-// VERIFY: 90820596 auto
-// OFFSET: 0x004F0E40
 void CCharacterComponent::RenderPrepFO() {
     CCharacterComponent::PasteFromSkin(SECTION_FOOT, this->m_baseVariation[CHARTEXTUREVAR_SKIN].GetTexture(CharSectionsRec::TEXTURE_INDEX::SKIN_BODY), CCharacterComponent::s_textureBuffer);
 
@@ -4783,8 +4441,6 @@ void CCharacterComponent::RenderPrepFO() {
     }
 }
 
-// VERIFY: 3f0fe5f0 auto
-// OFFSET: 0x004F0E80
 void CCharacterComponent::ProcessFinishedRequest() {
     CCharacterComponent::s_bInRenderPrep = 1;
 
@@ -4805,8 +4461,6 @@ void CCharacterComponent::ProcessFinishedRequest() {
     CCharacterComponent::s_bInRenderPrep = 0;
 }
 
-// VERIFY: f8ef570f auto
-// OFFSET: 0x004F0EE0
 void CCharacterComponent::ProcessComponentRequest(CComponentRequest* request) {
     MipBits* dstMips = request->m_componentMipBits->m_mipBits;
 
@@ -4829,8 +4483,6 @@ void CCharacterComponent::ProcessComponentRequest(CComponentRequest* request) {
     }
 }
 
-// VERIFY: aaf196df manual
-// OFFSET: 0x004F0F70
 void CCharacterComponent::CreateComponentFreeLists() {
     int32_t count = 10;
     int32_t compressedCount = 0;
@@ -4853,8 +4505,6 @@ void CCharacterComponent::CreateComponentFreeLists() {
     }
 }
 
-// VERIFY: 96925206 manual
-// OFFSET: 0x004F10E0
 CComponentRequest* CCharacterComponent::AllocComponentRequest() {
     CComponentRequest* request = s_requestFreeList.Head();
 
@@ -4870,8 +4520,6 @@ CComponentRequest* CCharacterComponent::AllocComponentRequest() {
     return request;
 }
 
-// VERIFY: 3f06c490 manual
-// OFFSET: 0x004F1180
 void CCharacterComponent::ProcessComponentFinishedList(int32_t all) {
     s_finishedListCritSect.Enter();
 
@@ -4967,8 +4615,6 @@ uint32_t STORMAPI CCharacterComponent::ThreadProc(void* param) {
     return 0;
 }
 
-// VERIFY: 39b04695 auto
-// OFFSET: 0x004F14A0
 void CCharacterComponent::RenderPrepSections() {
     CCharacterComponent::s_bInRenderPrep = 1;
 
@@ -4993,8 +4639,6 @@ void CCharacterComponent::RenderPrepSections() {
     CCharacterComponent::s_bInRenderPrep = 0;
 }
 
-// VERIFY: e78118c6 manual
-// OFFSET: 0x004F1520
 bool CCharacterComponent::RenderPrep(BOOL wait) {
     if (this->m_data.flags & ComponentData::DATA_FLAGS::NPC_SKIN) {
         if (this->m_flags & FLAGS::GEOSETS_DIRTY) {
@@ -5045,16 +4689,12 @@ bool CCharacterComponent::RenderPrep(BOOL wait) {
     return true;
 }
 
-// VERIFY: 3d69252b auto
-// OFFSET: 0x004F16C0
 void CCharacterComponent::FreeComponent(CCharacterComponent* component) {
     uint32_t* heap = s_componentHeap;
     component->~CCharacterComponent();
     ObjectFree(*heap, component->m_heapIndex);
 }
 
-// VERIFY: 6daa984b auto
-// OFFSET: 0x004F16F0
 int32_t CCharacterComponent::ThreadInitialize() {
     CCharacterComponent::s_requestFunc[SECTION_ARM_UPPER] = &CCharacterComponent::CreateRequestAU;
     CCharacterComponent::s_requestFunc[SECTION_ARM_LOWER] = &CCharacterComponent::CreateRequestAL;
@@ -5073,8 +4713,6 @@ int32_t CCharacterComponent::ThreadInitialize() {
     return SThread::Create(&CCharacterComponent::ThreadProc, nullptr, s_thread, const_cast<char*>("Component"), 0);
 }
 
-// VERIFY: 672afabf manual
-// OFFSET: 0x004F1790
 void CCharacterComponent::CreateComponentRequest() {
     STORM_ASSERT(m_componentRequest == NULL);
 
@@ -5094,8 +4732,6 @@ void CCharacterComponent::CreateComponentRequest() {
     s_threadBeginEvent.Set();
 }
 
-// VERIFY: bdaa94c5 manual
-// OFFSET: 0x004F1850
 void CCharacterComponent::DestroyComponentFreeLists() {
     uint32_t mipBitsCount = 0;
 
@@ -5115,8 +4751,6 @@ void CCharacterComponent::DestroyComponentFreeLists() {
     s_requestFreeList.Clear();
 }
 
-// VERIFY: 0f866952 manual
-// OFFSET: 0x004F18F0
 int32_t CCharacterComponent::Update(const void* data, void* param) {
     PROFILE_ZONE_N("Character textures update");
     BOOL hasContext = g_theGxDevicePtr ? g_theGxDevicePtr->CapsHasContext(-1) : 0;
@@ -5150,8 +4784,6 @@ int32_t CCharacterComponent::Update(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: fa1ec921 manual
-// OFFSET: 0x004F1A20
 bool CCharacterComponent::Initialize(EGxTexFormat format, uint32_t mipLevels, BOOL useThread, BOOL useCompression) {
     s_componentHeap = new (__FILE__, __LINE__) uint32_t(ObjectAllocAddHeap(sizeof(CCharacterComponent), 32, "CCharacterComponent", true));
     s_pathEnd = s_path;
@@ -5244,8 +4876,6 @@ bool CCharacterComponent::Initialize(EGxTexFormat format, uint32_t mipLevels, BO
     return true;
 }
 
-// VERIFY: f71b7ed9 manual
-// OFFSET: 0x004F1ED0
 void CCharacterComponent::ThreadDestroy() {
     CCharacterComponent::s_bComponentThread = 0;
     s_threadBeginEvent.Set();
@@ -5271,8 +4901,6 @@ void CCharacterComponent::ThreadDestroy() {
     }
 }
 
-// VERIFY: e9017855 manual
-// OFFSET: 0x004F1FC0
 bool CCharacterComponent::SkinNpc(const char* debug) {
     this->m_data.flags &= ~ComponentData::DATA_FLAGS::NPC_SKIN;
 
@@ -5299,8 +4927,6 @@ bool CCharacterComponent::SkinNpc(const char* debug) {
     return true;
 }
 
-// VERIFY: 505c73ad manual
-// OFFSET: 0x004F20C0
 void CCharacterComponent::ReplaceMonsterSkin(CM2Model* model, const CreatureDisplayInfoRec* displayRec, const CreatureModelDataRec* modelRec) {
     if (!model || !displayRec || !modelRec) {
         return;
@@ -5330,8 +4956,6 @@ void CCharacterComponent::ReplaceMonsterSkin(CM2Model* model, const CreatureDisp
     ReplaceParticleColor(displayRec->m_particleColorID, model);
 }
 
-// VERIFY: c53bdd4d manual
-// OFFSET: 0x004F21E0
 void CCharacterComponent::AddCape() {
     if (!this->m_itemDisplayID[ITEMSLOT_CAPE]) {
         return;
@@ -5357,8 +4981,6 @@ void CCharacterComponent::AddCape() {
     }
 }
 
-// VERIFY: c90ee445 manual
-// OFFSET: 0x004F2320
 bool CCharacterComponent::Destroy() {
     if (CCharacterComponent::m_activePlayerComponent) {
         CCharacterComponent::FreeComponent(CCharacterComponent::m_activePlayerComponent);
@@ -5415,8 +5037,6 @@ bool CCharacterComponent::Destroy() {
     return true;
 }
 
-// VERIFY: 0acf5d15 manual
-// OFFSET: 0x004F24D0
 bool CCharacterComponent::Init(ComponentData* data, const char* debug) {
     STORM_ASSERT(data->model2);
 
@@ -5464,8 +5084,6 @@ bool CCharacterComponent::Init(ComponentData* data, const char* debug) {
     return true;
 }
 
-// VERIFY: 474cb696 manual
-// OFFSET: 0x004F2640
 void CCharacterComponent::AddItem(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, int32_t itemVisual) {
     this->m_flags |= FLAGS::GEOSETS_DIRTY;
     this->m_itemDisplayID[itemSlot] = displayRec->m_ID;
@@ -5529,8 +5147,6 @@ void CCharacterComponent::AddItem(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* 
     }
 }
 
-// VERIFY: 1692162c auto
-// OFFSET: 0x004F2830
 void CCharacterComponent::AddItem(ITEM_SLOT itemSlot, int32_t displayID, int32_t itemVisual) {
     if (displayID <= 0) {
         return;
@@ -5543,8 +5159,6 @@ void CCharacterComponent::AddItem(ITEM_SLOT itemSlot, int32_t displayID, int32_t
     }
 }
 
-// VERIFY: 433a7621 manual
-// OFFSET: 0x004F2880
 void CCharacterComponent::AddItemBySlot(INVENTORY_SLOTS invSlot, int32_t itemDisplayInfoID, int32_t itemVisual) {
     STORM_ASSERT(itemDisplayInfoID > 0);
 
@@ -5598,8 +5212,6 @@ void CCharacterComponent::AddItemBySlot(INVENTORY_SLOTS invSlot, int32_t itemDis
     }
 }
 
-// VERIFY: a17aa04e manual
-// OFFSET: 0x004F29C0
 void CCharacterComponent::AddItemByType(INVENTORY_TYPES invType, int32_t displayID) {
     this->RemoveItemByType(invType);
 

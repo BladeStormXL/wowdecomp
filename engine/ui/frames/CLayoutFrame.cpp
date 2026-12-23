@@ -12,29 +12,20 @@
 #include "engine/math/C2Vector.h"
 #include "engine/math/cmath.h"
 
-// STATIC: 0x009EA83C
 static const FRAMEPOINT s_centerXPoints[3] = { FRAMEPOINT_TOP, FRAMEPOINT_CENTER, FRAMEPOINT_BOTTOM };
 
-// STATIC: 0x009EA848
 static const FRAMEPOINT s_centerYPoints[3] = { FRAMEPOINT_LEFT, FRAMEPOINT_CENTER, FRAMEPOINT_RIGHT };
 
-// STATIC: 0x009EA854
 static const FRAMEPOINT s_rightPoints[3] = { FRAMEPOINT_TOPRIGHT, FRAMEPOINT_RIGHT, FRAMEPOINT_BOTTOMRIGHT };
 
-// STATIC: 0x009EA860
 static const FRAMEPOINT s_bottomPoints[3] = { FRAMEPOINT_BOTTOMLEFT, FRAMEPOINT_BOTTOM, FRAMEPOINT_BOTTOMRIGHT };
 
-// STATIC: 0x009EA86C
 static const FRAMEPOINT s_leftPoints[3] = { FRAMEPOINT_TOPLEFT, FRAMEPOINT_LEFT, FRAMEPOINT_BOTTOMLEFT };
 
-// STATIC: 0x009EA878
 static const FRAMEPOINT s_topPoints[3] = { FRAMEPOINT_TOPLEFT, FRAMEPOINT_TOP, FRAMEPOINT_TOPRIGHT };
 
-// STATIC: 0x00AC1018
 static TSExplicitList<CLayoutFrame, offsetof(CLayoutFrame, m_resizeLink)> s_resizePendingList;
 
-// VERIFY: 7e82d75f auto
-// OFFSET: 0x00488BE0
 static float ComputeRightBoundary(float center, float opposite, float size) {
     if (opposite != CFramePoint::UNDEFINED && size != 0.0f) {
         return size + opposite;
@@ -53,8 +44,6 @@ static float ComputeRightBoundary(float center, float opposite, float size) {
     return CFramePoint::UNDEFINED;
 }
 
-// VERIFY: dcfdf30a auto
-// OFFSET: 0x00488C60
 static float ComputeCenterPosition(float first, float second, float size) {
     if (first != CFramePoint::UNDEFINED) {
         if (second != CFramePoint::UNDEFINED) {
@@ -73,8 +62,6 @@ static float ComputeCenterPosition(float first, float second, float size) {
     return CFramePoint::UNDEFINED;
 }
 
-// VERIFY: 9054e706 auto
-// OFFSET: 0x00512410
 void GetRectFramePoints(const CRect& rect, C2Vector* points) {
     points[FRAMEPOINT_TOPLEFT].x = rect.minX;
     points[FRAMEPOINT_TOPLEFT].y = rect.maxY;
@@ -96,8 +83,6 @@ void GetRectFramePoints(const CRect& rect, C2Vector* points) {
     points[FRAMEPOINT_BOTTOMRIGHT].y = rect.minY;
 }
 
-// VERIFY: 25624977 auto
-// OFFSET: 0x00482AC0
 BOOL CLayoutFrame::HasAnyFramepoints() {
     for (int32_t i = 0; i < FRAMEPOINT_NUMPOINTS; i++) {
         if (this->m_points[i] && !(this->m_points[i]->m_flags & CFramePoint::POINT_FLAGS::FLAG_UNUSED)) {
@@ -108,26 +93,18 @@ BOOL CLayoutFrame::HasAnyFramepoints() {
     return 0;
 }
 
-// VERIFY: 831ecd27 auto
-// OFFSET: 0x00488CF0
 uint32_t CLayoutFrame::IsResizePending() {
     return (this->m_layoutFlags >> CLayoutFrame::LAYOUT_VALUE_SHIFT) & (LayoutFlags::LAYOUT_RESIZE_PENDING >> CLayoutFrame::LAYOUT_VALUE_SHIFT);
 }
 
-// VERIFY: b2f05c63 auto
-// OFFSET: 0x00488D00
 float CLayoutFrame::GetHeight() {
     return this->m_height;
 }
 
-// VERIFY: 1de866bd auto
-// OFFSET: 0x00488D10
 float CLayoutFrame::GetWidth() {
     return this->m_width;
 }
 
-// VERIFY: 1c8a97fb auto
-// OFFSET: 0x00488D20
 void CLayoutFrame::GetClampRectInsets(float& left, float& right, float& top, float& bottom) {
     bottom = 0.0f;
     top = 0.0f;
@@ -135,8 +112,6 @@ void CLayoutFrame::GetClampRectInsets(float& left, float& right, float& top, flo
     left = 0.0f;
 }
 
-// VERIFY: 72c4914d manual
-// OFFSET: 0x00488D90
 CFramePoint* CLayoutFrame::GetFramePoint(FRAMEPOINT point) {
     CFramePoint* framePoint = this->m_points[point];
 
@@ -147,8 +122,6 @@ CFramePoint* CLayoutFrame::GetFramePoint(FRAMEPOINT point) {
     return framePoint;
 }
 
-// VERIFY: 06c5e7a8 auto
-// OFFSET: 0x00488DB0
 int32_t CLayoutFrame::GetFramePointX(const FRAMEPOINT* points, int32_t count, float& x) {
     for (int32_t i = 0; i < count; i++) {
         CFramePoint* framePoint = this->m_points[points[i]];
@@ -172,8 +145,6 @@ int32_t CLayoutFrame::GetFramePointX(const FRAMEPOINT* points, int32_t count, fl
     return 1;
 }
 
-// VERIFY: 95667f26 auto
-// OFFSET: 0x00488E40
 int32_t CLayoutFrame::GetFramePointY(const FRAMEPOINT* points, int32_t count, float& y) {
     for (int32_t i = 0; i < count; i++) {
         CFramePoint* framePoint = this->m_points[points[i]];
@@ -197,8 +168,6 @@ int32_t CLayoutFrame::GetFramePointY(const FRAMEPOINT* points, int32_t count, fl
     return 1;
 }
 
-// VERIFY: 5e4d38f8 manual
-// OFFSET: 0x00488ED0
 void CLayoutFrame::GetHorizontalFramePoint(const FRAMEPOINT* points, int32_t count, float& x) {
     for (int32_t i = 0; i < 10; i++) {
         if (this->GetFramePointX(points, count, x)) {
@@ -207,8 +176,6 @@ void CLayoutFrame::GetHorizontalFramePoint(const FRAMEPOINT* points, int32_t cou
     }
 }
 
-// VERIFY: acf15f93 manual
-// OFFSET: 0x00488F10
 void CLayoutFrame::GetVerticalFramePoint(const FRAMEPOINT* points, int32_t count, float& y) {
     for (int32_t i = 0; i < 10; i++) {
         if (this->GetFramePointY(points, count, y)) {
@@ -217,8 +184,6 @@ void CLayoutFrame::GetVerticalFramePoint(const FRAMEPOINT* points, int32_t count
     }
 }
 
-// VERIFY: c011784f auto
-// OFFSET: 0x00488F50
 float CLayoutFrame::CenterX() {
     if (this->m_guard & GUARD_CENTER_X) {
         return CFramePoint::UNDEFINED;
@@ -239,8 +204,6 @@ float CLayoutFrame::CenterX() {
     return x;
 }
 
-// VERIFY: f498aaa3 auto
-// OFFSET: 0x00488FE0
 float CLayoutFrame::CenterY() {
     if (this->m_guard & GUARD_CENTER_Y) {
         return CFramePoint::UNDEFINED;
@@ -261,8 +224,6 @@ float CLayoutFrame::CenterY() {
     return y;
 }
 
-// VERIFY: 894aac46 auto
-// OFFSET: 0x00489070
 float CLayoutFrame::Right() {
     if (this->m_guard & GUARD_RIGHT) {
         return CFramePoint::UNDEFINED;
@@ -283,8 +244,6 @@ float CLayoutFrame::Right() {
     return x;
 }
 
-// VERIFY: ff84563d auto
-// OFFSET: 0x00489100
 float CLayoutFrame::Bottom() {
     if (this->m_guard & GUARD_BOTTOM) {
         return CFramePoint::UNDEFINED;
@@ -305,8 +264,6 @@ float CLayoutFrame::Bottom() {
     return y;
 }
 
-// VERIFY: 0129a128 auto
-// OFFSET: 0x00489190
 void CLayoutFrame::ProtectFramepoints(uint32_t flag) {
     for (int32_t i = 0; i < FRAMEPOINT_NUMPOINTS; i++) {
         CFramePoint* framePoint = this->m_points[i];
@@ -317,8 +274,6 @@ void CLayoutFrame::ProtectFramepoints(uint32_t flag) {
     }
 }
 
-// VERIFY: 88709e27 auto
-// OFFSET: 0x004891D0
 BOOL CLayoutFrame::IsResizeDependency(CLayoutFrame* pNewDependentFrame) {
     CLayoutFrame* checked = nullptr;
 
@@ -345,8 +300,6 @@ BOOL CLayoutFrame::IsResizeDependency(CLayoutFrame* pNewDependentFrame) {
     return 0;
 }
 
-// VERIFY: 98ff2ba2 auto
-// OFFSET: 0x00489230
 int32_t CLayoutFrame::GetRect(CRect* rect) {
     if (!(this->m_layoutFlags & LayoutFlags::LAYOUT_RECT_VALID)) {
         return 0;
@@ -357,14 +310,10 @@ int32_t CLayoutFrame::GetRect(CRect* rect) {
     return 1;
 }
 
-// VERIFY: 9bc456e9 auto
-// OFFSET: 0x00489270
 int32_t CLayoutFrame::PtInFrameRect(const C2Vector& pt) {
     return (this->m_layoutFlags & LayoutFlags::LAYOUT_RECT_VALID) && this->m_rect.IsPointInside(pt);
 }
 
-// VERIFY: 879cc61f auto
-// OFFSET: 0x004892A0
 float CLayoutFrame::Left() {
     if (this->m_guard & GUARD_LEFT) {
         return CFramePoint::UNDEFINED;
@@ -385,8 +334,6 @@ float CLayoutFrame::Left() {
     return x;
 }
 
-// VERIFY: 14eff9b6 auto
-// OFFSET: 0x00489330
 float CLayoutFrame::Top() {
     if (this->m_guard & GUARD_TOP) {
         return CFramePoint::UNDEFINED;
@@ -407,8 +354,6 @@ float CLayoutFrame::Top() {
     return y;
 }
 
-// VERIFY: c42a053f auto
-// OFFSET: 0x004893C0
 int32_t CLayoutFrame::CalculateRect(CRect* rect) {
     rect->minX = this->Left();
 
@@ -472,8 +417,6 @@ int32_t CLayoutFrame::CalculateRect(CRect* rect) {
     return 1;
 }
 
-// VERIFY: cabf5ddd auto
-// OFFSET: 0x00489570
 int32_t CLayoutFrame::OnFrameResize() {
     CRect rect = { 0.0f, 0.0f, 0.0f, 0.0f };
 
@@ -496,16 +439,12 @@ int32_t CLayoutFrame::OnFrameResize() {
     return (this->m_layoutFlags >> CLayoutFrame::LAYOUT_VALUE_SHIFT) & (LayoutFlags::LAYOUT_RECT_VALID >> CLayoutFrame::LAYOUT_VALUE_SHIFT);
 }
 
-// VERIFY: ebe958b5 auto
-// OFFSET: 0x00489690
 void CLayoutFrame::SetProtected() {
     this->m_layoutFlags = (this->m_layoutFlags & ~LayoutFlags::LAYOUT_PROTECTION_STATE_MASK) | LayoutFlags::LAYOUT_EXPLICITLY_PROTECTED;
     this->PropagateProtectFlagToParent(CLayoutFrame::PROTECTION_DEPENDENCY_VALUE);
     this->ProtectFramepoints(CLayoutFrame::PROTECTION_DEPENDENCY_VALUE);
 }
 
-// VERIFY: 194662d5 manual
-// OFFSET: 0x004896C0
 void CLayoutFrame::SetProtectFlag(uint32_t flag) {
     if (this->m_layoutFlags & LayoutFlags::LAYOUT_PROTECTION_BLOCK_MASK) {
         return;
@@ -517,8 +456,6 @@ void CLayoutFrame::SetProtectFlag(uint32_t flag) {
     this->m_layoutFlags &= ~LayoutFlags::LAYOUT_PROTECTION_RECURSION;
 }
 
-// VERIFY: 1461f17f manual
-// OFFSET: 0x00489710
 void CLayoutFrame::AddToResizeList() {
     if (s_resizePendingList.IsLinked(this)) {
         return;
@@ -546,8 +483,6 @@ void CLayoutFrame::AddToResizeList() {
     this->m_layoutFlags = (this->m_layoutFlags & ~CLayoutFrame::LAYOUT_COUNTER_MASK) | CLayoutFrame::RESIZE_RETRY_BUDGET;
 }
 
-// VERIFY: dfeb387c manual
-// OFFSET: 0x004898B0
 void CLayoutFrame::ResizePending() {
     for (uint32_t loops = 0; s_resizePendingList.Head() && loops < CLayoutFrame::RESIZE_PASS_LIMIT; loops++) {
         CLayoutFrame* frame = s_resizePendingList.Head();
@@ -571,8 +506,6 @@ void CLayoutFrame::ResizePending() {
     }
 }
 
-// VERIFY: d89d6f35 auto
-// OFFSET: 0x00489980
 CLayoutFrame::CLayoutFrame() {
     this->m_layoutFlags &= CLayoutFrame::LAYOUT_CTOR_PRESERVE_MASK;
     this->m_rect = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -589,14 +522,10 @@ CLayoutFrame::CLayoutFrame() {
     this->m_guard = GUARD_NONE;
 }
 
-// VERIFY: 1a39cb37 auto
-// OFFSET: 0x004899F0
 int32_t CLayoutFrame::AreChildrenProtected(int32_t& deferred) {
     return 0;
 }
 
-// VERIFY: 57f5064c auto
-// OFFSET: 0x00489A00
 void CLayoutFrame::OnProtectedAttach(CLayoutFrame* frame) {
     if (this->m_layoutFlags & LayoutFlags::LAYOUT_PROTECTION_DIRTY) {
         frame->SetProtectFlag(CLayoutFrame::PROTECTION_DIRTY_VALUE);
@@ -607,16 +536,12 @@ void CLayoutFrame::OnProtectedAttach(CLayoutFrame* frame) {
     }
 }
 
-// VERIFY: f675f0e3 auto
-// OFFSET: 0x00489A40
 void CLayoutFrame::OnProtectedDetach(CLayoutFrame* frame) {
     if (this->m_layoutFlags & LayoutFlags::LAYOUT_PROTECTION_STATE_MASK) {
         frame->SetProtectFlag(CLayoutFrame::PROTECTION_DIRTY_VALUE);
     }
 }
 
-// VERIFY: 7f53a330 manual
-// OFFSET: 0x00489B50
 int32_t CLayoutFrame::AreDependentsProtected(int32_t& deferred) {
     for (CLayoutFrame::FRAMENODE* node = this->m_resizeList.Head(); node; node = this->m_resizeList.Next(node)) {
         if (node->frame->m_layoutFlags & LayoutFlags::LAYOUT_PROTECTION_RECURSION) {
@@ -629,8 +554,6 @@ int32_t CLayoutFrame::AreDependentsProtected(int32_t& deferred) {
     return 0;
 }
 
-// VERIFY: 6c195430 manual
-// OFFSET: 0x00489BB0
 uint32_t CLayoutFrame::IsProtected() {
     if (this->m_layoutFlags & LayoutFlags::LAYOUT_PROTECTION_DIRTY) {
         this->m_layoutFlags |= LayoutFlags::LAYOUT_PROTECTION_RECURSION;
@@ -651,8 +574,6 @@ uint32_t CLayoutFrame::IsProtected() {
     return (this->m_layoutFlags >> CLayoutFrame::LAYOUT_VALUE_SHIFT) & (LayoutFlags::LAYOUT_PROTECTED_MASK >> CLayoutFrame::LAYOUT_VALUE_SHIFT);
 }
 
-// VERIFY: c9d23c46 manual
-// OFFSET: 0x00489C30
 void CLayoutFrame::RegisterResize(CLayoutFrame* frame, uint32_t dependency) {
     for (CLayoutFrame::FRAMENODE* node = this->m_resizeList.Head(); node; node = this->m_resizeList.Next(node)) {
         if (node->frame == frame) {
@@ -668,8 +589,6 @@ void CLayoutFrame::RegisterResize(CLayoutFrame* frame, uint32_t dependency) {
     frame->OnProtectedAttach(this);
 }
 
-// VERIFY: a0d5b2b8 manual
-// OFFSET: 0x00489D70
 void CLayoutFrame::UnregisterResize(CLayoutFrame* frame, uint32_t dependency) {
     CLayoutFrame::FRAMENODE* node = this->m_resizeList.Head();
 
@@ -692,8 +611,6 @@ void CLayoutFrame::UnregisterResize(CLayoutFrame* frame, uint32_t dependency) {
     }
 }
 
-// VERIFY: a6f4615d manual
-// OFFSET: 0x00489DE0
 void CLayoutFrame::Resize(BOOL force) {
     if (force && !(this->m_layoutFlags & LayoutFlags::LAYOUT_RECT_UNRESOLVED) && this->OnFrameResize()) {
         if (s_resizePendingList.IsLinked(this)) {
@@ -719,8 +636,6 @@ void CLayoutFrame::Resize(BOOL force) {
     }
 }
 
-// VERIFY: 2a588003 manual
-// OFFSET: 0x00489E90
 bool CLayoutFrame::SetLayoutScale(float scale, bool force) {
     if (scale == 0.0f) {
         DebugValidate("scale");
@@ -739,8 +654,6 @@ bool CLayoutFrame::SetLayoutScale(float scale, bool force) {
     return false;
 }
 
-// VERIFY: f0599e98 auto
-// OFFSET: 0x00489F20
 bool CLayoutFrame::SetLayoutDepth(float depth, bool force) {
     if (!force && fabs(depth - this->m_layoutDepth) < 0.00000023841858f) {
         return false;
@@ -757,24 +670,18 @@ bool CLayoutFrame::SetLayoutDepth(float depth, bool force) {
     return true;
 }
 
-// VERIFY: 56b128ef manual
-// OFFSET: 0x00489F80
 void CLayoutFrame::SetWidth(float width) {
     this->m_layoutFlags &= ~LayoutFlags::LAYOUT_RECT_UNRESOLVED;
     this->m_width = width;
     this->Resize(0);
 }
 
-// VERIFY: cd16a710 manual
-// OFFSET: 0x00489FA0
 void CLayoutFrame::SetHeight(float height) {
     this->m_layoutFlags &= ~LayoutFlags::LAYOUT_RECT_UNRESOLVED;
     this->m_height = height;
     this->Resize(0);
 }
 
-// VERIFY: a65146a7 auto
-// OFFSET: 0x00489FC0
 void CLayoutFrame::SetSize(float width, float height) {
     this->m_layoutFlags &= ~LayoutFlags::LAYOUT_RECT_UNRESOLVED;
     this->m_width = width;
@@ -782,8 +689,6 @@ void CLayoutFrame::SetSize(float width, float height) {
     this->Resize(0);
 }
 
-// VERIFY: da7ad489 manual
-// OFFSET: 0x00489FF0
 void CLayoutFrame::GetSize(float& width, float& height, BOOL ignoreRect) {
     width = this->GetWidth();
     height = this->GetHeight();
@@ -802,8 +707,6 @@ void CLayoutFrame::GetSize(float& width, float& height, BOOL ignoreRect) {
     }
 }
 
-// VERIFY: a3e1dea1 manual
-// OFFSET: 0x0048A130
 void CLayoutFrame::SetClampedToScreen(int32_t clamped) {
     if (clamped) {
         this->m_layoutFlags |= LayoutFlags::LAYOUT_CLAMPED_TO_SCREEN;
@@ -814,8 +717,6 @@ void CLayoutFrame::SetClampedToScreen(int32_t clamped) {
     this->Resize(0);
 }
 
-// VERIFY: e34ecf75 auto
-// OFFSET: 0x0048A160
 BOOL CLayoutFrame::CanBeAnchorFor(CLayoutFrame* frame) {
     if (!frame->IsProtected()) {
         return 1;
@@ -832,16 +733,12 @@ BOOL CLayoutFrame::CanBeAnchorFor(CLayoutFrame* frame) {
     return 1;
 }
 
-// VERIFY: 60982474 manual
-// OFFSET: 0x0048A1D0
 void CLayoutFrame::OnFrameSizeChanged(const CRect& rect) {
     for (CLayoutFrame::FRAMENODE* node = this->m_resizeList.Head(); node; node = this->m_resizeList.Next(node)) {
         node->frame->Resize(0);
     }
 }
 
-// VERIFY: c3610066 auto
-// OFFSET: [0x0048A200, 0x0048A510]
 void CLayoutFrame::MarkFramePointsUnused() {
     for (int32_t i = 0; i < FRAMEPOINT_NUMPOINTS; i++) {
         CFramePoint* framePoint = this->m_points[i];
@@ -856,8 +753,6 @@ void CLayoutFrame::MarkFramePointsUnused() {
     }
 }
 
-// VERIFY: ba8eaac3 manual
-// OFFSET: 0x0048A260
 void CLayoutFrame::SetPoint(FRAMEPOINT point, CLayoutFrame* relative, FRAMEPOINT relativePoint, float offsetX, float offsetY, int32_t doResize) {
     if (!relative) {
         DebugValidate("relative");
@@ -908,8 +803,6 @@ void CLayoutFrame::SetPoint(FRAMEPOINT point, CLayoutFrame* relative, FRAMEPOINT
     }
 }
 
-// VERIFY: b715a4ff manual
-// OFFSET: 0x0048A3E0
 void CLayoutFrame::SetAllPoints(CLayoutFrame* relative, int32_t doResize) {
     if (!relative) {
         DebugValidate("relative");
@@ -949,8 +842,6 @@ void CLayoutFrame::SetAllPoints(CLayoutFrame* relative, int32_t doResize) {
     }
 }
 
-// VERIFY: 155a7ca0 manual
-// OFFSET: 0x0048A520
 void CLayoutFrame::SetDeferredResize(BOOL enable) {
     if (enable) {
         this->m_layoutFlags |= LayoutFlags::LAYOUT_DEFERRED_RESIZE;
@@ -969,8 +860,6 @@ void CLayoutFrame::SetDeferredResize(BOOL enable) {
     }
 }
 
-// VERIFY: b8ad80b2 manual
-// OFFSET: 0x0048A5F0
 int32_t CLayoutFrame::FlattenFrame(CLayoutFrame* relative, float width, float height, float offsetX, float offsetY) {
     if (this->IsResizePending()) {
         this->Resize(1);
@@ -1012,8 +901,6 @@ int32_t CLayoutFrame::FlattenFrame(CLayoutFrame* relative, float width, float he
     return 1;
 }
 
-// VERIFY: 1e35598c manual
-// OFFSET: 0x0048A840
 int32_t CLayoutFrame::UnflattenFrame(CLayoutFrame* relative) {
     if (this->IsResizePending()) {
         this->Resize(1);
@@ -1063,8 +950,6 @@ int32_t CLayoutFrame::UnflattenFrame(CLayoutFrame* relative) {
     return 1;
 }
 
-// VERIFY: d18d2b15 manual
-// OFFSET: 0x0048ABD0
 int32_t CLayoutFrame::DragBy(CLayoutFrame* top, float offsetX, float offsetY, FRAMEPOINT point) {
     STORM_ASSERT(top);
     float width = this->GetWidth();
@@ -1283,8 +1168,6 @@ int32_t CLayoutFrame::DragBy(CLayoutFrame* top, float offsetX, float offsetY, FR
     return this->FlattenFrame(top, width, height, newOffsetX, newOffsetY);
 }
 
-// VERIFY: 6d735449 manual
-// OFFSET: 0x0048B130
 void CLayoutFrame::DestroyLayout() {
     for (int32_t i = 0; i < FRAMEPOINT_NUMPOINTS; i++) {
         CFramePoint* framePoint = this->m_points[i];
@@ -1317,14 +1200,10 @@ void CLayoutFrame::DestroyLayout() {
     s_resizePendingList.UnlinkNode(this);
 }
 
-// VERIFY: 1cfa0c14 manual
-// OFFSET: [0x0048B240, 0x0048B510]
 CLayoutFrame::~CLayoutFrame() {
     this->DestroyLayout();
 }
 
-// VERIFY: 9b1f7ce5 auto
-// OFFSET: 0x0048B2D0
 void CLayoutFrame::LoadXML(XMLNode* node, CStatus* status) {
     XMLNode* sizeNode = node->GetChildByName("Size");
     float x;

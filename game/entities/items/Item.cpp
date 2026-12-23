@@ -2,7 +2,6 @@
 #include "game/entities/objects/MirrorCheck.h"
 #include "game/entities/objects/Object.h"
 
-// STATIC: 0x00AC47F0
 const uint32_t CGItem::s_mirrorFields[CGItem::NUM_MIRROR_FIELDS] = {
     CGItemData::FIELD_ID::ITEM_FIELD_OWNER,
     CGItemData::FIELD_ID::ITEM_FIELD_OWNER + 1,
@@ -53,8 +52,6 @@ const uint32_t CGItem::s_mirrorFields[CGItem::NUM_MIRROR_FIELDS] = {
     CGItemData::FIELD_ID::ITEM_FIELD_MAXDURABILITY,
 };
 
-// VERIFY: a26e03f9 auto
-// OFFSET: 0x004F51D0
 uint32_t CGItem::GetSavedIndexFromDataIndex(uint32_t index, uint32_t count, int32_t unused_local) {
 #if defined(WOWDECOMP_ASSERTIONS)
     // Assertion builds only: the itemmirror.h checks, see MirrorCheck.h.
@@ -78,16 +75,12 @@ uint32_t CGItem::GetSavedIndexFromDataIndex(uint32_t index, uint32_t count, int3
     return CGItemData::NUM_FIELDS;
 }
 
-// VERIFY: cd0589de auto
-// OFFSET: 0x004D42C0
 uint32_t CGItem::DescriptorToMirrorOffset(uint32_t offset, uint32_t size, int32_t local, uint32_t base) {
     int32_t total = CGObject::TotalFieldsSaved();
 
     return (offset & 3) + 4 * (total + CGItem::GetSavedIndexFromDataIndex((offset - base) >> 2, (size + 3) >> 2, local));
 }
 
-// VERIFY: 11b0e3ff auto
-// OFFSET: 0x004F51C0
 int32_t CGItem::TotalFieldsSaved() {
     return CGObject::TotalFieldsSaved() + sizeof(CGItem::s_mirrorFields) / sizeof(CGItem::s_mirrorFields[0]);
 }

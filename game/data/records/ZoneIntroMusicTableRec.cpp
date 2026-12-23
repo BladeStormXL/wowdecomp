@@ -1,20 +1,14 @@
 #include "game/data/records/ZoneIntroMusicTableRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-ZoneIntroMusicTableRec::ZoneIntroMusicTableRec() {
-}
+ZoneIntroMusicTableRec::ZoneIntroMusicTableRec() = default;
 
-ZoneIntroMusicTableRec::~ZoneIntroMusicTableRec() {
-}
+ZoneIntroMusicTableRec::~ZoneIntroMusicTableRec() = default;
 
-// VERIFY: 2690f50c auto
-// OFFSET: 0x008BCDB0
 const char* ZoneIntroMusicTableRec::GetFilename() {
     return "DBFilesClient\\ZoneIntroMusicTable.dbc";
 }
 
-// VERIFY: 765af9d6 manual
-// OFFSET: 0x008BCDC0
 bool ZoneIntroMusicTableRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempnameIndices[1];
 

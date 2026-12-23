@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_STREAMING_STORAGE_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_STREAMING_STORAGE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,7 +8,7 @@
 
 namespace Blizzard {
 namespace File {
-typedef int32_t INODE;
+using INODE = int32_t;
 struct Filesystem;
 struct StreamRecord;
 }
@@ -28,7 +27,7 @@ namespace Storage {
 
 class StorageEntryRef {
     public:
-    /* 0000 */ Blizzard::Streaming::StorageEntry* m_entry;
+    Blizzard::Streaming::StorageEntry* m_entry;
 
     StorageEntryRef(Blizzard::Streaming::StorageEntry* entry);
 };
@@ -84,5 +83,3 @@ bool WritePartBlockInfo(Blizzard::Streaming::StorageEntry* entry, Blizzard::File
 
 }
 }
-
-#endif

@@ -23,11 +23,8 @@
 #include "game/entities/units/UnitCombatLog_C.h"
 #include "game/ui/framework/GameUI.h"
 
-// STATIC: 0x00ACE4A8
 CGCommentator CGCommentator::s_Commentator;
 
-// VERIFY: 892bcb14 manual
-// OFFSET: 0x0056B5C0
 void CGCommentator::UpdateCameraVelocity(uint32_t controlFlags, BOOL canControl) {
     if (!ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__) || !CGWorldFrame::GetActiveCamera()) {
         return;
@@ -108,8 +105,6 @@ void CGCommentator::UpdateCameraVelocity(uint32_t controlFlags, BOOL canControl)
     this->m_yawVelocity = turn * 0.05f;
 }
 
-// VERIFY: a105314a manual
-// OFFSET: 0x0056BC80
 void CGCommentator::Init() {
     this->m_position.x = 0.0f;
     this->m_position.y = 0.0f;
@@ -140,8 +135,6 @@ void CGCommentator::Init() {
     this->m_skirmishMode = 1;
 }
 
-// VERIFY: 59295854 auto
-// OFFSET: 0x0056C150
 void CGCommentator::InitializeGame() {
     CGCommentator::s_Commentator.Init();
     ClientServices::SetMessageHandler(SMSG_COMMENTATOR_PLAYER_INFO, CGCommentator::OnReceivePlayerInfo, nullptr);
@@ -151,8 +144,6 @@ void CGCommentator::InitializeGame() {
     ClientServices::SetMessageHandler(SMSG_COMMENTATOR_SKIRMISH_QUEUE_RESULT2, CGCommentator::OnSkirmishPlayersModeState, nullptr);
 }
 
-// VERIFY: 4126a5f5 manual
-// OFFSET: 0x0056B510
 void CGCommentator::SnapCameraToPlayer() {
     if (!CGWorldFrame::GetActive()) {
         return;
@@ -177,8 +168,6 @@ void CGCommentator::SnapCameraToPlayer() {
     camera->CommentatorSetViewAndPosition(this->m_position, this->m_facing, this->m_pitch);
 }
 
-// VERIFY: a88d79fe auto
-// OFFSET: 0x0056B830
 void CGCommentator::PostInit(CGPlayer_C* player) {
     if (player && player->IsCommentatorUberOrInArena()) {
         World::ObjectSetShadow(player->m_worldObject, MAP_OBJECT_CREATE_FLAG_NO_BLOB_SHADOW, MAP_OBJECT_CREATE_FLAG_NO_BLOB_SHADOW);
@@ -192,8 +181,6 @@ void CGCommentator::PostInit(CGPlayer_C* player) {
     FrameScript_SignalEvent(SCRIPT_EVENT_COMMENTATOR_ENTER_WORLD, nullptr);
 }
 
-// VERIFY: acad482e auto
-// OFFSET: 0x00568340
 void CGCommentator::ShutdownGame() {
     ClientServices::ClearMessageHandler(SMSG_COMMENTATOR_PLAYER_INFO);
     ClientServices::ClearMessageHandler(SMSG_COMMENTATOR_MAP_INFO);
@@ -202,16 +189,12 @@ void CGCommentator::ShutdownGame() {
     ClientServices::ClearMessageHandler(SMSG_COMMENTATOR_SKIRMISH_QUEUE_RESULT2);
 }
 
-// VERIFY: dadf4593 auto
-// OFFSET: 0x005682C0
 void CommentatorInstanceKey::Write(CDataStore* msg) const {
     msg->Put(this->unk_0000);
     msg->Put(static_cast<uint16_t>(this->unk_0008));
     msg->Put(static_cast<uint8_t>(this->unk_0004));
 }
 
-// VERIFY: 605c92c6 auto
-// OFFSET: 0x00568300
 void CGCommentator::SetMoveSpeed(float speed) {
     if (speed >= 40.0f) {
         this->m_moveSpeed = 40.0f;
@@ -222,8 +205,6 @@ void CGCommentator::SetMoveSpeed(float speed) {
     }
 }
 
-// VERIFY: ae69fb61 auto
-// OFFSET: 0x00568420
 int32_t CGCommentator::OnSkirmishPlayersModeState(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t mode = 0;
     msg->Get(mode);
@@ -232,8 +213,6 @@ int32_t CGCommentator::OnSkirmishPlayersModeState(void* param, NETMESSAGE msgId,
     return 1;
 }
 
-// VERIFY: b41bcf95 auto
-// OFFSET: 0x005684B0
 void CGCommentator::SetPosYawPitch(const C3Vector& position, float facing, float pitch) {
     if (!CGWorldFrame::GetActive()) {
         return;
@@ -251,8 +230,6 @@ void CGCommentator::SetPosYawPitch(const C3Vector& position, float facing, float
     camera->CommentatorSetViewAndPosition(this->m_position, facing, pitch);
 }
 
-// VERIFY: 874452b5 manual
-// OFFSET: 0x00568510
 void CGCommentator::SetFov(float fov) {
     this->m_targetFov = fov;
 
@@ -269,8 +246,6 @@ void CGCommentator::SetFov(float fov) {
     }
 }
 
-// VERIFY: de8e1244 auto
-// OFFSET: 0x005686B0
 void CommentatorInstanceKey::Read(CDataStore* msg) {
     uint32_t value = 0;
     msg->Get(value);
@@ -285,8 +260,6 @@ void CommentatorInstanceKey::Read(CDataStore* msg) {
     this->unk_0004 = type;
 }
 
-// VERIFY: bbd3f031 manual
-// OFFSET: 0x00568710
 CGCommentator::MapInfo* CGCommentator::GetMapInfoByIndex(uint32_t index) {
     if (index >= this->m_maps.Count()) {
         return nullptr;
@@ -295,8 +268,6 @@ CGCommentator::MapInfo* CGCommentator::GetMapInfoByIndex(uint32_t index) {
     return &this->m_maps.m_data[index];
 }
 
-// VERIFY: d9a0e9d9 manual
-// OFFSET: 0x005688C0
 bool CGCommentator::GetCommentatorInfo(CGCommentator::MapInfo** map, CGCommentator::InstanceInfo** instance) {
     if (this->m_mapID || (this->m_key.unk_0004 < 13 && this->m_key.unk_0008 && this->m_key.unk_0000)) {
         for (uint32_t i = 0; i < this->m_maps.Count(); i++) {
@@ -319,8 +290,6 @@ bool CGCommentator::GetCommentatorInfo(CGCommentator::MapInfo** map, CGCommentat
     return false;
 }
 
-// VERIFY: 2af662fa manual
-// OFFSET: 0x005689A0
 void CGCommentator::OnUpdate(float elapsed) {
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
 
@@ -470,8 +439,6 @@ void CGCommentator::OnUpdate(float elapsed) {
     }
 }
 
-// VERIFY: c38e2f9a manual
-// OFFSET: 0x0056B1E0
 uint64_t CGCommentator::GetArenaMember(int32_t index) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     CGCommentator::MapInfo* map;
@@ -495,8 +462,6 @@ uint64_t CGCommentator::GetArenaMember(int32_t index) {
     return 0;
 }
 
-// VERIFY: 5a8913ac manual
-// OFFSET: 0x0056B280
 int32_t CGCommentator::OnReceivePlayerInfo(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t mapID;
     CommentatorInstanceKey key;
@@ -567,8 +532,6 @@ int32_t CGCommentator::OnReceivePlayerInfo(void* param, NETMESSAGE msgId, uint32
     return 1;
 }
 
-// VERIFY: 3222d968 manual
-// OFFSET: 0x0056B8A0
 int32_t CGCommentator::OnStateChanged(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     guid.m_guid = 0;
@@ -601,8 +564,6 @@ int32_t CGCommentator::OnStateChanged(void* param, NETMESSAGE msgId, uint32_t ti
     return 1;
 }
 
-// VERIFY: 1ea1fca2 manual
-// OFFSET: 0x0056B9A0
 void CGCommentator::SetPlayersInQueue(CDataStore* msg) {
     uint32_t mode = 0;
     msg->Get(mode);
@@ -629,16 +590,12 @@ void CGCommentator::SetPlayersInQueue(CDataStore* msg) {
     }
 }
 
-// VERIFY: afe682a1 auto
-// OFFSET: 0x0056BB70
 int32_t CGCommentator::OnSkirmishPlayersInQueue(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     CGCommentator::s_Commentator.SetPlayersInQueue(msg);
     FrameScript_SignalEvent(SCRIPT_EVENT_COMMENTATOR_SKIRMISH_QUEUE_REQUEST, nullptr);
     return 1;
 }
 
-// VERIFY: 8f556f09 manual
-// OFFSET: 0x0056BF30
 int32_t CGCommentator::OnReceiveMapInfo(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t count = msg->heldCount<uint32_t>(16);
     CGCommentator::s_Commentator.m_maps.SetCount(count);
@@ -708,8 +665,6 @@ int32_t CGCommentator::OnReceiveMapInfo(void* param, NETMESSAGE msgId, uint32_t 
     return 1;
 }
 
-// VERIFY: b9b450f8 manual
-// OFFSET: 0x00569230
 static int32_t Script_CommentatorGetMode(lua_State* L) {
     int32_t mode = 0;
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
@@ -730,8 +685,6 @@ static int32_t Script_CommentatorGetMode(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 414eec99 manual
-// OFFSET: 0x00569180
 static int32_t Script_CommentatorToggleMode(lua_State* L) {
     WDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_COMMENTATOR_ENABLE));
@@ -741,8 +694,6 @@ static int32_t Script_CommentatorToggleMode(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5c4e5f57 manual
-// OFFSET: 0x005690A0
 static int32_t Script_CommentatorSetMode(lua_State* L) {
     if (lua_isnumber(L, 1)) {
         int32_t mode = static_cast<int32_t>(lua_tonumber(L, 1));
@@ -762,15 +713,11 @@ static int32_t Script_CommentatorSetMode(lua_State* L) {
     return 0;
 }
 
-// VERIFY: fbcf23af manual
-// OFFSET: 0x00568730
 static int32_t Script_CommentatorGetNumMaps(lua_State* L) {
     lua_pushnumber(L, CGCommentator::s_Commentator.m_maps.Count());
     return 1;
 }
 
-// VERIFY: eaec034b manual
-// OFFSET: 0x005693E0
 static int32_t Script_CommentatorGetMapInfo(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -798,8 +745,6 @@ static int32_t Script_CommentatorGetMapInfo(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 003a522d manual
-// OFFSET: 0x0056AFC0
 static int32_t Script_CommentatorGetSkirmishQueuePlayerInfo(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -830,8 +775,6 @@ static int32_t Script_CommentatorGetSkirmishQueuePlayerInfo(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 8ce90f84 manual
-// OFFSET: 0x0056AF60
 static int32_t Script_CommentatorGetSkirmishQueueCount(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -843,8 +786,6 @@ static int32_t Script_CommentatorGetSkirmishQueueCount(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9a2b78ca manual
-// OFFSET: 0x0056AF00
 static int32_t Script_CommentatorGetSkirmishMode(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -856,8 +797,6 @@ static int32_t Script_CommentatorGetSkirmishMode(lua_State* L) {
     return 1;
 }
 
-// VERIFY: f387e25a auto
-// OFFSET: 0x0056A2A0
 static int32_t Script_CommentatorGetCamera(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -880,8 +819,6 @@ static int32_t Script_CommentatorGetCamera(lua_State* L) {
     return 6;
 }
 
-// VERIFY: 0f4be0e6 manual
-// OFFSET: 0x0056AB70
 static int32_t Script_CommentatorSetCameraCollision(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -902,8 +839,6 @@ static int32_t Script_CommentatorSetCameraCollision(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a53f977c manual
-// OFFSET: 0x0056AC10
 static int32_t Script_CommentatorSetTargetHeightOffset(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -919,8 +854,6 @@ static int32_t Script_CommentatorSetTargetHeightOffset(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 49d3efa1 manual
-// OFFSET: 0x0056AA10
 static int32_t Script_CommentatorSetBattlemaster(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -951,8 +884,6 @@ static int32_t Script_CommentatorSetBattlemaster(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0accfd26 manual
-// OFFSET: 0x00568770
 static int32_t Script_CommentatorZoomIn(lua_State* L) {
     float fov = CGCommentator::s_Commentator.m_fov;
 
@@ -978,8 +909,6 @@ static int32_t Script_CommentatorZoomIn(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 40759fc4 manual
-// OFFSET: 0x00568810
 static int32_t Script_CommentatorZoomOut(lua_State* L) {
     float fov = CGCommentator::s_Commentator.m_fov;
 
@@ -1005,8 +934,6 @@ static int32_t Script_CommentatorZoomOut(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 153d331e manual
-// OFFSET: 0x005692A0
 static int32_t Script_CommentatorUpdatePlayerInfo(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     CGCommentator::MapInfo* map;
@@ -1024,8 +951,6 @@ static int32_t Script_CommentatorUpdatePlayerInfo(lua_State* L) {
     return 0;
 }
 
-// VERIFY: b827f089 manual
-// OFFSET: 0x00569340
 static int32_t Script_CommentatorUpdateMapInfo(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1046,8 +971,6 @@ static int32_t Script_CommentatorUpdateMapInfo(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f6ab0cd5 manual
-// OFFSET: 0x00569520
 static int32_t Script_CommentatorGetInstanceInfo(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1083,8 +1006,6 @@ static int32_t Script_CommentatorGetInstanceInfo(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 3675279d manual
-// OFFSET: 0x005696E0
 static int32_t Script_CommentatorEnterInstance(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1110,8 +1031,6 @@ static int32_t Script_CommentatorEnterInstance(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 04f8c067 manual
-// OFFSET: 0x005697B0
 static int32_t Script_CommentatorExitInstance(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1125,8 +1044,6 @@ static int32_t Script_CommentatorExitInstance(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f34249a6 manual
-// OFFSET: 0x00569820
 static int32_t Script_CommentatorGetNumPlayers(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CommentatorGetNumPlayers(faction)");
@@ -1153,8 +1070,6 @@ static int32_t Script_CommentatorGetNumPlayers(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3e3349ce manual
-// OFFSET: 0x00569910
 static int32_t Script_CommentatorGetPlayerInfo(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1205,8 +1120,6 @@ static int32_t Script_CommentatorGetPlayerInfo(lua_State* L) {
     return 7;
 }
 
-// VERIFY: e4c603ed manual
-// OFFSET: 0x00569B50
 static int32_t Script_CommentatorFollowPlayer(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1251,8 +1164,6 @@ static int32_t Script_CommentatorFollowPlayer(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 1a9c1775 manual
-// OFFSET: 0x00569CD0
 static int32_t Script_CommentatorLookatPlayer(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1297,8 +1208,6 @@ static int32_t Script_CommentatorLookatPlayer(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a4873970 manual
-// OFFSET: 0x00569E50
 static int32_t Script_CommentatorSetMapAndInstanceIndex(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1334,8 +1243,6 @@ static int32_t Script_CommentatorSetMapAndInstanceIndex(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 58696e6b manual
-// OFFSET: 0x00569FA0
 static int32_t Script_CommentatorSetPlayerIndex(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1374,8 +1281,6 @@ static int32_t Script_CommentatorSetPlayerIndex(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 824e9e46 auto
-// OFFSET: 0x0056A0F0
 static int32_t Script_CommentatorSetCamera(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1422,8 +1327,6 @@ static int32_t Script_CommentatorSetCamera(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 6c0f38d2 manual
-// OFFSET: 0x0056A380
 static int32_t Script_CommentatorGetCurrentMapID(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     CGCommentator::MapInfo* map;
@@ -1437,8 +1340,6 @@ static int32_t Script_CommentatorGetCurrentMapID(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 321e094a manual
-// OFFSET: 0x0056A410
 static int32_t Script_CommentatorStartInstance(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1482,8 +1383,6 @@ static int32_t Script_CommentatorStartInstance(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f8c2e044 manual
-// OFFSET: 0x0056A640
 static int32_t Script_CommentatorAddPlayer(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1543,8 +1442,6 @@ static int32_t Script_CommentatorAddPlayer(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d891d496 manual
-// OFFSET: 0x0056A860
 static int32_t Script_CommentatorRemovePlayer(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1595,8 +1492,6 @@ static int32_t Script_CommentatorRemovePlayer(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5a4b445c auto
-// OFFSET: 0x0056AAF0
 static int32_t Script_CommentatorSetMoveSpeed(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1612,8 +1507,6 @@ static int32_t Script_CommentatorSetMoveSpeed(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ed7ce6f7 manual
-// OFFSET: 0x0056AC90
 static int32_t Script_CommentatorSetSkirmishMatchmakingMode(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1637,8 +1530,6 @@ static int32_t Script_CommentatorSetSkirmishMatchmakingMode(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 42dd2161 manual
-// OFFSET: 0x0056ADA0
 static int32_t Script_CommentatorRequestSkirmishQueueData(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1657,8 +1548,6 @@ static int32_t Script_CommentatorRequestSkirmishQueueData(lua_State* L) {
     return 0;
 }
 
-// VERIFY: cb620e1e manual
-// OFFSET: 0x0056AE50
 static int32_t Script_CommentatorRequestSkirmishMode(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1677,8 +1566,6 @@ static int32_t Script_CommentatorRequestSkirmishMode(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 1af6c281 manual
-// OFFSET: 0x0056B0B0
 static int32_t Script_CommentatorStartSkirmishMatch(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1705,7 +1592,6 @@ static int32_t Script_CommentatorStartSkirmishMatch(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00ACE370
 static FrameScript_Method s_ScriptFunctions[] = {
     { "CommentatorSetMode", &Script_CommentatorSetMode },
     { "CommentatorToggleMode", &Script_CommentatorToggleMode },
@@ -1744,16 +1630,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "CommentatorGetSkirmishMode", &Script_CommentatorGetSkirmishMode },
 };
 
-// VERIFY: 7ac1891d auto
-// OFFSET: 0x00568460
 void CGCommentator::RegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 01b4e0a3 auto
-// OFFSET: 0x00568490
 void CGCommentator::UnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

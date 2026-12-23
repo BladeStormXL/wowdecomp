@@ -3,8 +3,6 @@
 #include "engine/memory/CDataAllocator.h"
 #include "engine/storm/storm.h"
 
-// VERIFY: 2f8f0703 manual
-// OFFSET: 0x0095D080
 CDataAllocator::CDataAllocator(uint32_t bytesPerData, uint32_t dataPerBlock) {
     this->m_bytesPerData = bytesPerData < sizeof(Data) ? sizeof(Data) : bytesPerData;
     this->m_dataPerBlock = dataPerBlock ? dataPerBlock : 1;
@@ -13,8 +11,6 @@ CDataAllocator::CDataAllocator(uint32_t bytesPerData, uint32_t dataPerBlock) {
     this->m_dataList = nullptr;
 }
 
-// VERIFY: dd926259 manual
-// OFFSET: 0x0095D0C0
 void CDataAllocator::Clear(const char* fileName, int32_t lineNumber, int32_t reportLeaks) {
 #if defined(WOWDECOMP_ASSERTIONS)
     // Assertion builds only (12213 CDataAllocator.cpp:107): report data still allocated, without stopping.
@@ -34,8 +30,6 @@ void CDataAllocator::Clear(const char* fileName, int32_t lineNumber, int32_t rep
     this->m_dataUsed = 0;
 }
 
-// VERIFY: 9cdb6de0 manual
-// OFFSET: 0x0095D110
 void* CDataAllocator::GetData(int32_t zero, const char* fileName, int32_t lineNumber) {
     if (this->m_dataPerBlock == 1) {
         fileName = nullptr;
@@ -75,8 +69,6 @@ void* CDataAllocator::GetData(int32_t zero, const char* fileName, int32_t lineNu
     return data;
 }
 
-// VERIFY: 7ce36544 manual
-// OFFSET: 0x0095D1B0
 void CDataAllocator::PutData(void* data, const char* fileName, int32_t lineNumber) {
     STORM_ASSERT(this->m_dataUsed > 0);
     Data* node = static_cast<Data*>(data);
@@ -85,8 +77,6 @@ void CDataAllocator::PutData(void* data, const char* fileName, int32_t lineNumbe
     this->m_dataList = node;
 }
 
-// VERIFY: 950ea1b9 manual
-// OFFSET: 0x0095D1D0
 CDataAllocator::~CDataAllocator() {
     this->Clear(nullptr, 0, 1);
 }

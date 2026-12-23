@@ -73,23 +73,16 @@
 #include "game/data/records/VehicleUIIndSeatRec.h"
 #include "game/network/connection/WDataStore.h"
 
-// STATIC: 0x00C24EB0
 const char* g_scriptEvents[NUM_SCRIPT_EVENTS];
 
-// STATIC: 0x00C259FC
 static TSGrowableArray<UniqueSignal> s_uniqueSignals;
 
-// STATIC: 0x00C25A28
 static char s_nameWithRealm[305];
 
-// STATIC: 0x00C25BA0
 static char s_tokenBuffers[8][32];
 
-// STATIC: 0x00AD2780
 static char* s_unitTokens[8] = { s_tokenBuffers[0], s_tokenBuffers[1], s_tokenBuffers[2], s_tokenBuffers[3], s_tokenBuffers[4], s_tokenBuffers[5], s_tokenBuffers[6], s_tokenBuffers[7] };
 
-// VERIFY: bb8249cc auto
-// OFFSET: 0x00608880
 void ScriptEventsInitialize() {
 #define SCRIPT_EVENT_NAME(name, index) g_scriptEvents[SCRIPT_EVENT_##name] = #name;
 #define SCRIPT_EVENT_ALIAS_NAME(name, string, index) g_scriptEvents[SCRIPT_EVENT_##name] = string;
@@ -98,8 +91,6 @@ void ScriptEventsInitialize() {
 #undef SCRIPT_EVENT_NAME
 }
 
-// VERIFY: a7fea49f auto
-// OFFSET: 0x006081B0
 static const WOWGUID* GetCurrentQuestGiverGUID() {
     if (CGQuestInfo::m_npcInform != WOWGUID()) {
         return &CGQuestInfo::m_npcInform;
@@ -108,8 +99,6 @@ static const WOWGUID* GetCurrentQuestGiverGUID() {
     return &CGQuestInfo::m_npc;
 }
 
-// VERIFY: 2a3e0d9d manual
-// OFFSET: 0x0060AAA0
 static bool ParseTrailingTokens(const char* token, WOWGUID& guid, CGPlayer_C* player) {
     while (*token) {
         if (*token == '-') {
@@ -143,8 +132,6 @@ static bool ParseTrailingTokens(const char* token, WOWGUID& guid, CGPlayer_C* pl
     return true;
 }
 
-// VERIFY: 618bd45a auto
-// OFFSET: 0x0060ABF0
 bool Script_GetGUIDFromToken(const char* token, WOWGUID& guid, bool defaultToTarget) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -241,8 +228,6 @@ bool Script_GetGUIDFromToken(const char* token, WOWGUID& guid, bool defaultToTar
     return true;
 }
 
-// VERIFY: 07aadd67 manual
-// OFFSET: 0x0060C1F0
 CGUnit_C* GetUnitFromName(const char* token) {
     WOWGUID guid;
 
@@ -253,8 +238,6 @@ CGUnit_C* GetUnitFromName(const char* token) {
     return static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
 }
 
-// VERIFY: 99bf3109 manual
-// OFFSET: 0x006143F0
 void Script_SendUniqueSignal(const WOWGUID& guid, int32_t signal) {
     for (uint32_t i = 0; i < s_uniqueSignals.Count(); i++) {
         UniqueSignal& entry = s_uniqueSignals[i];
@@ -269,8 +252,6 @@ void Script_SendUniqueSignal(const WOWGUID& guid, int32_t signal) {
     entry->m_signal = signal;
 }
 
-// VERIFY: a6908deb manual
-// OFFSET: 0x006144D0
 void Script_SendUniqueSignalToAllUnits(int32_t signal) {
     CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -358,15 +339,11 @@ void Script_SendUniqueSignalToAllUnits(int32_t signal) {
     }
 }
 
-// VERIFY: a5a39ab1 auto
-// OFFSET: 0x00615020
 void Script_SendUniqueSignal(int32_t signal) {
     WOWGUID guid = WOWGUID();
     Script_SendUniqueSignal(guid, signal);
 }
 
-// VERIFY: 196fa519 auto
-// OFFSET: 0x00614760
 void Script_SendUniqueSignals() {
     uint32_t count = s_uniqueSignals.Count();
 
@@ -384,29 +361,21 @@ void Script_SendUniqueSignals() {
 }
 
 
-// VERIFY: 8923d29a auto
-// OFFSET: 0x0060C240
 static int32_t UnitFieldChangedHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     Script_SendUnitSignal(guid, fieldOffset >> 2);
     return 1;
 }
 
-// VERIFY: b16fa490 auto
-// OFFSET: 0x0060C260
 static int32_t PlayerInventoryChangedHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     Script_SendUnitSignal(guid, SCRIPT_EVENT_UNIT_INVENTORY_CHANGED);
     return 1;
 }
 
-// VERIFY: 48606772 auto
-// OFFSET: 0x0060C280
 static int32_t PlayerQuestLogChangedHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     Script_SendUnitSignal(guid, SCRIPT_EVENT_UNIT_QUEST_LOG_CHANGED);
     return 1;
 }
 
-// VERIFY: b5117e70 manual
-// OFFSET: 0x00614190
 void ScriptEventsRegisterUnit(CGUnit_C* unit) {
     for (uint32_t i = 0; i < CGUnitData::UNIT_END; i++) {
         if (!g_scriptEvents[i]) {
@@ -442,8 +411,6 @@ void ScriptEventsRegisterUnit(CGUnit_C* unit) {
     }
 }
 
-// VERIFY: 66a7e016 manual
-// OFFSET: 0x00614300
 void ScriptEventsUnregisterUnit(CGUnit_C* unit) {
     for (uint32_t i = 0; i < CGUnitData::UNIT_END; i++) {
         if (g_scriptEvents[i]) {
@@ -457,24 +424,18 @@ void ScriptEventsUnregisterUnit(CGUnit_C* unit) {
     }
 }
 
-// VERIFY: d3c08ef9 auto
-// OFFSET: 0x00608370
 void UnitNameQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         CGGameUI::UnitNameUpdate(guid);
     }
 }
 
-// VERIFY: 2b9b107f auto
-// OFFSET: 0x0060C1C0
 WOWGUID GetGuidByKeyword(const char* token) {
     WOWGUID guid = WOWGUID();
     Script_GetGUIDFromToken(token, guid, false);
     return guid;
 }
 
-// VERIFY: 15a09341 manual
-// OFFSET: 0x0060B060
 bool GetUnitByKeyword(const char* token, CGUnit_C** unit, bool defaultToTarget) {
     WOWGUID guid;
 
@@ -486,8 +447,6 @@ bool GetUnitByKeyword(const char* token, CGUnit_C** unit, bool defaultToTarget) 
     return true;
 }
 
-// VERIFY: fed8a5f0 manual
-// OFFSET: 0x0060A360
 bool Script_GetNameFromToken(const char* token, const char** name, bool defaultToTarget, bool withRealm) {
     WOWGUID guid;
 
@@ -533,8 +492,6 @@ bool Script_GetNameFromToken(const char* token, const char** name, bool defaultT
     return true;
 }
 
-// VERIFY: 8bbb45bf manual
-// OFFSET: 0x0060A630
 bool Script_GetGUIDFromString(const char** name, WOWGUID& guid) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     char buffer[49];
@@ -630,14 +587,10 @@ bool Script_GetGUIDFromString(const char** name, WOWGUID& guid) {
     return guid != WOWGUID();
 }
 
-// STATIC: 0x00C25B7C
 static char s_auraToken[32];
 
-// STATIC: 0x00C25B5C
 static char s_tokenFromGUID[32];
 
-// VERIFY: 141ebd52 manual
-// OFFSET: 0x0060B0B0
 const char* Script_GetTokenFromGUID(const WOWGUID* guid) {
     if (!*guid) {
         return nullptr;
@@ -723,8 +676,6 @@ const char* Script_GetTokenFromGUID(const WOWGUID* guid) {
     return nullptr;
 }
 
-// VERIFY: 37a3ec96 manual
-// OFFSET: 0x0060B420
 const char* Script_GetAuraTokenFromGUID(const WOWGUID* guid) {
     if (!*guid) {
         return nullptr;
@@ -908,8 +859,6 @@ const char* Script_GetAuraTokenFromGUID(const WOWGUID* guid) {
     return nullptr;
 }
 
-// VERIFY: 1a4d44e4 manual
-// OFFSET: 0x0060BB70
 char** Script_GetTokenIDsFromGUID(const WOWGUID& guid, int32_t* numtokens) {
     *numtokens = 0;
 
@@ -990,12 +939,10 @@ char** Script_GetTokenIDsFromGUID(const WOWGUID& guid, int32_t* numtokens) {
         SStrCopy(s_unitTokens[(*numtokens)++], "npc", sizeof(s_tokenBuffers[0]));
     }
 
-    STORM_ASSERT(static_cast<uint32_t>(*numtokens) < ARRSIZE(s_unitTokens)); // 12213: "numtokens < ARRSIZE(s_unitTokens)"
+    STORM_ASSERT(static_cast<uint32_t>(*numtokens) < ARRSIZE(s_unitTokens));
     return s_unitTokens;
 }
 
-// VERIFY: 36785034 auto
-// OFFSET: 0x0060BF10
 void Script_SendUnitSignal(const WOWGUID& guid, int32_t signal) {
     int32_t count;
     char** tokens = Script_GetTokenIDsFromGUID(guid, &count);
@@ -1005,8 +952,6 @@ void Script_SendUnitSignal(const WOWGUID& guid, int32_t signal) {
     }
 }
 
-// VERIFY: b717b06c manual
-// OFFSET: 0x0060BF60
 void Script_SendUnitSpellSignal(const WOWGUID& guid, uint8_t castCount, const SpellRec* spell, SCRIPT_EVENT signal) {
     if (!spell) {
         Script_SendUnitSignal(guid, signal);
@@ -1021,8 +966,6 @@ void Script_SendUnitSpellSignal(const WOWGUID& guid, uint8_t castCount, const Sp
     }
 }
 
-// VERIFY: 3289c731 auto
-// OFFSET: 0x00608390
 static int32_t Script_GetAuraInfo(lua_State* L, int32_t index, ScriptAuraInfo* info) {
     if (!lua_isnumber(L, index) && !lua_isstring(L, index)) {
         return 0;
@@ -1074,8 +1017,6 @@ static int32_t Script_GetAuraInfo(lua_State* L, int32_t index, ScriptAuraInfo* i
     return 1;
 }
 
-// VERIFY: 6a85620d auto
-// OFFSET: 0x006110A0
 int32_t Script_GetUnitAuraInfo(lua_State* L, int32_t index, ScriptAuraInfo* info) {
     if (!lua_isstring(L, index) || (!lua_isnumber(L, index + 1) && !lua_isstring(L, index + 1))) {
         return 0;
@@ -1087,8 +1028,6 @@ int32_t Script_GetUnitAuraInfo(lua_State* L, int32_t index, ScriptAuraInfo* info
     return Script_GetAuraInfo(L, index + 1, info);
 }
 
-// VERIFY: f63fded5 manual
-// OFFSET: 0x006147C0
 int32_t PushUnitAura(lua_State* L, ScriptAuraInfo* info) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(info->m_guid, TYPE_UNIT, __FILE__, __LINE__));
 
@@ -1234,8 +1173,6 @@ int32_t PushUnitAura(lua_State* L, ScriptAuraInfo* info) {
     return 0;
 }
 
-// VERIFY: 9260c5f6 auto
-// OFFSET: 0x006147B0
 void ClearUniqueSignals() {
     s_uniqueSignals.m_count = 0;
 }
@@ -1322,14 +1259,10 @@ int32_t Script_UnitIsControlling(lua_State* L);
 int32_t Script_CanEjectPassengerFromSeat(lua_State* L);
 int32_t Script_IsXPUserDisabled(lua_State* L);
 
-// STATIC: 0x009FE7EC
 const int32_t s_unitSexValues[UNITSEX_LAST] = { GENDER_MALE, GENDER_FEMALE, GENDER_NONE };
 
-// STATIC: 0x00AD21BC
 static const char* s_unitClassificationTokens[NUM_CREATURE_CLASSIFICATIONS + 1] = { "normal", "elite", "rareelite", "worldboss", "rare", "trivial", nullptr };
 
-// VERIFY: e1b7cfaf manual
-// OFFSET: 0x0060FD40
 static int32_t Script_UnitRace(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitRace(\"unit\")");
@@ -1376,8 +1309,6 @@ static int32_t Script_UnitRace(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 5774e509 manual
-// OFFSET: 0x0060FEC0
 static int32_t Script_UnitClass(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitClass(\"unit\")");
@@ -1424,8 +1355,6 @@ static int32_t Script_UnitClass(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 33f0f651 manual
-// OFFSET: 0x0060C350
 static int32_t Script_UnitIsVisible(lua_State* L) {
     WOWGUID guid;
 
@@ -1438,8 +1367,6 @@ static int32_t Script_UnitIsVisible(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 0c112a91 manual
-// OFFSET: 0x0060C4B0
 static int32_t Script_UnitIsPlayer(lua_State* L) {
     WOWGUID guid = WOWGUID();
     Script_GetGUIDFromToken(lua_tolstring(L, 1, nullptr), guid, false);
@@ -1454,8 +1381,6 @@ static int32_t Script_UnitIsPlayer(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 1260bb78 manual
-// OFFSET: 0x0060C6F0
 static int32_t Script_UnitIsCorpse(lua_State* L) {
     WOWGUID guid = WOWGUID();
     Script_GetGUIDFromToken(lua_tolstring(L, 1, nullptr), guid, false);
@@ -1469,8 +1394,6 @@ static int32_t Script_UnitIsCorpse(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3c39c5f7 manual
-// OFFSET: 0x0060CBA0
 static int32_t Script_UnitPlayerControlled(lua_State* L) {
     WOWGUID guid;
     CGUnit_C* unit;
@@ -1484,8 +1407,6 @@ static int32_t Script_UnitPlayerControlled(lua_State* L) {
     return 1;
 }
 
-// VERIFY: acc75bfe manual
-// OFFSET: 0x0060D7D0
 static int32_t Script_UnitIsCharmed(lua_State* L) {
     WOWGUID guid;
     CGUnit_C* unit;
@@ -1499,8 +1420,6 @@ static int32_t Script_UnitIsCharmed(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b79b1a6b manual
-// OFFSET: 0x0060D860
 static int32_t Script_UnitIsPossessed(lua_State* L) {
     WOWGUID guid;
     CGUnit_C* unit;
@@ -1514,8 +1433,6 @@ static int32_t Script_UnitIsPossessed(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a95a418f manual
-// OFFSET: 0x0060D970
 static int32_t Script_UnitClassification(lua_State* L) {
     WOWGUID guid;
     CGUnit_C* unit;
@@ -1529,8 +1446,6 @@ static int32_t Script_UnitClassification(lua_State* L) {
     return 1;
 }
 
-// VERIFY: dcb1f0ea manual
-// OFFSET: 0x0060EB60
 static int32_t Script_UnitHealth(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitHealth(\"unit\")");
@@ -1559,8 +1474,6 @@ static int32_t Script_UnitHealth(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9147ef39 manual
-// OFFSET: 0x0060F350
 static int32_t Script_UnitOnTaxi(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitOnTaxi(\"unit\")");
@@ -1578,8 +1491,6 @@ static int32_t Script_UnitOnTaxi(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 38246c4a manual
-// OFFSET: 0x0060F3D0
 static int32_t Script_UnitIsFeignDeath(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitIsFeignDeath(\"unit\")");
@@ -1601,8 +1512,6 @@ static int32_t Script_UnitIsFeignDeath(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 98944afe manual
-// OFFSET: 0x0060F480
 static int32_t Script_UnitIsDead(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitIsDead(\"unit\")");
@@ -1641,8 +1550,6 @@ static int32_t Script_UnitIsDead(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 293e1200 manual
-// OFFSET: 0x0060F580
 static int32_t Script_UnitIsGhost(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitIsGhost(\"unit\")");
@@ -1672,8 +1579,6 @@ static int32_t Script_UnitIsGhost(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 0a346c3b manual
-// OFFSET: 0x0060F680
 static int32_t Script_UnitIsDeadOrGhost(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitIsDeadOrGhost(\"unit\")");
@@ -1712,8 +1617,6 @@ static int32_t Script_UnitIsDeadOrGhost(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 86a32d5f manual
-// OFFSET: 0x0060F790
 static int32_t Script_UnitIsConnected(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitIsConnected(\"unit\")");
@@ -1738,8 +1641,6 @@ static int32_t Script_UnitIsConnected(lua_State* L) {
     return 1;
 }
 
-// VERIFY: dceb316e manual
-// OFFSET: 0x0060F860
 static int32_t Script_UnitAffectingCombat(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitAffectingCombat(\"unit\")");
@@ -1757,8 +1658,6 @@ static int32_t Script_UnitAffectingCombat(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8a5d087b manual
-// OFFSET: 0x0060F8E0
 static int32_t Script_UnitSex(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitSex(\"unit\")");
@@ -1787,8 +1686,6 @@ static int32_t Script_UnitSex(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 5c0c6a81 manual
-// OFFSET: 0x0060FC40
 static int32_t Script_GetHonorCurrency(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     lua_pushnumber(L, player ? player->m_player->m_playerFieldHonorCurrency : 0.0);
@@ -1796,8 +1693,6 @@ static int32_t Script_GetHonorCurrency(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 08a8189c manual
-// OFFSET: 0x0060FCC0
 static int32_t Script_GetArenaCurrency(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     lua_pushnumber(L, player ? player->m_player->m_playerFieldArenaCurrency : 0.0);
@@ -1805,8 +1700,6 @@ static int32_t Script_GetArenaCurrency(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 57ab2b88 manual
-// OFFSET: 0x0060A510
 static int32_t Script_FillLocalizedClassList(lua_State* L) {
     if (lua_type(L, 1) != LUA_TTABLE) {
         luaL_error(L, "Usage: FillLocalizedClassList(classTable[, isFemale])");
@@ -1829,8 +1722,6 @@ static int32_t Script_FillLocalizedClassList(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b12edcb3 manual
-// OFFSET: 0x0060C2A0
 static int32_t Script_UnitExists(lua_State* L) {
     WOWGUID guid = WOWGUID();
     Script_GetGUIDFromToken(lua_tolstring(L, 1, nullptr), guid, false);
@@ -1846,8 +1737,6 @@ static int32_t Script_UnitExists(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 77367e09 manual
-// OFFSET: 0x0060EC60
 static int32_t Script_UnitHealthMax(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitHealthMax(\"unit\")");
@@ -1872,8 +1761,6 @@ static int32_t Script_UnitHealthMax(lua_State* L) {
     return 1;
 }
 
-// VERIFY: f3c90ef7 manual
-// OFFSET: 0x0060EA60
 static int32_t Script_UnitXP(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitXP(\"unit\")");
@@ -1891,8 +1778,6 @@ static int32_t Script_UnitXP(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2a64d447 manual
-// OFFSET: 0x0060EAE0
 static int32_t Script_UnitXPMax(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitXPMax(\"unit\")");
@@ -1910,8 +1795,6 @@ static int32_t Script_UnitXPMax(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ff612f66 manual
-// OFFSET: 0x0060FBA0
 static int32_t Script_GetMoney(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -1924,16 +1807,12 @@ static int32_t Script_GetMoney(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 177658fd auto
-// OFFSET: 0x006081F0
 static int32_t Script_GetTime(lua_State* L) {
     lua_pushnumber(L, OsGetAsyncTimeMs() * 0.001);
 
     return 1;
 }
 
-// VERIFY: 4e5ce7ae auto
-// OFFSET: 0x00608230
 static int32_t Script_GetGameTime(lua_State* L) {
     lua_pushnumber(L, g_clientGameTime.m_hour);
     lua_pushnumber(L, g_clientGameTime.m_minute);
@@ -1941,8 +1820,6 @@ static int32_t Script_GetGameTime(lua_State* L) {
     return 2;
 }
 
-// VERIFY: e5f40d18 auto
-// OFFSET: 0x00608270
 static int32_t Script_ConsoleExec(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: ConsoleExec(\"console_command\")");
@@ -1954,8 +1831,6 @@ static int32_t Script_ConsoleExec(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 20774f42 auto
-// OFFSET: 0x00510BB0
 static int32_t Script_ReadFile(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // TODO: appears debug-only; the 3.3.5 release build only raises "Access Denied" (shared stub).
@@ -1965,8 +1840,6 @@ static int32_t Script_ReadFile(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 972d4262 auto
-// OFFSET: 0x00510BB0
 static int32_t Script_DeleteFile(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // TODO: appears debug-only; the 3.3.5 release build only raises "Access Denied" (shared stub).
@@ -1976,8 +1849,6 @@ static int32_t Script_DeleteFile(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f25bf2fd auto
-// OFFSET: 0x00510BB0
 static int32_t Script_AppendToFile(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // TODO: appears debug-only; the 3.3.5 release build only raises "Access Denied" (shared stub).
@@ -1987,8 +1858,6 @@ static int32_t Script_AppendToFile(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d91418ed manual
-// OFFSET: 0x0060E740
 static int32_t Script_UnitName(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitName(\"unit\")");
@@ -2073,8 +1942,6 @@ static int32_t Script_UnitName(lua_State* L) {
 // larger values are rejected (inferred name).
 static const uint32_t SCRIPT_POWER_TYPE_DISPLAYED = NUM_POWER_TYPES;
 
-// VERIFY: 5bacc158 manual
-// OFFSET: 0x0060ED40
 static int32_t Script_UnitPower(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitPower(\"unit\"[, type])");
@@ -2120,8 +1987,6 @@ static int32_t Script_UnitPower(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8b4655cb manual
-// OFFSET: 0x0060EF40
 static int32_t Script_UnitPowerMax(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitPowerMax(\"unit\"[, type])");
@@ -2165,8 +2030,6 @@ static int32_t Script_UnitPowerMax(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9354ea30 manual
-// OFFSET: 0x0060F100
 static int32_t Script_UnitPowerType(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitPowerType(\"unit\"[, index])");
@@ -2222,8 +2085,6 @@ static int32_t Script_UnitPowerType(lua_State* L) {
     return 2;
 }
 
-// VERIFY: bf5f66ea manual
-// OFFSET: 0x0060D0A0
 static int32_t Script_UnitFactionGroup(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitFactionGroup(\"unit\")");
@@ -2292,8 +2153,6 @@ static int32_t Script_UnitFactionGroup(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 6fdf06f2 auto
-// OFFSET: 0x0060A450
 static int32_t Script_IsLoggedIn(lua_State* L) {
     if (CGGameUI::m_loggingIn) {
         lua_pushnil(L);
@@ -2304,8 +2163,6 @@ static int32_t Script_IsLoggedIn(lua_State* L) {
     return 1;
 }
 
-// VERIFY: af10718e auto
-// OFFSET: 0x00608580
 static int32_t Script_CanSwitchVehicleSeat(lua_State* L) {
     CGInputControl* inputControl = CGInputControl::GetActive();
 
@@ -2318,8 +2175,6 @@ static int32_t Script_CanSwitchVehicleSeat(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 775130e4 manual
-// OFFSET: 0x00614140
 static int32_t Script_IsXPUserDisabled(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2331,8 +2186,6 @@ static int32_t Script_IsXPUserDisabled(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 40c866c6 manual
-// OFFSET: 0x0060DB20
 static int32_t Script_IsInGuild(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2345,8 +2198,6 @@ static int32_t Script_IsInGuild(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b1cb14d5 manual
-// OFFSET: 0x0060DF30
 static int32_t Script_GetDodgeChance(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2359,8 +2210,6 @@ static int32_t Script_GetDodgeChance(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a0d343c0 manual
-// OFFSET: 0x0060DF90
 static int32_t Script_GetBlockChance(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2373,8 +2222,6 @@ static int32_t Script_GetBlockChance(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ea63cefb manual
-// OFFSET: 0x0060E070
 static int32_t Script_GetParryChance(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2387,8 +2234,6 @@ static int32_t Script_GetParryChance(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 053898a7 manual
-// OFFSET: 0x0060E0D0
 static int32_t Script_GetCritChance(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2401,8 +2246,6 @@ static int32_t Script_GetCritChance(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3461ae9d manual
-// OFFSET: 0x0060E230
 static int32_t Script_GetRangedCritChance(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2415,8 +2258,6 @@ static int32_t Script_GetRangedCritChance(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a05d6e3f manual
-// OFFSET: 0x0060E3B0
 static int32_t Script_GetSpellBonusHealing(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2429,8 +2270,6 @@ static int32_t Script_GetSpellBonusHealing(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 1d179dfa manual
-// OFFSET: 0x0060E410
 static int32_t Script_GetPetSpellBonusDamage(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2443,8 +2282,6 @@ static int32_t Script_GetPetSpellBonusDamage(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8eff02c1 manual
-// OFFSET: 0x00612300
 static int32_t Script_IsIndoors(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2457,8 +2294,6 @@ static int32_t Script_IsIndoors(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 35e28049 manual
-// OFFSET: 0x00612360
 static int32_t Script_IsOutdoors(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2471,8 +2306,6 @@ static int32_t Script_IsOutdoors(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 283ecf8d manual
-// OFFSET: 0x006124A0
 static int32_t Script_IsSwimming(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2485,8 +2318,6 @@ static int32_t Script_IsSwimming(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e6af303d manual
-// OFFSET: 0x00612610
 static int32_t Script_IsStealthed(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2499,8 +2330,6 @@ static int32_t Script_IsStealthed(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d4ae0785 manual
-// OFFSET: 0x0060DB80
 static int32_t Script_IsGuildLeader(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2513,8 +2342,6 @@ static int32_t Script_IsGuildLeader(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3c7dfaa2 manual
-// OFFSET: 0x0060DD40
 static int32_t Script_IsResting(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2527,8 +2354,6 @@ static int32_t Script_IsResting(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 447b42ee manual
-// OFFSET: 0x0060E470
 static int32_t Script_GetSpellPenetration(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2541,8 +2366,6 @@ static int32_t Script_GetSpellPenetration(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 4aef4c33 manual
-// OFFSET: 0x00611600
 static int32_t Script_HasFullControl(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2555,8 +2378,6 @@ static int32_t Script_HasFullControl(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ca04b914 manual
-// OFFSET: 0x00611C40
 static int32_t Script_UnitPVPRank(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitPVPRank(\"unit\")");
@@ -2568,8 +2389,6 @@ static int32_t Script_UnitPVPRank(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2bbe9059 manual
-// OFFSET: 0x006123C0
 static int32_t Script_IsOutOfBounds(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2582,8 +2401,6 @@ static int32_t Script_IsOutOfBounds(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b246aef0 manual
-// OFFSET: 0x00612430
 static int32_t Script_IsFalling(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2600,8 +2417,6 @@ static int32_t Script_IsFalling(lua_State* L) {
     return 1;
 }
 
-// VERIFY: daa462e7 manual
-// OFFSET: 0x006125A0
 static int32_t Script_IsMounted(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2614,8 +2429,6 @@ static int32_t Script_IsMounted(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8334ae2c auto
-// OFFSET: 0x0060C920
 static int32_t Script_UnitInParty(lua_State* L) {
     const char* token = lua_tolstring(L, 1, nullptr);
     WOWGUID guid = WOWGUID();
@@ -2631,8 +2444,6 @@ static int32_t Script_UnitInParty(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2c33b711 manual
-// OFFSET: 0x0060D8F0
 static int32_t Script_PlayerCanTeleport(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     uint32_t flags = player->m_unit->unitFieldFlags;
@@ -2646,8 +2457,6 @@ static int32_t Script_PlayerCanTeleport(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 734bc0d8 manual
-// OFFSET: 0x0060DBF0
 static int32_t Script_IsInArenaTeam(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2664,8 +2473,6 @@ static int32_t Script_IsInArenaTeam(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 5eae70e6 manual
-// OFFSET: 0x0060DFF0
 static int32_t Script_GetShieldBlock(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2678,8 +2485,6 @@ static int32_t Script_GetShieldBlock(lua_State* L) {
     return 1;
 }
 
-// VERIFY: f607142d manual
-// OFFSET: 0x0060E290
 static int32_t Script_GetSpellCritChance(lua_State* L) {
     uint32_t school = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
 
@@ -2693,8 +2498,6 @@ static int32_t Script_GetSpellCritChance(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d473dac8 auto
-// OFFSET: 0x00611130
 static int32_t Script_UnitIsTapped(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitIsTapped(\"unit\")");
@@ -2712,8 +2515,6 @@ static int32_t Script_UnitIsTapped(lua_State* L) {
     return 1;
 }
 
-// VERIFY: f2910353 auto
-// OFFSET: 0x006111B0
 static int32_t Script_UnitIsTappedByPlayer(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitIsTappedByPlayer(\"unit\")");
@@ -2731,8 +2532,6 @@ static int32_t Script_UnitIsTappedByPlayer(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a3119ea8 auto
-// OFFSET: 0x00611230
 static int32_t Script_UnitIsTappedByAllThreatList(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitIsTappedByAllThreatList(\"unit\")");
@@ -2750,8 +2549,6 @@ static int32_t Script_UnitIsTappedByAllThreatList(lua_State* L) {
     return 1;
 }
 
-// VERIFY: f25aca66 auto
-// OFFSET: 0x006112B0
 static int32_t Script_UnitIsTrivial(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitIsTrivial(\"unit\")");
@@ -2769,8 +2566,6 @@ static int32_t Script_UnitIsTrivial(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 335afb42 manual
-// OFFSET: 0x0060C770
 static int32_t Script_UnitIsPartyLeader(lua_State* L) {
     const char* token = lua_tolstring(L, 1, nullptr);
     WOWGUID guid = WOWGUID();
@@ -2786,8 +2581,6 @@ static int32_t Script_UnitIsPartyLeader(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 66591369 manual
-// OFFSET: 0x0060CF20
 static int32_t Script_UnitIsPVPSanctuary(lua_State* L) {
     const char* token = lua_tolstring(L, 1, nullptr);
     WOWGUID guid;
@@ -2802,8 +2595,6 @@ static int32_t Script_UnitIsPVPSanctuary(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e6da71ac auto
-// OFFSET: 0x0060D330
 static int32_t Script_UnitIsEnemy(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: UnitIsEnemy(\"unit\", \"otherUnit\")");
@@ -2822,8 +2613,6 @@ static int32_t Script_UnitIsEnemy(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9977228e auto
-// OFFSET: 0x0060D690
 static int32_t Script_UnitCanAssist(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: UnitCanAssist(\"unit\", \"otherUnit\")");
@@ -2842,8 +2631,6 @@ static int32_t Script_UnitCanAssist(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2b7d1365 auto
-// OFFSET: 0x0060D730
 static int32_t Script_UnitCanAttack(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: UnitCanAttack(\"unit\", \"otherUnit\")");
@@ -2862,8 +2649,6 @@ static int32_t Script_UnitCanAttack(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 55248fe1 auto
-// OFFSET: 0x00611780
 static int32_t Script_UnitCreatureType(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitCreatureType(\"unit\")");
@@ -2883,8 +2668,6 @@ static int32_t Script_UnitCreatureType(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b49f7e06 auto
-// OFFSET: 0x00611820
 static int32_t Script_UnitCreatureFamily(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitCreatureFamily(\"unit\")");
@@ -2904,8 +2687,6 @@ static int32_t Script_UnitCreatureFamily(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3baa631d manual
-// OFFSET: 0x00612500
 static int32_t Script_IsFlying(lua_State* L) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2922,8 +2703,6 @@ static int32_t Script_IsFlying(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 18aba385 manual
-// OFFSET: 0x00612870
 static int32_t Script_GetUnitMaxHealthModifier(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetUnitMaxHealthModifier(\"unit\")");
@@ -2941,8 +2720,6 @@ static int32_t Script_GetUnitMaxHealthModifier(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 7c1ca0c5 manual
-// OFFSET: 0x00612CB0
 static int32_t Script_GetExpertisePercent(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2957,8 +2734,6 @@ static int32_t Script_GetExpertisePercent(lua_State* L) {
     return 2;
 }
 
-// VERIFY: ed117708 auto
-// OFFSET: 0x00613290
 static int32_t Script_GetUnitSpeed(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetUnitSpeed(\"unit\")");
@@ -2973,8 +2748,6 @@ static int32_t Script_GetUnitSpeed(lua_State* L) {
     return 1;
 }
 
-// VERIFY: beaa5d8a auto
-// OFFSET: 0x00613330
 static int32_t Script_GetUnitPitch(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetUnitPitch(\"unit\")");
@@ -2989,8 +2762,6 @@ static int32_t Script_GetUnitPitch(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 5733704d manual
-// OFFSET: 0x00613570
 static int32_t Script_UnitControllingVehicle(lua_State* L) {
     const char* token = lua_tolstring(L, 1, nullptr);
     int32_t controlling = 0;
@@ -3008,8 +2779,6 @@ static int32_t Script_UnitControllingVehicle(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 5df6566b manual
-// OFFSET: 0x00613830
 static int32_t Script_UnitVehicleSeatCount(lua_State* L) {
     const char* token = lua_tolstring(L, 1, nullptr);
     WOWGUID guid;
@@ -3025,8 +2794,6 @@ static int32_t Script_UnitVehicleSeatCount(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8fd44e43 manual
-// OFFSET: 0x00613C90
 static int32_t Script_UnitIsControlling(lua_State* L) {
     const char* token = lua_tolstring(L, 1, nullptr);
     WOWGUID guid;
@@ -3048,8 +2815,6 @@ static int32_t Script_UnitIsControlling(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3718aa54 manual
-// OFFSET: 0x006082C0
 static int32_t Script_GetMaxCombatRatingBonus(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetMaxCombatRatingBonus(ratingIndex)");
@@ -3067,8 +2832,6 @@ static int32_t Script_GetMaxCombatRatingBonus(lua_State* L) {
     return 1;
 }
 
-// VERIFY: fe45ad25 auto
-// OFFSET: 0x0060D280
 static int32_t Script_UnitReaction(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: UnitReaction(\"unit\", \"otherUnit\")");
@@ -3087,8 +2850,6 @@ static int32_t Script_UnitReaction(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 0b0e6f1d manual
-// OFFSET: 0x00612A90
 static int32_t Script_GetManaRegen(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -3103,8 +2864,6 @@ static int32_t Script_GetManaRegen(lua_State* L) {
     return 2;
 }
 
-// VERIFY: e854f343 manual
-// OFFSET: 0x00612B40
 static int32_t Script_GetPowerRegen(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -3120,8 +2879,6 @@ static int32_t Script_GetPowerRegen(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 8ec56229 manual
-// OFFSET: 0x0060DDB0
 static int32_t Script_GetCombatRating(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetCombatRating(ratingIndex)");
@@ -3146,8 +2903,6 @@ static int32_t Script_GetCombatRating(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ccddb858 manual
-// OFFSET: 0x00612BF0
 static int32_t Script_GetExpertise(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -3162,8 +2917,6 @@ static int32_t Script_GetExpertise(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 4960208f manual
-// OFFSET: 0x00611A20
 static int32_t Script_GetPVPSessionStats(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -3178,8 +2931,6 @@ static int32_t Script_GetPVPSessionStats(lua_State* L) {
     return 2;
 }
 
-// VERIFY: ccc92036 manual
-// OFFSET: 0x00611AD0
 static int32_t Script_GetPVPYesterdayStats(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -3194,8 +2945,6 @@ static int32_t Script_GetPVPYesterdayStats(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 22d944ac manual
-// OFFSET: 0x00611B80
 static int32_t Script_GetPVPLifetimeStats(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -3211,8 +2960,6 @@ static int32_t Script_GetPVPLifetimeStats(lua_State* L) {
     return 2;
 }
 
-// VERIFY: ebbf2e24 manual
-// OFFSET: 0x0060DC70
 static int32_t Script_IsArenaTeamCaptain(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: IsArenaTeamCaptain(index)");
@@ -3232,8 +2979,6 @@ static int32_t Script_IsArenaTeamCaptain(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 7f2ce3f2 auto
-// OFFSET: 0x0060CD50
 static int32_t Script_UnitIsDND(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitIsDND(\"unit\")");
@@ -3269,8 +3014,6 @@ static int32_t Script_UnitIsDND(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8f807614 auto
-// OFFSET: 0x006133D0
 static int32_t Script_UnitInVehicle(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitInVehicle(\"unit\")");
@@ -3301,8 +3044,6 @@ static int32_t Script_UnitInVehicle(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 51ed5491 auto
-// OFFSET: 0x006134A0
 static int32_t Script_UnitUsingVehicle(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitUsingVehicle(\"unit\")");
@@ -3333,8 +3074,6 @@ static int32_t Script_UnitUsingVehicle(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c07d67c2 manual
-// OFFSET: 0x00611330
 static int32_t Script_UnitHasRelicSlot(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitHasRelicSlot(\"unit\")");
@@ -3353,8 +3092,6 @@ static int32_t Script_UnitHasRelicSlot(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2eaf7430 auto
-// OFFSET: 0x0060E9A0
 static int32_t Script_UnitPVPName(lua_State* L) {
     char buffer[1024];
 
@@ -3377,8 +3114,6 @@ static int32_t Script_UnitPVPName(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 76f248a9 manual
-// OFFSET: 0x0060CFB0
 static int32_t Script_UnitIsPVPFreeForAll(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitIsPVPFreeForAll(\"unit\")");
@@ -3414,8 +3149,6 @@ static int32_t Script_UnitIsPVPFreeForAll(lua_State* L) {
     return 1;
 }
 
-// VERIFY: dbf9a69d manual
-// OFFSET: 0x00610EC0
 static int32_t Script_UnitArmor(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitArmor(\"unit\")");
@@ -3441,8 +3174,6 @@ static int32_t Script_UnitArmor(lua_State* L) {
     return 5;
 }
 
-// VERIFY: 0d546523 auto
-// OFFSET: 0x00613D20
 static int32_t Script_CanEjectPassengerFromSeat(lua_State* L) {
     BOOL canEject = 0;
 
@@ -3475,8 +3206,6 @@ static int32_t Script_CanEjectPassengerFromSeat(lua_State* L) {
     return 1;
 }
 
-// VERIFY: cef8c43a manual
-// OFFSET: 0x00610300
 static int32_t Script_UnitStat(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: UnitStat(\"unit\", statIndex)");
@@ -3506,8 +3235,6 @@ static int32_t Script_UnitStat(lua_State* L) {
     return 4;
 }
 
-// VERIFY: dbe049a8 manual
-// OFFSET: 0x006101A0
 static int32_t Script_UnitResistance(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: UnitResistance(\"unit\", resistanceIndex)");
@@ -3545,8 +3272,6 @@ static int32_t Script_UnitResistance(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 7fbda2e6 manual
-// OFFSET: 0x00610DE0
 static int32_t Script_UnitDefense(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitDefense(\"unit\")");
@@ -3570,8 +3295,6 @@ static int32_t Script_UnitDefense(lua_State* L) {
     return 2;
 }
 
-// VERIFY: bc7e1a11 manual
-// OFFSET: 0x00610450
 static int32_t Script_UnitAttackBothHands(lua_State* L) {
     int32_t bonus[2];
     int32_t rank[2];
@@ -3606,8 +3329,6 @@ static int32_t Script_UnitAttackBothHands(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 1de5d643 manual
-// OFFSET: 0x00611DF0
 static int32_t Script_UnitCastingInfo(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitCastingInfo(\"unit\")");
@@ -3686,8 +3407,6 @@ static int32_t Script_UnitCastingInfo(lua_State* L) {
     return 9;
 }
 
-// VERIFY: 4a66dce9 manual
-// OFFSET: 0x00613140
 static int32_t Script_GetRuneCount(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -3710,8 +3429,6 @@ static int32_t Script_GetRuneCount(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 464ea29a manual
-// OFFSET: 0x0060CAA0
 static int32_t Script_UnitInBattleground(lua_State* L) {
     const char* token = lua_tolstring(L, 1, nullptr);
     WOWGUID guid = WOWGUID();
@@ -3727,8 +3444,6 @@ static int32_t Script_UnitInBattleground(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b3269b1e manual
-// OFFSET: 0x0060D530
 static int32_t Script_UnitCanCooperate(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: UnitCanCooperate(\"unit\", \"otherUnit\")");
@@ -3753,8 +3468,6 @@ static int32_t Script_UnitCanCooperate(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 256059b3 manual
-// OFFSET: 0x0060F9E0
 static int32_t Script_UnitLevel(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitLevel(\"unit\")");
@@ -3797,8 +3510,6 @@ static int32_t Script_UnitLevel(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 220e2bdf auto
-// OFFSET: 0x00613A60
 static int32_t Script_UnitThreatSituation(lua_State* L) {
     uint8_t status = 0;
     WOWGUID guid;
@@ -3835,8 +3546,6 @@ static int32_t Script_UnitThreatSituation(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8d073de3 manual
-// OFFSET: 0x00613B40
 static int32_t Script_UnitDetailedThreatSituation(lua_State* L) {
     WOWGUID unitGuid;
     WOWGUID mobGuid;
@@ -3876,8 +3585,6 @@ static int32_t Script_UnitDetailedThreatSituation(lua_State* L) {
     return 5;
 }
 
-// VERIFY: 4231ad42 auto
-// OFFSET: 0x00614CA0
 static int32_t Script_UnitBuff(lua_State* L) {
     ScriptAuraInfo info;
 
@@ -3890,8 +3597,6 @@ static int32_t Script_UnitBuff(lua_State* L) {
     return PushUnitAura(L, &info);
 }
 
-// VERIFY: 81f01547 auto
-// OFFSET: 0x00614CF0
 static int32_t Script_UnitDebuff(lua_State* L) {
     ScriptAuraInfo info;
 
@@ -3904,8 +3609,6 @@ static int32_t Script_UnitDebuff(lua_State* L) {
     return PushUnitAura(L, &info);
 }
 
-// VERIFY: 2c76197b auto
-// OFFSET: 0x00614D40
 static int32_t Script_UnitAura(lua_State* L) {
     ScriptAuraInfo info;
 
@@ -3917,8 +3620,6 @@ static int32_t Script_UnitAura(lua_State* L) {
     return PushUnitAura(L, &info);
 }
 
-// VERIFY: 8482affd manual
-// OFFSET: 0x00613600
 VehicleSeatRec* GetVehicleSeatRecAsPassengerFromLua(lua_State* L) {
     const char* token = lua_tolstring(L, 1, nullptr);
     WOWGUID guid;
@@ -3957,8 +3658,6 @@ VehicleSeatRec* GetVehicleSeatRecAsPassengerFromLua(lua_State* L) {
     return transport->m_vehicle->GetVehicleSeatRec(unit->m_movementData.m_transportSeat);
 }
 
-// VERIFY: 2717e6ac auto
-// OFFSET: 0x00613740
 static int32_t Script_UnitHasVehicleUI(lua_State* L) {
     VehicleSeatRec* seat = GetVehicleSeatRecAsPassengerFromLua(L);
 
@@ -3971,8 +3670,6 @@ static int32_t Script_UnitHasVehicleUI(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 18bea332 auto
-// OFFSET: 0x0060C3D0
 static int32_t Script_UnitIsUnit(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: UnitIsUnit(\"unit\", \"otherUnit\")");
@@ -3996,8 +3693,6 @@ static int32_t Script_UnitIsUnit(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ad8c618d manual
-// OFFSET: 0x00610FB0
 static int32_t Script_UnitCharacterPoints(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitCharacterPoints(\"unit\")");
@@ -4022,8 +3717,6 @@ static int32_t Script_UnitCharacterPoints(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 82224133 manual
-// OFFSET: 0x00612090
 static int32_t Script_UnitChannelInfo(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitChannelInfo(\"unit\")");
@@ -4073,8 +3766,6 @@ static int32_t Script_UnitChannelInfo(lua_State* L) {
     return 8;
 }
 
-// VERIFY: 34158845 auto
-// OFFSET: 0x00611670
 static int32_t Script_GetComboPoints(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetComboPoints(\"unit\"[, \"target\"]");
@@ -4102,8 +3793,6 @@ static int32_t Script_GetComboPoints(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 59cf42d0 manual
-// OFFSET: 0x00611CB0
 static int32_t Script_GetPVPRankInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetPVPRankInfo(rank [, unit])");
@@ -4145,15 +3834,11 @@ static int32_t Script_GetPVPRankInfo(lua_State* L) {
     return 2;
 }
 
-// VERIFY: b2631c51 auto
-// OFFSET: 0x00608560
 static int32_t Script_GetPVPRankProgress(lua_State* L) {
     lua_pushnumber(L, 0.0);
     return 1;
 }
 
-// VERIFY: 4efe5d27 manual
-// OFFSET: 0x0060C810
 static int32_t Script_UnitGroupRolesAssigned(lua_State* L) {
     WOWGUID guid = WOWGUID();
     Script_GetGUIDFromToken(lua_tolstring(L, 1, nullptr), guid, false);
@@ -4165,8 +3850,6 @@ static int32_t Script_UnitGroupRolesAssigned(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 50d0f834 manual
-// OFFSET: 0x006131E0
 static int32_t Script_GetRuneType(lua_State* L) {
     if (!ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
         return 0;
@@ -4186,8 +3869,6 @@ static int32_t Script_GetRuneType(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c0b81bcf auto
-// OFFSET: 0x0060E1B0
 static int32_t Script_GetSpellCritChanceFromIntellect(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetSpellCritChanceFromIntellect(\"unit\")");
@@ -4205,8 +3886,6 @@ static int32_t Script_GetSpellCritChanceFromIntellect(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 29f73b82 manual
-// OFFSET: 0x0060E310
 static int32_t Script_GetSpellBonusDamage(lua_State* L) {
     uint32_t school = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
 
@@ -4227,8 +3906,6 @@ static int32_t Script_GetSpellBonusDamage(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3b790d54 manual
-// OFFSET: 0x00613020
 static int32_t Script_GetRuneCooldown(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetRuneCooldown(slot)");
@@ -4257,8 +3934,6 @@ static int32_t Script_GetRuneCooldown(lua_State* L) {
     return 3;
 }
 
-// VERIFY: b25b5d51 manual
-// OFFSET: 0x0060CE20
 static int32_t Script_UnitIsPVP(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitIsPVP(\"unit\")");
@@ -4290,8 +3965,6 @@ static int32_t Script_UnitIsPVP(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 36da19b0 manual
-// OFFSET: 0x0060D3D0
 static int32_t Script_UnitIsFriend(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: UnitIsFriend(\"unit\", \"otherUnit\")");
@@ -4318,16 +3991,12 @@ static int32_t Script_UnitIsFriend(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8e5d90b9 auto
-// OFFSET: 0x00608540
 static void PortraitQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         CGGameUI::UnitModelUpdate(guid, UI_MODEL_UPDATE_ALL);
     }
 }
 
-// VERIFY: 7dcbffec manual
-// OFFSET: 0x006113E0
 static int32_t Script_SetPortraitTexture(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
 
@@ -4391,8 +4060,6 @@ static int32_t Script_SetPortraitTexture(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 25dfe8dc manual
-// OFFSET: 0x0060DE70
 static int32_t Script_GetCombatRatingBonus(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetCombatRatingBonus(ratingIndex)");
@@ -4411,8 +4078,6 @@ static int32_t Script_GetCombatRatingBonus(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ca6d2982 manual
-// OFFSET: 0x0060E560
 static int32_t Script_GetAttackPowerForStat(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: Script_GetAttackPowerForStat(stat, value)");
@@ -4432,8 +4097,6 @@ static int32_t Script_GetAttackPowerForStat(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 252112a9 manual
-// OFFSET: 0x00610860
 static int32_t Script_UnitDamage(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitDamage(\"unit\")");
@@ -4472,8 +4135,6 @@ static int32_t Script_UnitDamage(lua_State* L) {
     return 7;
 }
 
-// VERIFY: 2e354770 manual
-// OFFSET: 0x00610A00
 static int32_t Script_UnitAttackSpeed(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitAttackSpeed(\"unit\")");
@@ -4505,8 +4166,6 @@ static int32_t Script_UnitAttackSpeed(lua_State* L) {
     return 2;
 }
 
-// VERIFY: e0576df7 manual
-// OFFSET: 0x0060DA00
 static int32_t Script_UnitSelectionColor(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitSelectionColor(\"unit\")");
@@ -4525,8 +4184,6 @@ static int32_t Script_UnitSelectionColor(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 56e06a1c auto
-// OFFSET: 0x0060E130
 static int32_t Script_GetCritChanceFromAgility(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetCritChanceFromAgility(\"unit\")");
@@ -4544,8 +4201,6 @@ static int32_t Script_GetCritChanceFromAgility(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 453129c7 manual
-// OFFSET: 0x00610B60
 static int32_t Script_UnitAttackPower(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitAttackPower(\"unit\")");
@@ -4568,8 +4223,6 @@ static int32_t Script_UnitAttackPower(lua_State* L) {
     return 3;
 }
 
-// VERIFY: c796c92f manual
-// OFFSET: 0x00610CA0
 static int32_t Script_UnitRangedAttackPower(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitAttackPower(\"unit\")");
@@ -4592,8 +4245,6 @@ static int32_t Script_UnitRangedAttackPower(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 0f11e3f6 manual
-// OFFSET: 0x0060E4E0
 static int32_t Script_GetArmorPenetration(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -4606,8 +4257,6 @@ static int32_t Script_GetArmorPenetration(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 06470798 auto
-// OFFSET: 0x00612980
 static int32_t Script_GetUnitHealthRegenRateFromSpirit(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetUnitHealthRegenRateFromSpirit(\"unit\")");
@@ -4625,9 +4274,6 @@ static int32_t Script_GetUnitHealthRegenRateFromSpirit(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00AD2184
-// VERIFY: 3133d40f auto
-// OFFSET: 0x006085D0
 static int32_t PushItemStatsTable(lua_State* L, const CGItemStatsSummary* summary) {
     float dps = summary->m_dps;
 
@@ -4656,8 +4302,6 @@ static int32_t PushItemStatsTable(lua_State* L, const CGItemStatsSummary* summar
     return 1;
 }
 
-// VERIFY: e180e4f4 auto
-// OFFSET: 0x00608690
 static int32_t Script_GetItemStats(lua_State* L) {
     if (!lua_isstring(L, 1) || (lua_type(L, 2) > LUA_TNIL && lua_type(L, 2) != LUA_TTABLE)) {
         luaL_error(L, "Usage: GetItemStats(itemLink[, statTable])");
@@ -4681,8 +4325,6 @@ static int32_t Script_GetItemStats(lua_State* L) {
     return PushItemStatsTable(L, &summary);
 }
 
-// VERIFY: 5abe4b5a auto
-// OFFSET: 0x00608760
 static int32_t Script_GetItemStatDelta(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isstring(L, 2) || (lua_type(L, 3) > LUA_TNIL && lua_type(L, 3) != LUA_TTABLE)) {
         luaL_error(L, "Usage: GetItemStatSummary(itemLink1, itemLink2[, statTable])");
@@ -4710,8 +4352,6 @@ static int32_t Script_GetItemStatDelta(lua_State* L) {
     return PushItemStatsTable(L, &delta);
 }
 
-// VERIFY: bc3c9b25 manual
-// OFFSET: 0x0060A490
 static int32_t Script_GetPlayerFacing(lua_State* L) {
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
 
@@ -4733,8 +4373,6 @@ static int32_t Script_GetPlayerFacing(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 50537504 manual
-// OFFSET: 0x0060C550
 static int32_t Script_UnitIsInMyGuild(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitIsInMyGuild(\"name\")");
@@ -4790,8 +4428,6 @@ static int32_t Script_UnitIsInMyGuild(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 6614cf59 auto
-// OFFSET: 0x0060C8A0
 static int32_t Script_UnitIsRaidOfficer(lua_State* L) {
     WOWGUID guid = WOWGUID();
     Script_GetGUIDFromToken(lua_tolstring(L, 1, nullptr), guid, false);
@@ -4806,8 +4442,6 @@ static int32_t Script_UnitIsRaidOfficer(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 42991a2f auto
-// OFFSET: 0x0060C9A0
 static int32_t Script_UnitPlayerOrPetInParty(lua_State* L) {
     WOWGUID guid = WOWGUID();
     Script_GetGUIDFromToken(lua_tolstring(L, 1, nullptr), guid, false);
@@ -4822,8 +4456,6 @@ static int32_t Script_UnitPlayerOrPetInParty(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 55a7908d manual
-// OFFSET: 0x0060CA20
 static int32_t Script_UnitInRaid(lua_State* L) {
     WOWGUID guid = WOWGUID();
     Script_GetGUIDFromToken(lua_tolstring(L, 1, nullptr), guid, false);
@@ -4838,8 +4470,6 @@ static int32_t Script_UnitInRaid(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c662eaa2 auto
-// OFFSET: 0x0060CB20
 static int32_t Script_UnitPlayerOrPetInRaid(lua_State* L) {
     WOWGUID guid = WOWGUID();
     Script_GetGUIDFromToken(lua_tolstring(L, 1, nullptr), guid, false);
@@ -4854,8 +4484,6 @@ static int32_t Script_UnitPlayerOrPetInRaid(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b7b874e0 auto
-// OFFSET: 0x0060E630
 static int32_t Script_UnitGUID(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitGUID(\"unit\")");
@@ -4885,8 +4513,6 @@ static int32_t Script_UnitGUID(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 38537d50 manual
-// OFFSET: 0x00610040
 static int32_t Script_UnitClassBase(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitClassBase(\"unit\")");
@@ -4930,8 +4556,6 @@ static int32_t Script_UnitClassBase(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 59222b5b manual
-// OFFSET: 0x00610550
 static int32_t Script_UnitRangedDamage(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitRangedDamage(\"unit\")");
@@ -4993,8 +4617,6 @@ static int32_t Script_UnitRangedDamage(lua_State* L) {
     return 6;
 }
 
-// VERIFY: 4d846509 auto
-// OFFSET: 0x006107D0
 static int32_t Script_UnitRangedAttack(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitRangedAttack(\"unit\")");
@@ -5014,8 +4636,6 @@ static int32_t Script_UnitRangedAttack(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 8beb31d4 manual
-// OFFSET: 0x006118C0
 static int32_t Script_GetResSicknessDuration(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     uint32_t level = 0;
@@ -5054,8 +4674,6 @@ static int32_t Script_GetResSicknessDuration(lua_State* L) {
     return 1;
 }
 
-// VERIFY: dad50e4d manual
-// OFFSET: 0x00612260
 static int32_t Script_IsFlyableArea(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -5078,8 +4696,6 @@ static int32_t Script_IsFlyableArea(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8e75ff63 manual
-// OFFSET: 0x00612670
 static int32_t Script_UnitIsSameServer(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: UnitIsSameServer(\"unit\", \"otherUnit\")");
@@ -5110,8 +4726,6 @@ static int32_t Script_UnitIsSameServer(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8e92472b auto
-// OFFSET: 0x006127F0
 static int32_t Script_GetUnitHealthModifier(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetUnitHealthModifier(\"unit\")");
@@ -5131,8 +4745,6 @@ static int32_t Script_GetUnitHealthModifier(lua_State* L) {
     return 1;
 }
 
-// VERIFY: fbf30662 auto
-// OFFSET: 0x00612900
 static int32_t Script_GetUnitPowerModifier(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetUnitPowerModifier(\"unit\")");
@@ -5152,8 +4764,6 @@ static int32_t Script_GetUnitPowerModifier(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 966b715a auto
-// OFFSET: 0x00612D50
 static int32_t Script_ReportPlayerIsPVPAFK(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: ReportPlayerIsPVPAFK(\"unit\")");
@@ -5172,8 +4782,6 @@ static int32_t Script_ReportPlayerIsPVPAFK(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 1084f77e manual
-// OFFSET: 0x00612E20
 static int32_t Script_PlayerIsPVPInactive(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: PlayerIsPVPInactive(\"unit\")");
@@ -5215,8 +4823,6 @@ static int32_t Script_PlayerIsPVPInactive(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 186e8f0d auto
-// OFFSET: 0x00612F10
 static int32_t Script_UnitInRange(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitInRange(\"unit\")");
@@ -5250,8 +4856,6 @@ static int32_t Script_UnitInRange(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 702d2f9d auto
-// OFFSET: 0x00613700
 static int32_t Script_UnitInVehicleControlSeat(lua_State* L) {
     VehicleSeatRec* seat = GetVehicleSeatRecAsPassengerFromLua(L);
 
@@ -5264,8 +4868,6 @@ static int32_t Script_UnitInVehicleControlSeat(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2b3f4866 auto
-// OFFSET: 0x00613780
 static int32_t Script_UnitTargetsVehicleInRaidUI(lua_State* L) {
     VehicleSeatRec* seat = GetVehicleSeatRecAsPassengerFromLua(L);
 
@@ -5278,11 +4880,8 @@ static int32_t Script_UnitTargetsVehicleInRaidUI(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00AD8660
 extern const char* s_vehicleSkinNames[2] = { "Natural", "Mechanical" };
 
-// VERIFY: 2e10d235 manual
-// OFFSET: 0x006137D0
 static int32_t Script_UnitVehicleSkin(lua_State* L) {
     VehicleSeatRec* seat = GetVehicleSeatRecAsPassengerFromLua(L);
 
@@ -5301,8 +4900,6 @@ static int32_t Script_UnitVehicleSkin(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 4c92e9df manual
-// OFFSET: 0x00613E10
 static int32_t Script_EjectPassengerFromSeat(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: EjectPassengerFromSeat(seatIndex)");
@@ -5336,8 +4933,6 @@ static int32_t Script_EjectPassengerFromSeat(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0d84033d manual
-// OFFSET: 0x00613ED0
 static int32_t Script_RespondInstanceLock(lua_State* L) {
     int32_t accept = StringToBOOL(L, 1, 0);
     WDataStore msg;
@@ -5348,8 +4943,6 @@ static int32_t Script_RespondInstanceLock(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ba72168d manual
-// OFFSET: 0x00613F90
 static int32_t Script_GetPlayerInfoByGUID(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetPlayerInfoByGUID(\"playerGUID\")");
@@ -5407,17 +5000,12 @@ static int32_t Script_GetPlayerInfoByGUID(lua_State* L) {
     return 7;
 }
 
-// STATIC: 0x00C25A0C
 static int32_t s_vehicleUIIndicatorID;
 
-// STATIC: 0x00C25A10
 static const char* s_vehicleUIIndicatorTexture;
 
-// STATIC: 0x00C25A14
 static TSGrowableArray<VehicleUIIndSeatRec*> s_vehicleUIIndicatorSeats;
 
-// VERIFY: d676ea35 manual
-// OFFSET: 0x00614D90
 static void CacheVehicleUIIndicatorRec(int32_t id) {
     VehicleUIIndicatorRec* indicator = g_vehicleUIIndicatorDB.GetRecord(id);
 
@@ -5440,8 +5028,6 @@ static void CacheVehicleUIIndicatorRec(int32_t id) {
     }
 }
 
-// VERIFY: c412aa98 auto
-// OFFSET: 0x00614E60
 static int32_t Script_GetVehicleUIIndicator(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetVehicleUIIndicator(indicatorID)");
@@ -5463,8 +5049,6 @@ static int32_t Script_GetVehicleUIIndicator(lua_State* L) {
     return 2;
 }
 
-// VERIFY: fda3de55 manual
-// OFFSET: 0x00614EF0
 static int32_t Script_GetVehicleUIIndicatorSeat(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetVehicleUIIndicatorSeat(indicatorID, indicatorSeatIndex)");
@@ -5488,8 +5072,6 @@ static int32_t Script_GetVehicleUIIndicatorSeat(lua_State* L) {
     return 3;
 }
 
-// VERIFY: bab8f924 manual
-// OFFSET: 0x006138C0
 static int32_t Script_UnitVehicleSeatInfo(lua_State* L) {
     WOWGUID guid;
     CGUnit_C* unit = nullptr;
@@ -5529,8 +5111,6 @@ static int32_t Script_UnitVehicleSeatInfo(lua_State* L) {
     return 5;
 }
 
-// VERIFY: 041cd8dd manual
-// OFFSET: 0x006139B0
 static int32_t Script_UnitSwitchToVehicleSeat(lua_State* L) {
     WOWGUID guid;
     CGUnit_C* unit = nullptr;
@@ -5570,24 +5150,18 @@ static FrameScript_Method s_SystemFunctions[] = {
     { "GetAccountExpansionLevel", &Script_GetAccountExpansionLevel }
 };
 
-// VERIFY: 5cf87403 auto
-// OFFSET: 0x0060A120
 void SystemRegisterFunctions() {
     for (uint32_t i = 0; i < sizeof(s_SystemFunctions) / sizeof(s_SystemFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_SystemFunctions[i].name, s_SystemFunctions[i].method);
     }
 }
 
-// VERIFY: 570706e7 auto
-// OFFSET: 0x0060A150
 void SystemUnregisterFunctions() {
     for (uint32_t i = 0; i < sizeof(s_SystemFunctions) / sizeof(s_SystemFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_SystemFunctions[i].name);
     }
 }
 
-// VERIFY: 966d052b auto
-// OFFSET: 0x00612A00
 static int32_t Script_GetUnitManaRegenRateFromSpirit(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetUnitManaRegenRateFromSpirit(\"unit\")");
@@ -5605,8 +5179,6 @@ static int32_t Script_GetUnitManaRegenRateFromSpirit(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a8863c9a auto
-// OFFSET: 0x0060CC30
 static int32_t Script_UnitIsAFK(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitIsAFK(\"unit\")");
@@ -5654,7 +5226,6 @@ static int32_t Script_UnitIsAFK(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00AD21D8
 static FrameScript_Method s_UnitFunctions[] = {
     { "UnitExists", &Script_UnitExists },
     { "UnitIsVisible", &Script_UnitIsVisible },
@@ -5827,8 +5398,6 @@ static FrameScript_Method s_UnitFunctions[] = {
     { "FillLocalizedClassList", &Script_FillLocalizedClassList },
 };
 
-// VERIFY: 24f40cd0 auto
-// OFFSET: 0x0060A170
 void ScriptEventsRegisterFunctions() {
     SystemRegisterFunctions();
 
@@ -5837,8 +5406,6 @@ void ScriptEventsRegisterFunctions() {
     }
 }
 
-// VERIFY: 52ec8f80 manual
-// OFFSET: 0x00614FD0
 void ScriptEventsUnregisterFunctions() {
     SystemUnregisterFunctions();
 

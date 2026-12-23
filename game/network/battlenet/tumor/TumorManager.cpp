@@ -4,47 +4,32 @@
 #include "engine/storm/storm.h"
 #include "game/network/battlenet/tumor/CreepTendril.h"
 
-// STATIC: 0x00DCEE58
 BSN::FourCC Battlenet::Event::CREEP("Crep");
 
-// STATIC: 0x00DCEE5C
 BSN::FourCC Battlenet::Event::APP("App");
 
-// STATIC: 0x00DCEE60
 BSN::FourCC Battlenet::Event::DATAGRAM_CONNECTION_ACK("DCAC");
 
-// STATIC: 0x00DCEE64
 BSN::FourCC Battlenet::Event::S2_LOBBY("S2Lb");
 
-// STATIC: 0x00DCEE68
 BSN::FourCC Battlenet::Event::COMSAT_UPDATE("CMSU");
 
-// STATIC: 0x00DCEE6C
 BSN::FourCC Battlenet::Event::TO_UI("ToUI");
 
-// STATIC: 0x00DCEE70
 BSN::FourCC Battlenet::Event::COMSAT_STATE("CMST");
 
-// STATIC: 0x00DCEE74
 BSN::FourCC Battlenet::Event::FROM_UI("FmUI");
 
-// STATIC: 0x00DCEE78
 BSN::FourCC Battlenet::Event::DATAGRAM_CONNECTION_INIT("DCDI");
 
-// VERIFY: 88129388 auto
-// OFFSET: 0x009BFDB0
 void Battlenet::TumorManagerRegisterFunction(void* param, const char* name, GeneralFunction::Function func, void* funcParam) {
     static_cast<TumorManager*>(param)->RegisterFunction(name, func, funcParam);
 }
 
-// VERIFY: def51cae auto
-// OFFSET: 0x009BFDD0
 Battlenet::Tumor* Battlenet::TumorManager::GetTumor() {
     return &this->m_tumor;
 }
 
-// VERIFY: 438ef535 manual
-// OFFSET: 0x009BFDE0
 void Battlenet::TumorManager::AddTendril(Tendril* tendril) {
     uint32_t i = 0;
 
@@ -59,8 +44,6 @@ void Battlenet::TumorManager::AddTendril(Tendril* tendril) {
     tendril->DoSubscriptions();
 }
 
-// VERIFY: afb39340 auto
-// OFFSET: 0x009BFE30
 void Battlenet::TumorManager::DestroyTendrils() {
     for (int32_t i = 0; i < 20; i++) {
         if (this->m_tendrils[i]) {
@@ -70,20 +53,14 @@ void Battlenet::TumorManager::DestroyTendrils() {
     }
 }
 
-// VERIFY: 35a221a0 auto
-// OFFSET: 0x009BFE60
 void Battlenet::TumorManager::SendEvent(uint8_t eventType, const uint32_t& adapter, const BSN::EncodedObject* data) {
     this->m_eventAdapter->SendEvent(eventType, adapter, data);
 }
 
-// VERIFY: 8aa60d79 auto
-// OFFSET: 0x009BFE80
 void Battlenet::TumorManager::SendEvent(uint8_t eventType, const BSN::FourCC& eventId, const BSN::EncodedObject* data) {
     this->m_eventAdapter->SendEvent(eventType, eventId, data);
 }
 
-// VERIFY: 6a4672bf manual
-// OFFSET: 0x009C0070
 GeneralFunction::Arg Battlenet::TumorManagerSendEvent(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (argc != 3) {
         DebugLog("Usage: SendEvent(eventId, dest, event)");
@@ -104,8 +81,6 @@ GeneralFunction::Arg Battlenet::TumorManagerSendEvent(void* param, int32_t argc,
     return GeneralFunction::Arg();
 }
 
-// VERIFY: af469e54 auto
-// OFFSET: 0x009C0110
 Battlenet::TumorManager::TumorManager(Application& application) : m_tumor(application) {
     this->m_eventAdapter = nullptr;
     this->m_tumor.AllocTendrilId(this->m_tendrilId);
@@ -113,13 +88,8 @@ Battlenet::TumorManager::TumorManager(Application& application) : m_tumor(applic
     memset(this->m_tendrils, 0, sizeof(this->m_tendrils));
 }
 
-// VERIFY: 17a2f63a manual
-// OFFSET: 0x009C0180
-Battlenet::TumorManager::~TumorManager() {
-}
+Battlenet::TumorManager::~TumorManager() = default;
 
-// VERIFY: e72e8e42 manual
-// OFFSET: 0x009C0A10
 Battlenet::TumorManager* Battlenet::TumorManager::Create(Application& application, const Authentication::Settings& settings) {
     void* memory = Battlenet::g_allocator->Alloc(sizeof(TumorManagerImplementation));
     TumorManagerImplementation* manager = memory ? new (memory) TumorManagerImplementation(application) : nullptr;
@@ -139,12 +109,9 @@ Battlenet::TumorManager* Battlenet::TumorManager::Create(Application& applicatio
     return manager;
 }
 
-// INLINED
 Battlenet::TumorManagerImplementation::TumorManagerImplementation(Application& application) : TumorManager(application) {
 }
 
-// VERIFY: 49eb6e79 manual
-// OFFSET: 0x009C0540
 void Battlenet::TumorManagerImplementation::EnumFunctions(EnumFunctionsCallback callback, void* param) {
     MapKey key;
     FunctionEntry entry = { nullptr, nullptr };
@@ -155,8 +122,6 @@ void Battlenet::TumorManagerImplementation::EnumFunctions(EnumFunctionsCallback 
     }
 }
 
-// VERIFY: 6d614d62 manual
-// OFFSET: 0x009C05E0
 GeneralFunction::Arg Battlenet::TumorManagerImplementation::CallFunction(const char* name, int32_t argc, GeneralFunction::Arg* args) {
     GeneralFunction::Function func = nullptr;
     void* param = nullptr;
@@ -182,14 +147,10 @@ GeneralFunction::Arg Battlenet::TumorManagerImplementation::CallFunction(const c
     return func(param, argc, args);
 }
 
-// VERIFY: 9f1a0722 manual
-// OFFSET: 0x009C09C0
 Battlenet::TumorManagerImplementation::~TumorManagerImplementation() {
     this->DestroyTendrils();
 }
 
-// VERIFY: 9227520d manual
-// OFFSET: 0x009C0AF0
 void Battlenet::TumorManagerImplementation::RegisterFunction(const char* name, GeneralFunction::Function func, void* param) {
     MapKey key((String(name)));
     FunctionEntry& entry = this->m_functions[key];
@@ -197,8 +158,6 @@ void Battlenet::TumorManagerImplementation::RegisterFunction(const char* name, G
     entry.m_param = param;
 }
 
-// VERIFY: 08db47a2 manual
-// OFFSET: 0x009C0B70
 void Battlenet::TumorManagerImplementation::UnregisterFunction(const char* name, GeneralFunction::Function func, void* param) {
     GeneralFunction::Function registeredFunc = nullptr;
     void* registeredParam = nullptr;

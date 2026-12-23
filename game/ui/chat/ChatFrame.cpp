@@ -59,13 +59,10 @@
 #include "game/data/records/EmotesTextRec.h"
 #include "game/ui/character/DanceStudio.h"
 
-// STATIC: 0x00BCEFEC
 int32_t CGChat::m_afk;
 
-// STATIC: 0x00B4AE40
 int32_t CGChat::m_paused;
 
-// STATIC: 0x009FA558
 const ChatColorInfo s_chatTypeInfo[CHAT_MSG_MAX] = {
     { "SYSTEM", { 0xFF, 0xFF, 0x00, 0x00 }, 0, 0 },
     { "SAY", { 0xFF, 0xFF, 0xFF, 0x00 }, 0, 0 },
@@ -131,7 +128,6 @@ const ChatColorInfo s_chatTypeInfo[CHAT_MSG_MAX] = {
     { "BN_INLINE_TOAST_CONVERSATION", { 0x82, 0xC5, 0xFF, 0x00 }, 13, 0 },
 };
 
-// STATIC: 0x009FBE80
 static const uint32_t s_chatEvents[CHAT_MSG_MAX] = {
     SCRIPT_EVENT_CHAT_MSG_SYSTEM,
     SCRIPT_EVENT_CHAT_MSG_SAY,
@@ -197,7 +193,6 @@ static const uint32_t s_chatEvents[CHAT_MSG_MAX] = {
     SCRIPT_EVENT_CHAT_MSG_BN_INLINE_TOAST_CONVERSATION,
 };
 
-// STATIC: 0x009FA510
 static const int32_t s_profanityFilterTypes[18] = {
     CHAT_MSG_SAY,
     CHAT_MSG_PARTY,
@@ -219,67 +214,46 @@ static const int32_t s_profanityFilterTypes[18] = {
     CHAT_MSG_SYSTEM,
 };
 
-// STATIC: 0x009FC5B0
 static const char s_profanityReplacement[] = "!@#$%^&*";
 
-// STATIC: 0x00AC7A38
 static int32_t s_queueChat = 1;
 
-// STATIC: 0x00AC7D30
 TSExplicitList<THROTTLEDCHAT, 0> CGChat::s_throttledChat;
 
-// STATIC: 0x00AC7D3C
 TSExplicitList<PENDINGCHAT, 0> CGChat::s_pendingChat;
 
-// STATIC: 0x00B759D0
 int32_t s_chatLogging[CGChat::LOG_TYPE::NUM_LOG_TYPES];
 
-// STATIC: 0x00B759D8
 HSLOG s_chatLog[CGChat::LOG_TYPE::NUM_LOG_TYPES];
 
-// STATIC: 0x00B75A60
 ChatRecord CGChat::m_chatHistory[60];
 
-// STATIC: 0x00BCEB60
 WOWGUID CGChat::m_whisperDstHistory[128];
 
-// STATIC: 0x00BCEF60
 WOWGUID CGChat::m_whisperSrcHistory[16];
 
-// STATIC: 0x00BCEFF4
 uint32_t CGChat::m_currentChatIndex;
 
-// STATIC: 0x00BCEFF8
 static int32_t s_chatHistoryInitialized;
 
-// STATIC: 0x00BCF000
 static uint32_t s_chatLineID;
 
-// STATIC: 0x00BCF038
 static uint32_t s_whisperThrottleIndex;
 
-// STATIC: 0x00BCF03C
 static uint32_t s_whisperThrottleTimes[10];
 
-// STATIC: 0x00BCF064
 static TSHashTable<CHATTHROTTLE, HASHKEY_STR> s_channelThrottle;
 
-// STATIC: 0x00BCF08C
 TSGrowableArray<ChatChannel> CGChat::s_channels;
 
-// STATIC: 0x00BCFB18
 static TSHashTable<PROFANITYCHECK, HASHKEY_STR> s_profanityCache;
 
-// STATIC: 0x00BCFB40
 static TSHashTable<SPAMCHECK, HASHKEY_STR> s_spamCache;
 
-// STATIC: 0x00BCFB84
 static uint32_t s_profanityReplacementIndex;
 
-// STATIC: 0x00D37E94
 static TSFixedArray<regex_t> s_expectedSpamRecords;
 
-// STATIC: 0x009FB7C0
 const ChatMessageGroup s_chatMessageGroups[NUM_CHAT_MESSAGE_GROUPS] = {
     { "SYSTEM", true, 0 },
     { "SYSTEM_NOMENU", true, 5 },
@@ -364,110 +338,75 @@ static int32_t Script_SetActiveVoiceChannel(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00B743D0
 uint8_t s_collapsedHeaders[DisplayChannel::HEADER_INDEX::NUM_HEADERS];
 
-// STATIC: 0x00B743D3
 static bool s_pendingUserListActive;
 
-// STATIC: 0x00B743D4
 uint32_t s_activeDisplayChannelFlags;
 
-// STATIC: 0x00B743D8
 int32_t s_displayChannelMemberCount;
 
-// STATIC: 0x00B743DC
 int32_t s_activeDisplayChannelType;
 
-// STATIC: 0x00B743E0
 char CGChat::s_activeDisplayChannelName[128];
 
-// STATIC: 0x00B74460
 uint32_t s_numDisplayChannels;
 
-// STATIC: 0x00B74464
 static AreaTableRec* s_cityArea;
 
-// STATIC: 0x00B74468
 DisplayChannel CGChat::s_displayChannels[20];
 
-// STATIC: 0x00B746E8
 ChatColorInfo s_chatColors[CHAT_MSG_MAX];
 
-// STATIC: 0x00B75950
 static char s_inviteChannelName[128];
 
-// STATIC: 0x00BCEFE4
 int32_t CGChat::m_loaded;
 
-// STATIC: 0x00BCEFE8
 int32_t CGChat::m_registered;
 
-// STATIC: 0x00BCEFFC
 int32_t CGChat::m_complaintsSystemStatus;
 
-// STATIC: 0x00BCF010
 uint32_t s_joinedZoneChannels;
 
-// STATIC: 0x00BCF014
 uint32_t s_numSavedInstances;
 
-// STATIC: 0x00BCF09C
 TSGrowableArray<ChatColorInfo> s_channelColors;
 
-// STATIC: 0x00BCF0B0
 ChatWindowInfo s_chatWindows[NUM_CHAT_WINDOWS];
 
-// STATIC: 0x00BCFAF0
 static TSHashTable<WORDLIST, HASHKEY_LANGUAGE> s_wordLists;
 
-// STATIC: 0x00BCFB68
 TSGrowableArray<PENDINGUSERLIST> s_pendingUsers;
 
-// STATIC: 0x00AC7D48
 TSExplicitList<PENDINGTEXTEMOTE, 0> CGChat::s_pendingTextEmotes;
 
-// STATIC: 0x00AC7A3C
 int32_t CGChat::m_guildRecruitmentMode = CGChat::GUILD_RECRUITMENT_AUTO;
 
-// STATIC: 0x00BCEFF0
 int32_t CGChat::m_areaID;
 
-// STATIC: 0x00AC7A54
 static const char* s_guildRecruitmentOption = "OPTION_GUILD_RECRUITMENT_CHANNEL";
 
-// STATIC: 0x009FB9E8
 static const ZoneChannelDefault s_zoneChannelDefaults[1] = { { 26, 4 } };
 
-// STATIC: 0x00B759E0
 static char s_recruitmentChannelName[128];
 
-// STATIC: 0x00BCEFE0
 static int32_t s_chatSettingsDirty;
 
-// STATIC: 0x00BCF008
 static bool s_recruitmentChannelFound;
 
-// STATIC: 0x00BCF00C
 static int32_t s_recruitmentChannelID;
 
-// STATIC: 0x00BCFAB0
 static TSGrowableArray<char*> s_pendingChannelNames;
 
-// STATIC: 0x00BCFAC0
 static TSGrowableArray<int32_t> s_pendingChannelFlags;
 
-// STATIC: 0x00BCFAD0
 static TSGrowableArray<int32_t> s_pendingChannelNumbers;
 
-// STATIC: 0x00BCFAE0
 TSGrowableArray<RaidInstanceInfo> s_savedInstances;
 
-// VERIFY: 140e97d1 manual
-// OFFSET: 0x004FB0F0
 static int QSortDisplayListMembers(const void* a, const void* b) {
-    STORM_ASSERT_FATAL(a); // 3.0: "a"
-    STORM_ASSERT_FATAL(b); // 3.0: "b"
+    STORM_ASSERT_FATAL(a);
+    STORM_ASSERT_FATAL(b);
 
     WOWGUID none = WOWGUID();
     NameCache* left = g_nameDBCache.GetRecord(static_cast<const PENDINGUSERLIST*>(a)->guid.m_guid, none, nullptr, nullptr, false);
@@ -489,8 +428,6 @@ static int QSortDisplayListMembers(const void* a, const void* b) {
     return SStrSortUTF8I(left->m_name, right->m_name, STORM_MAX_STR);
 }
 
-// VERIFY: 22eb502f auto
-// OFFSET: 0x004FB1A0
 BOOL CGChat::IsRecordedType(int32_t type) {
     switch (type) {
         case CHAT_MSG_SAY:
@@ -521,8 +458,6 @@ BOOL CGChat::IsRecordedType(int32_t type) {
     }
 }
 
-// VERIFY: dba1cff5 auto
-// OFFSET: 0x004FB6A0
 BOOL CGChat::IsInWhisperSourceHistory(const char* name) {
     for (uint32_t i = 0; i < sizeof(CGChat::m_whisperSrcHistory) / sizeof(CGChat::m_whisperSrcHistory[0]); i++) {
         WOWGUID guid = CGChat::m_whisperSrcHistory[i];
@@ -540,8 +475,6 @@ BOOL CGChat::IsInWhisperSourceHistory(const char* name) {
     return 0;
 }
 
-// VERIFY: f964daa1 manual
-// OFFSET: 0x004FB710
 void CGChat::RecordWhisperSource(WOWGUID guid) {
     if (!guid) {
         return;
@@ -564,8 +497,6 @@ void CGChat::RecordWhisperSource(WOWGUID guid) {
     CGChat::m_whisperSrcHistory[0] = guid;
 }
 
-// VERIFY: a7359be4 manual
-// OFFSET: 0x004FB7E0
 BOOL CGChat::IsInWhisperHistory(WOWGUID guid) {
     if (!guid) {
         return 0;
@@ -580,8 +511,6 @@ BOOL CGChat::IsInWhisperHistory(WOWGUID guid) {
     return 0;
 }
 
-// VERIFY: 1c48012d manual
-// OFFSET: 0x004FB820
 void CGChat::RecordWhisperDest(WOWGUID guid) {
     if (!guid) {
         return;
@@ -604,22 +533,16 @@ void CGChat::RecordWhisperDest(WOWGUID guid) {
     CGChat::m_whisperDstHistory[0] = guid;
 }
 
-// VERIFY: 56f83f4b auto
-// OFFSET: 0x004FB8F0
 BOOL CGChat::IsWhisperThrottled(uint32_t time) {
     uint32_t last = s_whisperThrottleTimes[s_whisperThrottleIndex];
     return last && static_cast<int32_t>(time - last - 10000) < 0;
 }
 
-// VERIFY: 2141619b auto
-// OFFSET: 0x004FB920
 void CGChat::AddWhisperThrottled(uint32_t time) {
     s_whisperThrottleTimes[s_whisperThrottleIndex] = time;
     s_whisperThrottleIndex = (s_whisperThrottleIndex + 1) % (sizeof(s_whisperThrottleTimes) / sizeof(s_whisperThrottleTimes[0]));
 }
 
-// VERIFY: 180a704d auto
-// OFFSET: 0x004FCF40
 static bool IsInColorCode(const char* text, int32_t length) {
     bool inColor = false;
 
@@ -648,8 +571,6 @@ static bool IsInColorCode(const char* text, int32_t length) {
     return inColor;
 }
 
-// VERIFY: 39df9e37 auto
-// OFFSET: 0x004FD220
 char* NameCache::FullName(char* buffer, uint32_t size) {
     if (this->m_realmName[0]) {
         SStrPrintf(buffer, size, "%s-%s", this->m_name, this->m_realmName);
@@ -660,8 +581,6 @@ char* NameCache::FullName(char* buffer, uint32_t size) {
     return buffer;
 }
 
-// VERIFY: 6eef4d4c auto
-// OFFSET: 0x004FDBC0
 static void SendChatEvent(ChatChannel* channel, uint32_t language, const char* text, int32_t type, const char* senderName, const char* channelString, const char* targetName, const char* flags, uint32_t lineID, WOWGUID guid, const ChatConversation* conversation) {
     if (type >= CHAT_MSG_MAX) {
         return;
@@ -705,8 +624,6 @@ static void SendChatEvent(ChatChannel* channel, uint32_t language, const char* t
     FrameScript_SignalEvent(s_chatEvents[type], "%s%s%s%s%s%s%d%d%s%d%d%s%u", text ? text : "", senderName ? senderName : "", languageName, channelString ? channelString : "", targetName ? targetName : "", flags ? flags : "", zoneChannelID, channelIndex, channelBaseName, instanceID, lineID, guidString, presenceID);
 }
 
-// VERIFY: 4dbf06e6 manual
-// OFFSET: 0x004FDD80
 void CGChat::RecordChat(const char* text, int32_t type, const char* senderName, WOWGUID senderGuid, uint32_t senderUnk, uint32_t zoneChannelID, const char* channelName, uint32_t lineID, const CGPlayer_C* player) {
     if (!s_chatHistoryInitialized) {
         for (uint32_t i = 0; i < sizeof(CGChat::m_chatHistory) / sizeof(CGChat::m_chatHistory[0]); i++) {
@@ -751,8 +668,6 @@ void CGChat::RecordChat(const char* text, int32_t type, const char* senderName, 
     }
 }
 
-// VERIFY: 4b45a3c3 auto
-// OFFSET: 0x004FDFC0
 ChatChannel* GetChannelByName(const char* name) {
     for (uint32_t i = 0; i < CGChat::s_channels.Count(); i++) {
         if (!SStrCmpUTF8I(CGChat::s_channels.m_data[i].name, name, STORM_MAX_STR)) {
@@ -763,8 +678,6 @@ ChatChannel* GetChannelByName(const char* name) {
     return nullptr;
 }
 
-// VERIFY: bc0234ac manual
-// OFFSET: 0x004FE2D0
 int32_t StringToLanguage(const char* string, uint32_t* language) {
     for (int32_t i = 0; i < g_languagesDB.GetNumRecords(); i++) {
         LanguagesRec* rec = g_languagesDB.GetRecordByIndex(i);
@@ -778,8 +691,6 @@ int32_t StringToLanguage(const char* string, uint32_t* language) {
     return 0;
 }
 
-// VERIFY: 8add7663 manual
-// OFFSET: 0x00500180
 void CGChat::SendIgnoredResponse(WOWGUID guid, CHAT_IGNORED_REASON reason) {
     WDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_CHAT_REPORT_IGNORED));
@@ -789,29 +700,23 @@ void CGChat::SendIgnoredResponse(WOWGUID guid, CHAT_IGNORED_REASON reason) {
     ClientServices::Send2(&msg);
 }
 
-// INLINED
 PROFANITYCHECK::~PROFANITYCHECK() {
     if (this->m_filteredText) {
         SMemFree(this->m_filteredText, __FILE__, __LINE__, 0);
     }
 }
 
-// INLINED
 SPAMCHECK::~SPAMCHECK() {
     if (this->m_filteredText) {
         SMemFree(this->m_filteredText, __FILE__, __LINE__, 0);
     }
 }
 
-// VERIFY: 7953750b manual
-// OFFSET: 0x005016B0
 THROTTLEDCHAT::~THROTTLEDCHAT() {
     SMemFree(this->m_target, __FILE__, __LINE__, 0);
     SMemFree(this->m_text, __FILE__, __LINE__, 0);
 }
 
-// VERIFY: f592c07c manual
-// OFFSET: 0x00502D00
 void CGChat::QueueChatText(const char* text, int32_t type, const char* senderName, const char* targetName, uint32_t language, const char* channelName, const char* flags, int32_t queued, int32_t unknown9, WOWGUID senderGuid, uint32_t senderUnk, WOWGUID targetGuid, int32_t achievementID, bool isGM, const ChatConversation* conversation) {
     PENDINGCHAT* chat = CGChat::s_pendingChat.NewNode(TSLIST_LINK_BEFORE, 0, 0);
 
@@ -843,8 +748,6 @@ void CGChat::QueueChatText(const char* text, int32_t type, const char* senderNam
     }
 }
 
-// VERIFY: 5382bfae auto
-// OFFSET: 0x00502F60
 BOOL CGChat::IsChannelThrottled(const char* channel, uint32_t time) {
     CHATTHROTTLE* throttle = s_channelThrottle.Ptr(channel);
 
@@ -859,8 +762,6 @@ BOOL CGChat::IsChannelThrottled(const char* channel, uint32_t time) {
     return 0;
 }
 
-// VERIFY: 90b2a5a1 manual
-// OFFSET: 0x00502FA0
 void CGChat::AddThrottledChat(int32_t type, uint32_t language, const char* target, const char* text) {
     THROTTLEDCHAT* chat = CGChat::s_throttledChat.NewNode(TSLIST_LINK_BEFORE, 0, 0);
     chat->m_type = type;
@@ -869,8 +770,6 @@ void CGChat::AddThrottledChat(int32_t type, uint32_t language, const char* targe
     chat->m_text = SStrDupA(text, __FILE__, __LINE__);
 }
 
-// VERIFY: 6b0b44c6 manual
-// OFFSET: 0x005097D0
 void CGChat::AddChannelThrottled(const char* channel, uint32_t time) {
     CHATTHROTTLE* throttle = s_channelThrottle.Ptr(channel);
 
@@ -882,8 +781,6 @@ void CGChat::AddChannelThrottled(const char* channel, uint32_t time) {
     throttle->m_index = (throttle->m_index + 1) % (sizeof(throttle->m_times) / sizeof(throttle->m_times[0]));
 }
 
-// VERIFY: 52f6851f manual
-// OFFSET: 0x005098B0
 void CGChat::ProcessThrottledChat() {
     if (!CGChat::s_throttledChat.Head()) {
         return;
@@ -924,8 +821,6 @@ void CGChat::ProcessThrottledChat() {
     }
 }
 
-// VERIFY: 5c701e3f manual
-// OFFSET: 0x00509A50
 bool ProfanityFilter(char* text, bool cache, bool force) {
     if (!force && !g_profanityFilterCVar->m_intValue) {
         return false;
@@ -986,8 +881,6 @@ bool ProfanityFilter(char* text, bool cache, bool force) {
     return filtered;
 }
 
-// VERIFY: 1fe3354e manual
-// OFFSET: 0x00509BD0
 bool SpamFilter(char* text, bool cache) {
     if (!*text) {
         return false;
@@ -1048,8 +941,6 @@ bool SpamFilter(char* text, bool cache) {
     return spam;
 }
 
-// VERIFY: 812184e4 manual
-// OFFSET: 0x00509DD0
 void CGChat::AddChatMessage(const char* text, int32_t type, const char* senderName, uint32_t language, const char* channelName, const char* targetName, const char* flags, WOWGUID senderGuid, uint32_t senderUnk, WOWGUID targetGuid, int32_t achievementID, bool isGM, const ChatConversation* conversation) {
     // A kind of message the client does not know is not shown.
     if (type < 0 || type >= CHAT_MSG_MAX) {
@@ -1500,8 +1391,6 @@ emoteDone:
     }
 }
 
-// VERIFY: 71191980 manual
-// OFFSET: 0x0050BE70
 int32_t CGChat::ChatMessageReceived(CDataStore* msg, bool isGM) {
     char channelName[128];
     memset(channelName, 0, sizeof(channelName));
@@ -1656,20 +1545,14 @@ int32_t CGChat::ChatMessageReceived(CDataStore* msg, bool isGM) {
     return 1;
 }
 
-// VERIFY: b619309b auto
-// OFFSET: 0x0050EBA0
 int32_t CGChat::OnMessageChat(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     return CGChat::ChatMessageReceived(msg, false);
 }
 
-// VERIFY: 1c73e338 auto
-// OFFSET: 0x0050EBC0
 int32_t CGChat::OnGMMessageChat(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     return CGChat::ChatMessageReceived(msg, true);
 }
 
-// VERIFY: cb7df305 auto
-// OFFSET: 0x004FBB20
 int32_t StringToChatType(const char* string, int32_t* type) {
     struct {
         int32_t type;
@@ -1704,8 +1587,6 @@ int32_t StringToChatType(const char* string, int32_t* type) {
     return 0;
 }
 
-// VERIFY: 8eb73ccb manual
-// OFFSET: 0x00577D00
 bool ChatParserParseText(const char* text, char* buffer, uint32_t size) {
     if (!text) {
         return false;
@@ -1804,10 +1685,8 @@ bool ChatParserParseText(const char* text, char* buffer, uint32_t size) {
     return valid;
 }
 
-// VERIFY: 2df1a620 manual
-// OFFSET: 0x004FB410
 static void TranslateMessageCase(const char* word, char* dest, uint32_t size, const char* source) {
-    STORM_ASSERT_FATAL(size); // 3.0: "maxlen"
+    STORM_ASSERT_FATAL(size);
 
     size--;
 
@@ -1849,8 +1728,6 @@ static void TranslateMessageCase(const char* word, char* dest, uint32_t size, co
     *dest = 0;
 }
 
-// VERIFY: fae215f1 auto
-// OFFSET: 0x004FDEE0
 int32_t CGChat::GetChannelID(const char* name) {
     for (uint32_t i = 0; i < CGChat::s_channels.Count(); i++) {
         if (!SStrCmpUTF8I(CGChat::s_channels.m_data[i].name, name, STORM_MAX_STR) && !CGChat::s_channels.m_data[i].left) {
@@ -1861,8 +1738,6 @@ int32_t CGChat::GetChannelID(const char* name) {
     return 0;
 }
 
-// VERIFY: bddc39b1 manual
-// OFFSET: 0x004FE020
 ChatChannel* CGChat::GetChannelByChatChannelID(uint32_t id) {
     for (uint32_t i = 0; i < CGChat::s_channels.Count(); i++) {
         if (CGChat::s_channels.m_data[i].zoneChannelID == id) {
@@ -1873,8 +1748,6 @@ ChatChannel* CGChat::GetChannelByChatChannelID(uint32_t id) {
     return nullptr;
 }
 
-// VERIFY: 3156a598 auto
-// OFFSET: 0x004FB540
 int32_t CGChat::OnChannelMemberCount(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     char channel[128];
     uint8_t flags;
@@ -1885,8 +1758,6 @@ int32_t CGChat::OnChannelMemberCount(void* param, NETMESSAGE msgId, uint32_t tim
     return 1;
 }
 
-// VERIFY: b739537d auto
-// OFFSET: 0x004FB5C0
 void CGChat::InviteNameQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     WOWGUID requester = WOWGUID();
     NameCache* record = g_nameDBCache.GetRecord(guid.m_guid, requester, nullptr, nullptr, false);
@@ -1897,8 +1768,6 @@ void CGChat::InviteNameQueryCallback(int32_t id, const WOWGUID& guid, void* para
     }
 }
 
-// VERIFY: 396f1f2c auto
-// OFFSET: 0x004FB990
 int32_t CGChat::OnUpdateInstanceOwnership(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     int32_t owns;
     msg->Get(reinterpret_cast<uint32_t&>(owns));
@@ -1906,8 +1775,6 @@ int32_t CGChat::OnUpdateInstanceOwnership(void* param, NETMESSAGE msgId, uint32_
     return 1;
 }
 
-// VERIFY: 76ab0fc8 auto
-// OFFSET: 0x004FE100
 int32_t CGChat::OnUpdateInstance(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     int32_t mapId;
     msg->Get(reinterpret_cast<uint32_t&>(mapId));
@@ -1920,8 +1787,6 @@ int32_t CGChat::OnUpdateInstance(void* param, NETMESSAGE msgId, uint32_t time, C
     return 1;
 }
 
-// VERIFY: c0e57704 manual
-// OFFSET: 0x00501800
 void ChatWindowInfo::Init() {
     CImVector color;
     color.b = 0;
@@ -1952,8 +1817,6 @@ void ChatWindowInfo::Init() {
     this->m_height = 120.0f;
 }
 
-// VERIFY: c4efb049 manual
-// OFFSET: 0x00501C70
 int32_t CGChat::OnCheckReloadSpamFilter(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t count = msg->heldCount<uint32_t>(1);
     s_expectedSpamRecords.SetCount(count);
@@ -1973,11 +1836,9 @@ int32_t CGChat::OnCheckReloadSpamFilter(void* param, NETMESSAGE msgId, uint32_t 
     return 1;
 }
 
-// VERIFY: 1e90f0ce manual
-// OFFSET: 0x00505930
 void CGChat::TranslateMessage(uint32_t language, uint32_t skill, const char* text, char* buffer, uint32_t size, BOOL keepTags, BOOL keepSeparators) {
-    STORM_ASSERT_FATAL(text); // 3.0: "text"
-    STORM_ASSERT_FATAL(buffer); // 3.0: "buffer"
+    STORM_ASSERT_FATAL(text);
+    STORM_ASSERT_FATAL(buffer);
 
     if (!language) {
         SStrCopy(buffer, text, size);
@@ -2098,7 +1959,7 @@ void CGChat::TranslateMessage(uint32_t language, uint32_t skill, const char* tex
             }
 
             if (list) {
-                STORM_ASSERT_FATAL(list->m_words.Count()); // 3.0: "numWords"
+                STORM_ASSERT_FATAL(list->m_words.Count());
 
                 TranslateMessageCase(list->m_words.m_data[hash % list->m_words.Count()]->m_word, buffer, size, word);
             }
@@ -2108,8 +1969,6 @@ void CGChat::TranslateMessage(uint32_t language, uint32_t skill, const char* tex
     }
 }
 
-// VERIFY: 3bdaf6af manual
-// OFFSET: 0x00507880
 void CGChat::JoinedChannel(uint32_t id, const char* name, uint32_t instanceID, uint8_t flags) {
     ChatChannel* channel = id ? CGChat::GetChannelByChatChannelID(id) : GetChannelByName(name);
 
@@ -2130,8 +1989,6 @@ void CGChat::JoinedChannel(uint32_t id, const char* name, uint32_t instanceID, u
     CGChat::OnChannelsUpdated();
 }
 
-// VERIFY: e67412a6 manual
-// OFFSET: 0x00507900
 void CGChat::LeftChannel(uint32_t id, const char* name) {
     ChatChannel* channel = id ? CGChat::GetChannelByChatChannelID(id) : GetChannelByName(name);
 
@@ -2151,8 +2008,6 @@ void CGChat::LeftChannel(uint32_t id, const char* name) {
     CGChat::OnChannelsUpdated();
 }
 
-// VERIFY: 16505c71 auto
-// OFFSET: 0x00507A30
 void CGChat::ResetChannel(uint32_t id, const char* name) {
     ChatChannel* channel = id ? CGChat::GetChannelByChatChannelID(id) : GetChannelByName(name);
 
@@ -2167,8 +2022,6 @@ void CGChat::ResetChannel(uint32_t id, const char* name) {
     CGChat::OnChannelsUpdated();
 }
 
-// VERIFY: 408f4de4 auto
-// OFFSET: 0x0050B010
 int32_t CGChat::OnServerFirstAchievement(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     char name[96];
     WOWGUID guid;
@@ -2191,8 +2044,6 @@ int32_t CGChat::OnServerFirstAchievement(void* param, NETMESSAGE msgId, uint32_t
     return 1;
 }
 
-// VERIFY: d767a536 auto
-// OFFSET: 0x0050C3C0
 int32_t CGChat::OnZoneUnderAttack(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     int32_t areaId;
     msg->Get(reinterpret_cast<uint32_t&>(areaId));
@@ -2227,15 +2078,11 @@ int32_t CGChat::OnZoneUnderAttack(void* param, NETMESSAGE msgId, uint32_t time, 
     return 1;
 }
 
-// VERIFY: 1ce62758 auto
-// OFFSET: 0x0050C810
 int32_t CGChat::OnDurabilityDamageDeath(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     CGChat::AddChatMessage(FrameScript_GetText("DURABILITYDAMAGE_DEATH", -1, GENDER_NOT_APPLICABLE), CHAT_MSG_COMBAT_MISC_INFO, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
     return 1;
 }
 
-// VERIFY: 2f5725dd auto
-// OFFSET: 0x0050C850
 int32_t CGChat::OnDefenseMessage(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     int32_t areaId;
 
@@ -2265,8 +2112,6 @@ int32_t CGChat::OnDefenseMessage(void* param, NETMESSAGE msgId, uint32_t time, C
     return 1;
 }
 
-// VERIFY: 3a6e96ec auto
-// OFFSET: 0x0050C980
 int32_t CGChat::OnServerMessage(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     int32_t id;
     char argument[1024];
@@ -2292,8 +2137,6 @@ int32_t CGChat::OnServerMessage(void* param, NETMESSAGE msgId, uint32_t time, CD
     return 1;
 }
 
-// VERIFY: 2c298b13 auto
-// OFFSET: 0x0050CA80
 int32_t CGChat::OnRaidInstanceMessage(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     int32_t type;
     int32_t mapId;
@@ -2346,8 +2189,6 @@ int32_t CGChat::OnRaidInstanceMessage(void* param, NETMESSAGE msgId, uint32_t ti
     return 1;
 }
 
-// VERIFY: db1b0757 auto
-// OFFSET: 0x0050CCD0
 int32_t CGChat::OnInstanceReset(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     int32_t mapId;
     char mapName[256];
@@ -2369,8 +2210,6 @@ int32_t CGChat::OnInstanceReset(void* param, NETMESSAGE msgId, uint32_t time, CD
     return 1;
 }
 
-// VERIFY: d58bd1d9 manual
-// OFFSET: 0x0050CDA0
 int32_t CGChat::OnInstanceResetFailed(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     int32_t reason;
     int32_t mapId;
@@ -2400,15 +2239,11 @@ int32_t CGChat::OnInstanceResetFailed(void* param, NETMESSAGE msgId, uint32_t ti
     return 1;
 }
 
-// VERIFY: 80b6aa89 auto
-// OFFSET: 0x0050CEE0
 int32_t CGChat::OnResetFailedNotify(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     CGChat::AddChatMessage(FrameScript_GetText("RESET_FAILED_NOTIFY", -1, GENDER_NOT_APPLICABLE), CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
     return 1;
 }
 
-// VERIFY: 4fe41964 manual
-// OFFSET: 0x0050E120
 int32_t CGChat::OnChannelNotify(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint8_t notify;
     char channelName[128];
@@ -2793,8 +2628,6 @@ int32_t CGChat::OnChannelNotify(void* param, NETMESSAGE msgId, uint32_t time, CD
     return 1;
 }
 
-// VERIFY: 34edfdb5 manual
-// OFFSET: 0x0050EDD0
 void CGChat::InitializeGame() {
     for (int32_t i = 0; i < g_languageWordsDB.GetNumRecords(); i++) {
         LanguageWordsRec* wordRec = g_languageWordsDB.GetRecordByIndex(i);
@@ -2912,16 +2745,12 @@ void CGChat::InitializeGame() {
     ClientServices::SetMessageHandler(SMSG_SERVER_FIRST_ACHIEVEMENT, CGChat::OnServerFirstAchievement, nullptr);
 }
 
-// VERIFY: c17ad011 auto
-// OFFSET: 0x0050B660
 void CGChat::OnLogXPGain(int32_t amount) {
     char text[3000];
     SStrPrintf(text, sizeof(text), FrameScript_GetFormat("COMBATLOG_XPLOSS_FIRSTPERSON_UNNAMED", -1, GENDER_NOT_APPLICABLE), -amount);
     CGChat::AddChatMessage(text, CHAT_MSG_COMBAT_XP_GAIN, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
 }
 
-// VERIFY: d2c71361 manual
-// OFFSET: 0x0050B0F0
 void CGChat::InformTargetIcon(WOWGUID setter, WOWGUID target, int32_t index) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(target, TYPE_UNIT, __FILE__, __LINE__));
 
@@ -2944,8 +2773,6 @@ void CGChat::InformTargetIcon(WOWGUID setter, WOWGUID target, int32_t index) {
     }
 }
 
-// VERIFY: bb42bd2f manual
-// OFFSET: 0x0050B1D0
 static void UnitCombatLogShowXPGained(CGUnit_C* unit, int32_t amount, float groupMult) {
     char text[3000];
     int32_t base = static_cast<int32_t>(amount / groupMult);
@@ -2967,11 +2794,8 @@ static void UnitCombatLogShowXPGained(CGUnit_C* unit, int32_t amount, float grou
     CGChat::AddChatMessage(text, CHAT_MSG_COMBAT_XP_GAIN, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
 }
 
-// STATIC: 0x00AC7FB4
 static const char* s_exhaustionTokens[NUM_EXHAUSTION_STATES] = { nullptr, "COMBATLOG_XPGAIN_EXHAUSTION1", "COMBATLOG_XPGAIN_EXHAUSTION2", "NULL", "COMBATLOG_XPGAIN_EXHAUSTION4", "COMBATLOG_XPGAIN_EXHAUSTION5", "COMBATLOG_XPGAIN_EXHAUSTION1" };
 
-// VERIFY: 610143a3 manual
-// OFFSET: 0x0050B300
 void CGChat::LogXPGain(CGUnit_C* unit, int32_t amount, int32_t type, int32_t bonus, float groupMult, bool referAFriend) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2993,7 +2817,7 @@ void CGChat::LogXPGain(CGUnit_C* unit, int32_t amount, int32_t type, int32_t bon
         ExhaustionRec* exhaustion = g_exhaustionDB.GetRecord(restState);
 
         if (exhaustion && !fequal(exhaustion->m_factor, 0.0f) && !fequal(exhaustion->m_factor, 1.0f)) {
-            STORM_ASSERT_FATAL(restState < NUM_EXHAUSTION_STATES); // 3.0: "restState < (sizeof(s_strings) / sizeof(s_strings[0]))"
+            STORM_ASSERT_FATAL(restState < NUM_EXHAUSTION_STATES);
 
             char token[256];
             int32_t base = static_cast<int32_t>(bonus / groupMult);
@@ -3038,8 +2862,6 @@ void CGChat::LogXPGain(CGUnit_C* unit, int32_t amount, int32_t type, int32_t bon
     CGChat::AddChatMessage(text, CHAT_MSG_COMBAT_XP_GAIN, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
 }
 
-// VERIFY: 294836e5 manual
-// OFFSET: 0x0050C720
 int32_t Packet_SMSG_LOG_XPGAIN(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid = WOWGUID();
     msg->Get(guid.m_guid);
@@ -3068,8 +2890,6 @@ int32_t Packet_SMSG_LOG_XPGAIN(void* param, NETMESSAGE msgId, uint32_t time, CDa
     return 1;
 }
 
-// VERIFY: 743763ce manual
-// OFFSET: 0x00577F60
 bool InebriatedParseText(const char* text, char* buffer, uint32_t size, float drunkness) {
     if (!text) {
         return false;
@@ -3155,8 +2975,6 @@ bool InebriatedParseText(const char* text, char* buffer, uint32_t size, float dr
     return true;
 }
 
-// VERIFY: ea4fbe56 manual
-// OFFSET: 0x00503660
 void CGChat::AddTextEmoteMessage(const WOWGUID& guid, uint32_t emote, const char* target, uint32_t emoteNum) {
     if (!target) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -3261,8 +3079,6 @@ void CGChat::AddTextEmoteMessage(const WOWGUID& guid, uint32_t emote, const char
     }
 }
 
-// VERIFY: d2a42dd2 auto
-// OFFSET: 0x00504070
 int32_t CGChat::OnTextEmote(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     uint32_t emote;
@@ -3286,8 +3102,6 @@ int32_t CGChat::OnTextEmote(void* param, NETMESSAGE msgId, uint32_t time, CDataS
     return 1;
 }
 
-// VERIFY: 8e08498f manual
-// OFFSET: 0x00505DC0
 int32_t CGChat::OnChannelList(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint8_t display = 0;
     msg->Get(display);
@@ -3330,14 +3144,10 @@ int32_t CGChat::OnChannelList(void* param, NETMESSAGE msgId, uint32_t time, CDat
     return 1;
 }
 
-// VERIFY: 21e5990a auto
-// OFFSET: 0x004FB530
 void CGChat::UpdateLanguages() {
     FrameScript_SignalEvent(SCRIPT_EVENT_LANGUAGE_LIST_CHANGED, nullptr);
 }
 
-// VERIFY: ab07ffc0 manual
-// OFFSET: 0x004FE1C0
 const char* CGChat::GetChannelStringForDisplay(int32_t session, int32_t* type) {
     *type = DisplayChannel::TYPE::HEADER;
 
@@ -3378,8 +3188,6 @@ const char* CGChat::GetChannelStringForDisplay(int32_t session, int32_t* type) {
     return channel->name;
 }
 
-// VERIFY: 5db308f7 manual
-// OFFSET: 0x00501710
 PENDINGCHAT::~PENDINGCHAT() {
     if (this->text) {
         SMemFree(this->text, __FILE__, __LINE__, 0);
@@ -3394,16 +3202,12 @@ PENDINGCHAT::~PENDINGCHAT() {
     }
 }
 
-// VERIFY: 4dc0f51c manual
-// OFFSET: 0x005017A0
 PENDINGTEXTEMOTE::~PENDINGTEXTEMOTE() {
     if (this->target) {
         SMemFree(this->target, __FILE__, __LINE__, 0);
     }
 }
 
-// VERIFY: ab068cfe manual
-// OFFSET: 0x00502EA0
 void CGChat::QueueTextEmote(const WOWGUID& guid, uint32_t emote, const char* target, int32_t queued, uint32_t emoteNum) {
     PENDINGTEXTEMOTE* pending = CGChat::s_pendingTextEmotes.NewNode(TSLIST_LINK_BEFORE, 0, 0);
     pending->guid = guid;
@@ -3413,8 +3217,6 @@ void CGChat::QueueTextEmote(const WOWGUID& guid, uint32_t emote, const char* tar
     pending->emoteNum = emoteNum;
 }
 
-// VERIFY: 268ab1ec manual
-// OFFSET: 0x00503C80
 void CGChat::NameQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     PENDINGCHAT* next;
 
@@ -3502,8 +3304,6 @@ void CGChat::NameQueryCallback(int32_t id, const WOWGUID& guid, void* param, boo
     }
 }
 
-// VERIFY: 52e22629 manual
-// OFFSET: 0x00503FB0
 void CGChat::TextEmoteNameQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     PENDINGTEXTEMOTE* next;
 
@@ -3529,8 +3329,6 @@ void CGChat::TextEmoteNameQueryCallback(int32_t id, const WOWGUID& guid, void* p
     }
 }
 
-// VERIFY: dd511458 manual
-// OFFSET: 0x00504490
 void SetCurrentActiveDisplayChannel(const char* name, int32_t type) {
     if (!name) {
         memset(CGChat::s_activeDisplayChannelName, 0, sizeof(CGChat::s_activeDisplayChannelName));
@@ -3558,8 +3356,6 @@ void SetCurrentActiveDisplayChannel(const char* name, int32_t type) {
     }
 }
 
-// VERIFY: 0d38fbc2 manual
-// OFFSET: 0x005045C0
 uint32_t BuildPartyDisplayList() {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -3594,8 +3390,6 @@ uint32_t BuildPartyDisplayList() {
     return count;
 }
 
-// VERIFY: c259157e manual
-// OFFSET: 0x00504720
 uint32_t BuildRaidDisplayList(int32_t type) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -3638,8 +3432,6 @@ uint32_t BuildRaidDisplayList(int32_t type) {
     return CGRaidInfo::m_numMembers;
 }
 
-// VERIFY: 9dd5e9ea manual
-// OFFSET: 0x00504840
 void RebuildDisplayChannelList(int32_t signal) {
     memset(CGChat::s_displayChannels, 0, sizeof(CGChat::s_displayChannels));
 
@@ -3837,8 +3629,6 @@ void RebuildDisplayChannelList(int32_t signal) {
     }
 }
 
-// VERIFY: e86d74b1 manual
-// OFFSET: 0x00505D40
 void CGChat::OnChannelsUpdated() {
     for (uint32_t i = 0; i < CGChat::s_channels.Count(); i++) {
         ChatChannel* channel = &CGChat::s_channels.m_data[i];
@@ -3857,8 +3647,6 @@ void CGChat::OnChannelsUpdated() {
     RebuildDisplayChannelList(1);
 }
 
-// VERIFY: 2fc2c58a manual
-// OFFSET: 0x0050CFC0
 void CGChat::HandleFlagsChanged(WOWGUID guid, uint8_t oldFlags, uint8_t newFlags, const char* channel) {
     NameCache* record = g_nameDBCache.GetRecord(guid.m_guid, guid, CGChat::NameQueryCallback, nullptr, false);
 
@@ -3889,8 +3677,6 @@ void CGChat::HandleFlagsChanged(WOWGUID guid, uint8_t oldFlags, uint8_t newFlags
     }
 }
 
-// VERIFY: 4866cbb1 manual
-// OFFSET: 0x0050AE30
 void CGChat::ProcessPendingChatQueue() {
     if (s_queueChat) {
         return;
@@ -3955,8 +3741,6 @@ void CGChat::ProcessPendingChatQueue() {
     }
 }
 
-// VERIFY: d5d65c21 manual
-// OFFSET: 0x0050DF80
 void CGChat::EnterWorld() {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     CGChat::m_afk = player && (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_AFK) ? 1 : 0;
@@ -3964,8 +3748,6 @@ void CGChat::EnterWorld() {
     CGChat::ProcessPendingChatQueue();
 }
 
-// VERIFY: bff5dc80 manual
-// OFFSET: 0x0050BA10
 void CGChat::LogReactionChanged(int32_t faction, UNIT_REACTION reaction) {
     FactionRec* rec = g_factionDB.GetRecord(faction);
 
@@ -3987,8 +3769,6 @@ void CGChat::LogReactionChanged(int32_t faction, UNIT_REACTION reaction) {
     CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
 }
 
-// VERIFY: 2ec817c2 auto
-// OFFSET: 0x0050B8C0
 void CGChat::LogFactionChanged(int32_t faction, int32_t delta, int32_t generic, float bonus) {
     FactionRec* rec = g_factionDB.GetRecord(faction);
 
@@ -4019,20 +3799,14 @@ void CGChat::LogFactionChanged(int32_t faction, int32_t delta, int32_t generic, 
     SendToCombatText(COMBAT_TEXT_TYPE::COMBAT_TEXT_FACTION, rec->m_name_lang, delta);
 }
 
-// VERIFY: 5920534b auto
-// OFFSET: 0x004FB400
 BOOL CGChat::IsChatLogging(int32_t type) {
     return s_chatLogging[type];
 }
 
-// VERIFY: f328dd5b auto
-// OFFSET: 0x004FB210
 ChatRecord* GetChatRecord(int32_t index) {
     return &CGChat::m_chatHistory[(CGChat::m_currentChatIndex + index) % 60];
 }
 
-// VERIFY: c767ca52 auto
-// OFFSET: 0x004FB3C0
 void CGChat::AddCombatMessage(const char* text) {
     if (!text) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -4044,8 +3818,6 @@ void CGChat::AddCombatMessage(const char* text) {
     }
 }
 
-// VERIFY: 4cc22e44 auto
-// OFFSET: 0x0050BBF0
 void CGChat::LogPetHappinessDecrease(const WOWGUID& caster, const WOWGUID& target, int32_t amount) {
     char text[3000];
 
@@ -4061,8 +3833,6 @@ void CGChat::LogPetHappinessDecrease(const WOWGUID& caster, const WOWGUID& targe
     CGChat::AddChatMessage(text, CHAT_MSG_PET_INFO, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID{ 0 }, 0, WOWGUID{ 0 }, 0, false, nullptr);
 }
 
-// VERIFY: 0afea745 auto
-// OFFSET: 0x0050BCC0
 void CGChat::LogDismissPet(const WOWGUID& guid, const WOWGUID& pet) {
     char text[3000];
 
@@ -4078,8 +3848,6 @@ void CGChat::LogDismissPet(const WOWGUID& guid, const WOWGUID& pet) {
     CGChat::AddChatMessage(text, CHAT_MSG_PET_INFO, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID{ 0 }, 0, WOWGUID{ 0 }, 0, false, nullptr);
 }
 
-// VERIFY: 5985c2bf manual
-// OFFSET: 0x004FD260
 void ChatWindowInfo::RemoveChannel(const char* name) {
     for (uint32_t i = 0; i < this->m_channels.m_count; i++) {
         if (this->m_channels.m_data[i] && !SStrCmpUTF8I(this->m_channels.m_data[i], name, STORM_MAX_STR)) {
@@ -4094,8 +3862,6 @@ void ChatWindowInfo::RemoveChannel(const char* name) {
     }
 }
 
-// VERIFY: 107c4716 auto
-// OFFSET: 0x004FE160
 const char* CGChat::GetChannelString(const char* name) {
     if (!name || !*name) {
         return nullptr;
@@ -4118,8 +3884,6 @@ const char* CGChat::GetChannelString(const char* name) {
     return nullptr;
 }
 
-// VERIFY: c7274882 manual
-// OFFSET: 0x004FE260
 static bool FindGuildRecruitmentChannel() {
     bool found = s_recruitmentChannelFound;
 
@@ -4139,8 +3903,6 @@ static bool FindGuildRecruitmentChannel() {
     return found;
 }
 
-// VERIFY: 48808181 manual
-// OFFSET: 0x00501A70
 void ChatWindowInfo::AddChannel(const char* name, int32_t id) {
     for (uint32_t i = 0; i < this->m_channels.m_count; i++) {
         if (this->m_channels.m_data[i] && !SStrCmpUTF8I(this->m_channels.m_data[i], name, STORM_MAX_STR)) {
@@ -4169,8 +3931,6 @@ void ChatWindowInfo::AddChannel(const char* name, int32_t id) {
     }
 }
 
-// VERIFY: f2e39696 manual
-// OFFSET: 0x005076B0
 int32_t CGChat::AddChatChannel(const char* name, uint32_t id, bool silent, bool hasVoice, bool permanent, uint32_t number) {
     if (GetChannelByName(name)) {
         return 0;
@@ -4226,8 +3986,6 @@ int32_t CGChat::AddChatChannel(const char* name, uint32_t id, bool silent, bool 
     return 1;
 }
 
-// VERIFY: 8b7bb244 manual
-// OFFSET: 0x00507A80
 bool InternalJoinChannel(const char* channelName, const char* password, uint32_t window, bool checkRecruitment, const char** zoneChannelName, int32_t* zoneChannelID, bool silent, BOOL hasVoice, int32_t permanent, uint32_t number) {
     *zoneChannelName = nullptr;
     *zoneChannelID = 0;
@@ -4288,8 +4046,6 @@ bool InternalJoinChannel(const char* channelName, const char* password, uint32_t
     return true;
 }
 
-// VERIFY: 3d422a41 manual
-// OFFSET: 0x00507D30
 void CGChat::UpdateGuildStatus() {
     if (CGChat::m_guildRecruitmentMode != CGChat::GUILD_RECRUITMENT_AUTO || !CGChat::m_registered) {
         return;
@@ -4316,8 +4072,6 @@ void CGChat::UpdateGuildStatus() {
     }
 }
 
-// VERIFY: 3583052f manual
-// OFFSET: 0x00508090
 void CGChat::ZoneUpdate() {
     if (!CGChat::m_loaded) {
         return;
@@ -4363,8 +4117,6 @@ void CGChat::ZoneUpdate() {
     CGChat::UpdateGuildStatus();
 }
 
-// VERIFY: ce71b96d auto
-// OFFSET: 0x00508260
 void CGChat::SetGuildRecruitmentMode(int32_t mode, bool fromJoin) {
     if (CGChat::m_guildRecruitmentMode == mode) {
         return;
@@ -4395,8 +4147,6 @@ enum CHAT_SETTINGS_SECTION {
     CHAT_SETTINGS_SECTION_WINDOW_MESSAGES = 5,
 };
 
-// VERIFY: a08ae344 manual
-// OFFSET: 0x00508320
 void CGChat::LoadChatSettingsCallback(HOSFILE localFile, HOSFILE file, void* param) {
     int32_t version = 0;
     int32_t addedVersion = 0;
@@ -4405,7 +4155,7 @@ void CGChat::LoadChatSettingsCallback(HOSFILE localFile, HOSFILE file, void* par
     for (int32_t i = 0; i < g_chatChannelsDB.GetNumRecords(); i++) {
         ChatChannelsRec* rec = g_chatChannelsDB.GetRecordByIndex(i);
 
-        STORM_ASSERT_FATAL(rec->m_id <= 32); // 3.0: "rec->GetID() <= 32"
+        STORM_ASSERT_FATAL(rec->m_id <= 32);
 
         allChannels |= 1 << (rec->m_id - 1);
     }
@@ -4744,7 +4494,7 @@ void CGChat::LoadChatSettingsCallback(HOSFILE localFile, HOSFILE file, void* par
                     continue;
                 }
 
-                STORM_ASSERT_FATAL(rec->m_id <= 32); // 3.0: "rec->GetID() <= 32"
+                STORM_ASSERT_FATAL(rec->m_id <= 32);
 
                 uint32_t bit = 1 << (rec->m_id - 1);
 
@@ -4790,7 +4540,7 @@ void CGChat::LoadChatSettingsCallback(HOSFILE localFile, HOSFILE file, void* par
                 continue;
             }
 
-            STORM_ASSERT_FATAL(rec->m_id < 32); // 3.0: "rec->GetID() < 32"
+            STORM_ASSERT_FATAL(rec->m_id < 32);
 
             s_joinedZoneChannels |= 1 << (rec->m_id - 1);
             s_chatWindows[0].AddChannel(rec->m_shortcut, rec->m_id);
@@ -4814,8 +4564,6 @@ void CGChat::LoadChatSettingsCallback(HOSFILE localFile, HOSFILE file, void* par
     CGChat::ZoneUpdate();
 }
 
-// VERIFY: 77a9b802 manual
-// OFFSET: 0x005093F0
 int32_t InternalLeaveChannel(const char* channelName, bool clearRecruitment, bool force) {
     const char* channelString = force ? channelName : CGChat::GetChannelString(channelName);
 
@@ -4894,14 +4642,10 @@ int32_t InternalLeaveChannel(const char* channelName, bool clearRecruitment, boo
     return 0;
 }
 
-// VERIFY: 2a2301d1 auto
-// OFFSET: 0x00509780
 void CGChat::LoadChatSettings() {
     LoadAccountData(ACCOUNT_DATA_TYPE::ACCOUNT_DATA_CHARACTER_CHAT, CGChat::LoadChatSettingsCallback, nullptr);
 }
 
-// VERIFY: 024941a0 auto
-// OFFSET: 0x004FDF50
 const char* CGChat::GetChannelShortName(int32_t number, bool includeInactive) {
     if (number < 1 || number > static_cast<int32_t>(CGChat::s_channels.m_count)) {
         return nullptr;
@@ -4924,8 +4668,6 @@ const char* CGChat::GetChannelShortName(int32_t number, bool includeInactive) {
     return channel->name;
 }
 
-// VERIFY: 6aa5aad3 auto
-// OFFSET: 0x004FF4F0
 uint32_t CGChat::FindDisplayChannelIndex(const char* name, int32_t type) {
     for (uint32_t i = 0; i < s_numDisplayChannels; i++) {
         if (static_cast<uint32_t>(CGChat::s_displayChannels[i].m_channelIndex) > CGChat::s_channels.m_count || CGChat::s_displayChannels[i].m_headerIndex >= DisplayChannel::HEADER_INDEX::GROUP_HEADER) {
@@ -4951,8 +4693,6 @@ uint32_t CGChat::FindDisplayChannelIndex(const char* name, int32_t type) {
     return 0;
 }
 
-// VERIFY: ab2de665 manual
-// OFFSET: 0x004FB580
 bool CGChat::ChatTokenToGUID(const char* token, WOWGUID& guid) {
     NameCache* rec = g_nameDBCache.GetRecordByName(token);
 
@@ -4964,8 +4704,6 @@ bool CGChat::ChatTokenToGUID(const char* token, WOWGUID& guid) {
     return true;
 }
 
-// VERIFY: 8d38700f auto
-// OFFSET: 0x004FB9C0
 CImVector CGChat::GetChatColor(int32_t type) {
     CImVector color;
 
@@ -4984,8 +4722,6 @@ CImVector CGChat::GetChatColor(int32_t type) {
     return color;
 }
 
-// VERIFY: 50e36d6f manual
-// OFFSET: 0x004FBA10
 int32_t FormatTime(char* buffer, uint32_t size, int32_t seconds) {
     int32_t days = seconds / 86400;
     int32_t hours = seconds % 86400 / 3600;
@@ -4993,8 +4729,6 @@ int32_t FormatTime(char* buffer, uint32_t size, int32_t seconds) {
     return SStrPrintf(buffer, size, "%dd %dh %dm %ds", days, hours, minutes, seconds % 60);
 }
 
-// VERIFY: 55b356a1 manual
-// OFFSET: 0x00501030
 int32_t CGChat::OnRaidInstanceInfo(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t count = msg->heldCount<uint32_t>(22);
 
@@ -5023,8 +4757,6 @@ int32_t CGChat::OnRaidInstanceInfo(void* param, NETMESSAGE msgId, uint32_t time,
     return 1;
 }
 
-// VERIFY: 7fc804e5 manual
-// OFFSET: 0x005019D0
 void ChatWindowInfo::Reset() {
     for (uint32_t i = 0; i < this->m_channels.m_count; i++) {
         if (this->m_channels.m_data[i]) {
@@ -5038,8 +4770,6 @@ void ChatWindowInfo::Reset() {
     this->m_channelIDs.Clear();
 }
 
-// VERIFY: 9faa2cc3 manual
-// OFFSET: 0x005072B0
 void CGChat::ShutdownGame() {
     for (uint32_t i = CGChat::LOG_TYPE::CHAT_LOG; i < CGChat::LOG_TYPE::NUM_LOG_TYPES; i++) {
         if (s_chatLog[i]) {
@@ -5101,8 +4831,6 @@ void CGChat::ShutdownGame() {
     ClientServices::ClearMessageHandler(SMSG_SERVER_FIRST_ACHIEVEMENT);
 }
 
-// VERIFY: 328a6334 manual
-// OFFSET: 0x00500380
 int32_t CGChat::OnUserListUpdate(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     uint8_t memberFlags;
@@ -5152,8 +4880,6 @@ int32_t CGChat::OnUserListUpdate(void* param, NETMESSAGE msgId, uint32_t time, C
     return 1;
 }
 
-// VERIFY: e9ce2aa4 manual
-// OFFSET: 0x004FD300
 void CGChat::SaveChatSettingsCallback(HOSFILE localFile, HOSFILE file, void* param) {
     if (file == HOSFILE_INVALID) {
         return;
@@ -5273,21 +4999,15 @@ void CGChat::SaveChatSettingsCallback(HOSFILE localFile, HOSFILE file, void* par
     }
 }
 
-// VERIFY: 86438221 auto
-// OFFSET: 0x004FFDA0
 void CGChat::SaveChatSettings() {
     s_chatSettingsDirty = 0;
     SaveAccountData(ACCOUNT_DATA_TYPE::ACCOUNT_DATA_CHARACTER_CHAT, CGChat::SaveChatSettingsCallback, nullptr);
 }
 
-// VERIFY: 4967472f auto
-// OFFSET: 0x004FCA90
 bool ChannelNamesEqual(const char* activeName, const char* name, int32_t activeType, int32_t type) {
     return type == activeType && (type || (name && activeName && !SStrCmpUTF8I(name, activeName, STORM_MAX_STR)));
 }
 
-// VERIFY: 145d9311 manual
-// OFFSET: 0x004FFE30
 void CGChat::NameDisplayQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (!s_displayChannelMemberCount) {
         return;
@@ -5311,8 +5031,6 @@ void CGChat::NameDisplayQueryCallback(int32_t id, const WOWGUID& guid, void* par
     }
 }
 
-// VERIFY: 07926f96 manual
-// OFFSET: 0x00503990
 int32_t CGChat::OnDisplayChannelList(CDataStore* msg) {
     char name[128];
     msg->GetString(name, sizeof(name));
@@ -5383,27 +5101,18 @@ int32_t CGChat::OnDisplayChannelList(CDataStore* msg) {
     return 1;
 }
 
-// VERIFY: 2c5750ac auto
-// VERIFY: 13c41e04 auto
-// OFFSET: 0x004CFB80
 void CGChat::Pause() {
     CGChat::m_paused++;
 }
 
-// VERIFY: 62ef2d2f auto
-// OFFSET: 0x004CFB90
 void CGChat::Resume() {
     CGChat::m_paused--;
 }
 
-// VERIFY: 7732767c auto
-// OFFSET: 0x004CFBA0
 BOOL CGChat::IsPaused() {
     return CGChat::m_paused;
 }
 
-// VERIFY: 969b4800 manual
-// OFFSET: 0x00502960
 ChatChannel::ChatChannel() {
     this->channelNumber = 0;
     this->name[0] = 0;
@@ -5417,19 +5126,14 @@ ChatChannel::ChatChannel() {
     this->removed = 1;
 }
 
-// INLINED
 ChatChannel::~ChatChannel() {
     this->pendingUsers.Clear();
 }
 
-// VERIFY: 2c5750ac auto
-// OFFSET: 0x004FB190
 void CGChat::LeaveWorld() {
     s_queueChat = 1;
 }
 
-// VERIFY: 32bfa443 manual
-// OFFSET: 0x004FB240
 static CGChat::COMPLAINT_PRIORITY GetComplaintPriority(int32_t type, uint32_t channel) {
     switch (type) {
         case CHAT_MSG_WHISPER:
@@ -5476,8 +5180,6 @@ static CGChat::COMPLAINT_PRIORITY GetComplaintPriority(int32_t type, uint32_t ch
     return type != CHAT_MSG_DND ? CGChat::COMPLAINT_PRIORITY::UNSUPPORTED : CGChat::COMPLAINT_PRIORITY::DND;
 }
 
-// VERIFY: 75e6d3dd auto
-// OFFSET: 0x004FB300
 ChatRecord* GetChatRecordEx(const char* name, const char* text, uint32_t lineID) {
     ChatRecord* best = nullptr;
     CGChat::COMPLAINT_PRIORITY bestPriority = CGChat::COMPLAINT_PRIORITY::UNSUPPORTED;
@@ -5500,24 +5202,18 @@ ChatRecord* GetChatRecordEx(const char* name, const char* text, uint32_t lineID)
     return best;
 }
 
-// VERIFY: 1d592a1a auto
-// OFFSET: 0x004FB950
 static void LogFeedPetCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         CGChat::LogFeedPet(guid, id);
     }
 }
 
-// VERIFY: 617b0344 auto
-// OFFSET: 0x004FB970
 static void LogTradeSkillCreateCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         CGChat::LogTradeSkillCreate(guid, id);
     }
 }
 
-// VERIFY: 83c49f73 auto
-// OFFSET: 0x004FE070
 void CGRaidInfo::GetMapNameWithDifficulty(char* buffer, uint32_t size, int32_t mapId, int32_t difficulty) {
     *buffer = 0;
     MapRec* map = g_mapDB.GetRecord(mapId);
@@ -5536,8 +5232,6 @@ void CGRaidInfo::GetMapNameWithDifficulty(char* buffer, uint32_t size, int32_t m
     }
 }
 
-// VERIFY: 6b8a22b7 manual
-// OFFSET: 0x004FFDC0
 bool CGChat::CanComplain(WOWGUID guid) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -5552,8 +5246,6 @@ bool CGChat::CanComplain(WOWGUID guid) {
     return true;
 }
 
-// VERIFY: 8a5c30c2 manual
-// OFFSET: 0x00500D80
 void CGChat::SilencePartyMember(bool silence, const char* name) {
     if (!CGRaidInfo::m_numMembers && !CGPartyInfo::m_members[0]) {
         return;
@@ -5591,8 +5283,6 @@ void CGChat::SilencePartyMember(bool silence, const char* name) {
     }
 }
 
-// VERIFY: 26845b67 manual
-// OFFSET: 0x005029C0
 void CGChat::DisplayPendingUserList(ChatChannel* channel) {
     for (PENDINGUSERLIST* user = channel->pendingUsers.Head(); user; user = channel->pendingUsers.Next(user)) {
         if (!g_nameDBCache.GetRecord(user->guid.m_guid, WOWGUID(), nullptr, nullptr, false)) {
@@ -5657,8 +5347,6 @@ void CGChat::DisplayPendingUserList(ChatChannel* channel) {
     users.Clear();
 }
 
-// VERIFY: b8067ca6 manual
-// OFFSET: 0x00504130
 int32_t CGChat::OnUserListAdded(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     uint8_t flags;
@@ -5705,8 +5393,6 @@ int32_t CGChat::OnUserListAdded(void* param, NETMESSAGE msgId, uint32_t time, CD
     return 1;
 }
 
-// VERIFY: 89bbe7cb manual
-// OFFSET: 0x005042F0
 int32_t CGChat::OnUserListRemove(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     uint8_t channelFlags;
@@ -5757,8 +5443,6 @@ int32_t CGChat::OnUserListRemove(void* param, NETMESSAGE msgId, uint32_t time, C
     return 1;
 }
 
-// VERIFY: 1cc83c20 manual
-// OFFSET: 0x0050B6D0
 void CGChat::LogHonorGain(CGUnit_C* unit, const WOWGUID& victim, int32_t rank, int32_t honor) {
     char text[3000];
 
@@ -5815,8 +5499,6 @@ void CGChat::LogHonorGain(CGUnit_C* unit, const WOWGUID& victim, int32_t rank, i
     }
 }
 
-// VERIFY: e436cf39 auto
-// OFFSET: 0x0050BAF0
 void CGChat::LogFeedPet(const WOWGUID& guid, int32_t itemId) {
     ItemStats_C* stats = g_itemDBCache.GetRecord(itemId, guid, LogFeedPetCallback, nullptr, false);
 
@@ -5841,8 +5523,6 @@ void CGChat::LogFeedPet(const WOWGUID& guid, int32_t itemId) {
     CGChat::AddChatMessage(text, CHAT_MSG_PET_INFO, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
 }
 
-// VERIFY: b7cddf46 auto
-// OFFSET: 0x0050BD90
 void CGChat::LogTradeSkillCreate(const WOWGUID& guid, int32_t itemId) {
     ItemStats_C* stats = g_itemDBCache.GetRecord(itemId, guid, LogTradeSkillCreateCallback, nullptr, false);
 
@@ -5862,8 +5542,6 @@ void CGChat::LogTradeSkillCreate(const WOWGUID& guid, int32_t itemId) {
     CGChat::AddChatMessage(text, CHAT_MSG_TRADESKILLS, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
 }
 
-// VERIFY: 719ef96a manual
-// OFFSET: 0x0050C520
 int32_t CGChat::OnTitleEarned(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t titleId;
     uint32_t earned;
@@ -5908,8 +5586,6 @@ int32_t CGChat::OnTitleEarned(void* param, NETMESSAGE msgId, uint32_t time, CDat
     return 1;
 }
 
-// VERIFY: 42dad006 auto
-// OFFSET: 0x0050CF20
 void CGChat::DisplayParentControlsNotice(UIErrors error) {
     char text[3000];
 
@@ -5925,8 +5601,6 @@ void CGChat::DisplayParentControlsNotice(UIErrors error) {
     CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
 }
 
-// VERIFY: 82a9e56c auto
-// OFFSET: 0x0050DDE0
 void CGChat::LogOpenLock(const WOWGUID& guid, const SpellRec* spell, const ItemStats_C* stats) {
     if (!stats) {
         return;
@@ -5944,8 +5618,6 @@ void CGChat::LogOpenLock(const WOWGUID& guid, const SpellRec* spell, const ItemS
     CGChat::AddChatMessage(text, CHAT_MSG_OPENING, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
 }
 
-// VERIFY: e2b160fd auto
-// OFFSET: 0x0050DEB0
 void CGChat::LogOpenLock(const WOWGUID& guid, const SpellRec* spell, const GameObjectStats_C* stats) {
     if (!stats) {
         return;
@@ -5963,8 +5635,6 @@ void CGChat::LogOpenLock(const WOWGUID& guid, const SpellRec* spell, const GameO
     CGChat::AddChatMessage(text, CHAT_MSG_OPENING, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
 }
 
-// VERIFY: 5efc6e4a manual
-// OFFSET: 0x0050DFD0
 void ComplainChat(const char* name, const char* text, uint32_t lineID) {
     ChatRecord* record = GetChatRecordEx(name, text, lineID);
 
@@ -5991,8 +5661,6 @@ void ComplainChat(const char* name, const char* text, uint32_t lineID) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: fd684479 manual
-// OFFSET: 0x0050EBE0
 void CombatLog::GetSpellLogLinkInfo(const WOWGUID& source, const WOWGUID& dest, int32_t spellId) {
     SpellRec spell;
 
@@ -6015,11 +5683,8 @@ void CombatLog::GetSpellLogLinkInfo(const WOWGUID& source, const WOWGUID& dest, 
     }
 }
 
-// STATIC: 0x00AC7A48
 static const char* s_channelCategories[DisplayChannel::HEADER_INDEX::NUM_HEADERS] = { "CHANNEL_CATEGORY_GROUP", "CHANNEL_CATEGORY_WORLD", "CHANNEL_CATEGORY_CUSTOM" };
 
-// VERIFY: 3ea62573 manual
-// OFFSET: 0x0050D170
 static int32_t Script_SendChatMessage(lua_State* L) {
     if (!CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_CHAT)) {
         return 0;
@@ -6246,16 +5911,12 @@ static int32_t Script_SendChatMessage(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5567fcb2 manual
-// OFFSET: 0x00504E10
 static int32_t Script_GetNumDisplayChannels(lua_State* L) {
     RebuildDisplayChannelList(0);
     lua_pushnumber(L, s_numDisplayChannels);
     return 1;
 }
 
-// VERIFY: 4dce6d52 auto
-// OFFSET: 0x0050D8A0
 static int32_t Script_SendSystemMessage(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: SendSystemMessage(\"message\")");
@@ -6266,8 +5927,6 @@ static int32_t Script_SendSystemMessage(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0e953979 manual
-// OFFSET: 0x004FFC50
 static int32_t Script_ClearChannelWatch(lua_State* L) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_CLEAR_CHANNEL_WATCH));
@@ -6276,8 +5935,6 @@ static int32_t Script_ClearChannelWatch(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5a0c8fb3 manual
-// OFFSET: 0x00500910
 static int32_t Script_GetDefaultLanguage(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -6295,8 +5952,6 @@ static int32_t Script_GetDefaultLanguage(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 53c096da manual
-// OFFSET: 0x004FE530
 static void ChannelDisplayCommand(lua_State* L, uint32_t msgId, const char* name) {
     if (!lua_isnumber(L, 1)) {
         char usage[512];
@@ -6318,8 +5973,6 @@ static void ChannelDisplayCommand(lua_State* L, uint32_t msgId, const char* name
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 1247ad54 manual
-// OFFSET: 0x00504E50
 static int32_t Script_SetSelectedDisplayChannel(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         return 0;
@@ -6349,8 +6002,6 @@ static int32_t Script_SetSelectedDisplayChannel(lua_State* L) {
     return 0;
 }
 
-// VERIFY: da51be8e manual
-// OFFSET: 0x005052E0
 static int32_t Script_CollapseChannelHeader(lua_State* L) {
     if (lua_isnumber(L, 1)) {
         uint32_t index = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
@@ -6368,8 +6019,6 @@ static int32_t Script_CollapseChannelHeader(lua_State* L) {
     return 0;
 }
 
-// VERIFY: bb361d6c manual
-// OFFSET: 0x00505360
 static int32_t Script_ExpandChannelHeader(lua_State* L) {
     if (lua_isnumber(L, 1)) {
         uint32_t index = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
@@ -6387,8 +6036,6 @@ static int32_t Script_ExpandChannelHeader(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0e7cf4b3 manual
-// OFFSET: 0x004FC660
 static int32_t Script_SetChatWindowLocked(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetChatWindowLocked(index, locked)");
@@ -6404,8 +6051,6 @@ static int32_t Script_SetChatWindowLocked(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e46cbc4f manual
-// OFFSET: 0x004FC6E0
 static int32_t Script_SetChatWindowUninteractable(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetChatWindowUninteractable(index, uninteractable)");
@@ -6421,8 +6066,6 @@ static int32_t Script_SetChatWindowUninteractable(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 15da48c8 manual
-// OFFSET: 0x004FC810
 static int32_t Script_SetChatWindowShown(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetChatWindowShown(index, shown)");
@@ -6438,8 +6081,6 @@ static int32_t Script_SetChatWindowShown(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f498d98a manual
-// OFFSET: 0x004FC020
 static int32_t Script_GetChatWindowSavedDimensions(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetChatWindowSavedDimensions(index)");
@@ -6457,8 +6098,6 @@ static int32_t Script_GetChatWindowSavedDimensions(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 65f475bb manual
-// OFFSET: 0x004FC330
 static int32_t Script_SetChatWindowName(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetChatWindowName(index, \"name\")");
@@ -6480,8 +6119,6 @@ static int32_t Script_SetChatWindowName(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 03dc074c manual
-// OFFSET: 0x004FC3D0
 static int32_t Script_SetChatWindowSize(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: SetChatWindowSize(index, size)");
@@ -6501,8 +6138,6 @@ static int32_t Script_SetChatWindowSize(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2baa363e manual
-// OFFSET: 0x00500BE0
 static int32_t Script_RequestRaidInfo(lua_State* L) {
     WDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_REQUEST_RAID_INFO));
@@ -6511,8 +6146,6 @@ static int32_t Script_RequestRaidInfo(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 596d3ecf manual
-// OFFSET: 0x004FC5B0
 static int32_t Script_SetChatWindowAlpha(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: SetChatWindowAlpha(index, alpha)");
@@ -6528,8 +6161,6 @@ static int32_t Script_SetChatWindowAlpha(lua_State* L) {
     return 0;
 }
 
-// VERIFY: abac3097 manual
-// OFFSET: 0x004FC760
 static int32_t Script_SetChatWindowDocked(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetChatWindowDocked(index, docked)");
@@ -6551,8 +6182,6 @@ static int32_t Script_SetChatWindowDocked(lua_State* L) {
     return 0;
 }
 
-// VERIFY: fa92b690 manual
-// OFFSET: 0x004FC9A0
 static int32_t Script_SetChatWindowSavedDimensions(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2) || !lua_isnumber(L, 3)) {
         luaL_error(L, "Usage: SetChatWindowSavedDimensions(index, width, height)");
@@ -6573,8 +6202,6 @@ static int32_t Script_SetChatWindowSavedDimensions(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 25b35048 manual
-// OFFSET: 0x004FBF60
 static int32_t Script_GetChatWindowSavedPosition(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetChatWindowSavedPosition(index)");
@@ -6593,8 +6220,6 @@ static int32_t Script_GetChatWindowSavedPosition(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 230dd44d manual
-// OFFSET: 0x00500760
 static int32_t Script_GetNumLanguages(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -6618,8 +6243,6 @@ static int32_t Script_GetNumLanguages(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 4f0456ed auto
-// OFFSET: 0x00500810
 static int32_t Script_GetLanguageByIndex(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetLanguageByIndex(index)");
@@ -6649,8 +6272,6 @@ static int32_t Script_GetLanguageByIndex(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e5f9a784 manual
-// OFFSET: 0x004FC890
 static int32_t Script_SetChatWindowSavedPosition(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isstring(L, 2) || !lua_isnumber(L, 3) || !lua_isnumber(L, 4)) {
         luaL_error(L, "Usage: SetChatWindowSavedPosition(index, \"point\", xOffsetRatio, yOffsetRatio)");
@@ -6680,8 +6301,6 @@ static int32_t Script_SetChatWindowSavedPosition(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a7d41f9a auto
-// OFFSET: 0x0050DAE0
 static int32_t Script_ListChannels(lua_State* L) {
     char text[3000];
     text[0] = 0;
@@ -6706,8 +6325,6 @@ static int32_t Script_ListChannels(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 088c2421 manual
-// OFFSET: 0x004FC470
 static int32_t Script_SetChatWindowColor(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2) || !lua_isnumber(L, 3) || !lua_isnumber(L, 4)) {
         luaL_error(L, "Usage: SetChatWindowColor(index, r, g, b)");
@@ -6727,8 +6344,6 @@ static int32_t Script_SetChatWindowColor(lua_State* L) {
     return 0;
 }
 
-// VERIFY: b3a66eaa manual
-// OFFSET: 0x004FBD90
 static int32_t Script_GetChatWindowInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetChatWindowInfo(index)");
@@ -6779,8 +6394,6 @@ static int32_t Script_GetChatWindowInfo(lua_State* L) {
     return 10;
 }
 
-// VERIFY: c8fb4c79 manual
-// OFFSET: 0x004FE460
 static void ChannelCommand(lua_State* L, uint32_t msgId, const char* name) {
     if (!lua_isstring(L, 1)) {
         char usage[512];
@@ -6802,15 +6415,11 @@ static void ChannelCommand(lua_State* L, uint32_t msgId, const char* name) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: c193a79d auto
-// OFFSET: 0x004FFCC0
 static int32_t Script_DeclineInvite(lua_State* L) {
     ChannelCommand(L, CMSG_CHAT_CHANNEL_DECLINE_INVITE, "DeclineInvite");
     return 0;
 }
 
-// VERIFY: 96bea800 manual
-// OFFSET: 0x00500560
 static int32_t Script_SendAddonMessage(lua_State* L) {
     if (!ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
         return 0;
@@ -6872,8 +6481,6 @@ static int32_t Script_SendAddonMessage(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0487e16e auto
-// OFFSET: 0x004FEAF0
 static int32_t Script_ChangeChatColor(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isnumber(L, 2) || !lua_isnumber(L, 3) || !lua_isnumber(L, 4)) {
         luaL_error(L, "Usage: ChangeChatColor(chatType, r, g, b)");
@@ -6913,8 +6520,6 @@ static int32_t Script_ChangeChatColor(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9136ba27 auto
-// OFFSET: 0x004FEDC0
 static int32_t Script_SetChatColorNameByClass(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: SetChatColorNameByClass(chatType, colorNameByClass)");
@@ -6948,8 +6553,6 @@ static int32_t Script_SetChatColorNameByClass(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c3f85278 manual
-// OFFSET: 0x004FEEE0
 static int32_t Script_GetChatTypeIndex(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetChatTypeIndex(type)");
@@ -6976,8 +6579,6 @@ static int32_t Script_GetChatTypeIndex(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d8fe385f auto
-// OFFSET: 0x004FE650
 static int32_t Script_GetChannelList(lua_State* L) {
     int32_t count = 0;
 
@@ -7001,8 +6602,6 @@ static int32_t Script_GetChannelList(lua_State* L) {
     return 2 * count;
 }
 
-// VERIFY: 1a9f7d0e manual
-// OFFSET: 0x004FE850
 static int32_t Script_GetChannelName(lua_State* L) {
     ChatChannel* channel;
 
@@ -7033,8 +6632,6 @@ static int32_t Script_GetChannelName(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 055b4930 manual
-// OFFSET: 0x004FC0C0
 static int32_t Script_GetChatWindowMessages(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetChatWindowMessages(index)");
@@ -7060,8 +6657,6 @@ static int32_t Script_GetChatWindowMessages(lua_State* L) {
     return count;
 }
 
-// VERIFY: f915b6c6 manual
-// OFFSET: 0x004FC170
 static int32_t Script_AddChatWindowMessages(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: AddChatWindowMessages(index, \"messageGroup\")");
@@ -7086,8 +6681,6 @@ static int32_t Script_AddChatWindowMessages(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c7212d54 manual
-// OFFSET: 0x004FC250
 static int32_t Script_RemoveChatWindowMessages(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: RemoveChatWindowMessages(index, \"messageGroup\")");
@@ -7112,8 +6705,6 @@ static int32_t Script_RemoveChatWindowMessages(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c470c6cf manual
-// OFFSET: 0x004FF580
 static int32_t Script_GetChannelDisplayInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetChannelDisplayInfo(index)");
@@ -7234,8 +6825,6 @@ static int32_t Script_GetChannelDisplayInfo(lua_State* L) {
     return 9;
 }
 
-// VERIFY: 8f46d408 auto
-// OFFSET: 0x004FFA10
 static int32_t Script_GetSelectedDisplayChannel(lua_State* L) {
     int32_t index = CGChat::FindDisplayChannelIndex(CGChat::s_activeDisplayChannelName, s_activeDisplayChannelType);
 
@@ -7248,8 +6837,6 @@ static int32_t Script_GetSelectedDisplayChannel(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 0e4cb043 manual
-// OFFSET: 0x004FEFF0
 static int32_t Script_GetChatWindowChannels(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetChatWindowChannels(index)");
@@ -7277,15 +6864,11 @@ static int32_t Script_GetChatWindowChannels(lua_State* L) {
     return 2 * count;
 }
 
-// VERIFY: 75fea573 manual
-// OFFSET: 0x004FCA50
 static int32_t Script_GetNumSavedInstances(lua_State* L) {
     lua_pushnumber(L, s_numSavedInstances);
     return 1;
 }
 
-// VERIFY: ed393229 auto
-// OFFSET: 0x004FCDF0
 static int32_t Script_GetMuteStatus(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         return 0;
@@ -7302,8 +6885,6 @@ static int32_t Script_GetMuteStatus(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 5681a1a2 manual
-// OFFSET: 0x00504F30
 static int32_t Script_GetChannelRosterInfo(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         return 0;
@@ -7395,11 +6976,8 @@ static int32_t Script_GetChannelRosterInfo(lua_State* L) {
     return 6;
 }
 
-// STATIC: 0x00AC7A40
 static const char* s_chatLogNames[CGChat::LOG_TYPE::NUM_LOG_TYPES] = { "Logs\\WoWChatLog.txt", "Logs\\WoWCombatLog.txt" };
 
-// VERIFY: 2b604692 auto
-// OFFSET: 0x004FBC60
 static int32_t EnableLogging(lua_State* L, CGChat::LOG_TYPE index) {
     if (lua_gettop(L) > 0) {
         s_chatLogging[index] = StringToBOOL(L, 1, 1);
@@ -7422,20 +7000,14 @@ static int32_t EnableLogging(lua_State* L, CGChat::LOG_TYPE index) {
     return 1;
 }
 
-// VERIFY: feb7e35b auto
-// OFFSET: 0x004FBD00
 static int32_t Script_LoggingChat(lua_State* L) {
     return EnableLogging(L, CGChat::LOG_TYPE::CHAT_LOG);
 }
 
-// VERIFY: 70d23c41 auto
-// OFFSET: 0x004FBD20
 static int32_t Script_LoggingCombat(lua_State* L) {
     return EnableLogging(L, CGChat::LOG_TYPE::COMBAT_LOG);
 }
 
-// VERIFY: 3c1405f5 manual
-// OFFSET: 0x004FE330
 static void ChannelPlayerCommand(lua_State* L, uint32_t msgId, const char* name) {
     if (!lua_isstring(L, 1) || !lua_isstring(L, 2)) {
         char usage[512];
@@ -7465,15 +7037,11 @@ static void ChannelPlayerCommand(lua_State* L, uint32_t msgId, const char* name)
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: a6a85309 auto
-// OFFSET: 0x004FE630
 static int32_t Script_ListChannelByName(lua_State* L) {
     ChannelCommand(L, CMSG_CHAT_CHANNEL_LIST, "ListChannelByName");
     return 0;
 }
 
-// VERIFY: 26c935c6 manual
-// OFFSET: 0x004FE720
 static int32_t Script_SetChannelPassword(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: SetChannelPassword(\"name\", \"password\")");
@@ -7495,113 +7063,81 @@ static int32_t Script_SetChannelPassword(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e28cce39 auto
-// OFFSET: 0x004FE810
 static int32_t Script_SetChannelOwner(lua_State* L) {
     ChannelPlayerCommand(L, CMSG_CHAT_CHANNEL_SET_OWNER, "SetChannelOwner");
     return 0;
 }
 
-// VERIFY: 790ff67b auto
-// OFFSET: 0x004FE830
 static int32_t Script_DisplayChannelOwner(lua_State* L) {
     ChannelCommand(L, CMSG_CHAT_CHANNEL_OWNER, "DisplayChannelOwner");
     return 0;
 }
 
-// VERIFY: 9a576864 auto
-// OFFSET: 0x004FE950
 static int32_t Script_ChannelModerator(lua_State* L) {
     ChannelPlayerCommand(L, CMSG_CHAT_CHANNEL_MODERATOR, "ChannelModerator");
     return 0;
 }
 
-// VERIFY: 93b3844b auto
-// OFFSET: 0x004FE970
 static int32_t Script_ChannelUnmoderator(lua_State* L) {
     ChannelPlayerCommand(L, CMSG_CHAT_CHANNEL_UNMODERATOR, "ChannelUnmoderator");
     return 0;
 }
 
-// VERIFY: c8fe72f5 auto
-// OFFSET: 0x004FE990
 static int32_t Script_ChannelMute(lua_State* L) {
     ChannelPlayerCommand(L, CMSG_CHAT_CHANNEL_MUTE, "ChannelMute");
     return 0;
 }
 
-// VERIFY: b0eb619c auto
-// OFFSET: 0x004FE9B0
 static int32_t Script_ChannelUnmute(lua_State* L) {
     ChannelPlayerCommand(L, CMSG_CHAT_CHANNEL_UNMUTE, "ChannelUnmute");
     return 0;
 }
 
-// VERIFY: 3e482345 auto
-// OFFSET: 0x004FE9D0
 static int32_t Script_ChannelInvite(lua_State* L) {
     ChannelPlayerCommand(L, CMSG_CHAT_CHANNEL_INVITE, "ChannelInvite");
     return 0;
 }
 
-// VERIFY: e731c8b1 auto
-// OFFSET: 0x004FE9F0
 static int32_t Script_ChannelKick(lua_State* L) {
     ChannelPlayerCommand(L, CMSG_CHAT_CHANNEL_KICK, "ChannelKick");
     return 0;
 }
 
-// VERIFY: b999d424 auto
-// OFFSET: 0x004FEA10
 static int32_t Script_ChannelBan(lua_State* L) {
     ChannelPlayerCommand(L, CMSG_CHAT_CHANNEL_BAN, "ChannelBan");
     return 0;
 }
 
-// VERIFY: 1fa630d1 auto
-// OFFSET: 0x004FEA30
 static int32_t Script_ChannelUnban(lua_State* L) {
     ChannelPlayerCommand(L, CMSG_CHAT_CHANNEL_UNBAN, "ChannelUnban");
     return 0;
 }
 
-// VERIFY: df0661fb auto
-// OFFSET: 0x004FEA50
 static int32_t Script_ChannelToggleAnnouncements(lua_State* L) {
     ChannelCommand(L, CMSG_CHAT_CHANNEL_ANNOUNCEMENTS, "ChannelToggleAnnouncements");
     return 0;
 }
 
-// VERIFY: 2cbb7fbd auto
-// OFFSET: 0x004FEA70
 static int32_t Script_ChannelVoiceOn(lua_State* L) {
     ChannelCommand(L, CMSG_CHAT_CHANNEL_VOICE_ON, "ChannelVoiceOn");
     return 0;
 }
 
-// VERIFY: 3973fbf1 auto
-// OFFSET: 0x004FEA90
 static int32_t Script_ChannelVoiceOff(lua_State* L) {
     ChannelCommand(L, CMSG_CHAT_CHANNEL_VOICE_OFF, "ChannelVoiceOff");
     return 0;
 }
 
-// VERIFY: f4e8a33f auto
-// OFFSET: 0x004FEAB0
 static int32_t Script_DisplayChannelVoiceOn(lua_State* L) {
     ChannelDisplayCommand(L, CMSG_CHAT_CHANNEL_VOICE_ON, "DisplayChannelVoiceOn");
     return 0;
 }
 
-// VERIFY: 34bb18fb auto
-// OFFSET: 0x004FEAD0
 static int32_t Script_DisplayChannelVoiceOff(lua_State* L) {
     ChannelDisplayCommand(L, CMSG_CHAT_CHANNEL_VOICE_OFF, "DisplayChannelVoiceOff");
     return 0;
 }
 
-// VERIFY: 4923e2e0 manual
-// OFFSET: 0x004FED10
 static int32_t Script_ResetChatColors(lua_State* L) {
     for (uint32_t i = 0; i < CHAT_MSG_MAX; i++) {
         SStrCopy(s_chatColors[i].m_name, s_chatTypeInfo[i].m_name, sizeof(s_chatColors[i].m_name));
@@ -7619,8 +7155,6 @@ static int32_t Script_ResetChatColors(lua_State* L) {
     return 0;
 }
 
-// VERIFY: dac42b84 manual
-// OFFSET: 0x004FF0D0
 static int32_t Script_RemoveChatWindowChannel(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: RemoveChatWindowChannel(index, \"channel\")");
@@ -7664,8 +7198,6 @@ static int32_t Script_RemoveChatWindowChannel(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 42e197eb manual
-// OFFSET: 0x004FF200
 static int32_t Script_EnumerateServerChannels(lua_State* L) {
     int32_t count = g_chatChannelsDB.GetNumRecords();
     lua_checkstack(L, count);
@@ -7689,8 +7221,6 @@ static int32_t Script_EnumerateServerChannels(lua_State* L) {
     return pushed;
 }
 
-// VERIFY: 73493072 manual
-// OFFSET: 0x004FF2C0
 static int32_t Script_GetSavedInstanceInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetSavedInstanceInfo(index)");
@@ -7737,8 +7267,6 @@ static int32_t Script_GetSavedInstanceInfo(lua_State* L) {
     return 10;
 }
 
-// VERIFY: d4942645 auto
-// OFFSET: 0x004FFA70
 static int32_t Script_IsDisplayChannelOwner(lua_State* L) {
     uint32_t index = CGChat::FindDisplayChannelIndex(CGChat::s_activeDisplayChannelName, s_activeDisplayChannelType);
 
@@ -7751,8 +7279,6 @@ static int32_t Script_IsDisplayChannelOwner(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e21c4119 auto
-// OFFSET: 0x004FFAE0
 static int32_t Script_IsDisplayChannelModerator(lua_State* L) {
     uint32_t index = CGChat::FindDisplayChannelIndex(CGChat::s_activeDisplayChannelName, s_activeDisplayChannelType);
 
@@ -7765,8 +7291,6 @@ static int32_t Script_IsDisplayChannelModerator(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e3f46617 manual
-// OFFSET: 0x004FFB50
 static int32_t Script_IsSilenced(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         return 0;
@@ -7801,15 +7325,11 @@ static int32_t Script_IsSilenced(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 18b5285f auto
-// OFFSET: 0x004FFC30
 static int32_t Script_SetChannelWatch(lua_State* L) {
     ChannelCommand(L, CMSG_SET_CHANNEL_WATCH, "SetChannelWatch");
     return 0;
 }
 
-// VERIFY: 4d3fdf6e auto
-// OFFSET: 0x00500980
 static int32_t Script_DoEmote(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: DoEmote(\"emote\"[, \"target\"])");
@@ -7861,8 +7381,6 @@ static int32_t Script_DoEmote(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9e73392f auto
-// OFFSET: 0x00500C80
 static int32_t Script_CanComplainChat(lua_State* L) {
     const char* text = nullptr;
     ChatRecord* record;
@@ -7893,8 +7411,6 @@ static int32_t Script_CanComplainChat(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3ec7fd25 auto
-// OFFSET: 0x00501140
 static int32_t Script_ChannelSilenceVoice(lua_State* L) {
     const char* channel = CGChat::GetChannelString(lua_tolstring(L, 1, nullptr));
 
@@ -7911,8 +7427,6 @@ static int32_t Script_ChannelSilenceVoice(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0fd7e161 auto
-// OFFSET: 0x00501250
 static int32_t Script_ChannelSilenceAll(lua_State* L) {
     const char* channel = CGChat::GetChannelString(lua_tolstring(L, 1, nullptr));
 
@@ -7929,8 +7443,6 @@ static int32_t Script_ChannelSilenceAll(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a21194b2 auto
-// OFFSET: 0x005012F0
 static int32_t Script_ChannelUnSilenceVoice(lua_State* L) {
     const char* channel = CGChat::GetChannelString(lua_tolstring(L, 1, nullptr));
 
@@ -7947,8 +7459,6 @@ static int32_t Script_ChannelUnSilenceVoice(lua_State* L) {
     return 0;
 }
 
-// VERIFY: b7b4f70f auto
-// OFFSET: 0x00501400
 static int32_t Script_ChannelUnSilenceAll(lua_State* L) {
     const char* channel = CGChat::GetChannelString(lua_tolstring(L, 1, nullptr));
 
@@ -7965,8 +7475,6 @@ static int32_t Script_ChannelUnSilenceAll(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 53a0772a manual
-// OFFSET: 0x00501DB0
 static int32_t Script_AddChatWindowChannel(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: AddChatWindowChannel(index, \"channel\")");
@@ -8005,8 +7513,6 @@ static int32_t Script_AddChatWindowChannel(lua_State* L) {
     return 1;
 }
 
-// VERIFY: fcd817cd manual
-// OFFSET: 0x00501F00
 static int32_t Script_ResetChatWindows(lua_State* L) {
     for (uint32_t i = 0; i < CHAT_MSG_MAX; i++) {
         SStrCopy(s_chatColors[i].m_name, s_chatTypeInfo[i].m_name, sizeof(s_chatColors[i].m_name));
@@ -8060,7 +7566,7 @@ static int32_t Script_ResetChatWindows(lua_State* L) {
             continue;
         }
 
-        STORM_ASSERT_FATAL(rec->m_id < 32); // 3.0: "rec->GetID() < 32"
+        STORM_ASSERT_FATAL(rec->m_id < 32);
 
         s_joinedZoneChannels |= 1 << (rec->m_id - 1);
         s_chatWindows[0].AddChannel(rec->m_shortcut, rec->m_id);
@@ -8082,8 +7588,6 @@ static int32_t Script_ResetChatWindows(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 08d3e881 manual
-// OFFSET: 0x00505190
 static int32_t Script_GetNumChannelMembers(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         lua_pushnil(L);
@@ -8140,8 +7644,6 @@ static int32_t Script_GetNumChannelMembers(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 4c22838b manual
-// OFFSET: 0x005096D0
 static int32_t Script_LeaveChannelByName(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: LeaveChannelByName(\"name\")");
@@ -8152,8 +7654,6 @@ static int32_t Script_LeaveChannelByName(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 64995a1c manual
-// OFFSET: 0x0050D900
 static int32_t JoinChannelFromScript(lua_State* L, int32_t permanent) {
     if (!lua_isstring(L, 1)) {
         char function[1024];
@@ -8200,26 +7700,18 @@ static int32_t JoinChannelFromScript(lua_State* L, int32_t permanent) {
     return 2;
 }
 
-// VERIFY: 31cbcc26 auto
-// OFFSET: 0x0050DAA0
 static int32_t Script_JoinChannelByName(lua_State* L) {
     return JoinChannelFromScript(L, 0);
 }
 
-// VERIFY: c8a46eac auto
-// OFFSET: 0x0050DAA0
 static int32_t Script_JoinTemporaryChannel(lua_State* L) {
     return JoinChannelFromScript(L, 0);
 }
 
-// VERIFY: feab0619 auto
-// OFFSET: 0x0050DAC0
 static int32_t Script_JoinPermanentChannel(lua_State* L) {
     return JoinChannelFromScript(L, 1);
 }
 
-// VERIFY: ccef5a4d manual
-// OFFSET: 0x0050DC10
 static int32_t Script_SetSavedInstanceExtend(lua_State* L) {
     if (!lua_isnumber(L, 1) || lua_type(L, 2) != LUA_TBOOLEAN) {
         luaL_error(L, "Usage: SetSavedInstanceExtend(index, extend)");
@@ -8258,8 +7750,6 @@ static int32_t Script_SetSavedInstanceExtend(lua_State* L) {
     return 0;
 }
 
-// VERIFY: eccacdba manual
-// OFFSET: 0x0050ED00
 static int32_t Script_ComplainChat(lua_State* L) {
     const char* text = nullptr;
 
@@ -8283,7 +7773,6 @@ static int32_t Script_ComplainChat(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00AC7A58
 static FrameScript_Method s_ScriptFunctions[] = {
     { "SendChatMessage", &Script_SendChatMessage },
     { "SendAddonMessage", &Script_SendAddonMessage },
@@ -8376,16 +7865,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "SetChatColorNameByClass", &Script_SetChatColorNameByClass },
 };
 
-// VERIFY: 19fef056 auto
-// OFFSET: 0x004FCEF0
 void ChatRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: bbd469da auto
-// OFFSET: 0x004FCF20
 void ChatUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

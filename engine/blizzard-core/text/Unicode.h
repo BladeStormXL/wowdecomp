@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_UNICODE_UNICODE_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_UNICODE_UNICODE_H
+#pragma once
 
 #include <cstdint>
 #include "engine/blizzard-core/memory/TempBuffer.h"
@@ -31,5 +30,3 @@ extern const uint32_t s_firstByteMark[7];
 extern const uint8_t s_bytesFromUTF8[256];
 
 }
-
-#endif

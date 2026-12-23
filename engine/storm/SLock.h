@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_STORM_SOURCE_SLOCK_H
-#define ENGINE_SOURCE_STORM_SOURCE_SLOCK_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -10,8 +9,8 @@ class CInitCritSect;
 
 class SCritSect {
     public:
-    /* 0000 */ CRITICAL_SECTION m_critsect;
-    /* 0018 */ uint8_t unused_0018[16];
+    CRITICAL_SECTION m_critsect;
+    uint8_t unused_0018[16];
 
     SCritSect();
     ~SCritSect();
@@ -23,7 +22,7 @@ class SSyncObject {
     public:
     static uint32_t STORMAPI WaitMultiplePtr(uint32_t count, SSyncObject** objects, int32_t waitAll, uint32_t timeout);
 
-    /* 0000 */ HANDLE m_opaqueData;
+    HANDLE m_opaqueData;
 
     SSyncObject();
     ~SSyncObject();
@@ -53,11 +52,11 @@ class SSemaphore : public SSyncObject {
 };
 
 struct CDebugLockEntry {
-    /* 0000 */ uint32_t m_time;
-    /* 0004 */ uint32_t m_threadId;
-    /* 0008 */ uint32_t m_next;
-    /* 000C */ const char* m_fileName;
-    /* 0010 */ uint32_t m_line;
+    uint32_t m_time;
+    uint32_t m_threadId;
+    uint32_t m_next;
+    const char* m_fileName;
+    uint32_t m_line;
 };
 
 class CDebugLock {
@@ -66,9 +65,9 @@ class CDebugLock {
         MAX_ENTRIES = 256,
     };
 
-    /* 0000 */ uint32_t m_entry;
-    /* 0004 */ uint32_t unused_0004;
-    /* 0008 */ CDebugLock* m_next;
+    uint32_t m_entry;
+    uint32_t unused_0004;
+    CDebugLock* m_next;
 };
 
 template <class T>
@@ -96,13 +95,13 @@ class CDebugSRWLock : public TDebugLock<CDebugSRWLock> {
 class SRWLock {
     public:
     struct SUNNLOCK {
-        /* 0000 */ LONG m_state;
-        /* 0004 */ LONG m_event;
+        LONG m_state;
+        LONG m_event;
     };
 
     struct SURWLOCK {
-        /* 0000 */ SUNNLOCK m_mutex;
-        /* 0008 */ LONG m_readerEvent;
+        SUNNLOCK m_mutex;
+        LONG m_readerEvent;
     };
 
     static void IInitialize();
@@ -123,13 +122,11 @@ class SRWLock {
 
 class CSRWLock {
     public:
-    /* 0000 */ SRWLock::SURWLOCK m_opaqueData;
-    /* 000C */ uint8_t unused_000C[12];
+    SRWLock::SURWLOCK m_opaqueData;
+    uint8_t unused_000C[12];
 
     CSRWLock();
     ~CSRWLock();
     void Enter(int32_t forwriting);
     void Leave(int32_t fromwriting);
 };
-
-#endif

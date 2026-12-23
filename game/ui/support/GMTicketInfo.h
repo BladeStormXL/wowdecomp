@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_GMTICKETINFO_H
-#define WOW_SOURCE_UI_GMTICKETINFO_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -34,8 +33,8 @@ enum GM_TICKET_STATUS : uint32_t {
 int32_t Packet_Group_5(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
 
 struct StaticConstant {
-    /* 0000 */ const char* m_name;
-    /* 0004 */ int32_t m_value;
+    const char* m_name;
+    int32_t m_value;
 };
 
 class CGGMTicketInfo {
@@ -61,5 +60,3 @@ void SendGetTicketOpcode();
 void SendGMTicketUpdateText(const char* text);
 void SendGMTicketDeleteTicket();
 void SendGMResponseResolve();
-
-#endif

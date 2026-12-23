@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_MOVEMENT_H
-#define WOW_SOURCE_OBJECT_MOVEMENT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -21,15 +20,15 @@ struct CClientObjCreate;
 namespace World { class FacetData; }
 
 struct MoveState {
-    /* 0000 */ C3Vector m_anchorPos;
-    /* 000C */ float m_anchorFacing;
-    /* 0010 */ float m_anchorPitch;
-    /* 0014 */ uint32_t m_anchorElapsedMs;
-    /* 0018 */ int32_t m_fallTimeMs;
-    /* 001C */ C3Vector m_moveDir;
-    /* 0028 */ C2Vector m_moveDir2D;
-    /* 0030 */ uint32_t m_flags;
-    /* 0034 */ float m_currentSpeed;
+    C3Vector m_anchorPos;
+    float m_anchorFacing;
+    float m_anchorPitch;
+    uint32_t m_anchorElapsedMs;
+    int32_t m_fallTimeMs;
+    C3Vector m_moveDir;
+    C2Vector m_moveDir2D;
+    uint32_t m_flags;
+    float m_currentSpeed;
 };
 
 class CPlayerMoveQueue : public TSList<CPlayerMoveEvent, TSGetExplicitLink<CPlayerMoveEvent> > {
@@ -52,20 +51,20 @@ class CMovement_C : public CMovementShared {
     static uint32_t GetCurrUpdateTime();
     static void WrapFacingToRange(float& facing, float min, float max);
 
-    /* 00C4 */ uint32_t m_gameTime;
-    /* 00C8 */ float m_collisionRadius;
-    /* 00CC */ float m_collisionHeight;
-    /* 00D0 */ float m_stepUpHeight;
-    /* 00D4 */ C3Vector m_interpolationPos;
-    /* 00E0 */ float m_interpolationFacing;
-    /* 00E4 */ float m_interpolationPitch;
-    /* 00E8 */ int16_t m_timeSkewSamples [32];
-    /* 0128 */ uint32_t m_timeSkewIndex;
-    /* 012C */ uint32_t m_timeSkew;
-    /* 0130 */ uint32_t m_interpolation;
-    /* 0134 */ uint32_t m_moveStartDelay;
-    /* 0138 */ CPlayerMoveQueue m_moveQueue;
-    /* 0144 */ CGUnit_C* m_unit;
+    uint32_t m_gameTime;
+    float m_collisionRadius;
+    float m_collisionHeight;
+    float m_stepUpHeight;
+    C3Vector m_interpolationPos;
+    float m_interpolationFacing;
+    float m_interpolationPitch;
+    int16_t m_timeSkewSamples [32];
+    uint32_t m_timeSkewIndex;
+    uint32_t m_timeSkew;
+    uint32_t m_interpolation;
+    uint32_t m_moveStartDelay;
+    CPlayerMoveQueue m_moveQueue;
+    CGUnit_C* m_unit;
 
     CMovement_C(const C3Vector& position, float facing, const WOWGUID& ownerGuid, CGUnit_C* unit);
     ~CMovement_C();
@@ -314,17 +313,14 @@ class CMovement_C : public CMovementShared {
 #endif
 
     private:
-    // INLINED
     bool IsTranslating() const {
         return (this->m_flags & MOVEMENTFLAG_MOVING_MASK) != 0;
     }
 
-    // INLINED
     bool IsSwimmingOrFlying() const {
         return (this->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK) != 0;
     }
 
-    // INLINED
     bool IsAlwaysAllowPitching() const {
         return (this->m_moveFlags2 & MOVEFLAG2_ALWAYS_ALLOW_PITCHING) != 0;
     }
@@ -337,6 +333,4 @@ class CMovement_C : public CMovementShared {
 #define CMOVEMENT_ASSERT(x) ((x) ? (void)0 : (void)this->DisplayAssertion(#x, __FILE__, __LINE__))
 #else
 #define CMOVEMENT_ASSERT(x) ((void)0)
-#endif
-
 #endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_TAXIPATHNODEREC_H
-#define WOW_SOURCE_DB_REC_TAXIPATHNODEREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -18,15 +17,15 @@ enum TAXI_PATH_NODE_FLAGS : int32_t {
 
 class TaxiPathNodeRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_PathID;
-    /* 0008 */ int32_t m_NodeIndex;
-    /* 000C */ int32_t m_ContinentID;
-    /* 0010 */ float m_loc [3];
-    /* 001C */ int32_t m_flags; // TAXI_PATH_NODE_FLAGS
-    /* 0020 */ int32_t m_delay;
-    /* 0024 */ int32_t m_arrivalEventID;
-    /* 0028 */ int32_t m_departureEventID;
+    int32_t m_ID;
+    int32_t m_PathID;
+    int32_t m_NodeIndex;
+    int32_t m_ContinentID;
+    float m_loc [3];
+    int32_t m_flags; // TAXI_PATH_NODE_FLAGS
+    int32_t m_delay;
+    int32_t m_arrivalEventID;
+    int32_t m_departureEventID;
 
     TaxiPathNodeRec();
     ~TaxiPathNodeRec();
@@ -53,5 +52,3 @@ class TaxiPathNodeRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

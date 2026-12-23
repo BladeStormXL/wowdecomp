@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_STRING_STRING_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_STRING_STRING_H
+#pragma once
 
 #include <cstdarg>
 #include <cstdint>
@@ -20,7 +19,7 @@ namespace String {
 template <uint32_t N>
 class QuickFormat {
     public:
-    /* 0000 */ char m_buffer[N];
+    char m_buffer[N];
 
     QuickFormat(const char* format, ...);
 };
@@ -44,8 +43,6 @@ int32_t VFormat(char* dst, uint32_t maxchars, const char* format, va_list args);
 }
 }
 
-// VERIFY: adbad918 manual
-// OFFSET: 0x00429790
 template <uint32_t N>
 Blizzard::String::QuickFormat<N>::QuickFormat(const char* format, ...) {
     if (format) {
@@ -58,5 +55,3 @@ Blizzard::String::QuickFormat<N>::QuickFormat(const char* format, ...) {
         this->m_buffer[0] = '\0';
     }
 }
-
-#endif

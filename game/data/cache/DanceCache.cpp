@@ -3,7 +3,6 @@
 #include "engine/base/CDataStore.h"
 #include "engine/storm/storm.h"
 
-// INLINED
 DanceCache::DanceCache() {
     this->m_id = 0;
     this->m_guid = WOWGUID();
@@ -13,13 +12,10 @@ DanceCache::DanceCache() {
     this->m_version = 0;
 }
 
-// INLINED
 DanceCache::~DanceCache() {
     delete[] this->m_data;
 }
 
-// VERIFY: 57b64e71 manual
-// OFFSET: 0x006688B0
 DanceCache& DanceCache::operator=(const DanceCache& source) {
     this->m_id = source.m_id;
     this->m_guid = source.m_guid;
@@ -40,8 +36,6 @@ DanceCache& DanceCache::operator=(const DanceCache& source) {
     return *this;
 }
 
-// VERIFY: cb0294c9 manual
-// OFFSET: 0x0098D290
 void DanceCache::Pack(CDataStore* msg) {
     STORM_ASSERT(msg);
 
@@ -53,8 +47,6 @@ void DanceCache::Pack(CDataStore* msg) {
     msg->Put(this->m_version);
 }
 
-// VERIFY: 54057452 manual
-// OFFSET: 0x0098D300
 void DanceCache::Unpack(CDataStore* msg) {
     STORM_ASSERT(msg);
 

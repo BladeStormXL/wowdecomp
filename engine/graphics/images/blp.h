@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLPFILE_BLP_H
-#define ENGINE_SOURCE_BLPFILE_BLP_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -10,15 +9,15 @@
 class CBLPFile {
 
     public:
-    /* 0000 */ MipBits* m_images;
-    /* 0004 */ BLPHeader m_header;
-    /* 0498 */ void* m_inMemoryImage;
-    /* 049C */ BOOL m_inMemoryNeedsFree;
-    /* 04A0 */ uint32_t m_numLevels;
-    /* 04A4 */ uint32_t m_quality;
-    /* 04A8 */ uint32_t m_colorMapping;
-    /* 04AC */ MipMapAlgorithm m_mipMapAlgorithm;
-    /* 04B0 */ uint8_t* m_lockDecompMem;
+    MipBits* m_images;
+    BLPHeader m_header;
+    void* m_inMemoryImage;
+    BOOL m_inMemoryNeedsFree;
+    uint32_t m_numLevels;
+    uint32_t m_quality;
+    uint32_t m_colorMapping;
+    MipMapAlgorithm m_mipMapAlgorithm;
+    uint8_t* m_lockDecompMem;
 
     /// A whole chain of 8192x8192 in 32 bits, or of 16384x16384 in blocks of 16 bytes, is 342 MB. A size above this one comes
     /// from a damaged archive, and no memory is taken on its word.
@@ -77,5 +76,3 @@ class CBLPFile {
     static uint8_t s_eightBitAlphaLookup[16];
     static uint8_t s_oneBitAlphaLookup[2];
 };
-
-#endif

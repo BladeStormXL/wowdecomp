@@ -1,20 +1,14 @@
 #include "game/data/records/SpellEffectCameraShakesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SpellEffectCameraShakesRec::SpellEffectCameraShakesRec() {
-}
+SpellEffectCameraShakesRec::SpellEffectCameraShakesRec() = default;
 
-SpellEffectCameraShakesRec::~SpellEffectCameraShakesRec() {
-}
+SpellEffectCameraShakesRec::~SpellEffectCameraShakesRec() = default;
 
-// VERIFY: 722bd6dc auto
-// OFFSET: 0x008B7D90
 const char* SpellEffectCameraShakesRec::GetFilename() {
     return "DBFilesClient\\SpellEffectCameraShakes.dbc";
 }
 
-// VERIFY: 3a2078f5 auto
-// OFFSET: 0x008BA750
 bool SpellEffectCameraShakesRec::Read(SFileImpl* file, const char* stringBuffer) {
     if (!SFileReadTyped(file, &this->m_ID)
         | !SFileReadTyped(file, &this->m_CameraShake)) {

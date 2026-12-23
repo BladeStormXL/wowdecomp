@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_VEHICLEUIINDSEATREC_H
-#define WOW_SOURCE_DB_REC_VEHICLEUIINDSEATREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,11 +8,11 @@ class SFileImpl;
 
 class VehicleUIIndSeatRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_vehicleUiindicatorID;
-    /* 0008 */ int32_t m_virtualSeatIndex;
-    /* 000C */ float m_xpos;
-    /* 0010 */ float m_ypos;
+    int32_t m_id;
+    int32_t m_vehicleUiindicatorID;
+    int32_t m_virtualSeatIndex;
+    float m_xpos;
+    float m_ypos;
 
     VehicleUIIndSeatRec();
     ~VehicleUIIndSeatRec();
@@ -40,5 +39,3 @@ class VehicleUIIndSeatRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

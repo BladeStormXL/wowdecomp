@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_CBOUNDINGBOX_H
-#define ENGINE_SOURCE_TEMPEST_CBOUNDINGBOX_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -7,9 +6,7 @@
 
 class CBoundingBox {
     public:
-    /* 0000 */ CRange x;
-    /* 0008 */ CRange y;
-    /* 0010 */ CRange z;
+    CRange x;
+    CRange y;
+    CRange z;
 };
-
-#endif

@@ -15,10 +15,8 @@
 
 static const float MIN_EDGE_LIFE_SPAN = 0.25f;
 
-// STATIC: 0x00B2D658
 static int32_t s_ribbonRenderEnable = 1;
 
-// INLINED
 CRibbonMat::CRibbonMat() {
     this->lit = 1;
     this->m_fogged = 1;
@@ -28,8 +26,6 @@ CRibbonMat::CRibbonMat() {
     this->blendMode = 0;
 }
 
-// VERIFY: 68bb48ac manual
-// OFFSET: 0x0097F510
 void CRibbonEmitter::ConvertTexSlotToTexCoords() {
     uint32_t cols = this->m_cols;
     uint32_t row = this->m_texSlot / cols;
@@ -41,8 +37,6 @@ void CRibbonEmitter::ConvertTexSlotToTexCoords() {
     this->m_texSlotBox.maxX = v + this->m_tmpDV;
 }
 
-// VERIFY: 507021d0 manual
-// OFFSET: 0x0097F570
 void CRibbonEmitter::SetDataEnabled(BOOL enabled) {
     this->m_flags ^= (this->m_flags ^ (4 * enabled)) & CRibbonEmitter::RUNTIME_FLAGS::DATA_ENABLED;
 
@@ -51,8 +45,6 @@ void CRibbonEmitter::SetDataEnabled(BOOL enabled) {
     }
 }
 
-// VERIFY: 2a6d93b6 manual
-// OFFSET: 0x0097F5B0
 void CRibbonEmitter::SetUserEnabled(uint32_t enabled) {
     this->m_flags ^= (this->m_flags ^ (8 * enabled)) & CRibbonEmitter::RUNTIME_FLAGS::USER_ENABLED;
 
@@ -61,8 +53,6 @@ void CRibbonEmitter::SetUserEnabled(uint32_t enabled) {
     }
 }
 
-// VERIFY: f8d931dc auto
-// OFFSET: 0x0097F5F0
 void CRibbonEmitter::SetTexSlot(uint32_t slot) {
     STORM_ASSERT(slot < m_rows * m_cols);
 
@@ -72,36 +62,26 @@ void CRibbonEmitter::SetTexSlot(uint32_t slot) {
     }
 }
 
-// VERIFY: a4ee293a auto
-// OFFSET: 0x0097F610
 void CRibbonEmitter::SetAbove(float above) {
     STORM_ASSERT(above >= 0.0f);
 
     this->m_above = above;
 }
 
-// VERIFY: 3fe02f2e auto
-// OFFSET: 0x0097F620
 void CRibbonEmitter::SetBelow(float below) {
     STORM_ASSERT(below >= 0.0f);
 
     this->m_below = below;
 }
 
-// VERIFY: ca13231a auto
-// OFFSET: 0x0097F630
 void CRibbonEmitter::SetGravity(float gravity) {
     this->m_gravity = gravity;
 }
 
-// VERIFY: bfe848c9 auto
-// OFFSET: 0x0097F640
 BOOL CRibbonEmitter::IsDead() const {
     return this->m_readPos == this->m_writePos;
 }
 
-// VERIFY: 6515ce90 manual
-// OFFSET: 0x0097F700
 void CRibbonEmitter::InitInterpDeltas() {
     float dz = this->m_prevPos.z - this->m_currPos.z;
     float dy = this->m_prevPos.y - this->m_currPos.y;
@@ -116,8 +96,6 @@ void CRibbonEmitter::InitInterpDeltas() {
     this->m_currDirScaled = C3Vector(this->m_currDir.x * distance, this->m_currDir.y * distance, distance * this->m_currDir.z);
 }
 
-// VERIFY: 946634b1 manual
-// OFFSET: 0x0097F900
 void CRibbonEmitter::CloseTextureHandles() {
     uint32_t count = this->m_textures.Count();
 
@@ -128,8 +106,6 @@ void CRibbonEmitter::CloseTextureHandles() {
     }
 }
 
-// VERIFY: 684a7387 manual
-// OFFSET: 0x0097F940
 void CRibbonEmitter::SetPos(const C44Matrix& transform, const C3Vector& position, const C44Matrix* frameOfReference) {
     if (!(this->m_flags & CRibbonEmitter::RUNTIME_FLAGS::DATA_ENABLED) || !(this->m_flags & CRibbonEmitter::RUNTIME_FLAGS::USER_ENABLED)) {
         return;
@@ -163,8 +139,6 @@ void CRibbonEmitter::SetPos(const C44Matrix& transform, const C3Vector& position
     this->m_currVertical = C3Vector(matrix.b0, matrix.b1, matrix.b2);
 }
 
-// VERIFY: 139ccf62 manual
-// OFFSET: 0x0097FAD0
 int32_t CRibbonEmitter::ReplaceTexture(uint32_t type, HTEXTURE texture) {
     int32_t replaced = 0;
 
@@ -182,20 +156,14 @@ int32_t CRibbonEmitter::ReplaceTexture(uint32_t type, HTEXTURE texture) {
     return replaced;
 }
 
-// VERIFY: b358630b auto
-// OFFSET: 0x0097FB60
 void CRibbonEmitter::SetColor(float r, float g, float b) {
     this->m_diffuseClr.Set(this->m_diffuseClr.a * 255.0f, r, g, b);
 }
 
-// VERIFY: f4dee58f manual
-// OFFSET: 0x0097FBA0
 void CRibbonEmitter::SetAlpha(float alpha) {
     this->m_diffuseClr.a = static_cast<uint8_t>(static_cast<int32_t>(alpha * 255.0f + 0.5f));
 }
 
-// VERIFY: a976a0e7 manual
-// OFFSET: 0x0097FBE0
 void CRibbonEmitter::ChangeFrameOfReference(const C44Matrix* matrix) {
     const C44Matrix& m = *matrix;
 
@@ -212,14 +180,10 @@ void CRibbonEmitter::ChangeFrameOfReference(const C44Matrix* matrix) {
     }
 }
 
-// VERIFY: b79ec970 auto
-// OFFSET: 0x0097FE40
 uint32_t CRibbonEmitter::GetNumBatches() const {
     return this->m_materials.Count();
 }
 
-// VERIFY: a63fdf92 manual
-// OFFSET: 0x0097FE50
 uint32_t CRibbonEmitter::GetNumPrimitives() const {
     if (this->m_readPos >= this->m_writePos) {
         return 2 * (this->m_writePos + this->m_edges.Count() - this->m_readPos);
@@ -228,7 +192,6 @@ uint32_t CRibbonEmitter::GetNumPrimitives() const {
     return 2 * (this->m_writePos - this->m_readPos);
 }
 
-// INLINED
 inline void CRibbonEmitter::AdvanceEdge(uint32_t& edge, uint32_t amount) const {
     STORM_ASSERT(amount <= m_edges.Count());
     edge += amount;
@@ -237,8 +200,6 @@ inline void CRibbonEmitter::AdvanceEdge(uint32_t& edge, uint32_t amount) const {
     }
 }
 
-// VERIFY: bcdbf864 manual
-// OFFSET: 0x0097FEF0
 void CRibbonEmitter::InterpEdge(float age, float t, uint32_t advance) {
     CGxVertexPCT0* vertex = &this->m_gxVertices.m_data[2 * this->m_writePos];
     float s = 1.0f - t;
@@ -256,10 +217,8 @@ void CRibbonEmitter::InterpEdge(float age, float t, uint32_t advance) {
     STORM_ASSERT(m_writePos != m_readPos || advance == 0);
 }
 
-// VERIFY: b2cbdd07 manual
-// OFFSET: 0x00980090
 void CRibbonEmitter::Update(float elapsedSec, int32_t suppressNewEdges) {
-    STORM_ASSERT(m_flags & INITIALIZED); // 12213: "m_initialized"
+    STORM_ASSERT(m_flags & INITIALIZED);
 
     float dt = elapsedSec;
     float start = 1.0f;
@@ -375,8 +334,6 @@ void CRibbonEmitter::Update(float elapsedSec, int32_t suppressNewEdges) {
     this->m_flags = (this->m_flags & ~CRibbonEmitter::RUNTIME_FLAGS::UPDATE_STATE_MASK) | CRibbonEmitter::RUNTIME_FLAGS::UPDATED;
 }
 
-// VERIFY: 05a5de95 manual
-// OFFSET: 0x00980510
 static void DuplicateTextures(const TSGrowableArray<HTEXTURE>& source, TSGrowableArray<HTEXTURE>& dest) {
     uint32_t count = source.m_count;
     dest.SetCount(count);
@@ -386,15 +343,11 @@ static void DuplicateTextures(const TSGrowableArray<HTEXTURE>& source, TSGrowabl
     }
 }
 
-// VERIFY: 6449e9b3 manual
-// OFFSET: 0x00980590
 CRibbonEmitter::~CRibbonEmitter() {
     this->CloseTextureHandles();
     this->m_flags &= ~CRibbonEmitter::RUNTIME_FLAGS::INITIALIZED;
 }
 
-// VERIFY: 459f4678 auto
-// OFFSET: 0x00980630
 CRibbonEmitter::CRibbonEmitter() {
     this->m_refCount = 1;
     this->m_texSlotBox.minX = 0.0f;
@@ -414,10 +367,8 @@ CRibbonEmitter::CRibbonEmitter() {
     this->m_flags &= ~CRibbonEmitter::RUNTIME_FLAGS::CONSTRUCTOR_RESET_MASK;
 }
 
-// VERIFY: 85ed808e manual
-// OFFSET: 0x009808A0
 void CRibbonEmitter::Initialize(float edgesPerSec, float edgeLifeSpanInSec, const CImVector& color, const TSGrowableArray<HTEXTURE>& textures, const TSGrowableArray<CRibbonMat>& materials, const TSGrowableArray<uint32_t>& replaces, const CAaRect& texCoords, uint32_t rows, uint32_t cols) {
-    STORM_ASSERT((m_flags & INITIALIZED) == 0); // 12213: "m_initialized == 0"
+    STORM_ASSERT((m_flags & INITIALIZED) == 0);
     STORM_ASSERT(edgesPerSec >= 1);
     STORM_ASSERT(edgeLifeSpanInSec > 0);
     STORM_ASSERT(materials.Count() == textures.Count());
@@ -466,18 +417,14 @@ void CRibbonEmitter::Initialize(float edgesPerSec, float edgeLifeSpanInSec, cons
     this->m_gravity = 0.0f;
 }
 
-// VERIFY: 6008d884 auto
-// OFFSET: 0x00980B50
 void CRibbonEmitter::DecRef() {
     if (this->m_refCount-- == 1) {
         delete this;
     }
 }
 
-// VERIFY: b28c0986 manual
-// OFFSET: 0x00980B70
 int32_t CRibbonEmitter::Render(const C44Matrix* frameOfReference) {
-    STORM_ASSERT(m_flags & INITIALIZED); // 12213: "m_initialized"
+    STORM_ASSERT(m_flags & INITIALIZED);
 
     if (!s_ribbonRenderEnable || this->m_readPos == this->m_writePos) {
         return 0;

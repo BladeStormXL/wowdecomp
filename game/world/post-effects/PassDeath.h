@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_PASSDEATH_H
-#define WOW_SOURCE_GAME_GAMECLIENT_PASSDEATH_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -15,14 +14,12 @@ class PassDeath : public FFX::Pass {
         VARIANT_CAPACITY = 2,
     };
 
-    /* 0030 */ SHADER_SELECTION m_useRect;
-    /* 0034 */ CGxShader* m_shaders[SHADER_SELECTION::VARIANT_CAPACITY];
+    SHADER_SELECTION m_useRect;
+    CGxShader* m_shaders[SHADER_SELECTION::VARIANT_CAPACITY];
 
-    virtual ~PassDeath();
-    virtual bool Valid();
-    virtual void Execute();
+    ~PassDeath() override;
+    bool Valid() override;
+    void Execute() override;
 
     PassDeath(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend);
 };
-
-#endif

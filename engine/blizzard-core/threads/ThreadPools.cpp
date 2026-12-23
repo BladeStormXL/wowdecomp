@@ -6,11 +6,8 @@
 #include "engine/blizzard-core/threads/Thread.h"
 #include "engine/blizzard-core/threads/ThreadLocalStorage.h"
 
-// STATIC: 0x00B382B4
 Blizzard::Thread::ThreadPoolRecord* System_Thread::s_defaultPool;
 
-// VERIFY: 75a5f6e2 manual
-// OFFSET: 0x00438AD0
 System_Thread::ThreadWorker::ThreadWorker() {
     this->m_thread = nullptr;
     this->m_pool = nullptr;
@@ -19,8 +16,6 @@ System_Thread::ThreadWorker::ThreadWorker() {
     this->m_taskParam = nullptr;
 }
 
-// VERIFY: 3cc98b69 manual
-// OFFSET: 0x00450DF0
 Blizzard::Thread::ThreadPoolRecord::ThreadPoolRecord(uint32_t count, uint32_t maxWorkers, int64_t unk) {
     Blizzard::Lock::ScopedMutex lock(this->m_mutex.m_mutex);
     this->m_count = count;
@@ -39,8 +34,6 @@ Blizzard::Thread::ThreadPoolRecord::ThreadPoolRecord(uint32_t count, uint32_t ma
     }
 }
 
-// VERIFY: d753310e manual
-// OFFSET: 0x0044CFD0
 Blizzard::Thread::ThreadPoolRecord::~ThreadPoolRecord() {
     {
         Blizzard::Lock::ScopedMutex lock(this->m_mutex.m_mutex);
@@ -60,8 +53,6 @@ Blizzard::Thread::ThreadPoolRecord::~ThreadPoolRecord() {
     }
 }
 
-// VERIFY: 00c35e94 manual
-// OFFSET: 0x00450EF0
 System_Thread::ThreadWorker* Blizzard::Thread::ThreadPoolRecord::GetWorker(int32_t flags, int32_t stackSize) {
     Blizzard::Lock::ScopedMutex lock(this->m_mutex.m_mutex);
 
@@ -94,16 +85,12 @@ System_Thread::ThreadWorker* Blizzard::Thread::ThreadPoolRecord::GetWorker(int32
     return worker;
 }
 
-// VERIFY: 77e1890a manual
-// OFFSET: 0x00451040
 bool System_Thread::CreateDefaultPool() {
     s_defaultPool = new Blizzard::Thread::ThreadPoolRecord(1, 0, 0);
 
     return s_defaultPool != nullptr;
 }
 
-// VERIFY: 625cc875 manual
-// OFFSET: 0x004510A0
 bool Blizzard::Thread::CreateFromPool(ThreadPoolRecord* pool, uint32_t (*function)(void*), void* param, ThreadRecord** thread, int32_t flags, int32_t stackSize) {
     if (!pool) {
         if (!System_Thread::s_defaultPool && !System_Thread::CreateDefaultPool()) {
@@ -135,8 +122,6 @@ bool Blizzard::Thread::CreateFromPool(ThreadPoolRecord* pool, uint32_t (*functio
     return true;
 }
 
-// VERIFY: 1143ca89 manual
-// OFFSET: 0x00451140
 bool Blizzard::Thread::CreateDetachedFromPool(ThreadPoolRecord* pool, uint32_t (*function)(void*), void* param, int32_t flags, int32_t stackSize) {
     ThreadRecord* thread;
     bool result = CreateFromPool(pool, function, param, &thread, flags, stackSize);
@@ -148,8 +133,6 @@ bool Blizzard::Thread::CreateDetachedFromPool(ThreadPoolRecord* pool, uint32_t (
     return result;
 }
 
-// VERIFY: c9ca2e23 auto
-// OFFSET: 0x0044FB30
 void System_Thread::ShutdownThreadSystem() {
     if (s_mainThread) {
         RunTLSDestructors();

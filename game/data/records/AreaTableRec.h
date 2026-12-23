@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_AREATABLEREC_H
-#define WOW_SOURCE_DB_REC_AREATABLEREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -44,23 +43,23 @@ enum AREA_FLAGS : int32_t {
 // Member names from the 0.5.3 symbols where the column already existed there; columns added later keep inferred names.
 class AreaTableRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_ContinentID;
-    /* 0008 */ int32_t m_parentAreaID;
-    /* 000C */ int32_t m_AreaBit;
-    /* 0010 */ int32_t m_flags; // AREA_FLAGS
-    /* 0014 */ int32_t m_SoundProviderPref;
-    /* 0018 */ int32_t m_SoundProviderPrefUnderwater;
-    /* 001C */ int32_t m_ambienceID;
-    /* 0020 */ int32_t m_ZoneMusic;
-    /* 0024 */ int32_t m_IntroSound;
-    /* 0028 */ int32_t m_explorationLevel;
-    /* 002C */ const char* m_AreaName_lang; // the current locale's string
-    /* 0030 */ int32_t m_factionGroupMask;
-    /* 0034 */ int32_t m_liquidTypeID[NUM_LIQUID_BASIC_TYPES]; // indexed by LIQUID_BASIC_TYPE
-    /* 0044 */ float m_minElevation;
-    /* 0048 */ float m_ambientMultiplier;
-    /* 004C */ int32_t m_lightID;
+    int32_t m_ID;
+    int32_t m_ContinentID;
+    int32_t m_parentAreaID;
+    int32_t m_AreaBit;
+    int32_t m_flags; // AREA_FLAGS
+    int32_t m_SoundProviderPref;
+    int32_t m_SoundProviderPrefUnderwater;
+    int32_t m_ambienceID;
+    int32_t m_ZoneMusic;
+    int32_t m_IntroSound;
+    int32_t m_explorationLevel;
+    const char* m_AreaName_lang; // the current locale's string
+    int32_t m_factionGroupMask;
+    int32_t m_liquidTypeID[NUM_LIQUID_BASIC_TYPES]; // indexed by LIQUID_BASIC_TYPE
+    float m_minElevation;
+    float m_ambientMultiplier;
+    int32_t m_lightID;
 
     AreaTableRec();
     ~AreaTableRec();
@@ -87,5 +86,3 @@ class AreaTableRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

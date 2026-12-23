@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_CAABOX_H
-#define ENGINE_SOURCE_TEMPEST_CAABOX_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -13,8 +12,8 @@ class CAaBox {
     static CAaBox Bounding(const C3Vector* points, uint32_t count);
     static CAaBox Transform(const CAaBox& box, const C44Matrix& m);
 
-    /* 0000 */ C3Vector b;
-    /* 000C */ C3Vector t;
+    C3Vector b;
+    C3Vector t;
 
     CAaBox() = default;
     CAaBox(const C3Vector& b, const C3Vector& t);
@@ -37,7 +36,6 @@ class CAaBox {
 
 CAaBox operator|(const CAaBox& l, const CAaBox& r);
 
-// OFFSET: 0x0078F370
 // The six comparisons at once: which one fails cannot be guessed.
 inline bool CAaBox::Intersects(const CAaBox& box) const {
     static_assert(offsetof(CAaBox, t) == 3 * sizeof(float));
@@ -51,5 +49,3 @@ inline bool CAaBox::Intersects(const CAaBox& box) const {
     otherTop = _mm_shuffle_ps(otherTop, otherTop, _MM_SHUFFLE(3, 3, 2, 1));
     return (_mm_movemask_ps(_mm_and_ps(_mm_cmpge_ps(top, otherBottom), _mm_cmple_ps(bottom, otherTop))) & 7) == 7;
 }
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLECHECKBOX_H
-#define ENGINE_SOURCE_FRAME_CSIMPLECHECKBOX_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -33,19 +32,19 @@ class CSimpleCheckbox : public CSimpleButton {
     static int32_t GetObjectType();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 02F8 */ int32_t m_checked;
-    /* 02FC */ CSimpleTexture* m_checkedTexture;
-    /* 0300 */ CSimpleTexture* m_disabledCheckedTexture;
+    int32_t m_checked;
+    CSimpleTexture* m_checkedTexture;
+    CSimpleTexture* m_disabledCheckedTexture;
 
-    virtual ~CSimpleCheckbox();
-    virtual int32_t GetScriptMetaTable();
-    virtual bool IsA(int32_t type);
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
-    virtual void UnregisterRegion(CSimpleRegion* region);
-    virtual void LoadXML(XMLNode* node, CStatus* status);
-    virtual void Enable(BOOL enabled);
-    virtual void OnClick(const char* btn, int32_t down);
+    ~CSimpleCheckbox() override;
+    int32_t GetScriptMetaTable() override;
+    bool IsA(int32_t type) override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
+    void UnregisterRegion(CSimpleRegion* region) override;
+    void LoadXML(XMLNode* node, CStatus* status) override;
+    void Enable(BOOL enabled) override;
+    void OnClick(const char* btn, int32_t down) override;
 
     CSimpleCheckbox(CSimpleFrame* parent);
     void SetChecked(int32_t state, BOOL force);
@@ -54,5 +53,3 @@ class CSimpleCheckbox : public CSimpleButton {
     int32_t SetDisabledCheckedTexture(const char* texFile);
     void SetDisabledCheckedTexture(CSimpleTexture* texture);
 };
-
-#endif

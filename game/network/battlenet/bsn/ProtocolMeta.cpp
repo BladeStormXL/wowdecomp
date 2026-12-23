@@ -1,13 +1,9 @@
 #include "game/network/battlenet/bsn/Protocol.h"
 
-// VERIFY: b89f54af auto
-// OFFSET: 0x008889E0
 uint32_t BSN::Protocol::Meta::PeekHeaderEnum(const Protocol* protocol, uint32_t typeId) {
     return *protocol->TypeInfo(typeId) & BSN::META_HEADER_TYPE_MASK;
 }
 
-// VERIFY: 254e0587 auto
-// OFFSET: 0x00888A00
 BSN::Protocol::Meta::Base::Base(const Protocol* protocol, uint32_t typeId) {
     this->m_protocol = protocol;
     this->m_typeId = typeId;
@@ -21,27 +17,19 @@ BSN::Protocol::Meta::Base::Base(const Protocol* protocol, uint32_t typeId) {
     this->m_header = *this->m_typeInfo++;
 }
 
-// VERIFY: 37fb8121 auto
-// OFFSET: 0x00888A60
 BSN::Protocol::Meta::Array::Array(const Protocol* protocol, uint32_t typeId) : Base(protocol, typeId) {
     BSN::Protocol::Type::Bounds::Get((this->m_header & BSN::META_HEADER_FIXED) != 0, this->m_typeInfo, this->m_bounds);
     BSN::Protocol::Type::GetTypeId(this->m_typeInfo, this->m_elementTypeId);
 }
 
-// VERIFY: e473c50c auto
-// OFFSET: 0x00888AA0
 BSN::Protocol::Meta::BitArray::BitArray(const Protocol* protocol, uint32_t typeId) : Base(protocol, typeId) {
     BSN::Protocol::Type::Bounds::Get((this->m_header & BSN::META_HEADER_FIXED) != 0, this->m_typeInfo, this->m_bounds);
 }
 
-// VERIFY: 360f5363 auto
-// OFFSET: 0x00888AA0
 BSN::Protocol::Meta::Blob::Blob(const Protocol* protocol, uint32_t typeId) : Base(protocol, typeId) {
     BSN::Protocol::Type::Bounds::Get((this->m_header & BSN::META_HEADER_FIXED) != 0, this->m_typeInfo, this->m_bounds);
 }
 
-// VERIFY: 2a93db84 manual
-// OFFSET: 0x00888AE0
 bool BSN::Protocol::Meta::Choice::GetTagField(uint64_t tag, uint32_t& field) const {
     if (!(this->m_header & BSN::META_HEADER_FIXED)) {
         uint32_t size = BSN::Protocol::Type::Int::ByteSize(this->bounds.m_intType);
@@ -66,8 +54,6 @@ bool BSN::Protocol::Meta::Choice::GetTagField(uint64_t tag, uint32_t& field) con
     return false;
 }
 
-// VERIFY: 79b7916b manual
-// OFFSET: 0x00888B80
 bool BSN::Protocol::Meta::Choice::GetFieldTag(uint32_t field, uint64_t& tag) const {
     if (!(this->m_header & BSN::META_HEADER_FIXED)) {
         if (field < this->count) {
@@ -86,8 +72,6 @@ bool BSN::Protocol::Meta::Choice::GetFieldTag(uint32_t field, uint64_t& tag) con
     return false;
 }
 
-// VERIFY: 18d682f6 manual
-// OFFSET: 0x00888C00
 bool BSN::Protocol::Meta::Choice::GetFieldTypeId(uint32_t field, uint32_t& typeId) const {
     if (field >= this->count) {
         return false;
@@ -105,8 +89,6 @@ bool BSN::Protocol::Meta::Choice::GetFieldTypeId(uint32_t field, uint32_t& typeI
     return true;
 }
 
-// VERIFY: b478940d manual
-// OFFSET: 0x00888C70
 bool BSN::Protocol::Meta::Enum::GetEnumField(uint64_t value, uint32_t& field) const {
     if (!(this->m_header & BSN::META_HEADER_FIXED)) {
         const uint8_t* cursor = this->m_typeInfo;
@@ -130,57 +112,37 @@ bool BSN::Protocol::Meta::Enum::GetEnumField(uint64_t value, uint32_t& field) co
     return false;
 }
 
-// VERIFY: 1a17d977 auto
-// OFFSET: 0x00888D00
 BSN::Protocol::Meta::Int::Int(const Protocol* protocol, uint32_t typeId) : Base(protocol, typeId) {
     BSN::Protocol::Type::Bounds::Get(false, this->m_typeInfo, this->bounds);
 }
 
-// VERIFY: e404c9f1 auto
-// OFFSET: 0x00888D00
 BSN::Protocol::Meta::AsciiString::AsciiString(const Protocol* protocol, uint32_t typeId) : Base(protocol, typeId) {
     BSN::Protocol::Type::Bounds::Get(false, this->m_typeInfo, this->m_bounds);
 }
 
-// VERIFY: 1fc467b3 auto
-// OFFSET: 0x00888D30
 BSN::Protocol::Meta::User::User(const Protocol* protocol, uint32_t typeId) : Base(protocol, typeId) {
     BSN::Protocol::Type::GetTypeId(this->m_typeInfo, this->m_userTypeId);
 }
 
-// VERIFY: d22bab36 auto
-// OFFSET: 0x00888D30
 BSN::Protocol::Meta::Optional::Optional(const Protocol* protocol, uint32_t typeId) : Base(protocol, typeId) {
     BSN::Protocol::Type::GetTypeId(this->m_typeInfo, this->m_elementTypeId);
 }
 
-// VERIFY: c0b3cda7 auto
-// OFFSET: 0x00888D60
 BSN::Protocol::Meta::Bool::Bool(const Protocol* protocol, uint32_t typeId) : Base(protocol, typeId) {
 }
 
-// VERIFY: 0f1b830e auto
-// OFFSET: 0x00888D60
 BSN::Protocol::Meta::FourCC::FourCC(const Protocol* protocol, uint32_t typeId) : Base(protocol, typeId) {
 }
 
-// VERIFY: 4ef8154b auto
-// OFFSET: 0x00888D60
 BSN::Protocol::Meta::Null::Null(const Protocol* protocol, uint32_t typeId) : Base(protocol, typeId) {
 }
 
-// VERIFY: 5a46550a auto
-// OFFSET: 0x00888D60
 BSN::Protocol::Meta::Real32::Real32(const Protocol* protocol, uint32_t typeId) : Base(protocol, typeId) {
 }
 
-// VERIFY: 01c1ae32 auto
-// OFFSET: 0x00888D60
 BSN::Protocol::Meta::Real64::Real64(const Protocol* protocol, uint32_t typeId) : Base(protocol, typeId) {
 }
 
-// VERIFY: c8d2bcd7 manual
-// OFFSET: 0x00888D80
 BSN::Protocol::Meta::Enum::Enum(const Protocol* protocol, uint32_t typeId) : Base(protocol, typeId) {
     BSN::Protocol::Type::Bounds::Get(false, this->m_typeInfo, this->bounds);
 
@@ -191,8 +153,6 @@ BSN::Protocol::Meta::Enum::Enum(const Protocol* protocol, uint32_t typeId) : Bas
     }
 }
 
-// VERIFY: 8b106e47 manual
-// OFFSET: 0x00888D80
 BSN::Protocol::Meta::Choice::Choice(const Protocol* protocol, uint32_t typeId) : Base(protocol, typeId) {
     BSN::Protocol::Type::Bounds::Get(false, this->m_typeInfo, this->bounds);
 
@@ -203,8 +163,6 @@ BSN::Protocol::Meta::Choice::Choice(const Protocol* protocol, uint32_t typeId) :
     }
 }
 
-// VERIFY: 39bb5ffb manual
-// OFFSET: 0x00888D80
 BSN::Protocol::Meta::Struct::Struct(const Protocol* protocol, uint32_t typeId) : Base(protocol, typeId) {
     BSN::Protocol::Type::Bounds::Get(false, this->m_typeInfo, this->bounds);
 
@@ -215,8 +173,6 @@ BSN::Protocol::Meta::Struct::Struct(const Protocol* protocol, uint32_t typeId) :
     }
 }
 
-// VERIFY: e1ec8bc2 manual
-// OFFSET: 0x00888DE0
 bool BSN::Protocol::Meta::Struct::GetMember(uint32_t index, uint32_t& offset, uint32_t& typeId) const {
     if (index >= this->fieldCount) {
         return false;
@@ -236,8 +192,6 @@ bool BSN::Protocol::Meta::Struct::GetMember(uint32_t index, uint32_t& offset, ui
     return true;
 }
 
-// VERIFY: 30249418 manual
-// OFFSET: 0x00888E60
 BSN::Protocol::Meta::String::String(const Protocol* protocol, uint32_t typeId) : Base(protocol, typeId) {
     BSN::Protocol::Type::Bounds::Get(false, this->m_typeInfo, this->charBounds);
     this->bounds = this->charBounds;
@@ -245,8 +199,6 @@ BSN::Protocol::Meta::String::String(const Protocol* protocol, uint32_t typeId) :
     this->bounds.m_max *= 4;
 }
 
-// VERIFY: d65c5c93 manual
-// OFFSET: 0x00888EC0
 bool BSN::Protocol::Meta::String::IsValid(uint32_t length, const uint8_t* data, uint32_t& count) {
     uint32_t position = 0;
     count = 0;

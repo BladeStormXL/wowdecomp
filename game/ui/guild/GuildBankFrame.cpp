@@ -33,53 +33,36 @@
 #include "game/entities/appearance/CharacterComponent.h"
 #include "game/network/Types.h"
 
-// STATIC: 0x00C1DC10
 WOWGUID CGGuildBankInfo::m_banker;
 
-// STATIC: 0x00C1DC18
 WOWGUID CGGuildBankInfo::m_pendingBanker;
 
-// STATIC: 0x00C11458
 GuildBankTabInfo CGGuildBankInfo::m_guildBankTabInfo[MAX_GUILDBANK_TABS];
 
-// STATIC: 0x00C1DC0C
 uint8_t CGGuildBankInfo::m_numTabs;
 
-// STATIC: 0x00C1DC0D
 uint8_t CGGuildBankInfo::m_currentTab;
 
-// STATIC: 0x00C1DC28
 static uint32_t s_pendingItemQueries;
 
-// STATIC: 0x00C1DC2C
 static uint32_t s_pendingLogQueries;
 
-// STATIC: 0x00C0F900
 GuildBankLogEntry CGGuildBankInfo::m_guildBankLog[MAX_GUILDBANK_TABS + 1][MAX_GUILDBANK_LOG_ENTRIES];
 
-// STATIC: 0x00C1DC30
 uint32_t CGGuildBankInfo::m_withdrawMoneyRemaining;
 
-// STATIC: 0x00C1DC34
 int32_t CGGuildBankInfo::m_remainingWithdrawMoney;
 
-// STATIC: 0x00C1DC20
 uint64_t CGGuildBankInfo::m_money;
 
-// STATIC: 0x00C1DBF0
 int32_t CGGuildBankInfo::m_numLogEntries[MAX_GUILDBANK_TABS + 1];
 
-// STATIC: 0x00ACF8C8
 uint8_t CGGuildBankInfo::m_logTab = 0xFF;
 
-// STATIC: 0x00C0F8E8
 int32_t CGGuildBankInfo::m_tabContentsDirty[MAX_GUILDBANK_TABS];
 
-// STATIC: 0x00C1DC38
 TSGrowableArray<GuildBankItem> CGGuildBankInfo::m_tabSlots[MAX_GUILDBANK_TABS];
 
-// VERIFY: a63db2b3 auto
-// OFFSET: 0x005A77D0
 void CGGuildBankInfo::InitializeGame() {
     ClientServices::SetMessageHandler(SMSG_GUILD_BANK_QUERY_RESULTS, Packet_SMSG_GUILD_BANK_LIST, nullptr);
     ClientServices::SetMessageHandler(MSG_GUILD_BANK_LOG_QUERY, Packet_MSG_GUILD_BANK_LOG_QUERY, nullptr);
@@ -89,8 +72,6 @@ void CGGuildBankInfo::InitializeGame() {
     memset(CGGuildBankInfo::m_guildBankTabInfo, 0, sizeof(CGGuildBankInfo::m_guildBankTabInfo));
 }
 
-// VERIFY: b01d82c8 auto
-// OFFSET: 0x005A4220
 void CGGuildBankInfo::UpdateTabInfo(uint8_t tab, const char* name, const char* icon) {
     if (tab >= MAX_GUILDBANK_TABS) {
         return;
@@ -101,8 +82,6 @@ void CGGuildBankInfo::UpdateTabInfo(uint8_t tab, const char* name, const char* i
     FrameScript_SignalEvent(SCRIPT_EVENT_GUILDBANK_UPDATE_TABS, nullptr);
 }
 
-// VERIFY: a782ac08 auto
-// OFFSET: 0x005A4270
 void CGGuildBankInfo::SetGuildBanker(const WOWGUID& banker) {
     if (banker) {
         CGGameUI::SetInteractTarget(banker);
@@ -117,8 +96,6 @@ void CGGuildBankInfo::SetGuildBanker(const WOWGUID& banker) {
     CGGuildBankInfo::m_pendingBanker = WOWGUID();
 }
 
-// VERIFY: c27e7cb1 manual
-// OFFSET: 0x005A5010
 void CGGuildBankInfo::BuyGuildBankTab() {
     if (!CGGuildBankInfo::m_banker) {
         return;
@@ -133,8 +110,6 @@ void CGGuildBankInfo::BuyGuildBankTab() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 09ff696b manual
-// OFFSET: 0x005A50C0
 void CGGuildBankInfo::SwapItems(uint8_t tab, uint32_t slot, WOWGUID item, WOWGUID container, uint32_t containerSlot, int32_t split) {
     if (!CGGuildBankInfo::m_banker || !item) {
         return;
@@ -238,8 +213,6 @@ void CGGuildBankInfo::SwapItems(uint8_t tab, uint32_t slot, WOWGUID item, WOWGUI
     FrameScript_SignalEvent(SCRIPT_EVENT_GUILDBANKBAGSLOTS_CHANGED, nullptr);
 }
 
-// VERIFY: d258067e manual
-// OFFSET: 0x005A5410
 void CGGuildBankInfo::SwapBankItems(uint8_t tab, uint32_t slot, int32_t itemId, uint32_t virtualSlot, int32_t split) {
     if (!CGGuildBankInfo::m_banker) {
         return;
@@ -325,16 +298,12 @@ void CGGuildBankInfo::SwapBankItems(uint8_t tab, uint32_t slot, int32_t itemId, 
     FrameScript_SignalEvent(SCRIPT_EVENT_GUILDBANKBAGSLOTS_CHANGED, nullptr);
 }
 
-// VERIFY: ef743f95 auto
-// OFFSET: 0x005A56B0
 void CGGuildBankInfo::AutoStoreItem(WOWGUID item, WOWGUID container, uint32_t slot) {
     if (CGGuildBankInfo::m_banker) {
         CGGuildBankInfo::SwapItems(CGGuildBankInfo::m_currentTab, 0xFF, item, container, slot, 0);
     }
 }
 
-// VERIFY: 640c8ae9 manual
-// OFFSET: 0x005A56F0
 void CGGuildBankInfo::EnterWorld() {
     for (int32_t i = 0; i < MAX_GUILDBANK_TABS; i++) {
         CGGuildBankInfo::m_numLogEntries[i] = 0;
@@ -361,15 +330,11 @@ void CGGuildBankInfo::EnterWorld() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: be4957f6 auto
-// OFFSET: 0x005A42E0
 void CGGuildBankInfo::GetTabAndSlotFromVirtual(uint32_t virtualSlot, uint32_t* tab, uint32_t* slot) {
     *tab = virtualSlot / MAX_GUILDBANK_SLOTS_PER_TAB;
     *slot = virtualSlot % MAX_GUILDBANK_SLOTS_PER_TAB;
 }
 
-// VERIFY: 0087723a manual
-// OFFSET: 0x005A4C10
 GuildBankItem* CGGuildBankInfo::GetGuildBankItem(uint32_t tab, uint32_t slot) {
     if (tab >= MAX_GUILDBANK_TABS || slot >= CGGuildBankInfo::m_tabSlots[tab].m_count) {
         return nullptr;
@@ -379,8 +344,6 @@ GuildBankItem* CGGuildBankInfo::GetGuildBankItem(uint32_t tab, uint32_t slot) {
     return info->m_itemID ? info : nullptr;
 }
 
-// VERIFY: 1ed0b08f auto
-// OFFSET: 0x005A4C40
 BOOL CGGuildBankInfo::IsLocked(int32_t itemId, uint32_t virtualSlot) {
     uint32_t tab = virtualSlot / MAX_GUILDBANK_SLOTS_PER_TAB;
     uint32_t slot = virtualSlot % MAX_GUILDBANK_SLOTS_PER_TAB;
@@ -398,8 +361,6 @@ BOOL CGGuildBankInfo::IsLocked(int32_t itemId, uint32_t virtualSlot) {
     return info->m_locked;
 }
 
-// VERIFY: 801e1127 auto
-// OFFSET: 0x005A4C90
 void CGGuildBankInfo::Lock(int32_t itemId, uint32_t virtualSlot) {
     uint32_t tab = virtualSlot / MAX_GUILDBANK_SLOTS_PER_TAB;
     uint32_t slot = virtualSlot % MAX_GUILDBANK_SLOTS_PER_TAB;
@@ -413,8 +374,6 @@ void CGGuildBankInfo::Lock(int32_t itemId, uint32_t virtualSlot) {
     }
 }
 
-// VERIFY: 95bfeaf2 auto
-// OFFSET: 0x005A4CE0
 void CGGuildBankInfo::Unlock(int32_t itemId, uint32_t virtualSlot) {
     uint32_t tab = virtualSlot / MAX_GUILDBANK_SLOTS_PER_TAB;
     uint32_t slot = virtualSlot % MAX_GUILDBANK_SLOTS_PER_TAB;
@@ -428,8 +387,6 @@ void CGGuildBankInfo::Unlock(int32_t itemId, uint32_t virtualSlot) {
     }
 }
 
-// VERIFY: 23aee2aa auto
-// OFFSET: 0x005A7760
 void CGGuildBankInfo::ClearAllTabs() {
     for (uint32_t i = 0; i < MAX_GUILDBANK_TABS; i++) {
         CGGuildBankInfo::m_tabSlots[i].Clear();
@@ -441,8 +398,6 @@ void CGGuildBankInfo::ClearAllTabs() {
     CGGuildBankInfo::m_currentTab = 0;
 }
 
-// VERIFY: 23cd4443 auto
-// OFFSET: 0x005A7830
 void CGGuildBankInfo::ShutdownGame() {
     ClientServices::ClearMessageHandler(SMSG_GUILD_BANK_QUERY_RESULTS);
     ClientServices::ClearMessageHandler(MSG_GUILD_BANK_LOG_QUERY);
@@ -451,22 +406,18 @@ void CGGuildBankInfo::ShutdownGame() {
     CGGuildBankInfo::ClearAllTabs();
 }
 
-// VERIFY: b8aeb44a auto
-// OFFSET: 0x005A47D0
 static void Signal_EVENT_GUILDBANKLOG_UPDATE(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (!s_pendingLogQueries || !--s_pendingLogQueries) {
         FrameScript_SignalEvent(SCRIPT_EVENT_GUILDBANKLOG_UPDATE, nullptr);
     }
 }
 
-// VERIFY: 6502db21 manual
-// OFFSET: 0x005A4800
 int32_t Packet_MSG_GUILD_BANK_LOG_QUERY(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t now = static_cast<uint32_t>(::time(nullptr));
     uint8_t tab;
     uint8_t count;
     msg->Get(tab);
-    STORM_ASSERT(tab < sizeof(CGGuildBankInfo::m_guildBankLog) / sizeof(CGGuildBankInfo::m_guildBankLog[0])); // 12213: "tab < ARRSIZE(m_guildBankLog)"
+    STORM_ASSERT(tab < sizeof(CGGuildBankInfo::m_guildBankLog) / sizeof(CGGuildBankInfo::m_guildBankLog[0]));
     msg->Get(count);
 
     if (tab >= std::size(CGGuildBankInfo::m_guildBankLog)) {
@@ -536,8 +487,6 @@ int32_t Packet_MSG_GUILD_BANK_LOG_QUERY(void* param, NETMESSAGE msgId, uint32_t 
     return 1;
 }
 
-// VERIFY: fa9b79e8 auto
-// OFFSET: 0x005A4AB0
 int32_t Packet_MSG_GUILD_BANK_MONEY_WITHDRAWN(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     CGGuildBankInfo::m_remainingWithdrawMoney = msg->read<int32_t>();
     FrameScript_SignalEvent(SCRIPT_EVENT_GUILDBANK_UPDATE_WITHDRAWMONEY, nullptr);
@@ -545,16 +494,12 @@ int32_t Packet_MSG_GUILD_BANK_MONEY_WITHDRAWN(void* param, NETMESSAGE msgId, uin
     return 1;
 }
 
-// VERIFY: fcedae56 auto
-// OFFSET: 0x005A47A0
 static void Signal_EVENT_GUILDBANKBAGSLOTS_CHANGED(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (!s_pendingItemQueries || !--s_pendingItemQueries) {
         FrameScript_SignalEvent(SCRIPT_EVENT_GUILDBANKBAGSLOTS_CHANGED, nullptr);
     }
 }
 
-// VERIFY: 259ab13d auto
-// OFFSET: 0x005A4AE0
 int32_t Packet_MSG_QUERY_GUILD_BANK_TEXT(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint8_t tab = 0;
     char text[8192];
@@ -570,8 +515,6 @@ int32_t Packet_MSG_QUERY_GUILD_BANK_TEXT(void* param, NETMESSAGE msgId, uint32_t
     return 1;
 }
 
-// VERIFY: 03f83d73 manual
-// OFFSET: 0x005A4B60
 void CGGuildBankInfo::ClearGuildTabList(uint32_t tab) {
     if (tab >= MAX_GUILDBANK_TABS) {
         return;
@@ -593,8 +536,6 @@ void CGGuildBankInfo::ClearGuildTabList(uint32_t tab) {
     }
 }
 
-// VERIFY: 4864864b manual
-// OFFSET: 0x005A5800
 void SendGuildBankQueryTabOpcode(uint8_t tab) {
     if (!CGGuildBankInfo::m_banker) {
         return;
@@ -609,8 +550,6 @@ void SendGuildBankQueryTabOpcode(uint8_t tab) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 1df8dfdf manual
-// OFFSET: 0x005A58C0
 void CGGuildBankInfo::QueryGuildBankLog(uint8_t tab) {
     if (!CGGuildBankInfo::m_banker) {
         return;
@@ -623,8 +562,6 @@ void CGGuildBankInfo::QueryGuildBankLog(uint8_t tab) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: fbc140ba manual
-// OFFSET: 0x005A5940
 void CGGuildBankInfo::QueryGuildBankText(uint8_t tab) {
     if (!CGGuildBankInfo::m_banker || !CGGuildBankInfo::m_tabContentsDirty[tab]) {
         FrameScript_SignalEvent(SCRIPT_EVENT_GUILDBANK_UPDATE_TEXT, "%d", tab + 1);
@@ -639,8 +576,6 @@ void CGGuildBankInfo::QueryGuildBankText(uint8_t tab) {
     CGGuildBankInfo::m_tabContentsDirty[tab] = 0;
 }
 
-// VERIFY: 1d7a663f manual
-// OFFSET: 0x005A5A00
 void CGGuildBankInfo::SetTabInfo(uint8_t tab, const char* name, const char* icon) {
     char scrubbed[64];
     ScrubString(name, scrubbed, 16, sizeof(scrubbed), SCRUB_FLAG_TRUNCATE_NEWLINES);
@@ -665,8 +600,6 @@ void CGGuildBankInfo::SetTabInfo(uint8_t tab, const char* name, const char* icon
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 8bfdc543 manual
-// OFFSET: 0x005A5B00
 void CGGuildBankInfo::DepositMoney(uint32_t amount) {
     if (!CGGuildBankInfo::m_banker) {
         return;
@@ -680,8 +613,6 @@ void CGGuildBankInfo::DepositMoney(uint32_t amount) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: db5237e3 manual
-// OFFSET: 0x005A5BA0
 void CGGuildBankInfo::WithdrawMoney(uint32_t amount) {
     if (!CGGuildBankInfo::m_banker) {
         return;
@@ -695,8 +626,6 @@ void CGGuildBankInfo::WithdrawMoney(uint32_t amount) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 994e4ef0 manual
-// OFFSET: 0x005A5C40
 void CGGuildBankInfo::SetGuildBankText(uint8_t tab, const char* text) {
     if (!CGGuildBankInfo::m_banker || tab >= CGGuildBankInfo::m_numTabs) {
         return;
@@ -710,8 +639,6 @@ void CGGuildBankInfo::SetGuildBankText(uint8_t tab, const char* text) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: bfba15d4 manual
-// OFFSET: 0x005A7250
 int32_t Packet_SMSG_GUILD_BANK_LIST(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint64_t money;
     uint8_t tab;
@@ -865,8 +792,6 @@ int32_t Packet_SMSG_GUILD_BANK_LIST(void* param, NETMESSAGE msgId, uint32_t time
     return 1;
 }
 
-// VERIFY: 9c7c4a73 auto
-// OFFSET: 0x005A4310
 void CGGuildBankInfo::SetTextUpdate(uint8_t tab, int32_t update) {
     if (tab >= std::size(CGGuildBankInfo::m_tabContentsDirty)) {
         return;
@@ -875,39 +800,28 @@ void CGGuildBankInfo::SetTextUpdate(uint8_t tab, int32_t update) {
     CGGuildBankInfo::m_tabContentsDirty[tab] = update;
 }
 
-// STATIC: 0x00A15EEC
 static const uint32_t s_guildBankTabCosts[MAX_GUILDBANK_TABS] = { 1000000, 2500000, 5000000, 10000000, 25000000, 50000000 };
 
-// VERIFY: 245690a9 auto
-// OFFSET: 0x005A4410
 static int32_t Script_GetCurrentGuildBankTab(lua_State* L) {
     lua_pushnumber(L, CGGuildBankInfo::m_currentTab + 1);
     return 1;
 }
 
-// VERIFY: d2e0f5e2 auto
-// OFFSET: 0x005A44A0
 static int32_t Script_GetGuildBankWithdrawMoney(lua_State* L) {
     lua_pushnumber(L, CGGuildBankInfo::m_remainingWithdrawMoney);
     return 1;
 }
 
-// VERIFY: 424f18ba auto
-// OFFSET: 0x005A44D0
 static int32_t Script_GetNumGuildBankTabs(lua_State* L) {
     lua_pushnumber(L, CGGuildBankInfo::m_numTabs);
     return 1;
 }
 
-// VERIFY: 166b513c auto
-// OFFSET: 0x005A45B0
 static int32_t Script_GetNumGuildBankMoneyTransactions(lua_State* L) {
     lua_pushnumber(L, CGGuildBankInfo::m_numLogEntries[GUILDBANK_MONEY_LOG_TAB]);
     return 1;
 }
 
-// VERIFY: 1c924350 auto
-// OFFSET: 0x005A43C0
 static int32_t Script_SetCurrentGuildBankTab(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetCurrentTab(tab)");
@@ -923,15 +837,11 @@ static int32_t Script_SetCurrentGuildBankTab(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 4de92797 auto
-// OFFSET: 0x005A4440
 static int32_t Script_GetGuildBankMoney(lua_State* L) {
     lua_pushnumber(L, static_cast<double>(CGGuildBankInfo::m_money));
     return 1;
 }
 
-// VERIFY: faf0c262 manual
-// OFFSET: 0x005A6B20
 static int32_t Script_GetGuildBankTabCost(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -950,8 +860,6 @@ static int32_t Script_GetGuildBankTabCost(lua_State* L) {
     return 1;
 }
 
-// VERIFY: be98e965 manual
-// OFFSET: 0x005A5F60
 static int32_t Script_CanWithdrawGuildBankMoney(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -968,8 +876,6 @@ static int32_t Script_CanWithdrawGuildBankMoney(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d4895bf7 auto
-// OFFSET: 0x005A4330
 static int32_t Script_PickupGuildBankMoney(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: PickupGuildBankMoney(amount)");
@@ -985,16 +891,12 @@ static int32_t Script_PickupGuildBankMoney(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 06a5c736 auto
-// OFFSET: 0x005A4500
 static int32_t Script_CloseGuildBankFrame(lua_State* L) {
     WOWGUID none = WOWGUID();
     CGGuildBankInfo::SetGuildBanker(none);
     return 0;
 }
 
-// VERIFY: e2247c26 auto
-// OFFSET: 0x005A4520
 static int32_t Script_GetNumGuildBankTransactions(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetNumGuildBankTransactions(tab)");
@@ -1006,8 +908,6 @@ static int32_t Script_GetNumGuildBankTransactions(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 1d5f98d7 manual
-// OFFSET: 0x005A45E0
 static int32_t Script_GetGuildBankText(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetGuildBankText(tab)");
@@ -1028,8 +928,6 @@ static int32_t Script_GetGuildBankText(lua_State* L) {
     return 1;
 }
 
-// VERIFY: dfebfdff manual
-// OFFSET: 0x005A4D30
 static int32_t Script_GetGuildBankItemLink(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetGuildBankItemLink(tab, slot)");
@@ -1060,8 +958,6 @@ static int32_t Script_GetGuildBankItemLink(lua_State* L) {
     return 1;
 }
 
-// VERIFY: eee3d7b8 manual
-// OFFSET: 0x005A4E50
 static int32_t Script_GetGuildBankMoneyTransaction(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetGuildBankMoneyTransaction(index)");
@@ -1106,8 +1002,6 @@ static int32_t Script_GetGuildBankMoneyTransaction(lua_State* L) {
     return 7;
 }
 
-// VERIFY: 2728bcf7 auto
-// OFFSET: 0x005A5CE0
 static int32_t Script_QueryGuildBankTab(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: QueryGuildBankTab(tab)");
@@ -1123,8 +1017,6 @@ static int32_t Script_QueryGuildBankTab(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a7050066 manual
-// OFFSET: 0x005A5D30
 static int32_t Script_BuyGuildBankTab(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1144,8 +1036,6 @@ static int32_t Script_BuyGuildBankTab(lua_State* L) {
     return 0;
 }
 
-// VERIFY: b6d15730 manual
-// OFFSET: 0x005A5E20
 static int32_t Script_DepositGuildBankMoney(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: DepositGuildBankMoney(money)");
@@ -1164,8 +1054,6 @@ static int32_t Script_DepositGuildBankMoney(lua_State* L) {
     return 0;
 }
 
-// VERIFY: bf1125f5 auto
-// OFFSET: 0x005A5EF0
 static int32_t Script_WithdrawGuildBankMoney(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: WithdrawGuildBankMoney(money)");
@@ -1176,8 +1064,6 @@ static int32_t Script_WithdrawGuildBankMoney(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f2361e39 manual
-// OFFSET: 0x005A6000
 static int32_t Script_GetGuildBankItemInfo(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetGuildBankItemInfo(tab, slot)");
@@ -1212,8 +1098,6 @@ static int32_t Script_GetGuildBankItemInfo(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 2d78d9a3 manual
-// OFFSET: 0x005A6200
 static int32_t Script_PickupGuildBankItem(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: PickupGuildBankItem(tab, slot)");
@@ -1276,8 +1160,6 @@ static int32_t Script_PickupGuildBankItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 1d2c15e0 manual
-// OFFSET: 0x005A63F0
 static int32_t Script_AutoStoreGuildBankItem(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: AutoStoreGuildBankItem(tab, slot)");
@@ -1339,8 +1221,6 @@ static int32_t Script_AutoStoreGuildBankItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f0f42da3 manual
-// OFFSET: 0x005A6600
 static int32_t Script_SplitGuildBankItem(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2) || !lua_isnumber(L, 3)) {
         luaL_error(L, "Usage: SplitGuildBankItem(tab, slot, amount)");
@@ -1400,8 +1280,6 @@ static int32_t Script_SplitGuildBankItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 227f7152 manual
-// OFFSET: 0x005A67F0
 static int32_t Script_GetGuildBankTabInfo(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1467,8 +1345,6 @@ static int32_t Script_GetGuildBankTabInfo(lua_State* L) {
     return 6;
 }
 
-// VERIFY: 2abc9d81 auto
-// OFFSET: 0x005A6A00
 static int32_t Script_SetGuildBankTabInfo(lua_State* L) {
     if (!ClntObjMgrGetActivePlayerObj()) {
         return 0;
@@ -1498,8 +1374,6 @@ static int32_t Script_SetGuildBankTabInfo(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 6e29aa6c manual
-// OFFSET: 0x005A6BA0
 static int32_t Script_GetGuildTabardFileNames(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1540,8 +1414,6 @@ static int32_t Script_GetGuildTabardFileNames(lua_State* L) {
     return 6;
 }
 
-// VERIFY: 9a345d1e auto
-// OFFSET: 0x005A6D50
 static int32_t Script_QueryGuildBankLog(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: QueryGuildBankLog(tab)");
@@ -1552,8 +1424,6 @@ static int32_t Script_QueryGuildBankLog(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 4c64bf1d manual
-// OFFSET: 0x005A6DC0
 static int32_t Script_GetGuildBankTransaction(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetGuildBankTransaction(tab, index)");
@@ -1630,8 +1500,6 @@ static int32_t Script_GetGuildBankTransaction(lua_State* L) {
     return 10;
 }
 
-// VERIFY: 5b511218 auto
-// OFFSET: 0x005A7110
 static int32_t Script_QueryGuildBankText(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: QueryGuildBankLog(tab)");
@@ -1642,8 +1510,6 @@ static int32_t Script_QueryGuildBankText(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 96d4bc1a auto
-// OFFSET: 0x005A7180
 static int32_t Script_SetGuildBankText(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: SetGuildBankText(tab, text)");
@@ -1663,7 +1529,6 @@ static int32_t Script_SetGuildBankText(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00ACF8D0
 static FrameScript_Method s_ScriptFunctions[] = {
     { "QueryGuildBankTab", &Script_QueryGuildBankTab },
     { "SetCurrentGuildBankTab", &Script_SetCurrentGuildBankTab },
@@ -1696,16 +1561,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "SetGuildBankText", &Script_SetGuildBankText },
 };
 
-// VERIFY: 91a3bc69 auto
-// OFFSET: 0x005A46A0
 void GuildBankRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 4bbe0f1b auto
-// OFFSET: 0x005A46D0
 void GuildBankUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

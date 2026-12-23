@@ -1,20 +1,14 @@
 #include "game/data/records/ItemExtendedCostRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-ItemExtendedCostRec::ItemExtendedCostRec() {
-}
+ItemExtendedCostRec::ItemExtendedCostRec() = default;
 
-ItemExtendedCostRec::~ItemExtendedCostRec() {
-}
+ItemExtendedCostRec::~ItemExtendedCostRec() = default;
 
-// VERIFY: a3d3f578 auto
-// OFFSET: 0x008B0300
 const char* ItemExtendedCostRec::GetFilename() {
     return "DBFilesClient\\ItemExtendedCost.dbc";
 }
 
-// VERIFY: 3a2ac30c manual
-// OFFSET: 0x008B0310
 bool ItemExtendedCostRec::Read(SFileImpl* file, const char* stringBuffer) {
     if (!SFileReadTyped(file, &this->m_id)
         | !SFileReadTyped(file, &this->m_honorPoints)

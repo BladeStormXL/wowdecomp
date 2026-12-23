@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_MAGIC_MAGICCLIENT_SPELLENUMS_H
-#define WOW_SOURCE_MAGIC_MAGICCLIENT_SPELLENUMS_H
+#pragma once
 
 #include <cstdint>
 
@@ -1205,5 +1204,3 @@ enum PET_ACTION_FEEDBACK : uint8_t {
     PET_FEEDBACK_INVALID_TARGET = 3,
     PET_FEEDBACK_NO_PATH = 4,
 };
-
-#endif

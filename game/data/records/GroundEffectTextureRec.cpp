@@ -1,14 +1,10 @@
 #include "game/data/records/GroundEffectTextureRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-GroundEffectTextureRec::GroundEffectTextureRec() {
-}
+GroundEffectTextureRec::GroundEffectTextureRec() = default;
 
-GroundEffectTextureRec::~GroundEffectTextureRec() {
-}
+GroundEffectTextureRec::~GroundEffectTextureRec() = default;
 
-// VERIFY: dbf854a7 auto
-// OFFSET: 0x008AFEC0
 const char* GroundEffectTextureRec::GetFilename() {
     return "DBFilesClient\\GroundEffectTexture.dbc";
 }

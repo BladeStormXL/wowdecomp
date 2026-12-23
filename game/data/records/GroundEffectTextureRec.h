@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_GROUNDEFFECTTEXTUREREC_H
-#define WOW_SOURCE_DB_REC_GROUNDEFFECTTEXTUREREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -12,11 +11,11 @@ constexpr int32_t NUM_GROUND_EFFECT_DOODADS = 4;
 
 class GroundEffectTextureRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_doodadId [NUM_GROUND_EFFECT_DOODADS];
-    /* 0014 */ int32_t m_doodadWeight [NUM_GROUND_EFFECT_DOODADS];
-    /* 0024 */ int32_t m_density;
-    /* 0028 */ int32_t m_sound;
+    int32_t m_ID;
+    int32_t m_doodadId [NUM_GROUND_EFFECT_DOODADS];
+    int32_t m_doodadWeight [NUM_GROUND_EFFECT_DOODADS];
+    int32_t m_density;
+    int32_t m_sound;
 
     GroundEffectTextureRec();
     ~GroundEffectTextureRec();
@@ -43,5 +42,3 @@ class GroundEffectTextureRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

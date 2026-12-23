@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SPELLCASTTIMESREC_H
-#define WOW_SOURCE_DB_REC_SPELLCASTTIMESREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,10 +8,10 @@ class SFileImpl;
 
 class SpellCastTimesRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_base;
-    /* 0008 */ int32_t m_perLevel;
-    /* 000C */ int32_t m_minimum;
+    int32_t m_ID;
+    int32_t m_base;
+    int32_t m_perLevel;
+    int32_t m_minimum;
 
     SpellCastTimesRec();
     ~SpellCastTimesRec();
@@ -39,5 +38,3 @@ class SpellCastTimesRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

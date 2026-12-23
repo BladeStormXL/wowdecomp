@@ -27,26 +27,20 @@
 #include "engine/graphics/textures/Texture.h"
 #include "game/entities/appearance/Types.h"
 
-// STATIC: 0x00ACF580
 const char* CGTabardModelFrame::s_objectTypeName = "TabardModel";
 
-// STATIC: 0x00ACF584
 int32_t CGTabardModelFrame::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00C0E520
 int32_t CGTabardModelFrame::s_objectType;
 
-// STATIC: 0x00C0E524
 CDataAllocator CGTabardModelFrame::s_TabardModelHeap(sizeof(CGTabardModelFrame), 1);
 
-// INLINED
 void CGTabardModelFrame::operator delete(void* ptr) {
     if (ptr) {
         CGTabardModelFrame::s_TabardModelHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// INLINED
 int32_t CGTabardModelFrame::GetObjectType() {
     if (!CGTabardModelFrame::s_objectType) {
         CGTabardModelFrame::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -55,51 +49,34 @@ int32_t CGTabardModelFrame::GetObjectType() {
     return CGTabardModelFrame::s_objectType;
 }
 
-// VERIFY: adbac47f auto
-// OFFSET: 0x00514350
 CSimpleFrame* CGTabardModelFrame::Create(CSimpleFrame* parent) {
-    STORM_ASSERT_FATAL(sizeof(CGTabardModelFrame) <= CGTabardModelFrame::s_TabardModelHeap.m_bytesPerData); // 3.0: "bytes <= s_TabardModelHeap.BytesPerData()"
+    STORM_ASSERT_FATAL(sizeof(CGTabardModelFrame) <= CGTabardModelFrame::s_TabardModelHeap.m_bytesPerData);
 
     void* data = CGTabardModelFrame::s_TabardModelHeap.GetData(0, typeid(CGTabardModelFrame).name(), SLOG_OBJECT);
     return data ? new (data) CGTabardModelFrame(parent) : nullptr;
 }
 
-// VERIFY: 89cfb882 auto
-// OFFSET: 0x00598F50
 CGTabardModelFrame::CGTabardModelFrame(CSimpleFrame* parent) : CGCharacterModelBase(parent) {
 }
 
-// VERIFY: c940ae6d auto
-// OFFSET: 0x00598F80
 const char* CGTabardModelFrame::GetObjectTypeName() {
     return CGTabardModelFrame::s_objectTypeName;
 }
 
-// VERIFY: d1e0defb auto
-// OFFSET: 0x00598F90
 int32_t CGTabardModelFrame::GetScriptMetaTable() {
     return CGTabardModelFrame::s_metatable;
 }
 
-// VERIFY: 9621214d auto
-// OFFSET: [0x005990C0, 0x00599190]
-CGTabardModelFrame::~CGTabardModelFrame() {
-}
+CGTabardModelFrame::~CGTabardModelFrame() = default;
 
-// VERIFY: 0e4ca341 auto
-// OFFSET: 0x005990D0
 bool CGTabardModelFrame::IsA(int32_t type) {
     return type == CGTabardModelFrame::s_objectType || type == CGCharacterModelBase::s_objectType || type == CSimpleModel::s_objectType || type == CSimpleFrame::s_objectType || type == CScriptRegion::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: 887b43f8 auto
-// OFFSET: 0x00599120
 bool CGTabardModelFrame::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CGTabardModelFrame::s_objectTypeName, STORM_MAX_STR) || CGCharacterModelBase::IsA(typeName);
 }
 
-// VERIFY: a1ef70c7 auto
-// OFFSET: 0x00599160
 void EmblemTextureUpdate(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t depth, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
     if (command == GxTex_Latch) {
         texelStrideInBytes = 4 * width;
@@ -107,8 +84,6 @@ void EmblemTextureUpdate(EGxTexCommand command, uint32_t width, uint32_t height,
     }
 }
 
-// VERIFY: aaf0d1b6 manual
-// OFFSET: 0x005993B0
 void CGTabardModelFrame::ApplyGuildColorFromPlayer() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -117,8 +92,6 @@ void CGTabardModelFrame::ApplyGuildColorFromPlayer() {
     }
 }
 
-// VERIFY: 699f7d7d manual
-// OFFSET: 0x00599410
 void CGTabardModelFrame::Save() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -127,11 +100,8 @@ void CGTabardModelFrame::Save() {
     }
 }
 
-// STATIC: 0x00A14908
 static const int32_t s_tabardVariationCounts[5] = { 170, 17, 6, 17, 51 };
 
-// VERIFY: 91733c63 auto
-// OFFSET: 0x00599470
 void CGTabardModelFrame::CycleVariation(uint32_t index, int32_t delta) {
     int32_t count = s_tabardVariationCounts[index];
 
@@ -142,8 +112,6 @@ void CGTabardModelFrame::CycleVariation(uint32_t index, int32_t delta) {
     }
 }
 
-// VERIFY: 0dd14137 auto
-// OFFSET: 0x005995D0
 void CGTabardModelFrame::OnModelLoaded(CM2Model* model) {
     CGCharacterModelBase::OnModelLoaded(model);
 
@@ -161,8 +129,6 @@ void CGTabardModelFrame::OnModelLoaded(CM2Model* model) {
     DataMgrSetCoord(reinterpret_cast<HDATAMGR>(camera), 8, coord, 0);
 }
 
-// VERIFY: 421a2f34 manual
-// OFFSET: 0x00599670
 void CGTabardModelFrame::InitializeTabardColors(CGPlayer_C* player) {
     CRndSeed seed;
     WOWGUID none = WOWGUID();
@@ -190,21 +156,15 @@ void CGTabardModelFrame::InitializeTabardColors(CGPlayer_C* player) {
     }
 }
 
-// VERIFY: 5cd46383 auto
-// OFFSET: 0x00599000
 void CGTabardModelFrame::DestroyScriptMetaTable() {
     luaL_unref(FrameScript_GetContext(), LUA_REGISTRYINDEX, CGTabardModelFrame::s_metatable);
     CGTabardModelFrame::s_metatable = LUA_NOREF;
 }
 
-// VERIFY: 07bd4eda auto
-// OFFSET: 0x00599390
 void CGTabardModelFrame::CreateScriptMetaTable() {
     CGTabardModelFrame::s_metatable = FrameScript_Object::CreateScriptMetaTable(FrameScript_GetContext(), &CGTabardModelFrame::RegisterScriptMethods);
 }
 
-// VERIFY: cb34ed66 auto
-// OFFSET: 0x00598FA0
 static int32_t Script_CanSaveTabardNow(lua_State* L) {
     if (CGPlayer_C::CanSaveTabardNow()) {
         lua_pushnumber(L, 1.0);
@@ -215,8 +175,6 @@ static int32_t Script_CanSaveTabardNow(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a0c4da74 manual
-// OFFSET: 0x005991D0
 static int32_t Script_GetUpperBackgroundFileName(lua_State* L) {
     CGTabardModelFrame* frame = static_cast<CGTabardModelFrame*>(FrameScript_GetObjectThis(L, CGTabardModelFrame::GetObjectType()));
     char fileName[260];
@@ -225,8 +183,6 @@ static int32_t Script_GetUpperBackgroundFileName(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 30cff265 manual
-// OFFSET: 0x00599240
 static int32_t Script_GetLowerBackgroundFileName(lua_State* L) {
     CGTabardModelFrame* frame = static_cast<CGTabardModelFrame*>(FrameScript_GetObjectThis(L, CGTabardModelFrame::GetObjectType()));
     char fileName[260];
@@ -235,8 +191,6 @@ static int32_t Script_GetLowerBackgroundFileName(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 1ec781b2 manual
-// OFFSET: 0x005992B0
 static int32_t Script_GetUpperEmblemFileName(lua_State* L) {
     CGTabardModelFrame* frame = static_cast<CGTabardModelFrame*>(FrameScript_GetObjectThis(L, CGTabardModelFrame::GetObjectType()));
     char fileName[260];
@@ -245,8 +199,6 @@ static int32_t Script_GetUpperEmblemFileName(lua_State* L) {
     return 1;
 }
 
-// VERIFY: f52d0233 manual
-// OFFSET: 0x00599320
 static int32_t Script_GetLowerEmblemFileName(lua_State* L) {
     CGTabardModelFrame* frame = static_cast<CGTabardModelFrame*>(FrameScript_GetObjectThis(L, CGTabardModelFrame::GetObjectType()));
     char fileName[260];
@@ -255,16 +207,12 @@ static int32_t Script_GetLowerEmblemFileName(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3031c972 manual
-// OFFSET: 0x005994C0
 static int32_t Script_Save(lua_State* L) {
     CGTabardModelFrame* frame = static_cast<CGTabardModelFrame*>(FrameScript_GetObjectThis(L, CGTabardModelFrame::GetObjectType()));
     frame->Save();
     return 0;
 }
 
-// VERIFY: eddd0be9 manual
-// OFFSET: 0x00599500
 static int32_t Script_CycleVariation(lua_State* L) {
     CGTabardModelFrame* frame = static_cast<CGTabardModelFrame*>(FrameScript_GetObjectThis(L, CGTabardModelFrame::GetObjectType()));
 
@@ -284,8 +232,6 @@ static int32_t Script_CycleVariation(lua_State* L) {
     return 0;
 }
 
-// VERIFY: cb1e71ba manual
-// OFFSET: 0x005997C0
 static int32_t Script_InitializeTabardColors(lua_State* L) {
     CGTabardModelFrame* frame = static_cast<CGTabardModelFrame*>(FrameScript_GetObjectThis(L, CGTabardModelFrame::GetObjectType()));
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
@@ -302,8 +248,6 @@ static constexpr uint32_t UPPER_EMBLEM_TEXTURE_HEIGHT = 64;
 static constexpr uint32_t LOWER_EMBLEM_TEXTURE_WIDTH = 128;
 static constexpr uint32_t LOWER_EMBLEM_TEXTURE_HEIGHT = 32;
 
-// VERIFY: 834caa4a manual
-// OFFSET: 0x00599890
 static int32_t Script_GetUpperEmblemTexture(lua_State* L) {
     CGTabardModelFrame* frame = static_cast<CGTabardModelFrame*>(FrameScript_GetObjectThis(L, CGTabardModelFrame::GetObjectType()));
 
@@ -326,7 +270,6 @@ static int32_t Script_GetUpperEmblemTexture(lua_State* L) {
         luaL_error(L, "%s:GetUpperEmblemTexture(): Wrong object type, expected texture", name ? name : "<unnamed>");
     }
 
-    // STATIC: 0x00C0E538
     static TSGrowableArray<CImVector> s_texels;
 
     if (!s_texels.m_count) {
@@ -339,9 +282,7 @@ static int32_t Script_GetUpperEmblemTexture(lua_State* L) {
     CBLPFile image;
 
     if (image.Open(fileName, 0)) {
-        // 12213: "image.Width() == UPPER_EMBLEM_TEXTURE_WIDTH"
         STORM_ASSERT(image.Width(0) == UPPER_EMBLEM_TEXTURE_WIDTH);
-        // 12213: "image.Height() == UPPER_EMBLEM_TEXTURE_HEIGHT"
         STORM_ASSERT(image.Height(0) == UPPER_EMBLEM_TEXTURE_HEIGHT);
 
         uint8_t* data;
@@ -368,8 +309,6 @@ static int32_t Script_GetUpperEmblemTexture(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f1e7b646 manual
-// OFFSET: 0x00599B20
 static int32_t Script_GetLowerEmblemTexture(lua_State* L) {
     CGTabardModelFrame* frame = static_cast<CGTabardModelFrame*>(FrameScript_GetObjectThis(L, CGTabardModelFrame::GetObjectType()));
 
@@ -392,7 +331,6 @@ static int32_t Script_GetLowerEmblemTexture(lua_State* L) {
         luaL_error(L, "%s:GetLowerEmblemTexture(): Wrong object type, expected texture", name ? name : "<unnamed>");
     }
 
-    // STATIC: 0x00C0E548
     static TSGrowableArray<CImVector> s_texels;
 
     if (!s_texels.m_count) {
@@ -405,9 +343,7 @@ static int32_t Script_GetLowerEmblemTexture(lua_State* L) {
     CBLPFile image;
 
     if (image.Open(fileName, 0)) {
-        // 12213: "image.Width() == LOWER_EMBLEM_TEXTURE_WIDTH"
         STORM_ASSERT(image.Width(0) == LOWER_EMBLEM_TEXTURE_WIDTH);
-        // 12213: "image.Height() == LOWER_EMBLEM_TEXTURE_HEIGHT"
         STORM_ASSERT(image.Height(0) == LOWER_EMBLEM_TEXTURE_HEIGHT);
 
         uint8_t* data;
@@ -434,7 +370,6 @@ static int32_t Script_GetLowerEmblemTexture(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00ACF588
 static FrameScript_Method s_ScriptMethods[] = {
     { "InitializeTabardColors", &Script_InitializeTabardColors },
     { "Save", &Script_Save },
@@ -448,8 +383,6 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "CanSaveTabardNow", &Script_CanSaveTabardNow },
 };
 
-// VERIFY: ff1f59bb auto
-// OFFSET: 0x00598FE0
 void CGTabardModelFrame::RegisterScriptMethods(lua_State* L) {
     CGCharacterModelBase::RegisterScriptMethods(L);
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));

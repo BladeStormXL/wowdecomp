@@ -3,36 +3,30 @@
 #include <malloc.h>
 #include "engine/blizzard-core/util/SHA1.h"
 
-// STATIC: 0x00A505D8
 static const uint8_t s_padding[64] = { 0x80 };
 
-// INLINED
 static inline uint32_t Rotate(uint32_t x, int32_t n) {
     return (x << n) | (x >> (32 - n));
 }
 
-// INLINED
 static inline void Round1(uint32_t a, uint32_t& b, uint32_t c, uint32_t d, uint32_t& e, uint32_t& w) {
     e += Rotate(a, 5) + ((b & c) | (~b & d)) + w + 0x5A827999;
     b = Rotate(b, 30);
     w = 0;
 }
 
-// INLINED
 static inline void Round2(uint32_t a, uint32_t& b, uint32_t c, uint32_t d, uint32_t& e, uint32_t& w) {
     e += Rotate(a, 5) + (b ^ c ^ d) + w + 0x6ED9EBA1;
     b = Rotate(b, 30);
     w = 0;
 }
 
-// INLINED
 static inline void Round3(uint32_t a, uint32_t& b, uint32_t c, uint32_t d, uint32_t& e, uint32_t& w) {
     e += Rotate(a, 5) + ((b & c) | (d & (b | c))) + w + 0x8F1BBCDC;
     b = Rotate(b, 30);
     w = 0;
 }
 
-// INLINED
 static inline void Round4(uint32_t a, uint32_t& b, uint32_t c, uint32_t d, uint32_t& e, uint32_t& w) {
     e += Rotate(a, 5) + (b ^ c ^ d) + w + 0xCA62C1D6;
     b = Rotate(b, 30);
@@ -48,8 +42,6 @@ static inline void Round4(uint32_t a, uint32_t& b, uint32_t c, uint32_t d, uint3
 #define SHA1_R3(v, w, x, y, z, i) z += (((w | x) & y) | (w & x)) + SHA1_BLK(i) + 0x8F1BBCDC + SHA1_ROL(v, 5); w = SHA1_ROL(w, 30);
 #define SHA1_R4(v, w, x, y, z, i) z += (w ^ x ^ y) + SHA1_BLK(i) + 0xCA62C1D6 + SHA1_ROL(v, 5); w = SHA1_ROL(w, 30);
 
-// VERIFY: 5a235895 manual
-// OFFSET: 0x006CA330
 void SHA1_Transform(uint32_t* state, uint8_t* buffer) {
     uint32_t* block = reinterpret_cast<uint32_t*>(buffer);
 
@@ -87,8 +79,6 @@ void SHA1_Transform(uint32_t* state, uint8_t* buffer) {
     state[4] += e;
 }
 
-// VERIFY: 96d20fb3 auto
-// OFFSET: 0x006CB5F0
 void SHA1_Init(SHA1_CONTEXT* context) {
     context->state[0] = 0x67452301;
     context->state[1] = 0xEFCDAB89;
@@ -98,8 +88,6 @@ void SHA1_Init(SHA1_CONTEXT* context) {
     context->count[0] = context->count[1] = 0;
 }
 
-// VERIFY: 7ea85afe auto
-// OFFSET: 0x006CB630
 void SHA1_Update(SHA1_CONTEXT* context, const uint8_t* data, uint32_t len) {
     uint32_t i;
     uint32_t j = (context->count[0] >> 3) & 63;
@@ -127,8 +115,6 @@ void SHA1_Update(SHA1_CONTEXT* context, const uint8_t* data, uint32_t len) {
     memcpy(&context->buffer[j], &data[i], len - i);
 }
 
-// VERIFY: 91dea06a manual
-// OFFSET: 0x006CB6F0
 void SHA1_Final(uint8_t* digest, SHA1_CONTEXT* context) {
     uint8_t finalcount[8];
 
@@ -149,8 +135,6 @@ void SHA1_Final(uint8_t* digest, SHA1_CONTEXT* context) {
     }
 }
 
-// VERIFY: 32893a32 manual
-// OFFSET: 0x006CB7C0
 uint8_t* SHA1_InterleaveHash(uint8_t* out, const uint8_t* in, uint32_t len) {
     while (len && !*in) {
         in++;
@@ -199,8 +183,6 @@ uint8_t* SHA1_InterleaveHash(uint8_t* out, const uint8_t* in, uint32_t len) {
     return out;
 }
 
-// VERIFY: 28975564 manual
-// OFFSET: 0x00425850
 void Process(uint32_t* hash, const uint8_t* data) {
     uint32_t w[80];
 
@@ -268,8 +250,6 @@ void SHA1::Prepare() {
     this->m_hash[4] = 0xC3D2E1F0;
 }
 
-// VERIFY: ea7d6bc2 manual
-// OFFSET: 0x006CA180
 void SHA1::Process(const void* _data, uint32_t length) {
     const uint8_t* data = static_cast<const uint8_t*>(_data);
     uint32_t index = (static_cast<uint32_t>(this->m_size) >> 3) & 0x3F;
@@ -301,14 +281,10 @@ void SHA1::Process(const void* _data, uint32_t length) {
     }
 }
 
-// VERIFY: 6e49fbc0 auto
-// OFFSET: 0x006CA240
 void SHA1::Process(const char* string) {
     this->Process(string, static_cast<uint32_t>(strlen(string)));
 }
 
-// VERIFY: 41a87762 manual
-// OFFSET: 0x006CA270
 void SHA1::Finish(SHA1::Digest& digest) {
     uint8_t size[8];
     uint64_t bits = this->m_size;

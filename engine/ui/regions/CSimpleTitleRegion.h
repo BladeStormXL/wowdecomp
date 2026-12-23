@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLETITLEREGION_H
-#define ENGINE_SOURCE_FRAME_CSIMPLETITLEREGION_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -13,7 +12,5 @@ class CSimpleTitleRegion : public CScriptRegion {
     static void DestroyScriptMetaTable();
     static void RegisterScriptMethods(lua_State* L);
 
-    virtual int32_t GetScriptMetaTable();
+    int32_t GetScriptMetaTable() override;
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_GAMEOBJECT_H
-#define WOW_SOURCE_OBJECT_GAMEOBJECT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -22,8 +21,8 @@ class CGGameObject {
         return GetDataSize() / sizeof(uint32_t);
     }
 
-    /* 0000 */ CGGameObjectData* m_gameObject;
-    /* 0004 */ void* m_gameObjectMirror;
+    CGGameObjectData* m_gameObject;
+    void* m_gameObjectMirror;
 };
 
 // Destructible building state packed in CGGameObjectData::m_flags. States 1..3 use
@@ -95,23 +94,20 @@ class CGGameObjectData {
 
 
     static const int32_t NUM_FIELDS = 12;
-    /* 0000 */ WOWGUID m_createdBy;
-    /* 0008 */ uint32_t m_displayID;
-    /* 000C */ uint32_t m_flags;
-    /* 0010 */ C4Quaternion m_parentRotation; // Native XYZW quaternion; four network float words remain unchanged.
-    /* 0020 */ uint16_t m_dynamicFlags;
-    /* 0022 */ uint16_t m_pathProgress;
-    /* 0024 */ uint32_t m_faction;
-    /* 0028 */ uint32_t m_level;
-    /* 002C */ int8_t m_state; // GAMEOBJECT_DISPLAY_STATE
-    /* 002D */ int8_t m_typeID;
-    /* 002E */ int8_t m_artKit;
-    /* 002F */ uint8_t m_animProgress;
+    WOWGUID m_createdBy;
+    uint32_t m_displayID;
+    uint32_t m_flags;
+    C4Quaternion m_parentRotation; // Native XYZW quaternion; four network float words remain unchanged.
+    uint16_t m_dynamicFlags;
+    uint16_t m_pathProgress;
+    uint32_t m_faction;
+    uint32_t m_level;
+    int8_t m_state; // GAMEOBJECT_DISPLAY_STATE
+    int8_t m_typeID;
+    int8_t m_artKit;
+    uint8_t m_animProgress;
 };
 
-// INLINED
 inline uint32_t CGGameObject::GetDataSize() {
     return sizeof(CGObjectData) + sizeof(CGGameObjectData);
 }
-
-#endif

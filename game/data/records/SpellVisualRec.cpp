@@ -1,20 +1,14 @@
 #include "game/data/records/SpellVisualRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SpellVisualRec::SpellVisualRec() {
-}
+SpellVisualRec::SpellVisualRec() = default;
 
-SpellVisualRec::~SpellVisualRec() {
-}
+SpellVisualRec::~SpellVisualRec() = default;
 
-// VERIFY: 1328342a auto
-// OFFSET: 0x008B93E0
 const char* SpellVisualRec::GetFilename() {
     return "DBFilesClient\\SpellVisual.dbc";
 }
 
-// VERIFY: acfbc15c auto
-// OFFSET: 0x008B93F0
 bool SpellVisualRec::Read(SFileImpl* file, const char* stringBuffer) {
     if (!SFileReadTyped(file, &this->m_ID)
         | !SFileReadTyped(file, &this->m_precastKit)

@@ -7,14 +7,12 @@
 #include "engine/platform/OsVersionHash.h"
 #include "engine/storm/storm.h"
 
-// OFFSET: 0x00871520
 OsVersionHash::~OsVersionHash() {
     if (this->m_entries) {
         SMemFree(this->m_entries, __FILE__, __LINE__, 0);
     }
 }
 
-// OFFSET: 0x00871540
 bool OsVersionHash::AddEntry(const OsVersionHashEntry& entry) {
     if (!this->m_entries) {
         return false;
@@ -35,7 +33,6 @@ bool OsVersionHash::AddEntry(const OsVersionHashEntry& entry) {
     return true;
 }
 
-// OFFSET: 0x008715B0
 static int __cdecl CompareEntries(const void* a, const void* b) {
     const OsVersionHashEntry* entryA = static_cast<const OsVersionHashEntry*>(a);
     const OsVersionHashEntry* entryB = static_cast<const OsVersionHashEntry*>(b);
@@ -47,7 +44,6 @@ static int __cdecl CompareEntries(const void* a, const void* b) {
     return entryA->m_offset > entryB->m_offset;
 }
 
-// OFFSET: 0x008715D0
 static void HashZeroes(IOsVersionHashCallback& callback, uint32_t size) {
     uint8_t zeroes[4096];
     memset(zeroes, 0, sizeof(zeroes));
@@ -59,7 +55,6 @@ static void HashZeroes(IOsVersionHashCallback& callback, uint32_t size) {
     }
 }
 
-// OFFSET: 0x00871630
 static int32_t AddRelocationEntries(OsVersionHash& hash, const uint8_t* image, uint64_t imageBase, const IMAGE_DATA_DIRECTORY* directory, int32_t unrelocate, bool is32Bit) {
     if (!directory->VirtualAddress || !directory->Size) {
         return 1;
@@ -123,7 +118,6 @@ static int32_t AddRelocationEntries(OsVersionHash& hash, const uint8_t* image, u
     return 1;
 }
 
-// OFFSET: 0x00871740
 static int32_t AddHeaderEntries(OsVersionHash& hash, const uint8_t* image, uint64_t imageBase, uint32_t sizeOfHeaders, int32_t unrelocate, bool is32Bit) {
     if (sizeOfHeaders < sizeof(IMAGE_DOS_HEADER)) {
         return 0;
@@ -139,7 +133,6 @@ static int32_t AddHeaderEntries(OsVersionHash& hash, const uint8_t* image, uint6
     return 1;
 }
 
-// OFFSET: 0x00871790
 static int32_t HashEntry(IOsVersionHashCallback& callback, const OsVersionHashEntry& entry, const uint8_t* image, uint64_t imageBase, const uint8_t* data, int32_t unrelocate, bool is32Bit) {
     uint64_t delta = reinterpret_cast<intptr_t>(image) - imageBase;
 
@@ -195,7 +188,7 @@ static int32_t HashEntry(IOsVersionHashCallback& callback, const OsVersionHashEn
                 }
 
                 default:
-                    STORM_ASSERT(false); // 3.0: "false"
+                    STORM_ASSERT(false);
                     return 0;
             }
         }
@@ -206,20 +199,19 @@ static int32_t HashEntry(IOsVersionHashCallback& callback, const OsVersionHashEn
         }
 
         default:
-            STORM_ASSERT(false); // 3.0: "false"
+            STORM_ASSERT(false);
             return 0;
     }
 }
 
 // INLINED (name inferred): 3.0 asserts "index < m_count" (W32/OsVersionHash.cpp:244) at each entry read in HashSection.
 const OsVersionHashEntry& OsVersionHash::Entry(uint32_t index) const {
-    STORM_ASSERT(index < this->m_count); // 3.0: "index < m_count"
+    STORM_ASSERT(index < this->m_count);
     return this->m_entries[index];
 }
 
-// OFFSET: 0x00871980
 static int32_t HashSection(IOsVersionHashCallback& callback, OsVersionHash& hash, const uint8_t* image, uint64_t imageBase, const IMAGE_SECTION_HEADER* section, uint32_t alignment, int32_t unrelocate, bool is32Bit) {
-    STORM_ASSERT(alignment && !(alignment & (alignment - 1))); // 3.0: "alignment && !(alignment & (alignment - 1))"
+    STORM_ASSERT(alignment && !(alignment & (alignment - 1)));
 
     uint32_t size = section->Misc.VirtualSize;
     uint32_t address = section->VirtualAddress;
@@ -304,14 +296,12 @@ static int32_t HashSection(IOsVersionHashCallback& callback, OsVersionHash& hash
     return 1;
 }
 
-// OFFSET: 0x00871BE0
 OsVersionHash::OsVersionHash() : m_entries(nullptr) {
     this->m_entries = static_cast<OsVersionHashEntry*>(SMemAlloc(256 * sizeof(OsVersionHashEntry), __FILE__, __LINE__, 0));
     this->m_count = 0;
     this->m_capacity = 256;
 }
 
-// OFFSET: 0x00871C20
 static int32_t AddImportEntries(OsVersionHash& hash, const uint8_t* image, const IMAGE_IMPORT_DESCRIPTOR* imports, uint32_t importAddress, uint32_t importSize, int32_t unrelocate, bool is32Bit) {
     if (!imports) {
         return 1;
@@ -377,7 +367,6 @@ static int32_t AddImportEntries(OsVersionHash& hash, const uint8_t* image, const
     return 1;
 }
 
-// OFFSET: 0x00871D20
 static __declspec(noinline) int32_t ComputeChecksum(IOsVersionHashCallback& callback, const uint8_t* image, int32_t unrelocate) {
     const IMAGE_DOS_HEADER* dosHeader = reinterpret_cast<const IMAGE_DOS_HEADER*>(image);
     if (!dosHeader->e_lfanew) {
@@ -473,10 +462,9 @@ static __declspec(noinline) int32_t ComputeChecksum(IOsVersionHashCallback& call
     return 1;
 }
 
-// OFFSET: 0x00871F90
 int32_t IOsVersionChecksum(IOsVersionHashCallback& callback, const char* name, int32_t isExecutable) {
     if (!name && !isExecutable) {
-        STORM_ASSERT((name != 0) || isExecutable); // 3.0: "(name != 0) || isExecutable"
+        STORM_ASSERT((name != 0) || isExecutable);
         return 0;
     }
 
@@ -540,7 +528,6 @@ int32_t IOsVersionChecksum(IOsVersionHashCallback& callback, const char* name, i
     return result;
 }
 
-// OFFSET: 0x00872170
 OsFileVersionInfo::OsFileVersionInfo(const char* filename) : m_fileVersion(), m_productVersion() {
     char path[MAX_PATH];
     if (!filename) {

@@ -19,26 +19,18 @@
 #include "game/network/login/Login.h"
 #include "engine/math/cmath.h"
 
-// STATIC: 0x00AC4188
 int32_t CRealmList::m_selectedCategory = -1;
 
-// STATIC: 0x00AC418C
 int32_t CRealmList::m_preferredCategory = -1;
 
-// STATIC: 0x00B6B0BC
 float CRealmList::m_avgLoad;
 
-// STATIC: 0x00B6B0C0
 float CRealmList::m_stdDevLoad;
 
-// STATIC: 0x00B6B09C
 RealmSortCriterion CRealmList::m_sortCriteria[NUM_REALM_SORT_CRITERIA];
 
-// STATIC: 0x00B6B0C4
 TSFixedArray<RealmCategory*> CRealmList::m_categories;
 
-// VERIFY: 430ef903 auto
-// OFFSET: 0x004DE5B0
 float GetRealmPopulation(REALM_INFO* realm) {
     if (realm->flags & REALM_FLAG_FULL) {
         return 2.0f;
@@ -63,8 +55,6 @@ float GetRealmPopulation(REALM_INFO* realm) {
     return 0.0f;
 }
 
-// VERIFY: 505d0861 manual
-// OFFSET: 0x004DE630
 int32_t QSortCategory(const void* a, const void* b) {
     REALM_INFO* realm1 = ClientServices::GetRealmInfoByIndex(*static_cast<const uint32_t*>(a));
     REALM_INFO* realm2 = ClientServices::GetRealmInfoByIndex(*static_cast<const uint32_t*>(b));
@@ -164,8 +154,6 @@ int32_t QSortCategory(const void* a, const void* b) {
     return 0;
 }
 
-// VERIFY: da5b20b3 manual
-// OFFSET: 0x004DE860
 void CRealmList::SortRealms(int32_t criterion) {
     uint32_t i;
 
@@ -197,8 +185,6 @@ void CRealmList::SortRealms(int32_t criterion) {
     FrameScript_SignalEvent(GLUE_EVENT_OPEN_REALM_LIST, nullptr);
 }
 
-// VERIFY: 173835e2 manual
-// OFFSET: 0x004DE910
 uint32_t GetCategoryIndex(int32_t visibleIndex) {
     int32_t visible = -1;
 
@@ -213,8 +199,6 @@ uint32_t GetCategoryIndex(int32_t visibleIndex) {
     return 0;
 }
 
-// VERIFY: 110c6d85 manual
-// OFFSET: 0x004DE960
 void CRealmList::SetPreferredInfo(int32_t index, int32_t pvp, int32_t roleplaying) {
     uint32_t count = CRealmList::m_categories.Count();
 
@@ -281,8 +265,6 @@ void CRealmList::SetPreferredInfo(int32_t index, int32_t pvp, int32_t roleplayin
     }
 }
 
-// VERIFY: 67ff9938 manual
-// OFFSET: 0x004DF580
 void CRealmList::Initialize() {
     uint32_t count = g_cfg_CategoriesDB.GetNumRecords();
     CRealmList::m_categories.SetCount(count);
@@ -299,8 +281,6 @@ void CRealmList::Initialize() {
     }
 }
 
-// VERIFY: 3b30e23a manual
-// OFFSET: 0x004DF670
 void CRealmList::Shutdown() {
     for (uint32_t i = 0; i < CRealmList::m_categories.Count(); i++) {
         CRealmList::m_categories[i]->m_realms.Clear();
@@ -316,8 +296,6 @@ void CRealmList::Shutdown() {
     CRealmList::m_categories.Clear();
 }
 
-// VERIFY: 853f8f8d manual
-// OFFSET: 0x004DF710
 void CRealmList::UpdateList() {
     for (uint32_t i = 0; i < CRealmList::m_categories.Count(); i++) {
         CRealmList::m_categories[i]->m_numRealms = 0;
@@ -409,8 +387,6 @@ void CRealmList::UpdateList() {
     }
 }
 
-// VERIFY: f74e5b75 auto
-// OFFSET: 0x004DE430
 static int32_t Script_RequestRealmList(lua_State* L) {
     CGlueMgr::GetRealmList(StringToBOOL(L, 1, 0));
     return 0;
@@ -420,8 +396,6 @@ static int32_t Script_RequestRealmList(lua_State* L) {
 static const double REALM_LIST_UPDATE_RATE_BATTLENET = 4.0;
 static const double REALM_LIST_UPDATE_RATE_GRUNT = 5.0;
 
-// VERIFY: 67f9da3d auto
-// OFFSET: 0x004DE450
 static int32_t Script_RealmListUpdateRate(lua_State* L) {
     if (ClientServices::LoginConnection() && ClientServices::LoginConnection()->GetLoginServerType() == LOGIN_SERVER_TYPE_BATTLENET) {
         lua_pushnumber(L, REALM_LIST_UPDATE_RATE_BATTLENET);
@@ -432,22 +406,16 @@ static int32_t Script_RealmListUpdateRate(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 7b290d86 auto
-// OFFSET: 0x004DE4B0
 static int32_t Script_CancelRealmListQuery(lua_State* L) {
     CancelRealmListQuery();
     return 0;
 }
 
-// VERIFY: 323b9770 auto
-// OFFSET: 0x004DE4C0
 static int32_t Script_RealmListDialogCancelled(lua_State* L) {
     CGlueMgr::RealmListDialogCancelled();
     return 0;
 }
 
-// VERIFY: 10316d40 manual
-// OFFSET: 0x004DEAF0
 static int32_t Script_GetNumRealms(lua_State* L) {
     if (lua_isnumber(L, 1)) {
         uint32_t index = GetCategoryIndex(static_cast<int32_t>(lua_tonumber(L, 1)) - 1);
@@ -470,8 +438,6 @@ static int32_t Script_GetNumRealms(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d62f58a4 manual
-// OFFSET: 0x004DEBC0
 static int32_t Script_GetRealmInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetRealmInfo(category, index)");
@@ -593,8 +559,6 @@ static int32_t Script_GetRealmInfo(lua_State* L) {
     return 14;
 }
 
-// VERIFY: bc3e8cd2 manual
-// OFFSET: 0x004DEFB0
 static int32_t Script_ChangeRealm(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: ChangeRealm(category, index)");
@@ -645,8 +609,6 @@ static int32_t Script_ChangeRealm(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 411f1156 auto
-// OFFSET: 0x004DF110
 static int32_t Script_GetRealmCategories(lua_State* L) {
     uint32_t count = CRealmList::m_categories.Count();
     lua_checkstack(L, count);
@@ -672,8 +634,6 @@ static int32_t Script_GetRealmCategories(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 204c9fe7 auto
-// OFFSET: 0x004DF1C0
 static int32_t Script_IsInvalidTournamentRealmCategory(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: IsInvalidTournamentRealmCategory(category)");
@@ -700,8 +660,6 @@ static int32_t Script_IsInvalidTournamentRealmCategory(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 121aeea0 auto
-// OFFSET: 0x004DF270
 static int32_t Script_IsTournamentRealmCategory(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: IsTournamentRealmCategory(category)");
@@ -724,8 +682,6 @@ static int32_t Script_IsTournamentRealmCategory(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 0c7d9555 auto
-// OFFSET: 0x004DF2F0
 static int32_t Script_IsInvalidLocale(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: Script_IsInvalidLocale(category)");
@@ -756,8 +712,6 @@ static int32_t Script_IsInvalidLocale(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2560bf67 manual
-// OFFSET: 0x004DF3A0
 static int32_t Script_SetPreferredInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetPreferredInfo(index, pvp, rp)");
@@ -772,8 +726,6 @@ static int32_t Script_SetPreferredInfo(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7b5edb68 auto
-// OFFSET: 0x004DF420
 static int32_t Script_SortRealms(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usgae: SortRealms(\"type\")");
@@ -804,8 +756,6 @@ static int32_t Script_SortRealms(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e8cb2f4c manual
-// OFFSET: 0x004DF4F0
 static int32_t Script_GetSelectedCategory(lua_State* L) {
     int32_t visible = -1;
 
@@ -826,7 +776,6 @@ static int32_t Script_GetSelectedCategory(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00AC4190
 static FrameScript_Method s_scriptFunctions[] = {
     { "RequestRealmList", &Script_RequestRealmList },
     { "RealmListUpdateRate", &Script_RealmListUpdateRate },
@@ -844,16 +793,12 @@ static FrameScript_Method s_scriptFunctions[] = {
     { "IsInvalidLocale", &Script_IsInvalidLocale },
 };
 
-// VERIFY: 98b99f13 auto
-// OFFSET: 0x004DE4D0
 void RealmListRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_scriptFunctions) / sizeof(s_scriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_scriptFunctions[i].name, s_scriptFunctions[i].method);
     }
 }
 
-// VERIFY: 543654ca auto
-// OFFSET: 0x004DE500
 void RealmListUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_scriptFunctions) / sizeof(s_scriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_scriptFunctions[i].name);

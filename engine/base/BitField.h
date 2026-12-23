@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSERVICES_BITFIELD_H
-#define WOW_SOURCE_WOWSERVICES_BITFIELD_H
+#pragma once
 
 #include <cstdint>
 #include <cstring>
@@ -9,8 +8,8 @@
 template <class T>
 class TSBitField {
     public:
-    /* 0000 */ uint32_t m_numBits;
-    /* 0004 */ T m_array;
+    uint32_t m_numBits;
+    T m_array;
 
     void Load(const void* data, uint32_t byteCount, int32_t bitCount);
 
@@ -52,12 +51,11 @@ class TSBitField {
     }
 };
 
-// INLINED
 template <class T>
 void TSBitField<T>::Load(const void* data, uint32_t byteCount, int32_t bitCount) {
 #if defined(WOWDECOMP_ASSERTIONS)
     if (bitCount != -1) {
-        STORM_ASSERT(byteCount == static_cast<uint32_t>(((bitCount - 1) / (sizeof(this->m_array.m_data[0]) * 8)) + 1) * sizeof(this->m_array.m_data[0])); // 12213: "byteCount == (uint)(((bitCount - 1) / (m_array.SizeOfElement() * 8)) + 1) * m_array.SizeOfElement()"
+        STORM_ASSERT(byteCount == static_cast<uint32_t>(((bitCount - 1) / (sizeof(this->m_array.m_data[0]) * 8)) + 1) * sizeof(this->m_array.m_data[0]));
     }
 #endif
     uint32_t count = bitCount == -1 ? byteCount * 8 : bitCount;
@@ -68,5 +66,3 @@ void TSBitField<T>::Load(const void* data, uint32_t byteCount, int32_t bitCount)
         memcpy(this->m_array.m_data, data, byteCount);
     }
 }
-
-#endif

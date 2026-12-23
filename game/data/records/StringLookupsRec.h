@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_STRINGLOOKUPSREC_H
-#define WOW_SOURCE_DB_REC_STRINGLOOKUPSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,8 +8,8 @@ class SFileImpl;
 
 class StringLookupsRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ const char* m_String;
+    int32_t m_ID;
+    const char* m_String;
 
     StringLookupsRec();
     ~StringLookupsRec();
@@ -37,5 +36,3 @@ class StringLookupsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

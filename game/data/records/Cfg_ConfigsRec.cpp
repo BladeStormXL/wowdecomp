@@ -1,20 +1,14 @@
 #include "game/data/records/Cfg_ConfigsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-Cfg_ConfigsRec::Cfg_ConfigsRec() {
-}
+Cfg_ConfigsRec::Cfg_ConfigsRec() = default;
 
-Cfg_ConfigsRec::~Cfg_ConfigsRec() {
-}
+Cfg_ConfigsRec::~Cfg_ConfigsRec() = default;
 
-// VERIFY: d11d1835 auto
-// OFFSET: 0x008AAD90
 const char* Cfg_ConfigsRec::GetFilename() {
     return "DBFilesClient\\Cfg_Configs.dbc";
 }
 
-// VERIFY: ddfb4f4a manual
-// OFFSET: 0x008B72B0
 bool Cfg_ConfigsRec::Read(SFileImpl* file, const char* stringBuffer) {
     if (!SFileReadTyped(file, &this->m_id)
         | !SFileReadTyped(file, &this->m_realmType)

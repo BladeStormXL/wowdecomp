@@ -8,8 +8,6 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// VERIFY: 36a58313 manual
-// OFFSET: 0x00976B40
 static int32_t Script_SetChecked(lua_State* L) {
     CSimpleCheckbox* checkbox = static_cast<CSimpleCheckbox*>(FrameScript_GetObjectThis(L, CSimpleCheckbox::GetObjectType()));
 
@@ -17,8 +15,6 @@ static int32_t Script_SetChecked(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 414d3494 auto
-// OFFSET: 0x00976B90
 static int32_t Script_GetChecked(lua_State* L) {
     CSimpleCheckbox* checkbox = static_cast<CSimpleCheckbox*>(FrameScript_GetObjectThis(L, CSimpleCheckbox::GetObjectType()));
 
@@ -31,8 +27,6 @@ static int32_t Script_GetChecked(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 185c2417 manual
-// OFFSET: 0x00976BF0
 static int32_t Script_GetCheckedTexture(lua_State* L) {
     CSimpleCheckbox* checkbox = static_cast<CSimpleCheckbox*>(FrameScript_GetObjectThis(L, CSimpleCheckbox::GetObjectType()));
     CSimpleTexture* texture = checkbox->m_checkedTexture;
@@ -46,8 +40,6 @@ static int32_t Script_GetCheckedTexture(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 57dbdbc9 auto
-// OFFSET: 0x00976C70
 static int32_t Script_SetCheckedTexture(lua_State* L) {
     CSimpleCheckbox* checkbox = static_cast<CSimpleCheckbox*>(FrameScript_GetObjectThis(L, CSimpleCheckbox::GetObjectType()));
 
@@ -87,8 +79,6 @@ static int32_t Script_SetCheckedTexture(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 402b6d3b manual
-// OFFSET: 0x00976DD0
 static int32_t Script_GetDisabledCheckedTexture(lua_State* L) {
     CSimpleCheckbox* checkbox = static_cast<CSimpleCheckbox*>(FrameScript_GetObjectThis(L, CSimpleCheckbox::GetObjectType()));
     CSimpleTexture* texture = checkbox->m_disabledCheckedTexture;
@@ -102,8 +92,6 @@ static int32_t Script_GetDisabledCheckedTexture(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b4744905 auto
-// OFFSET: 0x00976E50
 static int32_t Script_SetDisabledCheckedTexture(lua_State* L) {
     CSimpleCheckbox* checkbox = static_cast<CSimpleCheckbox*>(FrameScript_GetObjectThis(L, CSimpleCheckbox::GetObjectType()));
 
@@ -143,20 +131,15 @@ static int32_t Script_SetDisabledCheckedTexture(lua_State* L) {
     return 0;
 }
 
-// VERIFY: dd86ea1c auto
-// OFFSET: 0x00976B10
 void CSimpleCheckbox::DestroyScriptMetaTable() {
     luaL_unref(FrameScript_GetContext(), LUA_REGISTRYINDEX, CSimpleCheckbox::s_metatable);
     CSimpleCheckbox::s_metatable = LUA_NOREF;
 }
 
-// VERIFY: 19366438 auto
-// OFFSET: 0x00976FB0
 void CSimpleCheckbox::CreateScriptMetaTable() {
     CSimpleCheckbox::s_metatable = FrameScript_Object::CreateScriptMetaTable(FrameScript_GetContext(), &CSimpleCheckbox::RegisterScriptMethods);
 }
 
-// STATIC: 0x00B2D3E4
 static FrameScript_Method s_ScriptMethods[] = {
     { "SetChecked", &Script_SetChecked },
     { "GetChecked", &Script_GetChecked },
@@ -166,8 +149,6 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "SetDisabledCheckedTexture", &Script_SetDisabledCheckedTexture },
 };
 
-// VERIFY: 3cfa1676 auto
-// OFFSET: 0x00976AF0
 void CSimpleCheckbox::RegisterScriptMethods(lua_State* L) {
     CSimpleButton::RegisterScriptMethods(L);
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));

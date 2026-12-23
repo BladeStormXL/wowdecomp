@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SOUNDWATERTYPEREC_H
-#define WOW_SOURCE_DB_REC_SOUNDWATERTYPEREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,10 +8,10 @@ class SFileImpl;
 
 class SoundWaterTypeRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_soundType;
-    /* 0008 */ int32_t m_soundSubtype;
-    /* 000C */ int32_t m_SoundID;
+    int32_t m_ID;
+    int32_t m_soundType;
+    int32_t m_soundSubtype;
+    int32_t m_SoundID;
 
     SoundWaterTypeRec();
     ~SoundWaterTypeRec();
@@ -39,5 +38,3 @@ class SoundWaterTypeRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

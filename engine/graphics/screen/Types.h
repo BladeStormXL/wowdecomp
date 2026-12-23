@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SCRN_TYPES_H
-#define ENGINE_SOURCE_SCRN_TYPES_H
+#pragma once
 
 #include <cstdint>
 
@@ -17,9 +16,7 @@ enum SCRN_LAYER_FLAGS : uint32_t {
 };
 
 struct HLAYER__ {
-    /* 0000 */ int32_t unused;
+    int32_t unused;
 };
 
-typedef HLAYER__* HLAYER;
-
-#endif
+using HLAYER = HLAYER__*;

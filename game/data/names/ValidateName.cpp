@@ -6,7 +6,6 @@
 #include "game/app/Client.h"
 #include "game/data/db/DBClient.h"
 
-// STATIC: 0x00AF2B98
 static const uint16_t s_koreanSyllables[2350] = {
     0xAC00, 0xAC01, 0xAC04, 0xAC07, 0xAC08, 0xAC09, 0xAC0A, 0xAC10, 0xAC11, 0xAC12, 0xAC13, 0xAC14, 0xAC15, 0xAC16, 0xAC17, 0xAC19,
     0xAC1A, 0xAC1B, 0xAC1C, 0xAC1D, 0xAC20, 0xAC24, 0xAC2C, 0xAC2D, 0xAC2F, 0xAC30, 0xAC31, 0xAC38, 0xAC39, 0xAC3C, 0xAC40, 0xAC4B,
@@ -157,28 +156,20 @@ static const uint16_t s_koreanSyllables[2350] = {
     0xD76C, 0xD770, 0xD774, 0xD77C, 0xD77D, 0xD781, 0xD788, 0xD789, 0xD78C, 0xD790, 0xD798, 0xD799, 0xD79B, 0xD79D
 };
 
-// STATIC: 0x00D37E10
 static bool s_charsetCached;
 
-// STATIC: 0x00D37E14
 static int32_t s_cachedLocaleMask;
 
-// STATIC: 0x00D37E18
 static int32_t s_cachedCharsetMask;
 
-// STATIC: 0x00D37E1C
 TSFixedArray<regex_t> g_chatSpamTokens;
 
-// STATIC: 0x00D37E28
 TSFixedArray<regex_t> g_profanityTokens[9];
 
-// STATIC: 0x00D37EA0
 TSFixedArray<regex_t> g_chatProfanityTokens[9];
 
-// STATIC: 0x00D37F10
 TSFixedArray<regex_t> g_reservedNameTokens[9];
 
-// INLINED
 static inline uint16_t LowerNameChar(uint16_t c) {
     if (static_cast<uint16_t>(c - 'A') <= 25 || static_cast<uint16_t>(c - 0xC0) <= 30 || static_cast<uint16_t>(c - 0x410) <= 31) {
         return c + 32;
@@ -195,7 +186,6 @@ static inline uint16_t LowerNameChar(uint16_t c) {
     return c;
 }
 
-// INLINED
 static inline bool MatchesToken(TSFixedArray<regex_t>& tokens, const char* name) {
     for (uint32_t i = 0; i < tokens.Count(); i++) {
         regmatch_t match;
@@ -210,20 +200,14 @@ static inline bool MatchesToken(TSFixedArray<regex_t>& tokens, const char* name)
     return false;
 }
 
-// VERIFY: 6facc888 auto
-// OFFSET: 0x007E0F30
 bool IsAlphaLatin1(uint16_t c) {
     return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (static_cast<uint16_t>(c - 0xC0) <= 0x1D && c != 0xD7) || c == 0xDF || (static_cast<uint16_t>(c - 0xE0) <= 0x1F && c != 0xF7 && c != 0xFE);
 }
 
-// VERIFY: bdd999a5 auto
-// OFFSET: 0x007E0F90
 bool IsAlphaEnglish(uint16_t c) {
     return (c >= 'A' && c <= 'Z') || static_cast<uint16_t>(c - 'a') <= 25;
 }
 
-// VERIFY: 03f42fb0 manual
-// OFFSET: 0x007E0FC0
 bool IsAlphaKorean(uint16_t c) {
     if (static_cast<uint16_t>(c + 0x5400) > 0x2BA3) {
         return false;
@@ -238,20 +222,14 @@ bool IsAlphaKorean(uint16_t c) {
     return false;
 }
 
-// VERIFY: 6d2b9861 manual
-// OFFSET: 0x007E0FF0
 bool IsAlphaChinese(uint16_t c) {
     return (c >= 0x4E00 && c <= 0x9FFF) || (c >= 0x3400 && c <= 0x4DFF) || static_cast<uint16_t>(c + 0x700) <= 0x1FF;
 }
 
-// VERIFY: 72cd0ecc manual
-// OFFSET: 0x007E1050
 bool IsAlphaRussian(uint16_t c) {
     return (c >= 0x410 && c <= 0x44F) || c == 0x401 || c == 0x451;
 }
 
-// VERIFY: 86ca75b3 auto
-// OFFSET: 0x007E1080
 bool IsAlphaInCharSet(uint16_t c, CHARSET charset) {
     switch (charset) {
         case CHARSET_LATIN1:
@@ -274,8 +252,6 @@ bool IsAlphaInCharSet(uint16_t c, CHARSET charset) {
     }
 }
 
-// VERIFY: 4635c34b manual
-// OFFSET: 0x007E18C0
 VALIDATE_NAME_RESULT ValidateName(uint32_t language, const uint16_t* allowed, const char* name, uint32_t* length, CHARSET* charset, bool profanity, bool chatProfanity, bool reserved, bool relaxed, bool english, int32_t charsetMask) {
     if (!name) {
         return NAME_NO_NAME;
@@ -425,8 +401,6 @@ VALIDATE_NAME_RESULT ValidateName(uint32_t language, const uint16_t* allowed, co
     return NAME_SUCCESS;
 }
 
-// VERIFY: 5e4d5b88 auto
-// OFFSET: 0x007E1E90
 VALIDATE_NAME_RESULT ValidateCharacterNameConst(uint32_t language, const char* name, bool profanity, bool chatProfanity, bool reserved, bool english, int32_t extraLength) {
     uint32_t length;
     CHARSET charset;
@@ -451,8 +425,6 @@ VALIDATE_NAME_RESULT ValidateCharacterNameConst(uint32_t language, const char* n
     return result;
 }
 
-// VERIFY: 53aaaa1d auto
-// OFFSET: 0x007E1F00
 VALIDATE_NAME_RESULT ValidatePetName(uint32_t language, const char* name, bool profanity, bool chatProfanity, bool reserved, bool english, uint32_t extraLength) {
     uint32_t length;
     CHARSET charset;
@@ -469,8 +441,6 @@ VALIDATE_NAME_RESULT ValidatePetName(uint32_t language, const char* name, bool p
     return result;
 }
 
-// VERIFY: d212548d auto
-// OFFSET: 0x007E1F60
 VALIDATE_NAME_RESULT ValidateGuildName(uint32_t language, const char* name) {
     uint16_t allowed[2] = { 32, 0 };
     uint32_t length;
@@ -484,8 +454,6 @@ VALIDATE_NAME_RESULT ValidateGuildName(uint32_t language, const char* name) {
     return result;
 }
 
-// VERIFY: 6eb0d307 manual
-// OFFSET: 0x007E1FB0
 VALIDATE_NAME_RESULT ValidateGuildBankTabName(uint32_t language, const char* name) {
     uint16_t allowed[12] = { 32, 49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 0 };
     uint32_t length;
@@ -499,8 +467,6 @@ VALIDATE_NAME_RESULT ValidateGuildBankTabName(uint32_t language, const char* nam
     return result;
 }
 
-// VERIFY: e87ebce3 manual
-// OFFSET: 0x007E21B0
 void ValidateNameDestroy() {
     for (uint32_t i = 0; i < sizeof(g_profanityTokens) / sizeof(g_profanityTokens[0]); i++) {
         g_profanityTokens[i].Clear();
@@ -511,8 +477,6 @@ void ValidateNameDestroy() {
     s_charsetCached = false;
 }
 
-// VERIFY: e70b1477 manual
-// OFFSET: 0x007E2250
 void ValidateNameInitialize(int32_t localeMask, int32_t charsetMask) {
     if (s_charsetCached) {
         if (localeMask == s_cachedLocaleMask && charsetMask == s_cachedCharsetMask) {
@@ -607,8 +571,6 @@ void ValidateNameInitialize(int32_t localeMask, int32_t charsetMask) {
     g_chatSpamTokens.SetCount(numSpamTokens);
 }
 
-// VERIFY: 4de6e424 auto
-// OFFSET: 0x007E0EC0
 bool ValidateStringIsUTF8(const char* string) {
     int32_t chars;
     uint32_t c = sgetu8(reinterpret_cast<const uint8_t*>(string), &chars);
@@ -625,8 +587,6 @@ bool ValidateStringIsUTF8(const char* string) {
     return true;
 }
 
-// VERIFY: aec9dd08 auto
-// OFFSET: 0x007E1640
 bool TruncateNewLines(char* text) {
     for (char* c = text; c && *c; c++) {
         bool newLine;
@@ -646,14 +606,10 @@ bool TruncateNewLines(char* text) {
     return false;
 }
 
-// VERIFY: e53de9f6 manual
-// OFFSET: 0x007E0F10
 bool IsNumeric(uint16_t c) {
     return static_cast<uint16_t>(c - '0') <= 9;
 }
 
-// VERIFY: 41f5554f manual
-// OFFSET: 0x007E10F0
 bool IsUpper(uint16_t c) {
     if (static_cast<uint16_t>(c - 'a') <= 25 || static_cast<uint16_t>(c - 0xE0) <= 30 || static_cast<uint16_t>(c - 0x430) <= 31) {
         return false;
@@ -662,8 +618,6 @@ bool IsUpper(uint16_t c) {
     return c != 0x451;
 }
 
-// VERIFY: 23567433 manual
-// OFFSET: 0x007E1130
 uint16_t ToUpper(uint16_t c) {
     if (static_cast<uint16_t>(c - 'a') <= 25 || static_cast<uint16_t>(c - 0xE0) <= 30) {
         return c - 32;
@@ -684,8 +638,6 @@ uint16_t ToUpper(uint16_t c) {
     return c;
 }
 
-// VERIFY: d241f64e manual
-// OFFSET: 0x007E1180
 uint16_t ToLower(uint16_t c) {
     if (static_cast<uint16_t>(c - 'A') <= 25 || static_cast<uint16_t>(c - 0xC0) <= 30) {
         return c + 32;
@@ -706,8 +658,6 @@ uint16_t ToLower(uint16_t c) {
     return c;
 }
 
-// VERIFY: 118ecf13 manual
-// OFFSET: 0x007E11D0
 void CaseAccentInsensitiveParse(char* string, uint32_t size, int32_t locale) {
     uint16_t wide[512];
     uint16_t folded[512];
@@ -835,8 +785,6 @@ void CaseAccentInsensitiveParse(char* string, uint32_t size, int32_t locale) {
     SUniConvertUTF16to8(string, size, folded, 512, nullptr, nullptr);
 }
 
-// VERIFY: e07359a4 manual
-// OFFSET: 0x007E1680
 bool StripHyperlinks(const char* text, char* buffer, uint32_t size) {
     bool stripped = false;
     char* dest = buffer;
@@ -948,14 +896,10 @@ bool StripHyperlinks(const char* text, char* buffer, uint32_t size) {
     return stripped;
 }
 
-// VERIFY: febf9d45 auto
-// OFFSET: 0x007E1030
 bool IsRussian(uint16_t c) {
     return static_cast<uint16_t>(c - 0x400) <= 0xFF;
 }
 
-// VERIFY: 52f9f8af manual
-// OFFSET: 0x007E17F0
 static void StripPipes(const char* source, char* dest, uint32_t destSize) {
     char* out = dest;
 
@@ -972,8 +916,6 @@ static void StripPipes(const char* source, char* dest, uint32_t destSize) {
     *out = '\0';
 }
 
-// VERIFY: d19b42ca manual
-// OFFSET: 0x007E1830
 bool ScrubString(const char* source, char* buffer, int32_t maxChars, uint32_t destSize, int32_t flags) {
     if (!buffer) {
         STORM_ASSERT_RECOVERABLE(!!buffer);
@@ -1009,8 +951,6 @@ bool ScrubString(const char* source, char* buffer, int32_t maxChars, uint32_t de
     return valid;
 }
 
-// VERIFY: 62097c42 manual
-// OFFSET: 0x007E2040
 bool FixCharacterNameCase(char* buffer, const char* source, uint32_t size) {
     if (!buffer) {
         STORM_ASSERT_RECOVERABLE(!!buffer);

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSERVICES_GRUNTLOGIN_H
-#define WOW_SOURCE_WOWSERVICES_GRUNTLOGIN_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -11,38 +10,38 @@
 class GruntLogin : public Login {
     public:
     struct MATRIXINPUT {
-        /* 0000 */ bool m_prepared;
-        /* 0001 */ uint8_t unused_0001[7];
-        /* 0008 */ HMAC<SHA1> m_hmac;
-        /* 00E8 */ SARC4Key m_key;
-        /* 01EA */ uint8_t unused_01EA[6];
+        bool m_prepared;
+        uint8_t unused_0001[7];
+        HMAC<SHA1> m_hmac;
+        SARC4Key m_key;
+        uint8_t unused_01EA[6];
 
         MATRIXINPUT();
         void Process(uint8_t value);
         void Finish(SHA1::Digest& digest);
     };
 
-    /* 10F0 */ uint8_t m_versionChallenge [16];
-    /* 1100 */ bool m_pinEnabled;
-    /* 1101 */ uint8_t m_keyMap [10];
-    /* 110B */ uint8_t m_pinSalt [16];
-    /* 111B */ uint8_t m_pinClientSalt [16];
-    /* 112B */ uint8_t m_pinHash [20];
-    /* 113F */ bool m_matrixEnabled;
-    /* 1140 */ uint8_t m_matrixWidth;
-    /* 1141 */ uint8_t m_matrixHeight;
-    /* 1142 */ uint8_t unused_1142;
-    /* 1143 */ uint8_t m_matrixChallengeCount;
-    /* 1144 */ uint32_t* m_matrixCoordinates;
-    /* 1148 */ uint8_t m_matrixKey [16];
-    /* 1158 */ GruntLogin::MATRIXINPUT* m_matrixInput;
-    /* 115C */ GruntLogin::MATRIXINPUT* m_matrixCommitted;
-    /* 1160 */ uint8_t m_matrixProof [20];
-    /* 1174 */ bool m_tokenEnabled;
-    /* 1175 */ uint8_t m_tokenRequired;
-    /* 1176 */ char m_token [17];
-    /* 1187 */ uint8_t unused_1187[1];
-    /* 1188 */ Grunt::ClientLink* m_clientLink;
+    uint8_t m_versionChallenge [16];
+    bool m_pinEnabled;
+    uint8_t m_keyMap [10];
+    uint8_t m_pinSalt [16];
+    uint8_t m_pinClientSalt [16];
+    uint8_t m_pinHash [20];
+    bool m_matrixEnabled;
+    uint8_t m_matrixWidth;
+    uint8_t m_matrixHeight;
+    uint8_t unused_1142;
+    uint8_t m_matrixChallengeCount;
+    uint32_t* m_matrixCoordinates;
+    uint8_t m_matrixKey [16];
+    GruntLogin::MATRIXINPUT* m_matrixInput;
+    GruntLogin::MATRIXINPUT* m_matrixCommitted;
+    uint8_t m_matrixProof [20];
+    bool m_tokenEnabled;
+    uint8_t m_tokenRequired;
+    char m_token [17];
+    uint8_t unused_1187[1];
+    Grunt::ClientLink* m_clientLink;
 
     bool Connected(const NETADDR& address) override;
     bool Disconnected() override;
@@ -92,5 +91,3 @@ class GruntLogin : public Login {
     GruntLogin();
     void EncodePinDigits(uint32_t seed);
 };
-
-#endif

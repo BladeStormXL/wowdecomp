@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_SOUNDINTERFACE_SOUNDINTERFACE2ADVANCEDKITPROPERTIES_H
-#define WOW_SOURCE_SOUNDINTERFACE_SOUNDINTERFACE2ADVANCEDKITPROPERTIES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -23,41 +22,41 @@ enum SI2_DUCK_CATEGORY : int32_t {
 
 class SI2AdvancedSound {
     public:
-    /* 0000 */ TSLink<SI2AdvancedSound> m_link;
-    /* 0008 */ int32_t unused_0008;
-    /* 000C */ int32_t m_stopped;
-    /* 0010 */ int32_t m_finished;
-    /* 0014 */ SI2SoundHandle* m_pSoundHandle;
-    /* 0018 */ int32_t m_externalObject;
-    /* 001C */ SoundEntriesAdvancedRec* m_rec;
-    /* 0020 */ int32_t m_soundKitId;
-    /* 0024 */ uint32_t m_soundId;
-    /* 0028 */ C3Vector m_position;
-    /* 0034 */ float m_innerRadius2d;
-    /* 0038 */ float m_outerRadius2d;
-    /* 003C */ int32_t m_timeA;
-    /* 0040 */ int32_t m_timeB;
-    /* 0044 */ int32_t m_timeC;
-    /* 0048 */ int32_t m_timeD;
-    /* 004C */ int32_t m_randomOffsetRange;
-    /* 0050 */ int32_t m_randomOffset;
-    /* 0054 */ float m_volume;
-    /* 0058 */ SI2_SOUND_USAGE m_usage;
-    /* 005C */ int32_t m_nextInterval;
-    /* 0060 */ CiRange m_interval;
-    /* 0068 */ SI2_SOUND_GROUP m_volumeSliderCategory;
-    /* 006C */ float m_duck[SI2_DUCK_COUNT];
-    /* 0078 */ float m_innerRadiusOfInfluence;
-    /* 007C */ float m_outerRadiusOfInfluence;
-    /* 0080 */ BOOL m_inRange;
-    /* 0084 */ int32_t m_timeToDuck;
-    /* 0088 */ int32_t m_timeToUnduck;
-    /* 008C */ float m_insideAngle;
-    /* 0090 */ float m_outsideAngle;
-    /* 0094 */ float m_outsideVolume;
-    /* 0098 */ C3Vector m_orientation;
-    /* 00A4 */ int32_t m_quickFade;
-    /* 00A8 */ uint32_t m_id;
+    TSLink<SI2AdvancedSound> m_link;
+    int32_t unused_0008;
+    int32_t m_stopped;
+    int32_t m_finished;
+    SI2SoundHandle* m_pSoundHandle;
+    int32_t m_externalObject;
+    SoundEntriesAdvancedRec* m_rec;
+    int32_t m_soundKitId;
+    uint32_t m_soundId;
+    C3Vector m_position;
+    float m_innerRadius2d;
+    float m_outerRadius2d;
+    int32_t m_timeA;
+    int32_t m_timeB;
+    int32_t m_timeC;
+    int32_t m_timeD;
+    int32_t m_randomOffsetRange;
+    int32_t m_randomOffset;
+    float m_volume;
+    SI2_SOUND_USAGE m_usage;
+    int32_t m_nextInterval;
+    CiRange m_interval;
+    SI2_SOUND_GROUP m_volumeSliderCategory;
+    float m_duck[SI2_DUCK_COUNT];
+    float m_innerRadiusOfInfluence;
+    float m_outerRadiusOfInfluence;
+    BOOL m_inRange;
+    int32_t m_timeToDuck;
+    int32_t m_timeToUnduck;
+    float m_insideAngle;
+    float m_outsideAngle;
+    float m_outsideVolume;
+    C3Vector m_orientation;
+    int32_t m_quickFade;
+    uint32_t m_id;
 
     SI2AdvancedSound();
     ~SI2AdvancedSound();
@@ -68,18 +67,16 @@ class SI2AdvancedSound {
 
 class SuppressorSound : public TSLinkedNode<SuppressorSound> {
     public:
-    /* 0008 */ SI2AdvancedSound* m_sound;
-    /* 000C */ float m_volume[SI2_DUCK_COUNT];
-    /* 0018 */ float m_distance;
-    /* 001C */ int32_t m_fadeTime;
+    SI2AdvancedSound* m_sound;
+    float m_volume[SI2_DUCK_COUNT];
+    float m_distance;
+    int32_t m_fadeTime;
 
     SuppressorSound();
 };
 
 struct VSOUND_LOOKUP : public TSHashObject<VSOUND_LOOKUP, HASHKEY_NONE> {
-    /* 0018 */ SI2AdvancedSound* m_sound;
+    SI2AdvancedSound* m_sound;
 
     ~VSOUND_LOOKUP();
 };
-
-#endif

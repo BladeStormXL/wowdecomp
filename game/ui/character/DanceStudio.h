@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_DANCESTUDIO_H
-#define WOW_SOURCE_UI_DANCESTUDIO_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -13,8 +12,8 @@ class DanceCache;
 struct lua_State;
 
 struct KNOWNDANCES : public TSHashObject<KNOWNDANCES, HASHKEY_STR> {
-    /* 0018 */ uint32_t danceID;
-    /* 001C */ uint32_t unk_001C;
+    uint32_t danceID;
+    uint32_t unk_001C;
 };
 
 // SMSG_NOTIFY_DANCE flags; names inferred from how the handler updates the known dances.
@@ -33,10 +32,10 @@ enum DANCE_ERROR_CODE : uint32_t {
 };
 
 struct DANCE_REQUEST {
-    /* 0000 */ WOWGUID m_guid;
-    /* 0008 */ int32_t m_danceId;
-    /* 000C */ uint32_t m_start;
-    /* 0010 */ _RandomSeed m_seed;
+    WOWGUID m_guid;
+    int32_t m_danceId;
+    uint32_t m_start;
+    _RandomSeed m_seed;
 };
 
 int32_t Packet_SMSG_PLAY_DANCE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
@@ -60,5 +59,3 @@ class CGDanceStudio {
 };
 
 void PlayDance(const char* name);
-
-#endif

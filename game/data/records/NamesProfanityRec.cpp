@@ -1,14 +1,10 @@
 #include "game/data/records/NamesProfanityRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-NamesProfanityRec::NamesProfanityRec() {
-}
+NamesProfanityRec::NamesProfanityRec() = default;
 
-NamesProfanityRec::~NamesProfanityRec() {
-}
+NamesProfanityRec::~NamesProfanityRec() = default;
 
-// VERIFY: ebf8a040 auto
-// OFFSET: 0x008BCB50
 const char* NamesProfanityRec::GetFilename() {
     return "DBFilesClient\\NamesProfanity.dbc";
 }

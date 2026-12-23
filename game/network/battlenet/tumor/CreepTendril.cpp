@@ -6,37 +6,24 @@
 #include "game/network/battlenet/tumor/Tendril.h"
 #include "game/network/battlenet/tumor/TumorManager.h"
 
-// STATIC: 0x00DCED30
 uint32_t Battlenet::CreepTendril::s_instances;
 
-// STATIC: 0x00DCED34
 Battlenet::CreepTendril::CreepInitializeFunc Battlenet::CreepTendril::s_creepInitialize;
 
-// STATIC: 0x00DCED38
 Battlenet::CreepTendril::CreepTeardownFunc Battlenet::CreepTendril::s_creepTeardown;
 
-// STATIC: 0x00DCED3C
 Battlenet::CreepTendril::CreepCreateFunc Battlenet::CreepTendril::s_creepCreate;
 
-// STATIC: 0x00DCED40
 Battlenet::CreepTendril::CreepDestroyFunc Battlenet::CreepTendril::s_creepDestroy;
 
-// STATIC: 0x00DCED44
 Battlenet::Library* Battlenet::CreepTendril::s_creepModule;
 
-// VERIFY: 6aafdbb2 manual
-// OFFSET: 0x009C18D0
-Creep::Interface::Remote::~Remote() {
-}
+Creep::Interface::Remote::~Remote() = default;
 
-// VERIFY: db46cbc5 auto
-// OFFSET: 0x009C18B0
 void Creep::Interface::Remote::Log(const char* message) {
     this->LogLevel(message, 5);
 }
 
-// VERIFY: 74960614 auto
-// OFFSET: 0x009C2460
 bool Battlenet::CreepTendril::Initialize() {
     STORM_ASSERT(s_instances == 0);
     STORM_ASSERT(!s_creepModule);
@@ -76,8 +63,6 @@ bool Battlenet::CreepTendril::Initialize() {
     return false;
 }
 
-// VERIFY: bd9022bf auto
-// OFFSET: 0x009C25D0
 Battlenet::CreepTendril::Instance::Instance(const Authentication::Settings& settings, TumorManager& manager) : Tendril(Battlenet::Event::CREEP, manager) {
     this->m_creep = nullptr;
     memcpy(&this->m_settings, &settings, sizeof(this->m_settings));
@@ -108,8 +93,6 @@ Battlenet::CreepTendril::Instance::Instance(const Authentication::Settings& sett
     this->m_eventHandlers[Event::EVENT_TYPE_UNKNOWN_15] = &Instance::ProcessEventData<Event::EVENT_TYPE_UNKNOWN_15>;
 }
 
-// VERIFY: 58336dcd auto
-// OFFSET: 0x009C2840
 Battlenet::CreepTendril::Instance* Battlenet::CreepTendril::Instance::Create(const Authentication::Settings& settings, TumorManager& manager) {
     if (!Battlenet::CreepTendril::s_instances && !Battlenet::CreepTendril::Initialize()) {
         return nullptr;
@@ -124,8 +107,6 @@ Battlenet::CreepTendril::Instance* Battlenet::CreepTendril::Instance::Create(con
     return new (memory) Instance(settings, manager);
 }
 
-// VERIFY: 3c5d1abe auto
-// OFFSET: [0x009C1A40, 0x009C1C50, 0x009C1CF0]
 Battlenet::CreepTendril::Instance::~Instance() {
     STORM_ASSERT(s_creepModule);
 
@@ -139,34 +120,25 @@ Battlenet::CreepTendril::Instance::~Instance() {
     }
 }
 
-// OFFSET: 0x009C1CC0
 void Battlenet::CreepTendril::Instance::Destroy() {
     Battlenet::Delete(this);
 }
 
-// VERIFY: f6e9fe2a manual
-// OFFSET: 0x009C1B10
 void Battlenet::CreepTendril::Instance::EnumFunctions(EnumFunctionsCallback callback, void* param) {
     this->m_creep->EnumFunctions(callback, param);
 }
 
-// VERIFY: 6bc061ba auto
-// OFFSET: 0x009C1B50
 void Battlenet::CreepTendril::Instance::DoSubscriptions() {
     this->m_eventAdapter->Subscribe(Battlenet::Event::DATAGRAM_CONNECTION_INIT, this->m_tendrilId);
     this->m_eventAdapter->Subscribe(Battlenet::Event::S2_LOBBY, this->m_tendrilId);
 }
 
-// VERIFY: 5e829b17 manual
-// OFFSET: 0x009C2530
 void Battlenet::CreepTendril::Instance::RecvEvent(const Event::Header& header, const BSN::EncodedObject* data) {
     BSN::BSNEncodedObjectPtr<Event::Header, ::Protocol, 0> object(&header);
     object.IncRef();
     this->m_creep->RecvEvent(&object, data);
 }
 
-// VERIFY: eeea3cd7 manual
-// OFFSET: 0x009C1D20
 void Battlenet::CreepTendril::Instance::Resolved(uint32_t request, const Client::DNSInfo& info) {
     BSN::Hard::SizeEncoder sizeEncoder;
     ProtocolHard::TypeInfoOf<Client::DNSInfo>::Encode(info, sizeEncoder);
@@ -178,8 +150,6 @@ void Battlenet::CreepTendril::Instance::Resolved(uint32_t request, const Client:
     this->m_creep->Resolved(request, encoder.m_data, (encoder.m_position + 7) >> 3);
 }
 
-// VERIFY: ae8ecddb manual
-// OFFSET: 0x009C1DB0
 void Battlenet::CreepTendril::Instance::Connected(uint32_t connection, const IP4::AddressPort& address) {
     BSN::Hard::SizeEncoder sizeEncoder;
     ProtocolHard::TypeInfoOf<IP4::AddressPort>::Encode(address, sizeEncoder);
@@ -191,24 +161,18 @@ void Battlenet::CreepTendril::Instance::Connected(uint32_t connection, const IP4
     this->m_creep->Connected(connection, encoder.m_data, (encoder.m_position + 7) >> 3);
 }
 
-// VERIFY: 40115e88 manual
-// OFFSET: 0x009C1B20
 void Battlenet::CreepTendril::Instance::Disconnected(uint32_t connection) {
     this->m_creep->Disconnected(connection);
 }
 
-// VERIFY: d4ecf866 auto
-// OFFSET: 0x009C1B30
 bool Battlenet::CreepTendril::Instance::Recv(uint32_t connection, void* data, uint32_t size, uint32_t& used) {
     return this->m_creep->Recv(connection, data, size, used);
 }
 
-// VERIFY: 87b09612 manual
-// OFFSET: 0x009C1E40
 bool Battlenet::CreepTendril::Instance::RecvDatagram(uint32_t connection, void* data, uint32_t size, const IP4::AddressPort& address) {
     BSN::Hard::SizeEncoder sizeEncoder;
     int32_t r = ProtocolHard::TypeInfoOf<IP4::AddressPort>::Encode(address, sizeEncoder);
-    STORM_ASSERT(r == BSN::CODEC_VALID); // 12213: "r == VALID"
+    STORM_ASSERT(r == BSN::CODEC_VALID);
 
     uint32_t addressSize = sizeEncoder.m_size;
     uint8_t* buffer = static_cast<uint8_t*>(_alloca(addressSize));
@@ -216,25 +180,19 @@ bool Battlenet::CreepTendril::Instance::RecvDatagram(uint32_t connection, void* 
     BSN::Hard::Encoder encoder;
     encoder.SetData(buffer, addressSize);
     r = ProtocolHard::TypeInfoOf<IP4::AddressPort>::Encode(address, encoder);
-    STORM_ASSERT(r == BSN::CODEC_VALID); // 12213: "r == VALID"
+    STORM_ASSERT(r == BSN::CODEC_VALID);
 
     return this->m_creep->RecvDatagram(connection, data, size, buffer, addressSize);
 }
 
-// VERIFY: 48ab284a manual
-// OFFSET: 0x009C1B40
 void Battlenet::CreepTendril::Instance::Process(uint32_t time) {
     this->m_creep->Process(time);
 }
 
-// VERIFY: e27bead4 manual
-// OFFSET: 0x009C1B80
 uint32_t Battlenet::CreepTendril::Instance::Resolve(uint32_t token, const char* hostname) {
     return this->m_adapter->Resolve(token, hostname);
 }
 
-// VERIFY: f9b90477 manual
-// OFFSET: 0x009C1ED0
 uint32_t Battlenet::CreepTendril::Instance::Connect(const void* address, uint32_t addressSize) {
     BSN::Hard::Decoder decoder;
     decoder.SetData(address, addressSize);
@@ -249,32 +207,22 @@ uint32_t Battlenet::CreepTendril::Instance::Connect(const void* address, uint32_
     return this->m_adapter->Connect(decoded, this->m_tendrilId);
 }
 
-// VERIFY: 225d7eb8 manual
-// OFFSET: 0x009C1B90
 void Battlenet::CreepTendril::Instance::Disconnect(uint32_t connection) {
     this->m_adapter->Disconnect(connection);
 }
 
-// VERIFY: ba4c1f69 auto
-// OFFSET: 0x009C1BA0
 bool Battlenet::CreepTendril::Instance::Send(uint32_t connection, const void* data, uint32_t size) {
     return this->m_adapter->Send(connection, data, size);
 }
 
-// VERIFY: 2472e52e auto
-// OFFSET: 0x009C1BB0
 uint32_t Battlenet::CreepTendril::Instance::OpenDatagram(int32_t port) {
     return this->m_adapter->OpenDatagram(port, this->m_tendrilId);
 }
 
-// VERIFY: 08f27f1c manual
-// OFFSET: 0x009C1BD0
 void Battlenet::CreepTendril::Instance::CloseDatagram(uint32_t connection) {
     this->m_adapter->CloseDatagram(connection);
 }
 
-// VERIFY: d3253092 manual
-// OFFSET: 0x009C1F50
 bool Battlenet::CreepTendril::Instance::SendDatagram(uint32_t connection, const void* data, uint32_t size, const void* address, uint32_t addressSize) {
     BSN::Hard::Decoder decoder;
     decoder.SetData(address, addressSize);
@@ -289,38 +237,26 @@ bool Battlenet::CreepTendril::Instance::SendDatagram(uint32_t connection, const 
     return this->m_adapter->SendDatagram(connection, data, size, decoded);
 }
 
-// VERIFY: a3ce1d3b auto
-// OFFSET: 0x009C1BE0
 uint64_t Battlenet::CreepTendril::Instance::GetCurrentTime() const {
     return this->m_adapter->GetCurrentTime();
 }
 
-// VERIFY: 2b779f09 auto
-// OFFSET: 0x009C1BF0
 uint64_t Battlenet::CreepTendril::Instance::GetCurrentTick() const {
     return this->m_adapter->GetCurrentTick();
 }
 
-// VERIFY: bd8c52da manual
-// OFFSET: 0x009C1C00
 void Battlenet::CreepTendril::Instance::LogLevel(const char* message, int32_t level) {
     this->m_adapter->LogLevel(message, level);
 }
 
-// VERIFY: e12fdecc manual
-// OFFSET: 0x009C1C10
 Battlenet::ApplicationFile* Battlenet::CreepTendril::Instance::OpenApplicationFile(const char* name) {
     return this->m_adapter->OpenApplicationFile(name);
 }
 
-// VERIFY: dc3d8a73 manual
-// OFFSET: 0x009C1C20
 void Battlenet::CreepTendril::Instance::CloseApplicationFile(ApplicationFile* file) {
     this->m_adapter->CloseApplicationFile(file);
 }
 
-// VERIFY: a4b9282f manual
-// OFFSET: 0x009C2760
 void Battlenet::CreepTendril::Instance::SendEvent(const BSN::EncodedObject* header, const BSN::EncodedObject* data) {
     BSN::BSNEncodedObject<Event::Header, ::Protocol> decoded;
 
@@ -333,28 +269,21 @@ void Battlenet::CreepTendril::Instance::SendEvent(const BSN::EncodedObject* head
     (this->*handler)(decoded.m_data, data);
 }
 
-// INLINED
 Battlenet::Service::Interface::Interface(TumorManager& manager) {
     this->m_manager = &manager;
     this->m_eventAdapter = nullptr;
     this->m_tendrilId = 0;
 }
 
-// VERIFY: 71c346c6 auto
-// OFFSET: 0x00653A10
 void Battlenet::Service::Interface::RecvEvent(const Event::Header& header, const BSN::EncodedObject* data) {
 }
 
-// VERIFY: d97051ab manual
-// OFFSET: 0x009C1950
 Battlenet::Service::Interface::~Interface() {
     if (this->m_tendrilId) {
         this->m_manager->GetTumor()->RemoveTendril(this->m_tendrilId);
     }
 }
 
-// VERIFY: 0d162034 auto
-// OFFSET: 0x009C1900
 void Battlenet::Service::Interface::Register() {
     if (this->m_eventId.m_value) {
         Tumor* tumor = this->m_manager->GetTumor();
@@ -364,16 +293,12 @@ void Battlenet::Service::Interface::Register() {
     }
 }
 
-// VERIFY: ba55f5d0 manual
-// OFFSET: 0x009C1AE0
 void Battlenet::Service::Interface::SendEvent(const uint8_t& eventType, const BSN::FourCC& eventId, const BSN::EncodedObject* data) {
     if (this->m_eventAdapter) {
         this->m_eventAdapter->SendEvent(eventType, eventId, data);
     }
 }
 
-// VERIFY: b8093540 manual
-// OFFSET: 0x009C19A0
 Battlenet::Tendril::Tendril(BSN::FourCC eventId, TumorManager& manager) : Service::Interface(manager) {
     this->m_eventId = eventId;
 
@@ -387,11 +312,7 @@ Battlenet::Tendril::Tendril(BSN::FourCC eventId, TumorManager& manager) : Servic
     this->m_adapter = manager.GetTumor()->AllocAdapter(*this, this->m_tendrilId);
 }
 
-// OFFSET: 0x009C1C60
-Battlenet::Tendril::~Tendril() {
-}
+Battlenet::Tendril::~Tendril() = default;
 
-// VERIFY: 84c27b8e auto
-// OFFSET: 0x005EEB70
 void Battlenet::Tendril::DoSubscriptions() {
 }

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_OS_OSIME_H
-#define ENGINE_SOURCE_OS_OSIME_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -13,7 +12,7 @@ enum OS_IME_LANGUAGEMODE : int32_t {
 };
 
 struct OsIMECandidate {
-    /* 0000 */ char text[1024];
+    char text[1024];
 };
 
 OS_IME_LANGUAGEMODE OsIMEGetLanguageMode();
@@ -26,5 +25,3 @@ void OsIMESetLanguageMode(int32_t native);
 void OsIMEInitialize();
 void OsIMEDestroy();
 int32_t OsIMEGetCandidates(uint32_t listMask, uint32_t& pageStart, uint32_t& pageSize, uint32_t& count, uint32_t& selection, TSGrowableArray<OsIMECandidate>& candidates);
-
-#endif

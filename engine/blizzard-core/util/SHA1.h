@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_UTIL_SHA1_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_UTIL_SHA1_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -8,13 +7,13 @@
 class SHA1 {
     public:
     struct Digest {
-        /* 0000 */ uint8_t m_data[20];
+        uint8_t m_data[20];
     };
 
-    /* 0000 */ uint64_t m_size;
-    /* 0008 */ uint32_t m_hash [5];
-    /* 001C */ uint8_t m_data [64];
-    /* 005C */ uint8_t unused_005C[4];
+    uint64_t m_size;
+    uint32_t m_hash [5];
+    uint8_t m_data [64];
+    uint8_t unused_005C[4];
 
     void Prepare();
     void Process(const void* data, uint32_t length);
@@ -23,9 +22,9 @@ class SHA1 {
 };
 
 struct SHA1_CONTEXT {
-    /* 0000 */ uint32_t state[5];
-    /* 0014 */ uint32_t count[2];
-    /* 001C */ uint8_t buffer[64];
+    uint32_t state[5];
+    uint32_t count[2];
+    uint8_t buffer[64];
 };
 
 void Process(uint32_t* hash, const uint8_t* data);
@@ -34,5 +33,3 @@ void SHA1_Init(SHA1_CONTEXT* context);
 uint8_t* SHA1_InterleaveHash(uint8_t* out, const uint8_t* in, uint32_t len);
 void SHA1_Transform(uint32_t* state, uint8_t* buffer);
 void SHA1_Update(SHA1_CONTEXT* context, const uint8_t* data, uint32_t len);
-
-#endif

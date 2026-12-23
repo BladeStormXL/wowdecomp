@@ -91,8 +91,6 @@
 #include "game/world/shadows/ProjectTex.h"
 #include "game/data/records/TerrainTypeRec.h"
 
-// VERIFY: 1ce54c55 manual
-// OFFSET: 0x00780CD0
 void CMapStaticEntity::ModelLightingCallback(CM2Model* model, CM2Lighting* lighting, void* userArg) {
     CMapStaticEntity* entity = reinterpret_cast<CMapStaticEntity*>(userArg);
 
@@ -113,8 +111,6 @@ void CMapStaticEntity::ModelLightingCallback(CM2Model* model, CM2Lighting* light
     lighting->m_flags &= ~CM2Lighting::INTERIOR;
 }
 
-// VERIFY: 1601e867 manual
-// OFFSET: 0x007A0C10
 CMapStaticEntity::~CMapStaticEntity() {
     if (this->model) {
         this->model->m_lightingCallback = nullptr;
@@ -123,8 +119,6 @@ CMapStaticEntity::~CMapStaticEntity() {
     }
 }
 
-// VERIFY: acf45154 manual
-// OFFSET: 0x007BD5A0
 void CMapStaticEntity::ModelEventCallback(CM2Model* model, uint32_t boneId, uint32_t eventId, uint32_t data, const C3Vector* position, uint32_t time, uint64_t param) {
     CMapDoodadDef* doodadDef = reinterpret_cast<CMapDoodadDef*>(static_cast<uintptr_t>(param));
 
@@ -211,8 +205,6 @@ void CMapStaticEntity::ModelEventCallback(CM2Model* model, uint32_t boneId, uint
     }
 }
 
-// VERIFY: 84c1a3e9 manual
-// OFFSET: 0x007BEB40
 CMapDoodadDef* CMap::CreateDoodadDef(const char* fileName, const C3Vector* position, float facing, BOOL waitForLoad) {
     STORM_ASSERT(fileName);
     STORM_ASSERT(bActive);
@@ -220,7 +212,7 @@ CMapDoodadDef* CMap::CreateDoodadDef(const char* fileName, const C3Vector* posit
     int32_t id = CMap::uniqueId--;
     HASHKEY_DWORD key = { 0 };
     CMapDoodadDef* doodadDef = CMap::doodadDefHash.Ptr(id, key);
-    STORM_ASSERT(doodadDef == nullptr); // 12213: "doodadDef == __null"
+    STORM_ASSERT(doodadDef == nullptr);
     doodadDef = CMap::AllocDoodadDef();
     STORM_ASSERT(doodadDef);
     HASHKEY_DWORD insertKey = { 0 };
@@ -244,8 +236,6 @@ CMapDoodadDef* CMap::CreateDoodadDef(const char* fileName, const C3Vector* posit
     return doodadDef;
 }
 
-// VERIFY: a7bf14e1 manual
-// OFFSET: 0x007BECD0
 CMapDoodadDef* CMap::CreateDoodadDef(const char* fileName, SMDoodadDef* def, C3Vector* center) {
     STORM_ASSERT(bActive);
 
@@ -310,8 +300,6 @@ CMapDoodadDef* CMap::CreateDoodadDef(const char* fileName, SMDoodadDef* def, C3V
     return doodadDef;
 }
 
-// VERIFY: ea13d7f6 manual
-// OFFSET: 0x007BEF40
 CMapDoodadDef* CMap::CreateDoodadDef(uint32_t doodadRef, const BuildingDoodad* def, const char* name, uint32_t key, C44Matrix* mat, uint16_t doodadSet) {
     STORM_ASSERT(bActive);
 
@@ -367,8 +355,6 @@ CMapDoodadDef* CMap::CreateDoodadDef(uint32_t doodadRef, const BuildingDoodad* d
     return doodadDef;
 }
 
-// VERIFY: 5ac717a0 manual
-// OFFSET: 0x007BF120
 CMapObjDef* CMap::CreateMapObjDef(const char* fileName, const C3Vector* position, float facing, BOOL waitLoad, uint32_t doodadSetCount, const int16_t* doodadSets, float* radius, uint32_t id) {
     STORM_ASSERT(fileName);
 
@@ -379,7 +365,7 @@ CMapObjDef* CMap::CreateMapObjDef(const char* fileName, const C3Vector* position
     }
 
     CMapObjDef* mapObjDef = CMap::mapObjDefHash.Ptr(uniqueId, CMap::s_mapObjDefHashKey);
-    STORM_ASSERT(mapObjDef == nullptr); // 12213: "mapObjDef == __null"
+    STORM_ASSERT(mapObjDef == nullptr);
     mapObjDef = CMap::AllocMapObjDef();
     STORM_ASSERT(mapObjDef);
     CMap::mapObjDefHash.Insert(mapObjDef, uniqueId, CMap::s_mapObjDefHashKey);
@@ -449,8 +435,6 @@ CMapObjDef* CMap::CreateMapObjDef(const char* fileName, const C3Vector* position
     return mapObjDef;
 }
 
-// VERIFY: 140b192a manual
-// OFFSET: 0x007BF460
 CMapObjDef* CMap::CreateMapObjDef(char* fileName, SMMapObjDef* mapObjectDef, C3Vector* center, bool cached) {
     CMapObjDef* mapObjDef;
 
@@ -522,8 +506,6 @@ CMapObjDef* CMap::CreateMapObjDef(char* fileName, SMMapObjDef* mapObjectDef, C3V
     return mapObjDef;
 }
 
-// VERIFY: aade514a manual
-// OFFSET: 0x007BF8B0
 void CMap::LoadWdt() {
     SFileImpl* file = nullptr;
     SFileOpenFile(CMap::wdtFilename, &file);
@@ -537,23 +519,23 @@ void CMap::LoadWdt() {
     iffChunk.size = 0;
 
     SFileReadFile(file, &iffChunk, offsetof(SIffChunk, data), nullptr, nullptr, 0);
-    STORM_ASSERT(iffChunk.token == SIffChunk::TOKEN_MVER); // 12213: "iffChunk.token=='MVER'"
+    STORM_ASSERT(iffChunk.token == SIffChunk::TOKEN_MVER);
     SFileReadFile(file, &CMap::version, sizeof(CMap::version), nullptr, nullptr, 0);
     SFileReadFile(file, &iffChunk, offsetof(SIffChunk, data), nullptr, nullptr, 0);
-    STORM_ASSERT(iffChunk.token == SIffChunk::TOKEN_MPHD); // 12213: "iffChunk.token=='MPHD'"
+    STORM_ASSERT(iffChunk.token == SIffChunk::TOKEN_MPHD);
     SFileReadFile(file, &CMap::header, sizeof(CMap::header), nullptr, nullptr, 0);
     SFileReadFile(file, &iffChunk, offsetof(SIffChunk, data), nullptr, nullptr, 0);
-    STORM_ASSERT(iffChunk.token == SIffChunk::TOKEN_MAIN); // 12213: "iffChunk.token=='MAIN'"
+    STORM_ASSERT(iffChunk.token == SIffChunk::TOKEN_MAIN);
     SFileReadFile(file, CMap::m_areaInfo, sizeof(CMap::m_areaInfo), nullptr, nullptr, 0);
 
     if (CMap::header.flags & SMMapHeader::MAP_FLAGS::HAS_GLOBAL_WMO) {
         char fileName[256];
         SFileReadFile(file, &iffChunk, offsetof(SIffChunk, data), nullptr, nullptr, 0);
-        STORM_ASSERT(iffChunk.token == SIffChunk::TOKEN_MWMO); // 12213: "iffChunk.token == 'MWMO'"
+        STORM_ASSERT(iffChunk.token == SIffChunk::TOKEN_MWMO);
         SFileReadFile(file, fileName, iffChunk.size, nullptr, nullptr, 0);
         SFileReadFile(file, &iffChunk, offsetof(SIffChunk, data), nullptr, nullptr, 0);
 
-        STORM_ASSERT(iffChunk.token == SIffChunk::TOKEN_MODF); // 12213: "iffChunk.token == 'MODF'"
+        STORM_ASSERT(iffChunk.token == SIffChunk::TOKEN_MODF);
 
         SMMapObjDef smMapObjDef;
         SFileReadFile(file, &smMapObjDef, sizeof(smMapObjDef), nullptr, nullptr, 0);
@@ -626,8 +608,6 @@ void CMap::LoadWdt() {
     SFileCloseFile(file);
 }
 
-// VERIFY: f8dfe4b0 manual
-// OFFSET: 0x007C10C0
 void CMapStaticEntity::SelectUnderwater(CM2Lighting* lighting) {
     if (!(this->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_IN_LIQUID)) {
         lighting->m_flags = (lighting->m_flags & ~CM2Lighting::LIQUID_SIDES_MASK) | CM2Lighting::ABOVE_LIQUID;
@@ -643,8 +623,6 @@ void CMapStaticEntity::SelectUnderwater(CM2Lighting* lighting) {
     }
 }
 
-// VERIFY: 7043a8be manual
-// OFFSET: 0x007C1AD0
 void CMapStaticEntity::AdjustLightmap(const CImVector* color, CImVector* diffuse, CImVector limit, CImVector* ambient, uint8_t maxBrightness) {
     uint8_t brightest;
 

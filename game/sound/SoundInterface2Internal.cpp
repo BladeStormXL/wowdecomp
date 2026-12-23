@@ -13,20 +13,14 @@
 #include "game/sound/SoundInterface2ZoneSounds.h"
 #include "game/ui/pvp/CGWorldStateInfo.h"
 
-// STATIC: 0x00B4AD3C
 static TSGrowableArray<SOUNDKITDEF*> s_soundKitDefs;
 
-// STATIC: 0x00B4AD4C
 static TSHashTable<SOUNDKITLOOKUP, HASHKEY_STRI> s_soundKitLookup;
 
-// STATIC: 0x00B4AD74
 static TSGrowableArray<WorldStateZoneSoundOverride*> s_worldStateZoneSoundOverrides;
 
-// STATIC: 0x00B4AD84
 static TSHashTable<ZONESOUNDOVERRIDELOOKUP, HASHKEY_STRI> s_zoneSoundOverrides;
 
-// VERIFY: 14413abb auto
-// OFFSET: 0x004CB8C0
 SOUNDKITDEF::~SOUNDKITDEF() {
     for (int32_t i = 0; i < 10; i++) {
         if (this->m_files[i]) {
@@ -39,16 +33,12 @@ SOUNDKITDEF::~SOUNDKITDEF() {
     STORM_ASSERT(this->m_pSoundGroup == 0);
 }
 
-// VERIFY: cca97730 auto
-// OFFSET: 0x004CB8F0
 void SOUNDKITDEF::ResetWeights() {
     for (int32_t i = 0; i < 10; i++) {
         this->m_weights[i] = 0;
     }
 }
 
-// VERIFY: eb26f6c8 auto
-// OFFSET: 0x004CBA50
 SOUNDKITDEF::SOUNDKITDEF() {
     this->m_numFiles = 0;
     this->m_advancedId = 0;
@@ -66,8 +56,6 @@ SOUNDKITDEF::SOUNDKITDEF() {
     this->m_downloadPending = 0;
 }
 
-// VERIFY: 229de6de manual
-// OFFSET: 0x004CBAC0
 const char* SOUNDKITDEF::SelectFile(SE2_FILE_SELECT_MODE mode, int32_t* index, int32_t fileIndex, int32_t priority) {
     if (static_cast<uint32_t>(mode) > SE2_FILE_SELECT_WEIGHTED_CYCLE) {
         return nullptr;
@@ -218,8 +206,6 @@ const char* SOUNDKITDEF::SelectFile(SE2_FILE_SELECT_MODE mode, int32_t* index, i
     return this->m_files[selected];
 }
 
-// VERIFY: b9dea2b7 auto
-// OFFSET: 0x004CBDB0
 void SI2::CreateSoundGroups() {
     for (uint32_t i = 0; i < s_soundKitDefs.Count(); i++) {
         SOUNDKITDEF* def = s_soundKitDefs[i];
@@ -231,8 +217,6 @@ void SI2::CreateSoundGroups() {
     }
 }
 
-// VERIFY: c9a76bad manual
-// OFFSET: 0x004CBE00
 void SI2::ReleaseSoundGroups() {
     for (uint32_t i = 0; i < s_soundKitDefs.Count(); i++) {
         SOUNDKITDEF* def = s_soundKitDefs[i];
@@ -251,8 +235,6 @@ void SI2::ReleaseSoundGroups() {
     }
 }
 
-// VERIFY: b21cd78a manual
-// OFFSET: 0x004CBE70
 int32_t SI2::UpdateZoneSoundsForWorldState(int32_t areaId, int32_t zoneId, int32_t wmoAreaId, int32_t wmoGroupAreaId, int32_t inside) {
     int32_t count = s_worldStateZoneSoundOverrides.Count();
     BOOL found = 0;
@@ -346,8 +328,6 @@ int32_t SI2::UpdateZoneSoundsForWorldState(int32_t areaId, int32_t zoneId, int32
     return 0;
 }
 
-// VERIFY: 6f1b3998 auto
-// OFFSET: 0x004CC180
 SOUNDKITDEF* SI2::GetSoundKitDef(int32_t soundKitId) {
     if (soundKitId >= static_cast<int32_t>(s_soundKitDefs.Count()) || soundKitId <= 0) {
         return nullptr;
@@ -356,8 +336,6 @@ SOUNDKITDEF* SI2::GetSoundKitDef(int32_t soundKitId) {
     return s_soundKitDefs[soundKitId];
 }
 
-// VERIFY: 76ad8733 manual
-// OFFSET: 0x004CC1B0
 void SI2::InitWorldStateZoneSoundOverrides() {
     uint32_t count = g_worldStateZoneSoundsDB.GetNumRecords();
     s_worldStateZoneSoundOverrides.SetCount(count);
@@ -379,8 +357,6 @@ void SI2::InitWorldStateZoneSoundOverrides() {
     }
 }
 
-// VERIFY: 21e9b526 manual
-// OFFSET: 0x004CC2F0
 void SI2::FreeWorldStateZoneSoundOverrides() {
     for (uint32_t i = 0; i < s_worldStateZoneSoundOverrides.Count(); i++) {
         if (s_worldStateZoneSoundOverrides[i]) {
@@ -391,8 +367,6 @@ void SI2::FreeWorldStateZoneSoundOverrides() {
     s_worldStateZoneSoundOverrides.Clear();
 }
 
-// VERIFY: 6baa66d7 manual
-// OFFSET: 0x004CC620
 void SI2::FreeSoundKitDefs() {
     for (uint32_t i = 0; i < s_soundKitDefs.Count(); i++) {
         if (s_soundKitDefs[i]) {
@@ -404,14 +378,10 @@ void SI2::FreeSoundKitDefs() {
     s_soundKitLookup.Clear();
 }
 
-// VERIFY: b1c83b1a manual
-// OFFSET: 0x004CC6E0
 void SI2::FreeZoneSoundOverrides() {
     s_zoneSoundOverrides.Clear();
 }
 
-// VERIFY: 47a145e0 auto
-// OFFSET: 0x004CCA30
 int32_t SI2::GetZoneSoundOverride(int32_t mapId, int32_t chunkX, int32_t chunkY, int32_t subchunkX, int32_t subchunkY, int32_t* zoneIntroMusicId, int32_t* zoneMusicId, int32_t* soundAmbienceId, int32_t* soundProviderPreferencesId) {
     char key[64];
     SStrPrintf(key, sizeof(key), "%010d_%010d_%010d_%010d_%010d", mapId, chunkX, chunkY, subchunkX, subchunkY);
@@ -429,8 +399,6 @@ int32_t SI2::GetZoneSoundOverride(int32_t mapId, int32_t chunkX, int32_t chunkY,
     return 1;
 }
 
-// VERIFY: 6d857c47 auto
-// OFFSET: 0x004CCAA0
 int32_t SI2::LookupSoundKitId(const char* name) {
     SOUNDKITLOOKUP* lookup = s_soundKitLookup.Ptr(name);
 
@@ -441,8 +409,6 @@ int32_t SI2::LookupSoundKitId(const char* name) {
     return lookup->m_soundKitId;
 }
 
-// VERIFY: 9c167174 manual
-// OFFSET: 0x004CD4A0
 void SI2::InitSoundKitLookup() {
     uint32_t count = g_soundEntriesDB.GetMaxID() + 1;
     s_soundKitDefs.SetCount(count);
@@ -512,8 +478,6 @@ void SI2::InitSoundKitLookup() {
     }
 }
 
-// VERIFY: 17a0acc4 manual
-// OFFSET: 0x004CD870
 void SI2::InitZoneSoundOverrides() {
     char key[64];
 

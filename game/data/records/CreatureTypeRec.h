@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_CREATURETYPEREC_H
-#define WOW_SOURCE_DB_REC_CREATURETYPEREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -16,9 +15,9 @@ enum CREATURE_TYPE_REC_FLAGS : int32_t {
 
 class CreatureTypeRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ const char* m_name_lang;
-    /* 0008 */ CREATURE_TYPE_REC_FLAGS m_flags;
+    int32_t m_ID;
+    const char* m_name_lang;
+    CREATURE_TYPE_REC_FLAGS m_flags;
 
     CreatureTypeRec();
     ~CreatureTypeRec();
@@ -45,5 +44,3 @@ class CreatureTypeRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

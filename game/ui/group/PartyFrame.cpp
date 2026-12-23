@@ -37,74 +37,50 @@
 #include "engine/ui/script/FrameScript_Object.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
 
-// STATIC: 0x00BD1948
 WOWGUID CGPartyInfo::m_members[CGPartyInfo::MAX_PARTY_MEMBERS];
 
-// STATIC: 0x00BD1978
 uint32_t CGPartyInfo::m_dungeonDifficulty;
 
-// STATIC: 0x00BD0D08
 CGPartyMemberState CGPartyInfo::m_remoteStats[CGPartyInfo::MAX_PARTY_MEMBERS];
 
-// STATIC: 0x00BD1968
 WOWGUID CGPartyInfo::m_leader;
 
-// STATIC: 0x00BD197C
 uint32_t CGPartyInfo::m_raidDifficulty;
 
-// STATIC: 0x00BD1980
 int32_t CGPartyInfo::m_dynamicDifficulty;
 
-// STATIC: 0x00BD19A8
 int32_t CGPartyInfo::m_lfgRestricted;
 
-// STATIC: 0x00ACC6C4
 int32_t CGPartyInfo::m_leaderIndex = -1;
 
-// STATIC: 0x00ACC6CC
 int32_t CGPartyInfo::m_lootThreshold = 2;
 
-// STATIC: 0x00BD1998
 uint32_t CGPartyInfo::m_realNumMembers;
 
-// STATIC: 0x00BD19A0
 int32_t CGPartyInfo::m_optOutOfLoot;
 
-// STATIC: 0x00BD19A4
 int32_t CGPartyInfo::m_lfgSlot;
 
-// STATIC: 0x00BD0CD0
 uint32_t CGPartyInfo::m_memberRoles[CGPartyInfo::MAX_PARTY_MEMBERS];
 
-// STATIC: 0x00BD0D00
 uint8_t CGPartyInfo::m_memberAssignments[CGPartyInfo::MAX_PARTY_MEMBERS];
 
-// STATIC: 0x00BD199C
 uint32_t CGPartyInfo::m_lastAssignmentTime;
 
-// STATIC: 0x00BD1984
 uint32_t CGPartyInfo::m_nextDifficultyChange;
 
-// STATIC: 0x00BD1988
 uint8_t CGPartyInfo::m_playerAssignments;
 
-// STATIC: 0x00BD198A
 uint8_t CGPartyInfo::m_playerRole;
 
-// STATIC: 0x00BD1989
 uint8_t CGPartyInfo::m_playerLFGFlags;
 
-// STATIC: 0x00BD1990
 WOWGUID CGPartyInfo::m_realLeader;
 
-// STATIC: 0x00ACC6C8
 LOOT_METHOD CGPartyInfo::m_lootMethod = LOOT_METHOD_GROUP;
 
-// STATIC: 0x00BD1970
 WOWGUID CGPartyInfo::m_lootMaster;
 
-// VERIFY: e02ce9a8 auto
-// OFFSET: 0x0052BC50
 WOWGUID GetPartyMemberGUID(uint32_t index) {
     if (index >= CGPartyInfo::MAX_PARTY_MEMBERS) {
         return WOWGUID();
@@ -113,8 +89,6 @@ WOWGUID GetPartyMemberGUID(uint32_t index) {
     return CGPartyInfo::m_members[index];
 }
 
-// VERIFY: b0246e04 manual
-// OFFSET: 0x0052BC80
 void CGPartyInfo::SetLeader(WOWGUID leader) {
     if (leader == CGPartyInfo::m_leader) {
         return;
@@ -135,8 +109,6 @@ void CGPartyInfo::SetLeader(WOWGUID leader) {
     Script_SendUniqueSignal(SCRIPT_EVENT_PARTY_LEADER_CHANGED);
 }
 
-// VERIFY: ad92fae3 auto
-// OFFSET: 0x0052BD10
 uint32_t CGPartyInfo::GetNumPartyMembers() {
     uint32_t count = 0;
 
@@ -149,8 +121,6 @@ uint32_t CGPartyInfo::GetNumPartyMembers() {
     return count;
 }
 
-// VERIFY: 17f136a5 auto
-// OFFSET: 0x0052C6E0
 WOWGUID GetPartyPetGUID(uint32_t index) {
     if (index >= CGPartyInfo::MAX_PARTY_MEMBERS || !CGPartyInfo::m_members[index]) {
         return WOWGUID();
@@ -170,14 +140,10 @@ WOWGUID GetPartyPetGUID(uint32_t index) {
     return WOWGUID();
 }
 
-// VERIFY: f87f490a auto
-// OFFSET: 0x004FB0B0
 bool CGPartyInfo::InParty() {
     return CGPartyInfo::m_members[0].m_guid != 0;
 }
 
-// VERIFY: 6e61d8e7 auto
-// OFFSET: 0x0052C0A0
 void CGPartyInfo::SetLfgSlot(int32_t slot) {
     if (CGPartyInfo::m_lfgSlot != slot) {
         CGPartyInfo::m_lfgSlot = slot;
@@ -185,8 +151,6 @@ void CGPartyInfo::SetLfgSlot(int32_t slot) {
     }
 }
 
-// VERIFY: 37904223 auto
-// OFFSET: 0x0052C0D0
 void CGPartyInfo::SetLfgRestricted(int32_t restricted) {
     if ((CGPartyInfo::m_lfgRestricted != 0) != (restricted != 0)) {
         CGPartyInfo::m_lfgRestricted = restricted;
@@ -194,8 +158,6 @@ void CGPartyInfo::SetLfgRestricted(int32_t restricted) {
     }
 }
 
-// VERIFY: 02b3d047 auto
-// OFFSET: 0x0052C3C0
 static void PartyMemberNameCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     WOWGUID none = WOWGUID();
     NameCache* name = g_nameDBCache.GetRecord(guid.m_guid, none, nullptr, nullptr, false);
@@ -211,8 +173,6 @@ static void PartyMemberNameCallback(int32_t id, const WOWGUID& guid, void* param
     Script_SendUniqueSignal(SCRIPT_EVENT_PARTY_MEMBERS_CHANGED);
 }
 
-// VERIFY: d97eb33e manual
-// OFFSET: 0x0052C680
 BOOL CGPartyInfo::IsMember(const WOWGUID& guid) {
     if (!guid) {
         return 0;
@@ -231,8 +191,6 @@ BOOL CGPartyInfo::IsMember(const WOWGUID& guid) {
     return 0;
 }
 
-// VERIFY: 4450fafb auto
-// OFFSET: 0x0052BD60
 void CGPartyInfo::UpdateRealStats(uint32_t count, WOWGUID leader) {
     if (count <= CGPartyInfo::MAX_PARTY_MEMBERS) {
         CGPartyInfo::m_realNumMembers = count;
@@ -241,14 +199,10 @@ void CGPartyInfo::UpdateRealStats(uint32_t count, WOWGUID leader) {
     CGPartyInfo::m_realLeader = leader;
 }
 
-// VERIFY: d56980be auto
-// OFFSET: 0x0052BAE0
 BOOL CanSendPartyCommand() {
     return !CGPartyInfo::m_lastAssignmentTime || static_cast<int32_t>(OsGetAsyncTimeMs() - CGPartyInfo::m_lastAssignmentTime - 750) >= 0;
 }
 
-// VERIFY: 8aac24a4 auto
-// OFFSET: 0x0052BB10
 int32_t Packet_SMSG_INSTANCE_SAVE_CREATED(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t debug;
     char text[3000];
@@ -267,8 +221,6 @@ int32_t Packet_SMSG_INSTANCE_SAVE_CREATED(void* param, NETMESSAGE msgId, uint32_
     return 1;
 }
 
-// VERIFY: daab7afc auto
-// OFFSET: 0x0052BBC0
 static void LootMasterNameCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     WOWGUID none = WOWGUID();
     NameCache* name = g_nameDBCache.GetRecord(guid.m_guid, none, nullptr, nullptr, false);
@@ -278,8 +230,6 @@ static void LootMasterNameCallback(int32_t id, const WOWGUID& guid, void* param,
     }
 }
 
-// VERIFY: 7acb8197 auto
-// OFFSET: 0x0052BD90
 int32_t CGPartyInfo::SetLootMethod(LOOT_METHOD method, WOWGUID master, int32_t threshold, BOOL force) {
     BOOL changed = 0;
 
@@ -343,8 +293,6 @@ int32_t CGPartyInfo::SetLootMethod(LOOT_METHOD method, WOWGUID master, int32_t t
     return changed;
 }
 
-// VERIFY: adab4393 manual
-// OFFSET: 0x0052BEE0
 CGPartyMemberState* CGPartyInfo::GetRemoteStats(const WOWGUID& guid) {
     if (!guid) {
         return nullptr;
@@ -359,8 +307,6 @@ CGPartyMemberState* CGPartyInfo::GetRemoteStats(const WOWGUID& guid) {
     return nullptr;
 }
 
-// VERIFY: 25905513 manual
-// OFFSET: 0x0052BF80
 CGPartyPetState* CGPartyInfo::GetRemotePetStats(const WOWGUID& guid) {
     if (!guid) {
         return nullptr;
@@ -375,8 +321,6 @@ CGPartyPetState* CGPartyInfo::GetRemotePetStats(const WOWGUID& guid) {
     return nullptr;
 }
 
-// VERIFY: 97ee209c manual
-// OFFSET: 0x0052C9A0
 uint8_t CGPartyInfo::GetPartyAssignments(const WOWGUID& guid) {
     if (guid == ClntObjMgrGetActivePlayer()) {
         return CGPartyInfo::m_playerAssignments;
@@ -393,8 +337,6 @@ uint8_t CGPartyInfo::GetPartyAssignments(const WOWGUID& guid) {
     return 0;
 }
 
-// VERIFY: f781474b manual
-// OFFSET: 0x0052CA00
 int32_t CGPartyInfo::GetPartyAssignments(lua_State* L, int32_t assignment) {
     if (CGRaidInfo::m_numMembers) {
         return CGRaidInfo::GetPartyAssignments(L, assignment);
@@ -438,8 +380,6 @@ int32_t CGPartyInfo::GetPartyAssignments(lua_State* L, int32_t assignment) {
     return count;
 }
 
-// VERIFY: 73fe76db manual
-// OFFSET: 0x0052CB40
 void CGPartyInfo::SetOptOutOfLoot(int32_t optOut) {
     CGPartyInfo::m_optOutOfLoot = optOut;
     CDataStore msg;
@@ -449,8 +389,6 @@ void CGPartyInfo::SetOptOutOfLoot(int32_t optOut) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 08431a1f auto
-// OFFSET: 0x0052CBC0
 bool CGGameUI::CanChangePlayerDifficulty() {
     MapRec* map = g_mapDB.GetRecord(CGGameUI::m_iCurrentMapID);
 
@@ -465,8 +403,6 @@ bool CGGameUI::CanChangePlayerDifficulty() {
     return false;
 }
 
-// VERIFY: 967e64dc auto
-// OFFSET: 0x0052CC30
 void CGPartyInfo::CheckClearLFGSlot() {
     int32_t count = 0;
 
@@ -488,8 +424,6 @@ void CGPartyInfo::CheckClearLFGSlot() {
     }
 }
 
-// VERIFY: 6ce71a3a manual
-// OFFSET: 0x0052D210
 BOOL CGPartyInfo::IsMemberPet(const WOWGUID& guid, int32_t* index) {
     if (!guid) {
         return 0;
@@ -536,8 +470,6 @@ BOOL CGPartyInfo::IsMemberPet(const WOWGUID& guid, int32_t* index) {
     return 0;
 }
 
-// VERIFY: c3b2e18b auto
-// OFFSET: 0x0052D0E0
 void CGPartyInfo::InitializeGame() {
     for (int32_t i = 0; i < CGPartyInfo::MAX_PARTY_MEMBERS; i++) {
         CGPartyInfo::m_members[i].m_guid = 0;
@@ -572,8 +504,6 @@ void CGPartyInfo::InitializeGame() {
     ConsoleCommandRegister("changePlayerDifficulty", CCommand_SetDifficulty, CATEGORY_DEFAULT, nullptr);
 }
 
-// VERIFY: 4f4bffd9 manual
-// OFFSET: 0x0052C860
 uint32_t CGPartyInfo::GetGroupRole(const WOWGUID& guid) {
     if (guid == WOWGUID()) {
         return 0;
@@ -592,8 +522,6 @@ uint32_t CGPartyInfo::GetGroupRole(const WOWGUID& guid) {
     return 0;
 }
 
-// VERIFY: 942eebbc manual
-// OFFSET: 0x0052C8C0
 BOOL CGPartyInfo::IsPlayerOrPetInParty(const WOWGUID& guid) {
     if (!guid) {
         return 0;
@@ -623,8 +551,6 @@ BOOL CGPartyInfo::IsPlayerOrPetInParty(const WOWGUID& guid) {
     return 0;
 }
 
-// VERIFY: fc0197a5 manual
-// OFFSET: 0x0052D310
 BOOL CGPartyInfo::IsMemberOrPet(const WOWGUID& guid) {
     if (!guid) {
         return 0;
@@ -669,8 +595,6 @@ BOOL CGPartyInfo::IsMemberOrPet(const WOWGUID& guid) {
     return 0;
 }
 
-// VERIFY: 9e72f7d6 manual
-// OFFSET: 0x0052BF30
 CGPartyMemberState* CGPartyInfo::GetRemoteStatsFromPet(const WOWGUID& petGuid) {
     for (uint32_t i = 0; i < sizeof(CGPartyInfo::m_members) / sizeof(CGPartyInfo::m_members[0]); i++) {
         if (CGPartyInfo::m_members[i] && CGPartyInfo::m_remoteStats[i].m_pet.m_guid == petGuid) {
@@ -681,8 +605,6 @@ CGPartyMemberState* CGPartyInfo::GetRemoteStatsFromPet(const WOWGUID& petGuid) {
     return nullptr;
 }
 
-// VERIFY: d1e4647b manual
-// OFFSET: 0x0052D410
 void CGPartyInfo::AddMember(WOWGUID guid, int32_t online, const CGPartyMemberState* state, uint8_t assignments, uint32_t role, const PartyReadyCheckInfo* readyCheck) {
     if (!guid) {
         return;
@@ -772,8 +694,6 @@ void CGPartyInfo::AddMember(WOWGUID guid, int32_t online, const CGPartyMemberSta
     }
 }
 
-// VERIFY: 295fee69 manual
-// OFFSET: 0x0052D6E0
 void CGPartyInfo::RemoveAll(BOOL notify) {
     uint32_t dungeonDifficulty = CGGameUI::GetCurrentDungeonDifficulty();
     uint32_t raidDifficulty = CGGameUI::GetCurrentRaidDifficulty();
@@ -831,8 +751,6 @@ void CGPartyInfo::RemoveAll(BOOL notify) {
     }
 }
 
-// VERIFY: 8bd59f6a auto
-// OFFSET: 0x0052D8A0
 void CGPartyInfo::ResetLootMethod() {
     CGPartyInfo::m_lootMethod = LOOT_METHOD_GROUP;
     CGPartyInfo::m_lootMaster = WOWGUID();
@@ -840,8 +758,6 @@ void CGPartyInfo::ResetLootMethod() {
     CGPartyInfo::SetOptOutOfLoot(0);
 }
 
-// VERIFY: 3eaac349 auto
-// OFFSET: 0x0052D8D0
 void CGPartyInfo::ChangeRaidDifficulty(int32_t heroic) {
     if (!CGGameUI::CanChangePlayerDifficulty()) {
         return;
@@ -861,8 +777,6 @@ void CGPartyInfo::ChangeRaidDifficulty(int32_t heroic) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: ebe19d7d auto
-// OFFSET: 0x0052BFF0
 void CGPartyInfo::GetReadyCheckInfo(PartyReadyCheckInfo* info, uint32_t index) {
     info->m_guid = WOWGUID();
     info->m_pending = 0;
@@ -875,8 +789,6 @@ void CGPartyInfo::GetReadyCheckInfo(PartyReadyCheckInfo* info, uint32_t index) {
     }
 }
 
-// VERIFY: fe995f4a auto
-// OFFSET: 0x0052C040
 void CGPartyInfo::SetReadyCheckInfo(const PartyReadyCheckInfo* info, uint32_t index) {
     if (index < CGPartyInfo::MAX_PARTY_MEMBERS && CGPartyInfo::m_members[index] == info->m_guid) {
         CGRaidInfo::m_partyReadyCheckPending[index] = info->m_pending;
@@ -884,8 +796,6 @@ void CGPartyInfo::SetReadyCheckInfo(const PartyReadyCheckInfo* info, uint32_t in
     }
 }
 
-// VERIFY: 141be72d auto
-// OFFSET: 0x0052C080
 void CGPartyInfo::ClearRecruitAFriend(WOWGUID guid) {
     CGPartyMemberState* stats = CGPartyInfo::GetRemoteStats(guid);
 
@@ -894,8 +804,6 @@ void CGPartyInfo::ClearRecruitAFriend(WOWGUID guid) {
     }
 }
 
-// VERIFY: 93e9c613 manual
-// OFFSET: 0x0052C760
 void CGPartyInfo::EnableMember(CGPlayer_C* player, BOOL enable) {
     WOWGUID guid = player->m_obj->m_guid;
     uint32_t index;
@@ -926,8 +834,6 @@ void CGPartyInfo::EnableMember(CGPlayer_C* player, BOOL enable) {
     Script_SendUniqueSignal(SCRIPT_EVENT_PARTY_MEMBER_DISABLE);
 }
 
-// VERIFY: 4289bd20 auto
-// OFFSET: 0x0052BC10
 void CGPartyInfo::ShutdownGame() {
     ClientServices::ClearMessageHandler(MSG_SET_DUNGEON_DIFFICULTY);
     ClientServices::ClearMessageHandler(MSG_SET_RAID_DIFFICULTY);
@@ -936,8 +842,6 @@ void CGPartyInfo::ShutdownGame() {
     ConsoleCommandUnregister("changePlayerDifficulty");
 }
 
-// VERIFY: 1c547e21 auto
-// OFFSET: 0x0052C460
 int32_t Packet_SMSG_PLAYER_DIFFICULTY_CHANGE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t result;
     uint8_t difficulty;
@@ -1007,8 +911,6 @@ int32_t Packet_SMSG_PLAYER_DIFFICULTY_CHANGE(void* param, NETMESSAGE msgId, uint
     return 1;
 }
 
-// VERIFY: 940f24d5 manual
-// OFFSET: 0x0052D060
 int32_t CCommand_SetDifficulty(const char* command, const char* arguments) {
     uint32_t difficulty = SStrToInt(arguments);
 
@@ -1025,44 +927,32 @@ int32_t CCommand_SetDifficulty(const char* command, const char* arguments) {
     return 1;
 }
 
-// VERIFY: a24a260e manual
-// OFFSET: 0x0052D1E0
 void CGPartyInfo::LeaveWorld() {
     if (ClntObjMgrGetActivePlayerObj()) {
         CGPlayer_C::DeclineGroup();
     }
 }
 
-// VERIFY: 4f5603dd manual
-// OFFSET: 0x0052C110
 static int32_t Script_GetNumPartyMembers(lua_State* L) {
     lua_pushnumber(L, CGPartyInfo::GetNumPartyMembers());
     return 1;
 }
 
-// VERIFY: b0e384e0 auto
-// OFFSET: 0x0052C350
 static int32_t Script_HasLFGRestrictions(lua_State* L) {
     lua_pushboolean(L, CGPartyInfo::m_lfgRestricted);
     return 1;
 }
 
-// VERIFY: 2405f986 auto
-// OFFSET: 0x0052C270
 static int32_t Script_GetPartyLeaderIndex(lua_State* L) {
     lua_pushnumber(L, CGPartyInfo::m_leaderIndex + 1);
     return 1;
 }
 
-// VERIFY: 29e1d6ef auto
-// OFFSET: 0x0052C2A0
 static int32_t Script_GetLootThreshold(lua_State* L) {
     lua_pushnumber(L, CGPartyInfo::m_lootThreshold);
     return 1;
 }
 
-// VERIFY: 49815710 manual
-// OFFSET: 0x0052D990
 static int32_t Script_LeaveParty(lua_State* L) {
     if (ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
         CGPlayer_C::LeaveGroup();
@@ -1071,15 +961,11 @@ static int32_t Script_LeaveParty(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 76589b81 manual
-// OFFSET: 0x0052C190
 static int32_t Script_GetRealNumPartyMembers(lua_State* L) {
     lua_pushnumber(L, CGPartyInfo::m_realNumMembers);
     return 1;
 }
 
-// VERIFY: a68ec378 auto
-// OFFSET: 0x0052C2D0
 static int32_t Script_GetOptOutOfLoot(lua_State* L) {
     if (CGPartyInfo::m_optOutOfLoot) {
         lua_pushnumber(L, 1.0);
@@ -1090,8 +976,6 @@ static int32_t Script_GetOptOutOfLoot(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 34fc62cc auto
-// OFFSET: 0x0052C310
 static int32_t Script_IsPartyLFG(lua_State* L) {
     if (CGPartyInfo::m_lfgSlot) {
         lua_pushnumber(L, 1.0);
@@ -1102,8 +986,6 @@ static int32_t Script_IsPartyLFG(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 5fab219c auto
-// OFFSET: 0x0052CCD0
 static int32_t Script_IsPartyLeader(lua_State* L) {
     if (CGPartyInfo::m_leader && CGPartyInfo::m_leader == ClntObjMgrGetActivePlayer()) {
         lua_pushnumber(L, 1.0);
@@ -1114,8 +996,6 @@ static int32_t Script_IsPartyLeader(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3dcc0814 auto
-// OFFSET: 0x0052CD30
 static int32_t Script_IsRealPartyLeader(lua_State* L) {
     if (CGPartyInfo::m_realLeader && CGPartyInfo::m_realLeader == ClntObjMgrGetActivePlayer()) {
         lua_pushnumber(L, 1.0);
@@ -1126,8 +1006,6 @@ static int32_t Script_IsRealPartyLeader(lua_State* L) {
     return 1;
 }
 
-// VERIFY: de2d49bb auto
-// OFFSET: 0x0052C1D0
 static int32_t Script_GetPartyMember(lua_State* L) {
     uint32_t index;
 
@@ -1145,8 +1023,6 @@ static int32_t Script_GetPartyMember(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 28997e8a manual
-// OFFSET: 0x0052DE60
 static int32_t Script_SetLootThreshold(lua_State* L) {
     if (!CGPartyInfo::m_members[0] && !CGRaidInfo::m_numMembers) {
         CGGameUI::DisplayError(ERR_NOT_IN_GROUP);
@@ -1177,8 +1053,6 @@ static int32_t Script_SetLootThreshold(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0b0b0638 manual
-// OFFSET: 0x0052CD90
 static int32_t Script_GetLootMethod(lua_State* L) {
     const char* method;
 
@@ -1245,8 +1119,6 @@ static int32_t Script_GetLootMethod(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 1eec9288 auto
-// OFFSET: 0x0052CF00
 static int32_t Script_SetOptOutOfLoot(lua_State* L) {
     int32_t optOut = lua_toboolean(L, 1);
     CGPartyInfo::SetOptOutOfLoot(optOut);
@@ -1254,8 +1126,6 @@ static int32_t Script_SetOptOutOfLoot(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7839f724 auto
-// OFFSET: 0x0052CF60
 static int32_t Script_GetPartyAssignment(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetPartyAssignment(\"assignment\" [,\"raidmember\"] [,exactMatch])");
@@ -1276,8 +1146,6 @@ static int32_t Script_GetPartyAssignment(lua_State* L) {
     return CGPartyInfo::GetPartyAssignments(L, CGPartyInfo::ASSIGNMENT::MAINASSIST);
 }
 
-// VERIFY: 11c07222 manual
-// OFFSET: 0x0052D000
 static int32_t Script_CanChangePlayerDifficulty(lua_State* L) {
     lua_pushboolean(L, CGGameUI::CanChangePlayerDifficulty());
     bool cooldown = CGPartyInfo::m_nextDifficultyChange && static_cast<int32_t>(static_cast<uint32_t>(::time(nullptr)) - CGPartyInfo::m_nextDifficultyChange) < 0;
@@ -1285,8 +1153,6 @@ static int32_t Script_CanChangePlayerDifficulty(lua_State* L) {
     return 2;
 }
 
-// VERIFY: bce11cea manual
-// OFFSET: 0x0052D9C0
 static int32_t Script_SilenceMember(lua_State* L) {
     if ((!CGRaidInfo::m_numMembers && !CGPartyInfo::m_members[0]) || !lua_isstring(L, 1)) {
         return 0;
@@ -1320,8 +1186,6 @@ static int32_t Script_SilenceMember(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7f79bf87 manual
-// OFFSET: 0x0052DAF0
 static int32_t Script_UnSilenceMember(lua_State* L) {
     if ((!CGRaidInfo::m_numMembers && !CGPartyInfo::m_members[0]) || !lua_isstring(L, 1)) {
         return 0;
@@ -1355,8 +1219,6 @@ static int32_t Script_UnSilenceMember(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 82549b17 manual
-// OFFSET: 0x0052DC20
 static int32_t Script_SetLootMethod(lua_State* L) {
     if (!CGPartyInfo::m_members[0] && !CGRaidInfo::m_numMembers) {
         CGGameUI::DisplayError(ERR_NOT_IN_GROUP);
@@ -1422,8 +1284,6 @@ static int32_t Script_SetLootMethod(lua_State* L) {
     return 0;
 }
 
-// VERIFY: dcbd648d manual
-// OFFSET: 0x0052DF40
 static int32_t SetOrClearAssignment(lua_State* L, bool set) {
     if (set && !CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_PARTY_ASSIGNMENT)) {
         return 0;
@@ -1500,20 +1360,14 @@ static int32_t SetOrClearAssignment(lua_State* L, bool set) {
     return 0;
 }
 
-// VERIFY: af1ffdeb manual
-// OFFSET: 0x0052E1B0
 static int32_t Script_SetPartyAssignment(lua_State* L) {
     return SetOrClearAssignment(L, true);
 }
 
-// VERIFY: dab7ea29 auto
-// OFFSET: 0x0052E400
 static int32_t Script_ClearPartyAssignment(lua_State* L) {
     return SetOrClearAssignment(L, false);
 }
 
-// VERIFY: c58ebc08 auto
-// OFFSET: 0x0052E420
 static int32_t Script_ChangePlayerDifficulty(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetPlayerDifficulty(\"difficulty\")");
@@ -1531,7 +1385,6 @@ static int32_t Script_ChangePlayerDifficulty(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00ACC6D0
 static FrameScript_Method s_ScriptFunctions[] = {
     { "GetNumPartyMembers", &Script_GetNumPartyMembers },
     { "GetRealNumPartyMembers", &Script_GetRealNumPartyMembers },
@@ -1557,16 +1410,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "HasLFGRestrictions", &Script_HasLFGRestrictions },
 };
 
-// VERIFY: bdeec586 auto
-// OFFSET: 0x0052C370
 void CGPartyInfo::RegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 4dbd4e0a auto
-// OFFSET: 0x0052C3A0
 void CGPartyInfo::UnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

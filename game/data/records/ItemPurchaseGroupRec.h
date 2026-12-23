@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_ITEMPURCHASEGROUPREC_H
-#define WOW_SOURCE_DB_REC_ITEMPURCHASEGROUPREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -12,9 +11,9 @@ constexpr int32_t NUM_ITEM_PURCHASE_GROUP_ITEMS = 8;
 
 class ItemPurchaseGroupRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_itemID [NUM_ITEM_PURCHASE_GROUP_ITEMS];
-    /* 0024 */ const char* m_name;
+    int32_t m_id;
+    int32_t m_itemID [NUM_ITEM_PURCHASE_GROUP_ITEMS];
+    const char* m_name;
 
     ItemPurchaseGroupRec();
     ~ItemPurchaseGroupRec();
@@ -41,5 +40,3 @@ class ItemPurchaseGroupRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

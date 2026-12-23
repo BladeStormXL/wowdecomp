@@ -12,10 +12,8 @@
 #include "engine/blizzard-core/system/Time.h"
 #include "engine/blizzard-core/threads/ThreadLocalStorage.h"
 
-// STATIC: 0x00AB935C
 static System_File::UsingFile s_usingFile;
 
-// STATIC: 0x00AB90B0
 Blizzard::File::Filesystem System_File::Stacked::s_initstack = {
     &System_File::Stacked::s_initstack,
     nullptr,
@@ -52,10 +50,8 @@ Blizzard::File::Filesystem System_File::Stacked::s_initstack = {
     }
 };
 
-// STATIC: 0x00AB90AC
 Blizzard::File::Filesystem* System_File::Stacked::s_manager = &System_File::Stacked::s_initstack;
 
-// STATIC: 0x00AB91C0
 Blizzard::File::Filesystem System_File::Stacked::s_nullstack = {
     &System_File::Stacked::s_nullstack,
     nullptr,
@@ -92,7 +88,6 @@ Blizzard::File::Filesystem System_File::Stacked::s_nullstack = {
     }
 };
 
-// STATIC: 0x00AB92C0
 Blizzard::File::Filesystem System_File::Stacked::s_basestack = {
     &System_File::Stacked::s_basestack,
     nullptr,
@@ -129,22 +124,16 @@ Blizzard::File::Filesystem System_File::Stacked::s_basestack = {
     }
 };
 
-// STATIC: 0x009E5630
 const Blizzard::File::FileInfo System_File::s_noinfo = { nullptr, 0, -1 };
 
-// STATIC: 0x00B38308
 Blizzard::Thread::LocalObject<System_File::FileError> System_File::s_error;
 
-// STATIC: 0x00AB9130
 int64_t System_File::Stacked::s_throttleRate = 56888;
 
-// STATIC: 0x00B332C8
 int64_t System_File::Stacked::s_throttleDebt;
 
-// STATIC: 0x00B38024
 int32_t System_File::Stacked::s_throttleDelay;
 
-// STATIC: 0x00AB9138
 Blizzard::File::Filesystem System_File::Stacked::s_throttlestack = {
     &System_File::Stacked::s_throttlestack,
     nullptr,
@@ -301,21 +290,17 @@ bool System_File::Shutdown(Blizzard::File::Filesystem* fs, System_File::Stacked:
     return true;
 }
 
-// INLINED
 System_File::FileError::FileError() {
     this->m_errorStack = nullptr;
     this->m_lastError = 0;
     this->unused_0004 = 0;
 }
 
-// INLINED
 System_File::FileError::~FileError() {
     Blizzard::Debug::FreeErrorStack(this->m_errorStack);
     this->m_errorStack = nullptr;
 }
 
-// VERIFY: 664d977c manual
-// OFFSET: 0x004270F0
 bool Blizzard::File::Close(StreamRecord* file) {
     System_File::Stacked::FileParms parms;
     parms.m_verb = offsetof(Filesystem, m_verbs.m_close);
@@ -328,8 +313,6 @@ bool Blizzard::File::Close(StreamRecord* file) {
     return System_File::Stacked::s_manager->m_verbs.m_close(System_File::Stacked::s_manager, &parms);
 }
 
-// VERIFY: 16e511f0 manual
-// OFFSET: 0x00427130
 bool Blizzard::File::Delete(const char* path) {
     System_File::Stacked::FileParms parms;
     parms.m_verb = offsetof(Filesystem, m_verbs.m_unlink);
@@ -342,8 +325,6 @@ bool Blizzard::File::Delete(const char* path) {
     return System_File::Stacked::s_manager->m_verbs.m_unlink(System_File::Stacked::s_manager, &parms);
 }
 
-// VERIFY: 80eb3fe1 auto
-// OFFSET: 0x00427170
 int32_t Blizzard::File::Exists(const char* path) {
     System_File::Stacked::FileParms parms;
     parms.m_verb = offsetof(Filesystem, m_verbs.m_exists);
@@ -357,8 +338,6 @@ int32_t Blizzard::File::Exists(const char* path) {
     return 0;
 }
 
-// VERIFY: 9dc696d9 manual
-// OFFSET: 0x004271D0
 bool Blizzard::File::GetFileInfo(const char* path, FileInfo* info) {
     System_File::Stacked::FileParms parms;
     parms.m_verb = offsetof(Filesystem, m_verbs.m_getfileinfo);
@@ -381,8 +360,6 @@ bool Blizzard::File::GetFileInfo(const char* path, FileInfo* info) {
     return result;
 }
 
-// VERIFY: f950e621 auto
-// OFFSET: 0x00427250
 Blizzard::File::FileInfo* Blizzard::File::GetFileInfo(StreamRecord* file) {
     System_File::Stacked::FileParms parms;
     parms.m_verb = offsetof(Filesystem, m_verbs.m_getfileinfo);
@@ -399,8 +376,6 @@ Blizzard::File::FileInfo* Blizzard::File::GetFileInfo(StreamRecord* file) {
     return const_cast<FileInfo*>(&System_File::s_noinfo);
 }
 
-// VERIFY: c3f16d01 manual
-// OFFSET: 0x004272C0
 bool Blizzard::File::GetFileInfo(StreamRecord* file, FileInfo* info) {
     System_File::Stacked::FileParms parms;
     parms.m_verb = offsetof(Filesystem, m_verbs.m_getfileinfo);
@@ -421,8 +396,6 @@ bool Blizzard::File::GetFileInfo(StreamRecord* file, FileInfo* info) {
     return result;
 }
 
-// VERIFY: 187269ed manual
-// OFFSET: 0x00427330
 bool Blizzard::File::GetFileInfo(Filesystem* fs, const char* path, FileInfo* info) {
     System_File::Stacked::FileParms parms;
     parms.m_path = const_cast<char*>(path);
@@ -445,8 +418,6 @@ bool Blizzard::File::GetFileInfo(Filesystem* fs, const char* path, FileInfo* inf
     return result;
 }
 
-// VERIFY: 377f7ed4 manual
-// OFFSET: 0x004273A0
 bool Blizzard::File::GetPos(StreamRecord* file, int64_t* offset) {
     System_File::Stacked::FileParms parms;
     parms.m_verb = offsetof(Filesystem, m_verbs.m_getpos);
@@ -467,8 +438,6 @@ bool Blizzard::File::GetPos(StreamRecord* file, int64_t* offset) {
     return result;
 }
 
-// VERIFY: 0dfe2edf manual
-// OFFSET: 0x00427410
 int32_t Blizzard::File::GetRootChars(const char* path) {
     System_File::Stacked::FileParms parms;
     parms.m_verb = offsetof(Filesystem, m_verbs.m_getrootchars);
@@ -480,8 +449,6 @@ int32_t Blizzard::File::GetRootChars(const char* path) {
     return result ? static_cast<int32_t>(parms.m_pos) : 0;
 }
 
-// VERIFY: 38a9778a manual
-// OFFSET: 0x00427470
 bool Blizzard::File::GetWorkingDirectory(char* buffer, int32_t buffersize) {
     System_File::Stacked::FileParms parms;
     parms.m_verb = offsetof(Filesystem, m_verbs.m_cwd);
@@ -496,8 +463,6 @@ bool Blizzard::File::GetWorkingDirectory(char* buffer, int32_t buffersize) {
     return System_File::Stacked::s_manager->m_verbs.m_cwd(System_File::Stacked::s_manager, &parms);
 }
 
-// VERIFY: c1354c78 manual
-// OFFSET: 0x004274C0
 bool Blizzard::File::IsAbsolutePath(const char* path) {
     System_File::Stacked::FileParms parms;
     parms.m_verb = offsetof(Filesystem, m_verbs.m_isabspath);
@@ -510,8 +475,6 @@ bool Blizzard::File::IsAbsolutePath(const char* path) {
     return System_File::Stacked::s_manager->m_verbs.m_isabspath(System_File::Stacked::s_manager, &parms);
 }
 
-// VERIFY: 2ab3cec6 manual
-// OFFSET: 0x00427500
 bool Blizzard::File::MakeAbsolutePath(const char* rel, char* result, int32_t resultsize, bool canonicalize) {
     System_File::Stacked::FileParms parms;
     parms.m_path = const_cast<char*>(rel);
@@ -527,8 +490,6 @@ bool Blizzard::File::MakeAbsolutePath(const char* rel, char* result, int32_t res
     return System_File::Stacked::s_manager->m_verbs.m_makeabspath(System_File::Stacked::s_manager, &parms);
 }
 
-// VERIFY: 7f9fd317 manual
-// OFFSET: 0x00427560
 bool Blizzard::File::Move(const char* src, const char* dst) {
     System_File::Stacked::FileParms parms;
     parms.m_verb = offsetof(Filesystem, m_verbs.m_move);
@@ -542,8 +503,6 @@ bool Blizzard::File::Move(const char* src, const char* dst) {
     return System_File::Stacked::s_manager->m_verbs.m_move(System_File::Stacked::s_manager, &parms);
 }
 
-// VERIFY: 6f79e9e7 manual
-// OFFSET: 0x004275B0
 bool Blizzard::File::Copy(const char* src, const char* dst, bool overwrite) {
     System_File::Stacked::FileParms parms;
     parms.m_path = const_cast<char*>(src);
@@ -558,8 +517,6 @@ bool Blizzard::File::Copy(const char* src, const char* dst, bool overwrite) {
     return System_File::Stacked::s_manager->m_verbs.m_copy(System_File::Stacked::s_manager, &parms);
 }
 
-// VERIFY: f96ef994 manual
-// OFFSET: 0x00427600
 bool Blizzard::File::Open(const char* filename, int32_t flags, StreamRecord*& file) {
     System_File::Stacked::FileParms parms;
     parms.m_verb = offsetof(Filesystem, m_verbs.m_open);
@@ -580,8 +537,6 @@ bool Blizzard::File::Open(const char* filename, int32_t flags, StreamRecord*& fi
     return result;
 }
 
-// VERIFY: 21074bbc manual
-// OFFSET: 0x00427660
 bool Blizzard::File::ProcessDirFast(const char* path, void* cookie, ProcessDirCallback callback, bool treatSymlinksAsFiles) {
     System_File::Stacked::FileParms parms;
     parms.m_cookie = cookie;
@@ -598,8 +553,6 @@ bool Blizzard::File::ProcessDirFast(const char* path, void* cookie, ProcessDirCa
     return System_File::Stacked::s_manager->m_verbs.m_dirwalk(System_File::Stacked::s_manager, &parms);
 }
 
-// VERIFY: 87e421fd manual
-// OFFSET: 0x004276C0
 bool Blizzard::File::Read(StreamRecord* file, void* data, int32_t* count) {
     System_File::Stacked::FileParms parms;
     parms.m_stream = file;
@@ -621,8 +574,6 @@ bool Blizzard::File::Read(StreamRecord* file, void* data, int32_t* count) {
     return result;
 }
 
-// VERIFY: eaa6a867 manual
-// OFFSET: 0x00427720
 bool Blizzard::File::Read(StreamRecord* file, void* data, int64_t offset, int32_t* count) {
     System_File::Stacked::FileParms parms;
     parms.m_stream = file;
@@ -645,8 +596,6 @@ bool Blizzard::File::Read(StreamRecord* file, void* data, int64_t offset, int32_
     return result;
 }
 
-// VERIFY: 80fc4844 manual
-// OFFSET: 0x00427790
 bool Blizzard::File::Read(Filesystem* fs, StreamRecord* file, void* data, int64_t offset, int32_t* count) {
     System_File::Stacked::FileParms parms;
     parms.m_stream = file;
@@ -668,8 +617,6 @@ bool Blizzard::File::Read(Filesystem* fs, StreamRecord* file, void* data, int64_
     return result;
 }
 
-// VERIFY: dd4c961c manual
-// OFFSET: 0x00427800
 bool Blizzard::File::RemoveDirectory(const char* path) {
     System_File::Stacked::FileParms parms;
     parms.m_verb = offsetof(Filesystem, m_verbs.m_rmdir);
@@ -683,8 +630,6 @@ bool Blizzard::File::RemoveDirectory(const char* path) {
     return System_File::Stacked::s_manager->m_verbs.m_rmdir(System_File::Stacked::s_manager, &parms);
 }
 
-// VERIFY: cac3f529 manual
-// OFFSET: 0x00427850
 bool Blizzard::File::SetAttributes(const char* path, int32_t attributes) {
     System_File::Stacked::FileParms parms;
     parms.m_path = const_cast<char*>(path);
@@ -700,8 +645,6 @@ bool Blizzard::File::SetAttributes(const char* path, int32_t attributes) {
     return System_File::Stacked::s_manager->m_verbs.m_setfileinfo(System_File::Stacked::s_manager, &parms);
 }
 
-// VERIFY: 3cb8465c manual
-// OFFSET: 0x004278B0
 bool Blizzard::File::SetEOF(StreamRecord* file, int64_t offset, int32_t whence) {
     System_File::Stacked::FileParms parms;
     parms.m_stream = file;
@@ -716,8 +659,6 @@ bool Blizzard::File::SetEOF(StreamRecord* file, int64_t offset, int32_t whence) 
     return System_File::Stacked::s_manager->m_verbs.m_seteof(System_File::Stacked::s_manager, &parms);
 }
 
-// VERIFY: c9a231e7 manual
-// OFFSET: 0x00427910
 bool Blizzard::File::SetPos(StreamRecord* file, int64_t offset, int32_t whence) {
     System_File::Stacked::FileParms parms;
     parms.m_stream = file;
@@ -732,8 +673,6 @@ bool Blizzard::File::SetPos(StreamRecord* file, int64_t offset, int32_t whence) 
     return System_File::Stacked::s_manager->m_verbs.m_setpos(System_File::Stacked::s_manager, &parms);
 }
 
-// VERIFY: 61995703 manual
-// OFFSET: 0x00427970
 bool Blizzard::File::SetWorkingDirectory(const char* path) {
     System_File::Stacked::FileParms parms;
     parms.m_verb = offsetof(Filesystem, m_verbs.m_cd);
@@ -746,8 +685,6 @@ bool Blizzard::File::SetWorkingDirectory(const char* path) {
     return System_File::Stacked::s_manager->m_verbs.m_cd(System_File::Stacked::s_manager, &parms);
 }
 
-// VERIFY: e4c5427a manual
-// OFFSET: 0x004279B0
 bool Blizzard::File::Write(StreamRecord* file, const void* data, int32_t* count) {
     System_File::Stacked::FileParms parms;
     parms.m_stream = file;
@@ -769,8 +706,6 @@ bool Blizzard::File::Write(StreamRecord* file, const void* data, int32_t* count)
     return result;
 }
 
-// VERIFY: dc122629 manual
-// OFFSET: 0x00427A20
 bool Blizzard::File::Write(StreamRecord* file, const void* data, int64_t offset, int32_t* count) {
     System_File::Stacked::FileParms parms;
     parms.m_stream = file;
@@ -792,20 +727,14 @@ bool Blizzard::File::Write(StreamRecord* file, const void* data, int64_t offset,
     return result;
 }
 
-// VERIFY: d3b229dc auto
-// OFFSET: 0x004281D0
 bool Blizzard::File::IsDirectory(const char* path) {
     return Exists(path) == 2;
 }
 
-// VERIFY: 11722698 manual
-// OFFSET: 0x004281F0
 bool Blizzard::File::IsFile(const char* path) {
     return Exists(path) == 1;
 }
 
-// VERIFY: 897a55e1 manual
-// OFFSET: 0x00428210
 bool Blizzard::File::SimpleGlob(const char* name, const char* pattern) {
     char p = *pattern;
 
@@ -886,8 +815,6 @@ bool Blizzard::File::SimpleGlob(const char* name, const char* pattern) {
     }
 }
 
-// VERIFY: 7278620e manual
-// OFFSET: 0x0042CEA0
 bool Blizzard::File::CreateDirectory(const char* path, bool recursive) {
     System_File::Stacked::FileParms parms;
     parms.m_verb = offsetof(Filesystem, m_verbs.m_mkdir);
@@ -902,8 +829,6 @@ bool Blizzard::File::CreateDirectory(const char* path, bool recursive) {
     return System_File::Stacked::s_manager->m_verbs.m_mkdir(System_File::Stacked::s_manager, &parms);
 }
 
-// VERIFY: d4d54f3b manual
-// OFFSET: 0x0042CF50
 void System_File::Shutdown() {
     System_File::Stacked::FileParms parms;
     parms.m_verb = offsetof(Blizzard::File::Filesystem, m_verbs.m_shutdown);
@@ -931,8 +856,6 @@ void System_File::Shutdown() {
         fs->m_verbs.verb = nullptr; \
     }
 
-// VERIFY: 538ad083 manual
-// OFFSET: 0x0042CFB0
 void System_File::Stacked::HoistAll() {
     HOIST(m_cd);
     HOIST(m_close);
@@ -967,8 +890,6 @@ void System_File::Stacked::HoistAll() {
 
 #undef HOIST
 
-// VERIFY: ad3fbaa4 manual
-// OFFSET: 0x0042D440
 bool System_File::Stacked::file_init(Blizzard::File::Filesystem* fs, FileParms* parms) {
     s_manager = static_cast<Blizzard::File::Filesystem*>(malloc(sizeof(Blizzard::File::Filesystem)));
     Blizzard::String::MemCopy(s_manager, &s_nullstack, sizeof(Blizzard::File::Filesystem));
@@ -986,16 +907,12 @@ bool System_File::Stacked::file_init(Blizzard::File::Filesystem* fs, FileParms* 
     return (*reinterpret_cast<FileFunc*>(reinterpret_cast<uintptr_t>(s_manager) + parms->m_verb))(s_manager, parms);
 }
 
-// VERIFY: 56577400 auto
-// OFFSET: 0x00454210
 Blizzard::Debug::ErrorStackRecord* Blizzard::File::GetLastErrorStack() {
     System_File::FileError& error = System_File::s_error;
 
     return error.m_errorStack;
 }
 
-// VERIFY: 53fd6945 auto
-// OFFSET: 0x00454220
 void Blizzard::File::SetLastErrorStack(Blizzard::Debug::ErrorStackRecord* stack) {
     System_File::FileError& error = System_File::s_error;
 
@@ -1006,8 +923,6 @@ void Blizzard::File::SetLastErrorStack(Blizzard::Debug::ErrorStackRecord* stack)
     error.m_errorStack = stack;
 }
 
-// VERIFY: 95676968 auto
-// OFFSET: 0x00454250
 void Blizzard::File::AddToLastErrorStack(int32_t errCode, const char* errStr, int32_t category) {
     System_File::FileError& error = System_File::s_error;
     Blizzard::Debug::ErrorStackRecord* stack = Blizzard::Debug::AddErrorToStack(error.m_errorStack, errCode, errStr ? errStr : "", category);
@@ -1017,15 +932,11 @@ void Blizzard::File::AddToLastErrorStack(int32_t errCode, const char* errStr, in
     }
 }
 
-// VERIFY: c5aaecb9 auto
-// OFFSET: 0x004541F0
 void Blizzard::File::SetLastError(int32_t errorCode) {
     System_File::FileError& error = System_File::s_error;
     error.m_lastError = errorCode;
 }
 
-// VERIFY: fa086660 manual
-// OFFSET: 0x00432CF0
 bool System_File::LoadFile(Blizzard::File::StreamRecord* file, void** data, uint32_t* bytes) {
     Blizzard::File::FileInfo info;
 
@@ -1061,8 +972,6 @@ bool System_File::LoadFile(Blizzard::File::StreamRecord* file, void** data, uint
     return false;
 }
 
-// VERIFY: d195c793 manual
-// OFFSET: 0x00435B30
 bool System_File::LoadFile(const char* filename, void** data, uint32_t* bytes, int32_t flags) {
     Blizzard::File::StreamRecord* file;
 
@@ -1076,8 +985,6 @@ bool System_File::LoadFile(const char* filename, void** data, uint32_t* bytes, i
     return result;
 }
 
-// VERIFY: 4035c774 manual
-// OFFSET: 0x00427AA0
 bool System_File::Stacked::PassThrough(Blizzard::File::Filesystem* fs, FileParms* parms) {
     if (!fs->m_next) {
         return false;
@@ -1086,8 +993,6 @@ bool System_File::Stacked::PassThrough(Blizzard::File::Filesystem* fs, FileParms
     return (*reinterpret_cast<FileFunc*>(reinterpret_cast<uintptr_t>(fs->m_next) + parms->m_verb))(fs->m_next, parms);
 }
 
-// VERIFY: 8a8e85a7 manual
-// OFFSET: 0x004378C0
 bool System_File::Stacked::throttle_read(Blizzard::File::Filesystem* fs, FileParms* parms) {
     Blizzard::Time::Timestamp start = Blizzard::Time::GetTimestamp();
     bool result = fs->m_next ? (*reinterpret_cast<FileFunc*>(reinterpret_cast<uintptr_t>(fs->m_next) + parms->m_verb))(fs->m_next, parms) : false;
@@ -1097,8 +1002,6 @@ bool System_File::Stacked::throttle_read(Blizzard::File::Filesystem* fs, FilePar
     return result;
 }
 
-// VERIFY: 7905c4fd manual
-// OFFSET: 0x0044FA10
 bool Blizzard::File::RemoveDirectoryAndContents_Internal::Callback(const ProcessDirParms& parms) {
     State* state = static_cast<State*>(parms.m_cookie);
     char path[1024];
@@ -1131,8 +1034,6 @@ bool Blizzard::File::RemoveDirectoryAndContents_Internal::Callback(const Process
     return true;
 }
 
-// VERIFY: 03f16ff6 manual
-// OFFSET: 0x00450970
 bool Blizzard::File::RemoveDirectoryAndContents_Internal::State::Remove(const char* path, bool removeReadOnly) {
     this->m_removeReadOnly = removeReadOnly;
     this->m_success = true;
@@ -1140,8 +1041,6 @@ bool Blizzard::File::RemoveDirectoryAndContents_Internal::State::Remove(const ch
     return Blizzard::File::ProcessDirFast(path, this, Callback, true) && this->m_success;
 }
 
-// VERIFY: 3b3eafc9 manual
-// OFFSET: 0x004518C0
 bool Blizzard::File::RemoveDirectoryAndContents(const char* path, bool removeReadOnly) {
     if (Exists(path) != 2) {
         return false;
@@ -1160,7 +1059,6 @@ bool Blizzard::File::RemoveDirectoryAndContents(const char* path, bool removeRea
     return RemoveDirectory(buffer);
 }
 
-// INLINED
 System_File::UsingFile::UsingFile() : Blizzard::Using::Use("Blizzard::File") {
     System_Using::Intern(this->m_name)->shutdownproc = System_File::Shutdown;
     Blizzard::Using::DependsOn("Blizzard::File", "Blizzard::Memory");

@@ -27,45 +27,31 @@
 #include "game/app/Client.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/names/ValidateName.h"
-// STATIC: 0x00C0F7C8
 WOWGUID CGPetitionVendorInfo::m_vendor;
 
-// STATIC: 0x00C0F7D0
 uint32_t CGPetitionVendorInfo::m_numPetitionItems;
 
-// STATIC: 0x00C0F7D8
 WOWGUID CGPetitionVendorInfo::m_petitionItem;
 
-// STATIC: 0x00C0F7D4
 uint8_t CGPetitionVendorInfo::m_petitionItemSlot;
 
-// STATIC: 0x00C0F7E0
 WOWGUID CGPetitionVendorInfo::m_petitionItemContainer;
 
-// STATIC: 0x00C0F6D8
 GuildPetitionInfo CGPetitionVendorInfo::m_petitionItems[10];
 
-// STATIC: 0x00C0F7E8
 uint32_t CGPetitionVendorInfo::m_arenaTeamSize;
 
-// STATIC: 0x00ACF7D8
 uint32_t CGPetitionVendorInfo::m_arenaBackgroundColor = COLOR_WHITE_ARGB;
 
-// STATIC: 0x00ACF7DC
 uint32_t CGPetitionVendorInfo::m_arenaEmblemStyle = 0xFFFFFFFF;
 
-// STATIC: 0x00ACF7E0
 uint32_t CGPetitionVendorInfo::m_arenaEmblemColor = COLOR_WHITE_ARGB;
 
-// STATIC: 0x00ACF7E4
 uint32_t CGPetitionVendorInfo::m_arenaBorderStyle = 0xFFFFFFFF;
 
-// STATIC: 0x00ACF7E8
 uint32_t CGPetitionVendorInfo::m_arenaBorderColor = COLOR_WHITE_ARGB;
 
 
-// VERIFY: 645b030e manual
-// OFFSET: 0x005A2140
 int32_t CGPetitionVendorInfo::ClickPetitionButton(WOWGUID item, WOWGUID container, uint8_t slot) {
     if (!CGPetitionVendorInfo::m_vendor) {
         return 0;
@@ -90,8 +76,6 @@ int32_t CGPetitionVendorInfo::ClickPetitionButton(WOWGUID item, WOWGUID containe
     return 1;
 }
 
-// VERIFY: c7a461c2 manual
-// OFFSET: 0x005A22A0
 void CGPetitionVendorInfo::ShowPetitionList(WOWGUID vendor, const GuildPetitionInfo* petitions, uint32_t count) {
     CGGameUI::SetInteractTarget(vendor);
     CGPetitionVendorInfo::m_vendor = vendor;
@@ -116,8 +100,6 @@ void CGPetitionVendorInfo::ShowPetitionList(WOWGUID vendor, const GuildPetitionI
     FrameScript_SignalEvent(SCRIPT_EVENT_PETITION_VENDOR_SHOW, nullptr);
 }
 
-// VERIFY: 09a25e7d manual
-// OFFSET: 0x005A2350
 void CGPetitionVendorInfo::BuyPetition(uint32_t index, const char* name) {
     if (index >= CGPetitionVendorInfo::m_numPetitionItems || !name || !*name || !CGPetitionVendorInfo::m_vendor) {
         return;
@@ -179,8 +161,6 @@ void CGPetitionVendorInfo::BuyPetition(uint32_t index, const char* name) {
     CGPlayer_C::BuyPetition(CGPetitionVendorInfo::m_vendor, petition);
 }
 
-// VERIFY: 03561478 auto
-// OFFSET: 0x005A2880
 void PetitionVendorClose() {
     if (!CGPetitionVendorInfo::m_vendor) {
         return;
@@ -191,30 +171,22 @@ void PetitionVendorClose() {
     FrameScript_SignalEvent(SCRIPT_EVENT_PETITION_VENDOR_CLOSED, nullptr);
 }
 
-// VERIFY: 91326819 auto
-// OFFSET: 0x005A1F30
 void PetitionVendorItemCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         FrameScript_SignalEvent(SCRIPT_EVENT_PETITION_VENDOR_UPDATE, nullptr);
     }
 }
 
-// VERIFY: 670e5b68 auto
-// OFFSET: 0x005A1F50
 void CGPetitionVendorInfo::EnterWorld() {
     CGPetitionVendorInfo::m_numPetitionItems = 0;
     CGPetitionVendorInfo::m_petitionItem = WOWGUID{ 0 };
 }
 
-// VERIFY: f68ff2aa manual
-// OFFSET: 0x005A1F70
 static int32_t Script_GetNumPetitionItems(lua_State* L) {
     lua_pushnumber(L, CGPetitionVendorInfo::m_numPetitionItems);
     return 1;
 }
 
-// VERIFY: b1f3e113 manual
-// OFFSET: 0x005A2600
 static int32_t Script_TurnInPetition(lua_State* L) {
     if (!CGPetitionVendorInfo::m_vendor) {
         return 0;
@@ -238,8 +210,6 @@ static int32_t Script_TurnInPetition(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f93a14c6 manual
-// OFFSET: 0x005A1FB0
 static int32_t Script_GetPetitionItemInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetPetitionItemInfo(index)");
@@ -267,8 +237,6 @@ static int32_t Script_GetPetitionItemInfo(lua_State* L) {
     return 3;
 }
 
-// VERIFY: a2e0308f auto
-// OFFSET: 0x005A2200
 static int32_t Script_ClickPetitionButton(lua_State* L) {
     WOWGUID item;
     WOWGUID container;
@@ -289,8 +257,6 @@ static int32_t Script_ClickPetitionButton(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f219737d auto
-// OFFSET: 0x005A24F0
 static int32_t Script_ClosePetitionVendor(lua_State* L) {
     if (CGPetitionVendorInfo::m_vendor) {
         CGGameUI::ClearInteractTarget(CGPetitionVendorInfo::m_vendor, 0);
@@ -301,8 +267,6 @@ static int32_t Script_ClosePetitionVendor(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c105ad23 manual
-// OFFSET: 0x005A2530
 static int32_t Script_BuyPetition(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: BuyPetition(index, name)");
@@ -324,8 +288,6 @@ static int32_t Script_BuyPetition(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 73187861 manual
-// OFFSET: 0x005A26D0
 static int32_t Script_TurnInArenaPetition(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: TurnInArenaPetition(teamSize)");
@@ -380,8 +342,6 @@ static int32_t Script_TurnInArenaPetition(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ab7f0d73 manual
-// OFFSET: 0x005A2820
 static int32_t Script_HasFilledPetition(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -394,7 +354,6 @@ static int32_t Script_HasFilledPetition(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00ACF7F0
 static FrameScript_Method s_ScriptFunctions[] = {
     { "ClosePetitionVendor", &Script_ClosePetitionVendor },
     { "GetNumPetitionItems", &Script_GetNumPetitionItems },
@@ -406,16 +365,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "HasFilledPetition", &Script_HasFilledPetition },
 };
 
-// VERIFY: b54a5949 auto
-// OFFSET: 0x005A20F0
 void PetitionVendorRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 3fbc64fe auto
-// OFFSET: 0x005A2120
 void PetitionVendorUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

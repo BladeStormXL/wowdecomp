@@ -2,8 +2,6 @@
 #include "engine/base/CDataStore.h"
 #include "engine/storm/storm.h"
 
-// VERIFY: 43c9bc4a manual
-// OFFSET: 0x00634E70
 QuestCache::QuestCache() {
     this->m_rewardHonorBonus = 0.0f;
     this->m_id = 0;
@@ -85,8 +83,6 @@ QuestCache::QuestCache() {
     }
 }
 
-// VERIFY: 580631db manual
-// OFFSET: 0x007F6D60
 void QuestCache::Pack(CDataStore* msg) {
     msg->Put(static_cast<uint32_t>(this->m_id));
     msg->Put(this->m_method);
@@ -184,8 +180,6 @@ void QuestCache::Pack(CDataStore* msg) {
     }
 }
 
-// VERIFY: b3658ed9 auto
-// OFFSET: 0x007F70E0
 void QuestCache::Unpack(CDataStore* msg) {
     msg->Get(reinterpret_cast<uint32_t&>(this->m_id));
     msg->Get(this->m_method);
@@ -268,8 +262,6 @@ void QuestCache::Unpack(CDataStore* msg) {
     }
 }
 
-// VERIFY: 7c3f82e4 auto
-// OFFSET: 0x00668170
 QuestCache& QuestCache::operator=(const QuestCache& source) {
     this->m_id = source.m_id;
     this->m_method = source.m_method;

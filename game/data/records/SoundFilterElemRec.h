@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SOUNDFILTERELEMREC_H
-#define WOW_SOURCE_DB_REC_SOUNDFILTERELEMREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -11,11 +10,11 @@ class SFileImpl;
 
 class SoundFilterElemRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_soundFilterID;
-    /* 0008 */ int32_t m_orderIndex;
-    /* 000C */ SI2_DSP_TYPE m_filterType;
-    /* 0010 */ float m_params [9];
+    int32_t m_id;
+    int32_t m_soundFilterID;
+    int32_t m_orderIndex;
+    SI2_DSP_TYPE m_filterType;
+    float m_params [9];
 
     SoundFilterElemRec();
     ~SoundFilterElemRec();
@@ -42,5 +41,3 @@ class SoundFilterElemRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

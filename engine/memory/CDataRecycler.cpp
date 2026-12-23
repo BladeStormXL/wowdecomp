@@ -3,8 +3,6 @@
 #include "engine/memory/CDataRecycler.h"
 #include "engine/storm/storm.h"
 
-// VERIFY: a2b3cf86 manual
-// OFFSET: 0x0095CD20
 CDataRecycler::CDataRecycler(uint32_t nodesPerBlock, int32_t maxNodes) {
     this->m_nodeBlockList = nullptr;
     this->m_nodeFullList = nullptr;
@@ -14,13 +12,8 @@ CDataRecycler::CDataRecycler(uint32_t nodesPerBlock, int32_t maxNodes) {
     this->m_nodesPerBlock = this->m_nodesPerBlock >= static_cast<uint32_t>(this->m_nodesRecyclable) ? this->m_nodesRecyclable : this->m_nodesPerBlock;
 }
 
-// VERIFY: d99656c0 auto
-// OFFSET: [0x0095CD70, 0x0095CE00]
-CDataRecycler::~CDataRecycler() {
-}
+CDataRecycler::~CDataRecycler() = default;
 
-// VERIFY: 6077ec21 auto
-// OFFSET: 0x0095CD80
 void* CDataRecycler::AllocData(uint32_t allocBytes, uint32_t* bytes, const char* fileName, int32_t lineNumber) {
     void* data = SMemAlloc(allocBytes, fileName, lineNumber, 0);
 
@@ -31,8 +24,6 @@ void* CDataRecycler::AllocData(uint32_t allocBytes, uint32_t* bytes, const char*
     return data;
 }
 
-// VERIFY: 5ada6833 auto
-// OFFSET: 0x0095CDB0
 void* CDataRecycler::ReallocData(void* data, uint32_t allocBytes, uint32_t* bytes, const char* fileName, int32_t lineNumber) {
     void* result = SMemReAlloc(data, allocBytes, fileName, lineNumber, 0);
 
@@ -43,14 +34,10 @@ void* CDataRecycler::ReallocData(void* data, uint32_t allocBytes, uint32_t* byte
     return result;
 }
 
-// VERIFY: bbf3e45c auto
-// OFFSET: 0x0095CDE0
 void CDataRecycler::FreeData(void* data, const char* fileName, int32_t lineNumber) {
     SMemFree(data, fileName, lineNumber, 0);
 }
 
-// VERIFY: da650ee0 manual
-// OFFSET: 0x0095CE30
 void CDataRecycler::Link(Node** list, NodeBlock* nodeBlock) {
     Node* node = nodeBlock->m_nodes;
 
@@ -68,8 +55,6 @@ void CDataRecycler::Link(Node** list, NodeBlock* nodeBlock) {
     } while (InterlockedCompareExchangePointer(reinterpret_cast<void**>(list), nodeBlock->m_nodes, head) != head);
 }
 
-// VERIFY: 1f959b49 manual
-// OFFSET: 0x0095CE90
 void CDataRecycler::Link(void** list, void* item) {
     void* head;
 
@@ -79,7 +64,6 @@ void CDataRecycler::Link(void** list, void* item) {
     } while (InterlockedCompareExchangePointer(list, item, head) != head);
 }
 
-// INLINED
 void* CDataRecycler::Unlink(void** list) {
     void* item;
 
@@ -92,8 +76,6 @@ void* CDataRecycler::Unlink(void** list) {
     return item;
 }
 
-// VERIFY: a256c569 manual
-// OFFSET: 0x0095CEC0
 void CDataRecycler::Clear() {
     for (Node* node = static_cast<Node*>(this->Unlink(reinterpret_cast<void**>(&this->m_nodeFullList))); node; node = static_cast<Node*>(this->Unlink(reinterpret_cast<void**>(&this->m_nodeFullList)))) {
         this->FreeData(node->m_data, nullptr, 0);
@@ -106,8 +88,6 @@ void CDataRecycler::Clear() {
     }
 }
 
-// VERIFY: 380c0464 manual
-// OFFSET: 0x0095CF40
 void CDataRecycler::GetData(void*& data, uint32_t& bytes, const char* fileName, int32_t lineNumber) {
     Node* node = static_cast<Node*>(this->Unlink(reinterpret_cast<void**>(&this->m_nodeFullList)));
 
@@ -122,8 +102,6 @@ void CDataRecycler::GetData(void*& data, uint32_t& bytes, const char* fileName, 
     }
 }
 
-// VERIFY: 6af524b4 manual
-// OFFSET: 0x0095CFB0
 void CDataRecycler::PutData(void* data, uint32_t bytes, const char* fileName, int32_t lineNumber) {
     if (InterlockedDecrement(reinterpret_cast<volatile LONG*>(&this->m_nodesRecyclable)) >= 0) {
         Node* node;

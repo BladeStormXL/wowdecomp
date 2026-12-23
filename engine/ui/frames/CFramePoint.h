@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CFRAMEPOINT_H
-#define ENGINE_SOURCE_FRAME_CFRAMEPOINT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -42,13 +41,11 @@ class CFramePoint {
     friend class CLayoutFrame; // (inferred)
     static CDataAllocator s_framePointHeap;
 
-    /* 0000 */ float m_x;
-    /* 0004 */ float m_y;
-    /* 0008 */ CLayoutFrame* m_relative;
-    /* 000C */ FRAMEPOINT m_framePoint : 8;
-    /* 000C */ uint32_t m_flags : 24;
+    float m_x;
+    float m_y;
+    CLayoutFrame* m_relative;
+    FRAMEPOINT m_framePoint : 8;
+    uint32_t m_flags : 24;
 
     int32_t GetRelativeRect(CRect& rect);
 };
-
-#endif

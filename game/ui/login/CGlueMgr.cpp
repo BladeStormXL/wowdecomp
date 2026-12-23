@@ -75,7 +75,6 @@
 #include "game/network/client-services/Types.h"
 #include "game/extensions/Tables.h"
 
-// STATIC: 0x009E2C28
 const uint8_t InterfaceKey[256] = {
     0xC3, 0x5B, 0x50, 0x84, 0xB9, 0x3E, 0x32, 0x42, 0x8C, 0xD0, 0xC7, 0x48, 0xFA, 0x0E, 0x5D, 0x54,
     0x5A, 0xA3, 0x0E, 0x14, 0xBA, 0x9E, 0x0D, 0xB9, 0x5D, 0x8B, 0xEE, 0xB6, 0x84, 0x93, 0x45, 0x75,
@@ -95,7 +94,6 @@ const uint8_t InterfaceKey[256] = {
     0x0D, 0x36, 0xEA, 0x01, 0xE0, 0xAA, 0x91, 0x20, 0x54, 0xF0, 0x72, 0xD8, 0x1E, 0xC7, 0x89, 0xD2,
 };
 
-// STATIC: 0x009F4448
 static const LoginErrorURL s_loginErrorURLs[5] = {
     { AUTH_BANNED, "AUTH_BANNED_URL" },
     { AUTH_DB_BUSY, "AUTH_DB_BUSY_URL" },
@@ -104,182 +102,122 @@ static const LoginErrorURL s_loginErrorURLs[5] = {
     { AUTH_PARENTAL_CONTROL, "AUTH_PARENTAL_CONTROL_URL" },
 };
 
-// STATIC: 0x00AC3DA0
 int32_t CGlueMgr::m_loginResult = -1;
 
-// STATIC: 0x00AC3DA4
 int32_t CGlueMgr::m_loginState = -1;
 
-// STATIC: 0x00AC3DA8
 int32_t CGlueMgr::m_lastLoginResult = -1;
 
-// STATIC: 0x00AC3DAC
 int32_t CGlueMgr::m_lastLoginState = -1;
 
-// STATIC: 0x00AC3DB8
 static const char* s_serverAlertTag = "SERVERALERT:";
 
-// STATIC: 0x00AC3DBC
 static const char* s_serverAlertTagBOM = "\xEF\xBB\xBFSERVERALERT:";
 
-// STATIC: 0x00AC4370
 int32_t CGlueMgr::s_displayedCharacterIndex = -1;
 
-// STATIC: 0x00AC3DC0
 static TSExplicitList<ConsoleString, offsetof(ConsoleString, m_link)> s_connectionStatus;
 
-// STATIC: 0x00B6A180
 uint8_t CGlueMgr::m_ffxActive;
 
-// STATIC: 0x00B6A184
 FFX::Effect* CGlueMgr::m_deathEffect;
 
-// STATIC: 0x00B6A188
 FFX::Effect* CGlueMgr::m_glowEffect;
 
-// STATIC: 0x00B6A18C
 static HSLOG s_connectionLog;
 
-// STATIC: 0x00B6A190
 char CGlueMgr::m_serverAlert[2048];
 
-// STATIC: 0x00B6A99C
 uint32_t CGlueMgr::m_queueTime[8];
 
-// STATIC: 0x00B6A9BC
 int32_t CGlueMgr::m_queuePosition[8];
 
-// STATIC: 0x00B6A9DC
 MipBits* CGlueMgr::m_cursorMipBits;
 
-// STATIC: 0x00B6A9E0
 char CGlueMgr::m_currentScreen[64];
 
-// STATIC: 0x00B6AA20
 CSimpleTop* CGlueMgr::m_simpleTop;
 
-// STATIC: 0x00B6AA24
 int32_t CGlueMgr::m_reload;
 
-// STATIC: 0x00B6AA28
 int32_t CGlueMgr::m_initialized;
 
-// STATIC: 0x00B6AA2C
 int32_t CGlueMgr::m_suspended;
 
-// STATIC: 0x00B6AA30
 int32_t CGlueMgr::m_disconnectPending;
 
-// STATIC: 0x00B6AA34
 int32_t CGlueMgr::m_reconnect;
 
-// STATIC: 0x00B6AA38
 GLUE_IDLE_STATE CGlueMgr::m_idleState;
 
-// STATIC: 0x00B6AA3C
 uint32_t CGlueMgr::m_matrixChallengeCount;
 
-// STATIC: 0x00B6AA40
 char CGlueMgr::m_accountName[1280];
 
-// STATIC: 0x00B6AF40
 uint32_t CGlueMgr::m_matrixRemaining;
 
-// STATIC: 0x00B6AF44
 int32_t CGlueMgr::m_estimatedWaitTime;
 
-// STATIC: 0x00B6AF48
 int32_t CGlueMgr::m_displayingQueueDialog;
 
-// STATIC: 0x00B6AF4C
 CHARACTER_INFO* CGlueMgr::m_characterInfo;
 
-// STATIC: 0x00B6AF50
 int32_t CGlueMgr::m_rereadTOS;
 
-// STATIC: 0x00B6AF54
 int32_t CGlueMgr::m_acceptedTOS;
 
-// STATIC: 0x00B6AF58
 int32_t CGlueMgr::m_rereadEULA;
 
-// STATIC: 0x00B6AF5C
 int32_t CGlueMgr::m_acceptedEULA;
 
-// STATIC: 0x00B6AF60
 int32_t CGlueMgr::m_rereadTerminationWithoutNotice;
 
-// STATIC: 0x00B6AF64
 int32_t CGlueMgr::m_acceptedTerminationWithoutNotice;
 
-// STATIC: 0x00B6AF68
 int32_t CGlueMgr::m_rereadScanning;
 
-// STATIC: 0x00B6AF6C
 int32_t CGlueMgr::m_acceptedScanning;
 
-// STATIC: 0x00B6AF70
 int32_t CGlueMgr::m_rereadContest;
 
-// STATIC: 0x00B6AF74
 int32_t CGlueMgr::m_acceptedContest;
 
-// STATIC: 0x00B6AF78
 uint8_t CGlueMgr::m_authenticated;
 
-// STATIC: 0x00B6AF79
 bool CGlueMgr::s_scriptFunctionsLoaded;
 
-// STATIC: 0x00B6AF7C
 int32_t CGlueMgr::m_screenWidth;
 
-// STATIC: 0x00B6AF80
 int32_t CGlueMgr::m_screenHeight;
 
-// STATIC: 0x00B6AF84
 float CGlueMgr::m_aspect;
 
-// STATIC: 0x00B6AF88
 int32_t CGlueMgr::m_pendingServerAlert;
 
-// STATIC: 0x00B6AF8C
 int32_t CGlueMgr::m_processServerAlert;
 
-// STATIC: 0x00B6AF90
 uint32_t CGlueMgr::m_pendingTimerAlert;
 
-// STATIC: 0x00B6AF94
 int32_t CGlueMgr::m_accountMsgAvailable;
 
-// STATIC: 0x00B6AF98
 static int32_t s_disconnectReason;
 
-// STATIC: 0x00B6AF9C
 uint32_t CGlueMgr::m_numChangedOptionWarnings;
 
-// STATIC: 0x00B6AFA0
 int32_t CGlueMgr::m_showedDisconnect;
 
-// STATIC: 0x00B6AFA4
 static CVar* s_curGameTip;
 
-// STATIC: 0x00B6AFA8
 static CVar* s_showGameTips;
 
-// STATIC: 0x00B6AFAC
 CGlueMgr::Agreements CGlueMgr::m_latestAgreements;
 
-// STATIC: 0x00B6AFC0
 TSGrowableArray<const char*> CGlueMgr::m_changedOptionWarnings;
 
-// STATIC: 0x00B6AFD0
 static SCritSect s_connectionStatusLock;
 
-// STATIC: 0x00DD2010
 static thread_local WOWGUID s_activeCharacterGuid;
 
-// VERIFY: 81edbfd4 auto
-// OFFSET: 0x004D7CD0
 static void WriteConnectionLog(const char* text) {
     if (!s_connectionLog) {
         OsCreateDirectory("Logs", 0);
@@ -290,15 +228,11 @@ static void WriteConnectionLog(const char* text) {
     SLogFlush(s_connectionLog);
 }
 
-// VERIFY: c565c343 auto
-// OFFSET: 0x004D8360
 void CGlueMgr::QuitGameAndRunLauncher() {
     ClientPostClose(STARTUP_STRING_NONE);
     SCreateProcess("Launcher.exe", nullptr, nullptr, nullptr);
 }
 
-// VERIFY: f5c0bd29 auto
-// OFFSET: 0x004D8380
 void CGlueMgr::DownloadFeed(const uint8_t* data, uint32_t size) {
     if (CGlueMgr::m_patchDownload) {
         CGlueMgr::PatchDownloadFeed(data, size);
@@ -307,8 +241,6 @@ void CGlueMgr::DownloadFeed(const uint8_t* data, uint32_t size) {
     }
 }
 
-// VERIFY: fa4475b8 auto
-// OFFSET: 0x004D83B0
 static int32_t CheckTrialAccountConversion() {
     CVar* converted = CVar::Lookup("converted");
 
@@ -335,8 +267,6 @@ static int32_t CheckTrialAccountConversion() {
     return 1;
 }
 
-// VERIFY: e5e10296 auto
-// OFFSET: 0x004D8A30
 void CGlueMgr::LoginServerLogin(const char* username, char* password) {
     if (!CGlueMgr::m_scandllOkayToLogIn || !CGlueMgr::m_acceptedTOS || !CGlueMgr::m_acceptedEULA || CGlueMgr::m_idleState != IDLE_NONE) {
         return;
@@ -384,8 +314,6 @@ void CGlueMgr::LoginServerLogin(const char* username, char* password) {
     memset(password, 0, strlen(password));
 }
 
-// VERIFY: 6c64b192 auto
-// OFFSET: 0x004D8BA0
 static void StartAccountLogin() {
     if (CGlueMgr::m_idleState != IDLE_NONE) {
         return;
@@ -396,8 +324,6 @@ static void StartAccountLogin() {
     ClientServices::Connection()->Connect();
 }
 
-// VERIFY: 5586fc7c auto
-// OFFSET: 0x004D9660
 static bool CreateIntroScene(uint8_t classID, uint8_t raceID, C3Vector& position) {
     int32_t sequenceID;
     ChrClassesRec* classRec = g_chrClassesDB.GetRecord(classID);
@@ -459,8 +385,6 @@ static bool CreateIntroScene(uint8_t classID, uint8_t raceID, C3Vector& position
     return false;
 }
 
-// VERIFY: 9fef272c auto
-// OFFSET: 0x004DA090
 int32_t CGlueMgr::OnCharRenameResult(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint8_t result;
     WOWGUID guid = { 0 };
@@ -500,8 +424,6 @@ int32_t CGlueMgr::OnCharRenameResult(void* param, NETMESSAGE msgId, uint32_t tim
     return 1;
 }
 
-// VERIFY: 60c7823f auto
-// OFFSET: 0x004DA190
 int32_t CGlueMgr::OnCharDeclineResult(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid = { 0 };
     uint32_t result;
@@ -528,15 +450,11 @@ int32_t CGlueMgr::OnCharDeclineResult(void* param, NETMESSAGE msgId, uint32_t ti
     return 1;
 }
 
-// VERIFY: a6b0e177 manual
-// OFFSET: 0x004DA240
 void CGlueMgr::AcceptChangedOptionWarnings() {
     CGlueMgr::m_changedOptionWarnings.Clear();
     CGlueMgr::m_numChangedOptionWarnings = 0;
 }
 
-// VERIFY: dccf23d8 manual
-// OFFSET: 0x004DA360
 static void RequestLatestAgreements() {
     CGlueMgr::m_latestAgreements.m_data.Clear();
     CGlueMgr::m_latestAgreements.m_complete = 0;
@@ -546,14 +464,10 @@ static void RequestLatestAgreements() {
     }
 }
 
-// VERIFY: f4782413 auto
-// OFFSET: 0x004D7880
 bool CGlueMgr::AreScriptFunctionsLoaded() {
     return CGlueMgr::s_scriptFunctionsLoaded;
 }
 
-// VERIFY: 60565de3 auto
-// OFFSET: 0x004D7890
 bool CGlueMgr::ServerAlertURLCallback(void* param, const char* data, uint32_t size, bool done, HTTPError::ErrorCode error) {
     if (size) {
         char buffer[2048];
@@ -574,8 +488,6 @@ bool CGlueMgr::ServerAlertURLCallback(void* param, const char* data, uint32_t si
     return true;
 }
 
-// VERIFY: 1ea10880 manual
-// OFFSET: 0x004D7D20
 void CGlueMgr::InitializeFFX() {
     if (CGlueMgr::m_ffxActive) {
         return;
@@ -587,8 +499,6 @@ void CGlueMgr::InitializeFFX() {
     CGlueMgr::m_deathEffect = new (SMemAlloc(sizeof(EffectDeath), __FILE__, __LINE__, 0)) EffectDeath();
 }
 
-// VERIFY: 68028b82 auto
-// OFFSET: 0x004D8650
 void CGlueMgr::ProcessAgreements(CGlueMgr::Agreements* agreements) {
     STORM_ASSERT(agreements);
 
@@ -652,8 +562,6 @@ void CGlueMgr::ProcessAgreements(CGlueMgr::Agreements* agreements) {
     OsDeleteFile(path);
 }
 
-// VERIFY: fbc4fd55 auto
-// OFFSET: 0x004D8860
 void CGlueMgr::HandleDisplaySizeChanged(const CSizeEvent& event) {
     if (CGlueMgr::m_screenWidth > 0 && CGlueMgr::m_screenWidth == event.w && CGlueMgr::m_screenHeight > 0 && CGlueMgr::m_screenHeight == event.h) {
         return;
@@ -678,7 +586,6 @@ void CGlueMgr::HandleDisplaySizeChanged(const CSizeEvent& event) {
     CGlueMgr::m_reload = 1;
 }
 
-// INLINED
 inline void CGlueMgr::InitCursor() {
     uint32_t width = 0;
     uint32_t height = 0;
@@ -691,8 +598,6 @@ inline void CGlueMgr::InitCursor() {
     CGlueMgr::m_simpleTop->SetCursor(CGlueMgr::m_cursorMipBits);
 }
 
-// VERIFY: e486096e manual
-// OFFSET: 0x004DA5F0
 void CGlueMgr::Resume() {
     CGlueMgr::m_disconnectPending = 0;
     CGlueMgr::m_reconnect = 0;
@@ -731,7 +636,7 @@ void CGlueMgr::Resume() {
     SI2::RegisterScriptFunctions();
     AccountMsg_RegisterScriptFunctions();
     CGVideoOptions::RegisterScriptFunctions();
-    CGlueMgr::s_scriptFunctionsLoaded = 1;
+    CGlueMgr::s_scriptFunctionsLoaded = true;
     const char** eventNames = g_glueScriptEvents;
     uint32_t eventCount = sizeof(g_glueScriptEvents) / sizeof(g_glueScriptEvents[0]);
     ExtensionTables::EventNames(EXT_INTERFACE_GLUE, eventNames, eventCount);
@@ -779,8 +684,6 @@ void CGlueMgr::Resume() {
     }
 }
 
-// VERIFY: fc9c4123 auto
-// OFFSET: 0x004D8200
 int32_t CGlueMgr::OnRealmSplitMsg(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t realmId = 0;
     uint32_t state = 0;
@@ -800,22 +703,16 @@ int32_t CGlueMgr::OnRealmSplitMsg(void* param, NETMESSAGE msgId, uint32_t time, 
     return 1;
 }
 
-// VERIFY: 4b2e7146 manual
-// OFFSET: 0x004D8270
 void CGlueMgr::RealmListDialogCancelled() {
     if (!SStrCmpI(CGlueMgr::m_currentScreen, "login", STORM_MAX_STR)) {
         ClientServices::LoginConnection()->Logoff();
     }
 }
 
-// VERIFY: 227c1fe1 auto
-// OFFSET: 0x004D82A0
 void CGlueMgr::SetScreen(const char* screen) {
     FrameScript_SignalEvent(GLUE_EVENT_SET_GLUE_SCREEN, "%s", screen);
 }
 
-// VERIFY: d3e9c694 manual
-// OFFSET: 0x004D82C0
 void CGlueMgr::UpdateCurrentScreen(const char* screen) {
     if (!SStrCmpI(CGlueMgr::m_currentScreen, "charselect", STORM_MAX_STR)) {
         CCharacterSelection::OnHide();
@@ -832,8 +729,6 @@ void CGlueMgr::UpdateCurrentScreen(const char* screen) {
     }
 }
 
-// VERIFY: 7d4f3c79 manual
-// OFFSET: 0x004D8540
 void CGlueMgr::HandleScreenshot(int32_t success) {
     if (success) {
         FrameScript_SignalEvent(GLUE_EVENT_GLUE_SCREENSHOT_SUCCEEDED, nullptr);
@@ -842,14 +737,10 @@ void CGlueMgr::HandleScreenshot(int32_t success) {
     }
 }
 
-// VERIFY: b2ebc87e manual
-// OFFSET: 0x004D8570
 int32_t CGlueMgr::ShowChangedOptionWarnings() {
     return CGlueMgr::m_numChangedOptionWarnings != 0;
 }
 
-// VERIFY: 253dd4f3 auto
-// OFFSET: 0x004D84A0
 int32_t CGlueMgr::HandleBattlenetDisconnect() {
     if (CGlueMgr::m_loginState != LOGIN_STATE_FAILED || CGlueMgr::m_loginResult != LOGIN_DISCONNECTED || CGlueMgr::m_showedDisconnect) {
         return 0;
@@ -867,8 +758,6 @@ int32_t CGlueMgr::HandleBattlenetDisconnect() {
     return 1;
 }
 
-// VERIFY: 0a9c147f auto
-// OFFSET: 0x004D9F50
 void CGlueMgr::AddChangedOptionWarning(const char* warning) {
     if (!warning) {
         return;
@@ -887,8 +776,6 @@ void CGlueMgr::AddChangedOptionWarning(const char* warning) {
     CGlueMgr::m_changedOptionWarnings[CGlueMgr::m_numChangedOptionWarnings++] = text;
 }
 
-// VERIFY: 8c4362f4 auto
-// OFFSET: 0x004DA040
 bool CGlueMgr::AgreementsURLCallback(void* param, const char* data, uint32_t size, bool done, HTTPError::ErrorCode error) {
     CGlueMgr::Agreements* agreements = static_cast<CGlueMgr::Agreements*>(param);
 
@@ -912,8 +799,6 @@ bool CGlueMgr::AgreementsURLCallback(void* param, const char* data, uint32_t siz
     return true;
 }
 
-// VERIFY: 644e39b6 manual
-// OFFSET: 0x004D7940
 void ProcessAgreement(SFileImpl* file, const char* name, CVar* cvar, bool localized) {
     char path[264];
     SStrCopy(path, "data", STORM_MAX_STR);
@@ -1011,8 +896,6 @@ void ProcessAgreement(SFileImpl* file, const char* name, CVar* cvar, bool locali
     }
 }
 
-// VERIFY: 42fb8ddc manual
-// OFFSET: 0x004DB9F0
 void CGlueMgr::Initialize() {
     CGlueMgr::m_initialized = 1;
 
@@ -1074,8 +957,6 @@ void CGlueMgr::Initialize() {
     AccountDataInitializeBasicSystem();
 }
 
-// VERIFY: 5e7db3b8 manual
-// OFFSET: 0x004DAB40
 int32_t CGlueMgr::Idle(const void* data, void* param) {
     PROFILE_ZONE_N("Glue idle");
 
@@ -1620,8 +1501,6 @@ int32_t CGlueMgr::Idle(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: 030a5e4d auto
-// OFFSET: 0x004D8BD0
 void CGlueMgr::ChangeRealm(REALM_INFO* realm) {
     if (!realm) {
         return;
@@ -1641,8 +1520,6 @@ void CGlueMgr::ChangeRealm(REALM_INFO* realm) {
     }
 }
 
-// VERIFY: 50af9eaf auto
-// OFFSET: 0x004D8930
 void CGlueMgr::Suspend() {
     CGlueMgr::m_suspended = 1;
 
@@ -1682,7 +1559,7 @@ void CGlueMgr::Suspend() {
     SI2::UnregisterScriptFunctions();
     AccountMsg_UnregisterScriptFunctions();
     CGVideoOptions::UnregisterScriptFunctions();
-    CGlueMgr::s_scriptFunctionsLoaded = 0;
+    CGlueMgr::s_scriptFunctionsLoaded = false;
     FrameXML_FreeHashNodes();
     ClientServices::ClearMessageHandler(SMSG_CHARACTER_RENAME_RESULT);
     ClientServices::ClearMessageHandler(SMSG_SET_PLAYER_DECLINED_NAMES_RESULT);
@@ -1692,8 +1569,6 @@ void CGlueMgr::Suspend() {
     ClientServices::ClearMessageHandler(SMSG_CHAR_FACTION_CHANGE_RESULT);
 }
 
-// VERIFY: 39c0975e manual
-// OFFSET: 0x004DBBC0
 void CGlueMgr::Shutdown() {
     // The callbacks of the downloads write here: they are ended, not waited for until their server gives up.
     OsURLDownloadCancelAll();
@@ -1722,8 +1597,6 @@ void CGlueMgr::Shutdown() {
     ClientServices::ClearMessageHandler(CMSG_GM_CHARACTER_RESTORE);
 }
 
-// VERIFY: 5beb532c auto
-// OFFSET: 0x004D7E40
 void CGlueMgr::AcceptTOS() {
     int32_t value = g_readTOSVar->m_intValue;
     CGlueMgr::m_acceptedTOS = 1;
@@ -1735,8 +1608,6 @@ void CGlueMgr::AcceptTOS() {
     }
 }
 
-// VERIFY: 2a47844a auto
-// OFFSET: 0x004D7E80
 void CGlueMgr::AcceptEULA() {
     int32_t value = g_readEULAVar->m_intValue;
     CGlueMgr::m_acceptedEULA = 1;
@@ -1748,8 +1619,6 @@ void CGlueMgr::AcceptEULA() {
     }
 }
 
-// VERIFY: 22ea06ff auto
-// OFFSET: 0x004D7EC0
 void CGlueMgr::AcceptTerminationWithoutNotice() {
     int32_t value = g_readTerminationWithoutNoticeVar->m_intValue;
     CGlueMgr::m_acceptedTerminationWithoutNotice = 1;
@@ -1761,24 +1630,18 @@ void CGlueMgr::AcceptTerminationWithoutNotice() {
     }
 }
 
-// VERIFY: fe1e0509 auto
-// OFFSET: 0x004D7F00
 void CGlueMgr::AcceptScanning() {
     CGlueMgr::m_acceptedScanning = 1;
     CGlueMgr::m_rereadScanning = 0;
     g_readScanningVar->Set("1", true, false, false, true);
 }
 
-// VERIFY: c831d965 auto
-// OFFSET: 0x004D7F30
 void CGlueMgr::AcceptContest() {
     CGlueMgr::m_acceptedContest = 1;
     CGlueMgr::m_rereadContest = 0;
     g_readContestVar->Set("1", true, false, false, true);
 }
 
-// VERIFY: 71a7a4ee auto
-// OFFSET: 0x004DA3D0
 void CGlueMgr::LogConnectionStatus(const char* format, ...) {
     if (!CGlueMgr::m_initialized || !format || !*format) {
         return;
@@ -1798,8 +1661,6 @@ void CGlueMgr::LogConnectionStatus(const char* format, ...) {
     s_connectionStatusLock.Leave();
 }
 
-// VERIFY: 66eda7a5 auto
-// OFFSET: 0x004DA4B0
 void CGlueMgr::SetLoginStateAndResult(LOGIN_STATE state, LOGIN_RESULT result, const char* addressString, const char* stateString, const char* resultString, uint16_t flags) {
     CGlueMgr::LogConnectionStatus("GRUNT: state: %s result: %s %s", stateString, resultString, addressString ? addressString : "");
 
@@ -1816,15 +1677,11 @@ void CGlueMgr::SetLoginStateAndResult(LOGIN_STATE state, LOGIN_RESULT result, co
     CGlueMgr::m_loginResult = result;
 }
 
-// VERIFY: dd34ad8d auto
-// OFFSET: 0x004D7F60
 void CGlueMgr::SetCurrentAccount(const char* accountName) {
     SStrCopy(CGlueMgr::m_accountName, accountName, sizeof(CGlueMgr::m_accountName));
     SStrUpper(CGlueMgr::m_accountName);
 }
 
-// VERIFY: 3a1bab91 auto
-// OFFSET: 0x004D9590
 void CancelRealmListQuery() {
     if (CGlueMgr::m_idleState == IDLE_REALM_LIST) {
         ClientServices::Connection()->Cancel(2);
@@ -1833,8 +1690,6 @@ void CancelRealmListQuery() {
     }
 }
 
-// VERIFY: 25496e10 auto
-// OFFSET: 0x004D8C60
 void CGlueMgr::CreateCharacter(const CHARACTER_CREATE_INFO* info) {
     if (!info) {
         return;
@@ -1846,8 +1701,6 @@ void CGlueMgr::CreateCharacter(const CHARACTER_CREATE_INFO* info) {
     ClientServices::Connection()->RequestCharacterCreate(*info);
 }
 
-// VERIFY: 8d26ef59 auto
-// OFFSET: 0x004D8CC0
 void CGlueMgr::DeleteCharacter(WOWGUID guid) {
     if (!guid) {
         return;
@@ -1859,8 +1712,6 @@ void CGlueMgr::DeleteCharacter(WOWGUID guid) {
     ClientServices::Connection()->RequestCharacterDelete(guid);
 }
 
-// VERIFY: bc95747b manual
-// OFFSET: 0x004D8D20
 bool CGlueMgr::RenameCharacter(WOWGUID guid, const char* name) {
     if (!guid || !name || !*name) {
         return true;
@@ -1887,8 +1738,6 @@ bool CGlueMgr::RenameCharacter(WOWGUID guid, const char* name) {
     return true;
 }
 
-// VERIFY: f70ffd2d auto
-// OFFSET: 0x004D98A0
 CharacterSelectionDisplay* GetCharacterInfo(int32_t index) {
     if (index < 0 || index >= static_cast<int32_t>(CCharacterSelection::s_characterList.Count())) {
         return nullptr;
@@ -1897,16 +1746,12 @@ CharacterSelectionDisplay* GetCharacterInfo(int32_t index) {
     return &CCharacterSelection::s_characterList[index];
 }
 
-// VERIFY: 86906951 manual
-// OFFSET: 0x004D99E0
 void CGlueMgr::CancelLogin() {
     if (CGlueMgr::m_idleState == IDLE_LOGIN_SERVER_LOGIN) {
         CGlueMgr::StatusDialogClick();
     }
 }
 
-// VERIFY: 2b1dadd9 manual
-// OFFSET: 0x004D9A40
 bool CGlueMgr::DeclineCharacter(WOWGUID guid, const char** names) {
     if (CCharacterSelection::s_selectionIndex < 0 || CCharacterSelection::s_selectionIndex >= static_cast<int32_t>(CCharacterSelection::s_characterList.Count())) {
         return true;
@@ -1950,8 +1795,6 @@ bool CGlueMgr::DeclineCharacter(WOWGUID guid, const char** names) {
     return true;
 }
 
-// VERIFY: 117cc753 auto
-// OFFSET: 0x004D9BD0
 void CGlueMgr::EnterWorld() {
     if (!ClientServices::GetSelectedRealm()) {
         return;
@@ -2052,8 +1895,6 @@ void CGlueMgr::EnterWorld() {
     CGlueMgr::m_showedDisconnect = 0;
 }
 
-// VERIFY: 0e9fb28c auto
-// OFFSET: 0x004D95C0
 void CGlueMgr::GetCharacterList() {
     if (CGlueMgr::m_idleState == IDLE_WORLD_LOGIN) {
         return;
@@ -2065,8 +1906,6 @@ void CGlueMgr::GetCharacterList() {
     ClientServices::Connection()->GetCharacterList();
 }
 
-// VERIFY: 616c4f30 auto
-// OFFSET: 0x004D9610
 void CGlueMgr::GetRealmList(BOOL showDialog) {
     CGlueMgr::m_idleState = IDLE_REALM_LIST;
     CGlueMgr::m_showedDisconnect = 0;
@@ -2078,22 +1917,16 @@ void CGlueMgr::GetRealmList(BOOL showDialog) {
     ClientServices::GetRealmList();
 }
 
-// VERIFY: 0a5da6c1 auto
-// OFFSET: 0x006B0130
 void CGlueMgr::ResetQueueState() {
     memset(CGlueMgr::m_queuePosition, 0, sizeof(CGlueMgr::m_queuePosition));
     memset(CGlueMgr::m_queueTime, 0, sizeof(CGlueMgr::m_queueTime));
     CGlueMgr::m_estimatedWaitTime = 0;
 }
 
-// VERIFY: e6792714 manual
-// OFFSET: 0x004D80A0
 WOWGUID CGlueMgr::GetActive() {
     return s_activeCharacterGuid;
 }
 
-// VERIFY: db8aba56 manual
-// OFFSET: 0x004D80C0
 void CGlueMgr::DisplayLoginStatus() {
     if (CGlueMgr::m_lastLoginState == CGlueMgr::m_loginState && CGlueMgr::m_lastLoginResult == CGlueMgr::m_loginResult) {
         return;
@@ -2150,14 +1983,10 @@ void CGlueMgr::DisplayLoginStatus() {
     }
 }
 
-// VERIFY: 6397c8fa auto
-// OFFSET: 0x004D8350
 void CGlueMgr::QuitGame() {
     ClientPostClose(STARTUP_STRING_NONE);
 }
 
-// VERIFY: 36e76190 manual
-// OFFSET: 0x004D98D0
 void CGlueMgr::StatusDialogClick() {
     if (!SStrCmpI(CGlueMgr::m_currentScreen, "patchdownload", STORM_MAX_STR)) {
         FrameScript_SignalEvent(GLUE_EVENT_SET_GLUE_SCREEN, "%s", "login");
@@ -2217,8 +2046,6 @@ void CGlueMgr::StatusDialogClick() {
     }
 }
 
-// VERIFY: 4eb1c510 auto
-// OFFSET: 0x004DA9D0
 int32_t CGlueMgr::NetDisconnectHandler(NetClient* client) {
     bool displayScript = CGlueMgr::m_idleState != IDLE_ACCOUNT_LOGIN;
     CGlueMgr::m_idleState = IDLE_NONE;
@@ -2275,8 +2102,6 @@ int32_t CGlueMgr::NetDisconnectHandler(NetClient* client) {
     return 1;
 }
 
-// VERIFY: 390f3100 manual
-// OFFSET: 0x004D7DA0
 void CGlueMgr::UpdateWaitQueue(int32_t position) {
     if (position != CGlueMgr::m_queuePosition[0] || !CGlueMgr::m_queueTime[7]) {
         for (int32_t i = 7; i; i--) {
@@ -2295,8 +2120,6 @@ void CGlueMgr::UpdateWaitQueue(int32_t position) {
     }
 }
 
-// VERIFY: 13f80fa2 manual
-// OFFSET: 0x004D8E10
 void CGlueMgr::CustomizeCharacter(WOWGUID guid, const CHARACTER_CREATE_INFO* info) {
     if (!guid || !info || !info->name[0]) {
         return;
@@ -2319,8 +2142,6 @@ void CGlueMgr::CustomizeCharacter(WOWGUID guid, const CHARACTER_CREATE_INFO* inf
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: ac651ceb manual
-// OFFSET: 0x004D8F20
 void CGlueMgr::FactionChange(WOWGUID guid, const CHARACTER_CREATE_INFO* info) {
     if (!guid || !info || !info->name[0]) {
         return;
@@ -2344,8 +2165,6 @@ void CGlueMgr::FactionChange(WOWGUID guid, const CHARACTER_CREATE_INFO* info) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 72aae471 manual
-// OFFSET: 0x004D9040
 void CGlueMgr::RaceChange(WOWGUID guid, const CHARACTER_CREATE_INFO* info) {
     if (!guid || !info || !info->name[0]) {
         return;
@@ -2369,31 +2188,23 @@ void CGlueMgr::RaceChange(WOWGUID guid, const CHARACTER_CREATE_INFO* info) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 1b14a261 auto
-// OFFSET: 0x004D7F90
 void CGlueMgr::LoginEnterPIN(int32_t count, uint8_t* digits) {
     FrameScript_SignalEvent(GLUE_EVENT_OPEN_STATUS_DIALOG, "%s", "CANCEL");
     ClientServices::LoginEnterPIN(count, digits);
 }
 
-// VERIFY: 89a8abe0 auto
-// OFFSET: 0x004D7FB0
 void CGlueMgr::LoginEnterMatrix(uint8_t value) {
     if (CGlueMgr::m_loginState == LOGIN_STATE_MATRIX_WAIT && CGlueMgr::m_matrixRemaining) {
         ClientServices::LoginEnterMatrix(value);
     }
 }
 
-// VERIFY: 327a11cd manual
-// OFFSET: 0x004D7FD0
 void CGlueMgr::LoginRevertMatrix() {
     if (CGlueMgr::m_loginState == LOGIN_STATE_MATRIX_WAIT && CGlueMgr::m_matrixRemaining) {
         ClientServices::LoginRevertMatrix();
     }
 }
 
-// VERIFY: 697e070f auto
-// OFFSET: 0x004D7FF0
 void CGlueMgr::LoginCommitMatrix() {
     if (CGlueMgr::m_loginState == LOGIN_STATE_MATRIX_WAIT && CGlueMgr::m_matrixRemaining) {
         ClientServices::LoginCommitMatrix();
@@ -2405,8 +2216,6 @@ void CGlueMgr::LoginCommitMatrix() {
     }
 }
 
-// VERIFY: 4fc0fd1e auto
-// OFFSET: 0x004D8030
 bool CGlueMgr::LoginGetMatrixCoordinate(uint32_t* x, uint32_t* y) {
     if (CGlueMgr::m_loginState != LOGIN_STATE_MATRIX_WAIT || !CGlueMgr::m_matrixRemaining) {
         return false;
@@ -2415,15 +2224,11 @@ bool CGlueMgr::LoginGetMatrixCoordinate(uint32_t* x, uint32_t* y) {
     return ClientServices::LoginConnection()->GetMatrixCoordinates(CGlueMgr::m_matrixChallengeCount - CGlueMgr::m_matrixRemaining, x, y);
 }
 
-// VERIFY: 24156984 auto
-// OFFSET: 0x004D8080
 void CGlueMgr::LoginEnterToken(const char* token) {
     FrameScript_SignalEvent(GLUE_EVENT_OPEN_STATUS_DIALOG, "%s", "CANCEL");
     ClientServices::LoginEnterToken(token);
 }
 
-// VERIFY: 90e67519 auto
-// OFFSET: 0x004D9190
 int32_t CGlueMgr::OnCharCustomizeResult(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid = { 0 };
     char name[48];
@@ -2464,8 +2269,6 @@ int32_t CGlueMgr::OnCharCustomizeResult(void* param, NETMESSAGE msgId, uint32_t 
     return 1;
 }
 
-// VERIFY: 894a77a0 auto
-// OFFSET: 0x004D92D0
 int32_t CGlueMgr::OnCharFactionChangeResult(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid = { 0 };
     char name[48];
@@ -2554,8 +2357,6 @@ int32_t CGlueMgr::OnCharFactionChangeResult(void* param, NETMESSAGE msgId, uint3
     return 1;
 }
 
-// VERIFY: 2e472e07 auto
-// OFFSET: 0x004D9500
 int32_t CGlueMgr::OnKickReasonMsg(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint8_t reason = 0;
     uint8_t seed[16];

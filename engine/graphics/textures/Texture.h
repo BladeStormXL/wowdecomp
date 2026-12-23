@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SERVICES_TEXTURE_H
-#define ENGINE_SOURCE_SERVICES_TEXTURE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -32,10 +31,10 @@ enum TEXFILETYPE {
 
 class CGxTexCache {
     public:
-    /* 0000 */ CGxTex* gxTex;
-    /* 0004 */ uint32_t time;
-    /* 0008 */ uint32_t size;
-    /* 000C */ TSLink<CGxTexCache> link;
+    CGxTex* gxTex;
+    uint32_t time;
+    uint32_t size;
+    TSLink<CGxTexCache> link;
 
     CGxTexCache();
     ~CGxTexCache();
@@ -43,9 +42,9 @@ class CGxTexCache {
 
 class HASHKEY_TEXTUREFILE {
     public:
-    /* 0000 */ char* m_filename;
-    /* 0004 */ CGxTexFlags m_texFlags;
-    /* 0008 */ uint32_t m_anyTexFlags : 1;
+    char* m_filename;
+    CGxTexFlags m_texFlags;
+    uint32_t m_anyTexFlags : 1;
 
     HASHKEY_TEXTUREFILE();
     bool operator==(const HASHKEY_TEXTUREFILE& key) const;
@@ -61,27 +60,27 @@ class CTexture : public CHandleObject, public TSHashObject<CTexture, HASHKEY_TEX
         STREAMING_ASYNC = 0x20,
     };
 
-    /* 0028 */ uint16_t flags;
-    /* 002A */ uint8_t bestMip;
-    /* 002B */ uint8_t alphaBits;
-    /* 002C */ CStatus status;
-    /* 0040 */ CAsyncObject* asyncObject;
+    uint16_t flags;
+    uint8_t bestMip;
+    uint8_t alphaBits;
+    CStatus status;
+    CAsyncObject* asyncObject;
     /// The number of the request for its file, in the order they came.
     uint32_t asyncOrder;
-    /* 0044 */ CGxTex* m_gxTex;
-    /* 0048 */ EGxTexTarget gxTexTarget;
-    /* 004C */ uint16_t gxWidth;
-    /* 004E */ uint16_t gxHeight;
-    /* 0050 */ EGxTexFormat gxTexFormat;
-    /* 0054 */ EGxTexFormat dataFormat;
-    /* 0058 */ CGxTexFlags gxTexFlags;
-    /* 005C */ CTextureAtlas* atlas;
-    /* 0060 */ int32_t atlasBlockIndex;
-    /* 0064 */ TSLink<CTexture> link;
-    /* 006C */ char filename[260];
+    CGxTex* m_gxTex;
+    EGxTexTarget gxTexTarget;
+    uint16_t gxWidth;
+    uint16_t gxHeight;
+    EGxTexFormat gxTexFormat;
+    EGxTexFormat dataFormat;
+    CGxTexFlags gxTexFlags;
+    CTextureAtlas* atlas;
+    int32_t atlasBlockIndex;
+    TSLink<CTexture> link;
+    char filename[260];
 
-    virtual ~CTexture();
-    virtual const char* GetObjectName();
+    ~CTexture() override;
+    const char* GetObjectName() override;
 
     CTexture();
 };
@@ -92,21 +91,21 @@ class CTextureAtlas {
     static void Free(CTextureAtlas* atlas, CTexture* texture);
     static CTextureAtlas* Get(CTexture* texture);
 
-    /* 0000 */ uint16_t m_refCount;
-    /* 0002 */ uint16_t m_dirty;
-    /* 0004 */ uint32_t m_width;
-    /* 0008 */ uint32_t m_height;
-    /* 000C */ uint32_t m_capacity;
-    /* 0010 */ uint32_t m_used;
-    /* 0014 */ uint32_t m_freeSlot;
-    /* 0018 */ CGxTex* m_gxTex;
-    /* 001C */ EGxTexFormat m_format;
-    /* 0020 */ CGxTexFlags m_texFlags;
-    /* 0024 */ EGxTexFormat m_dataFormat;
-    /* 0028 */ uint32_t m_slots;
-    /* 002C */ CTexture* m_textures[64];
-    /* 012C */ int32_t m_updateSlot;
-    /* 0130 */ TSLink<CTextureAtlas> m_link;
+    uint16_t m_refCount;
+    uint16_t m_dirty;
+    uint32_t m_width;
+    uint32_t m_height;
+    uint32_t m_capacity;
+    uint32_t m_used;
+    uint32_t m_freeSlot;
+    CGxTex* m_gxTex;
+    EGxTexFormat m_format;
+    CGxTexFlags m_texFlags;
+    EGxTexFormat m_dataFormat;
+    uint32_t m_slots;
+    CTexture* m_textures[64];
+    int32_t m_updateSlot;
+    TSLink<CTextureAtlas> m_link;
 
     CTextureAtlas();
     ~CTextureAtlas();
@@ -198,5 +197,3 @@ int32_t TextureUnloadBlob(const char* fileName);
 int32_t TextureUpdate(const void* data, void* param);
 void UpdateBlpTextureAsync(EGxTexCommand command, uint32_t width, uint32_t h, uint32_t d, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels);
 void UpdateTgaTexture(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t face, uint32_t level, void* userArg, uint32_t& texelStrideInBytes, const void*& texels);
-
-#endif

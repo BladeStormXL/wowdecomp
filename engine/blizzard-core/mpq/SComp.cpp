@@ -15,11 +15,8 @@ extern "C" {
 #include "third-party/lzma/LzmaDecode.h"
 }
 
-// STATIC: 0x00B38324
 Blizzard::Thread::LocalObject<System_SComp::ZlibAllocBuffer> System_SComp::s_zlibAllocBuffer;
 
-// VERIFY: 07c244c0 manual
-// OFFSET: 0x00463FD0
 bool LzmaMemDecode(const uint8_t* source, uint32_t sourceSize, uint8_t* dest, uint32_t destSize, uint32_t* destProcessed, void* (*alloc)(uint32_t size), void (*free)(void* address)) {
     if (sourceSize < 14) {
         return false;
@@ -52,8 +49,6 @@ bool LzmaMemDecode(const uint8_t* source, uint32_t sourceSize, uint8_t* dest, ui
     return true;
 }
 
-// VERIFY: 8d0660e7 manual
-// OFFSET: 0x0042BE30
 int32_t System_SComp::RLEZeroDecompress(void* dest, uint32_t* destSize, const void* source, uint32_t sourceSize) {
     uint8_t* output = static_cast<uint8_t*>(dest);
     const uint8_t* input = static_cast<const uint8_t*>(source);
@@ -89,8 +84,6 @@ int32_t System_SComp::RLEZeroDecompress(void* dest, uint32_t* destSize, const vo
     return 1;
 }
 
-// VERIFY: 1e9af3a0 manual
-// OFFSET: 0x00431300
 voidpf System_SComp::ZlibAlloc(voidpf opaque, uInt items, uInt size) {
     ZlibAllocBuffer* buffer = static_cast<ZlibAllocBuffer*>(opaque);
     uint32_t bytes = items * size;
@@ -109,8 +102,6 @@ voidpf System_SComp::ZlibAlloc(voidpf opaque, uInt items, uInt size) {
     return result;
 }
 
-// VERIFY: 7b0034c4 manual
-// OFFSET: 0x00431350
 void System_SComp::ZlibFree(voidpf opaque, voidpf address) {
     ZlibAllocBuffer* buffer = static_cast<ZlibAllocBuffer*>(opaque);
 
@@ -119,8 +110,6 @@ void System_SComp::ZlibFree(voidpf opaque, voidpf address) {
     }
 }
 
-// VERIFY: 6e3399c3 manual
-// OFFSET: 0x00431380
 bool __stdcall System_SComp::DecompressBlock(void* dst, uint32_t* dstSize, const void* src, uint32_t srcSize, Decompressor* decompressors) {
     uint32_t capacity = *dstSize;
 
@@ -172,8 +161,6 @@ bool __stdcall System_SComp::DecompressBlock(void* dst, uint32_t* dstSize, const
     return true;
 }
 
-// VERIFY: 6959d98d auto
-// OFFSET: 0x00453B20
 int System_SComp::zlib_decompress(uint8_t* dest, uint32_t* destLen, const uint8_t* source, uint32_t sourceLen) {
     z_stream stream;
     stream.next_in = const_cast<Bytef*>(source);
@@ -204,8 +191,6 @@ int System_SComp::zlib_decompress(uint8_t* dest, uint32_t* destLen, const uint8_
     return inflateEnd(&stream);
 }
 
-// VERIFY: 4525b2cc auto
-// OFFSET: 0x00453BB0
 int32_t System_SComp::ZlibDecompress(void* dest, uint32_t* destSize, const void* source, uint32_t sourceSize) {
     uint32_t size = *destSize;
 
@@ -217,8 +202,6 @@ int32_t System_SComp::ZlibDecompress(void* dest, uint32_t* destSize, const void*
     return 1;
 }
 
-// VERIFY: f56ff40c manual
-// OFFSET: 0x00453BF0
 void* System_SComp::alloc_wrap(uint32_t size) {
     ZlibAllocBuffer* buffer = &static_cast<ZlibAllocBuffer&>(s_zlibAllocBuffer);
     uint32_t bytes = size;
@@ -237,8 +220,6 @@ void* System_SComp::alloc_wrap(uint32_t size) {
     return result;
 }
 
-// VERIFY: 26a6ae96 manual
-// OFFSET: 0x00453C40
 void System_SComp::free_wrap(void* address) {
     ZlibAllocBuffer* buffer = &static_cast<ZlibAllocBuffer&>(s_zlibAllocBuffer);
 
@@ -247,24 +228,18 @@ void System_SComp::free_wrap(void* address) {
     }
 }
 
-// VERIFY: c8e5e01d auto
-// OFFSET: 0x00453C70
 int32_t System_SComp::LzmaDecompress(void* dest, uint32_t* destSize, const void* source, uint32_t sourceSize) {
     ZlibAllocBuffer* buffer = &static_cast<ZlibAllocBuffer&>(s_zlibAllocBuffer);
     buffer->m_next = buffer->m_buffer;
     return LzmaMemDecode(static_cast<const uint8_t*>(source), sourceSize, static_cast<uint8_t*>(dest), *destSize, destSize, alloc_wrap, free_wrap);
 }
 
-// VERIFY: 89255c8c auto
-// OFFSET: 0x004268F0
 unsigned int System_SComp::PkwareBufferRead(void* param, unsigned char** buffer) {
     PkwareBuffer* pkware = static_cast<PkwareBuffer*>(param);
     *buffer = const_cast<unsigned char*>(pkware->m_input);
     return pkware->m_inputSize;
 }
 
-// VERIFY: 68a4cabf auto
-// OFFSET: 0x00426910
 int System_SComp::PkwareBufferWrite(void* param, unsigned char* data, unsigned int size) {
     PkwareBuffer* pkware = static_cast<PkwareBuffer*>(param);
     memcpy(pkware->m_output + pkware->m_outputPos, data, size);
@@ -272,8 +247,6 @@ int System_SComp::PkwareBufferWrite(void* param, unsigned char* data, unsigned i
     return 0;
 }
 
-// VERIFY: c24ff103 auto
-// OFFSET: 0x00426940
 int32_t System_SComp::PkwareDecompress(void* dest, uint32_t* destSize, const void* source, uint32_t sourceSize) {
     PkwareBuffer buffer;
     buffer.m_output = static_cast<uint8_t*>(dest);
@@ -290,8 +263,6 @@ int32_t System_SComp::PkwareDecompress(void* dest, uint32_t* destSize, const voi
     return 1;
 }
 
-// VERIFY: d59557d7 manual
-// OFFSET: 0x004585F0
 bool System_SComp::Decompress(void* dst, uint32_t* dstSize, const void* src, uint32_t srcSize) {
     if (*dstSize < srcSize || !srcSize) {
         return false;
@@ -340,25 +311,19 @@ bool System_SComp::Decompress(void* dst, uint32_t* dstSize, const void* src, uin
     return DecompressBlock(dst, dstSize, static_cast<const uint8_t*>(src) + 1, srcSize - 1, decompressors);
 }
 
-// STATIC: 0x009E6DF8
 static const System_SComp::COMPRESSOR s_rleCompressor = { Blizzard::Mopaq::COMPRESSION_RLE, System_SComp::RLEZeroCompress };
 
-// STATIC: 0x009E6E00
 static const System_SComp::COMPRESSOR s_zlibCompressor = { Blizzard::Mopaq::COMPRESSION_ZLIB, System_SComp::ZlibCompress };
 
-// STATIC: 0x009E6E08
 static const System_SComp::COMPRESSOR s_pkwareCompressor = { Blizzard::Mopaq::COMPRESSION_PKWARE, System_SComp::PkwareCompress };
 
-// STATIC: 0x009E6E10
 static const System_SComp::COMPRESSOR s_bzip2Compressor = { Blizzard::Mopaq::COMPRESSION_BZIP2, System_SComp::Bzip2Compress };
 
-// OFFSET: 0x004268D0
 void System_SComp::PkwareCompress(void* dest, uint32_t* destSize, const void* source, uint32_t sourceSize, uint32_t* hint, uint8_t level) {
     *destSize = sourceSize;
     *hint = 0;
 }
 
-// OFFSET: 0x004269A0
 void System_SComp::Bzip2Compress(void* dest, uint32_t* destSize, const void* source, uint32_t sourceSize, uint32_t* hint, uint8_t level) {
     int32_t result = BZ2_bzBuffToBuffCompress(static_cast<char*>(dest), destSize, static_cast<char*>(const_cast<void*>(source)), sourceSize, 9, 0, 0);
 
@@ -375,8 +340,6 @@ void System_SComp::Bzip2Compress(void* dest, uint32_t* destSize, const void* sou
     *hint = 0;
 }
 
-// VERIFY: ab400dc7 manual
-// OFFSET: 0x004269F0
 uint8_t* System_SComp::BufferPool::Alloc() {
     uint8_t* result = this->m_base;
     uint32_t end = 1 << this->m_count;
@@ -399,8 +362,6 @@ uint8_t* System_SComp::BufferPool::Alloc() {
     return result;
 }
 
-// VERIFY: fc9c4cce manual
-// OFFSET: 0x0042BBC0
 void System_SComp::RLEZeroCompress(void* dest, uint32_t* destSize, const void* source, uint32_t sourceSize, uint32_t* hint, uint8_t level) {
     uint8_t* basedest = static_cast<uint8_t*>(dest);
     uint8_t* enddest = basedest + *destSize;
@@ -539,8 +500,6 @@ void System_SComp::RLEZeroCompress(void* dest, uint32_t* destSize, const void* s
     *destSize = static_cast<uint32_t>(currdest - basedest);
 }
 
-// VERIFY: f852877e auto
-// OFFSET: 0x004539A0
 int System_SComp::zlib_compress(uint8_t* dest, uint32_t* destLen, const uint8_t* source, uint32_t sourceLen, int level) {
     z_stream stream;
     stream.next_in = const_cast<Bytef*>(source);
@@ -589,7 +548,6 @@ int System_SComp::zlib_compress(uint8_t* dest, uint32_t* destLen, const uint8_t*
     return deflateEnd(&stream);
 }
 
-// OFFSET: 0x00453AB0
 void System_SComp::ZlibCompress(void* dest, uint32_t* destSize, const void* source, uint32_t sourceSize, uint32_t* hint, uint8_t level) {
     int level2;
 
@@ -614,8 +572,6 @@ void System_SComp::ZlibCompress(void* dest, uint32_t* destSize, const void* sour
     *hint = 0;
 }
 
-// VERIFY: 804c8455 manual
-// OFFSET: 0x00458080
 bool System_SComp::Compress(void* dst, uint32_t* dstSize, bool* checksum, const void* src, uint32_t srcSize, uint32_t count, const Blizzard::Mopaq::CompressionAlgorithm* algorithms) {
     *checksum = false;
 

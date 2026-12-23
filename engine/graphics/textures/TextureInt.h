@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SERVICES_TEXTUREINT_H
-#define ENGINE_SOURCE_SERVICES_TEXTUREINT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -8,11 +7,9 @@
 
 class CMipBitsCache {
     public:
-    /* 0000 */ MipBits* m_bits;
-    /* 0004 */ TSLink<CMipBitsCache> m_link;
+    MipBits* m_bits;
+    TSLink<CMipBitsCache> m_link;
 
     CMipBitsCache();
     ~CMipBitsCache();
 };
-
-#endif

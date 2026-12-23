@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_WARDENCLIENT_H
-#define WOW_SOURCE_GAME_GAMECLIENT_WARDENCLIENT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -8,7 +7,7 @@ class CDataStore;
 
 class CWardenKey {
     public:
-    /* 0000 */ uint8_t m_key[16];
+    uint8_t m_key[16];
 
     CWardenKey& operator=(const CWardenKey& key);
     bool operator==(const CWardenKey& key);
@@ -19,8 +18,8 @@ class WardenCachedModule {
     public:
     static const uint32_t s_cacheVersion = 1;
 
-    /* 0000 */ uint32_t m_size;
-    /* 0004 */ uint8_t* m_data;
+    uint32_t m_size;
+    uint8_t* m_data;
 
     WardenCachedModule();
     ~WardenCachedModule();
@@ -69,10 +68,8 @@ namespace WardenClient {
     };
 }
 
-typedef WardenModule* (__fastcall* WARDENMODULEEXPORT)(WardenClient::Library* library);
+using WARDENMODULEEXPORT = WardenModule* (__fastcall*)(WardenClient::Library* library);
 
 void WardenClient_Destroy();
 bool WardenClient_Initialize();
 void WardenClient_Process();
-
-#endif

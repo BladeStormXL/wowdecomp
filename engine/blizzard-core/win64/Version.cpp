@@ -4,11 +4,10 @@
 #include "engine/blizzard-core/text/Unicode.h"
 #include "engine/blizzard-core/system/Version.h"
 
-typedef DWORD (WINAPI* GETFILEVERSIONINFOSIZEAPROC)(LPCSTR filename, LPDWORD handle);
-typedef BOOL (WINAPI* GETFILEVERSIONINFOAPROC)(LPCSTR filename, DWORD handle, DWORD size, LPVOID data);
-typedef BOOL (WINAPI* VERQUERYVALUEAPROC)(LPCVOID block, LPCSTR subBlock, LPVOID* buffer, PUINT length);
+using GETFILEVERSIONINFOSIZEAPROC = DWORD (WINAPI*)(LPCSTR filename, LPDWORD handle);
+using GETFILEVERSIONINFOAPROC = BOOL (WINAPI*)(LPCSTR filename, DWORD handle, DWORD size, LPVOID data);
+using VERQUERYVALUEAPROC = BOOL (WINAPI*)(LPCVOID block, LPCSTR subBlock, LPVOID* buffer, PUINT length);
 
-// OFFSET: 0x00429380
 DWORD OsGetFileVersionInfoSizeA(LPCSTR filename, LPDWORD handle) {
     HMODULE module = LoadLibraryA("version.dll");
 
@@ -29,7 +28,6 @@ DWORD OsGetFileVersionInfoSizeA(LPCSTR filename, LPDWORD handle) {
     return result;
 }
 
-// OFFSET: 0x004293E0
 BOOL OsGetFileVersionInfoA(LPCSTR filename, DWORD handle, DWORD size, LPVOID data) {
     HMODULE module = LoadLibraryA("version.dll");
 
@@ -50,7 +48,6 @@ BOOL OsGetFileVersionInfoA(LPCSTR filename, DWORD handle, DWORD size, LPVOID dat
     return result;
 }
 
-// OFFSET: 0x00429450
 BOOL OsVerQueryValueA(LPCVOID block, LPCSTR subBlock, LPVOID* buffer, PUINT length) {
     HMODULE module = LoadLibraryA("version.dll");
 
@@ -71,7 +68,6 @@ BOOL OsVerQueryValueA(LPCVOID block, LPCSTR subBlock, LPVOID* buffer, PUINT leng
     return result;
 }
 
-// OFFSET: 0x004338F0
 static bool GetVersionInfo(const char* path, Blizzard::Version::FileVersion& version, int32_t type) {
     version.m_major = 0;
     version.m_minor = 0;
@@ -130,7 +126,6 @@ static bool GetVersionInfo(const char* path, Blizzard::Version::FileVersion& ver
     return true;
 }
 
-// OFFSET: 0x00433A90
 bool Blizzard::Version::GetFileVersion(const char* path, FileVersion& version) {
     return GetVersionInfo(path, version, 1);
 }

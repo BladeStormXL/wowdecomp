@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_MAPOBJGROUP_H
-#define WOW_SOURCE_WORLDCLIENT_MAPOBJGROUP_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -69,7 +68,7 @@ class BspQuery {
     static std::vector<uint32_t> testFaces;
     static std::vector<uint32_t> hitFaces;
 
-    /* 0000 */ int32_t* m_overflowFlags;
+    int32_t* m_overflowFlags;
     BuildingGroup* m_group;
 
     ~BspQuery();
@@ -78,16 +77,16 @@ class BspQuery {
 
 class BspQuery_Segment : public BspQuery {
     public:
-    /* 0010 */ float* hitT; // Caller-owned hit parameter as a segment fraction.
-    /* 0014 */ float origHitT; // Initial caller limit before conversion to ray distance.
-    /* 0018 */ C3Segment seg;
-    /* 0030 */ C3Ray ray;
-    /* 0048 */ float oosegMag; // Reciprocal segment length; converts normalized-ray hit distance to a segment fraction.
-    /* 004C */ float maxT; // Current hit limit in distance units along the normalized ray.
-    /* 0050 */ const BuildingMaterial* materials;
-    /* 0054 */ int32_t unused_0054;
-    /* 0058 */ uint16_t faceIgnoreFlags;
-    /* 005A */ uint8_t unused_005A[2];
+    float* hitT; // Caller-owned hit parameter as a segment fraction.
+    float origHitT; // Initial caller limit before conversion to ray distance.
+    C3Segment seg;
+    C3Ray ray;
+    float oosegMag; // Reciprocal segment length; converts normalized-ray hit distance to a segment fraction.
+    float maxT; // Current hit limit in distance units along the normalized ray.
+    const BuildingMaterial* materials;
+    int32_t unused_0054;
+    uint16_t faceIgnoreFlags;
+    uint8_t unused_005A[2];
 
     BspQuery_Segment(BuildingGroup& group, const C3Segment& seg, float* hitT, uint16_t faceIgnoreFlags, const BuildingMaterial* materials);
     void operator()(uint32_t face);
@@ -96,9 +95,9 @@ class BspQuery_Segment : public BspQuery {
 
 template <class T>
 struct BspQuery_Volume : public BspQuery {
-    /* 0010 */ const T* m_volume;
-    /* 0014 */ uint16_t m_faceIgnoreFlags;
-    /* 0016 */ uint8_t unused_0016[2];
+    const T* m_volume;
+    uint16_t m_faceIgnoreFlags;
+    uint8_t unused_0016[2];
 
     void operator()(uint32_t face);
     bool GetFaceIndicesUsingCache(const CAaBsp& aaBsp, const CAaBspNode* node);
@@ -107,8 +106,8 @@ struct BspQuery_Volume : public BspQuery {
 template <class T>
 class CAaBsp_Query {
     public:
-    /* 0000 */ const CAaBsp* m_aaBsp;
-    /* 0004 */ T* m_f;
+    const CAaBsp* m_aaBsp;
+    T* m_f;
 
     void GetFaceIndices(const CAaBspNode* node);
 };
@@ -127,49 +126,49 @@ class CAaBsp_Query_AaBox : public CAaBsp_Query<T> {
 
 class CGxVertexPNC2T2 {
     public:
-    /* 0000 */ C3Vector m_position;
-    /* 000C */ C3Vector m_normal;
-    /* 0018 */ CImVector m_color [2];
-    /* 0020 */ C2Vector m_texture [2];
+    C3Vector m_position;
+    C3Vector m_normal;
+    CImVector m_color [2];
+    C2Vector m_texture [2];
 };
 
 class CGxVertexPNCT {
     public:
-    /* 0000 */ C3Vector m_position;
-    /* 000C */ C3Vector m_normal;
-    /* 0018 */ CImVector m_color;
-    /* 001C */ C2Vector m_texture;
+    C3Vector m_position;
+    C3Vector m_normal;
+    CImVector m_color;
+    C2Vector m_texture;
 };
 
 class CMapObjOccluder {
     public:
-    /* 0000 */ uint32_t m_memHandle;
-    /* 0004 */ C3Vector m_start;
-    /* 0010 */ C3Vector m_end;
-    /* 001C */ TSLink<CMapObjOccluder> m_link;
+    uint32_t m_memHandle;
+    C3Vector m_start;
+    C3Vector m_end;
+    TSLink<CMapObjOccluder> m_link;
 };
 
 class VBBList {
     public:
     class Block {
         public:
-        /* 0000 */ TSLink<VBBList::Block> link;
-        /* 0008 */ float unused_0008;
-        /* 000C */ uint32_t offset;
-        /* 0010 */ uint32_t capacity;
-        /* 0014 */ CGxPool* bufPool;
-        /* 0018 */ CGxBuf* buf;
-        /* 001C */ VBBList::Block** clientPtr;
+        TSLink<VBBList::Block> link;
+        float unused_0008;
+        uint32_t offset;
+        uint32_t capacity;
+        CGxPool* bufPool;
+        CGxBuf* buf;
+        VBBList::Block** clientPtr;
 
         void Set(uint32_t itemSize, uint32_t itemCount, uint32_t offset);
     };
 
-    /* 0000 */ int32_t singlePool;
-    /* 0004 */ EGxPoolTarget target;
-    /* 0008 */ EGxPoolUsage usage;
-    /* 000C */ CGxPool* pool;
-    /* 0010 */ TSExplicitList<VBBList::Block, offsetof(VBBList::Block, link)> unk_0010;
-    /* 001C */ TSExplicitList<VBBList::Block, offsetof(VBBList::Block, link)> unk_001C;
+    int32_t singlePool;
+    EGxPoolTarget target;
+    EGxPoolUsage usage;
+    CGxPool* pool;
+    TSExplicitList<VBBList::Block, offsetof(VBBList::Block, link)> unk_0010;
+    TSExplicitList<VBBList::Block, offsetof(VBBList::Block, link)> unk_001C;
 
     void Destroy();
     VBBList::Block* AllocBlock();
@@ -208,57 +207,57 @@ class CMapObjGroup {
 
     static void Initialize();
 
-    /* 0000 */ int32_t objectIndex;
-    /* 0004 */ VBBList::Block* vertsBlock;
-    /* 0008 */ VBBList::Block* transparencyVertsBlock;
-    /* 000C */ VBBList::Block* indicesBlock;
-    /* 0010 */ VBBList::Block* liquidVertsBlock;
-    /* 0014 */ VBBList::Block* liquidIndicesBlock;
-    /* 0018 */ float timer;
-    /* 0020 */ CGxBatch liquidBatch;
-    /* 0030 */ uint32_t flags;
-    /* 0034 */ CAaBox bbox;
-    /* 004C */ float distToCamera;
-    /* 0050 */ int32_t portalStart;
-    /* 0054 */ int32_t portalCount;
-    /* 0058 */ uint8_t fogs [4];
-    /* 005C */ uint16_t transBatchCount;
-    /* 005E */ uint16_t intBatchCount;
-    /* 0060 */ uint16_t extBatchCount;
-    /* 0062 */ uint8_t unused_0062[2];
-    /* 0064 */ CAaBsp aaBsp;
-    /* 00CC */ int32_t unkFlags;
-    /* 00D0 */ int32_t unused_00D0;
-    /* 00D4 */ int32_t minimapTag;
-    /* 00D8 */ const char* groupName;
+    int32_t objectIndex;
+    VBBList::Block* vertsBlock;
+    VBBList::Block* transparencyVertsBlock;
+    VBBList::Block* indicesBlock;
+    VBBList::Block* liquidVertsBlock;
+    VBBList::Block* liquidIndicesBlock;
+    float timer;
+    CGxBatch liquidBatch;
+    uint32_t flags;
+    CAaBox bbox;
+    float distToCamera;
+    int32_t portalStart;
+    int32_t portalCount;
+    uint8_t fogs [4];
+    uint16_t transBatchCount;
+    uint16_t intBatchCount;
+    uint16_t extBatchCount;
+    uint8_t unused_0062[2];
+    CAaBsp aaBsp;
+    int32_t unkFlags;
+    int32_t unused_00D0;
+    int32_t minimapTag;
+    const char* groupName;
     /// What the group file holds. Never null: empty until the file is read and attached.
     std::unique_ptr<BuildingGroup> data;
     /// The read in progress, while asyncObject is set.
     BuildingGroupLoad* load;
-    /* 0110 */ int32_t liquidVBRefCount;
-    /* 0114 */ C2iVector liquidVerts;
-    /* 011C */ C2iVector liquidTiles;
-    /* 0124 */ C3Vector liquidCorner;
-    /* 0130 */ uint16_t liquidMaterialId;
-    /* 0132 */ uint8_t unused_0132[2];
-    /* 013C */ float liquidHeight;
-    /* 0140 */ float liquidMaxHeight;
+    int32_t liquidVBRefCount;
+    C2iVector liquidVerts;
+    C2iVector liquidTiles;
+    C3Vector liquidCorner;
+    uint16_t liquidMaterialId;
+    uint8_t unused_0132[2];
+    float liquidHeight;
+    float liquidMaxHeight;
 
     private:
-    /* 0144 */ int32_t liquidType;
-    /* 0148 */ int32_t numSharedTiles;
+    int32_t liquidType;
+    int32_t numSharedTiles;
 
     public:
-    /* 018C */ CMapObj* parent;
-    /* 0190 */ float unused_0190;
-    /* 0194 */ CAsyncObject* asyncObject;
-    /* 0198 */ uint32_t runtimeFlags; // RUNTIME_FLAGS
-    /* 019C */ uint32_t indexMin;
-    /* 01A0 */ uint32_t indexMax;
-    /* 01A4 */ uint32_t vertexMin;
+    CMapObj* parent;
+    float unused_0190;
+    CAsyncObject* asyncObject;
+    uint32_t runtimeFlags; // RUNTIME_FLAGS
+    uint32_t indexMin;
+    uint32_t indexMax;
+    uint32_t vertexMin;
     uint32_t vertexMax;
-    /* 01A8 */ TSExplicitList<CMapObjOccluder, offsetof(CMapObjOccluder, m_link)> m_occluderList;
-    /* 01B4 */ TSLink<CMapObjGroup> asyncLoadLink;
+    TSExplicitList<CMapObjOccluder, offsetof(CMapObjOccluder, m_link)> m_occluderList;
+    TSLink<CMapObjGroup> asyncLoadLink;
 
     CMapObjGroup();
     ~CMapObjGroup();
@@ -325,17 +324,17 @@ namespace World {
     class TriData {
         public:
         struct Batch {
-            /* 0000 */ const C44Matrix* matrix;
-            /* 0004 */ const C3Vector* vertices;
-            /* 0008 */ const C3Vector* normalList;
-            /* 000C */ const float* heights;
-            /* 0010 */ const uint16_t* vertexIndices;
-            /* 0014 */ uint32_t* faceIndices;
-            /* 0018 */ uint16_t indexCount;
-            /* 001A */ uint16_t faceCount;
-            /* 001C */ uint16_t minVertexIndex;
-            /* 001E */ uint16_t maxVertexIndex;
-            /* 0020 */ CMapObjDef* def;
+            const C44Matrix* matrix;
+            const C3Vector* vertices;
+            const C3Vector* normalList;
+            const float* heights;
+            const uint16_t* vertexIndices;
+            uint32_t* faceIndices;
+            uint16_t indexCount;
+            uint16_t faceCount;
+            uint16_t minVertexIndex;
+            uint16_t maxVertexIndex;
+            CMapObjDef* def;
 
             uint16_t GetVertexIndex(uint32_t i) const { // (inferred)
                 STORM_ASSERT(vertexIndices);
@@ -385,8 +384,6 @@ namespace World {
 }
 
 
-// VERIFY: d3f8a7cc auto
-// OFFSET: [0x007C9A00<BspQuery_Segment>, 0x007C9A60, 0x007C9AB0, 0x007CA8C0<BspQuery_Volume<CAaBox>>]
 template <class T>
 void CAaBsp_Query<T>::GetFaceIndices(const CAaBspNode* node) {
     if (this->m_f->GetFaceIndicesUsingCache(*this->m_aaBsp, node)) {
@@ -398,8 +395,6 @@ void CAaBsp_Query<T>::GetFaceIndices(const CAaBspNode* node) {
     }
 }
 
-// VERIFY: b715a408 manual
-// OFFSET: [0x007CA180<BspQuery_Segment>, 0x007CA600<BspQuery_SegmentLink>]
 template <class T>
 void CAaBsp_Query_Segment<T>::GetFaceIndices(uint32_t nodeIndex, const C3Segment& seg, const CAaBox& box) {
     // A group that holds no tree has no face to give.
@@ -498,8 +493,6 @@ void CAaBsp_Query_Segment<T>::GetFaceIndices(uint32_t nodeIndex, const C3Segment
     }
 }
 
-// VERIFY: 1ae93370 auto
-// OFFSET: [0x007CA440<BspQuery_Volume<CWFrustum>>, 0x007CA920<BspQuery_Volume<CAaBox>>]
 template <class T>
 void CAaBsp_Query_AaBox<T>::GetFaceIndices(uint32_t nodeIndex, const CAaBox& query, const CAaBox& bounds) {
     if (nodeIndex >= this->m_aaBsp->nNodes) {
@@ -556,5 +549,3 @@ void CAaBsp_Query_AaBox<T>::GetFaceIndices(uint32_t nodeIndex, const CAaBox& que
         this->GetFaceIndices(node->negChild, part, negBounds);
     }
 }
-
-#endif

@@ -20,15 +20,11 @@
 #include "game/ui/abilities/TalentInfo.h"
 #include "game/ui/tooltips/Tooltip.h"
 
-// VERIFY: 6144c30d auto
-// OFFSET: 0x005B71E0
 static int32_t Script_GetNumGlyphSockets(lua_State* L) {
     lua_pushnumber(L, NUM_GLYPH_SLOTS);
     return 1;
 }
 
-// VERIFY: 5f83f5a1 manual
-// OFFSET: 0x005B7260
 static int32_t Script_GetGlyphSocketInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetGlyphSocketInfo(index[, talentGroup])");
@@ -76,8 +72,6 @@ static int32_t Script_GetGlyphSocketInfo(lua_State* L) {
     return 4;
 }
 
-// VERIFY: dce2d34a auto
-// OFFSET: 0x005B7410
 static int32_t Script_GlyphMatchesSocket(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GlyphMatchesSocket(socketIndex)");
@@ -122,8 +116,6 @@ static int32_t Script_GlyphMatchesSocket(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c5e5b51d manual
-// OFFSET: 0x005B75A0
 static int32_t Script_PlaceGlyphInSocket(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: PlaceGlyphInSocket(index)");
@@ -146,8 +138,6 @@ static int32_t Script_PlaceGlyphInSocket(lua_State* L) {
     return 1;
 }
 
-// VERIFY: cccb8fa4 manual
-// OFFSET: 0x005B7660
 static int32_t Script_RemoveGlyphFromSocket(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: RemoveGlyphFromSocket(index)");
@@ -168,8 +158,6 @@ static int32_t Script_RemoveGlyphFromSocket(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 64be7f0c manual
-// OFFSET: 0x005B7740
 static int32_t Script_GetGlyphLink(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetGlyphLink(index[, talentGroup])");
@@ -188,7 +176,6 @@ static int32_t Script_GetGlyphLink(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00ACFF54
 static FrameScript_Method s_ScriptFunctions[] = {
     { "GetNumGlyphSockets", &Script_GetNumGlyphSockets },
     { "GetGlyphSocketInfo", &Script_GetGlyphSocketInfo },
@@ -198,16 +185,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "GetGlyphLink", &Script_GetGlyphLink },
 };
 
-// VERIFY: 177745e8 auto
-// OFFSET: 0x005B7210
 void GlyphInfoRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 8012ebde auto
-// OFFSET: 0x005B7240
 void GlyphInfoUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

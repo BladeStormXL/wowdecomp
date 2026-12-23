@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_SHIPPATH_H
-#define WOW_SOURCE_GAME_SHIPPATH_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -10,21 +9,21 @@ class C3Vector;
 class TransportPhysicsRec;
 
 struct ShipPathPause {
-    /* 0000 */ uint32_t m_point;
-    /* 0004 */ uint32_t m_delay;
+    uint32_t m_point;
+    uint32_t m_delay;
 };
 
 struct ShipPathEvent {
-    /* 0000 */ uint32_t m_point;
-    /* 0004 */ int32_t m_arrivalEvent;
-    /* 0008 */ int32_t m_departureEvent;
+    uint32_t m_point;
+    int32_t m_arrivalEvent;
+    int32_t m_departureEvent;
 };
 
 template <class T>
 class ShipPathArray {
     public:
-    /* 0000 */ uint32_t m_count;
-    /* 0004 */ T* m_data;
+    uint32_t m_count;
+    T* m_data;
 
     uint32_t Count() const { return this->m_count; }
     void SetCount(uint32_t count);
@@ -33,23 +32,23 @@ class ShipPathArray {
 class ShipPath {
     public:
     struct Segment {
-        /* 0000 */ uint32_t m_time;
-        /* 0004 */ float m_distance;
-        /* 0008 */ uint32_t m_delay;
+        uint32_t m_time;
+        float m_distance;
+        uint32_t m_delay;
     };
 
     struct TimeEvent {
-        /* 0000 */ uint32_t m_time;
-        /* 0004 */ int32_t m_eventId;
+        uint32_t m_time;
+        int32_t m_eventId;
     };
 
     struct Leg {
-        /* 0000 */ int32_t m_mapId;
-        /* 0004 */ C3Spline_CatmullRom m_spline;
-        /* 01C8 */ uint32_t m_startTime;
-        /* 01CC */ uint32_t m_splineTime;
-        /* 01D0 */ uint32_t m_endTime;
-        /* 01D4 */ TSGrowableArray<Segment> m_segments;
+        int32_t m_mapId;
+        C3Spline_CatmullRom m_spline;
+        uint32_t m_startTime;
+        uint32_t m_splineTime;
+        uint32_t m_endTime;
+        TSGrowableArray<Segment> m_segments;
     };
 
     ShipPath();
@@ -67,18 +66,18 @@ class ShipPath {
     Leg& GetLeg(uint32_t index) { return this->m_leg.m_data[index]; }
 
     private:
-    /* 0000 */ const TransportPhysicsRec* m_physics;
-    /* 0004 */ uint32_t m_taxiPathId;
-    /* 0008 */ TSGrowableArray<Leg> m_leg;
-    /* 0018 */ TSGrowableArray<TimeEvent> m_events;
-    /* 0028 */ float m_shipSpeed;
-    /* 002C */ uint32_t m_totalPathTime;
-    /* 0030 */ float m_accelRate;
-    /* 0034 */ uint32_t m_waitTime;
-    /* 0038 */ uint32_t m_timeOffset;
-    /* 003C */ uint8_t m_waiting;
-    /* 003D */ uint8_t m_waitReached;
-    /* 003E */ uint8_t unused_003E;
+    const TransportPhysicsRec* m_physics;
+    uint32_t m_taxiPathId;
+    TSGrowableArray<Leg> m_leg;
+    TSGrowableArray<TimeEvent> m_events;
+    float m_shipSpeed;
+    uint32_t m_totalPathTime;
+    float m_accelRate;
+    uint32_t m_waitTime;
+    uint32_t m_timeOffset;
+    uint8_t m_waiting;
+    uint8_t m_waitReached;
+    uint8_t unused_003E;
 
     void FindLegAndSegment(uint32_t pathTime, uint32_t* leg, uint32_t* segment);
     void BuildLegs();
@@ -91,5 +90,3 @@ class ShipPath {
     void GetRollAndPitch(uint32_t time, float speed, float turn, C3Vector* position, float* roll, float* pitch);
     void ComputeRollAndPitch(float speed, float facing, float distance, uint32_t leg, float turn, uint32_t time, C3Vector* position, float* roll, float* pitch);
 };
-
-#endif

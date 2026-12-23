@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SKILLLINECATEGORYREC_H
-#define WOW_SOURCE_DB_REC_SKILLLINECATEGORYREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,9 +8,9 @@ class SFileImpl;
 
 class SkillLineCategoryRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_name;
-    /* 0008 */ int32_t m_sortIndex;
+    int32_t m_id;
+    const char* m_name;
+    int32_t m_sortIndex;
 
     SkillLineCategoryRec();
     ~SkillLineCategoryRec();
@@ -38,5 +37,3 @@ class SkillLineCategoryRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

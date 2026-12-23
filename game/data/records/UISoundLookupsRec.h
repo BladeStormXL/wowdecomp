@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_UISOUNDLOOKUPSREC_H
-#define WOW_SOURCE_DB_REC_UISOUNDLOOKUPSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,9 +8,9 @@ class SFileImpl;
 
 class UISoundLookupsRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_SoundID;
-    /* 0008 */ const char* m_SoundName;
+    int32_t m_ID;
+    int32_t m_SoundID;
+    const char* m_SoundName;
 
     UISoundLookupsRec();
     ~UISoundLookupsRec();
@@ -38,5 +37,3 @@ class UISoundLookupsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

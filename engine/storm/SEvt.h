@@ -1,29 +1,26 @@
-#ifndef ENGINE_SOURCE_STORM_SOURCE_SEVT_H
-#define ENGINE_SOURCE_STORM_SOURCE_SEVT_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/storm.h"
 
 struct _IDHASHENTRY {
-    /* 0000 */ uint32_t id;
-    /* 0004 */ uint32_t sequence;
-    /* 0008 */ void (STORMAPI* handler)(void*);
-    /* 000C */ _IDHASHENTRY* next;
+    uint32_t id;
+    uint32_t sequence;
+    void (STORMAPI* handler)(void*);
+    _IDHASHENTRY* next;
 };
 
 struct _IDHASHTABLE {
-    /* 0000 */ _IDHASHENTRY** data;
-    /* 0004 */ uint32_t size;
-    /* 0008 */ uint32_t used;
-    /* 000C */ _IDHASHTABLE* next;
+    _IDHASHENTRY** data;
+    uint32_t size;
+    uint32_t used;
+    _IDHASHTABLE* next;
 };
 
 struct _TYPEHASHENTRY {
-    /* 0000 */ uint32_t type;
-    /* 0004 */ uintptr_t subtype;
-    /* 0008 */ uint32_t sequence;
-    /* 000C */ _IDHASHTABLE* idhashtable;
-    /* 0010 */ _TYPEHASHENTRY* next;
+    uint32_t type;
+    uintptr_t subtype;
+    uint32_t sequence;
+    _IDHASHTABLE* idhashtable;
+    _TYPEHASHENTRY* next;
 };
-
-#endif

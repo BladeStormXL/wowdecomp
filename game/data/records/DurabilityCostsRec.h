@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_DURABILITYCOSTSREC_H
-#define WOW_SOURCE_DB_REC_DURABILITYCOSTSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -14,9 +13,9 @@ class DurabilityCostsRec {
         NUM_ARMOR_SUBCLASS_COSTS = 8,
     };
 
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_weaponSubClassCost [DurabilityCostsRec::NUM_WEAPON_SUBCLASS_COSTS];
-    /* 0058 */ int32_t m_armorSubClassCost [DurabilityCostsRec::NUM_ARMOR_SUBCLASS_COSTS];
+    int32_t m_id;
+    int32_t m_weaponSubClassCost [DurabilityCostsRec::NUM_WEAPON_SUBCLASS_COSTS];
+    int32_t m_armorSubClassCost [DurabilityCostsRec::NUM_ARMOR_SUBCLASS_COSTS];
 
     DurabilityCostsRec();
     ~DurabilityCostsRec();
@@ -43,5 +42,3 @@ class DurabilityCostsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

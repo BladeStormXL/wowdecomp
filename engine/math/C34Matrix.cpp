@@ -1,8 +1,6 @@
 #include <cmath>
 #include "engine/math/C34Matrix.h"
 
-// VERIFY: bd72ae6c auto
-// OFFSET: 0x00984310
 C34Matrix operator*(const C34Matrix& l, const C34Matrix& r) {
     C34Matrix result;
     result.a0 = l.a1 * r.b0 + r.c0 * l.a2 + l.a0 * r.a0;
@@ -20,8 +18,6 @@ C34Matrix operator*(const C34Matrix& l, const C34Matrix& r) {
     return result;
 }
 
-// VERIFY: 7cf7c9c4 manual
-// OFFSET: 0x00984450
 void C34Matrix::RotateAroundZ(float angle) {
     float c = cos(angle);
     float s = sin(angle);

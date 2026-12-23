@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SHEATHESOUNDLOOKUPSREC_H
-#define WOW_SOURCE_DB_REC_SHEATHESOUNDLOOKUPSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,13 +8,13 @@ class SFileImpl;
 
 class SheatheSoundLookupsRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_classID;
-    /* 0008 */ int32_t m_subclassID;
-    /* 000C */ int32_t m_material;
-    /* 0010 */ int32_t m_checkMaterial;
-    /* 0014 */ int32_t m_sheatheSound;
-    /* 0018 */ int32_t m_unsheatheSound;
+    int32_t m_ID;
+    int32_t m_classID;
+    int32_t m_subclassID;
+    int32_t m_material;
+    int32_t m_checkMaterial;
+    int32_t m_sheatheSound;
+    int32_t m_unsheatheSound;
 
     SheatheSoundLookupsRec();
     ~SheatheSoundLookupsRec();
@@ -42,5 +41,3 @@ class SheatheSoundLookupsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

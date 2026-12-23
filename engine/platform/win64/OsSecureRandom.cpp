@@ -7,25 +7,23 @@
 #include "engine/storm/storm.h"
 
 struct OsSecureRandomEntropy {
-    /* 0000 */ DWORD m_tickCount;
-    /* 0008 */ LARGE_INTEGER m_performanceCount;
-    /* 0010 */ FILETIME m_systemTime;
-    /* 0018 */ MEMORYSTATUSEX m_memoryStatus;
-    /* 0058 */ ULARGE_INTEGER m_freeBytesAvailable;
-    /* 0060 */ ULARGE_INTEGER m_totalBytes;
-    /* 0068 */ ULARGE_INTEGER m_totalFreeBytes;
-    /* 0070 */ DWORD m_processId;
-    /* 0074 */ DWORD m_threadId;
-    /* 0078 */ LONG m_counter;
-    /* 007C */ void* m_heapPointer;
+    DWORD m_tickCount;
+    LARGE_INTEGER m_performanceCount;
+    FILETIME m_systemTime;
+    MEMORYSTATUSEX m_memoryStatus;
+    ULARGE_INTEGER m_freeBytesAvailable;
+    ULARGE_INTEGER m_totalBytes;
+    ULARGE_INTEGER m_totalFreeBytes;
+    DWORD m_processId;
+    DWORD m_threadId;
+    LONG m_counter;
+    void* m_heapPointer;
 };
 
-// STATIC: 0x00D41664
 static volatile LONG s_counter;
 
-// OFFSET: 0x0086D4C0
 void IOsSecureRandom(uint8_t* buffer, uint32_t size) {
-    typedef BOOL (WINAPI* GlobalMemoryStatusExFunc)(MEMORYSTATUSEX* buffer);
+    using GlobalMemoryStatusExFunc = BOOL (WINAPI*)(MEMORYSTATUSEX* buffer);
 
     HMODULE kernel32 = GetModuleHandleW(L"kernel32.dll");
 
@@ -81,7 +79,6 @@ void IOsSecureRandom(uint8_t* buffer, uint32_t size) {
     }
 }
 
-// OFFSET: 0x0086D640
 void OsSecureRandom(uint8_t* buffer, uint32_t size) {
     HCRYPTPROV provider;
 

@@ -27,8 +27,6 @@
 #include "game/ui/unit-frames/PortraitButton.h"
 #include "game/world/World.h"
 
-// VERIFY: 91aabd2d manual
-// OFFSET: 0x00705950
 static void GuildTabardCallback(int32_t guildID, const WOWGUID& guid, void* param, bool success) {
     WOWGUID* corpseGuid = static_cast<WOWGUID*>(param);
     CGCorpse_C* corpse = static_cast<CGCorpse_C*>(ClntObjMgrObjectPtr(*corpseGuid, TYPE_CORPSE, __FILE__, __LINE__));
@@ -40,22 +38,16 @@ static void GuildTabardCallback(int32_t guildID, const WOWGUID& guid, void* para
     delete corpseGuid;
 }
 
-// VERIFY: 9eb9d9be auto
-// OFFSET: 0x0070CBA0
 void CGCorpse_C::SetStorage(uint32_t* storage, uint32_t* saved) {
     this->CGObject_C::SetStorage(storage, saved);
     this->m_corpse = reinterpret_cast<CGCorpseData*>(storage + OBJECT_END);
     this->m_corpseMirror = saved + CGObject::TotalFieldsSaved();
 }
 
-// VERIFY: 9d2370ce manual
-// OFFSET: 0x00706430
 CGCorpse_C::CGCorpse_C(uint32_t time, const CClientObjCreate& create) : CGObject_C(time, create), m_passenger(create.move.status.transportGuid, create.move.status.transportPosition, this->m_obj->m_guid), m_component(nullptr), m_groundNormal(0.0f, 0.0f, 1.0f), m_corpseFlags(CGCorpse_C::RUNTIME_FLAGS::NONE), m_selectionRadius(0.0f), m_lootEffect(nullptr) {
     this->m_passenger.SetRawFacing(create.move.status.transportFacing);
 }
 
-// VERIFY: 02b25264 manual
-// OFFSET: 0x007059A0
 void CGCorpse_C::ApplyGuildColor(int32_t request) {
     if (!this->m_component) {
         return;
@@ -75,8 +67,6 @@ void CGCorpse_C::ApplyGuildColor(int32_t request) {
     }
 }
 
-// VERIFY: 54fbf329 manual
-// OFFSET: 0x00705B20
 void CGCorpse_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reenable) {
     this->m_passenger.PostInit(create.move.status.position);
 
@@ -188,8 +178,6 @@ void CGCorpse_C::PostInit(uint32_t time, const CClientObjCreate& create, bool re
     }
 }
 
-// VERIFY: 638a971b manual
-// OFFSET: [0x007065B0, 0x007068A0]
 CGCorpse_C::~CGCorpse_C() {
     if (this->m_component) {
         CCharacterComponent::FreeComponent(this->m_component);
@@ -205,8 +193,6 @@ CGCorpse_C::~CGCorpse_C() {
     }
 }
 
-// VERIFY: e8b3bd0d auto
-// OFFSET: 0x007057A0
 const char* CGCorpse_C::GetPortraitTexture() const {
     uint32_t displayId = this->m_corpse->m_corpseFieldDisplayId;
 
@@ -219,28 +205,20 @@ const char* CGCorpse_C::GetPortraitTexture() const {
     return rec ? rec->m_portraitTextureName : nullptr;
 }
 
-// VERIFY: e4a2c418 auto
-// OFFSET: 0x007058B0
 BOOL CGCorpse_C::ShouldFadeout() {
     return !this->m_component || (TextureIsReadyNow(this->m_component->GetBaseTexture()) && this->m_component->RenderPrep(0));
 }
 
-// VERIFY: 761d4ea2 auto
-// OFFSET: 0x007058F0
 BOOL CGCorpse_C::CanBeLooted() const {
     return this->m_corpse->m_corpseFieldDynamicFlags & CORPSE_DYNAMIC_FLAGS::CORPSE_DFLAG_LOOTABLE;
 }
 
-// VERIFY: 78f995ee auto
-// OFFSET: 0x00705A80
 uint32_t CGCorpse_C::GetFactionTemplate() const {
     ChrRacesRec* rec = g_chrRacesDB.GetRecord(this->m_corpse->m_corpseFieldBytes1[1]);
 
     return rec ? rec->m_factionID : 0;
 }
 
-// VERIFY: 1cfc7c8d auto
-// OFFSET: 0x00705AC0
 float CGCorpse_C::GetDisplayScale() const {
     CreatureDisplayInfoRec* displayRec = g_creatureDisplayInfoDB.GetRecord(this->m_corpse->m_corpseFieldDisplayId);
 
@@ -255,27 +233,19 @@ float CGCorpse_C::GetDisplayScale() const {
     return 1.0f;
 }
 
-// VERIFY: 242bdafd auto
-// OFFSET: 0x00706570
 float CGCorpse_C::GetTrueScale() const {
     return this->GetDisplayScale() * this->m_scaleModifier * this->m_scale;
 }
 
-// VERIFY: e46b7590 manual
-// OFFSET: 0x00706590
 BOOL CGCorpse_C::CanHighlight() const {
     return !this->IsClaimed() || (this->CanBeLooted());
 }
 
-// VERIFY: 5ae4217a auto
-// OFFSET: 0x007062C0
 void CGCorpse_C::Initialize() {
     ClntObjMgrSetTypeMirrorHandler(ID_CORPSE, offsetof(CGCorpseData, m_corpseFieldFlags), sizeof(uint32_t), CorpseFlagUpdateHandler, nullptr, HANDLER_PRIORITY_NORMAL, 0);
     ClntObjMgrSetTypeMirrorHandler(ID_CORPSE, offsetof(CGCorpseData, m_corpseFieldDynamicFlags), sizeof(uint32_t), CorpseDynamicFlagUpdateHandler, nullptr, HANDLER_PRIORITY_NORMAL, 0);
 }
 
-// VERIFY: b1c4d0d1 auto
-// OFFSET: 0x00705900
 void CGCorpse_C::ShowLootEffect() {
     if (this->m_lootEffect) {
         return;
@@ -289,8 +259,6 @@ void CGCorpse_C::ShowLootEffect() {
     }
 }
 
-// VERIFY: 865254c2 auto
-// OFFSET: 0x00706120
 void CGCorpse_C::OnFlagChanged(uint32_t oldFlags) {
     if (this->m_lootEffect) {
         if (this->m_lootEffect->m_attachParent) {
@@ -330,8 +298,6 @@ void CGCorpse_C::OnFlagChanged(uint32_t oldFlags) {
     this->AddWorldObject();
 }
 
-// VERIFY: b8476d46 auto
-// OFFSET: 0x007061E0
 void CGCorpse_C::OnDynamicFlagChanged(uint32_t oldFlags) {
     if (!((static_cast<uint8_t>(oldFlags) ^ this->m_corpse->m_corpseFieldDynamicFlags) & CORPSE_DYNAMIC_FLAGS::CORPSE_DFLAG_LOOTABLE)) {
         return;
@@ -352,8 +318,6 @@ void CGCorpse_C::OnDynamicFlagChanged(uint32_t oldFlags) {
     }
 }
 
-// VERIFY: bab5ab7f manual
-// OFFSET: 0x00706240
 int32_t CGCorpse_C::CorpseFlagUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     STORM_ASSERT(oldValue);
     CGCorpse_C* corpsePtr = static_cast<CGCorpse_C*>(ClntObjMgrObjectPtr(guid, TYPE_CORPSE, __FILE__, __LINE__));
@@ -366,8 +330,6 @@ int32_t CGCorpse_C::CorpseFlagUpdateHandler(WOWGUID guid, uint32_t fieldOffset, 
     return 1;
 }
 
-// VERIFY: c5f353fa manual
-// OFFSET: 0x00706280
 int32_t CGCorpse_C::CorpseDynamicFlagUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     STORM_ASSERT(oldValue);
     CGCorpse_C* corpsePtr = static_cast<CGCorpse_C*>(ClntObjMgrObjectPtr(guid, TYPE_CORPSE, __FILE__, __LINE__));
@@ -380,14 +342,10 @@ int32_t CGCorpse_C::CorpseDynamicFlagUpdateHandler(WOWGUID guid, uint32_t fieldO
     return 1;
 }
 
-// VERIFY: 12175e66 auto
-// OFFSET: 0x00706530
 float CGCorpse_C::GetFacing() const {
     return this->m_passenger.GetFacing();
 }
 
-// VERIFY: 63ae9671 manual
-// OFFSET: 0x00705850
 void CGCorpse_C::ModelLoaded(CM2Model* model) {
     STORM_ASSERT(model == GetModel());
 
@@ -402,15 +360,11 @@ void CGCorpse_C::ModelLoaded(CM2Model* model) {
     this->m_selectionRadius = model->GetBoundingSphere().r * 0.5f;
 }
 
-// VERIFY: af73bdb1 auto
-// OFFSET: 0x00705610
 void CGCorpse_C::PostReenable() {
     this->m_passenger.Reenable();
     CGObject_C::PostReenable();
 }
 
-// VERIFY: 342b4610 manual
-// OFFSET: 0x00705670
 int32_t CGCorpse_C::GetModelFileName(const char** name) const {
     static char s_modelName[260];
 
@@ -445,8 +399,6 @@ int32_t CGCorpse_C::GetModelFileName(const char** name) const {
     return *name != nullptr;
 }
 
-// VERIFY: abe6008c auto
-// OFFSET: 0x007057E0
 void CGCorpse_C::ShouldRender(uint32_t flags, int32_t& render, int32_t& hidden) {
     CGObject_C::ShouldRender(flags, render, hidden);
 
@@ -459,8 +411,6 @@ void CGCorpse_C::ShouldRender(uint32_t flags, int32_t& render, int32_t& hidden) 
     }
 }
 
-// VERIFY: e0970af6 auto
-// OFFSET: 0x00705F30
 void CGCorpse_C::Disable() {
     CGObject_C::Disable();
     this->m_passenger.m_link.Unlink();
@@ -479,8 +429,6 @@ void CGCorpse_C::Disable() {
     }
 }
 
-// VERIFY: f555246e manual
-// OFFSET: 0x00705FA0
 void CGCorpse_C::Reenable() {
     CGObject_C::Reenable();
     this->m_corpseFlags &= ~CGCorpse_C::RUNTIME_FLAGS::GROUND_NORMAL_CACHED;
@@ -498,8 +446,6 @@ void CGCorpse_C::Reenable() {
     }
 }
 
-// VERIFY: 99261d4d manual
-// OFFSET: 0x00706010
 void CGCorpse_C::OnRightClick() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -528,8 +474,6 @@ void CGCorpse_C::OnRightClick() {
     }
 }
 
-// VERIFY: 1b4de750 auto
-// OFFSET: 0x007062F0
 void CGCorpse_C::RenderTargetSelection() const {
     C3Vector position = this->GetPosition();
     float size = this->GetTrueScale() * this->m_selectionRadius;
@@ -557,8 +501,6 @@ void CGCorpse_C::RenderTargetSelection() const {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: f37ff84d manual
-// OFFSET: 0x007066B0
 C3Vector CGCorpse_C::GetGroundNormal() {
     if (!(this->m_corpseFlags & CGCorpse_C::RUNTIME_FLAGS::GROUND_NORMAL_CACHED) && this->GetObjectModel() && this->GetObjectModel()->IsLoaded(0, 0)) {
         static World::FacetData s_facets;
@@ -598,8 +540,6 @@ C3Vector CGCorpse_C::GetGroundNormal() {
     return this->m_groundNormal;
 }
 
-// VERIFY: da463ffb auto
-// OFFSET: 0x007068D0
 int32_t CGCorpse_C::Animate(float elapsed) {
     for (CEffect* effect = this->m_effectList; effect; ) {
         CEffect* next = effect->m_next;

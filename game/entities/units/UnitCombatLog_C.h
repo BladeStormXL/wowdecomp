@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_UNITCOMBATLOG_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_UNITCOMBATLOG_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -234,28 +233,28 @@ struct CombatLogEntry : public TSLinkedNode<CombatLogEntry> {
         PENDING_NAME_ITEM = 0x4,
     };
 
-    /* 0008 */ uint32_t m_timestamp;
-    /* 000C */ int32_t m_event;
-    /* 0010 */ uint32_t m_pendingMask;
-    /* 0014 */ uint32_t unknown_0014;
-    /* 0018 */ WOWGUID m_sourceGuid;
-    /* 0020 */ const char* m_sourceName;
-    /* 0024 */ const char* m_sourceRealm;
-    /* 0028 */ uint32_t m_sourceFlags;
-    /* 002C */ uint32_t unknown_002C;
-    /* 0030 */ WOWGUID m_destGuid;
-    /* 0038 */ const char* m_destName;
-    /* 003C */ const char* m_destRealm;
-    /* 0040 */ uint32_t m_destFlags;
-    /* 0044 */ int32_t m_spellId;
-    /* 0048 */ RCString m_spellName;
-    /* 0054 */ uint32_t m_infoFlags; // COMBAT_LOG_INFO_FLAGS
-    /* 0058 */ union {
+    uint32_t m_timestamp;
+    int32_t m_event;
+    uint32_t m_pendingMask;
+    uint32_t unknown_0014;
+    WOWGUID m_sourceGuid;
+    const char* m_sourceName;
+    const char* m_sourceRealm;
+    uint32_t m_sourceFlags;
+    uint32_t unknown_002C;
+    WOWGUID m_destGuid;
+    const char* m_destName;
+    const char* m_destRealm;
+    uint32_t m_destFlags;
+    int32_t m_spellId;
+    RCString m_spellName;
+    uint32_t m_infoFlags; // COMBAT_LOG_INFO_FLAGS
+    union {
         char* m_text;
         int32_t m_values[7];
         const char* m_names[7];
     } m_info;
-    /* 0074 */ uint8_t m_infoBits;
+    uint8_t m_infoBits;
 
     static void PendingCombatLogResolved(int32_t id, const WOWGUID& guid, void* param, bool success);
 
@@ -276,7 +275,7 @@ struct CombatLogEntry : public TSLinkedNode<CombatLogEntry> {
 };
 
 struct InvalidatedName : public TSLinkedNode<InvalidatedName> {
-    /* 0008 */ char* m_name;
+    char* m_name;
 
     InvalidatedName();
     ~InvalidatedName();
@@ -293,23 +292,23 @@ struct PendingCombatLogData : public TSLinkedNode<PendingCombatLogData> {
         NAME_SOURCE_ITEM = 5,
     };
 
-    /* 0008 */ CombatLogEntry* m_entry;
-    /* 000C */ uint32_t unknown_000C;
-    /* 0010 */ WOWGUID m_guid;
-    /* 0018 */ int32_t m_id;
-    /* 001C */ NAME_SOURCE m_type;
-    /* 0020 */ uint32_t m_mask;
-    /* 0024 */ uint32_t unknown_0024;
+    CombatLogEntry* m_entry;
+    uint32_t unknown_000C;
+    WOWGUID m_guid;
+    int32_t m_id;
+    NAME_SOURCE m_type;
+    uint32_t m_mask;
+    uint32_t unknown_0024;
 };
 
 struct CombatLogFilter : public TSLinkedNode<CombatLogFilter> {
-    /* 0008 */ TSBitField<TSFixedArray<uint32_t>> m_events;
-    /* 0018 */ WOWGUID m_sourceGuid;
-    /* 0020 */ WOWGUID m_destGuid;
-    /* 0028 */ uint32_t m_sourceFlags;
-    /* 002C */ uint32_t m_destFlags;
-    /* 0030 */ int32_t m_spellId;
-    /* 0034 */ RCString m_spellName;
+    TSBitField<TSFixedArray<uint32_t>> m_events;
+    WOWGUID m_sourceGuid;
+    WOWGUID m_destGuid;
+    uint32_t m_sourceFlags;
+    uint32_t m_destFlags;
+    int32_t m_spellId;
+    RCString m_spellName;
 
     CombatLogFilter();
     bool SetFilterData(const char* events, const WOWGUID& sourceGuid, uint32_t sourceFlags, const WOWGUID& destGuid, uint32_t destFlags, int32_t spellId, const char* spellName);
@@ -407,7 +406,6 @@ void DisplayMechanicEffect(const WOWGUID* unitGuid, const WOWGUID* sourceGuid, c
 void UnitCombatLogRegisterScriptFunctions();
 void UnitCombatLogUnregisterScriptFunctions();
 
-// INLINED
 inline CombatLogFilter::CombatLogFilter() {
     this->m_events.m_numBits = 50;
     this->m_events.m_array.SetCount(((50 - 1) >> 5) + 1);
@@ -418,5 +416,3 @@ extern WOWGUID s_combatTextActiveUnit;
 extern CombatLogEntry* s_currentEntry;
 extern CombatLogEntry* s_pendingCombatLogEntry;
 extern const char* g_spellMissStrings[MISS_REASON::MISS_NUMMISSTYPES];
-
-#endif

@@ -3,8 +3,6 @@
 #include "engine/platform/TimeManager.h"
 #include "engine/storm/storm.h"
 
-// VERIFY: 1491f4aa auto
-// OFFSET: 0x00469060
 uint32_t STORMAPI WowConnectionNet::NetworkThreadProc(void* param) {
     WowConnectionNet* network = static_cast<WowConnectionNet*>(param);
     network->PlatformRun();
@@ -13,8 +11,6 @@ uint32_t STORMAPI WowConnectionNet::NetworkThreadProc(void* param) {
     return 0;
 }
 
-// VERIFY: d0e3b08a auto
-// OFFSET: 0x00469300
 uint32_t STORMAPI WowConnectionNet::WorkerThreadProc(void* param) {
     WowConnectionNet::WORKER* worker = static_cast<WowConnectionNet::WORKER*>(param);
     worker->owner->RunWorker(worker->index);
@@ -22,12 +18,9 @@ uint32_t STORMAPI WowConnectionNet::WorkerThreadProc(void* param) {
     return 0;
 }
 
-// INLINED
 WowConnectionNet::WORKER::WORKER() : event(0, 0) {
 }
 
-// VERIFY: 87918bed manual
-// OFFSET: 0x00469320
 void WowConnectionNet::Start() {
     char name[32];
     uint32_t i = 0;
@@ -60,8 +53,6 @@ void WowConnectionNet::Start() {
     }
 }
 
-// VERIFY: c90eb59b auto
-// OFFSET: 0x00468FF0
 void WowConnectionNet::Service(WowConnection* connection, uint32_t flags) {
     do {
         if (flags & SERVICE_WRITES) {
@@ -87,8 +78,6 @@ void WowConnectionNet::Service(WowConnection* connection, uint32_t flags) {
     } while (flags);
 }
 
-// VERIFY: 3c6bf49d auto
-// OFFSET: 0x00469160
 void WowConnectionNet::RunWorker(int32_t id) {
     if (this->m_threadInit) {
         this->m_threadInit();
@@ -124,8 +113,6 @@ void WowConnectionNet::RunWorker(int32_t id) {
     }
 }
 
-// VERIFY: d5522788 manual
-// OFFSET: 0x00469220
 void WowConnectionNet::SignalWorker(WowConnection* conn, uint32_t flags) {
     if (this->m_workerSemaphore.Wait(500)) {
         return;
@@ -155,8 +142,6 @@ void WowConnectionNet::SignalWorker(WowConnection* conn, uint32_t flags) {
     STORM_ASSERT(i < m_numWorkers);
 }
 
-// VERIFY: e172a3d8 manual
-// OFFSET: 0x004692C0
 void WowConnectionNet::Delete(WowConnection* conn) {
     this->m_connectionsLock.Enter();
 
@@ -167,16 +152,12 @@ void WowConnectionNet::Delete(WowConnection* conn) {
     this->m_connectionsLock.Leave();
 }
 
-// VERIFY: da8d942b manual
-// OFFSET: 0x004695F0
 WowConnectionNet::WowConnectionNet(int32_t numThreads, void (*threadInit)()) : m_stopEvent(1, 0), m_workerSemaphore(0, numThreads), m_serviceSemaphore(0, 0x7FFFFFFF) {
     this->m_numWorkers = numThreads;
     this->m_threadInit = threadInit;
     this->m_stop = false;
 }
 
-// VERIFY: 88d38822 manual
-// OFFSET: 0x00469420
 void WowConnectionNet::Add(WowConnection* conn) {
     this->m_connectionsLock.Enter();
 
@@ -188,8 +169,6 @@ void WowConnectionNet::Add(WowConnection* conn) {
     this->m_connectionsLock.Leave();
 }
 
-// VERIFY: f12734a2 manual
-// OFFSET: 0x00469470
 void WowConnectionNet::Remove(WowConnection* conn) {
     this->m_connectionsLock.Enter();
 
@@ -201,8 +180,6 @@ void WowConnectionNet::Remove(WowConnection* conn) {
     this->m_connectionsLock.Leave();
 }
 
-// VERIFY: eb055e2d manual
-// OFFSET: 0x00469080
 void WowConnectionNet::Stop() {
     this->m_stop = true;
     this->PlatformStop();
@@ -232,7 +209,4 @@ void WowConnectionNet::Stop() {
     }
 }
 
-// VERIFY: 91633125 manual
-// OFFSET: 0x004694C0
-WowConnectionNet::~WowConnectionNet() {
-}
+WowConnectionNet::~WowConnectionNet() = default;

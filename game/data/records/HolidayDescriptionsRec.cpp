@@ -2,14 +2,10 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-HolidayDescriptionsRec::HolidayDescriptionsRec() {
-}
+HolidayDescriptionsRec::HolidayDescriptionsRec() = default;
 
-HolidayDescriptionsRec::~HolidayDescriptionsRec() {
-}
+HolidayDescriptionsRec::~HolidayDescriptionsRec() = default;
 
-// VERIFY: 31557813 auto
-// OFFSET: 0x008B00C0
 const char* HolidayDescriptionsRec::GetFilename() {
     return "DBFilesClient\\HolidayDescriptions.dbc";
 }

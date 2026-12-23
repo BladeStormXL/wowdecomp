@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_WEATHERREC_H
-#define WOW_SOURCE_DB_REC_WEATHERREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -19,12 +18,12 @@ enum WEATHER_EFFECT_TYPE : int32_t {
 
 class WeatherRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_ambienceID;
-    /* 0008 */ int32_t m_effectType; // WEATHER_EFFECT_TYPE; raw carrier retained for native code generation.
-    /* 000C */ float m_transitionSkyBox;
-    /* 0010 */ float m_effectColor [3];
-    /* 001C */ const char* m_effectTexture;
+    int32_t m_id;
+    int32_t m_ambienceID;
+    int32_t m_effectType; // WEATHER_EFFECT_TYPE; raw carrier retained for native code generation.
+    float m_transitionSkyBox;
+    float m_effectColor [3];
+    const char* m_effectTexture;
 
     WeatherRec();
     ~WeatherRec();
@@ -51,5 +50,3 @@ class WeatherRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

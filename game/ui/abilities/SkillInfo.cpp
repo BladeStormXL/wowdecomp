@@ -20,35 +20,24 @@
 #include "game/network/client-services/ClientServices.h"
 #include "game/data/records/SkillRaceClassInfoRec.h"
 
-// STATIC: 0x00C22AE8
 uint32_t CGSkillInfo::m_numLines;
 
-// STATIC: 0x00C22AEC
 uint32_t CGSkillInfo::m_numTypes;
 
-// STATIC: 0x00C22AF0
 uint32_t CGSkillInfo::m_numSkillLines;
 
-// STATIC: 0x00C22AF4
 int32_t CGSkillInfo::m_selectedSkill;
 
-// STATIC: 0x00C22AF8
 int32_t CGSkillInfo::m_expandedTypes;
 
-// STATIC: 0x00C22AFC
 int32_t CGSkillInfo::unk_C22AFC;
 
-// STATIC: 0x00C22B00
 int32_t CGSkillInfo::m_skillUpPoints;
 
-// STATIC: 0x00C22B04
 TSFixedArray<SkillLineInfo*> CGSkillInfo::m_lines;
 
-// STATIC: 0x00C22B10
 TSFixedArray<SkillTypeInfo*> CGSkillInfo::m_types;
 
-// VERIFY: f1687dc0 manual
-// OFFSET: 0x005CDBF0
 void CGSkillInfo::AddSkillUp(uint32_t index) {
     if (index >= CGSkillInfo::m_numLines) {
         return;
@@ -83,8 +72,6 @@ void CGSkillInfo::AddSkillUp(uint32_t index) {
     }
 }
 
-// VERIFY: c1910f28 manual
-// OFFSET: 0x005CDD20
 void CGSkillInfo::RemoveSkillUp(uint32_t index) {
     if (index >= CGSkillInfo::m_numLines) {
         return;
@@ -111,8 +98,6 @@ void CGSkillInfo::RemoveSkillUp(uint32_t index) {
     FrameScript_SignalEvent(SCRIPT_EVENT_SKILL_LINES_CHANGED, nullptr);
 }
 
-// VERIFY: 579e798b manual
-// OFFSET: 0x005CE880
 void CGSkillInfo::InitializeGame() {
     uint32_t numTypes = g_skillLineCategoryDB.GetNumRecords();
     uint32_t numLines = numTypes + 128;
@@ -142,8 +127,6 @@ void CGSkillInfo::InitializeGame() {
     CGSkillInfo::m_expandedTypes = -1;
 }
 
-// VERIFY: c9c769d1 manual
-// OFFSET: 0x005CD360
 int32_t CGSkillInfo::GetSelectedIndex() {
     if (!CGSkillInfo::m_selectedSkill || !CGSkillInfo::m_numSkillLines) {
         return -1;
@@ -158,8 +141,6 @@ int32_t CGSkillInfo::GetSelectedIndex() {
     return -1;
 }
 
-// VERIFY: 3729603c manual
-// OFFSET: 0x005CD430
 static int32_t SortSkillTypes(const void* a, const void* b) {
     const SkillTypeInfo* typeA = *static_cast<SkillTypeInfo* const*>(a);
     const SkillTypeInfo* typeB = *static_cast<SkillTypeInfo* const*>(b);
@@ -168,8 +149,6 @@ static int32_t SortSkillTypes(const void* a, const void* b) {
     return recA->m_sortIndex >= recB->m_sortIndex ? 1 : -1;
 }
 
-// VERIFY: 4448ea95 manual
-// OFFSET: 0x005CD4A0
 static int32_t SortSkillLines(const void* a, const void* b) {
     const SkillLineInfo* lineA = *static_cast<SkillLineInfo* const*>(a);
     const SkillLineInfo* lineB = *static_cast<SkillLineInfo* const*>(b);
@@ -221,8 +200,6 @@ static int32_t SortSkillLines(const void* a, const void* b) {
     return SStrSortUTF8I(recA->m_displayName_lang, recB->m_displayName_lang, STORM_MAX_STR);
 }
 
-// VERIFY: f7f8fa48 auto
-// OFFSET: 0x005CD5E0
 void CGSkillInfo::UpdateSkillLines() {
     CGSkillInfo::m_numSkillLines = CGSkillInfo::m_numLines;
 
@@ -262,8 +239,6 @@ void CGSkillInfo::UpdateSkillLines() {
     FrameScript_SignalEvent(SCRIPT_EVENT_SKILL_LINES_CHANGED, nullptr);
 }
 
-// VERIFY: 8003513c auto
-// OFFSET: 0x005CD760
 void CGSkillInfo::CollapseHeader(uint32_t index) {
     if (index >= CGSkillInfo::m_numLines) {
         return;
@@ -278,8 +253,6 @@ void CGSkillInfo::CollapseHeader(uint32_t index) {
     }
 }
 
-// VERIFY: 58bf5833 auto
-// OFFSET: 0x005CD7C0
 void CGSkillInfo::ExpandHeader(uint32_t index) {
     if (index >= CGSkillInfo::m_numLines) {
         return;
@@ -294,8 +267,6 @@ void CGSkillInfo::ExpandHeader(uint32_t index) {
     }
 }
 
-// VERIFY: c12af19b manual
-// OFFSET: 0x005CD9B0
 void PlayerSignalSkillStatChanges() {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -357,8 +328,6 @@ void PlayerSignalSkillStatChanges() {
     CGSkillInfo::UpdateSkillLines();
 }
 
-// VERIFY: 8c467dbf auto
-// OFFSET: 0x005CD710
 int32_t CGSkillInfo::GetSkillTypeCollapsed(uint32_t index) {
     if (index >= CGSkillInfo::m_numLines) {
         return 0;
@@ -375,8 +344,6 @@ int32_t CGSkillInfo::GetSkillTypeCollapsed(uint32_t index) {
     return 0;
 }
 
-// VERIFY: 3727cac0 manual
-// OFFSET: 0x005CD3A0
 void CGSkillInfo::ShutdownGame() {
     for (uint32_t i = 0; i < CGSkillInfo::m_lines.m_count; i++) {
         delete CGSkillInfo::m_lines.m_data[i];
@@ -389,20 +356,14 @@ void CGSkillInfo::ShutdownGame() {
     }
 }
 
-// VERIFY: 0141b453 auto
-// OFFSET: 0x005EEB70
 void CGSkillInfo::LeaveWorld() {
 }
 
-// VERIFY: b1ab49e5 manual
-// OFFSET: 0x005CD1B0
 static int32_t Script_GetNumSkillLines(lua_State* L) {
     lua_pushnumber(L, CGSkillInfo::m_numSkillLines);
     return 1;
 }
 
-// VERIFY: 6e3565d9 auto
-// OFFSET: 0x005CD820
 static int32_t Script_CancelSkillUps(lua_State* L) {
     for (uint32_t i = 0; i < CGSkillInfo::m_numLines; i++) {
         CGSkillInfo::m_lines.m_data[i]->m_skillUps = 0;
@@ -413,8 +374,6 @@ static int32_t Script_CancelSkillUps(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7fed7462 manual
-// OFFSET: 0x005CD860
 static int32_t Script_SetSelectedSkill(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetSelectedSkill(index)");
@@ -426,15 +385,11 @@ static int32_t Script_SetSelectedSkill(lua_State* L) {
     return 0;
 }
 
-// VERIFY: fa236c5d auto
-// OFFSET: 0x005CD8F0
 static int32_t Script_GetSelectedSkill(lua_State* L) {
     lua_pushnumber(L, CGSkillInfo::GetSelectedIndex() + 1);
     return 1;
 }
 
-// VERIFY: 7eaea3f3 manual
-// OFFSET: 0x005CE540
 static int32_t Script_GetAdjustedSkillPoints(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     int32_t points = 0;
@@ -451,8 +406,6 @@ static int32_t Script_GetAdjustedSkillPoints(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e41d75e7 manual
-// OFFSET: 0x005CDE20
 static int32_t Script_GetSkillLineInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetSkillLineInfo(index)");
@@ -582,8 +535,6 @@ static int32_t Script_GetSkillLineInfo(lua_State* L) {
     return 13;
 }
 
-// VERIFY: 9014dcdf manual
-// OFFSET: 0x005CE2C0
 static int32_t Script_AbandonSkill(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: AbandonSkill(index)");
@@ -607,8 +558,6 @@ static int32_t Script_AbandonSkill(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 407a57be auto
-// OFFSET: 0x005CE3A0
 static int32_t Script_CollapseSkillHeader(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CollapseSkillHeader(index)");
@@ -627,8 +576,6 @@ static int32_t Script_CollapseSkillHeader(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3836a490 auto
-// OFFSET: 0x005CE400
 static int32_t Script_ExpandSkillHeader(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: ExpandSkillHeader(index)");
@@ -647,8 +594,6 @@ static int32_t Script_ExpandSkillHeader(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 4bd54e72 auto
-// OFFSET: 0x005CE460
 static int32_t Script_AddSkillUp(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: AddSkillUp(index)");
@@ -660,8 +605,6 @@ static int32_t Script_AddSkillUp(lua_State* L) {
     return 0;
 }
 
-// VERIFY: fea9ba45 auto
-// OFFSET: 0x005CE4D0
 static int32_t Script_RemoveSkillUp(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: RemoveSkillUp(index)");
@@ -673,8 +616,6 @@ static int32_t Script_RemoveSkillUp(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 32c1e0b1 manual
-// OFFSET: 0x005CE5D0
 static int32_t Script_AcceptSkillUps(lua_State* L) {
     if (!CGSkillInfo::m_skillUpPoints) {
         return 0;
@@ -708,8 +649,6 @@ static int32_t Script_AcceptSkillUps(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a3367e9c auto
-// OFFSET: 0x005CE6F0
 static int32_t Script_BuySkillTier(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: BuySkillTier(index)");
@@ -750,7 +689,6 @@ static int32_t Script_BuySkillTier(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00AD09B8
 static FrameScript_Method s_ScriptFunctions[] = {
     { "GetNumSkillLines", &Script_GetNumSkillLines },
     { "GetSkillLineInfo", &Script_GetSkillLineInfo },
@@ -767,16 +705,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "GetSelectedSkill", &Script_GetSelectedSkill },
 };
 
-// VERIFY: 8f357cd9 auto
-// OFFSET: 0x005CD1F0
 void SkillInfoRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: bec2993b auto
-// OFFSET: 0x005CD220
 void SkillInfoUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

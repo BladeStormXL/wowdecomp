@@ -1,14 +1,10 @@
 #include "game/data/records/DungeonMapChunkRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-DungeonMapChunkRec::DungeonMapChunkRec() {
-}
+DungeonMapChunkRec::DungeonMapChunkRec() = default;
 
-DungeonMapChunkRec::~DungeonMapChunkRec() {
-}
+DungeonMapChunkRec::~DungeonMapChunkRec() = default;
 
-// VERIFY: 70f0f040 auto
-// OFFSET: 0x008AED20
 const char* DungeonMapChunkRec::GetFilename() {
     return "DBFilesClient\\DungeonMapChunk.dbc";
 }

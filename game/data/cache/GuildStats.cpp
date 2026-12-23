@@ -2,8 +2,6 @@
 #include "engine/base/CDataStore.h"
 #include "engine/storm/storm.h"
 
-// VERIFY: 9781c6fd auto
-// OFFSET: 0x0098E3F0
 void GuildStats_C::Pack(CDataStore* msg) {
     STORM_ASSERT(msg);
 

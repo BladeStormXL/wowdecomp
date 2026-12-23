@@ -2,20 +2,14 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-FactionRec::FactionRec() {
-}
+FactionRec::FactionRec() = default;
 
-FactionRec::~FactionRec() {
-}
+FactionRec::~FactionRec() = default;
 
-// VERIFY: ebc644d5 auto
-// OFFSET: 0x008AF1C0
 const char* FactionRec::GetFilename() {
     return "DBFilesClient\\Faction.dbc";
 }
 
-// VERIFY: a5ce2ad2 auto
-// OFFSET: 0x008AF1D0
 bool FactionRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempname_langIndices[16];
     uint32_t tempname_flag;

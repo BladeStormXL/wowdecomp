@@ -2,20 +2,14 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-BarberShopStyleRec::BarberShopStyleRec() {
-}
+BarberShopStyleRec::BarberShopStyleRec() = default;
 
-BarberShopStyleRec::~BarberShopStyleRec() {
-}
+BarberShopStyleRec::~BarberShopStyleRec() = default;
 
-// VERIFY: ee4cd2b0 auto
-// OFFSET: 0x008AA140
 const char* BarberShopStyleRec::GetFilename() {
     return "DBFilesClient\\BarberShopStyle.dbc";
 }
 
-// VERIFY: 8a1ae8d0 auto
-// OFFSET: 0x008AA150
 bool BarberShopStyleRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempdisplayName_langIndices[16];
     uint32_t tempdisplayName_flag;

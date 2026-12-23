@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_CWORLDMATH_H
-#define WOW_SOURCE_WORLDCLIENT_CWORLDMATH_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -24,5 +23,3 @@ class CWorldMath {
     static int32_t PointInPolygon(int32_t count, const C2Vector* points, const C2Vector& point, float* distance);
     static void ClipVertexListToPlane(const C3Vector* verts, uint32_t count, C3Vector* out, uint32_t& outCount, const C4Plane& plane, float epsilon, BOOL keepCoplanar);
 };
-
-#endif

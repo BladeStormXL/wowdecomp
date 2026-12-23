@@ -1,20 +1,14 @@
 #include "game/data/records/VideoHardwareRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-VideoHardwareRec::VideoHardwareRec() {
-}
+VideoHardwareRec::VideoHardwareRec() = default;
 
-VideoHardwareRec::~VideoHardwareRec() {
-}
+VideoHardwareRec::~VideoHardwareRec() = default;
 
-// VERIFY: f82d0fbc auto
-// OFFSET: 0x008BDC90
 const char* VideoHardwareRec::GetFilename() {
     return "DBFilesClient\\VideoHardware.dbc";
 }
 
-// VERIFY: aa364a07 auto
-// OFFSET: 0x008BDCA0
 bool VideoHardwareRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempoglOverridesIndices[1];
     uint32_t tempd3DOverridesIndices[1];

@@ -10,70 +10,50 @@
 #include "engine/math/C3Vector.h"
 #include "game/app/WowSysMessageOutput.h"
 
-// STATIC: 0x00B30758
 static bool s_initialized;
 
-// STATIC: 0x00B30759
 static bool s_enabled;
 
-// STATIC: 0x00B3075A
 static bool s_hidden;
 
-// STATIC: 0x00B3075B
 static bool s_moved;
 
-// STATIC: 0x00B3075C
 static HLAYER s_layer;
 
-// STATIC: 0x00B30760
 static CGxStringBatch* s_batch;
 
-// STATIC: 0x00B30764
 static CGxFont* s_font;
 
-// STATIC: 0x00B30768
 static float s_fontHeight;
 
-// STATIC: 0x00B3076C
 static uint32_t s_first;
 
-// STATIC: 0x00B30770
 static SYSMESSAGE s_messages[10];
 
-// VERIFY: 34876fba auto
-// OFFSET: 0x0040B390
 void WowSysMessageOutput::Enable() {
     if (!s_enabled && s_initialized && s_layer) {
         s_enabled = true;
     }
 }
 
-// VERIFY: 3fda6f03 auto
-// OFFSET: 0x0040B3C0
 void WowSysMessageOutput::Disable() {
     if (s_enabled) {
         s_enabled = false;
     }
 }
 
-// VERIFY: c9171dff auto
-// OFFSET: 0x0040B3E0
 void WowSysMessageOutput::Show() {
     if (s_hidden) {
         s_hidden = false;
     }
 }
 
-// VERIFY: f583866c auto
-// OFFSET: 0x0040B400
 void WowSysMessageOutput::Hide() {
     if (!s_hidden) {
         s_hidden = true;
     }
 }
 
-// VERIFY: 7f09a063 manual
-// OFFSET: 0x0040B420
 void WowSysMessageOutput::Output(const char* text, SYSMSG_TYPE severity) {
     if (!s_enabled) {
         return;
@@ -99,8 +79,6 @@ void WowSysMessageOutput::Output(const char* text, SYSMSG_TYPE severity) {
     ConsoleWrite(text, severity < SYSMSG_ERROR ? WARNING_COLOR : ERROR_COLOR);
 }
 
-// VERIFY: 087848d6 manual
-// OFFSET: 0x0040B540
 void WowSysMessageOutput::Paint(void* param, const RECTF* rect, const RECTF* visible, float elapsedSec) {
     if (s_hidden) {
         return;
@@ -155,8 +133,6 @@ void WowSysMessageOutput::Paint(void* param, const RECTF* rect, const RECTF* vis
     s_moved = false;
 }
 
-// VERIFY: 8075e794 auto
-// OFFSET: 0x0040B710
 void WowSysMessageOutput::Initialize() {
     if (s_initialized) {
         return;
@@ -188,17 +164,15 @@ void WowSysMessageOutput::Initialize() {
     }
 
     SysMsgSetCallback(WowSysMessageOutput::Output);
-    s_initialized = 1;
+    s_initialized = true;
 }
 
-// VERIFY: 23f16628 auto
-// OFFSET: 0x0040B320
 void WowSysMessageOutput::Shutdown() {
     if (!s_initialized) {
         return;
     }
 
-    s_initialized = 0;
+    s_initialized = false;
     SysMsgSetCallback(nullptr);
 
     if (s_batch) {

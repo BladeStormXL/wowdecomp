@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_TYPES_H
-#define ENGINE_SOURCE_GX_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -210,11 +209,11 @@ enum BlitFormat {
 };
 
 struct CGxBatch {
-    /* 0000 */ EGxPrim m_primType;
-    /* 0004 */ uint32_t m_start;
-    /* 0008 */ uint32_t m_count;
-    /* 000C */ uint16_t m_minIndex;
-    /* 000E */ uint16_t m_maxIndex;
+    EGxPrim m_primType;
+    uint32_t m_start;
+    uint32_t m_count;
+    uint16_t m_minIndex;
+    uint16_t m_maxIndex;
 };
 
 enum EGxColorFormat {
@@ -261,14 +260,13 @@ class CGxCaps {
 
 class CGxQuery {
     public:
-    /* 0000 */ void* m_apiSpecific;
-    /* 0004 */ EGxQueryType m_type;
-    /* 0008 */ TSLink<CGxQuery> m_link;
+    void* m_apiSpecific;
+    EGxQueryType m_type;
+    TSLink<CGxQuery> m_link;
 
     CGxQuery(EGxQueryType type);
 };
 
-// INLINED
 inline CGxQuery::CGxQuery(EGxQueryType type) {
     this->m_apiSpecific = nullptr;
     this->m_type = type;
@@ -422,7 +420,7 @@ enum EGxShVertexTarget : int32_t {
     GxShVS_Last = 6,
 };
 
-typedef intptr_t (*GxWindowProc)(void* window, uint32_t message, uintptr_t wparam, intptr_t lparam);
+using GxWindowProc = intptr_t (*)(void* window, uint32_t message, uintptr_t wparam, intptr_t lparam);
 
 /**
  * Where a model's bones are among those the GPU has, kept by the model.
@@ -446,5 +444,3 @@ enum EGxuDrawListSorting {
     GxuSort_VtxStream = 1,
     GxuSorts_Last = 2,
 };
-
-#endif

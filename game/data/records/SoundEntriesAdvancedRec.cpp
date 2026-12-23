@@ -1,20 +1,14 @@
 #include "game/data/records/SoundEntriesAdvancedRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SoundEntriesAdvancedRec::SoundEntriesAdvancedRec() {
-}
+SoundEntriesAdvancedRec::SoundEntriesAdvancedRec() = default;
 
-SoundEntriesAdvancedRec::~SoundEntriesAdvancedRec() {
-}
+SoundEntriesAdvancedRec::~SoundEntriesAdvancedRec() = default;
 
-// VERIFY: 258a50c5 auto
-// OFFSET: 0x008BD1F0
 const char* SoundEntriesAdvancedRec::GetFilename() {
     return "DBFilesClient\\SoundEntriesAdvanced.dbc";
 }
 
-// VERIFY: 171f0f3f auto
-// OFFSET: 0x008BD200
 bool SoundEntriesAdvancedRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempnameIndices[1];
 

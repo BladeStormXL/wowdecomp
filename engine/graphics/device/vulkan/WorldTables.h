@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_VULKAN_WORLDTABLES_H
-#define ENGINE_SOURCE_GX_VULKAN_WORLDTABLES_H
+#pragma once
 
 #include <atomic>
 #include <cstdint>
@@ -195,5 +194,3 @@ class WorldTables {
 };
 
 } // namespace GxVk
-
-#endif

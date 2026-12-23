@@ -1,20 +1,14 @@
 #include "game/data/records/SpellChainEffectsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SpellChainEffectsRec::SpellChainEffectsRec() {
-}
+SpellChainEffectsRec::SpellChainEffectsRec() = default;
 
-SpellChainEffectsRec::~SpellChainEffectsRec() {
-}
+SpellChainEffectsRec::~SpellChainEffectsRec() = default;
 
-// VERIFY: 73530caf auto
-// OFFSET: 0x008B73A0
 const char* SpellChainEffectsRec::GetFilename() {
     return "DBFilesClient\\SpellChainEffects.dbc";
 }
 
-// VERIFY: eca34e85 auto
-// OFFSET: 0x008B73B0
 bool SpellChainEffectsRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t temptextureIndices[1];
     uint32_t tempcomboIndices[1];

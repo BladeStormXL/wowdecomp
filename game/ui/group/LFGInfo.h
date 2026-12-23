@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_LFGINFO_H
-#define WOW_SOURCE_UI_LFGINFO_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -15,40 +14,40 @@ class LfgDungeonExpansionRec;
 struct lua_State;
 
 struct LFGRewardItem : public TSLinkedNode<LFGRewardItem> {
-    /* 0008 */ int32_t m_itemID;
-    /* 000C */ int32_t m_displayID;
-    /* 0010 */ uint32_t m_quantity;
+    int32_t m_itemID;
+    int32_t m_displayID;
+    uint32_t m_quantity;
 };
 
 struct LFGDungeonEntry : public TSLinkedNode<LFGDungeonEntry> {
-    /* 0008 */ uint32_t m_slot;
-    /* 000C */ uint8_t m_rewardDone;
-    /* 000D */ uint8_t m_locked;
-    /* 000E */ uint8_t unused_000E[2];
-    /* 0010 */ int32_t m_lockReason;
-    /* 0014 */ int32_t m_baseMoney;
-    /* 0018 */ int32_t m_baseXP;
-    /* 001C */ int32_t m_variableMoney;
-    /* 0020 */ int32_t m_variableXP;
-    /* 0024 */ TSList<LFGRewardItem, TSGetLink<LFGRewardItem>> m_rewards;
+    uint32_t m_slot;
+    uint8_t m_rewardDone;
+    uint8_t m_locked;
+    uint8_t unused_000E[2];
+    int32_t m_lockReason;
+    int32_t m_baseMoney;
+    int32_t m_baseXP;
+    int32_t m_variableMoney;
+    int32_t m_variableXP;
+    TSList<LFGRewardItem, TSGetLink<LFGRewardItem>> m_rewards;
 
     LFGDungeonEntry();
     ~LFGDungeonEntry();
 };
 
 struct LFGInfo {
-    /* 0000 */ uint8_t m_joined;
-    /* 0001 */ uint8_t m_lfgJoined;
-    /* 0002 */ uint8_t m_queued;
-    /* 0003 */ uint8_t m_dirty;
-    /* 0004 */ uint8_t m_noPartial;
-    /* 0005 */ uint8_t m_achievements;
-    /* 0006 */ uint8_t m_roles[3];
-    /* 0009 */ uint8_t unused_0009[3];
-    /* 000C */ TSList<LFGDungeonEntry, TSGetLink<LFGDungeonEntry>> m_dungeons;
-    /* 0018 */ uint32_t m_numDungeons;
-    /* 001C */ char m_comment[256];
-    /* 011C */ uint32_t unused_011C;
+    uint8_t m_joined;
+    uint8_t m_lfgJoined;
+    uint8_t m_queued;
+    uint8_t m_dirty;
+    uint8_t m_noPartial;
+    uint8_t m_achievements;
+    uint8_t m_roles[3];
+    uint8_t unused_0009[3];
+    TSList<LFGDungeonEntry, TSGetLink<LFGDungeonEntry>> m_dungeons;
+    uint32_t m_numDungeons;
+    char m_comment[256];
+    uint32_t unused_011C;
 
     LFGInfo();
     ~LFGInfo();
@@ -60,11 +59,11 @@ struct LFGInfo {
 };
 
 struct LFGLockInfo : public TSLinkedNode<LFGLockInfo> {
-    /* 0008 */ uint8_t m_valid;
-    /* 0009 */ uint8_t unused_0009[3];
-    /* 000C */ uint32_t unused_000C;
-    /* 0010 */ WOWGUID m_guid;
-    /* 0018 */ TSList<LFGDungeonEntry, TSGetLink<LFGDungeonEntry>> m_dungeons;
+    uint8_t m_valid;
+    uint8_t unused_0009[3];
+    uint32_t unused_000C;
+    WOWGUID m_guid;
+    TSList<LFGDungeonEntry, TSGetLink<LFGDungeonEntry>> m_dungeons;
 
     LFGLockInfo();
     ~LFGLockInfo();
@@ -73,9 +72,9 @@ struct LFGLockInfo : public TSLinkedNode<LFGLockInfo> {
 };
 
 struct LFGPartyLockInfo {
-    /* 0000 */ uint8_t m_valid;
-    /* 0001 */ uint8_t unused_0001[3];
-    /* 0004 */ TSList<LFGLockInfo, TSGetLink<LFGLockInfo>> m_members;
+    uint8_t m_valid;
+    uint8_t unused_0001[3];
+    TSList<LFGLockInfo, TSGetLink<LFGLockInfo>> m_members;
 
     void Clear();
     LFGLockInfo* FindMember(WOWGUID guid);
@@ -83,26 +82,26 @@ struct LFGPartyLockInfo {
 };
 
 struct LFGRewardInfo {
-    /* 0000 */ uint32_t m_randomSlot;
-    /* 0004 */ uint32_t m_actualSlot;
-    /* 0008 */ uint32_t m_first;
-    /* 000C */ int32_t m_strangers;
-    /* 0010 */ int32_t m_baseMoney;
-    /* 0014 */ int32_t m_baseXP;
-    /* 0018 */ int32_t m_variableMoney;
-    /* 001C */ int32_t m_variableXP;
-    /* 0020 */ TSList<LFGRewardItem, TSGetLink<LFGRewardItem>> m_items;
+    uint32_t m_randomSlot;
+    uint32_t m_actualSlot;
+    uint32_t m_first;
+    int32_t m_strangers;
+    int32_t m_baseMoney;
+    int32_t m_baseXP;
+    int32_t m_variableMoney;
+    int32_t m_variableXP;
+    TSList<LFGRewardItem, TSGetLink<LFGRewardItem>> m_items;
 
     void Reset();
 };
 
 struct LFGProposalMember {
-    /* 0000 */ ROLE_FLAGS m_roles;
-    /* 0004 */ uint32_t m_isLocal;
-    /* 0008 */ uint32_t m_inDungeon;
-    /* 000C */ uint32_t m_inSameGroup;
-    /* 0010 */ uint32_t m_answered;
-    /* 0014 */ uint32_t m_isAccepted;
+    ROLE_FLAGS m_roles;
+    uint32_t m_isLocal;
+    uint32_t m_inDungeon;
+    uint32_t m_inSameGroup;
+    uint32_t m_answered;
+    uint32_t m_isAccepted;
 };
 
 struct LFGProposal {
@@ -110,54 +109,54 @@ struct LFGProposal {
     // Name inferred.
     static const uint32_t MAX_MEMBERS = 5;
 
-    /* 0000 */ uint32_t m_dungeonId;
-    /* 0004 */ uint8_t m_state;
-    /* 0005 */ uint8_t unused_0005[3];
-    /* 0008 */ uint32_t m_proposalId;
-    /* 000C */ uint32_t m_completedMask;
-    /* 0010 */ uint32_t m_silent;
-    /* 0014 */ LFGProposalMember m_members[MAX_MEMBERS];
+    uint32_t m_dungeonId;
+    uint8_t m_state;
+    uint8_t unused_0005[3];
+    uint32_t m_proposalId;
+    uint32_t m_completedMask;
+    uint32_t m_silent;
+    LFGProposalMember m_members[MAX_MEMBERS];
 
     void Clear();
 };
 
 struct LFGQueueStatus {
-    /* 0000 */ int32_t m_lfgID;
-    /* 0004 */ int32_t m_averageWait;
-    /* 0008 */ int32_t m_tankWait;
-    /* 000C */ int32_t m_healerWait;
-    /* 0010 */ int32_t m_damageWait;
-    /* 0014 */ int32_t m_myWait;
-    /* 0018 */ uint8_t m_tanksNeeded;
-    /* 0019 */ uint8_t m_healersNeeded;
-    /* 001A */ uint8_t m_damageNeeded;
-    /* 001B */ uint8_t unused_001B;
-    /* 001C */ uint32_t m_statusTime;
-    /* 0020 */ int32_t m_queuedTime;
+    int32_t m_lfgID;
+    int32_t m_averageWait;
+    int32_t m_tankWait;
+    int32_t m_healerWait;
+    int32_t m_damageWait;
+    int32_t m_myWait;
+    uint8_t m_tanksNeeded;
+    uint8_t m_healersNeeded;
+    uint8_t m_damageNeeded;
+    uint8_t unused_001B;
+    uint32_t m_statusTime;
+    int32_t m_queuedTime;
 
     void Clear();
 };
 
 struct LFGBootProposal {
-    /* 0000 */ uint32_t m_inProgress;
-    /* 0004 */ uint32_t m_didVote;
-    /* 0008 */ uint32_t m_myVote;
-    /* 000C */ uint32_t unused_000C;
-    /* 0010 */ WOWGUID m_target;
-    /* 0018 */ uint32_t m_totalVotes;
-    /* 001C */ uint32_t m_bootVotes;
-    /* 0020 */ uint32_t m_timeLeft;
-    /* 0024 */ uint32_t m_votesNeeded;
-    /* 0028 */ char m_reason[256];
+    uint32_t m_inProgress;
+    uint32_t m_didVote;
+    uint32_t m_myVote;
+    uint32_t unused_000C;
+    WOWGUID m_target;
+    uint32_t m_totalVotes;
+    uint32_t m_bootVotes;
+    uint32_t m_timeLeft;
+    uint32_t m_votesNeeded;
+    char m_reason[256];
 };
 
 struct LFG_ROLE_CHECK_MEMBER_INFO {
-    /* 0000 */ WOWGUID m_guid;
-    /* 0008 */ int32_t m_confirmed;
-    /* 000C */ ROLE_FLAGS m_roles;
-    /* 0010 */ uint8_t m_level;
-    /* 0011 */ uint8_t unused_0011[3];
-    /* 0014 */ uint32_t unused_0014;
+    WOWGUID m_guid;
+    int32_t m_confirmed;
+    ROLE_FLAGS m_roles;
+    uint8_t m_level;
+    uint8_t unused_0011[3];
+    uint32_t unused_0014;
 };
 
 // SMSG_LFG_TELEPORT_DENIED reason. Names follow the error the client shows for each value
@@ -206,8 +205,8 @@ class CGLookingForGroup {
     };
 
     struct LFGEntryInfo {
-        /* 0000 */ int32_t m_id;
-        /* 0004 */ int32_t m_order;
+        int32_t m_id;
+        int32_t m_order;
     };
 
     static int32_t m_searchJoinedID;
@@ -302,5 +301,3 @@ void LookingForGroupUnregisterScriptFunctions();
 void DungeonEncounterCountMatchingRows(int32_t mapId, int32_t difficulty, uint32_t completedMask, uint32_t* total, uint32_t* completed);
 int32_t PushDungeonEncounterInfo(lua_State* L, int32_t mapId, int32_t difficulty, int32_t index, uint32_t completedMask);
 ROLE_FLAGS FilterRolesByClass(ROLE_FLAGS_8 roles);
-
-#endif

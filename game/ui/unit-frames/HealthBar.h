@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_HEALTHBAR_H
-#define WOW_SOURCE_UI_HEALTHBAR_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -23,8 +22,8 @@ class CGSimpleHealthBar : public CSimpleStatusBar {
 
     static void operator delete(void* ptr);
 
-    /* 02C8 */ WOWGUID m_unitGUID;
-    /* 02D0 */ uint32_t m_scaleColor;
+    WOWGUID m_unitGUID;
+    uint32_t m_scaleColor;
 
     ~CGSimpleHealthBar() override;
     void SetValue(float value) override;
@@ -37,5 +36,3 @@ class CGSimpleHealthBar : public CSimpleStatusBar {
     void InstallMirrorHandlers();
     void RemoveMirrorHandlers();
 };
-
-#endif

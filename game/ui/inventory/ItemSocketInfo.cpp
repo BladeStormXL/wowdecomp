@@ -21,23 +21,16 @@
 #include "game/data/records/SpellItemEnchantmentRec.h"
 #include "game/ui/tooltips/Tooltip.h"
 
-// STATIC: 0x00C20FA8
 uint8_t CGItemSocketInfo::m_gemContainerSlot[MAX_NUM_SOCKETS];
 
-// STATIC: 0x00C20FB0
 WOWGUID CGItemSocketInfo::m_gemItemContainer[MAX_NUM_SOCKETS];
 
-// STATIC: 0x00C20FC8
 WOWGUID CGItemSocketInfo::m_gemItems[MAX_NUM_SOCKETS];
 
-// STATIC: 0x00C20FE0
 WOWGUID CGItemSocketInfo::m_socketItem;
 
-// STATIC: 0x00C20FE8
 ItemStats_C* CGItemSocketInfo::m_socketItemStats;
 
-// VERIFY: ea6a2aaa manual
-// OFFSET: 0x005C4680
 void CGItemSocketInfo::SetItem(WOWGUID item) {
     CGGameUI::UnlockItem(CGItemSocketInfo::m_socketItem);
 
@@ -67,8 +60,6 @@ void CGItemSocketInfo::SetItem(WOWGUID item) {
     }
 }
 
-// VERIFY: 21c9b3eb manual
-// OFFSET: 0x005C4780
 int32_t CGItemSocketInfo::SetGem(uint32_t slot, WOWGUID item, WOWGUID container, uint8_t containerSlot) {
     if (slot >= MAX_NUM_SOCKETS || !CGItemSocketInfo::m_socketItem || !CGItemSocketInfo::m_socketItemStats) {
         return 0;
@@ -114,8 +105,6 @@ int32_t CGItemSocketInfo::SetGem(uint32_t slot, WOWGUID item, WOWGUID container,
     return 0;
 }
 
-// VERIFY: c7291b92 manual
-// OFFSET: 0x005C48D0
 int32_t CGItemSocketInfo::GemMatchesSocket(const ItemStats_C* item, const ItemStats_C* gem, int32_t socket) {
     if (!item || !gem) {
         return 0;
@@ -155,8 +144,6 @@ int32_t CGItemSocketInfo::GemMatchesSocket(const ItemStats_C* item, const ItemSt
     return match;
 }
 
-// VERIFY: d9030c33 auto
-// OFFSET: 0x005C4470
 void CGItemSocketInfo::GetGemItemForSlot(uint32_t slot, WOWGUID& item, WOWGUID& container, uint8_t& containerSlot) {
     if (slot >= MAX_NUM_SOCKETS) {
         item = WOWGUID();
@@ -169,16 +156,12 @@ void CGItemSocketInfo::GetGemItemForSlot(uint32_t slot, WOWGUID& item, WOWGUID& 
     }
 }
 
-// VERIFY: fddce4cd auto
-// OFFSET: 0x005C44D0
 void EnchantItemCacheCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         FrameScript_SignalEvent(SCRIPT_EVENT_SOCKET_INFO_UPDATE, nullptr);
     }
 }
 
-// VERIFY: 147f3731 auto
-// OFFSET: 0x005C44F0
 void CGItemSocketInfo::EnterWorld() {
     CGItemSocketInfo::m_socketItem = WOWGUID{ 0 };
     CGItemSocketInfo::m_socketItemStats = nullptr;
@@ -191,8 +174,6 @@ void CGItemSocketInfo::EnterWorld() {
     memset(CGItemSocketInfo::m_gemContainerSlot, 0, sizeof(CGItemSocketInfo::m_gemContainerSlot));
 }
 
-// VERIFY: a44ae1bf manual
-// OFFSET: 0x005C4970
 bool CGItemSocketInfo::IsSocketItemBoundTradeable() {
     CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(CGItemSocketInfo::m_socketItem, TYPE_ITEM, __FILE__, __LINE__));
 
@@ -203,8 +184,6 @@ bool CGItemSocketInfo::IsSocketItemBoundTradeable() {
     return item->IsBound() && !item->IsBoundForTrade();
 }
 
-// VERIFY: 53eae933 manual
-// OFFSET: 0x005C4FF0
 void CGItemSocketInfo::Accept() {
     if (!CGItemSocketInfo::m_socketItem) {
         return;
@@ -229,8 +208,6 @@ void CGItemSocketInfo::Accept() {
     }
 }
 
-// VERIFY: 5ccf6cd7 manual
-// OFFSET: 0x005C50E0
 bool CGItemSocketInfo::IsSocketItemRefundable() {
     CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(CGItemSocketInfo::m_socketItem, TYPE_ITEM, __FILE__, __LINE__));
 
@@ -248,14 +225,10 @@ bool CGItemSocketInfo::IsSocketItemRefundable() {
     return static_cast<int32_t>(purchase->m_purchasePlayedTime + CGItem_C::ItemPurchaseData::REFUND_PERIOD_SECONDS - player->GetPlayedTime()) > 0;
 }
 
-// VERIFY: 47e2ebf9 auto
-// OFFSET: 0x005C4EE0
 void CGItemSocketInfo::LeaveWorld() {
     CGItemSocketInfo::SetItem(WOWGUID{ 0 });
 }
 
-// VERIFY: e9a41a83 auto
-// OFFSET: 0x005C4EF0
 void CGItemSocketInfo::UpdateItem(WOWGUID item) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -268,8 +241,6 @@ void CGItemSocketInfo::UpdateItem(WOWGUID item) {
     }
 }
 
-// VERIFY: db24a767 manual
-// OFFSET: 0x005C4F40
 void CGItemSocketInfo::RemoveItem(WOWGUID item) {
     if (item == CGItemSocketInfo::m_socketItem) {
         CGItemSocketInfo::SetItem(WOWGUID{ 0 });
@@ -294,8 +265,6 @@ void CGItemSocketInfo::RemoveItem(WOWGUID item) {
     }
 }
 
-// VERIFY: 1a1201d8 manual
-// OFFSET: 0x005C4550
 static int32_t Script_GetSocketTypes(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetSocketType(index)");
@@ -328,15 +297,11 @@ static int32_t Script_GetSocketTypes(lua_State* L) {
     return count;
 }
 
-// VERIFY: 9f9025ab auto
-// OFFSET: 0x005C49C0
 static int32_t Script_CloseSocketInfo(lua_State* L) {
     CGItemSocketInfo::SetItem(WOWGUID());
     return 0;
 }
 
-// VERIFY: 8b10c08e manual
-// OFFSET: 0x005C49D0
 static int32_t Script_GetSocketItemInfo(lua_State* L) {
     CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(CGItemSocketInfo::m_socketItem, TYPE_ITEM, __FILE__, __LINE__));
     ItemStats_C* stats = CGItemSocketInfo::m_socketItemStats;
@@ -358,8 +323,6 @@ static int32_t Script_GetSocketItemInfo(lua_State* L) {
     return 3;
 }
 
-// VERIFY: a804a8d5 manual
-// OFFSET: 0x005C4AF0
 static int32_t Script_GetNumSockets(lua_State* L) {
     int32_t count = 0;
     CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(CGItemSocketInfo::m_socketItem, TYPE_ITEM, __FILE__, __LINE__));
@@ -372,8 +335,6 @@ static int32_t Script_GetNumSockets(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 72d8ccd8 auto
-// OFFSET: 0x005C4B60
 static int32_t Script_GetNewSocketInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetNewSocketInfo(index)");
@@ -414,8 +375,6 @@ static int32_t Script_GetNewSocketInfo(lua_State* L) {
     return 3;
 }
 
-// VERIFY: e0a7f1d2 auto
-// OFFSET: 0x005C4D10
 static int32_t Script_GetNewSocketLink(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetNewSocketLink(index)");
@@ -434,8 +393,6 @@ static int32_t Script_GetNewSocketLink(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a71e7c4d auto
-// OFFSET: 0x005C4DC0
 static int32_t Script_ClickSocketButton(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: ClickSocketButton(index)");
@@ -463,8 +420,6 @@ static int32_t Script_ClickSocketButton(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f8fecfce auto
-// OFFSET: 0x005C4EA0
 static int32_t Script_GetSocketItemBoundTradeable(lua_State* L) {
     if (CGItemSocketInfo::IsSocketItemBoundTradeable()) {
         lua_pushnumber(L, 1.0);
@@ -475,8 +430,6 @@ static int32_t Script_GetSocketItemBoundTradeable(lua_State* L) {
     return 1;
 }
 
-// VERIFY: fe2649ac manual
-// OFFSET: 0x005C5160
 static int32_t Script_GetExistingSocketInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetExistingSocketInfo(index)");
@@ -521,8 +474,6 @@ static int32_t Script_GetExistingSocketInfo(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 9ac18b99 manual
-// OFFSET: 0x005C5340
 static int32_t Script_GetExistingSocketLink(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetExistingSocketLink(index)");
@@ -553,15 +504,11 @@ static int32_t Script_GetExistingSocketLink(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 7682de23 auto
-// OFFSET: 0x005C5460
 static int32_t Script_AcceptSockets(lua_State* L) {
     CGItemSocketInfo::Accept();
     return 0;
 }
 
-// VERIFY: d70d72a5 auto
-// OFFSET: 0x005C5470
 static int32_t Script_GetSocketItemRefundable(lua_State* L) {
     if (CGItemSocketInfo::IsSocketItemRefundable()) {
         lua_pushnumber(L, 1.0);
@@ -572,7 +519,6 @@ static int32_t Script_GetSocketItemRefundable(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00AD0568
 static FrameScript_Method s_ScriptFunctions[] = {
     { "CloseSocketInfo", &Script_CloseSocketInfo },
     { "GetSocketItemInfo", &Script_GetSocketItemInfo },
@@ -588,16 +534,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "GetSocketItemBoundTradeable", &Script_GetSocketItemBoundTradeable },
 };
 
-// VERIFY: 16788a4d auto
-// OFFSET: 0x005C4630
 void ItemSocketInfoRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 36e53fbb auto
-// OFFSET: 0x005C4660
 void ItemSocketInfoUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

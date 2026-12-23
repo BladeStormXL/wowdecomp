@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SUMMONPROPERTIESREC_H
-#define WOW_SOURCE_DB_REC_SUMMONPROPERTIESREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -56,12 +55,12 @@ enum SUMMON_PROPERTIES_FLAGS : int32_t {
 
 class SummonPropertiesRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ SUMMON_CONTROL m_control;
-    /* 0008 */ int32_t m_faction;
-    /* 000C */ SUMMON_TYPE m_title; // -1 selects the default creature title.
-    /* 0010 */ SUMMON_SLOT m_slot;
-    /* 0014 */ SUMMON_PROPERTIES_FLAGS m_flags;
+    int32_t m_id;
+    SUMMON_CONTROL m_control;
+    int32_t m_faction;
+    SUMMON_TYPE m_title; // -1 selects the default creature title.
+    SUMMON_SLOT m_slot;
+    SUMMON_PROPERTIES_FLAGS m_flags;
 
     SummonPropertiesRec();
     ~SummonPropertiesRec();
@@ -88,5 +87,3 @@ class SummonPropertiesRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

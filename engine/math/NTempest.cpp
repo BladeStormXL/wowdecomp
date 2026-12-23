@@ -12,7 +12,6 @@
 #include "engine/math/cmath.h"
 #include "engine/math/NTempest.h"
 
-// INLINED
 static float Noise2D(int32_t x, int32_t y) {
     uint32_t n = static_cast<uint32_t>(x + y * 57);
     n = (n << 13) ^ n;
@@ -20,8 +19,6 @@ static float Noise2D(int32_t x, int32_t y) {
     return 1.0f - ((n * (n * n * 15731 + 789221) - 771171069) & 0x7FFFFFFF) * 9.3132257e-10f;
 }
 
-// VERIFY: 717d3809 manual
-// OFFSET: 0x009852A0
 static float SmoothNoise2D(int32_t x, int32_t y) {
     float sides = (Noise2D(x, y + 1) + Noise2D(x, y - 1) + Noise2D(x + 1, y) + Noise2D(x - 1, y)) * 0.125f;
     float corners = (Noise2D(x + 1, y + 1) + Noise2D(x - 1, y + 1) + Noise2D(x + 1, y - 1) + Noise2D(x - 1, y - 1)) * 0.0625f;
@@ -30,8 +27,6 @@ static float SmoothNoise2D(int32_t x, int32_t y) {
     return sides + corners + center;
 }
 
-// VERIFY: 539c8248 auto
-// OFFSET: 0x009854D0
 static float InterpolatedNoise2D(float x, float y) {
     float floorX = floor(x);
     float fractionX = x - floorX;
@@ -50,8 +45,6 @@ static float InterpolatedNoise2D(float x, float y) {
     return (top - bottom) * (y - floorY) + bottom;
 }
 
-// VERIFY: c57f24fc manual
-// OFFSET: 0x0078F3E0
 float NTempest::Distance(const CAaBox& box, const C3Vector& point) {
     float x = box.b.x <= point.x ? (box.t.x >= point.x ? point.x : box.t.x) : box.b.x;
     float y = box.b.y <= point.y ? (box.t.y >= point.y ? point.y : box.t.y) : box.b.y;
@@ -60,8 +53,6 @@ float NTempest::Distance(const CAaBox& box, const C3Vector& point) {
     return CMath::sqrt_(dy * dy + (x - point.x) * (x - point.x) + (z - point.z) * (z - point.z));
 }
 
-// VERIFY: 0b6b7f8b manual
-// OFFSET: 0x007B4830
 float NTempest::DistanceSquared(const CAaBox& box, const C2Vector& point) {
     float x = box.b.x <= point.x ? (box.t.x >= point.x ? point.x : box.t.x) : box.b.x;
     float y = box.b.y <= point.y ? (box.t.y >= point.y ? point.y : box.t.y) : box.b.y;
@@ -69,8 +60,6 @@ float NTempest::DistanceSquared(const CAaBox& box, const C2Vector& point) {
     return (x - point.x) * (x - point.x) + dy * dy;
 }
 
-// VERIFY: d96a0cf4 manual
-// OFFSET: 0x007B48C0
 float NTempest::DistanceSquared(const CAaBox& box, const C3Vector& point) {
     float x = box.b.x <= point.x ? (box.t.x >= point.x ? point.x : box.t.x) : box.b.x;
     float y = box.b.y <= point.y ? (box.t.y >= point.y ? point.y : box.t.y) : box.b.y;
@@ -80,8 +69,6 @@ float NTempest::DistanceSquared(const CAaBox& box, const C3Vector& point) {
     return dy * dy + (x - point.x) * (x - point.x) + dz * dz;
 }
 
-// VERIFY: 5f98cf71 manual
-// OFFSET: 0x00984CE0
 float NTempest::DistanceSquared(const C3Segment& segment, const C3Vector& point, float* t) {
     float dx = point.x - segment.start.x;
     float dy = point.y - segment.start.y;
@@ -119,8 +106,6 @@ float NTempest::DistanceSquared(const C3Segment& segment, const C3Vector& point,
     return dz * dz + dy * dy + dx * dx;
 }
 
-// VERIFY: 8d53c44f manual
-// OFFSET: 0x00984DB0
 float NTempest::DistanceFromPolygonEdge(const C3Vector& point, const C3Vector* verts, uint32_t count) {
     float best = FLT_MAX;
     uint32_t prev = count - 1;
@@ -142,8 +127,6 @@ float NTempest::DistanceFromPolygonEdge(const C3Vector& point, const C3Vector* v
     return best;
 }
 
-// VERIFY: 57ad6a2c manual
-// OFFSET: 0x00984E50
 float NTempest::DistanceFromPolygon(const C3Vector& point, const C3Vector* verts, uint32_t count, const C4Plane& plane) {
     C3Vector hit = point;
     float dist = point.x * plane.n.x + plane.n.y * point.y + plane.n.z * point.z + plane.d;
@@ -169,8 +152,6 @@ float NTempest::DistanceFromPolygon(const C3Vector& point, const C3Vector* verts
     return DistanceFromPolygonEdge(point, verts, count);
 }
 
-// VERIFY: 390a47ef auto
-// OFFSET: 0x00984F60
 void RGBtoHSV(const C3Vector& rgb, C3Vector& hsv) {
     C3Vector::EAxis major = rgb.MajorAxis();
     C3Vector::EAxis minor = rgb.MinorAxis();
@@ -207,8 +188,6 @@ void RGBtoHSV(const C3Vector& rgb, C3Vector& hsv) {
     }
 }
 
-// VERIFY: 2bd375fc auto
-// OFFSET: 0x00985030
 void HSVtoRGB(const C3Vector& hsv, C3Vector& rgb) {
     if (hsv.y == 0.0f) {
         rgb = C3Vector(hsv.z, hsv.z, hsv.z);
@@ -277,8 +256,6 @@ void HSVtoRGB(const C3Vector& hsv, C3Vector& rgb) {
     }
 }
 
-// VERIFY: 3f7b870d manual
-// OFFSET: 0x00985580
 float PerlinNoise2D(float x, float y, int32_t octaves) {
     float amplitude = 1.0f;
     float total = 0.0f;

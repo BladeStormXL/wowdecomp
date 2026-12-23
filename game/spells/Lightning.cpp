@@ -13,35 +13,24 @@
 #include "game/world/World.h"
 #include "engine/graphics/shader-effects/Types.h"
 
-// STATIC: 0x00DCEC98
 static C3Vector s_beamAxisX;
 
-// STATIC: 0x00DCECA4
 static C3Vector s_beamDir;
 
-// STATIC: 0x00DCECB0
 static C3Vector s_beamAxisZ;
 
-// STATIC: 0x00DCECBC
 static C3Vector s_jointAxisX;
 
-// STATIC: 0x00DCECC8
 static C3Vector s_jointAxisY;
 
-// STATIC: 0x00DCECD4
 static C3Vector s_jointAxisZ;
 
-// STATIC: 0x00DCECE0
 static C3Vector s_waveOffset;
 
-// STATIC: 0x00DCECEC
 static C3Vector s_arcOffset;
 
-// STATIC: 0x00DCECF8
 static CRndSeed s_rndSeed(0);
 
-// VERIFY: 02a001ac auto
-// OFFSET: 0x009A8CB0
 void CLightning::SetTexture(HTEXTURE texture) {
     if (this->mTexture) {
         HandleClose(reinterpret_cast<HOBJECT>(this->mTexture));
@@ -50,8 +39,6 @@ void CLightning::SetTexture(HTEXTURE texture) {
     this->mTexture = reinterpret_cast<HTEXTURE>(HandleDuplicate(reinterpret_cast<HOBJECT>(texture)));
 }
 
-// VERIFY: 306f8179 auto
-// OFFSET: 0x009A8CE0
 uint32_t CLightning::DecodeChainEffectsID(uint32_t id) {
     uint32_t bits = id & 0xFEFEFEFE;
     uint32_t high = (bits >> 7) & 0x200000;
@@ -62,14 +49,10 @@ uint32_t CLightning::DecodeChainEffectsID(uint32_t id) {
     return (high >> 11) | ((((bits >> 4) & 0xFF800000) | bits) & 0xFFFFFF);
 }
 
-// VERIFY: d24cdeda manual
-// OFFSET: 0x009A8E80
 static float RandomFloat(float min, float max) {
     return (max - min) * CRandom::ufloat_(s_rndSeed) + min;
 }
 
-// VERIFY: 0e91c5c7 manual
-// OFFSET: 0x009A8EC0
 void CLightning::Reset() {
     this->mFlags &= ~RUNTIME_FLAGS::FLAG_RESET_MASK;
     this->mWaveAngle = (this->mRec->m_maxWaveAngle - this->mRec->m_minWaveAngle) * CRandom::ufloat_(s_rndSeed) + this->mRec->m_minWaveAngle;
@@ -93,8 +76,6 @@ void CLightning::Reset() {
     this->mTexRandom = CRandom::ufloat_(s_rndSeed);
 }
 
-// VERIFY: 954df40c manual
-// OFFSET: 0x009A90C0
 void CLightning::RandomizeJoint(LightningJoint& joint, float radius) {
     float z = CRandom::sfloat_(s_rndSeed);
     joint.m_pos.x = CRandom::sfloat_(s_rndSeed) * radius;
@@ -113,8 +94,6 @@ void CLightning::RandomizeJoint(LightningJoint& joint, float radius) {
     }
 }
 
-// VERIFY: 805b3321 manual
-// OFFSET: 0x009A9260
 static void ComputeXZAxesFromYAxis(C3Vector& axisX, const C3Vector& axisY, C3Vector& axisZ) {
     axisX.x = axisY.y;
     axisX.z = 0.0f;
@@ -137,8 +116,6 @@ static void ComputeXZAxesFromYAxis(C3Vector& axisX, const C3Vector& axisY, C3Vec
     axisZ.z = (axisX.x * axisY.y - axisX.y * axisY.x) * scale;
 }
 
-// VERIFY: c4181630 manual
-// OFFSET: 0x009A9350
 void CLightning::BuildPoint(C3Vector& point, const C3Vector& base, float t, LightningJoint& joint, float scale) {
     C3Vector smooth;
 
@@ -181,8 +158,6 @@ void CLightning::BuildPoint(C3Vector& point, const C3Vector& base, float t, Ligh
     point.z = point.z + base.z;
 }
 
-// VERIFY: e17ab14c manual
-// OFFSET: 0x009A9490
 void CLightning::ApplyPulsingToVertexData(int32_t& start, int32_t& count) {
     const SpellChainEffectsRec* chainEffects = this->mRec;
 
@@ -234,8 +209,6 @@ void CLightning::ApplyPulsingToVertexData(int32_t& start, int32_t& count) {
     count = i - start;
 }
 
-// VERIFY: 02e84672 auto
-// OFFSET: 0x009A96A0
 void CLightning::SetSrcPos(const C3Vector& pos) {
 #if defined(WOWDECOMP_ASSERTIONS)
     CMath::checkfloats(&pos.x, 3, "CLightning::SetSrcPos", -9.9999996e24f, 9.9999996e24f); // Assertion builds only (12213).
@@ -243,8 +216,6 @@ void CLightning::SetSrcPos(const C3Vector& pos) {
     this->mSrcPos = pos;
 }
 
-// VERIFY: e57631cc auto
-// OFFSET: 0x009A96C0
 void CLightning::SetDstPos(const C3Vector& pos) {
 #if defined(WOWDECOMP_ASSERTIONS)
     CMath::checkfloats(&pos.x, 3, "CLightning::SetDstPos", -9.9999996e24f, 9.9999996e24f); // Assertion builds only (12213).
@@ -252,8 +223,6 @@ void CLightning::SetDstPos(const C3Vector& pos) {
     this->mDstPos = pos;
 }
 
-// VERIFY: d866a813 manual
-// OFFSET: 0x009A96E0
 CLightning* CLightningManager::GetTempPtr(uint32_t index) {
     if (index == 0xFFFFFFFF || index >= this->mLiveBolts.Count()) {
         return nullptr;
@@ -268,8 +237,6 @@ CLightning* CLightningManager::GetTempPtr(uint32_t index) {
     return bolt;
 }
 
-// VERIFY: e8370b8f manual
-// OFFSET: 0x009A9710
 void CLightningManager::Move(uint32_t boltId, C3Vector* src, C3Vector* dst) {
     STORM_ASSERT(BADBOLT != boltId && boltId < mLiveBolts.Count());
     STORM_ASSERT(0 == (NOTUSEDFLAG & (uintptr_t)mLiveBolts[boltId]));
@@ -294,8 +261,6 @@ void CLightningManager::Move(uint32_t boltId, C3Vector* src, C3Vector* dst) {
     this->mLiveBolts.m_data[boltId]->mDstPos = *dst;
 }
 
-// VERIFY: bb005ebb manual
-// OFFSET: 0x009A9770
 void CLightningManager::SetBoltVisible(uint32_t index, bool visible) {
     if (index == 0xFFFFFFFF || index >= this->mLiveBolts.Count()) {
         return;
@@ -314,8 +279,6 @@ void CLightningManager::SetBoltVisible(uint32_t index, bool visible) {
     }
 }
 
-// VERIFY: d3dce56c auto
-// OFFSET: 0x009A97B0
 CLightning::CLightning() {
     this->mTexture = nullptr;
     this->mTexOffset = 0.0f;
@@ -330,16 +293,12 @@ CLightning::CLightning() {
     this->mTexRandom = 0.0f;
 }
 
-// VERIFY: 462cf42b auto
-// OFFSET: 0x009A9860
 CLightning::~CLightning() {
     if (this->mTexture) {
         HandleClose(reinterpret_cast<HOBJECT>(this->mTexture));
     }
 }
 
-// VERIFY: f0e8bc20 manual
-// OFFSET: 0x009A9900
 void CLightning::Init(const SpellChainEffectsRec* chainEffects) {
     this->mRec = chainEffects;
     this->mColor.a = chainEffects->m_alpha;
@@ -357,8 +316,6 @@ void CLightning::Init(const SpellChainEffectsRec* chainEffects) {
     this->Reset();
 }
 
-// VERIFY: b00ea34d manual
-// OFFSET: 0x009A9980
 void CLightning::PrecomputeBeamValues() {
     s_beamDir.x = this->mDstPos.x - this->mSrcPos.x;
     s_beamDir.y = this->mDstPos.y - this->mSrcPos.y;
@@ -392,8 +349,6 @@ void CLightning::PrecomputeBeamValues() {
     }
 }
 
-// VERIFY: 95a70aa3 auto
-// OFFSET: 0x009A9B30
 void CLightning::ApplyWaveToPosition(C3Vector& position, float t, float length) {
     const SpellChainEffectsRec* chainEffects = this->mRec;
     float envelope = 1.0f - (t - 0.5f) * (t - 0.5f) * 4.0f;
@@ -417,8 +372,6 @@ void CLightning::ApplyWaveToPosition(C3Vector& position, float t, float length) 
     }
 }
 
-// VERIFY: bd5180ec manual
-// OFFSET: 0x009A9CA0
 void CLightning::BuildPoints() {
     uint32_t last = this->mJoints.Count() - 1;
     this->mPoints.m_data[0] = this->mSrcPos;
@@ -435,8 +388,6 @@ void CLightning::BuildPoints() {
     }
 }
 
-// VERIFY: 650e5706 manual
-// OFFSET: 0x009A9DC0
 void CLightning::BuildPointsUsingHierarchy() {
     int32_t last = this->mJoints.Count() - 1;
     this->mPoints.m_data[0] = this->mSrcPos;
@@ -532,8 +483,6 @@ void CLightning::BuildPointsUsingHierarchy() {
     }
 }
 
-// VERIFY: c9b19284 manual
-// OFFSET: 0x009AA210
 void CLightning::Render(uint32_t boltId, const C3Vector& cameraPos) {
     this->mFlags &= ~RUNTIME_FLAGS::FLAG_ENDPOINT_MASK;
 
@@ -927,13 +876,8 @@ void CLightning::Render(uint32_t boltId, const C3Vector& cameraPos) {
     GxPrimUnlockVertexPtrs();
 }
 
-// VERIFY: 75ea64eb auto
-// OFFSET: 0x009AAE80
-CLightningManager::CLightningManager() {
-}
+CLightningManager::CLightningManager() = default;
 
-// VERIFY: 2597f7c8 manual
-// OFFSET: 0x009AAEA0
 CLightningManager::~CLightningManager() {
     for (uint32_t i = this->mLiveBolts.Count(); i; i--) {
         CLightning* bolt = reinterpret_cast<CLightning*>(reinterpret_cast<uintptr_t>(this->mLiveBolts.m_data[i - 1]) & ~NOTUSEDFLAG);
@@ -944,7 +888,6 @@ CLightningManager::~CLightningManager() {
     }
 }
 
-// INLINED
 inline void CLightningManager::SetCoordUpdate(uint32_t boltId, void (*coordUpdate)(void*, uint32_t, C3Vector*, C3Vector*), void* param) {
     STORM_ASSERT(BADBOLT != boltId && boltId < mLiveBolts.Count());
     STORM_ASSERT(0 == (NOTUSEDFLAG & (uintptr_t)mLiveBolts[boltId]));
@@ -954,8 +897,6 @@ inline void CLightningManager::SetCoordUpdate(uint32_t boltId, void (*coordUpdat
     bolt->mCoordUpdateData.context = param;
 }
 
-// VERIFY: 193d56e8 manual
-// OFFSET: 0x009AAFB0
 uint32_t CLightningManager::Add(void (*coordUpdate)(void*, uint32_t, C3Vector*, C3Vector*), void* param, const SpellChainEffectsRec* chainEffects) {
     uint32_t index;
 
@@ -976,8 +917,6 @@ uint32_t CLightningManager::Add(void (*coordUpdate)(void*, uint32_t, C3Vector*, 
     return index;
 }
 
-// VERIFY: 26737101 manual
-// OFFSET: 0x009AB070
 void CLightningManager::Render(const C3Vector& cameraPos) {
     g_theGxDevicePtr->XformPush(GxXform_World);
     g_theGxDevicePtr->XformPush(GxXform_Tex0);
@@ -1026,8 +965,6 @@ void CLightningManager::Render(const C3Vector& cameraPos) {
     }
 }
 
-// VERIFY: ac4c6214 auto
-// OFFSET: 0x009AB2B0
 void CLightningManager::Remove(uint32_t boltId) {
     STORM_ASSERT(BADBOLT != boltId && boltId < mLiveBolts.Count());
     STORM_ASSERT(0 == (NOTUSEDFLAG & (uintptr_t)mLiveBolts[boltId]));
@@ -1036,8 +973,6 @@ void CLightningManager::Remove(uint32_t boltId) {
     this->mFreeList.Add(1, &boltId);
 }
 
-// VERIFY: 286b8892 manual
-// OFFSET: 0x009AB2E0
 void CLightning::UpdateJointCount(float length, float radius) {
     STORM_ASSERT(mRec->m_AvgSegLen > 0.0f);
 
@@ -1076,8 +1011,6 @@ void CLightning::UpdateJointCount(float length, float radius) {
     this->mFlags |= RUNTIME_FLAGS::FLAG_JOINTS_INITIALIZED;
 }
 
-// VERIFY: 5730309e manual
-// OFFSET: 0x009AB3B0
 void CLightning::Update(float elapsed) {
     if (!(this->mFlags & RUNTIME_FLAGS::FLAG_VISIBLE)) {
         return;
@@ -1189,8 +1122,6 @@ void CLightning::Update(float elapsed) {
     }
 }
 
-// VERIFY: c2448686 auto
-// OFFSET: 0x009AB730
 void CLightningManager::Update(float elapsed) {
     for (uint32_t i = this->mLiveBolts.Count(); i;) {
         i--;

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_VIDEOOPTIONS_H
-#define WOW_SOURCE_UI_VIDEOOPTIONS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,5 +8,3 @@ class CGVideoOptions {
     static void RegisterScriptFunctions();
     static void UnregisterScriptFunctions();
 };
-
-#endif

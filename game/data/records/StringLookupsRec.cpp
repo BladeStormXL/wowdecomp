@@ -1,14 +1,10 @@
 #include "game/data/records/StringLookupsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-StringLookupsRec::StringLookupsRec() {
-}
+StringLookupsRec::StringLookupsRec() = default;
 
-StringLookupsRec::~StringLookupsRec() {
-}
+StringLookupsRec::~StringLookupsRec() = default;
 
-// VERIFY: 4d309d1b auto
-// OFFSET: 0x008B98C0
 const char* StringLookupsRec::GetFilename() {
     return "DBFilesClient\\StringLookups.dbc";
 }

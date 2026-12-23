@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_DUELINFO_H
-#define WOW_SOURCE_UI_DUELINFO_H
+#pragma once
 
 #include <cstdint>
 #include "game/network/Types.h"
@@ -30,5 +29,3 @@ int32_t Packet_SMSG_DUEL_INBOUNDS(void* param, NETMESSAGE msgId, uint32_t time, 
 int32_t Packet_SMSG_DUEL_COUNTDOWN(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
 int32_t Packet_SMSG_DUEL_COMPLETE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
 int32_t Packet_SMSG_DUEL_WINNER(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
-
-#endif

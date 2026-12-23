@@ -2,17 +2,12 @@
 #include "engine/storm/SOption.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00CAE950
 static int32_t s_freecount;
 
-// STATIC: 0x00CAE954
 static int32_t s_alloccount;
 
-// STATIC: 0x00CAE958
 _STORMOPTIONS g_opt;
 
-// VERIFY: e736f9e3 auto
-// OFFSET: 0x00773A80
 int32_t STORMAPI StormSetOption(int32_t optname, void* optval, uint32_t optlen) {
     SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
 

@@ -10,7 +10,6 @@
 #include "engine/storm/storm.h"
 #include "engine/math/cmath.h"
 
-// STATIC: 0x00AD88F0
 static CGxVertexAttrib s_vertexAttribsPCT3[] = {
     { GxVA_Position, GxVAT_Float3, 0, 40 },
     { GxVA_Color0, GxVAT_Color, 12, 40 },
@@ -19,29 +18,20 @@ static CGxVertexAttrib s_vertexAttribsPCT3[] = {
     { GxVA_TexCoord2, GxVAT_Float2, 32, 40 }
 };
 
-// STATIC: 0x00B24B20
 static C2iVector s_wavePeriod = { 3174, 2805 };
 
-// STATIC: 0x00B24B28
 static float s_waveScaleX = 1.0f;
 
-// STATIC: 0x00B24B2C
 static float s_waveScaleY = 0.88f;
 
-// STATIC: 0x00D45C68
 static EGxTexFormat s_waveTexFormat;
 
-// STATIC: 0x00D45C6C
 static int32_t s_waveTexRefCount;
 
-// STATIC: 0x00D45C70
 FFX::Tex PassGlowWave::ffxtexWave;
 
-// STATIC: 0x00D45C8C
 static void* s_waveTexData;
 
-// VERIFY: 29c914f3 manual
-// OFFSET: 0x008C2920
 static void WaveTexCallback(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t depth, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
     uint32_t bytesPerTexel = s_waveTexFormat == GxTex_Argb8888 ? 4 : 2;
 
@@ -103,12 +93,9 @@ static void WaveTexCallback(EGxTexCommand command, uint32_t width, uint32_t heig
     }
 }
 
-// INLINED
 PassGlowBase::PassGlowBase(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend) : FFX::Pass(inputs, count, output, blend) {
 }
 
-// VERIFY: 8a0b30cf auto
-// OFFSET: 0x008C21E0
 PassGlow::PassGlow(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend) : PassGlowBase(inputs, count, output, blend) {
     this->m_shaderIndex = FFX::SHADER_TEXCOORD::NORMALIZED_COORDS;
 
@@ -119,8 +106,6 @@ PassGlow::PassGlow(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend
     g_theGxDevicePtr->ShaderCreate(this->m_shaders, GxSh_Pixel, "Shaders\\Pixel", "FFXGlow", sizeof(this->m_shaders) / sizeof(this->m_shaders[0]));
 }
 
-// VERIFY: 83e7a051 manual
-// OFFSET: [0x008C2250, 0x008C2780]
 PassGlow::~PassGlow() {
     for (uint32_t i = 0; i < sizeof(this->m_shaders) / sizeof(this->m_shaders[0]); i++) {
         if (this->m_shaders[i]) {
@@ -129,15 +114,11 @@ PassGlow::~PassGlow() {
     }
 }
 
-// VERIFY: 2b9af23e manual
-// OFFSET: 0x008C2290
 bool PassGlow::Valid() {
     CGxShader* shader = this->m_shaders[this->m_shaderIndex];
     return (shader ? shader->Valid() : 0) != 0;
 }
 
-// VERIFY: b1fa5360 auto
-// OFFSET: 0x008C27B0
 void PassGlow::Execute() {
     C2Vector tex0[4];
     C2Vector tex1[4];
@@ -157,8 +138,6 @@ void PassGlow::Execute() {
     FFX::SetupReset();
 }
 
-// VERIFY: 752a0127 auto
-// OFFSET: [0x008C22B0, 0x008C28F0]
 PassGlowWave::~PassGlowWave() {
     for (uint32_t i = 0; i < sizeof(this->m_shaders) / sizeof(this->m_shaders[0]); i++) {
         if (this->m_shaders[i]) {
@@ -186,8 +165,6 @@ bool PassGlowWave::Valid() {
     return (shader ? shader->Valid() : 0) != 0;
 }
 
-// VERIFY: 033fdb6c manual
-// OFFSET: 0x008C2350
 void PassGlowWave::Execute() {
     C2Vector tex1[4];
     C2Vector tex2[4];
@@ -271,8 +248,6 @@ void PassGlowWave::Execute() {
     FFX::SetupReset();
 }
 
-// VERIFY: c26e8e83 auto
-// OFFSET: 0x008C2CE0
 PassGlowWave::PassGlowWave(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend) : PassGlowBase(inputs, count, output, blend) {
     if (!s_waveTexRefCount) {
         PassGlowWave::ffxtexWave.texture = nullptr;

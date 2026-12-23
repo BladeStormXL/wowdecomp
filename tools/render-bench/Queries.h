@@ -1,5 +1,4 @@
-#ifndef TOOLS_RENDERBENCH_QUERIES_H
-#define TOOLS_RENDERBENCH_QUERIES_H
+#pragma once
 
 #include <cstdint>
 #include "engine/math/C3Vector.h"
@@ -18,5 +17,3 @@
  * @return          false when the file cannot be written or the probe cannot be made
  */
 bool QueriesWrite(const char* path, const C3Vector& center, uint32_t count);
-
-#endif

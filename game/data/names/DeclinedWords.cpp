@@ -12,17 +12,12 @@
 #include "game/data/names/DeclinedNames.h"
 #include "game/data/names/ValidateName.h"
 
-// STATIC: 0x00D37DE4
 static TSHashTable<DECLINEDWORD, HASHKEY_CONSTSTR> s_declinedWords;
 
-// VERIFY: 6162c5b1 manual
-// OFFSET: 0x007E01B0
 void DeclinedWordsDestroy() {
     s_declinedWords.Clear();
 }
 
-// VERIFY: a01d8da3 manual
-// OFFSET: 0x007E08E0
 void DeclinedWordsInitialize() {
     g_declinedWordDB.Load(__FILE__, __LINE__);
     g_declinedWordCasesDB.Load(__FILE__, __LINE__);
@@ -52,8 +47,6 @@ void DeclinedWordsInitialize() {
     }
 }
 
-// VERIFY: a1a88ad6 manual
-// OFFSET: 0x007E0A50
 int32_t GetDeclinedWord(const char* word, int32_t declension, char* buffer, uint32_t bufferSize) {
     STORM_ASSERT(word);
 

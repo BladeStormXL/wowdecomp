@@ -1,20 +1,14 @@
 #include "game/data/records/WorldMapOverlayRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-WorldMapOverlayRec::WorldMapOverlayRec() {
-}
+WorldMapOverlayRec::WorldMapOverlayRec() = default;
 
-WorldMapOverlayRec::~WorldMapOverlayRec() {
-}
+WorldMapOverlayRec::~WorldMapOverlayRec() = default;
 
-// VERIFY: 563e0689 auto
-// OFFSET: 0x008BBB90
 const char* WorldMapOverlayRec::GetFilename() {
     return "DBFilesClient\\WorldMapOverlay.dbc";
 }
 
-// VERIFY: 4b486167 auto
-// OFFSET: 0x008BBBA0
 bool WorldMapOverlayRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t temptextureNameIndices[1];
 

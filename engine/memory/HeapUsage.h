@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECTALLOC_HEAPUSAGE_H
-#define WOW_SOURCE_OBJECTALLOC_HEAPUSAGE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -11,5 +10,3 @@ extern CVar* s_cvHeapAllocTracking;
 bool ChangeHeapAllocTracking(CVar* var, const char* oldValue, const char* value, void* arg);
 void HeapUsageDestroy();
 void HeapUsageInitialize();
-
-#endif

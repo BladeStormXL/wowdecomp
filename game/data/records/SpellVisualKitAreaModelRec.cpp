@@ -1,14 +1,10 @@
 #include "game/data/records/SpellVisualKitAreaModelRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SpellVisualKitAreaModelRec::SpellVisualKitAreaModelRec() {
-}
+SpellVisualKitAreaModelRec::SpellVisualKitAreaModelRec() = default;
 
-SpellVisualKitAreaModelRec::~SpellVisualKitAreaModelRec() {
-}
+SpellVisualKitAreaModelRec::~SpellVisualKitAreaModelRec() = default;
 
-// VERIFY: 29e2b380 auto
-// OFFSET: 0x008B93C0
 const char* SpellVisualKitAreaModelRec::GetFilename() {
     return "DBFilesClient\\SpellVisualKitAreaModel.dbc";
 }

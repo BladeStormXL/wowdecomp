@@ -5,21 +5,15 @@
 #include "third-party/lua-5.1/src/lua.h"
 #include "engine/base/DynamicString.h"
 
-// STATIC: 0x00CA1610
 void (*CSimpleScriptManager::s_callbacks[16])(uint32_t);
 
-// STATIC: 0x00CA1654
 uint32_t CSimpleScriptManager::s_callbackCount;
 
-// STATIC: 0x00CA1650
 CSimpleScriptManager* CSimpleScriptManager::s_instance;
 
-// INLINED
 inline CSimpleScriptManager::CSimpleScriptManager() : m_hashMask(-1) {
 }
 
-// VERIFY: 8a75f330 manual
-// OFFSET: 0x00758C50
 void CSimpleScriptManager::Create() {
     STORM_ASSERT(!s_instance);
 
@@ -64,8 +58,6 @@ void CSimpleScriptManager::Create() {
     }
 }
 
-// VERIFY: 9583ca22 manual
-// OFFSET: 0x00758CD0
 void CSimpleScriptManager::Destroy() {
     STORM_ASSERT(s_instance);
 
@@ -83,8 +75,6 @@ void CSimpleScriptManager::Destroy() {
     s_instance = nullptr;
 }
 
-// VERIFY: 658186d6 auto
-// OFFSET: 0x007581F0
 int32_t CSimpleScriptManager::RegisterCallback(void (*callback)(uint32_t)) {
     uint32_t count = s_callbackCount;
 
@@ -97,8 +87,6 @@ int32_t CSimpleScriptManager::RegisterCallback(void (*callback)(uint32_t)) {
     return 1;
 }
 
-// VERIFY: d4694fe9 auto
-// OFFSET: 0x007581A0
 void CSimpleScriptManager::UnregisterCallback(void (*pCallback)(uint32_t)) {
     for (uint32_t i = 0; i < s_callbackCount; i++) {
         if (s_callbacks[i] == pCallback) {
@@ -117,8 +105,6 @@ void CSimpleScriptManager::UnregisterCallback(void (*pCallback)(uint32_t)) {
     STORM_ASSERT(0);
 }
 
-// VERIFY: ef14b3e2 auto
-// OFFSET: 0x00758480
 int32_t CSimpleScriptManager::CallFunction(uint32_t handle, const SimpleScriptIO& input, SimpleScriptIO& output) {
     if (handle == 0xFFFFFFFF) {
         return 0;
@@ -191,8 +177,6 @@ int32_t CSimpleScriptManager::CallFunction(uint32_t handle, const SimpleScriptIO
     return 1;
 }
 
-// VERIFY: 5225ecc9 auto
-// OFFSET: 0x00758220
 void CSimpleScriptManager::CopyGlobal(const char* name) {
     STORM_ASSERT(IsInited());
 
@@ -205,8 +189,6 @@ void CSimpleScriptManager::CopyGlobal(const char* name) {
     lua_settop(L, -2);
 }
 
-// VERIFY: a48f28a7 auto
-// OFFSET: 0x00758280
 int32_t CSimpleScriptManager::Execute(const char* script, const char* name) {
     STORM_ASSERT(IsInited());
     STORM_ASSERT(script);
@@ -241,8 +223,6 @@ static inline uint32_t MakeFunctionHandle(uint32_t bucket, uint32_t record) { //
     return (bucket << 16) | record;
 }
 
-// VERIFY: 8bb0a416 auto
-// OFFSET: 0x00758340
 uint32_t CSimpleScriptManager::FindFunction(int32_t id) const {
     uint32_t bucketIndex = id & this->m_hashMask;
     TSGrowableArray<SimpleScriptFunction>& bucket = this->m_buckets[bucketIndex];
@@ -256,8 +236,6 @@ uint32_t CSimpleScriptManager::FindFunction(int32_t id) const {
     return 0xFFFFFFFF;
 }
 
-// VERIFY: c0a0927f manual
-// OFFSET: 0x00758B80
 int32_t CSimpleScriptManager::Init(uint32_t hashMaskBitCount) {
     this->Uninit();
 
@@ -278,8 +256,6 @@ int32_t CSimpleScriptManager::Init(uint32_t hashMaskBitCount) {
     return 1;
 }
 
-// VERIFY: dfbb685e manual
-// OFFSET: 0x007586E0
 void CSimpleScriptManager::Uninit() {
     if (this->m_hashMask == -1) {
         return;
@@ -301,8 +277,6 @@ void CSimpleScriptManager::Uninit() {
     this->m_hashMask = -1;
 }
 
-// VERIFY: e64eaffe manual
-// OFFSET: 0x00758390
 SimpleScriptFunction* CSimpleScriptManager::GetFunction(uint32_t handle) {
     if (handle == 0xFFFFFFFF) {
         return nullptr;
@@ -317,8 +291,6 @@ SimpleScriptFunction* CSimpleScriptManager::GetFunction(uint32_t handle) {
     return &list->m_data[handle];
 }
 
-// VERIFY: 2600d97c auto
-// OFFSET: 0x007587D0
 uint32_t CSimpleScriptManager::CreateFunction(int32_t id, const SimpleScriptFunctionDesc& desc) {
     CDynamicString script;
     script.SetCapacity(512);

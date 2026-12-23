@@ -22,23 +22,16 @@
 #include "game/data/records/PageTextMaterialRec.h"
 #include "game/data/names/NameCache.h"
 
-// STATIC: 0x00BFC948
 WOWGUID CGItemText::m_itemGUID;
 
-// STATIC: 0x00BFC940
 uint32_t CGItemText::m_currentPage;
 
-// STATIC: 0x00BFA9F8
 uint8_t CGItemText::m_hasItemText;
 
-// STATIC: 0x00BFAA00
 char CGItemText::m_text[8000];
 
-// STATIC: 0x00BFC958
 TSGrowableArray<int32_t> CGItemText::m_pages;
 
-// VERIFY: 6900c62a manual
-// OFFSET: 0x00589DC0
 void CGItemText::InitializeGame() {
     CGItemText::m_itemGUID.m_guid = 0;
     CGItemText::m_hasItemText = 0;
@@ -49,14 +42,10 @@ void CGItemText::InitializeGame() {
     CGItemText::m_text[0] = '\0';
 }
 
-// VERIFY: 954655b8 auto
-// OFFSET: 0x00589E50
 void CGItemText::ShutdownGame() {
     CGItemText::m_pages.Clear();
 }
 
-// VERIFY: c412497c manual
-// OFFSET: 0x00589E90
 void CGItemText::DisplayText(const WOWGUID& guid, int32_t translate) {
     if (CGItemText::m_itemGUID != guid) {
         return;
@@ -134,8 +123,6 @@ void CGItemText::DisplayText(const WOWGUID& guid, int32_t translate) {
     FrameScript_SignalEvent(SCRIPT_EVENT_ITEM_TEXT_READY, nullptr);
 }
 
-// VERIFY: 71021321 manual
-// OFFSET: 0x0058A1A0
 void CGItemText::SetItem(const WOWGUID& guid, BOOL refresh) {
     if (guid != CGItemText::m_itemGUID) {
         CGGameUI::ClearInteractTarget(CGItemText::m_itemGUID, 0);
@@ -212,29 +199,21 @@ void CGItemText::SetItem(const WOWGUID& guid, BOOL refresh) {
     }
 }
 
-// VERIFY: 300c9002 auto
-// OFFSET: 0x0058A450
 void CGItemText::ItemTextCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success && CGItemText::m_itemGUID == guid) {
         CGItemText::SetItem(guid, 1);
     }
 }
 
-// VERIFY: d0e6f233 auto
-// OFFSET: 0x0058A430
 void CGItemText::LeaveWorld() {
     CGItemText::SetItem(WOWGUID{ 0 }, 0);
 }
 
-// VERIFY: d3517090 auto
-// OFFSET: 0x00589B50
 static int32_t Script_ItemTextGetPage(lua_State* L) {
     lua_pushnumber(L, CGItemText::m_currentPage + 1);
     return 1;
 }
 
-// VERIFY: ad27c4fc manual
-// OFFSET: 0x00589C40
 static int32_t Script_ItemTextGetItem(lua_State* L) {
     const char* name = nullptr;
     CGObject_C* object = ClntObjMgrObjectPtr(CGItemText::m_itemGUID, TYPE_OBJECT, __FILE__, __LINE__);
@@ -247,15 +226,11 @@ static int32_t Script_ItemTextGetItem(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 4f9393fe auto
-// OFFSET: 0x00589B90
 static int32_t Script_ItemTextGetText(lua_State* L) {
     lua_pushstring(L, CGItemText::m_text);
     return 1;
 }
 
-// VERIFY: 8b69700f auto
-// OFFSET: 0x00589D70
 static int32_t Script_ItemTextHasNextPage(lua_State* L) {
     if (CGItemText::m_hasItemText || !CGItemText::m_pages.m_data[CGItemText::m_currentPage + 1]) {
         lua_pushnil(L);
@@ -266,8 +241,6 @@ static int32_t Script_ItemTextHasNextPage(lua_State* L) {
     return 1;
 }
 
-// VERIFY: debaf905 manual
-// OFFSET: 0x0058A480
 static int32_t Script_ItemTextGetCreator(lua_State* L) {
     CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(CGItemText::m_itemGUID, TYPE_ITEM, __FILE__, __LINE__));
     NameCache* name;
@@ -281,8 +254,6 @@ static int32_t Script_ItemTextGetCreator(lua_State* L) {
     return 1;
 }
 
-// VERIFY: eebcc62e manual
-// OFFSET: 0x00589C90
 static int32_t Script_ItemTextGetMaterial(lua_State* L) {
     CGObject_C* object = ClntObjMgrObjectPtr(CGItemText::m_itemGUID, TYPE_OBJECT, __FILE__, __LINE__);
 
@@ -320,8 +291,6 @@ static int32_t Script_ItemTextGetMaterial(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 68986f5f manual
-// OFFSET: 0x0058A110
 static int32_t Script_ItemTextPrevPage(lua_State* L) {
     if (CGItemText::m_itemGUID && !CGItemText::m_hasItemText && CGItemText::m_currentPage) {
         CGItemText::m_currentPage--;
@@ -331,8 +300,6 @@ static int32_t Script_ItemTextPrevPage(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 97ca59f6 auto
-// OFFSET: 0x0058A150
 static int32_t Script_ItemTextNextPage(lua_State* L) {
     if (CGItemText::m_itemGUID && !CGItemText::m_hasItemText && CGItemText::m_pages.m_data[CGItemText::m_currentPage + 1] > 0) {
         CGItemText::m_currentPage++;
@@ -342,15 +309,12 @@ static int32_t Script_ItemTextNextPage(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0804cf2f auto
-// OFFSET: 0x0058A400
 static int32_t Script_CloseItemText(lua_State* L) {
     WOWGUID none = WOWGUID();
     CGItemText::SetItem(none, 0);
     return 0;
 }
 
-// STATIC: 0x00ACEEC0
 static FrameScript_Method s_ScriptFunctions[] = {
     { "ItemTextGetItem", &Script_ItemTextGetItem },
     { "ItemTextGetCreator", &Script_ItemTextGetCreator },
@@ -363,16 +327,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "CloseItemText", &Script_CloseItemText },
 };
 
-// VERIFY: 65411387 auto
-// OFFSET: 0x00589BB0
 void ItemTextRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 7b892804 auto
-// OFFSET: 0x00589BE0
 void ItemTextUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

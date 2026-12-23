@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEEMBEDDEDTEXTURE_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEEMBEDDEDTEXTURE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -11,12 +10,10 @@ struct GXUEMBEDDEDTEXTUREINFO;
 
 class CSimpleEmbeddedTexture {
     public:
-    /* 0000 */ CSimpleTexture* m_texture;
-    /* 0004 */ TSLink<CSimpleEmbeddedTexture> m_link;
+    CSimpleTexture* m_texture;
+    TSLink<CSimpleEmbeddedTexture> m_link;
 
     CSimpleEmbeddedTexture();
     ~CSimpleEmbeddedTexture();
     void InitEmbeddedTexture(CSimpleFontString* string, const GXUEMBEDDEDTEXTUREINFO* info);
 };
-
-#endif

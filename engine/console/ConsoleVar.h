@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_CONSOLEBASE_CONSOLEVAR_H
-#define ENGINE_SOURCE_CONSOLEBASE_CONSOLEVAR_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -34,8 +33,8 @@ enum CVAR_ARCHIVE_SCOPE : uint32_t {
 struct CVar;
 
 struct CVarLogBuffer {
-    /* 0000 */ char* m_buffer;
-    /* 0004 */ uint32_t m_size;
+    char* m_buffer;
+    uint32_t m_size;
 };
 
 struct CVar : public TSHashObject<CVar, HASHKEY_STRI> {
@@ -62,18 +61,18 @@ struct CVar : public TSHashObject<CVar, HASHKEY_STRI> {
     static int32_t SaveAll(HOSFILE file, uint32_t category, uint32_t excludeFlags);
     static int32_t SaveCvar(const char* name, const char* value, void* arg);
 
-    /* 0018 */ uint32_t m_category;
-    /* 001C */ uint32_t m_flags;
-    /* 0020 */ RCString m_stringValue;
-    /* 002C */ float m_floatValue;
-    /* 0030 */ int32_t m_intValue;
-    /* 0034 */ int32_t m_modified;
-    /* 0038 */ RCString m_defaultValue;
-    /* 0044 */ RCString m_resetValue;
-    /* 0050 */ RCString m_latchedValue;
-    /* 005C */ RCString m_help;
-    /* 0068 */ bool (*m_callback)(CVar*, const char*, const char*, void*);
-    /* 006C */ void* m_arg;
+    uint32_t m_category;
+    uint32_t m_flags;
+    RCString m_stringValue;
+    float m_floatValue;
+    int32_t m_intValue;
+    int32_t m_modified;
+    RCString m_defaultValue;
+    RCString m_resetValue;
+    RCString m_latchedValue;
+    RCString m_help;
+    bool (*m_callback)(CVar*, const char*, const char*, void*);
+    void* m_arg;
 
     CVar();
     ~CVar();
@@ -90,8 +89,8 @@ struct CVar : public TSHashObject<CVar, HASHKEY_STRI> {
 
 class CVarArrayWrapper {
     private:
-    /* 0000 */ CVar* m_cvar;
-    /* 0004 */ uint8_t m_defaultValue;
+    CVar* m_cvar;
+    uint8_t m_defaultValue;
 
     void UpdateFromVersion(int32_t version);
 
@@ -114,10 +113,10 @@ class CVarIntListWrapper {
         CVAR_INT_LIST_OP_ADD = 2,
     };
 
-    /* 0000 */ CVar* m_cvar;
-    /* 0004 */ uint32_t m_listIndex;
-    /* 0008 */ char m_buffer[CVAR_INT_LIST_MAX_STRING_SIZE];
-    /* 0108 */ CVAR_INT_LIST_OP m_lastOp;
+    CVar* m_cvar;
+    uint32_t m_listIndex;
+    char m_buffer[CVAR_INT_LIST_MAX_STRING_SIZE];
+    CVAR_INT_LIST_OP m_lastOp;
 
     void UpdateFromVersion(int32_t version);
     void WriteVersionTag();
@@ -137,7 +136,6 @@ class CVarIntListWrapper {
     uint32_t GetNextValue();
 };
 
-// INLINED
 inline CVarArrayWrapper::CVarArrayWrapper(CVar* cvar) {
     this->m_cvar = cvar;
     this->m_defaultValue = 0;
@@ -147,5 +145,3 @@ inline CVarArrayWrapper::CVarArrayWrapper(CVar* cvar) {
         this->UpdateFromVersion(version);
     }
 }
-
-#endif

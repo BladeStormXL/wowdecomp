@@ -1,14 +1,10 @@
 #include "game/data/records/TransportRotationRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-TransportRotationRec::TransportRotationRec() {
-}
+TransportRotationRec::TransportRotationRec() = default;
 
-TransportRotationRec::~TransportRotationRec() {
-}
+TransportRotationRec::~TransportRotationRec() = default;
 
-// VERIFY: 42085d5b auto
-// OFFSET: 0x008BA720
 const char* TransportRotationRec::GetFilename() {
     return "DBFilesClient\\TransportRotation.dbc";
 }

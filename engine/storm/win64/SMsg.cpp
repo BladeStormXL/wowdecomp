@@ -6,16 +6,12 @@
 #include "engine/storm/stpl.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00ADEE30
 static TSList<WNDREC> s_wndlist;
 
-// STATIC: 0x00CB74DC
 static RECT s_defaultwindowrect;
 
-// STATIC: 0x00CB74EC
 static HWND s_defaultwindow;
 
-// INLINED
 static WNDREC* FindWindow(HWND window) {
     for (WNDREC* rec = s_wndlist.Head(); !TSList<WNDREC>::IsEnd(rec); rec = s_wndlist.RawNext(rec)) {
         if (rec->window == window) {
@@ -26,12 +22,10 @@ static WNDREC* FindWindow(HWND window) {
     return nullptr;
 }
 
-// OFFSET: 0x0077E820
 HWND STORMAPI SMsgGetDefaultWindow() {
     return s_defaultwindow;
 }
 
-// OFFSET: 0x0077E8B0
 static void DeleteWindow(HWND window) {
     if (window == s_defaultwindow) {
         s_defaultwindow = nullptr;
@@ -53,7 +47,6 @@ static void DeleteWindow(HWND window) {
     }
 }
 
-// OFFSET: 0x0077E940
 int32_t STORMAPI SMsgDestroy() {
     WNDREC* rec;
 
@@ -64,7 +57,6 @@ int32_t STORMAPI SMsgDestroy() {
     return 1;
 }
 
-// OFFSET: 0x0077E960
 void SDebugPrintf(const char* format, ...) {
     char buffer[4096];
     va_list arglist;

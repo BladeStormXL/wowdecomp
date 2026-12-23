@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_MODEL2_CM2SCENERENDER_H
-#define ENGINE_SOURCE_MODEL2_CM2SCENERENDER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -31,38 +30,38 @@ class CM2SceneRender {
         FOG_UNSET = 0xFFFFFFFF, // Initial value of both mode slots.
     };
 
-    /* 0000 */ C44Matrix m_matrix;
-    /* 0040 */ CM2Scene* m_scene;
-    /* 0044 */ CM2Cache* m_cache;
-    /* 0048 */ M2Data* m_data;
-    /* 004C */ M2PASS m_pass;
-    /* 0050 */ M2Element* m_curElement;
-    /* 0054 */ M2Element* m_prevElement;
-    /* 0058 */ M2_ELEMENT_TYPE m_curType;
-    /* 005C */ M2_ELEMENT_TYPE m_prevType;
-    /* 0060 */ CM2Model* m_curModel;
-    /* 0064 */ CM2Model* m_prevModel;
-    /* 0068 */ CM2Shared* m_curShared;
-    /* 006C */ CM2Shared* m_prevShared;
-    /* 0070 */ CM2Lighting* m_curLighting;
-    /* 0074 */ CM2Lighting* m_prevLighting;
-    /* 0078 */ int32_t m_curLocalLighting;
-    /* 007C */ int32_t m_prevLocalLighting;
-    /* 0080 */ FOG_MODE m_curFogMode;
-    /* 0084 */ FOG_MODE m_prevFogMode;
-    /* 0088 */ M2Batch* m_curBatch;
-    /* 008C */ M2Batch* m_prevBatch;
-    /* 0090 */ M2SkinSection* m_skinSection;
-    /* 0094 */ M2SkinSection* m_prevSkinSection;
-    /* 0098 */ M2Material* m_curMaterial;
-    /* 009C */ M2Material* m_prevMaterial;
-    /* 00A0 */ CShaderEffect* m_hParticleEffect;
-    /* 00A4 */ CShaderEffect* m_hParticleUnlitEffect;
-    /* 00A8 */ CShaderEffect* m_hProjOpaqueEffect;
-    /* 00AC */ CShaderEffect* m_hProjOpaqueUnlitEffect;
-    /* 00B0 */ CShaderEffect* m_hProjAddEffect;
-    /* 00B4 */ CShaderEffect* m_hProjAddUnlitEffect;
-    /* 00B8 */ M2Material m_defaultMaterial;
+    C44Matrix m_matrix;
+    CM2Scene* m_scene;
+    CM2Cache* m_cache;
+    M2Data* m_data;
+    M2PASS m_pass;
+    M2Element* m_curElement;
+    M2Element* m_prevElement;
+    M2_ELEMENT_TYPE m_curType;
+    M2_ELEMENT_TYPE m_prevType;
+    CM2Model* m_curModel;
+    CM2Model* m_prevModel;
+    CM2Shared* m_curShared;
+    CM2Shared* m_prevShared;
+    CM2Lighting* m_curLighting;
+    CM2Lighting* m_prevLighting;
+    int32_t m_curLocalLighting;
+    int32_t m_prevLocalLighting;
+    FOG_MODE m_curFogMode;
+    FOG_MODE m_prevFogMode;
+    M2Batch* m_curBatch;
+    M2Batch* m_prevBatch;
+    M2SkinSection* m_skinSection;
+    M2SkinSection* m_prevSkinSection;
+    M2Material* m_curMaterial;
+    M2Material* m_prevMaterial;
+    CShaderEffect* m_hParticleEffect;
+    CShaderEffect* m_hParticleUnlitEffect;
+    CShaderEffect* m_hProjOpaqueEffect;
+    CShaderEffect* m_hProjOpaqueUnlitEffect;
+    CShaderEffect* m_hProjAddEffect;
+    CShaderEffect* m_hProjAddUnlitEffect;
+    M2Material m_defaultMaterial;
     uint32_t m_particlePass; // The pass of CM2ParticleBatches being drawn.
 
     static void EndFixed();
@@ -86,5 +85,3 @@ class CM2SceneRender {
     void SetupMaterial();
     void SetupTextures();
 };
-
-#endif

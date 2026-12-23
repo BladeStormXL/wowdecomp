@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_GOSSIPINFO_H
-#define WOW_SOURCE_UI_GOSSIPINFO_H
+#pragma once
 
 #include <cstdint>
 #include "game/network/Types.h"
@@ -8,21 +7,21 @@
 struct lua_State;
 
 struct GossipOption {
-    /* 0000 */ char* m_text;
-    /* 0004 */ char* m_boxText;
-    /* 0008 */ int32_t m_index;
-    /* 000C */ uint8_t m_coded;
-    /* 0010 */ uint32_t m_boxMoney;
-    /* 0014 */ int32_t m_type;
+    char* m_text;
+    char* m_boxText;
+    int32_t m_index;
+    uint8_t m_coded;
+    uint32_t m_boxMoney;
+    int32_t m_type;
 };
 
 struct GossipQuestInfo {
-    /* 0000 */ uint32_t m_questID;
-    /* 0004 */ int32_t m_level;
-    /* 0008 */ uint32_t m_flags;
-    /* 000C */ uint32_t m_repeatable;
-    /* 0010 */ uint32_t m_icon; // QUEST_LIST_TYPE
-    /* 0014 */ char m_title[512];
+    uint32_t m_questID;
+    int32_t m_level;
+    uint32_t m_flags;
+    uint32_t m_repeatable;
+    uint32_t m_icon; // QUEST_LIST_TYPE
+    char m_title[512];
 };
 
 // Gossip option and quest slots (FrameXML NUMGOSSIPBUTTONS).
@@ -60,5 +59,3 @@ class CDataStore;
 int32_t Packet_SMSG_GOSSIP_MESSAGE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
 int32_t Packet_SMSG_GOSSIP_COMPLETE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
 int32_t Packet_SMSG_GOSSIP_POI(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
-
-#endif

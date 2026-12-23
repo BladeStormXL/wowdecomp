@@ -1,20 +1,14 @@
 #include "game/data/records/VehicleRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-VehicleRec::VehicleRec() {
-}
+VehicleRec::VehicleRec() = default;
 
-VehicleRec::~VehicleRec() {
-}
+VehicleRec::~VehicleRec() = default;
 
-// VERIFY: 34aa98d0 auto
-// OFFSET: 0x008BA920
 const char* VehicleRec::GetFilename() {
     return "DBFilesClient\\Vehicle.dbc";
 }
 
-// VERIFY: 50fef28c auto
-// OFFSET: 0x008BA930
 bool VehicleRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempmsslTrgtArcTextureIndices[1];
     uint32_t tempmsslTrgtImpactTextureIndices[1];

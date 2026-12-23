@@ -1,8 +1,6 @@
 #include "game/world/buildings/ClipInfo.h"
 #include "engine/math/C3Vector.h"
 
-// VERIFY: caefdc42 auto
-// OFFSET: 0x0078FFA0
 void ClipInfo::Set(const C3Vector& ndc) {
     this->bc[0] = ndc.x;
     this->bc[1] = 1.0f - ndc.x;

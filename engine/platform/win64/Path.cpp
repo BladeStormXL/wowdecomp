@@ -5,10 +5,8 @@
 #include "engine/platform/Path.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00D41618
 static CommandLineUTF8 s_commandLineUTF8;
 
-// OFFSET: 0x0086BBD0
 uint32_t GetModuleFileNameUTF8(void* module, char* path, uint32_t size) {
     uint32_t wideSize = size * 3 * sizeof(uint16_t);
     uint16_t* wide = static_cast<uint16_t*>(_alloca(wideSize));
@@ -27,7 +25,6 @@ uint32_t GetModuleFileNameUTF8(void* module, char* path, uint32_t size) {
     return written;
 }
 
-// OFFSET: 0x0086BDB0
 CommandLineUTF8::CommandLineUTF8() {
     const wchar_t* commandLine = GetCommandLineW();
     if (!commandLine) {
@@ -53,7 +50,6 @@ CommandLineUTF8::CommandLineUTF8() {
     }
 }
 
-// INLINED
 CommandLineUTF8::~CommandLineUTF8() {
     delete[] m_commandLine;
 }

@@ -1,14 +1,10 @@
 #include "game/data/records/gtBarberShopCostBaseRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-gtBarberShopCostBaseRec::gtBarberShopCostBaseRec() {
-}
+gtBarberShopCostBaseRec::gtBarberShopCostBaseRec() = default;
 
-gtBarberShopCostBaseRec::~gtBarberShopCostBaseRec() {
-}
+gtBarberShopCostBaseRec::~gtBarberShopCostBaseRec() = default;
 
-// VERIFY: f99fb6f7 auto
-// OFFSET: 0x008AFF80
 const char* gtBarberShopCostBaseRec::GetFilename() {
     return "DBFilesClient\\gtBarberShopCostBase.dbc";
 }

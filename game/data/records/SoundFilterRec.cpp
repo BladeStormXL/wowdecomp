@@ -1,14 +1,10 @@
 #include "game/data/records/SoundFilterRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SoundFilterRec::SoundFilterRec() {
-}
+SoundFilterRec::SoundFilterRec() = default;
 
-SoundFilterRec::~SoundFilterRec() {
-}
+SoundFilterRec::~SoundFilterRec() = default;
 
-// VERIFY: 2f1584ef auto
-// OFFSET: 0x008BD7E0
 const char* SoundFilterRec::GetFilename() {
     return "DBFilesClient\\SoundFilter.dbc";
 }

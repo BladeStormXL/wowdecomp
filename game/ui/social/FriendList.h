@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSVCS_WOWSVCSCLIENT_FRIENDLIST_H
-#define WOW_SOURCE_WOWSVCS_WOWSVCSCLIENT_FRIENDLIST_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -57,35 +56,35 @@ class CDataStore;
 struct lua_State;
 
 struct FriendInfo {
-    /* 0000 */ uint8_t m_connected;
-    /* 0001 */ uint8_t m_flags;
-    /* 0004 */ char* m_name;
-    /* 0008 */ char m_notes[512];
-    /* 0208 */ WOWGUID m_guid;
-    /* 0210 */ uint32_t m_level;
-    /* 0214 */ uint32_t m_class;
-    /* 0218 */ uint32_t m_area;
-    /* 021C */ uint8_t m_deleted;
+    uint8_t m_connected;
+    uint8_t m_flags;
+    char* m_name;
+    char m_notes[512];
+    WOWGUID m_guid;
+    uint32_t m_level;
+    uint32_t m_class;
+    uint32_t m_area;
+    uint8_t m_deleted;
 
     FriendInfo();
     ~FriendInfo();
 };
 
 struct IgnoreInfo {
-    /* 0000 */ WOWGUID m_guid;
-    /* 0008 */ uint8_t m_flags;
+    WOWGUID m_guid;
+    uint8_t m_flags;
 };
 
 class CGPlayer_C;
 
 struct WhoResult {
-    /* 0000 */ char m_name[48];
-    /* 0030 */ char m_guild[96];
-    /* 0090 */ int32_t m_level;
-    /* 0094 */ int32_t m_race;
-    /* 0098 */ int32_t m_class;
-    /* 009C */ int32_t m_gender;
-    /* 00A0 */ int32_t m_zone;
+    char m_name[48];
+    char m_guild[96];
+    int32_t m_level;
+    int32_t m_race;
+    int32_t m_class;
+    int32_t m_gender;
+    int32_t m_zone;
 };
 
 enum WHO_SORT_TYPE : int32_t {
@@ -100,8 +99,8 @@ enum WHO_SORT_TYPE : int32_t {
 };
 
 struct WhoSortField {
-    /* 0000 */ WHO_SORT_TYPE m_field;
-    /* 0004 */ int32_t m_reverse;
+    WHO_SORT_TYPE m_field;
+    int32_t m_reverse;
 };
 
 class FriendList {
@@ -119,28 +118,28 @@ class FriendList {
     static WhoResult s_whoResults[MAX_WHO_RESULTS];
     static int32_t s_whoToUI;
 
-    /* 0000 */ FriendInfo m_friends[MAX_FRIENDS];
-    /* D480 */ uint32_t m_pendingFriendNames;
-    /* D484 */ uint32_t unused_D484;
-    /* D488 */ WOWGUID m_selectedFriend;
-    /* D490 */ IgnoreInfo m_ignores[MAX_IGNORES];
-    /* D7B0 */ uint32_t m_pendingIgnoreNames;
-    /* D7B4 */ uint32_t unused_D7B4;
-    /* D7B8 */ WOWGUID m_selectedIgnore;
-    /* D7C0 */ IgnoreInfo m_mutes[MAX_MUTES];
-    /* DAE0 */ uint32_t m_pendingMuteNames;
-    /* DAE4 */ uint32_t unused_DAE4;
-    /* DAE8 */ WOWGUID m_selectedMute;
-    /* DAF0 */ uint64_t m_complained[32];
-    /* DBF0 */ int32_t m_whoMinLevel;
-    /* DBF4 */ int32_t m_whoMaxLevel;
-    /* DBF8 */ char m_whoName[48];
-    /* DC28 */ char m_whoGuild[96];
-    /* DC88 */ int32_t m_whoRaceMask;
-    /* DC8C */ int32_t m_whoClassMask;
-    /* DC90 */ int32_t m_whoStringCount;
-    /* DC94 */ char m_whoStrings[10][128];
-    /* E194 */ uint8_t unused_E194[4];
+    FriendInfo m_friends[MAX_FRIENDS];
+    uint32_t m_pendingFriendNames;
+    uint32_t unused_D484;
+    WOWGUID m_selectedFriend;
+    IgnoreInfo m_ignores[MAX_IGNORES];
+    uint32_t m_pendingIgnoreNames;
+    uint32_t unused_D7B4;
+    WOWGUID m_selectedIgnore;
+    IgnoreInfo m_mutes[MAX_MUTES];
+    uint32_t m_pendingMuteNames;
+    uint32_t unused_DAE4;
+    WOWGUID m_selectedMute;
+    uint64_t m_complained[32];
+    int32_t m_whoMinLevel;
+    int32_t m_whoMaxLevel;
+    char m_whoName[48];
+    char m_whoGuild[96];
+    int32_t m_whoRaceMask;
+    int32_t m_whoClassMask;
+    int32_t m_whoStringCount;
+    char m_whoStrings[10][128];
+    uint8_t unused_E194[4];
 
     FriendList();
     ~FriendList();
@@ -222,5 +221,3 @@ int32_t Packet_SMSG_RWHOIS(void* param, NETMESSAGE msgId, uint32_t time, CDataSt
 int32_t Packet_SMSG_CONTACT_LIST(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
 int32_t Packet_SMSG_FRIEND_STATUS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
 int32_t CCommand_Whois(const char* command, const char* arguments);
-
-#endif

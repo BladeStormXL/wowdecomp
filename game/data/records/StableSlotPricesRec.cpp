@@ -1,14 +1,10 @@
 #include "game/data/records/StableSlotPricesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-StableSlotPricesRec::StableSlotPricesRec() {
-}
+StableSlotPricesRec::StableSlotPricesRec() = default;
 
-StableSlotPricesRec::~StableSlotPricesRec() {
-}
+StableSlotPricesRec::~StableSlotPricesRec() = default;
 
-// VERIFY: 07c61246 auto
-// OFFSET: 0x008B97E0
 const char* StableSlotPricesRec::GetFilename() {
     return "DBFilesClient\\StableSlotPrices.dbc";
 }

@@ -7,18 +7,14 @@
 
 static const float HPBAR_RED_THRESHOLD = 0.2f;
 
-// STATIC: 0x00DCEC58
 CDataAllocator CGSimpleHealthBar::s_healthBarHeap(sizeof(CGSimpleHealthBar), 5);
 
-// INLINED
 void CGSimpleHealthBar::operator delete(void* ptr) {
     if (ptr) {
         CGSimpleHealthBar::s_healthBarHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// VERIFY: 56bf9a4e manual
-// OFFSET: 0x009900E0
 static int32_t SimpleHealthUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* parameter) {
     STORM_ASSERT(parameter);
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
@@ -32,15 +28,11 @@ static int32_t SimpleHealthUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uin
     return 1;
 }
 
-// VERIFY: a5aa4a8c auto
-// OFFSET: 0x00990060
 CGSimpleHealthBar::CGSimpleHealthBar(CSimpleFrame* parent) : CSimpleStatusBar(parent) {
     this->m_unitGUID.m_guid = 0;
     this->m_scaleColor = 1;
 }
 
-// VERIFY: 89bed84f auto
-// OFFSET: 0x00990310
 CGSimpleHealthBar::~CGSimpleHealthBar() {
     if (ClntObjMgrGetCurrent()) {
         this->RemoveMirrorHandlers();
@@ -49,16 +41,12 @@ CGSimpleHealthBar::~CGSimpleHealthBar() {
     this->m_unitGUID.m_guid = 0;
 }
 
-// VERIFY: 17ea5cc9 auto
-// OFFSET: 0x009900A0
 void CGSimpleHealthBar::SetStatusBarColor(const CImVector& color) {
     this->CSimpleStatusBar::SetStatusBarColor(color);
 
     this->m_scaleColor = 0;
 }
 
-// VERIFY: 59245b1f manual
-// OFFSET: 0x00990150
 void CGSimpleHealthBar::SetValue(float value) {
     CSimpleStatusBar::SetValue(value);
 
@@ -77,8 +65,6 @@ void CGSimpleHealthBar::SetValue(float value) {
     this->m_scaleColor = 1;
 }
 
-// VERIFY: 552e8304 auto
-// OFFSET: 0x009901D0
 void CGSimpleHealthBar::InstallMirrorHandlers() {
     if (!this->m_unitGUID) {
         return;
@@ -88,8 +74,6 @@ void CGSimpleHealthBar::InstallMirrorHandlers() {
     ClntObjMgrSetObjMirrorHandler(this->m_unitGUID, ID_UNIT, offsetof(CGUnitData, unitFieldMaxhealth), sizeof(uint32_t), SimpleHealthUpdateHandler, this, HANDLER_PRIORITY_NORMAL, 0);
 }
 
-// VERIFY: 2cae92df auto
-// OFFSET: 0x00990230
 void CGSimpleHealthBar::RemoveMirrorHandlers() {
     if (!this->m_unitGUID) {
         return;
@@ -99,8 +83,6 @@ void CGSimpleHealthBar::RemoveMirrorHandlers() {
     ClntObjMgrUnsetObjMirrorHandler(this->m_unitGUID, ID_UNIT, offsetof(CGUnitData, unitFieldMaxhealth), SimpleHealthUpdateHandler, this);
 }
 
-// VERIFY: d35be450 auto
-// OFFSET: 0x00990280
 void CGSimpleHealthBar::SetUnit(CGUnit_C* unit) {
     if (ClntObjMgrGetCurrent()) {
         this->RemoveMirrorHandlers();

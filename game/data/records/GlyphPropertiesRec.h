@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_GLYPHPROPERTIESREC_H
-#define WOW_SOURCE_DB_REC_GLYPHPROPERTIESREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,10 +8,10 @@ class SFileImpl;
 
 class GlyphPropertiesRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_spellID;
-    /* 0008 */ int32_t m_glyphSlotFlags;
-    /* 000C */ int32_t m_spellIconID;
+    int32_t m_id;
+    int32_t m_spellID;
+    int32_t m_glyphSlotFlags;
+    int32_t m_spellIconID;
 
     GlyphPropertiesRec();
     ~GlyphPropertiesRec();
@@ -39,5 +38,3 @@ class GlyphPropertiesRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

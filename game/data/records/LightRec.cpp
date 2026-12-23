@@ -1,20 +1,14 @@
 #include "game/data/records/LightRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-LightRec::LightRec() {
-}
+LightRec::LightRec() = default;
 
-LightRec::~LightRec() {
-}
+LightRec::~LightRec() = default;
 
-// VERIFY: 873bd1a8 auto
-// OFFSET: 0x008BDFE0
 const char* LightRec::GetFilename() {
     return "DBFilesClient\\Light.dbc";
 }
 
-// VERIFY: 65edd4a3 manual
-// OFFSET: 0x008BDFF0
 bool LightRec::Read(SFileImpl* file, const char* stringBuffer) {
     if (!SFileReadTyped(file, &this->m_id)
         | !SFileReadTyped(file, &this->m_continentID)

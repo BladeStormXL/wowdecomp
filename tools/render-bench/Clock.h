@@ -1,5 +1,4 @@
-#ifndef TOOLS_RENDERBENCH_CLOCK_H
-#define TOOLS_RENDERBENCH_CLOCK_H
+#pragma once
 
 #include <cstdint>
 
@@ -31,5 +30,3 @@ void ClockFixRandom();
 
 /** Seconds of the real clock, for the measures. */
 double ClockRealSeconds();
-
-#endif

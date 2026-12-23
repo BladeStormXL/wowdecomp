@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SKILLLINEABILITYREC_H
-#define WOW_SOURCE_DB_REC_SKILLLINEABILITYREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,19 +8,19 @@ class SFileImpl;
 
 class SkillLineAbilityRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_skillLine;
-    /* 0008 */ int32_t m_spell;
-    /* 000C */ int32_t m_raceMask;
-    /* 0010 */ int32_t m_classMask;
-    /* 0014 */ int32_t m_excludeRace;
-    /* 0018 */ int32_t m_excludeClass;
-    /* 001C */ int32_t m_minSkillLineRank;
-    /* 0020 */ int32_t m_supercededBySpell;
-    /* 0024 */ int32_t m_acquireMethod;
-    /* 0028 */ int32_t m_trivialSkillLineRankHigh;
-    /* 002C */ int32_t m_trivialSkillLineRankLow;
-    /* 0030 */ int32_t m_characterPoints [2];
+    int32_t m_ID;
+    int32_t m_skillLine;
+    int32_t m_spell;
+    int32_t m_raceMask;
+    int32_t m_classMask;
+    int32_t m_excludeRace;
+    int32_t m_excludeClass;
+    int32_t m_minSkillLineRank;
+    int32_t m_supercededBySpell;
+    int32_t m_acquireMethod;
+    int32_t m_trivialSkillLineRankHigh;
+    int32_t m_trivialSkillLineRankLow;
+    int32_t m_characterPoints [2];
 
     SkillLineAbilityRec();
     ~SkillLineAbilityRec();
@@ -48,5 +47,3 @@ class SkillLineAbilityRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

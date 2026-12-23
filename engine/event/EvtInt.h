@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_EVENT_EVTINT_H
-#define ENGINE_SOURCE_EVENT_EVTINT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -14,53 +13,51 @@
 #include "engine/storm/SLock.h"
 
 struct EvtHandler {
-    /* 0000 */ TSLink<EvtHandler> link;
-    /* 0008 */ EVENTHANDLERFUNC func;
-    /* 000C */ void* param;
-    /* 0010 */ float priority;
-    /* 0014 */ int32_t marker;
+    TSLink<EvtHandler> link;
+    EVENTHANDLERFUNC func;
+    void* param;
+    float priority;
+    int32_t marker;
 };
 
 struct EvtKeyDown {
-    /* 0000 */ TSLink<EvtKeyDown> link;
-    /* 0008 */ KEY key;
+    TSLink<EvtKeyDown> link;
+    KEY key;
 };
 
 struct EvtMessage : public TExtraInstanceRecyclable {
-    /* 0004 */ TSLink<EvtMessage> link;
-    /* 000C */ EVENTID id;
-    /* 0010 */ char data[4];
+    TSLink<EvtMessage> link;
+    EVENTID id;
+    char data[4];
 };
 
 struct EvtTimer {
-    /* 0000 */ uint32_t id;
-    /* 0004 */ TSTimerPriority<uint32_t> targetTime;
-    /* 0014 */ float timeout;
-    /* 0018 */ EVENTHANDLERFUNC handler;
-    /* 001C */ void* param;
-    /* 0020 */ EVENTHANDLERGUIDFUNC guidHandler;
-    /* 0024 */ uint32_t unused_0024;
-    /* 0028 */ uint64_t guidParam;
-    /* 0030 */ void* guidParam2;
-    /* 0034 */ uint32_t unused_0034;
+    uint32_t id;
+    TSTimerPriority<uint32_t> targetTime;
+    float timeout;
+    EVENTHANDLERFUNC handler;
+    void* param;
+    EVENTHANDLERGUIDFUNC guidHandler;
+    uint32_t unused_0024;
+    uint64_t guidParam;
+    void* guidParam2;
+    uint32_t unused_0034;
 };
 
 template <class T>
 class EvtIdTable {
     private:
-    /* 0000 */ TSGrowableArray<T> m_allocArray;
-    /* 0010 */ TSGrowableArray<uint32_t> m_freeArray;
+    TSGrowableArray<T> m_allocArray;
+    TSGrowableArray<uint32_t> m_freeArray;
 
     public:
     uint32_t Alloc();
     void Free(uint32_t id);
 
-    // INLINED
     uint32_t Count() const { // (inferred)
         return this->m_allocArray.Count();
     }
 
-    // INLINED
     T& operator[](uint32_t id) {
         return this->m_allocArray[id];
     }
@@ -69,7 +66,7 @@ class EvtIdTable {
 template <class T>
 class TInstanceId : public TSLinkedNode<T> {
     public:
-    /* 000C */ INSTANCEID m_id;
+    INSTANCEID m_id;
 
     TInstanceId();
     virtual ~TInstanceId();
@@ -96,40 +93,39 @@ struct EvtContext : public TSingletonInstanceId<EvtContext, 8> {
         DEBUG_START_WATCHDOG = 2,
     };
 
-    /* 0010 */ mutable SCritSect m_critsect;
-    /* 0038 */ uint32_t m_currTime;
+    mutable SCritSect m_critsect;
+    uint32_t m_currTime;
     private:
-    /* 003C */ SCHEDSTATE m_schedState;
+    SCHEDSTATE m_schedState;
 
     public:
-    /* 0040 */ TSTimerPriority<uint32_t> m_schedNextWakeTime;
+    TSTimerPriority<uint32_t> m_schedNextWakeTime;
     private:
-    /* 0050 */ uint32_t m_schedLastIdle;
-    /* 0054 */ uint32_t m_schedFlags;
-    /* 0058 */ uint32_t m_schedIdleTime;
-    /* 005C */ uint32_t m_schedInitialIdleTime;
+    uint32_t m_schedLastIdle;
+    uint32_t m_schedFlags;
+    uint32_t m_schedIdleTime;
+    uint32_t m_schedInitialIdleTime;
     public:
-    /* 0060 */ uint32_t m_schedWeight;
-    /* 0064 */ uint32_t m_schedSmoothWeight;
-    /* 0068 */ int32_t m_schedRebalance;
+    uint32_t m_schedWeight;
+    uint32_t m_schedSmoothWeight;
+    int32_t m_schedRebalance;
     private:
-    /* 006C */ TSExplicitList<EvtHandler, offsetof(EvtHandler, link)> m_queueHandlerList[EVENTIDS];
+    TSExplicitList<EvtHandler, offsetof(EvtHandler, link)> m_queueHandlerList[EVENTIDS];
     public:
-    /* 021C */ TSExplicitList<EvtMessage, offsetof(EvtMessage, link)> m_queueMessageList;
+    TSExplicitList<EvtMessage, offsetof(EvtMessage, link)> m_queueMessageList;
     private:
-    /* 0228 */ uint32_t m_queueSyncButtonState;
-    /* 022C */ TSExplicitList<EvtKeyDown, offsetof(EvtKeyDown, link)> m_queueSyncKeyDownList;
+    uint32_t m_queueSyncButtonState;
+    TSExplicitList<EvtKeyDown, offsetof(EvtKeyDown, link)> m_queueSyncKeyDownList;
     public:
-    /* 0238 */ EvtIdTable<EvtTimer*> m_timerIdTable;
-    /* 0258 */ TSPriorityQueue<EvtTimer> m_timerQueue;
-    /* 026C */ HPROPCONTEXT m_propContext;
-    /* 0270 */ void* m_callContext;
-    /* 0274 */ int32_t m_startWatchdog;
+    EvtIdTable<EvtTimer*> m_timerIdTable;
+    TSPriorityQueue<EvtTimer> m_timerQueue;
+    HPROPCONTEXT m_propContext;
+    void* m_callContext;
+    int32_t m_startWatchdog;
 
     EvtContext(uint32_t flags, uint32_t idleTime, uint32_t schedWeight, void* callContext, int32_t startWatchdog);
-    ~EvtContext();
+    ~EvtContext() override;
 
-    // INLINED
     bool IsCurrentContext() const {
         return !this->m_id || this->m_id == reinterpret_cast<uintptr_t>(EventGetCurrentContext());
     }
@@ -165,120 +161,98 @@ struct EvtContext : public TSingletonInstanceId<EvtContext, 8> {
     }
 
     public:
-    // INLINED
     uint32_t SchedGetLastIdle() const { // (inferred)
         STORM_ASSERT(IsCurrentContext());
         return this->m_schedLastIdle;
     }
 
-    // INLINED
     void SchedSetLastIdle(uint32_t time) { // (inferred)
         STORM_ASSERT(IsCurrentContext());
         this->m_schedLastIdle = time;
     }
 
-    // INLINED
     uint32_t SchedGetFlags() const { // (inferred)
         STORM_ASSERT(IsCurrentContext());
         return this->m_schedFlags;
     }
 
-    // INLINED
     void SchedAddFlags(uint32_t flags) { // (inferred)
         STORM_ASSERT(IsCurrentContext());
         this->m_schedFlags |= flags;
     }
 
-    // INLINED
     void SchedRemoveFlags(uint32_t flags) { // (inferred)
         STORM_ASSERT(IsCurrentContext());
         this->m_schedFlags &= ~flags;
     }
 
-    // INLINED
     uint32_t SchedGetIdleTime() const { // (inferred)
         STORM_ASSERT(IsCurrentContext());
         return this->m_schedIdleTime;
     }
 
-    // INLINED
     uint32_t SchedGetInitialIdleTime() const { // (inferred)
         STORM_ASSERT(IsCurrentContext());
         return this->m_schedInitialIdleTime;
     }
 
-    // INLINED
     TSExplicitList<EvtHandler, offsetof(EvtHandler, link)>& QueueGetHandlerList(EVENTID id) { // (inferred)
         STORM_ASSERT(IsCurrentContext());
         STORM_ASSERT(id >= 0 && id < EVENTIDS);
         return this->m_queueHandlerList[id];
     }
 
-    // INLINED
     void QueueLockSyncKeys() { // (inferred)
         STORM_ASSERT(IsCurrentContext());
         this->m_critsect.Enter();
     }
 
-    // INLINED
     void QueueUnlockSyncKeys() { // (inferred)
         STORM_ASSERT(IsCurrentContext());
         this->m_critsect.Leave();
     }
 
-    // INLINED
     TSExplicitList<EvtKeyDown, offsetof(EvtKeyDown, link)>& QueueGetSyncKeys() { // (inferred)
         return this->m_queueSyncKeyDownList;
     }
 
-    // INLINED
     bool QueueCheckSyncButton(MOUSEBUTTON button) const { // (inferred)
         STORM_ASSERT(IsCurrentContext());
         return (this->m_queueSyncButtonState & button) != 0;
     }
 
-    // INLINED
     void QueueSetSyncButtons(uint32_t buttons) { // (inferred)
         STORM_ASSERT(IsCurrentContext());
         this->m_queueSyncButtonState |= buttons;
     }
 
-    // INLINED
     void QueueClearSyncButtons(uint32_t buttons) { // (inferred)
         STORM_ASSERT(IsCurrentContext());
         this->m_queueSyncButtonState &= ~buttons;
     }
 
-    // INLINED
     void TimerLock() { // (inferred)
         STORM_ASSERT(IsCurrentContext());
         this->m_critsect.Enter();
     }
 
-    // INLINED
     void TimerUnlock() { // (inferred)
         STORM_ASSERT(IsCurrentContext());
         this->m_critsect.Leave();
     }
 };
 
-// INLINED
 template <class T>
 TInstanceId<T>::TInstanceId() {
     this->m_id = 0;
 }
 
-// VERIFY: 3b380357 auto
-// OFFSET: [0x0047E510<EvtContext>]
 template <class T>
-TInstanceId<T>::~TInstanceId() {
-}
+TInstanceId<T>::~TInstanceId() = default;
 
-// STATIC: 0x00B41670
 template <class T, int bucketCount>
 TInstanceIdTable<T, bucketCount> TSingletonInstanceId<T, bucketCount>::s_idTable;
 
-// INLINED
 template <class T>
 uint32_t EvtIdTable<T>::Alloc() {
     uint32_t id;
@@ -299,11 +273,8 @@ uint32_t EvtIdTable<T>::Alloc() {
     return id;
 }
 
-// INLINED
 template <class T>
 void EvtIdTable<T>::Free(uint32_t id) {
     STORM_ASSERT(id < m_allocArray.Count());
     this->m_freeArray.New(id);
 }
-
-#endif

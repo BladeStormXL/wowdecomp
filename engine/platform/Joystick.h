@@ -1,11 +1,10 @@
-#ifndef ENGINE_SOURCE_OS_JOYSTICK_H
-#define ENGINE_SOURCE_OS_JOYSTICK_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
 
 // Keep the current unsigned joystick index and invalid-ID representation.
-typedef uint32_t OsJoystickID;
+using OsJoystickID = uint32_t;
 
 void OsJoystickClose(OsJoystickID index);
 void OsJoystickConfigureMouseMode(OsJoystickID index, int32_t stick, int32_t leftButton, int32_t rightButton, float speed);
@@ -17,5 +16,3 @@ void OsJoystickMapStick(OsJoystickID index, int32_t stick, int32_t xAxis, int32_
 OsJoystickID OsJoystickOpen(OsJoystickID index);
 void OsJoystickSetMouseMode(OsJoystickID index, BOOL enable);
 void OsPollJoysticks(BOOL active);
-
-#endif

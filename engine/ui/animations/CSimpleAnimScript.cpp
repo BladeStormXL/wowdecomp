@@ -11,8 +11,6 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// VERIFY: 6240f242 manual
-// OFFSET: 0x004A4BA0
 void ReadOrigin(lua_State* L, int32_t index, FRAMEPOINT& point, C2Vector& offset) {
     if (!StringToFramePoint(lua_tolstring(L, index, nullptr), point)) {
         point = FRAMEPOINT_CENTER;
@@ -25,72 +23,54 @@ void ReadOrigin(lua_State* L, int32_t index, FRAMEPOINT& point, C2Vector& offset
     offset.y = NDCToDDCWidth(y / (CoordinateGetAspectCompensation() * 1024.0f));
 }
 
-// VERIFY: 8b4c1c68 manual
-// OFFSET: 0x004A4F40
 static int32_t Script_Play(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
     anim->Play();
     return 0;
 }
 
-// VERIFY: 2d856ffb manual
-// OFFSET: 0x004A4F80
 static int32_t Script_Pause(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
     anim->Pause();
     return 0;
 }
 
-// VERIFY: 8d9c25b8 manual
-// OFFSET: 0x004A4FC0
 static int32_t Script_Stop(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
     anim->Stop(true);
     return 0;
 }
 
-// VERIFY: 3571d7a9 manual
-// OFFSET: 0x004A5000
 static int32_t Script_IsDone(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
     lua_pushboolean(L, anim->m_progressWithDelay >= 1.0f);
     return 1;
 }
 
-// VERIFY: 10cb206e manual
-// OFFSET: 0x004A5060
 static int32_t Script_IsPlaying(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
     lua_pushboolean(L, anim->m_playState == CSimpleAnim::ANIM_PLAY_STATE::STATE_PLAYING);
     return 1;
 }
 
-// VERIFY: 1f6afac5 manual
-// OFFSET: 0x004A50B0
 static int32_t Script_IsPaused(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
     lua_pushboolean(L, anim->m_playState == CSimpleAnim::ANIM_PLAY_STATE::STATE_PAUSED);
     return 1;
 }
 
-// VERIFY: d9cbdaea manual
-// OFFSET: 0x004A5100
 static int32_t Script_IsStopped(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
     lua_pushboolean(L, anim->m_playState == CSimpleAnim::ANIM_PLAY_STATE::STATE_STOPPED);
     return 1;
 }
 
-// VERIFY: 9be75a62 manual
-// OFFSET: 0x004A5150
 static int32_t Script_IsDelaying(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
     lua_pushboolean(L, anim->IsDelaying());
     return 1;
 }
 
-// VERIFY: c181e1fb auto
-// OFFSET: 0x004A51A0
 static int32_t Script_SetStartDelay(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
 
@@ -104,16 +84,12 @@ static int32_t Script_SetStartDelay(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5652db04 manual
-// OFFSET: 0x004A5220
 static int32_t Script_GetStartDelay(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
     lua_pushnumber(L, anim->m_startDelay);
     return 1;
 }
 
-// VERIFY: 6c5823ac auto
-// OFFSET: 0x004A5260
 static int32_t Script_SetEndDelay(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
 
@@ -127,16 +103,12 @@ static int32_t Script_SetEndDelay(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d6ceabd9 manual
-// OFFSET: 0x004A52E0
 static int32_t Script_GetEndDelay(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
     lua_pushnumber(L, anim->m_endDelay);
     return 1;
 }
 
-// VERIFY: 9bef9c68 auto
-// OFFSET: 0x004A5320
 static int32_t Script_SetDuration(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
 
@@ -150,24 +122,18 @@ static int32_t Script_SetDuration(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f7db29c2 manual
-// OFFSET: 0x004A53A0
 static int32_t Script_GetDuration(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
     lua_pushnumber(L, anim->m_duration);
     return 1;
 }
 
-// VERIFY: bc84255c manual
-// OFFSET: 0x004A53E0
 static int32_t Script_GetSmoothProgress(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
     lua_pushnumber(L, anim->m_smoothProgress);
     return 1;
 }
 
-// VERIFY: 9bb2299b auto
-// OFFSET: 0x004A5430
 static int32_t Script_SetSmoothProgress(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
 
@@ -181,24 +147,18 @@ static int32_t Script_SetSmoothProgress(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3893297d manual
-// OFFSET: 0x004A54B0
 static int32_t Script_GetProgress(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
     lua_pushnumber(L, anim->m_progress);
     return 1;
 }
 
-// VERIFY: f85aec55 manual
-// OFFSET: 0x004A5500
 static int32_t Script_GetProgressWithDelay(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
     lua_pushnumber(L, anim->m_progressWithDelay);
     return 1;
 }
 
-// VERIFY: 8320173e auto
-// OFFSET: 0x004A5550
 static int32_t Script_SetMaxFramerate(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
 
@@ -212,24 +172,18 @@ static int32_t Script_SetMaxFramerate(lua_State* L) {
     return 0;
 }
 
-// VERIFY: eaba25ad manual
-// OFFSET: 0x004A55D0
 static int32_t Script_GetMaxFramerate(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
     lua_pushnumber(L, anim->m_maxFramerate);
     return 1;
 }
 
-// VERIFY: 073286dd manual
-// OFFSET: 0x004A5610
 static int32_t Script_GetElapsed(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
     lua_pushnumber(L, anim->m_elapsed);
     return 1;
 }
 
-// VERIFY: 3c6b7087 auto
-// OFFSET: 0x004A5660
 static int32_t Script_SetOrder(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
 
@@ -243,16 +197,12 @@ static int32_t Script_SetOrder(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 715d325b manual
-// OFFSET: 0x004A56F0
 static int32_t Script_GetOrder(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
     lua_pushinteger(L, anim->m_order + 1);
     return 1;
 }
 
-// VERIFY: c0edbd01 auto
-// OFFSET: 0x004A5740
 static int32_t Script_SetSmoothing(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
 
@@ -275,8 +225,6 @@ static int32_t Script_SetSmoothing(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 4153082c manual
-// OFFSET: 0x004A5810
 static int32_t Script_GetSmoothing(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
 
@@ -288,8 +236,6 @@ static int32_t Script_GetSmoothing(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2887ad52 auto
-// OFFSET: 0x004A5880
 static int32_t Script_SetParent(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
 
@@ -347,8 +293,6 @@ static int32_t Script_SetParent(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 8d6b6b0d auto
-// OFFSET: 0x004A5A70
 static int32_t Script_GetRegionParent(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
     CScriptRegion* region = anim->GetRegionParent();
@@ -362,8 +306,6 @@ static int32_t Script_GetRegionParent(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 28abea4d auto
-// OFFSET: 0x004A5AF0
 static int32_t Script_HasScript(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
 
@@ -384,8 +326,6 @@ static int32_t Script_HasScript(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8314e76f auto
-// OFFSET: 0x004A5BB0
 static int32_t Script_GetScript(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
 
@@ -417,8 +357,6 @@ static int32_t Script_GetScript(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 52cbe5bc auto
-// OFFSET: 0x004A5CC0
 static int32_t Script_SetScript(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
 
@@ -448,8 +386,6 @@ static int32_t Script_SetScript(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 52635e16 auto
-// OFFSET: 0x004A5DF0
 static int32_t Script_HookScript(lua_State* L) {
     CSimpleAnim* anim = static_cast<CSimpleAnim*>(FrameScript_GetObjectThis(L, CSimpleAnim::GetObjectType()));
 
@@ -520,20 +456,15 @@ static int32_t Script_HookScript(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0fae3dcc auto
-// OFFSET: 0x004A6020
 void CSimpleAnim::CreateScriptMetaTable() {
     CSimpleAnim::s_metatable = FrameScript_Object::CreateScriptMetaTable(FrameScript_GetContext(), &CSimpleAnim::RegisterScriptMethods);
 }
 
-// VERIFY: ace702cb auto
-// OFFSET: 0x004A4C50
 void CSimpleAnim::DestroyScriptMetaTable() {
     luaL_unref(FrameScript_GetContext(), LUA_REGISTRYINDEX, CSimpleAnim::s_metatable);
     CSimpleAnim::s_metatable = LUA_NOREF;
 }
 
-// STATIC: 0x00AC18E0
 static FrameScript_Method s_ScriptMethods[] = {
     { "Play", &Script_Play },
     { "Pause", &Script_Pause },
@@ -568,8 +499,6 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "HookScript", &Script_HookScript },
 };
 
-// VERIFY: 14f4a5b3 auto
-// OFFSET: 0x004A4C30
 void CSimpleAnim::RegisterScriptMethods(lua_State* L) {
     CScriptObject::RegisterScriptMethods(L);
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));

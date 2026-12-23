@@ -9,14 +9,10 @@
 #include "engine/graphics/fonts/TextBlock.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x009EDCC8
 static const float s_stockObjectHeights[SCRNSTOCKOBJECTS] = { 0.01953125f, 0.01953125f };
 
-// STATIC: 0x00B49A28
 static HTEXTFONT s_stockObjects[SCRNSTOCKOBJECTS];
 
-// VERIFY: eb6fef3c auto
-// OFFSET: 0x004A8D40
 void ScrnSetStockFont(SCRNSTOCK stockID, const char* fontTexturePath) {
     if (s_stockObjects[stockID]) {
         HandleClose(reinterpret_cast<HOBJECT>(s_stockObjects[stockID]));
@@ -26,8 +22,6 @@ void ScrnSetStockFont(SCRNSTOCK stockID, const char* fontTexturePath) {
     STORM_ASSERT(s_stockObjects[stockID]);
 }
 
-// VERIFY: f91e1722 auto
-// OFFSET: 0x004A8DC0
 HTEXTFONT ScrnGetStockFont(SCRNSTOCK stockID) {
     if (stockID >= SCRNSTOCKOBJECTS) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -38,8 +32,6 @@ HTEXTFONT ScrnGetStockFont(SCRNSTOCK stockID) {
     return s_stockObjects[stockID];
 }
 
-// VERIFY: 6d724882 auto
-// OFFSET: 0x004A8DE0
 float ScrnGetStockFontHeight(SCRNSTOCK stockID) {
     if (stockID >= SCRNSTOCKOBJECTS) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -50,8 +42,6 @@ float ScrnGetStockFontHeight(SCRNSTOCK stockID) {
     return s_stockObjectHeights[stockID];
 }
 
-// VERIFY: 972b66ba auto
-// OFFSET: 0x004A8E00
 void IStockInitialize() {
     GxuFontInitialize();
 
@@ -71,7 +61,6 @@ void IStockInitialize() {
     }
 }
 
-// OFFSET: 0x004A8D90
 void IStockDestroy() {
     for (uint32_t i = 0; i < SCRNSTOCKOBJECTS; i++) {
         if (s_stockObjects[i]) {

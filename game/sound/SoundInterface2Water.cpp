@@ -17,14 +17,10 @@
 static const float FADEINTIME = 1.0f;
 static const float FADEOUTTIME = 1.0f;
 
-// STATIC: 0x00B4AF5C
 static SI2WaterSound s_nearestWaterSounds[1];
 
-// STATIC: 0x00B4AF8C
 static SI2WaterSound s_waterSounds[1];
 
-// VERIFY: c873f424 manual
-// OFFSET: 0x004D20B0
 static void _ShiftNearestWaterSounds(int32_t index) {
     for (int32_t i = sizeof(s_nearestWaterSounds) / sizeof(s_nearestWaterSounds[0]) - 2; i >= index; i--) {
         s_nearestWaterSounds[i + 1].m_distanceSq = s_nearestWaterSounds[i].m_distanceSq;
@@ -33,8 +29,6 @@ static void _ShiftNearestWaterSounds(int32_t index) {
     }
 }
 
-// VERIFY: e3f0bac6 manual
-// OFFSET: 0x004D21B0
 static void _AddNearestWaterSound(float distanceSq, C3Vector position, const LiquidTypeRec* liquidType) {
     for (int32_t i = 0; i < sizeof(s_nearestWaterSounds) / sizeof(s_nearestWaterSounds[0]); i++) {
         SI2WaterSound& sound = s_nearestWaterSounds[i];
@@ -51,17 +45,13 @@ static void _AddNearestWaterSound(float distanceSq, C3Vector position, const Liq
     }
 }
 
-// VERIFY: ee326ccd auto
-// OFFSET: 0x004D2230
 static int32_t _OkToQueryLiquidSounds() {
-    // STATIC: 0x00B4AF4C
     static uint32_t s_lastTime = OsGetAsyncTimeMs();
 
     uint32_t now = OsGetAsyncTimeMs();
     uint32_t elapsed = now - s_lastTime;
     s_lastTime = now;
 
-    // STATIC: 0x00AC3C74
     static uint32_t s_timeSinceQuery = 999999;
 
     s_timeSinceQuery += elapsed;
@@ -72,9 +62,7 @@ static int32_t _OkToQueryLiquidSounds() {
 
     s_timeSinceQuery = 0;
 
-    // STATIC: 0x00B4AF48
     static CVar* s_enableAllSound = CVar::Lookup("Sound_EnableAllSound");
-    // STATIC: 0x00B4AF44
     static CVar* s_enableAmbience = CVar::Lookup("Sound_EnableAmbience");
 
     if (!s_enableAllSound || !s_enableAllSound->m_intValue || !s_enableAmbience || !s_enableAmbience->m_intValue) {
@@ -91,7 +79,6 @@ static int32_t _OkToQueryLiquidSounds() {
         return 0;
     }
 
-    // STATIC: 0x00B4AF38
     static C3Vector s_lastPosition;
 
     C3Vector position = player->GetPosition();
@@ -104,8 +91,6 @@ static int32_t _OkToQueryLiquidSounds() {
     return 1;
 }
 
-// VERIFY: 3a676ac1 manual
-// OFFSET: 0x004D2390
 int32_t SI2::HandleWaterSounds(const void* data, void* param) {
     PROFILE_ZONE_N("Sound water");
     if (SI2::IsUnderwater()) {
@@ -205,8 +190,6 @@ int32_t SI2::HandleWaterSounds(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: cf194119 auto
-// OFFSET: 0x004D2750
 void SI2::WaterShutdown() {
     SI2::StopSound(&s_nearestWaterSounds[0].m_object, 0, -1.0f, 1);
     EventUnregister(EVENT_ID_IDLE, SI2::HandleWaterSounds);

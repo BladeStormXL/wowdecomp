@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_FOOTSTEPTERRAINLOOKUPREC_H
-#define WOW_SOURCE_DB_REC_FOOTSTEPTERRAINLOOKUPREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,11 +8,11 @@ class SFileImpl;
 
 class FootstepTerrainLookupRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_CreatureFootstepID;
-    /* 0008 */ int32_t m_TerrainSoundID;
-    /* 000C */ int32_t m_SoundID;
-    /* 0010 */ int32_t m_SoundIDSplash;
+    int32_t m_ID;
+    int32_t m_CreatureFootstepID;
+    int32_t m_TerrainSoundID;
+    int32_t m_SoundID;
+    int32_t m_SoundIDSplash;
 
     FootstepTerrainLookupRec();
     ~FootstepTerrainLookupRec();
@@ -40,5 +39,3 @@ class FootstepTerrainLookupRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

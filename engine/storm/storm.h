@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_STORM_H_STORM_H
-#define ENGINE_SOURCE_STORM_H_STORM_H
+#pragma once
 
 #include <cstdarg>
 #include <cstddef>
@@ -230,12 +229,12 @@ void SLogWrite(HSLOG log, const char* format, ...);
 void SDebugPrintf(const char* format, ...);
 
 struct MEMREPORTENTRY {
-    /* 0000 */ uint8_t unused_0000[16];
-    /* 0010 */ uint32_t unk_0010;
-    /* 0014 */ uint32_t unk_0014;
-    /* 0018 */ uint8_t unused_0018[8];
-    /* 0020 */ uint32_t unk_0020;
-    /* 0024 */ char unk_0024[1];
+    uint8_t unused_0000[16];
+    uint32_t unk_0010;
+    uint32_t unk_0014;
+    uint8_t unused_0018[8];
+    uint32_t unk_0020;
+    char unk_0024[1];
 };
 
 extern int32_t g_memFullError;
@@ -356,24 +355,18 @@ void DebugLog(int32_t target, const char* format, ...);
 void DebugValidate(const char* expression);
 #endif
 
-// INLINED
 inline void* operator new(size_t bytes, const char* filename, int32_t linenumber) {
     return SMemAlloc(bytes, filename, linenumber, 0);
 }
 
-// INLINED
 inline void operator delete(void* ptr, const char* filename, int32_t linenumber) {
     SMemFree(ptr, filename, linenumber, 0);
 }
 
-// INLINED
 inline void* operator new[](size_t bytes, const char* filename, int32_t linenumber) {
     return SMemAlloc(bytes, filename, linenumber, 0);
 }
 
-// INLINED
 inline void operator delete[](void* ptr, const char* filename, int32_t linenumber) {
     SMemFree(ptr, filename, linenumber, 0);
 }
-
-#endif

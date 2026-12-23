@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CGMINIGAMEINFO_H
-#define WOW_SOURCE_UI_CGMINIGAMEINFO_H
+#pragma once
 
 #include <cstdint>
 #include "game/network/Types.h"
@@ -23,5 +22,3 @@ class CDataStore;
 
 int32_t Packet_SMSG_MINIGAME_SETUP(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
 int32_t Packet_SMSG_MINIGAME_STATE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
-
-#endif

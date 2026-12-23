@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_STATIONERYREC_H
-#define WOW_SOURCE_DB_REC_STATIONERYREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -13,10 +12,10 @@ class StationeryRec {
         DEFAULT = 1,
     };
 
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_itemID;
-    /* 0008 */ const char* m_texture;
-    /* 000C */ int32_t m_flags;
+    int32_t m_id;
+    int32_t m_itemID;
+    const char* m_texture;
+    int32_t m_flags;
 
     StationeryRec();
     ~StationeryRec();
@@ -43,5 +42,3 @@ class StationeryRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

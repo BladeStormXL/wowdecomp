@@ -9,49 +9,34 @@
 #include "game/network/connection/WDataStore.h"
 #include "game/network/connection/WowConnectionNet.h"
 
-// STATIC: 0x00AB96F8
 WowConnection::IDBITS WowConnection::s_idBits;
 
-// STATIC: 0x00B38D00
 static uint32_t s_destroyed;
 
-// STATIC: 0x00B38D04
 static int32_t s_sendNodeCount;
 
-// STATIC: 0x00B38D08
 static uint64_t s_sendNodeBytes;
 
-// STATIC: 0x00B38D10
 uint64_t WowConnection::s_sendBytes;
 
-// STATIC: 0x00B38D18
 bool (*WowConnection::s_verifyAddr)(const NETADDR* addr);
 
-// STATIC: 0x00B38D1C
 WowConnectionNet* WowConnection::s_network;
 
-// STATIC: 0x00B38D20
 int32_t WowConnection::s_lagTestDelayMin;
 
-// STATIC: 0x00B38D24
 int32_t WowConnection::s_lagTestDelayMax;
 
-// STATIC: 0x00B38D28
 static volatile LONG s_numConnections;
 
-// STATIC: 0x00B38D34
 SCritSect WowConnection::s_idLock;
 
-// STATIC: 0x00B38D60
 static uint8_t s_arc4drop1024[1024];
 
-// STATIC: 0x00B39160
 static uint8_t s_arc4drop1024Key[1024];
 
-// STATIC: 0x009E8A9C
 static const uint8_t s_defaultSeed[32] = { 0xCC, 0x98, 0xAE, 0x04, 0xE8, 0x97, 0xEA, 0xCA, 0x12, 0xDD, 0xC0, 0x93, 0x42, 0x91, 0x53, 0x57, 0xC2, 0xB3, 0x72, 0x3C, 0xC6, 0xAE, 0xD9, 0xB5, 0x34, 0x3C, 0x53, 0xEE, 0x2F, 0x43, 0x67, 0xCE };
 
-// INLINED
 void WowConnection::IDBITS::SetCount(uint32_t count) {
     this->m_numBits = count;
     this->m_array.SetCount(count ? ((count - 1) >> 5) + 1 : 0);
@@ -61,8 +46,6 @@ void WowConnection::IDBITS::SetCount(uint32_t count) {
     }
 }
 
-// VERIFY: 2fa3073a manual
-// OFFSET: 0x00466BF0
 void WowConnection::SetEncryptionKey(const uint8_t* key, uint8_t keyLength, uint8_t direction, const uint8_t* seed, uint8_t seedLength) {
     if (!seed) {
         seed = s_defaultSeed;
@@ -91,18 +74,14 @@ void WowConnection::SetEncryptionKey(const uint8_t* key, uint8_t keyLength, uint
     SARC4ProcessBuffer(s_arc4drop1024Key, sizeof(s_arc4drop1024Key), &this->m_receiveKey, &this->m_receiveKey);
 }
 
-// VERIFY: 9c7e0bb3 manual
-// OFFSET: 0x00466DB0
 void WowConnection::IDBITS::Or(const WowConnection::IDBITS& source) {
-    STORM_ASSERT(this->GetCount() >= source.GetCount()); // 12213 (BitField.h:106): "GetCount() >= m.GetCount()"
+    STORM_ASSERT(this->GetCount() >= source.GetCount());
 
     for (int32_t i = 0; i < static_cast<int32_t>(source.m_array.m_count); i++) {
         this->m_array.m_data[i] |= source.m_array.m_data[i];
     }
 }
 
-// VERIFY: 6532a7f0 auto
-// OFFSET: 0x006B1B80
 void WowConnectionResponse::WCDataReady(WowConnection* conn, uint32_t timeStamp, uint8_t* data, int32_t len) {
 }
 
@@ -121,19 +100,12 @@ void WowConnectionResponse::NotifyAboutToDoReads() {
 void WowConnectionResponse::NotifySendDepthExceeded(WowConnection* connection) {
 }
 
-// VERIFY: 4a12b654 manual
-// OFFSET: 0x00632270
-WowConnectionResponse::~WowConnectionResponse() {
-}
+WowConnectionResponse::~WowConnectionResponse() = default;
 
-// VERIFY: c3a40df5 auto
-// OFFSET: 0x004665B0
 void WowConnection::Encrypt(uint8_t* data, uint32_t length) {
     SARC4ProcessBuffer(data, length, &this->m_sendKey, &this->m_sendKey);
 }
 
-// VERIFY: 5fe5638b manual
-// OFFSET: 0x004665D0
 void WowConnection::SetSendTime(WowConnection::SENDNODE* node) {
     int32_t delay = WowConnection::s_lagTestDelayMin;
 
@@ -148,14 +120,10 @@ void WowConnection::SetSendTime(WowConnection::SENDNODE* node) {
     node->sendTime = delay + OsGetAsyncTimeMs();
 }
 
-// VERIFY: f06b0330 auto
-// OFFSET: 0x00466650
 void WowConnection::FreeSendNode(WowConnection::SENDNODE* sn) {
     WDataStore::FreeBuffer(sn, sn->datasize + sizeof(WowConnection::SENDNODE) + 3);
 }
 
-// VERIFY: 3d72b789 manual
-// OFFSET: 0x004666D0
 void WowConnection::SetResponse(WowConnectionResponse* response, bool deferred) {
     while (true) {
         this->m_responseLock.Enter();
@@ -179,8 +147,6 @@ void WowConnection::SetResponse(WowConnectionResponse* response, bool deferred) 
     this->m_responseLock.Leave();
 }
 
-// VERIFY: 6119f9fe auto
-// OFFSET: 0x00466750
 void WowConnection::AcquireResponseRef() {
     this->m_responseLock.Enter();
     STORM_ASSERT(m_responseRef == 0 || GetState() == WOWC_LISTENING);
@@ -189,8 +155,6 @@ void WowConnection::AcquireResponseRef() {
     this->m_responseLock.Leave();
 }
 
-// VERIFY: 31a71f37 auto
-// OFFSET: 0x00466780
 void WowConnection::ReleaseResponseRef() {
     this->m_responseLock.Enter();
 
@@ -206,8 +170,6 @@ void WowConnection::ReleaseResponseRef() {
     this->m_responseLock.Leave();
 }
 
-// VERIFY: 4ccaefb4 auto
-// OFFSET: 0x004667C0
 void WowConnection::SetState(WOW_CONN_STATE state) {
     WOW_CONN_STATE oldState = this->m_connState;
     this->m_connState = state;
@@ -217,16 +179,12 @@ void WowConnection::SetState(WOW_CONN_STATE state) {
     }
 }
 
-// VERIFY: 85b2e20b auto
-// OFFSET: 0x004667F0
 void WowConnection::SetType(WOWC_TYPE type) {
     this->m_lock.Enter();
     this->m_type = type;
     this->m_lock.Leave();
 }
 
-// VERIFY: b8b5ccdd auto
-// OFFSET: 0x00466820
 void WowConnection::SetEncryption(bool enabled) {
     this->m_lock.Enter();
     this->m_encrypt = enabled;
@@ -237,8 +195,6 @@ void WowConnection::SetEncryption(bool enabled) {
     this->m_lock.Leave();
 }
 
-// VERIFY: 9e1a898f manual
-// OFFSET: 0x004669D0
 void WowConnection::Init(WowConnectionResponse* response, void (*threadInit)()) {
     InterlockedExchangeAdd(&s_numConnections, 1);
 
@@ -287,8 +243,6 @@ void WowConnection::Init(WowConnectionResponse* response, void (*threadInit)()) 
     this->m_type = WOWC_TYPE_MESSAGES;
 }
 
-// VERIFY: f1a773bb auto
-// OFFSET: 0x00466B50
 void WowConnection::Disconnect() {
     this->m_lock.Enter();
 
@@ -299,8 +253,6 @@ void WowConnection::Disconnect() {
     this->m_lock.Leave();
 }
 
-// VERIFY: baaffdbb auto
-// OFFSET: 0x00466E30
 void WowConnection::FreeSendList() {
     WowConnection::SENDNODE* node = this->m_sendList.Head();
 
@@ -321,8 +273,6 @@ void WowConnection::FreeSendList() {
     }
 }
 
-// VERIFY: 99f1a990 auto
-// OFFSET: 0x00467130
 WowConnection::SENDNODE::SENDNODE(const WowConnection::SENDNODE& source, uint8_t* buffer) {
     this->data = buffer;
     this->size = source.size;
@@ -334,8 +284,6 @@ WowConnection::SENDNODE::SENDNODE(const WowConnection::SENDNODE& source, uint8_t
     memcpy(this->header, source.header, sizeof(this->header));
 }
 
-// VERIFY: e2045bb0 manual
-// OFFSET: 0x00467190
 WowConnection::SENDNODE::SENDNODE(const void* data, int32_t size, uint8_t* buffer, bool raw) {
     if (data) {
         this->data = buffer;
@@ -355,7 +303,7 @@ WowConnection::SENDNODE::SENDNODE(const void* data, int32_t size, uint8_t* buffe
 
         if (size > 0x7FFF) {
             // 12213 also logs the size and first 16 bytes before this assert; 3.3.5a has no such log.
-            STORM_ASSERT(size <= 0x7FFFFF); // 12213: "s <= 0x7fffff"
+            STORM_ASSERT(size <= 0x7FFFFF);
             header[0] = (size >> 16) | 0x80;
             header[1] = size >> 8;
             header[2] = size;
@@ -377,15 +325,11 @@ WowConnection::SENDNODE::SENDNODE(const void* data, int32_t size, uint8_t* buffe
     memcpy(this->header, this->data, this->size > sizeof(this->header) ? sizeof(this->header) : this->size);
 }
 
-// VERIFY: da47c164 manual
-// OFFSET: 0x00467330
 WowConnection::WowConnection(WowConnectionResponse* response, void (*threadInit)()) {
     this->Init(response, threadInit);
     this->m_sock = -1;
 }
 
-// VERIFY: e9974d81 manual
-// OFFSET: 0x004673C0
 WowConnection::~WowConnection() {
     InterlockedExchangeAdd(&s_numConnections, -1);
 
@@ -413,8 +357,6 @@ WowConnection::~WowConnection() {
     this->m_sendKey.m_x = 0;
 }
 
-// VERIFY: 8a04af59 manual
-// OFFSET: 0x00467540
 WowConnection::SENDNODE* WowConnection::NewSendNodePacket(const void* data, int32_t size, bool raw) {
     s_sendNodeCount++;
     s_sendNodeBytes += size;
@@ -428,8 +370,6 @@ WowConnection::SENDNODE* WowConnection::NewSendNodePacket(const void* data, int3
     return node;
 }
 
-// VERIFY: 1b9183ae manual
-// OFFSET: 0x004675A0
 WowConnection::SENDNODE* WowConnection::NewSendNodeCopy(const WowConnection::SENDNODE* source, int32_t size) {
     s_sendNodeCount++;
     s_sendNodeBytes += size;
@@ -443,8 +383,6 @@ WowConnection::SENDNODE* WowConnection::NewSendNodeCopy(const WowConnection::SEN
     return new (buffer) WowConnection::SENDNODE(*source, static_cast<uint8_t*>(buffer) + sizeof(WowConnection::SENDNODE));
 }
 
-// VERIFY: 925f6659 manual
-// OFFSET: 0x004680D0
 void WowConnection::MarkSocketId(int32_t sock) {
     if (sock < 0) {
         return;
@@ -471,8 +409,6 @@ void WowConnection::MarkSocketId(int32_t sock) {
     WowConnection::s_idLock.Leave();
 }
 
-// VERIFY: a9157009 auto
-// OFFSET: 0x00468200
 int32_t WowConnection::Release() {
     int32_t refCount = InterlockedDecrement(reinterpret_cast<volatile LONG*>(&this->m_refCount.m_value));
 
@@ -487,8 +423,6 @@ int32_t WowConnection::Release() {
     return refCount;
 }
 
-// VERIFY: 5d8f334b auto
-// OFFSET: 0x00468250
 void WowConnection::DoDisconnect() {
     this->m_lock.Enter();
 
@@ -518,8 +452,6 @@ void WowConnection::DoDisconnect() {
     this->Release();
 }
 
-// VERIFY: f834433c manual
-// OFFSET: 0x00468A90
 void WowConnection::DoReads() {
     this->AddRef();
     this->m_lock.Enter();
@@ -542,8 +474,6 @@ void WowConnection::DoReads() {
     this->Release();
 }
 
-// VERIFY: 18fc5293 manual
-// OFFSET: 0x00468B30
 void WowConnection::DoExceptions() {
     this->AddRef();
     this->m_lock.Enter();
@@ -556,8 +486,6 @@ void WowConnection::DoExceptions() {
     this->Release();
 }
 
-// VERIFY: 2e088c06 auto
-// OFFSET: 0x00468D00
 bool WowConnection::Connect(uint32_t addr, uint16_t port, int32_t retryms) {
     this->m_connectAddress = addr;
     this->m_connectPort = port;
@@ -566,8 +494,6 @@ bool WowConnection::Connect(uint32_t addr, uint16_t port, int32_t retryms) {
     return true;
 }
 
-// VERIFY: 30cc0530 manual
-// OFFSET: 0x00466B90
 void WowConnection::DestroyOsNet() {
     STORM_ASSERT(!s_destroyed);
 
@@ -584,8 +510,6 @@ void WowConnection::DestroyOsNet() {
     WDataStore::StaticDestroy();
 }
 
-// VERIFY: a65da1b0 manual
-// OFFSET: 0x00468D90
 int32_t WowConnection::InitOsNet(bool (*netAddrFilter)(const NETADDR* addr), void (*threadInit)(), int32_t numThreads, bool useEngine) {
     if (!WowConnection::s_network) {
         WowConnection::s_idBits.SetCount(256);
@@ -605,8 +529,6 @@ int32_t WowConnection::InitOsNet(bool (*netAddrFilter)(const NETADDR* addr), voi
     return 1;
 }
 
-// VERIFY: f15c6280 auto
-// OFFSET: 0x00468E50
 bool WowConnection::Connect(const char* address, int32_t retryms) {
     char host[256];
     const char* separator = SStrChr(address, ':');
@@ -631,13 +553,10 @@ bool WowConnection::Connect(const char* address, int32_t retryms) {
     return true;
 }
 
-// INLINED
 void WowConnection::AddRef() {
     InterlockedExchangeAdd(reinterpret_cast<volatile LONG*>(&this->m_refCount.m_value), 1);
 }
 
-// VERIFY: 050b636a manual
-// OFFSET: 0x00468EE0
 void ARC4PrepareKey(const uint8_t* key, uint32_t length, SARC4Key* state) {
     for (int32_t i = 0; i < 256; i++) {
         state->m_state[i] = i;

@@ -39,8 +39,6 @@
 #include "engine/math/Color.h"
 #include "engine/graphics/device/gpu-resources/CGxVertexPC.h"
 
-// VERIFY: 894a0529 manual
-// OFFSET: 0x007D5150
 void CMap::BuildLowDetailGridVertices(CMapAreaLow* area, CGxBuf* buf) {
     CGxVertexPC* vertex = reinterpret_cast<CGxVertexPC*>(g_theGxDevicePtr->BufLock(buf));
     uint32_t index = 0;
@@ -82,8 +80,6 @@ void CMap::BuildLowDetailGridVertices(CMapAreaLow* area, CGxBuf* buf) {
     buf->m_hasData = 1;
 }
 
-// VERIFY: 7d2e0b07 manual
-// OFFSET: 0x007D5240
 void CMap::BuildLowDetailGridIndices(const uint16_t* holes, int32_t pass, CGxBuf* buf) {
     uint16_t* indices = reinterpret_cast<uint16_t*>(g_theGxDevicePtr->BufLock(buf));
     uint32_t outer = 0;
@@ -117,8 +113,6 @@ void CMap::BuildLowDetailGridIndices(const uint16_t* holes, int32_t pass, CGxBuf
     buf->m_hasData = 1;
 }
 
-// VERIFY: 931e6f81 manual
-// OFFSET: 0x007D55B0
 void FVBBList::Release(Block* block) {
     if (!block) {
         return;
@@ -130,8 +124,6 @@ void FVBBList::Release(Block* block) {
     this->m_blocks.LinkToTail(block);
 }
 
-// VERIFY: 78b69e1a manual
-// OFFSET: 0x007D5610
 void CWorldScene::RenderCollisionDebug() {
     if (!CMap::debugVertexArray.Count()) {
         return;
@@ -167,8 +159,6 @@ void CWorldScene::RenderCollisionDebug() {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 59fe6fba manual
-// OFFSET: 0x007D58B0
 void FVBBList::Initialize(EGxPoolTarget target, EGxPoolUsage usage, uint32_t itemSize, uint32_t itemCount, uint32_t blockCount) {
     this->m_blockSize = itemSize * itemCount;
     this->m_pool = g_theGxDevicePtr->PoolCreate(target, usage, blockCount * this->m_blockSize, GxPoolHintBit_Unk2, target ? "FVBBList_idx" : "FVBBList_vtx");
@@ -179,8 +169,6 @@ void FVBBList::Initialize(EGxPoolTarget target, EGxPoolUsage usage, uint32_t ite
     }
 }
 
-// VERIFY: 7e85d0ed manual
-// OFFSET: 0x007D59B0
 bool CMap::LocateViewerMapObjs(C3Vector& start, C3Vector& end, float dist, CMapObjDef** outDefs, uint32_t* outGroups) {
     float dists[2] = { dist, dist };
     uint32_t slot = 0;
@@ -285,8 +273,6 @@ bool CMap::LocateViewerMapObjs(C3Vector& start, C3Vector& end, float dist, CMapO
     return true;
 }
 
-// VERIFY: 7f2e6e9c manual
-// OFFSET: 0x007D5D50
 void FVBBList::Destroy() {
     Block* block = this->m_blocks.Head();
 
@@ -307,8 +293,6 @@ void FVBBList::Destroy() {
     }
 }
 
-// VERIFY: 8a1a34ab manual
-// OFFSET: 0x007D5540
 FVBBList::Block* FVBBList::AllocBlock(Block** owner) {
     Block* block = this->m_blocks.Head();
     block->m_link.Unlink();
@@ -318,8 +302,6 @@ FVBBList::Block* FVBBList::AllocBlock(Block** owner) {
     return block;
 }
 
-// VERIFY: c47a50ff manual
-// OFFSET: 0x007D5DE0
 void FVBBList::AcquireBlock(Block** owner) {
     if (!this->m_blocks.Head()) {
         Block* oldest = this->m_usedBlocks.Head();
@@ -345,8 +327,6 @@ void FVBBList::AcquireBlock(Block** owner) {
     *owner = this->AllocBlock(owner);
 }
 
-// VERIFY: c20afbce manual
-// OFFSET: 0x007D5E70
 void CMap::RenderLowDetail(CMapAreaLow* area) {
     if (static_cast<int32_t>(area->indexCount) <= 0) {
         return;

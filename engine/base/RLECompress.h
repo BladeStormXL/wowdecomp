@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_RLECOMPRESS_H
-#define ENGINE_SOURCE_BASE_RLECOMPRESS_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/storm.h"
@@ -7,8 +6,6 @@
 // Byte run-length coding for packed rows: a repeated byte is followed by the
 // count of further repeats.
 
-// VERIFY: 60c92aa6 auto
-// OFFSET: 0x004CFBB0
 inline uint8_t* DecompressRow(const uint8_t* src, uint32_t size, uint8_t* dst) {
     uint8_t* pEnd = &dst[size];
     *dst = *src;
@@ -37,8 +34,6 @@ inline uint8_t* DecompressRow(const uint8_t* src, uint32_t size, uint8_t* dst) {
     return pDestByte;
 }
 
-// VERIFY: bbb5632f manual
-// OFFSET: 0x0095D980
 inline uint32_t CompressRow(const uint8_t* src, uint32_t size, uint8_t* dst) {
     uint8_t* out = dst;
     const uint8_t* end = &src[size];
@@ -91,5 +86,3 @@ inline uint32_t CompressRow(const uint8_t* src, uint32_t size, uint8_t* dst) {
 
     return count;
 }
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_VEHICLECAMERA_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_VEHICLECAMERA_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -19,7 +18,7 @@ class CVehicleCamera_C;
 
 class CVehicleCameraHeap {
     public:
-    /* 0000 */ uint32_t m_heapId;
+    uint32_t m_heapId;
 
     CVehicleCamera_C* New();
 };
@@ -60,39 +59,38 @@ class CVehicleCamera_C {
     static int32_t ConvertSmoothFacingFromRawToWorld(float& facing, CGObject_C* relativeTo);
     static int32_t ConvertSmoothFacingFromWorldToRaw(float& facing, CGObject_C* relativeTo);
 
-    /* 0000 */ uint32_t m_memHandle;
-    /* 0004 */ CGUnit_C* m_unit;
-    /* 0008 */ uint32_t m_flags;
-    /* 000C */ VehicleRec* m_vehicleRec;
-    /* 0010 */ VehicleSeatRec* m_seatRec;
-    /* 0014 */ C3Vector m_startWorldPos;
-    /* 0020 */ C3Vector m_startRawPos;
-    /* 002C */ C3Vector m_curWorldPos;
-    /* 0038 */ C3Vector m_safeCurWorldPos;
-    /* 0044 */ float m_collideFraction;
-    /* 0048 */ float m_collideVelocity;
-    /* 004C */ ChaserState m_rawPosChaser;
-    /* 0064 */ ChaserState m_endPosChaser;
-    /* 007C */ float m_startFacing;
-    /* 0080 */ float m_worldFacing;
-    /* 0084 */ float m_facing;
-    /* 0088 */ float m_targetFacing;
-    /* 008C */ CSmoothAngle m_rawFacingChaser;
-    /* 0094 */ CSmoothAngle m_endFacingChaser;
-    /* 009C */ uint32_t m_motionDuration;
-    /* 00A0 */ uint32_t m_lastUpdateTime;
-    /* 00A4 */ CAMERA_STATE m_state;
-    /* 00A8 */ uint32_t m_transitionStartTime;
-    /* 00AC */ uint32_t m_transitionDuration;
-    /* 00B0 */ WOWGUID m_targetGuid;
-    /* 00B8 */ WOWGUID m_nextCameraGuid;
-    /* 00C0 */ WOWGUID m_relativeToGuid;
+    uint32_t m_memHandle;
+    CGUnit_C* m_unit;
+    uint32_t m_flags;
+    VehicleRec* m_vehicleRec;
+    VehicleSeatRec* m_seatRec;
+    C3Vector m_startWorldPos;
+    C3Vector m_startRawPos;
+    C3Vector m_curWorldPos;
+    C3Vector m_safeCurWorldPos;
+    float m_collideFraction;
+    float m_collideVelocity;
+    ChaserState m_rawPosChaser;
+    ChaserState m_endPosChaser;
+    float m_startFacing;
+    float m_worldFacing;
+    float m_facing;
+    float m_targetFacing;
+    CSmoothAngle m_rawFacingChaser;
+    CSmoothAngle m_endFacingChaser;
+    uint32_t m_motionDuration;
+    uint32_t m_lastUpdateTime;
+    CAMERA_STATE m_state;
+    uint32_t m_transitionStartTime;
+    uint32_t m_transitionDuration;
+    WOWGUID m_targetGuid;
+    WOWGUID m_nextCameraGuid;
+    WOWGUID m_relativeToGuid;
 
     CVehicleCamera_C();
     uint64_t GetRelativeTo() const;
     int32_t WouldAddingNextCameraCreateLoop(const CVehicleCamera_C* next) const;
     void Destroy();
-    // INLINED
     bool IsLocked() const {
         return (this->m_flags & CAMERA_FLAGS::FLAG_LOCKED) != 0;
     }
@@ -113,5 +111,3 @@ class CVehicleCamera_C {
     void MaybeChangeTarget(CGUnit_C* vehicle, VehicleSeatRec* seat, int32_t exiting, WOWGUID& relativeTo);
     void OnPassengerTransitionMotionBegin(uint32_t time, uint32_t duration);
 };
-
-#endif

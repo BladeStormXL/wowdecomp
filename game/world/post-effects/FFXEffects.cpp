@@ -24,11 +24,8 @@
 #include "engine/math/cmath.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
 
-// STATIC: 0x00D38140
 static uint32_t* s_seedTexels;
 
-// VERIFY: 34ad1008 auto
-// OFFSET: [0x007E82A0, 0x007E9640]
 PassFogCombine::~PassFogCombine() {
     for (uint32_t i = 0; i < sizeof(this->m_pixelShaders) / sizeof(this->m_pixelShaders[0]); i++) {
         if (this->m_pixelShaders[i]) {
@@ -57,8 +54,6 @@ PassFogCombine::~PassFogCombine() {
     }
 }
 
-// VERIFY: 874a5f41 manual
-// OFFSET: 0x007E86A0
 PassDeath::PassDeath(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend) : FFX::Pass(inputs, count, output, blend) {
     this->m_useRect = PassDeath::SHADER_SELECTION::PRIMARY_VARIANT;
     this->m_shaders[PassDeath::SHADER_SELECTION::PRIMARY_VARIANT] = nullptr;
@@ -71,8 +66,6 @@ PassDeath::PassDeath(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBle
     g_theGxDevicePtr->ShaderCreate(this->m_shaders, GxSh_Pixel, "Shaders\\Pixel", "FFXDeath", PassDeath::SHADER_SELECTION::VARIANT_CAPACITY);
 }
 
-// VERIFY: 5970ea32 manual
-// OFFSET: [0x007E8770, 0x007E9920]
 PassDeath::~PassDeath() {
     for (uint32_t i = 0; i < sizeof(this->m_shaders) / sizeof(this->m_shaders[0]); i++) {
         if (this->m_shaders[i]) {
@@ -81,8 +74,6 @@ PassDeath::~PassDeath() {
     }
 }
 
-// VERIFY: 22ef7cce manual
-// OFFSET: 0x007EA260
 EffectDeath::EffectDeath() {
     this->m_cvar = CVar::Register("ffxDeath", "full screen death effect", CVAR_FLAGS::CVAR_ARCHIVE, this->m_defaultEnabled ? "1" : "0", FFX::CVarCallback, 1, false, nullptr, false);
 
@@ -103,8 +94,6 @@ EffectDeath::EffectDeath() {
     this->m_passes.New(pass);
 }
 
-// VERIFY: be1ec9ba manual
-// OFFSET: [0x007EA420, 0x007EA920]
 EffectDeath::~EffectDeath() {
     for (uint32_t i = 0; i < this->m_passes.Count(); i++) {
         if (this->m_passes[i]) {
@@ -113,8 +102,6 @@ EffectDeath::~EffectDeath() {
     }
 }
 
-// VERIFY: c9c9b096 manual
-// OFFSET: 0x007EA470
 EffectNetherWorld::EffectNetherWorld() {
     this->m_cvar = CVar::Register("ffxNetherWorld", "full screen nether world effect (for invisibility)", CVAR_FLAGS::CVAR_ARCHIVE, "1", FFX::CVarCallback, 1, false, nullptr, false);
 
@@ -131,8 +118,6 @@ EffectNetherWorld::EffectNetherWorld() {
     this->m_passes.New(pass);
 }
 
-// VERIFY: 0058ee1b manual
-// OFFSET: 0x007E80B0
 PassPropagateFog::PassPropagateFog(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, const C2Vector* params, EGxBlend blend) : FFX::Pass(inputs, count, output, blend) {
     this->unk_005C = 0.0f;
     this->m_useRect = FFX::s_useRECT != 0;
@@ -140,8 +125,6 @@ PassPropagateFog::PassPropagateFog(FFX::Tex** inputs, uint32_t count, FFX::Tex* 
     g_theGxDevicePtr->ShaderCreate(this->m_pixelShaders, GxSh_Pixel, "Shaders\\Pixel", "FFXPropagateFog", 2);
 }
 
-// VERIFY: be1f217d manual
-// OFFSET: [0x007E8140, 0x007E9050]
 PassPropagateFog::~PassPropagateFog() {
     for (uint32_t i = 0; i < sizeof(this->m_pixelShaders) / sizeof(this->m_pixelShaders[0]); i++) {
         if (this->m_pixelShaders[i]) {
@@ -150,8 +133,6 @@ PassPropagateFog::~PassPropagateFog() {
     }
 }
 
-// VERIFY: 06969c1d auto
-// OFFSET: 0x007E81B0
 PassFogCombine::PassFogCombine(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend) : FFX::Pass(inputs, count, output, blend) {
     this->m_lastWidth = 0;
     this->m_lastHeight = 0;
@@ -165,8 +146,6 @@ PassFogCombine::PassFogCombine(FFX::Tex** inputs, uint32_t count, FFX::Tex* outp
     g_theGxDevicePtr->ShaderCreate(this->m_pixelShaders, GxSh_Pixel, "Shaders\\Pixel", "FFXFogCombine", 2);
 }
 
-// VERIFY: b495395e manual
-// OFFSET: 0x007E8990
 PassNetherBlur::PassNetherBlur(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend) : FFX::Pass(inputs, count, output, blend) {
     this->m_seed.SetSeed(0);
     this->m_useRect = 0;
@@ -192,8 +171,6 @@ PassNetherBlur::PassNetherBlur(FFX::Tex** inputs, uint32_t count, FFX::Tex* outp
     this->m_noiseTables[NOISE_TABLE_ROLE::REGENERATE] = this->m_noise[2];
 }
 
-// VERIFY: 32e95e2f auto
-// OFFSET: [0x007E8B30, 0x007E9AE0]
 PassNetherBlur::~PassNetherBlur() {
     for (uint32_t i = 0; i < sizeof(this->m_pixelShaders) / sizeof(this->m_pixelShaders[0]); i++) {
         if (this->m_pixelShaders[i]) {
@@ -206,8 +183,6 @@ PassNetherBlur::~PassNetherBlur() {
     }
 }
 
-// VERIFY: 8f3d2550 auto
-// OFFSET: 0x007E8B90
 bool PassNetherBlur::Valid() {
     if (this->m_vertexShader && this->m_vertexShader->Valid()) {
         CGxShader* shader = this->m_pixelShaders[this->m_useRect];
@@ -220,8 +195,6 @@ bool PassNetherBlur::Valid() {
     return false;
 }
 
-// VERIFY: 0c5ddefb auto
-// OFFSET: 0x007E8BD0
 PassNetherCombine::PassNetherCombine(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend) : FFX::Pass(inputs, count, output, blend) {
     this->m_useRect = 0;
 
@@ -233,8 +206,6 @@ PassNetherCombine::PassNetherCombine(FFX::Tex** inputs, uint32_t count, FFX::Tex
     this->m_fade = 0.0f;
 }
 
-// VERIFY: e5b4d009 manual
-// OFFSET: [0x007E8C40, 0x007EA190]
 PassNetherCombine::~PassNetherCombine() {
     for (uint32_t i = 0; i < sizeof(this->m_pixelShaders) / sizeof(this->m_pixelShaders[0]); i++) {
         if (this->m_pixelShaders[i]) {
@@ -243,8 +214,6 @@ PassNetherCombine::~PassNetherCombine() {
     }
 }
 
-// VERIFY: 2a01a46e manual
-// OFFSET: 0x007E8E40
 static void SeedTextureCallback(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t depth, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
     static float s_scaleX = 64.0f / width;
     static float s_scaleY = 64.0f / height;
@@ -274,8 +243,6 @@ static void SeedTextureCallback(EGxTexCommand command, uint32_t width, uint32_t 
     }
 }
 
-// VERIFY: dc51e0d5 manual
-// OFFSET: 0x007EA5F0
 EffectSwirlingFog::EffectSwirlingFog() {
     this->m_fogTex.texture = nullptr;
     this->m_fogTex.texSize.x = 0;
@@ -327,8 +294,6 @@ EffectSwirlingFog::EffectSwirlingFog() {
     this->m_passes.New(pass);
 }
 
-// VERIFY: 07dd5136 manual
-// OFFSET: [0x007EA5A0, 0x007EA950]
 EffectNetherWorld::~EffectNetherWorld() {
     for (uint32_t i = 0; i < this->m_passes.Count(); i++) {
         if (this->m_passes[i]) {
@@ -337,8 +302,6 @@ EffectNetherWorld::~EffectNetherWorld() {
     }
 }
 
-// VERIFY: 08c57bfc manual
-// OFFSET: [0x007EA850, 0x007EA980]
 EffectSwirlingFog::~EffectSwirlingFog() {
     for (uint32_t i = 0; i < this->m_passes.Count(); i++) {
         if (this->m_passes[i]) {
@@ -371,11 +334,8 @@ EffectSwirlingFog::~EffectSwirlingFog() {
     this->m_seedTex.texelSize.y = 0.0f;
 }
 
-// STATIC: 0x00D38150
 static float s_netherBlurPhase;
 
-// VERIFY: 487db931 manual
-// OFFSET: 0x007E9B10
 void PassNetherBlur::Execute() {
     float scale = 8.0f;
     float elapsed = FrameTime::s_tickTimeSec;
@@ -508,15 +468,11 @@ void PassNetherBlur::Execute() {
     FFX::SetupReset();
 }
 
-// VERIFY: 06b2c4be manual
-// OFFSET: 0x007E8180
 bool PassPropagateFog::Valid() {
     CGxShader* shader = this->m_pixelShaders[this->m_useRect];
     return shader && shader->Valid();
 }
 
-// VERIFY: 67b3055e manual
-// OFFSET: 0x007E9080
 void PassPropagateFog::Execute() {
     FFX::SetupGx(this->m_output);
     FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[0]->size, this->m_inputs[0]->texSize, FFX::s_gridPos, FFX::s_gridTex);
@@ -547,8 +503,6 @@ void PassPropagateFog::Execute() {
     FFX::SetupReset();
 }
 
-// VERIFY: 7f8524f4 auto
-// OFFSET: 0x007E9010
 void EffectSwirlingFog::SetParameters(int32_t count, const int32_t* params) {
     static_cast<PassFogSeed*>(this->m_passes[PASS_STAGE::SEED_PASS])->m_color = params[0];
     static_cast<PassPropagateFog*>(this->m_passes[PASS_STAGE::PROPAGATION_PASS])->unk_005C = params[1] * ONE_OVER_255;
@@ -557,19 +511,14 @@ void EffectSwirlingFog::SetParameters(int32_t count, const int32_t* params) {
     combine->m_fadeTime = 3.0f;
 }
 
-// VERIFY: d2fd534c auto
-// OFFSET: 0x007E8E20
 void EffectNetherWorld::End() {
     if (this->m_passes.Count() >= PASS_STAGE::PASS_COUNT) {
         static_cast<PassNetherCombine*>(this->m_passes[PASS_STAGE::COMBINE_PASS])->m_fade = 0.0f;
     }
 }
 
-// STATIC: 0x00AF4940
 static float s_netherCombineConstants[4] = { 0.6f, 0.6f, 0.78f, 0.0f };
 
-// VERIFY: e25bee7f manual
-// OFFSET: 0x007E8380
 static C2Vector PolarCoord(float u, float v) {
     C2Vector result;
     result.x = 0.0f;
@@ -585,8 +534,6 @@ static C2Vector PolarCoord(float u, float v) {
     return result;
 }
 
-// VERIFY: 59729488 manual
-// OFFSET: 0x007E8410
 void PassFogCombine::BuildVertices(const C2iVector& size, FFX::Tex* tex0, FFX::Tex* tex1) {
     CImVector color;
     *reinterpret_cast<uint32_t*>(&color) = COLOR_WHITE_ARGB;
@@ -637,8 +584,6 @@ void PassFogCombine::BuildVertices(const C2iVector& size, FFX::Tex* tex0, FFX::T
     buf->m_hasData = 1;
 }
 
-// VERIFY: 7f8f703f manual
-// OFFSET: 0x007E8600
 void PassFogCombine::BuildIndices() {
     uint16_t* index = reinterpret_cast<uint16_t*>(g_theGxDevicePtr->BufLock(this->m_indexBuf));
 
@@ -660,15 +605,11 @@ void PassFogCombine::BuildIndices() {
     buf->m_hasData = 1;
 }
 
-// VERIFY: d096b4ea manual
-// OFFSET: 0x008C2020
 bool PassDeath::Valid() {
     CGxShader* shader = this->m_shaders[this->m_useRect];
     return (shader ? shader->Valid() : 0) != 0;
 }
 
-// VERIFY: 883cadff manual
-// OFFSET: 0x007E87B0
 void PassDeath::Execute() {
     C2Vector texCoords0[4];
     C2Vector texCoords1[4];
@@ -694,15 +635,11 @@ void PassDeath::Execute() {
     FFX::SetupReset();
 }
 
-// VERIFY: 51b35afa manual
-// OFFSET: 0x008C2020
 bool PassNetherCombine::Valid() {
     CGxShader* shader = this->m_pixelShaders[this->m_useRect];
     return (shader ? shader->Valid() : 0) != 0;
 }
 
-// VERIFY: 74b70bbd manual
-// OFFSET: 0x007E8C80
 void PassNetherCombine::Execute() {
     C2Vector texCoords0[4];
     C2Vector texCoords1[4];
@@ -733,15 +670,11 @@ void PassNetherCombine::Execute() {
     FFX::SetupReset();
 }
 
-// VERIFY: ff3f053e manual
-// OFFSET: 0x007E8180
 bool PassFogCombine::Valid() {
     CGxShader* shader = this->m_pixelShaders[this->m_useRect];
     return shader && shader->Valid();
 }
 
-// VERIFY: 0e25f7e9 manual
-// OFFSET: 0x007E9670
 void PassFogCombine::Execute() {
     FFX::SetupGx(this->m_output);
 

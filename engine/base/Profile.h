@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_PROFILE_H
-#define ENGINE_SOURCE_BASE_PROFILE_H
+#pragma once
 
 // Frame profiling. These macros are the only way the client talks to the profiler: with WOWDECOMP_PROFILING they
 // are Tracy zones, plots and marks, without it they expand to nothing.
@@ -49,7 +48,5 @@
 #define PROFILE_PLOT_COUNTER(plot, name)
 #define PROFILE_FRAME()
 #define PROFILE_THREAD(name)
-
-#endif
 
 #endif

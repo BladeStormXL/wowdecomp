@@ -16,8 +16,6 @@ enum PROFILE_PARSE_STATE : int32_t {
     STATE_VALUE = 5,
 };
 
-// VERIFY: c051543c auto
-// OFFSET: 0x004BBCB0
 static void StrTrimTrailingSpace(char* str) {
     char* ptr = str + SStrLen(str) - 1;
 
@@ -30,8 +28,6 @@ static void StrTrimTrailingSpace(char* str) {
     }
 }
 
-// VERIFY: 74491526 manual
-// OFFSET: 0x004BBD00
 int32_t ProfileInternal::PrfStrToInt(const char* str) {
     int32_t result = 0;
 
@@ -55,21 +51,16 @@ int32_t ProfileInternal::PrfStrToInt(const char* str) {
     return result;
 }
 
-// VERIFY: 7f0bd168 auto
-// OFFSET: 0x004BBD40
 void ProfileClose(void* profile) {
     if (profile) {
         delete static_cast<ProfileInternal::PROFILE*>(profile);
     }
 }
 
-// INLINED
 char* ProfileInternal::STRINGBLOCK::Data() {
     return reinterpret_cast<char*>(this + 1);
 }
 
-// VERIFY: d2c1e4f1 manual
-// OFFSET: 0x004BBEA0
 ProfileInternal::STRINGBLOCK* ProfileInternal::STRINGBLOCK::AllocBlock(uint32_t size) {
     uint32_t bytes = size <= 4 ? 4 : size;
     STRINGBLOCK* block = new (SMemAlloc(bytes + sizeof(STRINGBLOCK), __FILE__, __LINE__, 0)) STRINGBLOCK;
@@ -80,8 +71,6 @@ ProfileInternal::STRINGBLOCK* ProfileInternal::STRINGBLOCK::AllocBlock(uint32_t 
     return block;
 }
 
-// VERIFY: 34843167 manual
-// OFFSET: 0x004BC1C0
 char* ProfileInternal::STRINGBLOCK::AllocString(TSList<STRINGBLOCK, TSGetLink<STRINGBLOCK> >& list, const char* str, int32_t reuse) {
     if (!str) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -113,8 +102,6 @@ char* ProfileInternal::STRINGBLOCK::AllocString(TSList<STRINGBLOCK, TSGetLink<ST
     return dest;
 }
 
-// VERIFY: e84487f4 manual
-// OFFSET: 0x004BC290
 void ProfileInternal::STRINGBLOCK::FreeString(TSList<STRINGBLOCK, TSGetLink<STRINGBLOCK> >& list, char* str) {
     if (!str) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -138,26 +125,19 @@ void ProfileInternal::STRINGBLOCK::FreeString(TSList<STRINGBLOCK, TSGetLink<STRI
     }
 }
 
-// INLINED
 ProfileInternal::SECTION::~SECTION() {
     this->keys.Clear();
 }
 
-// VERIFY: 2d27ed1d manual
-// OFFSET: [0x004BCF60, 0x004BCFE0]
 ProfileInternal::PROFILE::~PROFILE() {
     this->sections.Clear();
     this->strings.Clear();
 }
 
-// VERIFY: e55d3f97 manual
-// OFFSET: 0x004BD150
 void* ProfileCreate() {
     return new (SMemAlloc(sizeof(ProfileInternal::PROFILE), __FILE__, __LINE__, 0)) ProfileInternal::PROFILE;
 }
 
-// VERIFY: 4d0d24db manual
-// OFFSET: 0x004BD320
 int32_t ProfileGetValue(void* profile, const char* section, const char* key, int32_t* value, uint32_t index) {
     if (!section) {
         DebugValidate("section");
@@ -202,8 +182,6 @@ int32_t ProfileGetValue(void* profile, const char* section, const char* key, int
     return 1;
 }
 
-// VERIFY: 477a2fb3 manual
-// OFFSET: 0x004BD3B0
 int32_t ProfileGetValue(void* profile, const char* section, const char* key, char* value, uint32_t maxChars, uint32_t index) {
     if (!section) {
         DebugValidate("section");
@@ -248,8 +226,6 @@ int32_t ProfileGetValue(void* profile, const char* section, const char* key, cha
     return 1;
 }
 
-// VERIFY: 9c09dbf0 manual
-// OFFSET: 0x004BD440
 char* ProfileInternal::AddValue(PROFILE* profile, const char* section, const char* key, const char* value, int32_t replace, int32_t reuse) {
     SECTION* sect = profile->sections.Ptr(section);
 
@@ -279,8 +255,6 @@ char* ProfileInternal::AddValue(PROFILE* profile, const char* section, const cha
     return *slot;
 }
 
-// VERIFY: 6aeb4c03 manual
-// OFFSET: 0x004BD580
 void ProfileInternal::TokenizeStringValues(PROFILE* profile, const char* section, const char* key, char* values) {
     if (!section || !key || !values || !*values) {
         return;
@@ -325,8 +299,6 @@ void ProfileInternal::TokenizeStringValues(PROFILE* profile, const char* section
     } while (*ptr);
 }
 
-// VERIFY: f8f127cf manual
-// OFFSET: 0x004BD600
 int32_t ProfileInternal::IReadBuffer(PROFILE* profile, const void* data, uint32_t size) {
     STRINGBLOCK* block = STRINGBLOCK::AllocBlock(size + 1);
     char* text = block->Data();
@@ -410,8 +382,6 @@ int32_t ProfileInternal::IReadBuffer(PROFILE* profile, const void* data, uint32_
     return 1;
 }
 
-// VERIFY: 1b2c8e3e auto
-// OFFSET: 0x004BD7C0
 int32_t ProfileInternal::IReadFile(PROFILE* profile, const char* path) {
     char name[260];
     SStrCopy(name, path, sizeof(name));
@@ -430,8 +400,6 @@ int32_t ProfileInternal::IReadFile(PROFILE* profile, const char* path) {
     return result;
 }
 
-// VERIFY: 23301000 auto
-// OFFSET: 0x004BD840
 int32_t ProfileReadFile(void* profile, const char* path) {
     if (!path) {
         DebugValidate("path");

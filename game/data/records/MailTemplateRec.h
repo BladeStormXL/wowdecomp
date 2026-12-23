@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_MAILTEMPLATEREC_H
-#define WOW_SOURCE_DB_REC_MAILTEMPLATEREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,9 +8,9 @@ class SFileImpl;
 
 class MailTemplateRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_subject;
-    /* 0008 */ const char* m_body;
+    int32_t m_id;
+    const char* m_subject;
+    const char* m_body;
 
     MailTemplateRec();
     ~MailTemplateRec();
@@ -38,5 +37,3 @@ class MailTemplateRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

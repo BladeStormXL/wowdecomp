@@ -1,10 +1,9 @@
-#ifndef WOW_SOURCE_OBJECTMGRCLIENT_FIELDOBSERVERS_H
-#define WOW_SOURCE_OBJECTMGRCLIENT_FIELDOBSERVERS_H
+#pragma once
 
 #include <cstdint>
 #include "game/entities/objects/WGUID.h"
 
-typedef int32_t (*MIRRORHANDLERFUNC)(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param);
+using MIRRORHANDLERFUNC = int32_t (*)(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param);
 
 enum FIELD_OBSERVER_FLAGS : uint8_t {
     FIELD_OBSERVER_HIGH = 1,   // before the others at the same word, the last one added first
@@ -76,5 +75,3 @@ void FieldObserversSave(const FieldObserverTarget& target);
  * its own included: a removed one is not called any more, an added one is if its first word is still ahead.
  */
 void FieldObserversCall(const FieldObserverTarget& target, const uint32_t* dirtyMasks, bool everyWord);
-
-#endif

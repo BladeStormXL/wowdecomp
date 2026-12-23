@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEANIM_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEANIM_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -24,8 +23,8 @@ class CSimpleAnimSmoother {
 
 class CSimpleAnimSCurveSmoother : public CSimpleAnimSmoother {
     public:
-    /* 0004 */ float m_in;
-    /* 0008 */ float m_out;
+    float m_in;
+    float m_out;
 
     void SetWeights(float in, float out) override;
     float GetSmoothProgress(float progress) override;
@@ -59,52 +58,51 @@ class CSimpleAnim : public CScriptObject {
         SIMPLEANIM_FLAG_IS_LOADING = 1,
     };
 
-    /* 0020 */ TSLink<CSimpleAnim> m_link;
-    /* 0028 */ CSimpleAnimGroup* m_group;
-    /* 002C */ uint8_t unused_002C;
-    /* 002D */ uint8_t unused_002D[3];
-    /* 0030 */ int8_t m_order;
+    TSLink<CSimpleAnim> m_link;
+    CSimpleAnimGroup* m_group;
+    uint8_t unused_002C;
+    uint8_t unused_002D[3];
+    int8_t m_order;
     protected:
-    /* 0031 */ uint8_t m_flags; // ANIM_FLAGS
+    uint8_t m_flags; // ANIM_FLAGS
 
     public:
-    /* 0032 */ uint8_t unused_0032[2];
-    /* 0034 */ uint8_t m_playState;
-    /* 0035 */ int8_t m_loopState;
-    /* 0036 */ uint8_t unused_0036[2];
-    /* 0038 */ uint32_t unused_0038;
-    /* 003C */ FrameScript_Object::ScriptIx m_onLoad;
-    /* 0044 */ FrameScript_Object::ScriptIx m_onPlay;
-    /* 004C */ FrameScript_Object::ScriptIx m_onPause;
-    /* 0054 */ FrameScript_Object::ScriptIx m_onStop;
-    /* 005C */ FrameScript_Object::ScriptIx m_onFinished;
-    /* 0064 */ FrameScript_Object::ScriptIx m_onUpdate;
-    /* 006C */ float m_startDelay;
-    /* 0070 */ float m_endDelay;
-    /* 0074 */ float m_duration;
-    /* 0078 */ float m_maxFramerate;
-    /* 007C */ float m_frameInterval;
-    /* 0080 */ float m_frameElapsed;
-    /* 0084 */ float m_elapsed;
-    /* 0088 */ float m_progressWithDelay;
-    /* 008C */ float m_progress;
-    /* 0090 */ float m_smoothProgress;
-    /* 0094 */ CSimpleAnimSCurveSmoother* m_smoother;
+    uint8_t unused_0032[2];
+    uint8_t m_playState;
+    int8_t m_loopState;
+    uint8_t unused_0036[2];
+    uint32_t unused_0038;
+    FrameScript_Object::ScriptIx m_onLoad;
+    FrameScript_Object::ScriptIx m_onPlay;
+    FrameScript_Object::ScriptIx m_onPause;
+    FrameScript_Object::ScriptIx m_onStop;
+    FrameScript_Object::ScriptIx m_onFinished;
+    FrameScript_Object::ScriptIx m_onUpdate;
+    float m_startDelay;
+    float m_endDelay;
+    float m_duration;
+    float m_maxFramerate;
+    float m_frameInterval;
+    float m_frameElapsed;
+    float m_elapsed;
+    float m_progressWithDelay;
+    float m_progress;
+    float m_smoothProgress;
+    CSimpleAnimSCurveSmoother* m_smoother;
 
-    virtual ~CSimpleAnim();
-    virtual int32_t GetScriptMetaTable();
-    virtual FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data);
-    virtual bool IsA(int32_t type);
-    virtual CScriptObject* GetScriptObjectParent();
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
+    ~CSimpleAnim() override;
+    int32_t GetScriptMetaTable() override;
+    FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) override;
+    bool IsA(int32_t type) override;
+    CScriptObject* GetScriptObjectParent() override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
     virtual void LoadXML(XMLNode* node, CStatus* status);
     virtual void PostLoadXML(XMLNode* node, CStatus* status);
     virtual void GetScriptTime(lua_State* L, double* time, uint32_t* calls);
     virtual void Apply(float progress);
     virtual void ApplyInverse(float progress);
 
-    // INLINED
     void BeginLoad() { // (inferred)
         this->m_flags |= SIMPLEANIM_FLAG_IS_LOADING;
     }
@@ -129,7 +127,6 @@ class CSimpleAnim : public CScriptObject {
     float UpdateProgress(float elapsedSec);
 
     protected:
-    // INLINED
     void RunOnLoadScript() { // (inferred)
         STORM_ASSERT(!(m_flags & SIMPLEANIM_FLAG_IS_LOADING));
         if (this->m_onLoad.m_luaRef) {
@@ -142,5 +139,3 @@ class CSimpleAnim : public CScriptObject {
 };
 
 void ReadOrigin(lua_State* L, int32_t index, FRAMEPOINT& point, C2Vector& offset);
-
-#endif

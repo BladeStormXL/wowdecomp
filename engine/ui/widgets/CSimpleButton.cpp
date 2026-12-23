@@ -21,26 +21,20 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// STATIC: 0x00B2D528
 int32_t CSimpleButton::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00DCE650
 int32_t CSimpleButton::s_objectType;
 
-// STATIC: 0x00B2CD1C
 const char* CSimpleButton::s_objectTypeName = "Button";
 
-// STATIC: 0x00DCE654
 CDataAllocator CSimpleButton::s_simpleButtonHeap(sizeof(CSimpleButton), 100);
 
-// INLINED
 void CSimpleButton::operator delete(void* ptr) {
     if (ptr) {
         CSimpleButton::s_simpleButtonHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// INLINED
 int32_t CSimpleButton::GetObjectType() {
     if (!CSimpleButton::s_objectType) {
         CSimpleButton::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -49,39 +43,27 @@ int32_t CSimpleButton::GetObjectType() {
     return CSimpleButton::s_objectType;
 }
 
-// VERIFY: cf256644 auto
-// OFFSET: 0x009621E0
 bool CSimpleButton::IsA(int32_t type) {
     return type == CSimpleButton::s_objectType || type == CSimpleFrame::s_objectType || type == CScriptRegion::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: 296f9512 auto
-// OFFSET: 0x00962220
 bool CSimpleButton::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CSimpleButton::s_objectTypeName, STORM_MAX_STR) || CSimpleFrame::IsA(typeName);
 }
 
-// VERIFY: 80dad073 auto
-// OFFSET: 0x00962120
 void CSimpleButton::LockHighlight(int32_t lock) {
     CSimpleFrame::LockHighlight(lock);
     this->UpdateTextState(this->m_state);
 }
 
-// VERIFY: ab04eabe manual
-// OFFSET: 0x00962150
 void CSimpleButton::SetMotionScriptsWhileDisabled(BOOL enabled) {
     this->m_motionScriptsWhileDisabled = enabled;
 }
 
-// VERIFY: 3131b961 auto
-// OFFSET: 0x00962170
 int32_t CSimpleButton::GetMotionScriptsWhileDisabled() {
     return this->m_motionScriptsWhileDisabled;
 }
 
-// VERIFY: a0ee9c2b auto
-// OFFSET: 0x0096E9C0
 uint64_t MouseButtonStringToBitmask(const char* string) {
     if (!string || !*string) {
         return CLICK_ON_NONE;
@@ -346,8 +328,6 @@ uint64_t MouseButtonStringToBitmask(const char* string) {
     return CLICK_ON_NONE;
 }
 
-// VERIFY: 7ac18ca5 auto
-// OFFSET: 0x0096F090
 void CSimpleButton::RunOnClickScript(const char* btn, int32_t down) {
     if (this->m_onPreClick.m_luaRef) {
         lua_State* L = FrameScript_GetContext();
@@ -371,8 +351,6 @@ void CSimpleButton::RunOnClickScript(const char* btn, int32_t down) {
     }
 }
 
-// VERIFY: c1dafa11 auto
-// OFFSET: 0x0096F150
 void CSimpleButton::RunOnDoubleClickScript(const char* btn) {
     if (this->m_onDoubleClick.m_luaRef) {
         lua_State* L = FrameScript_GetContext();
@@ -381,25 +359,16 @@ void CSimpleButton::RunOnDoubleClickScript(const char* btn) {
     }
 }
 
-// VERIFY: 1a2379ee auto
-// OFFSET: [0x0096F190, 0x0096F520, 0x0096F740]
-CSimpleButton::~CSimpleButton() {
-}
+CSimpleButton::~CSimpleButton() = default;
 
-// VERIFY: 6244a24f auto
-// OFFSET: 0x0096F1E0
 const char* CSimpleButton::GetObjectTypeName() {
     return CSimpleButton::s_objectTypeName;
 }
 
-// VERIFY: ea565c62 auto
-// OFFSET: 0x0096F1F0
 int32_t CSimpleButton::GetScriptMetaTable() {
     return CSimpleButton::s_metatable;
 }
 
-// VERIFY: d100e369 auto
-// OFFSET: 0x0096F200
 FrameScript_Object::ScriptIx* CSimpleButton::GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) {
     FrameScript_Object::ScriptIx* script = CSimpleFrame::GetScriptByName(name, data);
 
@@ -430,8 +399,6 @@ FrameScript_Object::ScriptIx* CSimpleButton::GetScriptByName(const char* name, F
     return nullptr;
 }
 
-// VERIFY: 781d19ca auto
-// OFFSET: 0x0096F2D0
 void CSimpleButton::GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse) {
     FrameScript_Object::GetScriptTime(L, this->m_onPreClick, time, count);
     FrameScript_Object::GetScriptTime(L, this->m_onClick, time, count);
@@ -440,8 +407,6 @@ void CSimpleButton::GetScriptTime(lua_State* L, double* time, uint32_t* count, i
     CSimpleFrame::GetScriptTime(L, time, count, recurse);
 }
 
-// VERIFY: d62e2602 auto
-// OFFSET: 0x0096F350
 void CSimpleButton::UnregisterRegion(CSimpleRegion* region) {
     if (region == this->m_fontString) {
         this->m_fontString = nullptr;
@@ -470,8 +435,6 @@ void CSimpleButton::UnregisterRegion(CSimpleRegion* region) {
     CSimpleFrame::UnregisterRegion(region);
 }
 
-// VERIFY: 3ee789b5 auto
-// OFFSET: 0x0096F3C0
 void CSimpleButton::SetHighlight(CSimpleTexture* texture, EGxBlend blend) {
     if (texture == this->m_highlightTexture) {
         return;
@@ -489,8 +452,6 @@ void CSimpleButton::SetHighlight(CSimpleTexture* texture, EGxBlend blend) {
     this->m_highlightTexture = texture;
 }
 
-// VERIFY: 8c6874f5 auto
-// OFFSET: 0x0096F410
 void CSimpleButton::OnLayerHide() {
     if (this->m_state != BUTTONSTATE_DISABLED && !this->m_stateLocked) {
         this->SetButtonState(BUTTONSTATE_NORMAL, 0);
@@ -499,8 +460,6 @@ void CSimpleButton::OnLayerHide() {
     CSimpleFrame::OnLayerHide();
 }
 
-// VERIFY: 7324b618 auto
-// OFFSET: 0x0096F440
 void CSimpleButton::OnDragStart(const CMouseEvent& evt) {
     if (this->m_state != BUTTONSTATE_DISABLED && !this->m_stateLocked) {
         this->SetButtonState(BUTTONSTATE_NORMAL, 0);
@@ -511,14 +470,10 @@ void CSimpleButton::OnDragStart(const CMouseEvent& evt) {
     }
 }
 
-// VERIFY: 78f1af9e auto
-// OFFSET: 0x0096F480
 void CSimpleButton::SetClickAction(uint64_t action) {
     this->m_clickAction = action;
 }
 
-// VERIFY: e5ddb2a8 auto
-// OFFSET: 0x0096F4A0
 void CSimpleButton::UpdateTextState(CSimpleButtonState state) {
     if (!this->m_fontString) {
         return;
@@ -542,8 +497,6 @@ void CSimpleButton::UpdateTextState(CSimpleButtonState state) {
     }
 }
 
-// VERIFY: f5952a56 auto
-// OFFSET: 0x0096F530
 const char* GetMouseButtonName(uint32_t button) {
     switch (button) {
         case MOUSEBUTTON::MOUSE_BUTTON_LEFT:
@@ -613,8 +566,6 @@ const char* GetMouseButtonName(uint32_t button) {
     }
 }
 
-// VERIFY: 791e4917 auto
-// OFFSET: 0x0096F7B0
 void CSimpleButton::SetFontString(CSimpleFontString* fontString) {
     if (fontString == this->m_fontString) {
         return;
@@ -644,8 +595,6 @@ void CSimpleButton::SetFontString(CSimpleFontString* fontString) {
     this->UpdateTextState(this->m_state);
 }
 
-// VERIFY: 9b5e101b manual
-// OFFSET: 0x0096F860
 void CSimpleButton::SetText(const char* text) {
     if ((!text || !*text) && !this->m_fontString) {
         return;
@@ -659,8 +608,6 @@ void CSimpleButton::SetText(const char* text) {
     this->m_fontString->SetText(text, 1);
 }
 
-// VERIFY: 0a129d6e manual
-// OFFSET: 0x0096F8D0
 void CSimpleButton::SetNormalFontColor(const CImVector& color) {
     CSimpleFont* font = this->m_normalFont;
 
@@ -677,8 +624,6 @@ void CSimpleButton::SetNormalFontColor(const CImVector& color) {
     this->m_normalFont->UpdateObjects();
 }
 
-// VERIFY: 5e94ba11 auto
-// OFFSET: 0x0096F920
 void CSimpleButton::SetStateTexture(CSimpleButtonState state, CSimpleTexture* texture) {
     if (texture == this->m_stateTextures[state]) {
         return;
@@ -705,8 +650,6 @@ void CSimpleButton::SetStateTexture(CSimpleButtonState state, CSimpleTexture* te
     }
 }
 
-// VERIFY: 8dd71c35 manual
-// OFFSET: 0x0096F9B0
 int32_t CSimpleButton::SetHighlight(const char* fileName, EGxBlend blend) {
     CSimpleTexture* texture = this->m_highlightTexture;
 
@@ -733,8 +676,6 @@ int32_t CSimpleButton::SetHighlight(const char* fileName, EGxBlend blend) {
     return 1;
 }
 
-// VERIFY: 093d46bd auto
-// OFFSET: 0x0096FA80
 int32_t CSimpleButton::OnLayerMouseDown(const CMouseEvent& evt, const char* btn) {
     int32_t result = CSimpleFrame::OnLayerMouseDown(evt, btn);
 
@@ -775,8 +716,6 @@ int32_t CSimpleButton::OnLayerMouseDown(const CMouseEvent& evt, const char* btn)
     return 1;
 }
 
-// VERIFY: 3e18137e auto
-// OFFSET: 0x0096FB60
 int32_t CSimpleButton::OnLayerMouseUp(const CMouseEvent& evt, const char* btn) {
     int32_t result = CSimpleFrame::OnLayerMouseUp(evt, btn);
 
@@ -831,8 +770,6 @@ int32_t CSimpleButton::OnLayerMouseUp(const CMouseEvent& evt, const char* btn) {
     return 1;
 }
 
-// VERIFY: a6303e9e auto
-// OFFSET: 0x0096FCA0
 void CSimpleButton::OnLayerCursorEnter(int32_t motion) {
     if (this->m_state != BUTTONSTATE_DISABLED) {
         CSimpleFrame::OnLayerCursorEnter(motion);
@@ -849,8 +786,6 @@ void CSimpleButton::OnLayerCursorEnter(int32_t motion) {
     }
 }
 
-// VERIFY: f683541a auto
-// OFFSET: 0x0096FD00
 void CSimpleButton::OnLayerCursorExit(int32_t motion, BOOL releaseMouse) {
     if (this->m_state != BUTTONSTATE_DISABLED) {
         CSimpleFrame::OnLayerCursorExit(motion, releaseMouse);
@@ -867,8 +802,6 @@ void CSimpleButton::OnLayerCursorExit(int32_t motion, BOOL releaseMouse) {
     }
 }
 
-// VERIFY: cddc7e35 auto
-// OFFSET: 0x0096FD70
 void CSimpleButton::OnClick(const char* btn, int32_t down) {
     if (this->m_inClick || this->m_state == BUTTONSTATE_DISABLED) {
         return;
@@ -882,8 +815,6 @@ void CSimpleButton::OnClick(const char* btn, int32_t down) {
     this->m_simpleTop->m_mouseButtonName = savedButtonName;
 }
 
-// VERIFY: 7a969f93 auto
-// OFFSET: 0x0096FDD0
 void CSimpleButton::OnDoubleClick(const char* btn) {
     if (this->m_inClick || this->m_state == BUTTONSTATE_DISABLED) {
         return;
@@ -897,8 +828,6 @@ void CSimpleButton::OnDoubleClick(const char* btn) {
     this->m_simpleTop->m_mouseButtonName = savedButtonName;
 }
 
-// VERIFY: d16dc184 manual
-// OFFSET: 0x0096FE30
 void CSimpleButton::SetButtonState(CSimpleButtonState state, int32_t stateLocked) {
     STORM_ASSERT(state < NUM_BUTTONSTATES);
 
@@ -924,8 +853,6 @@ void CSimpleButton::SetButtonState(CSimpleButtonState state, int32_t stateLocked
     this->m_state = state;
 }
 
-// VERIFY: 45a8641e auto
-// OFFSET: 0x0096FED0
 void CSimpleButton::LoadXML(XMLNode* node, CStatus* status) {
     CSimpleFrame::LoadXML(node, status);
 
@@ -1037,8 +964,6 @@ void CSimpleButton::LoadXML(XMLNode* node, CStatus* status) {
     }
 }
 
-// VERIFY: b8ad7d54 manual
-// OFFSET: 0x00970370
 int32_t CSimpleButton::SetStateTexture(CSimpleButtonState state, const char* texFile) {
     if (this->m_stateTextures[state]) {
         this->m_stateTextures[state]->SetTexture(texFile, 0, 0, CSimpleTexture::s_textureFilterMode, ImageMode_Normal);
@@ -1061,8 +986,6 @@ int32_t CSimpleButton::SetStateTexture(CSimpleButtonState state, const char* tex
     return 1;
 }
 
-// VERIFY: 3f2ae434 manual
-// OFFSET: 0x00970440
 void CSimpleButton::Enable(BOOL enabled) {
     if (enabled) {
         if (this->m_state != BUTTONSTATE_DISABLED) {
@@ -1101,8 +1024,6 @@ void CSimpleButton::Enable(BOOL enabled) {
     }
 }
 
-// VERIFY: 7a7f3ab5 auto
-// OFFSET: 0x00970520
 CSimpleButton::CSimpleButton(CSimpleFrame* parent) : CSimpleFrame(parent) {
     this->m_state = BUTTONSTATE_DISABLED;
     this->m_inClick = 0;

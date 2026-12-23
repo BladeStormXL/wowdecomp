@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_TYPES_H
-#define WOW_SOURCE_UI_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -1581,5 +1580,3 @@ enum BINDING_MODE {
     BINDING_MODE_ACTIVE = 4,
     NUM_BINDING_MODES = 4,
 };
-
-#endif

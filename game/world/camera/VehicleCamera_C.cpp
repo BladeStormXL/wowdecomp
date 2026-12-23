@@ -14,14 +14,10 @@
 #include "game/world/World.h"
 #include <cmath>
 
-// STATIC: 0x00CA1658
 CVehicleCameraHeap* CVehicleCamera_C::s_cameraPool;
 
-// STATIC: 0x00CA165C
 uint32_t CVehicleCamera_C::s_cameraCount;
 
-// VERIFY: 700b924a auto
-// OFFSET: 0x00759130
 int32_t CVehicleCamera_C::ConvertFromRawToWorld(float& facing, CGObject_C* relativeTo) {
     if (!relativeTo) {
         return 0;
@@ -31,8 +27,6 @@ int32_t CVehicleCamera_C::ConvertFromRawToWorld(float& facing, CGObject_C* relat
     return 1;
 }
 
-// VERIFY: 6565d38c manual
-// OFFSET: 0x00759160
 void CVehicleCamera_C::InitSystem() {
     delete s_cameraPool;
 
@@ -48,8 +42,6 @@ void CVehicleCamera_C::InitSystem() {
     s_cameraCount = 0;
 }
 
-// VERIFY: cea6750e manual
-// OFFSET: 0x007591D0
 void CVehicleCamera_C::UninitSystem() {
     if (s_cameraPool) {
         delete s_cameraPool;
@@ -58,8 +50,6 @@ void CVehicleCamera_C::UninitSystem() {
     }
 }
 
-// VERIFY: f89c4583 manual
-// OFFSET: 0x007599D0
 uint64_t CVehicleCamera_C::GetRelativeTo() const {
     WOWGUID target = this->m_targetGuid;
 
@@ -88,8 +78,6 @@ uint64_t CVehicleCamera_C::GetRelativeTo() const {
     }
 }
 
-// VERIFY: db488c50 manual
-// OFFSET: 0x00759AE0
 int32_t CVehicleCamera_C::WouldAddingNextCameraCreateLoop(const CVehicleCamera_C* next) const {
     WOWGUID guid = next->m_nextCameraGuid;
 
@@ -110,8 +98,6 @@ int32_t CVehicleCamera_C::WouldAddingNextCameraCreateLoop(const CVehicleCamera_C
     return 0;
 }
 
-// VERIFY: cfb3b17c manual
-// OFFSET: 0x00759B50
 int32_t CVehicleCamera_C::ConvertFromRawOrOffsetToWorld(C3Vector& position, CGObject_C* relativeTo) {
     if (!relativeTo) {
         return 0;
@@ -129,8 +115,6 @@ int32_t CVehicleCamera_C::ConvertFromRawOrOffsetToWorld(C3Vector& position, CGOb
     return 1;
 }
 
-// VERIFY: b4d06088 manual
-// OFFSET: 0x00759BD0
 int32_t CVehicleCamera_C::ConvertFromWorldToRawOrOffset(C3Vector& position, CGObject_C* relativeTo) {
     if (!relativeTo) {
         return 0;
@@ -148,8 +132,6 @@ int32_t CVehicleCamera_C::ConvertFromWorldToRawOrOffset(C3Vector& position, CGOb
     return 1;
 }
 
-// VERIFY: 0a589b7c manual
-// OFFSET: 0x00759C60
 int32_t CVehicleCamera_C::ConvertSmoothFacingFromRawToWorld(float& facing, CGObject_C* relativeTo) {
     if (!relativeTo) {
         return 0;
@@ -167,8 +149,6 @@ int32_t CVehicleCamera_C::ConvertSmoothFacingFromRawToWorld(float& facing, CGObj
     return 1;
 }
 
-// VERIFY: 33f183c1 auto
-// OFFSET: 0x00759D60
 void CVehicleCamera_C::Destroy() {
     STORM_ASSERT(!this->IsLocked());
     uint32_t memHandle = this->m_memHandle;
@@ -177,13 +157,8 @@ void CVehicleCamera_C::Destroy() {
     ObjectFree(heapId, memHandle);
 }
 
-// VERIFY: 410759cd auto
-// OFFSET: 0x0075AA70
-CVehicleCamera_C::CVehicleCamera_C() {
-}
+CVehicleCamera_C::CVehicleCamera_C() = default;
 
-// VERIFY: 0d3b9410 manual
-// OFFSET: 0x007597D0
 BOOL CVehicleCamera_C::IsHierarchyChasingFacing() const {
     const CVehicleCamera_C* camera = this;
 
@@ -224,8 +199,6 @@ BOOL CVehicleCamera_C::IsHierarchyChasingFacing() const {
     }
 }
 
-// VERIFY: 611f0110 auto
-// OFFSET: 0x005FAA10
 BOOL CVehicleCamera_C::IsTransitioningFacing() const {
     if (!(this->m_flags & CAMERA_FLAGS::FLAG_FACING_INTERPOLATION)) {
         return 0;
@@ -236,8 +209,6 @@ BOOL CVehicleCamera_C::IsTransitioningFacing() const {
     return state == CVehicleCamera_C::CAMERA_STATE::STATE_ENTER_DELAY || state == CVehicleCamera_C::CAMERA_STATE::STATE_ENTERING || state == CVehicleCamera_C::CAMERA_STATE::STATE_ATTACHED;
 }
 
-// VERIFY: b1bd4cc1 manual
-// OFFSET: 0x00759880
 int32_t CVehicleCamera_C::UpdateTransitionFlags() {
     uint32_t state = this->m_state;
     int32_t transitioning;
@@ -272,8 +243,6 @@ int32_t CVehicleCamera_C::UpdateTransitionFlags() {
     return result;
 }
 
-// VERIFY: a31203e6 manual
-// OFFSET: 0x007598F0
 float CVehicleCamera_C::GetTransitionProgress(uint32_t time) const {
     uint32_t state = this->m_state;
 
@@ -316,8 +285,6 @@ float CVehicleCamera_C::GetTransitionProgress(uint32_t time) const {
     return progress;
 }
 
-// VERIFY: 321fd49a manual
-// OFFSET: 0x00759CE0
 int32_t CVehicleCamera_C::ConvertSmoothFacingFromWorldToRaw(float& facing, CGObject_C* relativeTo) {
     if (!relativeTo) {
         return 0;
@@ -335,8 +302,6 @@ int32_t CVehicleCamera_C::ConvertSmoothFacingFromWorldToRaw(float& facing, CGObj
     return 1;
 }
 
-// VERIFY: 28de7b3d manual
-// OFFSET: 0x0075A720
 int32_t CVehicleCamera_C::AttachToHierarchy() {
     CGCamera* activeCamera = CGWorldFrame::GetActiveCamera();
 
@@ -375,8 +340,6 @@ int32_t CVehicleCamera_C::AttachToHierarchy() {
     return 1;
 }
 
-// VERIFY: d73ba8b8 auto
-// OFFSET: 0x00759A60
 void CVehicleCamera_C::DetachFromHierarchy() {
     CGCamera* activeCamera = CGWorldFrame::GetActiveCamera();
 
@@ -404,8 +367,6 @@ void CVehicleCamera_C::DetachFromHierarchy() {
     }
 }
 
-// VERIFY: 0bd15d9b auto
-// OFFSET: 0x0075B150
 CVehicleCamera_C* CVehicleCameraHeap::New() {
     uint32_t memHandle;
     void* memory = nullptr;
@@ -420,8 +381,6 @@ CVehicleCamera_C* CVehicleCameraHeap::New() {
     return camera;
 }
 
-// VERIFY: 731fed16 manual
-// OFFSET: 0x00759200
 C3Vector CVehicleCamera_C::ComputeEndWorldPosition(CGUnit_C* target) {
     CGUnit_C* unit = target;
     int32_t transitioning;
@@ -508,8 +467,6 @@ C3Vector CVehicleCamera_C::ComputeEndWorldPosition(CGUnit_C* target) {
     return result;
 }
 
-// VERIFY: 311a9ab4 manual
-// OFFSET: 0x00759580
 void CVehicleCamera_C::ComputeSafeCurWorldPos() {
     this->m_flags |= CAMERA_FLAGS::FLAG_SAFE_POSITION_VALID;
     this->m_safeCurWorldPos = this->m_curWorldPos;
@@ -582,8 +539,6 @@ void CVehicleCamera_C::ComputeSafeCurWorldPos() {
     this->m_safeCurWorldPos.z = this->m_safeCurWorldPos.z - camera->m_height;
 }
 
-// VERIFY: 081700db manual
-// OFFSET: 0x00759D80
 void CVehicleCamera_C::UpdatePosition(CGUnit_C* target, uint32_t time, float progress) {
     this->m_flags &= ~CAMERA_FLAGS::FLAG_SAFE_POSITION_VALID;
     C3Vector end = this->ComputeEndWorldPosition(target);
@@ -670,8 +625,6 @@ void CVehicleCamera_C::UpdatePosition(CGUnit_C* target, uint32_t time, float pro
     }
 }
 
-// VERIFY: 27bb8869 manual
-// OFFSET: 0x0075A1C0
 void CVehicleCamera_C::UpdateFacing(CGUnit_C* target, uint32_t time, float progress, CGObject_C* relativeTo) {
     float targetFacing;
     WOWGUID relative;
@@ -792,8 +745,6 @@ void CVehicleCamera_C::UpdateFacing(CGUnit_C* target, uint32_t time, float progr
     }
 }
 
-// VERIFY: 51d1357b auto
-// OFFSET: 0x0075A630
 void CVehicleCamera_C::UpdateWorldCameraState(uint32_t time, uint32_t duration) {
     if ((this->m_flags & CAMERA_FLAGS::FLAG_WORLD_STATE_UPDATED) || (duration && !(this->m_flags & CAMERA_FLAGS::FLAG_MOTION_TIMING_SET))) {
         return;
@@ -820,8 +771,6 @@ void CVehicleCamera_C::UpdateWorldCameraState(uint32_t time, uint32_t duration) 
     }
 }
 
-// VERIFY: cf5f201f auto
-// OFFSET: 0x0075A7D0
 void CVehicleCamera_C::SetTarget(WOWGUID target, WOWGUID next) {
     this->m_flags |= CAMERA_FLAGS::FLAG_LOCKED;
     this->m_targetGuid = target;
@@ -885,8 +834,6 @@ void CVehicleCamera_C::SetTarget(WOWGUID target, WOWGUID next) {
     this->m_flags &= ~CAMERA_FLAGS::FLAG_LOCKED;
 }
 
-// VERIFY: 853b5bce manual
-// OFFSET: 0x0075A930
 void CVehicleCamera_C::MaybeChangeTarget(CGUnit_C* vehicle, VehicleSeatRec* seat, int32_t exiting, WOWGUID& relativeTo) {
     if (!exiting && vehicle && seat && (seat->m_flags & VEHICLE_SEAT_FLAGS::VEHICLE_SEAT_FLAG_CAN_CONTROL)) {
         WOWGUID target = vehicle->m_obj->m_guid;
@@ -918,8 +865,6 @@ void CVehicleCamera_C::MaybeChangeTarget(CGUnit_C* vehicle, VehicleSeatRec* seat
     this->SetTarget(self, relativeTo);
 }
 
-// VERIFY: 1615a1e6 manual
-// OFFSET: 0x0075AAC0
 void CVehicleCamera_C::BeginTransition(uint32_t time) {
     CVehiclePassenger_C* passenger = this->m_unit->m_vehiclePassenger;
 
@@ -1052,8 +997,6 @@ void CVehicleCamera_C::BeginTransition(uint32_t time) {
     this->m_flags |= CAMERA_FLAGS::FLAG_RESET_END_CHASERS;
 }
 
-// VERIFY: 8c33e512 auto
-// OFFSET: 0x0075AF00
 void CVehicleCamera_C::OnPassengerTransitionMotionBegin(uint32_t time, uint32_t duration) {
     if (this->m_flags & CAMERA_FLAGS::FLAG_MOTION_TIMING_SET) {
         return;
@@ -1068,8 +1011,6 @@ void CVehicleCamera_C::OnPassengerTransitionMotionBegin(uint32_t time, uint32_t 
     }
 }
 
-// VERIFY: d24f2186 auto
-// OFFSET: 0x0075AF40
 void CVehicleCamera_C::Update(uint32_t time) {
     if (!this->m_state || time == this->m_lastUpdateTime) {
         return;
@@ -1141,8 +1082,6 @@ void CVehicleCamera_C::Update(uint32_t time) {
     this->m_lastUpdateTime = time;
 }
 
-// VERIFY: 1f37c671 manual
-// OFFSET: 0x0075B1A0
 CVehicleCamera_C* CVehicleCamera_C::Create(CGUnit_C* unit, uint32_t time) {
     if (!unit->m_vehiclePassenger || !unit->m_vehiclePassenger->m_state) {
         return nullptr;

@@ -2,14 +2,10 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-ItemClassRec::ItemClassRec() {
-}
+ItemClassRec::ItemClassRec() = default;
 
-ItemClassRec::~ItemClassRec() {
-}
+ItemClassRec::~ItemClassRec() = default;
 
-// VERIFY: 3b5cdbbf auto
-// OFFSET: 0x008B02E0
 const char* ItemClassRec::GetFilename() {
     return "DBFilesClient\\ItemClass.dbc";
 }

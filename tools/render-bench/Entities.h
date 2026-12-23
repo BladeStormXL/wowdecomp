@@ -1,5 +1,4 @@
-#ifndef TOOLS_RENDERBENCH_ENTITIES_H
-#define TOOLS_RENDERBENCH_ENTITIES_H
+#pragma once
 
 #include <cstdint>
 #include <vector>
@@ -50,5 +49,3 @@ void EntitiesDestroy();
 EntityCounts EntitiesCount();
 /** At the start of a frame of the world. */
 void EntitiesUpdate();
-
-#endif

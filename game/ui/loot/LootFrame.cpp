@@ -28,44 +28,30 @@
 #include "engine/ui/regions/CSimpleTexture.h"
 #include "game/ui/unit-frames/PortraitButton.h"
 
-// STATIC: 0x00BFA688
 uint32_t CGLootInfo::m_itemsPending;
 
-// STATIC: 0x00BFA68C
 LOOT_ACQUIRE CGLootInfo::m_lootAcquire;
 
-// STATIC: 0x00BFA690
 LootSlot CGLootInfo::m_slots[NUM_LOOT_SLOTS];
 
-// STATIC: 0x00BFA8D0
 int32_t CGLootInfo::m_coins;
 
-// STATIC: 0x00BFA8D8
 WOWGUID CGLootInfo::m_lootObj;
 
-// STATIC: 0x00BFA8E0
 int32_t CGLootInfo::m_autolooted;
 
-// STATIC: 0x00BFA8F0
 static char s_lootSlotTexture[260];
 
-// STATIC: 0x00ACEE24
 static int32_t s_bindConfirmSlot = -1;
 
-// VERIFY: a4a2cb90 auto
-// OFFSET: 0x00588170
 void CGLootInfo::InitializeGame() {
     CGLootInfo::m_lootObj = WOWGUID();
 }
 
-// VERIFY: 64cf72fb auto
-// OFFSET: 0x00588180
 void CGLootInfo::LeaveWorld() {
     CGGameUI::CloseLoot(true, false, false);
 }
 
-// VERIFY: c5c33408 auto
-// OFFSET: 0x00588190
 int32_t CGLootWindow::GetNumLootItems() {
     if (!CGLootInfo::m_lootObj) {
         return 0;
@@ -86,8 +72,6 @@ int32_t CGLootWindow::GetNumLootItems() {
     return count;
 }
 
-// VERIFY: c8b3d26f manual
-// OFFSET: 0x00588210
 int32_t CGLootInfo::GetLootItem(uint32_t slot) {
     if (!CGLootInfo::m_lootObj) {
         return 0;
@@ -108,8 +92,6 @@ int32_t CGLootInfo::GetLootItem(uint32_t slot) {
     return CGLootInfo::m_slots[slot].m_itemID;
 }
 
-// VERIFY: 7938a0f3 manual
-// OFFSET: 0x00588250
 int32_t CGLootInfo::GetLootItemCount(uint32_t slot) {
     if (!CGLootInfo::m_lootObj) {
         return 0;
@@ -130,8 +112,6 @@ int32_t CGLootInfo::GetLootItemCount(uint32_t slot) {
     return CGLootInfo::m_slots[slot].m_count;
 }
 
-// VERIFY: 71dd0d3a manual
-// OFFSET: 0x00588290
 int32_t CGLootInfo::GetLootItemRandomSuffix(uint32_t slot) {
     if (!CGLootInfo::m_lootObj) {
         return 0;
@@ -152,8 +132,6 @@ int32_t CGLootInfo::GetLootItemRandomSuffix(uint32_t slot) {
     return CGLootInfo::m_slots[slot].m_randomSuffix;
 }
 
-// VERIFY: cddf7717 manual
-// OFFSET: 0x005882D0
 int32_t CGLootInfo::GetLootItemRandomPropertyId(uint32_t slot) {
     if (!CGLootInfo::m_lootObj) {
         return 0;
@@ -174,8 +152,6 @@ int32_t CGLootInfo::GetLootItemRandomPropertyId(uint32_t slot) {
     return CGLootInfo::m_slots[slot].m_randomPropertyId;
 }
 
-// VERIFY: 3e451cc5 auto
-// OFFSET: 0x00588310
 int32_t CGLootWindow::GetLootItemRarity(uint32_t slot) {
     if (!CGLootInfo::m_lootObj) {
         return 0;
@@ -203,8 +179,6 @@ int32_t CGLootWindow::GetLootItemRarity(uint32_t slot) {
     return -1;
 }
 
-// VERIFY: 7ef12198 manual
-// OFFSET: 0x00588380
 const char* CGLootInfo::GetLootSlotTexture(uint32_t slot) {
     if (!CGLootInfo::m_lootObj) {
         return nullptr;
@@ -232,8 +206,6 @@ const char* CGLootInfo::GetLootSlotTexture(uint32_t slot) {
     return s_lootSlotTexture;
 }
 
-// VERIFY: c23ec458 auto
-// OFFSET: 0x00588430
 void CGLootInfo::GetLootSlotText(char* buffer, uint32_t size, uint32_t slot) {
     *buffer = 0;
 
@@ -258,8 +230,6 @@ void CGLootInfo::GetLootSlotText(char* buffer, uint32_t size, uint32_t slot) {
     }
 }
 
-// VERIFY: 8cf50ab0 auto
-// OFFSET: 0x005884A0
 char* CGLootInfo::GetLootSlotLink(uint32_t slot, char* buffer, uint32_t size) {
     if (!CGLootInfo::m_lootObj) {
         return nullptr;
@@ -287,14 +257,10 @@ char* CGLootInfo::GetLootSlotLink(uint32_t slot, char* buffer, uint32_t size) {
     return buffer;
 }
 
-// VERIFY: d8364d91 auto
-// OFFSET: 0x00588530
 LOOT_ACQUIRE CGLootDisplay::GetLootAcquireType() {
     return CGLootInfo::m_lootAcquire;
 }
 
-// VERIFY: 500b1dce manual
-// OFFSET: 0x00588EB0
 BOOL CGLootInfo::HasLoot() {
     if (!ClntObjMgrObjectPtr(CGLootInfo::m_lootObj, TYPE_OBJECT, __FILE__, __LINE__)) {
         return 0;
@@ -313,8 +279,6 @@ BOOL CGLootInfo::HasLoot() {
     return 0;
 }
 
-// VERIFY: 8a56cb16 manual
-// OFFSET: 0x00588F90
 void CGLootInfo::DoAutoLoot(BOOL closing) {
     if (CGLootInfo::m_itemsPending) {
         return;
@@ -371,8 +335,6 @@ void CGLootInfo::DoAutoLoot(BOOL closing) {
     }
 }
 
-// VERIFY: 98fb4bdd auto
-// OFFSET: 0x00589100
 void CGPlayer_C::OnLootClearMoney() {
     if (CGLootInfo::m_coins > 0) {
         CGLootInfo::m_coins = -1;
@@ -384,8 +346,6 @@ void CGPlayer_C::OnLootClearMoney() {
     }
 }
 
-// VERIFY: 0569898a manual
-// OFFSET: 0x00589140
 void CGLootInfo::LootSlot(uint32_t slot) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -453,8 +413,6 @@ void CGLootInfo::LootSlot(uint32_t slot) {
     }
 }
 
-// VERIFY: f307de88 manual
-// OFFSET: 0x00589300
 void CGLootInfo::ConfirmLootSlot(uint32_t slot) {
     if (!ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
         return;
@@ -478,8 +436,6 @@ void CGLootInfo::ConfirmLootSlot(uint32_t slot) {
     s_bindConfirmSlot = -1;
 }
 
-// VERIFY: 51446391 auto
-// OFFSET: 0x005893A0
 void CGLootInfo::GiveMasterLoot(uint32_t slot, WOWGUID target) {
     if (!CGLootInfo::m_lootObj) {
         return;
@@ -502,8 +458,6 @@ void CGLootInfo::GiveMasterLoot(uint32_t slot, WOWGUID target) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 95e3db4e manual
-// OFFSET: 0x00589460
 void CGLootInfo::LootButtonItemStatsCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (!success) {
         return;
@@ -534,8 +488,6 @@ void CGLootInfo::LootButtonItemStatsCallback(int32_t id, const WOWGUID& guid, vo
     }
 }
 
-// VERIFY: 98edc3f9 manual
-// OFFSET: 0x005896B0
 void CGLootInfo::SetObject(CGObject_C* object, int32_t coins, LOOT_ACQUIRE lootAcquire) {
     if (CGLootInfo::m_lootObj) {
         CGObject_C* current = ClntObjMgrObjectPtr(CGLootInfo::m_lootObj, TYPE_OBJECT, __FILE__, __LINE__);
@@ -620,8 +572,6 @@ void CGLootInfo::SetObject(CGObject_C* object, int32_t coins, LOOT_ACQUIRE lootA
     }
 }
 
-// VERIFY: 464fbb82 manual
-// OFFSET: 0x00589920
 void CGLootInfo::ClearSlot(uint8_t slot) {
     uint32_t index = 0;
 
@@ -648,8 +598,6 @@ void CGLootInfo::ClearSlot(uint8_t slot) {
     }
 }
 
-// VERIFY: 653fe234 manual
-// OFFSET: 0x00589A30
 void CGLootInfo::OnLootSlotChanged(uint8_t slot) {
     uint32_t index = 0xFFFFFFFF;
 
@@ -698,13 +646,9 @@ void CGLootInfo::OnLootSlotChanged(uint8_t slot) {
     }
 }
 
-// VERIFY: 29eb8814 auto
-// OFFSET: 0x005EEB70
 void CGLootInfo::ShutdownGame() {
 }
 
-// VERIFY: 55f64cec manual
-// OFFSET: 0x00588CC0
 static int32_t Script_GetLootRollTimeLeft(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetLootRollTimeLeft(id)");
@@ -722,8 +666,6 @@ static int32_t Script_GetLootRollTimeLeft(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 52798a77 manual
-// OFFSET: 0x00588750
 static int32_t Script_LootSlotIsItem(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: LootSlotIsItem(slot)");
@@ -753,8 +695,6 @@ static int32_t Script_LootSlotIsItem(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 07974e21 auto
-// OFFSET: 0x00588810
 static int32_t Script_LootSlotIsCoin(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: LootSlotIsCoin(slot)");
@@ -772,8 +712,6 @@ static int32_t Script_LootSlotIsCoin(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 7c2b4fef auto
-// OFFSET: 0x005888E0
 static int32_t Script_IsFishingLoot(lua_State* L) {
     if (CGLootInfo::m_lootAcquire == LOOT_ACQUIRE_FISHING) {
         lua_pushnumber(L, 1.0);
@@ -784,8 +722,6 @@ static int32_t Script_IsFishingLoot(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a7a1243d manual
-// OFFSET: 0x005889D0
 static int32_t Script_GetLootRollItemInfo(lua_State* L) {
     char buffer[256];
 
@@ -845,16 +781,12 @@ static int32_t Script_GetLootRollItemInfo(lua_State* L) {
     return 12;
 }
 
-// VERIFY: a8f76425 auto
-// OFFSET: 0x00588150
 static void MasterLootCandidateNameCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         FrameScript_SignalEvent(SCRIPT_EVENT_UPDATE_MASTER_LOOT_LIST, nullptr);
     }
 }
 
-// VERIFY: d0557dee auto
-// OFFSET: 0x00588920
 static int32_t Script_GetMasterLootCandidate(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetMasterLootCandidate(index)");
@@ -873,15 +805,11 @@ static int32_t Script_GetMasterLootCandidate(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c26f542e auto
-// OFFSET: 0x00588540
 static int32_t Script_GetNumLootItems(lua_State* L) {
     lua_pushnumber(L, CGLootWindow::GetNumLootItems());
     return 1;
 }
 
-// VERIFY: dcbdf15b manual
-// OFFSET: 0x00588570
 static int32_t Script_GetLootSlotInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetLootSlotInfo(slot)");
@@ -917,8 +845,6 @@ static int32_t Script_GetLootSlotInfo(lua_State* L) {
     return 5;
 }
 
-// VERIFY: fc45465a auto
-// OFFSET: 0x005886D0
 static int32_t Script_GetLootSlotLink(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetLootSlotLink(slot)");
@@ -930,15 +856,11 @@ static int32_t Script_GetLootSlotLink(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a1b183d2 auto
-// OFFSET: 0x005888B0
 static int32_t Script_CloseLoot(lua_State* L) {
     CGGameUI::CloseLoot(true, false, StringToBOOL(L, 1, 0) != 0);
     return 0;
 }
 
-// VERIFY: 661226f7 auto
-// OFFSET: 0x00588C00
 static int32_t Script_GetLootRollItemLink(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetLootRollItemLink(id)");
@@ -962,8 +884,6 @@ static int32_t Script_GetLootRollItemLink(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 7c8b39af auto
-// OFFSET: 0x00588D60
 static int32_t Script_RollOnLoot(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: RollOnLoot(id, rollType)");
@@ -975,8 +895,6 @@ static int32_t Script_RollOnLoot(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 88e937ae auto
-// OFFSET: 0x00588DD0
 static int32_t Script_ConfirmLootRoll(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: ConfirmLootRoll(id, rollType)");
@@ -988,8 +906,6 @@ static int32_t Script_ConfirmLootRoll(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2f666037 auto
-// OFFSET: 0x00589520
 static int32_t Script_LootSlot(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: LootSlot(slot)");
@@ -1000,8 +916,6 @@ static int32_t Script_LootSlot(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 085a0c07 auto
-// OFFSET: 0x00589590
 static int32_t Script_ConfirmLootSlot(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: LootSlot(slot)");
@@ -1012,8 +926,6 @@ static int32_t Script_ConfirmLootSlot(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c63300ff manual
-// OFFSET: 0x00589600
 static int32_t Script_GiveMasterLoot(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GiveMasterLoot(slot, index)");
@@ -1030,8 +942,6 @@ static int32_t Script_GiveMasterLoot(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9813f818 manual
-// OFFSET: 0x00588F00
 static int32_t Script_SetLootPortrait(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGLootInfo::m_lootObj, TYPE_UNIT, __FILE__, __LINE__));
@@ -1047,7 +957,6 @@ static int32_t Script_SetLootPortrait(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00ACEE28
 static FrameScript_Method s_ScriptFunctions[] = {
     { "SetLootPortrait", &Script_SetLootPortrait },
     { "GetNumLootItems", &Script_GetNumLootItems },
@@ -1068,16 +977,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "ConfirmLootRoll", &Script_ConfirmLootRoll },
 };
 
-// VERIFY: 25122094 auto
-// OFFSET: 0x00588E60
 void LootInfoRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 2186206f auto
-// OFFSET: 0x00588E90
 void LootInfoUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

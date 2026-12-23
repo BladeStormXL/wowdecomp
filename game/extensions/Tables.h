@@ -1,5 +1,4 @@
-#ifndef GAME_EXTENSIONS_TABLES_H
-#define GAME_EXTENSIONS_TABLES_H
+#pragma once
 
 #include <cstdint>
 #include "game/extensions/ext_tables.h"
@@ -42,5 +41,3 @@ namespace ExtensionTables {
         }
     }
 }
-
-#endif

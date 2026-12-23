@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_VEHICLE_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_VEHICLE_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -20,7 +19,7 @@ class CVehicle_C;
 
 class CVehicleHeap {
     public:
-    /* 0000 */ uint32_t m_heapId;
+    uint32_t m_heapId;
 
     void Delete(CVehicle_C* vehicle);
 };
@@ -32,9 +31,9 @@ class CVehicle_C {
 
     static void EnterWorld();
     struct BoneAnimListener {
-        /* 0000 */ WOWGUID m_guid;
-        /* 0008 */ uint32_t m_boneId;
-        /* 000C */ void (*m_callback)(CGUnit_C* unit, BOOL& keepListening, TSGrowableArray<CVehiclePassenger_C*>& passengers);
+        WOWGUID m_guid;
+        uint32_t m_boneId;
+        void (*m_callback)(CGUnit_C* unit, BOOL& keepListening, TSGrowableArray<CVehiclePassenger_C*>& passengers);
     };
 
     // Runtime vehicle state; reconstructed names.
@@ -51,26 +50,25 @@ class CVehicle_C {
     static void EjectPassenger(WOWGUID guid);
     static CVehicle_C* Create(const CClientObjCreate* create, CGUnit_C* unit, int32_t vehicleId);
 
-    /* 0000 */ uint32_t m_memHandle;
-    /* 0004 */ CGUnit_C* m_unit;
-    /* 0008 */ uint32_t m_flags; // FLAGS
-    /* 000C */ VehicleRec* m_vehicleRec;
-    /* 0010 */ C44Matrix m_worldMatrix;
-    /* 0050 */ float m_rawFacing;
-    /* 0054 */ float m_largestPassengerBoundsRadius;
-    /* 0058 */ uint32_t m_playingBoneAnims [2];
-    /* 0060 */ BoneAnimListener m_boneAnimListeners [MAX_BONE_ANIM_LISTENERS];
-    /* 0160 */ WOWGUID m_forceFacingGuid;
-    /* 0168 */ uint32_t m_forceFacingBone;
-    /* 016C */ uint8_t m_mirroringAnimsMask;
-    /* 016D */ uint8_t m_freeSeatMask;
-    /* 0170 */ TSExplicitList<CPassenger, offsetof(CPassenger, m_link)> m_passengers;
+    uint32_t m_memHandle;
+    CGUnit_C* m_unit;
+    uint32_t m_flags; // FLAGS
+    VehicleRec* m_vehicleRec;
+    C44Matrix m_worldMatrix;
+    float m_rawFacing;
+    float m_largestPassengerBoundsRadius;
+    uint32_t m_playingBoneAnims [2];
+    BoneAnimListener m_boneAnimListeners [MAX_BONE_ANIM_LISTENERS];
+    WOWGUID m_forceFacingGuid;
+    uint32_t m_forceFacingBone;
+    uint8_t m_mirroringAnimsMask;
+    uint8_t m_freeSeatMask;
+    TSExplicitList<CPassenger, offsetof(CPassenger, m_link)> m_passengers;
 
-    // INLINED
     TSExplicitList<CPassenger, offsetof(CPassenger, m_link)>& GetPassengerList() {
         return this->m_passengers;
     }
-    /* 017C */ uint32_t unknown_017C;
+    uint32_t unknown_017C;
 
     CVehicle_C();
     VehicleSeatRec* GetVehicleSeatRec(uint8_t seat) const;
@@ -122,5 +120,3 @@ class CVehicle_C {
     void RemoveAllPassengersLocally();
     void Destroy(int32_t removePassengers);
 };
-
-#endif

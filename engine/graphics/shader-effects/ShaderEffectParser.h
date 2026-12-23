@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SHADEREFFECT_SHADEREFFECTPARSER_H
-#define ENGINE_SOURCE_SHADEREFFECT_SHADEREFFECTPARSER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,21 +8,21 @@ class CShaderEffectParser {
     public:
     struct ParsedEffect {
         struct FixedFuncPass {
-            /* 0000 */ uint32_t m_pass;
-            /* 0004 */ EGxTexOp m_colorOps[3];
-            /* 0010 */ EGxTexOp m_alphaOps[3];
+            uint32_t m_pass;
+            EGxTexOp m_colorOps[3];
+            EGxTexOp m_alphaOps[3];
         };
 
         struct ShaderPass {
-            /* 0000 */ char m_vertexShader[64];
-            /* 0040 */ char m_pixelShader[64];
+            char m_vertexShader[64];
+            char m_pixelShader[64];
         };
 
-        /* 0000 */ char name[64];
-        /* 0040 */ uint32_t fixedFuncPassCount;
-        /* 0044 */ FixedFuncPass fixedFuncPasses[1];
-        /* 0060 */ uint32_t shaderPassCount;
-        /* 0064 */ ShaderPass shaderPasses[1];
+        char name[64];
+        uint32_t fixedFuncPassCount;
+        FixedFuncPass fixedFuncPasses[1];
+        uint32_t shaderPassCount;
+        ShaderPass shaderPasses[1];
     };
 
     static const char* s_gxTexOpNames[GxTexOps_Last];
@@ -35,5 +34,3 @@ class CShaderEffectParser {
     static void ParseFixedFunc(char* data, uint32_t size, uint32_t& pos, char (*args)[64], uint32_t argCount, ParsedEffect* effect);
     static void ParseShader(char* data, uint32_t size, uint32_t& pos, char (*args)[64], uint32_t argCount, ParsedEffect* effect);
 };
-
-#endif

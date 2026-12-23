@@ -66,99 +66,69 @@
 #include "engine/console/ConsoleVar.h"
 #include "engine/graphics/device/CGxMatrixStack.h"
 
-// STATIC: 0x00AEE008
 uint32_t CMapObj::s_maxLiquidQueryDepth = 2;
 
-// STATIC: 0x00ADFF50
 static int32_t s_portalExtCount = 2048;
 
-// STATIC: 0x00D1BEE8
 TSGrowableArray<C3Vector> s_portalVerts;
 
-// STATIC: 0x00D1C3D4
 CShaderEffect* CMapObj::s_unifiedShaders[CMapObj::SHADER_TYPE::SHADER_COUNT];
 
-// STATIC: 0x00D1C3F0
 CShaderEffect* CMapObj::s_classicShaders[CMapObj::SHADER_TYPE::SHADER_COUNT];
 
-// STATIC: 0x00D1C40C
 uint32_t* CMapObj::occluderHeap;
 
-// STATIC: 0x00D1C454
 TSHashTable<CMapObj, HASHKEY_NONE> CMapObj::mapObjHash;
 
-// STATIC: 0x00D1C410
 int32_t CMapObj::bPoolsDirty;
 
-// STATIC: 0x00D1C41C
 CMapObjDef* s_stampedMapObjDef;
 
-// STATIC: 0x00D1C424
 uint32_t s_portalStamp;
 
-// STATIC: 0x00D1C428
 static HASHKEY_NONE s_mapObjHashKey;
 
-// STATIC: 0x00D1BED8
 RENDER_CALLBACK CMapObj::gRenderCallback;
 
-// STATIC: 0x00D1BEDC
 void* CMapObj::gRenderUserParam;
 
-// STATIC: 0x00ADFE44
 CMapObj::RENDER_MODE CMapObj::s_renderMode = CMapObj::RENDER_MODE::DEFAULT_RENDER;
 
-// STATIC: 0x00CFBEC4
 void (CMapObj::*CMapObj::s_renderGroupExterior)(CMapObjGroup* group, uint32_t index);
 
-// STATIC: 0x00CFBECC
 void (CMapObj::*CMapObj::s_renderGroupInterior)(CMapObjGroup* group, uint32_t index);
 
-// STATIC: 0x00CFBEB4
 int32_t CWorldScene::s_fogPermute;
 
-// STATIC: 0x00CFBEAC
 CMapObj::LIGHTING_MODE CMapObj::s_lightingMode;
 
-// VERIFY: b6bac718 auto
-// OFFSET: 0x007A6B40
 void CMapObj::SetGroupRenderCallback(RENDER_CALLBACK callback, void* param) {
     CMapObj::gRenderCallback = callback;
     CMapObj::gRenderUserParam = param;
 }
 
-// VERIFY: ade70db6 auto
-// OFFSET: 0x007A6B60
 void CMapObj::InvokeRenderCallback(uint32_t groupNum) {
     if (this->GetGroup(groupNum, 0) && CMapObj::gRenderCallback) {
         CMapObj::gRenderCallback(groupNum, CMapObj::gRenderUserParam);
     }
 }
 
-// VERIFY: cf5959ca auto
-// OFFSET: 0x007AE030
 void CMapObj::Delete(CMapObj* mapObj) {
     if (--mapObj->refCount <= 0) {
         mapObj->flushTimer = 0.0f;
     }
 }
 
-// VERIFY: 38e3657c auto
-// OFFSET: 0x007AE060
 void CMapObj::UpdatePools() {
     CMapObj::bPoolsDirty = 0;
 }
 
-// VERIFY: d92cbc0c auto
-// OFFSET: 0x007AE1C0
 void CMapObj::WaitLoad() {
     while (this->asyncObject) {
         AsyncFileReadWait(this->asyncObject);
     }
 }
 
-// VERIFY: edb456aa manual
-// OFFSET: 0x007AE300
 void CMapObj::Init() {
     this->flushTimer = 0.0f;
     this->refCount = 0;
@@ -172,8 +142,6 @@ void CMapObj::Init() {
     this->root = std::make_unique<BuildingRoot>();
 }
 
-// VERIFY: b756cecb manual
-// OFFSET: 0x007AE3B0
 void CMapObj::Clear() {
     this->CancelLoad();
 
@@ -194,8 +162,6 @@ void CMapObj::Clear() {
     this->root = std::make_unique<BuildingRoot>();
 }
 
-// VERIFY: c6f5dc77 manual
-// OFFSET: 0x007AE4C0
 BOOL CMapObj::IsGroupLoaded(int32_t index) const {
     if (this->isGroupLoaded) {
         STORM_ASSERT(this->groups[index]);
@@ -205,8 +171,6 @@ BOOL CMapObj::IsGroupLoaded(int32_t index) const {
     return 0;
 }
 
-// VERIFY: 2a027261 manual
-// OFFSET: 0x007AE4F0
 BOOL CMapObj::IsGroupLoading(int32_t index) const {
     if (!this->isGroupLoaded) {
         return 0;
@@ -216,8 +180,6 @@ BOOL CMapObj::IsGroupLoading(int32_t index) const {
     return this->groups[index]->asyncObject != nullptr;
 }
 
-// VERIFY: bd150d57 manual
-// OFFSET: 0x007AE520
 void CMapObj::GetBounds(CAaSphere& aaSphere) {
     if (this->isGroupLoaded) {
         float sumY = this->bbox.t.y + this->bbox.b.y;
@@ -238,8 +200,6 @@ void CMapObj::GetBounds(CAaSphere& aaSphere) {
     }
 }
 
-// VERIFY: ebd0cfad manual
-// OFFSET: 0x007AE5E0
 void CMapObj::GetBounds(CAaBox* box) {
     if (this->isGroupLoaded) {
         *box = this->bbox;
@@ -249,8 +209,6 @@ void CMapObj::GetBounds(CAaBox* box) {
     }
 }
 
-// VERIFY: 3ce41eea manual
-// OFFSET: 0x007AE670
 void CMapObj::GetGroupBounds(CAaSphere* sphere, int32_t index) {
     if (this->isGroupLoaded) {
         const CAaBox& box = this->root->groups[index].boundingBox;
@@ -272,8 +230,6 @@ void CMapObj::GetGroupBounds(CAaSphere* sphere, int32_t index) {
     }
 }
 
-// VERIFY: a237d260 manual
-// OFFSET: 0x007AE720
 void CMapObj::GetGroupBounds(CAaBox* box, int32_t index) {
     if (this->isGroupLoaded) {
         *box = this->root->groups[index].boundingBox;
@@ -287,8 +243,6 @@ void CMapObj::GetGroupBounds(CAaBox* box, int32_t index) {
     }
 }
 
-// VERIFY: edac55fb manual
-// OFFSET: 0x007AE7B0
 uint32_t CMapObj::GetGroupFlags(int32_t index) {
     if (this->isGroupLoaded) {
         return this->root->groups[index].flags;
@@ -297,32 +251,22 @@ uint32_t CMapObj::GetGroupFlags(int32_t index) {
     return 0;
 }
 
-// VERIFY: 8c25cdca manual
-// OFFSET: 0x007AE7E0
 bool CMapObj::TestBounds(CAaBox& box) {
     return this->isGroupLoaded && this->bbox.Intersects(box);
 }
 
-// VERIFY: 1571ed48 manual
-// OFFSET: 0x007AE810
 bool CMapObj::ContainsPointInBounds(C3Vector& point) {
     return this->isGroupLoaded && this->bbox.ContainsPoint(point);
 }
 
-// VERIFY: 8e7e27fe manual
-// OFFSET: 0x007AE840
 bool CMapObj::TestBounds(C3Vector& v0, C3Vector& v1) {
     return this->isGroupLoaded && CWorldMath::VectorIntersectAABox2(this->bbox, v0, v1);
 }
 
-// VERIFY: 735b2379 auto
-// OFFSET: 0x007AE880
 bool CMapObj::TestGroupBounds(C3Vector& v0, C3Vector& v1, uint32_t index) {
     return this->isGroupLoaded && (this->groups[index]->IsLoaded()) && CWorldMath::VectorIntersectAABox2(this->root->groups[index].boundingBox, v0, v1);
 }
 
-// VERIFY: 6fd4dc44 auto
-// OFFSET: 0x007AE970
 bool CMapObj::GroupBoundingBoxIntersectsSphere(C3Vector& pos, uint32_t groupNum, float radius) {
     if (!this->isGroupLoaded || !(this->groups[groupNum]->IsLoaded())) {
         return false;
@@ -337,8 +281,6 @@ bool CMapObj::GroupBoundingBoxIntersectsSphere(C3Vector& pos, uint32_t groupNum,
     return true;
 }
 
-// VERIFY: fa51d8fa manual
-// OFFSET: 0x007AEA80
 CMapObjGroup* CMapObj::GetGroup(int32_t index, BOOL force) {
     if (!this->isGroupLoaded) {
         return nullptr;
@@ -353,8 +295,6 @@ CMapObjGroup* CMapObj::GetGroup(int32_t index, BOOL force) {
     return group;
 }
 
-// VERIFY: 0d13eb33 auto
-// OFFSET: 0x007AEAB0
 void CMapObj::WaitLoadGroup(uint32_t index) {
     CMapObjGroup* group = this->groups[index];
 
@@ -366,8 +306,6 @@ void CMapObj::WaitLoadGroup(uint32_t index) {
     }
 }
 
-// VERIFY: ca64417c auto
-// OFFSET: 0x007AEAE0
 const char* CMapObj::GetGroupName(int32_t index) {
     if (this->isGroupLoaded) {
         CMapObjGroup* group = this->groups[index];
@@ -380,8 +318,6 @@ const char* CMapObj::GetGroupName(int32_t index) {
     return nullptr;
 }
 
-// VERIFY: 5d16452e manual
-// OFFSET: 0x007AEB10
 const BuildingGroupInfo* CMapObj::GetGroupInfo(int32_t index) {
     if (this->isGroupLoaded) {
         return &this->root->groups[index];
@@ -390,8 +326,6 @@ const BuildingGroupInfo* CMapObj::GetGroupInfo(int32_t index) {
     return nullptr;
 }
 
-// VERIFY: 3afaacbc manual
-// OFFSET: 0x007AEC30
 int32_t CMapObj::GetDoodadSet(uint32_t doodadIndex) {
     if (!this->isGroupLoaded || doodadIndex >= this->root->doodads.size()) {
         return -1;
@@ -408,8 +342,6 @@ int32_t CMapObj::GetDoodadSet(uint32_t doodadIndex) {
     return -1;
 }
 
-// VERIFY: 9a315686 auto
-// OFFSET: 0x007AF280
 bool CMapObj::VectorIntersectPortal(const C3Segment& seg, float* t, uint32_t* groups, BOOL useSphere) {
     C3Ray ray;
     ray.origin = seg.start;
@@ -485,8 +417,6 @@ bool CMapObj::VectorIntersectPortal(const C3Segment& seg, float* t, uint32_t* gr
     return found;
 }
 
-// VERIFY: 69522e9c manual
-// OFFSET: 0x007AFEE0
 void CMapObj::Initialize() {
     s_portalStamp = 0;
     CWorldScene::s_curMapObjDef = nullptr;
@@ -512,13 +442,10 @@ void CMapObj::Initialize() {
     CMapObj::s_unifiedShaders[CMapObj::SHADER_TYPE::COMPOSITE] = CShaderEffectManager::GetEffect("MapObjUComposite");
 
     CMapObj::bPoolsDirty = 1;
-    // 12213: "occluderHeap == __null"
     STORM_ASSERT(occluderHeap == nullptr);
     CMapObj::occluderHeap = new (__FILE__, __LINE__) uint32_t(ObjectAllocAddHeap(sizeof(CMapObjOccluder), 128, "MAPOBJOCC", true));
 }
 
-// VERIFY: ff23c0be manual
-// OFFSET: 0x007B0160
 CMapObjOccluder* CMapObj::AllocOccluderNode(uint32_t* heap) {
     uint32_t memHandle;
     void* mem = nullptr;
@@ -540,8 +467,6 @@ CMapObjOccluder* CMapObj::AllocOccluderNode(uint32_t* heap) {
     return occluder;
 }
 
-// VERIFY: 81a97e96 auto
-// OFFSET: 0x007B01C0
 void CMapObj::Destroy() {
     CMapObj::ClearCache(1);
     CMapObjGroup::Destroy();
@@ -562,8 +487,6 @@ void CMapObj::Destroy() {
     }
 }
 
-// VERIFY: e6f8b5e3 manual
-// OFFSET: 0x007B0040
 void CMapObj::ClearCache(int32_t unused1) {
     CMapObj* mapObj = CMapObj::mapObjHash.m_fulllist.Head();
 
@@ -579,8 +502,6 @@ void CMapObj::ClearCache(int32_t unused1) {
     }
 }
 
-// VERIFY: 51ea4524 manual
-// OFFSET: 0x007AE140
 uint32_t CMapObj::CreateWmoIgnoreFlags(uint32_t flags) {
     if (flags & WORLD_QUERY_WMO_NON_OPAQUE) {
         return BuildingFace::F_NOCAMCOLLIDE | BuildingFace::F_COLLISION | BuildingFace::UNKNOWN_0x40 | BuildingFace::F_COLLIDE_HIT | BuildingFace::IGNORE_OPAQUE;
@@ -615,8 +536,6 @@ uint32_t CMapObj::CreateWmoIgnoreFlags(uint32_t flags) {
     return result;
 }
 
-// VERIFY: 64db3118 auto
-// OFFSET: 0x007AEB90
 bool CMapObj::QueryLiquidStatus(uint32_t ignoreFlags, const C3Vector& pos, int32_t* liquidType, float* level) {
     for (uint32_t i = 0; i < static_cast<uint32_t>(this->root->groups.size()); i++) {
         if (!this->isGroupLoaded) {
@@ -639,41 +558,29 @@ bool CMapObj::QueryLiquidStatus(uint32_t ignoreFlags, const C3Vector& pos, int32
     return false;
 }
 
-// VERIFY: 44a2f715 manual
-// OFFSET: 0x007B0250
 CMapObjOccluder* CMapObj::AllocOccluder() {
     return CMapObj::AllocOccluderNode(CMapObj::occluderHeap);
 }
 
-// VERIFY: 13be7ec2 manual
-// OFFSET: 0x007B0260
 CMapObj::~CMapObj() {
     this->Clear();
 }
 
-// VERIFY: 39e97d07 manual
-// OFFSET: 0x007B0310
 void CMapObj::FreeOccluderEntry(uint32_t* heap, CMapObjOccluder* occluder) {
     occluder->m_link.Unlink();
     ObjectFree(*heap, occluder->m_memHandle);
 }
 
-// VERIFY: cd8a34ce auto
-// OFFSET: 0x007B0560
 void CMapObj::FreeOccluder(CMapObjOccluder* occluder) {
     STORM_ASSERT(occluder);
 
     CMapObj::FreeOccluderEntry(CMapObj::occluderHeap, occluder);
 }
 
-// VERIFY: 8e1114de manual
-// OFFSET: 0x007B0580
 CMapObj::CMapObj() {
     this->Init();
 }
 
-// VERIFY: 3da651a7 auto
-// OFFSET: 0x007B0CC0
 CMapObj* CMapObj::Create(char* fileName) {
     uint32_t hashval = SStrHash(fileName, 0, 0);
     CMapObj* mapObj = CMapObj::mapObjHash.Ptr(hashval, s_mapObjHashKey);
@@ -695,8 +602,6 @@ CMapObj* CMapObj::Create(char* fileName) {
     return mapObj;
 }
 
-// VERIFY: 7164266f manual
-// OFFSET: 0x007BF740
 void CMapObj::CreateRefs(CMapObj* mapObj, CMapObjGroup* mapObjGroup, CMapObjDef* mapObjDef, CMapObjDefGroup* mapObjDefGroup) {
     STORM_ASSERT(mapObj);
     STORM_ASSERT(mapObjGroup);
@@ -751,8 +656,6 @@ void CMapObj::CreateRefs(CMapObj* mapObj, CMapObjGroup* mapObjGroup, CMapObjDef*
     mapObjDefGroup->flags = static_cast<MapObjFlag>(mapObjDefGroup->flags | MAPOBJ_FLAG_REFS_CREATED);
 }
 
-// VERIFY: 3943554d auto
-// OFFSET: 0x007D77C0
 void CMapObj::DistFromClosestExtPortal(uint32_t depth, uint32_t flags, CMapObjGroup* group, CMapObjGroup* fromGroup, const C3Vector& pos, float* dist) {
     if (depth > 3) {
         return;
@@ -779,8 +682,6 @@ void CMapObj::DistFromClosestExtPortal(uint32_t depth, uint32_t flags, CMapObjGr
     }
 }
 
-// VERIFY: 231987cf manual
-// OFFSET: 0x007D8010
 float CMapObj::DistFromClosestExtPortal(CMapObjGroup* group, const C3Vector& pos, int32_t exteriorLit) {
     uint32_t flags = exteriorLit ? BuildingGroup::F_EXTERIOR_CLASSIFICATION_MASK : BuildingGroup::F_EXTERIOR;
     float dist = FLT_MAX;
@@ -789,8 +690,6 @@ float CMapObj::DistFromClosestExtPortal(CMapObjGroup* group, const C3Vector& pos
     return dist;
 }
 
-// VERIFY: 484c8c47 manual
-// OFFSET: 0x007AEF00
 bool CMapObj::GetTris(const CAaBox& box, uint32_t flags, World::TriData* triData, CMapObjDef* mapObjDef) {
     bool result = false;
     uint16_t ignoreFlags = static_cast<uint16_t>(CMapObj::CreateWmoIgnoreFlags(flags));
@@ -816,8 +715,6 @@ bool CMapObj::GetTris(const CAaBox& box, uint32_t flags, World::TriData* triData
     return result;
 }
 
-// VERIFY: d1ce1d3d manual
-// OFFSET: 0x007AF000
 bool CMapObj::GetLiquidFacets(const CAaBox& box, uint32_t flags, World::FacetData* facets, CMapObjDef* mapObjDef) {
     bool result = false;
 
@@ -842,14 +739,10 @@ bool CMapObj::GetLiquidFacets(const CAaBox& box, uint32_t flags, World::FacetDat
     return result;
 }
 
-// VERIFY: d6cd6b2c auto
-// OFFSET: 0x007AE920
 bool CMapObj::TestGroupBounds(const C3Vector& point, uint32_t index) {
     return this->isGroupLoaded && (this->groups[index]->IsLoaded()) && this->root->groups[index].boundingBox.ContainsPoint(point);
 }
 
-// VERIFY: 15693e65 auto
-// OFFSET: 0x007AF200
 bool CMapObj::Intersect(C3Vector& start, C3Vector& end, float* distance, uint32_t flags, uint32_t ignoreFlags, uint32_t groupNum, int32_t* hitIndex) {
     if (!this->isGroupLoaded) {
         return false;
@@ -867,14 +760,10 @@ bool CMapObj::Intersect(C3Vector& start, C3Vector& end, float* distance, uint32_
     return group->Intersect(seg, distance, flags, static_cast<uint16_t>(ignoreFlags), hitIndex);
 }
 
-// VERIFY: d090e248 manual
-// OFFSET: 0x007AE8D0
 bool CMapObj::TestGroupBounds(CAaBox& box, uint32_t groupNum, BOOL requireLoaded) {
     return (!requireLoaded || (this->isGroupLoaded && (this->groups[groupNum]->IsLoaded()))) && this->root->groups[groupNum].boundingBox.Intersects(box);
 }
 
-// VERIFY: aacb9f67 manual
-// OFFSET: 0x007AEB40
 bool CMapObj::QueryLighting(uint32_t groupNum, const C3Vector& point, uint32_t face, CImVector* color, uint8_t* flag) {
     if (!this->isGroupLoaded) {
         return false;
@@ -889,8 +778,6 @@ bool CMapObj::QueryLighting(uint32_t groupNum, const C3Vector& point, uint32_t f
     return group->QueryLighting(point, face, color, flag);
 }
 
-// VERIFY: 155a20aa manual
-// OFFSET: 0x007AF780
 bool CMapObj::QueryLighting(uint32_t groupNum, const C3Segment& seg, CImVector* color, uint8_t* flag) {
     float dist = 1.0f;
 
@@ -915,8 +802,6 @@ bool CMapObj::QueryLighting(uint32_t groupNum, const C3Segment& seg, CImVector* 
     return group->QueryLighting(point, World::TriData::batches[0].faceIndices[0], color, flag);
 }
 
-// VERIFY: dd3ad3a2 manual
-// OFFSET: 0x007AF0F0
 bool CMapObj::GetTris(const CWFrustum& frustum, uint32_t flags, World::TriData* triData, CMapObjDef* mapObjDef) {
     bool result = false;
     uint16_t ignoreFlags = static_cast<uint16_t>(CMapObj::CreateWmoIgnoreFlags(flags));
@@ -943,17 +828,12 @@ bool CMapObj::GetTris(const CWFrustum& frustum, uint32_t flags, World::TriData* 
     return result;
 }
 
-// STATIC: 0x00D1C418
 uint32_t CMapObj::sMinimapTag;
 
-// STATIC: 0x00AEE00C
 static float s_minimapTexelSize = 0.5f;
 
-// STATIC: 0x00D1C47C
 static float s_minimapQuadSize = s_minimapTexelSize * 256.0f;
 
-// VERIFY: 75e1421c manual
-// OFFSET: 0x007AE1F0
 static uint32_t ComputeAaBoxOutcodeExact(const C3Vector* point, const CAaBox* box) {
     float delta[6];
     delta[0] = point->x - box->b.x;
@@ -967,8 +847,6 @@ static uint32_t ComputeAaBoxOutcodeExact(const C3Vector* point, const CAaBox* bo
     return (bits[0] >> 31) | ((bits[1] >> 30) & 2) | ((bits[2] >> 29) & 4) | ((bits[3] >> 28) & 8) | ((bits[4] >> 27) & 0x10) | ((bits[5] >> 26) & 0x20);
 }
 
-// VERIFY: c28f57e3 manual
-// OFFSET: 0x007AF8D0
 static void GetMinimapQuads(const CAaBox* bounds, const CAaBox* box, int32_t groupId, TSStackArray<MINIMAPQUADINFO>* quads, uint32_t maxQuads) {
     float centerZ = (bounds->t.z + bounds->b.z) * 0.5f;
     float inv = 1.0f / s_minimapQuadSize;
@@ -1040,15 +918,11 @@ static void GetMinimapQuads(const CAaBox* bounds, const CAaBox* box, int32_t gro
     }
 }
 
-// VERIFY: eae22eb6 auto
-// OFFSET: 0x007AFE70
 void CMapObj::GetMinimapQuads(CAaBox* box, TSStackArray<MINIMAPQUADINFO>* quads, uint32_t maxQuads) {
     CAaBox bounds = this->bbox;
     ::GetMinimapQuads(&bounds, box, this->GroupCount(), quads, maxQuads);
 }
 
-// VERIFY: 905ed32b manual
-// OFFSET: 0x007AFC70
 void CMapObj::QueryMapObjMinimapGroup(int32_t groupNum, int32_t fromGroup, CAaBox* box, TSStackArray<MINIMAPQUADINFO>* quads, uint32_t maxQuads, int32_t inside, uint32_t flagsMask, uint32_t depth) {
     if (!this->isGroupLoaded) {
         return;
@@ -1111,8 +985,6 @@ void CMapObj::QueryMapObjMinimapGroup(int32_t groupNum, int32_t fromGroup, CAaBo
     }
 }
 
-// VERIFY: ddad8ead auto
-// OFFSET: 0x007B00A0
 bool CMapObj::QueryMapObjMinimap(int32_t groupNum, CAaBox* box, TSStackArray<MINIMAPQUADINFO>* quads, uint32_t maxQuads, int32_t inside, uint8_t indoorArea) {
     CMapObj::sMinimapTag++;
 
@@ -1139,8 +1011,6 @@ bool CMapObj::QueryMapObjMinimap(int32_t groupNum, CAaBox* box, TSStackArray<MIN
     return true;
 }
 
-// VERIFY: 6b25295a manual
-// OFFSET: 0x007AF520
 bool CMapObj::VectorIntersectPortals(uint32_t groupNum, C3Segment& seg, float* t, int32_t* outGroups) {
     if (!this->isGroupLoaded) {
         return false;
@@ -1206,14 +1076,10 @@ bool CMapObj::VectorIntersectPortals(uint32_t groupNum, C3Segment& seg, float* t
     return found;
 }
 
-// VERIFY: 2d3fae74 auto
-// OFFSET: 0x007AE050
 void CMapObj::DestroyPools() {
     CMapObj::bPoolsDirty = 1;
 }
 
-// VERIFY: 44371f63 auto
-// OFFSET: 0x007AECB0
 bool CMapObj::VectorIntersect(C3Vector& start, C3Vector& end, uint32_t flags, uint32_t groupIgnoreFlags, float* t, CMapObjDef* mapObjDef, float* normalDot, uint32_t* hitGroup) {
     if (!this->isGroupLoaded) {
         return false;
@@ -1280,8 +1146,6 @@ bool CMapObj::VectorIntersect(C3Vector& start, C3Vector& end, uint32_t flags, ui
     return hit;
 }
 
-// VERIFY: 107cc03e manual
-// OFFSET: 0x007AEA10
 bool CMapObj::TestConvexVolume(const C3Vector& point) {
     if (!this->isGroupLoaded) {
         return false;
@@ -1304,8 +1168,6 @@ bool CMapObj::TestConvexVolume(const C3Vector& point) {
     return true;
 }
 
-// VERIFY: c777c00f manual
-// OFFSET: 0x007AF740
 BOOL CMapObj::IsAllLoaded() {
     if (!this->isGroupLoaded) {
         return 0;
@@ -1320,8 +1182,6 @@ BOOL CMapObj::IsAllLoaded() {
     return 1;
 }
 
-// VERIFY: 2b62f89e auto
-// OFFSET: 0x007AF850
 BOOL CMapObj::IsAllDrawable() {
     BOOL loaded = this->IsAllLoaded();
 

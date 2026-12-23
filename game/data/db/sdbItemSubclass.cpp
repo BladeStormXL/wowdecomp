@@ -3,11 +3,8 @@
 #include "engine/storm/stpl.h"
 #include "game/data/db/DBClient.h"
 
-// STATIC: 0x00C5DEA8
 static TSFixedArray<const ItemSubClassRec*> s_itemSubClassList[ITEM_CLASS::NUM_ITEM_CLASSES];
 
-// VERIFY: e9c59b21 manual
-// OFFSET: 0x00681090
 const ItemSubClassRec* SDBItemSubclassGetSubClassRec(ITEM_CLASS classID, uint32_t subClassID) {
     uint32_t classIndex = static_cast<uint32_t>(classID);
     if (classIndex >= sizeof(s_itemSubClassList) / sizeof(s_itemSubClassList[0]) || subClassID >= s_itemSubClassList[classIndex].Count()) {
@@ -17,8 +14,6 @@ const ItemSubClassRec* SDBItemSubclassGetSubClassRec(ITEM_CLASS classID, uint32_
     return s_itemSubClassList[classIndex][subClassID];
 }
 
-// VERIFY: 600df192 manual
-// OFFSET: 0x006810C0
 void SDBItemSubclassInitialize() {
     int32_t counts[sizeof(s_itemSubClassList) / sizeof(s_itemSubClassList[0])];
     memset(counts, 0, sizeof(counts));
@@ -30,7 +25,7 @@ void SDBItemSubclassInitialize() {
             continue;
         }
 
-        STORM_ASSERT(rec->m_classID < ITEM_CLASS::NUM_ITEM_CLASSES); // 12213: "rec->m_classID < NUM_ITEMCLASSES"
+        STORM_ASSERT(rec->m_classID < ITEM_CLASS::NUM_ITEM_CLASSES);
 
         if (rec->m_classID >= 0 && counts[rec->m_classID] <= rec->m_subClassID) {
             counts[rec->m_classID] = rec->m_subClassID + 1;
@@ -49,7 +44,7 @@ void SDBItemSubclassInitialize() {
         }
 
         if (rec->m_classID >= 0) {
-            STORM_ASSERT(s_itemSubClassList[rec->m_classID].Count() > static_cast<uint32_t>(rec->m_subClassID)); // 12213: "s_itemSubClassList[rec->m_classID].Count() > (uint)rec->m_subClassID"
+            STORM_ASSERT(s_itemSubClassList[rec->m_classID].Count() > static_cast<uint32_t>(rec->m_subClassID));
             s_itemSubClassList[rec->m_classID][rec->m_subClassID] = rec;
         }
     }

@@ -10,8 +10,6 @@
 #include "engine/math/crandom.h"
 #include "game/sound/SoundInterface2.h"
 
-// VERIFY: 91d27b03 manual
-// OFFSET: 0x007634F0
 uint32_t CGPlayer_C::GetImpactType() const {
     const CGBag_C* bag = this->GetBag();
     WOWGUID guid = static_cast<uint32_t>(bag->m_numSlots) > 4 ? bag->m_slots[4] : WOWGUID();
@@ -35,11 +33,8 @@ uint32_t CGPlayer_C::GetImpactType() const {
     return (rec->m_flags & MATERIAL_FLAG_CHAIN) ? 1 : 0;
 }
 
-// STATIC: 0x00ADBA74
 static const uint32_t s_playerSoundChance[NUM_UNITSOUNDTYPES] = { 35, 100, 30, 100, 100, 40, 100, 100, 100, 100, 100, 100, 100, 0 };
 
-// VERIFY: 904e0dd6 manual
-// OFFSET: 0x007631A0
 void CGPlayer_C::PlayUnitSound(UNITSOUNDTYPE soundType, BOOL force) {
     if (!force && CRandom::dice_(101, g_rndSeed) > s_playerSoundChance[soundType]) {
         return;
@@ -103,8 +98,6 @@ void CGPlayer_C::PlayUnitSound(UNITSOUNDTYPE soundType, BOOL force) {
     SI2::PlaySoundKit(soundKitId, soundPosition, nullptr, &properties, 0, nullptr, 1, 0);
 }
 
-// VERIFY: f8cee1ae manual
-// OFFSET: 0x007633F0
 void CGPlayer_C::PlayFoleySound() {
     static CVar* s_enableForSelf = CVar::Lookup("Sound_EnableArmorFoleySoundForSelf");
     static CVar* s_enableForOthers = CVar::Lookup("Sound_EnableArmorFoleySoundForOthers");

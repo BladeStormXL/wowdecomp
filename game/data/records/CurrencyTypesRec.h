@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_CURRENCYTYPESREC_H
-#define WOW_SOURCE_DB_REC_CURRENCYTYPESREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,10 +8,10 @@ class SFileImpl;
 
 class CurrencyTypesRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_itemID;
-    /* 0008 */ int32_t m_categoryID;
-    /* 000C */ int32_t m_bitIndex;
+    int32_t m_id;
+    int32_t m_itemID;
+    int32_t m_categoryID;
+    int32_t m_bitIndex;
 
     CurrencyTypesRec();
     ~CurrencyTypesRec();
@@ -39,5 +38,3 @@ class CurrencyTypesRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

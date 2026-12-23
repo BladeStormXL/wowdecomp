@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_CGGAMEOBJECT_C_TYPE_CAMERA_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_CGGAMEOBJECT_C_TYPE_CAMERA_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,5 +8,3 @@ class CGGameObject_C_Type_Camera : public CGGameObject_C_TypeBase {
     public:
     CGGameObject_C_Type_Camera(CGGameObject_C* owner);
 };
-
-#endif

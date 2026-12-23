@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_IMAGES_TGA_H
-#define ENGINE_SOURCE_IMAGES_TGA_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -18,53 +17,53 @@ enum TGA_IMAGE_TYPE : uint8_t {
 };
 
 struct TGA32Pixel {
-    /* 0000 */ uint8_t b;
-    /* 0001 */ uint8_t g;
-    /* 0002 */ uint8_t r;
-    /* 0003 */ uint8_t a;
+    uint8_t b;
+    uint8_t g;
+    uint8_t r;
+    uint8_t a;
 };
 
 struct TGAImageDesc {
-    /* 0000 */ uint8_t m_bAlphaChannelBits : 4;
-    /* 0000 */ uint8_t m_bLeftRightOrder : 1;
-    /* 0000 */ uint8_t m_bTopBottomOrder : 1;
-    /* 0000 */ uint8_t m_bReserved : 2;
+    uint8_t m_bAlphaChannelBits : 4;
+    uint8_t m_bLeftRightOrder : 1;
+    uint8_t m_bTopBottomOrder : 1;
+    uint8_t m_bReserved : 2;
 };
 
 #pragma pack(push, 1)
 
 struct TGAHeader {
-    /* 0000 */ uint8_t bIDLength;
-    /* 0001 */ uint8_t bColorMapType;
-    /* 0002 */ uint8_t bImageType;
-    /* 0003 */ uint16_t wColorMapStartIndex;
-    /* 0005 */ uint16_t wColorMapEntries;
-    /* 0007 */ uint8_t bColorMapEntrySize;
-    /* 0008 */ uint16_t wXOrigin;
-    /* 000A */ uint16_t wYOrigin;
-    /* 000C */ uint16_t wWidth;
-    /* 000E */ uint16_t wHeight;
-    /* 0010 */ uint8_t bPixelDepth;
-    /* 0011 */ TGAImageDesc desc;
+    uint8_t bIDLength;
+    uint8_t bColorMapType;
+    uint8_t bImageType;
+    uint16_t wColorMapStartIndex;
+    uint16_t wColorMapEntries;
+    uint8_t bColorMapEntrySize;
+    uint16_t wXOrigin;
+    uint16_t wYOrigin;
+    uint16_t wWidth;
+    uint16_t wHeight;
+    uint8_t bPixelDepth;
+    TGAImageDesc desc;
 };
 
 struct TGAFooter {
-    /* 0000 */ uint32_t dwExtensionOffset;
-    /* 0004 */ uint32_t dwDeveloperOffset;
-    /* 0008 */ char szSigniture[18];
+    uint32_t dwExtensionOffset;
+    uint32_t dwDeveloperOffset;
+    char szSigniture[18];
 };
 
 #pragma pack(pop)
 
 class CTgaFile {
     public:
-    /* 0000 */ SFileImpl* m_file;
-    /* 0004 */ uint8_t* m_image;
-    /* 0008 */ TGAHeader m_header;
-    /* 001C */ uint8_t* m_addlHeaderData;
-    /* 0020 */ TGAFooter m_footer;
-    /* 003C */ uint32_t m_imageBytes;
-    /* 0040 */ uint8_t* m_colorMap;
+    SFileImpl* m_file;
+    uint8_t* m_image;
+    TGAHeader m_header;
+    uint8_t* m_addlHeaderData;
+    TGAFooter m_footer;
+    uint32_t m_imageBytes;
+    uint8_t* m_colorMap;
 
     CTgaFile();
     ~CTgaFile();
@@ -99,5 +98,3 @@ class CTgaFile {
     int32_t RLEDecompressImage(uint8_t* rleData, uint8_t* data);
     int32_t ValidateColorDepth();
 };
-
-#endif

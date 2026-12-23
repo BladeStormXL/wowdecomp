@@ -16,53 +16,36 @@
 static int32_t Packet_SMSG_TRADE_STATUS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
 static int32_t Packet_SMSG_TRADE_STATUS_EXTENDED(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
 
-// STATIC: 0x00CA0B7C
 static uint32_t s_clientStateIndex;
 
-// STATIC: 0x00CA0B80
 static TRADE_ITEM s_tradeItems[2][NUM_TRADE_SLOTS];
 
-// STATIC: 0x00CA0FE0
 static int32_t s_tradeRequested;
 
-// STATIC: 0x00CA0FE4
 static int32_t s_tradeUseCursorItem;
 
-// STATIC: 0x00CA0FE8
 static WOWGUID s_tradeTarget;
 
-// STATIC: 0x00CA0FF0
 static int32_t s_tradeEnchantSpell[2];
 
-// STATIC: 0x00CA0FF8
 static uint32_t s_nextTradeRequestTime;
 
-// VERIFY: bcd077ea auto
-// OFFSET: 0x00703C10
 WOWGUID Trade_C_GetTradeTarget() {
     return s_tradeTarget;
 }
 
-// VERIFY: 522e8804 auto
-// OFFSET: 0x00703C20
 int32_t Trade_C_IsTradeRequested() {
     return s_tradeRequested;
 }
 
-// VERIFY: 714e84f5 auto
-// OFFSET: 0x00703C30
 int32_t Trade_C_UseCursorItem() {
     return s_tradeRequested && s_tradeUseCursorItem;
 }
 
-// VERIFY: 71c6ebe1 auto
-// OFFSET: 0x00703C50
 int32_t Trade_C_GetEnchantSpell(int32_t player) {
     return s_tradeEnchantSpell[player];
 }
 
-// VERIFY: c648ea3e auto
-// OFFSET: 0x00703C60
 static void TradeNameCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (!success) {
         return;
@@ -76,15 +59,11 @@ static void TradeNameCallback(int32_t id, const WOWGUID& guid, void* param, bool
     }
 }
 
-// VERIFY: ef2d8e5d auto
-// OFFSET: 0x00703CD0
 void Trade_C_Destroy() {
     ClientServices::ClearMessageHandler(SMSG_TRADE_STATUS);
     ClientServices::ClearMessageHandler(SMSG_TRADE_STATUS_EXTENDED);
 }
 
-// VERIFY: efe27afc manual
-// OFFSET: 0x00703CF0
 void CGTradeInfo::InitiateTrade(WOWGUID target, BOOL useCursorItem) {
     if (s_tradeTarget) {
         CGGameUI::DisplayError(ERR_ALREADY_TRADING);
@@ -111,8 +90,6 @@ void CGTradeInfo::InitiateTrade(WOWGUID target, BOOL useCursorItem) {
     }
 }
 
-// VERIFY: cc5d4c9b manual
-// OFFSET: 0x00703E00
 void Trade_C_BeginTrade() {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_BEGIN_TRADE));
@@ -120,8 +97,6 @@ void Trade_C_BeginTrade() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: ab43a905 manual
-// OFFSET: 0x00703E70
 void Trade_C_PlayerBusy() {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_BUSY_TRADE));
@@ -129,8 +104,6 @@ void Trade_C_PlayerBusy() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: b9daa0d2 manual
-// OFFSET: 0x00703EE0
 void Trade_C_PlayerIgnored() {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_IGNORE_TRADE));
@@ -138,8 +111,6 @@ void Trade_C_PlayerIgnored() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 6f4e5623 manual
-// OFFSET: 0x00703F50
 void Trade_C_AcceptTrade() {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_ACCEPT_TRADE));
@@ -148,8 +119,6 @@ void Trade_C_AcceptTrade() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: f77c5a3f manual
-// OFFSET: 0x00703FD0
 void Trade_C_UnacceptTrade() {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_UNACCEPT_TRADE));
@@ -157,8 +126,6 @@ void Trade_C_UnacceptTrade() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: d10db303 manual
-// OFFSET: 0x00704040
 void Trade_C_CancelTrade() {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_CANCEL_TRADE));
@@ -166,8 +133,6 @@ void Trade_C_CancelTrade() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 805652c0 manual
-// OFFSET: 0x007040B0
 bool Trade_C_AddItem(WOWGUID item, WOWGUID bag, uint8_t slot, uint8_t tradeSlot) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -189,8 +154,6 @@ bool Trade_C_AddItem(WOWGUID item, WOWGUID bag, uint8_t slot, uint8_t tradeSlot)
     return true;
 }
 
-// VERIFY: a89b3295 manual
-// OFFSET: 0x007041A0
 void Trade_C_RemoveItem(uint8_t tradeSlot) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_CLEAR_TRADE_ITEM));
@@ -200,8 +163,6 @@ void Trade_C_RemoveItem(uint8_t tradeSlot) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: d84bfa10 manual
-// OFFSET: 0x00704220
 bool CGTradeInfo::AddMoney(int32_t amount) {
     if (!amount) {
         return true;
@@ -224,8 +185,6 @@ bool CGTradeInfo::AddMoney(int32_t amount) {
     return true;
 }
 
-// VERIFY: 1c5417e1 manual
-// OFFSET: 0x007043C0
 bool CGTradeInfo::SetMoney(uint32_t amount) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -243,8 +202,6 @@ bool CGTradeInfo::SetMoney(uint32_t amount) {
     return true;
 }
 
-// VERIFY: 82403266 manual
-// OFFSET: 0x00704320
 void CGTradeInfo::RemoveMoney(uint32_t amount) {
     if (!amount || amount > CGTradeInfo::m_playerTrade.m_money[0]) {
         return;
@@ -260,8 +217,6 @@ void CGTradeInfo::RemoveMoney(uint32_t amount) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 895d61e1 auto
-// OFFSET: 0x007048D0
 void Trade_C_Initialize() {
     s_tradeRequested = 0;
     s_tradeUseCursorItem = 0;
@@ -270,8 +225,6 @@ void Trade_C_Initialize() {
     ClientServices::SetMessageHandler(SMSG_TRADE_STATUS_EXTENDED, Packet_SMSG_TRADE_STATUS_EXTENDED, nullptr);
 }
 
-// VERIFY: 54433403 manual
-// OFFSET: 0x007044A0
 static int32_t Packet_SMSG_TRADE_STATUS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t status;
     msg->Get(status);
@@ -365,8 +318,6 @@ static int32_t Packet_SMSG_TRADE_STATUS(void* param, NETMESSAGE msgId, uint32_t 
     return 1;
 }
 
-// VERIFY: 6a4a3506 manual
-// OFFSET: 0x00704680
 static int32_t Packet_SMSG_TRADE_STATUS_EXTENDED(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint8_t whichPlayer;
     uint32_t tradeID;
@@ -376,7 +327,6 @@ static int32_t Packet_SMSG_TRADE_STATUS_EXTENDED(void* param, NETMESSAGE msgId, 
     STORM_ASSERT(whichPlayer == 0 || whichPlayer == 1);
     msg->Get(clientStateIndex);
 
-    // 12213: "tradeID == s_currentTradeID"
     STORM_ASSERT(tradeID == CGTradeInfo::m_playerTrade.m_tradeId);
     if (tradeID != CGTradeInfo::m_playerTrade.m_tradeId) {
         Trade_C_CancelTrade();
@@ -385,7 +335,7 @@ static int32_t Packet_SMSG_TRADE_STATUS_EXTENDED(void* param, NETMESSAGE msgId, 
 
     if (!whichPlayer) {
         if (clientStateIndex < s_clientStateIndex) {
-            STORM_ASSERT(msg->IsFinal()); // 12213: "IsFinal()"
+            STORM_ASSERT(msg->IsFinal());
             msg->m_read = msg->m_size;
             return 1;
         }
@@ -404,7 +354,7 @@ static int32_t Packet_SMSG_TRADE_STATUS_EXTENDED(void* param, NETMESSAGE msgId, 
     bool received[NUM_TRADE_SLOTS] = {};
     msg->Get(reinterpret_cast<uint32_t&>(s_tradeEnchantSpell[whichPlayer]));
 
-    STORM_ASSERT(msg->IsFinal()); // 12213: "IsFinal()"
+    STORM_ASSERT(msg->IsFinal());
     while (msg->m_read < msg->m_size) {
         uint8_t slot;
         TRADE_ITEM item;
@@ -439,7 +389,7 @@ static int32_t Packet_SMSG_TRADE_STATUS_EXTENDED(void* param, NETMESSAGE msgId, 
 
         s_tradeItems[whichPlayer][slot] = item;
         received[slot] = true;
-        STORM_ASSERT(msg->IsFinal()); // 12213: "IsFinal()"
+        STORM_ASSERT(msg->IsFinal());
     }
 
     for (uint32_t i = 0; i < NUM_TRADE_SLOTS; i++) {

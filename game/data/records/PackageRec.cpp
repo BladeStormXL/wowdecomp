@@ -2,20 +2,14 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-PackageRec::PackageRec() {
-}
+PackageRec::PackageRec() = default;
 
-PackageRec::~PackageRec() {
-}
+PackageRec::~PackageRec() = default;
 
-// VERIFY: 4ce63254 auto
-// OFFSET: 0x008B49C0
 const char* PackageRec::GetFilename() {
     return "DBFilesClient\\Package.dbc";
 }
 
-// VERIFY: 70d12763 auto
-// OFFSET: 0x008B49D0
 bool PackageRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempiconIndices[1];
     uint32_t tempname_langIndices[16];

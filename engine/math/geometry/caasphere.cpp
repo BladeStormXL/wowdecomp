@@ -4,14 +4,10 @@
 #include "engine/math/geometry/CAaSphere.h"
 #include "engine/math/cmath.h"
 
-// VERIFY: 0e73d0a5 manual
-// OFFSET: 0x006FC1E0
 CAaSphere::CAaSphere() {
     this->r = 0.0f;
 }
 
-// VERIFY: 96f5035c manual
-// OFFSET: 0x007FA140
 CAaBox CAaSphere::Box() const {
     CAaBox result;
     result.b.x = this->c.x - this->r;
@@ -23,8 +19,6 @@ CAaBox CAaSphere::Box() const {
     return result;
 }
 
-// VERIFY: 34fc52e7 manual
-// OFFSET: 0x009855F0
 CAaBox CAaSphere::FindExtrema(const CAaSphere* spheres, uint32_t count) {
     STORM_ASSERT(spheres != NULL);
 
@@ -87,8 +81,6 @@ CAaBox CAaSphere::FindExtrema(const CAaSphere* spheres, uint32_t count) {
     return result;
 }
 
-// VERIFY: 1d040cbb manual
-// OFFSET: 0x00985750
 CAaSphere CAaSphere::BoundingAccurate(const CAaSphere* spheres, uint32_t count) {
     CAaSphere result;
 

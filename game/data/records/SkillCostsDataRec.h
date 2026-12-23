@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SKILLCOSTSDATAREC_H
-#define WOW_SOURCE_DB_REC_SKILLCOSTSDATAREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,9 +8,9 @@ class SFileImpl;
 
 class SkillCostsDataRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_skillCostsID;
-    /* 0008 */ int32_t m_cost [3];
+    int32_t m_id;
+    int32_t m_skillCostsID;
+    int32_t m_cost [3];
 
     SkillCostsDataRec();
     ~SkillCostsDataRec();
@@ -38,5 +37,3 @@ class SkillCostsDataRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

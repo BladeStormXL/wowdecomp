@@ -1,5 +1,4 @@
-#ifndef GAME_EXTENSIONS_COMMON_H
-#define GAME_EXTENSIONS_COMMON_H
+#pragma once
 
 // Inner header of the tables.
 
@@ -79,5 +78,3 @@ namespace ExtensionTables {
     void NetForget();
     void FilesForget();
 }
-
-#endif

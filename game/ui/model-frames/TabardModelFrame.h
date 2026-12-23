@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_TABARDMODELFRAME_H
-#define WOW_SOURCE_UI_TABARDMODELFRAME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -40,8 +39,8 @@ class CGTabardModelFrame : public CGCharacterModelBase {
     static int32_t s_objectType;
     static const char* s_objectTypeName;
 
-    /* 0380 */ int32_t m_variations [5];
-    /* 0394 */ uint32_t unused_0394;
+    int32_t m_variations [5];
+    uint32_t unused_0394;
 
     void ApplyGuildColorFromPlayer();
 
@@ -50,5 +49,3 @@ class CGTabardModelFrame : public CGCharacterModelBase {
 };
 
 void EmblemTextureUpdate(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t depth, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels);
-
-#endif

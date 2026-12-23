@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_LIQUIDWAVEMANAGER_H
-#define WOW_SOURCE_WORLDCLIENT_LIQUIDWAVEMANAGER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,19 +8,19 @@
 
 namespace Liquid {
     struct SWave {
-        /* 0000 */ float m_x;
-        /* 0004 */ float m_y;
-        /* 0008 */ float m_dirX;
-        /* 000C */ float m_dirY;
-        /* 0010 */ float m_speed;
-        /* 0014 */ float m_length;
-        /* 0018 */ float m_amplitude;
-        /* 001C */ float unk_001C;
+        float m_x;
+        float m_y;
+        float m_dirX;
+        float m_dirY;
+        float m_speed;
+        float m_length;
+        float m_amplitude;
+        float unk_001C;
     };
 
     struct SWaveData {
-        /* 0000 */ uint8_t unused_0000[72];
-        /* 0048 */ SWave m_waves[3];
+        uint8_t unused_0000[72];
+        SWave m_waves[3];
     };
 
     class CWaveManager : public IInstanceParams {
@@ -31,16 +30,16 @@ namespace Liquid {
 
         static CWaveManager* Create();
 
-        /* 0004 */ int32_t m_refCount;
-        /* 0008 */ SWaveData m_data;
-        /* 00B0 */ float m_time[3];
-        /* 00BC */ float m_duration[3];
-        /* 00C8 */ SWave m_waves[3];
+        int32_t m_refCount;
+        SWaveData m_data;
+        float m_time[3];
+        float m_duration[3];
+        SWave m_waves[3];
 
-        virtual void AddRef();
-        virtual void Release();
-        virtual void* GetData();
-        virtual int32_t GetCount();
+        void AddRef() override;
+        void Release() override;
+        void* GetData() override;
+        int32_t GetCount() override;
 
         CWaveManager();
         void PrepareRenderTransform(const C3Vector* camPos);
@@ -50,5 +49,3 @@ namespace Liquid {
 
     void ClearWaveManagers();
 }
-
-#endif

@@ -4,8 +4,6 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// VERIFY: 2f726e9e auto
-// OFFSET: 0x004A81B0
 CScriptObject* FrameScript_GetObjectThis(lua_State* L, int32_t type) {
     if (lua_type(L, 1) != LUA_TTABLE) {
         luaL_error(L, "Attempt to find 'this' in non-table object (used '.' instead of ':' ?)");
@@ -29,8 +27,6 @@ CScriptObject* FrameScript_GetObjectThis(lua_State* L, int32_t type) {
     return object;
 }
 
-// VERIFY: d7726c6e manual
-// OFFSET: 0x004A8240
 static int32_t Script_GetObjectType(lua_State* L) {
     CScriptObject* object = FrameScript_GetObjectThis(L, CScriptObject::GetObjectType());
 
@@ -38,8 +34,6 @@ static int32_t Script_GetObjectType(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 06842ad2 auto
-// OFFSET: 0x004A8290
 static int32_t Script_IsObjectType(lua_State* L) {
     CScriptObject* object = FrameScript_GetObjectThis(L, CScriptObject::GetObjectType());
 
@@ -58,8 +52,6 @@ static int32_t Script_IsObjectType(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 90c67768 auto
-// OFFSET: 0x004A8340
 static int32_t Script_GetName(lua_State* L) {
     CScriptObject* object = FrameScript_GetObjectThis(L, CScriptObject::GetObjectType());
     const char* name = object->GetName();
@@ -73,8 +65,6 @@ static int32_t Script_GetName(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 6771f295 auto
-// OFFSET: 0x004A83A0
 static int32_t Script_GetParent(lua_State* L) {
     CScriptObject* object = FrameScript_GetObjectThis(L, CScriptObject::GetObjectType());
     CScriptObject* parent = object->GetScriptObjectParent();
@@ -88,7 +78,6 @@ static int32_t Script_GetParent(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00AC1B68
 static FrameScript_Method s_ScriptMethods[] = {
     { "GetObjectType", &Script_GetObjectType },
     { "IsObjectType", &Script_IsObjectType },
@@ -96,8 +85,6 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "GetParent", &Script_GetParent },
 };
 
-// VERIFY: af190e31 auto
-// OFFSET: 0x004A8190
 void CScriptObject::RegisterScriptMethods(lua_State* L) {
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));
 }

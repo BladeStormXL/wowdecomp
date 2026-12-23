@@ -43,74 +43,50 @@
 #include <cstdlib>
 #include "engine/graphics/device/gpu-resources/CGxTex.h"
 
-// STATIC: 0x009EA254
 static const uint8_t s_letterHasFinalConsonant[26] = { 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
-// STATIC: 0x009EA270
 static const uint8_t s_digitHasFinalConsonant[10] = { 1, 1, 0, 1, 0, 0, 1, 1, 1, 0 };
 
-// STATIC: 0x00B41928
 static uint16_t s_languageWideBuffer[0x2000];
 
-// STATIC: 0x00B45928
 static char s_languageBuffer[0x2000];
 
-// STATIC: 0x00AC0F14
 static TSExplicitList<CSimpleEmbeddedTexture, offsetof(CSimpleEmbeddedTexture, m_link)> s_embeddedTextureStorage;
 
-// STATIC: 0x00B47940
 CGxShader* CSimpleRender::s_vertexShader[2];
 
-// STATIC: 0x00B47948
 int32_t CSimpleRender::s_mergeEnable;
 
-// STATIC: 0x00B47978
 static char s_displayText[0x2000];
 
-// STATIC: 0x00AC0EF4
 const char* CSimpleTexture::s_objectTypeName = "Texture";
 
-// STATIC: 0x00AC0EF8
 const char* CSimpleTexture::s_imageModePixelShaderNames[2] = { "UI", "Desaturate" };
 
-// STATIC: 0x00AC0F00
 EGxTexFilter CSimpleTexture::s_textureFilterMode = GxTex_Linear;
 
-// STATIC: 0x00B47930
 int32_t CSimpleTexture::s_count;
 
-// STATIC: 0x00B47934
 CGxShader* CSimpleTexture::s_imageModePixelShaders[2];
 
-// STATIC: 0x00B4793C
 int32_t CSimpleTexture::s_objectType;
 
-// STATIC: 0x00B4794C
 CDataAllocator CSimpleTexture::s_allocator(sizeof(CSimpleTexture), 0x2E0);
 
-// STATIC: 0x00AC1114
 int32_t CSimpleFontString::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00B4792C
 int32_t CSimpleFontString::s_objectType;
 
-// STATIC: 0x00AC0F10
 const char* CSimpleFontString::s_objectTypeName = "FontString";
 
-// STATIC: 0x00B47960
 CDataAllocator CSimpleFontString::s_allocator(sizeof(CSimpleFontString), 809);
 
-// STATIC: 0x00B47928
 static int32_t s_fontStringCount;
 
-// VERIFY: 0e98fd61 auto
-// OFFSET: 0x004826D0
 static BOOL IsRectOffscreen(const CRect& rect) {
     return rect.maxY < 0.0f || rect.minY > 1.0f || rect.maxX < 0.0f || rect.minX > 1.0f;
 }
 
-// VERIFY: d066960a manual
-// OFFSET: 0x00481960
 static const uint16_t* LanguageRule1ChooseParticle(uint32_t lastChar, const uint16_t* consonantForm, const uint16_t* vowelForm) {
     if (lastChar & 0xFF00) {
         if (static_cast<uint16_t>(lastChar + 0x5400) > 0x2BA3) {
@@ -137,8 +113,6 @@ static const uint16_t* LanguageRule1ChooseParticle(uint32_t lastChar, const uint
     return consonantForm;
 }
 
-// VERIFY: f67eabcd manual
-// OFFSET: 0x00481A00
 static char* LanguageRule1(const char* text) {
     uint16_t buffer[0x2000];
     uint32_t lastChar = 0;
@@ -228,8 +202,6 @@ static char* LanguageRule1(const char* text) {
     return s_languageBuffer;
 }
 
-// VERIFY: 8cd26535 manual
-// OFFSET: 0x00481BC0
 static bool LanguageRule2IsVowel(uint16_t ch) {
     switch (ch) {
         case 'A':
@@ -249,8 +221,6 @@ static bool LanguageRule2IsVowel(uint16_t ch) {
     }
 }
 
-// VERIFY: 7f584b59 manual
-// OFFSET: 0x00481C80
 static char* LanguageRule2(const char* text) {
     uint16_t buffer[0x2000];
 
@@ -332,8 +302,6 @@ static char* LanguageRule2(const char* text) {
     return s_languageBuffer;
 }
 
-// VERIFY: 1b50c04d manual
-// OFFSET: 0x00481E90
 static char* LanguageRule3(const char* text) {
     char copy[0x2000];
     char word[0x400];
@@ -402,8 +370,6 @@ static char* LanguageRule3(const char* text) {
     return s_languageBuffer;
 }
 
-// VERIFY: 1e0898ef manual
-// OFFSET: 0x00481FC0
 static char* LanguageRule4(const char* text) {
     bool wasDigit = false;
     int32_t number = 0;
@@ -498,8 +464,6 @@ static char* LanguageRule4(const char* text) {
     return s_languageBuffer;
 }
 
-// VERIFY: 44de3423 manual
-// OFFSET: 0x00482110
 const char* LanguageProcess(const char* text) {
     if (SStrLen(text) > sizeof(s_languageBuffer)) {
         memcpy(s_languageBuffer, text, sizeof(s_languageBuffer));
@@ -560,7 +524,6 @@ const char* LanguageProcess(const char* text) {
     }
 }
 
-// INLINED
 int32_t CSimpleFontString::GetObjectType() {
     if (!CSimpleFontString::s_objectType) {
         CSimpleFontString::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -569,50 +532,34 @@ int32_t CSimpleFontString::GetObjectType() {
     return CSimpleFontString::s_objectType;
 }
 
-// VERIFY: a08564ec auto
-// OFFSET: 0x00485390
 bool CSimpleFontString::IsA(int32_t type) {
     return type == CSimpleFontString::s_objectType || type == CScriptRegion::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: 9da7e913 auto
-// OFFSET: 0x004853C0
 bool CSimpleFontString::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CSimpleFontString::s_objectTypeName, STORM_MAX_STR) || !SStrCmpI(typeName, CScriptRegion::s_objectTypeName, STORM_MAX_STR) || !SStrCmpI(typeName, CScriptObject::s_objectTypeName, STORM_MAX_STR);
 }
 
-// VERIFY: 3a930695 auto
-// OFFSET: 0x00485420
 const char* CSimpleFontString::GetObjectTypeName() {
     return CSimpleFontString::s_objectTypeName;
 }
 
-// VERIFY: 210fa960 auto
-// OFFSET: 0x00485430
 int32_t CSimpleFontString::GetScriptMetaTable() {
     return CSimpleFontString::s_metatable;
 }
 
-// VERIFY: c3b240f1 auto
-// OFFSET: 0x00482270
 const char* CSimpleFontString::GetFontName() {
     return this->m_fontHandle ? TextBlockGetFontName(this->m_fontHandle) : nullptr;
 }
 
-// VERIFY: b8a061b3 auto
-// OFFSET: 0x00482300
 uint32_t CSimpleFontString::GetFontFlags() {
     return this->m_fontHandle ? TextBlockGetFontFlags(this->m_fontHandle) : 0;
 }
 
-// VERIFY: 86381625 auto
-// OFFSET: 0x00482E90
 void CSimpleRender::Init() {
     g_theGxDevicePtr->ShaderCreate(CSimpleRender::s_vertexShader, GxSh_Vertex, "Shaders\\Vertex", "UI", 2);
 }
 
-// VERIFY: ea0ca375 manual
-// OFFSET: 0x00482EC0
 void CSimpleRender::Destroy() {
     for (int32_t i = 0; i < 2; i++) {
         if (CSimpleRender::s_vertexShader[i]) {
@@ -621,8 +568,6 @@ void CSimpleRender::Destroy() {
     }
 }
 
-// VERIFY: d4f7147d manual
-// OFFSET: 0x00482F00
 int32_t CSimpleRender::CalcBatchCounts(CRenderBatch* batch, uint32_t* batchVertices, uint32_t* batchIndices) {
     CGxTex* textureID = reinterpret_cast<CGxTex*>(-1);
     int32_t alphaMode = GxBlends_Last;
@@ -680,8 +625,6 @@ int32_t CSimpleRender::CalcBatchCounts(CRenderBatch* batch, uint32_t* batchVerti
     return batchIndex;
 }
 
-// VERIFY: 9b5bcef4 manual
-// OFFSET: 0x00484B00
 void CSimpleRender::DrawBatch(CRenderBatch* batch) {
     uint32_t meshCount = batch->m_texturelist.Count();
 
@@ -852,8 +795,6 @@ void CSimpleRender::DrawBatch(CRenderBatch* batch) {
     }
 }
 
-// VERIFY: e5b220d7 auto
-// OFFSET: 0x00482200
 void CSimpleFontString::RemoveShadow() {
     if (this->m_styleFlags & TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_SHADOW) {
         this->m_styleFlags &= ~TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_SHADOW;
@@ -864,8 +805,6 @@ void CSimpleFontString::RemoveShadow() {
     }
 }
 
-// VERIFY: e7bf854c auto
-// OFFSET: 0x00482290
 float CSimpleFontString::GetFontHeight(bool recalculate) {
     float fontHeight = this->m_fontHeight;
 
@@ -877,23 +816,17 @@ float CSimpleFontString::GetFontHeight(bool recalculate) {
     return fontHeight;
 }
 
-// VERIFY: 323fc4f3 auto
-// OFFSET: 0x004834C0
 void CSimpleTexture::StoreAnimPosition() {
     this->CSimpleRegion::StoreAnimPosition();
     this->SetPosition(this->m_rect, this->m_storedPositions);
     memcpy(this->m_positions, this->m_storedPositions, sizeof(this->m_positions));
 }
 
-// VERIFY: c6bab0dc auto
-// OFFSET: 0x004834F0
 void CSimpleTexture::ResetAnimPosition() {
     this->CSimpleRegion::ResetAnimPosition();
     this->SetPosition(this->m_rect, this->m_positions);
 }
 
-// VERIFY: 496d4923 auto
-// OFFSET: 0x00483A40
 const char* CSimpleFontString::GetDisplayText(float width, float height) {
     const char* text = this->m_text && *this->m_text ? this->m_text : nullptr;
 
@@ -945,8 +878,6 @@ const char* CSimpleFontString::GetDisplayText(float width, float height) {
     return s_displayText;
 }
 
-// VERIFY: 586014e2 auto
-// OFFSET: 0x004840F0
 bool CSimpleFontString::SetLayoutScale(float scale, bool force) {
     if (!this->CLayoutFrame::SetLayoutScale(scale, force)) {
         return false;
@@ -992,16 +923,12 @@ bool CSimpleFontString::SetLayoutScale(float scale, bool force) {
     return true;
 }
 
-// VERIFY: 88bc13dc auto
-// OFFSET: 0x00485140
 void CSimpleTexture::Draw(CRenderBatch* batch) {
     if (this->m_texture) {
         batch->QueueTexture(this);
     }
 }
 
-// VERIFY: 45a4d11b auto
-// OFFSET: 0x00485850
 void CSimpleFontString::QueueTextures(CRenderBatch* batch) {
     for (CSimpleEmbeddedTexture* embedded = this->m_textures.Head(); !TSList<CSimpleEmbeddedTexture, TSGetExplicitLink<CSimpleEmbeddedTexture> >::IsEnd(embedded); embedded = this->m_textures.RawNext(embedded)) {
         if (embedded->m_texture && embedded->m_texture->m_texture) {
@@ -1010,8 +937,6 @@ void CSimpleFontString::QueueTextures(CRenderBatch* batch) {
     }
 }
 
-// VERIFY: 502e17cc auto
-// OFFSET: 0x00485D60
 void CSimpleFontString::Draw(CRenderBatch* batch) {
     if (this->m_fontHandle && this->m_text && *this->m_text) {
         batch->QueueFontString(this);
@@ -1019,8 +944,6 @@ void CSimpleFontString::Draw(CRenderBatch* batch) {
     }
 }
 
-// VERIFY: 70fe81b7 auto
-// OFFSET: 0x00485440
 void CSimpleFontString::FreeEmbeddedTextures() {
     CSimpleEmbeddedTexture* embedded = this->m_textures.Head();
 
@@ -1034,8 +957,6 @@ void CSimpleFontString::FreeEmbeddedTextures() {
     }
 }
 
-// VERIFY: 23bee593 manual
-// OFFSET: 0x004858B0
 void CSimpleFontString::FreeEmbededTextureStorage() {
     CSimpleEmbeddedTexture* embedded = s_embeddedTextureStorage.Head();
 
@@ -1044,7 +965,6 @@ void CSimpleFontString::FreeEmbededTextureStorage() {
     }
 }
 
-// INLINED
 CSimpleEmbeddedTexture* CSimpleFontString::GetEmbeddedTextureFromStorage() {
     CSimpleEmbeddedTexture* embedded = s_embeddedTextureStorage.Head();
 
@@ -1056,8 +976,6 @@ CSimpleEmbeddedTexture* CSimpleFontString::GetEmbeddedTextureFromStorage() {
     return new (SMemAlloc(sizeof(CSimpleEmbeddedTexture), __FILE__, __LINE__, 0)) CSimpleEmbeddedTexture;
 }
 
-// VERIFY: 947663f7 manual
-// OFFSET: 0x00485DA0
 void CSimpleFontString::RefreshEmbeddedTextures() {
     const GXUEMBEDDEDTEXTUREINFO* info;
     uint32_t count = GxuFontStringEmbeddedTextureInfo(this->m_string ? TextBlockGetStringPtr(this->m_string) : nullptr, info);
@@ -1069,15 +987,12 @@ void CSimpleFontString::RefreshEmbeddedTextures() {
     }
 }
 
-// INLINED
 void CSimpleFontString::operator delete(void* ptr) {
     if (ptr) {
         CSimpleFontString::s_allocator.PutData(ptr, nullptr, 0);
     }
 }
 
-// VERIFY: ce8bf3cc manual
-// OFFSET: 0x00485240
 CSimpleFontString::CSimpleFontString(CSimpleFrame* frame, uint32_t drawLayer, bool show) : CSimpleRegion(frame, drawLayer, show) {
     this->m_spacing = 0.0f;
     this->m_cachedWidth = 0.0f;
@@ -1095,8 +1010,6 @@ CSimpleFontString::CSimpleFontString(CSimpleFrame* frame, uint32_t drawLayer, bo
     s_fontStringCount++;
 }
 
-// VERIFY: fcafba60 auto
-// OFFSET: [0x00485370, 0x00485380, 0x00485600, 0x00485D30]
 CSimpleFontString::~CSimpleFontString() {
     this->FreeEmbeddedTextures();
 
@@ -1110,8 +1023,6 @@ CSimpleFontString::~CSimpleFontString() {
     s_fontStringCount--;
 }
 
-// VERIFY: f646e84a manual
-// OFFSET: 0x004818F0
 void CSimpleFontString::SetTextLength(uint32_t size) {
     if (size == this->m_textMaxSize) {
         return;
@@ -1134,8 +1045,6 @@ void CSimpleFontString::SetTextLength(uint32_t size) {
     this->m_textMaxSize = size;
 }
 
-// VERIFY: df02ba6a manual
-// OFFSET: 0x00482230
 bool CSimpleFontString::SetAlphaGradient(int32_t startChar, int32_t length) {
     this->m_alphaGradientStart = startChar;
     this->m_alphaGradientLength = length;
@@ -1143,24 +1052,18 @@ bool CSimpleFontString::SetAlphaGradient(int32_t startChar, int32_t length) {
     return !this->m_string || TextBlockSetGradient(this->m_string, startChar, length) < 2;
 }
 
-// VERIFY: 8dc263f9 auto
-// OFFSET: 0x00482320
 void CSimpleFontString::SetWidth(float width) {
     this->CLayoutFrame::SetWidth(width);
     this->m_cachedWidth = 0.0f;
     this->m_cachedHeight = 0.0f;
 }
 
-// VERIFY: 0b7750c4 auto
-// OFFSET: 0x00482350
 void CSimpleFontString::SetHeight(float height) {
     this->CLayoutFrame::SetHeight(height);
     this->m_cachedWidth = 0.0f;
     this->m_cachedHeight = 0.0f;
 }
 
-// VERIFY: fd665b85 auto
-// OFFSET: 0x00482380
 float CSimpleFontString::GetTextWidth(const char* text, uint32_t textBytes) {
     float extent = 0.0f;
 
@@ -1177,8 +1080,6 @@ float CSimpleFontString::GetTextWidth(const char* text, uint32_t textBytes) {
     return extent / this->m_layoutScale;
 }
 
-// VERIFY: 7b82c1df manual
-// OFFSET: 0x00482450
 uint32_t CSimpleFontString::WrapText(const char* text, float maxWidth, uint32_t* lineOffsets, uint32_t maxLines) {
     if (!this->m_fontHandle) {
         return 0;
@@ -1187,8 +1088,6 @@ uint32_t CSimpleFontString::WrapText(const char* text, float maxWidth, uint32_t*
     return TextBlockWrapText(this->m_fontHandle, text, this->GetFontHeight(true) * this->m_layoutScale, maxWidth * this->m_layoutScale, lineOffsets, maxLines, this->m_shadowOffset.x * this->m_layoutScale, this->m_layoutScale, 0.0f, this->m_styleFlags);
 }
 
-// VERIFY: 92162b43 manual
-// OFFSET: 0x00482510
 uint32_t CSimpleFontString::GetNumCharsWithinWidth(const char* text, uint32_t textBytes, float maxWidth) {
     if (!this->m_fontHandle) {
         return 0;
@@ -1203,8 +1102,6 @@ uint32_t CSimpleFontString::GetNumCharsWithinWidth(const char* text, uint32_t te
     return TextBlockGetMaxCharsWithinWidth(this->m_fontHandle, text, this->m_layoutScale * this->GetFontHeight(true), this->m_layoutScale * maxWidth, textBytes, &extent, this->m_shadowOffset.x * this->m_layoutScale, this->m_layoutScale, 0.0f, this->m_styleFlags);
 }
 
-// VERIFY: 211ff357 manual
-// OFFSET: 0x004825E0
 uint32_t CSimpleFontString::GetNumCharsWithinWidthFromEnd(const char* text, uint32_t textBytes, float maxWidth) {
     if (!this->m_fontHandle) {
         return 0;
@@ -1219,16 +1116,12 @@ uint32_t CSimpleFontString::GetNumCharsWithinWidthFromEnd(const char* text, uint
     return TextBlockGetMaxCharsWithinWidthFromEnd(this->m_fontHandle, text, this->m_layoutScale * this->GetFontHeight(true), this->m_layoutScale * maxWidth, textBytes, &extent, this->m_shadowOffset.x * this->m_layoutScale, this->m_layoutScale, 0.0f, this->m_styleFlags);
 }
 
-// VERIFY: 5d78882a auto
-// OFFSET: 0x004826B0
 void CSimpleFontString::OnScreenSizeChanged() {
     this->m_cachedWidth = 0.0f;
     this->m_cachedHeight = 0.0f;
     this->Resize(0);
 }
 
-// VERIFY: 5cc3b167 auto
-// OFFSET: 0x00482720
 void CSimpleFontString::AddAnimTranslation(const C2Vector& translation) {
     if (this->m_string) {
         C3Vector position = TextBlockGetStringPos(this->m_string);
@@ -1237,8 +1130,6 @@ void CSimpleFontString::AddAnimTranslation(const C2Vector& translation) {
     }
 }
 
-// VERIFY: ebf55995 auto
-// OFFSET: 0x00482E10
 void CSimpleFontString::ClearString() {
     this->m_cachedWidth = 0.0f;
     this->m_cachedHeight = 0.0f;
@@ -1252,8 +1143,6 @@ void CSimpleFontString::ClearString() {
     this->Resize(0);
 }
 
-// VERIFY: 45b31c86 manual
-// OFFSET: 0x004836D0
 void CSimpleFontString::PostLoadXML(XMLNode* node, CStatus* status) {
     if (!this->m_parent || this->HasAnyFramepoints()) {
         return;
@@ -1268,8 +1157,6 @@ void CSimpleFontString::PostLoadXML(XMLNode* node, CStatus* status) {
     }
 }
 
-// VERIFY: 96073ff2 auto
-// OFFSET: 0x00483750
 int32_t CSimpleFontString::SetFont(const char* fontName, float fontHeight, uint32_t fontFlags, bool force) {
     if (!force) {
         const char* currentName = this->GetFontName();
@@ -1309,8 +1196,6 @@ int32_t CSimpleFontString::SetFont(const char* fontName, float fontHeight, uint3
     return 1;
 }
 
-// VERIFY: 3d8d8078 auto
-// OFFSET: 0x00483890
 void CSimpleFontString::SetTextHeight(float height) {
     STORM_ASSERT(height > 0);
 
@@ -1321,8 +1206,6 @@ void CSimpleFontString::SetTextHeight(float height) {
     }
 }
 
-// VERIFY: 5aa8ddc3 manual
-// OFFSET: 0x00483910
 void CSimpleFontString::SetText(const char* text, int32_t process) {
     if (text && process) {
         text = LanguageProcess(text);
@@ -1367,8 +1250,6 @@ void CSimpleFontString::SetText(const char* text, int32_t process) {
     this->ClearString();
 }
 
-// VERIFY: 63874679 auto
-// OFFSET: 0x00483C40
 void CSimpleFontString::SetJustificationOffset(float x, float y) {
     if (x == this->m_justificationOffset.x && this->m_justificationOffset.y == y) {
         return;
@@ -1386,8 +1267,6 @@ void CSimpleFontString::SetJustificationOffset(float x, float y) {
     }
 }
 
-// VERIFY: 273d1f7a manual
-// OFFSET: 0x00483CD0
 void CSimpleFontString::AddShadow(const CImVector& color, const C2Vector& offset) {
     if ((this->m_styleFlags & TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_SHADOW) && *reinterpret_cast<const uint32_t*>(&color) == *reinterpret_cast<uint32_t*>(&this->m_shadowColor) && this->m_shadowOffset.x == offset.x && this->m_shadowOffset.y == offset.y) {
         return;
@@ -1408,8 +1287,6 @@ void CSimpleFontString::AddShadow(const CImVector& color, const C2Vector& offset
     }
 }
 
-// VERIFY: e9c58d61 manual
-// OFFSET: 0x00483DD0
 void CSimpleFontString::SetShadowOffset(const C2Vector& offset) {
     if (this->m_shadowOffset.x == offset.x && this->m_shadowOffset.y == offset.y) {
         return;
@@ -1426,8 +1303,6 @@ void CSimpleFontString::SetShadowOffset(const C2Vector& offset) {
     this->ClearString();
 }
 
-// VERIFY: 230de876 auto
-// OFFSET: 0x00483E80
 float CSimpleFontString::GetStringWidth() {
     if (this->m_cachedWidth == 0.0f && this->m_fontHandle) {
         const char* text = this->GetDisplayText(this->CLayoutFrame::GetWidth() * this->m_layoutScale, this->CLayoutFrame::GetHeight() * this->m_layoutScale);
@@ -1440,8 +1315,6 @@ float CSimpleFontString::GetStringWidth() {
     return this->m_cachedWidth / this->m_layoutScale;
 }
 
-// VERIFY: 9a3e23aa auto
-// OFFSET: 0x00483F30
 float CSimpleFontString::GetWidth() {
     float width = this->CLayoutFrame::GetWidth();
 
@@ -1452,8 +1325,6 @@ float CSimpleFontString::GetWidth() {
     return width > NDCToDDCWidth(1.0f / (CoordinateGetAspectCompensation() * 1024.0f)) ? width : NDCToDDCWidth(1.0f / (CoordinateGetAspectCompensation() * 1024.0f));
 }
 
-// VERIFY: 5c920bfb auto
-// OFFSET: 0x00483FA0
 float CSimpleFontString::GetStringHeight() {
     if (this->m_cachedHeight == 0.0f && this->m_fontHandle) {
         const char* text = this->GetDisplayText(this->CLayoutFrame::GetWidth() * this->m_layoutScale, this->CLayoutFrame::GetHeight() * this->m_layoutScale);
@@ -1469,8 +1340,6 @@ float CSimpleFontString::GetStringHeight() {
     return this->m_cachedHeight / this->m_layoutScale;
 }
 
-// VERIFY: 34e78a2e auto
-// OFFSET: 0x00484080
 float CSimpleFontString::GetHeight() {
     float height = this->CLayoutFrame::GetHeight();
 
@@ -1481,8 +1350,6 @@ float CSimpleFontString::GetHeight() {
     return height > NDCToDDCWidth(1.0f / (CoordinateGetAspectCompensation() * 1024.0f)) ? height : NDCToDDCWidth(1.0f / (CoordinateGetAspectCompensation() * 1024.0f));
 }
 
-// VERIFY: 4a6b69f4 auto
-// OFFSET: 0x00484230
 bool CSimpleFontString::SetLayoutDepth(float depth, bool force) {
     if (!this->CLayoutFrame::SetLayoutDepth(depth, force)) {
         return false;
@@ -1499,8 +1366,6 @@ bool CSimpleFontString::SetLayoutDepth(float depth, bool force) {
     return true;
 }
 
-// VERIFY: 026ce15c manual
-// OFFSET: 0x004842A0
 void CSimpleFontString::PreOnAnimUpdate() {
     if (!this->m_animating) {
         return;
@@ -1515,8 +1380,6 @@ void CSimpleFontString::PreOnAnimUpdate() {
     }
 }
 
-// VERIFY: db02a088 manual
-// OFFSET: 0x00484300
 void CSimpleFontString::StoreAnimPosition() {
     this->CSimpleRegion::StoreAnimPosition();
     this->m_animPosition.x = this->m_justificationOffset.x * this->m_layoutScale + this->m_rect.minX;
@@ -1528,8 +1391,6 @@ void CSimpleFontString::StoreAnimPosition() {
     }
 }
 
-// VERIFY: c02c2d45 manual
-// OFFSET: 0x00484350
 void CSimpleFontString::ResetAnimPosition() {
     this->CSimpleRegion::ResetAnimPosition();
     this->m_animPosition.x = this->m_justificationOffset.x * this->m_layoutScale + this->m_rect.minX;
@@ -1541,8 +1402,6 @@ void CSimpleFontString::ResetAnimPosition() {
     }
 }
 
-// VERIFY: 50c246ae manual
-// OFFSET: 0x004856F0
 void CSimpleFontString::OnColorChanged(bool changed) {
     this->CSimpleRegion::OnColorChanged(changed);
 
@@ -1584,8 +1443,6 @@ void CSimpleFontString::OnColorChanged(bool changed) {
     }
 }
 
-// VERIFY: 1148256f manual
-// OFFSET: 0x00486B20
 void CSimpleFontString::UpdateString() {
     if (!(this->m_layoutFlags & CLayoutFrame::LayoutFlags::LAYOUT_RECT_VALID)) {
         return;
@@ -1683,8 +1540,6 @@ void CSimpleFontString::UpdateString() {
     this->OnRegionChanged();
 }
 
-// VERIFY: 39fc54f9 manual
-// OFFSET: 0x00486E30
 void CSimpleFontString::OnFrameSizeChanged(const CRect& rect) {
     this->CLayoutFrame::OnFrameSizeChanged(rect);
 
@@ -1720,8 +1575,6 @@ void CSimpleFontString::OnFrameSizeChanged(const CRect& rect) {
     }
 }
 
-// VERIFY: 86a4fd93 auto
-// OFFSET: 0x00487090
 void CSimpleFontString::SetStyleFlags(uint32_t styleFlags) {
     uint32_t flags = (styleFlags & this->m_settableStyleFlags) | (this->m_styleFlags & ~this->m_settableStyleFlags);
 
@@ -1734,8 +1587,6 @@ void CSimpleFontString::SetStyleFlags(uint32_t styleFlags) {
     }
 }
 
-// VERIFY: ee7180a8 auto
-// OFFSET: 0x004870D0
 void CSimpleFontString::SetSpacing(float spacing) {
     if (spacing < 0.0f) {
         spacing = 0.0f;
@@ -1751,8 +1602,6 @@ void CSimpleFontString::SetSpacing(float spacing) {
     }
 }
 
-// VERIFY: adb869c7 auto
-// OFFSET: 0x00487130
 void CSimpleFontString::SetShadowColor(const CImVector& color) {
     if (*reinterpret_cast<const uint32_t*>(&color) != *reinterpret_cast<uint32_t*>(&this->m_shadowColor)) {
         this->m_shadowColor = color;
@@ -1763,8 +1612,6 @@ void CSimpleFontString::SetShadowColor(const CImVector& color) {
     }
 }
 
-// VERIFY: 283d01b1 auto
-// OFFSET: 0x00487190
 void CSimpleFontString::SetJustifyH(uint8_t justify) {
     this->m_settableStyleFlags &= ~TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_JUSTIFY_H_MASK;
     uint32_t styleFlags = (this->m_styleFlags & ~TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_JUSTIFY_H_MASK) | (justify & TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_JUSTIFY_H_MASK);
@@ -1778,8 +1625,6 @@ void CSimpleFontString::SetJustifyH(uint8_t justify) {
     }
 }
 
-// VERIFY: d976f70d auto
-// OFFSET: 0x004871D0
 void CSimpleFontString::SetJustifyV(uint8_t justify) {
     this->m_settableStyleFlags &= ~TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_JUSTIFY_V_MASK;
     uint32_t styleFlags = (this->m_styleFlags & ~TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_JUSTIFY_V_MASK) | (justify & TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_JUSTIFY_V_MASK);
@@ -1793,8 +1638,6 @@ void CSimpleFontString::SetJustifyV(uint8_t justify) {
     }
 }
 
-// VERIFY: e9a340b1 auto
-// OFFSET: 0x00487210
 void CSimpleFontString::SetNonWordWrap(int32_t noWrap) {
     this->m_settableStyleFlags &= ~TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_NO_WORD_WRAP;
     uint32_t styleFlags = noWrap ? this->m_styleFlags | TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_NO_WORD_WRAP : this->m_styleFlags & ~TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_NO_WORD_WRAP;
@@ -1808,8 +1651,6 @@ void CSimpleFontString::SetNonWordWrap(int32_t noWrap) {
     }
 }
 
-// VERIFY: eb8e3134 auto
-// OFFSET: 0x00487250
 void CSimpleFontString::SetNonSpaceWrap(int32_t wrap) {
     this->m_settableStyleFlags &= ~TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_NON_SPACE_WRAP;
     uint32_t styleFlags = wrap ? this->m_styleFlags | TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_NON_SPACE_WRAP : this->m_styleFlags & ~TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_NON_SPACE_WRAP;
@@ -1823,8 +1664,6 @@ void CSimpleFontString::SetNonSpaceWrap(int32_t wrap) {
     }
 }
 
-// VERIFY: 8f4f99c8 auto
-// OFFSET: 0x004872A0
 void CSimpleFontString::SetIndented(int32_t indented) {
     this->m_settableStyleFlags &= ~TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_INDENTED;
     uint32_t styleFlags = indented ? this->m_styleFlags | TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_INDENTED : this->m_styleFlags & ~TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_INDENTED;
@@ -1838,8 +1677,6 @@ void CSimpleFontString::SetIndented(int32_t indented) {
     }
 }
 
-// VERIFY: 83e312ff manual
-// OFFSET: 0x004873E0
 void CSimpleFontString::LoadXML(XMLNode* node, CStatus* status) {
     const char* inherits = node->GetAttributeByName("inherits");
 
@@ -2041,13 +1878,10 @@ void CSimpleFontString::LoadXML(XMLNode* node, CStatus* status) {
     }
 }
 
-// VERIFY: 744f3b3c auto
-// OFFSET: 0x00487990
 void CSimpleFontString::FontObjectUpdated(CSimpleFontStringAttributes& attributes) {
     attributes.Update(this, this->m_fontableFlags);
 }
 
-// INLINED
 int32_t CSimpleTexture::GetObjectType() {
     if (!CSimpleTexture::s_objectType) {
         CSimpleTexture::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -2056,15 +1890,12 @@ int32_t CSimpleTexture::GetObjectType() {
     return CSimpleTexture::s_objectType;
 }
 
-// INLINED
 void CSimpleTexture::operator delete(void* ptr) {
     if (ptr) {
         CSimpleTexture::s_allocator.PutData(ptr, nullptr, 0);
     }
 }
 
-// VERIFY: 0a77af56 auto
-// OFFSET: 0x00481520
 int32_t CSimpleTexture::SetTexture(HTEXTURE texture) {
     if (!this->m_texture || !texture || HandleCompare(reinterpret_cast<HOBJECT>(this->m_texture), reinterpret_cast<HOBJECT>(texture))) {
         HTEXTURE newTexture = nullptr;
@@ -2084,8 +1915,6 @@ int32_t CSimpleTexture::SetTexture(HTEXTURE texture) {
     return 1;
 }
 
-// VERIFY: 66dd3b98 auto
-// OFFSET: 0x00481590
 int32_t CSimpleTexture::SetTexture(const CImVector& color) {
     HTEXTURE texture = TextureCreateSolid(color);
 
@@ -2099,8 +1928,6 @@ int32_t CSimpleTexture::SetTexture(const CImVector& color) {
     return 1;
 }
 
-// VERIFY: a001c950 auto
-// OFFSET: 0x004815E0
 int32_t CSimpleTexture::GetTexture(char* buffer, uint32_t bufferLen) {
     if (!this->m_texture) {
         return 0;
@@ -2116,8 +1943,6 @@ int32_t CSimpleTexture::GetTexture(char* buffer, uint32_t bufferLen) {
     return 1;
 }
 
-// VERIFY: 289faf79 auto
-// OFFSET: 0x00481620
 void CSimpleTexture::SetBlendMode(EGxBlend mode) {
     if (mode != this->m_alphaMode) {
         this->m_alphaMode = mode;
@@ -2125,8 +1950,6 @@ void CSimpleTexture::SetBlendMode(EGxBlend mode) {
     }
 }
 
-// VERIFY: ced9d67c auto
-// OFFSET: 0x00481640
 void CSimpleTexture::SetTexCoord(const C2Vector* texCoord) {
     this->m_texCoords[0] = texCoord[0];
     this->m_texCoords[1] = texCoord[1];
@@ -2134,8 +1957,6 @@ void CSimpleTexture::SetTexCoord(const C2Vector* texCoord) {
     this->m_texCoords[3] = texCoord[3];
 }
 
-// VERIFY: d3659815 auto
-// OFFSET: 0x004816A0
 void CSimpleTexture::GetTexCoord(C2Vector* texCoords) {
     texCoords[0] = this->m_texCoords[0];
     texCoords[1] = this->m_texCoords[1];
@@ -2143,8 +1964,6 @@ void CSimpleTexture::GetTexCoord(C2Vector* texCoords) {
     texCoords[3] = this->m_texCoords[3];
 }
 
-// VERIFY: 7b313c73 auto
-// OFFSET: 0x00481700
 void CSimpleTexture::SetShader(CGxShader* shader) {
     if (shader != this->m_shader) {
         this->m_shader = shader;
@@ -2152,35 +1971,25 @@ void CSimpleTexture::SetShader(CGxShader* shader) {
     }
 }
 
-// VERIFY: 1db02c26 auto
-// OFFSET: 0x00481720
 CGxTex* CSimpleTexture::GetGxTex() {
     return this->m_texture ? TextureGetGxTex(this->m_texture, 1, nullptr) : nullptr;
 }
 
-// VERIFY: 09cfc6ac auto
-// OFFSET: 0x00481740
 void CSimpleTexture::AddAnimTranslation(const C2Vector& translation) {
     ApplyTranslationAnim(this->m_positions, translation);
     this->OnRegionChanged();
 }
 
-// VERIFY: 0283fe37 auto
-// OFFSET: 0x00481770
 void CSimpleTexture::AddAnimRotation(FRAMEPOINT origin, const C2Vector& offset, float radians) {
     ApplyRotationAnim(this->m_positions, origin, offset, radians);
     this->OnRegionChanged();
 }
 
-// VERIFY: 2b060cdb auto
-// OFFSET: 0x004817A0
 void CSimpleTexture::AddAnimScale(FRAMEPOINT origin, const C2Vector& offset, const C2Vector& scale) {
     ApplyScaleAnim(this->m_positions, origin, offset, scale);
     this->OnRegionChanged();
 }
 
-// VERIFY: efe353c3 auto
-// OFFSET: 0x004817D0
 float CSimpleTexture::GetWidth() {
     float width = this->CLayoutFrame::GetWidth();
 
@@ -2195,8 +2004,6 @@ float CSimpleTexture::GetWidth() {
     return width;
 }
 
-// VERIFY: 9aa1bf92 auto
-// OFFSET: 0x00481850
 float CSimpleTexture::GetHeight() {
     float height = this->CLayoutFrame::GetHeight();
 
@@ -2211,8 +2018,6 @@ float CSimpleTexture::GetHeight() {
     return height;
 }
 
-// VERIFY: d5f393df auto
-// OFFSET: 0x004818D0
 BOOL CSimpleTexture::IsObjectLoaded() {
     if (this->m_texture && !TextureIsLoaded(this->m_texture)) {
         return 0;
@@ -2221,32 +2026,22 @@ BOOL CSimpleTexture::IsObjectLoaded() {
     return 1;
 }
 
-// VERIFY: bced6855 auto
-// OFFSET: 0x00482C60
 bool CSimpleTexture::IsA(int32_t type) {
     return type == CSimpleTexture::s_objectType || type == CScriptRegion::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: 3165fe90 auto
-// OFFSET: 0x00482C90
 bool CSimpleTexture::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CSimpleTexture::s_objectTypeName, STORM_MAX_STR) || !SStrCmpI(typeName, CScriptRegion::s_objectTypeName, STORM_MAX_STR) || !SStrCmpI(typeName, CScriptObject::s_objectTypeName, STORM_MAX_STR);
 }
 
-// VERIFY: 465f6c7c auto
-// OFFSET: 0x00482CF0
 const char* CSimpleTexture::GetObjectTypeName() {
     return CSimpleTexture::s_objectTypeName;
 }
 
-// VERIFY: 80d103be auto
-// OFFSET: 0x00482D00
 int32_t CSimpleTexture::GetScriptMetaTable() {
     return CSimpleTexture::s_metatable;
 }
 
-// VERIFY: ec4a9c07 auto
-// OFFSET: [0x00482860, 0x00483010]
 CSimpleTexture::~CSimpleTexture() {
     if (this->m_texture) {
         HandleClose(reinterpret_cast<HOBJECT>(this->m_texture));
@@ -2255,8 +2050,6 @@ CSimpleTexture::~CSimpleTexture() {
     CSimpleTexture::s_count--;
 }
 
-// VERIFY: d7f68080 auto
-// OFFSET: 0x00483060
 void CSimpleTexture::Init() {
     for (uint32_t i = 0; i < 2; i++) {
         if (CSimpleTexture::s_imageModePixelShaderNames[i]) {
@@ -2265,8 +2058,6 @@ void CSimpleTexture::Init() {
     }
 }
 
-// VERIFY: 61684332 manual
-// OFFSET: 0x004830A0
 void CSimpleTexture::Destroy() {
     for (int32_t i = 0; i < 2; i++) {
         if (CSimpleTexture::s_imageModePixelShaders[i]) {
@@ -2275,8 +2066,6 @@ void CSimpleTexture::Destroy() {
     }
 }
 
-// VERIFY: 3a72f2dc manual
-// OFFSET: 0x004830E0
 void CSimpleTexture::PostLoadXML(XMLNode* node, CStatus* status) {
     CSimpleFrame* parent = this->m_parent;
 
@@ -2293,8 +2082,6 @@ void CSimpleTexture::PostLoadXML(XMLNode* node, CStatus* status) {
     this->SetAllPoints(parent, 1);
 }
 
-// VERIFY: 4323d6db manual
-// OFFSET: 0x00483120
 void CSimpleTexture::SetRotation(float radians, float centerX, float centerY) {
     float angle = radians - 0.78539819f;
     float s = sin(angle);
@@ -2310,8 +2097,6 @@ void CSimpleTexture::SetRotation(float radians, float centerX, float centerY) {
     this->m_texCoords[3].y = centerY + c;
 }
 
-// VERIFY: 8094d28a auto
-// OFFSET: 0x004831D0
 void CSimpleTexture::SetTexCoord(const CRect& rect) {
     this->m_texCoords[0].x = rect.minX;
     this->m_texCoords[0].y = rect.minY;
@@ -2323,8 +2108,6 @@ void CSimpleTexture::SetTexCoord(const CRect& rect) {
     this->m_texCoords[3].y = rect.maxY;
 }
 
-// VERIFY: 5a6638c2 auto
-// OFFSET: 0x00483220
 void CSimpleTexture::SetPosition(const CRect& rect, C3Vector* position) {
     position[0].x = rect.minX;
     position[0].y = rect.maxY;
@@ -2340,8 +2123,6 @@ void CSimpleTexture::SetPosition(const CRect& rect, C3Vector* position) {
     position[3].z = this->m_layoutDepth;
 }
 
-// VERIFY: da5e4d9e auto
-// OFFSET: 0x00483290
 CGxShader* CSimpleTexture::GetImageModePixelShader(TextureImageMode mode) {
     if (CSimpleTexture::s_imageModePixelShaders[mode] && CSimpleTexture::s_imageModePixelShaders[mode]->Valid()) {
         return CSimpleTexture::s_imageModePixelShaders[mode];
@@ -2350,8 +2131,6 @@ CGxShader* CSimpleTexture::GetImageModePixelShader(TextureImageMode mode) {
     return nullptr;
 }
 
-// VERIFY: 99978bcf manual
-// OFFSET: 0x004832C0
 void CSimpleTexture::OnFrameSizeChanged(const CRect& rect) {
     this->CLayoutFrame::OnFrameSizeChanged(rect);
 
@@ -2386,8 +2165,6 @@ void CSimpleTexture::OnFrameSizeChanged(const CRect& rect) {
     }
 }
 
-// VERIFY: a9647663 auto
-// OFFSET: 0x00483460
 void CSimpleTexture::PreOnAnimUpdate() {
     if (this->m_animating) {
         memcpy(this->m_positions, this->m_storedPositions, sizeof(this->m_positions));
@@ -2398,8 +2175,6 @@ void CSimpleTexture::PreOnAnimUpdate() {
     }
 }
 
-// VERIFY: e87a4320 manual
-// OFFSET: 0x00484470
 CSimpleTexture::CSimpleTexture(CSimpleFrame* frame, uint32_t drawlayer, BOOL show) : CSimpleRegion(frame, drawlayer, show) {
     this->m_texture = nullptr;
     this->m_alphaMode = GxBlend_Alpha;
@@ -2417,8 +2192,6 @@ CSimpleTexture::CSimpleTexture(CSimpleFrame* frame, uint32_t drawlayer, BOOL sho
     this->m_texCoords[3].y = 1.0f;
 }
 
-// VERIFY: 9d63630a manual
-// OFFSET: 0x004859E0
 int32_t CSimpleTexture::SetTexture(const char* fileName, int32_t wrapU, int32_t wrapV, EGxTexFilter filter, TextureImageMode mode) {
     if (this->m_texture && fileName && TextureIsSame(this->m_texture, fileName)) {
         return 1;
@@ -2449,8 +2222,6 @@ int32_t CSimpleTexture::SetTexture(const char* fileName, int32_t wrapU, int32_t 
     return 1;
 }
 
-// VERIFY: f1967c67 auto
-// OFFSET: 0x00485AF0
 void CSimpleEmbeddedTexture::InitEmbeddedTexture(CSimpleFontString* string, const GXUEMBEDDEDTEXTUREINFO* info) {
     if (string && info) {
         if (!this->m_texture) {
@@ -2535,8 +2306,6 @@ void CSimpleEmbeddedTexture::InitEmbeddedTexture(CSimpleFontString* string, cons
     }
 }
 
-// VERIFY: 8453c584 manual
-// OFFSET: 0x00485F40
 void CSimpleTexture::LoadXML(XMLNode* node, CStatus* status) {
     const char* inherits = node->GetAttributeByName("inherits");
 
@@ -2847,11 +2616,8 @@ void CSimpleTexture::LoadXML(XMLNode* node, CStatus* status) {
     }
 }
 
-// STATIC: 0x00AC0F04
 static uint16_t s_quadIndices[6] = { 0, 1, 2, 2, 1, 3 };
 
-// VERIFY: d7a68913 auto
-// OFFSET: 0x00482770
 static int32_t SortByTexture(const void* elem1, const void* elem2) {
     const CSimpleBatchedMesh* mesh1 = static_cast<const CSimpleBatchedMesh*>(elem1);
     const CSimpleBatchedMesh* mesh2 = static_cast<const CSimpleBatchedMesh*>(elem2);
@@ -2873,16 +2639,12 @@ static int32_t SortByTexture(const void* elem1, const void* elem2) {
     return shader1 == shader2 ? 0 : shader1 < shader2 ? -1 : 1;
 }
 
-// VERIFY: 2cc3a1bc auto
-// OFFSET: 0x00484450
 void CRenderBatch::Finish() {
     if (this->m_texturelist.Count() > 1) {
         qsort(this->m_texturelist.Ptr(), this->m_texturelist.Count(), sizeof(CSimpleBatchedMesh), &SortByTexture);
     }
 }
 
-// VERIFY: f0079ae6 auto
-// OFFSET: 0x004846F0
 void CRenderBatch::Queue(HTEXTURE texture, EGxBlend alphaMode, int32_t posCount, const C3Vector* position, const C2Vector* texCoord, int32_t colorCount, const CImVector* color, int32_t idxCount, const uint16_t* indices, CGxShader* shader) {
     STORM_ASSERT(texture);
     STORM_ASSERT(position);
@@ -2919,15 +2681,11 @@ void CRenderBatch::Queue(HTEXTURE texture, EGxBlend alphaMode, int32_t posCount,
     this->m_count++;
 }
 
-// VERIFY: 90c75e14 auto
-// OFFSET: 0x00485530
 CRenderBatch::CRenderBatch() {
     this->m_count = 0;
     this->m_stringbatch = nullptr;
 }
 
-// VERIFY: 6542125c manual
-// OFFSET: 0x004858E0
 void CRenderBatch::QueueCallback(void (*callback)(void*), void* param) {
     RENDERCALLBACKNODE* node = this->m_callbacks.NewNode(TSLIST_LINK_BEFORE, 0, 0);
     node->m_callback = callback;
@@ -2935,8 +2693,6 @@ void CRenderBatch::QueueCallback(void (*callback)(void*), void* param) {
     this->m_count++;
 }
 
-// VERIFY: 0c4ec2c0 auto
-// OFFSET: 0x00485F00
 void CRenderBatch::Clear() {
     this->m_texturelist.SetCount(0);
 
@@ -2949,14 +2705,10 @@ void CRenderBatch::Clear() {
     this->m_count = 0;
 }
 
-// VERIFY: 731464f9 manual
-// OFFSET: [0x00486FC0, 0x00487160]
 CRenderBatch::~CRenderBatch() {
     this->Clear();
 }
 
-// VERIFY: d1a22f87 auto
-// OFFSET: 0x004843A0
 void CRenderBatch::QueueFontString(CSimpleFontString* string) {
     CRect rect;
 
@@ -2987,8 +2739,6 @@ void CRenderBatch::QueueFontString(CSimpleFontString* string) {
     this->m_count++;
 }
 
-// VERIFY: 597baa7e manual
-// OFFSET: 0x004847A0
 void CRenderBatch::QueueTexture(CSimpleTexture* texture) {
     CGxTex* texturedata = TextureGetGxTex(texture->m_texture, (texture->m_textureFlags & CSimpleTexture::TEXTURE_FLAGS::FLAG_NONBLOCKING) ? 0 : 2, nullptr);
 

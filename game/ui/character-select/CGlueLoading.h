@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GLUE_CGLUELOADING_H
-#define WOW_SOURCE_GLUE_CGLUELOADING_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -26,5 +25,3 @@ class CGlueLoading {
     static int32_t Idle(CCharacterComponent* component);
     static void StartLoad(CCharacterComponent* component, BOOL keepProgress);
 };
-
-#endif

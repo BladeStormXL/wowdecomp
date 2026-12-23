@@ -48,60 +48,42 @@
 #include "game/data/names/NameCache.h"
 #include "game/network/Types.h"
 
-// STATIC: 0x00AD0340
 static TSList<PENDINGINVITENODE, TSGetLink<PENDINGINVITENODE> > s_pendingInvites;
 
-// STATIC: 0x00AD0350
 CalendarEventData s_eventClipboard;
 
-// STATIC: 0x00AD0328
 static TSList<CALENDARHOLIDAYNODE, TSGetLink<CALENDARHOLIDAYNODE> > s_holidays;
 
-// STATIC: 0x00AD0334
 static TSList<CALENDARRAIDRESETNODE, TSGetLink<CALENDARRAIDRESETNODE> > s_raidResets;
 
-// STATIC: 0x00C20808
 // Previous, current and next month, by day (inferred names).
 static const uint32_t CALENDAR_VISIBLE_MONTHS = 3;
 static const uint32_t MAX_DAYS_PER_MONTH = 31;
 
 static TSGrowableArray<EventListInfo*> s_days[CALENDAR_VISIBLE_MONTHS][MAX_DAYS_PER_MONTH];
 
-// STATIC: 0x00C20DD8
 static CalendarEventTables s_eventTables;
 
-// STATIC: 0x00C20F38
 TSHashTable<DYNAMICHOLIDAYHASH, HASHKEY_NONE> s_dynamicHolidays;
 
-// STATIC: 0x00C20F60
 TSFixedArray<int32_t> s_eventTextures[2];
 
-// STATIC: 0x00C207EC
 CGCalendarEvent* CGCalendar::m_curEvent;
 
-// STATIC: 0x00C207F0
 uint8_t CGCalendar::m_initialize;
 
-// STATIC: 0x00C207F1
 uint8_t CGCalendar::m_openedCalendar;
 
-// STATIC: 0x00C207F2
 uint8_t CGCalendar::m_calendarReceived;
 
-// STATIC: 0x00C207E8
 EventListInfo* CGCalendar::m_contextEventInfo;
 
-// STATIC: 0x00C207FC
 uint32_t CGCalendar::m_lastEventTime;
 
-// STATIC: 0x00C207F4
 int32_t CGCalendar::m_numInitialPending;
 
-// STATIC: 0x00C207F3
 uint8_t CGCalendar::m_actionPending;
 
-// VERIFY: 339c2c98 auto
-// OFFSET: 0x005C4240
 void CGCalendar::InitializeGame() {
     CGCalendar::m_curEvent = nullptr;
     CGCalendar::m_initialize = 1;
@@ -131,8 +113,6 @@ void CGCalendar::InitializeGame() {
     ClientServices::SetMessageHandler(SMSG_CALENDAR_CLEAR_PENDING_ACTION, PH_CALENDAR_GROUP, nullptr);
 }
 
-// VERIFY: d8756e5f auto
-// OFFSET: 0x005B9430
 const char* GetHolidayName(int32_t holidayId) {
     HolidaysRec* holiday = g_holidaysDB.GetRecord(holidayId);
 
@@ -144,11 +124,8 @@ const char* GetHolidayName(int32_t holidayId) {
     return name ? name->m_name : nullptr;
 }
 
-// STATIC: 0x00ACFFE4
 static const char* s_fullDateMonthNames[12] = { "FULLDATE_MONTH_JANUARY", "FULLDATE_MONTH_FEBRUARY", "FULLDATE_MONTH_MARCH", "FULLDATE_MONTH_APRIL", "FULLDATE_MONTH_MAY", "FULLDATE_MONTH_JUNE", "FULLDATE_MONTH_JULY", "FULLDATE_MONTH_AUGUST", "FULLDATE_MONTH_SEPTEMBER", "FULLDATE_MONTH_OCTOBER", "FULLDATE_MONTH_NOVEMBER", "FULLDATE_MONTH_DECEMBER" };
 
-// VERIFY: f2885c19 manual
-// OFFSET: 0x005B7E50
 size_t CGCalendar::GetDateTimeText(char* buf, uint32_t size, uint32_t time) {
     STORM_ASSERT(buf);
 
@@ -190,8 +167,6 @@ size_t CGCalendar::GetDateTimeText(char* buf, uint32_t size, uint32_t time) {
     return SStrPrintf(buf, size, FrameScript_GetFormat("FULLDATE_AND_TIME", -1, GENDER_NOT_APPLICABLE), dateText, timeText);
 }
 
-// VERIFY: 0d10e0e8 auto
-// OFFSET: 0x005B8E50
 static int32_t QSortTextures(const void* a, const void* b) {
     const LfgDungeonsRec* rec1 = g_lfgDungeonsDB.GetRecord(*static_cast<const int32_t*>(a));
     const LfgDungeonsRec* rec2 = g_lfgDungeonsDB.GetRecord(*static_cast<const int32_t*>(b));
@@ -206,8 +181,6 @@ static int32_t QSortTextures(const void* a, const void* b) {
     return result;
 }
 
-// VERIFY: 14fb4767 auto
-// OFFSET: 0x005B9960
 void CGCalendar::CalendarError(const char* error, uintptr_t arg) {
     char buffer[3000];
 
@@ -222,8 +195,6 @@ void CGCalendar::CalendarError(const char* error, uintptr_t arg) {
     FrameScript_SignalEvent(SCRIPT_EVENT_CALENDAR_ACTION_PENDING, "%b", 0);
 }
 
-// VERIFY: de197260 manual
-// OFFSET: 0x005BBBB0
 void CGCalendar::QueryPendingInvites() {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_CALENDAR_GET_NUM_PENDING));
@@ -231,8 +202,6 @@ void CGCalendar::QueryPendingInvites() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 9ea81fd7 manual
-// OFFSET: 0x005BE2A0
 void CGCalendar::EnterWorld() {
     CGCalendar::m_actionPending = 0;
     FrameScript_SignalEvent(SCRIPT_EVENT_CALENDAR_ACTION_PENDING, "%b", 0);
@@ -311,8 +280,6 @@ void CGCalendar::EnterWorld() {
     CGCalendar::m_initialize = 0;
 }
 
-// VERIFY: 963a0c94 manual
-// OFFSET: 0x005BEC70
 uint32_t CGCalendar::CountPendingInvites() {
     uint32_t count = 0;
 
@@ -325,8 +292,6 @@ uint32_t CGCalendar::CountPendingInvites() {
     return count > static_cast<uint32_t>(CGCalendar::m_numInitialPending) ? count : CGCalendar::m_numInitialPending;
 }
 
-// VERIFY: 6c9627bd manual
-// OFFSET: 0x005C3FE0
 int32_t PH_CALENDAR_GROUP(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint8_t clearPending = 1;
 
@@ -445,16 +410,12 @@ int32_t PH_CALENDAR_GROUP(void* param, NETMESSAGE msgId, uint32_t time, CDataSto
     return 1;
 }
 
-// VERIFY: 11872a05 manual
-// OFFSET: 0x005C1E40
 CalendarEventTables::CalendarEventTables() {
     for (int32_t i = 0; i < NUM_CALENDAR_EVENT_TABLES; i++) {
         this->m_counts[i] = 0;
     }
 }
 
-// VERIFY: d895f606 manual
-// OFFSET: 0x005BE220
 void CalendarEventTables::Clear() {
     for (uint32_t i = 0; i < NUM_CALENDAR_EVENT_TABLES; i++) {
         this->m_counts[i] = 0;
@@ -462,8 +423,6 @@ void CalendarEventTables::Clear() {
     }
 }
 
-// VERIFY: 27b54cc9 manual
-// OFFSET: 0x005BEAD0
 void CGCalendar::ShutdownGame() {
     if (CGCalendar::m_curEvent) {
         delete CGCalendar::m_curEvent;
@@ -510,8 +469,6 @@ void CGCalendar::ShutdownGame() {
     ClientServices::ClearMessageHandler(SMSG_CALENDAR_CLEAR_PENDING_ACTION);
 }
 
-// VERIFY: 24ff9070 auto
-// OFFSET: 0x005B7CE0
 void CGCalendar::UpdatePendingInvites(CDataStore* msg) {
     int32_t previous = CGCalendar::m_numInitialPending;
     msg->Get(reinterpret_cast<uint32_t&>(CGCalendar::m_numInitialPending));
@@ -521,23 +478,16 @@ void CGCalendar::UpdatePendingInvites(CDataStore* msg) {
     }
 }
 
-// STATIC: 0x00ACFF8C
 int32_t CGCalendar::m_absMonth = -1;
 
-// STATIC: 0x00ACFF90
 int32_t CGCalendar::m_absYear = 4;
 
-// STATIC: 0x00C20800
 int32_t CGCalendar::m_absMonthDays;
 
-// STATIC: 0x00C20F78
 CalendarEventSelection CGCalendar::m_selectedEvent;
 
-// STATIC: 0x00C20F90
 CalendarEventSelection CGCalendar::m_contextEvent;
 
-// VERIFY: e086b5b0 auto
-// OFFSET: 0x005B7A10
 int32_t CGCalendar::GetDaysInMonth(int32_t month, int32_t year, int32_t* days, int32_t* weekDay) {
     WowTime date;
     date.m_month = month;
@@ -558,8 +508,6 @@ int32_t CGCalendar::GetDaysInMonth(int32_t month, int32_t year, int32_t* days, i
     return date.m_monthDay + 1;
 }
 
-// VERIFY: a29063fa manual
-// OFFSET: 0x005B8EC0
 int32_t CGCalendar::GetMonth(int32_t offset, int32_t* month, int32_t* year, int32_t* days, int32_t* weekDay) {
     if (CGCalendar::m_absMonthDays) {
         *month = CGCalendar::m_absMonth;
@@ -604,8 +552,6 @@ int32_t CGCalendar::GetMonth(int32_t offset, int32_t* month, int32_t* year, int3
     return CGCalendar::GetDaysInMonth(*month, *year, days, weekDay);
 }
 
-// VERIFY: 897b7493 manual
-// OFFSET: 0x005B8F70
 int32_t CGCalendar::ClampAbsMonthDay(int32_t month, int32_t year, int32_t* outMonth, int32_t* outYear, int32_t* days, int32_t* weekDay) {
     int32_t minYear = g_clientGameTime.m_year - 5;
     int32_t maxYear = minYear + 10;
@@ -634,8 +580,6 @@ int32_t CGCalendar::ClampAbsMonthDay(int32_t month, int32_t year, int32_t* outMo
     return CGCalendar::GetDaysInMonth(*outMonth, *outYear, days, weekDay);
 }
 
-// VERIFY: e9369a93 manual
-// OFFSET: 0x005B9000
 bool CGCalendar::ComputeEventIndex(const CalendarEventSelection* selection, int32_t* monthOffset, int32_t* day, int32_t* index) {
     *monthOffset = 0;
     *day = 0;
@@ -694,11 +638,8 @@ bool CGCalendar::ComputeEventIndex(const CalendarEventSelection* selection, int3
     return false;
 }
 
-// STATIC: 0x00C207F8
 uint32_t CGCalendar::m_lastInviteTime;
 
-// VERIFY: adfc66bf manual
-// OFFSET: 0x005B7A80
 bool GameCalendarGetMaxCreateDate(WowTime* date) {
     int32_t years = (g_clientGameTime.m_month + 13) / 12;
     date->m_month = (g_clientGameTime.m_month + 13) % 12;
@@ -715,11 +656,8 @@ bool GameCalendarGetMaxCreateDate(WowTime* date) {
     return date->SetHourAndMinutes(23u, 59u);
 }
 
-// STATIC: 0x00ACFF94
 static CVar** s_eventFilters[NUM_CALENDAR_EVENT_TABLES] = { nullptr, nullptr, &s_cvCalendarShowLockouts, &s_cvCalendarShowResets, nullptr, &s_cvCalendarShowWeeklyHolidays, &s_cvCalendarShowDarkmoon, &s_cvCalendarShowBattlegrounds };
 
-// VERIFY: f0f4c3be auto
-// OFFSET: 0x005B7820
 EventListInfo::EventListInfo() {
     this->m_eventID = 0;
     this->m_startTime = 0;
@@ -738,8 +676,6 @@ EventListInfo::EventListInfo() {
     this->m_sequenceLength = 0;
 }
 
-// VERIFY: 5c4f6f0e manual
-// OFFSET: 0x005B7890
 int32_t EventListInfo::GetSequenceType() const {
     if (this->m_sequenceLength <= 1) {
         return 4;
@@ -752,8 +688,6 @@ int32_t EventListInfo::GetSequenceType() const {
     return (this->m_sequenceIndex != this->m_sequenceLength - 1) + 2;
 }
 
-// VERIFY: a55134c1 manual
-// OFFSET: 0x005BFAB0
 static bool ComputeEventOccurrence(const WowTime* now, const WowTime* rangeStart, const WowTime* rangeEnd, WowTime* outEnd, HolidaysRec* holiday, int32_t index, bool* weekly, int32_t interval, WowTime* outStart) {
     *weekly = false;
     DYNAMICHOLIDAYHASH* dynamic = CalendarGetHolidayInfo(holiday->m_id);
@@ -909,8 +843,6 @@ found:
     return true;
 }
 
-// VERIFY: 649c97da manual
-// OFFSET: 0x005BFD20
 static int QSortEvents(const void* a, const void* b) {
     const EventListInfo* left = *static_cast<EventListInfo* const*>(a);
     const EventListInfo* right = *static_cast<EventListInfo* const*>(b);
@@ -1027,8 +959,6 @@ static int QSortEvents(const void* a, const void* b) {
     return SStrCmpUTF8I(leftName, rightName, STORM_MAX_STR);
 }
 
-// VERIFY: e79c8713 manual
-// OFFSET: 0x005BFF30
 void CGCalendar::UpdateDisplayList(bool signal) {
     if (!CGCalendar::m_absMonthDays) {
         int32_t year = g_clientGameTime.m_year;
@@ -1134,8 +1064,6 @@ void CGCalendar::UpdateDisplayList(bool signal) {
     }
 }
 
-// VERIFY: c7d9d86f manual
-// OFFSET: 0x005C0240
 void CGCalendar::SetFilter(CVar* var, int32_t value) {
     if (!var || !CGCalendar::m_absMonthDays) {
         return;
@@ -1197,8 +1125,6 @@ void CGCalendar::SetFilter(CVar* var, int32_t value) {
     }
 }
 
-// VERIFY: 6146a69c manual
-// OFFSET: 0x005C04F0
 void CGCalendar::InitHolidays() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1294,8 +1220,6 @@ void CGCalendar::InitHolidays() {
     }
 }
 
-// VERIFY: 0650d640 manual
-// OFFSET: 0x005C2030
 void CGCalendar::InsertEvent(EventListInfo* eventInfo, int32_t table) {
     STORM_ASSERT(eventInfo);
 
@@ -1394,8 +1318,6 @@ void CGCalendar::InsertEvent(EventListInfo* eventInfo, int32_t table) {
     }
 }
 
-// VERIFY: 1cd1e699 manual
-// OFFSET: 0x005C23C0
 void CGCalendar::CalculateEvents(bool signal) {
     s_eventTables.m_counts[CALENDAR_EVENT_TABLE_HOLIDAY] = 0;
     s_eventTables.m_tables[CALENDAR_EVENT_TABLE_HOLIDAY].InternalClear(0);
@@ -1539,8 +1461,6 @@ void CGCalendar::CalculateEvents(bool signal) {
     CGCalendar::UpdateDisplayList(signal);
 }
 
-// VERIFY: 0e8aff06 manual
-// OFFSET: 0x005B7B30
 bool CGCalendar::ValidateDate(const WowTime* date) {
     WowTime check = *date;
     check.m_tzHours = date->m_tzHours;
@@ -1566,8 +1486,6 @@ bool CGCalendar::ValidateDate(const WowTime* date) {
     return !(check > limit);
 }
 
-// VERIFY: 06530d5a auto
-// OFFSET: 0x005B91A0
 bool CGCalendar::GetDayEvent(uint32_t offset, uint32_t day) {
     if (offset + 1 > 2 || day >= 31) {
         return false;
@@ -1583,8 +1501,6 @@ bool CGCalendar::GetDayEvent(uint32_t offset, uint32_t day) {
     return CGCalendar::ValidateDate(&date);
 }
 
-// VERIFY: b060f4e8 auto
-// OFFSET: 0x005B9220
 int32_t CGCalendar::GetNumDayEvents(uint32_t offset, uint32_t day) {
     if (!CGCalendar::GetDayEvent(offset, day)) {
         return 0;
@@ -1593,8 +1509,6 @@ int32_t CGCalendar::GetNumDayEvents(uint32_t offset, uint32_t day) {
     return s_days[offset + 1][day].Count();
 }
 
-// VERIFY: 28aef737 auto
-// OFFSET: 0x005B92B0
 int32_t CGCalendar::GetFirstPendingInviteIndex(uint32_t offset, uint32_t day) {
     if (!CGCalendar::GetDayEvent(offset, day)) {
         return -1;
@@ -1611,8 +1525,6 @@ int32_t CGCalendar::GetFirstPendingInviteIndex(uint32_t offset, uint32_t day) {
     return -1;
 }
 
-// VERIFY: b580c245 auto
-// OFFSET: 0x005B7910
 static void __stdcall FireEventAlarm(CGameTime* time, void* param) {
     EventListInfo* event = static_cast<EventListInfo*>(param);
     WowTime alarm;
@@ -1628,8 +1540,6 @@ static void __stdcall FireEventAlarm(CGameTime* time, void* param) {
     }
 }
 
-// VERIFY: fecc7261 auto
-// OFFSET: 0x005B79B0
 void EventListInfo::ScheduleAlarm() {
     WowTime alarm;
     WowTime::WowDecodeTime(this->m_startTime, &alarm);
@@ -1639,8 +1549,6 @@ void EventListInfo::ScheduleAlarm() {
     this->m_alarmCallback = g_clientGameTime.GameTimeRegisterCallback(&alarm, FireEventAlarm, this);
 }
 
-// VERIFY: 4db791b6 manual
-// OFFSET: 0x005B8D10
 EventListInfo::~EventListInfo() {
     if (this->m_alarmCallback) {
         CGameTime::GameTimeUnregisterCallback(this->m_alarmCallback);
@@ -1648,8 +1556,6 @@ EventListInfo::~EventListInfo() {
     }
 }
 
-// VERIFY: f6c769b5 auto
-// OFFSET: 0x005B7AF0
 static uint32_t EncodeDate(int32_t month, int32_t monthDay, int32_t year) {
     WowTime date;
     date.m_month = month;
@@ -1660,8 +1566,6 @@ static uint32_t EncodeDate(int32_t month, int32_t monthDay, int32_t year) {
     return value;
 }
 
-// VERIFY: 5341ec83 manual
-// OFFSET: 0x005B7C00
 bool CGCalendar::ValidateCreateDate(const WowTime* date) {
     if (!CGCalendar::ValidateDate(date)) {
         return false;
@@ -1682,8 +1586,6 @@ bool CGCalendar::ValidateCreateDate(const WowTime* date) {
     return !(check > limit);
 }
 
-// VERIFY: 5f5b9bac auto
-// OFFSET: 0x005B7CC0
 void CGCalendar::ProcessInitialInviteList(CDataStore* msg) {
     // The list is that of the event being made or shown: without one the packet is dropped.
     if (!CGCalendar::m_curEvent) {
@@ -1694,8 +1596,6 @@ void CGCalendar::ProcessInitialInviteList(CDataStore* msg) {
     CGCalendar::m_curEvent->ProcessInitialInviteList(msg);
 }
 
-// VERIFY: ce5df57d manual
-// OFFSET: 0x005B7D20
 bool CGCalendar::CanEditCurrentEvent() {
     if (!CGCalendar::m_curEvent) {
         return false;
@@ -1708,8 +1608,6 @@ bool CGCalendar::CanEditCurrentEvent() {
     return CGCalendar::m_curEvent->IsModerator();
 }
 
-// VERIFY: 784b0912 manual
-// OFFSET: 0x005B7D60
 void CGCalendar::SetInviteStatus(uint32_t index, uint32_t status) {
     if (!CGCalendar::CanEditCurrentEvent()) {
         return;
@@ -1720,8 +1618,6 @@ void CGCalendar::SetInviteStatus(uint32_t index, uint32_t status) {
     }
 }
 
-// VERIFY: 60d9ba2b manual
-// OFFSET: 0x005B7DC0
 void CGCalendar::SetModeratorStatus(uint32_t index, uint32_t status) {
     if (!CGCalendar::CanEditCurrentEvent()) {
         return;
@@ -1732,15 +1628,11 @@ void CGCalendar::SetModeratorStatus(uint32_t index, uint32_t status) {
     }
 }
 
-// VERIFY: 4354a74f auto
-// OFFSET: 0x005B7E20
 void CGCalendar::SetActionPending(uint8_t pending) {
     CGCalendar::m_actionPending = pending;
     FrameScript_SignalEvent(SCRIPT_EVENT_CALENDAR_ACTION_PENDING, "%b", pending);
 }
 
-// VERIFY: 7820a65b auto
-// OFFSET: 0x005B7FD0
 const char* CGCalendar::GetCalendarTypeString(uint32_t flags) {
     if (flags & CALENDAR_EVENT_FLAGS::CALENDAR_EVENT_FLAG_PLAYER) {
         return "PLAYER";
@@ -1781,8 +1673,6 @@ const char* CGCalendar::GetCalendarTypeString(uint32_t flags) {
     return "";
 }
 
-// VERIFY: ab94a6ff auto
-// OFFSET: 0x005B9140
 uint32_t CGCalendar::GetDateKey(uint32_t time) {
     WowTime date;
     WowTime::WowDecodeTime(time, &date);
@@ -1795,8 +1685,6 @@ uint32_t CGCalendar::GetDateKey(uint32_t time) {
     return value;
 }
 
-// VERIFY: 9cf4e561 auto
-// OFFSET: 0x005B9260
 EventListInfo* CGCalendar::GetDayEvent(uint32_t offset, uint32_t day, uint32_t index) {
     if (CGCalendar::GetDayEvent(offset, day) && index < s_days[offset + 1][day].Count()) {
         return s_days[offset + 1][day].m_data[index];
@@ -1805,8 +1693,6 @@ EventListInfo* CGCalendar::GetDayEvent(uint32_t offset, uint32_t day, uint32_t i
     return nullptr;
 }
 
-// VERIFY: 9bc3f579 auto
-// OFFSET: 0x005B9310
 void CGCalendar::GetEvent(uint32_t offset, uint32_t day, uint32_t index) {
     if (CGCalendar::m_actionPending || offset + 1 > 2 || day >= 31 || index >= s_days[offset + 1][day].Count()) {
         return;
@@ -1832,8 +1718,6 @@ void CGCalendar::GetEvent(uint32_t offset, uint32_t day, uint32_t index) {
     FrameScript_SignalEvent(SCRIPT_EVENT_CALENDAR_OPEN_EVENT, "%s", CGCalendar::GetCalendarTypeString(event->m_type));
 }
 
-// VERIFY: b3fb02e5 auto
-// OFFSET: 0x005B9490
 const char* GetHolidayDescription(int32_t holidayId) {
     HolidaysRec* holiday = g_holidaysDB.GetRecord(holidayId);
 
@@ -1845,8 +1729,6 @@ const char* GetHolidayDescription(int32_t holidayId) {
     return description ? description->m_description : nullptr;
 }
 
-// VERIFY: 820bfaa2 manual
-// OFFSET: 0x005B94F0
 bool CGCalendar::SetEventDate(uint32_t month, uint32_t monthDay, uint32_t year) {
     if (!CGCalendar::m_curEvent) {
         return false;
@@ -1861,8 +1743,6 @@ bool CGCalendar::SetEventDate(uint32_t month, uint32_t monthDay, uint32_t year) 
     return CGCalendar::m_curEvent->SetDate(month, monthDay, year);
 }
 
-// VERIFY: 613d12ff manual
-// OFFSET: 0x005B9540
 bool CGCalendar::SetEventTime(uint32_t hour, uint32_t minute) {
     if (!CGCalendar::m_curEvent) {
         return false;
@@ -1877,8 +1757,6 @@ bool CGCalendar::SetEventTime(uint32_t hour, uint32_t minute) {
     return CGCalendar::m_curEvent->SetTime(hour, minute);
 }
 
-// VERIFY: 8d81e954 manual
-// OFFSET: 0x005B9590
 bool CGCalendar::SetEventLockoutDate(uint32_t month, uint32_t monthDay, uint32_t year) {
     if (!CGCalendar::m_curEvent) {
         return false;
@@ -1893,8 +1771,6 @@ bool CGCalendar::SetEventLockoutDate(uint32_t month, uint32_t monthDay, uint32_t
     return CGCalendar::m_curEvent->SetLockoutDate(month, monthDay, year);
 }
 
-// VERIFY: 0685eff6 manual
-// OFFSET: 0x005B95E0
 bool CGCalendar::SetEventLockoutTime(uint32_t hour, uint32_t minute) {
     if (!CGCalendar::m_curEvent) {
         return false;
@@ -1909,8 +1785,6 @@ bool CGCalendar::SetEventLockoutTime(uint32_t hour, uint32_t minute) {
     return CGCalendar::m_curEvent->SetLockoutTime(hour, minute);
 }
 
-// VERIFY: a4ee2027 manual
-// OFFSET: 0x005B9630
 void CGCalendar::SetEventTextureID(uint32_t index) {
     if (!CGCalendar::CanEditCurrentEvent()) {
         return;
@@ -1931,8 +1805,6 @@ void CGCalendar::SetEventTextureID(uint32_t index) {
     }
 }
 
-// VERIFY: 51286ab1 auto
-// OFFSET: 0x005B96A0
 void CGCalendar::RemoveEvent() {
     if (CGCalendar::m_actionPending || !CGCalendar::m_curEvent || CGCalendar::m_curEvent->m_new) {
         return;
@@ -1949,8 +1821,6 @@ void CGCalendar::RemoveEvent() {
     CGCalendar::SetActionPending(1);
 }
 
-// VERIFY: efc33489 auto
-// OFFSET: 0x005B9700
 int32_t CGCalendar::GetTextureIndex(uint32_t type, int32_t textureID) {
     uint32_t list;
 
@@ -1971,14 +1841,10 @@ int32_t CGCalendar::GetTextureIndex(uint32_t type, int32_t textureID) {
     return -1;
 }
 
-// VERIFY: eee7ac59 manual
-// OFFSET: 0x005B9760
 EventInviteInfo* CGCalendar::GetCurrentEventInvite(WOWGUID guid) {
     return CGCalendar::m_curEvent ? CGCalendar::m_curEvent->GetInvite(guid) : nullptr;
 }
 
-// VERIFY: 2ca20a00 auto
-// OFFSET: 0x005B9780
 void CGCalendar::RemoveInvite(uint32_t index) {
     if (CGCalendar::m_actionPending || !CGCalendar::m_curEvent || !CGCalendar::m_curEvent->RemoveInvite(index)) {
         return;
@@ -1991,8 +1857,6 @@ void CGCalendar::RemoveInvite(uint32_t index) {
     }
 }
 
-// VERIFY: 783bd655 auto
-// OFFSET: 0x005B97D0
 void CGCalendar::SelectContextEvent(uint32_t offset, uint32_t day, uint32_t index) {
     if (!CGCalendar::GetDayEvent(offset, day) || index >= s_days[offset + 1][day].Count()) {
         return;
@@ -2012,8 +1876,6 @@ void CGCalendar::SelectContextEvent(uint32_t offset, uint32_t day, uint32_t inde
     CGCalendar::m_contextEventInfo = event;
 }
 
-// VERIFY: 11d7b720 manual
-// OFFSET: 0x005B9860
 void CGCalendar::ContextMenuInviteRSVP(EventListInfo* event, uint32_t status) {
     if (!event || CGCalendar::m_actionPending) {
         return;
@@ -2038,8 +1900,6 @@ void CGCalendar::ContextMenuInviteRSVP(EventListInfo* event, uint32_t status) {
     FrameScript_SignalEvent(SCRIPT_EVENT_CALENDAR_ACTION_PENDING, "%b", 1);
 }
 
-// VERIFY: 148806d4 manual
-// OFFSET: 0x005BBB40
 void CGCalendar::GetCalendar() {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_CALENDAR_GET_CALENDAR));
@@ -2048,8 +1908,6 @@ void CGCalendar::GetCalendar() {
     CGCalendar::m_openedCalendar = 1;
 }
 
-// VERIFY: 18bd4700 manual
-// OFFSET: 0x005BBC20
 void CGCalendar::ProcessInviteNotes(CDataStore* msg, uint8_t* clearPending) {
     if (!ClntObjMgrGetActivePlayerObj()) {
         msg->m_read = msg->m_size;
@@ -2074,8 +1932,6 @@ void CGCalendar::ProcessInviteNotes(CDataStore* msg, uint8_t* clearPending) {
     }
 }
 
-// VERIFY: 6d3709b0 manual
-// OFFSET: 0x005BBCD0
 void CGCalendar::ProcessInviteNotesAlert(CDataStore* msg) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -2094,8 +1950,6 @@ void CGCalendar::ProcessInviteNotesAlert(CDataStore* msg) {
     }
 }
 
-// VERIFY: eae011c1 auto
-// OFFSET: 0x005BBD60
 void CGCalendar::AddEvent() {
     if (CGCalendar::m_actionPending) {
         return;
@@ -2118,8 +1972,6 @@ void CGCalendar::AddEvent() {
     }
 }
 
-// VERIFY: e5b81e7f manual
-// OFFSET: 0x005BBE50
 void CGCalendar::CreatePlayerEvent() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -2144,8 +1996,6 @@ void CGCalendar::CreatePlayerEvent() {
     }
 }
 
-// VERIFY: 4fb18508 manual
-// OFFSET: 0x005BBF20
 void CGCalendar::CreateGuildAnnouncement() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -2171,8 +2021,6 @@ void CGCalendar::CreateGuildAnnouncement() {
     CGCalendar::m_selectedEvent.m_eventType = 0;
 }
 
-// VERIFY: 8c223278 manual
-// OFFSET: 0x005BC030
 void CGCalendar::CreateGuildEvent() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -2198,8 +2046,6 @@ void CGCalendar::CreateGuildEvent() {
     CGCalendar::m_selectedEvent.m_eventType = 0;
 }
 
-// VERIFY: f0dee297 manual
-// OFFSET: 0x005BC160
 void CGCalendar::GuildFilter(uint32_t minLevel, uint32_t maxLevel, uint32_t minRank) {
     if (CGCalendar::m_actionPending) {
         return;
@@ -2230,8 +2076,6 @@ void CGCalendar::GuildFilter(uint32_t minLevel, uint32_t maxLevel, uint32_t minR
     CGCalendar::SetActionPending(1);
 }
 
-// VERIFY: bb90e389 manual
-// OFFSET: 0x005BC240
 void CGCalendar::ArenaTeam(uint32_t index) {
     if (CGCalendar::m_actionPending) {
         return;
@@ -2257,8 +2101,6 @@ void CGCalendar::ArenaTeam(uint32_t index) {
     CGCalendar::SetActionPending(1);
 }
 
-// VERIFY: acb138ea auto
-// OFFSET: 0x005BC310
 void CGCalendar::UpdateEvent() {
     if (CGCalendar::m_actionPending || !CGCalendar::m_curEvent || CGCalendar::m_curEvent->m_new) {
         return;
@@ -2274,8 +2116,6 @@ void CGCalendar::UpdateEvent() {
     }
 }
 
-// VERIFY: 0cd94ee0 auto
-// OFFSET: 0x005BC360
 void CGCalendar::Invite(const char* name) {
     if (CGCalendar::m_actionPending || !CGCalendar::m_curEvent || !CGCalendar::m_curEvent->IsModerator()) {
         return;
@@ -2293,8 +2133,6 @@ void CGCalendar::Invite(const char* name) {
     }
 }
 
-// VERIFY: 535dc77b manual
-// OFFSET: 0x005BC3E0
 void CGCalendar::InviteRSVP(uint32_t status) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -2319,8 +2157,6 @@ void CGCalendar::InviteRSVP(uint32_t status) {
     }
 }
 
-// VERIFY: 22c17537 manual
-// OFFSET: 0x005BC460
 void CGCalendar::EventSignUp() {
     if (CGCalendar::m_actionPending || !CGCalendar::m_curEvent || !(CGCalendar::m_curEvent->m_flags & CALENDAR_EVENT_FLAGS::CALENDAR_EVENT_FLAG_GUILD_EVENT)) {
         return;
@@ -2333,8 +2169,6 @@ void CGCalendar::EventSignUp() {
     }
 }
 
-// VERIFY: be3b8c9d manual
-// OFFSET: 0x005BC4D0
 void CGCalendar::ContextMenuInviteRemove(EventListInfo* event) {
     if (!event || CGCalendar::m_actionPending) {
         return;
@@ -2360,8 +2194,6 @@ void CGCalendar::ContextMenuInviteRemove(EventListInfo* event) {
     FrameScript_SignalEvent(SCRIPT_EVENT_CALENDAR_ACTION_PENDING, "%b", 1);
 }
 
-// VERIFY: 3bea9afb manual
-// OFFSET: 0x005BC5E0
 void CGCalendar::ContextMenuEventSignUp(EventListInfo* event, uint8_t tentative) {
     if (!event || CGCalendar::m_actionPending || ((event->m_type & CALENDAR_EVENT_FLAGS::CALENDAR_EVENT_FLAG_GUILD_EVENT) && event->m_inviteStatus != CALENDAR_STATUS::CALENDAR_STATUS_NOT_SIGNEDUP)) {
         return;
@@ -2381,8 +2213,6 @@ void CGCalendar::ContextMenuEventSignUp(EventListInfo* event, uint8_t tentative)
     FrameScript_SignalEvent(SCRIPT_EVENT_CALENDAR_ACTION_PENDING, "%b", 1);
 }
 
-// VERIFY: 4ead8e12 manual
-// OFFSET: 0x005BC6D0
 void CGCalendar::ContextMenuEventRemove(EventListInfo* event) {
     if (!event || CGCalendar::m_actionPending) {
         return;
@@ -2403,8 +2233,6 @@ void CGCalendar::ContextMenuEventRemove(EventListInfo* event) {
     FrameScript_SignalEvent(SCRIPT_EVENT_CALENDAR_ACTION_PENDING, "%b", 1);
 }
 
-// VERIFY: aab52edd auto
-// OFFSET: 0x005BC7C0
 void CGCalendar::ContextMenuEventCopy(EventListInfo* event) {
     if (!event) {
         return;
@@ -2421,8 +2249,6 @@ void CGCalendar::ContextMenuEventCopy(EventListInfo* event) {
     s_eventClipboard = *event;
 }
 
-// VERIFY: 5a5ef0de auto
-// OFFSET: 0x005BC870
 void CGCalendar::ContextMenuEventPaste(int32_t offset, uint32_t day) {
     if (CGCalendar::m_actionPending || !s_eventClipboard.m_eventID) {
         return;
@@ -2469,8 +2295,6 @@ void CGCalendar::ContextMenuEventPaste(int32_t offset, uint32_t day) {
     }
 }
 
-// VERIFY: 38ca5713 manual
-// OFFSET: 0x005BC9D0
 bool CGCalendar::CanComplainAboutEvent(EventListInfo* event) {
     if (!event) {
         return false;
@@ -2481,8 +2305,6 @@ bool CGCalendar::CanComplainAboutEvent(EventListInfo* event) {
     return player && CGChat::m_complaintsSystemStatus && !(event->m_type & CALENDAR_EVENT_FLAGS::CALENDAR_EVENT_FLAG_COMPLAINT_RESTRICTED_MASK) && event->m_creatorGUID != player->m_obj->m_guid && !FriendList::s_friendList->IsFriend(event->m_creatorGUID);
 }
 
-// VERIFY: 9cab6517 manual
-// OFFSET: 0x005BCA50
 void CGCalendar::Complain(EventListInfo* event) {
     if (CGCalendar::m_actionPending || !CGCalendar::CanComplainAboutEvent(event)) {
         return;
@@ -2516,8 +2338,6 @@ void CGCalendar::Complain(EventListInfo* event) {
     FrameScript_SignalEvent(SCRIPT_EVENT_CALENDAR_ACTION_PENDING, "%b", 1);
 }
 
-// VERIFY: 46672b96 manual
-// OFFSET: 0x005BD850
 bool CGCalendar::HasPendingInvite(uint64_t eventID) {
     for (PENDINGINVITENODE* invite = s_pendingInvites.Head(); invite; invite = s_pendingInvites.Next(invite)) {
         if (invite->m_eventID == eventID) {
@@ -2528,8 +2348,6 @@ bool CGCalendar::HasPendingInvite(uint64_t eventID) {
     return false;
 }
 
-// VERIFY: 5f0f7f59 manual
-// OFFSET: 0x005BDDE0
 CALENDAREVENTHASH::~CALENDAREVENTHASH() {
     uint32_t count = this->m_events.Count();
 
@@ -2538,8 +2356,6 @@ CALENDAREVENTHASH::~CALENDAREVENTHASH() {
     }
 }
 
-// VERIFY: ec6c6961 manual
-// OFFSET: 0x005BDE60
 void CGCalendar::InvalidatePlayer(WOWGUID guid) {
     if (!ClntObjMgrGetActivePlayerObj()) {
         return;
@@ -2555,8 +2371,6 @@ void CGCalendar::InvalidatePlayer(WOWGUID guid) {
     }
 }
 
-// VERIFY: eded04a1 manual
-// OFFSET: 0x005BE590
 void CGCalendar::AddPendingInvite(EventListInfo* event) {
     PENDINGINVITENODE* invite = s_pendingInvites.NewNode(TSLIST_LINK_BEFORE, 0, 0);
 
@@ -2571,8 +2385,6 @@ void CGCalendar::AddPendingInvite(EventListInfo* event) {
     FrameScript_SignalEvent(SCRIPT_EVENT_CALENDAR_UPDATE_PENDING_INVITES, nullptr);
 }
 
-// VERIFY: 2878db21 manual
-// OFFSET: 0x005BE950
 bool CalendarEventTables::Delete(int32_t table, uint32_t date, uint64_t eventID) {
     CALENDAREVENTHASH* entry = this->m_tables[table].Ptr(date, HASHKEY_NONE());
 
@@ -2604,8 +2416,6 @@ bool CalendarEventTables::Delete(int32_t table, uint32_t date, uint64_t eventID)
     return true;
 }
 
-// VERIFY: 7034ef82 manual
-// OFFSET: 0x005BEA50
 EventListInfo* CalendarEventTables::GetEvent(int32_t table, uint32_t date, uint64_t eventID) {
     CALENDAREVENTHASH* entry = this->m_tables[table].Ptr(date, HASHKEY_NONE());
 
@@ -2622,8 +2432,6 @@ EventListInfo* CalendarEventTables::GetEvent(int32_t table, uint32_t date, uint6
     return nullptr;
 }
 
-// VERIFY: c611b0b3 manual
-// OFFSET: 0x005BECD0
 bool CGCalendar::DeletePendingInvite(uint64_t eventID) {
     for (PENDINGINVITENODE* invite = s_pendingInvites.Head(); invite; invite = s_pendingInvites.Next(invite)) {
         if (invite->m_eventID == eventID) {
@@ -2635,8 +2443,6 @@ bool CGCalendar::DeletePendingInvite(uint64_t eventID) {
     return false;
 }
 
-// VERIFY: daa3164f manual
-// OFFSET: 0x005BED20
 void CGCalendar::ProcessGetEvent(CDataStore* msg) {
     if (!ClntObjMgrGetActivePlayerObj()) {
         return;
@@ -2703,8 +2509,6 @@ void CGCalendar::ProcessGetEvent(CDataStore* msg) {
     }
 }
 
-// VERIFY: aa310072 manual
-// OFFSET: 0x005BF030
 void CGCalendar::ProcessInvite(CDataStore* msg, uint8_t* clearPending) {
     uint32_t responseTime = 0;
     SmartGUID guid;
@@ -2759,8 +2563,6 @@ void CGCalendar::ProcessInvite(CDataStore* msg, uint8_t* clearPending) {
     }
 }
 
-// VERIFY: fd09c36e manual
-// OFFSET: 0x005BF250
 void CGCalendar::ProcessInviteRemoved(CDataStore* msg, uint8_t* clearPending) {
     SmartGUID guid;
     *msg >> guid;
@@ -2804,8 +2606,6 @@ void CGCalendar::ProcessInviteRemoved(CDataStore* msg, uint8_t* clearPending) {
     }
 }
 
-// VERIFY: d7b01422 manual
-// OFFSET: 0x005BF420
 void CGCalendar::ProcessInviteStatus(CDataStore* msg, uint8_t* clearPending) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -2859,8 +2659,6 @@ void CGCalendar::ProcessInviteStatus(CDataStore* msg, uint8_t* clearPending) {
     }
 }
 
-// VERIFY: dd6e1abd manual
-// OFFSET: 0x005BF590
 void CGCalendar::ProcessInviteStatusAlert(CDataStore* msg) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -2908,8 +2706,6 @@ void CGCalendar::ProcessInviteStatusAlert(CDataStore* msg) {
     FrameScript_SignalEvent(SCRIPT_EVENT_CALENDAR_UPDATE_EVENT_LIST, nullptr);
 }
 
-// VERIFY: 10b40153 manual
-// OFFSET: 0x005BF6F0
 void CGCalendar::SetInviteFlag(uint64_t eventID, uint32_t flag, bool set) {
     EventListInfo* event = nullptr;
 
@@ -2944,14 +2740,10 @@ void CGCalendar::SetInviteFlag(uint64_t eventID, uint32_t flag, bool set) {
     }
 }
 
-// VERIFY: f9d8441a auto
-// OFFSET: 0x005BFA90
 DYNAMICHOLIDAYHASH* CalendarGetHolidayInfo(int32_t holidayId) {
     return s_dynamicHolidays.Ptr(holidayId, HASHKEY_NONE());
 }
 
-// VERIFY: ebd51fc1 manual
-// OFFSET: 0x005C07E0
 void CGCalendar::ProcessLockoutRemoved(CDataStore* msg) {
     int32_t mapID = -1;
     int32_t difficulty = 0;
@@ -3034,8 +2826,6 @@ void CGCalendar::ProcessLockoutRemoved(CDataStore* msg) {
     CGCalendar::UpdateDisplayList(true);
 }
 
-// VERIFY: 5cf06944 manual
-// OFFSET: 0x005C0AE0
 void CGCalendar::ProcessInviteRemovedAlert(CDataStore* msg) {
     uint64_t eventID;
     msg->Get(eventID);
@@ -3101,8 +2891,6 @@ void CGCalendar::ProcessInviteRemovedAlert(CDataStore* msg) {
     }
 }
 
-// VERIFY: 6eb2e64f manual
-// OFFSET: 0x005C0CF0
 void CGCalendar::ProcessEventRemovedAlert(CDataStore* msg, uint8_t* clearPending) {
     uint8_t clear;
     msg->Get(clear);
@@ -3159,8 +2947,6 @@ void CGCalendar::ProcessEventRemovedAlert(CDataStore* msg, uint8_t* clearPending
     CGCalendar::UpdateDisplayList(true);
 }
 
-// VERIFY: 4f00ed9f manual
-// OFFSET: 0x005C0E70
 void CGCalendar::ProcessInviteModeratorStatusAlert(CDataStore* msg, uint8_t* clearPending) {
     SmartGUID guid;
     *msg >> guid;
@@ -3187,8 +2973,6 @@ void CGCalendar::ProcessInviteModeratorStatusAlert(CDataStore* msg, uint8_t* cle
     }
 }
 
-// VERIFY: b5246e45 manual
-// OFFSET: 0x005C0F40
 void CGCalendar::GuildChanged() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -3211,8 +2995,6 @@ void CGCalendar::GuildChanged() {
     CGCalendar::UpdateDisplayList(true);
 }
 
-// VERIFY: cdc89b97 manual
-// OFFSET: 0x005C2350
 void CGCalendar::InsertLockoutEvent(int32_t mapID, int32_t difficulty, uint64_t instanceID, uint32_t time) {
     // The difficulty is kept where other events keep their end: one that no raid has is not taken.
     if (static_cast<uint32_t>(difficulty) > 3) {
@@ -3230,8 +3012,6 @@ void CGCalendar::InsertLockoutEvent(int32_t mapID, int32_t difficulty, uint64_t 
     CGCalendar::InsertEvent(event, CALENDAR_EVENT_TABLE_RAID_LOCKOUT);
 }
 
-// VERIFY: c522fef8 manual
-// OFFSET: 0x005C29C0
 void PH_SMSG_CALENDAR_SEND_CALENDAR(CDataStore* msg) {
     CGCalendar::m_numInitialPending = 0;
     s_pendingInvites.Clear();
@@ -3506,8 +3286,6 @@ void PH_SMSG_CALENDAR_SEND_CALENDAR(CDataStore* msg) {
     CGCalendar::m_calendarReceived = 1;
 }
 
-// VERIFY: b0bed908 auto
-// OFFSET: 0x005C37D0
 void CGCalendar::ProcessLockoutAdded(CDataStore* msg) {
     WowTime date;
     uint32_t time;
@@ -3527,8 +3305,6 @@ void CGCalendar::ProcessLockoutAdded(CDataStore* msg) {
     CGCalendar::UpdateDisplayList(true);
 }
 
-// VERIFY: fa479f46 manual
-// OFFSET: 0x005C3880
 void CGCalendar::ProcessLockoutUpdated(CDataStore* msg) {
     int32_t mapID = -1;
     int32_t difficulty = 0;
@@ -3587,8 +3363,6 @@ void CGCalendar::ProcessLockoutUpdated(CDataStore* msg) {
     CGCalendar::UpdateDisplayList(true);
 }
 
-// VERIFY: 266adeae manual
-// OFFSET: 0x005C3AB0
 void CGCalendar::ProcessInviteAlert(CDataStore* msg) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -3656,8 +3430,6 @@ void CGCalendar::ProcessInviteAlert(CDataStore* msg) {
     CGCalendar::UpdateDisplayList(true);
 }
 
-// VERIFY: 00a05b2b manual
-// OFFSET: 0x005C3D30
 void CGCalendar::ProcessEventUpdatedAlert(CDataStore* msg, uint8_t* clearPending) {
     uint8_t clear;
     msg->Get(clear);
@@ -3746,26 +3518,18 @@ void CGCalendar::ProcessEventUpdatedAlert(CDataStore* msg, uint8_t* clearPending
     }
 }
 
-// VERIFY: 8e83d321 auto
-// OFFSET: 0x005EEB70
 void CGCalendar::LeaveWorld() {
 }
 
-// STATIC: 0x00ACFFB4
 static const char* s_monthNames[12] = { "MONTH_JANUARY", "MONTH_FEBRUARY", "MONTH_MARCH", "MONTH_APRIL", "MONTH_MAY", "MONTH_JUNE", "MONTH_JULY", "MONTH_AUGUST", "MONTH_SEPTEMBER", "MONTH_OCTOBER", "MONTH_NOVEMBER", "MONTH_DECEMBER" };
 
-// STATIC: 0x00AD0014
 const char* s_weekdayNames[7] = { "WEEKDAY_SUNDAY", "WEEKDAY_MONDAY", "WEEKDAY_TUESDAY", "WEEKDAY_WEDNESDAY", "WEEKDAY_THURSDAY", "WEEKDAY_FRIDAY", "WEEKDAY_SATURDAY" };
 
-// VERIFY: 98948d66 auto
-// OFFSET: 0x005B8C10
 static int32_t Script_CalendarIsActionPending(lua_State* L) {
     lua_pushboolean(L, CGCalendar::m_actionPending);
     return 1;
 }
 
-// VERIFY: 9224a39b auto
-// OFFSET: 0x005B80E0
 static int32_t Script_CalendarGetMonthNames(lua_State* L) {
     lua_checkstack(L, 12);
 
@@ -3776,8 +3540,6 @@ static int32_t Script_CalendarGetMonthNames(lua_State* L) {
     return 12;
 }
 
-// VERIFY: 735dbaf4 auto
-// OFFSET: 0x005B8120
 static int32_t Script_CalendarGetWeekdayNames(lua_State* L) {
     lua_checkstack(L, 7);
 
@@ -3788,8 +3550,6 @@ static int32_t Script_CalendarGetWeekdayNames(lua_State* L) {
     return 7;
 }
 
-// VERIFY: 5afc3ec9 auto
-// OFFSET: 0x005B8160
 static int32_t Script_CalendarGetDate(lua_State* L) {
     lua_pushnumber(L, g_clientGameTime.m_weekDay + 1);
     lua_pushnumber(L, g_clientGameTime.m_month + 1);
@@ -3798,18 +3558,13 @@ static int32_t Script_CalendarGetDate(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 095feebb manual
-// OFFSET: 0x005BF830
 static int32_t Script_CalendarGetNumPendingInvites(lua_State* L) {
     lua_pushnumber(L, CGCalendar::CountPendingInvites());
     return 1;
 }
 
-// STATIC: 0x00A18684
 static const int32_t s_expansionMaxLevels[NUM_EXPANSIONS] = { 60, 70, 80 };
 
-// VERIFY: 93df37f7 auto
-// OFFSET: 0x005B81F0
 static int32_t Script_CalendarGetMinDate(lua_State* L) {
     WowTime date;
     date.m_month = 10;
@@ -3824,8 +3579,6 @@ static int32_t Script_CalendarGetMinDate(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 7d9608cb auto
-// OFFSET: 0x005B84A0
 static int32_t Script_CalendarCloseEvent(lua_State* L) {
     CGCalendar::m_selectedEvent.m_eventID = 0;
     CGCalendar::m_selectedEvent.m_startTime = 0;
@@ -3835,8 +3588,6 @@ static int32_t Script_CalendarCloseEvent(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e71b5505 auto
-// OFFSET: 0x005B8970
 static int32_t Script_CalendarEventGetTypes(lua_State* L) {
     lua_checkstack(L, 5);
 
@@ -3847,8 +3598,6 @@ static int32_t Script_CalendarEventGetTypes(lua_State* L) {
     return 5;
 }
 
-// VERIFY: a996e5a9 auto
-// OFFSET: 0x005B89C0
 static int32_t Script_CalendarEventGetRepeatOptions(lua_State* L) {
     lua_checkstack(L, 4);
 
@@ -3859,8 +3608,6 @@ static int32_t Script_CalendarEventGetRepeatOptions(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 772e0e5f manual
-// OFFSET: 0x005B99F0
 static int32_t Script_CalendarGetMonth(lua_State* L) {
     int32_t offset = 0;
 
@@ -3881,8 +3628,6 @@ static int32_t Script_CalendarGetMonth(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 52664e31 auto
-// OFFSET: 0x005B9F80
 static int32_t Script_CalendarGetEventIndex(lua_State* L) {
     int32_t monthOffset;
     int32_t day;
@@ -3901,8 +3646,6 @@ static int32_t Script_CalendarGetEventIndex(lua_State* L) {
     return 3;
 }
 
-// VERIFY: c93d6dde auto
-// OFFSET: 0x005BA680
 static int32_t Script_CalendarContextGetEventIndex(lua_State* L) {
     int32_t monthOffset;
     int32_t day;
@@ -3921,8 +3664,6 @@ static int32_t Script_CalendarContextGetEventIndex(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 2581947b manual
-// OFFSET: 0x005BCDA0
 static int32_t Script_CalendarDefaultGuildFilter(lua_State* L) {
     if (ClntObjMgrGetActivePlayerObj()) {
         const uint32_t playerExpansionLevel = ClientServices::Connection()->m_accountExpansion;
@@ -3940,8 +3681,6 @@ static int32_t Script_CalendarDefaultGuildFilter(lua_State* L) {
     return 3;
 }
 
-// VERIFY: b5cb7930 manual
-// OFFSET: 0x005C43B0
 static int32_t Script_CalendarSetAbsMonth(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CalendarSetAbsMonth(month[, year])");
@@ -3971,8 +3710,6 @@ static int32_t Script_CalendarSetAbsMonth(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 90f38e2c auto
-// OFFSET: 0x005B8410
 static int32_t Script_CalendarGetMaxCreateDate(lua_State* L) {
     WowTime date;
     GameCalendarGetMaxCreateDate(&date);
@@ -3983,8 +3720,6 @@ static int32_t Script_CalendarGetMaxCreateDate(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 6bc9ca17 auto
-// OFFSET: 0x005B8B30
 static int32_t Script_CalendarCanSendInvite(lua_State* L) {
     uint32_t now;
 
@@ -3997,8 +3732,6 @@ static int32_t Script_CalendarCanSendInvite(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 76d1ef9d auto
-// OFFSET: 0x005BCC00
 static int32_t Script_CalendarSetMonth(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CalendarSetMonth(offsetMonths)");
@@ -4011,8 +3744,6 @@ static int32_t Script_CalendarSetMonth(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5443ddcb manual
-// OFFSET: 0x005B9BF0
 static int32_t Script_CalendarGetNumDayEvents(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: CalendarGetNumDayEvents([-1,0,1], monthDay)");
@@ -4025,8 +3756,6 @@ static int32_t Script_CalendarGetNumDayEvents(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 52f86bfc auto
-// OFFSET: 0x005B9E10
 static int32_t Script_CalendarGetFirstPendingInvite(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: CalendarGetDay([-1,0,1], monthDay)");
@@ -4039,8 +3768,6 @@ static int32_t Script_CalendarGetFirstPendingInvite(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 6931d0c9 auto
-// OFFSET: 0x005B78D0
 static void NameCacheCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     WOWGUID key = WOWGUID();
 
@@ -4049,8 +3776,6 @@ static void NameCacheCallback(int32_t id, const WOWGUID& guid, void* param, bool
     }
 }
 
-// VERIFY: 38875a8f auto
-// OFFSET: 0x005B8040
 static const char* GetSequenceLabel(uint32_t type, uint32_t index, uint32_t length) {
     if (!(type & CALENDAR_EVENT_FLAGS::CALENDAR_EVENT_FLAG_HOLIDAY) || length <= 1) {
         return "";
@@ -4067,8 +3792,6 @@ static const char* GetSequenceLabel(uint32_t type, uint32_t index, uint32_t leng
     return "ONGOING";
 }
 
-// VERIFY: 876fe382 auto
-// OFFSET: 0x005B8080
 static const char* GetInviteRoleLabel(uint32_t flags) {
     if (flags & CALENDAR_DAY_EVENT_FLAGS::CALENDAR_DAY_FLAG_CREATOR) {
         return "CREATOR";
@@ -4081,14 +3804,10 @@ static const char* GetInviteRoleLabel(uint32_t flags) {
     return "";
 }
 
-// VERIFY: 38d50b7e auto
-// OFFSET: 0x005B80B0
 static bool IsSignUpInvite(const EventListInfo* event) {
     return (event->m_type & CALENDAR_EVENT_FLAGS::CALENDAR_EVENT_FLAG_GUILD_EVENT) && (event->m_flags & CALENDAR_DAY_EVENT_FLAGS::CALENDAR_DAY_FLAG_GUILD_INVITE);
 }
 
-// VERIFY: cba45807 auto
-// OFFSET: 0x005B82A0
 static int32_t Script_CalendarGetMaxDate(lua_State* L) {
     WowTime date;
     date.m_month = 0;
@@ -4103,8 +3822,6 @@ static int32_t Script_CalendarGetMaxDate(lua_State* L) {
     return 4;
 }
 
-// VERIFY: da43e929 auto
-// OFFSET: 0x005B8350
 static int32_t Script_CalendarGetMinHistoryDate(lua_State* L) {
     WowTime date;
     date.m_weekDay = g_clientGameTime.m_weekDay;
@@ -4120,15 +3837,11 @@ static int32_t Script_CalendarGetMinHistoryDate(lua_State* L) {
     return 4;
 }
 
-// VERIFY: e9039fb7 manual
-// OFFSET: 0x005B84D0
 static int32_t Script_CalendarEventGetNumInvites(lua_State* L) {
     lua_pushnumber(L, CGCalendar::m_curEvent ? CGCalendar::m_curEvent->m_numInvites : 0);
     return 1;
 }
 
-// VERIFY: ebc8d474 auto
-// OFFSET: 0x005B8510
 static int32_t Script_CalendarContextDeselectEvent(lua_State* L) {
     CGCalendar::m_contextEvent.m_eventID = 0;
     CGCalendar::m_contextEvent.m_startTime = 0;
@@ -4139,15 +3852,11 @@ static int32_t Script_CalendarContextDeselectEvent(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7a8c4b46 manual
-// OFFSET: 0x005B8540
 static int32_t Script_CalendarContextEventClipboard(lua_State* L) {
     lua_pushboolean(L, s_eventClipboard.m_eventID != 0);
     return 1;
 }
 
-// VERIFY: ff6674b8 auto
-// OFFSET: 0x005B8570
 static int32_t Script_CalendarEventSortInvites(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: CalendarEventSortInvites(\"criteria\", reverse)");
@@ -4180,8 +3889,6 @@ static int32_t Script_CalendarEventSortInvites(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d50e8704 auto
-// OFFSET: 0x005B8690
 static int32_t Script_CalendarEventGetInviteSortCriterion(lua_State* L) {
     InviteSortCriterion* criterion = CGCalendar::m_curEvent ? &CGCalendar::m_curEvent->m_sortCriteria[CGCalendar::m_curEvent->m_sortType] : nullptr;
     uint8_t reverse = 0;
@@ -4222,8 +3929,6 @@ static int32_t Script_CalendarEventGetInviteSortCriterion(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 302e38ba manual
-// OFFSET: 0x005B8730
 static int32_t Script_CalendarEventSetStatus(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: CalendarEventSetStatus(index, status)");
@@ -4236,8 +3941,6 @@ static int32_t Script_CalendarEventSetStatus(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 38509d1b auto
-// OFFSET: 0x005B87D0
 static int32_t Script_CalendarEventSetModerator(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CalendarEventSetModerator(index)");
@@ -4248,8 +3951,6 @@ static int32_t Script_CalendarEventSetModerator(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7005f67e auto
-// OFFSET: 0x005B8840
 static int32_t Script_CalendarEventClearModerator(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CalendarEventClearModerator(index)");
@@ -4260,15 +3961,11 @@ static int32_t Script_CalendarEventClearModerator(lua_State* L) {
     return 0;
 }
 
-// VERIFY: bbba4c0e auto
-// OFFSET: 0x005B88B0
 static int32_t Script_CalendarEventIsModerator(lua_State* L) {
     lua_pushboolean(L, CGCalendar::m_curEvent ? CGCalendar::m_curEvent->IsModerator() : false);
     return 1;
 }
 
-// VERIFY: bbcdba11 auto
-// OFFSET: 0x005B88E0
 static int32_t Script_CalendarEventCanModerate(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CalendarEventCanModerate(index)");
@@ -4280,8 +3977,6 @@ static int32_t Script_CalendarEventCanModerate(lua_State* L) {
     return 1;
 }
 
-// VERIFY: af140e99 auto
-// OFFSET: 0x005B8A10
 static int32_t Script_CalendarEventHaveSettingsChanged(lua_State* L) {
     if (CGCalendar::m_curEvent) {
         lua_pushboolean(L, CGCalendar::m_curEvent->m_changed);
@@ -4292,8 +3987,6 @@ static int32_t Script_CalendarEventHaveSettingsChanged(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d3312f5c manual
-// OFFSET: 0x005B8A50
 static int32_t Script_CalendarEventCanEdit(lua_State* L) {
     bool canEdit = false;
 
@@ -4305,8 +3998,6 @@ static int32_t Script_CalendarEventCanEdit(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c6dc5211 auto
-// OFFSET: 0x005B8AA0
 static int32_t Script_CalendarEventGetCalendarType(lua_State* L) {
     if (CGCalendar::m_curEvent) {
         lua_pushstring(L, CGCalendar::GetCalendarTypeString(CGCalendar::m_curEvent->m_flags));
@@ -4317,8 +4008,6 @@ static int32_t Script_CalendarEventGetCalendarType(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 60d41a94 auto
-// OFFSET: 0x005B8AE0
 static int32_t Script_CalendarEventSelectInvite(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CalendarEventSelectInvite(index)");
@@ -4334,8 +4023,6 @@ static int32_t Script_CalendarEventSelectInvite(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ce471ee3 auto
-// OFFSET: 0x005B8BA0
 static int32_t Script_CalendarCanAddEvent(lua_State* L) {
     uint32_t now;
 
@@ -4348,8 +4035,6 @@ static int32_t Script_CalendarCanAddEvent(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 30c19b24 manual
-// OFFSET: 0x005B9AC0
 static int32_t Script_CalendarGetAbsMonth(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CalendarGetAbsMonth(month[, year])");
@@ -4386,8 +4071,6 @@ static int32_t Script_CalendarGetAbsMonth(lua_State* L) {
     return 4;
 }
 
-// VERIFY: a59c3800 manual
-// OFFSET: 0x005B9CA0
 static int32_t Script_CalendarGetDayEventSequenceInfo(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2) || !lua_isnumber(L, 3)) {
         luaL_error(L, "Usage: CalendarGetDayEventSequenceInfo([-1.0.1], monthDay, index)");
@@ -4412,8 +4095,6 @@ static int32_t Script_CalendarGetDayEventSequenceInfo(lua_State* L) {
     return 3;
 }
 
-// VERIFY: cea63837 manual
-// OFFSET: 0x005B9EB0
 static int32_t Script_CalendarOpenEvent(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2) || !lua_isnumber(L, 3)) {
         luaL_error(L, "Usage: CalendarOpenEvent([-1,0,1], monthDay, index)");
@@ -4427,8 +4108,6 @@ static int32_t Script_CalendarOpenEvent(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 6fc906ba manual
-// OFFSET: 0x005BA000
 static int32_t Script_CalendarGetRaidInfo(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2) || !lua_isnumber(L, 3)) {
         luaL_error(L, "Usage: CalendarGetRaidInfo([-1,0,1], monthDay, index)");
@@ -4471,8 +4150,6 @@ static int32_t Script_CalendarGetRaidInfo(lua_State* L) {
     return 7;
 }
 
-// VERIFY: 04f3797b manual
-// OFFSET: 0x005BA220
 static int32_t Script_CalendarEventGetInvite(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CalendarEventGetInvite(index)");
@@ -4530,8 +4207,6 @@ static int32_t Script_CalendarEventGetInvite(lua_State* L) {
     return 9;
 }
 
-// VERIFY: aa48e091 manual
-// OFFSET: 0x005BA420
 static int32_t Script_CalendarEventGetInviteResponseTime(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CalendarEventGetInviteResponseTime(index)");
@@ -4562,15 +4237,11 @@ static int32_t Script_CalendarEventGetInviteResponseTime(lua_State* L) {
     return 6;
 }
 
-// VERIFY: 7b0245c7 auto
-// OFFSET: 0x005BA5A0
 static int32_t Script_CalendarRemoveEvent(lua_State* L) {
     CGCalendar::RemoveEvent();
     return 0;
 }
 
-// VERIFY: 5a1f2874 manual
-// OFFSET: 0x005BA5B0
 static int32_t Script_CalendarContextSelectEvent(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2) || !lua_isnumber(L, 3)) {
         luaL_error(L, "Usage: CalendarContextSelectEvent([-1.0.1], monthDay, index)");
@@ -4584,8 +4255,6 @@ static int32_t Script_CalendarContextSelectEvent(lua_State* L) {
     return 0;
 }
 
-// VERIFY: b16e6979 manual
-// OFFSET: 0x005BA700
 static int32_t Script_CalendarContextInviteIsPending(lua_State* L) {
     uint8_t pending = 0;
 
@@ -4606,8 +4275,6 @@ static int32_t Script_CalendarContextInviteIsPending(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 7095cce2 manual
-// OFFSET: 0x005BA7F0
 static int32_t Script_CalendarContextInviteModeratorStatus(lua_State* L) {
     if (lua_isnumber(L, 1) && lua_isnumber(L, 2) && lua_isnumber(L, 3)) {
         uint32_t offset = static_cast<int32_t>(lua_tonumber(L, 1));
@@ -4634,8 +4301,6 @@ static int32_t Script_CalendarContextInviteModeratorStatus(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 96a9b84e manual
-// OFFSET: 0x005BA910
 static int32_t Script_CalendarContextInviteStatus(lua_State* L) {
     EventListInfo* event;
 
@@ -4662,8 +4327,6 @@ static int32_t Script_CalendarContextInviteStatus(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 0d48cc71 manual
-// OFFSET: 0x005BAA20
 static int32_t Script_CalendarContextInviteType(lua_State* L) {
     EventListInfo* event;
 
@@ -4695,8 +4358,6 @@ static int32_t Script_CalendarContextInviteType(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 68a1b131 manual
-// OFFSET: 0x005BAB50
 static int32_t Script_CalendarContextInviteAvailable(lua_State* L) {
     EventListInfo* event;
 
@@ -4733,8 +4394,6 @@ static int32_t Script_CalendarContextInviteAvailable(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 93c40940 manual
-// OFFSET: 0x005BAD00
 static int32_t Script_CalendarContextInviteDecline(lua_State* L) {
     EventListInfo* event;
 
@@ -4771,8 +4430,6 @@ static int32_t Script_CalendarContextInviteDecline(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 519921f4 manual
-// OFFSET: 0x005BAEB0
 static int32_t Script_CalendarContextEventCanEdit(lua_State* L) {
     EventListInfo* event;
 
@@ -4799,8 +4456,6 @@ static int32_t Script_CalendarContextEventCanEdit(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 7a11a5c5 manual
-// OFFSET: 0x005BAFC0
 static int32_t Script_CalendarContextEventGetCalendarType(lua_State* L) {
     EventListInfo* event;
 
@@ -4826,8 +4481,6 @@ static int32_t Script_CalendarContextEventGetCalendarType(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 1f224d8d auto
-// OFFSET: 0x005BB0C0
 static int32_t Script_CalendarEventRemoveInvite(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CalendarEventRemoveInvite(index)");
@@ -4838,8 +4491,6 @@ static int32_t Script_CalendarEventRemoveInvite(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3dbff87f auto
-// OFFSET: 0x005BB130
 static int32_t Script_CalendarEventGetStatusOptions(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CalendarEventGetStatusOptions(index)");
@@ -4871,8 +4522,6 @@ static int32_t Script_CalendarEventGetStatusOptions(lua_State* L) {
     return count;
 }
 
-// VERIFY: cf28788c manual
-// OFFSET: 0x005BB210
 static int32_t Script_CalendarEventSetTitle(lua_State* L) {
     const char* title = nullptr;
 
@@ -4888,8 +4537,6 @@ static int32_t Script_CalendarEventSetTitle(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 25ceecec manual
-// OFFSET: 0x005BB280
 static int32_t Script_CalendarEventSetDescription(lua_State* L) {
     const char* description = nullptr;
 
@@ -4905,8 +4552,6 @@ static int32_t Script_CalendarEventSetDescription(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d21c122b manual
-// OFFSET: 0x005BB2F0
 static int32_t Script_CalendarEventSetType(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         return 0;
@@ -4922,8 +4567,6 @@ static int32_t Script_CalendarEventSetType(lua_State* L) {
     return 0;
 }
 
-// VERIFY: cca8fd6c manual
-// OFFSET: 0x005BB380
 static int32_t Script_CalendarEventSetRepeatOption(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         return 0;
@@ -4939,8 +4582,6 @@ static int32_t Script_CalendarEventSetRepeatOption(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 8038ff09 manual
-// OFFSET: 0x005BB410
 static int32_t Script_CalendarEventSetSize(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         return 0;
@@ -4956,8 +4597,6 @@ static int32_t Script_CalendarEventSetSize(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c9bd4e1d manual
-// OFFSET: 0x005BB4A0
 static int32_t Script_CalendarEventSetDate(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2) || !lua_isnumber(L, 3)) {
         luaL_error(L, "Usage: CalendarEventSetDate(month, day, year)");
@@ -4975,8 +4614,6 @@ static int32_t Script_CalendarEventSetDate(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c38beb47 auto
-// OFFSET: 0x005BB5A0
 static int32_t Script_CalendarEventSetTime(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: CalendarEventSetTime(hour, minute)");
@@ -4993,8 +4630,6 @@ static int32_t Script_CalendarEventSetTime(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 81ea6cd9 manual
-// OFFSET: 0x005BB650
 static int32_t Script_CalendarEventSetLockoutDate(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2) || !lua_isnumber(L, 3)) {
         luaL_error(L, "Usage: CalendarEventSetLockoutDate(month, day, year)");
@@ -5012,8 +4647,6 @@ static int32_t Script_CalendarEventSetLockoutDate(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 72d0c4f8 auto
-// OFFSET: 0x005BB750
 static int32_t Script_CalendarEventSetLockoutTime(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: CalendarEvenSettLockoutTime(hour, minute)");
@@ -5030,8 +4663,6 @@ static int32_t Script_CalendarEventSetLockoutTime(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 87bf79dd auto
-// OFFSET: 0x005BB800
 static int32_t Script_CalendarEventSetTextureID(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CalendarEventSetTextureID(textureIndex)");
@@ -5042,8 +4673,6 @@ static int32_t Script_CalendarEventSetTextureID(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 20d6b24e manual
-// OFFSET: 0x005BB870
 static int32_t Script_CalendarEventSetLocked(lua_State* L) {
     if (!CGCalendar::CanEditCurrentEvent()) {
         return 0;
@@ -5053,8 +4682,6 @@ static int32_t Script_CalendarEventSetLocked(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0d84b1df manual
-// OFFSET: 0x005BB8B0
 static int32_t Script_CalendarEventClearLocked(lua_State* L) {
     if (!CGCalendar::CanEditCurrentEvent()) {
         return 0;
@@ -5064,8 +4691,6 @@ static int32_t Script_CalendarEventClearLocked(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3a4a63e9 manual
-// OFFSET: 0x005BB8F0
 static int32_t Script_CalendarEventSetAutoApprove(lua_State* L) {
     if (!CGCalendar::CanEditCurrentEvent()) {
         return 0;
@@ -5075,8 +4700,6 @@ static int32_t Script_CalendarEventSetAutoApprove(lua_State* L) {
     return 0;
 }
 
-// VERIFY: b8e3ea42 manual
-// OFFSET: 0x005BB930
 static int32_t Script_CalendarEventClearAutoApprove(lua_State* L) {
     if (!CGCalendar::CanEditCurrentEvent()) {
         return 0;
@@ -5086,8 +4709,6 @@ static int32_t Script_CalendarEventClearAutoApprove(lua_State* L) {
     return 0;
 }
 
-// VERIFY: beadfddc manual
-// OFFSET: 0x005BB970
 static int32_t Script_CalendarEventGetTextures(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CalendarEventGetTextures(eventType)");
@@ -5140,8 +4761,6 @@ static int32_t Script_CalendarEventGetTextures(lua_State* L) {
     return 4 * count;
 }
 
-// VERIFY: 38118389 auto
-// OFFSET: 0x005BBB00
 static int32_t Script_CalendarEventGetSelectedInvite(lua_State* L) {
     if (CGCalendar::m_curEvent) {
         lua_pushinteger(L, CGCalendar::m_curEvent->GetSelectedInviteIndex() + 1);
@@ -5152,8 +4771,6 @@ static int32_t Script_CalendarEventGetSelectedInvite(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a3403abe auto
-// OFFSET: 0x005BCC70
 static int32_t Script_CalendarAddEvent(lua_State* L) {
     if ((unk_BD09AC && unk_BD09AC->m_intValue) || CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_CALENDAR_EVENT)) {
         CGCalendar::AddEvent();
@@ -5162,15 +4779,11 @@ static int32_t Script_CalendarAddEvent(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c17b27f8 auto
-// OFFSET: 0x005BCCA0
 static int32_t Script_CalendarNewEvent(lua_State* L) {
     CGCalendar::CreatePlayerEvent();
     return 0;
 }
 
-// VERIFY: d26ce326 auto
-// OFFSET: 0x005BCCB0
 static int32_t Script_CalendarMassInviteGuild(lua_State* L) {
     if (!lua_isnumber(L, 1) && !lua_isnumber(L, 2) && !lua_isnumber(L, 3)) {
         luaL_error(L, "Usage: CalendarMassInviteGuild(minLevel, maxLevel, minRank)");
@@ -5184,22 +4797,16 @@ static int32_t Script_CalendarMassInviteGuild(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d59cfbfe auto
-// OFFSET: 0x005BCD80
 static int32_t Script_CalendarNewGuildAnnouncement(lua_State* L) {
     CGCalendar::CreateGuildAnnouncement();
     return 0;
 }
 
-// VERIFY: 0cbef7d1 auto
-// OFFSET: 0x005BCD90
 static int32_t Script_CalendarNewGuildEvent(lua_State* L) {
     CGCalendar::CreateGuildEvent();
     return 0;
 }
 
-// VERIFY: cfd24fb4 auto
-// OFFSET: 0x005BCE60
 static int32_t Script_CalendarMassInviteArenaTeam(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CalendarNewArenaTeamEvent(index)");
@@ -5210,8 +4817,6 @@ static int32_t Script_CalendarMassInviteArenaTeam(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a049e522 auto
-// OFFSET: 0x005BCED0
 static int32_t Script_CalendarUpdateEvent(lua_State* L) {
     if ((unk_BD09AC && unk_BD09AC->m_intValue) || CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_CALENDAR_EVENT)) {
         CGCalendar::UpdateEvent();
@@ -5220,8 +4825,6 @@ static int32_t Script_CalendarUpdateEvent(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 49208bb9 auto
-// OFFSET: 0x005BCF00
 static int32_t Script_CalendarEventInvite(lua_State* L) {
     const char* name = lua_tolstring(L, 1, nullptr);
 
@@ -5232,8 +4835,6 @@ static int32_t Script_CalendarEventInvite(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 758a8bea manual
-// OFFSET: 0x005BCF30
 static int32_t Script_CalendarContextInviteTentative(lua_State* L) {
     EventListInfo* event;
 
@@ -5264,8 +4865,6 @@ static int32_t Script_CalendarContextInviteTentative(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ff942296 manual
-// OFFSET: 0x005BD040
 static int32_t Script_CalendarContextInviteRemove(lua_State* L) {
     EventListInfo* event;
 
@@ -5294,8 +4893,6 @@ static int32_t Script_CalendarContextInviteRemove(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 40eb314d manual
-// OFFSET: 0x005BD130
 static int32_t Script_CalendarContextEventSignUp(lua_State* L) {
     EventListInfo* event;
 
@@ -5324,8 +4921,6 @@ static int32_t Script_CalendarContextEventSignUp(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 117fedbb manual
-// OFFSET: 0x005BD220
 static int32_t Script_CalendarContextEventRemove(lua_State* L) {
     EventListInfo* event;
 
@@ -5358,8 +4953,6 @@ static int32_t Script_CalendarContextEventRemove(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5ba74e47 manual
-// OFFSET: 0x005BD340
 static int32_t Script_CalendarContextEventCopy(lua_State* L) {
     EventListInfo* event;
 
@@ -5392,8 +4985,6 @@ static int32_t Script_CalendarContextEventCopy(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 69d55813 auto
-// OFFSET: 0x005BD460
 static int32_t Script_CalendarContextEventPaste(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: Script_CalendarContextEventPaste([-1.0.1], monthDay)");
@@ -5406,8 +4997,6 @@ static int32_t Script_CalendarContextEventPaste(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 4eace431 manual
-// OFFSET: 0x005BD4F0
 static int32_t Script_CalendarContextEventCanComplain(lua_State* L) {
     EventListInfo* event;
 
@@ -5434,8 +5023,6 @@ static int32_t Script_CalendarContextEventCanComplain(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 084e34b8 manual
-// OFFSET: 0x005BD600
 static int32_t Script_CalendarContextEventComplain(lua_State* L) {
     EventListInfo* event;
 
@@ -5457,8 +5044,6 @@ static int32_t Script_CalendarContextEventComplain(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0adb7ecc manual
-// OFFSET: 0x005BD6E0
 static int32_t Script_CalendarEventAvailable(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -5471,15 +5056,11 @@ static int32_t Script_CalendarEventAvailable(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2d764a19 auto
-// OFFSET: 0x005BD750
 static int32_t Script_CalendarEventTentative(lua_State* L) {
     CGCalendar::InviteRSVP(8);
     return 0;
 }
 
-// VERIFY: 5ef72a73 manual
-// OFFSET: 0x005BD760
 static int32_t Script_CalendarEventDecline(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -5492,15 +5073,11 @@ static int32_t Script_CalendarEventDecline(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3c288e81 auto
-// OFFSET: 0x005BD7D0
 static int32_t Script_CalendarEventSignUp(lua_State* L) {
     CGCalendar::EventSignUp();
     return 0;
 }
 
-// VERIFY: 08db3b12 auto
-// OFFSET: 0x005BD7E0
 static int32_t Script_OpenCalendar(lua_State* L) {
     if (!CGCalendar::m_openedCalendar) {
         CGCalendar::GetCalendar();
@@ -5509,8 +5086,6 @@ static int32_t Script_OpenCalendar(lua_State* L) {
     return 0;
 }
 
-// VERIFY: df735662 manual
-// OFFSET: 0x005BD8A0
 static int32_t Script_CalendarGetEventInfo(lua_State* L) {
     CGCalendarEvent* event = CGCalendar::m_curEvent;
 
@@ -5595,8 +5170,6 @@ static int32_t Script_CalendarGetEventInfo(lua_State* L) {
     return 25;
 }
 
-// VERIFY: fed5193b auto
-// OFFSET: 0x005BDD90
 static int32_t Script_CalendarEventHasPendingInvite(lua_State* L) {
     if (CGCalendar::m_curEvent) {
         lua_pushboolean(L, CGCalendar::HasPendingInvite(CGCalendar::m_curEvent->m_eventID));
@@ -5607,8 +5180,6 @@ static int32_t Script_CalendarEventHasPendingInvite(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a3de76cf manual
-// OFFSET: 0x005C0FB0
 static void PushDayEventTexture(lua_State* L, EventListInfo* event) {
     const char* texture = "";
 
@@ -5639,8 +5210,6 @@ static void PushDayEventTexture(lua_State* L, EventListInfo* event) {
     lua_pushstring(L, texture);
 }
 
-// VERIFY: 67f9a0da manual
-// OFFSET: 0x005C1070
 static int32_t Script_CalendarGetDayEvent(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2) || !lua_isnumber(L, 3)) {
         luaL_error(L, "Usage: CalendarGetDayEvent([-1.0.1], monthDay, index)");
@@ -5717,8 +5286,6 @@ static int32_t Script_CalendarGetDayEvent(lua_State* L) {
     return 15;
 }
 
-// VERIFY: a260d7b8 manual
-// OFFSET: 0x005C1480
 static int32_t Script_CalendarGetHolidayInfo(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2) || !lua_isnumber(L, 3)) {
         luaL_error(L, "Usage: CalendarGetHolidayInfo([-1,0,1], monthDay, index)");
@@ -5758,7 +5325,6 @@ static int32_t Script_CalendarGetHolidayInfo(lua_State* L) {
     return 3;
 }
 
-// STATIC: 0x00AD0030
 static FrameScript_Method s_ScriptFunctions[] = {
     { "CalendarGetMonthNames", &Script_CalendarGetMonthNames },
     { "CalendarGetWeekdayNames", &Script_CalendarGetWeekdayNames },
@@ -5857,16 +5423,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "OpenCalendar", &Script_OpenCalendar },
 };
 
-// VERIFY: 70bc33d7 auto
-// OFFSET: 0x005B8C30
 void CalendarRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: e4c5acbe auto
-// OFFSET: 0x005B8C60
 void CalendarUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

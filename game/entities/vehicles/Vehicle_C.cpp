@@ -16,23 +16,16 @@
 #include "game/world/time/FrameTime.h"
 #include "game/network/client-services/ClientServices.h"
 
-// STATIC: 0x00AD6734
 static const char* s_vehicleSeatTypes[3] = { "None", "Root", "Child" };
 
-// STATIC: 0x00CA1604
 CVehicleHeap* CVehicle_C::s_vehiclePool;
 
-// STATIC: 0x00CA1608
 static int32_t s_inBoneAnimEnd;
 
-// VERIFY: 94e658f9 auto
-// OFFSET: 0x00756C90
 uint32_t CVehicle_C::IsRootBoneAnimPlaying() const {
     return this->TestBoneAnimBit(KEY_BONE_ROOT);
 }
 
-// VERIFY: ce2db0fa manual
-// OFFSET: 0x00756D10
 int32_t CVehicle_C::InstallBoneAnimListener(WOWGUID guid, uint32_t boneId, void (*callback)(CGUnit_C* unit, BOOL& keepListening, TSGrowableArray<CVehiclePassenger_C*>& passengers)) {
     if (boneId >= NUM_KEY_BONES) {
         boneId = KEY_BONE_ROOT;
@@ -52,8 +45,6 @@ int32_t CVehicle_C::InstallBoneAnimListener(WOWGUID guid, uint32_t boneId, void 
     return 1;
 }
 
-// VERIFY: b756abbb manual
-// OFFSET: 0x00756D70
 void CVehicle_C::UninstallBoneAnimListener(WOWGUID guid) {
     for (uint32_t i = 0; i < MAX_BONE_ANIM_LISTENERS; i++) {
         if (this->m_boneAnimListeners[i].m_guid == guid) {
@@ -62,8 +53,6 @@ void CVehicle_C::UninstallBoneAnimListener(WOWGUID guid) {
     }
 }
 
-// VERIFY: f7a08bf8 auto
-// OFFSET: 0x00756DB0
 void CVehicle_C::SetBoneAnimForceFacing(WOWGUID guid, uint32_t boneId) {
     if (boneId >= NUM_KEY_BONES) {
         boneId = KEY_BONE_ROOT;
@@ -73,26 +62,18 @@ void CVehicle_C::SetBoneAnimForceFacing(WOWGUID guid, uint32_t boneId) {
     this->m_forceFacingBone = boneId;
 }
 
-// VERIFY: 647ff059 manual
-// OFFSET: 0x00756DE0
 bool CVehicle_C::IsMirroringAnimsToPassengers() const {
     return this->m_mirroringAnimsMask != 0;
 }
 
-// VERIFY: 3e904f3d manual
-// OFFSET: 0x00756DF0
 void CVehicle_C::OnPassengerStartMirroringAnims(uint8_t seat) {
     this->m_mirroringAnimsMask |= 1 << seat;
 }
 
-// VERIFY: 6239aac9 manual
-// OFFSET: 0x00756E10
 void CVehicle_C::OnPassengerStopMirroringAnims(uint8_t seat) {
     this->m_mirroringAnimsMask &= ~(1 << seat);
 }
 
-// VERIFY: 2124a7e1 manual
-// OFFSET: 0x00756E30
 void CVehicle_C::InitSystem() {
     delete s_vehiclePool;
 
@@ -106,8 +87,6 @@ void CVehicle_C::InitSystem() {
     }
 }
 
-// VERIFY: a31dcf61 manual
-// OFFSET: 0x00756E90
 void CVehicle_C::UninitSystem() {
     if (s_vehiclePool) {
         delete s_vehiclePool;
@@ -115,8 +94,6 @@ void CVehicle_C::UninitSystem() {
     }
 }
 
-// VERIFY: 749d5086 auto
-// OFFSET: 0x00756EC0
 VehicleSeatRec* CVehicle_C::GetVehicleSeatRec(uint8_t seat) const {
     if (seat >= 8 || !this->m_vehicleRec) {
         return nullptr;
@@ -125,8 +102,6 @@ VehicleSeatRec* CVehicle_C::GetVehicleSeatRec(uint8_t seat) const {
     return g_vehicleSeatDB.GetRecord(this->m_vehicleRec->m_seatID[seat]);
 }
 
-// VERIFY: 244d9d64 auto
-// OFFSET: 0x00756F00
 BOOL CVehicle_C::IsSuppressingCameraPitchWhileMouseAiming() const {
     if (!(this->m_unit->m_movement->m_flags & (MOVEMENTFLAG_SWIMMING | MOVEMENTFLAG_FLYING)) && this->m_vehicleRec && (this->m_vehicleRec->m_flags & VehicleRec::FLAGS::MOUSE_AIM_CAMERA_PITCH_MASK) == VehicleRec::FLAGS::ALLOW_CAMERA_PITCH_INPUT) {
         return 1;
@@ -135,8 +110,6 @@ BOOL CVehicle_C::IsSuppressingCameraPitchWhileMouseAiming() const {
     return 0;
 }
 
-// VERIFY: 62fd8da2 auto
-// OFFSET: 0x00756CD0
 uint32_t CVehicle_C::IsBoneAnimPlaying(uint32_t bone) const {
     if (bone == KEY_BONE_ROOT) {
         return 0;
@@ -149,8 +122,6 @@ uint32_t CVehicle_C::IsBoneAnimPlaying(uint32_t bone) const {
     return this->TestBoneAnimBit(bone);
 }
 
-// VERIFY: 0f448e4f manual
-// OFFSET: 0x00756F40
 BOOL CVehicle_C::HasHighPriorityCastingAnim() const {
     if (this->m_vehicleRec && (this->m_vehicleRec->m_flags & VehicleRec::FLAGS::HIGH_PRIORITY_CASTING_ANIMATION)) {
         CGUnit_C* unit = this->m_unit;
@@ -163,8 +134,6 @@ BOOL CVehicle_C::HasHighPriorityCastingAnim() const {
     return 0;
 }
 
-// VERIFY: cfe65bc9 manual
-// OFFSET: 0x007571C0
 BOOL CVehicle_C::HasHighPriorityAnim() const {
     if (this->TestBoneAnimBit(KEY_BONE_ROOT)) {
         return 1;
@@ -183,8 +152,6 @@ BOOL CVehicle_C::HasHighPriorityAnim() const {
     return 1;
 }
 
-// VERIFY: e4293468 manual
-// OFFSET: 0x00757200
 void CVehicle_C::EjectPassenger(WOWGUID guid) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_EJECT_PASSENGER));
@@ -193,8 +160,6 @@ void CVehicle_C::EjectPassenger(WOWGUID guid) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 010fc2ad manual
-// OFFSET: 0x00757470
 int32_t CVehicle_C::GetVirtualSeatCount() const {
     if (!this->m_vehicleRec) {
         return 0;
@@ -220,8 +185,6 @@ int32_t CVehicle_C::GetVirtualSeatCount() const {
     return count;
 }
 
-// VERIFY: e21cc1be manual
-// OFFSET: 0x00757550
 int32_t CVehicle_C::GetVehicleAndSeatFromVirtualSeatsRemaining(int32_t& remaining, const CVehicle_C*& vehicle, uint8_t& seat) const {
     if (!this->m_vehicleRec) {
         return 0;
@@ -258,8 +221,6 @@ int32_t CVehicle_C::GetVehicleAndSeatFromVirtualSeatsRemaining(int32_t& remainin
     return 0;
 }
 
-// VERIFY: d1d59b81 manual
-// OFFSET: 0x00757680
 CGUnit_C* CVehicle_C::FindPassengerUnit(uint8_t seat) {
     for (CPassenger* passenger = this->m_passengers.Head(); passenger; passenger = this->m_passengers.Next(passenger)) {
         CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*passenger->m_ownerGuid, TYPE_UNIT, __FILE__, __LINE__));
@@ -272,8 +233,6 @@ CGUnit_C* CVehicle_C::FindPassengerUnit(uint8_t seat) {
     return nullptr;
 }
 
-// VERIFY: e0aa5b39 manual
-// OFFSET: 0x007579E0
 int32_t CVehicle_C::GetVirtualSeatInfo(int32_t virtualSeat, const char*& type, const char*& occupant, const char*& realm, int32_t& canEject, int32_t& canSwitch) const {
     const CVehicle_C* vehicle;
     uint8_t seat;
@@ -308,13 +267,8 @@ int32_t CVehicle_C::GetVirtualSeatInfo(int32_t virtualSeat, const char*& type, c
     return 1;
 }
 
-// VERIFY: d1b6b7db manual
-// OFFSET: 0x00757AE0
-CVehicle_C::CVehicle_C() {
-}
+CVehicle_C::CVehicle_C() = default;
 
-// VERIFY: bbf75d50 manual
-// OFFSET: 0x00757BE0
 void CVehicle_C::BuildWorldMatrix(const C44Matrix* parent) {
     C44Matrix* matrix = &this->m_worldMatrix;
     matrix->Identity();
@@ -342,8 +296,6 @@ void CVehicle_C::BuildWorldMatrix(const C44Matrix* parent) {
     }
 }
 
-// VERIFY: 1bf60603 manual
-// OFFSET: 0x00757D10
 void CVehicle_C::UpdateLargestPassengerBoundsRadius() {
     CVehicle_C* vehicle = this;
 
@@ -396,8 +348,6 @@ void CVehicle_C::UpdateLargestPassengerBoundsRadius() {
     }
 }
 
-// VERIFY: bf154031 manual
-// OFFSET: 0x00757EF0
 void CVehicle_C::UpdateFreeSeatMask() {
     this->m_freeSeatMask = 0;
 
@@ -426,14 +376,10 @@ void CVehicle_C::UpdateFreeSeatMask() {
     }
 }
 
-// VERIFY: 6cbe8d0f auto
-// OFFSET: 0x00757960
 int32_t CVehicle_C::GetVehicleAndSeatFromVirtualSeat(int32_t virtualSeat, const CVehicle_C*& vehicle, uint8_t& seat) const {
     return this->GetVehicleAndSeatFromVirtualSeatsRemaining(virtualSeat, vehicle, seat);
 }
 
-// VERIFY: bfa3b17f manual
-// OFFSET: 0x00757980
 int32_t CVehicle_C::AddPassenger(CPassenger* passenger) {
     STORM_ASSERT(passenger);
 
@@ -446,8 +392,6 @@ int32_t CVehicle_C::AddPassenger(CPassenger* passenger) {
     return 1;
 }
 
-// VERIFY: c435c0c9 auto
-// OFFSET: 0x00757BB0
 void CVehicle_C::Destroy(int32_t removePassengers) {
     if (removePassengers) {
         this->RemoveAllPassengersLocally();
@@ -456,8 +400,6 @@ void CVehicle_C::Destroy(int32_t removePassengers) {
     CVehicle_C::s_vehiclePool->Delete(this);
 }
 
-// VERIFY: f33a02d3 manual
-// OFFSET: 0x00757FA0
 CVehicle_C* CVehicle_C::Create(const CClientObjCreate* create, CGUnit_C* unit, int32_t vehicleId) {
     CVehicle_C* vehicle;
     uint32_t memHandle;
@@ -507,15 +449,11 @@ CVehicle_C* CVehicle_C::Create(const CClientObjCreate* create, CGUnit_C* unit, i
     return vehicle;
 }
 
-// VERIFY: 411fcddb auto
-// OFFSET: 0x007580F0
 void CVehicle_C::ReceiveVehicleRecIDFromServer(int32_t vehicleId) {
     this->m_vehicleRec = g_vehicleDB.GetRecord(vehicleId);
     this->UpdateFreeSeatMask();
 }
 
-// VERIFY: 8be84ede manual
-// OFFSET: 0x00758130
 void CVehicle_C::UpdateWorldMatrix() {
     if (!this->m_unit->GetTransportGUID()) {
         this->BuildWorldMatrix(nullptr);
@@ -530,15 +468,11 @@ void CVehicle_C::UpdateWorldMatrix() {
     }
 }
 
-// VERIFY: d821daf4 manual
-// OFFSET: 0x00757B40
 void CVehicleHeap::Delete(CVehicle_C* vehicle) {
     vehicle->~CVehicle_C();
     ObjectFree(this->m_heapId, vehicle->m_memHandle);
 }
 
-// VERIFY: bd1ef250 manual
-// OFFSET: 0x00757000
 CVehicle_C* CVehicle_C::FindVehicleToPlayBoneAnim() {
     CGUnit_C* unit = this->m_unit;
 
@@ -555,8 +489,6 @@ CVehicle_C* CVehicle_C::FindVehicleToPlayBoneAnim() {
     return unit->m_vehicle ? unit->m_vehicle : this;
 }
 
-// VERIFY: e727cd63 manual
-// OFFSET: 0x00757E70
 void CVehicle_C::StartMirroringAnimsToPassengers() {
     for (CPassenger* passenger = this->m_passengers.Head(); passenger; passenger = this->m_passengers.Next(passenger)) {
         CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*passenger->m_ownerGuid, TYPE_UNIT, __FILE__, __LINE__));
@@ -567,8 +499,6 @@ void CVehicle_C::StartMirroringAnimsToPassengers() {
     }
 }
 
-// VERIFY: e209f673 manual
-// OFFSET: 0x00756F80
 int32_t CVehicle_C::PlayBoneAnim(uint32_t boneId, uint32_t animId) {
     CM2Model* model = this->m_unit->GetObjectModel();
 
@@ -583,8 +513,6 @@ int32_t CVehicle_C::PlayBoneAnim(uint32_t boneId, uint32_t animId) {
     return 1;
 }
 
-// VERIFY: 039e64eb auto
-// OFFSET: 0x00756CA0
 BOOL CVehicle_C::CanPlayBoneAnim(uint32_t animId) const {
     if (!this->m_unit->GetObjectModel()) {
         return 0;
@@ -593,8 +521,6 @@ BOOL CVehicle_C::CanPlayBoneAnim(uint32_t animId) const {
     return animId <= (ANIM_COUNT - 1);
 }
 
-// VERIFY: 86ddcfee manual
-// OFFSET: 0x00757060
 void CVehicle_C::HandleBoneAnimGrabEvent(uint32_t boneId, uint32_t eventId) {
     if (boneId >= NUM_KEY_BONES) {
         boneId = KEY_BONE_ROOT;
@@ -616,8 +542,6 @@ void CVehicle_C::HandleBoneAnimGrabEvent(uint32_t boneId, uint32_t eventId) {
     }
 }
 
-// VERIFY: b18617fe manual
-// OFFSET: 0x007570F0
 void CVehicle_C::HandleBoneAnimThrowEvent(uint32_t boneId, uint32_t eventId) {
     if (boneId >= NUM_KEY_BONES) {
         boneId = KEY_BONE_ROOT;
@@ -639,8 +563,6 @@ void CVehicle_C::HandleBoneAnimThrowEvent(uint32_t boneId, uint32_t eventId) {
     }
 }
 
-// VERIFY: 35671fad manual
-// OFFSET: 0x00757180
 void CVehicle_C::EnterWorld() {
     CGUnit_C::UpdateVehicleUISliders(nullptr, nullptr);
     CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
@@ -650,8 +572,6 @@ void CVehicle_C::EnterWorld() {
     }
 }
 
-// VERIFY: 269d0959 auto
-// OFFSET: 0x00757420
 void CVehicle_C::PlayBoneAnimOrFallback(CM2Model* model, uint32_t boneId) {
     uint32_t bone = boneId == KEY_BONE_ROOT ? M2_KEY_BONE_NONE : boneId;
 
@@ -661,8 +581,6 @@ void CVehicle_C::PlayBoneAnimOrFallback(CM2Model* model, uint32_t boneId) {
     }
 }
 
-// VERIFY: f94bb593 manual
-// OFFSET: 0x007577E0
 void CVehicle_C::RemoveBoneAnimListener(uint32_t boneId, WOWGUID guid) {
     CM2Model* model = this->m_unit->GetObjectModel();
 
@@ -697,8 +615,6 @@ void CVehicle_C::RemoveBoneAnimListener(uint32_t boneId, WOWGUID guid) {
     }
 }
 
-// VERIFY: e3016364 manual
-// OFFSET: 0x00757280
 void CVehicle_C::BoneAnimEndHandler(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time) {
     if (interrupted && s_inBoneAnimEnd) {
         return;
@@ -754,8 +670,6 @@ void CVehicle_C::BoneAnimEndHandler(CM2Model* model, uint32_t boneId, uint32_t s
     }
 }
 
-// VERIFY: 26bcc49f auto
-// OFFSET: 0x007576E0
 void CVehicle_C::RemoveAllPassengersLocally() {
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
     uint32_t time = FrameTime::s_curTimeMs;

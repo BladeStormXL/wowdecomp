@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECTMGRCLIENT_OBJECTMGRCLIENT_H
-#define WOW_SOURCE_OBJECTMGRCLIENT_OBJECTMGRCLIENT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -22,20 +21,20 @@ enum HANDLER_PRIORITY : int32_t {
     HANDLER_PRIORITY_HIGH = 1,
 };
 
-typedef int32_t (*OBJECTENUMFUNC)(WOWGUID guid, void* param);
+using OBJECTENUMFUNC = int32_t (*)(WOWGUID guid, void* param);
 
 class ObjectMgr {
     public:
-    /* 0000 */ TSHashTable<CGObject_C, CHashKeyGUID> m_objects;
-    /* 0028 */ TSHashTable<CGObject_C, CHashKeyGUID> m_lazyCleanupObjects;
-    /* 0050 */ TSExplicitList<CGObject_C, offsetof(CGObject_C, m_link)> m_lazyCleanupFifo [NUM_CLIENT_OBJECT_TYPES - 1];
-    /* 00A4 */ TSExplicitList<CGObject_C, offsetof(CGObject_C, m_link)> m_visibleObjects;
-    /* 00B0 */ TSExplicitList<CGObject_C, offsetof(CGObject_C, m_link)> m_reenabledObjects;
-    /* 00BC */ uint32_t unknown_00BC;
-    /* 00C0 */ WOWGUID m_playerGuid;
-    /* 00C8 */ uint32_t m_type;
-    /* 00CC */ uint32_t m_mapId;
-    /* 00D0 */ RealmConnection* m_realmConnection;
+    TSHashTable<CGObject_C, CHashKeyGUID> m_objects;
+    TSHashTable<CGObject_C, CHashKeyGUID> m_lazyCleanupObjects;
+    TSExplicitList<CGObject_C, offsetof(CGObject_C, m_link)> m_lazyCleanupFifo [NUM_CLIENT_OBJECT_TYPES - 1];
+    TSExplicitList<CGObject_C, offsetof(CGObject_C, m_link)> m_visibleObjects;
+    TSExplicitList<CGObject_C, offsetof(CGObject_C, m_link)> m_reenabledObjects;
+    uint32_t unknown_00BC;
+    WOWGUID m_playerGuid;
+    uint32_t m_type;
+    uint32_t m_mapId;
+    RealmConnection* m_realmConnection;
 
     ObjectMgr(uint32_t type);
     ~ObjectMgr();
@@ -45,7 +44,7 @@ class ObjectMgr {
     friend void ClntObjMgrSetMovementGlobals(CMovementGlobals* globals);
     friend void ClntObjMgrDestroy();
 
-    /* 00D4 */ CMovementGlobals* m_movement;
+    CMovementGlobals* m_movement;
 };
 
 CGObject_C* ClntObjMgrAllocObject(OBJECT_TYPE_ID type, WOWGUID guid);
@@ -110,5 +109,3 @@ void ClntObjMgrForEachVisible(T func) {
         }
     }
 }
-
-#endif

@@ -1,4 +1,1 @@
-#ifndef WOW_SOURCE_UI_CGPLAYERDATA_H
-#define WOW_SOURCE_UI_CGPLAYERDATA_H
-
-#endif
+#pragma once

@@ -11,10 +11,8 @@
 #define UNI_HALF_SHIFT 10
 #define UNI_HALF_BASE 0x10000
 
-// STATIC: 0x00A3A240
 static const uint32_t offsetsFromUTF8[6] = { 0x00000000, 0x00003080, 0x000E2080, 0x03C82080, 0xFA082080, 0x82082080 };
 
-// STATIC: 0x00A3A258
 static const uint8_t trailingBytesForUTF8[256] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -26,11 +24,8 @@ static const uint8_t trailingBytesForUTF8[256] = {
     2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5
 };
 
-// STATIC: 0x00A3A358
 static const uint32_t firstByteMark[7] = { 0x00, 0x00, 0xC0, 0xE0, 0xF0, 0xF8, 0xFC };
 
-// VERIFY: 30a8cb8f manual
-// OFFSET: 0x00775BD0
 int32_t STORMAPI SUniConvertUTF16to8(char* dst, uint32_t dstmaxchars, const uint16_t* src, uint32_t srcmaxchars, uint32_t* dstchars, uint32_t* srcchars) {
     char* dstStart = dst;
     const uint16_t* srcStart = src;
@@ -124,21 +119,19 @@ int32_t STORMAPI SUniConvertUTF16to8(char* dst, uint32_t dstmaxchars, const uint
 
     if (srcchars) {
         STORM_ASSERT((src) >= (srcStart));
-        STORM_ASSERT((static_cast<ptrdiff_t>(src - srcStart)) <= 0x7FFFFFF); // 12213: "((ptrdiff_t)((src)-(srcStart))) <= 0x7FFFFFF"
+        STORM_ASSERT((static_cast<ptrdiff_t>(src - srcStart)) <= 0x7FFFFFF);
         *srcchars = static_cast<uint32_t>(src - srcStart);
     }
 
     if (dstchars) {
         STORM_ASSERT((dst) >= (dstStart));
-        STORM_ASSERT((static_cast<ptrdiff_t>(dst - dstStart)) <= 0x7FFFFFF); // 12213: "((ptrdiff_t)((dst)-(dstStart))) <= 0x7FFFFFF"
+        STORM_ASSERT((static_cast<ptrdiff_t>(dst - dstStart)) <= 0x7FFFFFF);
         *dstchars = static_cast<uint32_t>(dst - dstStart);
     }
 
     return result;
 }
 
-// VERIFY: 24f1c391 manual
-// OFFSET: 0x00775D90
 int32_t STORMAPI SUniConvertUTF8to16Len(const char* srcStart, uint32_t srcmaxchars, uint32_t* srcchars) {
     if (!srcmaxchars || !srcStart) {
         if (srcchars) {
@@ -206,15 +199,13 @@ int32_t STORMAPI SUniConvertUTF8to16Len(const char* srcStart, uint32_t srcmaxcha
 
     if (srcchars) {
         STORM_ASSERT((src) >= (srcStart));
-        STORM_ASSERT((static_cast<ptrdiff_t>(src - srcStart)) <= 0x7FFFFFF); // 12213: "((ptrdiff_t)((src)-(srcStart))) <= 0x7FFFFFF"
+        STORM_ASSERT((static_cast<ptrdiff_t>(src - srcStart)) <= 0x7FFFFFF);
         *srcchars = static_cast<uint32_t>(src - srcStart);
     }
 
     return result;
 }
 
-// VERIFY: 125cc92d manual
-// OFFSET: 0x00775EB0
 int32_t STORMAPI SUniConvertUTF8to16(uint16_t* dst, uint32_t dstmaxchars, const char* srcIn, uint32_t srcmaxchars, uint32_t* dstchars, uint32_t* srcchars) {
     if (!srcIn || !srcmaxchars) {
         return -1;
@@ -297,13 +288,13 @@ int32_t STORMAPI SUniConvertUTF8to16(uint16_t* dst, uint32_t dstmaxchars, const 
 
     if (srcchars) {
         STORM_ASSERT((src) >= (srcStart));
-        STORM_ASSERT((static_cast<ptrdiff_t>(src - srcStart)) <= 0x7FFFFFF); // 12213: "((ptrdiff_t)((src)-(srcStart))) <= 0x7FFFFFF"
+        STORM_ASSERT((static_cast<ptrdiff_t>(src - srcStart)) <= 0x7FFFFFF);
         *srcchars = static_cast<uint32_t>(src - srcStart);
     }
 
     if (dstchars) {
         STORM_ASSERT((dst) >= (dstStart));
-        STORM_ASSERT((static_cast<ptrdiff_t>(dst - dstStart)) <= 0x7FFFFFF); // 12213: "((ptrdiff_t)((dst)-(dstStart))) <= 0x7FFFFFF"
+        STORM_ASSERT((static_cast<ptrdiff_t>(dst - dstStart)) <= 0x7FFFFFF);
         *dstchars = static_cast<uint32_t>(dst - dstStart);
     }
 

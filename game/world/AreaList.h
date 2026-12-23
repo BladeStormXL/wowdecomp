@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_AREALIST_H
-#define WOW_SOURCE_WORLDCLIENT_AREALIST_H
+#pragma once
 
 #include <cstdint>
 
@@ -16,5 +15,3 @@ bool AreaListZoneHasBreathParticles(CMapEntity* entity);
 void AreaListRegisterLocation(int32_t mapId, CMapEntity* entity);
 
 void AreaListUpdateSounds(const AreaTableRec* zone, const AreaTableRec* area, const WMOAreaTableRec* rootRec, const WMOAreaTableRec* groupRec, int32_t inside);
-
-#endif

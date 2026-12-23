@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_CPRIORITYQ_H
-#define ENGINE_SOURCE_TEMPEST_CPRIORITYQ_H
+#pragma once
 
 #include <typeinfo>
 #include "engine/math/cdyntable.h"
@@ -19,11 +18,9 @@ class CPriorityQ : public CDynTable<T> {
     protected:
     explicit CPriorityQ(const uint32_t* params)
         : CDynTable<T>(params[0], params[1], typeid(T).name()) {
-        STORM_ASSERT(this->IsValid()); // 12213: "CPriorityQ<T, B>: construction of base class failed."
+        STORM_ASSERT(this->IsValid());
         const bool grew = this->Grow();
-        STORM_ASSERT(grew); // 12213: "this->Grow()"
+        STORM_ASSERT(grew);
         (void)grew;
     }
 };
-
-#endif

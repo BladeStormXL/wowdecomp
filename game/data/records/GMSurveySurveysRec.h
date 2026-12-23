@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_GMSURVEYSURVEYSREC_H
-#define WOW_SOURCE_DB_REC_GMSURVEYSURVEYSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -12,8 +11,8 @@ constexpr int32_t NUM_GM_SURVEY_QUESTIONS = 10;
 
 class GMSurveySurveysRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_questionIds [NUM_GM_SURVEY_QUESTIONS];
+    int32_t m_id;
+    int32_t m_questionIds [NUM_GM_SURVEY_QUESTIONS];
 
     GMSurveySurveysRec();
     ~GMSurveySurveysRec();
@@ -40,5 +39,3 @@ class GMSurveySurveysRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

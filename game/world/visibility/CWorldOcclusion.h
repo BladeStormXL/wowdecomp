@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_CWORLDOCCLUSION_H
-#define WOW_SOURCE_WORLDCLIENT_CWORLDOCCLUSION_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -16,8 +15,8 @@ class CWorldOccluder {
     static void Initialize();
     static CWorldOccluder* Alloc();
 
-    /* 0000 */ C3Vector m_points [2];
-    /* 0018 */ TSLink<CWorldOccluder> m_link;
+    C3Vector m_points [2];
+    TSLink<CWorldOccluder> m_link;
 
     void ClipBufferUpdate();
     void Recycle();
@@ -25,8 +24,8 @@ class CWorldOccluder {
 
 class CWorldAntiOccluder {
     public:
-    /* 0000 */ uint8_t unused_0000[16];
-    /* 0010 */ TSLink<CWorldAntiOccluder> m_link;
+    uint8_t unused_0000[16];
+    TSLink<CWorldAntiOccluder> m_link;
 };
 
 extern TSExplicitList<CWorldOccluder, offsetof(CWorldOccluder, m_link)> s_occluderFreeList;
@@ -34,8 +33,8 @@ extern TSExplicitList<CWorldAntiOccluder, offsetof(CWorldAntiOccluder, m_link)> 
 
 class CClipVolume {
     public:
-    /* 0000 */ uint32_t m_planeStart;
-    /* 0004 */ uint32_t m_planeCount;
+    uint32_t m_planeStart;
+    uint32_t m_planeCount;
 };
 
 class CWorldOcclusion {
@@ -68,5 +67,3 @@ class CWorldOcclusion {
     static void UpdateBufferChunk(const C3Vector* verts, const float* heights, const uint32_t* indices, int32_t count, const C3Vector* offset, int32_t holes);
     static void AddVolume(const C3Vector* eye, const C3Vector* verts, int32_t count, int32_t clipToView);
 };
-
-#endif

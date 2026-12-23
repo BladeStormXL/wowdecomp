@@ -1,11 +1,10 @@
-#ifndef ENGINE_SOURCE_OS_OSFILE_H
-#define ENGINE_SOURCE_OS_OSFILE_H
+#pragma once
 
 #include <cstdint>
 #include "engine/blizzard-core/files/Types.h"
 
 struct HOSFILE__;
-typedef HOSFILE__* HOSFILE;
+using HOSFILE = HOSFILE__*;
 
 #define OS_CREATE_ALWAYS 2
 #define OS_FILE_ATTRIBUTE_NORMAL 0x80
@@ -17,18 +16,18 @@ typedef HOSFILE__* HOSFILE;
 #define HOSFILE_INVALID reinterpret_cast<HOSFILE>(static_cast<intptr_t>(-1))
 
 struct OS_FILE_DATA {
-    /* 0000 */ uint32_t size;
-    /* 0004 */ uint32_t flags;
-    /* 0008 */ char fileName[260];
+    uint32_t size;
+    uint32_t flags;
+    char fileName[260];
 };
 
-typedef int32_t (*OsFileListCallback)(OS_FILE_DATA& data, void* param);
+using OsFileListCallback = int32_t (*)(OS_FILE_DATA& data, void* param);
 
 struct OsFileList_Internal {
-    /* 0000 */ OsFileListCallback m_callback;
-    /* 0004 */ void* m_param;
-    /* 0008 */ int32_t m_includeHidden;
-    /* 000C */ const char* m_pattern;
+    OsFileListCallback m_callback;
+    void* m_param;
+    int32_t m_includeHidden;
+    const char* m_pattern;
 
     static bool Callback(const Blizzard::File::ProcessDirParms& parms);
 };
@@ -52,5 +51,3 @@ int32_t OsRemoveDirectoryRecurse(const char* pathName, uint32_t flags);
 bool OsSetCurrentDirectory(const char* path);
 int32_t OsSetFileAttributes(const char* fileName, uint32_t attributes);
 int32_t OsWriteFile(HOSFILE file, const void* buffer, uint32_t bytesToWrite, uint32_t* bytesWritten);
-
-#endif

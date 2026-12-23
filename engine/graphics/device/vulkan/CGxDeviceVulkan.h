@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_CGXDEVICEVULKAN_CGXDEVICEVULKAN_H
-#define ENGINE_SOURCE_GX_CGXDEVICEVULKAN_CGXDEVICEVULKAN_H
+#pragma once
 
 #include <cstdint>
 #include <memory>
@@ -122,22 +121,22 @@ class CGxDeviceVulkan : public CGxDevice {
     bool m_inPass = false;
 
     CGxDeviceVulkan();
-    virtual ~CGxDeviceVulkan();
+    ~CGxDeviceVulkan() override;
 
     // CGxDeviceVulkan.cpp
-    virtual int32_t DeviceCreate(GxWindowProc windowProc, const CGxFormat& format);
-    virtual int32_t DeviceCreate(void* window, const CGxFormat& format);
-    virtual void DeviceDestroy();
-    virtual int32_t DeviceSetFormat(const CGxFormat& format);
-    virtual void DeviceSetGamma(float gamma);
-    virtual void DeviceSetGamma(const CGxGammaRamp& ramp);
-    virtual void DeviceOverride(EGxOverride override, uint32_t value);
-    virtual void LogCrashInfo(char* buffer, uint32_t size);
-    virtual void ScenePresent();
-    virtual void ShaderCreate(CGxShader** shaders, EGxShTarget target, const char* path, const char* name, uint32_t permutations);
-    virtual void ShaderDestroy(CGxShader*& shader);
-    virtual void IShaderReload(CGxShader* shader, const char* path, const char* name);
-    virtual void IShaderCreate(CGxShader* shader);
+    int32_t DeviceCreate(GxWindowProc windowProc, const CGxFormat& format) override;
+    int32_t DeviceCreate(void* window, const CGxFormat& format) override;
+    void DeviceDestroy() override;
+    int32_t DeviceSetFormat(const CGxFormat& format) override;
+    void DeviceSetGamma(float gamma) override;
+    void DeviceSetGamma(const CGxGammaRamp& ramp) override;
+    void DeviceOverride(EGxOverride override, uint32_t value) override;
+    void LogCrashInfo(char* buffer, uint32_t size) override;
+    void ScenePresent() override;
+    void ShaderCreate(CGxShader** shaders, EGxShTarget target, const char* path, const char* name, uint32_t permutations) override;
+    void ShaderDestroy(CGxShader*& shader) override;
+    void IShaderReload(CGxShader* shader, const char* path, const char* name) override;
+    void IShaderCreate(CGxShader* shader) override;
     int32_t ICreateDevice(const CGxFormat& format);
     void IDestroyDevice();
     /**
@@ -165,15 +164,15 @@ class CGxDeviceVulkan : public CGxDevice {
     bool IUpdateBackBuffer();
 
     // Window.cpp
-    virtual void* DeviceWindow();
-    virtual int32_t DeviceWM(EGxWM wm, uintptr_t param1, uintptr_t param2);
-    virtual void CapsWindowSize(CRect& dst);
-    virtual void CapsWindowSizeInScreenCoords(CRect& dst);
-    virtual void ICursorCreate(const CGxFormat& format);
-    virtual void ICursorDestroy();
-    virtual void ICursorDraw();
-    virtual void CursorSetVisible(BOOL visible);
-    virtual void CursorUnlock(uint32_t x, uint32_t y);
+    void* DeviceWindow() override;
+    int32_t DeviceWM(EGxWM wm, uintptr_t param1, uintptr_t param2) override;
+    void CapsWindowSize(CRect& dst) override;
+    void CapsWindowSizeInScreenCoords(CRect& dst) override;
+    void ICursorCreate(const CGxFormat& format) override;
+    void ICursorDestroy() override;
+    void ICursorDraw() override;
+    void CursorSetVisible(BOOL visible) override;
+    void CursorUnlock(uint32_t x, uint32_t y) override;
     int32_t ICreateWindow(CGxFormat& format);
     void IDestroyWindow();
     void ISetWindowFocus(int32_t focus);
@@ -198,12 +197,12 @@ class CGxDeviceVulkan : public CGxDevice {
     static LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
 
     // Buffers.cpp
-    virtual void PoolSizeSet(CGxPool* pool, uint32_t size);
-    virtual void PoolDestroy(CGxPool* pool);
-    virtual void BufDestroy(CGxBuf*& buf);
-    virtual char* BufLock(CGxBuf* buf);
-    virtual int32_t BufUnlock(CGxBuf* buf, uint32_t size);
-    virtual void BufData(CGxBuf* buf, const void* data, uint32_t size, uint32_t offset);
+    void PoolSizeSet(CGxPool* pool, uint32_t size) override;
+    void PoolDestroy(CGxPool* pool) override;
+    void BufDestroy(CGxBuf*& buf) override;
+    char* BufLock(CGxBuf* buf) override;
+    int32_t BufUnlock(CGxBuf* buf, uint32_t size) override;
+    void BufData(CGxBuf* buf, const void* data, uint32_t size, uint32_t offset) override;
     /**
      * Where the data of a buffer is for a draw recorded now, and marks it used by the current submission.
      *
@@ -230,11 +229,11 @@ class CGxDeviceVulkan : public CGxDevice {
     void IPoolRelease(CGxPool* pool);
 
     // Textures.cpp
-    virtual void ITexMarkAsUpdated(CGxTex* texId);
-    virtual void ITexChanged(CGxTex* texId);
-    virtual void DeviceSetBaseMipLevel(uint32_t baseMipLevel);
-    virtual void TexDestroy(CGxTex* texId);
-    virtual void TexSetCacheSize(uint32_t size);
+    void ITexMarkAsUpdated(CGxTex* texId) override;
+    void ITexChanged(CGxTex* texId) override;
+    void DeviceSetBaseMipLevel(uint32_t baseMipLevel) override;
+    void TexDestroy(CGxTex* texId) override;
+    void TexSetCacheSize(uint32_t size) override;
     /**
      * The texture of a CGxTex, created and filled when it has to be, and ready to be sampled by a draw recorded now.
      */
@@ -275,17 +274,17 @@ class CGxDeviceVulkan : public CGxDevice {
     static void IImageClear(VkCommandBuffer commands, GxVk::Image& image);
 
     // Targets.cpp
-    virtual void DeviceSetRenderTarget(EGxBuffer buffer, CGxTex* gxTex, uint32_t plane);
-    virtual void DeviceSaveDepthSurface();
-    virtual void DeviceRestoreDepthSurface();
-    virtual void DeviceResolveDepthBuffer(CGxTex* texture);
-    virtual void DeviceCopyTex(CGxTex* source, uint32_t sourcePlane, CGxTex* dest, uint32_t destPlane);
-    virtual void DeviceCopyDepth(CGxTex* source, CGxTex* dest, const DepthCopy* copies, uint32_t count);
-    virtual int32_t TexCopy(CGxTex* dest, const C2iVector& destPos, const C2iVector& sourcePos, const C2iVector& size, uint32_t level, uint32_t plane);
-    virtual int32_t TexStretch(CGxTex* dest, const CiRect* destRect, const CiRect* sourceRect, uint32_t level, uint32_t face);
-    virtual void DeviceReadPixels(CiRect& rect, TSGrowableArray<CImVector>& pixels);
-    virtual void DeviceReadDepths(CiRect& rect, TSGrowableArray<float>& depths);
-    virtual void SceneClear(uint32_t mask, CImVector color);
+    void DeviceSetRenderTarget(EGxBuffer buffer, CGxTex* gxTex, uint32_t plane) override;
+    void DeviceSaveDepthSurface() override;
+    void DeviceRestoreDepthSurface() override;
+    void DeviceResolveDepthBuffer(CGxTex* texture) override;
+    void DeviceCopyTex(CGxTex* source, uint32_t sourcePlane, CGxTex* dest, uint32_t destPlane) override;
+    void DeviceCopyDepth(CGxTex* source, CGxTex* dest, const DepthCopy* copies, uint32_t count) override;
+    int32_t TexCopy(CGxTex* dest, const C2iVector& destPos, const C2iVector& sourcePos, const C2iVector& size, uint32_t level, uint32_t plane) override;
+    int32_t TexStretch(CGxTex* dest, const CiRect* destRect, const CiRect* sourceRect, uint32_t level, uint32_t face) override;
+    void DeviceReadPixels(CiRect& rect, TSGrowableArray<CImVector>& pixels) override;
+    void DeviceReadDepths(CiRect& rect, TSGrowableArray<float>& depths) override;
+    void SceneClear(uint32_t mask, CImVector color) override;
     bool ICreateBackBuffer(const CGxFormat& format);
     void IDestroyBackBuffer();
     /**
@@ -318,21 +317,21 @@ class CGxDeviceVulkan : public CGxDevice {
     int32_t ICopyToTexture(GxVk::Image& source, const VkRect2D& sourceRect, Texture& dest, const VkRect2D& destRect, uint32_t level, uint32_t layer, uint32_t sourceLayer);
 
     // Queries.cpp
-    virtual void QueryCreate(CGxQuery*& query, EGxQueryType type);
-    virtual void QueryDestroy(CGxQuery*& query);
-    virtual bool QueryBegin(CGxQuery* query);
-    virtual bool QueryEnd(CGxQuery* query);
-    virtual bool QueryGetParam(CGxQuery* query, EGxQueryParam param, uint32_t& data);
-    virtual bool QueryGetData(CGxQuery* query, uint32_t& data);
+    void QueryCreate(CGxQuery*& query, EGxQueryType type) override;
+    void QueryDestroy(CGxQuery*& query) override;
+    bool QueryBegin(CGxQuery* query) override;
+    bool QueryEnd(CGxQuery* query) override;
+    bool QueryGetParam(CGxQuery* query, EGxQueryParam param, uint32_t& data) override;
+    bool QueryGetData(CGxQuery* query, uint32_t& data) override;
     void IReleaseQueries();
     /// Around the end and the start of rendering, for a query under way.
     void IQueryPassEnd();
     void IQueryPassBegin();
 
     // State.cpp
-    virtual void IRsSendToHw(EGxRenderState which);
-    virtual void XformSetProjection(const C44Matrix& matrix);
-    virtual void XformSetView(const C44Matrix& matrix);
+    void IRsSendToHw(EGxRenderState which) override;
+    void XformSetProjection(const C44Matrix& matrix) override;
+    void XformSetView(const C44Matrix& matrix) override;
     /**
      * Forgets what the command buffer has bound: a new one was opened, so every dynamic state is set again.
      */
@@ -370,12 +369,12 @@ class CGxDeviceVulkan : public CGxDevice {
     bool ISyncFixedPixel();
 
     // Draw.cpp
-    virtual void Draw(CGxBatch* batch, int32_t count);
-    virtual bool PlaceBones(GxBonePlace& place, const C44Matrix* bones, uint32_t count);
-    virtual void PlaceBonesEarly(GxBonePlace& place, const C44Matrix* bones, uint32_t count);
-    virtual void DrawBones(CGxBatch* batch, const uint32_t* firstBones, uint32_t instances);
-    virtual WorldRenderer* World();
-    virtual void WorldFilterSet(EGxTexFilter filter, uint32_t maxAnisotropy);
+    void Draw(CGxBatch* batch, int32_t count) override;
+    bool PlaceBones(GxBonePlace& place, const C44Matrix* bones, uint32_t count) override;
+    void PlaceBonesEarly(GxBonePlace& place, const C44Matrix* bones, uint32_t count) override;
+    void DrawBones(CGxBatch* batch, const uint32_t* firstBones, uint32_t instances) override;
+    WorldRenderer* World() override;
+    void WorldFilterSet(EGxTexFilter filter, uint32_t maxAnisotropy) override;
 
     /// The state of each subject's file, private to it.
     struct WindowState;
@@ -406,5 +405,3 @@ class CGxDeviceVulkan : public CGxDevice {
 };
 
 CGxDevice* CreateCGxDeviceVulkan();
-
-#endif

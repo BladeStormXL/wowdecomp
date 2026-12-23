@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_TUTORIAL_H
-#define WOW_SOURCE_UI_TUTORIAL_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/stpl.h"
@@ -95,5 +94,3 @@ class CGTutorial {
 
 void TutorialRegisterScriptFunctions();
 void TutorialUnregisterScriptFunctions();
-
-#endif

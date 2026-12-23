@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_DBCLIENT_CREATURESTATS_C_H
-#define WOW_SOURCE_DB_DBCLIENT_CREATURESTATS_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,7 +8,5 @@ class CreatureStats_C : public CreatureStats {
     public:
     static const uint32_t s_cacheVersion = 1;
 
-    virtual ~CreatureStats_C();
+    ~CreatureStats_C() override;
 };
-
-#endif

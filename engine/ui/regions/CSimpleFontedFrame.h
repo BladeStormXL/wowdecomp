@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEFONTEDFRAME_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEFONTEDFRAME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -14,11 +13,9 @@ class CSimpleFontedFrame {
 
 class CSimpleFontedFrameFont : public CSimpleFont {
     public:
-    /* 006C */ CSimpleFontedFrame* m_frame;
+    CSimpleFontedFrame* m_frame;
 
-    virtual void UpdateObjects();
+    void UpdateObjects() override;
 
     CSimpleFontedFrameFont(CSimpleFontedFrame* frame);
 };
-
-#endif

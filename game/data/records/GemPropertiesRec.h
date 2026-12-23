@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_GEMPROPERTIESREC_H
-#define WOW_SOURCE_DB_REC_GEMPROPERTIESREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -20,11 +19,11 @@ constexpr int32_t NUM_SOCKET_COLORS = 4;
 
 class GemPropertiesRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_enchantID;
-    /* 0008 */ int32_t m_maxcountInv;
-    /* 000C */ int32_t m_maxcountItem;
-    /* 0010 */ int32_t m_type; // SOCKET_COLOR
+    int32_t m_id;
+    int32_t m_enchantID;
+    int32_t m_maxcountInv;
+    int32_t m_maxcountItem;
+    int32_t m_type; // SOCKET_COLOR
 
     GemPropertiesRec();
     ~GemPropertiesRec();
@@ -51,5 +50,3 @@ class GemPropertiesRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

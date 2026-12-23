@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_ITEMVISUALEFFECTSREC_H
-#define WOW_SOURCE_DB_REC_ITEMVISUALEFFECTSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,8 +8,8 @@ class SFileImpl;
 
 class ItemVisualEffectsRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ const char* m_Model; // max 259 bytes: strcpy into a 260-byte path
+    int32_t m_ID;
+    const char* m_Model; // max 259 bytes: strcpy into a 260-byte path
 
     ItemVisualEffectsRec();
     ~ItemVisualEffectsRec();
@@ -37,5 +36,3 @@ class ItemVisualEffectsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

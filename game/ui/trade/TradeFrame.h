@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_TRADEFRAME_H
-#define WOW_SOURCE_UI_TRADEFRAME_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -48,28 +47,28 @@ class CGItem_C;
 struct lua_State;
 
 struct PlayerTradeState {
-    /* 0000 */ uint32_t m_tradeId;
-    /* 0004 */ uint32_t m_stateIndex[2];
-    /* 000C */ uint32_t m_money[2];
+    uint32_t m_tradeId;
+    uint32_t m_stateIndex[2];
+    uint32_t m_money[2];
 };
 
 struct TRADE_ITEM {
-    /* 0000 */ int32_t m_itemID;
-    /* 0004 */ int32_t m_displayID;
-    /* 0008 */ int32_t m_count;
-    /* 000C */ int32_t m_enchant;
-    /* 0010 */ int32_t m_socketEnchants[3];
-    /* 001C */ uint32_t unused_001C;
-    /* 0020 */ WOWGUID m_creator;
-    /* 0028 */ int32_t m_wrapped;
-    /* 002C */ uint32_t unused_002C;
-    /* 0030 */ WOWGUID m_giftCreator;
-    /* 0038 */ int32_t m_spellCharges;
-    /* 003C */ int32_t m_suffixFactor;
-    /* 0040 */ int32_t m_randomPropertyID;
-    /* 0044 */ int32_t m_lockID;
-    /* 0048 */ int32_t m_maxDurability;
-    /* 004C */ int32_t m_durability;
+    int32_t m_itemID;
+    int32_t m_displayID;
+    int32_t m_count;
+    int32_t m_enchant;
+    int32_t m_socketEnchants[3];
+    uint32_t unused_001C;
+    WOWGUID m_creator;
+    int32_t m_wrapped;
+    uint32_t unused_002C;
+    WOWGUID m_giftCreator;
+    int32_t m_spellCharges;
+    int32_t m_suffixFactor;
+    int32_t m_randomPropertyID;
+    int32_t m_lockID;
+    int32_t m_maxDurability;
+    int32_t m_durability;
 };
 
 class CGTradeInfo {
@@ -131,5 +130,3 @@ void TradeInfoRegisterScriptFunctions();
 void TradeInfoUnregisterScriptFunctions();
 
 void TradeItemStatsCallback(int32_t id, const WOWGUID& guid, void* param, bool success);
-
-#endif

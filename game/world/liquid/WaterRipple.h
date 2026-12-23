@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_WATERRIPPLE_H
-#define WOW_SOURCE_WORLDCLIENT_WATERRIPPLE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -16,19 +15,19 @@ class Water0Ripple {
         WAKE = 1,
     };
 
-    /* 0000 */ C3Vector m_position;
-    /* 000C */ float m_rotation;
-    /* 0010 */ float m_size;
-    /* 0014 */ float m_growth;
-    /* 0018 */ float m_alpha;
-    /* 001C */ float m_maxAlpha;
-    /* 0020 */ float m_fadeIn;
-    /* 0024 */ float m_fadeOut;
-    /* 0028 */ float m_endTime;
-    /* 002C */ TYPE m_type;
-    /* 0030 */ TSLink<Water0Ripple> m_link;
-    /* 0038 */ TSLink<Water0Ripple> m_bucketLink;
-    /* 0040 */ TSGrowableArray<C3Vector> m_verts;
+    C3Vector m_position;
+    float m_rotation;
+    float m_size;
+    float m_growth;
+    float m_alpha;
+    float m_maxAlpha;
+    float m_fadeIn;
+    float m_fadeOut;
+    float m_endTime;
+    TYPE m_type;
+    TSLink<Water0Ripple> m_link;
+    TSLink<Water0Ripple> m_bucketLink;
+    TSGrowableArray<C3Vector> m_verts;
 
     Water0Ripple();
     ~Water0Ripple();
@@ -48,5 +47,3 @@ class WaterRipple {
     static uint32_t s_nextPlayerRipple;
     static uint32_t s_nextUnitRipple;
 };
-
-#endif

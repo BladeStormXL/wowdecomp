@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEMOVIEFRAME_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEMOVIEFRAME_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -30,33 +29,33 @@ enum MOVIE_LAYOUT : uint32_t {
 };
 
 struct MOVIECAPTION {
-    /* 0000 */ uint32_t m_startTime;
-    /* 0004 */ uint32_t m_endTime;
-    /* 0008 */ char* m_text;
+    uint32_t m_startTime;
+    uint32_t m_endTime;
+    char* m_text;
 };
 
 struct MOVIETEXTUREINFO {
-    /* 0000 */ uint32_t m_width;
-    /* 0004 */ uint32_t m_height;
-    /* 0008 */ uint32_t m_offset;
-    /* 000C */ uint32_t m_stride;
+    uint32_t m_width;
+    uint32_t m_height;
+    uint32_t m_offset;
+    uint32_t m_stride;
 };
 
 struct MOVIETEXTUREDATA {
-    /* 0000 */ const MOVIETEXTUREINFO* m_info;
-    /* 0004 */ uint8_t* m_buffer;
+    const MOVIETEXTUREINFO* m_info;
+    uint8_t* m_buffer;
 };
 
 struct MOVIETEXTURERECT {
-    /* 0000 */ float m_left;
-    /* 0004 */ float m_right;
-    /* 0008 */ float m_top;
-    /* 000C */ float m_bottom;
+    float m_left;
+    float m_right;
+    float m_top;
+    float m_bottom;
 };
 
 struct MOVIEUPDATERECT {
-    /* 0000 */ C2iVector m_min; // Lower texel corner, inclusive.
-    /* 0008 */ C2iVector m_max; // Upper texel corner, exclusive.
+    C2iVector m_min; // Lower texel corner, inclusive.
+    C2iVector m_max; // Upper texel corner, exclusive.
 };
 
 class CSimpleMovieFrame : public CSimpleFrame {
@@ -81,46 +80,46 @@ class CSimpleMovieFrame : public CSimpleFrame {
     static void RegisterScriptMethods(lua_State* L);
     static void RenderMovie(void* param);
 
-    /* 029C */ SESound m_sound;
-    /* 02A0 */ BOOL m_isPlaying;
-    /* 02A4 */ int32_t m_finished;
-    /* 02A8 */ int32_t m_subtitlesEnabled;
-    /* 02AC */ int32_t m_audioRestart;
-    /* 02B0 */ char m_filename[256];
-    /* 03B0 */ int32_t m_volume;
-    /* 03B4 */ FrameScript_Object::ScriptIx m_onMovieFinished;
-    /* 03BC */ FrameScript_Object::ScriptIx m_onMovieShowSubtitle;
-    /* 03C4 */ FrameScript_Object::ScriptIx m_onMovieHideSubtitle;
-    /* 03CC */ int32_t m_decoder;
-    /* 03D0 */ float m_fps;
-    /* 03D4 */ C2iVector m_size; // Decoded frame width/height in pixels, from the AVI video format.
-    /* 03DC */ int32_t m_frameCount;
-    /* 03E0 */ uint32_t m_layout; // MOVIE_LAYOUT
-    /* 03E4 */ CGxTex* m_textures[6];
-    /* 03FC */ MOVIETEXTUREDATA m_textureData[6];
-    /* 042C */ uint8_t* m_frameBuffer;
-    /* 0430 */ uint8_t* m_videoData;
-    /* 0434 */ uint8_t* m_videoPos;
-    /* 0438 */ uint32_t m_videoDataSize;
-    /* 043C */ uint8_t* m_audioData;
-    /* 0440 */ uint32_t m_audioDataSize;
-    /* 0444 */ uint32_t m_startTime;
-    /* 0448 */ int32_t m_currentFrame;
-    /* 044C */ int32_t m_targetFrame;
-    /* 0450 */ int32_t m_droppedFrames;
-    /* 0454 */ int32_t m_frameOffset;
-    /* 0458 */ uint32_t m_elapsedMs;
-    /* 045C */ TSGrowableArray<MOVIECAPTION> m_captions;
-    /* 046C */ int32_t m_currentCaption;
+    SESound m_sound;
+    BOOL m_isPlaying;
+    int32_t m_finished;
+    int32_t m_subtitlesEnabled;
+    int32_t m_audioRestart;
+    char m_filename[256];
+    int32_t m_volume;
+    FrameScript_Object::ScriptIx m_onMovieFinished;
+    FrameScript_Object::ScriptIx m_onMovieShowSubtitle;
+    FrameScript_Object::ScriptIx m_onMovieHideSubtitle;
+    int32_t m_decoder;
+    float m_fps;
+    C2iVector m_size; // Decoded frame width/height in pixels, from the AVI video format.
+    int32_t m_frameCount;
+    uint32_t m_layout; // MOVIE_LAYOUT
+    CGxTex* m_textures[6];
+    MOVIETEXTUREDATA m_textureData[6];
+    uint8_t* m_frameBuffer;
+    uint8_t* m_videoData;
+    uint8_t* m_videoPos;
+    uint32_t m_videoDataSize;
+    uint8_t* m_audioData;
+    uint32_t m_audioDataSize;
+    uint32_t m_startTime;
+    int32_t m_currentFrame;
+    int32_t m_targetFrame;
+    int32_t m_droppedFrames;
+    int32_t m_frameOffset;
+    uint32_t m_elapsedMs;
+    TSGrowableArray<MOVIECAPTION> m_captions;
+    int32_t m_currentCaption;
 
-    virtual ~CSimpleMovieFrame();
-    virtual int32_t GetScriptMetaTable();
-    virtual FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data);
-    virtual bool IsA(int32_t type);
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
-    virtual void GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse);
-    virtual void OnFrameRender(CRenderBatch* batch, uint32_t layer);
+    ~CSimpleMovieFrame() override;
+    int32_t GetScriptMetaTable() override;
+    FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) override;
+    bool IsA(int32_t type) override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
+    void GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse) override;
+    void OnFrameRender(CRenderBatch* batch, uint32_t layer) override;
 
     CSimpleMovieFrame(CSimpleFrame* parent);
     void CloseAudio();
@@ -137,5 +136,3 @@ class CSimpleMovieFrame : public CSimpleFrame {
     void StopMovie();
     bool UpdateTiming();
 };
-
-#endif

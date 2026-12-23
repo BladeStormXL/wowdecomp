@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_LOOTFRAME_H
-#define WOW_SOURCE_UI_LOOTFRAME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -11,14 +10,14 @@ struct lua_State;
 class CGObject_C;
 
 struct LootInfo {
-    /* 0000 */ uint32_t unused_0000;
-    /* 0004 */ uint32_t unused_0004;
-    /* 0008 */ uint32_t unused_0008;
-    /* 000C */ uint32_t unused_000C;
-    /* 0010 */ uint32_t unused_0010;
-    /* 0014 */ uint32_t unused_0014;
-    /* 0018 */ uint32_t unused_0018;
-    /* 001C */ uint32_t unused_001C;
+    uint32_t unused_0000;
+    uint32_t unused_0004;
+    uint32_t unused_0008;
+    uint32_t unused_000C;
+    uint32_t unused_0010;
+    uint32_t unused_0014;
+    uint32_t unused_0018;
+    uint32_t unused_001C;
 };
 
 void LootDestroy();
@@ -28,15 +27,15 @@ void LootInitialize();
 static const uint32_t NUM_LOOT_SLOTS = 18;
 
 struct LootSlot {
-    /* 0000 */ int32_t m_pending;
-    /* 0004 */ int32_t m_itemID;
-    /* 0008 */ int32_t m_displayId;
-    /* 000C */ int32_t m_count;
-    /* 0010 */ int32_t m_randomSuffix;
-    /* 0014 */ int32_t m_randomPropertyId;
-    /* 0018 */ uint8_t m_slot;
-    /* 0019 */ uint8_t unused_0019[3];
-    /* 001C */ int32_t m_slotType; // LOOT_SLOT_TYPE
+    int32_t m_pending;
+    int32_t m_itemID;
+    int32_t m_displayId;
+    int32_t m_count;
+    int32_t m_randomSuffix;
+    int32_t m_randomPropertyId;
+    uint8_t m_slot;
+    uint8_t unused_0019[3];
+    int32_t m_slotType; // LOOT_SLOT_TYPE
 };
 
 class CGLootInfo {
@@ -90,5 +89,3 @@ void GetCurrencyTextureString(int32_t amount, char* buffer, uint32_t size, int32
 void GetCurrencyText(int32_t amount, char* buffer, uint32_t size, const char* separator);
 void GetCurrencyShortText(int32_t amount, char* buffer, uint32_t size, const char* separator);
 void GetCurrencyIcon(int32_t amount, char* buffer, uint32_t size);
-
-#endif

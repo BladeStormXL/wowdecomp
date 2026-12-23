@@ -3,8 +3,6 @@
 #include "engine/blizzard-core/files/IOUnitContainer.h"
 #include "engine/storm/storm.h"
 
-// VERIFY: 8efaa12c manual
-// OFFSET: 0x0042B9C0
 IOUnitContainer::IOUnitContainer(uint32_t size, ...) {
     uint32_t total = (size + 3) & ~3u;
 
@@ -21,8 +19,6 @@ IOUnitContainer::IOUnitContainer(uint32_t size, ...) {
     this->m_owner = true;
 }
 
-// VERIFY: b37dd59c manual
-// OFFSET: 0x0042BA10
 void* IOUnitContainer::Alloc(IOUnitContainer* container, uint32_t size, bool* ownsMemory) {
     if (!container) {
         *ownsMemory = true;
@@ -37,7 +33,6 @@ void* IOUnitContainer::Alloc(IOUnitContainer* container, uint32_t size, bool* ow
     return memory;
 }
 
-// INLINED
 void IOUnitContainer::Free(void* memory, bool ownsMemory) {
     if (ownsMemory) {
         SMemFree(memory, __FILE__, __LINE__, 0);

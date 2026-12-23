@@ -2,20 +2,14 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-DanceMovesRec::DanceMovesRec() {
-}
+DanceMovesRec::DanceMovesRec() = default;
 
-DanceMovesRec::~DanceMovesRec() {
-}
+DanceMovesRec::~DanceMovesRec() = default;
 
-// VERIFY: ac4a36a0 auto
-// OFFSET: 0x008AE300
 const char* DanceMovesRec::GetFilename() {
     return "DBFilesClient\\DanceMoves.dbc";
 }
 
-// VERIFY: 0c2096fc auto
-// OFFSET: 0x008AE310
 bool DanceMovesRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempinternalNameIndices[1];
     uint32_t tempname_langIndices[16];

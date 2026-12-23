@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_IMAGES_MIPPEDIMG_H
-#define ENGINE_SOURCE_IMAGES_MIPPEDIMG_H
+#pragma once
 
 #include <cstdint>
 #include "engine/graphics/images/Types.h"
@@ -10,5 +9,3 @@ void FullShrink(C4Pixel* dest, uint32_t destWidth, uint32_t destHeight, const C4
 MipBits* MippedImgAllocA(uint32_t format, uint32_t width, uint32_t height, const char* fileName, int32_t lineNumber);
 uint32_t MippedImgCalcSize(uint32_t format, uint32_t width, uint32_t height);
 void MippedImgSet(uint32_t format, uint32_t width, uint32_t height, MipBits* bits);
-
-#endif

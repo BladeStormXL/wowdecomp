@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_CREATUREDISPLAYINFOEXTRAREC_H
-#define WOW_SOURCE_DB_REC_CREATUREDISPLAYINFOEXTRAREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -16,17 +15,17 @@ class CreatureDisplayInfoExtraRec {
         HAS_BAKED_TEXTURE = 0x1, // for players
     };
 
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_DisplayRaceID;
-    /* 0008 */ int32_t m_DisplaySexID;
-    /* 000C */ int32_t m_SkinID;
-    /* 0010 */ int32_t m_FaceID;
-    /* 0014 */ int32_t m_HairStyleID;
-    /* 0018 */ int32_t m_HairColorID;
-    /* 001C */ int32_t m_FacialHairID;
-    /* 0020 */ int32_t m_NPCItemDisplay [NUM_CREATURE_DISPLAY_EXTRA_ITEMS];
-    /* 004C */ int32_t m_flags;
-    /* 0050 */ const char* m_BakeName;
+    int32_t m_ID;
+    int32_t m_DisplayRaceID;
+    int32_t m_DisplaySexID;
+    int32_t m_SkinID;
+    int32_t m_FaceID;
+    int32_t m_HairStyleID;
+    int32_t m_HairColorID;
+    int32_t m_FacialHairID;
+    int32_t m_NPCItemDisplay [NUM_CREATURE_DISPLAY_EXTRA_ITEMS];
+    int32_t m_flags;
+    const char* m_BakeName;
 
     CreatureDisplayInfoExtraRec();
     ~CreatureDisplayInfoExtraRec();
@@ -53,5 +52,3 @@ class CreatureDisplayInfoExtraRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

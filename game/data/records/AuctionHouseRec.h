@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_AUCTIONHOUSEREC_H
-#define WOW_SOURCE_DB_REC_AUCTIONHOUSEREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,11 +8,11 @@ class SFileImpl;
 
 class AuctionHouseRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_factionID;
-    /* 0008 */ int32_t m_depositRate;
-    /* 000C */ int32_t m_consignmentRate;
-    /* 0010 */ const char* m_name;
+    int32_t m_id;
+    int32_t m_factionID;
+    int32_t m_depositRate;
+    int32_t m_consignmentRate;
+    const char* m_name;
 
     AuctionHouseRec();
     ~AuctionHouseRec();
@@ -40,5 +39,3 @@ class AuctionHouseRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

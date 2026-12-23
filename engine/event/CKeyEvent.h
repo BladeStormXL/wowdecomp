@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_EVENT_CKEYEVENT_H
-#define ENGINE_SOURCE_EVENT_CKEYEVENT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -18,5 +17,3 @@ enum : uint32_t {
 // Bases from the 0.5.3 types and the 12213 RTTI; the event data sits at 0x10.
 class CKeyEvent : public CEvent, public EVENT_DATA_KEY {
 };
-
-#endif

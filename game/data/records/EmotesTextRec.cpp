@@ -1,20 +1,14 @@
 #include "game/data/records/EmotesTextRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-EmotesTextRec::EmotesTextRec() {
-}
+EmotesTextRec::EmotesTextRec() = default;
 
-EmotesTextRec::~EmotesTextRec() {
-}
+EmotesTextRec::~EmotesTextRec() = default;
 
-// VERIFY: 81d856a5 auto
-// OFFSET: 0x008AEDF0
 const char* EmotesTextRec::GetFilename() {
     return "DBFilesClient\\EmotesText.dbc";
 }
 
-// VERIFY: 893cc732 manual
-// OFFSET: 0x008AEE00
 bool EmotesTextRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempnameIndices[1];
 

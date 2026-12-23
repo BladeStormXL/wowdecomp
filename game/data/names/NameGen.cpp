@@ -7,16 +7,12 @@
 #include "game/data/db/DBClient.h"
 #include "game/data/records/NameGenRec.h"
 
-// VERIFY: 671b4278 auto
-// OFFSET: 0x004E6360
 static int32_t QSortDictionary(const void* l, const void* r) {
     DictionaryRecord left = *static_cast<const DictionaryRecord*>(l);
     DictionaryRecord right = *static_cast<const DictionaryRecord*>(r);
     return SStrCmp(left.m_str, right.m_str, STORM_MAX_STR);
 }
 
-// VERIFY: 99831e05 manual
-// OFFSET: 0x004E63A0
 void CNameGen::GenerateName(char* buffer, uint32_t size) {
     int32_t choice = 0;
 
@@ -102,8 +98,6 @@ void CNameGen::GenerateName(char* buffer, uint32_t size) {
     *buffer = static_cast<char>(toupper(*buffer));
 }
 
-// VERIFY: a1cebea0 manual
-// OFFSET: 0x004E6560
 void CNameGen::CreateDictionary() {
     for (int32_t i = 0; i < static_cast<int32_t>(this->m_names.Count()); i++) {
         char name[64];
@@ -135,16 +129,12 @@ void CNameGen::CreateDictionary() {
     qsort(this->m_dictionary.m_data, this->m_dictionaryCount, sizeof(DictionaryRecord), QSortDictionary);
 }
 
-// VERIFY: 423dcff5 manual
-// OFFSET: 0x004E6720
 void CNameGen::ClearDictionary() {
     this->m_dictionaryCount = 0;
     this->m_dictionary.Clear();
     this->m_dictionary.SetCount(10000);
 }
 
-// VERIFY: ca606df1 manual
-// OFFSET: 0x004E6790
 void CNameGen::LoadNames(int32_t raceID, int32_t sexID) {
     this->m_names.Clear();
     this->ClearDictionary();

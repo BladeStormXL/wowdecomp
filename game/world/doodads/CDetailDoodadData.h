@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_CDETAILDOODADDATA_H
-#define WOW_SOURCE_WORLDCLIENT_CDETAILDOODADDATA_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -18,9 +17,9 @@ enum GROUND_EFFECT_DOODAD_FLAGS : int32_t {
 
 class CDetailDoodadData {
     public:
-    /* 0000 */ GroundEffectDoodadRec* groundEffectDoodad;
-    /* 0004 */ CM2Model* model;
-    /* 0008 */ HTEXTURE texture;
+    GroundEffectDoodadRec* groundEffectDoodad;
+    CM2Model* model;
+    HTEXTURE texture;
 
     int32_t Load();
 
@@ -28,5 +27,3 @@ class CDetailDoodadData {
     void CheckGeometry();
     static void ModelLoadedCallback(CM2Model* model, void* arg);
 };
-
-#endif

@@ -1,14 +1,10 @@
 #include "game/data/records/TeamContributionPointsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-TeamContributionPointsRec::TeamContributionPointsRec() {
-}
+TeamContributionPointsRec::TeamContributionPointsRec() = default;
 
-TeamContributionPointsRec::~TeamContributionPointsRec() {
-}
+TeamContributionPointsRec::~TeamContributionPointsRec() = default;
 
-// VERIFY: 93076cbe auto
-// OFFSET: 0x008BA190
 const char* TeamContributionPointsRec::GetFilename() {
     return "DBFilesClient\\TeamContributionPoints.dbc";
 }

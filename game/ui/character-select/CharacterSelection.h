@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GLUE_CHARACTERSELECTION_H
-#define WOW_SOURCE_GLUE_CHARACTERSELECTION_H
+#pragma once
 
 #include <cstdint>
 #include "game/entities/objects/WGUID.h"
@@ -59,5 +58,3 @@ extern const int32_t g_scriptSexIndex[3];
 
 void CharSelectRegisterScriptFunctions();
 void CharSelectUnregisterScriptFunctions();
-
-#endif

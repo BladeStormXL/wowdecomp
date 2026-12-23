@@ -1,20 +1,14 @@
 #include "game/data/records/GameTablesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-GameTablesRec::GameTablesRec() {
-}
+GameTablesRec::GameTablesRec() = default;
 
-GameTablesRec::~GameTablesRec() {
-}
+GameTablesRec::~GameTablesRec() = default;
 
-// VERIFY: 596c7158 auto
-// OFFSET: 0x008AFD20
 const char* GameTablesRec::GetFilename() {
     return "DBFilesClient\\GameTables.dbc";
 }
 
-// VERIFY: a7a21b5f auto
-// OFFSET: 0x008AFD30
 bool GameTablesRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempnameIndices[1];
 

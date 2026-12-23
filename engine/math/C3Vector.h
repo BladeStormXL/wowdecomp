@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_C3VECTOR_H
-#define ENGINE_SOURCE_TEMPEST_C3VECTOR_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -24,9 +23,9 @@ class C3Vector {
     static C3Vector Max(const C3Vector& a, const C3Vector& b);
     static C3Vector Min(const C3Vector& a, const C3Vector& b);
 
-    /* 0000 */ float x;
-    /* 0004 */ float y;
-    /* 0008 */ float z;
+    float x;
+    float y;
+    float z;
 
     C3Vector();
     C3Vector(float x, float y, float z);
@@ -56,18 +55,14 @@ bool operator==(const C3Vector& l, const C3Vector& r);
 bool operator!=(const C3Vector& l, const C3Vector& r);
 C3Vector operator%(const C3Vector& l, const C2Vector& r);
 
-// INLINED
 inline C3Vector::C3Vector() {
     this->x = 0.0f;
     this->y = 0.0f;
     this->z = 0.0f;
 }
 
-// INLINED
 inline C3Vector::C3Vector(float x, float y, float z) {
     this->x = x;
     this->y = y;
     this->z = z;
 }
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_COMMON_ITEMTYPES_H
-#define WOW_COMMON_ITEMTYPES_H
+#pragma once
 
 #include <cstdint>
 
@@ -156,5 +155,3 @@ enum ITEM_SPELL_TRIGGER : uint32_t {
     // ITEM_SPELL_TRIGGER_ON_LOOTED        = 7,
     // ITEM_SPELL_TRIGGER_TEACH_MOUNT      = 8,
 };
-
-#endif

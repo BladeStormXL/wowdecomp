@@ -24,16 +24,12 @@
 #include "engine/math/cmath.h"
 #include "engine/math/geometry/CRect.h"
 
-// STATIC: 0x00A31560
 const int32_t g_quotedCodeLengths[NUM_QUOTEDCODES] = { 0, 10, 2, 2, 2, 2, 2, 2, 2 };
 
-// STATIC: 0x00AD9960
 static FT_MemoryRec_ s_GxuMemoryRecord = { nullptr, FreeTypeAlloc, FreeTypeFree, FreeTypeRealloc };
 
-// STATIC: 0x00AD9970
 static TSList<CGxStringBatch, TSGetLink<CGxStringBatch> > s_freeBatches;
 
-// STATIC: 0x00AD99C8
 static QUOTEDCODEINFO s_quotedCodeInfo[NUM_QUOTEDCODES] = {
     { 0x0, '-', 1 },
     { EGxStringFlags::EGxStringFlags_IgnoreColorCodes, 'C', 1 },
@@ -46,65 +42,44 @@ static QUOTEDCODEINFO s_quotedCodeInfo[NUM_QUOTEDCODES] = {
     { EGxStringFlags::EGxStringFlags_IgnoreTextureCodes, 't', 1 },
 };
 
-// STATIC: 0x00AD9AAC
 TSList<CGxFont, TSGetLink<CGxFont> > g_fonts;
 
-// STATIC: 0x00AD9AB8
 TSList<CGxString, TSGetLink<CGxString> > g_freeStrings;
 
-// STATIC: 0x00AD9AC4
 TSList<CGxString, TSGetLink<CGxString> > g_strings;
 
-// STATIC: 0x00C7C0A8
 static uint16_t s_graphIndices[30 * 6];
 
-// STATIC: 0x00C7C210
 static uint32_t s_lastFrameTime;
 
-// STATIC: 0x00C7C218
 static float s_frameTimes[30];
 
-// STATIC: 0x00C7C290
 static uint32_t s_frameTimeIndex;
 
-// STATIC: 0x00C7C298
 static CGxVertexPC s_graphTenths[10 * 4];
 
-// STATIC: 0x00C7C518
 static CGxVertexPC s_graphOnes[10 * 4];
 
-// STATIC: 0x00C7C798
 static CGxVertexPC s_graphTens[10 * 4];
 
-// STATIC: 0x00C7CA18
 static CGxVertexPC s_graphVerts[30 * 4];
 
-// STATIC: 0x00C7D2B4
 FT_Library g_FTLibrary;
 
-// STATIC: 0x00C7D2B8
 float g_indentNormWidth;
 
-// STATIC: 0x00C7D2BC
 float g_indentPixelWidth;
 
-// STATIC: 0x00C7D2C0
 uint8_t g_fontStatsEnabled;
 
-// STATIC: 0x00C7D2C4
 uint32_t g_heightPixels;
 
-// STATIC: 0x00C7D2C8
 uint32_t g_widthPixels;
 
-// STATIC: 0x00C7D2CC
 CGxShader* g_fontPixelShader;
 
-// STATIC: 0x00C7D2D0
 CGxShader* g_fontVertexShader[2];
 
-// VERIFY: 4776da25 manual
-// OFFSET: 0x006BCD60
 static float GetAverageFrameRate() {
     float total = 0.0f;
     uint32_t index = s_frameTimeIndex;
@@ -126,8 +101,6 @@ static float GetAverageFrameRate() {
     return 1.0f / average;
 }
 
-// VERIFY: 0aa83fdc manual
-// OFFSET: 0x006BCDD0
 const char* GxuFontGetFontName(CGxFont* face) {
     if (!face) {
         return nullptr;
@@ -136,8 +109,6 @@ const char* GxuFontGetFontName(CGxFont* face) {
     return face->GetName();
 }
 
-// VERIFY: a0187b65 manual
-// OFFSET: 0x006BCDF0
 uint32_t GxuFontGetFontFlags(CGxFont* face) {
     if (!face) {
         return CGxFont::FONT_FLAGS::FONT_NONE;
@@ -146,8 +117,6 @@ uint32_t GxuFontGetFontFlags(CGxFont* face) {
     return face->GetFontFlags();
 }
 
-// VERIFY: 44a249e9 auto
-// OFFSET: 0x006BCE10
 int32_t GxuFontAddToBatch(CGxStringBatch* batch, CGxString* string) {
     if (!batch || !string) {
         return 0;
@@ -158,28 +127,20 @@ int32_t GxuFontAddToBatch(CGxStringBatch* batch, CGxString* string) {
     return 1;
 }
 
-// VERIFY: c5694029 auto
-// OFFSET: 0x006BCE40
 void GxuFontRenderBatch(CGxStringBatch* batch) {
     if (batch) {
         batch->RenderBatch();
     }
 }
 
-// VERIFY: 3a236d08 auto
-// OFFSET: 0x006BCE60
 void GxuFontGetTextExtent(CGxFont* face, const char* text, uint32_t numBytes, float fontHeight, float* extent, float shadowWidth, float scale, float unused, uint32_t flags) {
     InternalGetTextExtent(face, text, numBytes, fontHeight, extent, flags, shadowWidth, scale);
 }
 
-// VERIFY: b1cd8666 auto
-// OFFSET: 0x006BCEA0
 uint32_t GxuFontGetMaxCharsWithinWidth(CGxFont* face, const char* text, float fontHeight, float maxWidth, uint32_t numBytes, float* extent, float shadowWidth, float scale, float unused, uint32_t flags) {
     return InternalGetMaxCharsWithinWidth(face, text, fontHeight, maxWidth, numBytes, extent, flags, shadowWidth, scale, nullptr, nullptr);
 }
 
-// VERIFY: 92aa6c25 manual
-// OFFSET: 0x006BCEF0
 uint32_t GxuFontGetMaxCharsWithinWidthFromEnd(CGxFont* font, const char* text, float fontHeight, float maxWidth, uint32_t numBytes, float* extent, float shadowWidth, float scale, float unused, uint32_t flags) {
     STORM_ASSERT(font);
 
@@ -219,8 +180,6 @@ uint32_t GxuFontGetMaxCharsWithinWidthFromEnd(CGxFont* font, const char* text, f
     return 0;
 }
 
-// VERIFY: f1a25b15 auto
-// OFFSET: 0x006BD020
 float GxuFontGetOneToOneHeight(CGxFont* font) {
     if (!font) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -232,8 +191,6 @@ float GxuFontGetOneToOneHeight(CGxFont* font) {
     return static_cast<float>(font->GetPixelSize()) / static_cast<float>(g_heightPixels);
 }
 
-// VERIFY: 1ebc6f2b auto
-// OFFSET: 0x006BD070
 int32_t GxuFontSetStringColor(CGxString* string, const CImVector& color) {
     if (!string) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -245,8 +202,6 @@ int32_t GxuFontSetStringColor(CGxString* string, const CImVector& color) {
     return 1;
 }
 
-// VERIFY: 4d7d4971 auto
-// OFFSET: 0x006BD0A0
 void GxuFontSetStringPosition(CGxString* string, const C3Vector& position) {
     if (!string) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -256,24 +211,18 @@ void GxuFontSetStringPosition(CGxString* string, const C3Vector& position) {
     string->SetStringPosition(position);
 }
 
-// VERIFY: 96cf026e auto
-// OFFSET: 0x006BD0C0
 void GxuFontAddShadow(CGxString* string, const CImVector& color, const C2Vector& offset) {
     if (string && !(string->m_flags & EGxStringFlags::EGxStringFlags_Unscaled)) {
         string->AddShadow(offset, color);
     }
 }
 
-// VERIFY: bfef3566 auto
-// OFFSET: 0x006BD0E0
 void GxuFontRemoveShadow(CGxString* string) {
     if (string) {
         string->RemoveShadow();
     }
 }
 
-// VERIFY: 6fa02ff0 auto
-// OFFSET: 0x006BD100
 uint32_t GxuFontStringHyperLinkInfo(CGxString* string, const GXUFONTHYPERLINKINFO*& info) {
     if (!string) {
         return 0;
@@ -282,8 +231,6 @@ uint32_t GxuFontStringHyperLinkInfo(CGxString* string, const GXUFONTHYPERLINKINF
     return string->GetHyperLinkInfo(info);
 }
 
-// VERIFY: 210ab3c4 auto
-// OFFSET: 0x006BD120
 uint32_t GxuFontStringEmbeddedTextureInfo(CGxString* string, const GXUEMBEDDEDTEXTUREINFO*& info) {
     if (!string) {
         return 0;
@@ -292,8 +239,6 @@ uint32_t GxuFontStringEmbeddedTextureInfo(CGxString* string, const GXUEMBEDDEDTE
     return string->GetEmbeddedTextureInfo(info);
 }
 
-// VERIFY: c2cd8ba9 auto
-// OFFSET: 0x006BD140
 int32_t GxuFontStringSetGradient(CGxString* string, int32_t start, int32_t length) {
     if (!string) {
         return -1;
@@ -302,8 +247,6 @@ int32_t GxuFontStringSetGradient(CGxString* string, int32_t start, int32_t lengt
     return string->SetGradient(start, length);
 }
 
-// VERIFY: f811e579 manual
-// OFFSET: 0x006BD160
 static void InitializeFrameGraph() {
     CImVector red;
     red.b = 0x00;
@@ -381,8 +324,6 @@ static void InitializeFrameGraph() {
     }
 }
 
-// VERIFY: 1ffd4bc1 manual
-// OFFSET: 0x006BD390
 uint32_t GxuFontGetMaxCharsWithinWidthAndHeight(CGxFont* face, const char* text, float fontHeight, float blockWidth, float blockHeight, uint32_t numBytes, float shadowWidth, float scale, float spacing, uint32_t flags) {
     uint32_t numChars = 0;
 
@@ -437,16 +378,12 @@ uint32_t GxuFontGetMaxCharsWithinWidthAndHeight(CGxFont* face, const char* text,
     return numChars;
 }
 
-// VERIFY: 985bcc6b auto
-// OFFSET: 0x006BD550
 C3Vector GxuFontGetStringPosition(CGxString* string) {
     C3Vector position = string ? string->m_position : C3Vector(0.0f, 0.0f, 0.0f);
 
     return position;
 }
 
-// VERIFY: 4c66c41f manual
-// OFFSET: 0x006BD5A0
 QUOTEDCODE GxuDetermineQuotedCode(const char* text, int32_t& advance, CImVector* color, uint32_t flags, uint32_t& wide) {
     STORM_ASSERT(text);
     STORM_ASSERT(*text);
@@ -654,8 +591,6 @@ QUOTEDCODE GxuDetermineQuotedCode(const char* text, int32_t& advance, CImVector*
     return CODE_INVALIDCODE;
 }
 
-// VERIFY: f492d0d9 manual
-// OFFSET: 0x006BD900
 float GxuFontGetWrappedTextHeight(CGxFont* face, const char* text, float fontHeight, float blockWidth, const C2Vector& shadowOffset, float scale, float spacing, uint32_t flags) {
     uint32_t numLines = 0;
 
@@ -732,8 +667,6 @@ float GxuFontGetWrappedTextHeight(CGxFont* face, const char* text, float fontHei
     return extraHeight / heightPixels + lineSpacing * static_cast<float>(numLines - 1) + static_cast<float>(numLines) * fontHeight;
 }
 
-// VERIFY: c0427aaf auto
-// OFFSET: 0x006BDB10
 uint32_t GxuFontWrapText(CGxFont* font, const char* text, uint32_t textLength, float fontHeight, float blockWidth, uint32_t* outputListElements, uint32_t maxLines, float shadowWidth, float scale, float unused, uint32_t flags) {
     STORM_ASSERT(font);
     STORM_ASSERT(outputListElements);
@@ -796,8 +729,6 @@ uint32_t GxuFontWrapText(CGxFont* font, const char* text, uint32_t textLength, f
     return numLines;
 }
 
-// VERIFY: cdaa59a6 manual
-// OFFSET: 0x006BDC50
 const char* GxuFontStripEscapeCodes(const char* text, uint32_t textLength, uint32_t flags, char* buffer, uint32_t bufferSize) {
     *buffer = '\0';
 
@@ -868,8 +799,6 @@ const char* GxuFontStripEscapeCodes(const char* text, uint32_t textLength, uint3
     return buffer;
 }
 
-// VERIFY: 15022de8 auto
-// OFFSET: 0x006BDE80
 int32_t GxuFontCreateFont(const char* name, float fontHeight, CGxFont*& face, uint32_t flags) {
     if (!name) {
         DebugValidate("name");
@@ -909,8 +838,6 @@ int32_t GxuFontCreateFont(const char* name, float fontHeight, CGxFont*& face, ui
     return result;
 }
 
-// VERIFY: 96f05107 auto
-// OFFSET: 0x006BDF90
 void GxuFontDestroyFont(CGxFont*& face) {
     if (face) {
         CGxFont* ptr = face;
@@ -921,8 +848,6 @@ void GxuFontDestroyFont(CGxFont*& face) {
     face = nullptr;
 }
 
-// VERIFY: ddb1d650 auto
-// OFFSET: 0x006BDFC0
 void GxuFontDestroyString(CGxString*& string) {
     if (string) {
         string->m_link.Unlink();
@@ -931,8 +856,6 @@ void GxuFontDestroyString(CGxString*& string) {
     }
 }
 
-// VERIFY: d017d2a4 manual
-// OFFSET: 0x006BE020
 void GxuFontWindowSizeChanged() {
     static CRect s_currentRect = { 0.0f, 0.0f, 0.0f, 0.0f };
 
@@ -958,8 +881,6 @@ void GxuFontWindowSizeChanged() {
     }
 }
 
-// VERIFY: c5d92c78 auto
-// OFFSET: 0x006BE230
 void GxuFontInitialize() {
     g_theGxDevicePtr->ShaderCreate(g_fontVertexShader, GxSh_Vertex, "Shaders\\Vertex", "UI", 2);
     g_theGxDevicePtr->ShaderCreate(&g_fontPixelShader, GxSh_Pixel, "Shaders\\Pixel", "UI", 1);
@@ -975,8 +896,6 @@ void GxuFontInitialize() {
     InitializeFrameGraph();
 }
 
-// VERIFY: 57f9dc07 manual
-// OFFSET: 0x006BE2B0
 int32_t GxuFontCreateString(CGxFont* face, const char* text, float fontHeight, const C3Vector& position, float blockWidth, float blockHeight, float spacing, CGxString*& string, EGxFontVJusts vertJust, EGxFontHJusts horzJust, uint32_t flags, const CImVector& color, float unused, float scale) {
     if (!face) {
         DebugValidate("face");
@@ -1020,8 +939,6 @@ int32_t GxuFontCreateString(CGxFont* face, const char* text, float fontHeight, c
     return result;
 }
 
-// VERIFY: 2dfebcd7 auto
-// OFFSET: 0x006BE390
 int32_t GxuFontClearBatch(CGxStringBatch* batch) {
     if (!batch) {
         return 0;
@@ -1032,8 +949,6 @@ int32_t GxuFontClearBatch(CGxStringBatch* batch) {
     return 1;
 }
 
-// VERIFY: c7f3f7d3 auto
-// OFFSET: 0x006BE3B0
 int32_t GxuFontDestroyBatch(CGxStringBatch* batch) {
     if (!batch) {
         return 0;
@@ -1045,8 +960,6 @@ int32_t GxuFontDestroyBatch(CGxStringBatch* batch) {
     return 1;
 }
 
-// VERIFY: 86ae417d manual
-// OFFSET: 0x006BE3E0
 void GxuFontUpdate() {
     for (CGxString* string = g_strings.Head(); string; string = g_strings.Next(string)) {
         string->Tick();
@@ -1150,8 +1063,6 @@ void GxuFontUpdate() {
     GxXformSetViewport(minX, maxX, minY, maxY, minZ, maxZ);
 }
 
-// VERIFY: 4345db69 manual
-// OFFSET: 0x006BF160
 CGxStringBatch* GxuFontCreateBatch(bool billboarded, bool worldSpace) {
     CGxStringBatch* batch = s_freeBatches.Head();
 
@@ -1176,8 +1087,6 @@ CGxStringBatch* GxuFontCreateBatch(bool billboarded, bool worldSpace) {
     return batch;
 }
 
-// VERIFY: 4ee8bc9c manual
-// OFFSET: 0x006BF2D0
 void GxuFontShutdown() {
     g_strings.Clear();
     g_fonts.Clear();

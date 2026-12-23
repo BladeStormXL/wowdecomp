@@ -5,11 +5,8 @@
 #include "game/data/db/DBClient.h"
 #include "game/sound/SoundInterface2.h"
 
-// STATIC: 0x00B4AF2C
 static const char* s_reverbDescription;
 
-// VERIFY: b61935df manual
-// OFFSET: 0x004D1EC0
 static void GetReverbProperties(SoundProviderPreferencesRec* rec, audio::ReverbProperties* properties) {
     if (!properties) {
         return;
@@ -44,8 +41,6 @@ static void GetReverbProperties(SoundProviderPreferencesRec* rec, audio::ReverbP
     s_reverbDescription = rec->m_Description;
 }
 
-// VERIFY: 881e694d manual
-// OFFSET: 0x004D2050
 void SI2::ApplyReverbSettings() {
     if (!SE2::IsReverbEnabled()) {
         return;
@@ -56,8 +51,6 @@ void SI2::ApplyReverbSettings() {
     SE2::SetReverb(properties);
 }
 
-// VERIFY: 8f6ff286 auto
-// OFFSET: 0x004D20A0
 void SI2::UpdateReverb() {
     SI2::ApplyReverbSettings();
 }

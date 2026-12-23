@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_ITEMLIMITCATEGORYREC_H
-#define WOW_SOURCE_DB_REC_ITEMLIMITCATEGORYREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -16,10 +15,10 @@ enum ITEM_LIMIT_CATEGORY_FLAGS : int32_t {
 
 class ItemLimitCategoryRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_name;
-    /* 0008 */ int32_t m_quantity;
-    /* 000C */ int32_t m_flags; // ITEM_LIMIT_CATEGORY_FLAGS
+    int32_t m_id;
+    const char* m_name;
+    int32_t m_quantity;
+    int32_t m_flags; // ITEM_LIMIT_CATEGORY_FLAGS
 
     ItemLimitCategoryRec();
     ~ItemLimitCategoryRec();
@@ -46,5 +45,3 @@ class ItemLimitCategoryRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

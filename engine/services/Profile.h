@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SERVICES_PROFILE_H
-#define ENGINE_SOURCE_SERVICES_PROFILE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -12,28 +11,28 @@ namespace ProfileInternal {
         static char* AllocString(TSList<STRINGBLOCK, TSGetLink<STRINGBLOCK> >& list, const char* str, int32_t reuse);
         static void FreeString(TSList<STRINGBLOCK, TSGetLink<STRINGBLOCK> >& list, char* str);
 
-        /* 0008 */ uint32_t m_refs;
-        /* 000C */ uint32_t m_size;
-        /* 0010 */ uint32_t m_used;
+        uint32_t m_refs;
+        uint32_t m_size;
+        uint32_t m_used;
 
         char* Data();
     };
 
     struct KEYVALUE : public TSHashObject<KEYVALUE, HASHKEY_CONSTSTRI> {
-        /* 0018 */ TSGrowableArray<char*> values;
+        TSGrowableArray<char*> values;
     };
 
     struct SECTION : public TSHashObject<SECTION, HASHKEY_CONSTSTRI> {
-        /* 0018 */ TSHashTable<KEYVALUE, HASHKEY_CONSTSTRI> keys;
+        TSHashTable<KEYVALUE, HASHKEY_CONSTSTRI> keys;
 
         ~SECTION();
     };
 
     struct PROFILE : public CHandleObject {
-        /* 0008 */ TSHashTable<SECTION, HASHKEY_CONSTSTRI> sections;
-        /* 0030 */ TSList<STRINGBLOCK, TSGetLink<STRINGBLOCK> > strings;
+        TSHashTable<SECTION, HASHKEY_CONSTSTRI> sections;
+        TSList<STRINGBLOCK, TSGetLink<STRINGBLOCK> > strings;
 
-        virtual ~PROFILE();
+        ~PROFILE() override;
     };
 
     char* AddValue(PROFILE* profile, const char* section, const char* key, const char* value, int32_t replace, int32_t reuse);
@@ -48,5 +47,3 @@ void* ProfileCreate();
 int32_t ProfileGetValue(void* profile, const char* section, const char* key, int32_t* value, uint32_t index);
 int32_t ProfileGetValue(void* profile, const char* section, const char* key, char* value, uint32_t maxChars, uint32_t index);
 int32_t ProfileReadFile(void* profile, const char* path);
-
-#endif

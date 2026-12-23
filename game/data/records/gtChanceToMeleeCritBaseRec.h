@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_GTCHANCETOMELEECRITBASEREC_H
-#define WOW_SOURCE_DB_REC_GTCHANCETOMELEECRITBASEREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,8 +8,8 @@ class SFileImpl;
 
 class gtChanceToMeleeCritBaseRec {
     public:
-    /* 0000 */ float m_data;
-    /* 0004 */ int32_t m_generatedID;
+    float m_data;
+    int32_t m_generatedID;
 
     gtChanceToMeleeCritBaseRec();
     ~gtChanceToMeleeCritBaseRec();
@@ -37,5 +36,3 @@ class gtChanceToMeleeCritBaseRec {
         this->m_generatedID = id;
     }
 };
-
-#endif

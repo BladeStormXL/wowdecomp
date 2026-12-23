@@ -41,7 +41,6 @@
 #include "game/data/records/ItemDisplayInfoRec.h"
 #include "game/data/cache/CreatureStats.h"
 
-// STATIC: 0x00ADA764
 static const char* s_specialUnitEffectNames[] = {
     "HARDCODED Footstep Water Run Spray",
     "HARDCODED Footstep Water Walk Spray",
@@ -57,17 +56,12 @@ static const char* s_specialUnitEffectNames[] = {
     "HARDCODED Achievement Base",
 };
 
-// STATIC: 0x00CA0504
 static CEffect* s_orphanedEffects;
 
-// STATIC: 0x00CA0508
 static CEffect* s_destroyedEffects;
 
-// STATIC: 0x00CA050C
 static int32_t s_specialUnitEffectIDs[sizeof(s_specialUnitEffectNames) / sizeof(s_specialUnitEffectNames[0])];
 
-// VERIFY: 8db32f34 auto
-// OFFSET: 0x006F7520
 static int32_t BuildSpecialUnitEffectTable() {
     memset(s_specialUnitEffectIDs, 0, sizeof(s_specialUnitEffectIDs));
 
@@ -85,14 +79,10 @@ static int32_t BuildSpecialUnitEffectTable() {
     return 1;
 }
 
-// VERIFY: d8c1c6a0 auto
-// OFFSET: 0x006F75E0
 int32_t SpecialUnitEffectsInitialize() {
     return BuildSpecialUnitEffectTable();
 }
 
-// VERIFY: 00dde46e manual
-// OFFSET: 0x006FA3C0
 void CEffect::Destroy() {
     while (s_destroyedEffects) {
         CEffect* effect = s_destroyedEffects;
@@ -107,8 +97,6 @@ void CEffect::Destroy() {
     }
 }
 
-// VERIFY: 2ef1b8ec manual
-// OFFSET: 0x006F74B0
 void CEffect::UnLinkSelf() {
     if (this->m_prevLink) {
         *this->m_prevLink = this->m_next;
@@ -122,14 +110,10 @@ void CEffect::UnLinkSelf() {
     this->m_next = nullptr;
 }
 
-// VERIFY: 694be16d auto
-// OFFSET: 0x006F75B0
 const SpellVisualEffectNameRec* GetSpecialSpellVisualEffectNameRec(int32_t effect) {
     return g_spellVisualEffectNameDB.GetRecord(s_specialUnitEffectIDs[effect]);
 }
 
-// VERIFY: 582bd84a auto
-// OFFSET: 0x006F75F0
 void CEffect::SetEmissionRateIgnoresDistance(BOOL ignore) {
     if (!this->m_model || !this->m_model->IsLoaded(0, 0)) {
         return;
@@ -154,8 +138,6 @@ void CEffect::SetEmissionRateIgnoresDistance(BOOL ignore) {
     }
 }
 
-// VERIFY: be80d20e manual
-// OFFSET: 0x006F76C0
 void CEffect::LinkTo(CEffect** head) {
     if (this->m_prevLink) {
         *this->m_prevLink = this->m_next;
@@ -175,16 +157,12 @@ void CEffect::LinkTo(CEffect** head) {
     }
 }
 
-// VERIFY: 166255dc manual
-// OFFSET: 0x006F7850
 void CEffect::DetachFromParent() {
     if (this->m_model && this->m_model->m_attachParent) {
         this->m_model->DetachFromParent();
     }
 }
 
-// VERIFY: 552c4366 auto
-// OFFSET: 0x006F7870
 void CEffect::SetEnabled(BOOL enabled) {
     if (!this->m_model) {
         return;
@@ -195,8 +173,6 @@ void CEffect::SetEnabled(BOOL enabled) {
     this->m_model->SetRibbonsEnabled(enabled);
 }
 
-// VERIFY: af80ebbc auto
-// OFFSET: 0x006F78B0
 void CEffect::InitLightningEndpoint() {
     STORM_ASSERT(m_flags & EFFECT_LIGHTNING_ENDPOINT);
 
@@ -216,8 +192,6 @@ void CEffect::InitLightningEndpoint() {
     this->SetEnabled(0);
 }
 
-// VERIFY: 71fcd0d5 auto
-// OFFSET: 0x006F7900
 void CEffect::ConnectToLightningThisFrame() {
     STORM_ASSERT(m_flags & EFFECT_LIGHTNING_ENDPOINT);
 
@@ -229,8 +203,6 @@ void CEffect::ConnectToLightningThisFrame() {
     this->m_lightningState = 2;
 }
 
-// VERIFY: 43ed07f0 auto
-// OFFSET: 0x006F97D0
 void CEffect::AddFishingLine(CGObject_C* object, const WOWGUID& target) {
     CM2Model* model = object->m_worldModel;
 
@@ -254,8 +226,6 @@ void CEffect::AddFishingLine(CGObject_C* object, const WOWGUID& target) {
     this->m_targetGuid = target;
 }
 
-// VERIFY: 9ce5579d manual
-// OFFSET: 0x006F9D70
 CEffect::CEffect() {
     this->m_attachmentId = MODEL_ATTACHMENT_ID::ATTACH_NONE;
     this->m_model = nullptr;
@@ -298,14 +268,10 @@ CEffect::CEffect() {
     this->m_next = nullptr;
 }
 
-// VERIFY: c30a71c8 auto
-// OFFSET: 0x006F7A00
 void CEffect::MoveToOrphanList() {
     this->LinkTo(&s_orphanedEffects);
 }
 
-// VERIFY: 1b5e24a5 manual
-// OFFSET: 0x006FA390
 void CEffect::Release() {
     STORM_ASSERT(m_refCount > 0);
 
@@ -314,8 +280,6 @@ void CEffect::Release() {
     }
 }
 
-// VERIFY: 07c58fd0 manual
-// OFFSET: 0x006F7C40
 void CEffect::InitFromUnit(C3Vector position, uint32_t time, int32_t spellId, const SpellVisualKitRec* kit, const SpellVisualEffectNameRec* effectName, const WOWGUID* guid, uint32_t flags, void (*callback)(CM2Model*, uint32_t, uint32_t, int32_t, uint32_t, uint64_t), uint32_t fadeTime, const SpellVisualKitModelAttachRec* attach, WOWGUID transport) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*guid, TYPE_UNIT, __FILE__, __LINE__));
 
@@ -351,8 +315,6 @@ void CEffect::InitFromUnit(C3Vector position, uint32_t time, int32_t spellId, co
     this->LinkTo(&unit->m_effectList);
 }
 
-// VERIFY: 2e373253 auto
-// OFFSET: 0x006F7680
 void CEffect::CreateModelFromEffect(CM2Model* model, void* arg) {
     CEffect* effect = static_cast<CEffect*>(arg);
 
@@ -366,8 +328,6 @@ void CEffect::CreateModelFromEffect(CM2Model* model, void* arg) {
     model->SetBoneSequence(M2_KEY_BONE_NONE, ANIM_EFFECT_STAND, M2_RANDOM_VARIATION, 0, 1.0f, 1, 1);
 }
 
-// VERIFY: 392d7fa2 manual
-// OFFSET: 0x006F7B00
 void CEffect::EffectEvent(CM2Model* model, uint32_t boneId, uint32_t eventId, uint32_t data, const C3Vector* position, uint32_t time, uint64_t param) {
     CEffect* effect = reinterpret_cast<CEffect*>(static_cast<uintptr_t>(param));
     CGUnit_C* object = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(effect->m_targetGuid, TYPE_OBJECT, __FILE__, __LINE__));
@@ -403,8 +363,6 @@ void CEffect::EffectEvent(CM2Model* model, uint32_t boneId, uint32_t eventId, ui
     }
 }
 
-// VERIFY: ac84d6f6 manual
-// OFFSET: 0x006F94C0
 void CEffect::AddEffect(int32_t attachType, int32_t spellId, const SpellVisualKitRec* kit, const SpellVisualEffectNameRec* effectName, const WOWGUID* target, const WOWGUID* source, uint32_t flags, void (*callback)(CM2Model*, uint32_t, uint32_t, int32_t, uint32_t, uint64_t), const C3Vector* position, uint32_t fadeTime, const SpellVisualKitModelAttachRec* attach) {
     CGObject_C* object = static_cast<CGObject_C*>(ClntObjMgrObjectPtr(*source, TYPE_OBJECT, __FILE__, __LINE__));
 
@@ -451,8 +409,6 @@ void CEffect::AddEffect(int32_t attachType, int32_t spellId, const SpellVisualKi
     this->LinkTo(&object->m_effectList);
 }
 
-// VERIFY: 2eb5c934 auto
-// OFFSET: 0x006F8A60
 void __stdcall CEffect::DestroyMatchingEffects(CGObject_C* object, const SpellVisualEffectNameRec* effectName, int32_t attachType, int32_t spellId, int32_t kitId, const SpellVisualKitModelAttachRec* attach) {
     if (attachType == MODEL_ATTACHMENT_ID::ATTACH_NONE) {
         return;
@@ -471,8 +427,6 @@ void __stdcall CEffect::DestroyMatchingEffects(CGObject_C* object, const SpellVi
     }
 }
 
-// VERIFY: 25c89a39 manual
-// OFFSET: 0x006F7E40
 void CEffect::AddSoundEffect(int32_t soundId, int32_t expireTime, int32_t spellId, const C3Vector* position, CGObject_C* object, uint32_t fadeTime) {
     if (!object) {
         return;
@@ -518,8 +472,6 @@ void CEffect::AddSoundEffect(int32_t soundId, int32_t expireTime, int32_t spellI
     this->m_flags |= (EFFECT_FLAGS::EFFECT_POST_INITIALIZED | EFFECT_FLAGS::EFFECT_SOUND_ONLY);
 }
 
-// VERIFY: 561572d5 manual
-// OFFSET: 0x006F7FD0
 void CEffect::AddAnimKitEffect(int32_t spellId, const SpellVisualKitRec* kit, const WOWGUID* guid, uint32_t flags, uint32_t fadeTime) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*guid, TYPE_UNIT, __FILE__, __LINE__));
 
@@ -536,11 +488,8 @@ void CEffect::AddAnimKitEffect(int32_t spellId, const SpellVisualKitRec* kit, co
     this->m_fadeTime = fadeTime;
 }
 
-// STATIC: 0x00A32AF4
 static const int32_t s_specialUnitEffectAttachments[] = { MODEL_ATTACHMENT_ID::NUM_ATTACH_SLOTS, MODEL_ATTACHMENT_ID::NUM_ATTACH_SLOTS, MODEL_ATTACHMENT_ID::ATTACH_BREATH, MODEL_ATTACHMENT_ID::ATTACH_BREATH, MODEL_ATTACHMENT_ID::ATTACH_UNITEFFECT_BASE, MODEL_ATTACHMENT_ID::ATTACH_UNITEFFECT_BASE, MODEL_ATTACHMENT_ID::ATTACH_UNITEFFECT_BASE, MODEL_ATTACHMENT_ID::ATTACH_BREATH, MODEL_ATTACHMENT_ID::ATTACH_UNITEFFECT_BASE, MODEL_ATTACHMENT_ID::ATTACH_UNITEFFECT_BASE, MODEL_ATTACHMENT_ID::ATTACH_TORSOSPELL, MODEL_ATTACHMENT_ID::ATTACH_UNITEFFECT_BASE };
 
-// VERIFY: f48d6796 auto
-// OFFSET: 0x006F8F40
 void CEffect::ReleaseLightningRef() {
     STORM_ASSERT(m_lightningRefs > 0);
 
@@ -549,8 +498,6 @@ void CEffect::ReleaseLightningRef() {
     }
 }
 
-// VERIFY: e6c5c900 manual
-// OFFSET: 0x006F9260
 void CEffect::AddSpecialEffect(int32_t type, const WOWGUID& target, void (*callback)(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param)) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(target, TYPE_UNIT, __FILE__, __LINE__));
 
@@ -588,8 +535,6 @@ void CEffect::AddSpecialEffect(int32_t type, const WOWGUID& target, void (*callb
     this->LinkTo(&unit->m_effectList);
 }
 
-// VERIFY: 3f5d1803 manual
-// OFFSET: 0x006F93A0
 void CEffect::AddSpecialByPosition(int32_t type, C3Vector position, const WOWGUID* guid, uint32_t flags, void (*callback)(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param)) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*guid, TYPE_UNIT, __FILE__, __LINE__));
 
@@ -621,8 +566,6 @@ void CEffect::AddSpecialByPosition(int32_t type, C3Vector position, const WOWGUI
     this->LinkTo(&unit->m_effectList);
 }
 
-// VERIFY: 097c23de auto
-// OFFSET: 0x006F74F0
 void CEffect::ClearLightning() {
     for (uint32_t i = 0; i < sizeof(this->m_lightning) / sizeof(this->m_lightning[0]); i++) {
         if (this->m_lightning[i]) {
@@ -633,8 +576,6 @@ void CEffect::ClearLightning() {
     }
 }
 
-// VERIFY: 4c42526f auto
-// OFFSET: 0x006F8600
 void CEffect::ApplyItemVisualByItemId(int32_t id, const WOWGUID& guid, void* arg, bool success) {
     STORM_ASSERT(arg);
     CEffect* effectPtr = static_cast<CEffect*>(arg);
@@ -651,8 +592,6 @@ void CEffect::ApplyItemVisualByItemId(int32_t id, const WOWGUID& guid, void* arg
     effectPtr->ApplyItemVisual();
 }
 
-// VERIFY: 57136c38 manual
-// OFFSET: 0x006F8700
 void CEffect::ClearItemVisualEffect() {
     if (!(this->m_flags & EFFECT_FLAGS::EFFECT_ITEM_VISUAL)) {
         return;
@@ -681,8 +620,6 @@ void CEffect::ClearItemVisualEffect() {
     this->m_itemSlot = 12;
 }
 
-// VERIFY: 9f9c444f manual
-// OFFSET: 0x006F87C0
 void CEffect::MoveToDestroyList() {
     this->LinkTo(&s_destroyedEffects);
     this->m_flags |= (EFFECT_FLAGS::EFFECT_DESTROY_PENDING | EFFECT_FLAGS::EFFECT_POST_INITIALIZED);
@@ -763,8 +700,6 @@ void CEffect::MoveToDestroyList() {
     }
 }
 
-// VERIFY: 7b7099ce manual
-// OFFSET: 0x006F9EC0
 CEffect::~CEffect() {
     if (this->m_model) {
         if (this->m_model->m_attachParent) {
@@ -832,8 +767,6 @@ CEffect::~CEffect() {
     this->ClearLightning();
 }
 
-// VERIFY: bf507d37 manual
-// OFFSET: 0x006FA450
 void CEffect::CleanUpStaticLists() {
     uint32_t now = FrameTime::s_curTimeMs;
     CEffect* effect = s_orphanedEffects;
@@ -869,8 +802,6 @@ void CEffect::CleanUpStaticLists() {
     }
 }
 
-// VERIFY: f8d5c444 manual
-// OFFSET: 0x006FA5B0
 void CEffect::AddLootEffect(CGUnit_C* unit, void (*callback)(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param)) {
     this->m_sourceGuid = unit->m_obj->m_guid;
     this->m_flags = EFFECT_FLAGS::EFFECT_LOOT_ART;
@@ -896,8 +827,6 @@ void CEffect::AddLootEffect(CGUnit_C* unit, void (*callback)(CM2Model* model, ui
     this->m_refCount++;
 }
 
-// VERIFY: 7e81c241 manual
-// OFFSET: 0x006F7720
 C3Vector CEffect::TransformPositionByTransport() {
     if (!this->m_transportGuid) {
         return this->m_position;
@@ -915,8 +844,6 @@ C3Vector CEffect::TransformPositionByTransport() {
     return this->m_worldPosition;
 }
 
-// VERIFY: f3d1c304 manual
-// OFFSET: 0x006F7950
 float __stdcall CEffect::ComputeModelScaleFromTarget(CGObject_C* target) {
     STORM_ASSERT(target);
 
@@ -953,8 +880,6 @@ float __stdcall CEffect::ComputeModelScaleFromTarget(CGObject_C* target) {
     return size * scale;
 }
 
-// VERIFY: cd786896 auto
-// OFFSET: 0x006F8040
 void CEffect::AddLightning(int32_t expireTime, uint32_t spellId, const SpellVisualKitRec* kit, const WOWGUID* guid, uint32_t flags) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*guid, TYPE_UNIT, __FILE__, __LINE__));
 
@@ -971,8 +896,6 @@ void CEffect::AddLightning(int32_t expireTime, uint32_t spellId, const SpellVisu
     this->m_flags = flags;
 }
 
-// VERIFY: bf2f00fc manual
-// OFFSET: 0x006F84F0
 void CEffect::ApplyModelAttachRecToMatrix(const SpellVisualKitModelAttachRec* attach, C44Matrix& matrix, float facing) {
     float x = matrix.d0;
     float y = matrix.d1;
@@ -1007,8 +930,6 @@ void CEffect::ApplyModelAttachRecToMatrix(const SpellVisualKitModelAttachRec* at
     matrix.d2 = attach->m_offset[2] + z;
 }
 
-// VERIFY: 9308087b manual
-// OFFSET: 0x006F8AE0
 C44Matrix* CEffect::TransformPosition(C44Matrix* matrix, CGObject_C* object) {
     *matrix = C44Matrix();
     C3Vector position = this->TransformPositionByTransport();
@@ -1063,8 +984,6 @@ C44Matrix* CEffect::TransformPosition(C44Matrix* matrix, CGObject_C* object) {
     return matrix;
 }
 
-// VERIFY: 03a1abb4 manual
-// OFFSET: 0x006F8C50
 int32_t CEffect::UpdateAttachment() {
     if (this->m_attachmentId == MODEL_ATTACHMENT_ID::ATTACH_NONE) {
         this->DetachFromParent();
@@ -1174,8 +1093,6 @@ int32_t CEffect::UpdateAttachment() {
     return 1;
 }
 
-// VERIFY: a7cc6925 manual
-// OFFSET: 0x006FA050
 void CEffect::EffectUpdate() {
     if (!(this->m_flags & (EFFECT_FLAGS::EFFECT_DESTROY_PENDING | EFFECT_FLAGS::EFFECT_POST_INITIALIZED))) {
         this->PostInitialize();
@@ -1258,8 +1175,6 @@ void CEffect::EffectUpdate() {
     }
 }
 
-// VERIFY: eb25cf59 manual
-// OFFSET: 0x006F8970
 void CEffect::UpdateWorldObject(float elapsed, uint32_t flags) {
     if ((!this->m_startTime || static_cast<int32_t>(FrameTime::s_curTimeMs - this->m_startTime) > 0) && this->m_model) {
         this->m_model->SetAnimating(1);
@@ -1290,8 +1205,6 @@ void CEffect::UpdateWorldObject(float elapsed, uint32_t flags) {
     }
 }
 
-// VERIFY: d4130505 manual
-// OFFSET: 0x006F9840
 void CEffect::PostInitialize() {
     if (this->m_model && !this->m_model->IsLoaded(0, 0)) {
         return;
@@ -1427,8 +1340,6 @@ void CEffect::PostInitialize() {
     }
 }
 
-// VERIFY: 5e1b1086 auto
-// OFFSET: 0x006F7480
 static void MountTransitionSequenceCB(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param) {
     if (sequenceId != ANIM_BIRTH) {
         return;
@@ -1441,8 +1352,6 @@ static void MountTransitionSequenceCB(CM2Model* model, uint32_t boneId, uint32_t
     }
 }
 
-// VERIFY: 84fadc9f auto
-// OFFSET: 0x006F7D60
 void CEffect::InitAtPosition(int32_t spellId, const SpellVisualKitRec* kit, const SpellVisualEffectNameRec* effectName, uint32_t flags, void (*callback)(CM2Model*, uint32_t, uint32_t, int32_t, uint32_t, uint64_t), const C3Vector* position, uint32_t fadeTime, WOWGUID transport) {
     this->m_effectRec = effectName;
     STORM_ASSERT(m_effectRec);
@@ -1472,8 +1381,6 @@ void CEffect::InitAtPosition(int32_t spellId, const SpellVisualKitRec* kit, cons
     this->LinkTo(&s_orphanedEffects);
 }
 
-// VERIFY: a5956734 auto
-// OFFSET: 0x006F80B0
 void CEffect::CreateProceduralEffectImpl(int32_t expireTime, float param, uint32_t spellId, const SpellVisualKitRec* kit, const WOWGUID* guid, uint32_t flags) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*guid, TYPE_UNIT, __FILE__, __LINE__));
 
@@ -1535,8 +1442,6 @@ void CEffect::CreateProceduralEffectImpl(int32_t expireTime, float param, uint32
     this->m_flags |= flags | EFFECT_FLAGS::EFFECT_FREEZE_ANIMATION;
 }
 
-// VERIFY: fc96753b manual
-// OFFSET: 0x006F82D0
 void CEffect::ApplyItemVisual() {
     if (!(this->m_flags & EFFECT_FLAGS::EFFECT_ITEM_VISUAL) || this->m_itemSlot >= 12 || !this->m_displayId) {
         return;
@@ -1563,8 +1468,6 @@ void CEffect::ApplyItemVisual() {
     }
 }
 
-// VERIFY: 0b274ac7 manual
-// OFFSET: 0x006F83D0
 int32_t CEffect::LoadMountTransitionModel() {
     if (!this->m_displayId) {
         return 0;
@@ -1606,8 +1509,6 @@ int32_t CEffect::LoadMountTransitionModel() {
     return 1;
 }
 
-// VERIFY: b4754e47 auto
-// OFFSET: 0x006F8650
 void CEffect::InitProceduralEffect(int32_t expireTime, int32_t param, uint32_t spellId, const SpellVisualKitRec* kit, const WOWGUID* guid, uint32_t flags) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*guid, TYPE_UNIT, __FILE__, __LINE__));
 
@@ -1629,8 +1530,6 @@ void CEffect::InitProceduralEffect(int32_t expireTime, int32_t param, uint32_t s
     }
 }
 
-// VERIFY: 78e5d527 manual
-// OFFSET: 0x006F8F50
 void CEffect::DrawFishingString(CM2Model* model, const CM2Lighting* lighting, void* arg) {
     if (!model->HasEvent(M2_EVENT_ID::FishingPole_CCH)) {
         return;
@@ -1683,8 +1582,6 @@ void CEffect::DrawFishingString(CM2Model* model, const CM2Lighting* lighting, vo
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 891c7da6 auto
-// OFFSET: 0x006F9610
 void CEffect::MountTransitionCacheCB(int32_t id, const WOWGUID& guid, void* arg, bool success) {
     STORM_ASSERT(arg);
 
@@ -1700,8 +1597,6 @@ void CEffect::MountTransitionCacheCB(int32_t id, const WOWGUID& guid, void* arg,
     }
 }
 
-// VERIFY: c6d8c4e1 auto
-// OFFSET: 0x006F9670
 void CEffect::AddMountTransition(uint32_t spellId, const SpellVisualKitRec* kit, const WOWGUID* guid) {
     this->m_sourceGuid = *guid;
     this->m_spellId = spellId;

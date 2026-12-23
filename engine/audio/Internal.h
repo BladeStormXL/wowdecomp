@@ -1,5 +1,4 @@
-#ifndef ENGINE_AUDIO_INTERNAL_H
-#define ENGINE_AUDIO_INTERNAL_H
+#pragma once
 
 // Shared by the files of the engine, not by the game.
 
@@ -332,5 +331,3 @@ class Device {
 };
 
 }
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAMEXML_LOADXML_H
-#define ENGINE_SOURCE_FRAMEXML_LOADXML_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -19,14 +18,14 @@ struct MD5_CTX;
 struct lua_State;
 
 struct SMOOTHWEIGHTS {
-    /* 0000 */ float m_in;
-    /* 0004 */ float m_out;
-    /* 0008 */ const char* m_name;
+    float m_in;
+    float m_out;
+    const char* m_name;
 };
 
 struct XMLENUMVALUE {
-    /* 0000 */ uint32_t m_value;
-    /* 0004 */ const char* m_name;
+    uint32_t m_value;
+    const char* m_name;
 };
 
 // FrameXML_CheckSignature results, named after the GlueXML load warnings
@@ -72,5 +71,3 @@ int32_t StringToJustify(const char* string, uint32_t& justify);
 int32_t StringToLoopType(const char* string, SimpleAnimLoopType& loop);
 int32_t StringToOrientation(const char* string, ORIENTATION& orientation);
 int32_t StringToSmoothWeights(const char* string, float& in, float& out);
-
-#endif

@@ -26,18 +26,14 @@
 #include "engine/console/ConsoleVar.h"
 #include "engine/graphics/device/gpu-resources/CGxShader.h"
 
-// VERIFY: fedf0bee auto
-// OFFSET: 0x007D9A20
 void CMap::LoadArea(CMapArea* area) {
     char fileName[256];
     SStrPrintf(fileName, sizeof(fileName), "%s\\%s_%d_%d.adt", CMap::mapPath, CMap::mapName, area->index.x, area->index.y);
     area->Load(fileName);
 }
 
-// VERIFY: a0b22da5 auto
-// OFFSET: 0x007D9A70
 CMapArea* CMap::PrepareArea(int32_t areaIndexX, int32_t areaIndexY) {
-    STORM_ASSERT(CMap::m_areaInfo[areaIndexY * 64 + areaIndexX].flags & SMAreaInfo::FLAG_EXISTS); // 12213: "areaInfo[index].flags & SMAreaInfo::FLAG_EXISTS"
+    STORM_ASSERT(CMap::m_areaInfo[areaIndexY * 64 + areaIndexX].flags & SMAreaInfo::FLAG_EXISTS);
 
     CMapArea* area = CMap::AllocArea();
     CMapBaseObjLink* areaLink = CMap::AllocBaseObjLink(area);
@@ -57,7 +53,6 @@ CMapArea* CMap::PrepareArea(int32_t areaIndexX, int32_t areaIndexY) {
     area->bounds.b.y = area->topLeft2.y - MD_AREA_POLY_SIZE;
 
     int32_t index = CMap::GetAreaIndex(areaIndexX, areaIndexY);
-    // 12213: "CMap::m_areaTable[index] == __null"
     STORM_ASSERT(CMap::m_areaTable[index] == nullptr);
     CMap::m_areaTable[index] = area;
 

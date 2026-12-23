@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_VEHICLEREC_H
-#define WOW_SOURCE_DB_REC_VEHICLEREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -52,35 +51,35 @@ class VehicleRec {
         MOUSE_AIM_CAMERA_PITCH_MASK = 0x40040000,
     };
 
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_flags;
-    /* 0008 */ float m_turnSpeed;
-    /* 000C */ float m_pitchSpeed;
-    /* 0010 */ float m_pitchMin;
-    /* 0014 */ float m_pitchMax;
-    /* 0018 */ int32_t m_seatID [MAX_VEHICLE_SEATS];
-    /* 0038 */ float m_mouseLookOffsetPitch;
-    /* 003C */ float m_cameraFadeDistScalarMin;
-    /* 0040 */ float m_cameraFadeDistScalarMax;
-    /* 0044 */ float m_cameraPitchOffset;
-    /* 0048 */ float m_facingLimitRight;
-    /* 004C */ float m_facingLimitLeft;
-    /* 0050 */ float m_msslTrgtTurnLingering;
-    /* 0054 */ float m_msslTrgtPitchLingering;
-    /* 0058 */ float m_msslTrgtMouseLingering;
-    /* 005C */ float m_msslTrgtEndOpacity;
-    /* 0060 */ float m_msslTrgtArcSpeed;
-    /* 0064 */ float m_msslTrgtArcRepeat;
-    /* 0068 */ float m_msslTrgtArcWidth;
-    /* 006C */ float m_msslTrgtImpactRadius [2];
-    /* 0074 */ const char* m_msslTrgtArcTexture;
-    /* 0078 */ const char* m_msslTrgtImpactTexture;
-    /* 007C */ const char* m_msslTrgtImpactModel [2];
-    /* 0084 */ float m_cameraYawOffset;
-    /* 0088 */ int32_t m_uiLocomotionType; // VEHICLE_UI_LOCOMOTION_TYPE
-    /* 008C */ float m_msslTrgtImpactTexRadius;
-    /* 0090 */ int32_t m_vehicleUiindicatorID;
-    /* 0094 */ int32_t m_powerDisplayID [NUM_VEHICLE_POWER_DISPLAYS];
+    int32_t m_id;
+    int32_t m_flags;
+    float m_turnSpeed;
+    float m_pitchSpeed;
+    float m_pitchMin;
+    float m_pitchMax;
+    int32_t m_seatID [MAX_VEHICLE_SEATS];
+    float m_mouseLookOffsetPitch;
+    float m_cameraFadeDistScalarMin;
+    float m_cameraFadeDistScalarMax;
+    float m_cameraPitchOffset;
+    float m_facingLimitRight;
+    float m_facingLimitLeft;
+    float m_msslTrgtTurnLingering;
+    float m_msslTrgtPitchLingering;
+    float m_msslTrgtMouseLingering;
+    float m_msslTrgtEndOpacity;
+    float m_msslTrgtArcSpeed;
+    float m_msslTrgtArcRepeat;
+    float m_msslTrgtArcWidth;
+    float m_msslTrgtImpactRadius [2];
+    const char* m_msslTrgtArcTexture;
+    const char* m_msslTrgtImpactTexture;
+    const char* m_msslTrgtImpactModel [2];
+    float m_cameraYawOffset;
+    int32_t m_uiLocomotionType; // VEHICLE_UI_LOCOMOTION_TYPE
+    float m_msslTrgtImpactTexRadius;
+    int32_t m_vehicleUiindicatorID;
+    int32_t m_powerDisplayID [NUM_VEHICLE_POWER_DISPLAYS];
 
     VehicleRec();
     ~VehicleRec();
@@ -107,5 +106,3 @@ class VehicleRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

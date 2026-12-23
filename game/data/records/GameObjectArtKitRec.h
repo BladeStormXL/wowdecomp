@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_GAMEOBJECTARTKITREC_H
-#define WOW_SOURCE_DB_REC_GAMEOBJECTARTKITREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -13,9 +12,9 @@ constexpr int32_t NUM_GAME_OBJECT_ART_KIT_MODELS = 4;
 
 class GameObjectArtKitRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_textureVariation [NUM_GAME_OBJECT_ART_KIT_TEXTURES];
-    /* 0010 */ const char* m_attachModel [NUM_GAME_OBJECT_ART_KIT_MODELS];
+    int32_t m_id;
+    const char* m_textureVariation [NUM_GAME_OBJECT_ART_KIT_TEXTURES];
+    const char* m_attachModel [NUM_GAME_OBJECT_ART_KIT_MODELS];
 
     GameObjectArtKitRec();
     ~GameObjectArtKitRec();
@@ -42,5 +41,3 @@ class GameObjectArtKitRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

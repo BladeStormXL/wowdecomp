@@ -17,7 +17,6 @@
 #include <cmath>
 #include <cstdlib>
 
-// STATIC: 0x00ACE898
 static const MathFunction s_mathFunctions[12] = {
     { "abs", 1 },
     { "ceil", 1 },
@@ -33,7 +32,6 @@ static const MathFunction s_mathFunctions[12] = {
     { "clamp", 3 },
 };
 
-// STATIC: 0x00ACE8F8
 static const char* s_mathVariables[140] = {
     "STR", "AGI", "STA", "INT", "SPI", "str", "agi", "sta", "int", "spi",
     "m1", "m2", "m3", "M1", "M2", "M3", "a1", "a2", "a3", "A1", "A2", "A3",
@@ -49,11 +47,8 @@ static const char* s_mathVariables[140] = {
     "pbh", "pBH", "pbhd", "pBHD", "bc1", "bc2", "bc3", "BC1", "BC2", "BC3",
 };
 
-// STATIC: 0x00ACEB2C
 static const char* s_mathDelimiters = "()[]^*/%+-#,> ";
 
-// VERIFY: 419474d0 auto
-// OFFSET: 0x00576B10
 static MATHOP LookupMathFunction(const char* name, int32_t* argCount) {
     for (uint32_t i = 0; i < 12; i++) {
         if (!SStrCmpI(name, s_mathFunctions[i].m_name, STORM_MAX_STR)) {
@@ -66,8 +61,6 @@ static MATHOP LookupMathFunction(const char* name, int32_t* argCount) {
     return MATHOP_CONSTANT;
 }
 
-// VERIFY: 924c0932 auto
-// OFFSET: 0x00576B50
 static MATHOP LookupMathVariable(const char* name) {
     if (!name || !*name) {
         return MATHOP_CONSTANT;
@@ -82,8 +75,6 @@ static MATHOP LookupMathVariable(const char* name) {
     return MATHOP_CONSTANT;
 }
 
-// VERIFY: 217b88e2 auto
-// OFFSET: 0x00576B90
 uint32_t CFormula::AddIntArg(int32_t value) {
     uint32_t index = this->m_otherSpellIDCount;
     this->m_otherSpellIDs[index] = value;
@@ -91,8 +82,6 @@ uint32_t CFormula::AddIntArg(int32_t value) {
     return index;
 }
 
-// VERIFY: 307e2467 auto
-// OFFSET: 0x00576BB0
 int32_t CFormula::NextToken(char* token, int32_t* pos, int32_t* length) {
     *length = 0;
     const char* text = this->m_text + *pos;
@@ -129,8 +118,6 @@ int32_t CFormula::NextToken(char* token, int32_t* pos, int32_t* length) {
     return 1;
 }
 
-// VERIFY: 364d741d auto
-// OFFSET: 0x00576C80
 int32_t CFormula::Expect(const char* expected, int32_t* pos) {
     char token[32];
     int32_t length;
@@ -143,8 +130,6 @@ int32_t CFormula::Expect(const char* expected, int32_t* pos) {
     return 1;
 }
 
-// VERIFY: d1d41ba2 auto
-// OFFSET: 0x005774D0
 static float GetSpellVariableValue(const char* name) {
     if (!name || !*name) {
         return 0.0f;
@@ -159,8 +144,6 @@ static float GetSpellVariableValue(const char* name) {
     return 0.0f;
 }
 
-// VERIFY: 53ef7008 manual
-// OFFSET: 0x00577530
 int32_t CFormula::CompilePrimary(int32_t pos) {
     char token[32];
     char separator[32];
@@ -259,8 +242,6 @@ int32_t CFormula::CompilePrimary(int32_t pos) {
     return pos;
 }
 
-// VERIFY: c2929519 auto
-// OFFSET: 0x005777A0
 int32_t CFormula::CompilePower(int32_t pos) {
     pos = this->CompilePrimary(pos);
 
@@ -273,8 +254,6 @@ int32_t CFormula::CompilePower(int32_t pos) {
     return pos;
 }
 
-// VERIFY: b6d928a9 manual
-// OFFSET: 0x005777F0
 int32_t CFormula::CompileProduct(int32_t pos) {
     pos = this->CompilePower(pos);
 
@@ -307,8 +286,6 @@ int32_t CFormula::CompileProduct(int32_t pos) {
     return pos;
 }
 
-// VERIFY: 99fe2678 auto
-// OFFSET: 0x005778B0
 int32_t CFormula::CompileSum(int32_t pos) {
     pos = this->CompileProduct(pos);
 
@@ -327,8 +304,6 @@ int32_t CFormula::CompileSum(int32_t pos) {
     return pos;
 }
 
-// VERIFY: fa170935 manual
-// OFFSET: 0x00577900
 void CFormula::ExecuteFunction(uint32_t op, CFloatStack* stack) {
     float args[3];
 
@@ -405,8 +380,6 @@ void CFormula::ExecuteFunction(uint32_t op, CFloatStack* stack) {
     stack->Push(result);
 }
 
-// VERIFY: e745ead3 auto
-// OFFSET: 0x00577AD0
 void CFormula::ExecuteOperator(uint32_t op, CFloatStack* stack) {
     float result;
 

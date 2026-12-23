@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_OS_OSCLIPBOARD_H
-#define ENGINE_SOURCE_OS_OSCLIPBOARD_H
+#pragma once
 
 #include <cstdint>
 
@@ -8,5 +7,3 @@ int32_t IOsClipboardPutString(const char* string, void* window);
 char* OsClipboardGetString();
 int32_t OsClipboardPutString(const char* string);
 void OsClipboardFreeString(char* string);
-
-#endif

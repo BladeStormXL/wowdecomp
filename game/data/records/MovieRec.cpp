@@ -1,14 +1,10 @@
 #include "game/data/records/MovieRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-MovieRec::MovieRec() {
-}
+MovieRec::MovieRec() = default;
 
-MovieRec::~MovieRec() {
-}
+MovieRec::~MovieRec() = default;
 
-// VERIFY: f4116784 auto
-// OFFSET: 0x008B47E0
 const char* MovieRec::GetFilename() {
     return "DBFilesClient\\Movie.dbc";
 }

@@ -32,8 +32,6 @@
 void InitializeMacroOptions() {
 }
 
-// VERIFY: a046a90a auto
-// OFFSET: 0x005EED70
 int32_t EvaluateExists(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     CGObject_C* object = ClntObjMgrObjectPtr(*unit, TYPE_OBJECT, __FILE__, __LINE__);
     int32_t exists = (object && object->CanBeTargetted()) || CGGameUI::IsRaidMemberOrPet(*unit);
@@ -45,8 +43,6 @@ int32_t EvaluateExists(const WOWGUID* unit, const TSGrowableArray<MacroSubstring
     return exists;
 }
 
-// VERIFY: 44e9953c auto
-// OFFSET: 0x005EEDE0
 int32_t EvaluateParty(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     int32_t party = CGPartyInfo::IsPlayerOrPetInParty(*unit);
 
@@ -57,8 +53,6 @@ int32_t EvaluateParty(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>
     return party;
 }
 
-// VERIFY: e207a633 auto
-// OFFSET: 0x005EEE20
 int32_t EvaluateRaid(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     int32_t raid = CGPartyInfo::IsPlayerOrPetInParty(*unit) || CGRaidInfo::IsPlayerOrPetInRaid(*unit);
 
@@ -69,8 +63,6 @@ int32_t EvaluateRaid(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>*
     return raid;
 }
 
-// VERIFY: efb4b366 manual
-// OFFSET: 0x005EEE70
 int32_t EvaluateFlyable(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(*unit, TYPE_UNIT, __FILE__, __LINE__));
     bool flyable = player ? player->IsInFlyableZone(1) : IsInFlyableArea() != 0;
@@ -82,8 +74,6 @@ int32_t EvaluateFlyable(const WOWGUID* unit, const TSGrowableArray<MacroSubstrin
     return flyable;
 }
 
-// VERIFY: 21b64279 manual
-// OFFSET: 0x005EEED0
 int32_t EvaluateGroup(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     if (!args->m_count) {
         return CGPartyInfo::GetNumPartyMembers() || CGRaidInfo::m_numMembers;
@@ -104,8 +94,6 @@ int32_t EvaluateGroup(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>
     return 0;
 }
 
-// VERIFY: 4dbe7b4a manual
-// OFFSET: 0x005EF0D0
 int32_t EvaluateButton(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     const char* button = CSimpleTop::s_instance->m_mouseButtonName;
     const char* macroButton = CGUIMacros::m_macroRunning;
@@ -149,8 +137,6 @@ int32_t EvaluateButton(const WOWGUID* unit, const TSGrowableArray<MacroSubstring
     return 0;
 }
 
-// VERIFY: ecd36a2e manual
-// OFFSET: 0x005EF200
 int32_t EvaluateActionBar(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     if (!args->m_count) {
         return 0;
@@ -172,8 +158,6 @@ int32_t EvaluateActionBar(const WOWGUID* unit, const TSGrowableArray<MacroSubstr
     return 0;
 }
 
-// VERIFY: a88db050 manual
-// OFFSET: 0x005EF270
 int32_t EvaluateBonusBar(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     if (!args->m_count) {
         return 0;
@@ -195,8 +179,6 @@ int32_t EvaluateBonusBar(const WOWGUID* unit, const TSGrowableArray<MacroSubstri
     return 0;
 }
 
-// VERIFY: fd102a98 manual
-// OFFSET: 0x005EF2E0
 int32_t EvaluateSpec(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     uint32_t group = CGTalentInfo::GetActiveTalentGroup(0) + 1;
 
@@ -220,8 +202,6 @@ int32_t EvaluateSpec(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>*
     return 0;
 }
 
-// VERIFY: c6220e35 auto
-// OFFSET: 0x005EF360
 static VehicleSeatRec* GetVehicleSeatRec(const WOWGUID* guid) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*guid, TYPE_UNIT, __FILE__, __LINE__));
 
@@ -255,8 +235,6 @@ static VehicleSeatRec* GetVehicleSeatRec(const WOWGUID* guid) {
     return nullptr;
 }
 
-// VERIFY: 21442e4c auto
-// OFFSET: 0x005EF430
 int32_t EvaluateVehicleUI(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     WOWGUID guid = ClntObjMgrGetActivePlayer();
     VehicleSeatRec* seat = GetVehicleSeatRec(&guid);
@@ -268,8 +246,6 @@ int32_t EvaluateVehicleUI(const WOWGUID* unit, const TSGrowableArray<MacroSubstr
     return 0;
 }
 
-// VERIFY: d471b39f auto
-// OFFSET: 0x005EF470
 int32_t EvaluateUnitHasVehicleUI(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     VehicleSeatRec* seat = GetVehicleSeatRec(unit);
 
@@ -280,8 +256,6 @@ int32_t EvaluateUnitHasVehicleUI(const WOWGUID* unit, const TSGrowableArray<Macr
     return 0;
 }
 
-// VERIFY: 4bc45a8e manual
-// OFFSET: 0x005EF490
 int32_t EvaluateCursor(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     if (!CSimpleTop::s_instance->m_allowProtectedActions) {
         return 0;
@@ -349,8 +323,6 @@ int32_t EvaluateCursor(const WOWGUID* unit, const TSGrowableArray<MacroSubstring
     return 0;
 }
 
-// VERIFY: 70e118bd manual
-// OFFSET: 0x005EF710
 int32_t EvaluateCombat(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     int32_t combat;
@@ -369,8 +341,6 @@ int32_t EvaluateCombat(const WOWGUID* unit, const TSGrowableArray<MacroSubstring
     return combat;
 }
 
-// VERIFY: 606170a1 auto
-// OFFSET: 0x005EF7B0
 int32_t EvaluateHelp(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     CGUnit_C* target = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*unit, TYPE_UNIT, __FILE__, __LINE__));
@@ -383,8 +353,6 @@ int32_t EvaluateHelp(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>*
     return help;
 }
 
-// VERIFY: 2f3abe7a auto
-// OFFSET: 0x005EF830
 int32_t EvaluateHarm(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     CGUnit_C* target = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*unit, TYPE_UNIT, __FILE__, __LINE__));
@@ -397,8 +365,6 @@ int32_t EvaluateHarm(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>*
     return harm;
 }
 
-// VERIFY: 6e6f1e87 manual
-// OFFSET: 0x005EF8B0
 int32_t EvaluateDead(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     CGUnit_C* object = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*unit, TYPE_UNIT, __FILE__, __LINE__));
     int32_t dead;
@@ -425,8 +391,6 @@ int32_t EvaluateDead(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>*
     return dead;
 }
 
-// VERIFY: 06e51fae manual
-// OFFSET: 0x005EF980
 int32_t EvaluateIndoors(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     int32_t indoors = player && !player->IsOutdoors();
@@ -438,8 +402,6 @@ int32_t EvaluateIndoors(const WOWGUID* unit, const TSGrowableArray<MacroSubstrin
     return indoors;
 }
 
-// VERIFY: 1feef5e1 manual
-// OFFSET: 0x005EF9E0
 int32_t EvaluateOutdoors(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     int32_t outdoors = player && player->IsOutdoors();
@@ -451,8 +413,6 @@ int32_t EvaluateOutdoors(const WOWGUID* unit, const TSGrowableArray<MacroSubstri
     return outdoors;
 }
 
-// VERIFY: 96f9b74e manual
-// OFFSET: 0x005EFA40
 int32_t EvaluateSwimming(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     int32_t swimming = player && (player->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_SWIMMING);
@@ -464,8 +424,6 @@ int32_t EvaluateSwimming(const WOWGUID* unit, const TSGrowableArray<MacroSubstri
     return swimming;
 }
 
-// VERIFY: b5e8db05 manual
-// OFFSET: 0x005EFAA0
 int32_t EvaluateFlying(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     int32_t flying = player && (player->m_movement->m_flags & MOVEMENTFLAG_FLYING);
@@ -477,8 +435,6 @@ int32_t EvaluateFlying(const WOWGUID* unit, const TSGrowableArray<MacroSubstring
     return flying;
 }
 
-// VERIFY: 8a66275e manual
-// OFFSET: 0x005EFB00
 int32_t EvaluateMounted(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     int32_t mounted = player && player->IsMounted();
@@ -490,8 +446,6 @@ int32_t EvaluateMounted(const WOWGUID* unit, const TSGrowableArray<MacroSubstrin
     return mounted;
 }
 
-// VERIFY: 53625612 manual
-// OFFSET: 0x005EFB70
 int32_t EvaluateStealth(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     int32_t stealth = player && (player->m_unit->visFlags & UNIT_VIS_FLAG_CREEP);
@@ -503,8 +457,6 @@ int32_t EvaluateStealth(const WOWGUID* unit, const TSGrowableArray<MacroSubstrin
     return stealth;
 }
 
-// VERIFY: bf238021 manual
-// OFFSET: 0x005EFBD0
 int32_t EvaluatePet(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -556,8 +508,6 @@ int32_t EvaluatePet(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* 
     return 0;
 }
 
-// VERIFY: 0657ba53 manual
-// OFFSET: 0x005EFD70
 int32_t EvaluateEquipped(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -604,8 +554,6 @@ int32_t EvaluateEquipped(const WOWGUID* unit, const TSGrowableArray<MacroSubstri
     return 0;
 }
 
-// VERIFY: 84436a9f manual
-// OFFSET: 0x005EFEB0
 int32_t EvaluateChanneling(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -644,23 +592,16 @@ int32_t EvaluateChanneling(const WOWGUID* unit, const TSGrowableArray<MacroSubst
     return 0;
 }
 
-// STATIC: 0x00C2438C
 TSHashTable<MacroConditions, HASHKEY_STR> s_macroConditions;
 
-// STATIC: 0x00AD14D8
 static const char* s_conditionNames[MacroCondition::TYPE_COUNT] = { "", "combat", "exists", "help", "harm", "party", "raid", "dead", "flyable", "indoors", "outdoors", "swimming", "flying", "mounted", "stealth", "group", "stance", "form", "pet", "modifier", "mod", "button", "btn", "actionbar", "bar", "bonusbar", "equipped", "worn", "channeling", "spec", "vehicleui", "unithasvehicleui", "cursor" };
 
-// VERIFY: 92beef98 auto
-// OFFSET: 0x008C8DE0
 static int32_t EvaluateNone(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     return 1;
 }
 
-// STATIC: 0x00AD1560
 static MACROCONDITIONFUNC s_conditionFuncs[MacroCondition::TYPE_COUNT] = { EvaluateNone, EvaluateCombat, EvaluateExists, EvaluateHelp, EvaluateHarm, EvaluateParty, EvaluateRaid, EvaluateDead, EvaluateFlyable, EvaluateIndoors, EvaluateOutdoors, EvaluateSwimming, EvaluateFlying, EvaluateMounted, EvaluateStealth, EvaluateGroup, EvaluateStance, EvaluateStance, EvaluatePet, EvaluateModifier, EvaluateModifier, EvaluateButton, EvaluateButton, EvaluateActionBar, EvaluateActionBar, EvaluateBonusBar, EvaluateEquipped, EvaluateEquipped, EvaluateChanneling, EvaluateSpec, EvaluateVehicleUI, EvaluateUnitHasVehicleUI, EvaluateCursor };
 
-// VERIFY: 7d0b0703 manual
-// OFFSET: 0x005F0DF0
 int32_t EvaluateMacroOptions(const char* start, const char* end, MacroSubstring* result, MacroSubstring* target) {
     if (!start) {
         return 1;
@@ -748,8 +689,6 @@ int32_t EvaluateMacroOptions(const char* start, const char* end, MacroSubstring*
     return 1;
 }
 
-// VERIFY: 77048a72 manual
-// OFFSET: 0x005F0BB0
 void MacroConditions::Parse() {
     const char* text = this->m_key.m_str;
     const char* end = text + SStrLen(text);
@@ -826,8 +765,6 @@ void MacroConditions::Parse() {
     }
 }
 
-// VERIFY: 32005717 auto
-// OFFSET: 0x005EF5C0
 int32_t MacroConditions::Evaluate(MacroSubstring* target) {
     uint32_t count = this->m_conditions.m_count;
 
@@ -862,8 +799,6 @@ int32_t MacroConditions::Evaluate(MacroSubstring* target) {
     return 1;
 }
 
-// VERIFY: c63507a8 manual
-// OFFSET: 0x005F0040
 void MacroCondition::Parse(const char* start, const char* end) {
     MacroSubstring option;
     option.m_start = nullptr;
@@ -937,8 +872,6 @@ void MacroCondition::Parse(const char* start, const char* end) {
     }
 }
 
-// VERIFY: ecf7f26a manual
-// OFFSET: 0x005EEFB0
 int32_t EvaluateStance(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     uint32_t form = CGSpellBook::GetShapeshiftForm(1);
 
@@ -962,8 +895,6 @@ int32_t EvaluateStance(const WOWGUID* unit, const TSGrowableArray<MacroSubstring
     return 0;
 }
 
-// VERIFY: aa9e3f6d manual
-// OFFSET: 0x005EF040
 int32_t EvaluateModifier(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
     CGUIBindings* bindings = CGUIBindings::s_bindings;
 

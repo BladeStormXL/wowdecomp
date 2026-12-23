@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CACCOUNTMSGBODY_H
-#define WOW_SOURCE_UI_CACCOUNTMSGBODY_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -7,14 +6,12 @@
 
 class CAccountMsgBody : public CKBPage {
     public:
-    /* 0040 */ CKBIterator m_iterator;
+    CKBIterator m_iterator;
 
-    virtual ~CAccountMsgBody();
-    virtual void _SendSuccessEvent();
-    virtual void _SendFailureEvent();
+    ~CAccountMsgBody() override;
+    void _SendSuccessEvent() override;
+    void _SendFailureEvent() override;
     int32_t LoadBody(int32_t messageId);
 };
 
 extern CAccountMsgBody g_accountMsgBody;
-
-#endif

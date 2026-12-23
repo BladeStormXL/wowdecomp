@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_ITEMVISUALSREC_H
-#define WOW_SOURCE_DB_REC_ITEMVISUALSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -12,8 +11,8 @@ constexpr int32_t NUM_ITEM_VISUAL_SLOTS = 5;
 
 class ItemVisualsRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_Slot [NUM_ITEM_VISUAL_SLOTS];
+    int32_t m_ID;
+    int32_t m_Slot [NUM_ITEM_VISUAL_SLOTS];
 
     ItemVisualsRec();
     ~ItemVisualsRec();
@@ -40,5 +39,3 @@ class ItemVisualsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

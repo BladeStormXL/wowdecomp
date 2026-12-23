@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_UNITBLOODLEVELSREC_H
-#define WOW_SOURCE_DB_REC_UNITBLOODLEVELSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,8 +8,8 @@ class SFileImpl;
 
 class UnitBloodLevelsRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_Violencelevel [3];
+    int32_t m_ID;
+    int32_t m_Violencelevel [3];
 
     UnitBloodLevelsRec();
     ~UnitBloodLevelsRec();
@@ -37,5 +36,3 @@ class UnitBloodLevelsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

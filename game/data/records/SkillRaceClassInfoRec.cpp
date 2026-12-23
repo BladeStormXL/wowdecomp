@@ -1,14 +1,10 @@
 #include "game/data/records/SkillRaceClassInfoRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SkillRaceClassInfoRec::SkillRaceClassInfoRec() {
-}
+SkillRaceClassInfoRec::SkillRaceClassInfoRec() = default;
 
-SkillRaceClassInfoRec::~SkillRaceClassInfoRec() {
-}
+SkillRaceClassInfoRec::~SkillRaceClassInfoRec() = default;
 
-// VERIFY: a651a663 auto
-// OFFSET: 0x008B6730
 const char* SkillRaceClassInfoRec::GetFilename() {
     return "DBFilesClient\\SkillRaceClassInfo.dbc";
 }

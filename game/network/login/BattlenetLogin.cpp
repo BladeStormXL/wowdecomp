@@ -25,60 +25,44 @@
 #include "game/network/login/LoginResponse.h"
 #include "GameVersion.h"
 
-// STATIC: 0x00B24B94
 BattlenetAllocator s_battlenetAllocator;
 
-// STATIC: 0x00D45C98
 Battlenet::TumorManager* g_tumorManager;
 
-// STATIC: 0x00D45C9C
 bool BattlenetLogin::s_monolithicComponent;
 
-// STATIC: 0x00D45CB0
 char BattlenetLogin::s_monolithicPlatform[5];
 
 // INLINED: asserts the tumor manager exists and sends it a creep event.
 static void SendCreepEvent(Battlenet::Event::Creep::Invoke& invoke) {
-    STORM_ASSERT_FATAL(g_tumorManager); // 3.0: "m_tumorManager"
+    STORM_ASSERT_FATAL(g_tumorManager);
 
     g_tumorManager->SendEvent<Battlenet::Event::Creep::Invoke, Protocol>(Battlenet::Event::CREEP, invoke);
 }
 
-// VERIFY: 4bbf2db9 auto
-// OFFSET: 0x008C51D0
 void BattlenetAssert(const char* message, const char* file, int32_t line) {
     SErrDisplayErrorFmt(0x85100000, file ? file : "", line, 0, 1, "Internal Battle.net Error: %s", message ? message : "");
     abort();
 }
 
-// VERIFY: 9e2345e7 auto
-// OFFSET: 0x008C5140
 void* BattlenetAllocator::Alloc(uint32_t size) {
     return SMemAlloc(size, __FILE__, __LINE__, 0);
 }
 
-// VERIFY: 04e99d71 auto
-// OFFSET: 0x008C5160
 void BattlenetAllocator::Free(void* memory) {
     SMemFree(memory, __FILE__, __LINE__, 0);
 }
 
-// VERIFY: 93afef9d auto
-// OFFSET: 0x008C5180
 bool BattlenetApplication::Send(uint32_t connection, const void* data, uint32_t size) {
-    STORM_ASSERT_FATAL(connection == this->m_connection); // 3.0: "connectionId == m_connectionID"
+    STORM_ASSERT_FATAL(connection == this->m_connection);
 
     return this->m_wowConnection->Send(static_cast<uint8_t*>(const_cast<void*>(data)), size, true);
 }
 
-// VERIFY: f8dc5f8a manual
-// OFFSET: 0x008C51C0
 uint64_t BattlenetApplication::GetCurrentTick() const {
     return OsGetAsyncTimeMs();
 }
 
-// VERIFY: e3b5cfcb manual
-// OFFSET: [0x008C5210, 0x008C6A10]
 BattlenetApplication::~BattlenetApplication() {
     if (this->m_wowConnection) {
         this->m_wowConnection->Disconnect();
@@ -88,8 +72,6 @@ BattlenetApplication::~BattlenetApplication() {
     }
 }
 
-// VERIFY: d7bf219c auto
-// OFFSET: 0x008C5270
 uint8_t BattlenetLogin::GetCharacterCount(uint32_t region, uint32_t battlegroup, uint32_t id) {
     RealmCharacterCount* counts = this->m_realmCharacterCounts;
 
@@ -106,8 +88,6 @@ uint8_t BattlenetLogin::GetCharacterCount(uint32_t region, uint32_t battlegroup,
     return 0;
 }
 
-// VERIFY: b1cb90f6 auto
-// OFFSET: 0x008C52E0
 bool BattlenetLogin::Connected(const NETADDR& address) {
     char text[256];
     char addressString[32];
@@ -117,7 +97,7 @@ bool BattlenetLogin::Connected(const NETADDR& address) {
     SStrPrintf(text, sizeof(text), "Connected to %s", OsNetAddrToStr(&address, addressString, sizeof(addressString)));
     ConsoleWrite(text, DEFAULT_COLOR);
 
-    STORM_ASSERT_FATAL(g_tumorManager && this->m_application); // 3.0: "m_tumorManager && m_application"
+    STORM_ASSERT_FATAL(g_tumorManager && this->m_application);
 
     Battlenet::SystemClient& client = g_tumorManager->m_tumor;
     client.Connected(this->m_application->m_connection, this->m_application->m_localAddress);
@@ -125,10 +105,8 @@ bool BattlenetLogin::Connected(const NETADDR& address) {
     return true;
 }
 
-// VERIFY: a95ceed4 manual
-// OFFSET: 0x008C5370
 bool BattlenetLogin::Disconnected() {
-    STORM_ASSERT_FATAL(g_tumorManager && this->m_application); // 3.0: "m_tumorManager && m_application"
+    STORM_ASSERT_FATAL(g_tumorManager && this->m_application);
 
     Battlenet::SystemClient& client = g_tumorManager->m_tumor;
     client.Disconnected(this->m_application->m_connection);
@@ -136,8 +114,6 @@ bool BattlenetLogin::Disconnected() {
     return false;
 }
 
-// VERIFY: 274186f5 manual
-// OFFSET: 0x008C53B0
 void BattlenetLogin::LogonResultBN(int32_t result) {
     this->m_logonResult = result;
 
@@ -241,8 +217,6 @@ void BattlenetLogin::LogonResultBN(int32_t result) {
     this->m_surveyPending = false;
 }
 
-// VERIFY: 4668fa22 auto
-// OFFSET: 0x008C5BA0
 static void GetComponentVersion(const char* name, uint32_t& version, const char* data, uint32_t size) {
     XMLTree* tree = XMLTree_Load(data, size);
 
@@ -260,8 +234,6 @@ static void GetComponentVersion(const char* name, uint32_t& version, const char*
     XMLTree_Free(tree);
 }
 
-// VERIFY: 13a1fff7 auto
-// OFFSET: 0x008C5C50
 static uint32_t GetWowDataVersion() {
     uint32_t version = GAME_BUILD;
     void* data;
@@ -277,8 +249,6 @@ static uint32_t GetWowDataVersion() {
     return version;
 }
 
-// VERIFY: c6db8f62 auto
-// OFFSET: 0x008C5CC0
 static uint32_t GetWowLangVersion(const char* locale) {
     char path[256];
     char fileName[32];
@@ -326,8 +296,6 @@ static uint32_t GetWowLangVersion(const char* locale) {
     return version;
 }
 
-// VERIFY: 552847c3 manual
-// OFFSET: 0x008C5F60
 void BattlenetLogin::SetAuthModuleMatrixInfo(const char* info, const char* challenges) {
     this->m_matrixWidth = SStrToUnsigned(info);
 
@@ -411,15 +379,13 @@ void BattlenetLogin::SetAuthModuleMatrixInfo(const char* info, const char* chall
     this->m_loginResponse->UpdateLoginStatus(LOGIN_STATE_MATRIX, LOGIN_OK, nullptr, 0);
 }
 
-// VERIFY: 8e82c4f5 auto
-// OFFSET: 0x008C61E0
 void BattlenetLogin::SetAuthModulePinInfo(const char* keyMap) {
     if (!keyMap || SStrLen(keyMap) != 10) {
         SErrDisplayAppFatalMessage("", "", 0);
     }
 
     for (uint32_t i = 0; i < 10; i++) {
-        STORM_ASSERT_FATAL(isdigit(static_cast<uint8_t>(keyMap[i]))); // 3.0: "isdigit(order[i])"
+        STORM_ASSERT_FATAL(isdigit(static_cast<uint8_t>(keyMap[i])));
 
         this->m_pinKeyMap[1 + i] = keyMap[i] - '0';
     }
@@ -428,8 +394,6 @@ void BattlenetLogin::SetAuthModulePinInfo(const char* keyMap) {
     this->m_loginResponse->UpdateLoginStatus(LOGIN_STATE_PIN, LOGIN_OK, nullptr, 0);
 }
 
-// VERIFY: cf41e714 manual
-// OFFSET: 0x008C62B0
 void BattlenetLogin::SetTokenInfo(bool enabled, uint8_t required) {
     if (enabled) {
         this->m_tokenRequired = true;
@@ -438,14 +402,10 @@ void BattlenetLogin::SetTokenInfo(bool enabled, uint8_t required) {
     }
 }
 
-// VERIFY: f11b22e7 auto
-// OFFSET: 0x008C6330
 static bool IsInOrEnteringWorld() {
     return CGGameUI::s_inWorld || CGlueMgr::m_idleState == IDLE_ENTER_WORLD;
 }
 
-// VERIFY: 4f797e26 auto
-// OFFSET: 0x008C6350
 void BattlenetLogin::LogConnectionStatus(const char* format, ...) {
     char buffer[2048];
 
@@ -457,10 +417,8 @@ void BattlenetLogin::LogConnectionStatus(const char* format, ...) {
     }
 }
 
-// VERIFY: a78fd966 auto
-// OFFSET: 0x008C6980
 void BattlenetApplication::Disconnect(uint32_t connection) {
-    STORM_ASSERT_FATAL(connection == this->m_connection); // 3.0: "connectionId == m_connectionID"
+    STORM_ASSERT_FATAL(connection == this->m_connection);
 
     if (this->m_wowConnection) {
         this->m_wowConnection->Disconnect();
@@ -468,8 +426,6 @@ void BattlenetApplication::Disconnect(uint32_t connection) {
     }
 }
 
-// VERIFY: 36d5c66c auto
-// OFFSET: 0x008C69D0
 BattlenetApplication::BattlenetApplication() {
     this->m_eventId = Battlenet::Event::APP;
     this->m_login = nullptr;
@@ -477,8 +433,6 @@ BattlenetApplication::BattlenetApplication() {
     this->m_connection = 0;
 }
 
-// VERIFY: cdc67c71 manual
-// OFFSET: 0x008C6A60
 bool BattlenetLogin::CantConnect() {
     ConsoleWrite("BattlenetLogin was unable to connect to Sunken", DEFAULT_COLOR);
     this->m_loginResponse->UpdateLoginStatus(LOGIN_STATE_FAILED, LOGIN_SERVER_DOWN, nullptr, 0);
@@ -490,8 +444,6 @@ bool BattlenetLogin::CantConnect() {
     return false;
 }
 
-// VERIFY: c20feb7e manual
-// OFFSET: 0x008C6B30
 const char* BattlenetLogin::GetPatchInstruction(uint32_t index) {
     if (index < this->m_patchInstructions.m_count) {
         return this->m_patchInstructions.m_data[index].m_patch;
@@ -500,8 +452,6 @@ const char* BattlenetLogin::GetPatchInstruction(uint32_t index) {
     return nullptr;
 }
 
-// VERIFY: 4dc6c4b9 manual
-// OFFSET: 0x008C6D10
 uint32_t BattlenetApplication::Connect(const Battlenet::IP4::AddressPort& address, const uint32_t& tendrilId) {
     char buffer[64];
 
@@ -520,53 +470,35 @@ uint32_t BattlenetApplication::Connect(const Battlenet::IP4::AddressPort& addres
     return this->m_connection;
 }
 
-// VERIFY: 9d0ccd2a auto
-// OFFSET: 0x00532A60
 uint32_t BattlenetApplication::OpenDatagram(int32_t port, const uint32_t& tendrilId) {
     SErrDisplayAppFatalMessage("", "", 0);
 }
 
-// VERIFY: 2c202c4c auto
-// OFFSET: 0x00532A60
 void BattlenetApplication::CloseDatagram(uint32_t connection) {
     SErrDisplayAppFatalMessage("", "", 0);
 }
 
-// VERIFY: 30835edb auto
-// OFFSET: 0x00532A60
 bool BattlenetApplication::SendDatagram(uint32_t connection, const void* data, uint32_t size, const Battlenet::IP4::AddressPort& address) {
     SErrDisplayAppFatalMessage("", "", 0);
 }
 
-// VERIFY: 2a2561a1 auto
-// OFFSET: 0x00532A60
 uint64_t BattlenetApplication::GetCurrentTime() const {
     SErrDisplayAppFatalMessage("", "", 0);
 }
 
-// VERIFY: 2aca7dfc auto
-// OFFSET: 0x00653A10
 void BattlenetApplication::LogLevel(const char* message, int32_t level) {
 }
 
-// VERIFY: 6b1ff200 auto
-// OFFSET: 0x004899F0
 Battlenet::ApplicationFile* BattlenetApplication::OpenApplicationFile(const char* name) {
     return nullptr;
 }
 
-// VERIFY: cada2529 auto
-// OFFSET: 0x008813A0
 void BattlenetApplication::CloseApplicationFile(Battlenet::ApplicationFile* file) {
 }
 
-// VERIFY: 5b409c1d auto
-// OFFSET: 0x0047ADD0
 void BattlenetApplication::WCMessageReady(WowConnection* connection, uint32_t timeStamp, CDataStore* msg) {
 }
 
-// VERIFY: b99dcdf7 manual
-// OFFSET: 0x008C7030
 void BattlenetLogin::HandleUpdateInvoke(const Battlenet::Event::Update::Invoke* invoke) {
     char program[5];
     char component[5];
@@ -589,8 +521,6 @@ void BattlenetLogin::HandleUpdateInvoke(const Battlenet::Event::Update::Invoke* 
     }
 }
 
-// VERIFY: 3d0e41a1 manual
-// OFFSET: 0x008C7130
 void BattlenetLogin::BuildRealmListResult() {
     CDataStore* msg = new (__FILE__, __LINE__) CDataStore();
     uint16_t count = 0;
@@ -636,8 +566,6 @@ void BattlenetLogin::BuildRealmListResult() {
     delete msg;
 }
 
-// VERIFY: 90b0ddd4 manual
-// OFFSET: 0x008C7300
 void BattlenetLogin::JoinRealm(uint32_t region, uint32_t battlegroup, uint32_t id) {
     this->m_joinRealmId = id;
 
@@ -657,8 +585,6 @@ void BattlenetLogin::JoinRealm(uint32_t region, uint32_t battlegroup, uint32_t i
     SendCreepEvent(invoke);
 }
 
-// VERIFY: 102510bd manual
-// OFFSET: 0x008C73D0
 void BattlenetLogin::GetLogonMethod() {
     if (!this->m_password) {
         return;
@@ -680,8 +606,6 @@ void BattlenetLogin::GetLogonMethod() {
     SendCreepEvent(invoke);
 }
 
-// VERIFY: a8bc2c7e auto
-// OFFSET: 0x008C7530
 void BattlenetLogin::Logoff() {
     Battlenet::Event::Creep::Invoke invoke;
     invoke.Set<9, Battlenet::Event::Creep::Logoff>();
@@ -691,8 +615,6 @@ void BattlenetLogin::Logoff() {
     }
 }
 
-// VERIFY: b6892c7c manual
-// OFFSET: 0x008C7590
 Battlenet::TumorManager* BattlenetLogin::CreateTumorManager() {
     if (g_tumorManager) {
         BattlenetUI::Uninit();
@@ -794,8 +716,6 @@ Battlenet::TumorManager* BattlenetLogin::CreateTumorManager() {
     return Battlenet::TumorManager::Create(*this->m_application, settings);
 }
 
-// VERIFY: a05b79fa manual
-// OFFSET: 0x008C7AB0
 void BattlenetLogin::EnterPIN(int32_t count, uint8_t* digits) {
     if (!this->m_pinKeyMap[0]) {
         return;
@@ -803,7 +723,7 @@ void BattlenetLogin::EnterPIN(int32_t count, uint8_t* digits) {
 
     this->m_pinKeyMap[0] = 0;
 
-    STORM_ASSERT_FATAL(static_cast<uint32_t>(count) <= 10); // 3.0: "(count >= 0) && (count < static_cast<int>((sizeof(string) / sizeof(string[0]))))"
+    STORM_ASSERT_FATAL(static_cast<uint32_t>(count) <= 10);
 
     char pin[12];
 
@@ -825,10 +745,8 @@ void BattlenetLogin::EnterPIN(int32_t count, uint8_t* digits) {
     SendCreepEvent(invoke);
 }
 
-// VERIFY: e5dd91ee manual
-// OFFSET: 0x008C7C10
 void BattlenetLogin::EnterMatrix(uint8_t value) {
-    STORM_ASSERT_FATAL(this->m_matrixEnabled); // 3.0: "m_matrixRequired"
+    STORM_ASSERT_FATAL(this->m_matrixEnabled);
 
     Battlenet::Event::Creep::Invoke invoke;
     Battlenet::Authentication::Request* authentication = invoke.Set<0, Battlenet::Authentication::Request>();
@@ -842,10 +760,8 @@ void BattlenetLogin::EnterMatrix(uint8_t value) {
     SendCreepEvent(invoke);
 }
 
-// VERIFY: 34fe48e7 manual
-// OFFSET: 0x008C7D00
 void BattlenetLogin::RevertMatrix() {
-    STORM_ASSERT_FATAL(this->m_matrixEnabled); // 3.0: "m_matrixRequired"
+    STORM_ASSERT_FATAL(this->m_matrixEnabled);
 
     Battlenet::Event::Creep::Invoke invoke;
     Battlenet::Authentication::Request* authentication = invoke.Set<0, Battlenet::Authentication::Request>();
@@ -856,10 +772,8 @@ void BattlenetLogin::RevertMatrix() {
     SendCreepEvent(invoke);
 }
 
-// VERIFY: 1993fec7 manual
-// OFFSET: 0x008C7DC0
 void BattlenetLogin::CommitMatrix() {
-    STORM_ASSERT_FATAL(this->m_matrixEnabled); // 3.0: "m_matrixRequired"
+    STORM_ASSERT_FATAL(this->m_matrixEnabled);
 
     Battlenet::Event::Creep::Invoke invoke;
     Battlenet::Authentication::Request* authentication = invoke.Set<0, Battlenet::Authentication::Request>();
@@ -870,10 +784,8 @@ void BattlenetLogin::CommitMatrix() {
     SendCreepEvent(invoke);
 }
 
-// VERIFY: a977f694 manual
-// OFFSET: 0x008C7E80
 void BattlenetLogin::FinalizeMatrix() {
-    STORM_ASSERT_FATAL(this->m_matrixEnabled); // 3.0: "m_matrixRequired"
+    STORM_ASSERT_FATAL(this->m_matrixEnabled);
 
     this->m_matrixEnabled = false;
 
@@ -886,10 +798,8 @@ void BattlenetLogin::FinalizeMatrix() {
     SendCreepEvent(invoke);
 }
 
-// VERIFY: d8ce7391 manual
-// OFFSET: 0x008C7F40
 void BattlenetLogin::EnterToken(const char* token) {
-    STORM_ASSERT_FATAL(this->m_tokenRequired); // 3.0: "m_tokenRequired"
+    STORM_ASSERT_FATAL(this->m_tokenRequired);
 
     this->m_tokenRequired = false;
 
@@ -905,8 +815,6 @@ void BattlenetLogin::EnterToken(const char* token) {
     SendCreepEvent(invoke);
 }
 
-// VERIFY: efe382b2 manual
-// OFFSET: 0x008C8050
 void BattlenetLogin::SendSurveyInfoToModule() {
     Battlenet::Event::Creep::Invoke invoke;
     Battlenet::Authentication::Request* authentication = invoke.Set<0, Battlenet::Authentication::Request>();
@@ -916,8 +824,6 @@ void BattlenetLogin::SendSurveyInfoToModule() {
     SErrDisplayAppFatalMessage("", "", 0);
 }
 
-// VERIFY: 98c6abd3 manual
-// OFFSET: 0x008C80E0
 bool BattlenetLogin::SetGameAccount(uint32_t index) {
     if (index >= this->m_gameAccounts.m_count || this->m_gameAccountSelected) {
         return false;
@@ -943,8 +849,6 @@ bool BattlenetLogin::SetGameAccount(uint32_t index) {
     return true;
 }
 
-// VERIFY: 5050708b manual
-// OFFSET: 0x008C8280
 void BattlenetLogin::Logon(const char* loginServer, const char* portal) {
     if (this->m_loggedOn) {
         return;
@@ -989,8 +893,6 @@ void BattlenetLogin::Logon(const char* loginServer, const char* portal) {
     g_tumorManager->SendEvent<Battlenet::Event::Creep::Invoke, Protocol>(Battlenet::Event::CREEP, invoke);
 }
 
-// VERIFY: 61a752e9 manual
-// OFFSET: 0x008C8490
 void BattlenetLogin::QueueEvent(BN_EVENT_ID id, void* data, int32_t size) {
     this->m_eventLock.Enter();
 
@@ -1002,8 +904,6 @@ void BattlenetLogin::QueueEvent(BN_EVENT_ID id, void* data, int32_t size) {
     this->m_eventLock.Leave();
 }
 
-// VERIFY: 6fe1b770 auto
-// OFFSET: 0x008C8730
 void BattlenetApplication::WCConnected(WowConnection* connection, WowConnection* inbound, uint32_t timeStamp, const NETCONNADDR* addr) {
     this->m_localAddress.m_address[0] = addr->selfAddr.data[4];
     this->m_localAddress.m_address[1] = addr->selfAddr.data[5];
@@ -1012,37 +912,29 @@ void BattlenetApplication::WCConnected(WowConnection* connection, WowConnection*
     this->m_localAddress.m_port[0] = addr->selfAddr.data[2];
     this->m_localAddress.m_port[1] = addr->selfAddr.data[3];
 
-    STORM_ASSERT_FATAL(this->m_login); // 3.0: "m_login"
+    STORM_ASSERT_FATAL(this->m_login);
 
     NETADDR* peer = static_cast<NETADDR*>(malloc(sizeof(NETADDR)));
     *peer = addr->peerAddr;
     this->m_login->QueueEvent(BN_EVENT_CONNECTED, peer, sizeof(NETADDR));
 }
 
-// VERIFY: d780dfa0 auto
-// OFFSET: 0x008C87B0
 void BattlenetApplication::WCDataReady(WowConnection* connection, uint32_t timeStamp, uint8_t* data, int32_t length) {
-    STORM_ASSERT_FATAL(this->m_login); // 3.0: "m_login"
+    STORM_ASSERT_FATAL(this->m_login);
 
     void* copy = malloc(length);
     memcpy(copy, data, length);
     this->m_login->QueueEvent(BN_EVENT_DATA, copy, length);
 }
 
-// VERIFY: fbe31bb4 auto
-// OFFSET: 0x008C8800
 void BattlenetApplication::WCCantConnect(WowConnection* connection, uint32_t timeStamp, const NETCONNADDR* addr) {
     this->m_login->QueueEvent(BN_EVENT_CANT_CONNECT, nullptr, 0);
 }
 
-// VERIFY: 06ceae2d auto
-// OFFSET: 0x008C8820
 void BattlenetApplication::WCDisconnected(WowConnection* connection, uint32_t timeStamp, const NETCONNADDR* addr) {
     this->m_login->QueueEvent(BN_EVENT_DISCONNECTED, nullptr, 0);
 }
 
-// VERIFY: f9ecbbad manual
-// OFFSET: 0x008C8840
 void BattlenetLogin::UpdateRealmListData(uint32_t region, uint32_t battlegroup, uint32_t id, const Battlenet::Realm::Info* info, uint8_t flags, bool remove) {
     this->m_realmLock.Enter();
 
@@ -1128,8 +1020,6 @@ void BattlenetLogin::UpdateRealmListData(uint32_t region, uint32_t battlegroup, 
     this->m_realmLock.Leave();
 }
 
-// VERIFY: 2265afc4 manual
-// OFFSET: 0x008C8B50
 void BattlenetLogin::GetRealmList() {
     if (this->m_realmListRequested) {
         this->QueueEvent(BN_EVENT_REALM_LIST, nullptr, 0);
@@ -1147,8 +1037,6 @@ void BattlenetLogin::GetRealmList() {
     }
 }
 
-// VERIFY: 913b397e manual
-// OFFSET: 0x008C8C00
 BattlenetLogin::BattlenetLogin() {
     this->m_application = nullptr;
     g_tumorManager = nullptr;
@@ -1186,8 +1074,6 @@ BattlenetLogin::BattlenetLogin() {
     this->m_surveyTime = 0;
 }
 
-// VERIFY: 32745cec auto
-// OFFSET: 0x008C8DF0
 void BattlenetLogin::DestroyTumorManager() {
     s_battlenetAllocator.Delete(g_tumorManager);
 
@@ -1213,10 +1099,8 @@ void BattlenetLogin::DestroyTumorManager() {
     this->m_patchInstructionLock.Leave();
 }
 
-// VERIFY: 4c57ab63 manual
-// OFFSET: 0x008C8F00
 void BattlenetLogin::Init(LoginResponse* loginResponse) {
-    STORM_ASSERT_FATAL(loginResponse); // 3.0: "response"
+    STORM_ASSERT_FATAL(loginResponse);
 
     this->m_loginResponse = loginResponse;
     this->m_logonResult = BattlenetLogin::LOGON_RESULT::LOGON_RESULT_SUCCESS;
@@ -1266,8 +1150,6 @@ void BattlenetLogin::Init(LoginResponse* loginResponse) {
     }
 }
 
-// VERIFY: 4a3d7376 manual
-// OFFSET: 0x008C9140
 void BattlenetLogin::HandleDisconnectEvents(uint32_t index) {
     TSList<BN_EVENT>& events = this->m_events[index];
     bool disconnected = false;
@@ -1332,8 +1214,6 @@ void BattlenetLogin::HandleDisconnectEvents(uint32_t index) {
     BattlenetUI::Init();
 }
 
-// VERIFY: 8d22a9d5 manual
-// OFFSET: 0x008C9310
 void BattlenetLogin::HandleInvoke(const Battlenet::Event::Larva::Invoke* invoke) {
     if (invoke->tag == 0) {
         if (invoke->m_authentication.tag == 0) {
@@ -1496,8 +1376,6 @@ void BattlenetLogin::HandleInvoke(const Battlenet::Event::Larva::Invoke* invoke)
     }
 }
 
-// VERIFY: 0e3dbd5d manual
-// OFFSET: [0x008C9A40, 0x008CA050]
 BattlenetLogin::~BattlenetLogin() {
     this->m_patchInstructionLock.Enter();
     this->m_patchInstructions.Clear();
@@ -1532,8 +1410,6 @@ BattlenetLogin::~BattlenetLogin() {
     Battlenet::Teardown();
 }
 
-// VERIFY: 5ebf6bfa manual
-// OFFSET: 0x008C9C70
 void BattlenetLogin::EventQueueUpdate() {
     uint32_t index = this->m_eventIndex;
 
@@ -1562,7 +1438,7 @@ void BattlenetLogin::EventQueueUpdate() {
                 break;
 
             case BN_EVENT_DATA: {
-                STORM_ASSERT_FATAL(g_tumorManager); // 3.0: "m_tumorManager"
+                STORM_ASSERT_FATAL(g_tumorManager);
 
                 uint32_t used;
                 Battlenet::SystemClient& client = g_tumorManager->m_tumor;
@@ -1614,8 +1490,6 @@ void BattlenetLogin::EventQueueUpdate() {
     }
 }
 
-// VERIFY: 09ca53f7 manual
-// OFFSET: 0x008C9EA0
 void BattlenetApplication::RecvEvent(const Battlenet::Event::Header& header, const BSN::EncodedObject* data) {
     if (header.m_eventType == Battlenet::Event::EVENT_TYPE_LARVA) {
         BSN::BSNEncodedObject<Battlenet::Event::Larva::Invoke, Protocol> invoke;
@@ -1628,8 +1502,6 @@ void BattlenetApplication::RecvEvent(const Battlenet::Event::Header& header, con
     }
 }
 
-// VERIFY: a186d659 manual
-// OFFSET: 0x008C9F70
 void BattlenetLogin::Update() {
     this->EventQueueUpdate();
 
@@ -1653,46 +1525,32 @@ void BattlenetLogin::Update() {
     }
 }
 
-// VERIFY: 77b47832 auto
-// OFFSET: 0x00530CE0
 bool BattlenetLogin::IsConnected() {
     return this->m_serviceState == SERVICE_STATE::SERVICE_STATE_ESTABLISHED || this->m_serviceState == SERVICE_STATE::SERVICE_STATE_RECOVERED || this->m_serviceState == SERVICE_STATE::SERVICE_STATE_FLOODING_ERROR;
 }
 
-// VERIFY: 191ce575 auto
-// OFFSET: 0x008C52D0
 LOGIN_STATE BattlenetLogin::NextSecurityState(LOGIN_STATE state) {
     return LOGIN_STATE_CHECKINGVERSIONS;
 }
 
-// VERIFY: 9df286c6 auto
-// OFFSET: 0x008C5E20
 const uint8_t* BattlenetLogin::GetKeyMap() {
     return &this->m_pinKeyMap[1];
 }
 
-// VERIFY: f1a20f90 manual
-// OFFSET: 0x008C5B40
 bool BattlenetLogin::IsTrialAccount() {
     return (this->m_accountFlags & ACCOUNT_FLAGS::ACCOUNT_TRIAL) != 0;
 }
 
-// VERIFY: 8e8b170c manual
-// OFFSET: 0x008C5B60
 bool BattlenetLogin::IsProPassAccount() {
     return (this->m_accountFlags & ACCOUNT_FLAGS::ACCOUNT_PRO_PASS) != 0;
 }
 
-// VERIFY: 3d74de1d manual
-// OFFSET: 0x008C5B80
 bool BattlenetLogin::IsGMAccount() {
     return (this->m_accountFlags & ACCOUNT_FLAGS::ACCOUNT_GAME_MASTER) != 0;
 }
 
-// VERIFY: 781acb9e auto
-// OFFSET: 0x008C5E30
 bool BattlenetLogin::GetMatrixInfo(uint32_t* width, uint32_t* height, uint32_t* minDigits, uint32_t* maxDigits, bool* flipCoords, uint32_t* challengeCount) {
-    STORM_ASSERT_FATAL(width && height && minDigits && maxDigits && challengeCount && flipCoords); // 3.0: "width && height && digitCount && challengeCount"
+    STORM_ASSERT_FATAL(width && height && minDigits && maxDigits && challengeCount && flipCoords);
 
     if (!this->m_matrixEnabled) {
         return false;
@@ -1707,10 +1565,8 @@ bool BattlenetLogin::GetMatrixInfo(uint32_t* width, uint32_t* height, uint32_t* 
     return true;
 }
 
-// VERIFY: d0ecbbe1 auto
-// OFFSET: 0x008C5ED0
 bool BattlenetLogin::GetMatrixCoordinates(uint32_t index, uint32_t* x, uint32_t* y) {
-    STORM_ASSERT_FATAL(x && y); // 3.0: "x && y"
+    STORM_ASSERT_FATAL(x && y);
 
     if (!this->m_matrixEnabled || !this->m_matrixData || index >= this->m_matrixChallengeCount) {
         return false;
@@ -1720,19 +1576,15 @@ bool BattlenetLogin::GetMatrixCoordinates(uint32_t index, uint32_t* x, uint32_t*
     *x = coordinate % this->m_matrixWidth;
     *y = coordinate / this->m_matrixWidth;
 
-    STORM_ASSERT_FATAL(*y < this->m_matrixHeight); // 3.0: "*y < m_matrixHeight"
+    STORM_ASSERT_FATAL(*y < this->m_matrixHeight);
 
     return true;
 }
 
-// VERIFY: 5782eea7 auto
-// OFFSET: 0x008C6AF0
 uint32_t BattlenetLogin::GetNumGameAccounts() {
     return this->m_gameAccounts.m_count;
 }
 
-// VERIFY: e9ea1376 manual
-// OFFSET: 0x008C6B00
 const char* BattlenetLogin::GetGameAccountName(uint32_t index) {
     if (index < this->m_gameAccounts.m_count) {
         return this->m_gameAccounts.m_data[index].m_name;
@@ -1741,8 +1593,6 @@ const char* BattlenetLogin::GetGameAccountName(uint32_t index) {
     return nullptr;
 }
 
-// VERIFY: d642e343 manual
-// OFFSET: 0x008C6B60
 uint32_t BattlenetLogin::GetGameAccountRegion(uint32_t index) {
     if (index < this->m_gameAccounts.m_count) {
         return this->m_gameAccounts.m_data[index].m_region;
@@ -1751,115 +1601,77 @@ uint32_t BattlenetLogin::GetGameAccountRegion(uint32_t index) {
     return 0;
 }
 
-// VERIFY: 588e5d04 auto
-// OFFSET: 0x00532A60
 void BattlenetLogin::GetVersionProof(const uint8_t* versionChallenge) {
     SErrDisplayAppFatalMessage("", "", 0);
 }
 
-// VERIFY: 7c681e4b auto
-// OFFSET: 0x00532A60
 void BattlenetLogin::SetPinInfo(bool enabled, uint32_t seed, const uint8_t* salt) {
     SErrDisplayAppFatalMessage("", "", 0);
 }
 
-// VERIFY: e59eb6e7 auto
-// OFFSET: 0x00532A60
 void BattlenetLogin::GetPinInfo(bool* enabled, uint8_t** salt, uint8_t** hash) {
     SErrDisplayAppFatalMessage("", "", 0);
 }
 
-// VERIFY: 0834ae87 auto
-// OFFSET: 0x00532A60
 void BattlenetLogin::SetMatrixInfo(bool enabled, uint8_t width, uint8_t height, uint8_t minDigits, uint8_t maxDigits, bool flipCoords, uint8_t challengeCount, uint64_t seed, const uint8_t* sessionKey, uint32_t sessionKeyLength) {
     SErrDisplayAppFatalMessage("", "", 0);
 }
 
-// VERIFY: a0319163 auto
-// OFFSET: 0x00532A60
 void BattlenetLogin::GetMatrixProof(bool* enabled, const uint8_t** proof) const {
     SErrDisplayAppFatalMessage("", "", 0);
 }
 
-// VERIFY: e23e08a1 auto
-// OFFSET: 0x00532A60
 void BattlenetLogin::GetTokenInfo(bool* enabled, char* token) {
     SErrDisplayAppFatalMessage("", "", 0);
 }
 
-// VERIFY: 8e3e2131 auto
-// OFFSET: 0x00532A60
 void BattlenetLogin::LogonResult(Grunt::Result result, const uint8_t* sessionKey, uint32_t sessionKeyLength, uint16_t flags) {
     SErrDisplayAppFatalMessage("", "", 0);
 }
 
-// VERIFY: 14fadb30 auto
-// OFFSET: 0x00532A60
 void BattlenetLogin::ReconnectResult(Grunt::Result result, const uint8_t* sessionKey, uint32_t sessionKeyLength, uint16_t flags) {
     SErrDisplayAppFatalMessage("", "", 0);
 }
 
-// VERIFY: 9b7ebb81 auto
-// OFFSET: 0x008E5250
 int32_t BattlenetLogin::GetServerId() {
     return 0;
 }
 
-// VERIFY: 16ee8ba4 auto
-// OFFSET: 0x00532A60
 const uint8_t* BattlenetLogin::GetVersionChallenge() {
     SErrDisplayAppFatalMessage("", "", 0);
 }
 
-// VERIFY: 6aac27e5 auto
-// OFFSET: 0x005EEB70
 void BattlenetLogin::Reconnect() {
 }
 
-// VERIFY: 6c77d2b7 auto
-// OFFSET: 0x00532A60
 int32_t BattlenetLogin::Wait(const char* message, LoginData& loginData) {
     SErrDisplayAppFatalMessage("", "", 0);
 }
 
-// VERIFY: b98bce31 auto
-// OFFSET: 0x00532A60
 void BattlenetLogin::ProveVersion(const uint8_t* versionChecksum) {
     SErrDisplayAppFatalMessage("", "", 0);
 }
 
-// VERIFY: 7d626730 auto
-// OFFSET: 0x00532A60
 void BattlenetLogin::FileAccept(bool accept, uint64_t offset) {
     SErrDisplayAppFatalMessage("", "", 0);
 }
 
-// VERIFY: eb437353 auto
-// OFFSET: 0x00532A60
 void BattlenetLogin::FileComplete(bool success) {
     SErrDisplayAppFatalMessage("", "", 0);
 }
 
-// VERIFY: b94b273e auto
-// OFFSET: 0x00532A60
 int32_t BattlenetLogin::GetSurveyId() {
     SErrDisplayAppFatalMessage("", "", 0);
 }
 
-// VERIFY: 3249b71d auto
-// OFFSET: 0x00532A60
 void BattlenetLogin::SendSurveyData(uint16_t size, uint8_t* data) {
     SErrDisplayAppFatalMessage("", "", 0);
 }
 
-// VERIFY: 8a2c0499 auto
-// OFFSET: 0x00532A60
 void BattlenetLogin::SendSurveyFailed() {
     SErrDisplayAppFatalMessage("", "", 0);
 }
 
-// VERIFY: 4092e10a auto
-// OFFSET: 0x008C8DE0
 LOGIN_SERVER_TYPE BattlenetLogin::GetLoginServerType() {
     return LOGIN_SERVER_TYPE_BATTLENET;
 }

@@ -8,11 +8,8 @@
 #include "game/world/lighting/DayNight__DNInfo.h"
 #include "game/network/client-services/ClientServices.h"
 
-// STATIC: 0x00D37F80
 static void (*s_timeCallbacks[4])(int32_t hour, int32_t minute);
 
-// VERIFY: 811614fb auto
-// OFFSET: 0x007E2730
 static void UpdateTime() {
     DayNight::DNInfo* info = DayNight::GetInfo();
     info->timeOfDay = g_clientGameTime.GetHourAndMinutes();
@@ -32,8 +29,6 @@ static void UpdateTime() {
     ConsoleWrite(text, DEFAULT_COLOR);
 }
 
-// VERIFY: 981ba009 auto
-// OFFSET: 0x007E2840
 static int32_t Packet_SMSG_GAMESPEED_SET(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     float minutesPerSecond;
     msg->Get(minutesPerSecond);
@@ -49,8 +44,6 @@ static int32_t Packet_SMSG_GAMESPEED_SET(void* param, NETMESSAGE msgId, uint32_t
     return 1;
 }
 
-// VERIFY: 2a90f752 auto
-// OFFSET: 0x007E28E0
 static int32_t Packet_SMSG_LOGIN_SETTIMESPEED(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t encodedTime;
     float minutesPerSecond;
@@ -76,8 +69,6 @@ static int32_t Packet_SMSG_LOGIN_SETTIMESPEED(void* param, NETMESSAGE msgId, uin
     return 1;
 }
 
-// VERIFY: 097dc233 auto
-// OFFSET: 0x007E29C0
 static int32_t Packet_SMSG_GAMETIME_UPDATE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t encodedTime;
     uint32_t tzHours = 0;
@@ -96,8 +87,6 @@ static int32_t Packet_SMSG_GAMETIME_UPDATE(void* param, NETMESSAGE msgId, uint32
     return 1;
 }
 
-// VERIFY: 7ffa0808 auto
-// OFFSET: 0x007E2A50
 static int32_t Packet_SMSG_SERVERTIME(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t encodedTime;
     uint32_t lastTick;
@@ -122,8 +111,6 @@ static int32_t Packet_SMSG_SERVERTIME(void* param, NETMESSAGE msgId, uint32_t ti
     return 1;
 }
 
-// VERIFY: 4c53ebdb auto
-// OFFSET: 0x007E2B40
 static int32_t Packet_SMSG_GAMETIME_SET(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t encodedTime;
     uint32_t tzHours;
@@ -143,8 +130,6 @@ static int32_t Packet_SMSG_GAMETIME_SET(void* param, NETMESSAGE msgId, uint32_t 
     return 1;
 }
 
-// VERIFY: e0187f7d auto
-// OFFSET: 0x007E2BD0
 void ClientInitializeGameTime() {
     ClientServices::SetMessageHandler(SMSG_GAME_SPEED_SET, Packet_SMSG_GAMESPEED_SET, nullptr);
     ClientServices::SetMessageHandler(SMSG_LOGIN_SET_TIME_SPEED, Packet_SMSG_LOGIN_SETTIMESPEED, nullptr);
@@ -157,15 +142,11 @@ void ClientInitializeGameTime() {
     }
 }
 
-// VERIFY: 3f0c07d8 auto
-// OFFSET: 0x007E27F0
 int32_t ClientGameTimeTickHandler(const void* data, void* param) {
     g_clientGameTime.GameTimeUpdate(*static_cast<const float*>(data));
     return 1;
 }
 
-// VERIFY: c94f4e8a manual
-// OFFSET: 0x007E2810
 void ClientDestroyGameTime() {
     ClientServices::ClearMessageHandler(SMSG_GAME_SPEED_SET);
     ClientServices::ClearMessageHandler(SMSG_LOGIN_SET_TIME_SPEED);

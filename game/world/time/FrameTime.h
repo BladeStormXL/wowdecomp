@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_FRAMETIME_H
-#define WOW_SOURCE_WORLDCLIENT_FRAMETIME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -14,5 +13,3 @@ class FrameTime {
 
     static void Update(float elapsedSec, uint32_t time);
 };
-
-#endif

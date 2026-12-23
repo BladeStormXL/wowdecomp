@@ -1,5 +1,4 @@
-#ifndef TOOLS_RENDERBENCH_BUILDINGS_H
-#define TOOLS_RENDERBENCH_BUILDINGS_H
+#pragma once
 
 #include <cstdint>
 
@@ -14,5 +13,3 @@
  * @return    false when a reader refused a file of the archives
  */
 bool BuildingsCheck(uint32_t damagedSeconds);
-
-#endif

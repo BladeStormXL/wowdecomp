@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_MEMORY_TEMPBUFFER_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_MEMORY_TEMPBUFFER_H
+#pragma once
 
 #include <cstdint>
 
@@ -9,9 +8,9 @@ namespace Memory {
 template <class T, uint32_t N>
 class TempBuffer {
     public:
-    /* 0000 */ uint32_t m_count;
-    /* 0004 */ T* m_data;
-    /* 0008 */ T m_buffer[N];
+    uint32_t m_count;
+    T* m_data;
+    T m_buffer[N];
 
     TempBuffer(uint32_t count);
     ~TempBuffer();
@@ -21,16 +20,12 @@ class TempBuffer {
 }
 }
 
-// VERIFY: cf4c642a manual
-// OFFSET: 0x0042EBB0<uint8_t, 4096>
 template <class T, uint32_t N>
 Blizzard::Memory::TempBuffer<T, N>::TempBuffer(uint32_t count) {
     this->m_count = count;
     this->m_data = count > N ? new T[count] : this->m_buffer;
 }
 
-// VERIFY: 41ffe076 manual
-// OFFSET: 0x0042ED70
 template <class T, uint32_t N>
 Blizzard::Memory::TempBuffer<T, N>::~TempBuffer() {
     if (this->m_data != this->m_buffer) {
@@ -38,8 +33,6 @@ Blizzard::Memory::TempBuffer<T, N>::~TempBuffer() {
     }
 }
 
-// VERIFY: 019cc2c0 manual
-// OFFSET: [0x0042EC20, 0x0042EAF0, 0x0041D200]
 template <class T, uint32_t N>
 void Blizzard::Memory::TempBuffer<T, N>::Resize(uint32_t count) {
     if (count > N) {
@@ -70,5 +63,3 @@ void Blizzard::Memory::TempBuffer<T, N>::Resize(uint32_t count) {
 
     this->m_count = count;
 }
-
-#endif

@@ -2,20 +2,14 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-LockTypeRec::LockTypeRec() {
-}
+LockTypeRec::LockTypeRec() = default;
 
-LockTypeRec::~LockTypeRec() {
-}
+LockTypeRec::~LockTypeRec() = default;
 
-// VERIFY: 5d589169 auto
-// OFFSET: 0x008B2D70
 const char* LockTypeRec::GetFilename() {
     return "DBFilesClient\\LockType.dbc";
 }
 
-// VERIFY: edb56d40 auto
-// OFFSET: 0x008B2D80
 bool LockTypeRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempname_langIndices[16];
     uint32_t tempname_flag;

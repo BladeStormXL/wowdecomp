@@ -9,26 +9,20 @@
 #define SOURCE_OVERLAPPED 0x2
 #define SOURCE_PARAMONLY 0x10000
 
-// STATIC: 0x00CB7408
 static TSExportTableSyncReuse<RGN, HSRGN, HLOCKEDRGN, CCritSect> s_rgntable;
 
-// VERIFY: 6020b8a4 manual
-// OFFSET: 0x00776070
 static int32_t IsNullRect(const RECTF* rect) {
     return rect->left >= rect->right || rect->bottom >= rect->top;
 }
 
-// INLINED
 static int32_t CheckForIntersection(const RECTF* sourcerect, const RECTF* targetrect) {
     return sourcerect->left < targetrect->right && sourcerect->bottom < targetrect->top && sourcerect->right > targetrect->left && sourcerect->top > targetrect->bottom;
 }
 
-// INLINED
 static int32_t CompareRects(const RECTF* rect1, const RECTF* rect2) {
     return rect1->left == rect2->left && rect1->bottom == rect2->bottom && rect1->right == rect2->right && rect1->top == rect2->top;
 }
 
-// INLINED
 static void DeleteRect(RECTF* rect) {
     rect->left = FLT_MAX;
     rect->bottom = FLT_MAX;
@@ -36,7 +30,6 @@ static void DeleteRect(RECTF* rect) {
     rect->top = FLT_MAX;
 }
 
-// INLINED
 static void DeleteSourceRect(TSGrowableArray<_SOURCE>* sourcearray, uint32_t index) {
     _SOURCE* source = &(*sourcearray)[index];
     DeleteRect(&source->rect);
@@ -45,8 +38,6 @@ static void DeleteSourceRect(TSGrowableArray<_SOURCE>* sourcearray, uint32_t ind
     source->flags = 0;
 }
 
-// VERIFY: 60491716 manual
-// OFFSET: 0x00776140
 static void ProcessBooleanOperation(TSGrowableArray<_SOURCE>* sourcearray, int32_t combinemode) {
     for (uint32_t i = 0; i < sourcearray->Count(); i++) {
         _SOURCE* source = &(*sourcearray)[i];
@@ -80,8 +71,6 @@ static void ProcessBooleanOperation(TSGrowableArray<_SOURCE>* sourcearray, int32
     }
 }
 
-// VERIFY: e160523f manual
-// OFFSET: 0x00776260
 static void AddSourceRect(TSGrowableArray<_SOURCE>* sourcearray, const RECTF* rect, void* param, int32_t sequence, uint32_t flags) {
     _SOURCE* source = sourcearray->New();
     source->rect = *rect;
@@ -90,8 +79,6 @@ static void AddSourceRect(TSGrowableArray<_SOURCE>* sourcearray, const RECTF* re
     source->flags = flags;
 }
 
-// VERIFY: 08c9fdeb manual
-// OFFSET: 0x007762A0
 static void FragmentSourceRectangles(TSGrowableArray<_SOURCE>* sourcearray, uint32_t firstindex, uint32_t lastindex, int32_t previousoverlap, const RECTF* rect, void* param, int32_t sequence) {
     int32_t overlapsexisting = previousoverlap;
 
@@ -170,8 +157,6 @@ static void FragmentSourceRectangles(TSGrowableArray<_SOURCE>* sourcearray, uint
     AddSourceRect(sourcearray, rect, param, sequence, (overlapsexisting ? SOURCE_OVERLAPPED : 0) | SOURCE_NEWRECT);
 }
 
-// VERIFY: c9c28f6e manual
-// OFFSET: 0x007767C0
 static void OptimizeSource(TSGrowableArray<_SOURCE>* sourcearray) {
     uint32_t index = 0;
 
@@ -186,13 +171,11 @@ static void OptimizeSource(TSGrowableArray<_SOURCE>* sourcearray) {
     }
 }
 
-// INLINED
 static void InvalidateRegion(RGN* rgn) {
     rgn->dirty = 1;
     DeleteRect(&rgn->foundparamsrect);
 }
 
-// INLINED
 static void ClearRegion(RGN* rgn) {
     rgn->source.SetCount(0);
     rgn->combined.SetCount(0);
@@ -202,19 +185,12 @@ static void ClearRegion(RGN* rgn) {
     rgn->dirty = 0;
 }
 
-// VERIFY: ddb70c17 auto
-// OFFSET: 0x00776900
-RGN::~RGN() {
-}
+RGN::~RGN() = default;
 
-// VERIFY: ece264b9 manual
-// OFFSET: 0x00776AB0
 void STORMAPI SRgnDestroy() {
     s_rgntable.Destroy();
 }
 
-// VERIFY: 182f77be manual
-// OFFSET: 0x00777420
 void STORMAPI SRgnCombineRectf(HSRGN handle, const RECTF* rect, void* param, int32_t combinemode) {
     if (!handle) {
         DebugValidate("handle");
@@ -264,8 +240,6 @@ void STORMAPI SRgnCombineRectf(HSRGN handle, const RECTF* rect, void* param, int
     s_rgntable.Unlock(lockedhandle);
 }
 
-// VERIFY: 31d5dafb manual
-// OFFSET: 0x00777590
 void STORMAPI SRgnGetBoundingRectf(HSRGN handle, RECTF* rect) {
     if (!handle) {
         DebugValidate("handle");
@@ -315,8 +289,6 @@ void STORMAPI SRgnGetBoundingRectf(HSRGN handle, RECTF* rect) {
     }
 }
 
-// VERIFY: 04309b8a manual
-// OFFSET: 0x00777940
 void STORMAPI SRgnDelete(HSRGN handle) {
     if (!handle) {
         DebugValidate("handle");
@@ -327,8 +299,6 @@ void STORMAPI SRgnDelete(HSRGN handle) {
     s_rgntable.Delete(handle);
 }
 
-// VERIFY: 3c5dae2f manual
-// OFFSET: 0x00777980
 void STORMAPI SRgnCreate(HSRGN* handle, uint32_t reserved) {
     if (!handle) {
         DebugValidate("handle");

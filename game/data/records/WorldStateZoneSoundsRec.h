@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_WORLDSTATEZONESOUNDSREC_H
-#define WOW_SOURCE_DB_REC_WORLDSTATEZONESOUNDSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,15 +8,15 @@ class SFileImpl;
 
 class WorldStateZoneSoundsRec {
     public:
-    /* 0000 */ int32_t m_worldStateID;
-    /* 0004 */ int32_t m_worldStateValue;
-    /* 0008 */ int32_t m_areaID;
-    /* 000C */ int32_t m_wmoareaID;
-    /* 0010 */ int32_t m_zoneIntroMusicID;
-    /* 0014 */ int32_t m_zoneMusicID;
-    /* 0018 */ int32_t m_soundAmbienceID;
-    /* 001C */ int32_t m_soundProviderPreferencesID;
-    /* 0020 */ int32_t m_generatedID;
+    int32_t m_worldStateID;
+    int32_t m_worldStateValue;
+    int32_t m_areaID;
+    int32_t m_wmoareaID;
+    int32_t m_zoneIntroMusicID;
+    int32_t m_zoneMusicID;
+    int32_t m_soundAmbienceID;
+    int32_t m_soundProviderPreferencesID;
+    int32_t m_generatedID;
 
     WorldStateZoneSoundsRec();
     ~WorldStateZoneSoundsRec();
@@ -44,5 +43,3 @@ class WorldStateZoneSoundsRec {
         this->m_generatedID = id;
     }
 };
-
-#endif

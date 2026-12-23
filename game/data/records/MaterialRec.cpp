@@ -1,14 +1,10 @@
 #include "game/data/records/MaterialRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-MaterialRec::MaterialRec() {
-}
+MaterialRec::MaterialRec() = default;
 
-MaterialRec::~MaterialRec() {
-}
+MaterialRec::~MaterialRec() = default;
 
-// VERIFY: 75774c25 auto
-// OFFSET: 0x008B47D0
 const char* MaterialRec::GetFilename() {
     return "DBFilesClient\\Material.dbc";
 }

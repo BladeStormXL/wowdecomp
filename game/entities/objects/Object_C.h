@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_OBJECT_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_OBJECT_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -89,24 +88,21 @@ constexpr int32_t OBJECT_MODEL_HIGHLIGHT_TYPE_SHIFT = 24;
 
 class CHashKeyGUID {
     public:
-    /* 0000 */ WOWGUID m_guid;
+    WOWGUID m_guid;
 
     CHashKeyGUID();
     CHashKeyGUID(uint64_t guid);
     bool operator==(const CHashKeyGUID& key);
 };
 
-// INLINED
 inline CHashKeyGUID::CHashKeyGUID() {
     this->m_guid.m_guid = 0;
 }
 
-// INLINED
 inline CHashKeyGUID::CHashKeyGUID(uint64_t guid) {
     this->m_guid.m_guid = guid;
 }
 
-// INLINED
 inline bool CHashKeyGUID::operator==(const CHashKeyGUID& key) {
     return this->m_guid == key.m_guid;
 }
@@ -150,17 +146,14 @@ enum OBJECT_NAME_FLAGS : uint32_t {
 class CGObject_C : public CGObject, public TSHashObject<CGObject_C, CHashKeyGUID> {
     friend class PLAYERNAMEDESC; // (inferred) uses GetSelectionHighlightColor
     public:
-    // INLINED
     CM2Model* GetModel() const {
         return this->m_worldModel;
     }
 
-    // INLINED
     BOOL IsA(uint32_t type) const {
         return (this->m_obj->m_type & type) != 0;
     }
 
-    // INLINED
     BOOL IsDisabled() const {
         return (this->m_modelFlags & OBJECT_MODEL_FLAG_DISABLED) != 0;
     }
@@ -183,9 +176,9 @@ class CGObject_C : public CGObject, public TSHashObject<CGObject_C, CHashKeyGUID
     };
 
     struct InteractIcon {
-        /* 0000 */ CM2Model* model;
-        /* 0004 */ float scale;
-        /* 0008 */ const char* fileName;
+        CM2Model* model;
+        float scale;
+        const char* fileName;
     };
 
     static InteractIcon s_interactIconModelInfo[INTERACTICON_NUMITEMS];
@@ -207,31 +200,31 @@ class CGObject_C : public CGObject, public TSHashObject<CGObject_C, CHashKeyGUID
     static void AuraEffectHoldHandler(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param);
     static void AuraEffectHandler(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param);
 
-    /* 0038 */ TSLink<void> m_link;
-    /* 0040 */ uint32_t m_disableTime;
-    /* 0044 */ CFieldObserverTable* m_observers;
-    /* 008C */ CM2Model* m_interactIcon;
-    /* 0090 */ uint32_t m_questStatus;
-    /* 0094 */ uint32_t m_interactIconType; // INTERACT_ICON
-    /* 0098 */ float m_scale;
-    /* 009C */ float m_scaleModifier;
-    /* 00A0 */ uint32_t m_scaleChangeTime;
-    /* 00A4 */ float m_scaleChangeStart;
-    /* 00A8 */ CEffect* m_effectList;
-    /* 00AC */ float m_height;
-    /* 00B0 */ PLAYERNAMEDESC* m_nameDesc;
-    /* 00B4 */ CM2Model* m_worldModel;
-    /* 00B8 */ CMapEntity* m_worldObject;
-    /* 00BC */ uint32_t m_modelFlags; // OBJECT_MODEL_FLAGS and low-16-bit lock count
-    /* 00C0 */ uint32_t m_fadeStartTime;
-    /* 00C4 */ uint32_t m_fadeDuration;
-    /* 00C8 */ uint8_t m_alpha;
-    /* 00C9 */ uint8_t m_fadeStartAlpha;
-    /* 00CA */ uint8_t m_fadeEndAlpha;
-    /* 00CB */ uint8_t m_alphaScale;
-    /* 00CC */ CObjectEffectManager* m_effectManager;
+    TSLink<void> m_link;
+    uint32_t m_disableTime;
+    CFieldObserverTable* m_observers;
+    CM2Model* m_interactIcon;
+    uint32_t m_questStatus;
+    uint32_t m_interactIconType; // INTERACT_ICON
+    float m_scale;
+    float m_scaleModifier;
+    uint32_t m_scaleChangeTime;
+    float m_scaleChangeStart;
+    CEffect* m_effectList;
+    float m_height;
+    PLAYERNAMEDESC* m_nameDesc;
+    CM2Model* m_worldModel;
+    CMapEntity* m_worldObject;
+    uint32_t m_modelFlags; // OBJECT_MODEL_FLAGS and low-16-bit lock count
+    uint32_t m_fadeStartTime;
+    uint32_t m_fadeDuration;
+    uint8_t m_alpha;
+    uint8_t m_fadeStartAlpha;
+    uint8_t m_fadeEndAlpha;
+    uint8_t m_alphaScale;
+    CObjectEffectManager* m_effectManager;
 
-    virtual ~CGObject_C();
+    ~CGObject_C() override;
     virtual void Disable();
     virtual void Reenable();
     virtual void PostReenable();
@@ -343,13 +336,11 @@ class CGObject_C : public CGObject, public TSHashObject<CGObject_C, CHashKeyGUID
 };
 
 struct DBCACHEHASH_NAME : public TSHashObject<DBCACHEHASH_NAME, CHashKeyGUID> {
-    /* 0020 */ uint8_t m_record [336];
-    /* 0170 */ DBCACHETRAILER_GUID m_trailer;
+    uint8_t m_record [336];
+    DBCACHETRAILER_GUID m_trailer;
 };
 
 namespace World {
     int32_t QueryObjectVisible(CMapEntity* entity);
     void TickObject(CMapEntity* entity);
 }
-
-#endif

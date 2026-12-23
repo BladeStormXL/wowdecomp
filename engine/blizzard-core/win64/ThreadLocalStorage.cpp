@@ -4,7 +4,6 @@
 #include "engine/blizzard-core/threads/Thread.h"
 #include "engine/blizzard-core/threads/ThreadLocalStorage.h"
 
-// OFFSET: 0x00433760
 bool System_Thread::AllocateLocalStorage(Blizzard::Thread::TLSSlot* slot, Blizzard::Thread::TLSDestructor destructor) {
     InitThreadSystem();
     slot->m_key = ~TlsAlloc();
@@ -21,7 +20,6 @@ bool System_Thread::AllocateLocalStorage(Blizzard::Thread::TLSSlot* slot, Blizza
     return true;
 }
 
-// OFFSET: 0x0042E700
 void System_Thread::RunTLSDestructors() {
     if (!s_initialized) {
         return;
@@ -43,7 +41,6 @@ void System_Thread::RunTLSDestructors() {
     }
 }
 
-// OFFSET: 0x00453720
 void* Blizzard::Thread::RegisterLocalStorage(TLSSlot* slot, void* (*constructor)(void*), void* param, TLSDestructor destructor) {
     void* value;
 

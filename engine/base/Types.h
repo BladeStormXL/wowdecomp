@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_TYPES_H
-#define ENGINE_SOURCE_BASE_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -64,15 +63,13 @@ enum STATUS_TYPE {
 using SYSMSG_TYPE = STATUS_TYPE;
 
 struct HOBJECT__ {
-    /* 0000 */ int32_t unused;
+    int32_t unused;
 };
 
-typedef HOBJECT__* HOBJECT;
+using HOBJECT = HOBJECT__*;
 
 struct HPROPCONTEXT__ {
-    /* 0000 */ int32_t unused;
+    int32_t unused;
 };
 
-typedef HPROPCONTEXT__* HPROPCONTEXT;
-
-#endif
+using HPROPCONTEXT = HPROPCONTEXT__*;

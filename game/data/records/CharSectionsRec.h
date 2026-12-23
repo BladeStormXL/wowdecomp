@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_CHARSECTIONSREC_H
-#define WOW_SOURCE_DB_REC_CHARSECTIONSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -36,14 +35,14 @@ class CharSectionsRec {
         COUNT = 3,
     };
 
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_raceID;
-    /* 0008 */ int32_t m_sexID;
-    /* 000C */ COMPONENT_VARIATIONS m_baseSection;
-    /* 0010 */ const char* m_textureName [TEXTURE_INDEX::COUNT]; // max 126 bytes: TextureCacheCreateTexture asserts on a longer name (128-byte buffer)
-    /* 001C */ SECTION_FLAGS m_flags;
-    /* 0020 */ int32_t m_variationIndex;
-    /* 0024 */ int32_t m_colorIndex;
+    int32_t m_id;
+    int32_t m_raceID;
+    int32_t m_sexID;
+    COMPONENT_VARIATIONS m_baseSection;
+    const char* m_textureName [TEXTURE_INDEX::COUNT]; // max 126 bytes: TextureCacheCreateTexture asserts on a longer name (128-byte buffer)
+    SECTION_FLAGS m_flags;
+    int32_t m_variationIndex;
+    int32_t m_colorIndex;
 
     CharSectionsRec();
     ~CharSectionsRec();
@@ -70,5 +69,3 @@ class CharSectionsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

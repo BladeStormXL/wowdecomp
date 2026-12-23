@@ -14,19 +14,14 @@
 #include "game/world/camera/Camera.h"
 #include "game/world/World.h"
 
-// STATIC: 0x00ADB74C
 static TSExplicitList<CGGameObject_C, offsetof(CGGameObject_C, m_transportLink)> s_transports;
 
-// VERIFY: 15b28f8e auto
-// OFFSET: 0x0074B730
 void MovementAddTransport(CGGameObject_C* transport) {
     STORM_ASSERT(!s_transports.IsLinked(transport));
 
     s_transports.LinkToTail(transport);
 }
 
-// VERIFY: 9a06aa21 manual
-// OFFSET: 0x0074B340
 int32_t MovementAddToTransport(CPassenger* passenger, WOWGUID transport, int32_t reason) {
     CGObject_C* object = ClntObjMgrObjectPtr(transport, TYPE_OBJECT, __FILE__, __LINE__);
 
@@ -37,20 +32,14 @@ int32_t MovementAddToTransport(CPassenger* passenger, WOWGUID transport, int32_t
     return object->AddPassenger(passenger, reason);
 }
 
-// VERIFY: b62046a6 auto
-// OFFSET: 0x0074B330
 CMovementGlobals* MovementGetGlobals() {
     return ClntObjMgrGetMovementGlobals();
 }
 
-// VERIFY: c58d034d auto
-// OFFSET: 0x0074B320
 void MovementSetGlobals(CMovementGlobals* globals) {
     ClntObjMgrSetMovementGlobals(globals);
 }
 
-// VERIFY: 49dca93b manual
-// OFFSET: 0x0074B590
 float MovementGetTransportFacing(WOWGUID transport) {
     CGObject_C* object = ClntObjMgrObjectPtr(transport, TYPE_OBJECT, __FILE__, __LINE__);
 
@@ -62,8 +51,6 @@ float MovementGetTransportFacing(WOWGUID transport) {
     return object->GetFacing();
 }
 
-// VERIFY: 87477b93 manual
-// OFFSET: 0x0074B430
 int32_t MovementGetTransportMtxSafe(WOWGUID transport, C44Matrix* matrix) {
     CGObject_C* object = ClntObjMgrObjectPtr(transport, TYPE_OBJECT, __FILE__, __LINE__);
 
@@ -76,8 +63,6 @@ int32_t MovementGetTransportMtxSafe(WOWGUID transport, C44Matrix* matrix) {
     return 0;
 }
 
-// VERIFY: 513fa136 auto
-// OFFSET: 0x0074B4C0
 int32_t MovementGetTransportMtxX(WOWGUID transport, C44Matrix* matrix, WOWGUID owner, const char* file, int32_t line) {
     if (MovementGetTransportMtxSafe(transport, matrix)) {
         return 1;
@@ -87,8 +72,6 @@ int32_t MovementGetTransportMtxX(WOWGUID transport, C44Matrix* matrix, WOWGUID o
     return 0;
 }
 
-// VERIFY: 11a64fa7 manual
-// OFFSET: 0x0074B510
 void MovementGetTransportQuat(WOWGUID transport, C4Quaternion* quat) {
     CGObject_C* object = ClntObjMgrObjectPtr(transport, TYPE_OBJECT, __FILE__, __LINE__);
 
@@ -104,8 +87,6 @@ void MovementGetTransportQuat(WOWGUID transport, C4Quaternion* quat) {
     quat->w = 1.0f;
 }
 
-// VERIFY: 884e851b manual
-// OFFSET: 0x0074B5E0
 int32_t MovementInsideTransport(WOWGUID transport, const C3Vector& point) {
     CGObject_C* object = ClntObjMgrObjectPtr(transport, TYPE_OBJECT, __FILE__, __LINE__);
 
@@ -116,16 +97,12 @@ int32_t MovementInsideTransport(WOWGUID transport, const C3Vector& point) {
     return object->IsPointInside(point);
 }
 
-// VERIFY: e4c387f6 manual
-// OFFSET: 0x0074B6E0
 void MovementMoveTransports(uint32_t time, uint32_t elapsed) {
     for (CGGameObject_C* transport = s_transports.Head(); transport; transport = s_transports.Next(transport)) {
         transport->GetBaseObject()->UpdateMovement(time, elapsed);
     }
 }
 
-// VERIFY: 1678bec4 manual
-// OFFSET: 0x0074B670
 void MovementNotifyTransportUnitRemoved(WOWGUID passenger, WOWGUID transport, uint8_t seat) {
 
     if (transport.IsVehicle() || transport.IsPlayer()) {
@@ -137,13 +114,9 @@ void MovementNotifyTransportUnitRemoved(WOWGUID passenger, WOWGUID transport, ui
     }
 }
 
-// VERIFY: 06762f05 auto
-// OFFSET: 0x005EEB70
 void MovementNotifyZoneMgr(WOWGUID guid) {
 }
 
-// VERIFY: a22f2752 manual
-// OFFSET: 0x0074B3F0
 int32_t MovementObjIsTransport(WOWGUID guid) {
     CGObject_C* object = ClntObjMgrObjectPtr(guid, TYPE_OBJECT, __FILE__, __LINE__);
 
@@ -154,16 +127,12 @@ int32_t MovementObjIsTransport(WOWGUID guid) {
     return object->IsTransport();
 }
 
-// VERIFY: abd26a7a auto
-// OFFSET: 0x0074B750
 void MovementRemoveTransport(CGGameObject_C* transport) {
     STORM_ASSERT(s_transports.IsLinked(transport));
 
     s_transports.UnlinkNode(transport);
 }
 
-// VERIFY: 5adebd9b auto
-// OFFSET: 0x006E8F90
 int32_t MovementGetLastUpdateTime(uint32_t* time) {
     CMovementGlobals* globals = MovementGetGlobals();
 
@@ -176,16 +145,12 @@ int32_t MovementGetLastUpdateTime(uint32_t* time) {
     return 1;
 }
 
-// VERIFY: 2485f1d0 manual
-// OFFSET: 0x0074B7E0
 void MovementDelSpline(CMoveSpline* spline) {
     if (spline) {
         delete spline;
     }
 }
 
-// VERIFY: d283f620 auto
-// OFFSET: 0x0074B380
 void MovementUpdateCameraYaw(WOWGUID guid, WOWGUID transport) {
     if (transport.IsVehicle() || transport.IsPlayer()) {
         return;
@@ -199,8 +164,6 @@ void MovementUpdateCameraYaw(WOWGUID guid, WOWGUID transport) {
     }
 }
 
-// VERIFY: 2098ea96 manual
-// OFFSET: 0x0074B620
 void MovementUpdateWorld(WOWGUID guid, const C3Vector& position, int32_t preload) {
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
 
@@ -215,21 +178,15 @@ void MovementUpdateWorld(WOWGUID guid, const C3Vector& position, int32_t preload
     }
 }
 
-// VERIFY: edeb052a manual
-// OFFSET: 0x0074B7B0
 CMoveSpline* MovementNewSpline() {
     return new (SMemAlloc(sizeof(CMoveSpline), __FILE__, __LINE__, 0)) CMoveSpline();
 }
 
-// VERIFY: 4acb61d0 auto
-// OFFSET: 0x006E9230
 // Name from the 4.1 symbols (CMovement_C::GetCurrUpdateTime(void), static).
 uint32_t CMovement_C::GetCurrUpdateTime() {
     return ClntObjMgrGetMovementGlobals()->currUpdateTime;
 }
 
-// VERIFY: 0fa1ac26 auto
-// OFFSET: 0x006E8F70
 void MovementSetTransportUpdateTime(uint32_t time) {
     CMovementGlobals* globals = MovementGetGlobals();
     STORM_ASSERT(globals);

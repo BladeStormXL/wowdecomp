@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UIUTIL_INPUTCONTROL_H
-#define WOW_SOURCE_UIUTIL_INPUTCONTROL_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -16,7 +15,7 @@ class CGUnit_C;
 struct lua_State;
 
 struct MOUSELOOKBINDING : public TSHashObject<MOUSELOOKBINDING, HASHKEY_STRI> {
-    /* 0018 */ char* m_binding;
+    char* m_binding;
 
     ~MOUSELOOKBINDING();
 };
@@ -54,24 +53,24 @@ class CGInputControl {
     static void SendUIVehicleAngleUpdate(float angle);
     static int32_t WowMouseEnabled();
 
-    /* 0000 */ uint32_t m_time;
-    /* 0004 */ uint32_t m_flags;
-    /* 0008 */ float m_dragAccumX;
-    /* 000C */ float m_dragAccumY;
-    /* 0010 */ uint32_t m_lastMouseMoveFrame;
-    /* 0014 */ uint32_t m_lookStartTime;
-    /* 0018 */ CGInputReleaseAction m_pendingDefaultAction;
-    /* 001C */ TSHashTable<MOUSELOOKBINDING, HASHKEY_STRI> m_mouseLookBindings;
-    /* 0044 */ uint32_t m_facingOverrideActive;
-    /* 0048 */ float m_facingOverride;
-    /* 004C */ uint32_t m_vehicleAimValid;
-    /* 0050 */ float m_vehicleAim;
-    /* 0054 */ uint32_t m_freeLookFacingSynced;
-    /* 0058 */ uint32_t m_mouseModeFlags;
-    /* 005C */ uint32_t m_forceCursorOn;
-    /* 0060 */ uint32_t m_joystickMouseFlags;
-    /* 0064 */ float m_joystickLookX;
-    /* 0068 */ float m_joystickLookY;
+    uint32_t m_time;
+    uint32_t m_flags;
+    float m_dragAccumX;
+    float m_dragAccumY;
+    uint32_t m_lastMouseMoveFrame;
+    uint32_t m_lookStartTime;
+    CGInputReleaseAction m_pendingDefaultAction;
+    TSHashTable<MOUSELOOKBINDING, HASHKEY_STRI> m_mouseLookBindings;
+    uint32_t m_facingOverrideActive;
+    float m_facingOverride;
+    uint32_t m_vehicleAimValid;
+    float m_vehicleAim;
+    uint32_t m_freeLookFacingSynced;
+    uint32_t m_mouseModeFlags;
+    uint32_t m_forceCursorOn;
+    uint32_t m_joystickMouseFlags;
+    float m_joystickLookX;
+    float m_joystickLookY;
 
     CGInputControl();
     ~CGInputControl();
@@ -126,5 +125,3 @@ XMLTree* LoadJoystickConfig(XMLNode*& config);
 
 void InputControlRegisterScriptFunctions();
 void InputControlUnregisterScriptFunctions();
-
-#endif

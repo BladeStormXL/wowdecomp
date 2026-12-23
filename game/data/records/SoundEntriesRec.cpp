@@ -1,20 +1,14 @@
 #include "game/data/records/SoundEntriesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SoundEntriesRec::SoundEntriesRec() {
-}
+SoundEntriesRec::SoundEntriesRec() = default;
 
-SoundEntriesRec::~SoundEntriesRec() {
-}
+SoundEntriesRec::~SoundEntriesRec() = default;
 
-// VERIFY: 97bb2a0e auto
-// OFFSET: 0x008B69B0
 const char* SoundEntriesRec::GetFilename() {
     return "DBFilesClient\\SoundEntries.dbc";
 }
 
-// VERIFY: a420f032 auto
-// OFFSET: 0x008B69C0
 bool SoundEntriesRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempnameIndices[1];
     uint32_t tempfileIndices[10];

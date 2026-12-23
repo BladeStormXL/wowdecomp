@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_TRADESKILLFRAME_H
-#define WOW_SOURCE_UI_TRADESKILLFRAME_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -28,23 +27,23 @@ enum TRADESKILL_CATEGORY : int32_t {
 };
 
 struct TradeSkillInfo {
-    /* 0000 */ int32_t spellID;
-    /* 0004 */ TRADESKILL_CATEGORY difficulty;
-    /* 0008 */ int32_t itemClass;
-    /* 000C */ int32_t itemSubClass;
-    /* 0010 */ uint32_t invTypeMask;
-    /* 0014 */ int32_t itemLevel;
-    /* 0018 */ int32_t numAvailable;
-    /* 001C */ int32_t skillLineRank;
-    /* 0020 */ BOOL visible;
+    int32_t spellID;
+    TRADESKILL_CATEGORY difficulty;
+    int32_t itemClass;
+    int32_t itemSubClass;
+    uint32_t invTypeMask;
+    int32_t itemLevel;
+    int32_t numAvailable;
+    int32_t skillLineRank;
+    BOOL visible;
 };
 
 struct TradeSkillSubClassInfo {
-    /* 0000 */ int32_t itemClass;
-    /* 0004 */ int32_t itemSubClass;
-    /* 0008 */ BOOL shown;
-    /* 000C */ int32_t collapsed;
-    /* 0010 */ uint32_t invTypeMask;
+    int32_t itemClass;
+    int32_t itemSubClass;
+    BOOL shown;
+    int32_t collapsed;
+    uint32_t invTypeMask;
 };
 
 class CGTradeSkillInfo {
@@ -110,5 +109,3 @@ bool Profession_FilterSpell(int32_t spellId, int32_t minLevel, int32_t maxLevel,
 void TradeSkillRegisterScriptFunctions();
 void TradeSkillUnregisterScriptFunctions();
 void UpdateTradeSkillRecast(int32_t spellId);
-
-#endif

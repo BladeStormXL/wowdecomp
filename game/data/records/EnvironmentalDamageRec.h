@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_ENVIRONMENTALDAMAGEREC_H
-#define WOW_SOURCE_DB_REC_ENVIRONMENTALDAMAGEREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,9 +8,9 @@ class SFileImpl;
 
 class EnvironmentalDamageRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_enumID;
-    /* 0008 */ int32_t m_visualkitID;
+    int32_t m_id;
+    int32_t m_enumID;
+    int32_t m_visualkitID;
 
     EnvironmentalDamageRec();
     ~EnvironmentalDamageRec();
@@ -38,5 +37,3 @@ class EnvironmentalDamageRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_MODEL2_ATTACHMENT_H
-#define ENGINE_SOURCE_MODEL2_ATTACHMENT_H
+#pragma once
 
 #include <cstdint>
 
@@ -61,5 +60,3 @@ enum MODEL_ATTACHMENT_ID : int32_t {
     NUM_ATTACH_SLOTS = 50,
     ATTACH_NONE = -1,
 };
-
-#endif

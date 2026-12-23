@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_CHRRACESREC_H
-#define WOW_SOURCE_DB_REC_CHRRACESREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -16,26 +15,26 @@ class ChrRacesRec {
         HAS_BALD = 0x8, // HasBald
     };
 
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ RACE_FLAGS m_flags;
-    /* 0008 */ int32_t m_factionID;
-    /* 000C */ int32_t m_explorationSoundID;
-    /* 0010 */ int32_t m_MaleDisplayId;
-    /* 0014 */ int32_t m_FemaleDisplayId;
-    /* 0018 */ const char* m_ClientPrefix; // max 230 bytes with the longest head model's ItemDisplayInfo modelName: strcpy into a 260-byte path
-    /* 001C */ int32_t m_BaseLanguage;
-    /* 0020 */ int32_t m_creatureType;
-    /* 0024 */ int32_t m_ResSicknessSpellID;
-    /* 0028 */ int32_t m_SplashSoundID;
-    /* 002C */ const char* m_clientFileString;
-    /* 0030 */ int32_t m_cinematicSequenceID;
-    /* 0034 */ int32_t m_alliance;
-    /* 0038 */ const char* m_name_lang;
-    /* 003C */ const char* m_nameFemale;
-    /* 0040 */ const char* m_nameMale;
-    /* 0044 */ const char* m_facialHairCustomization [2];
-    /* 004C */ const char* m_hairCustomization;
-    /* 0050 */ int32_t m_requiredExpansion;
+    int32_t m_ID;
+    RACE_FLAGS m_flags;
+    int32_t m_factionID;
+    int32_t m_explorationSoundID;
+    int32_t m_MaleDisplayId;
+    int32_t m_FemaleDisplayId;
+    const char* m_ClientPrefix; // max 230 bytes with the longest head model's ItemDisplayInfo modelName: strcpy into a 260-byte path
+    int32_t m_BaseLanguage;
+    int32_t m_creatureType;
+    int32_t m_ResSicknessSpellID;
+    int32_t m_SplashSoundID;
+    const char* m_clientFileString;
+    int32_t m_cinematicSequenceID;
+    int32_t m_alliance;
+    const char* m_name_lang;
+    const char* m_nameFemale;
+    const char* m_nameMale;
+    const char* m_facialHairCustomization [2];
+    const char* m_hairCustomization;
+    int32_t m_requiredExpansion;
 
     ChrRacesRec();
     ~ChrRacesRec();
@@ -62,5 +61,3 @@ class ChrRacesRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

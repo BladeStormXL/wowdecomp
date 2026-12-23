@@ -23,8 +23,8 @@ enum SCREENRECT_CLAMP_FLAGS : uint32_t {
 };
 
 struct BFSNODE : public TSLinkedNode<BFSNODE> {
-    /* 0008 */ CRect m_rect;
-    /* 0018 */ TEST_DIRECTION m_dontTestDirection; // Skip this direction; TEST_INVALID excludes none.
+    CRect m_rect;
+    TEST_DIRECTION m_dontTestDirection; // Skip this direction; TEST_INVALID excludes none.
 
     BFSNODE();
 };
@@ -39,7 +39,6 @@ static const float BOTTOMBORDER = 0.01875f;
 
 static const float LEFTBORDER = 0.0f;
 
-// STATIC: 0x00A23C08
 static const TEST_DIRECTION s_testDirections[9][NUM_TESTDIRECTIONS] = {
     { TEST_UP, TEST_RIGHT, TEST_DOWN, TEST_LEFT },
     { TEST_LEFT, TEST_UP, TEST_RIGHT, TEST_UP },
@@ -52,7 +51,6 @@ static const TEST_DIRECTION s_testDirections[9][NUM_TESTDIRECTIONS] = {
     { TEST_DOWN, TEST_RIGHT, TEST_DOWN, TEST_RIGHT },
 };
 
-// STATIC: 0x00A23C98
 static CRect (*const s_testFunctions[NUM_TESTDIRECTIONS])(SCREENRECTGRIDS grid, CRect rect) = {
     SmartScreenRectMoveUp,
     SmartScreenRectMoveLeft,
@@ -60,20 +58,16 @@ static CRect (*const s_testFunctions[NUM_TESTDIRECTIONS])(SCREENRECTGRIDS grid, 
     SmartScreenRectMoveDown,
 };
 
-// STATIC: 0x00AD27B4
 static TSList<BFSNODE> s_searchQueue;
 
-// STATIC: 0x00AD27C0
 static TSList<BFSNODE> s_freeNodes;
 
 // 3.3.5 keeps three slots, but bulk clear/shutdown process only two.
 static const uint32_t NUM_SRECTGRIDS = 3;
 static const uint32_t SCREENRECTGRID_CLEAR_COUNT = 2;
 
-// STATIC: 0x00C25CAC
 static TSGrowableArray<CRect> s_grids[NUM_SRECTGRIDS];
 
-// INLINED
 inline BFSNODE::BFSNODE() {
     this->m_rect.minY = 0.0f;
     this->m_rect.minX = 0.0f;
@@ -81,7 +75,6 @@ inline BFSNODE::BFSNODE() {
     this->m_rect.maxX = 0.0f;
 }
 
-// INLINED
 static inline bool CheckRect(const CRect& rect, bool checkBounds) {
     if (checkBounds) {
         const float screenWidth = NDCToDDCWidth(1.0f);
@@ -94,8 +87,6 @@ static inline bool CheckRect(const CRect& rect, bool checkBounds) {
     return rect.minY >= rect.maxY && rect.maxX >= rect.minX;
 }
 
-// VERIFY: f32025e7 auto
-// OFFSET: 0x00615050
 static uint32_t RectOutsideBorder(CRect* clippedRect, CRect rect, int32_t testOnly) {
     float screenWidth = NDCToDDCWidth(1.0f);
     float top = NDCToDDCHeight(1.0f) - TOPBORDER;
@@ -107,8 +98,8 @@ static uint32_t RectOutsideBorder(CRect* clippedRect, CRect rect, int32_t testOn
     float width = rect.maxX - rect.minX;
     float height = rect.minY - rect.maxY;
     STORM_ASSERT(CheckRect(rect,0));
-    STORM_ASSERT(rect.minY >= rect.maxY);  // 12213: "rect.t >= rect.b"
-    STORM_ASSERT(rect.maxX >= rect.minX);  // 12213: "rect.r >= rect.l"
+    STORM_ASSERT(rect.minY >= rect.maxY);
+    STORM_ASSERT(rect.maxX >= rect.minX);
     STORM_ASSERT(VIEWABLE_WIDTH > width);
     STORM_ASSERT(VIEWABLE_HEIGHT > height);
 
@@ -162,7 +153,6 @@ static uint32_t RectOutsideBorder(CRect* clippedRect, CRect rect, int32_t testOn
         }
     }
 
-    // 12213: "!RectOutsideBorder( rect, clippedRect, 1 )"
     STORM_ASSERT(!RectOutsideBorder(clippedRect, rect, 1));
 
     *clippedRect = rect;
@@ -170,11 +160,9 @@ static uint32_t RectOutsideBorder(CRect* clippedRect, CRect rect, int32_t testOn
     return hitFlags;
 }
 
-// VERIFY: 986986ac manual
-// OFFSET: 0x006151C0
 static uint32_t SmartScreenRectGridPos(const CRect& rect) {
-    STORM_ASSERT(rect.minY > rect.maxY);  // 12213: "rect.t > rect.b"
-    STORM_ASSERT(rect.maxX > rect.minX);  // 12213: "rect.r > rect.l"
+    STORM_ASSERT(rect.minY > rect.maxY);
+    STORM_ASSERT(rect.maxX > rect.minX);
 
     float screenWidth = NDCToDDCWidth(1.0f);
     float screenHeight = NDCToDDCHeight(1.0f);
@@ -185,8 +173,6 @@ static uint32_t SmartScreenRectGridPos(const CRect& rect) {
     return columns * rows;
 }
 
-// VERIFY: a552601f manual
-// OFFSET: 0x00615240
 static void SmartScreenRectClipRect(CRect& rect) {
     float height = rect.minY - rect.maxY;
     float width = rect.maxX - rect.minX;
@@ -216,18 +202,16 @@ static void SmartScreenRectClipRect(CRect& rect) {
     }
 }
 
-// VERIFY: d59ec448 manual
-// OFFSET: 0x00615380
 static int32_t SmartScreenRectFindOverlap(SCREENRECTGRIDS grid, const CRect& rect, uint32_t direction, float* offset) {
     STORM_ASSERT(offset);
     STORM_ASSERT(grid < NUM_SRECTGRIDS);
-    STORM_ASSERT((rect.minY >= rect.maxY) && (rect.maxX >= rect.minX));  // 12213: "( rect.t >= rect.b ) && ( rect.r >= rect.l )"
+    STORM_ASSERT((rect.minY >= rect.maxY) && (rect.maxX >= rect.minX));
 
     TSGrowableArray<CRect>& rects = s_grids[grid];
 
     for (uint32_t i = 0; i < rects.Count(); i++) {
         const CRect& ptr = rects.m_data[i];
-        STORM_ASSERT((ptr.minY >= ptr.maxY) && (ptr.maxX >= ptr.minX));  // 12213: "( ptr->t >= ptr->b ) && ( ptr->r >= ptr->l )"
+        STORM_ASSERT((ptr.minY >= ptr.maxY) && (ptr.maxX >= ptr.minX));
 
         if (!(ptr.minX < rect.maxX && ptr.maxX > rect.minX && ptr.maxY < rect.minY && ptr.minY > rect.maxY)) {
             continue;
@@ -255,8 +239,6 @@ static int32_t SmartScreenRectFindOverlap(SCREENRECTGRIDS grid, const CRect& rec
     return 0;
 }
 
-// VERIFY: d7e69ac5 auto
-// OFFSET: 0x00615430
 static CRect SmartScreenRectMoveUp(SCREENRECTGRIDS grid, CRect rect) {
     float distance;
 
@@ -268,8 +250,6 @@ static CRect SmartScreenRectMoveUp(SCREENRECTGRIDS grid, CRect rect) {
     return rect;
 }
 
-// VERIFY: 9eabe4b2 manual
-// OFFSET: 0x00615480
 static CRect SmartScreenRectMoveLeft(SCREENRECTGRIDS grid, CRect rect) {
     float distance;
 
@@ -281,8 +261,6 @@ static CRect SmartScreenRectMoveLeft(SCREENRECTGRIDS grid, CRect rect) {
     return rect;
 }
 
-// VERIFY: c917b611 manual
-// OFFSET: 0x00615520
 static CRect SmartScreenRectMoveRight(SCREENRECTGRIDS grid, CRect rect) {
     float distance;
 
@@ -294,8 +272,6 @@ static CRect SmartScreenRectMoveRight(SCREENRECTGRIDS grid, CRect rect) {
     return rect;
 }
 
-// VERIFY: 9b0e0ff0 manual
-// OFFSET: 0x006155C0
 static CRect SmartScreenRectMoveDown(SCREENRECTGRIDS grid, CRect rect) {
     float distance;
 
@@ -307,30 +283,22 @@ static CRect SmartScreenRectMoveDown(SCREENRECTGRIDS grid, CRect rect) {
     return rect;
 }
 
-// VERIFY: 5a10abbf auto
-// OFFSET: 0x006157C0
 static void SmartScreenRectRecycleNodes() {
     s_freeNodes.Combine(&s_searchQueue, 2, nullptr);
 }
 
-// VERIFY: 642ef51a auto
-// OFFSET: 0x00615860
 void SmartScreenRectClearAllGrids() {
     for (uint32_t i = 0; i < SCREENRECTGRID_CLEAR_COUNT; i++) {
         s_grids[i].SetCount(0);
     }
 }
 
-// VERIFY: a5840a2c auto
-// OFFSET: 0x00615890
 void SmartScreenRectClearGrid(SCREENRECTGRIDS grid) {
     if (grid <= SRECTGRID_UNKNOWN_2) {
         s_grids[grid].SetCount(0);
     }
 }
 
-// VERIFY: dcfdc3d7 manual
-// OFFSET: 0x006158C0
 static BFSNODE* SmartScreenRectAllocNode() {
     BFSNODE* node = s_freeNodes.Head();
 
@@ -346,8 +314,6 @@ static BFSNODE* SmartScreenRectAllocNode() {
     return node;
 }
 
-// VERIFY: a1ae77d0 manual
-// OFFSET: 0x00615980
 static CRect SmartScreenRectFindFreeRect(SCREENRECTGRIDS grid, const CRect& rect) {
     STORM_ASSERT(grid < NUM_SRECTGRIDS);
     STORM_ASSERT(CheckRect(rect,0));
@@ -378,7 +344,7 @@ static CRect SmartScreenRectFindFreeRect(SCREENRECTGRIDS grid, const CRect& rect
     }
 
     BFSNODE* root = SmartScreenRectAllocNode();
-    STORM_ASSERT(root);  // 12213: "node"
+    STORM_ASSERT(root);
     root->m_rect = result;
 
     uint32_t maxSteps = SmartScreenRectGridPos(rect);
@@ -406,7 +372,6 @@ static CRect SmartScreenRectFindFreeRect(SCREENRECTGRIDS grid, const CRect& rect
             }
 
             STORM_ASSERT(s_testDirections[currentSearchPattern][i] < NUM_TESTDIRECTIONS);
-            // 12213: "s_testFunctions[s_testDirections[currentSearchPattern][i]].function"
             STORM_ASSERT(s_testFunctions[s_testDirections[currentSearchPattern][i]]);
 
             CRect moved = s_testFunctions[direction](grid, node->m_rect);
@@ -414,8 +379,8 @@ static CRect SmartScreenRectFindFreeRect(SCREENRECTGRIDS grid, const CRect& rect
             if (node->m_rect.minY == moved.minY && node->m_rect.minX == moved.minX && node->m_rect.maxY == moved.maxY && node->m_rect.maxX == moved.maxX) {
                 result = moved;
                 SmartScreenRectRecycleNodes();
-                STORM_ASSERT(CMath::fequalz_(result.maxX - result.minX, width, 0.0001f)); // 12213: "CMath::fequalz_(rect.r-rect.l,width,0.0001f)"
-                STORM_ASSERT(CMath::fequalz_(result.minY - result.maxY, height, 0.0001f)); // 12213: "CMath::fequalz_(rect.t-rect.b,height,0.0001f)"
+                STORM_ASSERT(CMath::fequalz_(result.maxX - result.minX, width, 0.0001f));
+                STORM_ASSERT(CMath::fequalz_(result.minY - result.maxY, height, 0.0001f));
                 return result;
             }
 
@@ -429,14 +394,12 @@ static CRect SmartScreenRectFindFreeRect(SCREENRECTGRIDS grid, const CRect& rect
 
     result = rect;
     SmartScreenRectRecycleNodes();
-    STORM_ASSERT(CMath::fequalz_(result.maxX - result.minX, width, 0.0001f)); // 12213: "CMath::fequalz_(rect.r-rect.l,width,0.0001f)"
-    STORM_ASSERT(CMath::fequalz_(result.minY - result.maxY, height, 0.0001f)); // 12213: "CMath::fequalz_(rect.t-rect.b,height,0.0001f)"
+    STORM_ASSERT(CMath::fequalz_(result.maxX - result.minX, width, 0.0001f));
+    STORM_ASSERT(CMath::fequalz_(result.minY - result.maxY, height, 0.0001f));
 
     return result;
 }
 
-// VERIFY: 392e628c auto
-// OFFSET: 0x00615C50
 static C2Vector SmartScreenRectFindPosition(SCREENRECTGRIDS grid, const CRect& rect, int32_t* repositioned) {
     STORM_ASSERT(grid < NUM_SRECTGRIDS);
 
@@ -446,8 +409,8 @@ static C2Vector SmartScreenRectFindPosition(SCREENRECTGRIDS grid, const CRect& r
 
     *repositioned = validRect.minY != rect.minY || validRect.minX != rect.minX || validRect.maxY != rect.maxY || validRect.maxX != rect.maxX;
 
-    STORM_ASSERT(validRect.maxY <= validRect.minY); // 12213: "validRect.b <= validRect.t"
-    STORM_ASSERT(validRect.minX <= validRect.maxX); // 12213: "validRect.l <= validRect.r"
+    STORM_ASSERT(validRect.maxY <= validRect.minY);
+    STORM_ASSERT(validRect.minX <= validRect.maxX);
     C2Vector position;
     position.x = (validRect.maxX + validRect.minX) * 0.5f;
     position.y = validRect.minY;
@@ -455,15 +418,12 @@ static C2Vector SmartScreenRectFindPosition(SCREENRECTGRIDS grid, const CRect& r
     return position;
 }
 
-// INLINED
 static inline void SmartScreenRectAdd(SCREENRECTGRIDS grid, const CRect& rect) { // (inferred)
     STORM_ASSERT(grid < NUM_SRECTGRIDS);
     STORM_ASSERT(CheckRect(rect,1));
     *s_grids[grid].New() = rect;
 }
 
-// VERIFY: 9ea2ce49 manual
-// OFFSET: 0x00615CD0
 void SmartScreenRectPlace(SCREENRECTGRIDS grid, CRect& rect) {
     float height = fabsf(rect.maxY - rect.minY);
     float halfWidth = fabsf(rect.maxX - rect.minX) * 0.5f;
@@ -490,8 +450,6 @@ void SmartScreenRectPlace(SCREENRECTGRIDS grid, CRect& rect) {
     SmartScreenRectAdd(grid, rect);
 }
 
-// VERIFY: c9083189 manual
-// OFFSET: 0x00615E10
 void SmartScreenRectPositionFrame(SCREENRECTGRIDS grid, CSimpleFrame* frame, CSimpleFrame* parent, const C3Vector& position, int32_t center) {
     STORM_ASSERT(grid < NUM_SRECTGRIDS);
 
@@ -532,8 +490,6 @@ void SmartScreenRectPositionFrame(SCREENRECTGRIDS grid, CSimpleFrame* frame, CSi
     frame->SetFrameDepth(depth, true);
 }
 
-// VERIFY: 98e897bd auto
-// OFFSET: 0x00616060
 void SmartScreenRectShutdown() {
     s_searchQueue.Clear();
     s_freeNodes.Clear();

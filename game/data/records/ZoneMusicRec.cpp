@@ -1,20 +1,14 @@
 #include "game/data/records/ZoneMusicRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-ZoneMusicRec::ZoneMusicRec() {
-}
+ZoneMusicRec::ZoneMusicRec() = default;
 
-ZoneMusicRec::~ZoneMusicRec() {
-}
+ZoneMusicRec::~ZoneMusicRec() = default;
 
-// VERIFY: 2aba63b3 auto
-// OFFSET: 0x008BCEA0
 const char* ZoneMusicRec::GetFilename() {
     return "DBFilesClient\\ZoneMusic.dbc";
 }
 
-// VERIFY: 9c300d4b manual
-// OFFSET: 0x008BCEB0
 bool ZoneMusicRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempsetNameIndices[1];
 

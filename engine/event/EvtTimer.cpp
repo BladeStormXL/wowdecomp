@@ -5,8 +5,6 @@
 #include "engine/platform/TimeManager.h"
 #include "engine/storm/storm.h"
 
-// VERIFY: 7c7d1a68 auto
-// OFFSET: 0x00480F70
 uint32_t IEvtTimerGetNextTime(EvtContext* context, uint32_t currTime) {
     if (!context) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -27,8 +25,6 @@ uint32_t IEvtTimerGetNextTime(EvtContext* context, uint32_t currTime) {
     return nextTime;
 }
 
-// VERIFY: 60bbce59 manual
-// OFFSET: 0x00481100
 int32_t IEvtTimerDispatch(EvtContext* context) {
     if (!context) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -98,8 +94,6 @@ int32_t IEvtTimerDispatch(EvtContext* context) {
     return dispatched;
 }
 
-// VERIFY: 063f18bf manual
-// OFFSET: 0x00481290
 void IEvtTimerKill(EvtContext* context, uint32_t id, EVENTHANDLERFUNC handler, const char* name) {
     if (!context) {
         DebugValidate("context");
@@ -141,8 +135,6 @@ void IEvtTimerKill(EvtContext* context, uint32_t id, EVENTHANDLERFUNC handler, c
     context->TimerUnlock();
 }
 
-// VERIFY: 1d10b345 manual
-// OFFSET: 0x00481390
 uint32_t IEvtTimerSet(EvtContext* context, uint32_t delay, EVENTHANDLERFUNC handler, void* param, EVENTHANDLERGUIDFUNC guidHandler, uint64_t guidParam, void* guidParam2) {
     if (!context) {
         DebugValidate("context");

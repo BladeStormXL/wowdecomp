@@ -68,10 +68,8 @@
 #include "engine/console/ConsoleVar.h"
 #include "engine/graphics/device/CGxMatrixStack.h"
 
-// STATIC: 0x00A405E8
 static const int32_t s_subVertexTriangles[12] = { 17, 9, 0, 9, 1, 0, 9, 17, 18, 9, 18, 1 };
 
-// STATIC: 0x00A40618
 static const int32_t s_subVertexIndexFlat[5] = { 0, 9, 17, 1, 18 };
 
 #include <cfloat>
@@ -155,8 +153,6 @@ static const int32_t s_subVertexIndexFlat[5] = { 0, 9, 17, 1, 18 };
 #include "game/world/shadows/ProjectTex.h"
 #include "game/data/records/TerrainTypeRec.h"
 
-// VERIFY: 7a37847b auto
-// OFFSET: 0x007A6140
 World::TriData::Batch* World::TriData::AllocBatch() {
     if (World::TriData::nBatches + 1 >= WORLD_TRI_POOL_LIMITS::TRI_QUERY_BATCH_CAPACITY) {
         World::TriData::statusFlags |= WORLD_TRI_QUERY_STATUS::TRI_QUERY_STATUS_OVERFLOW;
@@ -180,8 +176,6 @@ World::TriData::Batch* World::TriData::AllocBatch() {
     return batch;
 }
 
-// VERIFY: dd78a681 manual
-// OFFSET: 0x007A6190
 uint16_t* __stdcall World::TriData::AllocIndices(uint32_t count) {
     uint32_t cursor = World::TriData::indexCursor;
 
@@ -194,10 +188,8 @@ uint16_t* __stdcall World::TriData::AllocIndices(uint32_t count) {
     return &World::TriData::indexPool[cursor];
 }
 
-// VERIFY: 599297b5 manual
-// OFFSET: 0x007A6260
 bool CMap::GetTriSubchunk(CMapChunk* chunk, const CiRect* rect, const CAaBox* box) {
-    STORM_ASSERT(s_subVertexIndexFlat[4] == 18); // 12213: "m_subVertexIndex[2][2] == 18"
+    STORM_ASSERT(s_subVertexIndexFlat[4] == 18);
 
     int32_t base = TERRAIN_CHUNK_VERTEX_ROW_STRIDE * rect->minY + rect->minX;
     C3Vector* vertices = &CMapChunk::vertexList[base];
@@ -297,8 +289,6 @@ bool CMap::GetTriSubchunk(CMapChunk* chunk, const CiRect* rect, const CAaBox* bo
     return found;
 }
 
-// VERIFY: c11b2d43 manual
-// OFFSET: 0x007A6630
 bool CMap::GetTrisChunk(int32_t chunkX, int32_t chunkY, const CiRect& cellRect, const CAaBox& box, World::TriData* triData, uint32_t flags) {
     CMapArea* area = CMap::GetAreaForChunk(chunkX, chunkY);
 
@@ -347,10 +337,7 @@ bool CMap::GetTrisChunk(int32_t chunkX, int32_t chunkY, const CiRect& cellRect, 
     return result;
 }
 
-// VERIFY: bd067831 manual
-// OFFSET: 0x007A6830
 bool CMap::GetTrisTerrain(const CAaBox& box, World::TriData* triData, uint32_t flags) {
-    // 12213: "tLocation.minx >= 0.0f && tLocation.miny >= 0.0f"
     STORM_ASSERT(-(box.t.y - HALF_WORLD_SIZE) >= 0.0f && -(box.t.x - HALF_WORLD_SIZE) >= 0.0f);
     // 12213: "tLocation.maxy < ((64*16)*((150.0f/36.0f)*8)) && tLocation.maxy < ((64*16)*((150.0f/36.0f)*8))" (maxy twice in 12213)
     STORM_ASSERT(-(box.b.x - HALF_WORLD_SIZE) < 2.0f * HALF_WORLD_SIZE);
@@ -371,8 +358,6 @@ bool CMap::GetTrisTerrain(const CAaBox& box, World::TriData* triData, uint32_t f
     return result;
 }
 
-// VERIFY: 24d73f6d manual
-// OFFSET: 0x007A6940
 bool CMap::QueryTrisMapObjDefs(const CAaBox& box, World::TriData* triData, uint32_t flags) {
     CAaBox localBox;
     localBox.b = C3Vector(0.0f, 0.0f, 0.0f);
@@ -408,8 +393,6 @@ bool CMap::QueryTrisMapObjDefs(const CAaBox& box, World::TriData* triData, uint3
     return result;
 }
 
-// VERIFY: 87b59ea2 auto
-// OFFSET: 0x007A6AF0
 bool CMap::QueryTris(const CAaBox& box, World::TriData* triData, uint32_t flags) {
     bool result = false;
 

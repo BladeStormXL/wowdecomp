@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_PACKAGEREC_H
-#define WOW_SOURCE_DB_REC_PACKAGEREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,10 +8,10 @@ class SFileImpl;
 
 class PackageRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_icon;
-    /* 0008 */ int32_t m_cost;
-    /* 000C */ const char* m_name;
+    int32_t m_id;
+    const char* m_icon;
+    int32_t m_cost;
+    const char* m_name;
 
     PackageRec();
     ~PackageRec();
@@ -39,5 +38,3 @@ class PackageRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GLUE_CHARACTERSELECTIONDISPLAY_H
-#define WOW_SOURCE_GLUE_CHARACTERSELECTIONDISPLAY_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -11,11 +10,11 @@ class CM2Model;
 
 struct CharacterSelectionDisplay {
     public:
-    /* 0000 */ CHARACTER_INFO m_characterInfo;
-    /* 0188 */ CCharacterComponent* m_component;
-    /* 018C */ CM2Model* m_petModel;
-    /* 0190 */ float m_petAlpha;
-    /* 0194 */ uint32_t unused_0194;
+    CHARACTER_INFO m_characterInfo;
+    CCharacterComponent* m_component;
+    CM2Model* m_petModel;
+    float m_petAlpha;
+    uint32_t unused_0194;
 
     static void SetCharacterFacing(float rotation);
     static int32_t SetSelectedCharacterInfo(CHARACTER_INFO* info);
@@ -23,5 +22,3 @@ struct CharacterSelectionDisplay {
     CharacterSelectionDisplay();
     ~CharacterSelectionDisplay();
 };
-
-#endif

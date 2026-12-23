@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_AREAPOIREC_H
-#define WOW_SOURCE_DB_REC_AREAPOIREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -32,18 +31,18 @@ enum AREA_POI_FLAGS : int32_t {
 
 class AreaPOIRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_importance;
-    /* 0008 */ int32_t m_icon [NUM_AREA_POI_ICONS];
-    /* 002C */ int32_t m_factionID;
-    /* 0030 */ float m_pos [3];
-    /* 003C */ int32_t m_continentID;
-    /* 0040 */ int32_t m_flags; // AREA_POI_FLAGS
-    /* 0044 */ int32_t m_areaID;
-    /* 0048 */ const char* m_name_lang;
-    /* 004C */ const char* m_description;
-    /* 0050 */ int32_t m_worldStateID;
-    /* 0054 */ int32_t m_worldMapLink;
+    int32_t m_ID;
+    int32_t m_importance;
+    int32_t m_icon [NUM_AREA_POI_ICONS];
+    int32_t m_factionID;
+    float m_pos [3];
+    int32_t m_continentID;
+    int32_t m_flags; // AREA_POI_FLAGS
+    int32_t m_areaID;
+    const char* m_name_lang;
+    const char* m_description;
+    int32_t m_worldStateID;
+    int32_t m_worldMapLink;
 
     AreaPOIRec();
     ~AreaPOIRec();
@@ -70,5 +69,3 @@ class AreaPOIRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

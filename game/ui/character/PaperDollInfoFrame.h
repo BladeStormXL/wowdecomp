@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_PAPERDOLLINFOFRAME_H
-#define WOW_SOURCE_UI_PAPERDOLLINFOFRAME_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -15,12 +14,12 @@ class CGItem_C;
 class ItemStats_C;
 
 struct InspectArenaTeam {
-    /* 0000 */ uint32_t m_teamId;
-    /* 0004 */ uint32_t m_rating;
-    /* 0008 */ uint32_t m_weekGames;
-    /* 000C */ uint32_t m_weekWins;
-    /* 0010 */ uint32_t m_seasonGames;
-    /* 0014 */ uint32_t m_personalRating;
+    uint32_t m_teamId;
+    uint32_t m_rating;
+    uint32_t m_weekGames;
+    uint32_t m_weekWins;
+    uint32_t m_seasonGames;
+    uint32_t m_personalRating;
 };
 
 class CGCharacterInfo {
@@ -72,5 +71,3 @@ int32_t PlayerEquipmentChangedHandler(WOWGUID guid, uint32_t fieldOffset, uint32
 int32_t ResolveInventorySlotArg(lua_State* L, int32_t index, int32_t& slot);
 int32_t GetUnitAndSlotFromLua(lua_State* L, const char*& unit, int32_t& slot);
 void UnitInventoryChangedCallback(int32_t id, const WOWGUID& guid, void* param, bool success);
-
-#endif

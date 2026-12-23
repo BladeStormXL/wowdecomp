@@ -1,30 +1,29 @@
-#ifndef ENGINE_SOURCE_STORM_H_TYPES_H
-#define ENGINE_SOURCE_STORM_H_TYPES_H
+#pragma once
 
 #include <cstdint>
 
 #define STORMAPI __stdcall
 
 struct _CMDPARAMS {
-    /* 0000 */ uint32_t flags;
-    /* 0004 */ uint32_t id;
-    /* 0008 */ const char* name;
-    /* 000C */ void* variable;
-    /* 0010 */ uint32_t setvalue;
-    /* 0014 */ uint32_t setmask;
+    uint32_t flags;
+    uint32_t id;
+    const char* name;
+    void* variable;
+    uint32_t setvalue;
+    uint32_t setmask;
     union {
-        /* 0018 */ int32_t boolvalue;
-        /* 0018 */ int32_t signedvalue;
-        /* 0018 */ uint32_t unsignedvalue;
-        /* 0018 */ const char* stringvalue;
+        int32_t boolvalue;
+        int32_t signedvalue;
+        uint32_t unsignedvalue;
+        const char* stringvalue;
     };
 };
 
 struct _ARGLIST {
-    /* 0000 */ uint32_t flags;
-    /* 0004 */ uint32_t id;
-    /* 0008 */ const char* name;
-    /* 000C */ int32_t (STORMAPI* callback)(_CMDPARAMS*, const char*);
+    uint32_t flags;
+    uint32_t id;
+    const char* name;
+    int32_t (STORMAPI* callback)(_CMDPARAMS*, const char*);
 };
 
 enum ArgumentSize {
@@ -46,34 +45,32 @@ enum SMEMREPORTTYPE {
 };
 
 struct HSRGN__ {
-    /* 0000 */ int32_t unused;
+    int32_t unused;
 };
 
-typedef HSRGN__* HSRGN;
+using HSRGN = HSRGN__*;
 
 struct RECTF {
-    /* 0000 */ float left;
-    /* 0004 */ float bottom;
-    /* 0008 */ float right;
-    /* 000C */ float top;
+    float left;
+    float bottom;
+    float right;
+    float top;
 };
 
 struct HSLOG__ {
-    /* 0000 */ int32_t unused;
+    int32_t unused;
 };
 
-typedef HSLOG__* HSLOG;
+using HSLOG = HSLOG__*;
 
 struct SARC4Key {
-    /* 0000 */ uint8_t m_state [256];
-    /* 0100 */ uint8_t m_x;
-    /* 0101 */ uint8_t m_y;
+    uint8_t m_state [256];
+    uint8_t m_x;
+    uint8_t m_y;
 };
 
 struct _CMDERROR {
-    /* 0000 */ uint32_t errorcode;
-    /* 0004 */ const char* itemstr;
-    /* 0008 */ const char* errorstr;
+    uint32_t errorcode;
+    const char* itemstr;
+    const char* errorstr;
 };
-
-#endif

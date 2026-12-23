@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_OBJECTEFFECTREC_H
-#define WOW_SOURCE_DB_REC_OBJECTEFFECTREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -23,16 +22,16 @@ enum OBJECT_EFFECT_TRIGGER_TYPE : int32_t {
 
 class ObjectEffectRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_name;
-    /* 0008 */ int32_t m_objectEffectGroupID;
-    /* 000C */ int32_t m_triggerType; // OBJECT_EFFECT_TRIGGER_TYPE
-    /* 0010 */ int32_t m_eventType;
-    /* 0014 */ int32_t m_effectRecType; // OBJECT_EFFECT_REC_TYPE
-    /* 0018 */ int32_t m_effectRecID;
-    /* 001C */ int32_t m_attachment;
-    /* 0020 */ float m_offset [3];
-    /* 002C */ int32_t m_objectEffectModifierID;
+    int32_t m_id;
+    const char* m_name;
+    int32_t m_objectEffectGroupID;
+    int32_t m_triggerType; // OBJECT_EFFECT_TRIGGER_TYPE
+    int32_t m_eventType;
+    int32_t m_effectRecType; // OBJECT_EFFECT_REC_TYPE
+    int32_t m_effectRecID;
+    int32_t m_attachment;
+    float m_offset [3];
+    int32_t m_objectEffectModifierID;
 
     ObjectEffectRec();
     ~ObjectEffectRec();
@@ -59,5 +58,3 @@ class ObjectEffectRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

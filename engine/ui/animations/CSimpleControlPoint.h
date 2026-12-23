@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLECONTROLPOINT_H
-#define ENGINE_SOURCE_FRAME_CSIMPLECONTROLPOINT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -22,18 +21,18 @@ class CSimpleControlPoint : public CScriptObject {
     static void DestroyScriptMetaTable();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 0020 */ TSLink<CSimpleControlPoint> m_link;
-    /* 0028 */ CSimplePathAnim* m_parent;
-    /* 002C */ C2Vector m_offset;
-    /* 0034 */ float m_position;
-    /* 0038 */ int8_t m_order;
+    TSLink<CSimpleControlPoint> m_link;
+    CSimplePathAnim* m_parent;
+    C2Vector m_offset;
+    float m_position;
+    int8_t m_order;
 
-    virtual ~CSimpleControlPoint();
-    virtual int32_t GetScriptMetaTable();
-    virtual bool IsA(int32_t type);
-    virtual CScriptObject* GetScriptObjectParent();
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
+    ~CSimpleControlPoint() override;
+    int32_t GetScriptMetaTable() override;
+    bool IsA(int32_t type) override;
+    CScriptObject* GetScriptObjectParent() override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
     virtual void LoadXML(XMLNode* node, CStatus* status);
 
     CSimpleControlPoint(CSimplePathAnim* parent);
@@ -41,5 +40,3 @@ class CSimpleControlPoint : public CScriptObject {
     void SetOffset(const C2Vector& offset);
     void SetOrder(int32_t order, bool notify, bool wrap);
 };
-
-#endif

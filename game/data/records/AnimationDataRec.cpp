@@ -1,20 +1,14 @@
 #include "game/data/records/AnimationDataRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-AnimationDataRec::AnimationDataRec() {
-}
+AnimationDataRec::AnimationDataRec() = default;
 
-AnimationDataRec::~AnimationDataRec() {
-}
+AnimationDataRec::~AnimationDataRec() = default;
 
-// VERIFY: f23fb774 auto
-// OFFSET: 0x008A93D0
 const char* AnimationDataRec::GetFilename() {
     return "DBFilesClient\\AnimationData.dbc";
 }
 
-// VERIFY: 2ead5348 manual
-// OFFSET: 0x008A93E0
 bool AnimationDataRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempnameIndices[1];
 

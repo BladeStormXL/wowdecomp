@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_VALIDATENAME_H
-#define WOW_SOURCE_GAME_VALIDATENAME_H
+#pragma once
 
 #include <cstdint>
 #include "game/data/names/Types.h"
@@ -44,5 +43,3 @@ enum SCRUB_FLAGS : int32_t {
 
 bool ScrubString(const char* source, char* dest, int32_t maxChars, uint32_t destSize, int32_t flags); // SCRUB_FLAGS
 bool FixCharacterNameCase(char* dest, const char* source, uint32_t size);
-
-#endif

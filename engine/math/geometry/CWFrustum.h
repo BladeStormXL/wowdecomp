@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_CWFRUSTUM_H
-#define ENGINE_SOURCE_TEMPEST_CWFRUSTUM_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -8,23 +7,17 @@
 
 class CWFrustum : public CFrustum {
     public:
-    /* 00F4 */ TSLink<CWFrustum> link;
+    TSLink<CWFrustum> link;
 
     CWFrustum();
     CWFrustum(const C3Vector* corners);
     CWFrustum(const CFrustum& frustum);
 };
 
-// INLINED
-inline CWFrustum::CWFrustum() {
-}
+inline CWFrustum::CWFrustum() = default;
 
-// INLINED
 inline CWFrustum::CWFrustum(const C3Vector* corners) : CFrustum(corners) {
 }
 
-// INLINED
 inline CWFrustum::CWFrustum(const CFrustum& frustum) : CFrustum(frustum) {
 }
-
-#endif

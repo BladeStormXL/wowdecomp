@@ -28,26 +28,19 @@
 #include "engine/ui/regions/CSimpleTexture.h"
 #include "game/ui/unit-frames/PortraitButton.h"
 
-// STATIC: 0x00D38130
 static const int32_t MAX_CURRENCY_TYPES = 3;
 
 static uint32_t s_currencyMultiplier[MAX_CURRENCY_TYPES];
 
-// STATIC: 0x00AF4914
 static const char* s_currencyAmountTokens[3] = { "COPPER_AMOUNT", "SILVER_AMOUNT", "GOLD_AMOUNT" };
 
-// STATIC: 0x00AF4920
 static const char* s_currencyTextureTokens[3] = { "COPPER_AMOUNT_TEXTURE", "SILVER_AMOUNT_TEXTURE", "GOLD_AMOUNT_TEXTURE" };
 
-// STATIC: 0x00AF492C
 static const char* s_currencySymbolTokens[3] = { "COPPER_AMOUNT_SYMBOL", "SILVER_AMOUNT_SYMBOL", "GOLD_AMOUNT_SYMBOL" };
 
-// STATIC: 0x00D3813C
 static uint8_t s_lootInitialized;
 
 
-// VERIFY: c5565767 manual
-// OFFSET: 0x007E7C70
 void CurrencyBreakdown(int32_t amount, int32_t* coins) {
     STORM_ASSERT(s_lootInitialized);
     STORM_ASSERT(coins);
@@ -67,8 +60,6 @@ void CurrencyBreakdown(int32_t amount, int32_t* coins) {
     coins[0] = amount;
 }
 
-// VERIFY: b3b4c460 auto
-// OFFSET: 0x007E7CC0
 void GetCurrencyIcon(int32_t amount, char* buffer, uint32_t size) {
     const char* path = ClientDBStringLookup(SLOOKUP_INVENTORYICONPATH);
     SStrPrintf(buffer, size, "%s%s", path, *path ? "\\" : "");
@@ -86,8 +77,6 @@ void GetCurrencyIcon(int32_t amount, char* buffer, uint32_t size) {
     }
 }
 
-// VERIFY: 4b725563 auto
-// OFFSET: 0x007E7D80
 void GetCurrencyText(int32_t amount, char* buffer, uint32_t size, const char* separator) {
     int32_t parts[3];
     CurrencyBreakdown(amount, parts);
@@ -110,8 +99,6 @@ void GetCurrencyText(int32_t amount, char* buffer, uint32_t size, const char* se
     }
 }
 
-// VERIFY: cde3bd49 auto
-// OFFSET: 0x007E7E10
 void GetCurrencyTextureString(int32_t amount, char* buffer, uint32_t size, int32_t height) {
     if (!amount) {
         SStrPrintf(buffer, size, FrameScript_GetFormat(s_currencyTextureTokens[0], -1, GENDER_NOT_APPLICABLE), 0, height, height);
@@ -139,8 +126,6 @@ void GetCurrencyTextureString(int32_t amount, char* buffer, uint32_t size, int32
     }
 }
 
-// VERIFY: 072a9880 auto
-// OFFSET: 0x007E7EE0
 void GetCurrencyShortText(int32_t amount, char* buffer, uint32_t size, const char* separator) {
     if (!amount) {
         SStrPrintf(buffer, size, "%d%s", 0, FrameScript_GetText(s_currencySymbolTokens[0], -1, GENDER_NOT_APPLICABLE));
@@ -168,8 +153,6 @@ void GetCurrencyShortText(int32_t amount, char* buffer, uint32_t size, const cha
     }
 }
 
-// VERIFY: 4a4538a7 auto
-// OFFSET: 0x007E7FA0
 void LootInitialize() {
     s_currencyMultiplier[0] = 1;
     s_currencyMultiplier[1] = 100;
@@ -177,8 +160,6 @@ void LootInitialize() {
     s_lootInitialized = 1;
 }
 
-// VERIFY: 58a0373b auto
-// OFFSET: 0x007E7FD0
 void LootDestroy() {
     s_lootInitialized = 0;
 }

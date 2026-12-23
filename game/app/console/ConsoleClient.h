@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_CONSOLE_CONSOLECLIENT_H
-#define WOW_SOURCE_CONSOLE_CONSOLECLIENT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -13,13 +12,13 @@ struct CGxString;
 struct CONSOLELINE;
 
 struct CONSOLELINE : public TSLinkedNode<CONSOLELINE> {
-    /* 0008 */ uint8_t* buffer;
-    /* 000C */ uint32_t chars;
-    /* 0010 */ uint32_t charsalloc;
-    /* 0014 */ uint32_t inputpos;
-    /* 0018 */ uint32_t inputstart;
-    /* 001C */ COLOR_T colorType;
-    /* 0020 */ CGxString* fontPointer;
+    uint8_t* buffer;
+    uint32_t chars;
+    uint32_t charsalloc;
+    uint32_t inputpos;
+    uint32_t inputstart;
+    COLOR_T colorType;
+    CGxString* fontPointer;
 
     ~CONSOLELINE();
 };
@@ -60,5 +59,3 @@ const char* GetConsoleMessage();
 void SetConsoleMessage(const char* message);
 
 void SetConsoleKey(KEY key);
-
-#endif

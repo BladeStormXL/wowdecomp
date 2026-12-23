@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_VULKAN_BINDLESS_H
-#define ENGINE_SOURCE_GX_VULKAN_BINDLESS_H
+#pragma once
 
 #include <deque>
 #include <unordered_map>
@@ -85,5 +84,3 @@ class Bindless {
 };
 
 } // namespace GxVk
-
-#endif

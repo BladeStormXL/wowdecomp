@@ -1,14 +1,10 @@
 #include "game/data/records/GemPropertiesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-GemPropertiesRec::GemPropertiesRec() {
-}
+GemPropertiesRec::GemPropertiesRec() = default;
 
-GemPropertiesRec::~GemPropertiesRec() {
-}
+GemPropertiesRec::~GemPropertiesRec() = default;
 
-// VERIFY: 51f3d8a1 auto
-// OFFSET: 0x008AFDE0
 const char* GemPropertiesRec::GetFilename() {
     return "DBFilesClient\\GemProperties.dbc";
 }

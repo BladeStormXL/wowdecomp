@@ -2,8 +2,6 @@
 #include "engine/base/CDataStore.h"
 #include "engine/storm/storm.h"
 
-// VERIFY: 5eb2b3d8 auto
-// OFFSET: 0x0053B8E0
 const char* CreatureStats::GetName(int32_t index) const {
     const char* name = this->m_name[index];
 
@@ -14,8 +12,6 @@ const char* CreatureStats::GetName(int32_t index) const {
     return name;
 }
 
-// VERIFY: 8a1df267 auto
-// OFFSET: 0x0098D3A0
 void CreatureStats::Pack(CDataStore* msg) const {
     for (uint32_t i = 0; i < NUM_NAMES; i++) {
         msg->PutString(this->m_name[i] ? this->m_name[i] : "");
@@ -44,8 +40,6 @@ void CreatureStats::Pack(CDataStore* msg) const {
     msg->Put(this->m_movementId);
 }
 
-// VERIFY: c7554279 manual
-// OFFSET: 0x0098D4C0
 void CreatureStats::Unpack(CDataStore* msg) {
     char buffer[1024];
 

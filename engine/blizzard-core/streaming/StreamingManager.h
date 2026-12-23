@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_STREAMING_STREAMINGMANAGER_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_STREAMING_STREAMINGMANAGER_H
+#pragma once
 
 #include <cstdint>
 #include <map>
@@ -14,15 +13,15 @@ class ARCHIVEREC;
 
 class StreamingFileEntry {
     public:
-    /* 0000 */ std::string m_name;
-    /* 001C */ std::vector<std::string> m_files;
-    /* 002C */ uint32_t m_cursor;
-    /* 0030 */ uint32_t m_next;
-    /* 0034 */ uint32_t unused_0034;
-    /* 0038 */ int64_t m_localAmount;
-    /* 0040 */ bool m_complete;
-    /* 0044 */ int32_t m_priority;
-    /* 0048 */ System_SFile::ARCHIVEREC* m_archive;
+    std::string m_name;
+    std::vector<std::string> m_files;
+    uint32_t m_cursor;
+    uint32_t m_next;
+    uint32_t unused_0034;
+    int64_t m_localAmount;
+    bool m_complete;
+    int32_t m_priority;
+    System_SFile::ARCHIVEREC* m_archive;
 
     StreamingFileEntry();
     ~StreamingFileEntry();
@@ -53,22 +52,22 @@ class StreamingManager {
         SHUTDOWN = 12,
     };
 
-    /* 0000 */ std::map<std::string, StreamingFileEntry*> m_entries;
-    /* 000C */ STATE m_state;
-    /* 0010 */ int32_t m_gameState; // STREAMING_GAME_STATE
-    /* 0014 */ bool m_enabled;
-    /* 0018 */ int32_t m_zone;
-    /* 001C */ int32_t m_subzone;
-    /* 0020 */ int32_t m_mapId;
-    /* 0024 */ int32_t m_race;
-    /* 0028 */ int32_t m_area;
-    /* 002C */ int32_t m_areaChunk;
-    /* 0030 */ bool m_dirty;
-    /* 0031 */ bool unused_0031;
-    /* 0034 */ uint8_t unused_0034[260];
-    /* 0138 */ StreamingFileEntry* m_current;
-    /* 013C */ Blizzard::Lock::Event m_event;
-    /* 0140 */ Blizzard::Thread::ThreadRecord* m_thread;
+    std::map<std::string, StreamingFileEntry*> m_entries;
+    STATE m_state;
+    int32_t m_gameState; // STREAMING_GAME_STATE
+    bool m_enabled;
+    int32_t m_zone;
+    int32_t m_subzone;
+    int32_t m_mapId;
+    int32_t m_race;
+    int32_t m_area;
+    int32_t m_areaChunk;
+    bool m_dirty;
+    bool unused_0031;
+    uint8_t unused_0034[260];
+    StreamingFileEntry* m_current;
+    Blizzard::Lock::Event m_event;
+    Blizzard::Thread::ThreadRecord* m_thread;
 
     StreamingManager();
     ~StreamingManager();
@@ -92,5 +91,3 @@ int32_t GetManifestRace(int32_t index);
 bool OpenDataArchive(const char* name, System_SFile::ARCHIVEREC** archive);
 std::string RaceIdToName(int32_t race);
 uint32_t StreamingThreadProc(void* param);
-
-#endif

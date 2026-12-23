@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_MOVEMENTSHARED_H
-#define WOW_SOURCE_OBJECT_MOVEMENTSHARED_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -46,37 +45,37 @@ class CMovementShared : public CPassenger {
     static void BothLogWrite(const char* format, ...);
 #endif
 
-    /* 0030 */ TSLink<void> m_globalUnitsLink;
-    /* 0038 */ C3Vector m_groundNormal;
-    /* 0044 */ uint32_t m_flags; // MovementFlags
-    /* 0048 */ uint16_t m_moveFlags2; // MovementFlags2
-    /* 004A */ uint8_t m_transportSeat;
-    /* 004B */ uint8_t unknown_004B;
-    /* 004C */ C3Vector m_anchorPos;
-    /* 0058 */ float m_anchorFacing;
-    /* 005C */ float m_anchorPitch;
-    /* 0060 */ uint32_t m_anchorElapsedMs;
-    /* 0064 */ C3Vector m_moveDir;
-    /* 0070 */ C2Vector m_moveDir2D;
-    /* 0078 */ float m_pitchCos;
-    /* 007C */ float m_pitchSin;
-    /* 0080 */ uint32_t m_fallTimeMs;
-    /* 0084 */ float m_fallStartZ;
-    /* 0088 */ float m_stepUpStartZ;
-    /* 008C */ float m_currentSpeed;
-    /* 0090 */ float m_walkSpeed;
-    /* 0094 */ float m_runSpeed;
-    /* 0098 */ float m_runBackSpeed;
-    /* 009C */ float m_swimSpeed;
-    /* 00A0 */ float m_swimBackSpeed;
-    /* 00A4 */ float m_flightSpeed;
-    /* 00A8 */ float m_flightBackSpeed;
-    /* 00AC */ float m_turnRate;
-    /* 00B0 */ float m_pitchRate;
-    /* 00B4 */ float m_hoverHeight;
-    /* 00B8 */ float m_fallVelocity;
-    /* 00BC */ CMoveSpline* m_spline;
-    /* 00C0 */ uint32_t m_statusTimeMs;
+    TSLink<void> m_globalUnitsLink;
+    C3Vector m_groundNormal;
+    uint32_t m_flags; // MovementFlags
+    uint16_t m_moveFlags2; // MovementFlags2
+    uint8_t m_transportSeat;
+    uint8_t unknown_004B;
+    C3Vector m_anchorPos;
+    float m_anchorFacing;
+    float m_anchorPitch;
+    uint32_t m_anchorElapsedMs;
+    C3Vector m_moveDir;
+    C2Vector m_moveDir2D;
+    float m_pitchCos;
+    float m_pitchSin;
+    uint32_t m_fallTimeMs;
+    float m_fallStartZ;
+    float m_stepUpStartZ;
+    float m_currentSpeed;
+    float m_walkSpeed;
+    float m_runSpeed;
+    float m_runBackSpeed;
+    float m_swimSpeed;
+    float m_swimBackSpeed;
+    float m_flightSpeed;
+    float m_flightBackSpeed;
+    float m_turnRate;
+    float m_pitchRate;
+    float m_hoverHeight;
+    float m_fallVelocity;
+    CMoveSpline* m_spline;
+    uint32_t m_statusTimeMs;
 
     CMovementShared(const WOWGUID& transportGuid, const C3Vector& position, float facing, const WOWGUID& ownerGuid);
     void CalcCurrentSpeed(BOOL force);
@@ -191,5 +190,3 @@ class CMovementShared : public CPassenger {
 int32_t AckMessageNeedsIndex(uint32_t msgId);
 BOOL IsAckMessage(uint32_t msgId);
 BOOL IsMessageAllowedWhileOnSpline(uint32_t msgId);
-
-#endif

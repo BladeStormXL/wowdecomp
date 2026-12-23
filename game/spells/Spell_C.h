@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_MAGIC_MAGICCLIENT_SPELL_C_H
-#define WOW_SOURCE_MAGIC_MAGICCLIENT_SPELL_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -34,12 +33,12 @@ class CM2Model;
 struct CTerrainClickEvent;
 struct PendingSpellCast : public TSLinkedNode<PendingSpellCast> {
     public:
-    /* 0008 */ PendingSpellCastData m_data;
-    /* 0138 */ uint8_t m_hidden;
-    /* 0139 */ uint8_t m_isTrajectoryCast;
-    /* 013A */ uint8_t unused_013A [2];
-    /* 013C */ uint32_t m_dwordC;
-    /* 0140 */ WOWGUID m_petGuid;
+    PendingSpellCastData m_data;
+    uint8_t m_hidden;
+    uint8_t m_isTrajectoryCast;
+    uint8_t unused_013A [2];
+    uint32_t m_dwordC;
+    WOWGUID m_petGuid;
 
     PendingSpellCast();
     void OnSpellStartPacket(CDataStore* msg);
@@ -49,53 +48,53 @@ struct PendingSpellCast : public TSLinkedNode<PendingSpellCast> {
 };
 
 struct SPELLHISTORY : public TSLinkedNode<SPELLHISTORY> {
-    /* 0008 */ int32_t spellID;
-    /* 000C */ int32_t itemID;
-    /* 0010 */ uint32_t recoveryStart; // Spell cooldown start timestamp, in milliseconds.
-    /* 0014 */ uint32_t recoveryTime; // Spell cooldown duration, in milliseconds.
-    /* 0018 */ int32_t category;
-    /* 001C */ uint32_t categoryRecoveryStart; // Category cooldown start timestamp, in milliseconds.
-    /* 0020 */ uint32_t categoryRecoveryTime; // Category cooldown duration, in milliseconds.
-    /* 0024 */ uint8_t onHold;
-    /* 0025 */ uint8_t unused_0025[3];
-    /* 0028 */ int32_t startRecoveryCategory;
-    /* 002C */ uint32_t startRecoveryTime; // Start-recovery category duration in milliseconds; added to m_recoveryStart.
+    int32_t spellID;
+    int32_t itemID;
+    uint32_t recoveryStart; // Spell cooldown start timestamp, in milliseconds.
+    uint32_t recoveryTime; // Spell cooldown duration, in milliseconds.
+    int32_t category;
+    uint32_t categoryRecoveryStart; // Category cooldown start timestamp, in milliseconds.
+    uint32_t categoryRecoveryTime; // Category cooldown duration, in milliseconds.
+    uint8_t onHold;
+    uint8_t unused_0025[3];
+    int32_t startRecoveryCategory;
+    uint32_t startRecoveryTime; // Start-recovery category duration in milliseconds; added to m_recoveryStart.
 };
 
 struct SpellCastTargetPoint {
-    /* 0000 */ C3Vector m_position;
-    /* 000C */ uint32_t unused_000C;
-    /* 0010 */ WOWGUID m_transport;
-    /* 0018 */ C3Vector m_worldPosition;
-    /* 0024 */ uint32_t unused_0024;
+    C3Vector m_position;
+    uint32_t unused_000C;
+    WOWGUID m_transport;
+    C3Vector m_worldPosition;
+    uint32_t unused_0024;
 };
 
 struct NotifyDestLocSpellCastData {
-    /* 0000 */ WOWGUID m_caster;
-    /* 0008 */ WOWGUID m_destTarget;
-    /* 0010 */ int32_t m_spellId;
-    /* 0014 */ C3Vector m_destLocation;
-    /* 0020 */ C3Vector m_destPosition;
-    /* 002C */ float m_elevation;
-    /* 0030 */ float m_missileSpeed;
-    /* 0034 */ uint32_t m_delay;
-    /* 0038 */ uint8_t m_destLocCastCount; // Per-caster sequence checked against s_destLocSpellCasts (name inferred).
-    /* 0039 */ uint8_t m_castCount;
-    /* 003A */ uint8_t unused_003A[2];
+    WOWGUID m_caster;
+    WOWGUID m_destTarget;
+    int32_t m_spellId;
+    C3Vector m_destLocation;
+    C3Vector m_destPosition;
+    float m_elevation;
+    float m_missileSpeed;
+    uint32_t m_delay;
+    uint8_t m_destLocCastCount; // Per-caster sequence checked against s_destLocSpellCasts (name inferred).
+    uint8_t m_castCount;
+    uint8_t unused_003A[2];
 };
 
 struct SpellInTransit : public TSLinkedNode<SpellInTransit> {
-    /* 0008 */ WOWGUID m_caster;
-    /* 0010 */ int32_t m_spellId;
-    /* 0014 */ uint32_t m_serverTime;
-    /* 0018 */ uint32_t m_arrivalTime;
-    /* 001C */ uint32_t unused_001C;
+    WOWGUID m_caster;
+    int32_t m_spellId;
+    uint32_t m_serverTime;
+    uint32_t m_arrivalTime;
+    uint32_t unused_001C;
 };
 
 class SpellHistory {
     public:
-    /* 0000 */ TSList<SPELLHISTORY, TSGetLink<SPELLHISTORY>> m_spellHistory;
-    /* 000C */ TSList<SPELLHISTORY, TSGetLink<SPELLHISTORY>> m_freeList;
+    TSList<SPELLHISTORY, TSGetLink<SPELLHISTORY>> m_spellHistory;
+    TSList<SPELLHISTORY, TSGetLink<SPELLHISTORY>> m_freeList;
 
     ~SpellHistory();
     BOOL IsOnHold(int32_t spellId, int32_t itemId);
@@ -110,36 +109,36 @@ class SpellHistory {
 };
 
 struct AmmoSearch {
-    /* 0000 */ int32_t m_ammoType;
-    /* 0004 */ int32_t m_ammoId;
-    /* 0008 */ const CGItem_C* m_item;
+    int32_t m_ammoType;
+    int32_t m_ammoId;
+    const CGItem_C* m_item;
 };
 
 struct PeriodicClientTrigger : public TSLinkedNode<PeriodicClientTrigger> {
-    /* 0008 */ int32_t m_auraSpellId;
-    /* 000C */ int32_t m_spellId;
-    /* 0010 */ uint32_t m_nextTime;
-    /* 0014 */ uint32_t m_period;
-    /* 0018 */ WOWGUID m_caster;
+    int32_t m_auraSpellId;
+    int32_t m_spellId;
+    uint32_t m_nextTime;
+    uint32_t m_period;
+    WOWGUID m_caster;
 };
 
 struct DESTLOCSPELLCASTINDEXHASHNODE : public TSHashObject<DESTLOCSPELLCASTINDEXHASHNODE, HASHKEY_LONGLONG> {
-    /* 0020 */ uint8_t m_castCount;
-    /* 0021 */ uint8_t unused_0021[3];
-    /* 0024 */ uint32_t m_time;
+    uint8_t m_castCount;
+    uint8_t unused_0021[3];
+    uint32_t m_time;
 };
 
 struct ITEMCOOLDOWNHASHNODE : public TSHashObject<ITEMCOOLDOWNHASHNODE, HASHKEY_NONE> {
-    /* 0018 */ int32_t spellID;
-    /* 001C */ uint32_t time;
-    /* 0020 */ bool onHold;
-    /* 0021 */ uint8_t unused_0021[3];
+    int32_t spellID;
+    uint32_t time;
+    bool onHold;
+    uint8_t unused_0021[3];
 };
 
 class Spell_C {
     public:
-    /* 0000 */ uint8_t unused_0000[8];
-    /* 0008 */ uint32_t unused_0008;
+    uint8_t unused_0000[8];
+    uint32_t unused_0008;
 
     static void SendPendingCast(PendingSpellCast* cast, bool hideVisuals);
     static void GetSpellRange(CGUnit_C* caster, int32_t spellId, float* minRange, float* maxRange, CGObject_C* target);
@@ -353,5 +352,3 @@ bool Spell_C_GetSpellCooldown(int32_t spellId, int32_t petSpell, uint32_t* durat
 bool Spell_C_IsActiveSpell(const SpellRec* spell, const CGUnit_C* unit);
 uint32_t Spell_C_GetPowerDisplayMod(POWER_TYPE powerType);
 const char* GetPowerString(POWER_TYPE powerType);
-
-#endif

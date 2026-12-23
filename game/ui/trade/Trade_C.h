@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_TRADE_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_TRADE_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -23,6 +22,3 @@ int32_t Trade_C_GetEnchantSpell(int32_t player);
 WOWGUID Trade_C_GetTradeTarget();
 int32_t Trade_C_IsTradeRequested();
 int32_t Trade_C_UseCursorItem();
-
-
-#endif

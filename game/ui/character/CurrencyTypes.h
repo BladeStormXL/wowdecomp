@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CURRENCYTYPES_H
-#define WOW_SOURCE_UI_CURRENCYTYPES_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -7,19 +6,19 @@
 struct lua_State;
 
 struct CurrencyCategoryInfo {
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_expanded;
-    /* 0008 */ const char* m_name;
-    /* 000C */ int32_t m_flags; // CURRENCY_CATEGORY_FLAGS
+    int32_t m_id;
+    int32_t m_expanded;
+    const char* m_name;
+    int32_t m_flags; // CURRENCY_CATEGORY_FLAGS
 };
 
 struct CurrencyListEntry {
-    /* 0000 */ const char* m_name;
-    /* 0004 */ int32_t m_itemID;
-    /* 0008 */ int32_t m_categoryID;
-    /* 000C */ BOOL m_isHeader;
-    /* 0010 */ BOOL m_isExpanded;
-    /* 0014 */ BOOL m_isWatched;
+    const char* m_name;
+    int32_t m_itemID;
+    int32_t m_categoryID;
+    BOOL m_isHeader;
+    BOOL m_isExpanded;
+    BOOL m_isWatched;
 };
 
 class CurrencyTypesRec;
@@ -53,5 +52,3 @@ class CGCurrencyTypes {
 int32_t Script_GetCurrencyListInfo(lua_State* L);
 void CurrencyTypesRegisterScriptFunctions();
 void CurrencyTypesUnregisterScriptFunctions();
-
-#endif

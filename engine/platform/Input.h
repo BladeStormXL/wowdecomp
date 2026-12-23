@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_OS_INPUT_H
-#define ENGINE_SOURCE_OS_INPUT_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -48,8 +47,8 @@ enum OS_MOUSE_MODE {
 };
 
 struct OSEVENT {
-    /* 0000 */ OSINPUT id;
-    /* 0004 */ int32_t param[4];
+    OSINPUT id;
+    int32_t param[4];
 };
 
 int32_t OsQueueGet(OSINPUT* id, int32_t* param0, int32_t* param1, int32_t* param2, int32_t* param3);
@@ -69,5 +68,3 @@ void OsInputGetMousePosition(int32_t* x, int32_t* y);
 void OsInputSetMousePosition(int32_t x, int32_t y);
 int32_t OsGetDefaultWindowRect(tagRECT* rect);
 intptr_t OsWindowProc(void* window, uint32_t message, uintptr_t wparam, intptr_t lparam);
-
-#endif

@@ -1,14 +1,10 @@
 #include "game/data/records/gtChanceToMeleeCritRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-gtChanceToMeleeCritRec::gtChanceToMeleeCritRec() {
-}
+gtChanceToMeleeCritRec::gtChanceToMeleeCritRec() = default;
 
-gtChanceToMeleeCritRec::~gtChanceToMeleeCritRec() {
-}
+gtChanceToMeleeCritRec::~gtChanceToMeleeCritRec() = default;
 
-// VERIFY: 3b160a25 auto
-// OFFSET: 0x008AFFA0
 const char* gtChanceToMeleeCritRec::GetFilename() {
     return "DBFilesClient\\gtChanceToMeleeCrit.dbc";
 }

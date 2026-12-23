@@ -2,8 +2,6 @@
 #include <cstring>
 #include "engine/blizzard-core/util/SHA1.h"
 
-// VERIFY: 6d10b67a auto
-// OFFSET: 0x009A8980
 SRP6_Random::SRP6_Random(const void* seed, uint32_t seedLength) {
     SHA1_CONTEXT context;
     SHA1_Init(&context);
@@ -15,8 +13,6 @@ SRP6_Random::SRP6_Random(const void* seed, uint32_t seedLength) {
     this->m_inpool = 0;
 }
 
-// VERIFY: 9c44517b auto
-// OFFSET: 0x009A89F0
 void SRP6_Random::GenerateRandomBytes(uint8_t* data, uint32_t size) {
     if (!size) {
         return;

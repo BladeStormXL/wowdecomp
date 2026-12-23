@@ -12,30 +12,21 @@
 #include "engine/math/cmath.h"
 
 namespace Input {
-    // STATIC: 0x00B41828
     MOUSEMODE s_mouseMode;
 
-    // STATIC: 0x00B4182C
     uint32_t s_mouseHoldButton;
 
-    // STATIC: 0x00B41830
     uint32_t s_metaKeyState;
 
-    // STATIC: 0x00B41834
     uint32_t s_buttonState;
 
-    // STATIC: 0x00B41840
     CRect s_boundingRect;
 }
 
-// STATIC: 0x00B41838
 static int32_t (*s_confirmCloseCallback)(void*);
 
-// STATIC: 0x00B4183C
 static void* s_confirmCloseParam;
 
-// VERIFY: 7f9ca0aa auto
-// OFFSET: 0x0047F950
 int32_t IEvtConfirmClose() {
     if (s_confirmCloseCallback) {
         return s_confirmCloseCallback(s_confirmCloseParam);
@@ -44,8 +35,6 @@ int32_t IEvtConfirmClose() {
     return 1;
 }
 
-// VERIFY: ee0e3e04 auto
-// OFFSET: 0x0047F970
 void PostString(EvtContext* context, const uint16_t* string, int32_t length) {
     EVENT_DATA_CHAR data;
     data.metaKeyState = Input::s_metaKeyState;
@@ -57,8 +46,6 @@ void PostString(EvtContext* context, const uint16_t* string, int32_t length) {
     }
 }
 
-// VERIFY: af7c407c auto
-// OFFSET: 0x0047F9C0
 void IEvtDispatchKeyDown(EvtContext* context, KEY key, uint32_t repeat, uint32_t time) {
     if (static_cast<int32_t>(key) <= KEY_LASTMETAKEY) {
         uint32_t bit = 1 << key;
@@ -79,8 +66,6 @@ void IEvtDispatchKeyDown(EvtContext* context, KEY key, uint32_t repeat, uint32_t
     IEvtQueueDispatch(context, EVENT_ID_KEYDOWN, &data);
 }
 
-// VERIFY: 685f8bc9 auto
-// OFFSET: 0x0047FA10
 void IEvtDispatchKeyUp(EvtContext* context, KEY key, uint32_t repeat, uint32_t time) {
     if (static_cast<int32_t>(key) <= KEY_LASTMETAKEY) {
         uint32_t bit = 1 << key;
@@ -101,8 +86,6 @@ void IEvtDispatchKeyUp(EvtContext* context, KEY key, uint32_t repeat, uint32_t t
     IEvtQueueDispatch(context, EVENT_ID_KEYUP, &data);
 }
 
-// VERIFY: 145efcf1 manual
-// OFFSET: 0x0047FA60
 void IEvtDispatchMouseMoveRelative(EvtContext* context, int32_t x, int32_t y, uint32_t time) {
     EVENT_DATA_MOUSE data;
     data.mode = Input::s_mouseMode;
@@ -117,8 +100,6 @@ void IEvtDispatchMouseMoveRelative(EvtContext* context, int32_t x, int32_t y, ui
     IEvtQueueDispatch(context, EVENT_ID_MOUSEMOVE_RELATIVE, &data);
 }
 
-// VERIFY: 9f76e0bb manual
-// OFFSET: 0x0047FAC0
 void PostMouseModeChanged(EvtContext* context, MOUSEMODE mode) {
     EVENT_DATA_MOUSE data = {};
     data.buttonState = Input::s_buttonState;
@@ -132,8 +113,6 @@ void PostMouseModeChanged(EvtContext* context, MOUSEMODE mode) {
     IEvtQueueDispatch(context, EVENT_ID_MOUSEMODE_CHANGED, &data);
 }
 
-// VERIFY: 0ffd648b auto
-// OFFSET: 0x0047FB30
 void IEvtDispatchJoystickAxis(EvtContext* context, int32_t id, int32_t value, uint32_t time) {
     EVENT_DATA_JOYSTICK data;
     data.unused_0000 = 0;
@@ -144,22 +123,16 @@ void IEvtDispatchJoystickAxis(EvtContext* context, int32_t id, int32_t value, ui
     IEvtQueueDispatch(context, EVENT_ID_19, &data);
 }
 
-// VERIFY: 6364fe70 auto
-// OFFSET: 0x0047FB80
 void IEvtInputDestroy() {
     OsInputDestroy();
     Input::s_buttonState = 0;
     Input::s_metaKeyState = 0;
 }
 
-// VERIFY: 38e83e13 auto
-// OFFSET: 0x0047FBA0
 void IEvtInputInitialize() {
     OsInputInitialize();
 }
 
-// VERIFY: b0467071 manual
-// OFFSET: 0x0047FBB0
 void IEvtInputSetMouseMode(EvtContext* context, MOUSEMODE mode, uint32_t holdButton) {
     if (!context) {
         DebugValidate("context");
@@ -179,15 +152,11 @@ void IEvtInputSetMouseMode(EvtContext* context, MOUSEMODE mode, uint32_t holdBut
     }
 }
 
-// VERIFY: 3f343c5b auto
-// OFFSET: 0x0047FC20
 void IEvtInputSetConfirmCloseCallback(int32_t (*callback)(void*), void* param) {
     s_confirmCloseCallback = callback;
     s_confirmCloseParam = param;
 }
 
-// VERIFY: b4a84231 manual
-// OFFSET: 0x0047FC90
 void ConvertPosition(int32_t x, int32_t y, float* outX, float* outY) {
     if (Input::s_boundingRect.maxX - Input::s_boundingRect.minX != 0.0f && Input::s_boundingRect.maxY - Input::s_boundingRect.minY != 0.0f) {
         C2Vector point;
@@ -219,8 +188,6 @@ void ConvertPosition(int32_t x, int32_t y, float* outX, float* outY) {
     *outY = 1.0f - static_cast<float>(y) / static_cast<float>(windowRect.bottom - windowRect.top);
 }
 
-// VERIFY: bc9e2143 auto
-// OFFSET: 0x0047FDE0
 void IEvtDispatchFocusChanged(EvtContext* context, int32_t focus) {
     Input::s_buttonState = 0;
     Input::s_metaKeyState = 0;
@@ -235,8 +202,6 @@ void IEvtDispatchFocusChanged(EvtContext* context, int32_t focus) {
     }
 }
 
-// VERIFY: c5e66729 manual
-// OFFSET: 0x0047FE30
 void IEvtDispatchMouseDown(EvtContext* context, MOUSEBUTTON button, int32_t x, int32_t y, uint32_t time) {
     Input::s_buttonState |= button;
 
@@ -252,8 +217,6 @@ void IEvtDispatchMouseDown(EvtContext* context, MOUSEBUTTON button, int32_t x, i
     IEvtQueueDispatch(context, EVENT_ID_MOUSEDOWN, &data);
 }
 
-// VERIFY: 0759bbb3 manual
-// OFFSET: 0x0047FEA0
 void IEvtDispatchMouseMove(EvtContext* context, int32_t x, int32_t y, uint32_t time) {
     EVENT_DATA_MOUSE data;
     data.mode = Input::s_mouseMode;
@@ -267,8 +230,6 @@ void IEvtDispatchMouseMove(EvtContext* context, int32_t x, int32_t y, uint32_t t
     IEvtQueueDispatch(context, EVENT_ID_MOUSEMOVE, &data);
 }
 
-// VERIFY: cd620aa8 manual
-// OFFSET: 0x0047FF10
 void IEvtDispatchMouseEvent(EvtContext* context, MOUSEBUTTON button, int32_t x, int32_t y, uint32_t flags, uint32_t time) {
     Input::s_buttonState &= ~button;
 
@@ -288,8 +249,6 @@ void IEvtDispatchMouseEvent(EvtContext* context, MOUSEBUTTON button, int32_t x, 
     }
 }
 
-// VERIFY: 83c10de4 manual
-// OFFSET: 0x0047FFB0
 void IEvtDispatchMouseWheel(EvtContext* context, int32_t wheelDistance, int32_t x, int32_t y, uint32_t time) {
     EVENT_DATA_MOUSE data;
     data.mode = Input::s_mouseMode;
@@ -304,8 +263,6 @@ void IEvtDispatchMouseWheel(EvtContext* context, int32_t wheelDistance, int32_t 
     IEvtQueueDispatch(context, EVENT_ID_MOUSEWHEEL, &data);
 }
 
-// VERIFY: 2eeedb0e auto
-// OFFSET: 0x00480020
 void IEvtDispatchJoystickStick(EvtContext* context, int32_t id, int32_t x, int32_t y, uint32_t time) {
     float stickX = x < 0 ? -(x * -(1.0f / 32768.0f)) : x * (1.0f / 32767.0f);
     float stickY = y < 0 ? -(y * -(1.0f / 32768.0f)) : y * (1.0f / 32767.0f);
@@ -322,8 +279,6 @@ void IEvtDispatchJoystickStick(EvtContext* context, int32_t id, int32_t x, int32
     IEvtQueueDispatch(context, EVENT_ID_18, &data);
 }
 
-// VERIFY: 2eba42b1 auto
-// OFFSET: 0x004800A0
 void IEvtInputGetMousePosition(float* x, float* y) {
     STORM_ASSERT(x);
     STORM_ASSERT(y);
@@ -339,8 +294,6 @@ void IEvtInputGetMousePosition(float* x, float* y) {
     NDCToDDC(ndcX, ndcY, x, y);
 }
 
-// VERIFY: 5707a931 auto
-// OFFSET: 0x004800F0
 void IEvtDispatchMouseEvents(EvtContext* context, int32_t x, int32_t y) {
     while (Input::s_buttonState) {
         uint32_t button = Input::s_buttonState & (Input::s_buttonState ^ (Input::s_buttonState - 1));
@@ -348,8 +301,6 @@ void IEvtDispatchMouseEvents(EvtContext* context, int32_t x, int32_t y) {
     }
 }
 
-// VERIFY: f5f6a1bc auto
-// OFFSET: 0x00480130
 void IEvtDispatchInput(EvtContext* context, OSINPUT id, int32_t* param, int32_t* shutdown) {
     if (!context) {
         DebugValidate("context");
@@ -486,8 +437,6 @@ void IEvtDispatchInput(EvtContext* context, OSINPUT id, int32_t* param, int32_t*
     }
 }
 
-// VERIFY: 389086bc auto
-// OFFSET: 0x00480410
 int32_t IEvtInputProcess(EvtContext* context, int32_t* shutdown) {
     if (!context) {
         DebugValidate("context");

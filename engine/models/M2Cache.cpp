@@ -19,17 +19,12 @@
 #include "engine/storm/storm.h"
 #include "engine/math/crandom.h"
 #include "engine/math/cmath.h"
-// STATIC: 0x00D3FCE8
 CM2ModelHeap* g_modelPool;
 
-// STATIC: 0x00D3FCF0
 static CM2Cache s_cache;
 
-// STATIC: 0x00DCE690
 static float s_randomTable[128];
 
-// VERIFY: d79458b6 auto
-// OFFSET: 0x0081BF50
 void CM2Cache::ClearSharedHash() {
     for (uint32_t i = 0; i < sizeof(this->m_shared) / sizeof(this->m_shared[0]); i++) {
         CM2Shared* shared = this->m_shared[i];
@@ -45,32 +40,22 @@ void CM2Cache::ClearSharedHash() {
     }
 }
 
-// VERIFY: c0d77014 auto
-// OFFSET: 0x0081C060
 void M2SetGlobalOptFlags(uint32_t flags) {
     s_cache.m_flags |= flags & CM2Cache::CACHE_FLAGS::CACHE_OPT_TIER3_MASK;
 }
 
-// VERIFY: 01e775e8 manual
-// OFFSET: 0x0081C080
 CM2Scene* M2CreateScene() {
     return new (SMemAlloc(sizeof(CM2Scene), __FILE__, __LINE__, 0)) CM2Scene(&s_cache);
 }
 
-// VERIFY: 3f7a837f auto
-// OFFSET: 0x0081C0B0
 uint32_t M2GetCacheFlags() {
     return s_cache.m_flags;
 }
 
-// VERIFY: 40919c5c auto
-// OFFSET: 0x0081C0C0
 void M2SetCacheFlags(uint32_t flags) {
     s_cache.m_flags = flags;
 }
 
-// VERIFY: e915f95e manual
-// OFFSET: 0x0081C0D0
 int32_t CM2Cache::Initialize(uint32_t flags) {
     if (this->m_initialized) {
         DebugLog("Model2: M2Initialize called more than once\n");
@@ -124,8 +109,6 @@ int32_t CM2Cache::Initialize(uint32_t flags) {
     return 1;
 }
 
-// VERIFY: 7d576eb4 manual
-// OFFSET: 0x0081C290
 void CM2Cache::GarbageCollect(BOOL force) {
     uint32_t now = OsGetAsyncTimeMs();
 
@@ -150,8 +133,6 @@ void CM2Cache::GarbageCollect(BOOL force) {
     }
 }
 
-// VERIFY: 370cb080 auto
-// OFFSET: 0x0081C300
 void CM2Cache::Destroy() {
     if (this->m_flags & CM2Cache::CACHE_FLAGS::CACHE_ANIMATION_THREADS) {
         Jobs::Shutdown();
@@ -182,8 +163,6 @@ void CM2Cache::Destroy() {
     this->m_initialized = 0;
 }
 
-// VERIFY: ac4bc72b manual
-// OFFSET: 0x0081C390
 CM2Shared* CM2Cache::CreateShared(const char* name, uint32_t flags) {
     char path[260];
     SStrCopy(path, name, sizeof(path));
@@ -326,8 +305,6 @@ CM2Shared* CM2Cache::CreateShared(const char* name, uint32_t flags) {
     return shared;
 }
 
-// VERIFY: 928376c1 manual
-// OFFSET: 0x0081C6E0
 void M2Initialize(uint32_t flags, uint32_t modelCount) {
     s_cache.Initialize(flags);
 
@@ -342,8 +319,6 @@ void M2Initialize(uint32_t flags, uint32_t modelCount) {
     }
 }
 
-// VERIFY: 7fec2348 manual
-// OFFSET: 0x0081C750
 void M2Destroy() {
     s_cache.Destroy();
     ParticleSystemManager::Destroy();
@@ -352,8 +327,6 @@ void M2Destroy() {
     g_modelPool = nullptr;
 }
 
-// VERIFY: 5ec5f7ac auto
-// OFFSET: 0x0081C790
 void CM2Cache::UpdateShared() {
     this->m_updateTime = OsGetAsyncTimeMs();
 
@@ -372,23 +345,17 @@ void CM2Cache::UpdateShared() {
     }
 }
 
-// VERIFY: 570b2300 manual
-// OFFSET: 0x0081C840
 void CM2Cache::LinkToSharedUpdateList(CM2Shared* shared) {
     shared->m_lastUsedTime = this->m_updateTime;
     this->m_sharedUpdateList.LinkToTail(shared);
 }
 
-// VERIFY: 1f730c93 manual
-// OFFSET: 0x0081C870
 CM2Cache::~CM2Cache() {
     if (this->m_initialized) {
         DebugLog("Model2: M2Destroy never called\n");
     }
 }
 
-// VERIFY: 902f5653 manual
-// OFFSET: 0x0081C900
 CM2Cache::CM2Cache() {
     this->m_freeList = nullptr;
     this->m_freeTail = &this->m_freeList;

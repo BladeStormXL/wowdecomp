@@ -21,7 +21,6 @@
 #include "engine/blizzard-core/util/Hash.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00B32038
 static SFileStreamingStatus s_streamingStatus;
 
 static std::atomic<SFile::NAME_RESOLVER> s_nameResolver;
@@ -73,71 +72,48 @@ bool SFile::SetRawNames(bool raw) {
     return before;
 }
 
-// STATIC: 0x00B38CD0
 uint32_t SFile::s_locale;
 
-// STATIC: 0x00B32360
 char SFile::m_basePath[260];
 
-// STATIC: 0x00B32258
 char System_SFile2::s_dataPath[260];
 
-// STATIC: 0x00B32150
 char System_SFile2::s_dataPath2[260];
 
-// STATIC: 0x00AB7B7C
 bool System_SFile2::s_checkDisk = true;
 
-// STATIC: 0x00AB7B80
 uint32_t System_SFile2::s_directAccess = 1;
 
-// STATIC: 0x00B32040
 uint32_t System_SFile2::s_useOldFindFile;
 
-// STATIC: 0x00B32048
 char System_SFile2::s_hashedBasePath[260];
 
-// STATIC: 0x00B3214C
 Blizzard::Lock::Event System_SFile2::s_asyncOpenEvent;
 
-// STATIC: 0x00B32464
 Blizzard::Lock::Mutex System_SFile2::s_soundCacheLock;
 
-// STATIC: 0x00B3247C
 Blizzard::Lock::Mutex System_SFile2::s_asyncOpenLock;
 
-// STATIC: 0x00B32494
 System_SFile::ARCHIVEREC* System_SFile2::s_soundCacheArchive;
 
-// STATIC: 0x00B324A4
 bool System_SFile2::s_fileHashBuilt;
 
-// STATIC: 0x00B324A8
 std::deque<std::string> System_SFile2::s_asyncOpenQueue;
 
-// STATIC: 0x00B324BC
 Blizzard::Lock::RMutex System_SFile2::s_fileHashLock;
 
-// STATIC: 0x00B324D4
 System_SFile2::FileHash System_SFile2::s_fileHash;
 
-// STATIC: 0x00B324FC
 Blizzard::Thread::LocalObject<System_SFile2::SFileFatalInfo> System_SFile2::s_fatalInfo;
 
-// STATIC: 0x00B32044
 Blizzard::Memory::TempBuffer<uint8_t, 0x400000>* System_SFile2::s_soundCacheBuffer;
 
-// STATIC: 0x00B32498
 volatile int32_t System_SFile2::s_soundCacheStop;
 
-// STATIC: 0x00B3249C
 volatile int32_t System_SFile2::s_soundCacheStopped;
 
-// STATIC: 0x00B324A0
 System_SFile2::SOUNDCACHECALLBACK System_SFile2::s_soundCacheCallback;
 
-// VERIFY: d5074791 auto
-// OFFSET: 0x00421650
 bool System_SFile2::WriteSoundCacheFile(const char* name, const void* data, uint32_t size) {
     Blizzard::Lock::MutexEnter(s_soundCacheLock);
 
@@ -154,8 +130,6 @@ bool System_SFile2::WriteSoundCacheFile(const char* name, const void* data, uint
     return result;
 }
 
-// VERIFY: 99b101b5 manual
-// OFFSET: 0x004216C0
 static void BlizzardAssertCallback(const char* expression, const char* message, const char* fileName, uint32_t lineNumber) {
     if (*message) {
         SErrDisplayError(0, fileName, lineNumber, message, 0, 1, 0x11111111);
@@ -164,8 +138,6 @@ static void BlizzardAssertCallback(const char* expression, const char* message, 
     }
 }
 
-// VERIFY: 8bc79d04 auto
-// OFFSET: 0x00421700
 int32_t SFile::Initialize() {
     Blizzard::Mopaq::SFileSetThreadingMode(2);
     Blizzard::Debug::SetAssertHandler(BlizzardAssertCallback);
@@ -175,22 +147,16 @@ int32_t SFile::Initialize() {
 void SFile::Destroy() {
 }
 
-// VERIFY: bd1bd823 auto
-// OFFSET: 0x00421720
 int32_t STORMAPI SFile::CloseArchive(SArchive* archive) {
     int32_t result = Blizzard::Mopaq::SFileCloseArchive(archive->m_archive);
     delete archive;
     return result;
 }
 
-// VERIFY: 23e2e3fe auto
-// OFFSET: 0x00421750
 void SFile::DisableSFileCheckDisk() {
     System_SFile2::s_checkDisk = false;
 }
 
-// VERIFY: 63e762ba auto
-// OFFSET: 0x00421760
 int32_t STORMAPI SFile::EnableDirectAccess(uint32_t access) {
     System_SFile2::s_directAccess = (access & 1) != 0;
 
@@ -203,14 +169,10 @@ int32_t STORMAPI SFile::EnableDirectAccess(uint32_t access) {
     return 1;
 }
 
-// VERIFY: 94f59314 auto
-// OFFSET: 0x004217E0
 bool STORMAPI SFile::FileGetIsLocalAmount(const char* name, int64_t& local, int64_t& total) {
     return Blizzard::Mopaq::SFileGetIsLocalAmount(name, local, total);
 }
 
-// VERIFY: eb299239 auto
-// OFFSET: 0x00421850
 int32_t STORMAPI SFile::GetActualFileName(SFileImpl* file, char* buffer, uint32_t size) {
     const char* name = static_cast<const char*>(file->m_actualName);
 
@@ -223,21 +185,15 @@ int32_t STORMAPI SFile::GetActualFileName(SFileImpl* file, char* buffer, uint32_
     return 1;
 }
 
-// VERIFY: 0594ecab auto
-// OFFSET: 0x00421880
 int32_t STORMAPI SFile::GetBasePath(char* buffer, uint32_t bufferchars) {
     Blizzard::String::Copy(buffer, SFile::m_basePath, bufferchars);
     return 1;
 }
 
-// VERIFY: e2371a6e auto
-// OFFSET: 0x004218B0
 const char* SFile::GetDataPath() {
     return System_SFile2::s_dataPath;
 }
 
-// VERIFY: 2f5c6797 manual
-// OFFSET: 0x00421950
 int32_t STORMAPI SFile::OpenArchive(const char* archivename, int32_t priority, uint32_t flags, SArchive** archive) {
     int32_t result = 0;
     Blizzard::File::SetLastErrorStack(nullptr);
@@ -265,8 +221,6 @@ int32_t STORMAPI SFile::OpenArchive(const char* archivename, int32_t priority, u
     return result;
 }
 
-// VERIFY: d9cadfcd manual
-// OFFSET: 0x00421A10
 int32_t STORMAPI SFile::OpenPathAsArchive(SArchive* archive, const char* path, int32_t priority, uint32_t flags, SArchive** result) {
     *result = new (0u, __FILE__, __LINE__) SArchive;
     (*result)->m_archive = nullptr;
@@ -283,8 +237,6 @@ int32_t STORMAPI SFile::OpenPathAsArchive(SArchive* archive, const char* path, i
     return opened;
 }
 
-// VERIFY: dcbd9ac4 manual
-// OFFSET: 0x00421A80
 int32_t STORMAPI SFile::SetBasePath(const char* path) {
     Blizzard::String::Copy(SFile::m_basePath, path, sizeof(SFile::m_basePath));
     uint32_t length = Blizzard::String::Length(SFile::m_basePath);
@@ -302,8 +254,6 @@ int32_t STORMAPI SFile::SetBasePath(const char* path) {
     return 1;
 }
 
-// VERIFY: b35a022c auto
-// OFFSET: 0x00421AF0
 int32_t STORMAPI SFile::SetDataPath(const char* path) {
     Blizzard::String::Copy(System_SFile2::s_dataPath, path, sizeof(System_SFile2::s_dataPath));
     uint32_t length = Blizzard::String::Length(System_SFile2::s_dataPath);
@@ -319,8 +269,6 @@ int32_t STORMAPI SFile::SetDataPath(const char* path) {
     return 1;
 }
 
-// VERIFY: 2344e5e7 auto
-// OFFSET: 0x00421B50
 int32_t STORMAPI SFile::SetDataPathAlternate(const char* path) {
     Blizzard::String::Copy(System_SFile2::s_dataPath2, path, sizeof(System_SFile2::s_dataPath2));
     uint32_t length = Blizzard::String::Length(System_SFile2::s_dataPath2);
@@ -336,8 +284,6 @@ int32_t STORMAPI SFile::SetDataPathAlternate(const char* path) {
     return 1;
 }
 
-// VERIFY: 907b61ab auto
-// OFFSET: 0x004220B0
 void SFile::SetStreamingStatus(bool enabled, bool initialized, bool flag2, bool flag3, uint32_t build) {
     if (enabled) {
         s_streamingStatus.m_enabled = enabled;
@@ -360,21 +306,15 @@ void SFile::SetStreamingStatus(bool enabled, bool initialized, bool flag2, bool 
     }
 }
 
-// VERIFY: 3ccd63c7 auto
-// OFFSET: 0x00422100
 int32_t STORMAPI SFile::InitializeStreaming(const char* mfilPath) {
-    Blizzard::File::SetLastErrorStack(0);
+    Blizzard::File::SetLastErrorStack(nullptr);
     return Blizzard::Streaming::InitializeStreaming(mfilPath, nullptr, nullptr, nullptr, false);
 }
 
-// VERIFY: 3e9c3828 auto
-// OFFSET: 0x00422130
 int32_t SFile::IsStreamingMode() {
     return Blizzard::Streaming::IsStreamingMode();
 }
 
-// VERIFY: 1ca1039f auto
-// OFFSET: 0x00422140
 int32_t SFile::IsTrial() {
     return CheckIfStreamingAndTrial();
 }
@@ -382,24 +322,18 @@ int32_t SFile::IsTrial() {
 void STORMAPI SFile::SetFilePriority(SFileImpl* file, int32_t urgent, int32_t unused) {
 }
 
-// VERIFY: a1a7eed5 auto
-// OFFSET: 0x00422500
 void STORMAPI SFile::SetReadFatal(bool fatal) {
     static_cast<System_SFile2::SFileFatalInfo&>(System_SFile2::s_fatalInfo).m_fatal = fatal;
 }
 
-// VERIFY: be859ae3 auto
-// OFFSET: 0x00422150
 const char* SFile::GetErrorDetails() {
     return Blizzard::Debug::ErrorStackAsText(Blizzard::File::GetLastErrorStack());
 }
 
-// INLINED
 System_SFile2::SFileFatalInfo::SFileFatalInfo() {
     this->m_fatal = true;
 }
 
-// OFFSET: 0x00430600
 size_t System_SFile2::FileHashCompare::operator()(const std::string& key) const {
     const char* str = key.c_str();
 
@@ -410,7 +344,6 @@ size_t System_SFile2::FileHashCompare::operator()(const std::string& key) const 
     return Blizzard::Util::Hash32I(nullptr, 0);
 }
 
-// OFFSET: 0x00430580
 bool System_SFile2::FileHashCompare::operator()(const std::string& key1, const std::string& key2) const {
     const char* str1 = key1.c_str();
     const char* str2 = key2.c_str();
@@ -430,8 +363,6 @@ bool System_SFile2::FileHashCompare::operator()(const std::string& key1, const s
     return false;
 }
 
-// VERIFY: 3c5a19b0 manual
-// OFFSET: 0x00421BB0
 int32_t STORMAPI SFile::SetFilePointer(SFileImpl* file, int32_t distance, int32_t* distanceHigh, uint32_t method) {
     int32_t result = 0;
     Blizzard::Lock::MutexEnter(file->m_lock->m_mutex);
@@ -484,15 +415,11 @@ int32_t STORMAPI SFile::SetFilePointer(SFileImpl* file, int32_t distance, int32_
     return result;
 }
 
-// VERIFY: 8ae9fd4a auto
-// OFFSET: 0x00421CA0
 int32_t STORMAPI SFile::Unload(void* buffer) {
     Blizzard::Memory::Free(buffer);
     return 1;
 }
 
-// VERIFY: d0fc3ff9 auto
-// OFFSET: 0x00421CC0
 bool System_SFile2::OldFindFile(const char* name, char* path, uint32_t size, uint32_t flags, SFILE_TYPE* type) {
     Blizzard::File::FileInfo info;
 
@@ -601,8 +528,6 @@ bool System_SFile2::OldFindFile(const char* name, char* path, uint32_t size, uin
     return false;
 }
 
-// VERIFY: 9f1ce062 manual
-// OFFSET: 0x00421F50
 int32_t STORMAPI SFileAuthenticateArchiveEx(SArchive* archive, uint32_t* result, const uint8_t* modulus, uint32_t modulusSize, const uint8_t* exponent, uint32_t exponentSize) {
     Blizzard::Mopaq::AuthResult authResult;
     bool success = Blizzard::Mopaq::SFileAuthenticateArchiveEx(reinterpret_cast<System_SFile::ARCHIVEREC*>(archive), &authResult, modulus, modulusSize, exponent, exponentSize, "ARCHIVE");
@@ -615,14 +540,10 @@ int32_t STORMAPI SFileAuthenticateArchiveEx(SArchive* archive, uint32_t* result,
     return success;
 }
 
-// VERIFY: e70abfa4 auto
-// OFFSET: 0x00421FA0
 int32_t STORMAPI SFileCloseArchive(SArchive* archive) {
     return Blizzard::Mopaq::SFileCloseArchive(reinterpret_cast<System_SFile::ARCHIVEREC*>(archive));
 }
 
-// VERIFY: cd537558 auto
-// OFFSET: 0x00421FC0
 int32_t STORMAPI SFile::FileExistsInArchives(const char* name) {
     char other[SFile::NAME_RESOLVER_SIZE];
     name = ResolveName(name, other);
@@ -635,8 +556,6 @@ int32_t STORMAPI SFile::FileExistsInArchives(const char* name) {
     return result;
 }
 
-// VERIFY: 00e4abfa auto
-// OFFSET: 0x00421FF0
 int32_t STORMAPI SFileLoadFileEx(SArchive* archive, const char* name, void** data, uint32_t* size, uint32_t extra, uint32_t flags, SOVERLAPPED* overlapped) {
     bool result = Blizzard::Mopaq::SFileLoadFile(reinterpret_cast<System_SFile::ARCHIVEREC*>(archive), name, data, size, extra, flags);
 
@@ -647,8 +566,6 @@ int32_t STORMAPI SFileLoadFileEx(SArchive* archive, const char* name, void** dat
     return result;
 }
 
-// VERIFY: 3136a141 manual
-// OFFSET: 0x00422040
 int32_t STORMAPI SFileOpenArchive(const char* path, int32_t priority, uint32_t flags, SArchive** archive) {
     System_SFile::ARCHIVEREC* result;
 
@@ -661,14 +578,10 @@ int32_t STORMAPI SFileOpenArchive(const char* path, int32_t priority, uint32_t f
     return 1;
 }
 
-// VERIFY: 17efbea9 auto
-// OFFSET: 0x00422090
 int32_t STORMAPI SFileUnloadFile(void* data) {
     return Blizzard::Mopaq::SFileUnloadFile(data);
 }
 
-// VERIFY: 43a7d076 manual
-// OFFSET: 0x00422330
 SFileImpl::SFileImpl(SFILE_TYPE type) {
     this->m_lock = new (0u, __FILE__, __LINE__) SFileLock();
     this->m_lock->unused_0018 = 0;
@@ -683,8 +596,6 @@ SFileImpl::SFileImpl(SFILE_TYPE type) {
     this->m_type = type;
 }
 
-// VERIFY: 0d4a821e auto
-// OFFSET: 0x004224A0
 SFileImpl::~SFileImpl() {
     Blizzard::Memory::Free(this->m_name);
     Blizzard::Memory::Free(this->m_actualName);
@@ -695,18 +606,14 @@ SFileImpl::~SFileImpl() {
     }
 }
 
-// INLINED
 SFileLock::SFileLock() {
     Blizzard::Lock::MutexCreate(this->m_mutex);
 }
 
-// INLINED
 SFileLock::~SFileLock() {
     Blizzard::Lock::MutexDestroy(this->m_mutex);
 }
 
-// VERIFY: 9e6a9095 manual
-// OFFSET: 0x00422530
 int32_t STORMAPI SFileReadFile(SFileImpl* file, void* buffer, uint32_t count, uint32_t* bytesRead, SOVERLAPPED* overlapped, uint32_t unused) {
     Blizzard::File::SetLastErrorStack(nullptr);
 
@@ -816,8 +723,6 @@ int32_t STORMAPI SFileReadFile(SFileImpl* file, void* buffer, uint32_t count, ui
     }
 }
 
-// VERIFY: 9f1580de auto
-// OFFSET: 0x00422910
 int32_t STORMAPI SFileCloseFile(SFileImpl* file) {
     if (file) {
         if (file->m_stream) {
@@ -842,8 +747,6 @@ int32_t STORMAPI SFileCloseFile(SFileImpl* file) {
     return 1;
 }
 
-// VERIFY: 6c6892e3 manual
-// OFFSET: 0x004218C0
 uint32_t STORMAPI SFileGetFileSize(SFileImpl* file, uint32_t* sizeHigh) {
     switch (file->m_type) {
         case SFILE_PLAIN: {
@@ -876,8 +779,6 @@ uint32_t STORMAPI SFileGetFileSize(SFileImpl* file, uint32_t* sizeHigh) {
     }
 }
 
-// VERIFY: 4868457e manual
-// OFFSET: 0x00423900
 bool System_SFile2::QueueAsyncOpen(const char* name) {
     Blizzard::Lock::MutexEnter(s_asyncOpenLock);
     s_asyncOpenQueue.push_back(std::string(name, strlen(name)));
@@ -887,8 +788,6 @@ bool System_SFile2::QueueAsyncOpen(const char* name) {
     return true;
 }
 
-// VERIFY: 70694f87 manual
-// OFFSET: 0x00423D70
 void SFile::RebuildHash() {
     Blizzard::Lock::MutexEnter(System_SFile2::s_fileHashLock.m_mutex);
     System_SFile2::s_fileHash.clear();
@@ -896,8 +795,6 @@ void SFile::RebuildHash() {
     Blizzard::Lock::MutexLeave(System_SFile2::s_fileHashLock.m_mutex);
 }
 
-// VERIFY: b07104c0 manual
-// OFFSET: 0x00424610
 bool System_SFile2::ScanDirForFileSystemHash(const char* directory) {
     char path[512];
     Blizzard::String::MakeBackslashPath(directory, path, sizeof(path));
@@ -912,8 +809,6 @@ bool System_SFile2::ScanDirForFileSystemHash(const char* directory) {
     return Blizzard::File::ProcessDirFast(path, &cookie, Blizzard::Streaming::ScanDirectoryForManifest, false);
 }
 
-// VERIFY: a965489d auto
-// OFFSET: 0x00424690
 void System_SFile2::BuildFileSystemHash() {
     Blizzard::String::Copy(s_hashedBasePath, SFile::m_basePath, sizeof(s_hashedBasePath));
 
@@ -947,8 +842,6 @@ void System_SFile2::BuildFileSystemHash() {
     Blizzard::Log::Flush(0);
 }
 
-// VERIFY: f3281a6b manual
-// OFFSET: 0x00424780
 bool System_SFile2::FindFile(const char* name, char* path, uint32_t size, uint32_t flags, SFILE_TYPE* type, System_SFile::ARCHIVEREC** archive) {
     // The code of the interface is not taken loose from the disk, by any of the ways below: only the archives are asked.
     bool archivesOnly = System_SFile::IsInterfaceCodeName(name);
@@ -1029,8 +922,6 @@ bool System_SFile2::FindFile(const char* name, char* path, uint32_t size, uint32
     return false;
 }
 
-// VERIFY: 6401cce4 auto
-// OFFSET: 0x00424B10
 int32_t STORMAPI SFile::FileExistsEx(const char* name, uint32_t flags) {
     char other[SFile::NAME_RESOLVER_SIZE];
     name = ResolveName(name, other);
@@ -1040,8 +931,6 @@ int32_t STORMAPI SFile::FileExistsEx(const char* name, uint32_t flags) {
     return System_SFile2::FindFile(name, path, sizeof(path), flags, &type, nullptr);
 }
 
-// VERIFY: 8c71c618 manual
-// OFFSET: 0x00424B50
 int32_t STORMAPI SFile::OpenEx(SArchive* archive, const char* name, uint32_t flags, SFileImpl** result) {
     char other[SFile::NAME_RESOLVER_SIZE];
 
@@ -1152,8 +1041,6 @@ fail:
     return 0;
 }
 
-// VERIFY: 663ae688 auto
-// OFFSET: 0x00424E50
 int32_t STORMAPI SFile::FileExists(const char* name) {
     char other[SFile::NAME_RESOLVER_SIZE];
     name = ResolveName(name, other);
@@ -1163,8 +1050,6 @@ int32_t STORMAPI SFile::FileExists(const char* name) {
     return System_SFile2::FindFile(name, path, sizeof(path), 0, &type, nullptr);
 }
 
-// VERIFY: 6dee9c33 manual
-// OFFSET: 0x00424E80
 int32_t STORMAPI SFile::ReadFile(SArchive* archive, const char* name, void** data, uint32_t* size, uint32_t extra, uint32_t flags, SOVERLAPPED* overlapped) {
     SFileImpl* file;
     int32_t result = SFile::OpenEx(archive, name, flags, &file);
@@ -1203,8 +1088,6 @@ int32_t STORMAPI SFile::ReadFile(SArchive* archive, const char* name, void** dat
     return 1;
 }
 
-// VERIFY: a77cc075 manual
-// OFFSET: 0x00424FA0
 int32_t STORMAPI SFile::List(SArchive* archive, int32_t (*callback)(const char* fileName, void* param), void* param) {
     if (archive->m_type != SARCHIVE_MPQ && archive->m_type != SARCHIVE_ZIP) {
         return 0;
@@ -1256,44 +1139,30 @@ int32_t STORMAPI SFile::List(SArchive* archive, int32_t (*callback)(const char* 
     return 1;
 }
 
-// VERIFY: 9a40aba6 auto
-// OFFSET: 0x00424F50
 int32_t STORMAPI SFile::LoadFile(const char* filename, void** buffer, uint32_t* bytes, uint32_t extraBytes, SOVERLAPPED* overlapped) {
     return SFile::ReadFile(nullptr, filename, buffer, bytes, extraBytes, 0, overlapped);
 }
 
-// VERIFY: e18d80b5 auto
-// OFFSET: 0x00424F80
 int32_t STORMAPI SFileOpenFile(const char* name, SFileImpl** result) {
     return SFile::OpenEx(nullptr, name, 0, result);
 }
 
-// VERIFY: 933721df auto
-// OFFSET: 0x004217A0
 int32_t STORMAPI SFile::FileIsLocal(const char* name, int32_t flags) {
     return Blizzard::Mopaq::SFileFileIsLocal(name, flags);
 }
 
-// VERIFY: bc7e8291 auto
-// OFFSET: 0x004217C0
 int32_t STORMAPI SFile::FileIsLocal(SFileImpl* file, int32_t flags) {
     return Blizzard::Mopaq::SFileFileIsLocal(file->m_file, flags);
 }
 
-// VERIFY: 06d4e040 auto
-// OFFSET: 0x00421800
 int32_t STORMAPI SFile::MakeFileLocal(const char* name, int32_t priority, bool wait) {
     return Blizzard::Mopaq::SFileMakeFileLocal(name, priority, wait);
 }
 
-// VERIFY: f939f7d6 auto
-// OFFSET: 0x00421820
 int32_t STORMAPI SFile::MakeFileLocal(SFileImpl* file, int32_t priority, bool wait) {
     return Blizzard::Mopaq::SFileMakeFileLocal(file->m_file->GetPath(), priority, wait);
 }
 
-// VERIFY: 0022578c auto
-// OFFSET: 0x004222A0
 bool System_SFile2::VerifyAndCacheFile(const char* name) {
     void* data = nullptr;
 
@@ -1319,8 +1188,6 @@ bool System_SFile2::VerifyAndCacheFile(const char* name) {
     return result;
 }
 
-// VERIFY: bdbe70b9 auto
-// OFFSET: 0x00422870
 bool System_SFile2::ShutdownSoundCache() {
     if (!s_soundCacheArchive) {
         return false;
@@ -1344,8 +1211,6 @@ bool System_SFile2::ShutdownSoundCache() {
     return true;
 }
 
-// VERIFY: 02dbd616 manual
-// OFFSET: 0x00422F60
 uint32_t System_SFile2::SoundCacheThread(void* param) {
     while (!s_soundCacheStop) {
         Blizzard::Lock::EventWaitForever(s_asyncOpenEvent);
@@ -1371,8 +1236,6 @@ uint32_t System_SFile2::SoundCacheThread(void* param) {
     return 0;
 }
 
-// VERIFY: e0ff8232 manual
-// OFFSET: 0x00423610
 bool System_SFile2::InitSoundCache(SOUNDCACHECALLBACK callback) {
     bool result = Blizzard::Mopaq::SFileOpenArchive("Data/SoundCache.MPQ", 100, 0x10, &s_soundCacheArchive);
 

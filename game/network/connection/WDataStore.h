@@ -1,18 +1,17 @@
-#ifndef WOW_SOURCE_WOWSERVICES_WDATASTORE_H
-#define WOW_SOURCE_WOWSERVICES_WDATASTORE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
 #include "engine/base/CDataStore.h"
 
 struct WDATASTOREBUFFER {
-    /* 0000 */ uint32_t m_memHandle;
-    /* 0004 */ uint8_t unk_0004[28];
+    uint32_t m_memHandle;
+    uint8_t unk_0004[28];
 };
 
 class WDataStoreHeap {
     public:
-    /* 0000 */ uint32_t m_heapId;
+    uint32_t m_heapId;
 
     void Delete(WDATASTOREBUFFER* buffer);
     WDATASTOREBUFFER* New();
@@ -25,9 +24,9 @@ class WDataStore : public CDataStore {
     static void StaticDestroy();
     static void StaticInitialize();
 
-    /* 0018 */ WDATASTOREBUFFER* m_bufferObj;
-    /* 001C */ uint32_t unused_001C;
-    /* 0020 */ uint32_t m_chunkSize;
+    WDATASTOREBUFFER* m_bufferObj;
+    uint32_t unused_001C;
+    uint32_t m_chunkSize;
 
     void InternalInitialize(uint8_t*& data, uint32_t& base, uint32_t& alloc) override;
     void InternalDestroy(uint8_t*& data, uint32_t& base, uint32_t& alloc) override;
@@ -37,5 +36,3 @@ class WDataStore : public CDataStore {
 
     WDataStore();
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_MAPWEATHER_H
-#define WOW_SOURCE_WORLDCLIENT_MAPWEATHER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -18,10 +17,10 @@ class WeatherRec;
 
 class CGxShader;
 struct SnowFlakeParticle {
-    /* 0000 */ C3Vector m_position;
-    /* 000C */ C3Vector m_velocity;
-    /* 0018 */ float m_startTime;
-    /* 001C */ float m_endTime;
+    C3Vector m_position;
+    C3Vector m_velocity;
+    float m_startTime;
+    float m_endTime;
 };
 
 struct SnowFlakeParticleBuffer {
@@ -29,26 +28,26 @@ struct SnowFlakeParticleBuffer {
     static const uint32_t s_vertexSize = 32;
     static const uint32_t s_verticesPerParticle = 1;
 
-    /* 0000 */ uint32_t m_particleCount;
-    /* 0004 */ SnowFlakeParticle m_particles [6144];
+    uint32_t m_particleCount;
+    SnowFlakeParticle m_particles [6144];
 
     SnowFlakeParticleBuffer();
 };
 
 class Snow {
     public:
-    /* 0000 */ uint8_t m_useWeatherShaders;
-    /* 0001 */ uint8_t m_fadeOut;
-    /* 0002 */ uint8_t unused_0002[2];
-    /* 0004 */ CAaBox m_bbox;
-    /* 001C */ Mists m_mists;
-    /* 0070 */ PacketList<Packet<SnowFlakeParticleBuffer>> m_snowFlakePacketList;
-    /* 0090 */ Packet<SnowFlakeParticleBuffer>* m_snowFlakePacketPtr;
-    /* 0094 */ float m_maxBuildTime;
-    /* 0098 */ HTEXTURE m_snowFlakeTex;
-    /* 009C */ CGxShader* m_shaderPtr;
-    /* 00A0 */ float m_particlesPerFrame;
-    /* 00A4 */ float m_intensity;
+    uint8_t m_useWeatherShaders;
+    uint8_t m_fadeOut;
+    uint8_t unused_0002[2];
+    CAaBox m_bbox;
+    Mists m_mists;
+    PacketList<Packet<SnowFlakeParticleBuffer>> m_snowFlakePacketList;
+    Packet<SnowFlakeParticleBuffer>* m_snowFlakePacketPtr;
+    float m_maxBuildTime;
+    HTEXTURE m_snowFlakeTex;
+    CGxShader* m_shaderPtr;
+    float m_particlesPerFrame;
+    float m_intensity;
 
     Snow(float width, float height);
     void SetStormIntensity(float intensity);
@@ -63,8 +62,8 @@ class Snow {
 };
 
 struct WeatherGridCell {
-    /* 0000 */ float m_heights[1024];
-    /* 1000 */ C2iVector m_cellIndex; // Absolute indices of this 32x32-sample weather cell.
+    float m_heights[1024];
+    C2iVector m_cellIndex; // Absolute indices of this 32x32-sample weather cell.
 
     WeatherGridCell();
     float GetHeight(const C3Vector* position);
@@ -82,13 +81,13 @@ class WeatherGridBase {
 
 class WeatherGrid : public WeatherGridBase {
     public:
-    /* 0004 */ float unused_0004;
-    /* 0008 */ float unused_0008;
-    /* 000C */ float unused_000C;
-    /* 0010 */ C2iVector m_originCell; // Center coarse cell of the 5x5 cache.
-    /* 0018 */ C2iVector m_minCell; // Lowest coarse-cell indices: origin minus two on each axis.
-    /* 0020 */ C2iVector m_minSample; // Lowest global height-sample indices: 32 times m_minCell.
-    /* 0028 */ WeatherGridCell* m_cells[5][5];
+    float unused_0004;
+    float unused_0008;
+    float unused_000C;
+    C2iVector m_originCell; // Center coarse cell of the 5x5 cache.
+    C2iVector m_minCell; // Lowest coarse-cell indices: origin minus two on each axis.
+    C2iVector m_minSample; // Lowest global height-sample indices: 32 times m_minCell.
+    WeatherGridCell* m_cells[5][5];
 
     CiRect* GetCellBounds(CiRect* bounds) override;
     void UpdateOriginCell(const C3Vector* position) override;
@@ -102,8 +101,8 @@ class WeatherGrid : public WeatherGridBase {
 };
 
 struct PosDelta : public TSLinkedNode<PosDelta> {
-    /* 0008 */ C3Vector m_delta;
-    /* 0014 */ uint32_t m_time;
+    C3Vector m_delta;
+    uint32_t m_time;
 };
 
 class Sand;
@@ -112,44 +111,44 @@ class Weather {
     public:
     static int32_t TimeToFixed(float seconds);
 
-    /* 0000 */ float m_targetIntensity;
-    /* 0004 */ float m_startIntensity;
-    /* 0008 */ float m_intensity;
-    /* 000C */ float m_targetFogIntensity;
-    /* 0010 */ float m_startFogIntensity;
-    /* 0014 */ float m_fogIntensity;
-    /* 0018 */ uint32_t m_intensityStartTime;
-    /* 001C */ uint32_t m_fogStartTime;
-    /* 0020 */ int32_t m_pendingType;
-    /* 0024 */ uint8_t m_densityChanged;
-    /* 0025 */ uint8_t m_immediate;
-    /* 0026 */ uint8_t unused_0026[2];
-    /* 0028 */ float m_densityBlend;
-    /* 002C */ float m_startDensityBlend;
-    /* 0030 */ float m_targetDensityBlend;
-    /* 0034 */ CImVector m_color;
-    /* 0038 */ char m_precipTexture[260];
-    /* 013C */ Rain* m_rain;
-    /* 0140 */ Snow* m_snow;
-    /* 0144 */ Sand* m_sand;
-    /* 0148 */ WeatherGrid* m_grid;
-    /* 014C */ TSList<PosDelta, TSGetLink<PosDelta> > m_playerDeltas;
-    /* 0158 */ TSList<PosDelta, TSGetLink<PosDelta> > m_transportDeltas;
-    /* 0164 */ float m_playerVelocityX;
-    /* 0168 */ float m_playerVelocityY;
-    /* 016C */ float m_playerVelocityZ;
-    /* 0170 */ float m_transportVelocityX;
-    /* 0174 */ float m_transportVelocityY;
-    /* 0178 */ float m_transportVelocityZ;
-    /* 017C */ float m_positionX;
-    /* 0180 */ float m_positionY;
-    /* 0184 */ float m_positionZ;
-    /* 0188 */ uint8_t m_onTaxi;
-    /* 0189 */ uint8_t unused_0189[3];
-    /* 018C */ float m_facing;
-    /* 0190 */ float m_speed;
-    /* 0194 */ uint8_t m_hasUpdated;
-    /* 0195 */ uint8_t unused_0195[3];
+    float m_targetIntensity;
+    float m_startIntensity;
+    float m_intensity;
+    float m_targetFogIntensity;
+    float m_startFogIntensity;
+    float m_fogIntensity;
+    uint32_t m_intensityStartTime;
+    uint32_t m_fogStartTime;
+    int32_t m_pendingType;
+    uint8_t m_densityChanged;
+    uint8_t m_immediate;
+    uint8_t unused_0026[2];
+    float m_densityBlend;
+    float m_startDensityBlend;
+    float m_targetDensityBlend;
+    CImVector m_color;
+    char m_precipTexture[260];
+    Rain* m_rain;
+    Snow* m_snow;
+    Sand* m_sand;
+    WeatherGrid* m_grid;
+    TSList<PosDelta, TSGetLink<PosDelta> > m_playerDeltas;
+    TSList<PosDelta, TSGetLink<PosDelta> > m_transportDeltas;
+    float m_playerVelocityX;
+    float m_playerVelocityY;
+    float m_playerVelocityZ;
+    float m_transportVelocityX;
+    float m_transportVelocityY;
+    float m_transportVelocityZ;
+    float m_positionX;
+    float m_positionY;
+    float m_positionZ;
+    uint8_t m_onTaxi;
+    uint8_t unused_0189[3];
+    float m_facing;
+    float m_speed;
+    uint8_t m_hasUpdated;
+    uint8_t unused_0195[3];
 
     Weather();
     bool GetActiveEffectBounds(CAaBox* bounds);
@@ -174,44 +173,42 @@ bool CVarHandler_weatherDensity(CVar* var, const char* oldValue, const char* val
 
 class MapWeather {
     public:
-    /* 0000 */ uint32_t unused_0000;
-    /* 0004 */ uint32_t unused_0004;
-    /* 0008 */ uint32_t unused_0008;
-    /* 000C */ uint32_t unused_000C;
-    /* 0010 */ uint32_t unused_0010;
-    /* 0014 */ uint32_t unused_0014;
-    /* 0018 */ uint32_t unused_0018;
-    /* 001C */ uint32_t unused_001C;
-    /* 0020 */ uint32_t unused_0020;
-    /* 0024 */ uint8_t unused_0024;
-    /* 0025 */ uint8_t unused_0025;
-    /* 0026 */ uint8_t unused_0026[2];
-    /* 0028 */ uint32_t unused_0028;
-    /* 002C */ uint32_t unused_002C;
-    /* 0030 */ uint32_t unused_0030;
-    /* 0034 */ uint8_t unused_0034[172];
-    /* 00E0 */ uint8_t unused_00E0;
-    /* 00E1 */ uint8_t unused_00E1[91];
-    /* 013C */ uint32_t unused_013C;
-    /* 0140 */ uint32_t unused_0140;
-    /* 0144 */ uint32_t unused_0144;
-    /* 0148 */ uint32_t unused_0148;
-    /* 014C */ uint8_t unused_014C[24];
-    /* 0164 */ uint32_t unused_0164;
-    /* 0168 */ uint32_t unused_0168;
-    /* 016C */ uint8_t unused_016C[4];
-    /* 0170 */ uint32_t unused_0170;
-    /* 0174 */ uint32_t unused_0174;
-    /* 0178 */ uint8_t unused_0178[4];
-    /* 017C */ uint32_t unused_017C;
-    /* 0180 */ uint32_t unused_0180;
-    /* 0184 */ uint32_t unused_0184;
-    /* 0188 */ uint8_t unused_0188;
-    /* 0189 */ uint8_t unused_0189[3];
-    /* 018C */ uint32_t unused_018C;
-    /* 0190 */ uint32_t unused_0190;
-    /* 0194 */ uint8_t unused_0194;
-    /* 0195 */ uint8_t unused_0195[3];
+    uint32_t unused_0000;
+    uint32_t unused_0004;
+    uint32_t unused_0008;
+    uint32_t unused_000C;
+    uint32_t unused_0010;
+    uint32_t unused_0014;
+    uint32_t unused_0018;
+    uint32_t unused_001C;
+    uint32_t unused_0020;
+    uint8_t unused_0024;
+    uint8_t unused_0025;
+    uint8_t unused_0026[2];
+    uint32_t unused_0028;
+    uint32_t unused_002C;
+    uint32_t unused_0030;
+    uint8_t unused_0034[172];
+    uint8_t unused_00E0;
+    uint8_t unused_00E1[91];
+    uint32_t unused_013C;
+    uint32_t unused_0140;
+    uint32_t unused_0144;
+    uint32_t unused_0148;
+    uint8_t unused_014C[24];
+    uint32_t unused_0164;
+    uint32_t unused_0168;
+    uint8_t unused_016C[4];
+    uint32_t unused_0170;
+    uint32_t unused_0174;
+    uint8_t unused_0178[4];
+    uint32_t unused_017C;
+    uint32_t unused_0180;
+    uint32_t unused_0184;
+    uint8_t unused_0188;
+    uint8_t unused_0189[3];
+    uint32_t unused_018C;
+    uint32_t unused_0190;
+    uint8_t unused_0194;
+    uint8_t unused_0195[3];
 };
-
-#endif

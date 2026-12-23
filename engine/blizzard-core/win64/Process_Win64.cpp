@@ -12,18 +12,15 @@
 #include "engine/blizzard-core/text/Unicode.h"
 
 struct ChildProcess {
-    /* 0000 */ HANDLE m_process;
-    /* 0004 */ void (*m_callback)(void*);
-    /* 0008 */ void* m_param;
+    HANDLE m_process;
+    void (*m_callback)(void*);
+    void* m_param;
 };
 
-// STATIC: 0x00B33FF4
 static UINT_PTR s_timer;
 
-// STATIC: 0x00B38310
 static std::set<ChildProcess*> s_childProcesses;
 
-// OFFSET: 0x0043DEC0
 static void CALLBACK TimerFunc(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
     for (std::set<ChildProcess*>::iterator it = s_childProcesses.begin(); it != s_childProcesses.end();) {
         std::set<ChildProcess*>::iterator current = it++;
@@ -42,7 +39,6 @@ static void CALLBACK TimerFunc(HWND hwnd, UINT message, UINT_PTR id, DWORD time)
     }
 }
 
-// OFFSET: 0x00435C20
 bool Blizzard::Process::GetProcessPath(char* buffer, int32_t buffersize) {
     if (!buffer || buffersize <= 0) {
         return false;
@@ -56,7 +52,6 @@ bool Blizzard::Process::GetProcessPath(char* buffer, int32_t buffersize) {
     return true;
 }
 
-// OFFSET: 0x004389C0
 bool Blizzard::Process::GetProcessDirectory(char* buffer, int32_t buffersize) {
     Blizzard::Memory::TempBuffer<char, 1024> path(buffersize);
 
@@ -76,7 +71,6 @@ bool Blizzard::Process::GetProcessDirectory(char* buffer, int32_t buffersize) {
     return true;
 }
 
-// OFFSET: 0x00440D80
 bool Blizzard::Process::LaunchChildProcessWithArguments(const char* path, const char* arguments, void (*callback)(void*), void* param) {
     if (!arguments) {
         arguments = "";
@@ -146,7 +140,6 @@ bool Blizzard::Process::LaunchChildProcessWithArguments(const char* path, const 
     return true;
 }
 
-// INLINED
 void Blizzard::Process::Sleep(uint32_t milliseconds) {
     ::Sleep(milliseconds);
 }

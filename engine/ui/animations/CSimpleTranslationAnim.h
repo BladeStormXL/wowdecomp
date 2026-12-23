@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLETRANSLATIONANIM_H
-#define ENGINE_SOURCE_FRAME_CSIMPLETRANSLATIONANIM_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -21,19 +20,17 @@ class CSimpleTranslationAnim : public CSimpleAnim {
     static void DestroyScriptMetaTable();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 0098 */ C2Vector m_offset;
+    C2Vector m_offset;
 
-    virtual ~CSimpleTranslationAnim();
-    virtual int32_t GetScriptMetaTable();
-    virtual bool IsA(int32_t type);
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
-    virtual void LoadXML(XMLNode* node, CStatus* status);
-    virtual void Apply(float progress);
-    virtual void ApplyInverse(float progress);
+    ~CSimpleTranslationAnim() override;
+    int32_t GetScriptMetaTable() override;
+    bool IsA(int32_t type) override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
+    void LoadXML(XMLNode* node, CStatus* status) override;
+    void Apply(float progress) override;
+    void ApplyInverse(float progress) override;
 
     CSimpleTranslationAnim(CSimpleAnimGroup* group);
     void SetOffset(const C2Vector& offset);
 };
-
-#endif

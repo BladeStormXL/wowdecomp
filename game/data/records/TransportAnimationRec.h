@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_TRANSPORTANIMATIONREC_H
-#define WOW_SOURCE_DB_REC_TRANSPORTANIMATIONREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,11 +8,11 @@ class SFileImpl;
 
 class TransportAnimationRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_TransportID;
-    /* 0008 */ int32_t m_TimeIndex;
-    /* 000C */ float m_pos [3];
-    /* 0018 */ int32_t m_sequenceID;
+    int32_t m_ID;
+    int32_t m_TransportID;
+    int32_t m_TimeIndex;
+    float m_pos [3];
+    int32_t m_sequenceID;
 
     TransportAnimationRec();
     ~TransportAnimationRec();
@@ -40,5 +39,3 @@ class TransportAnimationRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

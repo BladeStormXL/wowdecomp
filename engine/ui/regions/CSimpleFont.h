@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEFONT_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEFONT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -13,7 +12,7 @@ class CStatus;
 class XMLNode;
 
 struct SIMPLEFONT : public TSHashObject<SIMPLEFONT, HASHKEY_STRI> {
-    /* 0018 */ CSimpleFont* m_font;
+    CSimpleFont* m_font;
 
     SIMPLEFONT();
     ~SIMPLEFONT();
@@ -34,18 +33,18 @@ class CSimpleFont : public FrameScript_Object, public CSimpleFontStringAttribute
     static int32_t GetObjectType();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 0058 */ const char* m_name;
-    /* 005C */ uint32_t m_attributeMask;
-    /* 0060 */ TSExplicitList<CSimpleFontable, offsetof(CSimpleFontable, m_fontableLink)> m_fontableList;
+    const char* m_name;
+    uint32_t m_attributeMask;
+    TSExplicitList<CSimpleFontable, offsetof(CSimpleFontable, m_fontableLink)> m_fontableList;
 
-    virtual ~CSimpleFont();
-    virtual const char* GetName();
-    virtual int32_t GetScriptMetaTable();
+    ~CSimpleFont() override;
+    const char* GetName() override;
+    int32_t GetScriptMetaTable() override;
     virtual void UpdateObjects();
-    virtual bool IsA(int32_t type);
+    bool IsA(int32_t type) override;
     virtual bool IsA(const char* typeName);
     virtual const char* GetObjectTypeName();
-    virtual void FontObjectUpdated(CSimpleFontStringAttributes& attributes);
+    void FontObjectUpdated(CSimpleFontStringAttributes& attributes) override;
 
     CSimpleFont();
     CSimpleFont& operator=(const CSimpleFont& source);
@@ -71,5 +70,3 @@ int32_t CSimpleFont_SetShadowColor(const char* name, CSimpleFont* font, lua_Stat
 int32_t CSimpleFont_SetShadowOffset(const char* name, CSimpleFont* font, lua_State* L);
 int32_t CSimpleFont_SetSpacing(const char* name, CSimpleFont* font, lua_State* L);
 int32_t CSimpleFont_SetTextColor(const char* name, CSimpleFont* font, lua_State* L);
-
-#endif

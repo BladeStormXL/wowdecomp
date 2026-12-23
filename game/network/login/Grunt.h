@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSERVICES_GRUNT_H
-#define WOW_SOURCE_WOWSERVICES_GRUNT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -47,23 +46,23 @@ enum SERVER_LINK_TYPE : uint32_t {
 
 struct CdKey {
     struct Info {
-        /* 0000 */ uint16_t m_keyLength;
-        /* 0002 */ uint8_t unused_0002[2];
-        /* 0004 */ uint32_t m_productId;
-        /* 0008 */ uint8_t m_publicValue [4];
-        /* 000C */ uint8_t m_hash [20];
+        uint16_t m_keyLength;
+        uint8_t unused_0002[2];
+        uint32_t m_productId;
+        uint8_t m_publicValue [4];
+        uint8_t m_hash [20];
     };
 
-    /* 0000 */ uint32_t m_count;
-    /* 0004 */ TSGrowableArray<Grunt::CdKey::Info> m_keys;
+    uint32_t m_count;
+    TSGrowableArray<Grunt::CdKey::Info> m_keys;
 };
 
 template <class T>
 struct Command {
-    /* 0000 */ uint8_t m_cmd;
-    /* 0001 */ uint8_t unused_0001[3];
-    /* 0004 */ const char* m_name;
-    /* 0008 */ int32_t (T::*m_handler)(CDataStore& msg);
+    uint8_t m_cmd;
+    uint8_t unused_0001[3];
+    const char* m_name;
+    int32_t (T::*m_handler)(CDataStore& msg);
 
     static bool Process(CDataStore& msg, Grunt::Command<T>* commands, uint32_t commandCount, T& object, uint32_t& pos);
 };
@@ -96,16 +95,16 @@ class ClientResponse {
 class Pending {
     public:
     struct Data {
-        /* 0000 */ TSLink<Grunt::Pending::Data> m_link;
-        /* 0008 */ uint32_t unused_0008;
-        /* 000C */ uint32_t m_id;
-        /* 0010 */ uint32_t m_time;
+        TSLink<Grunt::Pending::Data> m_link;
+        uint32_t unused_0008;
+        uint32_t m_id;
+        uint32_t m_time;
     };
 
-    /* 0004 */ uint32_t m_timeout;
-    /* 0008 */ uint32_t unused_0008;
-    /* 000C */ SCritSect m_lock;
-    /* 0034 */ TSExplicitList<Grunt::Pending::Data, offsetof(Grunt::Pending::Data, m_link)> m_list;
+    uint32_t m_timeout;
+    uint32_t unused_0008;
+    SCritSect m_lock;
+    TSExplicitList<Grunt::Pending::Data, offsetof(Grunt::Pending::Data, m_link)> m_list;
 
     virtual void Expired(Grunt::Pending::Data& data) = 0;
 
@@ -119,19 +118,19 @@ class Timer {
     public:
     class Event {
         public:
-        /* 0004 */ uint32_t m_nextTime;
-        /* 0008 */ uint32_t m_interval;
-        /* 000C */ TSLink<Grunt::Timer::Event> m_link;
+        uint32_t m_nextTime;
+        uint32_t m_interval;
+        TSLink<Grunt::Timer::Event> m_link;
 
         virtual void Call() = 0;
     };
 
     static uint32_t STORMAPI ThreadProc(void* param);
 
-    /* 0000 */ SEvent m_event;
-    /* 0004 */ SThread m_thread;
-    /* 0008 */ SCritSect m_lock;
-    /* 0030 */ TSExplicitList<Grunt::Timer::Event, offsetof(Grunt::Timer::Event, m_link)> m_list;
+    SEvent m_event;
+    SThread m_thread;
+    SCritSect m_lock;
+    TSExplicitList<Grunt::Timer::Event, offsetof(Grunt::Timer::Event, m_link)> m_list;
 
     Timer();
     ~Timer();
@@ -154,35 +153,35 @@ class ClientLink : public WowConnectionResponse, public Grunt::Pending, public G
     };
 
     struct Logon {
-        /* 0000 */ const char* m_accountName;
-        /* 0004 */ const char* m_password;
-        /* 0008 */ uint32_t m_programId;
-        /* 000C */ uint32_t m_processor;
-        /* 0010 */ uint32_t m_os;
-        /* 0014 */ uint8_t m_versionMajor;
-        /* 0015 */ uint8_t m_versionMinor;
-        /* 0016 */ uint8_t m_versionPatch;
-        /* 0017 */ uint8_t unused_0017[1];
-        /* 0018 */ uint16_t m_build;
-        /* 001A */ uint8_t unused_001A[2];
-        /* 001C */ uint32_t m_locale;
-        /* 0020 */ int32_t m_timeZone;
+        const char* m_accountName;
+        const char* m_password;
+        uint32_t m_programId;
+        uint32_t m_processor;
+        uint32_t m_os;
+        uint8_t m_versionMajor;
+        uint8_t m_versionMinor;
+        uint8_t m_versionPatch;
+        uint8_t unused_0017[1];
+        uint16_t m_build;
+        uint8_t unused_001A[2];
+        uint32_t m_locale;
+        int32_t m_timeZone;
     };
 
-    /* 0058 */ Grunt::Timer m_timer;
-    /* 0094 */ int32_t m_serverId;
-    /* 0098 */ uint32_t m_accountFlags;
-    /* 009C */ uint32_t m_surveyId;
-    /* 00A0 */ uint32_t m_localAddress;
-    /* 00A4 */ int32_t m_state;
-    /* 00A8 */ SRP6_Client m_srpClient;
-    /* 0188 */ SCritSect m_lock;
-    /* 01B0 */ CDataStore m_datastore;
-    /* 01C8 */ WowConnection* m_connection;
-    /* 01CC */ Grunt::ClientResponse* m_clientResponse;
-    /* 01D0 */ char m_accountName [1280];
-    /* 06D0 */ uint8_t m_serverChallenge [32];
-    /* 06F0 */ uint8_t m_reconnectKey [40];
+    Grunt::Timer m_timer;
+    int32_t m_serverId;
+    uint32_t m_accountFlags;
+    uint32_t m_surveyId;
+    uint32_t m_localAddress;
+    int32_t m_state;
+    SRP6_Client m_srpClient;
+    SCritSect m_lock;
+    CDataStore m_datastore;
+    WowConnection* m_connection;
+    Grunt::ClientResponse* m_clientResponse;
+    char m_accountName [1280];
+    uint8_t m_serverChallenge [32];
+    uint8_t m_reconnectKey [40];
 
     ~ClientLink() override;
     void WCMessageReady(WowConnection* conn, uint32_t timeStamp, CDataStore* msg) override;
@@ -218,72 +217,72 @@ class ClientLink : public WowConnectionResponse, public Grunt::Pending, public G
 };
 
 struct ServerHelloInfo {
-    /* 0000 */ uint32_t m_realmType;
-    /* 0004 */ uint32_t unk_0004;
-    /* 0008 */ uint32_t unused_0008;
-    /* 000C */ uint32_t m_address;
-    /* 0010 */ uint16_t m_port;
-    /* 0012 */ uint8_t m_versionMajor;
-    /* 0013 */ uint8_t m_versionMinor;
-    /* 0014 */ uint8_t m_versionPatch;
-    /* 0015 */ uint8_t unused_0015;
-    /* 0016 */ uint16_t m_build;
-    /* 0018 */ uint32_t unk_0018;
-    /* 001C */ uint32_t unk_001C;
-    /* 0020 */ uint32_t unk_0020;
-    /* 0024 */ uint32_t m_realmId;
-    /* 0028 */ uint32_t unk_0028;
-    /* 002C */ char m_realmName [32];
-    /* 004C */ uint8_t unk_004C;
-    /* 004D */ uint8_t unused_004D[3];
-    /* 0050 */ uint32_t m_linkType;
+    uint32_t m_realmType;
+    uint32_t unk_0004;
+    uint32_t unused_0008;
+    uint32_t m_address;
+    uint16_t m_port;
+    uint8_t m_versionMajor;
+    uint8_t m_versionMinor;
+    uint8_t m_versionPatch;
+    uint8_t unused_0015;
+    uint16_t m_build;
+    uint32_t unk_0018;
+    uint32_t unk_001C;
+    uint32_t unk_0020;
+    uint32_t m_realmId;
+    uint32_t unk_0028;
+    char m_realmName [32];
+    uint8_t unk_004C;
+    uint8_t unused_004D[3];
+    uint32_t m_linkType;
 };
 
 struct ServerLicense {
-    /* 0000 */ uint32_t m_id;
-    /* 0004 */ uint8_t m_hasExpiration;
-    /* 0005 */ uint8_t unused_0005[3];
-    /* 0008 */ uint32_t m_expiration;
+    uint32_t m_id;
+    uint8_t m_hasExpiration;
+    uint8_t unused_0005[3];
+    uint32_t m_expiration;
 };
 
 struct ServerSessionInfo {
-    /* 0000 */ uint32_t unk_0000;
-    /* 0004 */ uint32_t m_accountId;
-    /* 0008 */ uint32_t unk_0008;
-    /* 000C */ uint8_t unused_000C[4];
-    /* 0010 */ uint64_t unk_0010;
-    /* 0018 */ uint16_t unk_0018;
-    /* 001A */ uint8_t unused_001A[2];
-    /* 001C */ uint32_t unk_001C;
-    /* 0020 */ uint8_t m_timeOptions;
-    /* 0021 */ uint8_t unused_0021[3];
-    /* 0024 */ uint32_t m_accountFlags;
-    /* 0028 */ uint8_t unk_0028 [40];
-    /* 0050 */ uint32_t unk_0050;
-    /* 0054 */ uint32_t unk_0054;
-    /* 0058 */ uint32_t m_os;
-    /* 005C */ uint8_t m_versionMajor;
-    /* 005D */ uint8_t m_versionMinor;
-    /* 005E */ uint8_t m_versionPatch;
-    /* 005F */ uint8_t unused_005F;
-    /* 0060 */ uint16_t m_build;
-    /* 0062 */ uint16_t m_timePlayedMinutes;
-    /* 0064 */ uint16_t unk_0064;
-    /* 0066 */ uint8_t m_expansionLevel;
-    /* 0067 */ uint8_t unused_0067;
-    /* 0068 */ int32_t unk_0068;
-    /* 006C */ uint32_t unk_006C;
-    /* 0070 */ uint32_t m_referrerAccountId;
-    /* 0074 */ int32_t m_referralTime;
-    /* 0078 */ uint16_t unk_0078;
-    /* 007A */ uint8_t unused_007A[2];
-    /* 007C */ uint32_t unk_007C;
-    /* 0080 */ uint16_t m_bnetLicenseCount;
-    /* 0082 */ uint8_t unused_0082[2];
-    /* 0084 */ Grunt::ServerLicense m_bnetLicenses [256];
-    /* 0C84 */ uint16_t m_wowLicenseCount;
-    /* 0C86 */ uint8_t unused_0C86[2];
-    /* 0C88 */ Grunt::ServerLicense m_wowLicenses [256];
+    uint32_t unk_0000;
+    uint32_t m_accountId;
+    uint32_t unk_0008;
+    uint8_t unused_000C[4];
+    uint64_t unk_0010;
+    uint16_t unk_0018;
+    uint8_t unused_001A[2];
+    uint32_t unk_001C;
+    uint8_t m_timeOptions;
+    uint8_t unused_0021[3];
+    uint32_t m_accountFlags;
+    uint8_t unk_0028 [40];
+    uint32_t unk_0050;
+    uint32_t unk_0054;
+    uint32_t m_os;
+    uint8_t m_versionMajor;
+    uint8_t m_versionMinor;
+    uint8_t m_versionPatch;
+    uint8_t unused_005F;
+    uint16_t m_build;
+    uint16_t m_timePlayedMinutes;
+    uint16_t unk_0064;
+    uint8_t m_expansionLevel;
+    uint8_t unused_0067;
+    int32_t unk_0068;
+    uint32_t unk_006C;
+    uint32_t m_referrerAccountId;
+    int32_t m_referralTime;
+    uint16_t unk_0078;
+    uint8_t unused_007A[2];
+    uint32_t unk_007C;
+    uint16_t m_bnetLicenseCount;
+    uint8_t unused_0082[2];
+    Grunt::ServerLicense m_bnetLicenses [256];
+    uint16_t m_wowLicenseCount;
+    uint8_t unused_0C86[2];
+    Grunt::ServerLicense m_wowLicenses [256];
 };
 
 class ServerResponse {
@@ -311,32 +310,32 @@ class ServerLink : public WowConnectionResponse, public Grunt::Pending, public G
     };
 
     struct Feature {
-        /* 0000 */ uint32_t m_id;
-        /* 0004 */ uint32_t m_version;
+        uint32_t m_id;
+        uint32_t m_version;
     };
 
     struct Request : public Grunt::Pending::Data {
-        /* 0014 */ uint32_t m_context;
+        uint32_t m_context;
     };
 
     static void PutFeatures(CDataStore& msg);
 
-    /* 0058 */ Grunt::Timer m_timer;
-    /* 0094 */ uint32_t unused_0094;
-    /* 0098 */ uint32_t unk_0098;
-    /* 009C */ uint32_t m_publicAddress;
-    /* 00A0 */ uint32_t m_serverAddress;
-    /* 00A4 */ uint8_t unused_00A4[8];
-    /* 00AC */ uint32_t m_lastPongTime;
-    /* 00B0 */ int32_t m_state; // SERVER_STATE
-    /* 00B4 */ const char* m_serverName;
-    /* 00B8 */ uint8_t unused_00B8[8];
-    /* 00C0 */ SCritSect m_lock;
-    /* 00E8 */ uint8_t unused_00E8[24];
-    /* 0100 */ WowConnection* m_connection;
-    /* 0104 */ uint8_t unused_0104[96];
-    /* 0164 */ uint32_t m_linkType;
-    /* 0168 */ Grunt::ServerResponse* m_response;
+    Grunt::Timer m_timer;
+    uint32_t unused_0094;
+    uint32_t unk_0098;
+    uint32_t m_publicAddress;
+    uint32_t m_serverAddress;
+    uint8_t unused_00A4[8];
+    uint32_t m_lastPongTime;
+    int32_t m_state; // SERVER_STATE
+    const char* m_serverName;
+    uint8_t unused_00B8[8];
+    SCritSect m_lock;
+    uint8_t unused_00E8[24];
+    WowConnection* m_connection;
+    uint8_t unused_0104[96];
+    uint32_t m_linkType;
+    Grunt::ServerResponse* m_response;
 
     int32_t CmdGruntAuthChallenge(CDataStore& msg);
     int32_t CmdGruntAuthVerify(CDataStore& msg);
@@ -357,8 +356,6 @@ class ServerLink : public WowConnectionResponse, public Grunt::Pending, public G
 };
 }
 
-// VERIFY: badf9db2 manual
-// OFFSET: 0x008CD220
 template <class T>
 bool Grunt::Command<T>::Process(CDataStore& msg, Grunt::Command<T>* commands, uint32_t commandCount, T& object, uint32_t& pos) {
     while (CanReadNumBytes(msg, 1)) {
@@ -412,5 +409,3 @@ bool Grunt::Command<T>::Process(CDataStore& msg, Grunt::Command<T>* commands, ui
 
     return true;
 }
-
-#endif

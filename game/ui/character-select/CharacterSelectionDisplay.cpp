@@ -4,14 +4,12 @@
 #include "game/ui/login/CGlueMgr.h"
 #include "game/ui/character-select/CharacterSelection.h"
 
-// INLINED
 CharacterSelectionDisplay::CharacterSelectionDisplay() {
     this->m_component = nullptr;
     this->m_petAlpha = 1.0f;
     this->m_petModel = nullptr;
 }
 
-// INLINED
 CharacterSelectionDisplay::~CharacterSelectionDisplay() {
     if (this->m_petModel) {
         this->m_petModel->Release();
@@ -23,8 +21,6 @@ CharacterSelectionDisplay::~CharacterSelectionDisplay() {
     }
 }
 
-// VERIFY: 4e7bb4fe auto
-// OFFSET: 0x004D9160
 int32_t CharacterSelectionDisplay::SetSelectedCharacterInfo(CHARACTER_INFO* info) {
     CGlueMgr::m_characterInfo = info;
 
@@ -36,8 +32,6 @@ int32_t CharacterSelectionDisplay::SetSelectedCharacterInfo(CHARACTER_INFO* info
     return 1;
 }
 
-// VERIFY: 96adbffe manual
-// OFFSET: 0x004E2E70
 void CharacterSelectionDisplay::SetCharacterFacing(float rotation) {
     if (!CCharacterSelection::s_characterCount) {
         return;

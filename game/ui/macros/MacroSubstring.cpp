@@ -1,8 +1,6 @@
 #include "game/ui/macros/MacroSubstring.h"
 #include <cstring>
 
-// VERIFY: 8f25a363 manual
-// OFFSET: 0x005EEA40
 void MacroSubstring::SetText(const char* start, const char* end, char delimiter, const char** next) {
     this->m_start = start;
 
@@ -29,8 +27,6 @@ void MacroSubstring::SetText(const char* start, const char* end, char delimiter,
     }
 }
 
-// VERIFY: c0aa335f manual
-// OFFSET: 0x005EEB30
 bool MacroSubstring::operator==(const char* str) {
     const char* cursor = this->m_start;
 
@@ -46,8 +42,6 @@ bool MacroSubstring::operator==(const char* str) {
     return cursor == this->m_end;
 }
 
-// VERIFY: ceea7ffe auto
-// OFFSET: 0x005EEAC0
 void MacroSubstring::GetText(char* buffer, uint32_t size) {
     uint32_t length = size - 1;
 
@@ -59,8 +53,6 @@ void MacroSubstring::GetText(char* buffer, uint32_t size) {
     buffer[length] = '\0';
 }
 
-// VERIFY: a4778381 manual
-// OFFSET: 0x005EEB00
 int32_t MacroSubstring::ToNumber() {
     int32_t value = 0;
 

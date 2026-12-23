@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_GUILDSTATS_H
-#define WOW_SOURCE_OBJECT_GUILDSTATS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -13,15 +12,15 @@ class GuildStats_C {
     public:
     static const uint32_t s_cacheVersion = 1;
 
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ char m_name [96];
-    /* 0064 */ char m_rankNames [MAX_GUILD_RANKS][64];
-    /* 02E4 */ int32_t m_emblemStyle;
-    /* 02E8 */ int32_t m_emblemColor;
-    /* 02EC */ int32_t m_borderStyle;
-    /* 02F0 */ int32_t m_borderColor;
-    /* 02F4 */ int32_t m_background;
-    /* 02F8 */ int32_t m_numRanks;
+    int32_t m_id;
+    char m_name [96];
+    char m_rankNames [MAX_GUILD_RANKS][64];
+    int32_t m_emblemStyle;
+    int32_t m_emblemColor;
+    int32_t m_borderStyle;
+    int32_t m_borderColor;
+    int32_t m_background;
+    int32_t m_numRanks;
 
     void Pack(CDataStore* msg);
     void Unpack(CDataStore* msg);
@@ -31,5 +30,3 @@ class GuildStats_C {
 inline const char* GuildRankName(const GuildStats_C* stats, uint32_t rank) {
     return rank < MAX_GUILD_RANKS ? stats->m_rankNames[rank] : "";
 }
-
-#endif

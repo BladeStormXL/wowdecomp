@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_GTOCTREGENMPREC_H
-#define WOW_SOURCE_DB_REC_GTOCTREGENMPREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,8 +8,8 @@ class SFileImpl;
 
 class gtOCTRegenMPRec {
     public:
-    /* 0000 */ float m_data;
-    /* 0004 */ int32_t m_generatedID;
+    float m_data;
+    int32_t m_generatedID;
 
     gtOCTRegenMPRec();
     ~gtOCTRegenMPRec();
@@ -37,5 +36,3 @@ class gtOCTRegenMPRec {
         this->m_generatedID = id;
     }
 };
-
-#endif

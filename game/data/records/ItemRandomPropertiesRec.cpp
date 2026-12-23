@@ -2,20 +2,14 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-ItemRandomPropertiesRec::ItemRandomPropertiesRec() {
-}
+ItemRandomPropertiesRec::ItemRandomPropertiesRec() = default;
 
-ItemRandomPropertiesRec::~ItemRandomPropertiesRec() {
-}
+ItemRandomPropertiesRec::~ItemRandomPropertiesRec() = default;
 
-// VERIFY: 16babe00 auto
-// OFFSET: 0x008B0700
 const char* ItemRandomPropertiesRec::GetFilename() {
     return "DBFilesClient\\ItemRandomProperties.dbc";
 }
 
-// VERIFY: c93210f0 auto
-// OFFSET: 0x008B0710
 bool ItemRandomPropertiesRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempnameIndices[1];
     uint32_t tempnameLang_langIndices[16];

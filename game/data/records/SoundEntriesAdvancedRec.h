@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SOUNDENTRIESADVANCEDREC_H
-#define WOW_SOURCE_DB_REC_SOUNDENTRIESADVANCEDREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -11,30 +10,30 @@ enum SI2_SOUND_GROUP : int32_t;
 
 class SoundEntriesAdvancedRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_soundEntryID;
-    /* 0008 */ float m_innerRadius2d;
-    /* 000C */ int32_t m_timeA;
-    /* 0010 */ int32_t m_timeB;
-    /* 0014 */ int32_t m_timeC;
-    /* 0018 */ int32_t m_timeD;
-    /* 001C */ int32_t m_randomOffsetRange;
-    /* 0020 */ SI2_SOUND_USAGE m_usage;
-    /* 0024 */ int32_t m_timeIntervalMin;
-    /* 0028 */ int32_t m_timeIntervalMax;
-    /* 002C */ SI2_SOUND_GROUP m_volumeSliderCategory;
-    /* 0030 */ float m_duckToSfx;
-    /* 0034 */ float m_duckToMusic;
-    /* 0038 */ float m_duckToAmbience;
-    /* 003C */ float m_innerRadiusOfInfluence;
-    /* 0040 */ float m_outerRadiusOfInfluence;
-    /* 0044 */ int32_t m_timeToDuck;
-    /* 0048 */ int32_t m_timeToUnduck;
-    /* 004C */ float m_insideAngle;
-    /* 0050 */ float m_outsideAngle;
-    /* 0054 */ float m_outsideVolume;
-    /* 0058 */ float m_outerRadius2d;
-    /* 005C */ const char* m_name;
+    int32_t m_id;
+    int32_t m_soundEntryID;
+    float m_innerRadius2d;
+    int32_t m_timeA;
+    int32_t m_timeB;
+    int32_t m_timeC;
+    int32_t m_timeD;
+    int32_t m_randomOffsetRange;
+    SI2_SOUND_USAGE m_usage;
+    int32_t m_timeIntervalMin;
+    int32_t m_timeIntervalMax;
+    SI2_SOUND_GROUP m_volumeSliderCategory;
+    float m_duckToSfx;
+    float m_duckToMusic;
+    float m_duckToAmbience;
+    float m_innerRadiusOfInfluence;
+    float m_outerRadiusOfInfluence;
+    int32_t m_timeToDuck;
+    int32_t m_timeToUnduck;
+    float m_insideAngle;
+    float m_outsideAngle;
+    float m_outsideVolume;
+    float m_outerRadius2d;
+    const char* m_name;
 
     SoundEntriesAdvancedRec();
     ~SoundEntriesAdvancedRec();
@@ -61,5 +60,3 @@ class SoundEntriesAdvancedRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

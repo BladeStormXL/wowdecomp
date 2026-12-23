@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_BANNEDADDONSREC_H
-#define WOW_SOURCE_DB_REC_BANNEDADDONSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -15,11 +14,11 @@ enum BANNED_ADDON_FLAGS : int32_t {
 
 class BannedAddOnsRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_nameMd5 [4];
-    /* 0014 */ int32_t m_versionMd5 [4];
-    /* 0024 */ int32_t m_lastModified;
-    /* 0028 */ int32_t m_flags; // BANNED_ADDON_FLAGS
+    int32_t m_id;
+    int32_t m_nameMd5 [4];
+    int32_t m_versionMd5 [4];
+    int32_t m_lastModified;
+    int32_t m_flags; // BANNED_ADDON_FLAGS
 
     BannedAddOnsRec();
     ~BannedAddOnsRec();
@@ -46,5 +45,3 @@ class BannedAddOnsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

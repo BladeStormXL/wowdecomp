@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_SPELLBOOKFRAME_H
-#define WOW_SOURCE_UI_SPELLBOOKFRAME_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -18,27 +17,27 @@ struct AuraData;
 static const uint32_t MAXIMUM_LEARNED_SPELLS = 1024;
 
 struct SpellUsableInfo {
-    /* 0000 */ int32_t spellID;
-    /* 0004 */ uint8_t usable;
-    /* 0005 */ uint8_t noMana;
-    /* 0006 */ uint8_t unused_0006[2];
+    int32_t spellID;
+    uint8_t usable;
+    uint8_t noMana;
+    uint8_t unused_0006[2];
 };
 
 struct SpellBookSkillInfo {
-    /* 0000 */ int32_t m_skillLine;
-    /* 0004 */ uint32_t m_count;
-    /* 0008 */ uint32_t m_visibleCount;
+    int32_t m_skillLine;
+    uint32_t m_count;
+    uint32_t m_visibleCount;
 };
 
 struct SPELLBYNAME : public TSLinkedNode<SPELLBYNAME> {
-    /* 0008 */ int32_t m_spellId;
-    /* 000C */ int32_t m_petSpell;
-    /* 0010 */ RCString m_subtext;
-    /* 001C */ uint32_t m_rank;
+    int32_t m_spellId;
+    int32_t m_petSpell;
+    RCString m_subtext;
+    uint32_t m_rank;
 };
 
 struct SPELLSBYNAME : public TSHashObject<SPELLSBYNAME, HASHKEY_UTF8I> {
-    /* 0018 */ TSList<SPELLBYNAME> m_spells;
+    TSList<SPELLBYNAME> m_spells;
 
     ~SPELLSBYNAME();
 };
@@ -163,5 +162,3 @@ int32_t GetSpellIdByName(const char* name, int32_t* petSpell);
 bool GetSlotFromLua(lua_State* L, uint32_t* slot, int32_t* petSpell, int32_t* nextArg, BOOL allowName);
 bool HasPetSpell(int32_t spellId);
 extern TSGrowableArray<int32_t> s_openLockSpells;
-
-#endif

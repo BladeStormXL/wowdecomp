@@ -1,20 +1,14 @@
 #include "game/data/records/BankBagSlotPricesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-BankBagSlotPricesRec::BankBagSlotPricesRec() {
-}
+BankBagSlotPricesRec::BankBagSlotPricesRec() = default;
 
-BankBagSlotPricesRec::~BankBagSlotPricesRec() {
-}
+BankBagSlotPricesRec::~BankBagSlotPricesRec() = default;
 
-// VERIFY: 6052eb86 auto
-// OFFSET: 0x008AA120
 const char* BankBagSlotPricesRec::GetFilename() {
     return "DBFilesClient\\BankBagSlotPrices.dbc";
 }
 
-// VERIFY: b107146c auto
-// OFFSET: 0x008B7350
 bool BankBagSlotPricesRec::Read(SFileImpl* file, const char* stringBuffer) {
     if (!SFileReadTyped(file, &this->m_ID)
         | !SFileReadTyped(file, &this->m_Cost)) {

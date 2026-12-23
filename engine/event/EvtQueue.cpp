@@ -6,20 +6,15 @@
 #include "engine/event/EvtSched.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00B41850
 static TExtraInstanceRecycler<EvtMessage> s_messageRecycler(64, 64, 256);
 
 void IEvtQueueInitialize() {
 }
 
-// VERIFY: 9c1e12ce auto
-// OFFSET: 0x004804B0
 void IEvtQueueDestroy() {
     s_messageRecycler.Clear();
 }
 
-// VERIFY: b7f44034 auto
-// OFFSET: 0x004804C0
 int32_t IEvtQueueCheckSyncMouseState(EvtContext* context, MOUSEBUTTON button) {
     if (!context) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -29,8 +24,6 @@ int32_t IEvtQueueCheckSyncMouseState(EvtContext* context, MOUSEBUTTON button) {
     return context->QueueCheckSyncButton(button);
 }
 
-// VERIFY: 18d2b766 manual
-// OFFSET: 0x004804F0
 void IEvtQueueRegister(EvtContext* context, EVENTID id, EVENTHANDLERFUNC handler, void* param, float priority) {
     if (!context) {
         DebugValidate("context");
@@ -53,11 +46,9 @@ void IEvtQueueRegister(EvtContext* context, EVENTID id, EVENTHANDLERFUNC handler
     }
 
     list.LinkNode(evtHandler, TSLIST_LINK_BEFORE, existing);
-    STORM_ASSERT(context->IsCurrentContext()); // 12213: "IsCurrentContext()"
+    STORM_ASSERT(context->IsCurrentContext());
 }
 
-// VERIFY: ee77d145 auto
-// OFFSET: 0x004806A0
 void IEvtQueuePost(EvtContext* context, EVENTID id, const void* data, uint32_t bytes) {
     if (!context) {
         DebugValidate("context");
@@ -77,8 +68,6 @@ void IEvtQueuePost(EvtContext* context, EVENTID id, const void* data, uint32_t b
     context->m_critsect.Leave();
 }
 
-// VERIFY: aa0a8976 manual
-// OFFSET: 0x004808A0
 static void UpdateSyncKeyState(EvtContext* context, KEY key, EVENTID& id) {
     BOOL found = 0;
 
@@ -108,8 +97,6 @@ static void UpdateSyncKeyState(EvtContext* context, KEY key, EVENTID& id) {
     context->QueueUnlockSyncKeys();
 }
 
-// VERIFY: 03c42d9d auto
-// OFFSET: 0x004809A0
 static void UpdateSyncState(EvtContext* context, EVENTID& id, const void* data) {
     if (!context) {
         DebugValidate("context");
@@ -148,8 +135,6 @@ static void UpdateSyncState(EvtContext* context, EVENTID& id, const void* data) 
     }
 }
 
-// VERIFY: aeeac6cd manual
-// OFFSET: 0x00480A50
 int32_t IEvtQueueCheckSyncKeyState(EvtContext* context, KEY key) {
     if (!context) {
         DebugValidate("context");
@@ -173,8 +158,6 @@ int32_t IEvtQueueCheckSyncKeyState(EvtContext* context, KEY key) {
     return found;
 }
 
-// VERIFY: 500523d9 manual
-// OFFSET: 0x00480AD0
 void IEvtQueueDispatch(EvtContext* context, EVENTID id, const void* data) {
     if (!context) {
         DebugValidate("context");
@@ -211,11 +194,9 @@ void IEvtQueueDispatch(EvtContext* context, EVENTID id, const void* data) {
     }
 
     list.UnlinkNode(&marker);
-    STORM_ASSERT(context->IsCurrentContext()); // 12213: "IsCurrentContext()"
+    STORM_ASSERT(context->IsCurrentContext());
 }
 
-// VERIFY: 4f5a3a2c auto
-// OFFSET: 0x00480BD0
 void IEvtQueueDispatchAll(EvtContext* context) {
     if (!context) {
         DebugValidate("context");
@@ -237,8 +218,6 @@ void IEvtQueueDispatchAll(EvtContext* context) {
     }
 }
 
-// VERIFY: 8fe70b40 manual
-// OFFSET: 0x00480D30
 void IEvtQueueUnregister(EvtContext* context, EVENTID id, EVENTHANDLERFUNC handler, void* param, uint32_t flags) {
     if (!context) {
         DebugValidate("context");

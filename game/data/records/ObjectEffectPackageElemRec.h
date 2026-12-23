@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_OBJECTEFFECTPACKAGEELEMREC_H
-#define WOW_SOURCE_DB_REC_OBJECTEFFECTPACKAGEELEMREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,10 +8,10 @@ class SFileImpl;
 
 class ObjectEffectPackageElemRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_objectEffectPackageID;
-    /* 0008 */ int32_t m_objectEffectGroupID;
-    /* 000C */ int32_t m_stateType; // ENUM OBJECT_EFFECT_STATE
+    int32_t m_id;
+    int32_t m_objectEffectPackageID;
+    int32_t m_objectEffectGroupID;
+    int32_t m_stateType; // ENUM OBJECT_EFFECT_STATE
 
     ObjectEffectPackageElemRec();
     ~ObjectEffectPackageElemRec();
@@ -39,5 +38,3 @@ class ObjectEffectPackageElemRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

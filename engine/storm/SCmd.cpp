@@ -5,17 +5,12 @@
 #include "engine/storm/stpl.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00ADE8A0
 static TSList<CMDDEF> s_arglist;
 
-// STATIC: 0x00ADE8AC
 static TSList<CMDDEF> s_flaglist;
 
-// STATIC: 0x00CAE944
 static int32_t s_addedoptional;
 
-// VERIFY: 57a7617a manual
-// OFFSET: 0x00772B30
 static void ConvertBool(CMDDEF* ptr, const char* string, int32_t* datachars) {
     int32_t set;
 
@@ -44,8 +39,6 @@ static void ConvertBool(CMDDEF* ptr, const char* string, int32_t* datachars) {
     }
 }
 
-// VERIFY: c9248849 manual
-// OFFSET: 0x00772BA0
 static void ConvertNumber(CMDDEF* ptr, const char* string, int32_t* datachars) {
     char* endptr = nullptr;
 
@@ -66,8 +59,6 @@ static void ConvertNumber(CMDDEF* ptr, const char* string, int32_t* datachars) {
     }
 }
 
-// VERIFY: e5d0c972 manual
-// OFFSET: 0x00772C20
 static void ConvertString(CMDDEF* ptr, const char* string, int32_t* datachars) {
     *datachars = SStrLen(string);
 
@@ -83,8 +74,6 @@ static void ConvertString(CMDDEF* ptr, const char* string, int32_t* datachars) {
     }
 }
 
-// VERIFY: 07f50fe2 manual
-// OFFSET: 0x00772E70
 static CMDDEF* FindFlagDef(const char* string, CMDDEF* firstdef, int32_t minlength) {
     int32_t strlength = SStrLen(string);
     int32_t bestlength = minlength - 1;
@@ -110,8 +99,6 @@ static CMDDEF* FindFlagDef(const char* string, CMDDEF* firstdef, int32_t minleng
     return bestptr;
 }
 
-// VERIFY: 57f0dce1 manual
-// OFFSET: 0x00772F60
 static int32_t PerformConversion(CMDDEF* ptr, const char* string, int32_t* datachars) {
     *datachars = 0;
 
@@ -170,8 +157,6 @@ static int32_t PerformConversion(CMDDEF* ptr, const char* string, int32_t* datac
     return 1;
 }
 
-// VERIFY: 10be8097 manual
-// OFFSET: 0x007730E0
 static int32_t ProcessCurrentFlag(const char* string, _PROCESSING* processing, int32_t* datachars) {
     *datachars = 0;
 
@@ -192,8 +177,6 @@ static int32_t ProcessCurrentFlag(const char* string, _PROCESSING* processing, i
     return 1;
 }
 
-// VERIFY: 676197ee manual
-// OFFSET: 0x00773160
 static int32_t ProcessFlags(const char* string, _PROCESSING* processing, void (STORMAPI* errorcallback)(_CMDERROR*)) {
     char lastflag[256];
     lastflag[0] = 0;
@@ -251,8 +234,6 @@ static int32_t ProcessFlags(const char* string, _PROCESSING* processing, void (S
     return 1;
 }
 
-// VERIFY: 47908333 manual
-// OFFSET: 0x007732F0
 static int32_t ProcessToken(const char* string, int32_t quoted, _PROCESSING* processing, CMDDEF** nextarg, int32_t (STORMAPI* extracallback)(const char*), void (STORMAPI* errorcallback)(_CMDERROR*)) {
     if (*string == '@' && !quoted) {
         return ProcessFile(string + 1, processing, nextarg, extracallback, errorcallback);
@@ -287,8 +268,6 @@ static int32_t ProcessToken(const char* string, int32_t quoted, _PROCESSING* pro
     return 0;
 }
 
-// VERIFY: 933c71b1 manual
-// OFFSET: 0x007733D0
 int32_t STORMAPI SCmdDestroy() {
     for (int32_t i = 0; i <= 1; i++) {
         TSList<CMDDEF>* list = i ? &s_flaglist : &s_arglist;
@@ -308,8 +287,6 @@ int32_t STORMAPI SCmdDestroy() {
     return 1;
 }
 
-// VERIFY: f850c285 manual
-// OFFSET: 0x00773460
 uint32_t STORMAPI SCmdGetNum(uint32_t id) {
     for (int32_t i = 0; i <= 1; i++) {
         TSList<CMDDEF>* list = i ? &s_flaglist : &s_arglist;
@@ -324,8 +301,6 @@ uint32_t STORMAPI SCmdGetNum(uint32_t id) {
     return 0;
 }
 
-// VERIFY: 0ad756b7 manual
-// OFFSET: 0x007734C0
 int32_t STORMAPI SCmdGetString(uint32_t id, char* buffer, uint32_t bufferchars) {
     if (!buffer) {
         DebugValidate("buffer");
@@ -358,7 +333,6 @@ int32_t STORMAPI SCmdGetString(uint32_t id, char* buffer, uint32_t bufferchars) 
     return 0;
 }
 
-// INLINED
 int32_t STORMAPI SCmdRegisterArgument(uint32_t flags, uint32_t id, const char* name, void* variableptr, uint32_t variablebytes, uint32_t setvalue, uint32_t setmask, int32_t (STORMAPI* callback)(_CMDPARAMS*, const char*)) {
     if (!name) {
         name = "";
@@ -420,8 +394,6 @@ int32_t STORMAPI SCmdRegisterArgument(uint32_t flags, uint32_t id, const char* n
     return 1;
 }
 
-// VERIFY: d951e040 manual
-// OFFSET: 0x00773590
 int32_t STORMAPI SCmdRegisterArgList(const _ARGLIST* listptr, uint32_t numargs) {
     if (!listptr) {
         DebugValidate("listptr");
@@ -438,8 +410,6 @@ int32_t STORMAPI SCmdRegisterArgList(const _ARGLIST* listptr, uint32_t numargs) 
     return 1;
 }
 
-// VERIFY: cefa2613 auto
-// OFFSET: 0x007737D0
 int32_t ProcessString(const char** stringptr, _PROCESSING* processing, CMDDEF** nextarg, int32_t (STORMAPI* extracallback)(const char*), void (STORMAPI* errorcallback)(_CMDERROR*)) {
     while (**stringptr) {
         const char* nextptr = *stringptr;
@@ -457,14 +427,10 @@ int32_t ProcessString(const char** stringptr, _PROCESSING* processing, CMDDEF** 
     return **stringptr == 0;
 }
 
-// VERIFY: 47f5c91d auto
-// OFFSET: 0x00773870
 int32_t STORMAPI SCmdGetBool(uint32_t id) {
     return SCmdGetNum(id) != 0;
 }
 
-// VERIFY: 7da9dfa3 manual
-// OFFSET: 0x00773890
 int32_t STORMAPI SCmdProcess(const char* cmdline, int32_t skipprogname, int32_t (STORMAPI* extracallback)(const char*), void (STORMAPI* errorcallback)(_CMDERROR*)) {
     if (!cmdline) {
         DebugValidate("cmdline");

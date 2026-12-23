@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_PLAYERNAME_H
-#define WOW_SOURCE_GAME_GAMECLIENT_PLAYERNAME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -26,15 +25,15 @@ class PLAYERNAMEDESC {
         SHOWING = 0x8,
     };
 
-    /* 0000 */ TSLink<PLAYERNAMEDESC> m_link;
-    /* 0008 */ CGxString* m_string;
-    /* 000C */ CImVector m_color;
-    /* 0010 */ WOWGUID m_guid;
-    /* 0018 */ uint32_t m_flags;
-    /* 001C */ uint32_t m_renderFrame;
-    /* 0020 */ WORLDTEXTSTRING* m_worldText [4];
-    /* 0030 */ float m_zOffset;
-    /* 0034 */ uint32_t unused_0034;
+    TSLink<PLAYERNAMEDESC> m_link;
+    CGxString* m_string;
+    CImVector m_color;
+    WOWGUID m_guid;
+    uint32_t m_flags;
+    uint32_t m_renderFrame;
+    WORLDTEXTSTRING* m_worldText [4];
+    float m_zOffset;
+    uint32_t unused_0034;
 
     static BOOL ShouldRender(CGObject_C* object, uint32_t raidTarget);
 
@@ -73,5 +72,3 @@ void PlayerNameUpdateWorldText();
 
 bool ObjectNameShowCallback(CVar* var, const char* oldValue, const char* value, void* arg);
 void PlayerNameRegisterCVars();
-
-#endif

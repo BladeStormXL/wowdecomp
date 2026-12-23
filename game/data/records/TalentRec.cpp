@@ -1,20 +1,14 @@
 #include "game/data/records/TalentRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-TalentRec::TalentRec() {
-}
+TalentRec::TalentRec() = default;
 
-TalentRec::~TalentRec() {
-}
+TalentRec::~TalentRec() = default;
 
-// VERIFY: 778355fb auto
-// OFFSET: 0x008B9960
 const char* TalentRec::GetFilename() {
     return "DBFilesClient\\Talent.dbc";
 }
 
-// VERIFY: e8abb218 auto
-// OFFSET: 0x008B9970
 bool TalentRec::Read(SFileImpl* file, const char* stringBuffer) {
     if (!SFileReadTyped(file, &this->m_id)
         | !SFileReadTyped(file, &this->m_tabID)

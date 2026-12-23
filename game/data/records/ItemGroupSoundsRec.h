@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_ITEMGROUPSOUNDSREC_H
-#define WOW_SOURCE_DB_REC_ITEMGROUPSOUNDSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -12,8 +11,8 @@ constexpr int32_t NUM_ITEM_GROUP_SOUNDS = 4;
 
 class ItemGroupSoundsRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_sound [NUM_ITEM_GROUP_SOUNDS];
+    int32_t m_ID;
+    int32_t m_sound [NUM_ITEM_GROUP_SOUNDS];
 
     ItemGroupSoundsRec();
     ~ItemGroupSoundsRec();
@@ -40,5 +39,3 @@ class ItemGroupSoundsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

@@ -33,56 +33,38 @@
 #include "game/ui/tooltips/Tooltip.h"
 #include "engine/ui/xml/LoadXML.h"
 
-// STATIC: 0x00ACE2A0
 static TSExplicitList<MACRONODE, offsetof(MACRONODE, dynamicLink)> s_dynamicMacros;
 
-// STATIC: 0x00BEAE20
 uint32_t CGUIMacros::m_sortedMacros[NUM_SORTED_MACRO_SLOTS];
 
-// STATIC: 0x00BEAF68
 static TSHashTable<MACRONODE, HASHKEY_NONE> s_macros;
 
-// STATIC: 0x00ACE1E8
 const char* s_macroIconPath = "Interface\\Icons\\";
 
-// STATIC: 0x00BEAF40
 int32_t CGUIMacros::m_saveMacros;
 
-// STATIC: 0x00BEAF44
 uint32_t CGUIMacros::m_state;
 
-// STATIC: 0x00BEAF48
 const char* CGUIMacros::m_macroRunning;
 
-// STATIC: 0x00BEAF4C
 MACRONODE* CGUIMacros::m_macroButton;
 
-// STATIC: 0x00BEAF50
 uint32_t CGUIMacros::m_numMacros[NUM_MACRO_SETS];
 
-// STATIC: 0x00BEAF58
 static uint32_t s_maxMacroID[NUM_MACRO_SETS];
 
-// STATIC: 0x00A0F82C
 static const uint32_t s_maxMacros[NUM_MACRO_SETS] = { MAX_ACCOUNT_MACROS, MAX_CHARACTER_MACROS };
 
-// STATIC: 0x00A0F834
 static const uint32_t s_macroIDBase[NUM_MACRO_SETS] = { 0, 0x1000000 };
 
-// STATIC: 0x00BEAF90
 TSGrowableArray<char*> s_macroIcons;
 
-// STATIC: 0x00BEAFA0
 TSGrowableArray<char*> s_macroItemIcons;
 
-// STATIC: 0x00BEAF60
 static uint16_t s_initCounter;
 
-// STATIC: 0x00BEAF64
 static uint32_t s_pendingLoads;
 
-// VERIFY: 395f9dc1 auto
-// OFFSET: 0x00564AB0
 int32_t CGUIMacros::GetMacroIndexByID(uint32_t id) {
     for (int32_t i = 0; i < static_cast<int32_t>(sizeof(CGUIMacros::m_sortedMacros) / sizeof(CGUIMacros::m_sortedMacros[0])); i++) {
         if (CGUIMacros::m_sortedMacros[i] == id) {
@@ -93,8 +75,6 @@ int32_t CGUIMacros::GetMacroIndexByID(uint32_t id) {
     return -1;
 }
 
-// VERIFY: 3cc88c82 auto
-// OFFSET: 0x005660E0
 void MACRONODE::IncrementActionBarCount() {
     if (this->dynamic && !this->actionBarCount) {
         s_dynamicMacros.LinkToTail(this);
@@ -103,8 +83,6 @@ void MACRONODE::IncrementActionBarCount() {
     this->actionBarCount++;
 }
 
-// VERIFY: 462f140c manual
-// OFFSET: 0x00566110
 void MACRONODE::DecrementActionBarCount() {
     STORM_ASSERT(actionBarCount > 0);
 
@@ -115,8 +93,6 @@ void MACRONODE::DecrementActionBarCount() {
     }
 }
 
-// VERIFY: 83d22513 auto
-// OFFSET: 0x00566160
 void CGUIMacros::UpdateMacroSpells() {
     for (MACRONODE* macro = s_macros.m_fulllist.Head(); macro; macro = s_macros.m_fulllist.Next(macro)) {
         if (macro->spellID < 0 && macro->FindSpellID()) {
@@ -125,8 +101,6 @@ void CGUIMacros::UpdateMacroSpells() {
     }
 }
 
-// VERIFY: 27651ef3 auto
-// OFFSET: 0x00566620
 int32_t CGUIMacros::GetSortedIndexByName(const char* name) {
     MACRONODE* macro = CGUIMacros::FindMacro(name);
 
@@ -143,8 +117,6 @@ int32_t CGUIMacros::GetSortedIndexByName(const char* name) {
     return -1;
 }
 
-// VERIFY: e9bab52e manual
-// OFFSET: 0x00566660
 void CGUIMacros::UpdateDynamicMacros() {
     for (MACRONODE* macro = s_dynamicMacros.Head(); macro; macro = s_dynamicMacros.Next(macro)) {
         if (macro->FindSpellID()) {
@@ -153,8 +125,6 @@ void CGUIMacros::UpdateDynamicMacros() {
     }
 }
 
-// VERIFY: 67f7b9f9 manual
-// OFFSET: 0x00566A70
 MACRONODE* CGUIMacros::GetMacroByIndex(uint32_t index) {
     if (index < sizeof(CGUIMacros::m_sortedMacros) / sizeof(CGUIMacros::m_sortedMacros[0])) {
         return s_macros.Ptr(CGUIMacros::m_sortedMacros[index], HASHKEY_NONE());
@@ -163,20 +133,14 @@ MACRONODE* CGUIMacros::GetMacroByIndex(uint32_t index) {
     return nullptr;
 }
 
-// VERIFY: 01debf71 auto
-// OFFSET: 0x00566AA0
 MACRONODE* CGUIMacros::GetMacroByID(uint32_t id) {
     return s_macros.Ptr(id, HASHKEY_NONE());
 }
 
-// VERIFY: 7fa1863e auto
-// OFFSET: 0x00566DC0
 void CGUIMacros::RunMacro(int32_t id, const char* button) {
     CGUIMacros::RunMacro(s_macros.Ptr(id, HASHKEY_NONE()), button);
 }
 
-// VERIFY: 1c1a9d37 manual
-// OFFSET: 0x00566AC0
 void CGUIMacros::GetFullIconPath(uint32_t id, char* buffer, uint32_t size) {
     *buffer = 0;
     MACRONODE* macro = s_macros.Ptr(id, HASHKEY_NONE());
@@ -232,8 +196,6 @@ void CGUIMacros::GetFullIconPath(uint32_t id, char* buffer, uint32_t size) {
     SStrPrintf(buffer, size, "%s%s", s_macroIconPath, macro->icon);
 }
 
-// VERIFY: ee9d285c manual
-// OFFSET: 0x00566330
 MACRONODE* CGUIMacros::FindMacro(const char* name) {
     if (!name || !*name) {
         return nullptr;
@@ -248,20 +210,14 @@ MACRONODE* CGUIMacros::FindMacro(const char* name) {
     return nullptr;
 }
 
-// VERIFY: ebb01234 auto
-// OFFSET: 0x0050F4D0
 bool CGUIMacros::IsActionAllowed(uint32_t action) {
     return !CGUIMacros::m_macroButton || ((1 << action) & CGUIMacros::m_state);
 }
 
-// VERIFY: 2f0aa8c8 auto
-// OFFSET: 0x00565AD0
 void CGUIMacros::RemoveDynamicMacro(MACRONODE* macro) {
     s_dynamicMacros.UnlinkNode(macro);
 }
 
-// VERIFY: 4406f3d1 auto
-// OFFSET: 0x00566140
 void CGUIMacros::Initialize() {
     do {
         s_initCounter++;
@@ -271,8 +227,6 @@ void CGUIMacros::Initialize() {
     CGUIMacros::LoadIcons();
 }
 
-// VERIFY: 7d331447 auto
-// OFFSET: 0x00567FD0
 void CGUIMacros::LoadMacros() {
     STORM_ASSERT(s_initCounter);
 
@@ -281,8 +235,6 @@ void CGUIMacros::LoadMacros() {
     LoadAccountData(ACCOUNT_DATA_TYPE::ACCOUNT_DATA_CHARACTER_MACROS, CGUIMacros::LoadMacrosCallback, reinterpret_cast<void*>(static_cast<uintptr_t>(s_initCounter | 0x20000)));
 }
 
-// VERIFY: 1a2a9c35 auto
-// OFFSET: 0x00564A20
 static int32_t QSortIcons(const void* a, const void* b) {
     const char* nameB = *static_cast<char* const*>(b);
     const char* nameA = *static_cast<char* const*>(a);
@@ -298,14 +250,10 @@ static int32_t QSortIcons(const void* a, const void* b) {
     return SStrCmpI(nameA, nameB, STORM_MAX_STR);
 }
 
-// VERIFY: 2e63df8f auto
-// OFFSET: 0x00564A80
 static int32_t QSortMacrosByName(const void* a, const void* b) {
     return SStrCmpI((*static_cast<MACRONODE* const*>(a))->name, (*static_cast<MACRONODE* const*>(b))->name, STORM_MAX_STR);
 }
 
-// VERIFY: b423fecf manual
-// OFFSET: 0x00565550
 static void AddMacroIcon(const char* fileName) {
     char* ext = SStrChrR(const_cast<char*>(fileName), '.');
 
@@ -320,8 +268,6 @@ static void AddMacroIcon(const char* fileName) {
     }
 }
 
-// VERIFY: f420fc9d manual
-// OFFSET: 0x005655C0
 static void AddMacroItemIcon(const char* fileName) {
     char* ext = SStrChrR(const_cast<char*>(fileName), '.');
 
@@ -336,8 +282,6 @@ static void AddMacroItemIcon(const char* fileName) {
     }
 }
 
-// VERIFY: ae9495e2 auto
-// OFFSET: 0x00565630
 static int32_t IconListArchiveCallback(const char* fileName, void* param) {
     const char* name = fileName + SStrLen(s_macroIconPath);
 
@@ -352,8 +296,6 @@ static int32_t IconListArchiveCallback(const char* fileName, void* param) {
     return 1;
 }
 
-// VERIFY: f321e4f2 auto
-// OFFSET: 0x005656B0
 static int32_t IconListDirectoryCallback(OS_FILE_DATA& data, void* param) {
     if (data.flags & OS_FILE_ATTRIBUTE_DIRECTORY) {
         return 0;
@@ -390,8 +332,6 @@ static int32_t IconListDirectoryCallback(OS_FILE_DATA& data, void* param) {
     return 0;
 }
 
-// VERIFY: 53ef5430 auto
-// OFFSET: 0x00565810
 static int32_t IconListCustomCallback(OS_FILE_DATA& data, void* param) {
     if (!(data.flags & OS_FILE_ATTRIBUTE_DIRECTORY)) {
         AddMacroIcon(data.fileName);
@@ -401,8 +341,6 @@ static int32_t IconListCustomCallback(OS_FILE_DATA& data, void* param) {
     return 0;
 }
 
-// VERIFY: d515d51e manual
-// OFFSET: 0x00565840
 void CGUIMacros::LoadIcons() {
     s_macroIcons.m_chunk = 256;
     s_macroItemIcons.m_chunk = 256;
@@ -472,13 +410,8 @@ struct MacroSlashCommand {
     MacroCommand::TYPE m_type;
 };
 
-// VERIFY: 899df668 manual
-// OFFSET: 0x00565B30
-MACRONODE::~MACRONODE() {
-}
+MACRONODE::~MACRONODE() = default;
 
-// VERIFY: 3c4c57e8 auto
-// OFFSET: 0x00565BA0
 MACRONODE::MACRONODE() {
     this->name[0] = '\0';
     this->icon[0] = '\0';
@@ -492,8 +425,6 @@ MACRONODE::MACRONODE() {
     this->target = WOWGUID();
 }
 
-// VERIFY: 31c32426 auto
-// OFFSET: 0x00565C20
 uint32_t GetNumMacroIcons() {
     if (!s_macroIcons.m_count) {
         CGUIMacros::LoadIcons();
@@ -502,8 +433,6 @@ uint32_t GetNumMacroIcons() {
     return s_macroIcons.m_count;
 }
 
-// VERIFY: e04b7c4d manual
-// OFFSET: 0x00565C40
 int32_t MACRONODE::Parse() {
     lua_State* L = FrameScript_GetContext();
     this->showTooltip = 0;
@@ -523,7 +452,6 @@ int32_t MACRONODE::Parse() {
         command.SetText(line.m_start, line.m_end, ' ', &args.m_start);
 
         if (*command.m_start == '/') {
-            // STATIC: 0x00ACE300
             static MacroSlashCommand s_slashCommands[] = {
                 { "SLASH_CAST", SStrLen("SLASH_CAST"), MacroCommand::CAST_OR_USE },
                 { "SLASH_CASTRANDOM", SStrLen("SLASH_CASTRANDOM"), MacroCommand::CAST_OR_USE_RANDOM },
@@ -624,8 +552,6 @@ int32_t MACRONODE::Parse() {
     return this->FindSpellID();
 }
 
-// VERIFY: 2141c271 auto
-// OFFSET: 0x005661C0
 void CGUIMacros::CountActionBarSlots(MACRONODE* macro) {
     macro->actionBarCount = 0;
     CGUIMacros::RemoveDynamicMacro(macro);
@@ -644,8 +570,6 @@ void CGUIMacros::CountActionBarSlots(MACRONODE* macro) {
     }
 }
 
-// VERIFY: f206167d manual
-// OFFSET: 0x00566240
 void CGUIMacros::SortMacros() {
     memset(CGUIMacros::m_sortedMacros, 0, sizeof(CGUIMacros::m_sortedMacros));
     MACRONODE** sorted = static_cast<MACRONODE**>(alloca(sizeof(MACRONODE*) * MAX_ACCOUNT_MACROS));
@@ -669,8 +593,6 @@ void CGUIMacros::SortMacros() {
     FrameScript_SignalEvent(SCRIPT_EVENT_UPDATE_MACROS, nullptr);
 }
 
-// VERIFY: 18506b38 auto
-// OFFSET: 0x005663A0
 int32_t CGUIMacros::SetMacroBody(MACRONODE* macro, const char* body) {
     SStrCopy(macro->body, body, sizeof(macro->body));
     char* cursor = macro->body;
@@ -685,8 +607,6 @@ int32_t CGUIMacros::SetMacroBody(MACRONODE* macro, const char* body) {
     return macro->Parse();
 }
 
-// VERIFY: 8cfe58b9 auto
-// OFFSET: 0x00566CD0
 void CGUIMacros::EditMacro(uint32_t id, const char* name, const char* icon, const char* body) {
     HASHKEY_NONE key;
     MACRONODE* macro = s_macros.Ptr(id, key);
@@ -712,8 +632,6 @@ void CGUIMacros::EditMacro(uint32_t id, const char* name, const char* icon, cons
     CGActionBar::UpdateMacro(id);
 }
 
-// VERIFY: e32ab7eb auto
-// OFFSET: 0x00566D50
 void CGUIMacros::DeleteMacro(uint32_t id) {
     HASHKEY_NONE key;
     MACRONODE* macro = s_macros.Ptr(id, key);
@@ -729,8 +647,6 @@ void CGUIMacros::DeleteMacro(uint32_t id) {
     CGUIMacros::SortMacros();
 }
 
-// VERIFY: 781ecbc4 manual
-// OFFSET: 0x00567520
 void CGUIMacros::CheckActionBar() {
     for (MACRONODE* macro = s_macros.m_fulllist.Head(); macro; macro = s_macros.m_fulllist.Next(macro)) {
         macro->actionBarCount = 0;
@@ -754,8 +670,6 @@ void CGUIMacros::CheckActionBar() {
     }
 }
 
-// VERIFY: 7e2f0778 manual
-// OFFSET: 0x00567C10
 void CGUIMacros::LoadMacrosCallback(HOSFILE localFile, HOSFILE cacheFile, void* param) {
     uint32_t value = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(param));
 
@@ -879,8 +793,6 @@ void CGUIMacros::LoadMacrosCallback(HOSFILE localFile, HOSFILE cacheFile, void* 
     }
 }
 
-// VERIFY: 1545e138 manual
-// OFFSET: 0x00564D70
 const char* GetMacroIcon(uint32_t index) {
     if (index >= s_macroIcons.m_count) {
         return nullptr;
@@ -889,8 +801,6 @@ const char* GetMacroIcon(uint32_t index) {
     return s_macroIcons.m_data[index];
 }
 
-// VERIFY: 4487aa80 manual
-// OFFSET: 0x00564D90
 const char* GetMacroItemIcon(uint32_t index) {
     if (index >= s_macroItemIcons.m_count) {
         return nullptr;
@@ -899,8 +809,6 @@ const char* GetMacroItemIcon(uint32_t index) {
     return s_macroItemIcons.m_data[index];
 }
 
-// VERIFY: 436ee2a2 auto
-// OFFSET: 0x00564DB0
 void CGUIMacros::RunMacro(MACRONODE* macro, const char* button) {
     MACRONODE* savedMacro = CGUIMacros::m_macroButton;
     const char* savedButton = CGUIMacros::m_macroRunning;
@@ -938,8 +846,6 @@ void CGUIMacros::RunMacro(MACRONODE* macro, const char* button) {
     }
 }
 
-// VERIFY: a7a6a7f6 manual
-// OFFSET: 0x005650C0
 int32_t MACRONODE::FindSpellID() {
     MacroSubstring text = { nullptr, nullptr };
     MacroSubstring target = { nullptr, nullptr };
@@ -1073,8 +979,6 @@ int32_t MACRONODE::FindSpellID() {
     return 0;
 }
 
-// VERIFY: 4415731b manual
-// OFFSET: 0x00566530
 void CGUIMacros::Shutdown() {
     s_initCounter++;
     STORM_ASSERT(!m_saveMacros);
@@ -1098,8 +1002,6 @@ void CGUIMacros::Shutdown() {
     s_macroConditions.Clear();
 }
 
-// VERIFY: 55fecf8f auto
-// OFFSET: 0x005668F0
 void CGUIMacros::SaveMacrosCallback(HOSFILE localFile, HOSFILE cacheFile, void* param) {
     if (cacheFile == HOSFILE_INVALID) {
         return;
@@ -1129,8 +1031,6 @@ void CGUIMacros::SaveMacrosCallback(HOSFILE localFile, HOSFILE cacheFile, void* 
     }
 }
 
-// VERIFY: 67e45d3d auto
-// OFFSET: 0x00566A30
 void CGUIMacros::SaveMacros() {
     if (!CGUIMacros::m_saveMacros) {
         return;
@@ -1141,8 +1041,6 @@ void CGUIMacros::SaveMacros() {
     SaveAccountData(ACCOUNT_DATA_TYPE::ACCOUNT_DATA_CHARACTER_MACROS, CGUIMacros::SaveMacrosCallback, reinterpret_cast<void*>(1));
 }
 
-// VERIFY: 9cd8630d manual
-// OFFSET: 0x00568020
 uint32_t CGUIMacros::CreateMacro(const char* name, const char* icon, const char* body, int32_t perCharacter) {
     if (!name || !*name) {
         return 0;
@@ -1155,7 +1053,7 @@ uint32_t CGUIMacros::CreateMacro(const char* name, const char* icon, const char*
     }
 
     uint32_t id = ++s_maxMacroID[type];
-    STORM_ASSERT(!s_macros.Ptr(id, HASHKEY_NONE())); // 12213: "!m_macros.Ptr(id, HASHKEY_NONE())"
+    STORM_ASSERT(!s_macros.Ptr(id, HASHKEY_NONE()));
     HASHKEY_NONE key;
     MACRONODE* macro = s_macros.New(id, key, 0, 0);
     macro->id = id;
@@ -1182,8 +1080,6 @@ uint32_t CGUIMacros::CreateMacro(const char* name, const char* icon, const char*
     return id;
 }
 
-// VERIFY: 1e57ffdd auto
-// OFFSET: 0x00564900
 void MacroQueryCastSequence(MacroSubstring* text) {
     lua_State* L = FrameScript_GetContext();
     lua_taintexpected++;
@@ -1222,8 +1118,6 @@ void MacroQueryCastSequence(MacroSubstring* text) {
     }
 }
 
-// VERIFY: 3dacc7a5 auto
-// OFFSET: 0x00564B90
 static int32_t Script_StopMacro(lua_State* L) {
     if (CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_RUN_MACRO)) {
         CGUIMacros::m_macroButton = nullptr;
@@ -1233,23 +1127,17 @@ static int32_t Script_StopMacro(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ca803391 auto
-// OFFSET: 0x00564C70
 static int32_t Script_GetRunningMacroButton(lua_State* L) {
     lua_pushstring(L, CGUIMacros::m_macroRunning);
     return 1;
 }
 
-// VERIFY: a3632573 manual
-// OFFSET: 0x00564BB0
 static int32_t Script_GetNumMacros(lua_State* L) {
     lua_pushnumber(L, CGUIMacros::m_numMacros[0]);
     lua_pushnumber(L, CGUIMacros::m_numMacros[1]);
     return 2;
 }
 
-// VERIFY: c78f099b auto
-// OFFSET: 0x00564C10
 static int32_t Script_GetRunningMacro(lua_State* L) {
     uint32_t id;
 
@@ -1262,8 +1150,6 @@ static int32_t Script_GetRunningMacro(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 5ba8c11b manual
-// OFFSET: 0x00566DF0
 static MACRONODE* GetMacroFromLua(lua_State* L) {
     if (lua_isnumber(L, 1)) {
         uint32_t index = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
@@ -1278,8 +1164,6 @@ static MACRONODE* GetMacroFromLua(lua_State* L) {
     return nullptr;
 }
 
-// VERIFY: 2e567c78 auto
-// OFFSET: 0x00567320
 static int32_t Script_SetMacroSpell(lua_State* L) {
     if (!lua_isstring(L, 2)) {
         luaL_error(L, "Usage: SetMacroSpell(macro, spell [,target])");
@@ -1322,8 +1206,6 @@ static int32_t Script_SetMacroSpell(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 90bfdb92 auto
-// OFFSET: 0x00567450
 static int32_t Script_GetMacroSpell(lua_State* L) {
     MACRONODE* macro = GetMacroFromLua(L);
 
@@ -1344,8 +1226,6 @@ static int32_t Script_GetMacroSpell(lua_State* L) {
     return 2;
 }
 
-// VERIFY: cbd63495 auto
-// OFFSET: 0x00564AE0
 static int32_t Script_SecureCmdOptionParse(lua_State* L) {
     const char* options = lua_tolstring(L, 1, nullptr);
 
@@ -1372,8 +1252,6 @@ static int32_t Script_SecureCmdOptionParse(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 2de408c7 auto
-// OFFSET: 0x00564E90
 static int32_t Script_GetMacroIconInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetMacroIconInfo(index)");
@@ -1394,8 +1272,6 @@ static int32_t Script_GetMacroIconInfo(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 7c42f7b9 auto
-// OFFSET: 0x00564F60
 static int32_t Script_GetMacroItemIconInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetMacroItemIconInfo(index)");
@@ -1416,8 +1292,6 @@ static int32_t Script_GetMacroItemIconInfo(lua_State* L) {
     return 1;
 }
 
-// VERIFY: fa3f6068 auto
-// OFFSET: 0x00566400
 static int32_t Script_RunMacroText(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: RunMacroText(\"text\" [, \"button\"])");
@@ -1430,8 +1304,6 @@ static int32_t Script_RunMacroText(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 23abff1e manual
-// OFFSET: 0x00566490
 static int32_t Script_GetNumMacroIcons(lua_State* L) {
     if (!s_macroIcons.m_count) {
         CGUIMacros::LoadIcons();
@@ -1441,8 +1313,6 @@ static int32_t Script_GetNumMacroIcons(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 5f8cee6e manual
-// OFFSET: 0x005664E0
 static int32_t Script_GetNumMacroItemIcons(lua_State* L) {
     if (!s_macroItemIcons.m_count) {
         CGUIMacros::LoadIcons();
@@ -1452,8 +1322,6 @@ static int32_t Script_GetNumMacroItemIcons(lua_State* L) {
     return 1;
 }
 
-// VERIFY: bec93d83 auto
-// OFFSET: 0x005666A0
 static int32_t Script_GetMacroIndexByName(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetMacroIndexByName(name)");
@@ -1464,8 +1332,6 @@ static int32_t Script_GetMacroIndexByName(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 4afcfcfa auto
-// OFFSET: 0x00566E80
 static int32_t Script_RunMacro(lua_State* L) {
     MACRONODE* macro = GetMacroFromLua(L);
 
@@ -1476,8 +1342,6 @@ static int32_t Script_RunMacro(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 618b5785 auto
-// OFFSET: 0x00566EB0
 static int32_t Script_GetMacroInfo(lua_State* L) {
     MACRONODE* macro = GetMacroFromLua(L);
 
@@ -1499,8 +1363,6 @@ static int32_t Script_GetMacroInfo(lua_State* L) {
     return 3;
 }
 
-// VERIFY: d7423f73 manual
-// OFFSET: 0x00566F40
 static int32_t Script_GetMacroBody(lua_State* L) {
     MACRONODE* macro = GetMacroFromLua(L);
 
@@ -1512,8 +1374,6 @@ static int32_t Script_GetMacroBody(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 83e2ca27 auto
-// OFFSET: 0x00566F70
 static int32_t Script_DeleteMacro(lua_State* L) {
     if (CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_EDIT_MACRO)) {
         MACRONODE* macro = GetMacroFromLua(L);
@@ -1526,8 +1386,6 @@ static int32_t Script_DeleteMacro(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5b5c7cba manual
-// OFFSET: 0x00566FA0
 static int32_t Script_EditMacro(lua_State* L) {
     if (!CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_EDIT_MACRO)) {
         return 0;
@@ -1583,8 +1441,6 @@ static int32_t Script_EditMacro(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8a7babb3 auto
-// OFFSET: 0x005670D0
 static int32_t Script_SetMacroItem(lua_State* L) {
     if (!lua_isstring(L, 2)) {
         luaL_error(L, "Usage: SetMacroItem(macro, item [,target])");
@@ -1622,8 +1478,6 @@ static int32_t Script_SetMacroItem(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 0f420647 manual
-// OFFSET: 0x00567200
 static int32_t Script_GetMacroItem(lua_State* L) {
     MACRONODE* macro = GetMacroFromLua(L);
 
@@ -1656,8 +1510,6 @@ static int32_t Script_GetMacroItem(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 0a84a578 auto
-// OFFSET: 0x005674F0
 static int32_t Script_PickupMacro(lua_State* L) {
     if (CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_ACTION_MANIPULATION)) {
         MACRONODE* macro = GetMacroFromLua(L);
@@ -1670,8 +1522,6 @@ static int32_t Script_PickupMacro(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c8955690 manual
-// OFFSET: 0x00568160
 static int32_t Script_CreateMacro(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: CreateMacro(name, iconIndex, body, perCharacter)");
@@ -1708,7 +1558,6 @@ static int32_t Script_CreateMacro(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00ACE1F0
 static FrameScript_Method s_ScriptFunctions[] = {
     { "SecureCmdOptionParse", &Script_SecureCmdOptionParse },
     { "RunMacro", &Script_RunMacro },
@@ -1734,16 +1583,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "GetRunningMacroButton", &Script_GetRunningMacroButton },
 };
 
-// VERIFY: 72f0afdb auto
-// OFFSET: 0x00564C90
 void UIMacrosRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: bb01b596 auto
-// OFFSET: 0x00564CC0
 void UIMacrosUnegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

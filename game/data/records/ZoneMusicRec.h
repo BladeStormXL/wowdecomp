@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_ZONEMUSICREC_H
-#define WOW_SOURCE_DB_REC_ZONEMUSICREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -10,11 +9,11 @@ class SFileImpl;
 
 class ZoneMusicRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ const char* m_setName;
-    /* 0008 */ int32_t m_SilenceIntervalMin [NUM_AMBIENCES];
-    /* 0010 */ int32_t m_SilenceIntervalMax [NUM_AMBIENCES];
-    /* 0018 */ int32_t m_Sounds [NUM_AMBIENCES];
+    int32_t m_ID;
+    const char* m_setName;
+    int32_t m_SilenceIntervalMin [NUM_AMBIENCES];
+    int32_t m_SilenceIntervalMax [NUM_AMBIENCES];
+    int32_t m_Sounds [NUM_AMBIENCES];
 
     ZoneMusicRec();
     ~ZoneMusicRec();
@@ -41,5 +40,3 @@ class ZoneMusicRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

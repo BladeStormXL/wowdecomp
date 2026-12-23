@@ -7,23 +7,17 @@
 #include "game/sound/SoundInterface2.h"
 #include "game/sound/SoundInterface2Internal.h"
 
-// STATIC: 0x00B4ADE4
 static TSGrowableArray<TEXTEMOTELOOKUP> s_textEmoteLookups;
 
-// STATIC: 0x00B4ADF0
 static int32_t s_numTextEmotes;
 
-// STATIC: 0x00B4ADF4
 static TSGrowableArray<TEXTEMOTELOOKUP*> s_textEmoteLookupById;
 
-// INLINED
 TEXTEMOTELOOKUP::TEXTEMOTELOOKUP() {
     this->m_emotesTextId = 0;
     memset(this->m_soundIds, 0, sizeof(this->m_soundIds));
 }
 
-// VERIFY: b8c12fce auto
-// OFFSET: 0x004CEB30
 int32_t SI2::GetTextEmoteSoundID(uint32_t emotesTextId, uint32_t race, uint32_t sex) {
     TEXTEMOTELOOKUP* lookup;
 
@@ -34,8 +28,6 @@ int32_t SI2::GetTextEmoteSoundID(uint32_t emotesTextId, uint32_t race, uint32_t 
     return 0;
 }
 
-// VERIFY: 8c9fb06d auto
-// OFFSET: 0x004CEB70
 int32_t SI2::GetTextEmoteSoundIndex(uint32_t emotesTextId, uint32_t race, uint32_t sex) {
     TEXTEMOTELOOKUP* lookup;
     int32_t soundKitId;
@@ -57,8 +49,6 @@ int32_t SI2::GetTextEmoteSoundIndex(uint32_t emotesTextId, uint32_t race, uint32
     return index;
 }
 
-// VERIFY: bf97a618 auto
-// OFFSET: 0x004CECB0
 void SI2::InitEmoteSounds() {
     if (!g_emotesTextDB.GetNumRecords() || !g_emotesTextSoundDB.GetNumRecords()) {
         return;
@@ -102,8 +92,6 @@ void SI2::InitEmoteSounds() {
     }
 }
 
-// VERIFY: cf5849ee manual
-// OFFSET: 0x004CEDF0
 void SI2::FreeEmoteSounds() {
     s_textEmoteLookups.Clear();
     s_textEmoteLookupById.Clear();

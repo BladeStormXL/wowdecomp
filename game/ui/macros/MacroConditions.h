@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_MACROCONDITIONS_H
-#define WOW_SOURCE_UI_MACROCONDITIONS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -8,12 +7,12 @@
 #include "game/ui/macros/MacroCondition.h"
 #include "game/ui/macros/MacroSubstring.h"
 
-typedef int32_t (*MACROCONDITIONFUNC)(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args);
+using MACROCONDITIONFUNC = int32_t (*)(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args);
 
 struct MacroConditions : public TSHashObject<MacroConditions, HASHKEY_STR> {
     public:
-    /* 0018 */ MacroSubstring m_target;
-    /* 0020 */ TSGrowableArray<MacroCondition> m_conditions;
+    MacroSubstring m_target;
+    TSGrowableArray<MacroCondition> m_conditions;
 
     void Parse();
     int32_t Evaluate(MacroSubstring* target);
@@ -48,5 +47,3 @@ int32_t EvaluateSpec(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>*
 int32_t EvaluateVehicleUI(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args);
 int32_t EvaluateUnitHasVehicleUI(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args);
 int32_t EvaluateCursor(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args);
-
-#endif

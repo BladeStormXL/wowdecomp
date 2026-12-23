@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_SOUND_VOICE_VOICECHAT_H
-#define WOW_SOURCE_GAME_SOUND_VOICE_VOICECHAT_H
+#pragma once
 
 // The client has no voice chat. The interface and the servers still name it: its Lua functions and console variables
 // answer as a client with voice turned off, and its server messages are read and dropped.
@@ -26,5 +25,3 @@ bool SelfMuteHandler(CVar* var, const char* oldValue, const char* value, void* a
 bool VoiceChatModeHandler(CVar* var, const char* oldValue, const char* value, void* arg);
 
 } // namespace VoiceChat
-
-#endif

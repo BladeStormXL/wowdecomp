@@ -52,22 +52,16 @@ struct MissileUnitRank {
     float m_rank;
 };
 
-// STATIC: 0x00CA0A98
 CMapEntity* CGUnit_C::s_trajectoryWorldObjects[2];
 
-// STATIC: 0x00CA0AA0
 CM2Model* CGUnit_C::s_trajectoryModels[2];
 
-// STATIC: 0x00CA0AA8
 static WOWGUID s_trajectoryTargetGuid;
 
-// STATIC: 0x00CA0AB8
 static float s_trajectoryAlpha;
 
-// STATIC: 0x00CA0ABC
 static uint32_t s_trajectoryStartTime;
 
-// STATIC: 0x00CA0AC0
 static uint32_t s_trajectoryFadeStart;
 
 // What drives the trajectory display, after the VehicleRec trajectory flag that selected it (inferred names).
@@ -78,43 +72,30 @@ enum TRAJECTORY_MODE : int32_t {
     TRAJECTORY_MODE_FREE_LOOK = 3,
 };
 
-// STATIC: 0x00CA0AC4
 static TRAJECTORY_MODE s_trajectoryMode;
 
-// STATIC: 0x00CA0AC8
 C3Vector* CGUnit_C::s_trajectoryPoints;
 
-// STATIC: 0x00CA0ACC
 static uint32_t s_trajectoryPointCount;
 
-// STATIC: 0x00CA0AD0
 static HTEXTURE s_trajectoryTexture0;
 
-// STATIC: 0x00CA0AD4
 static HTEXTURE s_trajectoryTexture1;
 
-// STATIC: 0x00CA0AEC
 static C3Vector s_trajectoryLaunchPosition;
 
-// STATIC: 0x00CA0698
 static MissileUnitRank s_unitRanks[128];
 
-// STATIC: 0x00CA0AE4
 static int32_t s_unitRankCount;
 
-// STATIC: 0x00CA0AE8
 static CGUnit_C* s_unitRankExclude;
 
-// STATIC: 0x00CA0AD8
 CMissileCollisionHeap* CMissileCollision::s_pool;
 
-// STATIC: 0x00CA0ADC
 CMissileCollision* CMissileCollision::s_head;
 
-// STATIC: 0x00CA0AE0
 CMissileCollision* CMissileCollision::s_tail;
 
-// INLINED
 inline CMissileCollision::CMissileCollision() {
     this->m_start.x = 0.0f;
     this->m_start.y = 0.0f;
@@ -126,8 +107,6 @@ inline CMissileCollision::CMissileCollision() {
     this->m_perp.y = 0.0f;
 }
 
-// VERIFY: dba3ae87 manual
-// OFFSET: 0x006FC0F0
 void CMissileCollision::RemoveUnitFromSystem(CGUnit_C* unit) {
     for (CMissileCollision* collision = CMissileCollision::s_head; collision; collision = collision->m_next) {
         uint32_t i = 0;
@@ -147,7 +126,6 @@ void CMissileCollision::RemoveUnitFromSystem(CGUnit_C* unit) {
     }
 }
 
-// INLINED
 inline void CMissileCollision::InitSystem() {
     delete CMissileCollision::s_pool;
 
@@ -165,8 +143,6 @@ inline void CMissileCollision::InitSystem() {
     }
 }
 
-// VERIFY: 9a79f0ab manual
-// OFFSET: 0x006FC770
 CMissileCollision* CMissileCollisionHeap::New() {
     uint32_t memHandle;
     void* memory = nullptr;
@@ -181,8 +157,6 @@ CMissileCollision* CMissileCollisionHeap::New() {
     return collision;
 }
 
-// VERIFY: 4b422f42 manual
-// OFFSET: 0x006FC8E0
 void CGUnit_C::InitMissileTrajectorySystem() {
     C3Vector* points = static_cast<C3Vector*>(SMemAlloc(2400, __FILE__, __LINE__, 0));
     CGUnit_C::s_trajectoryModels[0] = nullptr;
@@ -193,8 +167,6 @@ void CGUnit_C::InitMissileTrajectorySystem() {
     CMissileCollision::InitSystem();
 }
 
-// VERIFY: 23f03795 auto
-// OFFSET: 0x006FC950
 void CMissileCollision::Free() {
     if (this == CMissileCollision::s_head) {
         CMissileCollision::s_head = this->m_next;
@@ -216,8 +188,6 @@ void CMissileCollision::Free() {
     ObjectFree(CMissileCollision::s_pool->m_heapId, this->m_memHandle);
 }
 
-// VERIFY: 0abf6409 auto
-// OFFSET: 0x006FC920
 CMissileCollision* CMissileCollision::Alloc() {
     CMissileCollision* collision = CMissileCollision::s_pool->New();
     CMissileCollision* head = CMissileCollision::s_head;
@@ -235,8 +205,6 @@ CMissileCollision* CMissileCollision::Alloc() {
     return collision;
 }
 
-// VERIFY: 3780b5c1 auto
-// OFFSET: 0x006FCA40
 void CMissileCollision::MaybeAddUnitToSystem(CGUnit_C* unit) {
     for (CMissileCollision* collision = CMissileCollision::s_head; collision; collision = collision->m_next) {
         if (collision->ComputeUnitRank(unit) == -1.0f) {
@@ -256,8 +224,6 @@ void CMissileCollision::MaybeAddUnitToSystem(CGUnit_C* unit) {
     }
 }
 
-// VERIFY: d983a829 manual
-// OFFSET: 0x006FBF00
 void CGUnit_C::StopMissileTrajectoryTargeting() {
     if (s_trajectoryTexture0) {
         HandleClose(reinterpret_cast<HOBJECT>(s_trajectoryTexture0));
@@ -284,8 +250,6 @@ void CGUnit_C::StopMissileTrajectoryTargeting() {
     s_trajectoryTargetGuid = WOWGUID();
 }
 
-// VERIFY: d51d83e9 auto
-// OFFSET: 0x006FE7E0
 void CGUnit_C::UpdateMissileTrajectory() {
     if (!this->m_missileTrajectoryCastId || !this->m_missileTrajectoryStart || this->m_missileTrajectoryReleased) {
         return;
@@ -323,8 +287,6 @@ void CGUnit_C::UpdateMissileTrajectory() {
     }
 }
 
-// VERIFY: b5322c54 manual
-// OFFSET: 0x006FDA20
 void CGUnit_C::UpdateMissileTrajectoryTargeting() {
     s_trajectoryAlpha = 0.0f;
     uint32_t pitchNextFrame = CGUnit_C::s_pitchMissileTrajectoryTargetingNextFrame;
@@ -546,7 +508,6 @@ void CGUnit_C::UpdateMissileTrajectoryTargeting() {
     CGUnit_C::s_missileTrajectoryTargetingSpell = spellId;
 }
 
-// OFFSET: 0x006FC190
 void CGUnit_C::ShutdownMissileTrajectorySystem() {
     SMemFree(CGUnit_C::s_trajectoryPoints, __FILE__, __LINE__, 0);
     CGUnit_C::StopMissileTrajectoryTargeting();
@@ -556,8 +517,6 @@ void CGUnit_C::ShutdownMissileTrajectorySystem() {
     CMissileCollision::s_head = nullptr;
 }
 
-// VERIFY: 2d5a7665 manual
-// OFFSET: 0x006FDFB0
 void CGUnit_C::RenderMissileTrajectoryTargetingTexture() {
     if (!(s_trajectoryAlpha > 0.0f) || !s_trajectoryTargetGuid) {
         return;
@@ -707,8 +666,6 @@ void CGUnit_C::RenderMissileTrajectoryTargetingTexture() {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: fe37f7cb auto
-// OFFSET: 0x006FBFF0
 void CGUnit_C::GetMissileCollisionSphere(CAaSphere* sphere, const C2Vector& direction) const {
     sphere->c = this->BuildSmoothPosition();
     CreatureModelDataRec* modelData = this->GetModelData();
@@ -733,8 +690,6 @@ void CGUnit_C::GetMissileCollisionSphere(CAaSphere* sphere, const C2Vector& dire
     sphere->c.z = sphere->r + sphere->c.z;
 }
 
-// VERIFY: 3f50b660 manual
-// OFFSET: 0x006FC0A0
 void CMissileCollision::ComputeHitSpheres(CAaSphere* spheres) {
     uint32_t i = 0;
 
@@ -747,8 +702,6 @@ void CMissileCollision::ComputeHitSpheres(CAaSphere* spheres) {
     spheres[i].r = 0.0f;
 }
 
-// VERIFY: fb1f96a2 auto
-// OFFSET: 0x006FC210
 // Name from the 12213 checkfloats label "CGUnit_C::CorrectTrajectoryOfPendingMissiles: curMissile->m_impactPos".
 void CGUnit_C::CorrectTrajectoryOfPendingMissiles(uint8_t castId, const C3Vector* impact, float pitch, float speed, float time) {
     uint32_t now = FrameTime::s_curTimeMs;
@@ -767,8 +720,6 @@ void CGUnit_C::CorrectTrajectoryOfPendingMissiles(uint8_t castId, const C3Vector
     }
 }
 
-// VERIFY: ca588b4f manual
-// OFFSET: 0x006FC360
 static float ComputeTrajectoryImpact(const C3Vector* start, const C3Vector* delta, const CAaSphere* spheres) {
     float x = delta->x;
     float y = delta->y;
@@ -798,8 +749,6 @@ static float ComputeTrajectoryImpact(const C3Vector* start, const C3Vector* delt
     return -1.0f;
 }
 
-// VERIFY: 6f3c88ff manual
-// OFFSET: 0x006FC4A0
 float CMissileCollision::ComputeUnitRank(CGUnit_C* unit) {
     if (unit->m_obj->m_type & TYPE_PLAYER) {
         int32_t mode = this->m_missile->m_flags & SPELL_MISSILE_FLAG_PLAYER_COLLISION_MASK;
@@ -888,8 +837,6 @@ float CMissileCollision::ComputeUnitRank(CGUnit_C* unit) {
     return rank;
 }
 
-// VERIFY: 0d859195 manual
-// OFFSET: 0x006FC7D0
 static void SortUnitRanks(MissileUnitRank* ranks, int32_t count) {
     if (count < 2) {
         return;
@@ -933,8 +880,6 @@ static void SortUnitRanks(MissileUnitRank* ranks, int32_t count) {
     }
 }
 
-// VERIFY: 13bd75d7 manual
-// OFFSET: 0x006FC9B0
 float CMissileCollision::ComputeSegmentImpactTime(const C3Vector* start, const C3Vector* end) {
     CAaSphere spheres[16];
 
@@ -951,8 +896,6 @@ float CMissileCollision::ComputeSegmentImpactTime(const C3Vector* start, const C
     return ComputeTrajectoryImpact(start, &delta, spheres);
 }
 
-// VERIFY: 1d5508fa manual
-// OFFSET: 0x006FCAA0
 int32_t CMissileCollision::MaybeAddUnitToWorkingList(WOWGUID guid, void* param) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_OBJECT, __FILE__, __LINE__));
 
@@ -979,8 +922,6 @@ int32_t CMissileCollision::MaybeAddUnitToWorkingList(WOWGUID guid, void* param) 
     return index + 1 < 128;
 }
 
-// VERIFY: 8c3f617d manual
-// OFFSET: 0x006FCB60
 int32_t CMissileCollision::Init(const C3Vector* start, const C3Vector* end, float pitch, float speed, const SpellMissileRec* missile, CGUnit_C* caster) {
     this->m_start.x = start->x;
     this->m_start.y = start->y;
@@ -1056,8 +997,6 @@ int32_t CMissileCollision::Init(const C3Vector* start, const C3Vector* end, floa
     return i;
 }
 
-// VERIFY: f8937da0 manual
-// OFFSET: 0x006FCD60
 int32_t CGUnit_C::ComputeMissileTrajectory(const SpellRec* spell, float* pitch, float* speed, C3Vector* launch, C3Vector* impact, float* time, C3Vector* points, uint32_t* count, int32_t preview) {
     if (!spell) {
         return 0;
@@ -1288,8 +1227,6 @@ int32_t CGUnit_C::ComputeMissileTrajectory(const SpellRec* spell, float* pitch, 
     return 1;
 }
 
-// VERIFY: 2fb23803 manual
-// OFFSET: 0x006FD6B0
 void CGUnit_C::SendFinalMissileTrajectoryUpdate() {
     SpellRec spell;
 
@@ -1360,8 +1297,6 @@ void CGUnit_C::SendFinalMissileTrajectoryUpdate() {
     this->StopUpdatingMissileTrajectory(spell.m_ID);
 }
 
-// VERIFY: 8309b5b1 manual
-// OFFSET: 0x006FE9B0
 void CGUnit_C::StartMissileTrajectoryTargeting(CGUnit_C* unit, const VehicleRec* vehicleRec) {
     CGUnit_C::StopMissileTrajectoryTargeting();
 
@@ -1398,8 +1333,6 @@ void CGUnit_C::StartMissileTrajectoryTargeting(CGUnit_C* unit, const VehicleRec*
     s_trajectoryStartTime = FrameTime::s_curTimeMs;
 }
 
-// VERIFY: 2a978a8c auto
-// OFFSET: 0x006FBFA0
 int32_t MissileTrajectoryObjectCallback(void* param, uint32_t flags, uint64_t param64, uintptr_t param32) {
     if (s_trajectoryAlpha <= 0.0f && CGUnit_C::s_trajectoryWorldObjects[param32]) {
         World::ObjectDestroy(CGUnit_C::s_trajectoryWorldObjects[param32]);
@@ -1409,20 +1342,14 @@ int32_t MissileTrajectoryObjectCallback(void* param, uint32_t flags, uint64_t pa
     return CGUnit_C::s_trajectoryWorldObjects[param32] != nullptr;
 }
 
-// VERIFY: 156171df auto
-// OFFSET: 0x006FBF80
 void CGUnit_C::PitchMissileTrajectoryTargetingNextFrame() {
     s_pitchMissileTrajectoryTargetingNextFrame = 1;
 }
 
-// VERIFY: 3eb050df auto
-// OFFSET: 0x006FBF90
 void CGUnit_C::SetMissileTrajectoryTargetingSpell(uint32_t spellId) {
     s_missileTrajectoryTargetingSpell = spellId;
 }
 
-// VERIFY: 9082d6a5 auto
-// OFFSET: 0x006FC290
 void CGUnit_C::OnRemoteMissileTrajectoryCollision(MissileCollisionData* data) {
     for (CMissile* missile = this->m_missileList; missile; missile = missile->m_next) {
         if (missile->m_caster == data->m_casterGuid && missile->m_castID == data->m_castID) {

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_TYPES_H
-#define WOW_SOURCE_DB_TYPES_H
+#pragma once
 
 #include <cstdint>
 
@@ -31,5 +30,3 @@ enum DB_LOCALE_INDEX : int32_t {
     // NUM_LOCALES = 8,
     // DEFAULT_LANGUAGE = 0,
 };
-
-#endif

@@ -6,8 +6,6 @@
 #include "engine/math/cmath.h"
 #include "engine/math/C4Quaternion.h"
 
-// VERIFY: cbb36d4b auto
-// OFFSET: 0x004E26F0
 C44Matrix::C44Matrix(float scale) {
     this->a0 = scale;
     this->a1 = 0.0f;
@@ -27,7 +25,6 @@ C44Matrix::C44Matrix(float scale) {
     this->d3 = 1.0f;
 }
 
-// INLINED
 C44Matrix::C44Matrix(float a0, float a1, float a2, float a3, float b0, float b1, float b2, float b3, float c0, float c1, float c2, float c3, float d0, float d1, float d2, float d3) {
     this->a0 = a0;
     this->a1 = a1;
@@ -47,8 +44,6 @@ C44Matrix::C44Matrix(float a0, float a1, float a2, float a3, float b0, float b1,
     this->d3 = d3;
 }
 
-// VERIFY: bcc62f69 auto
-// OFFSET: 0x0057C2A0
 void C44Matrix::Identity() {
     this->d3 = 1.0f;
     this->c2 = 1.0f;
@@ -68,8 +63,6 @@ void C44Matrix::Identity() {
     this->a1 = 0.0f;
 }
 
-// VERIFY: b9812d24 manual
-// OFFSET: 0x00407F40
 C44Matrix::C44Matrix() {
     this->a0 = 1.0f;
     this->a1 = 0.0f;
@@ -89,8 +82,6 @@ C44Matrix::C44Matrix() {
     this->d3 = 1.0f;
 }
 
-// VERIFY: d44fd3fc manual
-// OFFSET: 0x00407F80
 C44Matrix& C44Matrix::operator=(const C44Matrix& m) {
     this->a0 = m.a0;
     this->a1 = m.a1;
@@ -111,14 +102,10 @@ C44Matrix& C44Matrix::operator=(const C44Matrix& m) {
     return *this;
 }
 
-// VERIFY: 0d73c48d manual
-// OFFSET: 0x004C1830
 bool operator!=(const C44Matrix& l, const C44Matrix& r) {
     return r.a0 != l.a0 || r.a1 != l.a1 || r.a2 != l.a2 || r.a3 != l.a3 || r.b0 != l.b0 || r.b1 != l.b1 || r.b2 != l.b2 || r.b3 != l.b3 || r.c0 != l.c0 || r.c1 != l.c1 || r.c2 != l.c2 || r.c3 != l.c3 || r.d0 != l.d0 || r.d1 != l.d1 || r.d2 != l.d2 || r.d3 != l.d3;
 }
 
-// VERIFY: 32c45e98 auto
-// OFFSET: 0x004C1930
 float C44Matrix::Determinant() const {
     float b0 = this->b0;
     float b1 = this->b1;
@@ -140,16 +127,12 @@ float C44Matrix::Determinant() const {
     return result - (c1 * b0 * d2 + c2 * b1 * d0 + b2 * c0 * d1 - b2 * c1 * d0 - d2 * (c0 * b1) - b0 * c2 * d1) * this->a3;
 }
 
-// VERIFY: 52341b0c auto
-// OFFSET: 0x004C1B30
 void C44Matrix::Translate(const C3Vector& move) {
     this->d0 = this->c0 * move.z + this->b0 * move.y + move.x * this->a0 + this->d0;
     this->d1 = this->c1 * move.z + this->b1 * move.y + this->a1 * move.x + this->d1;
     this->d2 = this->c2 * move.z + this->b2 * move.y + this->a2 * move.x + this->d2;
 }
 
-// VERIFY: 29a51461 auto
-// OFFSET: 0x004C1B90
 void C44Matrix::Scale(const C3Vector& scale) {
     this->a0 = scale.x * this->a0;
     this->a1 = this->a1 * scale.x;
@@ -162,8 +145,6 @@ void C44Matrix::Scale(const C3Vector& scale) {
     this->c2 = this->c2 * scale.z;
 }
 
-// VERIFY: 3c164388 auto
-// OFFSET: 0x004C1BF0
 void C44Matrix::Scale(float scale) {
     this->a0 = this->a0 * scale;
     this->a1 = this->a1 * scale;
@@ -176,8 +157,6 @@ void C44Matrix::Scale(float scale) {
     this->c2 = scale * this->c2;
 }
 
-// VERIFY: e67f98ba auto
-// OFFSET: 0x004C1C40
 void C44Matrix::FromQuaternion(const C4Quaternion& q, C44Matrix& m) {
     float x2 = q.x * 2.0f;
     float y2 = q.y * 2.0f;
@@ -203,8 +182,6 @@ void C44Matrix::FromQuaternion(const C4Quaternion& q, C44Matrix& m) {
     m.c2 = 1.0f - (xx + yy);
 }
 
-// VERIFY: 9230ed60 manual
-// OFFSET: 0x004C1D80
 C44Matrix::C44Matrix(const C33Matrix& m) {
     this->a0 = m.a0;
     this->a1 = m.a1;
@@ -224,8 +201,6 @@ C44Matrix::C44Matrix(const C33Matrix& m) {
     this->d3 = 1.0f;
 }
 
-// VERIFY: 639b5ec2 manual
-// OFFSET: 0x004C1DE0
 C44Matrix::C44Matrix(const C4Quaternion& q) {
     this->a3 = 0.0f;
     this->b3 = 0.0f;
@@ -237,8 +212,6 @@ C44Matrix::C44Matrix(const C4Quaternion& q) {
     FromQuaternion(q, *this);
 }
 
-// VERIFY: 16753655 manual
-// OFFSET: 0x004C1E60
 C44Matrix operator+(const C44Matrix& l, const C44Matrix& r) {
     C44Matrix result;
     result.a0 = l.a0 + r.a0;
@@ -260,8 +233,6 @@ C44Matrix operator+(const C44Matrix& l, const C44Matrix& r) {
     return result;
 }
 
-// VERIFY: 11dc36b4 auto
-// OFFSET: 0x004C1F00
 C44Matrix operator*(const C44Matrix& l, const C44Matrix& r) {
     C44Matrix result;
     result.a0 = r.c0 * l.a2 + l.a1 * r.b0 + l.a3 * r.d0 + l.a0 * r.a0;
@@ -283,8 +254,6 @@ C44Matrix operator*(const C44Matrix& l, const C44Matrix& r) {
     return result;
 }
 
-// VERIFY: 007e753f auto
-// OFFSET: 0x004C2120
 C44Matrix operator*(const C44Matrix& l, float s) {
     C44Matrix result;
     result.a0 = l.a0 * s;
@@ -306,8 +275,6 @@ C44Matrix operator*(const C44Matrix& l, float s) {
     return result;
 }
 
-// VERIFY: 3c76980d auto
-// OFFSET: 0x004C2270
 C4Vector operator*(const C4Vector& v, const C44Matrix& m) {
     C4Vector result;
     result.x = m.d0 * v.w + m.b0 * v.y + m.c0 * v.z + v.x * m.a0;
@@ -317,8 +284,6 @@ C4Vector operator*(const C4Vector& v, const C44Matrix& m) {
     return result;
 }
 
-// VERIFY: ea7afa9a manual
-// OFFSET: 0x004C2300
 C3Vector operator*=(C3Vector& v, const C44Matrix& m) {
     float y = m.c1 * v.z + m.b1 * v.y + m.a1 * v.x + m.d1;
     float z = m.c2 * v.z + m.b2 * v.y + m.a2 * v.x + m.d2;
@@ -328,22 +293,16 @@ C3Vector operator*=(C3Vector& v, const C44Matrix& m) {
     return v;
 }
 
-// VERIFY: 09407440 auto
-// OFFSET: 0x004C2370
 C44Matrix& C44Matrix::operator*=(const C44Matrix& m) {
     *this = *this * m;
     return *this;
 }
 
-// VERIFY: 00776b33 auto
-// OFFSET: 0x004C23A0
 C44Matrix& C44Matrix::operator*=(float s) {
     *this = *this * s;
     return *this;
 }
 
-// VERIFY: 606764cd manual
-// OFFSET: 0x004C23D0
 C44Matrix C44Matrix::Transpose() const {
     C44Matrix result;
     result.a0 = this->a0;
@@ -365,8 +324,6 @@ C44Matrix C44Matrix::Transpose() const {
     return result;
 }
 
-// VERIFY: 1a5a19b8 manual
-// OFFSET: 0x004C2440
 C44Matrix C44Matrix::Adjoint() const {
     float a0 = this->a0;
     float a1 = this->a1;
@@ -405,16 +362,12 @@ C44Matrix C44Matrix::Adjoint() const {
     return result;
 }
 
-// VERIFY: 0cf132bb auto
-// OFFSET: 0x004C2F90
 C44Matrix C44Matrix::Inverse(float det) const {
     STORM_ASSERT(det != 0.0f);
 
     return this->Adjoint() * (1.0f / det);
 }
 
-// VERIFY: 8fbe6bb9 manual
-// OFFSET: 0x004C2FC0
 C44Matrix C44Matrix::AffineInverse() const {
     C33Matrix rotation(*this);
 
@@ -443,8 +396,6 @@ C44Matrix C44Matrix::AffineInverse() const {
     return result;
 }
 
-// VERIFY: 61be4e70 manual
-// OFFSET: 0x004C30A0
 C44Matrix C44Matrix::AffineInverse(float scale) const {
     if (fabs(scale - 1.0f) < 0.00000095367432f) {
         return this->AffineInverse();
@@ -483,8 +434,6 @@ C44Matrix C44Matrix::AffineInverse(float scale) const {
     return result;
 }
 
-// VERIFY: 1b98d34d manual
-// OFFSET: 0x004C31B0
 C44Matrix C44Matrix::RotationAroundX(float angle) {
     float c = cos(angle);
     float s = sin(angle);
@@ -509,8 +458,6 @@ C44Matrix C44Matrix::RotationAroundX(float angle) {
     return result;
 }
 
-// VERIFY: ce7b26fe manual
-// OFFSET: 0x004C3220
 C44Matrix C44Matrix::RotationAroundY(float angle) {
     float c = cos(angle);
     float s = sin(angle);
@@ -535,8 +482,6 @@ C44Matrix C44Matrix::RotationAroundY(float angle) {
     return result;
 }
 
-// VERIFY: 8c65162a manual
-// OFFSET: 0x004C3290
 C44Matrix C44Matrix::RotationAroundZ(float angle) {
     float c = cos(angle);
     float s = sin(angle);
@@ -561,32 +506,22 @@ C44Matrix C44Matrix::RotationAroundZ(float angle) {
     return result;
 }
 
-// VERIFY: 598de8c7 auto
-// OFFSET: 0x004C3300
 void C44Matrix::RotateAroundX(float angle) {
     *this = RotationAroundX(angle) * *this;
 }
 
-// VERIFY: a0038923 auto
-// OFFSET: 0x004C3340
 void C44Matrix::RotateAroundY(float angle) {
     *this = RotationAroundY(angle) * *this;
 }
 
-// VERIFY: dac14547 auto
-// OFFSET: 0x004C3380
 void C44Matrix::RotateAroundZ(float angle) {
     *this = RotationAroundZ(angle) * *this;
 }
 
-// VERIFY: 3b81b419 auto
-// OFFSET: 0x004C33C0
 void C44Matrix::Rotate(const C4Quaternion& q) {
     *this = C44Matrix(q) * *this;
 }
 
-// VERIFY: a7b7706e manual
-// OFFSET: 0x004C3460
 C44Matrix C44Matrix::Rotation(float angle, const C3Vector& axis, bool normalized) {
     float x = axis.x;
     float y = axis.y;
@@ -599,7 +534,7 @@ C44Matrix C44Matrix::Rotation(float angle, const C3Vector& axis, bool normalized
         z = z * scale;
     }
 
-    STORM_ASSERT(CMath::fequal_(C3Vector(x, y, z).Mag(), 1.0f)); // 12213: "CMath::fequal_(axis_.Mag(), 1.0f)"
+    STORM_ASSERT(CMath::fequal_(C3Vector(x, y, z).Mag(), 1.0f));
 
     float c = cos(angle);
     float s = sin(angle);
@@ -625,8 +560,6 @@ C44Matrix C44Matrix::Rotation(float angle, const C3Vector& axis, bool normalized
     return result;
 }
 
-// VERIFY: 9912ac4c auto
-// OFFSET: 0x0057C2E0
 C3Vector TransformDirection(const C3Vector& v, const C44Matrix& m) {
     C3Vector result;
     result.x = m.c0 * v.z + m.b0 * v.y + v.x * m.a0;
@@ -635,20 +568,14 @@ C3Vector TransformDirection(const C3Vector& v, const C44Matrix& m) {
     return result;
 }
 
-// VERIFY: 80d7997d auto
-// OFFSET: 0x006A43A0
 C44Matrix C44Matrix::Inverse() const {
     return this->Inverse(this->Determinant());
 }
 
-// VERIFY: 158e48ed auto
-// OFFSET: 0x004C1730
 bool operator==(const C44Matrix& l, const C44Matrix& r) {
     return r.a0 == l.a0 && r.a1 == l.a1 && r.a2 == l.a2 && r.a3 == l.a3 && r.b0 == l.b0 && r.b1 == l.b1 && r.b2 == l.b2 && r.b3 == l.b3 && r.c0 == l.c0 && r.c1 == l.c1 && r.c2 == l.c2 && r.c3 == l.c3 && r.d0 == l.d0 && r.d1 == l.d1 && r.d2 == l.d2 && r.d3 == l.d3;
 }
 
-// VERIFY: 0dc594ff auto
-// OFFSET: 0x004C1E20
 C44Matrix& C44Matrix::operator=(const C4Quaternion& q) {
     FromQuaternion(q, *this);
     this->a3 = 0.0f;
@@ -661,8 +588,6 @@ C44Matrix& C44Matrix::operator=(const C4Quaternion& q) {
     return *this;
 }
 
-// VERIFY: 12861045 auto
-// OFFSET: 0x004C2210
 C3Vector operator*(const C44Matrix& m, const C3Vector& v) {
     C3Vector result;
     result.x = m.a2 * v.z + m.a1 * v.y + m.a0 * v.x + m.a3;
@@ -671,8 +596,6 @@ C3Vector operator*(const C44Matrix& m, const C3Vector& v) {
     return result;
 }
 
-// VERIFY: 124d7460 auto
-// OFFSET: 0x004C3680
 C44Matrix::C44Matrix(const C34Matrix& m) {
     this->a0 = m.a0;
     this->a1 = m.a1;
@@ -692,8 +615,6 @@ C44Matrix::C44Matrix(const C34Matrix& m) {
     this->d3 = 1.0f;
 }
 
-// VERIFY: d0f80fc6 auto
-// OFFSET: 0x0078FBD0
 C44Matrix::C44Matrix(const C3Vector& x, const C3Vector& y, const C3Vector& z, const C3Vector& w) {
     this->a0 = x.x;
     this->a1 = x.y;

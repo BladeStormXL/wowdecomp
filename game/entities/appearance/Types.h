@@ -1,5 +1,4 @@
-#ifndef WOW_COMMON_COMPONENTCORE_TYPES_H
-#define WOW_COMMON_COMPONENTCORE_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -275,38 +274,34 @@ enum COMPONENT_VARIATIONS : int32_t {
 using CHARTEXTUREVARIATIONS = COMPONENT_VARIATIONS;
 
 struct CharColorList {
-    /* 0000 */ int32_t colorCount;
-    /* 0004 */ CharSectionsRec** color;
+    int32_t colorCount;
+    CharSectionsRec** color;
 
     CharColorList();
 };
 
 struct CharVariationList {
-    /* 0000 */ int32_t variationCount;
-    /* 0004 */ CharColorList* variationArray;
+    int32_t variationCount;
+    CharColorList* variationArray;
 
     CharVariationList();
 };
 
 struct TCTEXTUREINFO {
-    /* 0000 */ uint16_t width;
-    /* 0002 */ uint16_t height;
-    /* 0004 */ uint32_t mipCount : 8;
-    /* 0004 */ uint32_t alphaSize : 8;
-    /* 0004 */ uint32_t opaque : 1;
-    /* 0004 */ uint32_t unused : 15;
+    uint16_t width;
+    uint16_t height;
+    uint32_t mipCount : 8;
+    uint32_t alphaSize : 8;
+    uint32_t opaque : 1;
+    uint32_t unused : 15;
 };
 
-// INLINED
 inline CharColorList::CharColorList() {
     this->colorCount = 0;
     this->color = nullptr;
 }
 
-// INLINED
 inline CharVariationList::CharVariationList() {
     this->variationCount = 0;
     this->variationArray = nullptr;
 }
-
-#endif

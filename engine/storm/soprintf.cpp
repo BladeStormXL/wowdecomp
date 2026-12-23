@@ -12,20 +12,18 @@ static constexpr size_t UNBOUNDED_OUTPUT_SIZE = 0x100000;
 static constexpr int32_t MAX_SPECIFIER_NUMBER = 99999;
 
 struct FormatSpecifier {
-    /* 0000 */ const char* start;
-    /* 0004 */ uint32_t length;
-    /* 0008 */ int32_t argument;
+    const char* start;
+    uint32_t length;
+    int32_t argument;
 };
 
 union ArgumentValue {
-    /* 0000 */ int32_t intValue;
-    /* 0000 */ void* pointerValue;
-    /* 0000 */ int64_t longLongValue;
-    /* 0000 */ double doubleValue;
+    int32_t intValue;
+    void* pointerValue;
+    int64_t longLongValue;
+    double doubleValue;
 };
 
-// VERIFY: 291dacd5 manual
-// OFFSET: 0x00773CC0
 static int32_t ParseFormatSpecifier(const char** format, ArgumentSize* size, int32_t* orderingPtr) {
     const char* curr = *format;
     int32_t currentNumber = 0;
@@ -209,8 +207,6 @@ int32_t SStrFormatArguments(const char* format, std::span<ArgumentSize> argument
     return numArguments;
 }
 
-// VERIFY: 7c8d9894 manual
-// OFFSET: 0x00773E10
 static void FixUpLongLongFormatSpecifier(char* specifier) {
     char* ll = strstr(specifier, "ll");
 
@@ -220,8 +216,6 @@ static void FixUpLongLongFormatSpecifier(char* specifier) {
     }
 }
 
-// VERIFY: 33f0aefe manual
-// OFFSET: 0x00773E60
 int32_t vsnoprintf(char* start, size_t outSize, const char* format, va_list argumentList) {
     if (!outSize) {
         return 0;
@@ -329,8 +323,6 @@ int32_t vsnoprintf(char* start, size_t outSize, const char* format, va_list argu
     return out - start;
 }
 
-// VERIFY: 04457973 auto
-// OFFSET: 0x007741B0
 int32_t vsoprintf(char* out, const char* format, va_list argumentList) {
     return vsnoprintf(out, UNBOUNDED_OUTPUT_SIZE, format, argumentList);
 }

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CFRAMESTRATANODE_H
-#define ENGINE_SOURCE_FRAME_CFRAMESTRATANODE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -12,15 +11,15 @@ class CFrameStrataNode {
     friend class CFrameStrata; // Access inferred from frame insertion and batch construction.
     friend class CSimpleTop; // Access inferred from batch invalidation.
 
-    /* 0000 */ TSExplicitList<CSimpleFrame, offsetof(CSimpleFrame, m_strataLink)> m_pendingFrames;
+    TSExplicitList<CSimpleFrame, offsetof(CSimpleFrame, m_strataLink)> m_pendingFrames;
     public:
-    /* 000C */ TSExplicitList<CSimpleFrame, offsetof(CSimpleFrame, m_strataLink)> frames;
+    TSExplicitList<CSimpleFrame, offsetof(CSimpleFrame, m_strataLink)> frames;
     private:
-    /* 0018 */ CSimpleFrame* pendingFrame;
-    /* 001C */ CRenderBatch batches [NUM_SIMPLEFRAME_DRAWLAYERS];
-    /* 010C */ int32_t batchDirty;
+    CSimpleFrame* pendingFrame;
+    CRenderBatch batches [NUM_SIMPLEFRAME_DRAWLAYERS];
+    int32_t batchDirty;
     public:
-    /* 0110 */ TSExplicitList<CRenderBatch, offsetof(CRenderBatch, m_renderLink)> renderList;
+    TSExplicitList<CRenderBatch, offsetof(CRenderBatch, m_renderLink)> renderList;
 
     CFrameStrataNode();
     ~CFrameStrataNode();
@@ -28,5 +27,3 @@ class CFrameStrataNode {
     void OnLayerUpdate(float elapsedSec);
     int32_t RemoveFrame(CSimpleFrame* frame);
 };
-
-#endif

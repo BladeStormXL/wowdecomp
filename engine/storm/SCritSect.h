@@ -1,12 +1,11 @@
-#ifndef ENGINE_SOURCE_STORM_H_SCRITSECT_H
-#define ENGINE_SOURCE_STORM_H_SCRITSECT_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
 
 class CCritSect {
     public:
-    /* 0000 */ CRITICAL_SECTION m_critsect;
+    CRITICAL_SECTION m_critsect;
 
     CCritSect();
     ~CCritSect();
@@ -15,5 +14,3 @@ class CCritSect {
     void Leave();
     void Leave(int32_t fromwriting);
 };
-
-#endif

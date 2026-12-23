@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_TYPES_H
-#define WOW_SOURCE_OBJECT_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -694,5 +693,3 @@ enum SplineFlags : uint32_t {
     SPLINEFLAG_FALL_MASK = SPLINEFLAG_FALLING | SPLINEFLAG_PARABOLIC,
     SPLINEFLAG_TRANSPORT_MASK = SPLINEFLAG_TRANSPORT_ENTER | SPLINEFLAG_TRANSPORT_EXIT,
 };
-
-#endif

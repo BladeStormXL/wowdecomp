@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOUND_SOUNDPROBE_H
-#define ENGINE_SOUND_SOUNDPROBE_H
+#pragma once
 
 // Checking the sound without ears. Everything here is asked through the environment and does nothing otherwise:
 //   WOW_SOUND_OUTPUT     "null": mix and drop; "wav:<path>": mix into a WAV file; "devices:<path>": the computer's
@@ -33,5 +32,3 @@ void Trace(const char* format, ...) __attribute__((format(printf, 1, 2)));
 void Poll();
 
 }
-
-#endif

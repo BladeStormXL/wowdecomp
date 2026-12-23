@@ -9,22 +9,16 @@
 #include "engine/storm/storm.h"
 #include "engine/math/geometry/CRect.h"
 
-// VERIFY: acac9576 auto
-// OFFSET: 0x006C5E60
 void CGxString::RemoveShadow() {
     this->m_flags &= ~EGxStringFlags::EGxStringFlags_Shadow;
 }
 
-// VERIFY: d84bd657 auto
-// OFFSET: 0x006C5E70
 void CGxString::TexturePageEvicted(uint32_t pageNumber) {
     if (this->m_texturePagesUsed & (1 << pageNumber)) {
         this->m_textureEvicted = 1;
     }
 }
 
-// VERIFY: 491c16e5 manual
-// OFFSET: 0x006C5E90
 void CGxString::WriteGeometry(CGxVertexPCT0* buf, int32_t texturePage, int32_t vertIndex, int32_t numVerts) const {
     TEXTLINETEXTURE* textLine = this->m_textLines[texturePage];
 
@@ -33,8 +27,6 @@ void CGxString::WriteGeometry(CGxVertexPCT0* buf, int32_t texturePage, int32_t v
     }
 }
 
-// VERIFY: d917ad36 auto
-// OFFSET: 0x006C0AF0
 GXUEMBEDDEDTEXTUREINFO::GXUEMBEDDEDTEXTUREINFO() {
     this->m_lineHeight = 0.0f;
     this->m_left = 0.0f;
@@ -50,8 +42,6 @@ GXUEMBEDDEDTEXTUREINFO::GXUEMBEDDEDTEXTUREINFO() {
     this->m_texCoords.maxX = 0.0f;
 }
 
-// VERIFY: f12e437f auto
-// OFFSET: 0x006C60C0
 EMBEDDEDPARSEINFO::EMBEDDEDPARSEINFO() {
     this->m_state = HYPERLINKNONE;
     this->m_hyperlink.lineHeight = 0.0f;
@@ -66,8 +56,6 @@ EMBEDDEDPARSEINFO::EMBEDDEDPARSEINFO() {
     this->m_hyperlink.colorCodeLength = 0;
 }
 
-// VERIFY: b6cefdc6 manual
-// OFFSET: 0x006C6110
 void CGxString::SetGradientAlpha(const GRADIENTINFO& info, uint8_t alpha) {
     if (info.m_texturePage >= 8) {
         return;
@@ -80,8 +68,6 @@ void CGxString::SetGradientAlpha(const GRADIENTINFO& info, uint8_t alpha) {
     }
 }
 
-// VERIFY: 63604a46 manual
-// OFFSET: 0x006C6150
 uint8_t CGxString::GetGradientAlpha(const GRADIENTINFO& info) {
     if (info.m_texturePage >= 8) {
         return 0;
@@ -96,8 +82,6 @@ uint8_t CGxString::GetGradientAlpha(const GRADIENTINFO& info) {
     return textLine->m_colors.m_data[info.m_vertIndex].a;
 }
 
-// VERIFY: 65e79cec manual
-// OFFSET: 0x006C6190
 void CGxString::InitializeViewTranslation() {
     this->m_viewTranslation = this->m_position;
 
@@ -137,8 +121,6 @@ void CGxString::InitializeViewTranslation() {
     this->m_viewTranslation.y = floor(y);
 }
 
-// VERIFY: 4d328ee6 auto
-// OFFSET: 0x006C63E0
 int32_t CGxString::CalculateVertsNeeded(int32_t texturePage) {
     if (this->m_flags & EGxStringFlags::EGxStringFlags_Shadow) {
         return 2 * this->m_textLines[texturePage]->m_verts.m_count;
@@ -147,15 +129,11 @@ int32_t CGxString::CalculateVertsNeeded(int32_t texturePage) {
     return this->m_textLines[texturePage]->m_verts.m_count;
 }
 
-// VERIFY: 9ad1b804 auto
-// OFFSET: 0x006C6410
 void CGxString::SetStringPosition(const C3Vector& position) {
     this->m_position = position;
     this->InitializeViewTranslation();
 }
 
-// VERIFY: c663729d manual
-// OFFSET: 0x006C6A70
 void CGxString::AddHyperlinkParseInfo(GXUFONTHYPERLINKINFO info) {
     float heightPixels = g_heightPixels;
     info.lineHeight = info.lineHeight / heightPixels;
@@ -168,8 +146,6 @@ void CGxString::AddHyperlinkParseInfo(GXUFONTHYPERLINKINFO info) {
     this->m_hyperlinkInfo.Add(1, &info);
 }
 
-// VERIFY: c6a61c76 manual
-// OFFSET: 0x006C6AF0
 void CGxString::AddEmbeddedTextureParseInfo(GXUEMBEDDEDTEXTUREINFO info) {
     float heightPixels = g_heightPixels;
     info.m_lineHeight = info.m_lineHeight / heightPixels;
@@ -186,8 +162,6 @@ void CGxString::AddEmbeddedTextureParseInfo(GXUEMBEDDEDTEXTUREINFO info) {
     this->m_embeddedTextureInfo.Add(1, &info);
 }
 
-// VERIFY: 40444632 manual
-// OFFSET: 0x006C6B90
 void CGxString::ClearInstanceData() {
     this->m_hyperlinkInfo.SetCount(0);
     this->m_embeddedTextureInfo.SetCount(0);
@@ -204,16 +178,12 @@ void CGxString::ClearInstanceData() {
     }
 }
 
-// VERIFY: 50ba3e99 manual
-// OFFSET: 0x006C6C00
 void CGxString::Tick() {
     if (this->m_numLines && this->m_idleTicks++ > 30) {
         this->ClearInstanceData();
     }
 }
 
-// VERIFY: 80d68fb6 manual
-// OFFSET: 0x006C6C30
 void CGxString::SetColor(const CImVector& color) {
     if (*reinterpret_cast<const uint32_t*>(&color) == *reinterpret_cast<const uint32_t*>(&this->m_fontColor)) {
         return;
@@ -227,8 +197,6 @@ void CGxString::SetColor(const CImVector& color) {
     }
 }
 
-// VERIFY: ef8566ca manual
-// OFFSET: 0x006C6C70
 void CGxString::HandleScreenSizeChange() {
     if (this->m_flags & EGxStringFlags::EGxStringFlags_FixedSize) {
         this->m_requestedFontHeight = GxuFontGetOneToOneHeight(this->m_currentFace);
@@ -240,8 +208,6 @@ void CGxString::HandleScreenSizeChange() {
     this->ClearInstanceData();
 }
 
-// VERIFY: 6a878b65 manual
-// OFFSET: 0x006C6CD0
 void CGxString::InitializeTextLine(const char* currentText, uint32_t numBytes, CImVector& color, const C3Vector& position, uint32_t* texturePagesUsedFlag, EMBEDDEDPARSEINFO& parseInfo) {
     STORM_ASSERT(currentText);
     STORM_ASSERT(texturePagesUsedFlag);
@@ -455,7 +421,6 @@ void CGxString::InitializeTextLine(const char* currentText, uint32_t numBytes, C
                     }
 
                     const uint32_t textureNumber = desc->textureNumber;
-                    // 12213: "textureNumber < ( 0 * sizeof(reinterpret_cast<const volatile Arrsize_Check::IllegalArrsizeUsage *>(m_currentFace->m_textureCache)) + 0 * sizeof(Arrsize_Check::IllegalArrsizeUsage::CheckType((m_currentFace->m_textureCache), &(m_currentFace->m_textureCache))) + sizeof(m_currentFace->m_textureCache) / sizeof((m_currentFace->m_textureCache)[0]))"
                     STORM_ASSERT(textureNumber < ARRSIZE(m_currentFace->m_textureCache));
                     STORM_ASSERT(m_currentFace->m_textureCache[textureNumber].GetTexturePtr());
                     *texturePagesUsedFlag |= 1 << textureNumber;
@@ -560,8 +525,6 @@ void CGxString::InitializeTextLine(const char* currentText, uint32_t numBytes, C
     parseInfo.m_hyperlink.right = x + pos.x;
 }
 
-// VERIFY: 3b879ab8 auto
-// OFFSET: 0x006C7440
 void CGxString::AddShadow(const C2Vector& offset, const CImVector& color) {
     this->m_shadowColor = color;
     this->m_shadowColor.a = color.a < this->m_fontColor.a ? color.a : this->m_fontColor.a;
@@ -573,8 +536,6 @@ void CGxString::AddShadow(const C2Vector& offset, const CImVector& color) {
     }
 }
 
-// VERIFY: 926a0475 auto
-// OFFSET: 0x006C7480
 int32_t CGxString::CheckGeometry() {
     if (this->m_textureEvicted) {
         if (!this->m_currentFace->CheckStringGlyphs(this->m_text)) {
@@ -590,8 +551,6 @@ int32_t CGxString::CheckGeometry() {
     return this->m_numLines != 0;
 }
 
-// VERIFY: 10d868ef manual
-// OFFSET: 0x006C74D0
 int32_t CGxString::Initialize(float fontHeight, const C3Vector& position, float blockWidth, float blockHeight, CGxFont* face, const char* text, EGxFontVJusts vertJust, EGxFontHJusts horzJust, float spacing, uint32_t flags, const CImVector& color, float scale) {
     uint32_t textLen = SStrLen(text) + 1;
 
@@ -631,16 +590,12 @@ int32_t CGxString::Initialize(float fontHeight, const C3Vector& position, float 
     return 1;
 }
 
-// VERIFY: 45504676 manual
-// OFFSET: 0x006C75E0
 void CGxString::Recycle() {
     this->m_batchedStringLink.Unlink();
     g_freeStrings.LinkToTail(this);
     this->ClearInstanceData();
 }
 
-// VERIFY: 4d2beec7 manual
-// OFFSET: 0x006C7640
 CGxString::CGxString() {
     this->m_requestedFontHeight = 0.02f;
     this->m_currentFontHeight = 0.02f;
@@ -683,8 +638,6 @@ CGxString::CGxString() {
     }
 }
 
-// VERIFY: d509222d manual
-// OFFSET: 0x006C7760
 CGxString::~CGxString() {
     for (uint32_t i = 0; i < 8; i++) {
         if (this->m_textLines[i]) {
@@ -700,8 +653,6 @@ CGxString::~CGxString() {
     this->m_embeddedTextureInfo.Clear();
 }
 
-// VERIFY: 19f236ba manual
-// OFFSET: 0x006C78F0
 int32_t CGxString::SetGradient(int32_t startCharacter, int32_t length) {
     if (startCharacter < 0 || length < 0) {
         return 2;
@@ -754,8 +705,6 @@ int32_t CGxString::SetGradient(int32_t startCharacter, int32_t length) {
     return 2;
 }
 
-// VERIFY: f8b5b030 manual
-// OFFSET: 0x006C7AA0
 CGxString* CGxString::GetNewString(int32_t linkOnTop) {
     CGxString* string = g_freeStrings.Head();
 
@@ -767,8 +716,6 @@ CGxString* CGxString::GetNewString(int32_t linkOnTop) {
     return g_strings.NewNode(linkOnTop ? 2 : 0, 0, 0);
 }
 
-// VERIFY: 21bb2d06 manual
-// OFFSET: 0x006C7B10
 void CGxString::CreateGeometry() {
     if (this->m_numLines || !this->m_text || !*this->m_text) {
         return;
@@ -930,8 +877,6 @@ void CGxString::CreateGeometry() {
     }
 }
 
-// VERIFY: 9f3bd928 auto
-// OFFSET: 0x006C8000
 uint32_t CGxString::GetHyperLinkInfo(const GXUFONTHYPERLINKINFO*& info) {
     this->CreateGeometry();
 
@@ -946,8 +891,6 @@ uint32_t CGxString::GetHyperLinkInfo(const GXUFONTHYPERLINKINFO*& info) {
     return count;
 }
 
-// VERIFY: edea8278 auto
-// OFFSET: 0x006C8040
 uint32_t CGxString::GetEmbeddedTextureInfo(const GXUEMBEDDEDTEXTUREINFO*& info) {
     this->CreateGeometry();
 
@@ -962,7 +905,6 @@ uint32_t CGxString::GetEmbeddedTextureInfo(const GXUEMBEDDEDTEXTUREINFO*& info) 
     return count;
 }
 
-// INLINED
 GXUFONTHYPERLINKINFO::GXUFONTHYPERLINKINFO() {
     this->lineHeight = 0.0f;
     this->indentation = 0.0f;

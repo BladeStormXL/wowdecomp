@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SERVICES_GFXSINGLETONMANAGER_H
-#define ENGINE_SOURCE_SERVICES_GFXSINGLETONMANAGER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -28,10 +27,10 @@ class ParticleSystemManager {
     static float GetScaler();
     static void SetScaler(float scaler);
 
-    /* 0000 */ TSGrowableArray<CParticleEmitter*> emitters;
-    /* 0010 */ TSGrowableArray<CParticleEmitter2*> emitters2;
-    /* 0020 */ TSGrowableArray<CParticleEmitter*> pendingEmitters;
-    /* 0030 */ TSGrowableArray<CParticleEmitter2*> pendingEmitters2;
+    TSGrowableArray<CParticleEmitter*> emitters;
+    TSGrowableArray<CParticleEmitter2*> emitters2;
+    TSGrowableArray<CParticleEmitter*> pendingEmitters;
+    TSGrowableArray<CParticleEmitter2*> pendingEmitters2;
 
     ~ParticleSystemManager();
     CParticleEmitter2* DuplicateEmitter(const CParticleEmitter2* emitter, int32_t copyParticles);
@@ -44,11 +43,9 @@ class RibbonManager {
 
     static void Destroy();
 
-    /* 0000 */ TSGrowableArray<CRibbonEmitter*> emitters;
-    /* 0010 */ TSGrowableArray<CRibbonEmitter*> pendingEmitters;
+    TSGrowableArray<CRibbonEmitter*> emitters;
+    TSGrowableArray<CRibbonEmitter*> pendingEmitters;
 
     ~RibbonManager();
     void Flush();
 };
-
-#endif

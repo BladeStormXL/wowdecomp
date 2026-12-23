@@ -8,13 +8,10 @@
 #include "engine/platform/OsIME.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00D4165C
 static HIMC s_context;
 
-// STATIC: 0x00D41660
 static uint32_t s_enableCount;
 
-// OFFSET: 0x0086CC20
 OS_IME_LANGUAGEMODE OsIMEGetLanguageMode() {
     HWND window = static_cast<HWND>(OsGuiGetWindow(OSGUI_WINDOW_TYPE_GX));
     HIMC context = ImmGetContext(window);
@@ -47,7 +44,6 @@ OS_IME_LANGUAGEMODE OsIMEGetLanguageMode() {
     return mode;
 }
 
-// OFFSET: 0x0086CCD0
 static int32_t GetCompositionString(DWORD index, char* buffer, uint32_t bufferSize) {
     memset(buffer, 0, bufferSize);
 
@@ -68,17 +64,14 @@ static int32_t GetCompositionString(DWORD index, char* buffer, uint32_t bufferSi
     return 1;
 }
 
-// OFFSET: 0x0086CD70
 int32_t OsIMEGetCompositionString(char* buffer, uint32_t bufferSize) {
     return GetCompositionString(GCS_COMPSTR, buffer, bufferSize);
 }
 
-// OFFSET: 0x0086CD90
 int32_t OsIMEGetCompositionResult(char* buffer, uint32_t bufferSize) {
     return GetCompositionString(GCS_RESULTSTR, buffer, bufferSize);
 }
 
-// OFFSET: 0x0086CDB0
 int32_t OsIMEGetClauseInfo(uint32_t& clauseStart, uint32_t& clauseEnd, uint32_t& cursor) {
     UINT codePage = GetACP();
 
@@ -110,7 +103,7 @@ int32_t OsIMEGetClauseInfo(uint32_t& clauseStart, uint32_t& clauseEnd, uint32_t&
 
     uint32_t values = clauseSize >> 2;
     clauses[0] = 0;
-    STORM_ASSERT(values > 1); // 3.0: "values > 1"
+    STORM_ASSERT(values > 1);
 
     if (values > 2) {
         for (uint32_t i = 0; i < values - 1; i++) {
@@ -146,7 +139,6 @@ int32_t OsIMEGetClauseInfo(uint32_t& clauseStart, uint32_t& clauseEnd, uint32_t&
     return 1;
 }
 
-// OFFSET: 0x0086CF90
 void OsIMEEnable(BOOL enable) {
     HWND window = static_cast<HWND>(OsGuiGetWindow(OSGUI_WINDOW_TYPE_GX));
 
@@ -161,7 +153,6 @@ void OsIMEEnable(BOOL enable) {
     }
 }
 
-// OFFSET: 0x0086CFF0
 void OsIMESync() {
     HWND window = static_cast<HWND>(OsGuiGetWindow(OSGUI_WINDOW_TYPE_GX));
     HIMC context = ImmGetContext(window);
@@ -175,7 +166,6 @@ void OsIMESync() {
     }
 }
 
-// OFFSET: 0x0086D030
 void OsIMESetLanguageMode(int32_t native) {
     HIMC context = ImmGetContext(static_cast<HWND>(OsGuiGetWindow(OSGUI_WINDOW_TYPE_GX)));
     if (!context) {
@@ -195,18 +185,15 @@ void OsIMESetLanguageMode(int32_t native) {
     ImmSetConversionStatus(context, conversion, sentence);
 }
 
-// OFFSET: 0x0086D0A0
 void OsIMEInitialize() {
     s_context = ImmAssociateContext(static_cast<HWND>(OsGuiGetWindow(OSGUI_WINDOW_TYPE_GX)), nullptr);
 }
 
-// OFFSET: 0x0086D0C0
 void OsIMEDestroy() {
     ImmAssociateContextEx(static_cast<HWND>(OsGuiGetWindow(OSGUI_WINDOW_TYPE_GX)), nullptr, IACE_DEFAULT);
     s_context = nullptr;
 }
 
-// OFFSET: 0x0086D1D0
 int32_t OsIMEGetCandidates(uint32_t listMask, uint32_t& pageStart, uint32_t& pageSize, uint32_t& count, uint32_t& selection, TSGrowableArray<OsIMECandidate>& candidates) {
     candidates.Clear();
 

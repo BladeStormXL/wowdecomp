@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_CGXDEVICE_TYPES_H
-#define ENGINE_SOURCE_GX_CGXDEVICE_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -44,16 +43,16 @@ enum EGxVertexAttribType : uint32_t {
 
 class CGxVertexAttrib {
     public:
-    /* 0000 */ EGxVertexAttrib m_attrib;
-    /* 0004 */ EGxVertexAttribType m_type;
-    /* 0008 */ uint32_t m_offset;
-    /* 000C */ uint32_t m_bufSize;
+    EGxVertexAttrib m_attrib;
+    EGxVertexAttribType m_type;
+    uint32_t m_offset;
+    uint32_t m_bufSize;
 };
 
 struct CGxMonitorMode {
-    /* 0000 */ C2iVector size;
-    /* 0008 */ uint32_t bpp;
-    /* 000C */ uint32_t refreshRate;
+    C2iVector size;
+    uint32_t bpp;
+    uint32_t refreshRate;
 
     CGxMonitorMode();
 };
@@ -99,5 +98,3 @@ enum EGxTexTarget {
     GxTex_NonPow2 = 3,
     GxTexTargets_Last = 4,
 };
-
-#endif

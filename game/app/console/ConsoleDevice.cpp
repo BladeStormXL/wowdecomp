@@ -27,74 +27,50 @@
 #include "game/app/Hardware.h"
 #include "game/ui/framework/GameUI.h"
 
-// STATIC: 0x00CABAC8
 static int32_t s_consoleGxOverrideSet[GxOverrides_Last];
 
-// STATIC: 0x00CABAF0
 DefaultSettings s_defaults;
 
-// STATIC: 0x00CABB38
 Hardware s_hardware;
 
-// STATIC: 0x00CABB7C
 static uint32_t s_consoleGxOverrideVal[GxOverrides_Last];
 
-// STATIC: 0x00CABBB8
 char s_windowTitle[256];
 
-// STATIC: 0x00CABCB8
 static CGxDevice* s_device;
 
-// STATIC: 0x00CABCBC
 static bool s_hardwareDetected;
 
-// STATIC: 0x00CABCBD
 static bool s_hwChanged;
 
-// STATIC: 0x00CABCBE
 static bool s_hwDetect;
 
-// STATIC: 0x00CABCC0
 static int32_t s_defaultsApplied;
 
-// STATIC: 0x00CABCC4
 static int32_t s_consoleAccessEnabled;
 
-// STATIC: 0x00CABCC8
 static TSGrowableArray<CGxMonitorMode> s_gxMonitorModes;
 
-// STATIC: 0x00CABCD8
 CGxFormat s_requestedFormat;
 
-// STATIC: 0x00CABD30
 static TSGrowableArray<void (*)(OPTION_PAGE)> s_defaultCallbacks;
 
-// STATIC: 0x00CABD40
 CGxFormat s_desktopFormat(true, { 800, 600 }, CGxFormat::Fmt_ArgbX888, CGxFormat::Fmt_Ds24X, 60, 1, false, true, true, 0);
 
-// STATIC: 0x00CABDA8
 CGxFormat s_fallbackFormat(false, { 640, 480 }, CGxFormat::Fmt_Rgb565, CGxFormat::Fmt_Ds160, 60, 1, false, true, true, 0);
 
-// STATIC: 0x00CABE00
 CGxFormat s_lastGoodFormat;
 
-// STATIC: 0x00ADBE0C
 static const uint32_t s_formatToBpp[] = { 16, 32, 32, 32 };
 
-// VERIFY: 992d9d20 auto
-// OFFSET: 0x00769220
 int32_t ConsoleDeviceExists() {
     return s_device != nullptr;
 }
 
-// VERIFY: 6e7fe291 auto
-// OFFSET: 0x00769230
 BOOL IsConsoleEnabled() {
     return s_consoleAccessEnabled;
 }
 
-// VERIFY: e1f357be auto
-// OFFSET: 0x007696D0
 void ConsoleGxOverride(const char* list) {
     while (*list) {
         char key[256];
@@ -140,26 +116,18 @@ void ConsoleGxOverride(const char* list) {
     }
 }
 
-// VERIFY: 72262368 auto
-// OFFSET: 0x00769D00
 Hardware* ConsoleGetHardware() {
     return s_hardwareDetected ? &s_hardware : nullptr;
 }
 
-// VERIFY: a072ef73 auto
-// OFFSET: 0x00769D10
 int32_t ConsoleDeviceHardwareChanged() {
     return s_hwDetect || s_hwChanged;
 }
 
-// VERIFY: ce2a0330 auto
-// OFFSET: 0x00769D30
 DefaultSettings* ConsoleDeviceGetDefaultSettings() {
     return &s_defaults;
 }
 
-// VERIFY: d88758a1 auto
-// OFFSET: 0x00769D40
 void ConsoleDeviceDestroy() {
     s_cvVideoOptionsVersion->Update();
     GxDevDestroy(s_device);
@@ -185,7 +153,7 @@ void ValidateFormatMonitor(CGxFormat& fmt) {
         { 640, 480 },
     } };
 
-    STORM_ASSERT(static_cast<uint32_t>(fmt.colorFormat) < ARRSIZE(s_formatToBpp)); // 12213: "fmt.colorFormat < ARRSIZE(s_FormatTobpp)"
+    STORM_ASSERT(static_cast<uint32_t>(fmt.colorFormat) < ARRSIZE(s_formatToBpp));
     const uint32_t bpp = s_formatToBpp[fmt.colorFormat];
 
     const auto screenHasSize = [](const C2iVector& size) {
@@ -253,8 +221,6 @@ void ValidateFormatMonitor(CGxFormat& fmt) {
     fmt.refreshRate = refreshRate;
 }
 
-// VERIFY: 35de767a auto
-// OFFSET: 0x0076A130
 void ConsoleDeviceDefaults(OPTION_PAGE page) {
     ConsoleDetectSetDefaults(s_defaults, s_hardware);
     s_cvFixedFunction->Set("0", true, false, false, true);
@@ -270,8 +236,6 @@ void ConsoleDeviceDefaults(OPTION_PAGE page) {
     }
 }
 
-// VERIFY: 653cadbd auto
-// OFFSET: 0x0076AAB0
 void AddConsoleDeviceDefaultCallback(void (*callback)(OPTION_PAGE page)) {
     s_defaultCallbacks.New(callback);
 
@@ -282,8 +246,6 @@ void AddConsoleDeviceDefaultCallback(void (*callback)(OPTION_PAGE page)) {
     }
 }
 
-// VERIFY: 8f1edb41 manual
-// OFFSET: 0x0076AAF0
 void RemoveConsoleDeviceDefaultCallback(void (*callback)(OPTION_PAGE page)) {
     uint32_t count = s_defaultCallbacks.Count();
 
@@ -295,8 +257,6 @@ void RemoveConsoleDeviceDefaultCallback(void (*callback)(OPTION_PAGE page)) {
     }
 }
 
-// VERIFY: 9ac5dfc9 manual
-// OFFSET: 0x0076AB80
 void ConsoleDeviceInitialize(const char* title, bool unused2, bool unused3) {
     GxLogOpen();
 
@@ -487,80 +447,54 @@ void ConsoleDeviceInitialize(const char* title, bool unused2, bool unused3) {
     exit(0);
 }
 
-// STATIC: 0x00CABA98
 static CVar* s_cvGxStereoEnabled;
 
-// STATIC: 0x00CABA9C
 static CVar* s_cvGxRefresh;
 
-// STATIC: 0x00CABAA0
 CVar* s_cvGxMaximize;
 
-// STATIC: 0x00CABAA4
 static CVar* s_cvGxMultisample;
 
-// STATIC: 0x00CABAA8
 static CVar* s_cvGxCursor;
 
-// STATIC: 0x00CABAAC
 static CVar* s_cvGxStereoSeparation;
 
-// STATIC: 0x00CABAB0
 static CVar* s_cvGxMultisampleQuality;
 
-// STATIC: 0x00CABAB4
 static CVar* s_cvGxResolution;
 
-// STATIC: 0x00CABAB8
 CVar* s_cvHwDetect;
 
-// STATIC: 0x00CABABC
 static CVar* s_cvGxOverride;
 
-// STATIC: 0x00CABAC0
 CVar* s_cvGxFixLag;
 
-// STATIC: 0x00CABAC4
 static CVar* s_cvMaxFPS;
 
-// STATIC: 0x00CABAEC
 static CVar* s_cvGxVSync;
 
-// STATIC: 0x00CABB30
 CVar* s_cvVideoOptionsVersion;
 
-// STATIC: 0x00CABB34
 static CVar* s_cvGxStereoConvergence;
 
-// STATIC: 0x00CABB6C
 static CVar* s_cvMaxFPSBk;
 
-// STATIC: 0x00CABB70
 static CVar* s_cvGxTripleBuffer;
 
-// STATIC: 0x00CABB74
 static CVar* s_cvGxDepthBits;
 
-// STATIC: 0x00CABB78
 static CVar* s_cvGxColorBits;
 
-// STATIC: 0x00CABBA4
 static CVar* s_cvGxAspect;
 
-// STATIC: 0x00CABBA8
 CVar* s_cvFixedFunction;
 
-// STATIC: 0x00CABBAC
 static CVar* s_cvWidescreen;
 
-// STATIC: 0x00CABBB0
 CVar* s_cvGxWindow;
 
-// STATIC: 0x00CABBB4
 static CVar* s_cvWindowResizeLock;
 
-// VERIFY: b2a180e4 auto
-// OFFSET: 0x00769240
 static bool CVGxColorBitsCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     switch (SStrToInt(value)) {
         case 16:
@@ -584,8 +518,6 @@ static bool CVGxColorBitsCallback(CVar* var, const char* oldValue, const char* v
     }
 }
 
-// VERIFY: 1b589d62 auto
-// OFFSET: 0x007692D0
 static bool CVGxDepthBitsCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     switch (SStrToInt(value)) {
         case 16:
@@ -609,8 +541,6 @@ static bool CVGxDepthBitsCallback(CVar* var, const char* oldValue, const char* v
     }
 }
 
-// VERIFY: fd54fc0b manual
-// OFFSET: 0x00769360
 static bool CVGxTripleBufferCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     uint32_t tripleBuffer = SStrToInt(value);
 
@@ -627,54 +557,41 @@ static bool CVGxTripleBufferCallback(CVar* var, const char* oldValue, const char
 
 static const char GX_API_NAME[] = "Vulkan";
 
-// OFFSET: 0x007693B0
 // (port) There is one API: any other value is refused, also the one an older Config.wtf holds when the setting is registered.
 static bool CVGxApiCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     return !SStrCmpI(value, GX_API_NAME, STORM_MAX_STR);
 }
 
-// VERIFY: 05847e9e auto
-// OFFSET: 0x00769520
 static bool CVGxVSyncCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     s_requestedFormat.vsync = SStrToInt(value);
     ConsoleWrite("set pending gxRestart", DEFAULT_COLOR);
     return true;
 }
 
-// VERIFY: b82579a5 auto
-// OFFSET: 0x00769550
 static bool CVGxWindowCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     s_requestedFormat.window = SStrToInt(value) != 0;
     ConsoleWrite("set pending gxRestart", DEFAULT_COLOR);
     return true;
 }
 
-// VERIFY: 88a23b6c auto
-// OFFSET: 0x00769580
 static bool CVGxAspectCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     s_requestedFormat.aspect = SStrToInt(value) != 0;
     ConsoleWrite("set pending gxRestart", DEFAULT_COLOR);
     return true;
 }
 
-// VERIFY: f09230be auto
-// OFFSET: 0x007695B0
 static bool CVGxMaximizeCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     s_requestedFormat.maximize = SStrToInt(value) != 0;
     ConsoleWrite("set pending gxRestart", DEFAULT_COLOR);
     return true;
 }
 
-// VERIFY: 5986dd1d auto
-// OFFSET: 0x007695E0
 static bool CVGxCursorCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     s_requestedFormat.hwCursor = SStrToInt(value) != 0;
     ConsoleWrite("set pending gxRestart", DEFAULT_COLOR);
     return true;
 }
 
-// VERIFY: 93f25d19 manual
-// OFFSET: 0x00769610
 static bool CVGxMultisampleCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     int32_t multisample = SStrToInt(value);
 
@@ -690,8 +607,6 @@ static bool CVGxMultisampleCallback(CVar* var, const char* oldValue, const char*
     return true;
 }
 
-// VERIFY: 1bcaf62f auto
-// OFFSET: 0x00769650
 static bool CVGxMultisampleQualityCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     float quality = SStrToFloat(value);
 
@@ -707,23 +622,17 @@ static bool CVGxMultisampleQualityCallback(CVar* var, const char* oldValue, cons
     return true;
 }
 
-// VERIFY: c1f4a85d auto
-// OFFSET: 0x007696A0
 static bool CVGxFixLagCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     s_requestedFormat.fixLag = SStrToInt(value) != 0;
     ConsoleWrite("set pending gxRestart", DEFAULT_COLOR);
     return true;
 }
 
-// VERIFY: 34058bc1 auto
-// OFFSET: 0x00769810
 static bool CVGxOverrideCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     ConsoleGxOverride(value);
     return true;
 }
 
-// VERIFY: b867ad47 auto
-// OFFSET: 0x00769830
 static bool CVGxMaxFPSCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     uint32_t maxFPS = SStrToInt(value);
 
@@ -736,8 +645,6 @@ static bool CVGxMaxFPSCallback(CVar* var, const char* oldValue, const char* valu
     return true;
 }
 
-// VERIFY: f691ee8b auto
-// OFFSET: 0x00769860
 static bool CVGxMaxFPSBkCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     uint32_t maxFPSBk = SStrToInt(value);
 
@@ -750,15 +657,11 @@ static bool CVGxMaxFPSBkCallback(CVar* var, const char* oldValue, const char* va
     return true;
 }
 
-// VERIFY: 7d022997 auto
-// OFFSET: 0x00769890
 static bool CVGxWindowResizeLockCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     OsInputSetWindowResizeLock(SStrToInt(value));
     return true;
 }
 
-// VERIFY: 1bd7dbb1 auto
-// OFFSET: 0x007698B0
 bool UpdateGxCVars() {
     s_cvGxColorBits->Update();
     s_cvGxDepthBits->Update();
@@ -775,8 +678,6 @@ bool UpdateGxCVars() {
     return s_cvGxFixLag->Update();
 }
 
-// VERIFY: 716d764e auto
-// OFFSET: 0x00769950
 bool SetGxCVars(const CGxFormat& format) {
     char value[1024];
 
@@ -818,8 +719,6 @@ bool SetGxCVars(const CGxFormat& format) {
     return UpdateGxCVars();
 }
 
-// VERIFY: dc6233ea auto
-// OFFSET: 0x0076A220
 static bool CVGxResolutionCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     int32_t width = -1;
     int32_t height = -1;
@@ -914,8 +813,6 @@ static bool CVGxResolutionCallback(CVar* var, const char* oldValue, const char* 
     return true;
 }
 
-// VERIFY: ec771f1a manual
-// OFFSET: 0x0076A580
 static bool CVGxRefreshCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     uint32_t refreshRate = SStrToUnsigned(value);
 
@@ -941,14 +838,10 @@ static bool CVGxRefreshCallback(CVar* var, const char* oldValue, const char* val
     return true;
 }
 
-// VERIFY: 05a0817f auto
-// OFFSET: 0x008A1420
 static bool CVVideoOptionsVersionCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     return true;
 }
 
-// VERIFY: 62bcef94 auto
-// OFFSET: 0x00769C90
 // (port) No device has stereoscopic rendering any more: the settings stay for the options panel of the interface, which
 // reads them when it loads.
 void RegisterStereoCVars() {
@@ -1001,8 +894,6 @@ void RegisterGxCVars() {
     s_cvFixedFunction = CVar::Register("fixedFunction", "Force fixed function rendering", CVAR_FLAGS::CVAR_ARCHIVE_LATCH, "0", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
 }
 
-// VERIFY: 6674b551 auto
-// OFFSET: 0x00769FF0
 int32_t CCGxRestart(const char* command, const char* arguments) {
     OnGxRestartClearWorld();
     ValidateFormatMonitor(s_requestedFormat);

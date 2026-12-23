@@ -12,8 +12,6 @@
 #include "game/world/buildings/MapObjDef.h"
 #include "game/world/map/MapDefs.h"
 
-// VERIFY: e1002a60 manual
-// OFFSET: 0x007D9B10
 CMapLight::CMapLight() {
     this->sphere.r = 0.0f;
     this->AddType(CMapBaseObj::Type_Light);
@@ -23,13 +21,10 @@ CMapLight::CMapLight() {
     this->attenStart = 0.0f;
 }
 
-// INLINED
 CMapLight::~CMapLight() {
     STORM_ASSERT(this->m_refCount == 0);
 }
 
-// VERIFY: 0aba9189 manual
-// OFFSET: 0x007D9BD0
 CMapLight* CMap::CreateLight(uint8_t dynamic, uint8_t excludeFromMapObjLighting) {
     CMapLight* light = CMap::AllocLight();
     light->flags = MAPOBJ_FLAG_NONE;
@@ -47,8 +42,6 @@ CMapLight* CMap::CreateLight(uint8_t dynamic, uint8_t excludeFromMapObjLighting)
     return light;
 }
 
-// VERIFY: e4a742da manual
-// OFFSET: 0x007D9C80
 void CMap::UpdateLightBounds(CMapLight* light) {
     float radius = light->attenEnd;
 
@@ -66,16 +59,12 @@ void CMap::UpdateLightBounds(CMapLight* light) {
     light->sphere.r = radius;
 }
 
-// VERIFY: 66f3244f auto
-// OFFSET: 0x007D9D50
 void CMap::EnableLight(CMapLight* light) {
     STORM_ASSERT(light);
     light->flags = static_cast<MapObjFlag>(light->flags & ~MAPOBJ_FLAG_DISABLED);
     light->light.SetVisible(1);
 }
 
-// VERIFY: c0ee5cb9 manual
-// OFFSET: 0x007D9D70
 void CMap::DestroyLight(CMapLight* light) {
     STORM_ASSERT(light);
 
@@ -100,8 +89,6 @@ void CMap::DestroyLight(CMapLight* light) {
     CMap::FreeLight(light);
 }
 
-// VERIFY: 8d2bb286 auto
-// OFFSET: 0x007D9DE0
 void CMap::LinkLightToChunks(CMapLight* light) {
     STORM_ASSERT(light);
 
@@ -147,8 +134,6 @@ void CMap::LinkLightToChunks(CMapLight* light) {
     }
 }
 
-// VERIFY: 75a5e857 manual
-// OFFSET: 0x007D9F90
 void CMap::LinkLightToMapObjDefs(CMapLight* light) {
     STORM_ASSERT(light);
 
@@ -179,8 +164,6 @@ void CMap::LinkLightToMapObjDefs(CMapLight* light) {
     }
 }
 
-// VERIFY: fe97de56 manual
-// OFFSET: 0x007DA100
 void CMap::UpdateLight(CMapLight* light) {
     STORM_ASSERT(light);
 

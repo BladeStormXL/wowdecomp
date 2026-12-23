@@ -1,20 +1,14 @@
 #include "game/data/records/CreatureDisplayInfoRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-CreatureDisplayInfoRec::CreatureDisplayInfoRec() {
-}
+CreatureDisplayInfoRec::CreatureDisplayInfoRec() = default;
 
-CreatureDisplayInfoRec::~CreatureDisplayInfoRec() {
-}
+CreatureDisplayInfoRec::~CreatureDisplayInfoRec() = default;
 
-// VERIFY: 818e431a auto
-// OFFSET: 0x008AD1C0
 const char* CreatureDisplayInfoRec::GetFilename() {
     return "DBFilesClient\\CreatureDisplayInfo.dbc";
 }
 
-// VERIFY: 2c948a2c auto
-// OFFSET: 0x008AD1D0
 bool CreatureDisplayInfoRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t temptextureVariationIndices[3];
     uint32_t tempportraitTextureNameIndices[1];

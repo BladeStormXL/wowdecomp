@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_ITEMTEXTFRAME_H
-#define WOW_SOURCE_UI_ITEMTEXTFRAME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -27,5 +26,3 @@ class CGItemText {
 
 void ItemTextRegisterScriptFunctions();
 void ItemTextUnregisterScriptFunctions();
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_NAMEGENREC_H
-#define WOW_SOURCE_DB_REC_NAMEGENREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,10 +8,10 @@ class SFileImpl;
 
 class NameGenRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_name;
-    /* 0008 */ int32_t m_raceID;
-    /* 000C */ int32_t m_sex;
+    int32_t m_id;
+    const char* m_name;
+    int32_t m_raceID;
+    int32_t m_sex;
 
     NameGenRec();
     ~NameGenRec();
@@ -39,5 +38,3 @@ class NameGenRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

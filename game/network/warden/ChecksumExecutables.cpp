@@ -13,19 +13,16 @@ enum CHECKSUM_FILE_TYPE : int32_t {
 };
 
 struct ChecksumFile {
-    /* 0000 */ const char* m_path;
-    /* 0004 */ CHECKSUM_FILE_TYPE m_type;
+    const char* m_path;
+    CHECKSUM_FILE_TYPE m_type;
 };
 
-// STATIC: 0x00AD96E8
 static ChecksumFile s_files[3] = {
     { nullptr, CHECKSUM_FILE_LOADED },
     { "DivxDecoder.dll", CHECKSUM_FILE_LOADED },
     { "unicows.dll", CHECKSUM_FILE_ON_DISK },
 };
 
-// VERIFY: b726580e manual
-// OFFSET: 0x006B9CF0
 void ChecksumExecutables(const uint8_t* challenge, uint32_t challengeLength, uint8_t* checksum) {
     HMAC<SHA1> hmac;
     hmac.Init(challenge, challengeLength);

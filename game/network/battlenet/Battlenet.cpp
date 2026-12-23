@@ -2,15 +2,10 @@
 #include <cstring>
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00DCED2C
 Battlenet::Allocator* Battlenet::g_allocator;
 
-// INLINED
-Battlenet::Allocator::~Allocator() {
-}
+Battlenet::Allocator::~Allocator() = default;
 
-// VERIFY: 3576828e auto
-// OFFSET: 0x009BFEA0
 uint32_t Battlenet::StringCopy(void* dest, const char* source, uint32_t size) {
     if (!size) {
         return 0;
@@ -28,7 +23,6 @@ uint32_t Battlenet::StringCopy(void* dest, const char* source, uint32_t size) {
     return size;
 }
 
-// INLINED
 Battlenet::Event::Header::Header() {
     this->m_source.m_exists = false;
     this->m_source.m_adapter = 0;
@@ -36,44 +30,24 @@ Battlenet::Event::Header::Header() {
     this->m_destination.m_type = Target::TYPE_EVENT_ID;
 }
 
-// VERIFY: 4794d187 manual
-// OFFSET: 0x009BFD80
-Battlenet::SystemClient::~SystemClient() {
-}
+Battlenet::SystemClient::~SystemClient() = default;
 
-// VERIFY: c726b2a6 auto
-// OFFSET: 0x008C50C0
 void Battlenet::SystemServer::Log(const char* message) {
     this->LogLevel(message, 5);
 }
 
-// VERIFY: 6be4e15c manual
-// OFFSET: 0x008C50E0
-Battlenet::SystemServer::~SystemServer() {
-}
+Battlenet::SystemServer::~SystemServer() = default;
 
-// INLINED
 Battlenet::EventSubscriber::EventSubscriber() {
     this->m_eventId.m_value = 0;
 }
 
-// VERIFY: 719d8eeb manual
-// OFFSET: 0x008C5110
-Battlenet::EventSubscriber::~EventSubscriber() {
-}
+Battlenet::EventSubscriber::~EventSubscriber() = default;
 
-// VERIFY: 991ad3f1 manual
-// OFFSET: 0x009C0C40
-Battlenet::EventRouter::~EventRouter() {
-}
+Battlenet::EventRouter::~EventRouter() = default;
 
-// VERIFY: 42a57769 manual
-// OFFSET: 0x009C2880
-Battlenet::Library::~Library() {
-}
+Battlenet::Library::~Library() = default;
 
-// VERIFY: f3ddd817 manual
-// OFFSET: 0x009C29C0
 Battlenet::Library* Battlenet::Library::LoadApplicationBundle(const char* name, Allocator& allocator) {
     uint32_t length = SStrLen(name);
 
@@ -95,16 +69,12 @@ Battlenet::Library* Battlenet::Library::LoadApplicationBundle(const char* name, 
     return library;
 }
 
-// VERIFY: dc515e8e auto
-// OFFSET: 0x009C2A70
 void Battlenet::WindowsLibrary::Destroy() {
     Allocator* allocator = this->m_allocator;
     this->~WindowsLibrary();
     allocator->Free(this);
 }
 
-// VERIFY: 82c53b15 auto
-// OFFSET: 0x009C2010
 bool Battlenet::GetProc(Library* library, void*& proc, uint32_t ordinal) {
     proc = library->GetProc(ordinal);
     return proc != nullptr;

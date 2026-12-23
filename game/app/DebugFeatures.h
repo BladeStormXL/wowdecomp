@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DEBUGFEATURES_H
-#define WOW_SOURCE_DEBUGFEATURES_H
+#pragma once
 
 // Debug features: shells for 0.5.3 debug commands, CVars and render modes that have no counterpart in the 3.3.5
 // release build. Built only with the WOWDECOMP_DEBUG_FEATURES CMake option; the release build stays unchanged.
@@ -93,7 +92,5 @@ void SndDebugShutdown();
 void SndDebugDungeonTransition(int32_t indoors, uint32_t id);
 void SndDebugRegisterContinent(uint32_t continentId);
 void SndSetRoomType(SNDROOMTYPE type);
-
-#endif
 
 #endif

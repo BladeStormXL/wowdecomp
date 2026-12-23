@@ -9,17 +9,12 @@
 #include "game/world/liquid/Liquid.h"
 #include "engine/math/cmath.h"
 
-// STATIC: 0x00D31A30
 CDataAllocator Liquid::s_waveManagerAllocator(sizeof(Liquid::CWaveManager), 0x10);
 
-// STATIC: 0x00AF1690
 float Liquid::CWaveManager::s_fadeOutTime = 5000.0f;
 
-// STATIC: 0x00AF1694
 float Liquid::CWaveManager::s_fadeInTime = 5000.0f;
 
-// VERIFY: ba8e6430 manual
-// OFFSET: 0x007D62A0
 void Liquid::CWaveManager::PrepareRenderTransform(const C3Vector* camPos) {
     static int32_t s_lastFrame;
 
@@ -115,26 +110,18 @@ void Liquid::CWaveManager::PrepareRenderTransform(const C3Vector* camPos) {
     }
 }
 
-// VERIFY: e6c1fe21 auto
-// OFFSET: 0x007D6670
 void Liquid::ClearWaveManagers() {
     Liquid::s_waveManagerAllocator.Clear(".?AVCWaveManager@Liquid@@", SLOG_OBJECT, 1);
 }
 
-// VERIFY: 845a53cd auto
-// OFFSET: 0x00530B70
 void Liquid::CWaveManager::AddRef() {
     this->m_refCount++;
 }
 
-// VERIFY: bd870ef6 auto
-// OFFSET: 0x007D6200
 int32_t Liquid::CWaveManager::GetCount() {
     return 42;
 }
 
-// VERIFY: fffbab63 manual
-// OFFSET: 0x007D6210
 void Liquid::CWaveManager::Release() {
     if (this->m_refCount-- == 1) {
         this->~CWaveManager();
@@ -142,8 +129,6 @@ void Liquid::CWaveManager::Release() {
     }
 }
 
-// VERIFY: e6866435 manual
-// OFFSET: 0x007D6240
 Liquid::CWaveManager::CWaveManager() {
     this->m_refCount = 1;
     memset(&this->m_data, 0, sizeof(this->m_data));
@@ -156,15 +141,11 @@ Liquid::CWaveManager::CWaveManager() {
     memset(this->m_waves, 0, sizeof(this->m_waves));
 }
 
-// VERIFY: 8981a733 auto
-// OFFSET: 0x007D6640
 Liquid::CWaveManager* Liquid::CWaveManager::Create() {
     void* mem = Liquid::s_waveManagerAllocator.GetData(0, ".?AVCWaveManager@Liquid@@", SLOG_OBJECT);
     return mem ? new (mem) Liquid::CWaveManager() : nullptr;
 }
 
-// VERIFY: 79404128 auto
-// OFFSET: 0x008C6C80
 void* Liquid::CWaveManager::GetData() {
     return &this->m_data;
 }

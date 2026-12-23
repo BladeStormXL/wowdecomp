@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_VEHICLESEATREC_H
-#define WOW_SOURCE_DB_REC_VEHICLESEATREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -92,62 +91,62 @@ enum VEHICLE_SEAT_FLAGS_B : int32_t {
 
 class VehicleSeatRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_flags; // VEHICLE_SEAT_FLAGS
-    /* 0008 */ int32_t m_attachmentID;
-    /* 000C */ float m_attachmentOffset [3];
-    /* 0018 */ float m_enterPreDelay; // STATE_ENTER_DELAY length (name inferred)
-    /* 001C */ float m_enterSpeed;
-    /* 0020 */ float m_enterGravity;
-    /* 0024 */ float m_enterMinDuration;
-    /* 0028 */ float m_enterMaxDuration;
-    /* 002C */ float m_enterMinArcHeight;
-    /* 0030 */ float m_enterMaxArcHeight;
-    /* 0034 */ int32_t m_enterAnimStart;
-    /* 0038 */ int32_t m_enterAnimLoop;
-    /* 003C */ int32_t m_rideAnimStart;
-    /* 0040 */ int32_t m_rideAnimLoop;
-    /* 0044 */ int32_t m_rideUpperAnimStart;
-    /* 0048 */ int32_t m_rideUpperAnimLoop;
-    /* 004C */ float m_exitPreDelay; // STATE_EXIT_DELAY length (name inferred)
-    /* 0050 */ float m_exitSpeed;
-    /* 0054 */ float m_exitGravity;
-    /* 0058 */ float m_exitMinDuration;
-    /* 005C */ float m_exitMaxDuration;
-    /* 0060 */ float m_exitMinArcHeight;
-    /* 0064 */ float m_exitMaxArcHeight;
-    /* 0068 */ int32_t m_exitAnimStart;
-    /* 006C */ int32_t m_exitAnimLoop;
-    /* 0070 */ int32_t m_exitAnimEnd;
-    /* 0074 */ float m_passengerYaw; // subtracted from the facing before RotateAroundZ (name inferred)
-    /* 0078 */ float m_passengerPitch;
-    /* 007C */ float m_passengerRoll; // RotateAroundX (name inferred)
-    /* 0080 */ int32_t m_passengerAttachmentID;
-    /* 0084 */ int32_t m_vehicleEnterAnim;
-    /* 0088 */ int32_t m_vehicleExitAnim;
-    /* 008C */ int32_t m_vehicleRideAnimLoop;
-    /* 0090 */ int32_t m_field33512213034;
-    /* 0094 */ int32_t m_vehicleExitAnimBone;
-    /* 0098 */ int32_t m_vehicleEnterAnimBone;
-    /* 009C */ float m_enterTransitionAnimTimeout; // seconds, with VEHICLE_SEAT_FLAG_TRANSITION_ANIM_ENTER_TIMER (name inferred)
-    /* 00A0 */ float m_exitTransitionAnimTimeout; // seconds, with VEHICLE_SEAT_FLAG_TRANSITION_ANIM_EXIT_TIMER (name inferred)
-    /* 00A4 */ int32_t m_vehicleAbilityDisplay;
-    /* 00A8 */ int32_t m_enterUisoundID;
-    /* 00AC */ int32_t m_exitUisoundID; // sound passed with UNIT_EXITED_VEHICLE (name inferred)
-    /* 00B0 */ int32_t m_uiSkin;
-    /* 00B4 */ int32_t m_flagsB; // VEHICLE_SEAT_FLAGS_B
-    /* 00B8 */ float m_cameraEnterDelay; // with VEHICLE_SEAT_FLAG_B_CAMERA_ENTER_TIMING (name inferred)
-    /* 00BC */ float m_cameraEnterDuration; // with VEHICLE_SEAT_FLAG_B_CAMERA_ENTER_TIMING (name inferred)
-    /* 00C0 */ float m_cameraExitDelay; // with VEHICLE_SEAT_FLAG_B_CAMERA_EXIT_TIMING (name inferred)
-    /* 00C4 */ float m_cameraExitDuration; // with VEHICLE_SEAT_FLAG_B_CAMERA_EXIT_TIMING (name inferred)
-    /* 00C8 */ float m_field33512213048;
-    /* 00CC */ float m_field33512213049;
-    /* 00D0 */ float m_field33512213050;
-    /* 00D4 */ float m_cameraPosChaseRate; // position chaser time is 20 / rate (name inferred)
-    /* 00D8 */ float m_cameraFacingChaseRate; // facing chaser time is 20 / rate (name inferred)
-    /* 00DC */ float m_cameraEnteringZoom; // with VEHICLE_SEAT_FLAG_B_CAMERA_HAS_ENTER_ZOOM (name inferred)
-    /* 00E0 */ float m_cameraSeatZoomMin; // with VEHICLE_SEAT_FLAG_B_CAMERA_HAS_ZOOM_MIN (name inferred)
-    /* 00E4 */ float m_cameraSeatZoomMax; // with VEHICLE_SEAT_FLAG_B_CAMERA_HAS_ZOOM_MAX (name inferred)
+    int32_t m_id;
+    int32_t m_flags; // VEHICLE_SEAT_FLAGS
+    int32_t m_attachmentID;
+    float m_attachmentOffset [3];
+    float m_enterPreDelay; // STATE_ENTER_DELAY length (name inferred)
+    float m_enterSpeed;
+    float m_enterGravity;
+    float m_enterMinDuration;
+    float m_enterMaxDuration;
+    float m_enterMinArcHeight;
+    float m_enterMaxArcHeight;
+    int32_t m_enterAnimStart;
+    int32_t m_enterAnimLoop;
+    int32_t m_rideAnimStart;
+    int32_t m_rideAnimLoop;
+    int32_t m_rideUpperAnimStart;
+    int32_t m_rideUpperAnimLoop;
+    float m_exitPreDelay; // STATE_EXIT_DELAY length (name inferred)
+    float m_exitSpeed;
+    float m_exitGravity;
+    float m_exitMinDuration;
+    float m_exitMaxDuration;
+    float m_exitMinArcHeight;
+    float m_exitMaxArcHeight;
+    int32_t m_exitAnimStart;
+    int32_t m_exitAnimLoop;
+    int32_t m_exitAnimEnd;
+    float m_passengerYaw; // subtracted from the facing before RotateAroundZ (name inferred)
+    float m_passengerPitch;
+    float m_passengerRoll; // RotateAroundX (name inferred)
+    int32_t m_passengerAttachmentID;
+    int32_t m_vehicleEnterAnim;
+    int32_t m_vehicleExitAnim;
+    int32_t m_vehicleRideAnimLoop;
+    int32_t m_field33512213034;
+    int32_t m_vehicleExitAnimBone;
+    int32_t m_vehicleEnterAnimBone;
+    float m_enterTransitionAnimTimeout; // seconds, with VEHICLE_SEAT_FLAG_TRANSITION_ANIM_ENTER_TIMER (name inferred)
+    float m_exitTransitionAnimTimeout; // seconds, with VEHICLE_SEAT_FLAG_TRANSITION_ANIM_EXIT_TIMER (name inferred)
+    int32_t m_vehicleAbilityDisplay;
+    int32_t m_enterUisoundID;
+    int32_t m_exitUisoundID; // sound passed with UNIT_EXITED_VEHICLE (name inferred)
+    int32_t m_uiSkin;
+    int32_t m_flagsB; // VEHICLE_SEAT_FLAGS_B
+    float m_cameraEnterDelay; // with VEHICLE_SEAT_FLAG_B_CAMERA_ENTER_TIMING (name inferred)
+    float m_cameraEnterDuration; // with VEHICLE_SEAT_FLAG_B_CAMERA_ENTER_TIMING (name inferred)
+    float m_cameraExitDelay; // with VEHICLE_SEAT_FLAG_B_CAMERA_EXIT_TIMING (name inferred)
+    float m_cameraExitDuration; // with VEHICLE_SEAT_FLAG_B_CAMERA_EXIT_TIMING (name inferred)
+    float m_field33512213048;
+    float m_field33512213049;
+    float m_field33512213050;
+    float m_cameraPosChaseRate; // position chaser time is 20 / rate (name inferred)
+    float m_cameraFacingChaseRate; // facing chaser time is 20 / rate (name inferred)
+    float m_cameraEnteringZoom; // with VEHICLE_SEAT_FLAG_B_CAMERA_HAS_ENTER_ZOOM (name inferred)
+    float m_cameraSeatZoomMin; // with VEHICLE_SEAT_FLAG_B_CAMERA_HAS_ZOOM_MIN (name inferred)
+    float m_cameraSeatZoomMax; // with VEHICLE_SEAT_FLAG_B_CAMERA_HAS_ZOOM_MAX (name inferred)
 
     VehicleSeatRec();
     ~VehicleSeatRec();
@@ -174,5 +173,3 @@ class VehicleSeatRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

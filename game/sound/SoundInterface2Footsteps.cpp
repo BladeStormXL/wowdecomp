@@ -9,26 +9,18 @@
 
 static const float MaximumFoostepDistance = 20.0f;
 
-// STATIC: 0x00B4AE04
 static HASHKEY_NONE s_footstepKey;
 
-// STATIC: 0x00B4AE10
 static TSHashTable<FOOTSTEPSNDCACHE, HASHKEY_NONE> s_footstepSounds;
 
-// VERIFY: a8ad1552 auto
-// OFFSET: 0x004CEE50
 bool CGUnit_C::IsActivePlayer() const {
     return this->m_obj->m_guid == ClntObjMgrGetActivePlayer();
 }
 
-// VERIFY: 1432f0e0 manual
-// OFFSET: 0x004CF060
 void SI2::FreeFootstepSounds() {
     s_footstepSounds.Clear();
 }
 
-// VERIFY: 8151ef99 manual
-// OFFSET: 0x004CF100
 static uint32_t GetFootstepSound(int32_t terrainType, int32_t footstepId, int32_t splash) {
     TerrainTypeRec* terrain = g_terrainTypeDB.GetRecord(terrainType);
 
@@ -48,8 +40,6 @@ static uint32_t GetFootstepSound(int32_t terrainType, int32_t footstepId, int32_
     return theArray[terrainSoundID];
 }
 
-// VERIFY: 508a3422 manual
-// OFFSET: 0x004CF170
 void SI2::PlayFootstepSound(int32_t footstepId, const C3Vector* position, int32_t terrainType, int32_t splash, int32_t loud, CGUnit_C* unit) {
     if (!unit) {
         return;
@@ -93,15 +83,11 @@ void SI2::PlayFootstepSound(int32_t footstepId, const C3Vector* position, int32_
     }
 }
 
-// VERIFY: 25b83170 auto
-// OFFSET: 0x004CF490
 FOOTSTEPSNDCACHE::FOOTSTEPSNDCACHE() {
     this->m_sounds.Clear();
     this->m_splashSounds.Clear();
 }
 
-// VERIFY: b9aab4ae manual
-// OFFSET: 0x004CF990
 void SI2::InitFootstepSounds() {
     s_footstepSounds.Clear();
 
@@ -117,7 +103,7 @@ void SI2::InitFootstepSounds() {
             continue;
         }
 
-        STORM_ASSERT(static_cast<uint32_t>(rec->m_TerrainSoundID) < numTerrains); // 12213: "rec->m_TerrainSoundID < numTerrains"
+        STORM_ASSERT(static_cast<uint32_t>(rec->m_TerrainSoundID) < numTerrains);
 
         FOOTSTEPSNDCACHE* cache = s_footstepSounds.Ptr(rec->m_CreatureFootstepID, s_footstepKey);
 

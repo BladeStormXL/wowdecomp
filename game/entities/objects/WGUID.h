@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_WGUID_H
-#define WOW_SOURCE_OBJECT_WGUID_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -35,7 +34,7 @@ constexpr uint64_t WOWGUID_TYPE_UNKNOWN_1FD = 0x1FD0000000000000ull;
 constexpr uint64_t WOWGUID_TYPE_GUILD = 0x1FF0000000000000ull;
 
 struct WOWGUID {
-    /* 0000 */ uint64_t m_guid;
+    uint64_t m_guid;
 
     explicit operator bool() const {
         return this->m_guid != 0;
@@ -105,5 +104,3 @@ struct SmartGUID : public WOWGUID {
 
 CDataStore& operator>>(CDataStore& msg, SmartGUID& guid);
 CDataStore& operator<<(CDataStore& msg, const SmartGUID& guid);
-
-#endif

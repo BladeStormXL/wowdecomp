@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_SOUNDINTERFACE_TYPES_H
-#define WOW_SOURCE_SOUNDINTERFACE_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -211,5 +210,3 @@ enum SI2_DSP_TYPE : int32_t {
     SI2_DSP_TYPE_ECHO = 5,
     SI2_DSP_TYPE_VOLUME = 6,
 };
-
-#endif

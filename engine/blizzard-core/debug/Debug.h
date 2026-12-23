@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_DEBUG_DEBUG_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_DEBUG_DEBUG_H
+#pragma once
 
 #include <cstdint>
 #include "engine/blizzard-core/system/Using.h"
@@ -7,7 +6,7 @@
 namespace Blizzard {
 namespace Debug {
 
-typedef void (*AssertCallback)(const char* expression, const char* message, const char* fileName, uint32_t lineNumber);
+using AssertCallback = void (*)(const char* expression, const char* message, const char* fileName, uint32_t lineNumber);
 
 void Breakpoint();
 char* CanonicalStr(const char* src, char* dst, uint32_t maxchars);
@@ -34,5 +33,3 @@ extern char* s_CanonTail;
 void ShutdownProc();
 
 }
-
-#endif

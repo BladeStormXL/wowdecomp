@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_STREAMING_TRACKER_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_STREAMING_TRACKER_H
+#pragma once
 
 #include <cstdint>
 #include <string>
@@ -10,10 +9,10 @@ namespace Tracker {
 
 class TrackerHttpDataDownloadCallBack : public Blizzard::URL::DownloadCallback {
     public:
-    /* 0004 */ std::string m_data;
-    /* 0020 */ uint32_t m_timeout;
-    /* 0024 */ Blizzard::Lock::Event m_event;
-    /* 0028 */ bool m_shouldBlock;
+    std::string m_data;
+    uint32_t m_timeout;
+    Blizzard::Lock::Event m_event;
+    bool m_shouldBlock;
 
     ~TrackerHttpDataDownloadCallBack() override;
     int32_t GetTimeout() override;
@@ -43,5 +42,3 @@ void SetLocale(const char* locale);
 void StartupReportFrameCallback();
 void StartupReportSendTelemetry(bool start, bool unique);
 void StartupReportSetSpeedTest(int32_t speedTest);
-
-#endif

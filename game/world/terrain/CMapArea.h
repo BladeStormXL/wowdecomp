@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_CMAPAREA_H
-#define WOW_SOURCE_WORLDCLIENT_CMAPAREA_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -29,11 +28,11 @@ struct SMMapObjDef;
 
 class CMapAreaChunkLink {
     public:
-    /* 0000 */ uint32_t m_objectIndex;
-    /* 0004 */ CMapChunk* m_owner;
-    /* 0008 */ CMapArea* m_ref;
-    /* 000C */ TSLink<CMapAreaChunkLink> m_refLink;
-    /* 0014 */ TSLink<CMapAreaChunkLink> m_ownerLink;
+    uint32_t m_objectIndex;
+    CMapChunk* m_owner;
+    CMapArea* m_ref;
+    TSLink<CMapAreaChunkLink> m_refLink;
+    TSLink<CMapAreaChunkLink> m_ownerLink;
 };
 
 class CMapArea : public CMapBaseObj {
@@ -49,31 +48,31 @@ class CMapArea : public CMapBaseObj {
     static void Initialize();
     static void FreeAsyncObject(CAsyncObject* object);
 
-    /* 0024 */ CAaBox bounds;
-    /* 003C */ C3Vector topLeft2;
-    /* 0048 */ C2iVector index;
-    /* 0050 */ C2iVector tileChunkIndex;
-    /* 0058 */ TSGrowableArray<CMapAreaTexture> m_textures;
-    /* 0068 */ SMAreaHeader* header;
-    /* 006C */ SFileImpl* adtFile;
-    /* 0070 */ CAsyncObject* asyncObject;
-    /* 0074 */ TSList<CMapBaseObjLink, TSGetExplicitLink<CMapBaseObjLink> > chunkLinkList;
-    /* 0080 */ void* rawAreaData;
-    /* 0084 */ int32_t rawAreaDataSize;
-    /* 0088 */ SMChunkInfo* chunkInfo;
-    /* 008C */ int32_t unused_008C;
-    /* 0090 */ SMDoodadDef* doodadDef;
-    /* 0094 */ SMMapObjDef* mapObjDef;
-    /* 0098 */ int32_t doodadDefCount;
-    /* 009C */ int32_t mapObjDefCount;
-    /* 00A0 */ char* m2FileNames;
-    /* 00A4 */ char* wmoFileNames;
-    /* 00A8 */ uint32_t* modelFilenamesOffsets;
-    /* 00AC */ uint32_t* wmoFilenamesOffsets;
-    /* 00B0 */ int16_t* flyingBbox;
-    /* 00B4 */ int32_t* textureFlags; // MTXF, TEXTURE_FLAGS per texture
-    /* 00B8 */ Liquid::CAreaData* liquid;
-    /* 00BC */ CMapChunk* chunkTable [MAP_CHUNKS_PER_AREA];
+    CAaBox bounds;
+    C3Vector topLeft2;
+    C2iVector index;
+    C2iVector tileChunkIndex;
+    TSGrowableArray<CMapAreaTexture> m_textures;
+    SMAreaHeader* header;
+    SFileImpl* adtFile;
+    CAsyncObject* asyncObject;
+    TSList<CMapBaseObjLink, TSGetExplicitLink<CMapBaseObjLink> > chunkLinkList;
+    void* rawAreaData;
+    int32_t rawAreaDataSize;
+    SMChunkInfo* chunkInfo;
+    int32_t unused_008C;
+    SMDoodadDef* doodadDef;
+    SMMapObjDef* mapObjDef;
+    int32_t doodadDefCount;
+    int32_t mapObjDefCount;
+    char* m2FileNames;
+    char* wmoFileNames;
+    uint32_t* modelFilenamesOffsets;
+    uint32_t* wmoFilenamesOffsets;
+    int16_t* flyingBbox;
+    int32_t* textureFlags; // MTXF, TEXTURE_FLAGS per texture
+    Liquid::CAreaData* liquid;
+    CMapChunk* chunkTable [MAP_CHUNKS_PER_AREA];
 
     CMapArea();
     ~CMapArea() override;
@@ -83,7 +82,7 @@ class CMapArea : public CMapBaseObj {
     }
     // INLINED (name inferred): 12213 CMapArea.h chunk table store.
     void SetChunk(int32_t x, int32_t y, CMapChunk* chunk) {
-        STORM_ASSERT(this->chunkTable[MAP_CHUNKS_PER_AREA_AXIS * y + x] == nullptr); // 12213: "chunkTable[(((y)<<4)+(x))] == __null"
+        STORM_ASSERT(this->chunkTable[MAP_CHUNKS_PER_AREA_AXIS * y + x] == nullptr);
         this->chunkTable[MAP_CHUNKS_PER_AREA_AXIS * y + x] = chunk;
     }
     CMapChunk* GetChunkForCell(int32_t cellX, int32_t cellY) const {
@@ -117,21 +116,21 @@ struct SMAreaHeader {
         HAS_FLYING_BBOX = 0x1,
     };
 
-    /* 0000 */ uint32_t flags; // FLAGS
-    /* 0004 */ uint32_t mcin;
-    /* 0008 */ uint32_t mtex;
-    /* 000C */ uint32_t mmdx;
-    /* 0010 */ uint32_t mmid;
-    /* 0014 */ uint32_t mwmo;
-    /* 0018 */ uint32_t mwid;
-    /* 001C */ uint32_t mddf;
-    /* 0020 */ uint32_t modf;
-    /* 0024 */ uint32_t mfbo;
-    /* 0028 */ uint32_t mh2o;
-    /* 002C */ uint32_t mtxf;
-    /* 0030 */ uint8_t mampValue;
-    /* 0031 */ uint8_t padding [3];
-    /* 0034 */ uint32_t unused [3];
+    uint32_t flags; // FLAGS
+    uint32_t mcin;
+    uint32_t mtex;
+    uint32_t mmdx;
+    uint32_t mmid;
+    uint32_t mwmo;
+    uint32_t mwid;
+    uint32_t mddf;
+    uint32_t modf;
+    uint32_t mfbo;
+    uint32_t mh2o;
+    uint32_t mtxf;
+    uint8_t mampValue;
+    uint8_t padding [3];
+    uint32_t unused [3];
 };
 
 // ADT MCIN entry.
@@ -140,15 +139,13 @@ struct SMChunkInfo {
         F_PREPARED = 0x1, // Runtime: set by CMapArea::PrepareChunk, cleared when the area's chunks are purged.
     };
 
-    /* 0000 */ uint32_t offset;
-    /* 0004 */ uint32_t size;
-    /* 0008 */ uint32_t flags; // FLAGS
-    /* 000C */ uint8_t unused_000C[4];
+    uint32_t offset;
+    uint32_t size;
+    uint32_t flags; // FLAGS
+    uint8_t unused_000C[4];
 };
 
 class CMapAreaMed : public CMapBaseObj {
     public:
-    /* 0024 */ uint8_t unused_0024[33368];
+    uint8_t unused_0024[33368];
 };
-
-#endif

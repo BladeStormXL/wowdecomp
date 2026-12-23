@@ -1,14 +1,10 @@
 #include "game/data/records/TransportPhysicsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-TransportPhysicsRec::TransportPhysicsRec() {
-}
+TransportPhysicsRec::TransportPhysicsRec() = default;
 
-TransportPhysicsRec::~TransportPhysicsRec() {
-}
+TransportPhysicsRec::~TransportPhysicsRec() = default;
 
-// VERIFY: 1cc8aa91 auto
-// OFFSET: 0x008BA5A0
 const char* TransportPhysicsRec::GetFilename() {
     return "DBFilesClient\\TransportPhysics.dbc";
 }

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_QUESTSORTREC_H
-#define WOW_SOURCE_DB_REC_QUESTSORTREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,8 +8,8 @@ class SFileImpl;
 
 class QuestSortRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ const char* m_SortName_lang;
+    int32_t m_ID;
+    const char* m_SortName_lang;
 
     QuestSortRec();
     ~QuestSortRec();
@@ -37,5 +36,3 @@ class QuestSortRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_CGXVERTEXPT_H
-#define ENGINE_SOURCE_GX_CGXVERTEXPT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -8,8 +7,6 @@
 
 class CGxVertexPT {
     public:
-    /* 0000 */ C3Vector p;
-    /* 000C */ C2Vector tc;
+    C3Vector p;
+    C2Vector tc;
 };
-
-#endif

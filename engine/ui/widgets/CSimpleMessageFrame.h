@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEMESSAGEFRAME_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEMESSAGEFRAME_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -19,28 +18,28 @@ class CStatus;
 class XMLNode;
 
 struct MessageData {
-    /* 0000 */ char* text;
-    /* 0004 */ CImVector color;
+    char* text;
+    CImVector color;
 };
 
 class CSimpleMessageFrameLineNode : public TRefCnt {
     public:
-    /* 0008 */ CImVector color;
-    /* 000C */ CSimpleFontString* string;
-    /* 0010 */ float timeLeft;
-    /* 0014 */ float fadeLeft;
-    /* 0018 */ bool isVisible;
+    CImVector color;
+    CSimpleFontString* string;
+    float timeLeft;
+    float fadeLeft;
+    bool isVisible;
 
-    virtual ~CSimpleMessageFrameLineNode();
+    ~CSimpleMessageFrameLineNode() override;
 
     CSimpleMessageFrameLineNode();
 };
 
 class CSimpleMessageFrameLine {
     public:
-    /* 0000 */ float offsetX;
-    /* 0004 */ float offsetY;
-    /* 0008 */ CSimpleMessageFrameLineNode* stringNode;
+    float offsetX;
+    float offsetY;
+    CSimpleMessageFrameLineNode* stringNode;
 
     CSimpleMessageFrameLine();
     CSimpleMessageFrameLine(const CSimpleMessageFrameLine& source);
@@ -64,29 +63,29 @@ class CSimpleMessageFrame : public CSimpleFrame, public CSimpleFontedFrame {
     static int32_t GetObjectType();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 02A0 */ uint32_t m_rows;
-    /* 02A4 */ uint32_t m_numVisible;
-    /* 02A8 */ CRect m_messageFrameArea;
-    /* 02B8 */ CRect m_messageFrameInset;
-    /* 02C8 */ int32_t m_textMaxSize;
-    /* 02CC */ CSimpleFontedFrameFont* m_font;
-    /* 02D0 */ int32_t m_fading;
-    /* 02D4 */ float m_timeVisible;
-    /* 02D8 */ float m_fadeDuration;
-    /* 02DC */ SimpleMessageFrameInsertMode m_insertMode;
-    /* 02E0 */ TSGrowableArray<MessageData> m_pendingMessages;
-    /* 02F0 */ TSGrowableArray<CSimpleMessageFrameLine> m_lines;
+    uint32_t m_rows;
+    uint32_t m_numVisible;
+    CRect m_messageFrameArea;
+    CRect m_messageFrameInset;
+    int32_t m_textMaxSize;
+    CSimpleFontedFrameFont* m_font;
+    int32_t m_fading;
+    float m_timeVisible;
+    float m_fadeDuration;
+    SimpleMessageFrameInsertMode m_insertMode;
+    TSGrowableArray<MessageData> m_pendingMessages;
+    TSGrowableArray<CSimpleMessageFrameLine> m_lines;
 
-    virtual ~CSimpleMessageFrame();
-    virtual int32_t GetScriptMetaTable();
-    virtual bool IsA(int32_t type);
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
-    virtual void OnLayerUpdate(float elapsedSec);
-    virtual void LoadXML(XMLNode* node, CStatus* status);
-    virtual void OnFrameSizeChanged(const CRect& rect);
+    ~CSimpleMessageFrame() override;
+    int32_t GetScriptMetaTable() override;
+    bool IsA(int32_t type) override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
+    void OnLayerUpdate(float elapsedSec) override;
+    void LoadXML(XMLNode* node, CStatus* status) override;
+    void OnFrameSizeChanged(const CRect& rect) override;
     virtual void AddMessage(const char* text, const CImVector& color);
-    virtual void FontUpdated(CSimpleFontedFrameFont* font, int32_t flags);
+    void FontUpdated(CSimpleFontedFrameFont* font, int32_t flags) override;
 
     CSimpleMessageFrame(CSimpleFrame* parent);
     void Clear();
@@ -102,5 +101,3 @@ class CSimpleMessageFrame : public CSimpleFrame, public CSimpleFontedFrame {
     void ScrollMessages(uint32_t start);
     void ShowLineNode(CSimpleMessageFrameLineNode* node, float timeVisible, float fadeDuration);
 };
-
-#endif

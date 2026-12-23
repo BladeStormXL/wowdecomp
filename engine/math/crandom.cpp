@@ -5,7 +5,6 @@
 #include "engine/math/crandom.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x009F1700
 static const uint32_t s_rndTable[64] = {
     0x9927148E, 0x08C7AAFD, 0x1F3EE6D5, 0xDA55BBF6, 0x6A4AA075, 0xFF97BDE8, 0x9FBC9BDE, 0x46A18A81,
     0x63E30B6E, 0x5D6C7A76, 0xCA69D388, 0x25B947C3, 0x3FA2AB83, 0xBA7C41A6, 0x0195ACE5, 0xC109CF7E,
@@ -17,8 +16,6 @@ static const uint32_t s_rndTable[64] = {
     0x5603325A, 0x932BC5A3, 0x434B0F80, 0x3CE0A8F7, 0x2664D196, 0x4FCC45D7, 0xB5E9B0C8, 0xEA31D600
 };
 
-// VERIFY: bd1b3a6b manual
-// OFFSET: 0x00464580
 uint32_t CRandom::uint32_(CRndSeed& seed) {
     uint32_t vls = seed.rndvls;
     uint32_t acc = seed.rndacc;
@@ -57,20 +54,15 @@ uint32_t CRandom::uint32_(CRndSeed& seed) {
     return acc;
 }
 
-// INLINED
 CRndSeed::CRndSeed(uint32_t seed) {
     this->SetSeed(seed);
 }
 
-// VERIFY: d644d7cb manual
-// OFFSET: 0x004C1510
 void CRndSeed::SetSeed(uint32_t seed) {
     this->rndacc = seed;
     this->rndvls = ((seed % 59) << 10) | ((seed % 61) << 2) | ((seed % 53) << 18) | ((seed % 47) << 26);
 }
 
-// VERIFY: cab91f8f manual
-// OFFSET: 0x004C1590
 float CRandom::ufloat_(CRndSeed& seed) {
     uint32_t bits = (CRandom::uint32_(seed) & rmant) | rexp;
 
@@ -104,8 +96,6 @@ float CRandom::realg_(float mean, float deviation, CRndSeed& seed) {
     return CRandom::realg_(seed) * deviation + mean;
 }
 
-// VERIFY: 1fb5680e manual
-// OFFSET: 0x004C15C0
 float CRandom::sfloat_(CRndSeed& seed) {
     uint32_t value = CRandom::uint32_(seed);
     uint32_t bits = (value & rmant) | rexp;
@@ -118,15 +108,11 @@ float CRandom::sfloat_(CRndSeed& seed) {
     return 2.0f - f;
 }
 
-// VERIFY: 4687ef93 manual
-// OFFSET: 0x004C1600
 uint32_t CRandom::dice_(uint32_t sides, CRndSeed& seed) {
     STORM_ASSERT(sides > 0);
     return static_cast<uint32_t>((static_cast<uint64_t>(sides) * CRandom::uint32_(seed)) >> 32);
 }
 
-// VERIFY: de69b9b7 manual
-// OFFSET: 0x004C1620
 C2Vector CRandom::C2Vector_(CRndSeed& seed) {
     float angle = CRandom::ufloat_(seed) * TWO_PI;
     float c = cos(angle);
@@ -138,12 +124,10 @@ C2Vector CRandom::C2Vector_(CRndSeed& seed) {
     return result;
 }
 
-// VERIFY: f1a8f83a manual
-// OFFSET: 0x004C1680
 C3Vector CRandom::C3Vector_(CRndSeed& seed) {
     float z = CRandom::sfloat_(seed);
     float angle = CRandom::ufloat_(seed) * TWO_PI;
-    STORM_ASSERT(z >= -1.0f && z <= 1.0f); // 12213: "z >= -_1 && z <= _1"
+    STORM_ASSERT(z >= -1.0f && z <= 1.0f);
     float r = CMath::sqrt_(1.0f - z * z);
     float c = cos(angle);
     float s = sin(angle);
@@ -151,8 +135,6 @@ C3Vector CRandom::C3Vector_(CRndSeed& seed) {
     return C3Vector(c * r, r * s, z);
 }
 
-// VERIFY: 2db79c5a manual
-// OFFSET: 0x00982310
 float __stdcall CRandom::ufloat_(float range, CRndSeed& seed) {
     return CRandom::ufloat_(seed) * range;
 }

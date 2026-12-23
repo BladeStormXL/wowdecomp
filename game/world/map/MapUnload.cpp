@@ -84,8 +84,6 @@
 #include "game/world/shadows/ProjectTex.h"
 #include "game/data/records/TerrainTypeRec.h"
 
-// VERIFY: 331b297f manual
-// OFFSET: 0x007C3830
 void CMap::Unload() {
     CWorldScene::ResetEntitySets();
     CMap::PurgeMaps();
@@ -126,14 +124,14 @@ void CMap::Unload() {
 
     CMap::destructibleProxies.Clear();
 
-    STORM_ASSERT(mapChunkUpdateList.Head() == nullptr); // 12213: "mapChunkUpdateList.Head() == __null"
-    STORM_ASSERT(mapRenderChunkUpdateList.Head() == nullptr); // 12213: "mapRenderChunkUpdateList.Head() == __null"
-    STORM_ASSERT(mapChunkLiquidUpdateList.Head() == nullptr); // 12213: "mapChunkLiquidUpdateList.Head() == __null"
-    STORM_ASSERT(mapDetailDoodadUpdateList.Head() == nullptr); // 12213: "mapDetailDoodadUpdateList.Head() == __null"
-    STORM_ASSERT(doodadDefLinkList.Head() == nullptr); // 12213: "doodadDefLinkList.Head() == __null"
-    STORM_ASSERT(mapObjDefLinkList.Head() == nullptr); // 12213: "mapObjDefLinkList.Head() == __null"
-    STORM_ASSERT(doodadDefHash.Head() == nullptr); // 12213: "doodadDefHash.Head() == __null"
-    STORM_ASSERT(mapObjDefHash.Head() == nullptr); // 12213: "mapObjDefHash.Head() == __null"
+    STORM_ASSERT(mapChunkUpdateList.Head() == nullptr);
+    STORM_ASSERT(mapRenderChunkUpdateList.Head() == nullptr);
+    STORM_ASSERT(mapChunkLiquidUpdateList.Head() == nullptr);
+    STORM_ASSERT(mapDetailDoodadUpdateList.Head() == nullptr);
+    STORM_ASSERT(doodadDefLinkList.Head() == nullptr);
+    STORM_ASSERT(mapObjDefLinkList.Head() == nullptr);
+    STORM_ASSERT(doodadDefHash.Head() == nullptr);
+    STORM_ASSERT(mapObjDefHash.Head() == nullptr);
 
     CMapObj::ClearCache(1);
     World::s_m2Scene->PurgeModelCache();

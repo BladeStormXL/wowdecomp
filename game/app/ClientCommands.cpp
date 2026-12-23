@@ -37,8 +37,6 @@
 #include "game/world/weather/MapWeather.h"
 #include "game/network/client-services/AccountData.h"
 
-// VERIFY: e1f0412e auto
-// OFFSET: 0x00406DA0
 CDataStore& operator<<(CDataStore& msg, const C3Vector& vec) {
     msg.Put(vec.x);
     msg.Put(vec.y);
@@ -46,8 +44,6 @@ CDataStore& operator<<(CDataStore& msg, const C3Vector& vec) {
     return msg;
 }
 
-// VERIFY: 866f4a05 auto
-// OFFSET: 0x00406EC0
 int32_t CCommand_TogglePlayer(const char* command, const char* arguments) {
     if (CGWorldFrame::GetActive()) {
         ConsoleWrite(Player_C_TogglePlayerRender() ? "player visible" : "player hidden", DEFAULT_COLOR);
@@ -56,8 +52,6 @@ int32_t CCommand_TogglePlayer(const char* command, const char* arguments) {
     return 1;
 }
 
-// VERIFY: df6c53d5 auto
-// OFFSET: 0x00406EF0
 void GameClientCommands::Uninstall() {
     ConsoleCommandUnregister("port");
     ConsoleCommandUnregister("charmport");
@@ -71,8 +65,6 @@ void GameClientCommands::Uninstall() {
 #endif
 }
 
-// VERIFY: e47dc9f1 manual
-// OFFSET: 0x00406F90
 static int32_t TeleportCheat(const char* arguments, int32_t charm) {
     C3Vector position;
     const char whitespace[] = "\t\r\n\" ,";
@@ -127,20 +119,14 @@ static int32_t TeleportCheat(const char* arguments, int32_t charm) {
     return 1;
 }
 
-// VERIFY: 1fc36390 auto
-// OFFSET: 0x004071D0
 int32_t CCommand_Teleport(const char* command, const char* arguments) {
     return TeleportCheat(arguments, 0);
 }
 
-// VERIFY: 09e45a63 auto
-// OFFSET: 0x004071F0
 int32_t CCommand_CharmTeleport(const char* command, const char* arguments) {
     return TeleportCheat(arguments, 1);
 }
 
-// VERIFY: 009c53fd manual
-// OFFSET: 0x00407210
 int32_t CCommand_WorldTeleport(const char* command, const char* arguments) {
     const char whitespace[] = "\t\r\n\" ";
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
@@ -231,8 +217,6 @@ int32_t CCommand_WorldTeleport(const char* command, const char* arguments) {
     return 1;
 }
 
-// VERIFY: 17decfe3 auto
-// OFFSET: 0x00407520
 int32_t CCommand_SetRawPos(const char* command, const char* arguments) {
     C3Vector rawPosition;
     const char whitespace[] = "\t\r\n\" ,";
@@ -284,8 +268,6 @@ int32_t CCommand_SetRawPos(const char* command, const char* arguments) {
     return 1;
 }
 
-// VERIFY: b76464cf manual
-// OFFSET: 0x00407710
 int32_t CCommand_ToggleHelm(const char* command, const char* arguments) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -300,8 +282,6 @@ int32_t CCommand_ToggleHelm(const char* command, const char* arguments) {
     return 1;
 }
 
-// VERIFY: 0523806a manual
-// OFFSET: 0x004077C0
 int32_t CCommand_ToggleCloak(const char* command, const char* arguments) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -316,8 +296,6 @@ int32_t CCommand_ToggleCloak(const char* command, const char* arguments) {
     return 1;
 }
 
-// VERIFY: 0fe7767a auto
-// OFFSET: 0x00407870
 void GameClientCommands::Install() {
     ConsoleCommandRegister("port", CCommand_Teleport, CATEGORY_DEBUG, nullptr);
     ConsoleCommandRegister("charmport", CCommand_CharmTeleport, CATEGORY_DEBUG, nullptr);

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_ITEMRANDOMSUFFIXREC_H
-#define WOW_SOURCE_DB_REC_ITEMRANDOMSUFFIXREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -12,11 +11,11 @@ constexpr int32_t NUM_ITEM_RANDOM_SUFFIX_ENCHANTMENTS = 5;
 
 class ItemRandomSuffixRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_name;
-    /* 0008 */ const char* m_internalName;
-    /* 000C */ int32_t m_enchantment [NUM_ITEM_RANDOM_SUFFIX_ENCHANTMENTS];
-    /* 0020 */ int32_t m_allocationPct [NUM_ITEM_RANDOM_SUFFIX_ENCHANTMENTS];
+    int32_t m_id;
+    const char* m_name;
+    const char* m_internalName;
+    int32_t m_enchantment [NUM_ITEM_RANDOM_SUFFIX_ENCHANTMENTS];
+    int32_t m_allocationPct [NUM_ITEM_RANDOM_SUFFIX_ENCHANTMENTS];
 
     ItemRandomSuffixRec();
     ~ItemRandomSuffixRec();
@@ -43,5 +42,3 @@ class ItemRandomSuffixRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

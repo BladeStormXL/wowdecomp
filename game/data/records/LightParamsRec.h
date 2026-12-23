@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_LIGHTPARAMSREC_H
-#define WOW_SOURCE_DB_REC_LIGHTPARAMSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -15,15 +14,15 @@ enum LIGHT_PARAMS_ID : int32_t {
 
 class LightParamsRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_highlightSky;
-    /* 0008 */ int32_t m_lightSkyboxID;
-    /* 000C */ int32_t m_cloudTypeID;
-    /* 0010 */ float m_glow;
-    /* 0014 */ float m_waterShallowAlpha;
-    /* 0018 */ float m_waterDeepAlpha;
-    /* 001C */ float m_oceanShallowAlpha;
-    /* 0020 */ float m_oceanDeepAlpha;
+    int32_t m_id;
+    int32_t m_highlightSky;
+    int32_t m_lightSkyboxID;
+    int32_t m_cloudTypeID;
+    float m_glow;
+    float m_waterShallowAlpha;
+    float m_waterDeepAlpha;
+    float m_oceanShallowAlpha;
+    float m_oceanDeepAlpha;
 
     LightParamsRec();
     ~LightParamsRec();
@@ -50,5 +49,3 @@ class LightParamsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

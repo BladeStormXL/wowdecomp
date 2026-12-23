@@ -5,7 +5,6 @@
 #include "engine/graphics/shader-effects/ShaderEffectParser.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00A4D678
 const EGxTexOp CShaderEffectParser::s_gxTexOpValues[GxTexOps_Last] = {
     GxTexOp_Mod,
     GxTexOp_Mod2x,
@@ -15,7 +14,6 @@ const EGxTexOp CShaderEffectParser::s_gxTexOpValues[GxTexOps_Last] = {
     GxTexOp_Fade,
 };
 
-// STATIC: 0x00B1D5C8
 const char* CShaderEffectParser::s_gxTexOpNames[GxTexOps_Last] = {
     "Mod",
     "Mod2x",
@@ -25,8 +23,6 @@ const char* CShaderEffectParser::s_gxTexOpNames[GxTexOps_Last] = {
     "Fade",
 };
 
-// VERIFY: 64b6e307 auto
-// OFFSET: 0x00876F10
 static int32_t FindScope(const char* data, uint32_t start, uint32_t end, uint32_t* open, uint32_t* close) {
     int32_t depth = 0;
 
@@ -46,8 +42,6 @@ static int32_t FindScope(const char* data, uint32_t start, uint32_t end, uint32_
     return 0;
 }
 
-// VERIFY: 6bc79b07 auto
-// OFFSET: 0x00876F70
 static EGxTexOp LookupTexOp(const char* name) {
     for (uint32_t i = 0; i < GxTexOps_Last; i++) {
         if (!SStrCmpI(name, CShaderEffectParser::s_gxTexOpNames[i], STORM_MAX_STR)) {
@@ -58,8 +52,6 @@ static EGxTexOp LookupTexOp(const char* name) {
     return GxTexOp_Mod;
 }
 
-// VERIFY: 361a6237 manual
-// OFFSET: 0x00876E30
 int32_t CShaderEffectParser::ExtractFuncKeyword(const char* text, const char* keyword, char (*args)[64], uint32_t& argCount, uint32_t& pos) {
     size_t length = strlen(keyword);
 
@@ -99,8 +91,6 @@ int32_t CShaderEffectParser::ExtractFuncKeyword(const char* text, const char* ke
     return 1;
 }
 
-// VERIFY: 43a0acdb manual
-// OFFSET: 0x00876FB0
 void CShaderEffectParser::ParseFixedFunc(char* data, uint32_t size, uint32_t& pos, char (*args)[64], uint32_t argCount, ParsedEffect* effect) {
     uint32_t open;
     uint32_t close;
@@ -153,8 +143,6 @@ void CShaderEffectParser::ParseFixedFunc(char* data, uint32_t size, uint32_t& po
     pos = close + 1;
 }
 
-// VERIFY: 6fc19477 manual
-// OFFSET: 0x00877150
 void CShaderEffectParser::ParseShader(char* data, uint32_t size, uint32_t& pos, char (*args)[64], uint32_t argCnt, ParsedEffect* effect) {
     uint32_t open;
     uint32_t close;
@@ -194,8 +182,6 @@ void CShaderEffectParser::ParseShader(char* data, uint32_t size, uint32_t& pos, 
     pos = close + 1;
 }
 
-// VERIFY: 353721c3 auto
-// OFFSET: 0x00877290
 void CShaderEffectParser::ParseEffect(char* data, uint32_t size, uint32_t& pos, char (*args)[64], uint32_t argCnt, ParsedEffect* effect) {
     STORM_ASSERT(argCnt == 1);
 
@@ -223,8 +209,6 @@ void CShaderEffectParser::ParseEffect(char* data, uint32_t size, uint32_t& pos, 
     }
 }
 
-// VERIFY: e3f85c73 auto
-// OFFSET: 0x00877360
 void CShaderEffectParser::ParseEffectFile(char* data, uint32_t size, void (*callback)(const ParsedEffect&, void*), void* param) {
     char args[16][64];
     ParsedEffect effect;

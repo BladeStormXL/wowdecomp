@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_PAPERDOLLITEMFRAMEREC_H
-#define WOW_SOURCE_DB_REC_PAPERDOLLITEMFRAMEREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,10 +8,10 @@ class SFileImpl;
 
 class PaperDollItemFrameRec {
     public:
-    /* 0000 */ const char* m_ItemButtonName;
-    /* 0004 */ const char* m_SlotIcon;
-    /* 0008 */ int32_t m_SlotNumber;
-    /* 000C */ int32_t m_generatedID;
+    const char* m_ItemButtonName;
+    const char* m_SlotIcon;
+    int32_t m_SlotNumber;
+    int32_t m_generatedID;
 
     PaperDollItemFrameRec();
     ~PaperDollItemFrameRec();
@@ -39,5 +38,3 @@ class PaperDollItemFrameRec {
         this->m_generatedID = id;
     }
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_OS_SYSTEM_H
-#define ENGINE_SOURCE_OS_SYSTEM_H
+#pragma once
 
 #include <cstdint>
 
@@ -44,5 +43,3 @@ void OsSetSleepInBackground(int32_t sleep);
 int32_t OsSleepInBackground();
 void OsSystemEnableCpuLog();
 void OsValidateFunctionPointer(const void* ptr);
-
-#endif

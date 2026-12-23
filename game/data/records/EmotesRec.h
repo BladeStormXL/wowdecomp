@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_EMOTESREC_H
-#define WOW_SOURCE_DB_REC_EMOTESREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -39,13 +38,13 @@ class SFileImpl;
 
 class EmotesRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ const char* m_emoteSlashCommand;
-    /* 0008 */ int32_t m_animID;
-    /* 000C */ EMOTE_FLAGS m_EmoteFlags;
-    /* 0010 */ EMOTESPECPROCS m_EmoteSpecProc;
-    /* 0014 */ int32_t m_EmoteSpecProcParam;
-    /* 0018 */ int32_t m_eventSoundID;
+    int32_t m_ID;
+    const char* m_emoteSlashCommand;
+    int32_t m_animID;
+    EMOTE_FLAGS m_EmoteFlags;
+    EMOTESPECPROCS m_EmoteSpecProc;
+    int32_t m_EmoteSpecProcParam;
+    int32_t m_eventSoundID;
 
     EmotesRec();
     ~EmotesRec();
@@ -72,5 +71,3 @@ class EmotesRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

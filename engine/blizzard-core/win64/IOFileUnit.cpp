@@ -7,7 +7,6 @@
 #include "engine/blizzard-core/text/Unicode.h"
 #include "engine/storm/storm.h"
 
-// OFFSET: 0x00434F20
 bool IOFileUnit::ReadNative(uint32_t offset, const char* path, void* buffer, uint32_t count, uint32_t* bytesRead) {
     HANDLE file;
 
@@ -47,7 +46,6 @@ bool IOFileUnit::ReadNative(uint32_t offset, const char* path, void* buffer, uin
     return result;
 }
 
-// OFFSET: 0x00434CE0
 IOUnbufferedFileUnit::IOUnbufferedFileUnit(Blizzard::File::StreamRecord* stream, bool ownsMemory) : IOFileUnit(stream, ownsMemory) {
     Blizzard::File::FileInfo* info = Blizzard::File::GetFileInfo(stream);
     this->m_size = info->m_size;

@@ -1,7 +1,6 @@
 #include <cstdint>
 #include "engine/platform/OsBotDetection.h"
 
-// OFFSET: 0x0086C3C0
 int32_t GatherAdditionalChecks(uint8_t* check1, uint8_t* check2, uint8_t* check3) {
     *check1 = 0;
     *check2 = 0;

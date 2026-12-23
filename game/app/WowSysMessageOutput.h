@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSYSMESSAGEOUTPUT_H
-#define WOW_SOURCE_WOWSYSMESSAGEOUTPUT_H
+#pragma once
 
 #include <cstdint>
 #include "engine/base/Types.h"
@@ -9,10 +8,10 @@
 struct CGxString;
 
 struct SYSMESSAGE {
-    /* 0000 */ uint32_t m_time;
-    /* 0004 */ char m_text[256];
-    /* 0104 */ CGxString* m_string;
-    /* 0108 */ CImVector m_color;
+    uint32_t m_time;
+    char m_text[256];
+    CGxString* m_string;
+    CImVector m_color;
 };
 
 class WowSysMessageOutput {
@@ -26,5 +25,3 @@ class WowSysMessageOutput {
     static void Show();
     static void Shutdown();
 };
-
-#endif

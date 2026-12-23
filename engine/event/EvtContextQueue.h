@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_EVENT_EVTCONTEXTQUEUE_H
-#define ENGINE_SOURCE_EVENT_EVTCONTEXTQUEUE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -12,8 +11,5 @@ class EvtContextQueue : public TSPriorityQueue<EvtContext> {
     EvtContextQueue();
 };
 
-// INLINED
 inline EvtContextQueue::EvtContextQueue() : TSPriorityQueue<EvtContext>(offsetof(EvtContext, m_schedNextWakeTime)) {
 }
-
-#endif

@@ -5,35 +5,24 @@
 #include "engine/graphics/textures/Texture.h"
 #include "engine/math/CImVector.h"
 
-// STATIC: 0x00AF4938
 static PassFogSeed::CLEAR_STATE s_deviceRestored;
 
-// VERIFY: beff8e6d auto
-// OFFSET: 0x007E7FE0
 void __fastcall PassFogSeed::DeviceRestoredCallback() {
     s_deviceRestored = PassFogSeed::CLEAR_STATE::CLEAR_PENDING;
 }
 
-// INLINED
 PassFogSeed::PassFogSeed(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend) : FFX::Pass(inputs, count, output, blend) {
     this->m_row = 0;
     this->m_color = 0;
     s_deviceRestored = PassFogSeed::CLEAR_STATE::CLEAR_PENDING;
 }
 
-// VERIFY: bd3db29a manual
-// OFFSET: 0x007E9260
-PassFogSeed::~PassFogSeed() {
-}
+PassFogSeed::~PassFogSeed() = default;
 
-// VERIFY: da3c8c98 auto
-// OFFSET: 0x008A1420
 bool PassFogSeed::Valid() {
     return true;
 }
 
-// VERIFY: 0d91b22f manual
-// OFFSET: 0x007E92A0
 void PassFogSeed::Execute() {
     CGxBuf* buf = g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, 20, 4);
     float* vertices = reinterpret_cast<float*>(g_theGxDevicePtr->BufLock(buf));

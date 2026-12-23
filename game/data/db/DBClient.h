@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_DBCLIENT_DBCLIENT_H
-#define WOW_SOURCE_DB_DBCLIENT_DBCLIENT_H
+#pragma once
 
 #include "game/data/db/Types.h"
 #include "game/data/db/WowClientDB.h"
@@ -527,5 +526,3 @@ DB_LOCALE_INDEX LocaleNameToIndex(const char* locale);
 
 void DBCache_ClearTemporaryCaches();
 const char* ClientDBStringLookup(STRINGLOOKUP lookup);
-
-#endif

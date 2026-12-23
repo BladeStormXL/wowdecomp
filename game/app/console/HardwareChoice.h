@@ -1,5 +1,4 @@
-#ifndef GAME_APP_CONSOLE_HARDWARE_CHOICE_H
-#define GAME_APP_CONSOLE_HARDWARE_CHOICE_H
+#pragma once
 
 #include <cstdint>
 #include <vector>
@@ -40,5 +39,3 @@ namespace HardwareChoice {
         return processors < 4 && megahertz != 0 && megahertz <= 1500;
     }
 }
-
-#endif

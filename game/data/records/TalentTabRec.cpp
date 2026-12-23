@@ -2,20 +2,14 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-TalentTabRec::TalentTabRec() {
-}
+TalentTabRec::TalentTabRec() = default;
 
-TalentTabRec::~TalentTabRec() {
-}
+TalentTabRec::~TalentTabRec() = default;
 
-// VERIFY: cc2af630 auto
-// OFFSET: 0x008B9AC0
 const char* TalentTabRec::GetFilename() {
     return "DBFilesClient\\TalentTab.dbc";
 }
 
-// VERIFY: 3e197217 auto
-// OFFSET: 0x008B9AD0
 bool TalentTabRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempname_langIndices[16];
     uint32_t tempname_flag;

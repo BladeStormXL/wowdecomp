@@ -1,5 +1,4 @@
-#ifndef ENGINE_FORMATS_LAYOUTS_TERRAINCHUNKS_H
-#define ENGINE_FORMATS_LAYOUTS_TERRAINCHUNKS_H
+#pragma once
 
 #include "engine/formats/Chunks.h"
 
@@ -215,5 +214,3 @@ inline constexpr ChunkCatalog MAP_PRELOAD{ "map preload (_preload.wdt)", TagOrde
 inline constexpr ChunkCatalog MAP_TEXTURES{ "map textures (.tex)", TagOrder::Reversed, MAP_TEXTURES_RULES };
 
 } // namespace Formats::Terrain
-
-#endif

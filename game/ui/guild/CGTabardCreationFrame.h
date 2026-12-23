@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CGTABARDCREATIONFRAME_H
-#define WOW_SOURCE_UI_CGTABARDCREATIONFRAME_H
+#pragma once
 
 #include <cstdint>
 #include "game/entities/objects/WGUID.h"
@@ -18,5 +17,3 @@ class CGTabardCreationFrame {
 };
 
 uint32_t GuildGetTabardCost();
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_CFRUSTUM_H
-#define ENGINE_SOURCE_TEMPEST_CFRUSTUM_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -44,15 +43,15 @@ enum WorldCullStatus : uint32_t {
 
 class CFrustum {
     public:
-    /* 0000 */ C4Plane planes[NUM_PLANES];
-    /* 0060 */ C3Vector corners[NUM_CORNERS];
-    /* 00C0 */ C3Vector lookPos;
-    /* 00CC */ C3Vector lookAt;
-    /* 00D8 */ C3Vector lookUp;
-    /* 00E4 */ float fovy;
-    /* 00E8 */ float aspect;
-    /* 00EC */ float minz;
-    /* 00F0 */ float maxz;
+    C4Plane planes[NUM_PLANES];
+    C3Vector corners[NUM_CORNERS];
+    C3Vector lookPos;
+    C3Vector lookAt;
+    C3Vector lookUp;
+    float fovy;
+    float aspect;
+    float minz;
+    float maxz;
 
     CFrustum();
     CFrustum(const C3Vector* corners);
@@ -70,5 +69,3 @@ class CFrustum {
     void Translate(const C3Vector& v);
     CFrustum& operator=(const CFrustum& source);
 };
-
-#endif

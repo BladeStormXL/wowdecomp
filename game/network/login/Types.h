@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSERVICES_TYPES_H
-#define WOW_SOURCE_WOWSERVICES_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -148,16 +147,16 @@ enum WOW_CONN_STATE {
 };
 
 struct CHARACTER_CREATE_INFO {
-    /* 0000 */ char name [48];
-    /* 0030 */ uint8_t raceID;
-    /* 0031 */ uint8_t classID;
-    /* 0032 */ uint8_t sexID;
-    /* 0033 */ uint8_t skinID;
-    /* 0034 */ uint8_t faceID;
-    /* 0035 */ uint8_t hairStyleID;
-    /* 0036 */ uint8_t hairColorID;
-    /* 0037 */ uint8_t facialHairStyleID;
-    /* 0038 */ uint8_t outfitID;
+    char name [48];
+    uint8_t raceID;
+    uint8_t classID;
+    uint8_t sexID;
+    uint8_t skinID;
+    uint8_t faceID;
+    uint8_t hairStyleID;
+    uint8_t hairColorID;
+    uint8_t facialHairStyleID;
+    uint8_t outfitID;
 };
 
 // Account flags from the legacy (Grunt) and Battle.net logon; raw protocol words stay unchanged.
@@ -195,27 +194,25 @@ enum REALM_OTHER_FLAGS : uint8_t {
 };
 
 struct REALM_INFO {
-    /* 0000 */ uint32_t id;
-    /* 0004 */ uint8_t type;
-    /* 0005 */ uint8_t flags; // REALM_FLAGS
-    /* 0006 */ char realmName [256];
-    /* 0106 */ char realmAddress [32];
-    /* 0126 */ uint8_t unused_0126[2];
-    /* 0128 */ float population;
-    /* 012C */ uint8_t numCharacters;
-    /* 012D */ uint8_t category;
-    /* 012E */ uint8_t unused_012E;
-    /* 012F */ uint8_t unused_012F;
-    /* 0130 */ uint32_t regionId;
-    /* 0134 */ uint32_t battlegroupId;
-    /* 0138 */ uint32_t realmId;
-    /* 013C */ uint32_t build;
-    /* 0140 */ uint8_t otherFlags; // REALM_OTHER_FLAGS
-    /* 0141 */ uint8_t versionMajor;
-    /* 0142 */ uint8_t versionMinor;
-    /* 0143 */ uint8_t versionRevision;
-    /* 0144 */ uint16_t versionBuild;
-    /* 0146 */ uint8_t unused_0146[2];
+    uint32_t id;
+    uint8_t type;
+    uint8_t flags; // REALM_FLAGS
+    char realmName [256];
+    char realmAddress [32];
+    uint8_t unused_0126[2];
+    float population;
+    uint8_t numCharacters;
+    uint8_t category;
+    uint8_t unused_012E;
+    uint8_t unused_012F;
+    uint32_t regionId;
+    uint32_t battlegroupId;
+    uint32_t realmId;
+    uint32_t build;
+    uint8_t otherFlags; // REALM_OTHER_FLAGS
+    uint8_t versionMajor;
+    uint8_t versionMinor;
+    uint8_t versionRevision;
+    uint16_t versionBuild;
+    uint8_t unused_0146[2];
 };
-
-#endif

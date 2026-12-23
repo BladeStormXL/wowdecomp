@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SPELLCHAINEFFECTSREC_H
-#define WOW_SOURCE_DB_REC_SPELLCHAINEFFECTSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -23,54 +22,54 @@ class SpellChainEffectsRec {
         USE_DEFINED_WAVE_PHASE = 0x400,
     };
 
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ float m_AvgSegLen;
-    /* 0008 */ float m_Width;
-    /* 000C */ float m_NoiseScale;
-    /* 0010 */ float m_TexCoordScale;
-    /* 0014 */ int32_t m_SegDuration;
-    /* 0018 */ int32_t m_SegDelay;
-    /* 001C */ const char* m_texture;
-    /* 0020 */ int32_t m_flags;
-    /* 0024 */ int32_t m_jointCount;
-    /* 0028 */ float m_jointOffsetRadius;
-    /* 002C */ int32_t m_jointsPerMinorJoint;
-    /* 0030 */ int32_t m_minorJointsPerMajorJoint;
-    /* 0034 */ float m_minorJointScale;
-    /* 0038 */ float m_majorJointScale;
-    /* 003C */ float m_jointMoveSpeed;
-    /* 0040 */ float m_jointSmoothness;
-    /* 0044 */ float m_minDurationBetweenJointJumps;
-    /* 0048 */ float m_maxDurationBetweenJointJumps;
-    /* 004C */ float m_waveHeight;
-    /* 0050 */ float m_waveFreq;
-    /* 0054 */ float m_waveSpeed;
-    /* 0058 */ float m_minWaveAngle;
-    /* 005C */ float m_maxWaveAngle;
-    /* 0060 */ float m_minWaveSpin;
-    /* 0064 */ float m_maxWaveSpin;
-    /* 0068 */ float m_arcHeight;
-    /* 006C */ float m_minArcAngle;
-    /* 0070 */ float m_maxArcAngle;
-    /* 0074 */ float m_minArcSpin;
-    /* 0078 */ float m_maxArcSpin;
-    /* 007C */ float m_delayBetweenEffects;
-    /* 0080 */ float m_minFlickerOnDuration;
-    /* 0084 */ float m_maxFlickerOnDuration;
-    /* 0088 */ float m_minFlickerOffDuration;
-    /* 008C */ float m_maxFlickerOffDuration;
-    /* 0090 */ float m_pulseSpeed;
-    /* 0094 */ float m_pulseOnLength;
-    /* 0098 */ float m_pulseFadeLength;
-    /* 009C */ int8_t m_alpha;
-    /* 009D */ int8_t m_red;
-    /* 009E */ int8_t m_green;
-    /* 009F */ int8_t m_blue;
-    /* 00A0 */ int8_t m_blendMode;
-    /* 00A4 */ const char* m_combo;
-    /* 00A8 */ int32_t m_renderLayer;
-    /* 00AC */ float m_textureLength;
-    /* 00B0 */ float m_wavePhase;
+    int32_t m_ID;
+    float m_AvgSegLen;
+    float m_Width;
+    float m_NoiseScale;
+    float m_TexCoordScale;
+    int32_t m_SegDuration;
+    int32_t m_SegDelay;
+    const char* m_texture;
+    int32_t m_flags;
+    int32_t m_jointCount;
+    float m_jointOffsetRadius;
+    int32_t m_jointsPerMinorJoint;
+    int32_t m_minorJointsPerMajorJoint;
+    float m_minorJointScale;
+    float m_majorJointScale;
+    float m_jointMoveSpeed;
+    float m_jointSmoothness;
+    float m_minDurationBetweenJointJumps;
+    float m_maxDurationBetweenJointJumps;
+    float m_waveHeight;
+    float m_waveFreq;
+    float m_waveSpeed;
+    float m_minWaveAngle;
+    float m_maxWaveAngle;
+    float m_minWaveSpin;
+    float m_maxWaveSpin;
+    float m_arcHeight;
+    float m_minArcAngle;
+    float m_maxArcAngle;
+    float m_minArcSpin;
+    float m_maxArcSpin;
+    float m_delayBetweenEffects;
+    float m_minFlickerOnDuration;
+    float m_maxFlickerOnDuration;
+    float m_minFlickerOffDuration;
+    float m_maxFlickerOffDuration;
+    float m_pulseSpeed;
+    float m_pulseOnLength;
+    float m_pulseFadeLength;
+    int8_t m_alpha;
+    int8_t m_red;
+    int8_t m_green;
+    int8_t m_blue;
+    int8_t m_blendMode;
+    const char* m_combo;
+    int32_t m_renderLayer;
+    float m_textureLength;
+    float m_wavePhase;
 
     SpellChainEffectsRec();
     ~SpellChainEffectsRec();
@@ -97,5 +96,3 @@ class SpellChainEffectsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

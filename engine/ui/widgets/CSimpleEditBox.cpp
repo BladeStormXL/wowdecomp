@@ -34,62 +34,46 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// STATIC: 0x00B2D3E0
 int32_t CSimpleEditBox::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00DCE474
 CSimpleEditBox* CSimpleEditBox::s_currentFocus;
 
-// STATIC: 0x00DCE470
 int32_t CSimpleEditBox::s_objectType;
 
-// STATIC: 0x00B2CBDC
 const char* const CSimpleEditBox::s_objectTypeName = "EditBox";
 
-// STATIC: 0x00B2CBE0
 const char* const CSimpleEditBox::s_inputLanguageNames[4] = { "ROMAN", "KOREAN", "CHINESE", "JAPANESE" };
 
-// STATIC: 0x00DCE478
 CDataAllocator CSimpleEditBox::s_simpleEditBoxHeap(sizeof(CSimpleEditBox), 100);
 
-// VERIFY: a90b971d auto
-// OFFSET: 0x009634E0
 static BOOL IsShiftDown() {
     return EventIsKeyDown(KEY_LSHIFT) || EventIsKeyDown(KEY_RSHIFT);
 }
 
-// VERIFY: 4d240939 auto
-// OFFSET: 0x00963510
 static BOOL IsControlDown() {
     return EventIsKeyDown(KEY_LCONTROL) || EventIsKeyDown(KEY_RCONTROL);
 }
 
-// INLINED
 CSimpleEditBox::EditHistory::EditHistory() {
     this->m_text = nullptr;
     this->m_taint = nullptr;
 }
 
-// INLINED
 CSimpleEditBox::EditHistory::EditHistory(const CSimpleEditBox::EditHistory& source) {
     this->m_text = source.m_text ? SStrDupA(source.m_text, __FILE__, __LINE__) : nullptr;
     this->m_taint = source.m_taint;
 }
 
-// INLINED
 CSimpleEditBox::EditHistory::~EditHistory() {
     if (this->m_text) {
         SMemFree(this->m_text, __FILE__, __LINE__, 0);
     }
 }
 
-// INLINED
 CSimpleFontedFrameFont::CSimpleFontedFrameFont(CSimpleFontedFrame* frame) {
     this->m_frame = frame;
 }
 
-// VERIFY: ab4308a9 auto
-// OFFSET: 0x00963540
 void CSimpleFontedFrameFont::UpdateObjects() {
     uint32_t flags = this->m_flags;
 
@@ -100,15 +84,12 @@ void CSimpleFontedFrameFont::UpdateObjects() {
     }
 }
 
-// INLINED
 void CSimpleEditBox::operator delete(void* ptr) {
     if (ptr) {
         CSimpleEditBox::s_simpleEditBoxHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// VERIFY: 64369d87 manual
-// OFFSET: 0x00965120
 void CSimpleEditBox::SetKeyboardFocus(CSimpleEditBox* editBox) {
     if (!editBox->IsVisible() || editBox == CSimpleEditBox::s_currentFocus) {
         return;
@@ -122,8 +103,6 @@ void CSimpleEditBox::SetKeyboardFocus(CSimpleEditBox* editBox) {
     editBox->OnFocusChange(true, true);
 }
 
-// VERIFY: ce72435c manual
-// OFFSET: 0x009651F0
 void CSimpleEditBox::ClearKeyboardFocus(CSimpleEditBox* editBox, bool runScript) {
     if (CSimpleEditBox::s_currentFocus != editBox) {
         return;
@@ -133,7 +112,6 @@ void CSimpleEditBox::ClearKeyboardFocus(CSimpleEditBox* editBox, bool runScript)
     editBox->OnFocusChange(false, runScript);
 }
 
-// INLINED
 int32_t CSimpleEditBox::GetObjectType() {
     if (!CSimpleEditBox::s_objectType) {
         CSimpleEditBox::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -142,8 +120,6 @@ int32_t CSimpleEditBox::GetObjectType() {
     return CSimpleEditBox::s_objectType;
 }
 
-// VERIFY: 2a978a4a manual
-// OFFSET: 0x00966B70
 CSimpleEditBox::CSimpleEditBox(CSimpleFrame* parent) : CSimpleFrame(parent) {
     this->m_cursorBlinkSpeed = 0.5f;
     this->m_blinkElapsedTime = 0.0f;
@@ -226,8 +202,6 @@ CSimpleEditBox::CSimpleEditBox(CSimpleFrame* parent) : CSimpleFrame(parent) {
     this->EnableEvent(SIMPLE_EVENT_MOUSE, -1);
 }
 
-// VERIFY: f72deacf auto
-// OFFSET: [0x00966F40, 0x009670E0, 0x00967D80]
 CSimpleEditBox::~CSimpleEditBox() {
     CSimpleEditBox::ClearKeyboardFocus(this, false);
 
@@ -253,7 +227,6 @@ CSimpleEditBox::~CSimpleEditBox() {
     }
 }
 
-// INLINED
 void CSimpleEditBox::OnFocusChange(bool focus, bool runScript) {
     if (focus) {
         if (this->IsPassword()) {
@@ -284,8 +257,6 @@ void CSimpleEditBox::OnFocusChange(bool focus, bool runScript) {
     this->m_dirtyBits |= DIRTY_BITS::DIRTY_CURSOR;
 }
 
-// VERIFY: 94275693 auto
-// OFFSET: 0x009627E0
 void CSimpleEditBox::RunOnCursorChangedScript(float x, float y, float width, float height) {
     if (!this->m_onCursorChanged.m_luaRef) {
         return;
@@ -299,8 +270,6 @@ void CSimpleEditBox::RunOnCursorChangedScript(float x, float y, float width, flo
     this->RunScript(this->m_onCursorChanged, 4, nullptr);
 }
 
-// VERIFY: 66cf6270 auto
-// OFFSET: 0x009628B0
 void CSimpleEditBox::RunOnCharCompositionScript(const char* text) {
     if (!this->m_onCharComposition.m_luaRef) {
         return;
@@ -311,8 +280,6 @@ void CSimpleEditBox::RunOnCharCompositionScript(const char* text) {
     this->RunScript(this->m_onCharComposition, 1, nullptr);
 }
 
-// VERIFY: cf79e310 auto
-// OFFSET: 0x009628F0
 FrameScript_Object::ScriptIx* CSimpleEditBox::GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) {
     FrameScript_Object::ScriptIx* script = CSimpleFrame::GetScriptByName(name, data);
 
@@ -371,8 +338,6 @@ FrameScript_Object::ScriptIx* CSimpleEditBox::GetScriptByName(const char* name, 
     return nullptr;
 }
 
-// VERIFY: 0691a8cf auto
-// OFFSET: 0x00962AA0
 void CSimpleEditBox::GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse) {
     FrameScript_Object::GetScriptTime(L, this->m_onEnterPressed, time, count);
     FrameScript_Object::GetScriptTime(L, this->m_onEscapePressed, time, count);
@@ -388,8 +353,6 @@ void CSimpleEditBox::GetScriptTime(lua_State* L, double* time, uint32_t* count, 
     CSimpleFrame::GetScriptTime(L, time, count, recurse);
 }
 
-// VERIFY: c0664a7f auto
-// OFFSET: 0x00962BB0
 void CSimpleEditBox::SetAutoFocus(BOOL enabled) {
     if (enabled) {
         this->m_editBoxFlags |= EDITBOX_FLAGS::EDITBOX_AUTO_FOCUS;
@@ -398,8 +361,6 @@ void CSimpleEditBox::SetAutoFocus(BOOL enabled) {
     }
 }
 
-// VERIFY: 22756da1 auto
-// OFFSET: 0x00962BD0
 void CSimpleEditBox::SetCountInvisibleLetters(BOOL enable) {
     if (enable) {
         this->m_editBoxFlags |= EDITBOX_FLAGS::EDITBOX_COUNT_INVISIBLE_LETTERS;
@@ -408,8 +369,6 @@ void CSimpleEditBox::SetCountInvisibleLetters(BOOL enable) {
     }
 }
 
-// VERIFY: b113f5ff auto
-// OFFSET: 0x00962BF0
 void CSimpleEditBox::SetNumeric(BOOL enable) {
     if (enable) {
         this->m_editBoxFlags |= EDITBOX_FLAGS::EDITBOX_NUMERIC;
@@ -418,8 +377,6 @@ void CSimpleEditBox::SetNumeric(BOOL enable) {
     }
 }
 
-// VERIFY: 253df0e6 auto
-// OFFSET: 0x00962C10
 void CSimpleEditBox::SetPassword(BOOL enable) {
     if (enable) {
         this->m_editBoxFlags |= EDITBOX_FLAGS::EDITBOX_PASSWORD;
@@ -428,8 +385,6 @@ void CSimpleEditBox::SetPassword(BOOL enable) {
     }
 }
 
-// VERIFY: 237bc021 auto
-// OFFSET: 0x00962C30
 void CSimpleEditBox::SetAltArrowKeyMode(BOOL enable) {
     if (enable) {
         this->m_editBoxFlags |= EDITBOX_FLAGS::EDITBOX_ALT_ARROW_KEY_MODE;
@@ -438,20 +393,14 @@ void CSimpleEditBox::SetAltArrowKeyMode(BOOL enable) {
     }
 }
 
-// VERIFY: c78586fe auto
-// OFFSET: 0x00962C50
 const char* CSimpleEditBox::GetInputLanguageString() {
     return CSimpleEditBox::s_inputLanguageNames[this->m_inputLanguage];
 }
 
-// VERIFY: e187e845 auto
-// OFFSET: 0x00962C60
 void CSimpleEditBox::ToggleInputLanguage() {
     OsIMESetLanguageMode(this->m_inputLanguage == 0);
 }
 
-// VERIFY: 266e6b18 auto
-// OFFSET: 0x00962C80
 int32_t CSimpleEditBox::OnLayerMouseUp(const CMouseEvent& evt, const char* btn) {
     int32_t result = CSimpleFrame::OnLayerMouseUp(evt, btn);
 
@@ -463,8 +412,6 @@ int32_t CSimpleEditBox::OnLayerMouseUp(const CMouseEvent& evt, const char* btn) 
     return result;
 }
 
-// VERIFY: 71f28044 manual
-// OFFSET: 0x00962CC0
 void CSimpleEditBox::UpdateTextInfo() {
     const char* text = this->m_text;
     int32_t offset = 0;
@@ -492,8 +439,6 @@ void CSimpleEditBox::UpdateTextInfo() {
     }
 }
 
-// VERIFY: c6c2720f manual
-// OFFSET: 0x00962D50
 int32_t CSimpleEditBox::GetNumToLen(int32_t offset, int32_t amount, bool checkHyperLink) {
     uint32_t* info = &this->m_textInfo[offset];
     int32_t length = 0;
@@ -577,8 +522,6 @@ int32_t CSimpleEditBox::GetNumToLen(int32_t offset, int32_t amount, bool checkHy
     return length;
 }
 
-// VERIFY: e45533bc manual
-// OFFSET: 0x00962EA0
 int32_t CSimpleEditBox::GetLenToNum(int32_t offset, int32_t amount) {
     uint32_t* info = &this->m_textInfo[offset];
     int32_t count = 0;
@@ -624,8 +567,6 @@ int32_t CSimpleEditBox::GetLenToNum(int32_t offset, int32_t amount) {
     return count;
 }
 
-// VERIFY: 7d55a2ac manual
-// OFFSET: 0x00962F20
 void CSimpleEditBox::GrowText(int32_t size) {
     if (static_cast<uint32_t>(size + 1) <= this->m_textSize) {
         return;
@@ -636,8 +577,6 @@ void CSimpleEditBox::GrowText(int32_t size) {
     this->m_textInfo = static_cast<uint32_t*>(SMemReAlloc(this->m_textInfo, sizeof(uint32_t) * this->m_textSize, __FILE__, __LINE__, 0));
 }
 
-// VERIFY: 2029d7dc manual
-// OFFSET: 0x00962F90
 void CSimpleEditBox::DeleteSubstring(int32_t left, int32_t right, int32_t script) {
     uint32_t* info = this->m_textInfo;
 
@@ -730,8 +669,6 @@ void CSimpleEditBox::DeleteSubstring(int32_t left, int32_t right, int32_t script
     }
 }
 
-// VERIFY: 902d762f manual
-// OFFSET: 0x00963140
 void CSimpleEditBox::HighlightText(int32_t left, int32_t right) {
     int32_t length = this->m_textLength;
     int32_t start = left <= 0 ? 0 : left;
@@ -755,8 +692,6 @@ void CSimpleEditBox::HighlightText(int32_t left, int32_t right) {
     this->m_highlightRight = end;
 }
 
-// VERIFY: cb64bdd1 manual
-// OFFSET: 0x009631A0
 void CSimpleEditBox::ExtendHighlight(int32_t distance) {
     if (!distance) {
         return;
@@ -775,8 +710,6 @@ void CSimpleEditBox::ExtendHighlight(int32_t distance) {
     }
 }
 
-// VERIFY: 8c56ba82 manual
-// OFFSET: 0x00963260
 void CSimpleEditBox::DeleteHighlight(int32_t script) {
     int32_t length = this->m_textLength;
     int32_t left = this->m_highlightLeft <= 0 ? 0 : this->m_highlightLeft;
@@ -797,8 +730,6 @@ void CSimpleEditBox::DeleteHighlight(int32_t script) {
     this->DeleteSubstring(left, right, script);
 }
 
-// VERIFY: 4adcb896 auto
-// OFFSET: 0x009632D0
 void CSimpleEditBox::CopyToClipboard() {
     int32_t left = this->m_highlightLeft;
     int32_t right = this->m_highlightRight;
@@ -818,8 +749,6 @@ void CSimpleEditBox::CopyToClipboard() {
     OsClipboardPutString(buffer);
 }
 
-// VERIFY: 5501d9d4 manual
-// OFFSET: 0x00963350
 void CSimpleEditBox::SetCursorPosition(int32_t position) {
     if (position < 0) {
         this->m_dirtyBits |= DIRTY_BITS::DIRTY_CURSOR;
@@ -831,8 +760,6 @@ void CSimpleEditBox::SetCursorPosition(int32_t position) {
     this->m_dirtyBits |= DIRTY_BITS::DIRTY_CURSOR;
 }
 
-// VERIFY: 04d3c307 auto
-// OFFSET: 0x00963390
 void CSimpleEditBox::DisableIME() {
     if (this->m_candidatesFrame) {
         this->m_candidatesFrame->Hide();
@@ -842,8 +769,6 @@ void CSimpleEditBox::DisableIME() {
     OsIMEEnable(0);
 }
 
-// VERIFY: c0e09945 manual
-// OFFSET: 0x00963570
 void CSimpleEditBox::CreateClauseHighlight() {
     if (this->m_clauseHighlight) {
         return;
@@ -862,8 +787,6 @@ void CSimpleEditBox::CreateClauseHighlight() {
     this->m_clauseHighlight->SetHeight(this->m_string->GetFontHeight(true));
 }
 
-// VERIFY: 90ed488c auto
-// OFFSET: 0x00963610
 void CSimpleEditBox::UpdateLanguageIndicator() {
     int32_t language = this->m_inputLanguage;
 
@@ -898,8 +821,6 @@ void CSimpleEditBox::UpdateLanguageIndicator() {
     }
 }
 
-// VERIFY: 6b630cf6 manual
-// OFFSET: 0x009636A0
 void CSimpleEditBox::UpdateClauseInfo() {
     uint32_t clauseStart;
     uint32_t clauseEnd;
@@ -921,8 +842,6 @@ void CSimpleEditBox::UpdateClauseInfo() {
     this->m_cursorPos = position;
 }
 
-// VERIFY: 002cdee4 auto
-// OFFSET: 0x00963740
 void CSimpleEditBox::UpdateSizes() {
     if (!(this->m_layoutFlags & CLayoutFrame::LayoutFlags::LAYOUT_RECT_VALID)) {
         return;
@@ -959,8 +878,6 @@ void CSimpleEditBox::UpdateSizes() {
     this->m_dirtyBits |= DIRTY_BITS::DIRTY_RENDER;
 }
 
-// VERIFY: 491a1b6d auto
-// OFFSET: 0x00963950
 void CSimpleEditBox::Delete(int32_t count, int32_t script) {
     if (!count) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -977,8 +894,6 @@ void CSimpleEditBox::Delete(int32_t count, int32_t script) {
     }
 }
 
-// VERIFY: 2599b4be auto
-// OFFSET: 0x009639B0
 void CSimpleEditBox::DeleteForward(int32_t script) {
     if (this->m_highlightLeft != this->m_highlightRight) {
         this->DeleteHighlight(script);
@@ -991,8 +906,6 @@ void CSimpleEditBox::DeleteForward(int32_t script) {
     }
 }
 
-// VERIFY: 40feaa84 auto
-// OFFSET: 0x00963A10
 void CSimpleEditBox::DeleteForwardWord(int32_t script) {
     if (this->m_highlightLeft != this->m_highlightRight) {
         this->DeleteHighlight(script);
@@ -1020,8 +933,6 @@ void CSimpleEditBox::DeleteForwardWord(int32_t script) {
     }
 }
 
-// VERIFY: 9aa8f16a auto
-// OFFSET: 0x00963B10
 void CSimpleEditBox::DeleteBackward(int32_t script) {
     if (this->m_highlightLeft != this->m_highlightRight) {
         this->DeleteHighlight(script);
@@ -1034,8 +945,6 @@ void CSimpleEditBox::DeleteBackward(int32_t script) {
     }
 }
 
-// VERIFY: 60de2945 auto
-// OFFSET: 0x00963B60
 void CSimpleEditBox::DeleteBackwardWord(int32_t script) {
     if (this->m_highlightLeft != this->m_highlightRight) {
         this->DeleteHighlight(script);
@@ -1075,8 +984,6 @@ void CSimpleEditBox::DeleteBackwardWord(int32_t script) {
     }
 }
 
-// VERIFY: ca58031d auto
-// OFFSET: 0x00963C60
 void CSimpleEditBox::DeleteToStart(int32_t script) {
     int32_t count = this->GetLenToNum(0, this->m_cursorPos);
 
@@ -1085,8 +992,6 @@ void CSimpleEditBox::DeleteToStart(int32_t script) {
     }
 }
 
-// VERIFY: 5ad8daca auto
-// OFFSET: 0x00963C90
 void CSimpleEditBox::DeleteToEnd(int32_t script) {
     int32_t count = this->GetLenToNum(this->m_cursorPos, this->m_textLength - this->m_cursorPos);
 
@@ -1095,8 +1000,6 @@ void CSimpleEditBox::DeleteToEnd(int32_t script) {
     }
 }
 
-// VERIFY: f479e151 manual
-// OFFSET: 0x00963CD0
 void CSimpleEditBox::Move(int32_t distance, int32_t highlight) {
     if (!distance) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -1127,8 +1030,6 @@ void CSimpleEditBox::Move(int32_t distance, int32_t highlight) {
     this->m_dirtyBits |= DIRTY_BITS::DIRTY_CURSOR;
 }
 
-// VERIFY: eb995a11 manual
-// OFFSET: 0x00963D80
 void CSimpleEditBox::MoveForward(int32_t highlight) {
     int32_t cursor = this->m_cursorPos;
 
@@ -1159,8 +1060,6 @@ void CSimpleEditBox::MoveForward(int32_t highlight) {
     }
 }
 
-// VERIFY: 75d5e794 auto
-// OFFSET: 0x00963E40
 void CSimpleEditBox::MoveForwardWord(int32_t highlight) {
     int32_t chars;
 
@@ -1221,8 +1120,6 @@ void CSimpleEditBox::MoveForwardWord(int32_t highlight) {
     }
 }
 
-// VERIFY: f6fc10fc auto
-// OFFSET: 0x00964000
 void CSimpleEditBox::MoveBackward(int32_t highlight) {
     if (this->m_cursorPos > 0) {
         this->Move(-1, highlight);
@@ -1235,8 +1132,6 @@ void CSimpleEditBox::MoveBackward(int32_t highlight) {
     }
 }
 
-// VERIFY: 31888679 manual
-// OFFSET: 0x00964050
 void CSimpleEditBox::MoveBackwardWord(int32_t highlight) {
     int32_t chars;
 
@@ -1297,8 +1192,6 @@ void CSimpleEditBox::MoveBackwardWord(int32_t highlight) {
     }
 }
 
-// VERIFY: cc77d6fa manual
-// OFFSET: 0x00964200
 void CSimpleEditBox::MoveToLineStart(int32_t highlight) {
     while (this->m_cursorPos > 0) {
         int32_t cursor = this->m_cursorPos;
@@ -1333,8 +1226,6 @@ void CSimpleEditBox::MoveToLineStart(int32_t highlight) {
     }
 }
 
-// VERIFY: 9be53a50 auto
-// OFFSET: 0x009642E0
 void CSimpleEditBox::MoveToLineEnd(int32_t highlight) {
     while (this->m_cursorPos < this->m_textLength) {
         int32_t cursor = this->m_cursorPos;
@@ -1369,8 +1260,6 @@ void CSimpleEditBox::MoveToLineEnd(int32_t highlight) {
     }
 }
 
-// VERIFY: 9118eb7e manual
-// OFFSET: 0x009643C0
 void CSimpleEditBox::MoveToStart(int32_t highlight) {
     while (this->m_cursorPos > 0) {
         int32_t cursor = this->m_cursorPos;
@@ -1400,8 +1289,6 @@ void CSimpleEditBox::MoveToStart(int32_t highlight) {
     }
 }
 
-// VERIFY: 37089728 manual
-// OFFSET: 0x00964480
 void CSimpleEditBox::MoveToEnd(int32_t highlight) {
     while (this->m_cursorPos < this->m_textLength) {
         int32_t cursor = this->m_cursorPos;
@@ -1431,8 +1318,6 @@ void CSimpleEditBox::MoveToEnd(int32_t highlight) {
     }
 }
 
-// VERIFY: 6a8a7228 auto
-// OFFSET: 0x00964550
 void CSimpleEditBox::MoveLine(int32_t count, int32_t highlight) {
     uint32_t* lines = this->m_visibleLines.m_data;
     int32_t lastLine = this->m_visibleLines.m_count - 2;
@@ -1494,8 +1379,6 @@ void CSimpleEditBox::MoveLine(int32_t count, int32_t highlight) {
     this->m_dirtyBits |= DIRTY_BITS::DIRTY_CURSOR;
 }
 
-// VERIFY: e5117211 manual
-// OFFSET: 0x00964690
 void CSimpleEditBox::AddHistoryLine(const char* text, const char* taint) {
     if (!this->m_historyLines) {
         return;
@@ -1508,8 +1391,6 @@ void CSimpleEditBox::AddHistoryLine(const char* text, const char* taint) {
     this->m_historyIndex = (this->m_historyIndex + 1) % this->m_historyLines;
 }
 
-// VERIFY: f789062e manual
-// OFFSET: 0x00964720
 void CSimpleEditBox::ClearHistory() {
     this->m_historyIndex = 0;
 
@@ -1523,8 +1404,6 @@ void CSimpleEditBox::ClearHistory() {
     }
 }
 
-// VERIFY: e661ecd2 manual
-// OFFSET: 0x00964790
 int32_t CSimpleEditBox::ConvertCoordinateToIndex(float x, float y, int32_t& position) {
     CRect stringRect;
     stringRect.minY = 0.0f;
@@ -1611,8 +1490,6 @@ int32_t CSimpleEditBox::ConvertCoordinateToIndex(float x, float y, int32_t& posi
     return 1;
 }
 
-// VERIFY: 1fd324ce auto
-// OFFSET: 0x009649D0
 void CSimpleEditBox::MakeTextVisible(int32_t position, float offset, float stringWidth) {
     STORM_ASSERT(!IsPassword());
 
@@ -1635,8 +1512,6 @@ void CSimpleEditBox::MakeTextVisible(int32_t position, float offset, float strin
     this->m_visibleLines.m_data[1] = this->m_visiblePos + this->m_visibleLen;
 }
 
-// VERIFY: 6383fa0d manual
-// OFFSET: 0x00964A90
 void CSimpleEditBox::UpdateVisibleCursor() {
     int32_t cursor = this->m_cursorPos;
 
@@ -1716,8 +1591,6 @@ void CSimpleEditBox::UpdateVisibleCursor() {
     this->m_cursor->Hide();
 }
 
-// VERIFY: f8f4d424 manual
-// OFFSET: 0x00964DB0
 void CSimpleEditBox::UpdateHighlightArea(CSimpleRegion* area, int32_t left, int32_t right) {
     STORM_ASSERT(!IsMultiLine() || !IsPassword());
 
@@ -1805,8 +1678,6 @@ void CSimpleEditBox::UpdateHighlightArea(CSimpleRegion* area, int32_t left, int3
     }
 }
 
-// VERIFY: c4d888b7 auto
-// OFFSET: 0x009650E0
 void CSimpleEditBox::FontUpdated(CSimpleFontedFrameFont* font, int32_t flags) {
     if (flags & (FLAG_FONT_UPDATE | FLAG_SPACING_UPDATE)) {
         this->UpdateSizes();
@@ -1817,8 +1688,6 @@ void CSimpleEditBox::FontUpdated(CSimpleFontedFrameFont* font, int32_t flags) {
     }
 }
 
-// VERIFY: 4593dc8a auto
-// OFFSET: 0x009652E0
 void CSimpleEditBox::RunOnEnterPressedScript() {
     if (this->m_onEnterPressed.m_luaRef) {
         this->RunScript(this->m_onEnterPressed, 0, nullptr);
@@ -1832,8 +1701,6 @@ void CSimpleEditBox::RunOnEnterPressedScript() {
     }
 }
 
-// VERIFY: 87b262d1 auto
-// OFFSET: 0x00965340
 void CSimpleEditBox::RunOnEscapePressedScript() {
     if (this->m_onEscapePressed.m_luaRef) {
         this->RunScript(this->m_onEscapePressed, 0, nullptr);
@@ -1847,8 +1714,6 @@ void CSimpleEditBox::RunOnEscapePressedScript() {
     }
 }
 
-// VERIFY: e94ed763 auto
-// OFFSET: 0x009653A0
 void CSimpleEditBox::RunOnSpacePressedScript() {
     if (this->m_onSpacePressed.m_luaRef) {
         this->RunScript(this->m_onSpacePressed, 0, nullptr);
@@ -1862,8 +1727,6 @@ void CSimpleEditBox::RunOnSpacePressedScript() {
     }
 }
 
-// VERIFY: 687c6a99 auto
-// OFFSET: 0x00965400
 void CSimpleEditBox::RunOnTabPressedScript() {
     if (this->m_onTabPressed.m_luaRef) {
         this->RunScript(this->m_onTabPressed, 0, nullptr);
@@ -1877,8 +1740,6 @@ void CSimpleEditBox::RunOnTabPressedScript() {
     }
 }
 
-// VERIFY: 567f97b2 auto
-// OFFSET: 0x00965460
 void CSimpleEditBox::RunOnTextChangedScript() {
     if (this->m_onTextChanged.m_luaRef) {
         lua_State* L = FrameScript_GetContext();
@@ -1894,8 +1755,6 @@ void CSimpleEditBox::RunOnTextChangedScript() {
     }
 }
 
-// VERIFY: a523ec28 auto
-// OFFSET: 0x009654E0
 void CSimpleEditBox::RunOnTextSetScript(const char* taint) {
     if (this->m_onTextSet.m_luaRef) {
         this->RunScript(this->m_onTextSet, 0, taint);
@@ -1909,8 +1768,6 @@ void CSimpleEditBox::RunOnTextSetScript(const char* taint) {
     }
 }
 
-// VERIFY: 2550800e auto
-// OFFSET: 0x00965550
 void CSimpleEditBox::SetEditTextInsets(float right, float left, float top, float bottom) {
     this->m_textInsets.minX = right;
     this->m_textInsets.maxX = left;
@@ -1919,8 +1776,6 @@ void CSimpleEditBox::SetEditTextInsets(float right, float left, float top, float
     this->UpdateSizes();
 }
 
-// VERIFY: e7e61940 auto
-// OFFSET: 0x00965580
 void CSimpleEditBox::GetEditTextInsets(float& left, float& right, float& top, float& bottom) {
     left = this->m_textInsets.minX;
     right = this->m_textInsets.maxX;
@@ -1929,8 +1784,6 @@ void CSimpleEditBox::GetEditTextInsets(float& left, float& right, float& top, fl
     this->UpdateSizes();
 }
 
-// VERIFY: 1e831d32 auto
-// OFFSET: 0x009655C0
 void CSimpleEditBox::OnLayerShow() {
     CSimpleFrame::OnLayerShow();
 
@@ -1939,8 +1792,6 @@ void CSimpleEditBox::OnLayerShow() {
     }
 }
 
-// VERIFY: 411486df manual
-// OFFSET: 0x009655F0
 void CSimpleEditBox::OnLayerHide() {
     CSimpleFrame::OnLayerHide();
 
@@ -1950,8 +1801,6 @@ void CSimpleEditBox::OnLayerHide() {
     }
 }
 
-// VERIFY: c10b6d1d auto
-// OFFSET: 0x00965660
 int32_t CSimpleEditBox::OnLayerTrackUpdate(const CMouseEvent& evt) {
     if (!CSimpleFrame::OnLayerTrackUpdate(evt)) {
         return 0;
@@ -1969,15 +1818,11 @@ int32_t CSimpleEditBox::OnLayerTrackUpdate(const CMouseEvent& evt) {
     return 1;
 }
 
-// VERIFY: a53a098a auto
-// OFFSET: 0x009656D0
 void CSimpleEditBox::OnFrameSizeChanged(float width, float height) {
     CSimpleFrame::OnFrameSizeChanged(width, height);
     this->UpdateSizes();
 }
 
-// VERIFY: d28e9628 manual
-// OFFSET: 0x00965700
 void CSimpleEditBox::CreateCandidatesFrame() {
     if (this->m_candidatesFrame) {
         return;
@@ -2023,8 +1868,6 @@ void CSimpleEditBox::CreateCandidatesFrame() {
     this->m_candidateHighlight->SetTexture(highlightColor);
 }
 
-// VERIFY: ad41eed4 manual
-// OFFSET: 0x009658D0
 int32_t CSimpleEditBox::OnLayerKeyDownRepeat(const CKeyEvent& evt) {
     if (!this->IsVisible()) {
         return 0;
@@ -2039,8 +1882,6 @@ int32_t CSimpleEditBox::OnLayerKeyDownRepeat(const CKeyEvent& evt) {
     return this->OnLayerKeyDown(evt);
 }
 
-// VERIFY: ce97a3ef auto
-// OFFSET: 0x00965920
 int32_t CSimpleEditBox::OnLayerKeyUp(const CKeyEvent& evt) {
     if (!this->IsVisible()) {
         return 0;
@@ -2054,8 +1895,6 @@ int32_t CSimpleEditBox::OnLayerKeyUp(const CKeyEvent& evt) {
     return this == CSimpleEditBox::s_currentFocus;
 }
 
-// VERIFY: b386b85b manual
-// OFFSET: 0x00965960
 void CSimpleEditBox::Insert(const char* text, const char* taint, int32_t runScripts, int32_t highlight, int32_t script) {
     int32_t position = this->m_cursorPos;
     uint32_t* info = this->m_textInfo;
@@ -2176,8 +2015,6 @@ void CSimpleEditBox::Insert(const char* text, const char* taint, int32_t runScri
     this->RunOnSpacePressedScript();
 }
 
-// VERIFY: f9405edc auto
-// OFFSET: 0x00965CE0
 void CSimpleEditBox::Insert(uint32_t utf16) {
     if (utf16 < 0x20 || utf16 == 0x7F) {
         if (utf16 == '\t') {
@@ -2200,8 +2037,6 @@ void CSimpleEditBox::Insert(uint32_t utf16) {
     this->Insert(buffer, nullptr, 1, 0, 0);
 }
 
-// VERIFY: fbe65e47 manual
-// OFFSET: 0x00965D70
 void CSimpleEditBox::UpdateVisibleHighlight() {
     if (this->m_clauseHighlight) {
         if (this->m_imeComposition) {
@@ -2252,8 +2087,6 @@ void CSimpleEditBox::UpdateVisibleHighlight() {
     this->UpdateHighlightArea(this->m_highlight[2], this->m_visibleLines.m_data[endLine], this->m_highlightRight);
 }
 
-// VERIFY: 9b220353 auto
-// OFFSET: 0x00965ED0
 void CSimpleEditBox::PasteFromClipboard() {
     char* string = OsClipboardGetString();
 
@@ -2270,8 +2103,6 @@ void CSimpleEditBox::PasteFromClipboard() {
     OsClipboardFreeString(string);
 }
 
-// VERIFY: 3333ed53 manual
-// OFFSET: 0x00965F20
 void CSimpleEditBox::SetMultiLine(BOOL enabled) {
     if (enabled) {
         this->m_editBoxFlags |= EDITBOX_FLAGS::EDITBOX_MULTILINE;
@@ -2319,8 +2150,6 @@ void CSimpleEditBox::SetMultiLine(BOOL enabled) {
     this->UpdateSizes();
 }
 
-// VERIFY: fe353c96 auto
-// OFFSET: 0x009660E0
 int32_t CSimpleEditBox::OnLayerChar(const CCharEvent& evt) {
     if (!this->IsVisible()) {
         return 0;
@@ -2337,8 +2166,6 @@ int32_t CSimpleEditBox::OnLayerChar(const CCharEvent& evt) {
     return 1;
 }
 
-// VERIFY: feaa14c1 manual
-// OFFSET: 0x00966140
 int32_t CSimpleEditBox::PopulateCandidates(uint32_t listMask) {
     TSGrowableArray<OsIMECandidate> candidates;
     uint32_t pageStart;
@@ -2391,8 +2218,6 @@ int32_t CSimpleEditBox::PopulateCandidates(uint32_t listMask) {
     return 1;
 }
 
-// VERIFY: e7688b1b manual
-// OFFSET: 0x009663C0
 int32_t CSimpleEditBox::OnLayerIme(const CImeEvent& evt) {
     if (!this->IsVisible()) {
         return 0;
@@ -2469,8 +2294,6 @@ int32_t CSimpleEditBox::OnLayerIme(const CImeEvent& evt) {
     return 1;
 }
 
-// VERIFY: 2adb42fa auto
-// OFFSET: 0x00966580
 void CSimpleEditBox::SetText(const char* text, const char* taint) {
     if (this->m_highlightLeft != this->m_highlightRight) {
         this->m_dirtyBits |= DIRTY_BITS::DIRTY_HIGHLIGHT;
@@ -2488,8 +2311,6 @@ void CSimpleEditBox::SetText(const char* text, const char* taint) {
     this->RunOnTextSetScript(taint);
 }
 
-// VERIFY: 0e6aee1d auto
-// OFFSET: 0x00966600
 void CSimpleEditBox::BackwardHistory() {
     int32_t lines = this->m_historyLines;
 
@@ -2504,8 +2325,6 @@ void CSimpleEditBox::BackwardHistory() {
     }
 }
 
-// VERIFY: b6e843c9 manual
-// OFFSET: 0x00966670
 void CSimpleEditBox::ForwardHistory() {
     for (int32_t count = 1; count <= this->m_historyLines; count++) {
         int32_t index = this->m_historyIndex - count;
@@ -2522,8 +2341,6 @@ void CSimpleEditBox::ForwardHistory() {
     }
 }
 
-// VERIFY: 675a5d35 manual
-// OFFSET: 0x00966710
 void CSimpleEditBox::UpdateVisibleText() {
     STORM_ASSERT((m_cursorPos >= 0) && (m_cursorPos <= m_textLength));
     const float stringWidth = this->m_string->GetWidth();
@@ -2587,7 +2404,6 @@ void CSimpleEditBox::UpdateVisibleText() {
         if (cursor < this->m_visiblePos || cursor > this->m_visiblePos + this->m_visibleLen) {
             this->MakeTextVisible(cursor, (cursor < this->m_visiblePos ? 0.25f : 0.75f) * stringWidth, stringWidth);
             STORM_ASSERT((m_cursorPos >= m_visiblePos) && (m_cursorPos <= m_visiblePos + m_visibleLen));
-            // 12213: "((m_cursorPos >= m_visiblePos) && (m_cursorPos <= (m_visiblePos+m_visibleLen)))"
         }
     }
 
@@ -2655,32 +2471,22 @@ void CSimpleEditBox::UpdateVisibleText() {
     }
 }
 
-// VERIFY: 47818eff auto
-// OFFSET: 0x00966F20
 const char* CSimpleEditBox::GetObjectTypeName() {
     return CSimpleEditBox::s_objectTypeName;
 }
 
-// VERIFY: b50cdb9f auto
-// OFFSET: 0x00966F30
 int32_t CSimpleEditBox::GetScriptMetaTable() {
     return CSimpleEditBox::s_metatable;
 }
 
-// VERIFY: 5d8f0f26 auto
-// OFFSET: 0x00966F50
 bool CSimpleEditBox::IsA(int32_t type) {
     return type == CSimpleEditBox::s_objectType || type == CSimpleFrame::s_objectType || type == CScriptRegion::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: 9f181853 auto
-// OFFSET: 0x00966F90
 bool CSimpleEditBox::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CSimpleEditBox::s_objectTypeName, STORM_MAX_STR) || CSimpleFrame::IsA(typeName);
 }
 
-// VERIFY: 59f6a6f7 manual
-// OFFSET: 0x00966FD0
 void CSimpleEditBox::SetHistoryLines(int32_t numLines) {
     this->m_history.SetCount(numLines);
     this->m_historyLines = numLines;
@@ -2690,8 +2496,6 @@ void CSimpleEditBox::SetHistoryLines(int32_t numLines) {
     }
 }
 
-// VERIFY: 12e6f1a3 auto
-// OFFSET: 0x00967020
 void CSimpleEditBox::UpdateDirtyBits() {
     uint32_t textChanged = this->m_dirtyBits & DIRTY_BITS::DIRTY_TEXT;
 
@@ -2725,8 +2529,6 @@ void CSimpleEditBox::UpdateDirtyBits() {
     }
 }
 
-// VERIFY: 03deb178 manual
-// OFFSET: 0x00967290
 void CSimpleEditBox::LoadXML(XMLNode* node, CStatus* status) {
     CSimpleFrame::LoadXML(node, status);
 
@@ -2834,8 +2636,6 @@ void CSimpleEditBox::LoadXML(XMLNode* node, CStatus* status) {
     }
 }
 
-// VERIFY: f5607a28 manual
-// OFFSET: 0x00967670
 void CSimpleEditBox::OnLayerUpdate(float elapsedSec) {
     CSimpleFrame::OnLayerUpdate(elapsedSec);
 
@@ -2873,8 +2673,6 @@ void CSimpleEditBox::OnLayerUpdate(float elapsedSec) {
     }
 }
 
-// VERIFY: 7fac4541 manual
-// OFFSET: 0x00967760
 int32_t CSimpleEditBox::OnLayerKeyDown(const CKeyEvent& evt) {
     if (!this->IsVisible()) {
         return 0;
@@ -3100,8 +2898,6 @@ int32_t CSimpleEditBox::OnLayerKeyDown(const CKeyEvent& evt) {
     return 1;
 }
 
-// VERIFY: b2eac8d7 auto
-// OFFSET: 0x00967CD0
 int32_t CSimpleEditBox::OnLayerMouseDown(const CMouseEvent& evt, const char* btn) {
     int32_t result = CSimpleFrame::OnLayerMouseDown(evt, btn);
 

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEHTML_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEHTML_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -25,8 +24,8 @@ struct CONTENTNODE : public TSLinkedNode<CONTENTNODE> {
         IMAGE = 2,
     };
 
-    /* 0008 */ CONTENT_TYPE m_type;
-    /* 000C */ CSimpleRegion* m_region;
+    CONTENT_TYPE m_type;
+    CSimpleRegion* m_region;
 };
 
 class CSimpleHTML : public CSimpleHyperlinkedFrame, public CSimpleFontedFrame {
@@ -46,24 +45,24 @@ class CSimpleHTML : public CSimpleHyperlinkedFrame, public CSimpleFontedFrame {
     static int32_t GetObjectType();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 02BC */ TSList<CONTENTNODE, TSGetLink<CONTENTNODE> > m_content;
-    /* 02C8 */ CLayoutFrame* m_layoutAnchor;
-    /* 02CC */ float m_layoutOffset;
-    /* 02D0 */ CSimpleFontedFrameFont* m_fonts[NUM_HTML_TEXT_TYPES];
-    /* 02E0 */ char* m_hyperlinkFormat;
-    /* 02E4 */ TSExplicitList<CSimpleHyperlinkButton, offsetof(CSimpleHyperlinkButton, m_hyperlinkLink)> m_hyperlinks;
-    /* 02F0 */ int32_t m_hyperlinksDirty;
-    /* 02F4 */ bool m_hyperlinksEnabled;
+    TSList<CONTENTNODE, TSGetLink<CONTENTNODE> > m_content;
+    CLayoutFrame* m_layoutAnchor;
+    float m_layoutOffset;
+    CSimpleFontedFrameFont* m_fonts[NUM_HTML_TEXT_TYPES];
+    char* m_hyperlinkFormat;
+    TSExplicitList<CSimpleHyperlinkButton, offsetof(CSimpleHyperlinkButton, m_hyperlinkLink)> m_hyperlinks;
+    int32_t m_hyperlinksDirty;
+    bool m_hyperlinksEnabled;
 
-    virtual ~CSimpleHTML();
-    virtual int32_t GetScriptMetaTable();
-    virtual bool IsA(int32_t type);
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
-    virtual void OnLayerUpdate(float elapsedSec);
-    virtual void LoadXML(XMLNode* node, CStatus* status);
-    virtual void OnFrameSizeChanged(const CRect& rect);
-    virtual void FontUpdated(CSimpleFontedFrameFont* font, int32_t flags);
+    ~CSimpleHTML() override;
+    int32_t GetScriptMetaTable() override;
+    bool IsA(int32_t type) override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
+    void OnLayerUpdate(float elapsedSec) override;
+    void LoadXML(XMLNode* node, CStatus* status) override;
+    void OnFrameSizeChanged(const CRect& rect) override;
+    void FontUpdated(CSimpleFontedFrameFont* font, int32_t flags) override;
 
     CSimpleHTML(CSimpleFrame* parent);
     void RefreshHyperlinks();
@@ -77,5 +76,3 @@ class CSimpleHTML : public CSimpleHyperlinkedFrame, public CSimpleFontedFrame {
     void ParseIMG(XMLNode* node, CStatus* status);
     void ParseP(XMLNode* node, HTML_TEXT_TYPE type, CStatus* status);
 };
-
-#endif

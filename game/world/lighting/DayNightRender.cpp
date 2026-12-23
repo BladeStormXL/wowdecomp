@@ -39,13 +39,10 @@
 #include "engine/graphics/util/Gxu.h"
 #include "game/ui/framework/WorldFrame.h"
 
-// STATIC: 0x00AF4B70
 static uint16_t s_glareIndices[4] = { 0, 2, 1, 3 };
 
-// STATIC: 0x00AF4CB0
 static C3Vector s_glareVertices[4] = { C3Vector(0.0f, -0.5f, 0.5f), C3Vector(0.0f, 0.5f, 0.5f), C3Vector(0.0f, -0.5f, -0.5f), C3Vector(0.0f, 0.5f, -0.5f) };
 
-// STATIC: 0x00AF4CE0
 static C2Vector s_glareTexCoords[4] = { C2Vector(0.0f, 0.0f), C2Vector(1.0f, 0.0f), C2Vector(0.0f, 1.0f), C2Vector(1.0f, 1.0f) };
 
 #include "game/app/DebugFeatures.h"
@@ -54,8 +51,6 @@ static C2Vector s_glareTexCoords[4] = { C2Vector(0.0f, 0.0f), C2Vector(1.0f, 0.0
 #include "engine/math/CImVector.h"
 #include "game/data/records/LightIntBandRec.h"
 
-// VERIFY: 0e747bc2 auto
-// OFFSET: 0x009ABAC0
 void DayNight::DNGlare::Destroy() {
     if (this->m_texture) {
         HandleClose(reinterpret_cast<HOBJECT>(this->m_texture));
@@ -66,24 +61,18 @@ void DayNight::DNGlare::Destroy() {
     }
 }
 
-// VERIFY: c61d066e auto
-// OFFSET: 0x009ABAF0
 void DayNight::DNPlanet::Destroy() {
     if (this->m_texid) {
         HandleClose(reinterpret_cast<HOBJECT>(this->m_texid));
     }
 }
 
-// VERIFY: 410884f1 auto
-// OFFSET: 0x009ABB00
 void DayNight::DNStars::Initialize() {
     this->m_scene = M2CreateScene();
     this->m_model = this->m_scene->CreateModel("Environments\\Stars\\stars.mdl", 0);
     this->m_lastTimeMs = OsGetAsyncTimeMs();
 }
 
-// VERIFY: cdeab972 auto
-// OFFSET: 0x009ABB30
 void DayNight::DNStars::Destroy() {
     if (this->m_model) {
         this->m_model->Release();
@@ -96,8 +85,6 @@ void DayNight::DNStars::Destroy() {
     }
 }
 
-// VERIFY: e9833dc1 manual
-// OFFSET: 0x009ABB60
 void DayNight::Billboard(C44Matrix& mat, const C3Vector& dir) {
     mat.a0 = dir.x;
     mat.a1 = dir.y;
@@ -129,8 +116,6 @@ void DayNight::Billboard(C44Matrix& mat, const C3Vector& dir) {
     mat.c2 = mat.a0 * mat.b1 - mat.b0 * mat.a1;
 }
 
-// VERIFY: 32953b81 auto
-// OFFSET: 0x009ABC60
 float DayNight::DNGlare::GetPointOcclusion() {
     DayNight::DNInfo* info = DayNight::GetInfo();
     float dx = this->m_position.x - info->cameraPos.x;
@@ -158,8 +143,6 @@ float DayNight::DNGlare::GetPointOcclusion() {
     return !CGWorldFrame::GetActive()->HitTestModelList(start, end);
 }
 
-// VERIFY: dedd196d manual
-// OFFSET: 0x009ABD50
 void DayNight::DNStars::Render() {
     if (this->m_color.a < 2) {
         return;
@@ -192,8 +175,6 @@ void DayNight::DNStars::Render() {
     this->m_scene->Draw(M2PASS_1);
 }
 
-// VERIFY: 5f4e0628 manual
-// OFFSET: 0x009ABE00
 float DayNight::DNGlare::GetQueryOcclusion() {
     uint32_t pixels = 0;
     uint32_t available;
@@ -281,8 +262,6 @@ float DayNight::DNGlare::GetQueryOcclusion() {
     return result;
 }
 
-// VERIFY: 736a9501 auto
-// OFFSET: 0x009AC3C0
 float DayNight::DNGlare::GetOcclusionFade() {
     if (!DayNight::GlareBase::m_masterEnable || !this->m_enable || !this->m_color.a) {
         return 0.0f;
@@ -295,8 +274,6 @@ float DayNight::DNGlare::GetOcclusionFade() {
     return this->GetPointOcclusion();
 }
 
-// VERIFY: 40579330 manual
-// OFFSET: 0x009AC400
 void DayNight::DNGlare::Render() {
     if (!DayNight::GlareBase::m_masterEnable || !this->m_enable || !this->m_color.a) {
         return;
@@ -352,8 +329,6 @@ void DayNight::DNGlare::Render() {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 5fee0e81 manual
-// OFFSET: 0x009AC660
 void DayNight::DNPlanet::Render() {
     C3Vector verts[6];
     C2Vector texCoords[6];
@@ -419,8 +394,6 @@ void DayNight::DNPlanet::Render() {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 0fb20dcd manual
-// OFFSET: 0x009ACB00
 void DayNight::DNSky::Render() {
     g_theGxDevicePtr->XformPush(GxXform_World);
     g_theGxDevicePtr->m_xforms[GxXform_World].Identity();
@@ -451,8 +424,6 @@ void DayNight::DNSky::Render() {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 62766f13 manual
-// OFFSET: 0x009ACD40
 void DayNight::DNClouds::Render() {
     if (!this->m_enabled) {
         return;
@@ -502,8 +473,6 @@ void DayNight::DNClouds::Render() {
     GxXformPop(GxXform_World);
 }
 
-// VERIFY: 31012b7c manual
-// OFFSET: 0x009AD000
 void DayNight::DNGlare::Initialize(const char* fileName) {
     CStatus status;
     this->m_texture = TextureCreate(fileName, CGxTexFlags(GxTex_Linear, 0, 0, 0, 0, 0, 1), &status, 1);
@@ -516,8 +485,6 @@ void DayNight::DNGlare::Initialize(const char* fileName) {
     this->m_occlusionPixels = 0;
 }
 
-// VERIFY: 5667c564 manual
-// OFFSET: 0x009AD0B0
 void DayNight::DNPlanet::Initialize(const char* fileName) {
     CStatus status;
     this->m_texid = TextureCreate(fileName, CGxTexFlags(GxTex_Linear, 0, 0, 0, 0, 0, 1), &status, 0);

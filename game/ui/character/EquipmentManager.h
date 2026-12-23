@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_EQUIPMENTMANAGER_H
-#define WOW_SOURCE_UI_EQUIPMENTMANAGER_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -15,21 +14,21 @@ struct lua_State;
 constexpr int32_t MAX_EQUIPMENT_SETS_PER_PLAYER = 10;
 
 struct EQUIPMENT_SET {
-    /* 0000 */ uint32_t m_handle;
-    /* 0004 */ uint32_t unused_0004;
-    /* 0008 */ WOWGUID m_guid;
-    /* 0010 */ int32_t m_id;
-    /* 0014 */ char m_icon[256];
-    /* 0114 */ char m_name[128];
-    /* 0194 */ uint32_t unused_0194;
-    /* 0198 */ WOWGUID m_items[EQUIPPED_LAST + 1];
-    /* 0230 */ uint32_t m_isNew;
+    uint32_t m_handle;
+    uint32_t unused_0004;
+    WOWGUID m_guid;
+    int32_t m_id;
+    char m_icon[256];
+    char m_name[128];
+    uint32_t unused_0194;
+    WOWGUID m_items[EQUIPPED_LAST + 1];
+    uint32_t m_isNew;
 
     EQUIPMENT_SET();
 };
 
 struct EQUIPMENT_SET_NODE : public TSLinkedNode<EQUIPMENT_SET_NODE> {
-    /* 0008 */ EQUIPMENT_SET* m_set;
+    EQUIPMENT_SET* m_set;
 };
 
 int32_t Packet_SMSG_EQUIPMENT_SET_LIST(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
@@ -71,5 +70,3 @@ class CGEquipmentManager {
 
 void EquipmentManagerRegisterScriptFunctions();
 void EquipmentManagerUnregisterScriptFunctions();
-
-#endif

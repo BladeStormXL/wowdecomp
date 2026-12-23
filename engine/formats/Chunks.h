@@ -1,5 +1,4 @@
-#ifndef ENGINE_FORMATS_CHUNKS_H
-#define ENGINE_FORMATS_CHUNKS_H
+#pragma once
 
 #include "engine/formats/Bytes.h"
 
@@ -171,5 +170,3 @@ bool WalkCatalog(Bytes block, size_t start, const ChunkCatalog& catalog, ChunkCe
 }
 
 } // namespace Formats
-
-#endif

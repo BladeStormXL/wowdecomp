@@ -2,7 +2,6 @@
 #include "engine/base/CDataStore.h"
 #include "engine/storm/storm.h"
 
-// INLINED
 NameCache::NameCache() {
     this->m_name[0] = '\0';
     this->m_declinedNames = nullptr;
@@ -10,13 +9,10 @@ NameCache::NameCache() {
     this->m_guid = WOWGUID();
 }
 
-// INLINED
 NameCache::~NameCache() {
     delete this->m_declinedNames;
 }
 
-// VERIFY: 0b199304 auto
-// OFFSET: 0x007F7400
 void NameCache::Pack(CDataStore* msg) {
     msg->Put(this->m_guid.m_guid);
     msg->PutString(this->m_name);
@@ -37,8 +33,6 @@ void NameCache::Pack(CDataStore* msg) {
     msg->Put(this->m_class);
 }
 
-// VERIFY: c6bdf007 manual
-// OFFSET: 0x006680C0
 NameCache& NameCache::Copy(const NameCache& other) {
     this->m_guid = other.m_guid;
     SStrCopy(this->m_name, other.m_name, sizeof(this->m_name));
@@ -60,8 +54,6 @@ NameCache& NameCache::Copy(const NameCache& other) {
     return *this;
 }
 
-// VERIFY: d7e9cfe1 manual
-// OFFSET: 0x007F74A0
 void NameCache::Unpack(CDataStore* msg) {
     uint8_t hasDeclinedNames;
     msg->Get(this->m_guid.m_guid);

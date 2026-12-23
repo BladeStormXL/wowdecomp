@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_STORM_SOURCE_SCOMP_H
-#define ENGINE_SOURCE_STORM_SOURCE_SCOMP_H
+#pragma once
 
 #include <cstdint>
 
@@ -15,5 +14,3 @@ void RLEZeroCompress(void* dest, uint32_t* destsize, const void* source, uint32_
 int32_t RLEZeroDecompress(void* dest, uint32_t* destsize, const void* source, uint32_t sourcesize);
 void ZlibCompress(void* dest, uint32_t* destsize, const void* source, uint32_t sourcesize, uint32_t* hint, uint32_t optimization);
 int32_t ZlibDecompress(void* dest, uint32_t* destsize, const void* source, uint32_t sourcesize);
-
-#endif

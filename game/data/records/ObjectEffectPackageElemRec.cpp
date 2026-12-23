@@ -1,14 +1,10 @@
 #include "game/data/records/ObjectEffectPackageElemRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-ObjectEffectPackageElemRec::ObjectEffectPackageElemRec() {
-}
+ObjectEffectPackageElemRec::ObjectEffectPackageElemRec() = default;
 
-ObjectEffectPackageElemRec::~ObjectEffectPackageElemRec() {
-}
+ObjectEffectPackageElemRec::~ObjectEffectPackageElemRec() = default;
 
-// VERIFY: 6739603e auto
-// OFFSET: 0x008BD7D0
 const char* ObjectEffectPackageElemRec::GetFilename() {
     return "DBFilesClient\\ObjectEffectPackageElem.dbc";
 }

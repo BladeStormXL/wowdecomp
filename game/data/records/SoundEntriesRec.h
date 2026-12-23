@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SOUNDENTRIESREC_H
-#define WOW_SOURCE_DB_REC_SOUNDENTRIESREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -36,18 +35,18 @@ enum SOUND_ENTRY_ID : int32_t {
 
 class SoundEntriesRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_soundType;
-    /* 0008 */ const char* m_name;
-    /* 000C */ const char* m_file [NUM_SOUND_ENTRY_FILES];
-    /* 0034 */ int32_t m_Freq [NUM_SOUND_ENTRY_FILES];
-    /* 005C */ const char* m_DirectoryBase;
-    /* 0060 */ float m_volumeFloat;
-    /* 0064 */ int32_t m_flags; // SOUND_ENTRY_FLAGS
-    /* 0068 */ float m_minDistance;
-    /* 006C */ float m_distanceCutoff;
-    /* 0070 */ int32_t m_EAXDef;
-    /* 0074 */ int32_t m_soundEntriesAdvancedID;
+    int32_t m_ID;
+    int32_t m_soundType;
+    const char* m_name;
+    const char* m_file [NUM_SOUND_ENTRY_FILES];
+    int32_t m_Freq [NUM_SOUND_ENTRY_FILES];
+    const char* m_DirectoryBase;
+    float m_volumeFloat;
+    int32_t m_flags; // SOUND_ENTRY_FLAGS
+    float m_minDistance;
+    float m_distanceCutoff;
+    int32_t m_EAXDef;
+    int32_t m_soundEntriesAdvancedID;
 
     SoundEntriesRec();
     ~SoundEntriesRec();
@@ -74,5 +73,3 @@ class SoundEntriesRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

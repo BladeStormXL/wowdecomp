@@ -14,8 +14,6 @@
 
 static const float DEFAULT_CORNER_SIZE = 0.025f;
 
-// VERIFY: 2d4ced50 auto
-// OFFSET: 0x004A25F0
 void CBackdropGenerator::SetVertexColor(const CImVector& color) {
     this->m_color.a = color.a;
     this->m_color.r = color.r;
@@ -27,8 +25,6 @@ void CBackdropGenerator::SetVertexColor(const CImVector& color) {
     }
 }
 
-// VERIFY: 606f01de auto
-// OFFSET: 0x004A2630
 void CBackdropGenerator::SetBorderVertexColor(const CImVector& color) {
     this->m_borderColor.a = color.a;
     this->m_borderColor.r = color.r;
@@ -68,8 +64,6 @@ void CBackdropGenerator::SetBorderVertexColor(const CImVector& color) {
     }
 }
 
-// VERIFY: 6abbecf6 manual
-// OFFSET: 0x004A26D0
 void CBackdropGenerator::DestroyTextures() {
     if (this->m_backgroundTexture) {
         delete this->m_backgroundTexture;
@@ -117,8 +111,6 @@ void CBackdropGenerator::DestroyTextures() {
     }
 }
 
-// VERIFY: 2a96c7b0 auto
-// OFFSET: 0x004A2780
 void CBackdropGenerator::LoadXML(XMLNode* node, CStatus* status) {
     const char* bgFile = node->GetAttributeByName("bgFile");
     const char* edgeFile = node->GetAttributeByName("edgeFile");
@@ -184,8 +176,6 @@ void CBackdropGenerator::LoadXML(XMLNode* node, CStatus* status) {
     }
 }
 
-// VERIFY: d70fe96e manual
-// OFFSET: 0x004A29D0
 void CBackdropGenerator::Generate(const CRect* rect) {
     if (!rect) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -208,7 +198,7 @@ void CBackdropGenerator::Generate(const CRect* rect) {
         tilesY = 0.0f;
     }
 
-    STORM_ASSERT(this->m_pieces == BACKDROPPIECES::BACKDROPONLY || (this->m_border.m_str && this->m_border.m_str[0])); // 12213: "m_pieces == BACKDROPONLY || m_border[0]"
+    STORM_ASSERT(this->m_pieces == BACKDROPPIECES::BACKDROPONLY || (this->m_border.m_str && this->m_border.m_str[0]));
 
     if (this->m_background.m_str && *this->m_background.m_str && this->m_tileBackground) {
         float u = width / (this->m_backgroundSize != 0.0f ? this->m_backgroundSize : this->m_cornerSize);
@@ -277,8 +267,6 @@ void CBackdropGenerator::Generate(const CRect* rect) {
     this->SetBorderVertexColor(this->m_borderColor);
 }
 
-// VERIFY: 67f40144 manual
-// OFFSET: 0x004A2D40
 CBackdropGenerator::CBackdropGenerator() {
     this->m_backgroundTexture = nullptr;
     this->m_leftTexture = nullptr;
@@ -301,8 +289,6 @@ CBackdropGenerator::CBackdropGenerator() {
     this->m_borderColor.Set(1.0f, 1.0f, 1.0f, 1.0f);
 }
 
-// VERIFY: 37f5488d manual
-// OFFSET: 0x004A2E00
 void CBackdropGenerator::SetOutput(CSimpleFrame* output) {
     if (!output) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);

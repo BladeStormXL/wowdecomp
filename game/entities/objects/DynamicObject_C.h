@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_DYNAMICOBJECT_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_DYNAMICOBJECT_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -27,21 +26,21 @@ class CGDynamicObject_C : public CGObject_C, public CGDynamicObject {
 
     static void Initialize();
 
-    /* 00D8 */ CPassenger m_passenger;
-    /* 0150 */ uint32_t m_stateFlags;
-    /* 0154 */ float m_scale;
-    /* 0158 */ BlizzardObject* m_blizzardVisual;
-    /* 015C */ SI2SoundHandle m_soundKit;
+    CPassenger m_passenger;
+    uint32_t m_stateFlags;
+    float m_scale;
+    BlizzardObject* m_blizzardVisual;
+    SI2SoundHandle m_soundKit;
 
     ~CGDynamicObject_C() override;
-    virtual C3Vector GetPosition() const;
-    virtual C3Vector GetRawPosition() const;
-    virtual float GetFacing() const;
+    C3Vector GetPosition() const override;
+    C3Vector GetRawPosition() const override;
+    float GetFacing() const override;
     float GetRawFacing() const override;
     float GetScale() const override;
     uint64_t GetTransportGUID() const override;
-    virtual C44Matrix GetMatrix() const;
-    virtual void ShouldRender(uint32_t flags, int32_t& render, int32_t& hidden);
+    C44Matrix GetMatrix() const override;
+    void ShouldRender(uint32_t flags, int32_t& render, int32_t& hidden) override;
     void SetFrameOfReference(const C44Matrix* matrix) override;
     void Disable() override;
     void Reenable() override;
@@ -58,5 +57,3 @@ class CGDynamicObject_C : public CGObject_C, public CGDynamicObject {
     void UpdateDisplay(uint32_t now);
     SpellVisualEffectNameRec* GetVisualEffectNameRec(const SpellRec* spell) const;
 };
-
-#endif

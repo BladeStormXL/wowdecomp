@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_C44MATRIX_H
-#define ENGINE_SOURCE_TEMPEST_C44MATRIX_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -19,22 +18,22 @@ class C44Matrix {
     static C44Matrix RotationAroundY(float angle);
     static C44Matrix RotationAroundZ(float angle);
 
-    /* 0000 */ float a0;
-    /* 0004 */ float a1;
-    /* 0008 */ float a2;
-    /* 000C */ float a3;
-    /* 0010 */ float b0;
-    /* 0014 */ float b1;
-    /* 0018 */ float b2;
-    /* 001C */ float b3;
-    /* 0020 */ float c0;
-    /* 0024 */ float c1;
-    /* 0028 */ float c2;
-    /* 002C */ float c3;
-    /* 0030 */ float d0;
-    /* 0034 */ float d1;
-    /* 0038 */ float d2;
-    /* 003C */ float d3;
+    float a0;
+    float a1;
+    float a2;
+    float a3;
+    float b0;
+    float b1;
+    float b2;
+    float b3;
+    float c0;
+    float c1;
+    float c2;
+    float c3;
+    float d0;
+    float d1;
+    float d2;
+    float d3;
 
     C44Matrix();
     explicit C44Matrix(float scale);
@@ -74,7 +73,6 @@ C3Vector operator*=(C3Vector& v, const C44Matrix& m);
 C44Matrix operator+(const C44Matrix& l, const C44Matrix& r);
 C3Vector TransformDirection(const C3Vector& v, const C44Matrix& m);
 
-// OFFSET: 0x004C21B0
 // The three sums at once, each in the order of the original: c, b, a, d.
 inline C3Vector operator*(const C3Vector& v, const C44Matrix& m) {
     const __m128 c = _mm_mul_ps(_mm_loadu_ps(&m.c0), _mm_set1_ps(v.z));
@@ -83,5 +81,3 @@ inline C3Vector operator*(const C3Vector& v, const C44Matrix& m) {
     const __m128 sum = _mm_add_ps(_mm_add_ps(_mm_add_ps(c, b), a), _mm_loadu_ps(&m.d0));
     return C3Vector(_mm_cvtss_f32(sum), _mm_cvtss_f32(_mm_shuffle_ps(sum, sum, 1)), _mm_cvtss_f32(_mm_movehl_ps(sum, sum)));
 }
-
-#endif

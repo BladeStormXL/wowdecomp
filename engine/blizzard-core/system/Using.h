@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_USING_USING_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_USING_USING_H
+#pragma once
 
 #include <cstdint>
 
@@ -11,33 +10,33 @@
 namespace System_Using {
 
 struct Depends {
-    /* 0000 */ int16_t id;
-    /* 0002 */ uint8_t unused_0002[2];
-    /* 0004 */ Depends* next;
+    int16_t id;
+    uint8_t unused_0002[2];
+    Depends* next;
 };
 
 struct UsingRec {
-    /* 0000 */ char* name;
-    /* 0004 */ int16_t id;
-    /* 0006 */ int16_t refCount;
-    /* 0008 */ void (*shutdownproc)();
-    /* 000C */ int16_t dependCount;
-    /* 000E */ uint8_t unused_000E[2];
-    /* 0010 */ Depends* depends;
+    char* name;
+    int16_t id;
+    int16_t refCount;
+    void (*shutdownproc)();
+    int16_t dependCount;
+    uint8_t unused_000E[2];
+    Depends* depends;
 };
 
 class UsingHashTable {
     public:
     struct Entry {
-        /* 0000 */ uint32_t m_hash;
-        /* 0004 */ uint16_t m_value;
-        /* 0006 */ uint8_t unused_0006[2];
+        uint32_t m_hash;
+        uint16_t m_value;
+        uint8_t unused_0006[2];
     };
 
     static uint32_t Hash(const char* name);
 
-    /* 0000 */ Entry m_entries[HASH_SIZE];
-    /* 0200 */ uint32_t m_used;
+    Entry m_entries[HASH_SIZE];
+    uint32_t m_used;
 
     bool Find(const char* name, uint32_t& slot);
     void Insert(const char* name, uint16_t value);
@@ -63,7 +62,7 @@ namespace Using {
 // 12213 RTTI name; "Blizzard::Using::GlobalUse" is only the Using name it registers.
 class GlobalObject {
     public:
-    /* 0000 */ const char* m_name;
+    const char* m_name;
 
     GlobalObject();
     ~GlobalObject();
@@ -71,7 +70,7 @@ class GlobalObject {
 
 class Use {
     public:
-    /* 0000 */ const char* m_name;
+    const char* m_name;
 
     Use(const char* name);
     ~Use();
@@ -92,5 +91,3 @@ class UsingGlobalUse : public Blizzard::Using::Use {
 };
 
 }
-
-#endif

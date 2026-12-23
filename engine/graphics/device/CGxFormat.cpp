@@ -1,8 +1,6 @@
 #include <cstdint>
 #include "engine/graphics/device/CGxFormat.h"
 
-// VERIFY: f33003a7 auto
-// OFFSET: 0x00681950
 CGxFormat::CGxFormat() {
     this->size.x = 0;
     this->size.y = 0;
@@ -18,8 +16,6 @@ CGxFormat::CGxFormat() {
     }
 }
 
-// VERIFY: 22ad4f7a auto
-// OFFSET: 0x00681990
 CGxFormat::CGxFormat(bool window, const C2iVector& size, CGxFormat::Format colorFormat, CGxFormat::Format depthFormat, uint32_t refreshRate, uint32_t vsync, bool fixLag, bool hwCursor, bool aspect, int32_t maximize) {
     this->pos.x = 0;
     this->pos.y = 0;

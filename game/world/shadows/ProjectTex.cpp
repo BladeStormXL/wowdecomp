@@ -5,8 +5,6 @@
 #include "engine/math/geometry/CAaBox.h"
 #include "game/ui/framework/WorldFrame.h"
 
-// VERIFY: f43753f0 manual
-// OFFSET: 0x007E2D60
 void ProjectTex2dMakeMatrices(C44Matrix& texMatrix, C44Matrix& fadeMatrix, const CAaBox& box, const C44Matrix* basis, float fadeOffset, int32_t inWorldSpace) {
     C3Vector cameraPos(0.0f, 0.0f, 0.0f);
     CGWorldFrame::GetCameraPosition(&cameraPos);

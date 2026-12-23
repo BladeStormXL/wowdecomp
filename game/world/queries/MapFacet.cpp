@@ -84,10 +84,8 @@
 #include "game/world/shadows/ProjectTex.h"
 #include "game/data/records/TerrainTypeRec.h"
 
-// STATIC: 0x00ADFD90
 static const int32_t s_flightBoundsTriangles[24] = { 3, 0, 4, 0, 1, 4, 1, 2, 4, 2, 5, 4, 5, 8, 4, 8, 7, 4, 7, 6, 4, 6, 3, 4 };
 
-// STATIC: 0x00ADFDF0
 static const float s_flightBoundsOffsets[9][2] = {
     { 0.0f, 0.0f },
     { 0.0f, -266.66666f },
@@ -100,8 +98,6 @@ static const float s_flightBoundsOffsets[9][2] = {
     { -MD_AREA_POLY_SIZE, -MD_AREA_POLY_SIZE },
 };
 
-// VERIFY: aa0cecc5 manual
-// OFFSET: 0x007A3CF0
 bool CMap::GetChunkLiquidFacets(CMapChunk* chunk, CAaBox* box, CiRect* rect, CChunkLiquid* liquid, World::FacetData* facets) {
     World::TriData::ResetPools();
     World::TriData triData;
@@ -113,8 +109,6 @@ bool CMap::GetChunkLiquidFacets(CMapChunk* chunk, CAaBox* box, CiRect* rect, CCh
     return World::TriDataToFacetData(&triData, facets, WOWGUID{ 0 }) != 0;
 }
 
-// VERIFY: ff49ec1c manual
-// OFFSET: 0x007A3D50
 bool CMap::GetChunkLiquidFacets(CMapChunk* chunk, CWFrustum* frustum, CiRect* rect, CChunkLiquid* liquid, World::FacetData* facets) {
     World::TriData::ResetPools();
     World::TriData triData;
@@ -126,8 +120,6 @@ bool CMap::GetChunkLiquidFacets(CMapChunk* chunk, CWFrustum* frustum, CiRect* re
     return World::TriDataToFacetData(&triData, facets, WOWGUID{ 0 }) != 0;
 }
 
-// VERIFY: 35b33716 manual
-// OFFSET: 0x007A4270
 CFacet* CMap::BuildImpassableFacets(World::FacetData* facets, C3Vector* up, C3Vector* edge, C3Vector* normal, C3Vector* origin) {
     float d = -(normal->z * origin->z + normal->x * origin->x + normal->y * origin->y);
 
@@ -148,8 +140,6 @@ CFacet* CMap::BuildImpassableFacets(World::FacetData* facets, C3Vector* up, C3Ve
     return facet;
 }
 
-// VERIFY: f65ff37c manual
-// OFFSET: 0x007A43D0
 void CMap::CreateImpassableFacets(CMapChunk* chunk, CAaBox* box, World::FacetData* facets) {
     C3Vector up = { 0.0f, 0.0f, 32000.0f };
     C3Vector origin = { 0.0f, 0.0f, 0.0f };
@@ -185,8 +175,6 @@ void CMap::CreateImpassableFacets(CMapChunk* chunk, CAaBox* box, World::FacetDat
     }
 }
 
-// VERIFY: 5c2f5676 manual
-// OFFSET: 0x007A4590
 bool CMap::CreateFlightBoundsFacets(int32_t areaX, int32_t areaY, CAaBox* box, World::FacetData* facets) {
     CMapArea* area = CMap::GetArea(areaX, areaY);
 
@@ -263,8 +251,6 @@ bool CMap::CreateFlightBoundsFacets(int32_t areaX, int32_t areaY, CAaBox* box, W
     return true;
 }
 
-// VERIFY: 2b594300 manual
-// OFFSET: 0x007A4AF0
 void CMap::AppendMapObjFacets(CMapDoodadDef* def, CAaBox* box, World::FacetData* facets) {
     uint32_t first = facets->facets.Count();
 
@@ -278,8 +264,6 @@ void CMap::AppendMapObjFacets(CMapDoodadDef* def, CAaBox* box, World::FacetData*
     }
 }
 
-// VERIFY: e531c817 manual
-// OFFSET: 0x007A4B80
 void CMap::AppendDestructibleFacets(World::ObjectCollisionData* data, CAaBox* box, World::FacetData* facets, WOWGUID guid) {
     uint32_t first = facets->facets.Count();
     data->m_model->GetCollisionFacets(*box, data->m_mat, facets->facets);
@@ -291,8 +275,6 @@ void CMap::AppendDestructibleFacets(World::ObjectCollisionData* data, CAaBox* bo
     }
 }
 
-// VERIFY: e2b4677b manual
-// OFFSET: 0x007A4C10
 void CMap::TestQueryAdd(const CFacet& facet, CImVector color, const C44Matrix* mat) {
     C44Matrix id;
     uint16_t base = static_cast<uint16_t>(CMap::debugVertexArray.Count());
@@ -312,8 +294,6 @@ void CMap::TestQueryAdd(const CFacet& facet, CImVector color, const C44Matrix* m
     *CMap::debugIndexArray.New() = base + 2;
 }
 
-// VERIFY: 97cd8735 manual
-// OFFSET: 0x007A4EE0
 bool CMap::GetMapObjFacets(CFrustum* frustum, World::FacetData* facets, uint32_t flags, uint32_t* status) {
     bool result = false;
 
@@ -346,8 +326,6 @@ bool CMap::GetMapObjFacets(CFrustum* frustum, World::FacetData* facets, uint32_t
     return result;
 }
 
-// VERIFY: 34c22451 manual
-// OFFSET: 0x007A50C0
 bool CMap::GetDoodadDefFacets(TSList<CMapBaseObjLink, TSGetExplicitLink<CMapBaseObjLink> >* linkList, CAaBox* box, World::FacetData* facets, uint32_t flags) {
     if (!(flags & WORLD_QUERY_DOODAD_MASK)) {
         return true;
@@ -386,8 +364,6 @@ bool CMap::GetDoodadDefFacets(TSList<CMapBaseObjLink, TSGetExplicitLink<CMapBase
     return true;
 }
 
-// VERIFY: cee45fe5 manual
-// OFFSET: 0x007A5240
 void CMap::QueryDestructibleFacets(TSList<CMapBaseObjLink, TSGetExplicitLink<CMapBaseObjLink> >* list, CAaBox* box, World::FacetData* facets, uint32_t flags) {
     if (!World::s_objectCollisionCallback || !(flags & WORLD_QUERY_OBJECT_MASK)) {
         return;
@@ -415,8 +391,6 @@ void CMap::QueryDestructibleFacets(TSList<CMapBaseObjLink, TSGetExplicitLink<CMa
     }
 }
 
-// VERIFY: 784e1e63 manual
-// OFFSET: 0x007A5330
 bool CMap::GetChunkFacets(int32_t chunkX, int32_t chunkY, CiRect* subRect, CFrustum* frustum, World::FacetData* facetData, uint32_t flags) {
     STORM_ASSERT(facetData);
 
@@ -495,8 +469,6 @@ bool CMap::GetChunkFacets(int32_t chunkX, int32_t chunkY, CiRect* subRect, CFrus
     return first != facetData->facets.Count();
 }
 
-// VERIFY: c903d39d manual
-// OFFSET: 0x007A55E0
 bool CMap::GetMapObjFacets(CAaBox* queryBox, CAaBox* box, World::FacetData* facets, uint32_t flags, uint32_t* status) {
     CAaBox localBox;
     localBox.b = C3Vector(0.0f, 0.0f, 0.0f);
@@ -594,8 +566,6 @@ bool CMap::GetMapObjFacets(CAaBox* queryBox, CAaBox* box, World::FacetData* face
     return true;
 }
 
-// VERIFY: 92053872 manual
-// OFFSET: 0x007A5A60
 bool CMap::GetChunkFacets(int32_t chunkX, int32_t chunkY, CiRect* subRect, CAaBox* queryBox, CAaBox* box, World::FacetData* facetData, uint32_t flags) {
     STORM_ASSERT(facetData);
 
@@ -696,8 +666,6 @@ bool CMap::GetChunkFacets(int32_t chunkX, int32_t chunkY, CiRect* subRect, CAaBo
     return true;
 }
 
-// VERIFY: 041a89f8 manual
-// OFFSET: 0x007A5DD0
 bool CMap::QueryFacets(CFrustum* frustum, World::FacetData* facetData, uint32_t flags, uint32_t* count) {
     STORM_ASSERT(facetData);
 
@@ -708,9 +676,7 @@ bool CMap::QueryFacets(CFrustum* frustum, World::FacetData* facetData, uint32_t 
     float topY = -(box.t.y - HALF_WORLD_SIZE);
     float bottomX = -(box.b.x - HALF_WORLD_SIZE);
     float bottomY = -(box.b.y - HALF_WORLD_SIZE);
-    // 12213: "tLocation.minx >= 0.0f && tLocation.miny >= 0.0f"
     STORM_ASSERT(topY >= 0.0f && topX >= 0.0f);
-    // 12213: "tLocation.maxx < ((64*16)*((150.0f/36.0f)*8)) && tLocation.maxy < ((64*16)*((150.0f/36.0f)*8))"
     STORM_ASSERT(bottomY < 2.0f * HALF_WORLD_SIZE && bottomX < 2.0f * HALF_WORLD_SIZE);
 
     CiRect rect;
@@ -729,8 +695,6 @@ bool CMap::QueryFacets(CFrustum* frustum, World::FacetData* facetData, uint32_t 
     return facetData->facets.Count() != 0;
 }
 
-// VERIFY: f40f6721 manual
-// OFFSET: 0x007A5F20
 bool CMap::GetFacets(CAaBox* queryBox, CAaBox* box, World::FacetData* facetData, uint32_t flags, uint32_t* status) {
     STORM_ASSERT(facetData);
 

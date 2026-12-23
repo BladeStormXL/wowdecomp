@@ -2,20 +2,14 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-GMSurveyAnswersRec::GMSurveyAnswersRec() {
-}
+GMSurveyAnswersRec::GMSurveyAnswersRec() = default;
 
-GMSurveyAnswersRec::~GMSurveyAnswersRec() {
-}
+GMSurveyAnswersRec::~GMSurveyAnswersRec() = default;
 
-// VERIFY: c0f15259 auto
-// OFFSET: 0x008AFE10
 const char* GMSurveyAnswersRec::GetFilename() {
     return "DBFilesClient\\GMSurveyAnswers.dbc";
 }
 
-// VERIFY: d8d8a0a5 auto
-// OFFSET: 0x008B53C0
 bool GMSurveyAnswersRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempanswer_langIndices[16];
     uint32_t tempanswer_flag;

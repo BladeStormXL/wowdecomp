@@ -22,29 +22,21 @@ enum PROC_TEXTURE : int32_t {
     NUM_PROC_TEXTURES = 4,
 };
 
-// STATIC: 0x00D43B48
 static uint8_t s_procTexturesUpdated[NUM_PROC_TEXTURES];
 
-// STATIC: 0x00D43B4C
 static HTEXTURE s_unk_D43B4C;
 
-// STATIC: 0x00D43B50
 static HTEXTURE s_unk_D43B50[32];
 
-// STATIC: 0x00D43BD0
 static HTEXTURE wmoWaterTexid;
 
-// STATIC: 0x00D43BD4
 static HTEXTURE oceanDepthTexid;
 
-// STATIC: 0x00D43BD8
 static HTEXTURE riverDepthTexid;
 
 static void ExtWaterDepthTexCallback(EGxTexCommand command, uint32_t w, uint32_t h, uint32_t depth, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels);
 static void WmoWaterTexCallback(EGxTexCommand command, uint32_t w, uint32_t h, uint32_t depth, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels);
 
-// VERIFY: 901024cc manual
-// OFFSET: 0x008A2980
 void Liquid::DestroyProceduralTextures() {
     if (s_unk_D43B4C) {
         HandleClose(reinterpret_cast<HOBJECT>(s_unk_D43B4C));
@@ -74,8 +66,6 @@ void Liquid::DestroyProceduralTextures() {
     }
 }
 
-// VERIFY: bbba7190 auto
-// OFFSET: 0x008A2A10
 static void CacheProceduralTextures() {
     CGxTexFlags flags;
 
@@ -96,8 +86,6 @@ static void CacheProceduralTextures() {
     Liquid::CSettingsBank::ResetTextures();
 }
 
-// VERIFY: 5d576297 auto
-// OFFSET: 0x008A2E20
 void Liquid::CreateProceduralTextures() {
     s_procTexturesUpdated[PROC_TEXTURE_OCEAN_DEPTH] = 0;
     s_procTexturesUpdated[PROC_TEXTURE_RIVER_DEPTH] = 0;
@@ -119,8 +107,6 @@ void Liquid::CreateProceduralTextures() {
     CacheProceduralTextures();
 }
 
-// VERIFY: 7e3d28c3 manual
-// OFFSET: 0x008A2F00
 void Liquid::UpdateProceduralTextures() {
     if (!s_procTexturesUpdated[PROC_TEXTURE_OCEAN_DEPTH] && oceanDepthTexid) {
         CGxTex* gxTex = TextureGetGxTex(oceanDepthTexid, 0, nullptr);
@@ -183,21 +169,16 @@ void Liquid::UpdateProceduralTextures() {
     }
 }
 
-// VERIFY: ff857bf4 auto
-// OFFSET: 0x008A2AA0
 void Liquid::InvalidateProceduralTextures() {
     s_procTexturesUpdated[PROC_TEXTURE_OCEAN_DEPTH] = 0;
     s_procTexturesUpdated[PROC_TEXTURE_RIVER_DEPTH] = 0;
     s_procTexturesUpdated[PROC_TEXTURE_WMO_WATER] = 0;
 }
 
-// VERIFY: 331f7c3c manual
-// OFFSET: 0x008A2AC0
 static void WmoWaterTexCallback(EGxTexCommand command, uint32_t w, uint32_t h, uint32_t depth, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
     STORM_ASSERT(mipLevel == 0);
     STORM_ASSERT(h == 64);
 
-    // STATIC: 0x00D43BE0
     static CImVector s_texels[WATERTEX_HEIGHT * 8];
 
     if (command != GxTex_Latch) {
@@ -239,15 +220,12 @@ static void WmoWaterTexCallback(EGxTexCommand command, uint32_t w, uint32_t h, u
     texels = s_texels;
 }
 
-// VERIFY: aa313e0a manual
-// OFFSET: 0x008A2BF0
 static void ExtWaterDepthTexCallback(EGxTexCommand command, uint32_t w, uint32_t h, uint32_t depth, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
     const uint32_t texWidth = 8;
     STORM_ASSERT(mipLevel == 0);
     STORM_ASSERT(w==texWidth);
     STORM_ASSERT(h==WATERTEX_HEIGHT);
 
-    // STATIC: 0x00D443E8
     static CImVector s_texels[WATERTEX_HEIGHT * 8];
 
     if (command != GxTex_Latch) {

@@ -3,8 +3,6 @@
 #include "engine/base/CDataStore.h"
 #include "engine/storm/storm.h"
 
-// VERIFY: f8214604 auto
-// OFFSET: 0x00401050
 CDataStore::CDataStore() {
     this->m_data = nullptr;
     this->m_base = 0;
@@ -13,8 +11,6 @@ CDataStore::CDataStore() {
     this->m_read = -1;
 }
 
-// VERIFY: 4e5e5344 auto
-// OFFSET: 0x004669A0
 CDataStore::CDataStore(uint8_t* data, uint32_t size) {
     this->m_data = data;
     this->m_base = 0;
@@ -23,8 +19,6 @@ CDataStore::CDataStore(uint8_t* data, uint32_t size) {
     this->m_read = 0;
 }
 
-// VERIFY: 750f93c6 manual
-// OFFSET: 0x00401070
 int32_t CDataStore::FetchWrite(uint32_t pos, uint32_t bytes, const char* fileName, int32_t lineNumber) {
     if (pos >= this->m_base && pos + bytes <= this->m_base + this->m_alloc) {
         return 1;
@@ -40,14 +34,10 @@ int32_t CDataStore::FetchWrite(uint32_t pos, uint32_t bytes, const char* fileNam
     return 1;
 }
 
-// VERIFY: 4e4a9229 auto
-// OFFSET: 0x004010D0
 int32_t CDataStore::IsRead() {
     return this->m_read == this->m_size;
 }
 
-// VERIFY: fb52a736 manual
-// OFFSET: 0x004010E0
 void CDataStore::Reset() {
     if (this->m_alloc == -1) {
         this->m_data = nullptr;
@@ -59,27 +49,20 @@ void CDataStore::Reset() {
     this->m_size = 0;
 }
 
-// VERIFY: 3e14d491 auto
-// OFFSET: 0x00401130
 void CDataStore::Finalize() {
     STORM_ASSERT(!this->IsFinal());
     this->m_read = 0;
 }
 
-// VERIFY: edfdbe12 auto
-// OFFSET: [0x00403880, 0x004038A0]
 CDataStore::~CDataStore() {
     if (this->m_alloc != -1) {
         this->InternalDestroy(this->m_data, this->m_base, this->m_alloc);
     }
 }
 
-// INLINED
 void CDataStore::InternalInitialize(uint8_t*& data, uint32_t& base, uint32_t& alloc) {
 }
 
-// VERIFY: 1b9351fd auto
-// OFFSET: 0x0047ADE0
 void CDataStore::GetBufferParams(const void** data, uint32_t* size, uint32_t* alloc) {
     if (data) {
         *data = this->m_data;
@@ -94,8 +77,6 @@ void CDataStore::GetBufferParams(const void** data, uint32_t* size, uint32_t* al
     }
 }
 
-// VERIFY: cb500213 manual
-// OFFSET: 0x0047AE10
 void CDataStore::DetachBuffer(void** data, uint32_t* size, uint32_t* alloc) {
     if (data) {
         *data = this->m_data;
@@ -114,8 +95,6 @@ void CDataStore::DetachBuffer(void** data, uint32_t* size, uint32_t* alloc) {
     this->Reset();
 }
 
-// VERIFY: 25292a15 manual
-// OFFSET: 0x0047AE50
 void CDataStore::InternalDestroy(uint8_t*& data, uint32_t& base, uint32_t& alloc) {
     if (alloc && data) {
         SMemFree(data, __FILE__, __LINE__, 0);
@@ -126,8 +105,6 @@ void CDataStore::InternalDestroy(uint8_t*& data, uint32_t& base, uint32_t& alloc
     alloc = 0;
 }
 
-// VERIFY: 6fabe025 manual
-// OFFSET: 0x0047AEA0
 int32_t CDataStore::InternalFetchWrite(uint32_t pos, uint32_t bytes, uint8_t*& data, uint32_t& base, uint32_t& alloc, const char* fileName, int32_t lineNumber) {
     alloc = (pos + bytes + 255) & ~255;
 
@@ -141,8 +118,6 @@ int32_t CDataStore::InternalFetchWrite(uint32_t pos, uint32_t bytes, uint8_t*& d
     return 1;
 }
 
-// VERIFY: 54ecbc33 manual
-// OFFSET: 0x0047AEF0
 CDataStore& CDataStore::Set(uint32_t pos, uint8_t val) {
     STORM_ASSERT(!this->IsFinal());
     STORM_ASSERT(pos + sizeof(val) <= this->m_size);
@@ -152,8 +127,6 @@ CDataStore& CDataStore::Set(uint32_t pos, uint8_t val) {
     return *this;
 }
 
-// VERIFY: b25daa57 manual
-// OFFSET: 0x0047AF40
 CDataStore& CDataStore::Set(uint32_t pos, uint16_t val) {
     STORM_ASSERT(!this->IsFinal());
     STORM_ASSERT(pos + sizeof(val) <= this->m_size);
@@ -163,8 +136,6 @@ CDataStore& CDataStore::Set(uint32_t pos, uint16_t val) {
     return *this;
 }
 
-// VERIFY: 15a69477 manual
-// OFFSET: 0x0047AF90
 CDataStore& CDataStore::Set(uint32_t pos, uint32_t val) {
     STORM_ASSERT(!this->IsFinal());
     STORM_ASSERT(pos + sizeof(val) <= this->m_size);
@@ -174,8 +145,6 @@ CDataStore& CDataStore::Set(uint32_t pos, uint32_t val) {
     return *this;
 }
 
-// VERIFY: 1c0da3b2 manual
-// OFFSET: 0x0047AFE0
 CDataStore& CDataStore::Put(uint8_t val) {
     STORM_ASSERT(!this->IsFinal());
     this->AssertFetchWrite(this->m_size, sizeof(val));
@@ -185,8 +154,6 @@ CDataStore& CDataStore::Put(uint8_t val) {
     return *this;
 }
 
-// VERIFY: f2e75ec1 manual
-// OFFSET: 0x0047B040
 CDataStore& CDataStore::Put(uint16_t val) {
     STORM_ASSERT(!this->IsFinal());
     this->AssertFetchWrite(this->m_size, sizeof(val));
@@ -196,8 +163,6 @@ CDataStore& CDataStore::Put(uint16_t val) {
     return *this;
 }
 
-// VERIFY: 3667bd7a manual
-// OFFSET: 0x0047B0A0
 CDataStore& CDataStore::Put(uint32_t val) {
     STORM_ASSERT(!this->IsFinal());
     this->AssertFetchWrite(this->m_size, sizeof(val));
@@ -207,8 +172,6 @@ CDataStore& CDataStore::Put(uint32_t val) {
     return *this;
 }
 
-// VERIFY: d0461454 manual
-// OFFSET: 0x0047B100
 CDataStore& CDataStore::Put(uint64_t val) {
     STORM_ASSERT(!this->IsFinal());
     this->AssertFetchWrite(this->m_size, sizeof(val));
@@ -218,8 +181,6 @@ CDataStore& CDataStore::Put(uint64_t val) {
     return *this;
 }
 
-// VERIFY: fb92f4e9 manual
-// OFFSET: 0x0047B160
 CDataStore& CDataStore::Put(float val) {
     STORM_ASSERT(!this->IsFinal());
     this->AssertFetchWrite(this->m_size, sizeof(val));
@@ -229,8 +190,6 @@ CDataStore& CDataStore::Put(float val) {
     return *this;
 }
 
-// VERIFY: 16d8b8ae manual
-// OFFSET: 0x0047B1C0
 CDataStore& CDataStore::PutArray(const uint8_t* pval, uint32_t count) {
     STORM_ASSERT(!this->IsFinal());
 
@@ -271,15 +230,11 @@ CDataStore& CDataStore::PutArray(const uint8_t* pval, uint32_t count) {
     return *this;
 }
 
-// VERIFY: ebebf2be manual
-// OFFSET: 0x0047B280
 CDataStore& CDataStore::PutData(const void* pval, uint32_t bytes) {
-    STORM_ASSERT(bytes <= 0x7FFFFFF); // 12213: "(bytes) <= 0x7FFFFFF"
+    STORM_ASSERT(bytes <= 0x7FFFFFF);
     return this->PutArray(static_cast<const uint8_t*>(pval), bytes);
 }
 
-// VERIFY: cef12e51 manual
-// OFFSET: 0x0047B290
 int32_t CDataStore::FetchRead(uint32_t pos, uint32_t bytes) {
     // A store that is still being written has nothing to read.
     if (!this->IsFinal()) {
@@ -310,8 +265,6 @@ int32_t CDataStore::FetchRead(uint32_t pos, uint32_t bytes) {
     return 0;
 }
 
-// VERIFY: 05c2b42b manual
-// OFFSET: 0x0047B300
 CDataStore& CDataStore::PutString(const char* pval) {
     STORM_ASSERT(!IsFinal());
 
@@ -422,48 +375,36 @@ const char* CDataStore::sizedString(uint32_t length) {
     return reinterpret_cast<const char*>(data.data());
 }
 
-// VERIFY: c61d4ce4 manual
-// OFFSET: 0x0047B340
 CDataStore& CDataStore::Get(uint8_t& val) {
     this->ReadScalar(&val, sizeof(val));
 
     return *this;
 }
 
-// VERIFY: 2b9a91aa auto
-// OFFSET: 0x0047B380
 CDataStore& CDataStore::Get(uint16_t& val) {
     this->ReadScalar(&val, sizeof(val));
 
     return *this;
 }
 
-// VERIFY: 9852bc19 auto
-// OFFSET: 0x0047B3C0
 CDataStore& CDataStore::Get(uint32_t& val) {
     this->ReadScalar(&val, sizeof(val));
 
     return *this;
 }
 
-// VERIFY: 1e1f3874 auto
-// OFFSET: 0x0047B400
 CDataStore& CDataStore::Get(uint64_t& val) {
     this->ReadScalar(&val, sizeof(val));
 
     return *this;
 }
 
-// VERIFY: d6408fc8 manual
-// OFFSET: 0x0047B440
 CDataStore& CDataStore::Get(float& val) {
     this->ReadScalar(&val, sizeof(val));
 
     return *this;
 }
 
-// VERIFY: e39fa63b manual
-// OFFSET: 0x0047B480
 CDataStore& CDataStore::GetString(char* pval, uint32_t maxChars) {
     STORM_ASSERT(this->IsFinal());
 
@@ -520,8 +461,6 @@ CDataStore& CDataStore::GetString(char* pval, uint32_t maxChars) {
     return *this;
 }
 
-// VERIFY: 35d578c9 manual
-// OFFSET: 0x0047B560
 CDataStore& CDataStore::GetArray(uint8_t* pval, uint32_t count) {
     STORM_ASSERT(this->IsFinal());
 
@@ -563,8 +502,6 @@ CDataStore& CDataStore::GetArray(uint8_t* pval, uint32_t count) {
     return *this;
 }
 
-// VERIFY: 97a1b952 auto
-// OFFSET: 0x0047B5F0
 CDataStore& CDataStore::GetArray(uint32_t* pval, uint32_t count) {
     STORM_ASSERT(this->IsFinal());
 
@@ -610,15 +547,11 @@ CDataStore& CDataStore::GetArray(uint32_t* pval, uint32_t count) {
     return *this;
 }
 
-// VERIFY: f83befa5 manual
-// OFFSET: 0x0047B6A0
 CDataStore& CDataStore::GetData(void* pval, uint32_t bytes) {
-    STORM_ASSERT(bytes <= 0x7FFFFFF); // 12213: "(bytes) <= 0x7FFFFFF"
+    STORM_ASSERT(bytes <= 0x7FFFFFF);
     return this->GetArray(static_cast<uint8_t*>(pval), bytes);
 }
 
-// VERIFY: fee4b0f5 auto
-// OFFSET: 0x0047B6B0
 CDataStore& CDataStore::GetDataInSitu(void*& pval, uint32_t bytes) {
     pval = nullptr;
 
@@ -630,18 +563,14 @@ CDataStore& CDataStore::GetDataInSitu(void*& pval, uint32_t bytes) {
     return *this;
 }
 
-// INLINED
 int32_t CDataStore::InternalFetchRead(uint32_t pos, uint32_t bytes, uint8_t*& data, uint32_t& base, uint32_t& alloc) {
     return 0;
 }
 
-// INLINED
 uint8_t* CDataStore::GetHeaderSpace(uint32_t bytes) {
     return nullptr;
 }
 
-// VERIFY: 97bd27e2 manual
-// OFFSET: 0x00465FD0
 void* CDataStore::Alloc(uint32_t bytes, const char* fileName, int32_t lineNumber) {
     if (!bytes) {
         return nullptr;
@@ -654,8 +583,6 @@ void* CDataStore::Alloc(uint32_t bytes, const char* fileName, int32_t lineNumber
     return SMemAlloc(bytes, __FILE__, __LINE__, 0);
 }
 
-// VERIFY: 5f3c641c manual
-// OFFSET: 0x00466010
 void* CDataStore::ReAlloc(void* ptr, uint32_t bytes, const char* fileName, int32_t lineNumber) {
     if (fileName) {
         return SMemReAlloc(ptr, bytes, fileName, lineNumber, 0);
@@ -664,8 +591,6 @@ void* CDataStore::ReAlloc(void* ptr, uint32_t bytes, const char* fileName, int32
     return SMemReAlloc(ptr, bytes, __FILE__, __LINE__, 0);
 }
 
-// VERIFY: 8b1ed662 auto
-// OFFSET: 0x00401140
 CDataStore& CDataStore::GetInt8(uint32_t& val) {
     uint8_t value = 0;
     this->Get(value);
@@ -673,8 +598,6 @@ CDataStore& CDataStore::GetInt8(uint32_t& val) {
     return *this;
 }
 
-// VERIFY: 8c30e384 auto
-// OFFSET: [0x00464560, 0x004D3870]
 uint8_t CDataStore::GetByte() {
     uint8_t val = 0;
     this->Get(val);
@@ -682,8 +605,6 @@ uint8_t CDataStore::GetByte() {
     return val;
 }
 
-// VERIFY: 76f41d37 auto
-// OFFSET: 0x0050F420
 CDataStore& CDataStore::Get(int32_t& val) {
     uint32_t value = 0;
     this->Get(value);

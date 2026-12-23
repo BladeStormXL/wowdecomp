@@ -36,44 +36,30 @@
 #include "game/data/records/ChrClassesRec.h"
 #include "engine/ui/script/Types.h"
 
-// STATIC: 0x00BEB568
 CGRaidMember* CGRaidInfo::m_members[CGRaidInfo::MAX_RAID_MEMBERS];
 
-// STATIC: 0x00BEB608
 uint32_t CGRaidInfo::m_numMembers;
 
-// STATIC: 0x00BEB618
 static int32_t s_pendingNameQueries;
 
-// STATIC: 0x00BEB528
 WOWGUID CGRaidInfo::m_raidTargets[CGRaidInfo::NUM_RAID_ICONS];
 
-// STATIC: 0x00BEB60C
 uint32_t CGRaidInfo::m_realNumMembers;
 
-// STATIC: 0x00BEB610
 WOWGUID CGRaidInfo::m_selectedMember;
 
-// STATIC: 0x00BEB61C
 uint32_t CGRaidInfo::m_readyCheckTime;
 
-// STATIC: 0x00BEB620
 WOWGUID CGRaidInfo::m_readyCheckInitiator;
 
-// STATIC: 0x00BEB628
 uint32_t CGRaidInfo::m_readyCheckTimer;
 
-// STATIC: 0x00BD0CE0
 int32_t CGRaidInfo::m_partyReadyCheckReady[CGPartyInfo::MAX_PARTY_MEMBERS];
 
-// STATIC: 0x00BD0CF0
 int32_t CGRaidInfo::m_partyReadyCheckPending[CGPartyInfo::MAX_PARTY_MEMBERS];
 
-// STATIC: 0x00ACE788
 uint8_t CGRaidInfo::m_rosterCounter = 0xFF;
 
-// VERIFY: 43f57544 auto
-// OFFSET: 0x00572490
 static void RaidMemberRemovedNameCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (!success) {
         return;
@@ -87,8 +73,6 @@ static void RaidMemberRemovedNameCallback(int32_t id, const WOWGUID& guid, void*
     }
 }
 
-// VERIFY: 4899d647 auto
-// OFFSET: 0x00572530
 void CGRaidInfo::UpdateRealStats(uint32_t count, WOWGUID leader) {
     if (count <= CGRaidInfo::MAX_RAID_MEMBERS) {
         CGRaidInfo::m_realNumMembers = count;
@@ -97,8 +81,6 @@ void CGRaidInfo::UpdateRealStats(uint32_t count, WOWGUID leader) {
     CGPartyInfo::m_realLeader = leader;
 }
 
-// VERIFY: 7768a0f0 auto
-// OFFSET: 0x00572560
 int32_t Packet_MSG_RAID_READY_CHECK_FINISHED(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     CGRaidInfo::m_readyCheckTime = 0;
     FrameScript_SignalEvent(SCRIPT_EVENT_READY_CHECK_FINISHED, "%b", 0);
@@ -106,15 +88,11 @@ int32_t Packet_MSG_RAID_READY_CHECK_FINISHED(void* param, NETMESSAGE msgId, uint
     return 1;
 }
 
-// VERIFY: 1ed45d01 auto
-// OFFSET: 0x005725A0
 int32_t Packet_SMSG_RAID_READY_CHECK_ERROR(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     CGGameUI::DisplayError(ERR_READY_CHECK_THROTTLED);
     return 1;
 }
 
-// VERIFY: 495286f8 manual
-// OFFSET: 0x005725C0
 int32_t Packet_MSG_NOTIFY_PARTY_SQUELCH(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t squelched;
     msg->Get(squelched);
@@ -128,8 +106,6 @@ int32_t Packet_MSG_NOTIFY_PARTY_SQUELCH(void* param, NETMESSAGE msgId, uint32_t 
     return 1;
 }
 
-// VERIFY: 03dd0fd2 auto
-// OFFSET: 0x00572610
 int32_t Packet_SMSG_ECHO_PARTY_SQUELCH(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     uint32_t squelched;
@@ -151,8 +127,6 @@ int32_t Packet_SMSG_ECHO_PARTY_SQUELCH(void* param, NETMESSAGE msgId, uint32_t t
     return 1;
 }
 
-// VERIFY: 31ede3a3 auto
-// OFFSET: 0x005724E0
 static void SignalReadyCheckConfirmEvents(const WOWGUID& guid, int32_t ready) {
     int32_t count;
     char** tokens = Script_GetTokenIDsFromGUID(guid, &count);
@@ -162,8 +136,6 @@ static void SignalReadyCheckConfirmEvents(const WOWGUID& guid, int32_t ready) {
     }
 }
 
-// VERIFY: a7e70558 manual
-// OFFSET: 0x00572690
 int32_t CGRaidInfo::GetSelectedMemberIndex() {
     if (!CGRaidInfo::m_selectedMember) {
         return -1;
@@ -184,8 +156,6 @@ int32_t CGRaidInfo::GetSelectedMemberIndex() {
     return i;
 }
 
-// VERIFY: df976625 manual
-// OFFSET: 0x005726F0
 BOOL IsGuidInMyRaid(const WOWGUID& guid) {
     if (!guid) {
         return 0;
@@ -200,8 +170,6 @@ BOOL IsGuidInMyRaid(const WOWGUID& guid) {
     return 0;
 }
 
-// VERIFY: 2f9aefc8 manual
-// OFFSET: 0x00572740
 BOOL CGRaidInfo::IsPlayerRaidOfficer(const WOWGUID& guid) {
     if (!guid) {
         return 0;
@@ -216,8 +184,6 @@ BOOL CGRaidInfo::IsPlayerRaidOfficer(const WOWGUID& guid) {
     return 0;
 }
 
-// VERIFY: 0cbc8b71 manual
-// OFFSET: 0x00572ED0
 void CGRaidInfo::SetRaidTarget(uint32_t index, const WOWGUID& guid) {
     CGUnit_C* previous = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGRaidInfo::m_raidTargets[index], TYPE_UNIT, __FILE__, __LINE__));
     CGRaidInfo::m_raidTargets[index] = guid;
@@ -233,8 +199,6 @@ void CGRaidInfo::SetRaidTarget(uint32_t index, const WOWGUID& guid) {
     }
 }
 
-// VERIFY: 3bba49eb auto
-// OFFSET: 0x00572F50
 BOOL CGRaidInfo::IsPVPRaid() {
     MapRec* map = g_mapDB.GetRecord(CGGameUI::m_iCurrentMapID);
 
@@ -245,8 +209,6 @@ BOOL CGRaidInfo::IsPVPRaid() {
     return map->m_instanceType == MAP_INSTANCE_TYPE::MAP_INSTANCE_TYPE_ARENA_BATTLEFIELD;
 }
 
-// VERIFY: 0cb73745 auto
-// OFFSET: 0x00572D60
 void RaidRosterNameCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (!s_pendingNameQueries || !--s_pendingNameQueries) {
         FrameScript_SignalEvent(SCRIPT_EVENT_RAID_ROSTER_UPDATE, nullptr);
@@ -254,8 +216,6 @@ void RaidRosterNameCallback(int32_t id, const WOWGUID& guid, void* param, bool s
     }
 }
 
-// VERIFY: 4fd1911a auto
-// OFFSET: 0x00572D90
 static void RaidMemberAddedNameCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (!success) {
         return;
@@ -276,8 +236,6 @@ static void RaidMemberAddedNameCallback(int32_t id, const WOWGUID& guid, void* p
     CGAutoCompleteName::SetName(guid, fullName, false);
 }
 
-// VERIFY: 642f8d2b auto
-// OFFSET: 0x00572E40
 void CGRaidInfo::EnterWorld() {
     uint32_t i = 0;
 
@@ -303,8 +261,6 @@ void CGRaidInfo::EnterWorld() {
     }
 }
 
-// VERIFY: 6bb7db76 manual
-// OFFSET: 0x005728C0
 uint32_t GetRaidTargetIndexFromGuid(WOWGUID guid) {
     uint32_t index = 0;
 
@@ -317,8 +273,6 @@ uint32_t GetRaidTargetIndexFromGuid(WOWGUID guid) {
     return index;
 }
 
-// VERIFY: 37639a60 manual
-// OFFSET: 0x005727B0
 CGPartyMemberState* CGRaidInfo::GetRemoteStats(const WOWGUID& guid) {
     if (!guid) {
         return nullptr;
@@ -333,8 +287,6 @@ CGPartyMemberState* CGRaidInfo::GetRemoteStats(const WOWGUID& guid) {
     return nullptr;
 }
 
-// VERIFY: a4ba6b2b manual
-// OFFSET: 0x00572850
 CGPartyPetState* CGRaidInfo::GetRemotePetStats(const WOWGUID& guid) {
     if (!guid) {
         return nullptr;
@@ -351,8 +303,6 @@ CGPartyPetState* CGRaidInfo::GetRemotePetStats(const WOWGUID& guid) {
     return nullptr;
 }
 
-// VERIFY: 52124f6c manual
-// OFFSET: 0x00573150
 BOOL CGRaidInfo::IsPetInRaid(const WOWGUID& guid, int32_t* index) {
     if (!guid) {
         return 0;
@@ -387,8 +337,6 @@ BOOL CGRaidInfo::IsPetInRaid(const WOWGUID& guid, int32_t* index) {
     return 0;
 }
 
-// VERIFY: ded99c24 manual
-// OFFSET: 0x005743B0
 int32_t Packet_MSG_RAID_TARGET_UPDATE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID setter = WOWGUID();
     uint8_t full;
@@ -433,8 +381,6 @@ int32_t Packet_MSG_RAID_TARGET_UPDATE(void* param, NETMESSAGE msgId, uint32_t ti
     return 1;
 }
 
-// VERIFY: 9364bff5 manual
-// OFFSET: 0x005744F0
 int32_t Packet_MSG_RAID_READY_CHECK_CONFIRM(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid = WOWGUID();
     msg->Get(guid.m_guid);
@@ -535,8 +481,6 @@ int32_t Packet_MSG_RAID_READY_CHECK_CONFIRM(void* param, NETMESSAGE msgId, uint3
     return 1;
 }
 
-// VERIFY: 4dc0a7ac manual
-// OFFSET: 0x005747D0
 void CGRaidInfo::InitiateReadyCheck(const char* name) {
     uint32_t now = OsGetAsyncTimeMs();
     uint32_t remaining;
@@ -562,8 +506,6 @@ void CGRaidInfo::InitiateReadyCheck(const char* name) {
     CGRaidInfo::m_readyCheckTimer = ClientSetTimer(30000, CGRaidInfo::ProcessReadyCheckTimer, nullptr);
 }
 
-// VERIFY: be40c141 auto
-// OFFSET: 0x00574D00
 static void ReadyCheckNameCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     WOWGUID none = WOWGUID();
     NameCache* name = g_nameDBCache.GetRecord(guid.m_guid, none, nullptr, nullptr, false);
@@ -573,8 +515,6 @@ static void ReadyCheckNameCallback(int32_t id, const WOWGUID& guid, void* param,
     }
 }
 
-// VERIFY: a30fa835 auto
-// OFFSET: 0x00574D50
 int32_t Packet_MSG_RAID_READY_CHECK(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID initiator;
     msg->Get(initiator.m_guid);
@@ -629,8 +569,6 @@ int32_t Packet_MSG_RAID_READY_CHECK(void* param, NETMESSAGE msgId, uint32_t time
     return 1;
 }
 
-// VERIFY: ccf05258 manual
-// OFFSET: 0x00574880
 void CGRaidInfo::RosterUpdateRefreshReadyCheck(uint32_t removed, WOWGUID leader) {
     if (!CGRaidInfo::m_numMembers || !CGPartyInfo::m_members[0] || leader != CGPartyInfo::m_leader) {
         CGRaidInfo::m_readyCheckTime = 0;
@@ -685,10 +623,8 @@ void CGRaidInfo::RosterUpdateRefreshReadyCheck(uint32_t removed, WOWGUID leader)
     }
 }
 
-// VERIFY: 7baa5663 manual
-// OFFSET: 0x00574F10
 void CGRaidInfo::UpdateRoster(const WOWGUID* guids, const uint32_t* subgroups, const uint8_t* flags, const uint32_t* roles, const uint8_t* online, uint32_t count, uint8_t battleground) {
-    STORM_ASSERT_FATAL(count <= CGRaidInfo::MAX_RAID_MEMBERS); // 3.0: "count <= (sizeof(m_members) / sizeof(m_members[0]))"
+    STORM_ASSERT_FATAL(count <= CGRaidInfo::MAX_RAID_MEMBERS);
 
     if (count) {
         CGTutorial::TriggerTutorial(TUTORIAL::TUTORIAL_RAID_GROUPS);
@@ -894,8 +830,6 @@ void CGRaidInfo::UpdateRoster(const WOWGUID* guids, const uint32_t* subgroups, c
     CGRaidInfo::RosterUpdateRefreshReadyCheck(removedCount, leader);
 }
 
-// VERIFY: 268f30a3 manual
-// OFFSET: 0x005756C0
 void CGRaidInfo::InitializeGame() {
     ClientServices::SetMessageHandler(MSG_RAID_TARGET_UPDATE, Packet_MSG_RAID_TARGET_UPDATE, nullptr);
     ClientServices::SetMessageHandler(MSG_RAID_READY_CHECK, Packet_MSG_RAID_READY_CHECK, nullptr);
@@ -921,8 +855,6 @@ void CGRaidInfo::InitializeGame() {
     CGRaidInfo::m_readyCheckTimer = 0;
 }
 
-// VERIFY: f8514842 manual
-// OFFSET: 0x00608130
 int32_t CGRaidInfo::GetMemberIndexByGuid(WOWGUID guid) {
     for (uint32_t i = 0; i < CGRaidInfo::m_numMembers; i++) {
         if (CGRaidInfo::m_members[i]->m_guid == guid) {
@@ -933,8 +865,6 @@ int32_t CGRaidInfo::GetMemberIndexByGuid(WOWGUID guid) {
     return -1;
 }
 
-// VERIFY: f3031c34 auto
-// OFFSET: 0x004FB0D0
 CGRaidMember* CGRaidInfo::GetMember(uint32_t index) {
     if (index >= CGRaidInfo::m_numMembers) {
         return nullptr;
@@ -943,8 +873,6 @@ CGRaidMember* CGRaidInfo::GetMember(uint32_t index) {
     return CGRaidInfo::m_members[index];
 }
 
-// VERIFY: 2a11deb6 manual
-// OFFSET: 0x00549670
 CGRaidMember* CGRaidInfo::FindMemberByGuid(WOWGUID guid) {
     for (uint32_t i = 0; i < CGRaidInfo::m_numMembers; i++) {
         if (CGRaidInfo::m_members[i]->m_guid == guid) {
@@ -955,8 +883,6 @@ CGRaidMember* CGRaidInfo::FindMemberByGuid(WOWGUID guid) {
     return nullptr;
 }
 
-// VERIFY: 2ec03ec8 manual
-// OFFSET: 0x00573200
 BOOL CGRaidInfo::IsPlayerOrPetInRaid(const WOWGUID& guid) {
     if (!guid) {
         return 0;
@@ -990,8 +916,6 @@ BOOL CGRaidInfo::IsPlayerOrPetInRaid(const WOWGUID& guid) {
     return 0;
 }
 
-// VERIFY: 2ceb7b94 manual
-// OFFSET: 0x005723E0
 int32_t CGRaidInfo::GetPartyMemberIndex(WOWGUID guid) {
     for (int32_t i = 0; i < CGPartyInfo::MAX_PARTY_MEMBERS; i++) {
         if (CGPartyInfo::m_members[i] == guid) {
@@ -1002,20 +926,14 @@ int32_t CGRaidInfo::GetPartyMemberIndex(WOWGUID guid) {
     return -1;
 }
 
-// VERIFY: 7ec85a21 manual
-// OFFSET: 0x00572450
 BOOL CGRaidInfo::IsPartyMemberReadyCheckPending(uint32_t index) {
     return index < CGPartyInfo::MAX_PARTY_MEMBERS ? CGRaidInfo::m_partyReadyCheckPending[index] : 0;
 }
 
-// VERIFY: 1c65956c manual
-// OFFSET: 0x00572470
 BOOL CGRaidInfo::IsPartyMemberReadyCheckReady(uint32_t index) {
     return index < CGPartyInfo::MAX_PARTY_MEMBERS ? CGRaidInfo::m_partyReadyCheckReady[index] : 0;
 }
 
-// VERIFY: 052e75dd manual
-// OFFSET: 0x00572800
 CGPartyMemberState* CGRaidInfo::GetRemoteStatsFromPet(const WOWGUID& petGuid) {
     for (uint32_t i = 0; i < sizeof(CGRaidInfo::m_members) / sizeof(CGRaidInfo::m_members[0]); i++) {
         CGRaidMember* member = CGRaidInfo::m_members[i];
@@ -1028,8 +946,6 @@ CGPartyMemberState* CGRaidInfo::GetRemoteStatsFromPet(const WOWGUID& petGuid) {
     return nullptr;
 }
 
-// VERIFY: c00f8c5d manual
-// OFFSET: 0x00572900
 uint8_t CGRaidInfo::GetPartyAssignments(const WOWGUID& guid) {
     uint32_t i = 0;
 
@@ -1046,8 +962,6 @@ uint8_t CGRaidInfo::GetPartyAssignments(const WOWGUID& guid) {
     return CGRaidInfo::m_members[i]->m_assignments;
 }
 
-// VERIFY: 747447c0 manual
-// OFFSET: 0x00572950
 int32_t CGRaidInfo::GetPartyAssignments(lua_State* L, int32_t assignment) {
     uint8_t flag = 0;
 
@@ -1087,8 +1001,6 @@ int32_t CGRaidInfo::GetPartyAssignments(lua_State* L, int32_t assignment) {
     return count;
 }
 
-// VERIFY: 9af530d4 auto
-// OFFSET: 0x00572A90
 void CGRaidInfo::ClearRecruitAFriend(WOWGUID guid) {
     CGPartyMemberState* stats = CGRaidInfo::GetRemoteStats(guid);
 
@@ -1097,8 +1009,6 @@ void CGRaidInfo::ClearRecruitAFriend(WOWGUID guid) {
     }
 }
 
-// VERIFY: 58d37c92 manual
-// OFFSET: 0x00572F90
 void CGRaidInfo::ClearRoster() {
     if (CGRaidInfo::m_numMembers) {
         CGGameUI::DisplayError(ERR_RAID_YOU_LEFT);
@@ -1131,8 +1041,6 @@ void CGRaidInfo::ClearRoster() {
     FrameScript_SignalEvent(SCRIPT_EVENT_PLAYER_ROLES_ASSIGNED, nullptr);
 }
 
-// VERIFY: 9403a697 manual
-// OFFSET: 0x00573070
 void CGRaidInfo::EnableMember(CGPlayer_C* player, BOOL enable) {
     WOWGUID guid = player->m_obj->m_guid;
     uint32_t index;
@@ -1156,8 +1064,6 @@ void CGRaidInfo::EnableMember(CGPlayer_C* player, BOOL enable) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: a1f440f2 manual
-// OFFSET: 0x005732B0
 void CGRaidInfo::SendReadyCheck() {
     WOWGUID player = ClntObjMgrGetActivePlayer();
 
@@ -1186,8 +1092,6 @@ void CGRaidInfo::SendReadyCheck() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: d4327f37 manual
-// OFFSET: 0x00573390
 void CGRaidInfo::CheckReadyCheckTime() {
     if (!CGRaidInfo::m_readyCheckTime || !CGRaidInfo::m_readyCheckInitiator || CGRaidInfo::m_readyCheckInitiator != ClntObjMgrGetActivePlayer() || static_cast<int32_t>(OsGetAsyncTimeMs() - CGRaidInfo::m_readyCheckTime) < 0) {
         return;
@@ -1274,8 +1178,6 @@ void CGRaidInfo::CheckReadyCheckTime() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 9571779b manual
-// OFFSET: 0x00574310
 void CGRaidInfo::ShutdownGame() {
     ClientServices::ClearMessageHandler(MSG_RAID_TARGET_UPDATE);
     ClientServices::ClearMessageHandler(MSG_RAID_READY_CHECK);
@@ -1295,35 +1197,25 @@ void CGRaidInfo::ShutdownGame() {
     }
 }
 
-// VERIFY: 7980cdfb auto
-// OFFSET: 0x00573670
 int32_t CGRaidInfo::ProcessReadyCheckTimer(const void* data, void* param) {
     CGRaidInfo::m_readyCheckTimer = 0;
     CGRaidInfo::CheckReadyCheckTime();
     return 1;
 }
 
-// VERIFY: c54805fa auto
-// OFFSET: 0x005EEB70
 void CGRaidInfo::LeaveWorld() {
 }
 
-// VERIFY: 3ff51581 manual
-// OFFSET: 0x00572B40
 static int32_t Script_GetNumRaidMembers(lua_State* L) {
     lua_pushnumber(L, CGRaidInfo::m_numMembers);
     return 1;
 }
 
-// VERIFY: fcb45632 manual
-// OFFSET: 0x00572B80
 static int32_t Script_GetRealNumRaidMembers(lua_State* L) {
     lua_pushnumber(L, CGRaidInfo::m_realNumMembers);
     return 1;
 }
 
-// VERIFY: 8d0b38de auto
-// OFFSET: 0x00573A60
 static int32_t Script_IsRaidLeader(lua_State* L) {
     if (ClntObjMgrGetActivePlayer() == CGPartyInfo::m_leader) {
         lua_pushnumber(L, 1.0);
@@ -1334,8 +1226,6 @@ static int32_t Script_IsRaidLeader(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ad4569ee auto
-// OFFSET: 0x00573AB0
 static int32_t Script_IsRealRaidLeader(lua_State* L) {
     if (ClntObjMgrGetActivePlayer() == CGPartyInfo::m_realLeader) {
         lua_pushnumber(L, 1.0);
@@ -1346,8 +1236,6 @@ static int32_t Script_IsRealRaidLeader(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3a66ce1f auto
-// OFFSET: 0x00572BC0
 static int32_t Script_SetRaidRosterSelection(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetRaidRosterSelection(index)");
@@ -1365,8 +1253,6 @@ static int32_t Script_SetRaidRosterSelection(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 452e857c manual
-// OFFSET: 0x00572C80
 static int32_t Script_GetReadyCheckTimeLeft(lua_State* L) {
     if (CGRaidInfo::m_numMembers || CGPartyInfo::m_members[0]) {
         uint32_t now = OsGetAsyncTimeMs();
@@ -1386,8 +1272,6 @@ static int32_t Script_GetReadyCheckTimeLeft(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c4260696 manual
-// OFFSET: 0x00574A00
 static int32_t Script_ConvertToRaid(lua_State* L) {
     if (CGPartyInfo::m_members[0] && CGPartyInfo::m_leader == ClntObjMgrGetActivePlayer()) {
         CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
@@ -1403,8 +1287,6 @@ static int32_t Script_ConvertToRaid(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2efa072d manual
-// OFFSET: 0x005740C0
 static int32_t Script_ConfirmReadyCheck(lua_State* L) {
     if (CGRaidInfo::m_numMembers || CGPartyInfo::m_members[0]) {
         uint32_t now = OsGetAsyncTimeMs();
@@ -1429,8 +1311,6 @@ static int32_t Script_ConfirmReadyCheck(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a6457528 auto
-// OFFSET: 0x00573B00
 static int32_t Script_IsRaidOfficer(lua_State* L) {
     CGRaidMember* member = CGRaidInfo::FindMemberByGuid(ClntObjMgrGetActivePlayer());
 
@@ -1443,8 +1323,6 @@ static int32_t Script_IsRaidOfficer(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9510fc76 manual
-// OFFSET: 0x00574180
 static int32_t Script_GetReadyCheckStatus(lua_State* L) {
     WOWGUID guid = GetGuidByKeyword(lua_tolstring(L, 1, nullptr));
     const char* status = nullptr;
@@ -1520,8 +1398,6 @@ static int32_t Script_GetReadyCheckStatus(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 6d2243ec auto
-// OFFSET: 0x00572AB0
 static int32_t Script_GetRaidTargetIndex(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetRaidTargetIndex(unit)");
@@ -1539,15 +1415,11 @@ static int32_t Script_GetRaidTargetIndex(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 24f2f0b5 auto
-// OFFSET: 0x00572C50
 static int32_t Script_GetRaidRosterSelection(lua_State* L) {
     lua_pushnumber(L, CGRaidInfo::GetSelectedMemberIndex() + 1);
     return 1;
 }
 
-// VERIFY: 41c24d2f manual
-// OFFSET: 0x00573690
 static int32_t Script_GetRaidRosterInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetRaidRosterInfo(index)");
@@ -1667,8 +1539,6 @@ static int32_t Script_GetRaidRosterInfo(lua_State* L) {
     return 14;
 }
 
-// VERIFY: 5dd0653b manual
-// OFFSET: 0x00573B50
 static int32_t Script_SetRaidSubgroup(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: SetRaidSubgroup(index, subgroup)");
@@ -1709,8 +1579,6 @@ static int32_t Script_SetRaidSubgroup(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c1bdf078 manual
-// OFFSET: 0x00573C90
 static int32_t Script_SwapRaidSubgroup(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: SwapRaidSubgroup(index1, index2)");
@@ -1747,8 +1615,6 @@ static int32_t Script_SwapRaidSubgroup(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9cf2e897 manual
-// OFFSET: 0x00573E10
 static int32_t Script_PromoteToLeader(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: PromoteToLeader(name)");
@@ -1769,8 +1635,6 @@ static int32_t Script_PromoteToLeader(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 6fd6d06a manual
-// OFFSET: 0x00573EF0
 static int32_t Script_PromoteToAssistant(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: PromoteToAssistant(name)");
@@ -1792,8 +1656,6 @@ static int32_t Script_PromoteToAssistant(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0848eb14 manual
-// OFFSET: 0x00573FD0
 static int32_t Script_DemoteAssistant(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: DemoteAssistant(name)");
@@ -1815,15 +1677,11 @@ static int32_t Script_DemoteAssistant(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 4c3de34f auto
-// OFFSET: 0x005740B0
 static int32_t Script_DoReadyCheck(lua_State* L) {
     CGRaidInfo::SendReadyCheck();
     return 0;
 }
 
-// VERIFY: bb0d26ff manual
-// OFFSET: 0x00574AB0
 static int32_t Script_SetRaidTarget(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: SetRaidTarget(unit, index)");
@@ -1888,7 +1746,6 @@ static int32_t Script_SetRaidTarget(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00ACE790
 static FrameScript_Method s_ScriptFunctions[] = {
     { "GetNumRaidMembers", &Script_GetNumRaidMembers },
     { "GetRealNumRaidMembers", &Script_GetRealNumRaidMembers },
@@ -1912,16 +1769,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "GetReadyCheckStatus", &Script_GetReadyCheckStatus },
 };
 
-// VERIFY: 8b29d591 auto
-// OFFSET: 0x00572D10
 void RaidInfoRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 04880dc6 auto
-// OFFSET: 0x00572D40
 void RaidInfoUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

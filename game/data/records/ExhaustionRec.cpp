@@ -2,14 +2,10 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-ExhaustionRec::ExhaustionRec() {
-}
+ExhaustionRec::ExhaustionRec() = default;
 
-ExhaustionRec::~ExhaustionRec() {
-}
+ExhaustionRec::~ExhaustionRec() = default;
 
-// VERIFY: b63723a9 auto
-// OFFSET: 0x008AEED0
 const char* ExhaustionRec::GetFilename() {
     return "DBFilesClient\\Exhaustion.dbc";
 }

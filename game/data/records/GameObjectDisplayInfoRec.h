@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_GAMEOBJECTDISPLAYINFOREC_H
-#define WOW_SOURCE_DB_REC_GAMEOBJECTDISPLAYINFOREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -12,12 +11,12 @@ constexpr int32_t NUM_GAME_OBJECT_DISPLAY_SOUNDS = 10;
 
 class GameObjectDisplayInfoRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ const char* m_modelName;
-    /* 0008 */ int32_t m_Sound [NUM_GAME_OBJECT_DISPLAY_SOUNDS];
-    /* 0030 */ float m_geoBoxMin [3];
-    /* 003C */ float m_geoBoxMax [3];
-    /* 0048 */ int32_t m_objectEffectPackageID;
+    int32_t m_ID;
+    const char* m_modelName;
+    int32_t m_Sound [NUM_GAME_OBJECT_DISPLAY_SOUNDS];
+    float m_geoBoxMin [3];
+    float m_geoBoxMax [3];
+    int32_t m_objectEffectPackageID;
 
     GameObjectDisplayInfoRec();
     ~GameObjectDisplayInfoRec();
@@ -44,5 +43,3 @@ class GameObjectDisplayInfoRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

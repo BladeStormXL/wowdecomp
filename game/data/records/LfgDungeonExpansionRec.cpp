@@ -1,14 +1,10 @@
 #include "game/data/records/LfgDungeonExpansionRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-LfgDungeonExpansionRec::LfgDungeonExpansionRec() {
-}
+LfgDungeonExpansionRec::LfgDungeonExpansionRec() = default;
 
-LfgDungeonExpansionRec::~LfgDungeonExpansionRec() {
-}
+LfgDungeonExpansionRec::~LfgDungeonExpansionRec() = default;
 
-// VERIFY: 979ed05f auto
-// OFFSET: 0x008B1CE0
 const char* LfgDungeonExpansionRec::GetFilename() {
     return "DBFilesClient\\LfgDungeonExpansion.dbc";
 }

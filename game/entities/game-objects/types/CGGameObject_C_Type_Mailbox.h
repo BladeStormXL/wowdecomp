@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_CGGAMEOBJECT_C_TYPE_MAILBOX_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_CGGAMEOBJECT_C_TYPE_MAILBOX_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -7,11 +6,9 @@
 
 class CGGameObject_C_Type_Mailbox : public CGGameObject_C_TypeAnimated {
     public:
-    virtual int32_t CanChangeCursor() const;
-    virtual bool Use();
-    virtual void StartInteraction();
+    int32_t CanChangeCursor() const override;
+    bool Use() override;
+    void StartInteraction() override;
 
     CGGameObject_C_Type_Mailbox(CGGameObject_C* owner);
 };
-
-#endif

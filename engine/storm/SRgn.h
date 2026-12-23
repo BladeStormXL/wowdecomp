@@ -1,37 +1,34 @@
-#ifndef ENGINE_SOURCE_STORM_SOURCE_SRGN_H
-#define ENGINE_SOURCE_STORM_SOURCE_SRGN_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/stpl.h"
 #include "engine/storm/storm.h"
 
 struct HLOCKEDRGN__ {
-    /* 0000 */ int32_t unused;
+    int32_t unused;
 };
 
-typedef HLOCKEDRGN__* HLOCKEDRGN;
+using HLOCKEDRGN = HLOCKEDRGN__*;
 
 struct _SOURCE {
-    /* 0000 */ RECTF rect;
-    /* 0010 */ void* param;
-    /* 0014 */ int32_t sequence;
-    /* 0018 */ uint32_t flags;
+    RECTF rect;
+    void* param;
+    int32_t sequence;
+    uint32_t flags;
 };
 
 struct _FOUNDPARAM {
-    /* 0000 */ void* param;
-    /* 0004 */ int32_t sequence;
+    void* param;
+    int32_t sequence;
 };
 
 struct RGN : TSHashObject<RGN, HASHKEY_NONE> {
-    /* 0018 */ TSGrowableArray<_SOURCE> source;
-    /* 0028 */ TSGrowableArray<RECTF> combined;
-    /* 0038 */ TSGrowableArray<_FOUNDPARAM> foundparams;
-    /* 0048 */ RECTF foundparamsrect;
-    /* 0058 */ int32_t sequence;
-    /* 005C */ int32_t dirty;
+    TSGrowableArray<_SOURCE> source;
+    TSGrowableArray<RECTF> combined;
+    TSGrowableArray<_FOUNDPARAM> foundparams;
+    RECTF foundparamsrect;
+    int32_t sequence;
+    int32_t dirty;
 
     ~RGN();
 };
-
-#endif

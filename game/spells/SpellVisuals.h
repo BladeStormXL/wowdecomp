@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_MAGIC_MAGICCLIENT_SPELLVISUALS_H
-#define WOW_SOURCE_MAGIC_MAGICCLIENT_SPELLVISUALS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -24,10 +23,10 @@ class CGUnit_C;
 
 struct Shard : public TSLinkedNode<Shard> {
     public:
-    /* 0008 */ C3Vector position;
-    /* 0014 */ CM2Model* model;
-    /* 0018 */ uint32_t startTime;
-    /* 001C */ uint8_t started;
+    C3Vector position;
+    CM2Model* model;
+    uint32_t startTime;
+    uint8_t started;
 
     Shard();
     ~Shard();
@@ -36,16 +35,16 @@ struct Shard : public TSLinkedNode<Shard> {
 struct BlizzardObject : public TSLinkedNode<BlizzardObject> {
     static int32_t WorldObjectRender(void* param, uint32_t flags, uint64_t param64, uintptr_t param32);
 
-    /* 0008 */ char modelName[260];
-    /* 010C */ CMapEntity* entity;
-    /* 0110 */ C3Vector position;
-    /* 011C */ float radius;
-    /* 0120 */ float shardAccum;
-    /* 0124 */ float shardRate;
-    /* 0128 */ float unused_0128[4];
-    /* 0138 */ TSList<Shard> shards;
-    /* 0144 */ C44Matrix frame;
-    /* 0184 */ BOOL hasFrame;
+    char modelName[260];
+    CMapEntity* entity;
+    C3Vector position;
+    float radius;
+    float shardAccum;
+    float shardRate;
+    float unused_0128[4];
+    TSList<Shard> shards;
+    C44Matrix frame;
+    BOOL hasFrame;
 
     BlizzardObject();
     ~BlizzardObject();
@@ -58,11 +57,11 @@ struct BlizzardObject : public TSLinkedNode<BlizzardObject> {
 
 class EclipseState {
     public:
-    /* 0000 */ CImVector m_color;
-    /* 0004 */ uint32_t m_start;
-    /* 0008 */ uint32_t m_fadeInEnd;
-    /* 000C */ uint32_t m_holdEnd;
-    /* 0010 */ uint32_t m_end;
+    CImVector m_color;
+    uint32_t m_start;
+    uint32_t m_fadeInEnd;
+    uint32_t m_holdEnd;
+    uint32_t m_end;
 
     void Update(uint32_t time);
 };
@@ -77,12 +76,12 @@ struct LightningObject : public TSLinkedNode<LightningObject> {
     };
 
     struct Bolt {
-        /* 0000 */ uint16_t source;
-        /* 0002 */ uint16_t target;
-        /* 0004 */ uint32_t startTime;
-        /* 0008 */ uint32_t endTime;
-        /* 000C */ uint32_t lightning;
-        /* 0010 */ int32_t attachment;
+        uint16_t source;
+        uint16_t target;
+        uint32_t startTime;
+        uint32_t endTime;
+        uint32_t lightning;
+        int32_t attachment;
     };
 
     static void CreateFromSpell(CGObject_C* caster, CEffect* effect, uint32_t chainEffectsId, const WOWGUID* targets, uint32_t count, uint32_t spellId, bool persist, bool reverse, LightningObject** lightning, uint32_t maxLightning, const C3Vector* location, int32_t attachment);
@@ -96,18 +95,18 @@ struct LightningObject : public TSLinkedNode<LightningObject> {
     static C3Vector GetCasterPosition(CGUnit_C* unit, uint32_t attachment, const C3Vector& offset, int32_t raw);
     static C3Vector GetImpactPosition(CGUnit_C* unit, uint32_t spellId);
 
-    /* 0008 */ TSGrowableArray<uint64_t> targets;
-    /* 0018 */ TSGrowableArray<Bolt> bolts;
-    /* 0028 */ uint32_t endTime;
-    /* 002C */ HTEXTURE texture;
-    /* 0030 */ uint32_t spellID;
-    /* 0034 */ uint32_t sourceAttachment;
-    /* 0038 */ C3Vector sourceOffset;
-    /* 0044 */ C3Vector targetOffset;
-    /* 0050 */ uint32_t flags;
-    /* 0054 */ CEffect* effect;
-    /* 0058 */ SpellChainEffectsRec* chainEffects;
-    /* 005C */ int32_t refCount;
+    TSGrowableArray<uint64_t> targets;
+    TSGrowableArray<Bolt> bolts;
+    uint32_t endTime;
+    HTEXTURE texture;
+    uint32_t spellID;
+    uint32_t sourceAttachment;
+    C3Vector sourceOffset;
+    C3Vector targetOffset;
+    uint32_t flags;
+    CEffect* effect;
+    SpellChainEffectsRec* chainEffects;
+    int32_t refCount;
 
     void Release();
     void InitializeBolts(CGObject_C* caster, const WOWGUID* targets, uint32_t count, bool reverse, int32_t attachment);
@@ -128,26 +127,26 @@ struct MountTransitionObject : public TSLinkedNode<MountTransitionObject> {
         TRANSITION_GROUND_HIT = 0x4,
     };
 
-    /* 0008 */ WOWGUID m_unitGuid;
-    /* 0010 */ float m_height;
-    /* 0014 */ float m_riseRate;
-    /* 0018 */ float m_riseStart;
-    /* 001C */ float m_riseEnd;
-    /* 0020 */ C3Vector m_eventPivot;
-    /* 002C */ C3Vector m_jumpVector;
-    /* 0038 */ float m_jumpStart;
-    /* 003C */ float m_jumpEnd;
-    /* 0040 */ float m_jumpRate;
-    /* 0044 */ float m_verticalSpeed;
-    /* 0048 */ C3Vector m_position;
-    /* 0054 */ C3Vector m_groundNormal;
-    /* 0060 */ uint32_t m_startTime;
-    /* 0064 */ float m_animRate;
-    /* 0068 */ C3Vector m_attachPivot;
-    /* 0074 */ float m_facing;
-    /* 0078 */ uint32_t m_flags;
-    /* 007C */ float m_alpha;
-    /* 0080 */ uint32_t m_lastTime;
+    WOWGUID m_unitGuid;
+    float m_height;
+    float m_riseRate;
+    float m_riseStart;
+    float m_riseEnd;
+    C3Vector m_eventPivot;
+    C3Vector m_jumpVector;
+    float m_jumpStart;
+    float m_jumpEnd;
+    float m_jumpRate;
+    float m_verticalSpeed;
+    C3Vector m_position;
+    C3Vector m_groundNormal;
+    uint32_t m_startTime;
+    float m_animRate;
+    C3Vector m_attachPivot;
+    float m_facing;
+    uint32_t m_flags;
+    float m_alpha;
+    uint32_t m_lastTime;
 
     int32_t UpdateCharacterData();
     bool Tick();
@@ -178,5 +177,3 @@ MountTransitionObject* SpellVisualsStartMountTransition(CGUnit_C* unit);
 void SpellVisualsCancelMountTransition(MountTransitionObject* transition);
 void SpellVisualsCreateChainLightning(CGUnit_C* caster, CEffect* effect, uint32_t chainEffectsId, bool persist, bool reverse, uint32_t spellId, const WOWGUID* targets, uint32_t count, LightningObject** lightning, uint32_t maxLightning, const C3Vector* location, int32_t attachment);
 void SpellVisualsHandleEclipse(const CImVector& color, float fadeRatio, const SpellRec* spell);
-
-#endif

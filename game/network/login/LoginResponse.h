@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSERVICES_LOGINRESPONSE_H
-#define WOW_SOURCE_WOWSERVICES_LOGINRESPONSE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -14,11 +13,11 @@ struct CdKey;
 
 class LoginResponse {
     public:
-    /* 0004 */ TSFixedArray<REALM_INFO> m_realmList;
-    /* 0010 */ uint16_t m_realmListTrailer;
-    /* 0012 */ uint8_t unused_0012[2];
-    /* 0014 */ LOGIN_STATE m_loginState;
-    /* 0018 */ LOGIN_RESULT m_loginResult;
+    TSFixedArray<REALM_INFO> m_realmList;
+    uint16_t m_realmListTrailer;
+    uint8_t unused_0012[2];
+    LOGIN_STATE m_loginState;
+    LOGIN_RESULT m_loginResult;
 
     virtual ~LoginResponse();
     virtual bool GetCdKeys(Grunt::CdKey& cdKey);
@@ -32,5 +31,3 @@ class LoginResponse {
     void HandleRealmData(uint32_t result, CDataStore* msg);
     void UpdateLoginStatus(LOGIN_STATE state, LOGIN_RESULT result, const char* addressString, uint16_t flags);
 };
-
-#endif

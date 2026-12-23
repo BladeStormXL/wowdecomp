@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_UNITMISSILETRAJECTORY_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_UNITMISSILETRAJECTORY_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -15,7 +14,7 @@ class CMissileCollision;
 
 class CMissileCollisionHeap {
     public:
-    /* 0000 */ uint32_t m_heapId;
+    uint32_t m_heapId;
 
     CMissileCollision* New();
 };
@@ -32,18 +31,18 @@ class CMissileCollision {
     static void MaybeAddUnitToSystem(CGUnit_C* unit);
     static int32_t MaybeAddUnitToWorkingList(WOWGUID guid, void* param);
 
-    /* 0000 */ uint32_t m_memHandle;
-    /* 0004 */ CGUnit_C* m_units [16];
-    /* 0044 */ C2Vector m_start;
-    /* 004C */ C2Vector m_end;
-    /* 0054 */ C2Vector m_dir;
-    /* 005C */ C2Vector m_perp;
-    /* 0064 */ float m_length;
-    /* 0068 */ float m_duration;
-    /* 006C */ float m_speed;
-    /* 0070 */ const SpellMissileRec* m_missile;
-    /* 0074 */ CMissileCollision* m_prev;
-    /* 0078 */ CMissileCollision* m_next;
+    uint32_t m_memHandle;
+    CGUnit_C* m_units [16];
+    C2Vector m_start;
+    C2Vector m_end;
+    C2Vector m_dir;
+    C2Vector m_perp;
+    float m_length;
+    float m_duration;
+    float m_speed;
+    const SpellMissileRec* m_missile;
+    CMissileCollision* m_prev;
+    CMissileCollision* m_next;
 
     CMissileCollision();
     void Free();
@@ -52,5 +51,3 @@ class CMissileCollision {
     float ComputeUnitRank(CGUnit_C* unit);
     void ComputeHitSpheres(CAaSphere* spheres);
 };
-
-#endif

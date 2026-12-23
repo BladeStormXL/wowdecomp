@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_TOTEMCATEGORYREC_H
-#define WOW_SOURCE_DB_REC_TOTEMCATEGORYREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -18,10 +17,10 @@ enum TOTEM_CATEGORY_ID : int32_t {
 
 class TotemCategoryRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_name;
-    /* 0008 */ int32_t m_totemCategoryType;
-    /* 000C */ int32_t m_totemCategoryMask;
+    int32_t m_id;
+    const char* m_name;
+    int32_t m_totemCategoryType;
+    int32_t m_totemCategoryMask;
 
     TotemCategoryRec();
     ~TotemCategoryRec();
@@ -48,5 +47,3 @@ class TotemCategoryRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

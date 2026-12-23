@@ -1,5 +1,4 @@
-#ifndef WOW_COMMON_COMPONENTCORE_CHARACTERCOMPONENT_H
-#define WOW_COMMON_COMPONENTCORE_CHARACTERCOMPONENT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -45,7 +44,7 @@ struct CharacterBaseVariation {
     }
 
     private:
-    /* 0000 */ HTEXTURECACHE m_texture [CharSectionsRec::TEXTURE_INDEX::COUNT];
+    HTEXTURECACHE m_texture [CharSectionsRec::TEXTURE_INDEX::COUNT];
 };
 
 // Item texture layers per body section, ordered by s_itemPriority (inferred name).
@@ -55,9 +54,9 @@ struct CharacterSection {
     private:
     friend class CCharacterComponent; // (inferred)
 
-    /* 0000 */ HTEXTURECACHE m_layerTex [NUM_SECTION_LAYERS];
-    /* 001C */ uint32_t m_layerItemDisplayId [NUM_SECTION_LAYERS];
-    /* 0038 */ uint32_t m_layerMask;
+    HTEXTURECACHE m_layerTex [NUM_SECTION_LAYERS];
+    uint32_t m_layerItemDisplayId [NUM_SECTION_LAYERS];
+    uint32_t m_layerMask;
 
     public:
     CharacterSection();
@@ -75,15 +74,15 @@ struct CharacterSection {
 };
 
 struct CompSectionInfo {
-    /* 0000 */ C2iVector m_pos;
-    /* 0008 */ C2iVector m_size;
+    C2iVector m_pos;
+    C2iVector m_size;
 };
 
 class CComponentMipBits {
     public:
-    /* 0000 */ MipBits* m_mipBits;
-    /* 0004 */ PIXEL_FORMAT m_format;
-    /* 0008 */ TSLink<CComponentMipBits> m_link;
+    MipBits* m_mipBits;
+    PIXEL_FORMAT m_format;
+    TSLink<CComponentMipBits> m_link;
 };
 
 class CComponentRequest {
@@ -94,14 +93,14 @@ class CComponentRequest {
         STATE_MASK = 0x3,
     };
 
-    /* 0000 */ uint32_t m_flags;
-    /* 0004 */ EGxTexFormat m_format;
-    /* 0008 */ CComponentMipBits* m_componentMipBits;
-    /* 000C */ HTEXTURECACHE m_baseTextures [10];
-    /* 0034 */ uint32_t m_layerCount;
-    /* 0038 */ HTEXTURECACHE m_layerTextures [40];
-    /* 00D8 */ uint8_t m_layerSections [40];
-    /* 0100 */ TSLink<CComponentRequest> m_link;
+    uint32_t m_flags;
+    EGxTexFormat m_format;
+    CComponentMipBits* m_componentMipBits;
+    HTEXTURECACHE m_baseTextures [10];
+    uint32_t m_layerCount;
+    HTEXTURECACHE m_layerTextures [40];
+    uint8_t m_layerSections [40];
+    TSLink<CComponentRequest> m_link;
 
     void AddLayer(uint8_t section, HTEXTURECACHE texture);
     void DestroyCachedTextures();
@@ -203,39 +202,37 @@ class CCharacterComponent {
     static void UpdateBaseTexture(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t face, uint32_t level, void* userArg, uint32_t& texelStrideInBytes, const void*& texels);
     static void ValidateComponentData(ComponentData* data, COMPONENT_CONTEXT context);
 
-    // INLINED
     BOOL GetAllDirty() const {
         return this->m_flags & TEXTURES_DIRTY;
     }
 
-    // INLINED
     HTEXTURE GetBaseTexture() const { // (inferred)
         return this->m_baseTexture;
     }
 
-    /* 0000 */ TSLink<CCharacterComponent> m_link;
-    /* 0008 */ uint32_t m_flags;
+    TSLink<CCharacterComponent> m_link;
+    uint32_t m_flags;
     private:
-    /* 000C */ uint32_t m_dirtySections;
+    uint32_t m_dirtySections;
 
     public:
-    /* 0010 */ uint32_t m_heapIndex;
-    /* 0014 */ EGxTexFormat m_gxTexFormat;
-    /* 0018 */ ComponentData m_data;
+    uint32_t m_heapIndex;
+    EGxTexFormat m_gxTexFormat;
+    ComponentData m_data;
 
     private:
-    /* 0190 */ HTEXTURE m_baseTexture;
+    HTEXTURE m_baseTexture;
 
-    /* 0194 */ CharacterBaseVariation m_baseVariation [CHARTEXTUREVARIATIONS_NUM];
-    /* 01D0 */ CharacterSection m_section [10];
-    /* 0428 */ uint32_t m_itemDisplayID [12];
-    /* 0458 */ uint32_t m_handItemDisplayID [3];
-    /* 0464 */ int32_t m_itemSlotForAttachSlot [MODEL_ATTACHMENT_ID::NUM_ATTACH_SLOTS];
+    CharacterBaseVariation m_baseVariation [CHARTEXTUREVARIATIONS_NUM];
+    CharacterSection m_section [10];
+    uint32_t m_itemDisplayID [12];
+    uint32_t m_handItemDisplayID [3];
+    int32_t m_itemSlotForAttachSlot [MODEL_ATTACHMENT_ID::NUM_ATTACH_SLOTS];
 
     void InvalidateComponentRequest(); // (inferred)
     void UpdateSections();
     int32_t UpdateItemDisplay(COMPONENT_SECTIONS section, const ItemDisplayInfoRec* displayRec, int32_t priority);
-    /* 052C */ CComponentRequest* m_componentRequest;
+    CComponentRequest* m_componentRequest;
 
     public:
     CCharacterComponent();
@@ -346,5 +343,3 @@ class CCharacterComponent {
 bool ComponentVarHandler(CVar* var, const char* oldValue, const char* value, void* arg);
 
 HTEXTURE CreateTexture(const char* fileName, CStatus* status);
-
-#endif

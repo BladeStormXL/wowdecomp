@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEFONTABLE_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEFONTABLE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -10,9 +9,9 @@ class CSimpleFontStringAttributes;
 
 class CSimpleFontable {
     public:
-    /* 0004 */ CSimpleFont* m_fontObject;
-    /* 0008 */ uint32_t m_fontableFlags;
-    /* 000C */ TSLink<CSimpleFontable> m_fontableLink;
+    CSimpleFont* m_fontObject;
+    uint32_t m_fontableFlags;
+    TSLink<CSimpleFontable> m_fontableLink;
 
     virtual ~CSimpleFontable();
     virtual void FontObjectUpdated(CSimpleFontStringAttributes& attributes) = 0;
@@ -20,5 +19,3 @@ class CSimpleFontable {
     CSimpleFontable();
     void SetFontObject(CSimpleFont* font);
 };
-
-#endif

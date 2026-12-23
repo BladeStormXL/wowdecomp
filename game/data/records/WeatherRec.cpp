@@ -1,20 +1,14 @@
 #include "game/data/records/WeatherRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-WeatherRec::WeatherRec() {
-}
+WeatherRec::WeatherRec() = default;
 
-WeatherRec::~WeatherRec() {
-}
+WeatherRec::~WeatherRec() = default;
 
-// VERIFY: 9a849373 auto
-// OFFSET: 0x008BB6F0
 const char* WeatherRec::GetFilename() {
     return "DBFilesClient\\Weather.dbc";
 }
 
-// VERIFY: fea22a4f manual
-// OFFSET: 0x008BB700
 bool WeatherRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempeffectTextureIndices[1];
 

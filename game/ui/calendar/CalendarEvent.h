@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CALENDAREVENT_H
-#define WOW_SOURCE_UI_CALENDAREVENT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -40,19 +39,18 @@ enum CALENDAR_INVITE_TYPE : uint8_t {
 
 class EventInviteInfo {
     public:
-    /* 0000 */ uint64_t m_inviteID;
-    /* 0008 */ WOWGUID m_guid;
-    /* 0010 */ uint32_t m_responseTime;
-    /* 0014 */ uint8_t m_level;
-    /* 0015 */ uint8_t m_status;
-    /* 0016 */ uint8_t m_moderatorStatus; // CALENDAR_MODERATOR_STATUS
-    /* 0017 */ uint8_t m_inviteType; // CALENDAR_INVITE_TYPE
-    /* 0018 */ char m_notes[128];
+    uint64_t m_inviteID;
+    WOWGUID m_guid;
+    uint32_t m_responseTime;
+    uint8_t m_level;
+    uint8_t m_status;
+    uint8_t m_moderatorStatus; // CALENDAR_MODERATOR_STATUS
+    uint8_t m_inviteType; // CALENDAR_INVITE_TYPE
+    char m_notes[128];
 
     EventInviteInfo();
 };
 
-// INLINED
 inline EventInviteInfo::EventInviteInfo() {
     this->m_inviteID = 0;
     this->m_guid = WOWGUID();
@@ -76,8 +74,8 @@ enum INVITE_SORT_CRITERION : uint32_t {
 };
 
 struct InviteSortCriterion {
-    /* 0000 */ uint32_t m_criterion; // INVITE_SORT_CRITERION
-    /* 0004 */ uint8_t m_reverse;
+    uint32_t m_criterion; // INVITE_SORT_CRITERION
+    uint8_t m_reverse;
 };
 
 // Editable event type (CGCalendarEvent::m_type); names follow s_eventTypeStrings.
@@ -110,28 +108,28 @@ class CGCalendarEvent {
         INVITE_SIGNAL_OPEN_EVENT = 4,
     };
 
-    /* 0000 */ uint64_t m_eventID;
-    /* 0008 */ TSGrowableArray<EventInviteInfo*> m_invites;
-    /* 0018 */ uint32_t m_numInvites;
-    /* 0020 */ uint64_t m_selectedInviteID;
-    /* 0028 */ uint64_t m_moderatorInviteID;
-    /* 0030 */ char m_title[128];
-    /* 00B0 */ char m_description[1024];
-    /* 04B0 */ uint32_t m_type;
-    /* 04B4 */ uint32_t m_repeatOption;
-    /* 04B8 */ uint32_t m_maxSize;
-    /* 04BC */ WowTime m_date;
-    /* 04DC */ WowTime m_lockoutDate;
-    /* 04FC */ uint32_t m_flags;
-    /* 0500 */ uint8_t m_new;
-    /* 0501 */ uint8_t m_changed;
-    /* 0508 */ WOWGUID m_creatorGUID;
-    /* 0510 */ int32_t m_textureID;
-    /* 0514 */ InviteSortCriterion m_sortCriteria[NUM_INVITE_SORT_CRITERIA];
-    /* 0544 */ uint32_t m_sortType; // INVITE_SORT_CRITERION
-    /* 0548 */ uint32_t m_pendingNames;
-    /* 054C */ INVITE_SIGNAL_TYPE m_signalType;
-    /* 0550 */ uint32_t m_guildID;
+    uint64_t m_eventID;
+    TSGrowableArray<EventInviteInfo*> m_invites;
+    uint32_t m_numInvites;
+    uint64_t m_selectedInviteID;
+    uint64_t m_moderatorInviteID;
+    char m_title[128];
+    char m_description[1024];
+    uint32_t m_type;
+    uint32_t m_repeatOption;
+    uint32_t m_maxSize;
+    WowTime m_date;
+    WowTime m_lockoutDate;
+    uint32_t m_flags;
+    uint8_t m_new;
+    uint8_t m_changed;
+    WOWGUID m_creatorGUID;
+    int32_t m_textureID;
+    InviteSortCriterion m_sortCriteria[NUM_INVITE_SORT_CRITERIA];
+    uint32_t m_sortType; // INVITE_SORT_CRITERION
+    uint32_t m_pendingNames;
+    INVITE_SIGNAL_TYPE m_signalType;
+    uint32_t m_guildID;
 
     CGCalendarEvent();
     CGCalendarEvent(WOWGUID guid, uint8_t level, int32_t calendarType);
@@ -179,5 +177,3 @@ class CGCalendarEvent {
 };
 
 const char* GetEventStatusString(uint32_t status);
-
-#endif

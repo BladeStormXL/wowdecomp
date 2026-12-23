@@ -5,7 +5,6 @@
 #include "engine/platform/OsClipboard.h"
 #include "engine/storm/storm.h"
 
-// OFFSET: 0x008726F0
 char* IOsClipboardGetString(void* window) {
     if (!OpenClipboard(static_cast<HWND>(window))) {
         return nullptr;
@@ -38,14 +37,12 @@ char* IOsClipboardGetString(void* window) {
     return string;
 }
 
-// OFFSET: 0x008727C0
 void OsClipboardFreeString(char* string) {
     if (string) {
         SMemFree(string, __FILE__, __LINE__, 0);
     }
 }
 
-// OFFSET: 0x008727E0
 int32_t IOsClipboardPutString(const char* string, void* window) {
     uint32_t size = static_cast<uint32_t>(SStrLen(string) + 1);
 

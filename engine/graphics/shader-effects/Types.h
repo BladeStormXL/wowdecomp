@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SHADEREFFECT_TYPES_H
-#define ENGINE_SOURCE_SHADEREFFECT_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -23,5 +22,3 @@ enum EShadowMode {
     SHADOW_VERY_HIGH = 5,
     NUM_SHADOW_MODES = 6,
 };
-
-#endif

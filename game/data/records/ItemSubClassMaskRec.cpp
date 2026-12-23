@@ -2,14 +2,10 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-ItemSubClassMaskRec::ItemSubClassMaskRec() {
-}
+ItemSubClassMaskRec::ItemSubClassMaskRec() = default;
 
-ItemSubClassMaskRec::~ItemSubClassMaskRec() {
-}
+ItemSubClassMaskRec::~ItemSubClassMaskRec() = default;
 
-// VERIFY: 18eb1d79 auto
-// OFFSET: 0x008B1020
 const char* ItemSubClassMaskRec::GetFilename() {
     return "DBFilesClient\\ItemSubClassMask.dbc";
 }

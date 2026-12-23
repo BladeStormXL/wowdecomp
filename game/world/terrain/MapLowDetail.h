@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_MAPLOWDETAIL_H
-#define WOW_SOURCE_WORLDCLIENT_MAPLOWDETAIL_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -22,38 +21,38 @@ class CMapAreaLow {
         UNKNOWN_1 = 0x1,
     };
 
-    /* 0000 */ uint32_t objectIndex;
-    /* 0004 */ CAaBox bbox;
-    /* 001C */ CAaSphere sphere;
-    /* 002C */ C3Vector topLeft;
-    /* 0038 */ C2iVector index;
-    /* 0040 */ uint32_t indexCount;
-    /* 0044 */ const int16_t* heights;
-    /* 0048 */ const uint16_t* holes;
-    /* 004C */ TSLink<CMapAreaLow> horizonLink;
-    /* 0054 */ FVBBList::Block* block;
-    /* 0058 */ uint32_t flags;
+    uint32_t objectIndex;
+    CAaBox bbox;
+    CAaSphere sphere;
+    C3Vector topLeft;
+    C2iVector index;
+    uint32_t indexCount;
+    const int16_t* heights;
+    const uint16_t* holes;
+    TSLink<CMapAreaLow> horizonLink;
+    FVBBList::Block* block;
+    uint32_t flags;
 
     CMapAreaLow();
 };
 
 class CMapAreaLowHeap {
     public:
-    /* 0000 */ uint32_t m_heapId;
+    uint32_t m_heapId;
 
     void Delete(CMapAreaLow* areaLow);
 };
 
 class CMapLowDetail {
     private:
-    /* 0000 */ char* m_data;
-    /* 0004 */ char* m_mapObjNames;
-    /* 0008 */ const uint32_t* m_mapObjNameOffsets;
-    /* 000C */ SMMapObjDef* m_mapObjDefs;
-    /* 0010 */ uint32_t m_mapObjDefCount;
-    /* 0014 */ const uint32_t* m_areaOffsets;
-    /* 0018 */ CMapAreaLow* m_areaTable [MAP_AREA_COUNT];
-    /* 4018 */ TSGrowableArray<CMapObjDef*> m_mapObjDefList;
+    char* m_data;
+    char* m_mapObjNames;
+    const uint32_t* m_mapObjNameOffsets;
+    SMMapObjDef* m_mapObjDefs;
+    uint32_t m_mapObjDefCount;
+    const uint32_t* m_areaOffsets;
+    CMapAreaLow* m_areaTable [MAP_AREA_COUNT];
+    TSGrowableArray<CMapObjDef*> m_mapObjDefList;
 
     public:
     CMapLowDetail();
@@ -65,5 +64,3 @@ class CMapLowDetail {
     void Purge();
     void Unload();
 };
-
-#endif

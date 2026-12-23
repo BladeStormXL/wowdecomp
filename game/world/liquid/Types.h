@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_LIQUIDSYSTEM_TYPES_H
-#define WOW_SOURCE_LIQUIDSYSTEM_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -13,21 +12,19 @@ enum LIQUID_VERTEX_FORMAT : uint16_t {
 };
 
 struct SMLiquidChunkDesc {
-    /* 0000 */ uint32_t m_offsetInstances;
-    /* 0004 */ uint32_t m_layerCount;
-    /* 0008 */ uint32_t m_offsetAttributes;
+    uint32_t m_offsetInstances;
+    uint32_t m_layerCount;
+    uint32_t m_offsetAttributes;
 };
 
 struct SMLiquidInstance {
-    /* 0000 */ uint16_t liquidType;
-    /* 0002 */ LIQUID_VERTEX_FORMAT vertexFormat;
-    /* 0004 */ CRange heightRange;
-    /* 000C */ uint8_t xOffset;
-    /* 000D */ uint8_t yOffset;
-    /* 000E */ uint8_t width;
-    /* 000F */ uint8_t height;
-    /* 0010 */ uint32_t offsetExistsBitmap;
-    /* 0014 */ uint32_t vtxOffset;
+    uint16_t liquidType;
+    LIQUID_VERTEX_FORMAT vertexFormat;
+    CRange heightRange;
+    uint8_t xOffset;
+    uint8_t yOffset;
+    uint8_t width;
+    uint8_t height;
+    uint32_t offsetExistsBitmap;
+    uint32_t vtxOffset;
 };
-
-#endif

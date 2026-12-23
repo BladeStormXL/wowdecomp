@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_TAXIPATHREC_H
-#define WOW_SOURCE_DB_REC_TAXIPATHREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,10 +8,10 @@ class SFileImpl;
 
 class TaxiPathRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_FromTaxiNode;
-    /* 0008 */ int32_t m_ToTaxiNode;
-    /* 000C */ int32_t m_Cost;
+    int32_t m_ID;
+    int32_t m_FromTaxiNode;
+    int32_t m_ToTaxiNode;
+    int32_t m_Cost;
 
     TaxiPathRec();
     ~TaxiPathRec();
@@ -39,5 +38,3 @@ class TaxiPathRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

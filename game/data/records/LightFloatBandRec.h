@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_LIGHTFLOATBANDREC_H
-#define WOW_SOURCE_DB_REC_LIGHTFLOATBANDREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,10 +8,10 @@ class SFileImpl;
 
 class LightFloatBandRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_num;
-    /* 0008 */ int32_t m_time [16];
-    /* 0048 */ float m_data [16];
+    int32_t m_id;
+    int32_t m_num;
+    int32_t m_time [16];
+    float m_data [16];
 
     LightFloatBandRec();
     ~LightFloatBandRec();
@@ -39,5 +38,3 @@ class LightFloatBandRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

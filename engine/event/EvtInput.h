@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_EVENT_EVTINPUT_H
-#define ENGINE_SOURCE_EVENT_EVTINPUT_H
+#pragma once
 
 #include <cstdint>
 #include "engine/event/Types.h"
@@ -38,5 +37,3 @@ void IEvtInputSetConfirmCloseCallback(int32_t (*callback)(void*), void* param);
 void IEvtInputSetMouseMode(EvtContext* context, MOUSEMODE mode, uint32_t holdButton);
 void PostMouseModeChanged(EvtContext* context, MOUSEMODE mode);
 void PostString(EvtContext* context, const uint16_t* string, int32_t length);
-
-#endif

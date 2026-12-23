@@ -10,15 +10,11 @@
 #include "game/entities/units/Unit_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 
-// STATIC: 0x00B4AE54
 static float s_taxiFidgetElapsed;
 
-// STATIC: 0x00B4AE58
 static float s_taxiFidgetDelay;
 
 
-// VERIFY: 4d8f58a6 manual
-// OFFSET: 0x004D0020
 SI2_RESULT SndInterfacePlayItemSound(ITEMSOUNDTYPE soundType, CGItem_C* itemPtr) {
     STORM_ASSERT(soundType < NUM_ITEMSOUNDS);
     STORM_ASSERT(itemPtr);
@@ -40,8 +36,6 @@ SI2_RESULT SndInterfacePlayItemSound(ITEMSOUNDTYPE soundType, CGItem_C* itemPtr)
     return SI2_OK;
 }
 
-// VERIFY: fc148494 manual
-// OFFSET: 0x004D0090
 void SI2::PlayItemSound(ITEMSOUNDTYPE soundType, int32_t displayId) {
     STORM_ASSERT(soundType < NUM_ITEMSOUNDS);
 
@@ -58,10 +52,7 @@ void SI2::PlayItemSound(ITEMSOUNDTYPE soundType, int32_t displayId) {
     }
 }
 
-// VERIFY: fa14db2b manual
-// OFFSET: 0x004D0110
 void SI2::UpdateTaxiSounds(float elapsed) {
-    // STATIC: 0x00B4AE5C
     static SI2SoundHandle s_taxiSound;
 
     if (elapsed <= 0.0f) {

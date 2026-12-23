@@ -9,8 +9,6 @@
 #include "game/data/cache/GuildStats.h"
 #include "game/entities/units/Unit_C.h"
 
-// VERIFY: b6048102 manual
-// OFFSET: 0x007EA9B0
 void CDrawBowString::DrawBowString(CM2Model* model, const CM2Lighting* lighting, CGUnit_C* unit) {
     if (unit && !unit->m_worldModel) {
         return;
@@ -83,14 +81,10 @@ void CDrawBowString::DrawBowString(CM2Model* model, const CM2Lighting* lighting,
     g_theGxDevicePtr->Draw(&batch, 1);
 }
 
-// VERIFY: 2e010a3c manual
-// OFFSET: 0x007EAD80
 void CDrawBowString::GlueDrawBowStringCB(CM2Model* model, const CM2Lighting* lighting, void* arg) {
     CDrawBowString::DrawBowString(model, lighting, nullptr);
 }
 
-// VERIFY: fbd64b06 auto
-// OFFSET: 0x007EADA0
 bool GuildGetGuildTabard(WOWGUID guid, int32_t guildID, void (*callback)(int32_t guildID, const WOWGUID& guid, void* param, bool success), void* param, int32_t& emblemStyle, int32_t& emblemColor, int32_t& borderStyle, int32_t& borderColor, int32_t& background) {
     GuildStats_C* stats = g_guildInfoCache.GetRecord(guildID, guid, callback, param, false);
 
@@ -113,8 +107,6 @@ bool GuildGetGuildTabard(WOWGUID guid, int32_t guildID, void (*callback)(int32_t
     return true;
 }
 
-// VERIFY: 76d7eb0b auto
-// OFFSET: 0x007EAD70
 void CDrawBowString::UnitDrawBowStringCB(CM2Model* model, const CM2Lighting* lighting, void* arg) {
     CDrawBowString::DrawBowString(model, lighting, static_cast<CGUnit_C*>(arg));
 }

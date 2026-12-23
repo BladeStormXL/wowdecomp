@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_WORLDSAFELOCSREC_H
-#define WOW_SOURCE_DB_REC_WORLDSAFELOCSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,10 +8,10 @@ class SFileImpl;
 
 class WorldSafeLocsRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_continent;
-    /* 0008 */ float m_loc [3];
-    /* 0014 */ const char* m_AreaName_lang;
+    int32_t m_ID;
+    int32_t m_continent;
+    float m_loc [3];
+    const char* m_AreaName_lang;
 
     WorldSafeLocsRec();
     ~WorldSafeLocsRec();
@@ -39,5 +38,3 @@ class WorldSafeLocsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

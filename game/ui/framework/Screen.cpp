@@ -3,8 +3,6 @@
 #include <cstdio>
 #include "engine/console/ConsoleVar.h"
 
-// VERIFY: a937de73 auto
-// OFFSET: 0x0050F7C0
 float Screen::GetAspectRatio() {
     CVar* widescreen = CVar::Lookup("widescreen");
     CVar* resolution = CVar::Lookup("gxResolution");

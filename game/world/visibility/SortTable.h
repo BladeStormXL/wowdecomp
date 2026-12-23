@@ -18,17 +18,17 @@ static const uint32_t ZONE_DEBUG_RENDER_LIST = 5;
 
 class CSortTable {
     public:
-    /* 0000 */ CSortEntry table [64];
-    /* 1B00 */ C4Vector bucketPlanes [64];
-    /* 1F00 */ TSList<CMapObjDefGroup, TSGetExplicitLink<CMapObjDefGroup> > moveableMapObjDefGroupList;
-    /* 1F0C */ TSList<CDetailDoodadInst, TSGetExplicitLink<CDetailDoodadInst> > visDetailDoodadList;
-    /* 1F18 */ TSExplicitList<CMapRenderChunk, offsetof(CMapRenderChunk, m_renderChunkLink)> visRenderChunkList [6][4];
-    /* 2038 */ TSList<CMapObjDefGroup, TSGetExplicitLink<CMapObjDefGroup> > visMapObjDefGroupList;
-    /* 2044 */ TSList<CMapObjDefGroup, TSGetExplicitLink<CMapObjDefGroup> > visMapObjDefGroupLiquidList;
-    /* 205C */ TSList<CMapEntity, TSGetExplicitLink<CMapEntity> > nonVisEntityList;
-    /* 2068 */ TSList<CWorldOccluder, TSGetExplicitLink<CWorldOccluder> > visOccluderList;
-    /* 2074 */ TSList<CMapAreaLow, TSGetExplicitLink<CMapAreaLow> > visLowDetailAreaList;
-    /* 2080 */ TSList<CMapObjDef, TSGetExplicitLink<CMapObjDef> > visLowDetailMapObjDefList;
+    CSortEntry table [64];
+    C4Vector bucketPlanes [64];
+    TSList<CMapObjDefGroup, TSGetExplicitLink<CMapObjDefGroup> > moveableMapObjDefGroupList;
+    TSList<CDetailDoodadInst, TSGetExplicitLink<CDetailDoodadInst> > visDetailDoodadList;
+    TSExplicitList<CMapRenderChunk, offsetof(CMapRenderChunk, m_renderChunkLink)> visRenderChunkList [6][4];
+    TSList<CMapObjDefGroup, TSGetExplicitLink<CMapObjDefGroup> > visMapObjDefGroupList;
+    TSList<CMapObjDefGroup, TSGetExplicitLink<CMapObjDefGroup> > visMapObjDefGroupLiquidList;
+    TSList<CMapEntity, TSGetExplicitLink<CMapEntity> > nonVisEntityList;
+    TSList<CWorldOccluder, TSGetExplicitLink<CWorldOccluder> > visOccluderList;
+    TSList<CMapAreaLow, TSGetExplicitLink<CMapAreaLow> > visLowDetailAreaList;
+    TSList<CMapObjDef, TSGetExplicitLink<CMapObjDef> > visLowDetailMapObjDefList;
 
     CSortTable();
     void Clear();

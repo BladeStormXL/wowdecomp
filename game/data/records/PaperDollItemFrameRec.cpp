@@ -1,20 +1,14 @@
 #include "game/data/records/PaperDollItemFrameRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-PaperDollItemFrameRec::PaperDollItemFrameRec() {
-}
+PaperDollItemFrameRec::PaperDollItemFrameRec() = default;
 
-PaperDollItemFrameRec::~PaperDollItemFrameRec() {
-}
+PaperDollItemFrameRec::~PaperDollItemFrameRec() = default;
 
-// VERIFY: 1696320d auto
-// OFFSET: 0x008B4CB0
 const char* PaperDollItemFrameRec::GetFilename() {
     return "DBFilesClient\\PaperDollItemFrame.dbc";
 }
 
-// VERIFY: 64d49e0c auto
-// OFFSET: 0x008B4CC0
 bool PaperDollItemFrameRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempItemButtonNameIndices[1];
     uint32_t tempSlotIconIndices[1];

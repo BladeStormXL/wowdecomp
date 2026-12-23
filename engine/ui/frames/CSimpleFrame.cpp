@@ -32,26 +32,18 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// STATIC: 0x00AC154C
 int32_t CSimpleFrame::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00B49984
 int32_t CSimpleFrame::s_objectType;
 
-// STATIC: 0x00AC1260
 const char* const CSimpleFrame::s_objectTypeName = "Frame";
 
-// STATIC: 0x00B49980
 int32_t CSimpleFrame::s_frameCount;
 
-// STATIC: 0x00B49988
 CDataAllocator CSimpleFrame::s_simpleFrameHeap(sizeof(CSimpleFrame), 100);
 
-// STATIC: 0x00AC1264
 static float s_dragThreshold = 0.0001f;
 
-// VERIFY: fc6506aa manual
-// OFFSET: 0x0048EE40
 static const char* KeyCodeToString(KEY key) {
     static char charBuf[8];
 
@@ -160,8 +152,6 @@ static const char* KeyCodeToString(KEY key) {
     }
 }
 
-// VERIFY: f47c2198 auto
-// OFFSET: 0x0049CAB0
 int32_t CSimpleFrame::GetObjectType() {
     if (!CSimpleFrame::s_objectType) {
         CSimpleFrame::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -170,15 +160,12 @@ int32_t CSimpleFrame::GetObjectType() {
     return CSimpleFrame::s_objectType;
 }
 
-// INLINED
 void CSimpleFrame::operator delete(void* ptr) {
     if (ptr) {
         CSimpleFrame::s_simpleFrameHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// VERIFY: 6649b89d manual
-// OFFSET: 0x004922F0
 CSimpleFrame::CSimpleFrame(CSimpleFrame* parent) {
     this->m_frameScale = 1.0f;
     this->m_animating = 0;
@@ -232,8 +219,6 @@ CSimpleFrame::CSimpleFrame(CSimpleFrame* parent) {
     this->Show();
 }
 
-// VERIFY: e1a5b71b manual
-// OFFSET: [0x00492770, 0x004926B0, 0x00492E40]
 CSimpleFrame::~CSimpleFrame() {
     this->m_initialized_state = INITIALIZED_STATE::STATE_DELETED;
     this->m_simpleTop->UnregisterFrame(this);
@@ -284,32 +269,22 @@ CSimpleFrame::~CSimpleFrame() {
     CSimpleFrame::s_frameCount--;
 }
 
-// VERIFY: bfa0f3ed auto
-// OFFSET: 0x004926C0
 bool CSimpleFrame::IsA(int32_t type) {
     return type == CSimpleFrame::s_objectType || type == CScriptRegion::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: bb492e3f auto
-// OFFSET: 0x004926F0
 bool CSimpleFrame::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CSimpleFrame::s_objectTypeName, STORM_MAX_STR) || !SStrCmpI(typeName, CScriptRegion::s_objectTypeName, STORM_MAX_STR) || !SStrCmpI(typeName, CScriptObject::s_objectTypeName, STORM_MAX_STR);
 }
 
-// VERIFY: 734071a8 auto
-// OFFSET: 0x00492750
 const char* CSimpleFrame::GetObjectTypeName() {
     return CSimpleFrame::s_objectTypeName;
 }
 
-// VERIFY: 3fde1784 auto
-// OFFSET: 0x00492760
 int32_t CSimpleFrame::GetScriptMetaTable() {
     return CSimpleFrame::s_metatable;
 }
 
-// VERIFY: cb6c9f18 auto
-// OFFSET: 0x0048E680
 FrameScript_Object::ScriptIx* CSimpleFrame::GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) {
     FrameScript_Object::ScriptIx* script = FrameScript_Object::GetScriptByName(name, data);
 
@@ -408,14 +383,10 @@ FrameScript_Object::ScriptIx* CSimpleFrame::GetScriptByName(const char* name, Fr
     return nullptr;
 }
 
-// VERIFY: d39dac25 manual
-// OFFSET: 0x00482E60
 uint8_t CSimpleFrame::GetEffectiveAlpha() {
     return this->m_alpha * this->m_parentAlpha / 255;
 }
 
-// VERIFY: 292e1728 auto
-// OFFSET: 0x0048E970
 void CSimpleFrame::SetFrameFlag(uint32_t flag, int32_t on) {
     if (on) {
         this->m_frameFlags |= flag;
@@ -424,34 +395,24 @@ void CSimpleFrame::SetFrameFlag(uint32_t flag, int32_t on) {
     }
 }
 
-// VERIFY: c5f65169 auto
-// OFFSET: 0x0048E9A0
 void CSimpleFrame::Raise() {
     this->m_simpleTop->RaiseFrame(this, 1);
 }
 
-// VERIFY: cd9f8146 auto
-// OFFSET: 0x0048E9B0
 int32_t CSimpleFrame::Lower() {
     return this->m_simpleTop->LowerFrame(this);
 }
 
-// VERIFY: 7a7cdf5e auto
-// OFFSET: 0x0048E9C0
 int32_t CSimpleFrame::DragBy(float offsetX, float offsetY, FRAMEPOINT point) {
     return CLayoutFrame::DragBy(this->m_simpleTop, offsetX, offsetY, point);
 }
 
-// VERIFY: d213d152 auto
-// OFFSET: 0x0048E9F0
 void CSimpleFrame::PropagateProtectFlagToParent(uint32_t flag) {
     if (this->m_parent) {
         this->m_parent->SetProtectFlag(flag);
     }
 }
 
-// VERIFY: 19a8f143 auto
-// OFFSET: 0x0048EA10
 void CSimpleFrame::SetFrameAlpha(uint8_t alpha) {
     if (alpha != this->m_alpha) {
         this->m_alpha = alpha;
@@ -459,8 +420,6 @@ void CSimpleFrame::SetFrameAlpha(uint8_t alpha) {
     }
 }
 
-// VERIFY: ee3b3c89 auto
-// OFFSET: 0x0048EA40
 void CSimpleFrame::RegisterForEvents(BOOL reregister) {
     for (uint32_t i = 0; i < NUM_SIMPLE_EVENTS; i++) {
         if ((1 << i) & this->m_eventmask) {
@@ -469,8 +428,6 @@ void CSimpleFrame::RegisterForEvents(BOOL reregister) {
     }
 }
 
-// VERIFY: 68083be0 auto
-// OFFSET: 0x0048EA80
 void CSimpleFrame::UnregisterForEvents(BOOL reregister) {
     for (uint32_t i = 0; i < NUM_SIMPLE_EVENTS; i++) {
         if ((1 << i) & this->m_eventmask) {
@@ -479,8 +436,6 @@ void CSimpleFrame::UnregisterForEvents(BOOL reregister) {
     }
 }
 
-// VERIFY: b74e77a5 auto
-// OFFSET: 0x0048EAC0
 void CSimpleFrame::GetHitRectInsets(float& left, float& right, float& top, float& bottom) {
     left = this->m_hitRectInsets.minX;
     right = this->m_hitRectInsets.maxX;
@@ -488,8 +443,6 @@ void CSimpleFrame::GetHitRectInsets(float& left, float& right, float& top, float
     bottom = this->m_hitRectInsets.minY;
 }
 
-// VERIFY: 7a64124f auto
-// OFFSET: 0x0048EB00
 void CSimpleFrame::SetClampRectInsets(float left, float right, float top, float bottom) {
     this->m_clampRectInsets.minX = left;
     this->m_clampRectInsets.maxX = right;
@@ -497,8 +450,6 @@ void CSimpleFrame::SetClampRectInsets(float left, float right, float top, float 
     this->m_clampRectInsets.minY = bottom;
 }
 
-// VERIFY: 8374aca6 auto
-// OFFSET: 0x0048EB30
 void CSimpleFrame::GetClampRectInsets(float& left, float& right, float& top, float& bottom) {
     left = this->m_clampRectInsets.minX;
     right = this->m_clampRectInsets.maxX;
@@ -506,14 +457,10 @@ void CSimpleFrame::GetClampRectInsets(float& left, float& right, float& top, flo
     bottom = this->m_clampRectInsets.minY;
 }
 
-// VERIFY: 31db8368 auto
-// OFFSET: 0x0048EB70
 bool CSimpleFrame::IsDragging() {
     return this->m_isMouseDragging || (this->m_parent && this->m_parent->IsDragging());
 }
 
-// VERIFY: 9375fd41 manual
-// OFFSET: 0x0048EBA0
 void CSimpleFrame::PreOnAnimUpdate() {
     if (this->m_animAlpha && this->m_animSavedAlpha != this->m_alpha) {
         this->m_alpha = this->m_animSavedAlpha;
@@ -521,24 +468,18 @@ void CSimpleFrame::PreOnAnimUpdate() {
     }
 }
 
-// VERIFY: fb5aa7ed auto
-// OFFSET: 0x0048EBD0
 void CSimpleFrame::StoreAnimPosition() {
     this->Resize(1);
     this->m_animating = 1;
     this->m_animAlpha = 0;
 }
 
-// VERIFY: e9514e5e auto
-// OFFSET: 0x0048EBF0
 void CSimpleFrame::ResetAnimPosition() {
     this->m_animating = 0;
     this->m_animAlpha = 0;
     this->Resize(1);
 }
 
-// VERIFY: 4eef2a8c auto
-// OFFSET: 0x0048EC10
 void CSimpleFrame::RunOnAttributeChangedScript(const char* name, int32_t luaRef) {
     if (!this->m_onAttributeChanged.m_luaRef) {
         return;
@@ -568,8 +509,6 @@ void CSimpleFrame::RunOnAttributeChangedScript(const char* name, int32_t luaRef)
     }
 }
 
-// VERIFY: 0a1a8e02 manual
-// OFFSET: 0x0048ECF0
 void CSimpleFrame::AllowAttributeChanges(BOOL allow) {
     if (allow) {
         this->m_frameFlags |= FrameFlags::FRAME_ALLOW_ATTRIBUTE_CHANGES;
@@ -579,8 +518,6 @@ void CSimpleFrame::AllowAttributeChanges(BOOL allow) {
     }
 }
 
-// VERIFY: 0b620746 manual
-// OFFSET: 0x0048ED30
 int32_t CSimpleFrame::AttributeChangesAllowed() {
     for (CSimpleFrame* frame = this; frame; frame = frame->m_parent) {
         if (frame->m_frameFlags & FrameFlags::FRAME_ALLOW_ATTRIBUTE_CHANGES) {
@@ -591,8 +528,6 @@ int32_t CSimpleFrame::AttributeChangesAllowed() {
     return 0;
 }
 
-// VERIFY: 0b2d4d3c auto
-// OFFSET: 0x0048F070
 void CSimpleFrame::RunOnSizeChangedScript(float width, float height) {
     if (this->m_onSizeChanged.m_luaRef) {
         lua_State* L = FrameScript_GetContext();
@@ -602,8 +537,6 @@ void CSimpleFrame::RunOnSizeChangedScript(float width, float height) {
     }
 }
 
-// VERIFY: f5dfec34 auto
-// OFFSET: 0x0048F0F0
 void CSimpleFrame::RunOnEnterScript(int32_t motion) {
     STORM_ASSERT(!m_loading);
 
@@ -614,8 +547,6 @@ void CSimpleFrame::RunOnEnterScript(int32_t motion) {
     }
 }
 
-// VERIFY: f2d2ba21 auto
-// OFFSET: 0x0048F130
 void CSimpleFrame::RunOnLeaveScript(int32_t motion) {
     STORM_ASSERT(!m_loading);
 
@@ -626,8 +557,6 @@ void CSimpleFrame::RunOnLeaveScript(int32_t motion) {
     }
 }
 
-// VERIFY: ab9ac4fe auto
-// OFFSET: 0x0048F170
 void CSimpleFrame::RunOnMouseWheelScript(int32_t delta) {
     STORM_ASSERT(!m_loading);
 
@@ -638,8 +567,6 @@ void CSimpleFrame::RunOnMouseWheelScript(int32_t delta) {
     }
 }
 
-// VERIFY: 4eba352f auto
-// OFFSET: 0x0048F1B0
 void CSimpleFrame::RunOnKeyUpScript(const char* key) {
     STORM_ASSERT(!m_loading);
 
@@ -650,8 +577,6 @@ void CSimpleFrame::RunOnKeyUpScript(const char* key) {
     }
 }
 
-// VERIFY: a4db5488 auto
-// OFFSET: 0x0048F1F0
 void CSimpleFrame::LoadXML_Layers(XMLNode* node, CStatus* status) {
     for (XMLNode* layerNode = node->m_child; layerNode; layerNode = layerNode->m_next) {
         if (SStrCmpI(layerNode->m_name.m_str, "Layer", STORM_MAX_STR)) {
@@ -682,13 +607,10 @@ void CSimpleFrame::LoadXML_Layers(XMLNode* node, CStatus* status) {
     }
 }
 
-// INLINED
 FrameScriptFunctionRef::FrameScriptFunctionRef(int32_t function) {
     this->m_function = function;
 }
 
-// VERIFY: e9b972f0 auto
-// OFFSET: 0x0048F380
 void FrameScriptFunctionRef::Release() {
     if (this->m_function > 0) {
         FrameScript_ReleaseFunction(this->m_function);
@@ -698,8 +620,6 @@ void FrameScriptFunctionRef::Release() {
     delete this;
 }
 
-// VERIFY: 881c247c manual
-// OFFSET: 0x0048F3B0
 FrameScriptFunctionRef::~FrameScriptFunctionRef() {
     if (this->m_function > 0) {
         FrameScript_ReleaseFunction(this->m_function);
@@ -707,8 +627,6 @@ FrameScriptFunctionRef::~FrameScriptFunctionRef() {
     }
 }
 
-// VERIFY: 3c47d852 auto
-// OFFSET: 0x0048F400
 void CSimpleFrame::LoadXMLInheritance(XMLNode* node, CStatus* status) {
     const char* inherits = node->GetAttributeByName("inherits");
 
@@ -764,8 +682,6 @@ void CSimpleFrame::LoadXMLInheritance(XMLNode* node, CStatus* status) {
     }
 }
 
-// VERIFY: 08c5569f auto
-// OFFSET: 0x0048F550
 void CSimpleFrame::NotifyDelayedLoad() {
     if (this->m_frameFlags & FrameFlags::FRAME_BEING_SCROLLED) {
         this->m_batchDirty |= BATCH_DIRTY_DELAYED_LOAD;
@@ -774,8 +690,6 @@ void CSimpleFrame::NotifyDelayedLoad() {
     }
 }
 
-// VERIFY: 4b524082 auto
-// OFFSET: 0x0048F580
 bool CSimpleFrame::SetFrameScale(float scale, bool force) {
     if ((!force && fabs(scale - this->m_frameScale) < 0.00000023841858f) || scale == 0.0f) {
         return false;
@@ -785,8 +699,6 @@ bool CSimpleFrame::SetFrameScale(float scale, bool force) {
     return this->UpdateScale(force);
 }
 
-// VERIFY: 00115b9e auto
-// OFFSET: 0x0048F5D0
 bool CSimpleFrame::SetFrameDepth(float depth, bool force) {
     if (!force && fabs(depth - this->m_depth) < 0.00000023841858f) {
         return false;
@@ -796,8 +708,6 @@ bool CSimpleFrame::SetFrameDepth(float depth, bool force) {
     return this->UpdateDepth(force);
 }
 
-// VERIFY: 1e40a962 manual
-// OFFSET: 0x0048F620
 int32_t CSimpleFrame::Hide() {
     if (!this->ProtectedFunctionsAllowed()) {
         this->m_simpleTop->NotifyActionBlocked(nullptr);
@@ -809,8 +719,6 @@ int32_t CSimpleFrame::Hide() {
     return this->HideThis();
 }
 
-// VERIFY: aa204a9e manual
-// OFFSET: 0x0048F660
 int32_t CSimpleFrame::Show() {
     if (!this->ProtectedFunctionsAllowed()) {
         this->m_simpleTop->NotifyActionBlocked(nullptr);
@@ -822,8 +730,6 @@ int32_t CSimpleFrame::Show() {
     return this->ShowThis();
 }
 
-// VERIFY: ec84450f auto
-// OFFSET: 0x0048F6A0
 void CSimpleFrame::EnableEvent(CSimpleEventType event, int32_t priority) {
     STORM_ASSERT(event < sizeof(this->m_eventmask) * 8);
 
@@ -838,8 +744,6 @@ void CSimpleFrame::EnableEvent(CSimpleEventType event, int32_t priority) {
     this->m_eventmask |= 1 << event;
 }
 
-// VERIFY: 219cc709 auto
-// OFFSET: 0x0048F6F0
 void CSimpleFrame::DisableEvent(CSimpleEventType event) {
     if (!((1 << event) & this->m_eventmask)) {
         return;
@@ -852,8 +756,6 @@ void CSimpleFrame::DisableEvent(CSimpleEventType event) {
     this->m_eventmask &= ~(1 << event);
 }
 
-// VERIFY: bbfb8171 manual
-// OFFSET: 0x0048F730
 int32_t CSimpleFrame::TestHitRect(const C2Vector& pt) {
     if (!(this->m_layoutFlags & CLayoutFrame::LayoutFlags::LAYOUT_RECT_VALID)) {
         return 0;
@@ -882,8 +784,6 @@ int32_t CSimpleFrame::TestHitRect(const C2Vector& pt) {
     return clip.minX <= pt.x && clip.maxX >= pt.x && clip.minY <= pt.y && clip.maxY >= pt.y;
 }
 
-// VERIFY: 5bdccee1 auto
-// OFFSET: 0x0048F820
 void CSimpleFrame::SetHitRectInsets(float left, float right, float top, float bottom) {
     this->m_hitRectInsets.minX = left;
     this->m_hitRectInsets.maxX = right;
@@ -896,8 +796,6 @@ void CSimpleFrame::SetHitRectInsets(float left, float right, float top, float bo
     this->m_hitRect.maxY = this->m_rect.maxY - top * this->m_layoutScale;
 }
 
-// VERIFY: 8c2d9ec9 manual
-// OFFSET: 0x0048F890
 int32_t CSimpleFrame::GetHitRect(CRect& rect) {
     if (!(this->m_layoutFlags & CLayoutFrame::LayoutFlags::LAYOUT_RECT_VALID)) {
         return 0;
@@ -907,8 +805,6 @@ int32_t CSimpleFrame::GetHitRect(CRect& rect) {
     return 1;
 }
 
-// VERIFY: a9240fc0 manual
-// OFFSET: 0x0048F8E0
 void CSimpleFrame::AddAnimAlpha(int16_t alpha) {
     int16_t value = alpha + static_cast<uint8_t>(this->m_alpha * this->m_parentAlpha / 255);
     uint8_t newAlpha;
@@ -924,8 +820,6 @@ void CSimpleFrame::AddAnimAlpha(int16_t alpha) {
     this->SetFrameAlpha(newAlpha);
 }
 
-// VERIFY: de9aeb94 auto
-// OFFSET: 0x0048F950
 int32_t CSimpleFrame::OnLayerTrackUpdate(const CMouseEvent& evt) {
     C2Vector pt(evt.x, evt.y);
 
@@ -948,8 +842,6 @@ int32_t CSimpleFrame::OnLayerTrackUpdate(const CMouseEvent& evt) {
     return 1;
 }
 
-// VERIFY: b9fc7020 manual
-// OFFSET: 0x0048FA20
 void CSimpleFrame::OnFrameSizeChanged(const CRect& rect) {
     CLayoutFrame::OnFrameSizeChanged(rect);
 
@@ -970,20 +862,14 @@ void CSimpleFrame::OnFrameSizeChanged(const CRect& rect) {
     this->m_simpleTop->NotifyFrameMovedOrResized(this);
 }
 
-// VERIFY: f20c92f1 auto
-// OFFSET: 0x004899F0
 int32_t CSimpleFrame::OnLayerIme(const CImeEvent& evt) {
     return 0;
 }
 
-// VERIFY: c81f847b auto
-// OFFSET: 0x004899F0
 int32_t CSimpleFrame::OnLayerKeyDownRepeat(const CKeyEvent& evt) {
     return 0;
 }
 
-// VERIFY: 6103df2d auto
-// OFFSET: 0x0048FB10
 int32_t CSimpleFrame::OnLayerChar(const CCharEvent& evt) {
     if (!this->m_isVisible || !this->m_onChar.m_luaRef) {
         return 0;
@@ -997,8 +883,6 @@ int32_t CSimpleFrame::OnLayerChar(const CCharEvent& evt) {
     return 1;
 }
 
-// VERIFY: 5ad01abe auto
-// OFFSET: 0x0048FB80
 int32_t CSimpleFrame::OnLayerKeyDown(const CKeyEvent& evt) {
     if (!this->m_isVisible || (!this->m_onKeyDown.m_luaRef && !this->m_onKeyUp.m_luaRef)) {
         return 0;
@@ -1016,8 +900,6 @@ int32_t CSimpleFrame::OnLayerKeyDown(const CKeyEvent& evt) {
     return 1;
 }
 
-// VERIFY: b11bf9fd auto
-// OFFSET: 0x0048FBF0
 int32_t CSimpleFrame::OnLayerKeyUp(const CKeyEvent& evt) {
     if (!this->m_isVisible || !this->m_onKeyUp.m_luaRef) {
         return 0;
@@ -1027,8 +909,6 @@ int32_t CSimpleFrame::OnLayerKeyUp(const CKeyEvent& evt) {
     return 1;
 }
 
-// VERIFY: f962ad69 auto
-// OFFSET: 0x0048FC30
 int32_t CSimpleFrame::OnLayerMouseDown(const CMouseEvent& evt, const char* btn) {
     if (!btn) {
         if (this->m_dragButtons & evt.button) {
@@ -1056,8 +936,6 @@ int32_t CSimpleFrame::OnLayerMouseDown(const CMouseEvent& evt, const char* btn) 
     return 0;
 }
 
-// VERIFY: 9fd49d5d auto
-// OFFSET: 0x0048FCE0
 int32_t CSimpleFrame::OnLayerMouseUp(const CMouseEvent& evt, const char* btn) {
     if (!btn) {
         if (this->m_dragButtons & evt.button) {
@@ -1094,8 +972,6 @@ int32_t CSimpleFrame::OnLayerMouseUp(const CMouseEvent& evt, const char* btn) {
     return 0;
 }
 
-// VERIFY: 27bac257 manual
-// OFFSET: 0x0048FDB0
 int32_t CSimpleFrame::OnLayerMouseWheel(const CMouseEvent& evt) {
     if (!this->m_isVisible || !this->m_onMouseWheel.m_luaRef) {
         return 0;
@@ -1105,8 +981,6 @@ int32_t CSimpleFrame::OnLayerMouseWheel(const CMouseEvent& evt) {
     return 1;
 }
 
-// VERIFY: 1d376a78 auto
-// OFFSET: 0x0048FDF0
 void CSimpleFrame::OnDragStart(const CMouseEvent& evt) {
     uint32_t button = 0;
 
@@ -1125,8 +999,6 @@ void CSimpleFrame::OnDragStart(const CMouseEvent& evt) {
     }
 }
 
-// VERIFY: 445a6cbe auto
-// OFFSET: 0x0048FE60
 void CSimpleFrame::OnDragStop(const CMouseEvent& evt) {
     STORM_ASSERT(!m_loading);
 
@@ -1135,8 +1007,6 @@ void CSimpleFrame::OnDragStop(const CMouseEvent& evt) {
     }
 }
 
-// VERIFY: 7c9a0de0 auto
-// OFFSET: 0x0048FE80
 void CSimpleFrame::OnReceiveDrag(const CMouseEvent& evt) {
     STORM_ASSERT(!m_loading);
 
@@ -1145,8 +1015,6 @@ void CSimpleFrame::OnReceiveDrag(const CMouseEvent& evt) {
     }
 }
 
-// VERIFY: 703bbed0 auto
-// OFFSET: 0x0048FEA0
 void CSimpleFrame::NotifyScrollParent() {
     if (!(this->m_frameFlags & FrameFlags::FRAME_BEING_SCROLLED) || !this->m_isVisible) {
         return;
@@ -1166,8 +1034,6 @@ void CSimpleFrame::NotifyScrollParent() {
     }
 }
 
-// VERIFY: de66a4ac manual
-// OFFSET: 0x0048FEF0
 void CSimpleFrame::LoadXML_Scripts(XMLNode* node, CStatus* status) {
     lua_State* L = FrameScript_GetContext();
 
@@ -1255,8 +1121,6 @@ void CSimpleFrame::LoadXML_Scripts(XMLNode* node, CStatus* status) {
     }
 }
 
-// VERIFY: 784118ad auto
-// OFFSET: 0x00490270
 void CSimpleFrame::NotifyDrawLayerChanged(uint32_t drawlayer) {
     if (this->m_frameFlags & FrameFlags::FRAME_BEING_SCROLLED) {
         this->m_batchDirty |= 1 << drawlayer;
@@ -1267,8 +1131,6 @@ void CSimpleFrame::NotifyDrawLayerChanged(uint32_t drawlayer) {
     this->NotifyScrollParent();
 }
 
-// VERIFY: 5d917b41 auto
-// OFFSET: 0x004902D0
 void CSimpleFrame::OnLayerShow() {
     if (this->m_onShow.m_luaRef && !this->m_loading) {
         this->RunScript(this->m_onShow, 0, nullptr);
@@ -1277,8 +1139,6 @@ void CSimpleFrame::OnLayerShow() {
     this->NotifyScrollParent();
 }
 
-// VERIFY: 68810318 auto
-// OFFSET: 0x00490300
 void CSimpleFrame::OnLayerHide() {
     if (this->m_onHide.m_luaRef && !this->m_loading) {
         this->RunScript(this->m_onHide, 0, nullptr);
@@ -1287,15 +1147,11 @@ void CSimpleFrame::OnLayerHide() {
     this->NotifyScrollParent();
 }
 
-// VERIFY: 328166ac auto
-// OFFSET: 0x00490330
 void CSimpleFrame::OnFrameSizeChanged(float w, float h) {
     this->RunOnSizeChangedScript(w, h);
     this->NotifyScrollParent();
 }
 
-// VERIFY: a64e9507 auto
-// OFFSET: 0x00490360
 void CSimpleFrame::PreLoadXML(XMLNode* node, CStatus* status) {
     const char* name = node->GetAttributeByName("name");
 
@@ -1325,8 +1181,6 @@ void CSimpleFrame::PreLoadXML(XMLNode* node, CStatus* status) {
     }
 }
 
-// VERIFY: b8ec6f00 manual
-// OFFSET: 0x00490410
 void CSimpleFrame::PostLoadXML(XMLNode* node, CStatus* status) {
     this->m_loading = 0;
 
@@ -1370,8 +1224,6 @@ void CSimpleFrame::PostLoadXML(XMLNode* node, CStatus* status) {
     }
 }
 
-// VERIFY: d6b8f34e manual
-// OFFSET: 0x004905A0
 void CSimpleFrame::SetBackdrop(CBackdropGenerator* backdrop) {
     if (this->m_backdropGenerator) {
         this->m_backdropGenerator->DestroyTextures();
@@ -1385,15 +1237,11 @@ void CSimpleFrame::SetBackdrop(CBackdropGenerator* backdrop) {
     this->m_backdropGenerator = backdrop;
 }
 
-// VERIFY: 8faa6b6f manual
-// OFFSET: 0x00490600
 void CSimpleFrame::EnableDrawLayer(uint32_t drawlayer) {
     this->m_drawLayerEnabled[drawlayer] = 1;
     this->NotifyDrawLayerChanged(drawlayer);
 }
 
-// VERIFY: 65896940 manual
-// OFFSET: 0x00490620
 void CSimpleFrame::DisableDrawLayer(uint32_t drawlayer) {
     STORM_ASSERT(drawlayer < NUM_SIMPLEFRAME_DRAWLAYERS);
 
@@ -1401,8 +1249,6 @@ void CSimpleFrame::DisableDrawLayer(uint32_t drawlayer) {
     this->NotifyDrawLayerChanged(drawlayer);
 }
 
-// VERIFY: 0670b415 manual
-// OFFSET: 0x00490640
 void CSimpleFrame::RegisterRegion(CSimpleRegion* region) {
     if (!region) {
         DebugValidate("region");
@@ -1413,8 +1259,6 @@ void CSimpleFrame::RegisterRegion(CSimpleRegion* region) {
     this->m_regions.LinkToTail(region);
 }
 
-// VERIFY: a3acb818 manual
-// OFFSET: 0x00490680
 void CSimpleFrame::UnregisterRegion(CSimpleRegion* region) {
     if (!region) {
         DebugValidate("region");
@@ -1425,23 +1269,17 @@ void CSimpleFrame::UnregisterRegion(CSimpleRegion* region) {
     this->m_regions.UnlinkNode(region);
 }
 
-// VERIFY: 0dfedb0a manual
-// OFFSET: 0x004906C0
 void CSimpleFrame::AddFrameRegion(CSimpleRegion* region, uint32_t drawlayer) {
     region->SetLayoutScale(this->m_layoutScale, false);
     this->m_drawLayers[drawlayer].LinkToTail(region);
     this->NotifyDrawLayerChanged(drawlayer);
 }
 
-// VERIFY: 3faa2d29 manual
-// OFFSET: 0x00490700
 void CSimpleFrame::RemoveFrameRegion(CSimpleRegion* region, uint32_t drawlayer) {
     this->m_drawLayers[drawlayer].UnlinkNode(region);
     this->NotifyDrawLayerChanged(drawlayer);
 }
 
-// VERIFY: 787b525f auto
-// OFFSET: 0x00490770
 void CSimpleFrame::OnLayerUpdate(float elapsedSec) {
     STORM_ASSERT(!m_loading);
 
@@ -1466,8 +1304,6 @@ void CSimpleFrame::OnLayerUpdate(float elapsedSec) {
     }
 }
 
-// VERIFY: b0a0345a manual
-// OFFSET: 0x00490840
 void CSimpleFrame::OnFrameRender(CRenderBatch* batch, uint32_t layer) {
     STORM_ASSERT(layer < NUM_SIMPLEFRAME_DRAWLAYERS);
 
@@ -1480,16 +1316,12 @@ void CSimpleFrame::OnFrameRender(CRenderBatch* batch, uint32_t layer) {
     }
 }
 
-// VERIFY: 25e7b1ac manual
-// OFFSET: 0x004908A0
 void CSimpleFrame::OnScreenSizeChanged() {
     for (CSimpleRegion* region = this->m_regions.Head(); region; region = this->m_regions.Next(region)) {
         region->OnScreenSizeChanged();
     }
 }
 
-// VERIFY: ee342124 manual
-// OFFSET: 0x004908E0
 void CSimpleFrame::OnLayerCursorEnter(int32_t motion) {
     if (this->m_hoverFrame) {
         this->m_hoverFrame->Show();
@@ -1502,8 +1334,6 @@ void CSimpleFrame::OnLayerCursorEnter(int32_t motion) {
     this->RunOnEnterScript(motion);
 }
 
-// VERIFY: ebe4e67e manual
-// OFFSET: 0x00490980
 void CSimpleFrame::OnLayerCursorExit(int32_t motion, BOOL releaseMouse) {
     if (this->m_hoverFrame) {
         this->m_hoverFrame->Hide();
@@ -1521,8 +1351,6 @@ void CSimpleFrame::OnLayerCursorExit(int32_t motion, BOOL releaseMouse) {
     this->RunOnLeaveScript(motion);
 }
 
-// VERIFY: 05878e28 auto
-// OFFSET: 0x00490A30
 void CSimpleFrame::LockHighlight(int32_t lock) {
     if (lock == this->m_highlightLocked) {
         return;
@@ -1537,15 +1365,11 @@ void CSimpleFrame::LockHighlight(int32_t lock) {
     }
 }
 
-// VERIFY: 95d4bac7 manual
-// OFFSET: 0x00490C70
 void CSimpleFrame::ParentFrame(CSimpleFrame* child) {
     SIMPLEFRAMENODE* node = this->m_children.NewNode(TSLIST_LINK_BEFORE, 0, 0);
     node->frame = child;
 }
 
-// VERIFY: c03a9cc6 auto
-// OFFSET: 0x00490D80
 void CSimpleFrame::GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse) {
     FrameScript_Object::GetScriptTime(L, this->m_onEvent, time, count);
     FrameScript_Object::GetScriptTime(L, this->m_onLoad, time, count);
@@ -1574,8 +1398,6 @@ void CSimpleFrame::GetScriptTime(lua_State* L, double* time, uint32_t* count, in
     }
 }
 
-// VERIFY: c1ad0fe4 manual
-// OFFSET: 0x00490F60
 void CSimpleFrame::SetBeingScrolled(int32_t scrolled, int32_t scrollChild) {
     uint32_t visible = this->m_isVisible;
 
@@ -1612,8 +1434,6 @@ void CSimpleFrame::SetBeingScrolled(int32_t scrolled, int32_t scrollChild) {
     }
 }
 
-// VERIFY: bb8a4b54 auto
-// OFFSET: 0x00491020
 void CSimpleFrame::SetFrameStrata(FRAME_STRATA strata) {
     if (strata == this->m_strata) {
         return;
@@ -1634,8 +1454,6 @@ void CSimpleFrame::SetFrameStrata(FRAME_STRATA strata) {
     }
 }
 
-// VERIFY: fcfe87c9 manual
-// OFFSET: 0x004910A0
 void CSimpleFrame::SetFrameLevel(int32_t level, int32_t shiftChildren) {
     if (level < 0) {
         level = 0;
@@ -1672,8 +1490,6 @@ void CSimpleFrame::SetFrameLevel(int32_t level, int32_t shiftChildren) {
     }
 }
 
-// VERIFY: b8653e4f manual
-// OFFSET: 0x00491160
 void CSimpleFrame::UnparentFrame(CSimpleFrame* child) {
     for (SIMPLEFRAMENODE* node = this->m_children.Head(); node; node = this->m_children.Next(node)) {
         if (node->frame == child) {
@@ -1683,8 +1499,6 @@ void CSimpleFrame::UnparentFrame(CSimpleFrame* child) {
     }
 }
 
-// VERIFY: 53398f96 manual
-// OFFSET: 0x004911B0
 void CSimpleFrame::SetParent(CSimpleFrame* parent) {
     if (parent == this->m_parent) {
         return;
@@ -1740,8 +1554,6 @@ void CSimpleFrame::SetParent(CSimpleFrame* parent) {
     }
 }
 
-// VERIFY: b2a7bb2c manual
-// OFFSET: 0x00491350
 int32_t CSimpleFrame::AreChildrenProtected(int32_t& deferred) {
     for (SIMPLEFRAMENODE* node = this->m_children.Head(); node; node = this->m_children.Next(node)) {
         if (node->frame->m_frameFlags & FrameFlags::FRAME_DEFER_PROTECTION_QUERY) {
@@ -1754,8 +1566,6 @@ int32_t CSimpleFrame::AreChildrenProtected(int32_t& deferred) {
     return 0;
 }
 
-// VERIFY: 53570259 manual
-// OFFSET: 0x004913C0
 bool CSimpleFrame::GetBoundsRect(CRect& rect) {
     CRect frameRect = { 0.0f, 0.0f, 0.0f, 0.0f };
 
@@ -1796,8 +1606,6 @@ bool CSimpleFrame::GetBoundsRect(CRect& rect) {
     return rect.maxY > rect.minY && rect.maxX > rect.minX;
 }
 
-// VERIFY: f8739e8e auto
-// OFFSET: 0x004915A0
 bool CSimpleFrame::UpdateScale(bool force) {
     float scale = this->m_frameScale;
 
@@ -1822,8 +1630,6 @@ bool CSimpleFrame::UpdateScale(bool force) {
     return true;
 }
 
-// VERIFY: 24578191 manual
-// OFFSET: 0x00491680
 void CSimpleFrame::UpdateAlpha() {
     for (CSimpleRegion* region = this->m_regions.Head(); region; region = this->m_regions.Next(region)) {
         region->OnColorChanged(false);
@@ -1841,8 +1647,6 @@ void CSimpleFrame::UpdateAlpha() {
     }
 }
 
-// VERIFY: c06c770d manual
-// OFFSET: 0x00491740
 bool CSimpleFrame::UpdateDepth(bool force) {
     float depth = this->m_parentDepth + this->m_depth;
 
@@ -1868,8 +1672,6 @@ bool CSimpleFrame::UpdateDepth(bool force) {
     return true;
 }
 
-// VERIFY: 9b62d0cd auto
-// OFFSET: 0x00491830
 int32_t CSimpleFrame::HideThis() {
     if (!this->m_isVisible) {
         return 1;
@@ -1898,8 +1700,6 @@ int32_t CSimpleFrame::HideThis() {
     return 1;
 }
 
-// VERIFY: 7d89da2c manual
-// OFFSET: 0x004918F0
 int32_t CSimpleFrame::ShowThis() {
     if (!this->m_isShown || (this->m_parent && !this->m_parent->m_isVisible)) {
         return 0;
@@ -1936,8 +1736,6 @@ int32_t CSimpleFrame::ShowThis() {
     return 1;
 }
 
-// VERIFY: dddda613 manual
-// OFFSET: 0x004919F0
 void CSimpleFrame::StopAnimating() {
     CScriptRegion::StopAnimating();
 
@@ -1950,8 +1748,6 @@ void CSimpleFrame::StopAnimating() {
     }
 }
 
-// VERIFY: 8b0118ef manual
-// OFFSET: 0x00491A70
 void CSimpleFrame::AnimActivated(CSimpleAnimGroup* group, int32_t first, BOOL hasAlpha) {
     if (first && (!this->m_playingAnimGroups || !this->m_playingAnimGroups->Head())) {
         this->StoreAnimPosition();
@@ -1971,8 +1767,6 @@ void CSimpleFrame::AnimActivated(CSimpleAnimGroup* group, int32_t first, BOOL ha
     }
 }
 
-// VERIFY: 567bbc12 manual
-// OFFSET: 0x00491B60
 void CSimpleFrame::AnimDeactivated(CSimpleAnimGroup* group, int32_t last) {
     if (this->m_animAlpha) {
         this->m_animAlpha = this->HasActiveAnimOfType(CSimpleAlphaAnim::GetObjectType());
@@ -1996,8 +1790,6 @@ void CSimpleFrame::AnimDeactivated(CSimpleAnimGroup* group, int32_t last) {
     }
 }
 
-// VERIFY: eba06fbd manual
-// OFFSET: 0x00491C60
 void CSimpleFrame::AddAnimTranslation(const C2Vector& translation) {
     for (SIMPLEFRAMENODE* node = this->m_children.Head(); node; node = this->m_children.Next(node)) {
         node->frame->AddAnimTranslation(translation);
@@ -2008,8 +1800,6 @@ void CSimpleFrame::AddAnimTranslation(const C2Vector& translation) {
     }
 }
 
-// VERIFY: 61d08bd1 manual
-// OFFSET: 0x00491CE0
 void CSimpleFrame::AddAnimRotation(FRAMEPOINT origin, const C2Vector& offset, float radians) {
     for (SIMPLEFRAMENODE* node = this->m_children.Head(); node; node = this->m_children.Next(node)) {
         node->frame->AddAnimRotation(origin, offset, radians);
@@ -2020,8 +1810,6 @@ void CSimpleFrame::AddAnimRotation(FRAMEPOINT origin, const C2Vector& offset, fl
     }
 }
 
-// VERIFY: 2e5a88bd manual
-// OFFSET: 0x00491D70
 void CSimpleFrame::AddAnimScale(FRAMEPOINT origin, const C2Vector& offset, const C2Vector& scale) {
     for (SIMPLEFRAMENODE* node = this->m_children.Head(); node; node = this->m_children.Next(node)) {
         node->frame->AddAnimScale(origin, offset, scale);
@@ -2032,8 +1820,6 @@ void CSimpleFrame::AddAnimScale(FRAMEPOINT origin, const C2Vector& offset, const
     }
 }
 
-// VERIFY: 1582c675 manual
-// OFFSET: 0x00491E00
 void CSimpleFrame::OnFrameRender() {
     uint32_t dirty = this->m_batchDirty;
     this->m_batchDirty = 0;
@@ -2084,8 +1870,6 @@ void CSimpleFrame::OnFrameRender() {
     }
 }
 
-// VERIFY: 00fe9b58 auto
-// OFFSET: 0x00492BE0
 bool CSimpleFrame::GetAttribute(const char* name, int32_t& luaRef) {
     FRAMEATTR* attr = this->m_attributes.Ptr(name);
 
@@ -2097,8 +1881,6 @@ bool CSimpleFrame::GetAttribute(const char* name, int32_t& luaRef) {
     return true;
 }
 
-// VERIFY: b799b38a manual
-// OFFSET: 0x00492F70
 void CSimpleFrame::LoadXML_Attributes(XMLNode* node, CStatus* status) {
     lua_State* L = FrameScript_GetContext();
 
@@ -2168,8 +1950,6 @@ void CSimpleFrame::LoadXML_Attributes(XMLNode* node, CStatus* status) {
     }
 }
 
-// VERIFY: 1a129ce3 manual
-// OFFSET: 0x00493230
 void CSimpleFrame::SetAttribute(const char* name, int32_t luaRef) {
     FRAMEATTR* attr = this->m_attributes.Ptr(name);
 
@@ -2181,8 +1961,6 @@ void CSimpleFrame::SetAttribute(const char* name, int32_t luaRef) {
     this->RunOnAttributeChangedScript(name, luaRef);
 }
 
-// VERIFY: 545a4263 manual
-// OFFSET: 0x004932C0
 void CSimpleFrame::LoadXML(XMLNode* node, CStatus* status) {
     const char* inherits = node->GetAttributeByName("inherits");
 

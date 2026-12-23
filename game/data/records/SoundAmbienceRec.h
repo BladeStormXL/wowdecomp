@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SOUNDAMBIENCEREC_H
-#define WOW_SOURCE_DB_REC_SOUNDAMBIENCEREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -10,8 +9,8 @@ class SFileImpl;
 
 class SoundAmbienceRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_ambienceID [NUM_AMBIENCES];
+    int32_t m_id;
+    int32_t m_ambienceID [NUM_AMBIENCES];
 
     SoundAmbienceRec();
     ~SoundAmbienceRec();
@@ -38,5 +37,3 @@ class SoundAmbienceRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

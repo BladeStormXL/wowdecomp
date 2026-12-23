@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_C3SPLINE_H
-#define ENGINE_SOURCE_TEMPEST_C3SPLINE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -25,20 +24,20 @@ class C3Spline {
         EVAL_COUNT = 0x2,
     };
 
-    /* 0004 */ float cachedLength;
+    float cachedLength;
     private:
-    /* 0008 */ C3Vector points [25];
-    /* 0134 */ TSGrowableArray<C3Vector> extraPoints;
+    C3Vector points [25];
+    TSGrowableArray<C3Vector> extraPoints;
 
     public:
-    /* 0144 */ uint32_t pointCount;
+    uint32_t pointCount;
 
     private:
-    /* 0148 */ mutable float cachedSegLength [25];
+    mutable float cachedSegLength [25];
 
     protected:
-    /* 01AC */ TSGrowableArray<float> extraSegLength;
-    /* 01BC */ uint32_t cachedSegLengthCount;
+    TSGrowableArray<float> extraSegLength;
+    uint32_t cachedSegLengthCount;
 
     public:
     C3Spline();
@@ -75,5 +74,3 @@ class C3Spline {
     float ILength(uint32_t segCount);
     float SegLength(uint32_t seg, const C44Matrix& basis);
 };
-
-#endif
