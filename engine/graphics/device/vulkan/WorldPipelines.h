@@ -25,8 +25,8 @@ struct TargetFormats {
 };
 
 /**
- * The pipelines of our world programs, one for each formula, vertex format, blend and kind of target; what is culled and the
- * depth test are dynamic.
+ * The pipelines of our world programs, one for each formula, vertex format, blend and kind of target, with and without shadows;
+ * what is culled and the depth test are dynamic.
  *
  * Those that are asked for ahead are made for the back buffer by a thread of their own, which starts with the first one: a
  * driver takes from one to hundreds of milliseconds for each. A draw that cannot wait for its turn makes its own.

@@ -25,6 +25,9 @@ struct WorldPipeline {
     uint32_t formula = 0;
     EGxVertexBufferFormat vertices = GxVertexBufferFormats_Last;
     EGxBlend blend = GxBlend_Opaque;
+    /// Whether the lights of the instances may have a shadow (LightGpu::shadow): without this none is received. A program that
+    /// looks for one takes longer for a pixel, even where there is none.
+    bool shadow = false;
     /// As GxRs_Culling: 0 for both sides, 1 and 2 for the side culled.
     uint32_t culling = 1;
     bool depthTest = true;

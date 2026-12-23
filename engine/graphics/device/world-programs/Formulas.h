@@ -5,6 +5,7 @@
 // The surface of a building with one texture:
 //
 //   colour = texture * light * 2, in the fog of the setting. The light comes from LightGpu::rule, for each vertex.
+//            A shadow then darkens it (LightGpu::shadow), for each pixel.
 //   alpha  = texture * vertex colour; below MaterialGpu::alphaTest nothing is drawn.
 //
 //   MaterialGpu::textures[0]     the texture
@@ -17,7 +18,13 @@
 #define GXVK_LIGHT_TINTED 1 // what the sun, the ambient and the local lights give, times the vertex colour
 #define GXVK_LIGHT_ADDED 2 // half of it, added to the vertex colour: that one is a light too, made in advance
 
+// ShadowGpu::rule. A LightGpu without a ShadowGpu gives no shadow, and a pipeline may leave them all out.
+#define GXVK_SHADOW_NEAR 1 // the near map alone, faded out before it ends
+#define GXVK_SHADOW_BANDS 2 // it, and the three bands, which are drawn again only now and then
+#define GXVK_SHADOW_DYNAMIC_BANDS 3 // the same with bands drawn each frame: they hold what moves too, and nothing has to fade
+
 // The specialization constants.
 #define GXVK_WORLD_CONSTANT_FORMULA 0
 #define GXVK_WORLD_CONSTANT_INPUTS 1 // the inputs the vertex format has (GXVK_INPUT_*), a bit each
-#define GXVK_WORLD_CONSTANTS 2
+#define GXVK_WORLD_CONSTANT_SHADOW 2 // whether LightGpu::shadow is looked at
+#define GXVK_WORLD_CONSTANTS 3

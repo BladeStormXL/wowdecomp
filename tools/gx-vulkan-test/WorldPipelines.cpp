@@ -73,6 +73,10 @@ static void CheckPreparation(Test& test) {
     other.depthFunc = GxCmp_Equal;
     Expect(pipelines.Get(other, targets) == made && pipelines.Get(Building(GxVBF_PNCT, GxBlend_AlphaKey), targets) == made && test.pipelines.m_created == created,
         "what is dynamic, or draws alike, is the same one");
+    WorldPipeline shadowed = opaque;
+    shadowed.shadow = true;
+    const VkPipeline looks = pipelines.Get(shadowed, targets);
+    Expect(looks && looks != made, "one that looks for shadows is another");
 
     // Two threads ask for all of them while the frames go on and draw some.
     static constexpr uint32_t BLENDS = GxBlends_Last;

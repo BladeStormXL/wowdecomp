@@ -65,6 +65,7 @@ struct TableOf {
 #define GXVK_SAMPLER_WRAP_U 0x1u
 #define GXVK_SAMPLER_WRAP_V 0x2u
 #define GXVK_SAMPLER_COMPARE 0x4u // a depth texture, read through a comparison
+#define GXVK_SAMPLER_NUMBERS 0x8u // texels that are not colours: the nearest one, never a mix
 #define GXVK_SAMPLER_KINDS 16
 
 /// A camera, a portrait, or a band of the shadow maps.
@@ -79,14 +80,19 @@ struct ViewGpu {
 
 /// What a surface looks its shadow up in: the map of what moves, then the three bands of what does not.
 struct ShadowGpu {
+    /// To -1 to 1 across the map, y down, and to the depth the map holds, less by what keeps a surface from shading itself.
     float3x4 toMap[4];
-    /// Texture words.
+    /// Texture words: depth textures, or ones whose red holds the depth.
     uint maps[4];
+    /// A plane, its normal up: from its height to one unit over it, the near map stops giving a shadow. All zero for none.
     float4 cutoff;
-    float3 sunDirection;
-    /// The size of a texel: the filter's offsets are made from it.
+    /// The one the maps were drawn along, of length 1. Not that of the light: the game keeps the shadows from getting too long.
+    float3 direction;
+    /// The size of one, a map being 1 wide: the offsets of the filter are made from it.
     float texel;
-    float4 spare;
+    /// GXVK_SHADOW_*: which maps are read, and how.
+    uint rule;
+    uint spare[3];
 };
 
 /// A light setting: a frame has many.
@@ -95,7 +101,7 @@ struct LightGpu {
     /// How the light is computed.
     uint rule;
     float3 sunColor;
-    /// The number of a ShadowGpu.
+    /// The number of a ShadowGpu: 0 for a surface that receives no shadow.
     uint shadow;
     /// From the sky, the horizon and the ground; three times the same where the rule knows one.
     float4 ambient[3];
