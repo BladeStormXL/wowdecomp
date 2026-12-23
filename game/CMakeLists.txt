@@ -460,6 +460,9 @@ target_include_directories(WorldClient
         ${CMAKE_SOURCE_DIR}
 )
 
+# The buildings' own structures use std::span.
+target_compile_features(WorldClient PRIVATE cxx_std_20)
+
 # ---- WowServices
 
 file(GLOB WOWSERVICES_SOURCES CONFIGURE_DEPENDS

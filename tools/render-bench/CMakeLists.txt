@@ -27,6 +27,9 @@ target_link_options(RenderBench PRIVATE
 # The libraries of WowClientMain (game/CMakeLists.txt), without the client's own objects.
 get_target_property(CLIENT_LIBRARIES WowClientMain INTERFACE_LINK_LIBRARIES)
 
+# It reads the buildings with the client's readers, whose structures use std::span.
+target_compile_features(RenderBench PRIVATE cxx_std_20)
+
 target_link_libraries(RenderBench
     PRIVATE
         ${CLIENT_LIBRARIES}

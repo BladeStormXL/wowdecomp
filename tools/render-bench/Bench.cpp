@@ -40,6 +40,7 @@
 #include "game/world/WorldParam.h"
 #include "game/world/shadows/shadow.h"
 #include "game/app/WowSysMessageOutput.h"
+#include "tools/render-bench/Buildings.h"
 #include "tools/render-bench/Clock.h"
 #include "tools/render-bench/Entities.h"
 #include "tools/render-bench/Image.h"
@@ -92,6 +93,9 @@ static const char USAGE[] =
     "    * count x y z facing spacing columns scale display[:weapon] ...\n"
     "      a block of them. x y z: the middle of its first row, the next ones behind it; the displays, then four\n"
     "      animations (stand, run, walk, ready) and the phases, take turns\n"
+    "RenderBench64 -data <Data folder> -buildings <seconds> [-run <folder>]\n"
+    "  reads every building of the archives with the client's readers and prints the counts and the refusals, then\n"
+    "  reads damaged copies of them for that many seconds; draws nothing. Exit code 4 when a file was refused\n"
     "RenderBench64 -compare <a.bmp> <b.bmp> [<difference.bmp>] [-threshold <0 to 255>]\n"
     "  prints the mean absolute difference (0 to 255) and the share of the pixels over the threshold (default 8);\n"
     "  the difference picture is 8 times brighter than the difference\n"
@@ -177,6 +181,8 @@ struct Options {
     uint32_t pictures = 1;
     /// Points asked around the camera of each scene; 0 for none.
     uint32_t queries = 0;
+    /// Reads the buildings in place of drawing; seconds of damaged copies.
+    int32_t buildings = -1;
     /// Yards a second forward, left and up, degrees a second to the left.
     float move[4] = {};
 };
@@ -659,6 +665,13 @@ static int RunEngine() {
         return EXIT_START;
     }
 
+    if (s_options.buildings >= 0) {
+        const bool read = BuildingsCheck(static_cast<uint32_t>(s_options.buildings));
+        StartupCloseData();
+        s_step = STEP_DONE;
+        return read ? EXIT_DONE : EXIT_SCENE;
+    }
+
     BaseInitializeGlobal();
     EventInitialize(1, 0);
     OsTimeStartup(static_cast<OsTimeManager::TimingMethod>(0));
@@ -988,6 +1001,8 @@ static int Run(int argc, char** argv) {
             s_options.warmup = static_cast<uint32_t>(std::max(atoi(value), 1));
         } else if (option == "-limit") {
             s_options.limit = static_cast<uint32_t>(std::max(atoi(value), 1));
+        } else if (option == "-buildings") {
+            s_options.buildings = std::max(atoi(value), 0);
         } else if (option == "-queries") {
             s_options.queries = static_cast<uint32_t>(atoi(value));
         } else if (option == "-pictures") {
