@@ -10,6 +10,7 @@
 #include "engine/blizzard-core/files/IOChecksumUnit.h"
 #include "engine/blizzard-core/files/IOFileUnit.h"
 #include "engine/blizzard-core/files/IOUnitContainer.h"
+#include "engine/blizzard-core/mpq/DirectPathIndex.h"
 #include "engine/blizzard-core/mpq/IOMopaqUnit.h"
 #include "engine/blizzard-core/mpq/MPQEncrypt.h"
 #include "engine/blizzard-core/mpq/MPQGlobals.h"
@@ -396,6 +397,7 @@ System_SFile::ArchiveBuffers::~ArchiveBuffers() {
 System_SFile::ARCHIVEREC::~ARCHIVEREC() {
     delete this->blockEntryTable;
     delete this->hashEntryTable;
+    delete this->directIndex;
 
     if (this->file) {
         this->file->Release();
@@ -408,6 +410,7 @@ System_SFile::ARCHIVEREC::~ARCHIVEREC() {
 System_SFile::ARCHIVEREC::ARCHIVEREC() {
     this->blockEntryTable = nullptr;
     this->hashEntryTable = nullptr;
+    this->directIndex = nullptr;
 }
 
 // VERIFY: ce2acc62 manual
@@ -481,6 +484,19 @@ bool System_SFile::OpenDirectPathAsArchive(const char* path, int32_t priority, u
     }
 
     archive->directPath = directory;
+
+    if (directory[0]) {
+        char absolute[260];
+
+        if (Blizzard::File::GetRootChars(directory)) {
+            Blizzard::String::Copy(absolute, directory, sizeof(absolute));
+        } else {
+            ConvertRelativePathName(directory, absolute);
+        }
+
+        archive->directIndex = new DirectPathIndex(absolute);
+    }
+
     *result = archive;
 
     return true;
@@ -1596,6 +1612,7 @@ int32_t FindFileInOneArchive(System_SFile::ARCHIVEREC* archive, const char* name
         char path[260];
         uint32_t prefix;
         bool prefixed = false;
+        const char* fileName = name;
 
         if (archive->directPath.empty()) {
             prefix = 0;
@@ -1607,6 +1624,11 @@ int32_t FindFileInOneArchive(System_SFile::ARCHIVEREC* archive, const char* name
         }
 
         if (!archive->file) {
+            // A folder that is known not to have the file is not asked of the disk.
+            if (prefix && archive->directIndex && !archive->directIndex->MayHaveFile(fileName)) {
+                return 0;
+            }
+
             if (!lookup->m_checkedDisk || prefix) {
                 if (System_SFile::CheckFileExistsOnDisk(name, 1, lookup->m_path)) {
                     lookup->m_archive = archive;

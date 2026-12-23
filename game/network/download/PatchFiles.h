@@ -6,6 +6,14 @@
 #include "engine/platform/OsFile.h"
 #include "engine/storm/stpl.h"
 
+/**
+ * The patch archives of the data folder and of its locale folder, an archive or a folder each. The stock client takes one
+ * character after "patch-" (patch-2.MPQ); any name is taken here (patch-World.MPQ). They are sorted by path without
+ * case, and a file is read from the greatest path that has it.
+ */
+#define PATCH_ARCHIVE_PATTERN "patch-*.MPQ"
+#define PATCH_LOCALE_ARCHIVE_PATTERN "patch-%s-*.MPQ"
+
 struct PATCHARCHIVESPEC {
     /* 0000 */ int32_t m_pass;
     /* 0004 */ int32_t m_flag;
