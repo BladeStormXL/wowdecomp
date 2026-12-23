@@ -133,7 +133,7 @@ struct ObjectGpu {
     float scale;
     /// A tint and the opacity, 8 bits each, red in the low ones.
     uint color;
-    /// Not good to the end of the frame as the rest is: until the next submission, or until a full buffer of bones is replaced.
+    /// From CGxDevice::PlaceBones: good until the end of the frame, as every number here. A matrix is GXVK_BONE_ROWS rows.
     uint firstBone;
     uint flags;
 };

@@ -214,7 +214,7 @@ void WorldRendererVulkan::DrawWorld(const WorldDraw& draw, uint32_t firstInstanc
         return;
     }
 
-    push.tables.address = this->m_tables.Root(device.m_bones.Places().rows);
+    push.tables.address = this->m_tables.Root();
 
     if (!push.tables.address) {
         return;

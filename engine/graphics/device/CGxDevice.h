@@ -217,9 +217,8 @@ class CGxDevice {
     virtual void Draw(CGxBatch* batch, int32_t count);
     /**
      * Copies a model's bones for the GPU, unless their place is still good, and gives their place. A place is good until the
-     * bones change, which the model says, and at most until the GPU is given the commands recorded.
-     *
-     * One draw only takes places of one generation. Finding room for a model can end the generation of those before.
+     * bones change, which the model says, and at most until the end of the frame, whatever is submitted in between. The number
+     * of its first bone stays good until then for the draws and the records that have it, even once the bones have changed.
      *
      * @return false when there is no memory for them
      */

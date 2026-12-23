@@ -451,11 +451,6 @@ uint64_t Frames::Submit(VkSemaphore wait, VkSemaphore signal) {
 
     next.block = 0;
     next.blockOffset = 0;
-
-    if (this->m_onSubmitted) {
-        this->m_onSubmitted(this->m_onSubmittedParam);
-    }
-
     return submission;
 }
 

@@ -25,6 +25,9 @@ class WorldRendererVulkan final : public WorldRenderer {
     /// After the present.
     void EndFrame();
 
+    /// The bones of the models, which the client's own draws read there too.
+    GxVk::WorldTables& Tables() { return this->m_tables; }
+
     /// The image or the texels of a texture that has a number are no longer those the next draw needs.
     void TextureChanged(CGxTex* texture);
     void TextureDestroyed(CGxTex* texture);

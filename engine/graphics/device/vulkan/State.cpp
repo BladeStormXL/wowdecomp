@@ -10,6 +10,7 @@
 #include "engine/graphics/device/vulkan/StateTables.h"
 #include "engine/graphics/device/vulkan/ViewportRect.h"
 #include "engine/graphics/device/vulkan/ShaderPack.h"
+#include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
 
 using namespace GxVk;
 
@@ -770,7 +771,7 @@ bool CGxDeviceVulkan::ISyncBoneRegisters() {
     CheckUnsetRegisters(*this, 0);
 #endif
 
-    const BonePlaces places = this->m_bones.Places();
+    const BonePlaces places = this->m_world->Tables().BonesForDraw();
     const uint32_t aboveBones = state.vertexShader->aboveBones;
     const bool clip = state.clipPlanes != 0;
 

@@ -1,6 +1,7 @@
 #include "engine/graphics/device/vulkan/WorldTables.h"
 #include <algorithm>
 #include <cstring>
+#include <xmmintrin.h>
 #include "engine/storm/storm.h"
 
 namespace GxVk {
@@ -10,6 +11,8 @@ static constexpr uint32_t FIRST_TEXTURES = 4096;
 /// The frame of a number, in the bits no number uses.
 static constexpr uint32_t FRAME_SHIFT = 24;
 static constexpr uint32_t FRAME_MASK = 0xFF;
+
+uint64_t WorldTables::s_boneGeneration = 1;
 
 static_assert(sizeof(C4Vector) == sizeof(float4));
 static_assert(GXVK_TABLE_RECORDS <= 1u << FRAME_SHIFT && GXVK_TABLE_ROWS <= 1u << FRAME_SHIFT);
@@ -63,6 +66,7 @@ void WorldTables::Destroy() {
 
     this->m_sets.clear();
     this->m_frame = nullptr;
+    s_boneGeneration++;
     this->m_context->DestroyBuffer(this->m_materialBuffer);
     this->m_materialCapacity = 0;
     this->m_changed = true;
@@ -90,6 +94,8 @@ void WorldTables::DestroyFrame(Frame& frame) {
     frame.objects.Destroy(*this->m_context);
     frame.instances.Destroy(*this->m_context);
     frame.parameters.Destroy(*this->m_context);
+    frame.bones.Destroy(*this->m_context);
+    frame.boneInstances.Destroy(*this->m_context);
     this->m_context->DestroyBuffer(frame.textures);
 }
 
@@ -102,6 +108,8 @@ void WorldTables::Begin(Frame& frame, const Frame* before) {
     begin(&Frame::objects);
     begin(&Frame::instances);
     begin(&Frame::parameters);
+    begin(&Frame::bones);
+    begin(&Frame::boneInstances);
     frame.named = false;
     frame.textureReplaced = false;
 }
@@ -130,11 +138,14 @@ void WorldTables::EndFrame() {
 
     this->m_frame = nullptr;
 
-    for (const std::unique_ptr<Frame>& frame : this->m_sets) {
-        if (this->m_frames->Done(frame->lastUse)) {
-            this->m_frame = frame.get();
-            break;
-        }
+    const auto find = [this](auto&& done) {
+        const auto set = std::ranges::find_if(this->m_sets, [&](const std::unique_ptr<Frame>& frame) { return done(frame->lastUse); });
+        this->m_frame = set == this->m_sets.end() ? nullptr : set->get();
+    };
+    find([this](uint64_t submission) { return this->m_frames->KnownDone(submission); });
+
+    if (!this->m_frame) {
+        find([this](uint64_t submission) { return this->m_frames->Done(submission); });
     }
 
     if (!this->m_frame) {
@@ -142,6 +153,7 @@ void WorldTables::EndFrame() {
     }
 
     this->Begin(*this->m_frame, before);
+    s_boneGeneration++;
     this->m_frameNumber++;
     this->m_rootSubmission = 0;
     this->m_syncRefused = !this->m_syncRetry.Ready();
@@ -183,15 +195,35 @@ uint32_t WorldTables::Add(Table<Record> Frame::*table, std::span<const Record> r
     Table<Record>& target = this->m_frame->*table;
     uint32_t number = target.Add(records);
 
-    if (!number && !records.empty() && std::this_thread::get_id() == this->m_mainThread && target.Grow(*this->m_context, *this->m_frames, records.size())) {
+    if (!number && !records.empty() && this->Grow(target, records.size())) {
         // Another thread may take the room that was just made: there is none left for this one then, as for any other.
         number = target.Add(records);
-        // The copy to the new buffer belongs to the submission being recorded.
-        this->m_frame->lastUse = this->m_frames->Current();
-        this->m_rootSubmission = 0;
     }
 
     return number;
+}
+
+template<typename Record, typename Write>
+uint32_t WorldTables::AddAlone(Table<Record> Frame::*table, size_t count, Write&& write) {
+    if (!this->m_frame || !count) {
+        return 0;
+    }
+
+    Table<Record>& target = this->m_frame->*table;
+    const uint32_t number = target.AddAlone(count, write);
+    return number || !this->Grow(target, count) ? number : target.AddAlone(count, write);
+}
+
+template<typename Record>
+bool WorldTables::Grow(Table<Record>& table, size_t count) {
+    if (std::this_thread::get_id() != this->m_mainThread || !table.Grow(*this->m_context, *this->m_frames, count)) {
+        return false;
+    }
+
+    // The copy to the new buffer belongs to the submission being recorded.
+    this->m_frame->lastUse = this->m_frames->Current();
+    this->m_rootSubmission = 0;
+    return true;
 }
 
 uint32_t WorldTables::AddView(const ViewGpu& view) {
@@ -216,6 +248,16 @@ uint32_t WorldTables::AddLight(LightGpu light, std::span<const LocalLightGpu> lo
 }
 
 uint32_t WorldTables::AddObjects(std::span<const ObjectGpu> objects) {
+#ifdef WOWDECOMP_ASSERTIONS
+    std::vector<ObjectGpu> resolved(objects.begin(), objects.end());
+
+    for (ObjectGpu& object : resolved) {
+        object.firstBone = this->Resolve(object.firstBone);
+    }
+
+    objects = resolved;
+#endif
+
     return this->Tagged(this->Add(&Frame::objects, objects));
 }
 
@@ -237,6 +279,69 @@ uint32_t WorldTables::AddInstances(std::span<const InstanceGpu> instances) {
 #endif
 
     return this->Tagged(this->Add(&Frame::instances, instances));
+}
+
+/**
+ * Writes the three rows a program reads of each matrix, bit for bit.
+ */
+static void WriteBones(std::span<BoneGpu> target, const C44Matrix* bones) {
+    for (size_t i = 0; i < target.size(); i++) {
+        const float* matrix = &bones[i].a0;
+        __m128 a = _mm_loadu_ps(matrix);
+        __m128 b = _mm_loadu_ps(matrix + 4);
+        __m128 c = _mm_loadu_ps(matrix + 8);
+        __m128 d = _mm_loadu_ps(matrix + 12);
+        _MM_TRANSPOSE4_PS(a, b, c, d);
+        _mm_storeu_ps(target[i].rows[0], a);
+        _mm_storeu_ps(target[i].rows[1], b);
+        _mm_storeu_ps(target[i].rows[2], c);
+    }
+}
+
+bool WorldTables::PlaceBones(GxBonePlace& place, const C44Matrix* bones, uint32_t count) {
+    if (place.generation == s_boneGeneration) {
+        return true;
+    }
+
+    const uint32_t first = this->AddAlone(&Frame::bones, count, [&](std::span<BoneGpu> target) { WriteBones(target, bones); });
+    place.first = this->Tagged(first);
+    place.generation = first ? s_boneGeneration : 0;
+    return first != 0;
+}
+
+void WorldTables::PlaceBonesEarly(GxBonePlace& place, const C44Matrix* bones, uint32_t count) {
+    if (!this->m_frame || place.generation == s_boneGeneration) {
+        return;
+    }
+
+    // Without room the count still goes up: the table that PlaceBones makes then has room for all that asked.
+    if (const uint32_t first = this->m_frame->bones.AddInLoop(count, [&](std::span<BoneGpu> target) { WriteBones(target, bones); })) {
+        place.first = this->Tagged(first);
+        place.generation = s_boneGeneration;
+    }
+}
+
+uint32_t WorldTables::AddBoneInstances(std::span<const uint32_t> firstBones) {
+#ifdef WOWDECOMP_ASSERTIONS
+    std::vector<uint32_t> resolved(firstBones.begin(), firstBones.end());
+
+    for (uint32_t& firstBone : resolved) {
+        firstBone = this->Resolve(firstBone);
+    }
+
+    firstBones = resolved;
+#endif
+
+    return this->Tagged(this->AddAlone(&Frame::boneInstances, firstBones.size(), [&](std::span<uint32_t> target) { std::copy(firstBones.begin(), firstBones.end(), target.begin()); }));
+}
+
+BonePlaces WorldTables::BonesForDraw() {
+    if (!this->m_frame) {
+        return {};
+    }
+
+    this->m_frame->lastUse = this->m_frames->Current();
+    return { this->m_frame->bones.Memory().address, this->m_frame->boneInstances.Memory().address };
 }
 
 uint32_t WorldTables::CreateMaterial(const MaterialGpu& material) {
@@ -404,7 +509,7 @@ bool WorldTables::SyncMaterials() {
     return true;
 }
 
-VkDeviceAddress WorldTables::Root(VkDeviceAddress boneRows) {
+VkDeviceAddress WorldTables::Root() {
     if (!this->m_frame) {
         return 0;
     }
@@ -429,14 +534,14 @@ VkDeviceAddress WorldTables::Root(VkDeviceAddress boneRows) {
         this->m_syncRetry.Worked();
     }
 
-    if (this->m_rootSubmission != this->m_frames->Current() || this->m_tables.boneRows.address != boneRows) {
-        return this->WriteRoot(frame, boneRows) ? this->m_root : 0;
+    if (this->m_rootSubmission != this->m_frames->Current()) {
+        return this->WriteRoot(frame) ? this->m_root : 0;
     }
 
     return this->m_root;
 }
 
-bool WorldTables::WriteRoot(Frame& frame, VkDeviceAddress boneRows) {
+bool WorldTables::WriteRoot(Frame& frame) {
     TablesGpu& tables = this->m_tables;
     // The root there is does not say what follows: when there is no memory for another, the next draw has to try again.
     this->m_rootSubmission = 0;
@@ -449,11 +554,11 @@ bool WorldTables::WriteRoot(Frame& frame, VkDeviceAddress boneRows) {
     tables.materials.address = this->m_materialBuffer.address;
     tables.parameters.address = frame.parameters.Memory().address;
     tables.textures.address = frame.textures.address;
-    tables.boneRows.address = boneRows;
+    tables.boneRows.address = frame.bones.Memory().address;
 
     // Record 0 of a table is read where a draw names none: without memory for one of them no draw is safe.
     if (!tables.views.address || !tables.shadows.address || !tables.lights.address || !tables.locals.address || !tables.objects.address || !tables.instances.address
-        || !tables.parameters.address) {
+        || !tables.parameters.address || !tables.boneRows.address) {
         return false;
     }
 

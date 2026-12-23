@@ -9,12 +9,22 @@
 #include <span>
 #include <thread>
 #include <vector>
+#include "engine/graphics/device/Types.h"
+#include "engine/graphics/device/shader-translator/Interface.h"
 #include "engine/graphics/device/vulkan/Frames.h"
 #include "engine/graphics/device/vulkan/Table.h"
 #include "engine/graphics/device/world-programs/Records.h"
+#include "engine/math/C44Matrix.h"
 #include "engine/math/c4vector.h"
 
 namespace GxVk {
+
+/**
+ * The rows a program reads of the matrix of one bone.
+ */
+struct BoneGpu {
+    float4 rows[GXVK_BONE_ROWS];
+};
 
 /**
  * Numbers given out and taken back. One comes back once the GPU has run the last submission of the frame it was let go in: the
@@ -50,6 +60,8 @@ class Numbers {
  * What a frame adds has a set of tables of its own, used from one present to the next. A set is used again once the GPU has run
  * the last submission that read it, and another one is made when none is free. Materials and the numbers of the textures live
  * longer: the CPU keeps a copy, so that they come back after a lost device.
+ *
+ * The bones are there for the vertex programs of the client too (CGxDevice::DrawBones), with a table of instances of their own.
  */
 class WorldTables {
     public:
@@ -66,6 +78,8 @@ class WorldTables {
     uint32_t AddObjects(std::span<const ObjectGpu> objects);
     uint32_t AddParameters(std::span<const C4Vector> rows);
     uint32_t AddInstances(std::span<const InstanceGpu> instances);
+    /// CGxDevice::PlaceBonesEarly: from the threads of a loop, during which nothing else uses the bones.
+    void PlaceBonesEarly(GxBonePlace& place, const C44Matrix* bones, uint32_t count);
     uint32_t CreateMaterial(const MaterialGpu& material);
     void DestroyMaterial(uint32_t number);
     /// A texture's number. Its slot is that of the white texture until SetTexture gives it another.
@@ -73,6 +87,14 @@ class WorldTables {
     void DestroyTexture(uint32_t number);
 
     // On the main thread.
+    /// CGxDevice::PlaceBones.
+    bool PlaceBones(GxBonePlace& place, const C44Matrix* bones, uint32_t count);
+    /**
+     * The instances of a draw of CGxDevice::DrawBones.
+     *
+     * @param firstBones  for each one, the number of its model's first bone
+     */
+    uint32_t AddBoneInstances(std::span<const uint32_t> firstBones);
     void SetTexture(uint32_t number, uint32_t slot);
     /// @param kind  GXVK_SAMPLER_*, or'ed
     void SetSampler(uint32_t kind, uint32_t slot);
@@ -81,7 +103,11 @@ class WorldTables {
      *
      * @return 0 when there is no memory for it: there is nothing to draw with
      */
-    VkDeviceAddress Root(VkDeviceAddress boneRows);
+    VkDeviceAddress Root();
+    /**
+     * Where the bones are for a draw recorded now by a vertex program of the client.
+     */
+    BonePlaces BonesForDraw();
     /**
      * Ends a frame: what it added is forgotten once the GPU has read it.
      */
@@ -102,6 +128,9 @@ class WorldTables {
         Table<ObjectGpu> objects { 8192, GXVK_TABLE_RECORDS };
         Table<InstanceGpu> instances { 16384, GXVK_TABLE_RECORDS };
         Table<C4Vector> parameters { 16384, GXVK_TABLE_ROWS };
+        /// A vertex can name a bone its model does not have: the last model of the table needs some after its own.
+        Table<BoneGpu> bones { 16384, GXVK_TABLE_ROWS / GXVK_BONE_ROWS - GXVK_BONES, GXVK_BONES };
+        Table<uint32_t> boneInstances { 8192, GXVK_TABLE_ROWS };
         /// The slots by number, and the numbers whose slot is not yet written there.
         Buffer textures;
         std::vector<uint32_t> changedTextures;
@@ -118,12 +147,21 @@ class WorldTables {
     static void AddChanged(std::vector<uint32_t>& list, uint32_t number, size_t numbers);
     template<typename Record>
     uint32_t Add(Table<Record> Frame::*table, std::span<const Record> records);
+    /// On the main thread, to a table that only a loop of ours or this adds to.
+    template<typename Record, typename Write>
+    uint32_t AddAlone(Table<Record> Frame::*table, size_t count, Write&& write);
+    /// Makes room for more records in a table of the frame, if this is the main thread.
+    template<typename Record>
+    bool Grow(Table<Record>& table, size_t count);
     uint32_t Tagged(uint32_t number) const;
     void Begin(Frame& frame, const Frame* before);
     void DestroyFrame(Frame& frame);
     bool SyncMaterials();
     bool SyncTextures(Frame& frame);
-    bool WriteRoot(Frame& frame, VkDeviceAddress boneRows);
+    bool WriteRoot(Frame& frame);
+
+    /// The frame the places of the bones are good for, in all the devices of the process. 0 is no place.
+    static uint64_t s_boneGeneration;
 
     Context* m_context = nullptr;
     Frames* m_frames = nullptr;

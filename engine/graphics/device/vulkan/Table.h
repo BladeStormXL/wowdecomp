@@ -67,8 +67,9 @@ class Table {
     /**
      * @param first  the records a table starts with room for
      * @param limit  the most it may hold
+     * @param spare  the memory of so many records follows the last one: nobody fills it, but a program may read it by mistake
      */
-    Table(uint32_t first, uint32_t limit) : m_first(first), m_limit(limit) {}
+    Table(uint32_t first, uint32_t limit, uint32_t spare = 0) : m_first(first), m_limit(limit), m_spare(spare) {}
 
     /**
      * Forgets the records there are, and makes room for as many as another frame asked for: they are alike, and a thread that
@@ -128,6 +129,36 @@ class Table {
     }
 
     /**
+     * Has records written to the table by the threads of one loop, during which nobody makes it grow. An atomic instruction has
+     * the processor send at once what it wrote to the memory of the card, and the threads wait for each other: here there is
+     * only the one that gives the numbers.
+     *
+     * @param write  gets the memory of the records and fills it in order, without reading it: it may be write combined
+     * @return the number of the first one, or 0 when there is no room
+     */
+    template<typename Write>
+    uint32_t AddInLoop(size_t count, Write&& write) {
+        const uint64_t first = this->m_count.fetch_add(count, std::memory_order_relaxed);
+        return this->WriteAt(first, count, write);
+    }
+
+    /**
+     * Has records written to the table by the main thread while no other adds to it: without any atomic instruction. For a few
+     * bytes, one costs more than the draw.
+     */
+    template<typename Write>
+    uint32_t AddAlone(size_t count, Write&& write) {
+        const uint64_t first = this->m_count.load(std::memory_order_relaxed);
+        const uint32_t number = this->WriteAt(first, count, write);
+
+        if (number) {
+            this->m_count.store(first + count, std::memory_order_relaxed);
+        }
+
+        return number;
+    }
+
+    /**
      * Makes room for more records, on the main thread.
      *
      * @param wished  the records to have room for in all, if there is memory for so many
@@ -171,6 +202,16 @@ class Table {
     uint32_t Capacity() const { return this->m_capacity; }
 
     private:
+    template<typename Write>
+    uint32_t WriteAt(uint64_t first, size_t count, Write&& write) {
+        if (!count || first + count > this->m_capacity) {
+            return 0;
+        }
+
+        write(this->m_records.subspan(static_cast<size_t>(first), count));
+        return static_cast<uint32_t>(first);
+    }
+
     void Enter() {
         this->m_writers.fetch_add(1);
 
@@ -202,7 +243,7 @@ class Table {
         Buffer buffer;
 
         while (true) {
-            buffer = context.CreateBuffer(capacity * sizeof(Record), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+            buffer = context.CreateBuffer((capacity + this->m_spare) * sizeof(Record), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
                 BufferMemory::Upload, "World table");
 
             if (buffer.handle) {
@@ -246,6 +287,7 @@ class Table {
 
     const uint32_t m_first;
     const uint32_t m_limit;
+    const uint32_t m_spare;
     Buffer m_buffer;
     std::span<Record> m_records;
     uint32_t m_capacity = 0;

@@ -1,6 +1,7 @@
 #include <cstdint>
 #include "engine/base/Jobs.h"
 #include "engine/graphics/device/vulkan/DrawState.h"
+#include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
 #include "engine/graphics/device/GxPerf.h"
 
 using namespace GxVk;
@@ -60,12 +61,12 @@ void CGxDeviceVulkan::Draw(CGxBatch* batch, int32_t count) {
 }
 
 bool CGxDeviceVulkan::PlaceBones(GxBonePlace& place, const C44Matrix* bones, uint32_t count) {
-    return this->m_context && this->m_bones.Place(place, bones, count);
+    return this->m_context && this->m_world->Tables().PlaceBones(place, bones, count);
 }
 
 void CGxDeviceVulkan::PlaceBonesEarly(GxBonePlace& place, const C44Matrix* bones, uint32_t count) {
     if (this->m_context) {
-        this->m_bones.PlaceEarly(place, bones, count);
+        this->m_world->Tables().PlaceBonesEarly(place, bones, count);
     }
 }
 
@@ -77,10 +78,11 @@ void CGxDeviceVulkan::DrawBones(CGxBatch* batch, const uint32_t* firstBones, uin
     }
 
     DrawState& state = *this->m_drawState;
-    uint32_t record;
-
+    GxVk::WorldTables& tables = this->m_world->Tables();
     // First: the registers name the table, which may have been replaced.
-    if (!this->m_bones.AddInstances(firstBones, instances, record)) {
+    const uint32_t firstInstance = tables.Resolve(tables.AddBoneInstances({ firstBones, instances }));
+
+    if (!firstInstance) {
         return;
     }
 
@@ -90,7 +92,7 @@ void CGxDeviceVulkan::DrawBones(CGxBatch* batch, const uint32_t* firstBones, uin
         return;
     }
 
-    vkCmdDrawIndexed(this->m_frames.Commands(), batch->m_count, instances, state.firstIndex + batch->m_start, state.vertexOffset, record);
+    vkCmdDrawIndexed(this->m_frames.Commands(), batch->m_count, instances, state.firstIndex + batch->m_start, state.vertexOffset, firstInstance);
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
     GxPerfAdd(GxPerf_Batches, 1);

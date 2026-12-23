@@ -40,6 +40,8 @@ class Frames {
     /// The number of the submission being recorded.
     uint64_t Current() const { return this->m_current; }
     bool Done(uint64_t submission);
+    /// Whether the last question already said so: the driver is not asked, which takes longer than most draws.
+    bool KnownDone(uint64_t submission) const { return submission <= this->m_completed; }
     /// Waits for a submission; the one being recorded is submitted first (no rendering may be open).
     void Wait(uint64_t submission);
 
@@ -75,9 +77,6 @@ class Frames {
     /// Called at the start of each draws' command buffer (the bindless set and other state that has to be bound again).
     void (*m_onBegin)(VkCommandBuffer commands, void* param) = nullptr;
     void* m_onBeginParam = nullptr;
-    /// Called at the end of each Submit: another submission is recorded, and the GPU has run the one FRAMES_IN_FLIGHT before.
-    void (*m_onSubmitted)(void* param) = nullptr;
-    void* m_onSubmittedParam = nullptr;
 
     private:
     struct Retired {

@@ -6,7 +6,6 @@
 #include <vector>
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/vulkan/Bindless.h"
-#include "engine/graphics/device/vulkan/Bones.h"
 #include "engine/graphics/device/vulkan/Context.h"
 #include "engine/graphics/device/vulkan/Frames.h"
 #include "engine/graphics/device/vulkan/Pipelines.h"
@@ -86,7 +85,6 @@ class CGxDeviceVulkan : public CGxDevice {
         CreateStage_Context,
         CreateStage_Frames,
         CreateStage_Bindless,
-        CreateStage_Bones,
         CreateStage_Pipelines,
         CreateStage_Swapchain,
         CreateStage_BackBuffer,
@@ -111,7 +109,6 @@ class CGxDeviceVulkan : public CGxDevice {
     GxVk::Context m_vk;
     GxVk::Frames m_frames;
     GxVk::Bindless m_bindless;
-    GxVk::Bones m_bones;
     GxVk::Pipelines m_pipelines;
     GxVk::Swapchain m_swapchain;
 

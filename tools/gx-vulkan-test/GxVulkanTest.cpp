@@ -14,7 +14,6 @@
 #include <vector>
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/GxPerf.h"
-#include "engine/graphics/device/vulkan/Bones.h"
 #include "engine/graphics/device/shader-translator/Interface.h"
 #include "engine/graphics/device/vulkan/WorldTables.h"
 #include "engine/models/M2BoneError.h"
@@ -386,54 +385,6 @@ static void CheckBindless(Test& test) {
     Expect(wrapped == test.bindless.Sampler(sampler), "a description keeps its sampler");
 }
 
-static void CheckBones(Test& test) {
-    // Zeros are matrices enough: no program reads them here.
-    const std::vector<float> zeros(40000 * 16);
-    const C44Matrix* matrices = reinterpret_cast<const C44Matrix*>(zeros.data());
-    Bones bones;
-    bones.Create(test.context, test.frames);
-    GxBonePlace first;
-    GxBonePlace second;
-    Expect(bones.Place(first, matrices, 100) && bones.Place(second, matrices, 50) && first.first == 0 && second.first == 100 && first.generation == second.generation,
-        "the bones of two models are one after the other");
-    GxBonePlace again = first;
-    Expect(bones.Place(again, matrices, 100) && again.first == first.first, "a place that is good stays");
-    again.generation = 0;
-    Expect(bones.Place(again, matrices, 100) && again.first == 150, "bones that changed go to another place: the draws before read the first");
-
-    uint32_t record = 0;
-    const uint32_t firstBones[3] = { 0, 100, 150 };
-    Expect(bones.AddInstances(firstBones, 3, record) && record == 0 && bones.AddInstances(firstBones, 2, record) && record == 3, "the instances of two draws follow each other");
-
-    const uint64_t rows = bones.Places().rows;
-    GxBonePlace large;
-    Expect(bones.Place(large, matrices, 40000) && bones.Places().rows != rows && large.generation != first.generation, "a full buffer is replaced, and the places in it end");
-    Expect(bones.Place(first, matrices, 100) && first.generation == large.generation && first.first == 40000, "a model of the old buffer is written in the new one");
-
-    // There is room for twice the 40250 bones asked for at the last growth, and 40100 are used.
-    GxBonePlace early;
-    GxBonePlace last;
-    GxBonePlace none;
-    bones.PlaceEarly(early, matrices, 100);
-    bones.PlaceEarly(last, matrices, 40000);
-    bones.PlaceEarly(none, matrices, 1000);
-    Expect(early.generation == first.generation && early.first == 40100 && last.generation == first.generation && last.first == 40200 && none.generation == 0,
-        "a job places the bones there is room for, and no others");
-    Expect(bones.Place(none, matrices, 1000) && none.first == 0 && none.generation != early.generation, "the draw makes the room that a job did not find");
-
-    test.frames.Submit();
-    bones.Begin();
-    Expect(bones.Place(second, matrices, 50) && second.first == 0 && second.generation != first.generation, "another submission starts over");
-    test.frames.Finish();
-    bones.Destroy();
-    Bones other;
-    other.Create(test.context, test.frames);
-    again = second;
-    Expect(other.Place(again, matrices, 50) && again.generation != second.generation, "no place outlives its device");
-    test.frames.Finish();
-    other.Destroy();
-}
-
 /**
  * A model file of one triangle, as it is in memory once loaded.
  */
@@ -596,7 +547,6 @@ int main() {
         CheckWindow(test, window);
         CheckUploads(test);
         CheckBindless(test);
-        CheckBones(test);
         CheckModelFiles();
         CheckPipelines(test);
         CheckWorldTables(test);

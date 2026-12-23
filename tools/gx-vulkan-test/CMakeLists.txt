@@ -9,7 +9,6 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     WorldPipelines.cpp
     WorldTables.cpp
     ${GX_VULKAN}/Bindless.cpp
-    ${GX_VULKAN}/Bones.cpp
     ${GX_VULKAN}/Context.cpp
     ${GX_VULKAN}/Frames.cpp
     ${GX_VULKAN}/Pipelines.cpp

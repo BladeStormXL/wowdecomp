@@ -243,7 +243,7 @@ static void CheckPicture(Test& test) {
 
     WorldPush push = {};
     push.view = tables.Resolve(tables.AddView(view));
-    push.tables.address = tables.Root(0);
+    push.tables.address = tables.Root();
     const VkPipeline pipeline = pipelines.Get(Building(GxVBF_PNCT, GxBlend_Opaque), targets);
     const VkCommandBuffer commands = test.BeginPass();
     const VkDeviceSize stride = sizeof(Vertex);

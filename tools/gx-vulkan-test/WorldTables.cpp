@@ -7,6 +7,7 @@
 #include <memory>
 #include <set>
 #include <thread>
+#include <type_traits>
 #include <vector>
 #include "engine/graphics/device/vulkan/WorldTables.h"
 #include "tools/gx-vulkan-test/Test.h"
@@ -16,6 +17,10 @@ using namespace GxVk;
 
 extern uint32_t s_assertions;
 extern uint32_t s_logLines;
+
+/// The matrix of the client, whose own source needs half of the client.
+C44Matrix::C44Matrix(float a0, float a1, float a2, float a3, float b0, float b1, float b2, float b3, float c0, float c1, float c2, float c3, float d0, float d1, float d2, float d3)
+    : a0(a0), a1(a1), a2(a2), a3(a3), b0(b0), b1(b1), b2(b2), b3(b3), c0(c0), c1(c1), c2(c2), c3(c3), d0(d0), d1(d1), d2(d2), d3(d3) {}
 
 /// ReadPush of ReadTables.hlsl.
 struct ReadPush {
@@ -49,7 +54,8 @@ struct ReadResults {
 };
 
 /**
- * A record whose every word is a number of its own, right as a float and as an integer.
+ * A record whose every word is a number of its own, right as a float and as an integer. The bones of an object are a number the
+ * tables give: there are none.
  */
 template<typename Record>
 static Record Filled(uint32_t seed) {
@@ -59,7 +65,13 @@ static Record Filled(uint32_t seed) {
         words[i] = std::bit_cast<uint32_t>(static_cast<float>(seed * 1000 + i + 1));
     }
 
-    return std::bit_cast<Record>(words);
+    Record record = std::bit_cast<Record>(words);
+
+    if constexpr (std::is_same_v<Record, ObjectGpu>) {
+        record.firstBone = 0;
+    }
+
+    return record;
 }
 
 /**
@@ -67,18 +79,11 @@ static Record Filled(uint32_t seed) {
  */
 class Reading {
     public:
-    Reading(Test& test, WorldTables& tables, ReadPush push, VkDeviceAddress boneRows = 0) : m_test(test) {
+    Reading(Test& test, WorldTables& tables, ReadPush push) : m_test(test) {
         this->m_results = test.context.CreateBuffer(sizeof(ReadResults), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, BufferMemory::Readback, "Read tables");
         const Program* program = test.pipelines.GetProgram(Shaders::ReadTables, sizeof(Shaders::ReadTables), "ReadTables", nullptr, 0);
 
-        // The program reads a row of the bones each time.
-        if (!boneRows) {
-            const Slice row = test.frames.Upload(sizeof(C4Vector), 16);
-            memset(row.data, 0, sizeof(C4Vector));
-            boneRows = row.address;
-        }
-
-        push.tables.address = tables.Root(boneRows);
+        push.tables.address = tables.Root();
         push.results.address = this->m_results.address;
         push.view = tables.Resolve(push.view);
         push.shadow = tables.Resolve(push.shadow);
@@ -112,13 +117,42 @@ static bool Same(const Record& a, const Record& b) {
     return memcmp(&a, &b, sizeof(Record)) == 0;
 }
 
+/**
+ * The matrices of a model, each with numbers of its own.
+ */
+static std::vector<C44Matrix> Pose(uint32_t seed, uint32_t count) {
+    std::vector<C44Matrix> bones;
+
+    for (uint32_t i = 0; i < count; i++) {
+        const auto v = Filled<std::array<float, 16>>(seed * 100 + i % 97);
+        bones.emplace_back(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12], v[13], v[14], v[15]);
+    }
+
+    return bones;
+}
+
+/// The row of a bone a program reads, where the tables have it.
+static uint32_t BoneRow(const WorldTables& tables, uint32_t bone, uint32_t row) {
+    return tables.Resolve(bone) * GXVK_BONE_ROWS + row;
+}
+
+/// The same row, as a program has to find it: it multiplies a column.
+static C4Vector Row(const C44Matrix& matrix, uint32_t row) {
+    const C4Vector rows[GXVK_BONE_ROWS] = {
+        std::bit_cast<C4Vector>(std::array { matrix.a0, matrix.b0, matrix.c0, matrix.d0 }),
+        std::bit_cast<C4Vector>(std::array { matrix.a1, matrix.b1, matrix.c1, matrix.d1 }),
+        std::bit_cast<C4Vector>(std::array { matrix.a2, matrix.b2, matrix.c2, matrix.d2 }),
+    };
+    return rows[row];
+}
+
 static void CheckMembers(Test& test, WorldTables& tables) {
     // Each table has a record before the one that is read.
     const ViewGpu view = Filled<ViewGpu>(1);
     const ShadowGpu shadow = Filled<ShadowGpu>(2);
     LightGpu light = Filled<LightGpu>(3);
     const LocalLightGpu locals[3] = { Filled<LocalLightGpu>(4), Filled<LocalLightGpu>(5), Filled<LocalLightGpu>(6) };
-    const ObjectGpu objects[2] = { Filled<ObjectGpu>(7), Filled<ObjectGpu>(8) };
+    ObjectGpu objects[2] = { Filled<ObjectGpu>(7), Filled<ObjectGpu>(8) };
     const C4Vector rows[2] = { Filled<C4Vector>(9), Filled<C4Vector>(10) };
     const MaterialGpu material = Filled<MaterialGpu>(11);
     tables.AddView(Filled<ViewGpu>(20));
@@ -126,6 +160,10 @@ static void CheckMembers(Test& test, WorldTables& tables) {
     light.shadow = 0;
     tables.AddLight(light, locals);
     tables.CreateMaterial(Filled<MaterialGpu>(22));
+    const std::vector<C44Matrix> bones = Pose(12, 3);
+    GxBonePlace place;
+    tables.PlaceBones(place, bones.data(), 3);
+    objects[1].firstBone = place.first + 2;
 
     ReadPush push;
     push.view = tables.AddView(view);
@@ -136,17 +174,15 @@ static void CheckMembers(Test& test, WorldTables& tables) {
     push.instance = tables.AddInstances(instances) + 1;
     push.local = 5;
 
-    // A texture that has a slot, sampled with a kind of its own; the bones' rows are any buffer.
+    // A texture that has a slot, sampled with a kind of its own.
     tables.CreateTexture();
     const uint32_t texture = tables.CreateTexture();
     tables.SetTexture(texture, 77);
     tables.SetSampler(GXVK_SAMPLER_WRAP_U | GXVK_SAMPLER_COMPARE, 88);
     push.textureWord = texture | (GXVK_SAMPLER_WRAP_U | GXVK_SAMPLER_COMPARE) << GXVK_TEXTURE_SAMPLER_SHIFT;
-    push.boneRow = 1;
-    const Slice bones = test.frames.Upload(sizeof(rows), 16);
-    memcpy(bones.data, rows, sizeof(rows));
+    push.boneRow = BoneRow(tables, objects[1].firstBone, 1);
 
-    const Reading reading(test, tables, push, bones.address);
+    const Reading reading(test, tables, push);
     // Submitted in the middle of the frame: what was added stays good.
     test.frames.Submit();
     const Reading again(test, tables, push);
@@ -156,6 +192,7 @@ static void CheckMembers(Test& test, WorldTables& tables) {
     light.shadow = tables.Resolve(light.shadow);
     light.firstLocal = 4;
     light.localCount = 3;
+    objects[1].firstBone = tables.Resolve(objects[1].firstBone);
     Expect(Same(read.view, view), "a program reads every member of a view");
     Expect(Same(read.shadow, shadow), "of a shadow");
     Expect(Same(read.light, light) && Same(read.local, locals[1]), "of a light, which finds its local lights");
@@ -164,7 +201,7 @@ static void CheckMembers(Test& test, WorldTables& tables) {
             && read.instance.parameters == tables.Resolve(instances[1].parameters),
         "of an instance");
     Expect(Same(read.material, material), "of a material");
-    Expect(read.image == 77 && read.sampler == 88 && Same(read.boneRow, rows[1]), "the slots of a texture word, and the rows of the bones");
+    Expect(read.image == 77 && read.sampler == 88 && Same(read.boneRow, Row(bones[2], 1)), "the slots of a texture word, and the rows of the bones");
     Expect(Same(again.Results().view, view) && Same(again.Results().object, objects[1]) && Same(again.Results().material, material), "numbers stay good after a submission");
 }
 
@@ -191,6 +228,78 @@ static void CheckGrowth(Test& test, WorldTables& tables) {
     Expect(Same(before.Results().object, first) && Same(after.Results().object, first), "a record is read before and after the table grew, by the same number");
     Expect(Same(last.Results().object, many[0]), "so is the last one of the larger table");
     Expect(tables.AddParameters(std::vector<C4Vector>(16)), "another table has room of its own");
+}
+
+/**
+ * The bones of a frame, with submissions in the middle of it and more bones than the table starts with.
+ */
+static void CheckBones(Test& test, WorldTables& tables) {
+    tables.EndFrame();
+    const std::vector<C44Matrix> pose = Pose(1, 100);
+    const std::vector<C44Matrix> nextPose = Pose(2, 100);
+    const auto read = [&](const GxBonePlace& place, uint32_t bone, uint32_t row) {
+        ReadPush push;
+        push.boneRow = BoneRow(tables, place.first + bone, row);
+        return std::make_unique<Reading>(test, tables, push);
+    };
+    const auto shows = [](const std::unique_ptr<Reading>& reading, const std::vector<C44Matrix>& bones, uint32_t bone, uint32_t row) {
+        return Same(reading->Results().boneRow, Row(bones[bone], row));
+    };
+
+    GxBonePlace first;
+    GxBonePlace second;
+    Expect(tables.PlaceBones(first, pose.data(), 100) && tables.PlaceBones(second, pose.data(), 50) && tables.Resolve(first.first) == 1 && second.first == first.first + 100,
+        "the bones of two models are one after the other");
+    const auto before = read(first, 99, 2);
+    test.frames.Submit();
+
+    // The same model, drawn again after the submission; then it moves.
+    const GxBonePlace old = first;
+    Expect(tables.PlaceBones(first, nextPose.data(), 100) && first.first == old.first && first.generation == old.generation, "a submission in the middle of the frame leaves the places good");
+    first.generation = 0;
+    Expect(tables.PlaceBones(first, nextPose.data(), 100) && first.first == second.first + 50, "bones that changed go to another place");
+    const auto submitted = read(old, 99, 2);
+    const auto moved = read(first, 99, 2);
+
+    // A job finds no room, the main thread makes it.
+    const std::vector<C44Matrix> many = Pose(3, 40000);
+    const uint64_t rows = tables.BonesForDraw().rows;
+    GxBonePlace early;
+    GxBonePlace large;
+    std::thread([&] {
+        tables.PlaceBonesEarly(large, many.data(), 40000);
+    }).join();
+    const bool refused = !large.generation && !large.first;
+    Expect(refused && tables.PlaceBones(large, many.data(), 40000) && large.generation == first.generation && tables.BonesForDraw().rows != rows,
+        "a job finds no room for many bones, the main thread makes it");
+    std::thread([&] { tables.PlaceBonesEarly(early, pose.data(), 100); }).join();
+    Expect(early.generation == first.generation && early.first == large.first + 40000, "then a job has room too");
+    const auto grown = read(old, 99, 2);
+    const auto last = read(large, 39999, 0);
+    test.frames.Submit();
+    const auto afterAll = read(old, 0, 1);
+    const auto movedAfterAll = read(first, 0, 1);
+    const auto job = read(early, 42, 0);
+
+    const uint32_t firstBones[3] = { old.first, first.first, large.first };
+    const uint32_t instances = tables.AddBoneInstances(firstBones);
+    Expect(instances && tables.AddBoneInstances({ firstBones, 2 }) == instances + 3 && tables.BonesForDraw().instances, "the instances of two draws follow each other");
+    const uint64_t instancesBefore = tables.BonesForDraw().instances;
+    Expect(tables.AddBoneInstances(std::vector<uint32_t>(10000, old.first)) == instances + 5 && tables.BonesForDraw().instances != instancesBefore, "and go on in a larger table");
+    test.frames.Finish();
+    Expect(shows(before, pose, 99, 2) && shows(submitted, pose, 99, 2) && shows(moved, nextPose, 99, 2), "a number finds the pose it was given for, before and after a submission");
+    Expect(shows(grown, pose, 99, 2) && shows(last, many, 39999, 0), "and once the table has grown");
+    Expect(shows(afterAll, pose, 0, 1) && shows(movedAfterAll, nextPose, 0, 1) && shows(job, pose, 42, 0), "in the submissions that follow too");
+
+    tables.EndFrame();
+    const uint64_t generation = first.generation;
+    Expect(tables.PlaceBones(first, pose.data(), 100) && tables.Resolve(first.first) == 1 && first.generation != generation, "the next frame starts over");
+    WorldTables other;
+    other.Create(test.context, test.frames);
+    GxBonePlace moving = first;
+    Expect(other.PlaceBones(moving, pose.data(), 100) && moving.generation != first.generation, "no place is good for another device");
+    test.frames.Finish();
+    other.Destroy();
 }
 
 /**
@@ -287,7 +396,7 @@ static void CheckNoMemory(Test& test, WorldTables& tables) {
     WorldTables none;
     none.Create(test.context, test.frames);
     const uint32_t material = none.CreateMaterial(Filled<MaterialGpu>(41));
-    Expect(!none.AddObjects({ &object, 1 }) && !none.Root(0) && material, "without any memory there is no root to draw with");
+    Expect(!none.AddObjects({ &object, 1 }) && !none.Root() && material, "without any memory there is no root to draw with");
     test.context.m_maxBufferBytes = limit;
     none.EndFrame();
     instance.object = none.AddObjects({ &object, 1 });
@@ -362,9 +471,9 @@ static void CheckNumbers(Test& test) {
 
     // A root that could not be written is not taken for the one before.
     const VkDeviceSize limit = test.context.m_maxBufferBytes;
-    const Slice rows = test.frames.Upload(sizeof(C4Vector), 16);
-    memset(rows.data, 0, sizeof(C4Vector));
-    const VkDeviceAddress root = tables.Root(0);
+    const VkDeviceAddress root = tables.Root();
+    // The root has to say something else.
+    tables.SetSampler(0, 1);
     test.context.m_maxBufferBytes = 8;
 
     // To the last bytes of the block of memory under way.
@@ -373,9 +482,9 @@ static void CheckNumbers(Test& test) {
         }
     }
 
-    const bool refused = !tables.Root(rows.address) && !tables.Root(rows.address);
+    const bool refused = !tables.Root() && !tables.Root();
     test.context.m_maxBufferBytes = limit;
-    const VkDeviceAddress written = tables.Root(rows.address);
+    const VkDeviceAddress written = tables.Root();
     Expect(root && refused && written && written != root, "without memory for a root there is none, until there is memory again");
     test.frames.Finish();
     tables.Destroy();
@@ -488,6 +597,7 @@ void CheckWorldTables(Test& test) {
     CheckMembers(test, tables);
     tables.EndFrame();
     CheckGrowth(test, tables);
+    CheckBones(test, tables);
     CheckThreads(test);
     tables.EndFrame();
     CheckNoMemory(test, tables);
@@ -498,9 +608,16 @@ void CheckWorldTables(Test& test) {
 
 #ifdef WOWDECOMP_ASSERTIONS
     const uint32_t number = tables.AddView({});
-    Expect(tables.Resolve(number) && !s_assertions, "a number of the frame is taken");
+    const std::vector<C44Matrix> bones = Pose(1, 1);
+    GxBonePlace place;
+    tables.PlaceBones(place, bones.data(), 1);
+    ObjectGpu object = {};
+    object.firstBone = place.first;
+    Expect(tables.Resolve(number) && tables.AddObjects({ &object, 1 }) && !s_assertions, "a number of the frame is taken");
     tables.EndFrame();
     Expect(!tables.Resolve(number) && s_assertions == 1, "one of another frame is an assertion");
+    tables.AddObjects({ &object, 1 });
+    Expect(s_assertions == 2, "so are the bones of another frame in an object");
 #endif
 
     test.frames.Finish();
@@ -516,10 +633,10 @@ void LeaveWorldTables(Test& test, WorldTables& tables) {
     s_material = tables.CreateMaterial(Filled<MaterialGpu>(70));
     s_texture = tables.CreateTexture();
     tables.SetTexture(s_texture, 9);
-    tables.Root(0);
+    tables.Root();
     test.frames.Finish();
     tables.Destroy();
-    Expect(!tables.AddView({}) && !tables.Root(0), "without a device nothing is added");
+    Expect(!tables.AddView({}) && !tables.Root(), "without a device nothing is added");
 }
 
 void CheckRestoredTables(Test& test, WorldTables& tables) {
