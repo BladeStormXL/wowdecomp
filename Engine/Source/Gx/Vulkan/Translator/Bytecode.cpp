@@ -294,7 +294,10 @@ bool DecodeBytecode(const uint8_t* code, size_t size, Bytecode& program, std::st
 
             const int sources = Sources(opcode, pixel, program.major, program.minor);
 
-            if (sources >= 0 && instruction.sourceCount != sources) {
+            // sgn lost its two scratch registers in model 3; documents disagree, so both forms pass.
+            const bool shortSign = opcode == OPCODE_SGN && program.major == 3 && instruction.sourceCount == 1;
+
+            if (sources >= 0 && instruction.sourceCount != sources && !shortSign) {
                 return Fail(error, "an instruction with the wrong number of sources");
             }
         }

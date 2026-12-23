@@ -319,7 +319,8 @@ void CGxDeviceVulkan::IDestroyWindow() {
 }
 
 void CGxDeviceVulkan::IEnterFullScreen() {
-    if (this->m_format.window || !this->m_ownhwnd || !this->m_hwnd || this->m_windowState->changing) {
+    // Not for a minimized window: the player is in another program, which keeps the desktop's mode. The focus brings it back.
+    if (this->m_format.window || !this->m_ownhwnd || !this->m_hwnd || IsIconic(this->m_hwnd) || this->m_windowState->changing) {
         return;
     }
 

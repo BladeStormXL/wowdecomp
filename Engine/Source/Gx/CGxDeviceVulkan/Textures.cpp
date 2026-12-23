@@ -470,6 +470,12 @@ bool CGxDeviceVulkan::ITexUpload(CGxTex* texId) {
         texId->m_userFunc(GxTex_Unlock, texId->m_width, texId->m_height, 0, 0, texId->m_userArg, texelStrideInBytes, texels);
     }
 
+    // A new image gets all its mips or none: one without texels would show what its memory held.
+    if (empty && !memory) {
+        copies.clear();
+        buffers.clear();
+    }
+
     if (!copies.empty()) {
         bool inOrder = !empty && texture.lastUse == this->m_frames.Current();
 
@@ -535,7 +541,7 @@ void CGxDeviceVulkan::ITexMarkAsUpdated(CGxTex* texId) {
     }
 
     if (texId->m_userFunc || texture->image.layout == VK_IMAGE_LAYOUT_UNDEFINED) {
-        // The texture stays to be updated: the next draw that samples it asks for its texels again.
+        // The texture stays to be updated: it asks for its texels again when it is next set, or with the next command buffer.
         if (!this->ITexUpload(texId)) {
             return;
         }

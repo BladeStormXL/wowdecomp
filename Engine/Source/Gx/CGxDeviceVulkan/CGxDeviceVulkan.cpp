@@ -367,6 +367,8 @@ void CGxDeviceVulkan::IRestoreDevice() {
     this->m_caps = caps;
     // Portraits and shadows are drawn into their textures only when something changes: they are drawn again.
     this->NotifyOnTextureRecreation();
+    // A reset of the driver can put the system's ramp back.
+    this->IApplyGamma(this->m_windowFocus);
     CGxDevice::Log("CGxDeviceVulkan::IRestoreDevice(): done in %llu ms", static_cast<unsigned long long>(GetTickCount64() - now));
 }
 

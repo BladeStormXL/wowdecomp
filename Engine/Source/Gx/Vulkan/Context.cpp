@@ -310,7 +310,8 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
         VkPhysicalDeviceSampleLocationsPropertiesEXT locations = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SAMPLE_LOCATIONS_PROPERTIES_EXT };
         VkPhysicalDeviceProperties2 properties = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &locations };
         vkGetPhysicalDeviceProperties2(candidate.handle, &properties);
-        features.movableSamples = locations.sampleLocationSampleCounts;
+        // They change within a pass: a driver that cannot do that is taken as one without the extension.
+        features.movableSamples = locations.variableSampleLocations ? locations.sampleLocationSampleCounts : 0;
         selection.extensions.push_back(VK_EXT_SAMPLE_LOCATIONS_EXTENSION_NAME);
     }
 
