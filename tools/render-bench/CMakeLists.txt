@@ -1,0 +1,34 @@
+# RenderBench64: draws the game world with no server nor login, saves pictures and measures the frame times, to compare
+# one state of the renderer with another. It links the engine and the client libraries as the client does, and defines itself
+# what the client's executable defines for them (Startup.cpp).
+file(GLOB PRIVATE_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
+
+add_executable(RenderBench
+    ${PRIVATE_SOURCES}
+    ${CMAKE_SOURCE_DIR}/game/app/Hardware.cpp
+    ${CMAKE_SOURCE_DIR}/game/app/WowSysMessageOutput.cpp
+)
+
+set_target_properties(RenderBench PROPERTIES
+    OUTPUT_NAME RenderBench64
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/bin/Win
+)
+
+# The clock, the C random numbers and the present go through the bench (Clock.cpp, Bench.cpp), with no change to the
+# engine: the scenes are the same from one run to the next, and the present is timed apart.
+target_link_options(RenderBench PRIVATE
+    "-Wl,--entry=start"
+    "-Wl,--stack,0x800000"
+    "-Wl,--wrap=_Z16OsGetAsyncTimeMsv"
+    "-Wl,--wrap=_Z14GxScenePresentv"
+    "-Wl,--wrap=rand"
+)
+
+# The libraries of WowClientMain (game/CMakeLists.txt), without the client's own objects.
+get_target_property(CLIENT_LIBRARIES WowClientMain INTERFACE_LINK_LIBRARIES)
+
+target_link_libraries(RenderBench
+    PRIVATE
+        ${CLIENT_LIBRARIES}
+        dbghelp
+)

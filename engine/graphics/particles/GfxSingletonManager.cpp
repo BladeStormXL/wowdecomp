@@ -1,0 +1,147 @@
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <new>
+#include "engine/graphics/particles/GfxSingletonManager.h"
+#include "engine/graphics/particles/ParticleSystem.h"
+#include "engine/graphics/particles/ParticleSystem2.h"
+#include "engine/graphics/particles/RibbonEmitter.h"
+#include "engine/storm/storm.h"
+#include "engine/math/crandom.h"
+
+// STATIC: 0x00B2D678
+static float s_scaler = 1.0f;
+
+// STATIC: 0x00DCE8CC
+ParticleSystemManager* ParticleSystemManager::s_instance;
+
+// STATIC: 0x00DCE8D0
+RibbonManager* RibbonManager::s_instance;
+
+// VERIFY: 824e6114 auto
+// OFFSET: 0x00980ED0
+float ParticleSystemManager::GetScaler() {
+    return s_scaler;
+}
+
+// VERIFY: 5b9d99cc auto
+// OFFSET: 0x00980F70
+void ParticleSystemManager::SetScaler(float scaler) {
+    if (scaler < 0.0f) {
+        s_scaler = 0.0f;
+    } else if (scaler < 1.0f) {
+        s_scaler = scaler;
+    } else {
+        s_scaler = 1.0f;
+    }
+}
+
+// VERIFY: d3a1f51e manual
+// OFFSET: 0x00981000
+void ParticleSystemManager::Flush() {
+    for (uint32_t i = this->emitters.Count(); i; i--) {
+        this->emitters[i - 1]->DecRef();
+    }
+
+    this->emitters.m_count = 0;
+
+    for (uint32_t i = this->emitters2.Count(); i; i--) {
+        this->emitters2[i - 1]->DecRef();
+    }
+
+    this->emitters2.m_count = 0;
+
+    for (uint32_t i = this->pendingEmitters.Count(); i; i--) {
+        this->pendingEmitters[i - 1]->DecRef();
+    }
+
+    this->pendingEmitters.m_count = 0;
+
+    for (uint32_t i = this->pendingEmitters2.Count(); i; i--) {
+        this->pendingEmitters2[i - 1]->DecRef();
+    }
+
+    this->pendingEmitters2.m_count = 0;
+}
+
+// VERIFY: 2e8d51c6 auto
+// OFFSET: 0x00981090
+CParticleEmitter2* ParticleSystemManager::DuplicateEmitter(const CParticleEmitter2* emitter, int32_t copyParticles) {
+    if (!emitter) {
+        SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
+        return nullptr;
+    }
+
+    CParticleEmitter2* duplicate = const_cast<CParticleEmitter2*>(emitter)->Clone(copyParticles);
+    duplicate->AddRef();
+    *this->emitters2.New() = duplicate;
+
+    return duplicate;
+}
+
+// VERIFY: 9ed5c945 auto
+// OFFSET: 0x009810E0
+void RibbonManager::Flush() {
+    for (uint32_t i = this->emitters.Count(); i; i--) {
+        this->emitters[i - 1]->DecRef();
+    }
+
+    this->emitters.m_count = 0;
+
+    for (uint32_t i = this->pendingEmitters.Count(); i; i--) {
+        this->pendingEmitters[i - 1]->DecRef();
+    }
+
+    this->pendingEmitters.m_count = 0;
+}
+
+// VERIFY: 61e3c1a1 manual
+// OFFSET: 0x00981130
+ParticleSystemManager* ParticleSystemManager::GetInstance() {
+    if (ParticleSystemManager::s_instance) {
+        return ParticleSystemManager::s_instance;
+    }
+
+    void* mem = SMemAlloc(sizeof(ParticleSystemManager), __FILE__, __LINE__, 0);
+    ParticleSystemManager::s_instance = mem ? new (mem) ParticleSystemManager : nullptr;
+
+    CRndSeed randSeed((rand() << 16) | static_cast<uint16_t>(rand()));
+
+    for (uint32_t i = 0; i < CParticleEmitter2::RND_TABLE_SIZE; i++) {
+        CParticleEmitter2::s_rndTable[i] = CRandom::ufloat_(randSeed);
+    }
+
+    CParticleEmitter2::Init();
+    STORM_ASSERT(ParticleSystemManager::s_instance); // 12213: "manager"
+
+    return ParticleSystemManager::s_instance;
+}
+
+// VERIFY: fb3884dd manual
+// OFFSET: 0x00981200
+ParticleSystemManager::~ParticleSystemManager() {
+    this->Flush();
+}
+
+// VERIFY: eda66b90 manual
+// OFFSET: 0x00981270
+void ParticleSystemManager::Destroy() {
+    if (ParticleSystemManager::s_instance) {
+        CParticleEmitter2::Destroy();
+        delete ParticleSystemManager::s_instance;
+    }
+
+    ParticleSystemManager::s_instance = nullptr;
+}
+
+// VERIFY: ef3840e9 manual
+// OFFSET: 0x009812B0
+void RibbonManager::Destroy() {
+    delete RibbonManager::s_instance;
+    RibbonManager::s_instance = nullptr;
+}
+
+// INLINED
+RibbonManager::~RibbonManager() {
+    this->Flush();
+}

@@ -1,0 +1,22 @@
+#ifndef ENGINE_SOURCE_FFX_PASSGAUSS4_H
+#define ENGINE_SOURCE_FFX_PASSGAUSS4_H
+
+#include <cstddef>
+#include <cstdint>
+#include "engine/graphics/post-effects/FFX.h"
+
+class CGxShader;
+
+class PassGauss4 : public FFX::Pass {
+    public:
+    /* 0030 */ FFX::SHADER_TEXCOORD m_shaderIndex;
+    /* 0034 */ CGxShader* m_shaders[FFX::SHADER_TEXCOORD::TEXCOORD_COUNT];
+
+    ~PassGauss4() override;
+    bool Valid() override;
+    void Execute() override;
+
+    PassGauss4(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend);
+};
+
+#endif

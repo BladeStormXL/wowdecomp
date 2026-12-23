@@ -1,0 +1,31 @@
+# Checks the Vulkan layer of Gx (engine/graphics/device/vulkan) on the machine's GPU, without the client: it compiles the
+# layer's sources and gives them a log of its own. Run it with WOW_VK_VALIDATION=1. It opens a window: start it on a desktop
+# that is not shown, where it works the same.
+set(GX_VULKAN ${CMAKE_SOURCE_DIR}/engine/graphics/device/vulkan)
+
+add_executable(GxVulkanTest EXCLUDE_FROM_ALL
+    GxVulkanTest.cpp
+    ${GX_VULKAN}/Bindless.cpp
+    ${GX_VULKAN}/Context.cpp
+    ${GX_VULKAN}/Frames.cpp
+    ${GX_VULKAN}/Pipelines.cpp
+    ${GX_VULKAN}/Swapchain.cpp
+    ${GX_VULKAN}/Vma.cpp
+    ${GX_VULKAN}/WholeFile.cpp
+)
+
+target_include_directories(GxVulkanTest
+    PRIVATE
+        ${CMAKE_SOURCE_DIR}
+)
+
+target_link_libraries(GxVulkanTest
+    PRIVATE
+        volk
+        vulkan-memory-allocator
+        spirv-headers
+        unordered_dense
+)
+
+target_compile_features(GxVulkanTest PRIVATE cxx_std_20)
+

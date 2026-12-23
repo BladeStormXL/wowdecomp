@@ -1,0 +1,116 @@
+#ifndef ENGINE_SOURCE_FFX_FFX_H
+#define ENGINE_SOURCE_FFX_FFX_H
+
+#include <cstddef>
+#include <cstdint>
+#include "engine/graphics/device/gpu-resources/Types.h"
+#include "engine/graphics/device/Types.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C2iVector.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/CImVector.h"
+#include "engine/services/Types.h"
+
+struct CVar;
+
+namespace FFX {
+    enum SHADER_TEXCOORD : int32_t {
+        NORMALIZED_COORDS = 0,
+        RECTANGLE_COORDS = 1,
+        TEXCOORD_COUNT = 2,
+    };
+
+    struct Tex {
+        /* 0000 */ HTEXTURE texture;
+        /* 0004 */ C2iVector texSize;
+        /* 000C */ C2iVector size;
+        /* 0014 */ C2Vector texelSize;
+    };
+
+    struct VertexPCT2 {
+        /* 0000 */ C3Vector p;
+        /* 000C */ CImVector c;
+        /* 0010 */ C2Vector tc[2];
+    };
+
+    struct VertexPCT3 {
+        /* 0000 */ C3Vector p;
+        /* 000C */ CImVector c;
+        /* 0010 */ C2Vector tc[3];
+    };
+
+    struct VertexPCT4 {
+        /* 0000 */ C3Vector p;
+        /* 000C */ CImVector c;
+        /* 0010 */ C2Vector tc[4];
+    };
+
+    class Pass {
+        public:
+        /* 0004 */ Tex* m_inputs[8];
+        /* 0024 */ Tex* m_output;
+        /* 0028 */ EGxBlend m_blend;
+
+        virtual ~Pass();
+        virtual bool Valid() = 0;
+        virtual void Execute() = 0;
+
+        Pass(Tex** inputs, uint32_t count, Tex* output, EGxBlend blend);
+    };
+
+    class Effect {
+        public:
+        /* 0004 */ CVar* m_cvar;
+        /* 0008 */ TSGrowableArray<Pass*> m_passes;
+        /* 0018 */ bool m_defaultEnabled;
+
+        virtual ~Effect();
+        virtual bool Valid();
+        virtual void Execute();
+        virtual void End();
+        virtual void SetParameters(int32_t count, const int32_t* params);
+
+        Effect();
+    };
+
+    extern CGxBatch s_quadBatch;
+    extern CGxBatch s_gridBatch;
+    extern bool s_useRECT;
+    extern CVar* s_cvarMultisample;
+    extern CVar* s_cvarFFXRectangle;
+    extern CVar* s_cvarFFX;
+    extern uint16_t s_quadIndices[4];
+    extern Effect* s_effect;
+    extern Tex s_screen;
+    extern Tex s_full[2];
+    extern Tex s_half[2];
+    extern Tex s_quart[2];
+    extern C3Vector s_gridPos[36];
+    extern C2Vector s_gridTex[36];
+    extern uint16_t s_gridIndices[150];
+    extern C44Matrix s_oldProjMtx;
+    extern C44Matrix s_oldViewMtx;
+
+    void AllocTex();
+    void CreateTex(Tex& tex, const C2iVector& size, bool bit8, bool renderTarget);
+    bool CVarCallback(CVar* var, const char* oldValue, const char* value, void* arg);
+    void Destroy();
+    void Finish();
+    C44Matrix* GetOldViewMtx();
+    EGxTexTarget GetTexTarget();
+    void Init();
+    void SetEffect(Effect* effect);
+    void SetupGeo_Grid(const C2iVector& dstSize, const C2iVector& srcSize, const C2iVector& srcTexSize, C3Vector* pos, C2Vector* tex, int32_t count);
+    void SetupGeo_Quad(const C2iVector& dstSize, const C2iVector& srcSize, const C2iVector& srcTexSize, C3Vector* pos, C2Vector* tex);
+    void SetupGx(Tex* target);
+    void SetupIB();
+    void SetupIB(int32_t cols, int32_t rows);
+    void SetupReset();
+    void SetupVB_PCT(uint32_t count, const C3Vector* pos, const C2Vector* tex, const float* shade);
+    void SetupVB_PCT4(const C3Vector* pos, CImVector color, const C2Vector* tex, const C2Vector* offsets, const C2Vector& scale);
+    void Start();
+}
+
+#endif

@@ -1,0 +1,1350 @@
+#include "engine/base/Profile.h"
+#include "engine/ui/frames/CSimpleTop.h"
+#include <cmath>
+#include <cstring>
+#include "engine/base/Coordinate.h"
+#include "engine/base/Handle.h"
+#include "engine/graphics/images/Types.h"
+#include "engine/event/CCharEvent.h"
+#include "engine/event/CFocusEvent.h"
+#include "engine/event/CImeEvent.h"
+#include "engine/event/CKeyEvent.h"
+#include "engine/event/CMouseEvent.h"
+#include "engine/event/CSizeEvent.h"
+#include "engine/event/Event.h"
+#include "engine/ui/frames/CFrameStrataNode.h"
+#include "engine/ui/regions/CSimpleFont.h"
+#include "engine/ui/frames/CSimpleFrame.h"
+#include "engine/ui/frames/CSimpleRender.h"
+#include "engine/ui/regions/CSimpleTexture.h"
+#include "engine/ui/regions/CSimpleTitleRegion.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/graphics/fonts/GxuFont.h"
+#include "engine/platform/OsIME.h"
+#include "engine/graphics/screen/Scrn.h"
+#include "engine/graphics/camera/Camera.h"
+#include "engine/storm/storm.h"
+#include "engine/math/cmath.h"
+#include "engine/math/geometry/CRect.h"
+#include <cstddef>
+#include <cstdint>
+
+// STATIC: 0x00B499A8
+CSimpleTop* CSimpleTop::s_instance;
+
+// STATIC: 0x00B499A4
+uint32_t CSimpleTop::s_eventTime;
+
+// VERIFY: b23367ca manual
+// OFFSET: 0x00494A10
+void CFrameStrataNode::OnLayerUpdate(float elapsedSec) {
+    for (CSimpleFrame* frame = this->frames.Head(); frame; frame = this->pendingFrame) {
+        this->pendingFrame = frame->m_strataLink.Next();
+        frame->OnLayerUpdate(elapsedSec);
+    }
+
+    this->frames.Combine(&this->m_pendingFrames, 2, nullptr);
+}
+
+// VERIFY: 2564cd95 auto
+// OFFSET: 0x00494AF0
+int32_t CFrameStrataNode::BuildBatches() {
+    int32_t batchDirty = this->batchDirty;
+    this->batchDirty = 0;
+
+    if (!batchDirty) {
+        return 0;
+    }
+
+    for (uint32_t layer = 0; layer < NUM_SIMPLEFRAME_DRAWLAYERS; layer++) {
+        CRenderBatch* batch = &this->batches[layer];
+
+        if (this->renderList.IsLinked(batch)) {
+            this->renderList.UnlinkNode(batch);
+        }
+
+        if (batchDirty & (1 << layer)) {
+            batch->Clear();
+
+            for (CSimpleFrame* frame = this->frames.Head(); frame; frame = this->frames.Next(frame)) {
+                if (!(frame->m_frameFlags & CSimpleFrame::FrameFlags::FRAME_BEING_SCROLLED)) {
+                    frame->OnFrameRender(batch, layer);
+                    STORM_ASSERT(frames.IsLinked(frame));
+                }
+            }
+
+            batch->Finish();
+        }
+
+        if (batch->m_count) {
+            this->renderList.LinkToTail(batch);
+        }
+    }
+
+    if (this->batchDirty & BATCH_DIRTY_DELAYED_LOAD) {
+        this->batchDirty |= BATCH_DIRTY_ALL_DRAWLAYERS;
+    }
+
+    return 0;
+}
+
+// VERIFY: 29e70871 auto
+// OFFSET: 0x00495810
+static void PaintScreen(void* param, const RECTF* rect, const RECTF* visible, float elapsedSec) {
+    // 12213: "s_instance"
+    STORM_ASSERT(CSimpleTop::s_instance);
+    CSimpleTop* top = CSimpleTop::s_instance;
+    STORM_ASSERT(top);
+    top->OnLayerUpdate(elapsedSec);
+    top->OnLayerRender();
+}
+
+// VERIFY: 3a1b6d83 auto
+// OFFSET: 0x004883B0
+CSimpleTop* CSimpleTop::GetInstance() {
+    return CSimpleTop::s_instance;
+}
+
+// VERIFY: 4b605abd auto
+// OFFSET: 0x004883C0
+void CSimpleTop::GetCursorPosition(C2Vector& position) {
+    NDCToDDC(this->m_mousePosition.x, this->m_mousePosition.y, &position.x, &position.y);
+}
+
+// VERIFY: 82aafc3e auto
+// OFFSET: 0x00493A10
+void CSimpleTop::StopMoveOrResizeFrame() {
+    if (this->m_moveResizeFrame) {
+        this->m_moveResizeFrame->UnflattenFrame(this);
+    }
+
+    this->m_moveResizeReason = MOVERESIZE_REASON_NONE;
+    this->m_moveResizeFrame = nullptr;
+}
+
+// VERIFY: eccae11a auto
+// OFFSET: 0x00493C10
+void CSimpleTop::NotifyFrameLayerChanged(CSimpleFrame* frame, uint32_t layer) {
+    CFrameStrata* strata = this->m_strata[frame->m_strata];
+    strata->levels[frame->m_level]->batchDirty |= 1 << layer;
+    strata->batchDirty = 1;
+}
+
+// VERIFY: 6bdea284 auto
+// OFFSET: 0x00493C50
+void CSimpleTop::NotifyFrameDelayedLoad(CSimpleFrame* frame) {
+    CFrameStrata* strata = this->m_strata[frame->m_strata];
+    strata->levels[frame->m_level]->batchDirty |= BATCH_DIRTY_DELAYED_LOAD;
+    strata->batchDirty = 1;
+}
+
+// VERIFY: 0f832a78 auto
+// OFFSET: 0x00493C80
+void CSimpleTop::SetCursor(MipBits* image) {
+    if (image) {
+        memcpy(g_theGxDevicePtr->CursorLock(), image->mip[0], sizeof(g_theGxDevicePtr->m_cursor));
+        g_theGxDevicePtr->CursorUnlock(0, 0);
+        g_theGxDevicePtr->CursorSetVisible(1);
+    }
+}
+
+// VERIFY: 5547f677 auto
+// OFFSET: 0x00493CE0
+void CSimpleTop::MoveOrResizeFrame(const CMouseEvent& evt) {
+    float offsetX = evt.x - this->m_moveResizeLast.x;
+    float offsetY = evt.y - this->m_moveResizeLast.y;
+
+    if (offsetX != 0.0f || offsetY != 0.0f) {
+        this->m_moveResizeFrame->DragBy(offsetX, offsetY, this->m_moveResizePoint);
+        this->m_moveResizeLast.x += offsetX;
+        this->m_moveResizeLast.y += offsetY;
+    }
+}
+
+// VERIFY: a9f9f36d auto
+// OFFSET: 0x00493D70
+float CSimpleTop::RoundToPixelWidth(float ddcWidth) {
+    if (fabs(ddcWidth) < 0.00000023841858f) {
+        return ddcWidth;
+    }
+
+    CRect windowRect = { 0.0f, 0.0f, 0.0f, 0.0f };
+    g_theGxDevicePtr->CapsWindowSizeInScreenCoords(windowRect);
+
+    float windowWidth = windowRect.maxX - windowRect.minX;
+
+    if (fabs(windowWidth) < 0.00000023841858f) {
+        return ddcWidth;
+    }
+
+    int32_t pixels = static_cast<int32_t>(CMath::fuint_pi(DDCToNDCWidth(ddcWidth) * windowWidth));
+
+    return NDCToDDCWidth(pixels / windowWidth);
+}
+
+// VERIFY: c3d69b78 auto
+// OFFSET: 0x00493E00
+float CSimpleTop::RoundToPixelHeight(float ddcHeight) {
+    if (fabs(ddcHeight) < 0.00000023841858f) {
+        return ddcHeight;
+    }
+
+    CRect windowRect = { 0.0f, 0.0f, 0.0f, 0.0f };
+    g_theGxDevicePtr->CapsWindowSizeInScreenCoords(windowRect);
+
+    float windowHeight = windowRect.maxY - windowRect.minY;
+
+    if (fabs(windowHeight) < 0.00000023841858f) {
+        return ddcHeight;
+    }
+
+    int32_t pixels = static_cast<int32_t>(CMath::fuint_pi(DDCToNDCHeight(ddcHeight) * windowHeight));
+
+    return NDCToDDCHeight(pixels / windowHeight);
+}
+
+// VERIFY: 03c64564 auto
+// OFFSET: 0x00493F30
+void CSimpleTop::HideFrame(CSimpleFrame* frame, BOOL reregister) {
+    if (this->m_moveResizeFrame == frame && !reregister) {
+        this->StopMoveOrResizeFrame();
+    }
+
+    frame->UnregisterForEvents(reregister);
+
+    CFrameStrata* strata = this->m_strata[frame->m_strata];
+
+    if (frame->m_level < strata->levels.Count()) {
+        strata->batchDirty |= strata->levels[frame->m_level]->RemoveFrame(frame);
+        strata->levelsDirty = 1;
+    }
+}
+
+// VERIFY: 0240934e manual
+// OFFSET: 0x00493FB0
+void CSimpleTop::SetMouseFocus(CSimpleFrame* frame) {
+    CSimpleFrame* oldFocus = this->m_mouseFocus;
+
+    if (frame != oldFocus) {
+        this->m_mouseFocus = frame;
+
+        if (oldFocus) {
+            oldFocus->OnLayerCursorExit(0, 0);
+        }
+
+        if (frame) {
+            frame->OnLayerCursorEnter(0);
+        }
+    }
+
+    if (this->m_mouseCapture && this->m_mouseCapture != frame) {
+        CMouseEvent evt;
+        evt = this->m_mousePosition;
+        evt.x = 0.0f;
+        evt.y = 0.0f;
+        evt.id = EVENT_MOUSE_UP;
+        this->m_mouseCapture->OnLayerMouseUp(evt, nullptr);
+        this->m_mouseCapture = nullptr;
+    }
+}
+
+// VERIFY: 4a164119 manual
+// OFFSET: 0x00494060
+int32_t CSimpleTop::StartMoveOrResizeFrame(CSimpleFrame* frame, MOVERESIZE_REASON reason, float x, float y, FRAMEPOINT point) {
+    if (!frame->FlattenFrame(this, 0.0f, 0.0f, 0.0f, 0.0f)) {
+        return 0;
+    }
+
+    frame->Raise();
+    frame->SetFrameFlag(CSimpleFrame::FrameFlags::FRAME_USER_PLACED, true);
+
+    this->m_moveResizeLast.x = x;
+    this->m_moveResizeReason = reason;
+    this->m_moveResizeLast.y = y;
+    this->m_moveResizePoint = point;
+    this->m_moveResizeFrame = frame;
+
+    CMouseEvent evt;
+    evt = this->m_mousePosition;
+    this->MoveOrResizeFrame(evt);
+
+    return 1;
+}
+
+// VERIFY: 01703242 manual
+// OFFSET: 0x00494120
+int32_t CSimpleTop::StartMoveOrResizeFrame(CSimpleFrame* frame, MOVERESIZE_REASON reason, float x, float y, int32_t resize) {
+    FRAMEPOINT point = FRAMEPOINT_CENTER;
+
+    if (resize) {
+        if (frame->IsResizePending()) {
+            frame->Resize(1);
+        }
+
+        CRect rect = { 0.0f, 0.0f, 0.0f, 0.0f };
+
+        if (!frame->GetRect(&rect)) {
+            return 0;
+        }
+
+        float offsetY = y - rect.minY;
+        float quarterWidth = (rect.maxX - rect.minX) * 0.25f;
+        float offsetX = x - rect.minX;
+        float quarterHeight = (rect.maxY - rect.minY) * 0.25f;
+
+        if (offsetX < quarterWidth) {
+            if (offsetY < quarterHeight) {
+                point = FRAMEPOINT_BOTTOMLEFT;
+            } else if (quarterHeight * 3.0f <= offsetY) {
+                point = FRAMEPOINT_TOPLEFT;
+            } else {
+                point = FRAMEPOINT_LEFT;
+            }
+        } else if (offsetX >= quarterWidth * 3.0f) {
+            if (offsetY < quarterHeight) {
+                point = FRAMEPOINT_BOTTOMRIGHT;
+            } else if (3.0f * quarterHeight <= offsetY) {
+                point = FRAMEPOINT_TOPRIGHT;
+            } else {
+                point = FRAMEPOINT_RIGHT;
+            }
+        } else if (offsetY < quarterHeight) {
+            point = FRAMEPOINT_BOTTOM;
+        } else if (3.0f * quarterHeight <= offsetY) {
+            point = FRAMEPOINT_TOP;
+        }
+    }
+
+    return this->StartMoveOrResizeFrame(frame, reason, x, y, point);
+}
+
+// VERIFY: d60ec4ff manual
+// OFFSET: 0x00494280
+int32_t CSimpleTop::OnChar(const void* data, void* param) {
+    const EVENT_DATA_CHAR* charData = static_cast<const EVENT_DATA_CHAR*>(data);
+    CSimpleTop* top = static_cast<CSimpleTop*>(param);
+    int32_t handled = 0;
+
+    CCharEvent evt;
+    static_cast<EVENT_DATA_CHAR&>(evt) = *charData;
+    evt.id = EVENT_CHAR;
+
+    for (int32_t strata = FRAME_STRATA_TOOLTIP; strata >= 0; strata--) {
+        if (handled) {
+            break;
+        }
+
+        CSimpleSortedArray<FRAMEPRIORITY*>& queue = top->m_eventqueue[SIMPLE_EVENT_CHAR][strata];
+        queue.m_iterator = 0;
+
+        while (queue.m_iterator < queue.m_count) {
+            FRAMEPRIORITY** priority = &queue.m_array[queue.m_iterator++];
+
+            if (!priority || handled) {
+                break;
+            }
+
+            handled = (*priority)->frame->OnLayerChar(evt);
+        }
+    }
+
+    return handled == 0;
+}
+
+// VERIFY: f2b35fa9 manual
+// OFFSET: 0x00494320
+int32_t CSimpleTop::OnIme(const void* data, void* param) {
+    const EVENT_DATA_IME* imeData = static_cast<const EVENT_DATA_IME*>(data);
+    CSimpleTop* top = static_cast<CSimpleTop*>(param);
+    int32_t handled = 0;
+
+    CImeEvent evt;
+    static_cast<EVENT_DATA_IME&>(evt) = *imeData;
+    evt.id = EVENT_IME;
+
+    for (int32_t strata = FRAME_STRATA_TOOLTIP; strata >= 0; strata--) {
+        if (handled) {
+            break;
+        }
+
+        CSimpleSortedArray<FRAMEPRIORITY*>& queue = top->m_eventqueue[SIMPLE_EVENT_CHAR][strata];
+        queue.m_iterator = 0;
+
+        while (queue.m_iterator < queue.m_count) {
+            FRAMEPRIORITY** priority = &queue.m_array[queue.m_iterator++];
+
+            if (!priority || handled) {
+                break;
+            }
+
+            handled = (*priority)->frame->OnLayerIme(evt);
+        }
+    }
+
+    return handled == 0;
+}
+
+// VERIFY: 81128119 manual
+// OFFSET: 0x004943C0
+int32_t CSimpleTop::OnKeyDown(const void* data, void* param) {
+    const EVENT_DATA_KEY* keyData = static_cast<const EVENT_DATA_KEY*>(data);
+    CSimpleTop* top = static_cast<CSimpleTop*>(param);
+    int32_t handled = 0;
+
+    CKeyEvent evt;
+    static_cast<EVENT_DATA_KEY&>(evt) = *keyData;
+    CSimpleTop::s_eventTime = evt.time;
+    evt.id = EVENT_KEY_DOWN;
+
+    if (top->m_keyDownCallback) {
+        top->m_keyDownCallback(evt);
+    }
+
+    for (int32_t strata = FRAME_STRATA_TOOLTIP; strata >= 0; strata--) {
+        if (handled) {
+            break;
+        }
+
+        CSimpleSortedArray<FRAMEPRIORITY*>& queue = top->m_eventqueue[SIMPLE_EVENT_KEY][strata];
+        queue.m_iterator = 0;
+
+        while (queue.m_iterator < queue.m_count) {
+            FRAMEPRIORITY** priority = &queue.m_array[queue.m_iterator++];
+
+            if (!priority || handled) {
+                break;
+            }
+
+            CSimpleFrame* frame = (*priority)->frame;
+            handled = frame->OnLayerKeyDown(evt);
+
+            if (handled) {
+                top->m_keydownCapture[keyData->key] = frame;
+            }
+        }
+    }
+
+    return handled == 0;
+}
+
+// VERIFY: ab5a5ea6 manual
+// OFFSET: 0x00494490
+int32_t CSimpleTop::OnKeyUp(const void* data, void* param) {
+    const EVENT_DATA_KEY* keyData = static_cast<const EVENT_DATA_KEY*>(data);
+    CSimpleTop* top = static_cast<CSimpleTop*>(param);
+    CSimpleFrame* frame = top->m_keydownCapture[keyData->key];
+    BOOL handled = 0;
+
+    CSimpleTop::s_eventTime = keyData->time;
+
+    if (frame) {
+        CKeyEvent evt;
+        static_cast<EVENT_DATA_KEY&>(evt) = *keyData;
+        evt.id = EVENT_KEY_UP;
+        frame->OnLayerKeyUp(evt);
+        handled = 1;
+    } else if (keyData->key == KEY_PRINTSCREEN) {
+        handled = !CSimpleTop::OnKeyDown(data, param);
+    }
+
+    top->m_keydownCapture[keyData->key] = nullptr;
+
+    return !handled;
+}
+
+// VERIFY: 060c6392 manual
+// OFFSET: 0x00494530
+int32_t CSimpleTop::OnKeyDownRepeat(const void* data, void* param) {
+    const EVENT_DATA_KEY* keyData = static_cast<const EVENT_DATA_KEY*>(data);
+    CSimpleTop* top = static_cast<CSimpleTop*>(param);
+    CSimpleFrame* frame = top->m_keydownCapture[keyData->key];
+    BOOL handled = 0;
+
+    if (frame) {
+        CKeyEvent evt;
+        static_cast<EVENT_DATA_KEY&>(evt) = *keyData;
+        evt.id = EVENT_KEY_REPEAT;
+        frame->OnLayerKeyDownRepeat(evt);
+        handled = 1;
+    }
+
+    return handled == 0;
+}
+
+// VERIFY: dbfbf7f9 manual
+// OFFSET: 0x004945A0
+int32_t CSimpleTop::OnMouseMove(const void* data, void* param) {
+    const EVENT_DATA_MOUSE* mouseData = static_cast<const EVENT_DATA_MOUSE*>(data);
+    CSimpleTop* top = static_cast<CSimpleTop*>(param);
+    int32_t (*callback)(CMouseEvent*) = top->m_mouseMoveCallback;
+
+    CMouseEvent evt;
+    evt = *mouseData;
+
+    CSimpleFrame* oldFocus = top->m_mouseFocus;
+    evt.id = EVENT_MOUSE_MOVE;
+
+    CSimpleFrame* newFocus = nullptr;
+    int32_t motion = mouseData != &top->m_mousePosition;
+
+    if (motion) {
+        if (mouseData->x == top->m_mousePosition.x && mouseData->y == top->m_mousePosition.y) {
+            return 0;
+        }
+
+        CSimpleTop::s_eventTime = mouseData->time;
+    }
+
+    memcpy(&top->m_mousePosition, mouseData, sizeof(top->m_mousePosition));
+
+    if (top->m_moveResizeFrame) {
+        CMouseEvent moveEvt;
+        moveEvt = *mouseData;
+        top->MoveOrResizeFrame(moveEvt);
+        return 0;
+    }
+
+    if (callback && callback(&evt)) {
+        return 0;
+    }
+
+    if (top->m_mouseCapture) {
+        top->m_mouseCapture->OnLayerTrackUpdate(evt);
+    }
+
+    for (int32_t strata = FRAME_STRATA_TOOLTIP; strata >= 0; strata--) {
+        if (newFocus) {
+            break;
+        }
+
+        CSimpleSortedArray<FRAMEPRIORITY*>& queue = top->m_eventqueue[SIMPLE_EVENT_MOUSE][strata];
+        queue.m_iterator = 0;
+
+        while (queue.m_iterator < queue.m_count) {
+            FRAMEPRIORITY** priority = &queue.m_array[queue.m_iterator++];
+
+            if (!priority) {
+                break;
+            }
+
+            CSimpleFrame* frame = (*priority)->frame;
+
+            if (frame->OnLayerTrackUpdate(evt)) {
+                newFocus = frame;
+                break;
+            }
+        }
+    }
+
+    if (newFocus != oldFocus) {
+        top->m_mouseFocus = newFocus;
+
+        if (oldFocus) {
+            oldFocus->OnLayerCursorExit(motion, 0);
+        }
+
+        if (newFocus) {
+            newFocus->OnLayerCursorEnter(motion);
+        }
+    }
+
+    return newFocus == nullptr;
+}
+
+// VERIFY: bb6eb71e manual
+// OFFSET: 0x00494730
+int32_t CSimpleTop::OnMouseMoveRelative(const void* data, void* param) {
+    const EVENT_DATA_MOUSE* mouseData = static_cast<const EVENT_DATA_MOUSE*>(data);
+    CSimpleTop* top = static_cast<CSimpleTop*>(param);
+    int32_t (*callback)(CMouseEvent*) = top->m_mouseMoveCallback;
+
+    CMouseEvent evt;
+    evt = *mouseData;
+    evt.id = EVENT_MOUSE_MOVE_RELATIVE;
+    CSimpleTop::s_eventTime = mouseData->time;
+
+    return !callback || !callback(&evt);
+}
+
+// VERIFY: f7cc11f1 manual
+// OFFSET: 0x004947A0
+int32_t CSimpleTop::OnMouseUp(const void* data, void* param) {
+    const EVENT_DATA_MOUSE* mouseData = static_cast<const EVENT_DATA_MOUSE*>(data);
+    CSimpleTop* top = static_cast<CSimpleTop*>(param);
+    CSimpleFrame* capture = top->m_mouseCapture;
+    int32_t (*callback)(CMouseEvent*) = top->m_mouseButtonCallback;
+    BOOL handled = 0;
+
+    CMouseEvent evt;
+    evt = *mouseData;
+    CSimpleTop::s_eventTime = mouseData->time;
+    evt.id = EVENT_MOUSE_UP;
+
+    if (top->m_moveResizeReason == MOVERESIZE_REASON_LAYOUT || top->m_moveResizeReason == MOVERESIZE_REASON_TITLE) {
+        top->StopMoveOrResizeFrame();
+        return 0;
+    }
+
+    if (callback && !top->m_mouseCapture && callback(&evt)) {
+        return 0;
+    }
+
+    if (capture) {
+        capture->OnLayerMouseUp(evt, nullptr);
+        handled = 1;
+
+        if (!evt.buttonState) {
+            top->m_mouseCapture = nullptr;
+            return 0;
+        }
+    }
+
+    return handled == 0;
+}
+
+// VERIFY: bb1ac078 manual
+// OFFSET: 0x00494890
+int32_t CSimpleTop::OnMouseWheel(const void* data, void* param) {
+    const EVENT_DATA_MOUSE* mouseData = static_cast<const EVENT_DATA_MOUSE*>(data);
+    CSimpleTop* top = static_cast<CSimpleTop*>(param);
+    int32_t handled = 0;
+
+    CMouseEvent evt;
+    evt = *mouseData;
+
+    C2Vector pt;
+    CSimpleTop::s_eventTime = mouseData->time;
+    evt.id = EVENT_MOUSE_WHEEL;
+    NDCToDDC(top->m_mousePosition.x, top->m_mousePosition.y, &pt.x, &pt.y);
+
+    for (int32_t strata = FRAME_STRATA_TOOLTIP; strata >= 0; strata--) {
+        if (handled) {
+            break;
+        }
+
+        CSimpleSortedArray<FRAMEPRIORITY*>& queue = top->m_eventqueue[SIMPLE_EVENT_MOUSEWHEEL][strata];
+        queue.m_iterator = 0;
+
+        while (queue.m_iterator < queue.m_count) {
+            FRAMEPRIORITY** priority = &queue.m_array[queue.m_iterator++];
+
+            if (!priority || handled) {
+                break;
+            }
+
+            CSimpleFrame* frame = (*priority)->frame;
+
+            if (frame->TestHitRect(pt)) {
+                handled = frame->OnLayerMouseWheel(evt);
+            }
+        }
+    }
+
+    return handled == 0;
+}
+
+// VERIFY: c36c518c manual
+// OFFSET: 0x00494970
+int32_t CSimpleTop::OnFocusChanged(const void* data, void* param) {
+    const EVENT_DATA_FOCUS* focusData = static_cast<const EVENT_DATA_FOCUS*>(data);
+    CSimpleTop* top = static_cast<CSimpleTop*>(param);
+    void (*callback)(const CFocusEvent&) = top->m_focusChangedCallback;
+
+    OsIMESync();
+
+    if (callback) {
+        CFocusEvent evt;
+        static_cast<EVENT_DATA_FOCUS&>(evt) = *focusData;
+        evt.id = EVENT_WINDOW_FOCUS;
+        callback(evt);
+    }
+
+    return 1;
+}
+
+// VERIFY: 3330b0b2 manual
+// OFFSET: 0x00494C80
+CSimpleFrame* CFrameStrata::GetHitFrame(const C2Vector& pt) {
+    for (uint32_t level = this->topLevel; level > 0;) {
+        level--;
+        CFrameStrataNode* node = this->levels[level];
+
+        for (CSimpleFrame* frame = node->frames.Head(); frame; frame = node->frames.Next(frame)) {
+            if (frame->TestHitRect(pt)) {
+                while (!(frame->m_frameFlags & CSimpleFrame::FrameFlags::FRAME_TOPLEVEL)) {
+                    frame = frame->m_parent;
+
+                    if (!frame) {
+                        return nullptr;
+                    }
+                }
+
+                return frame;
+            }
+        }
+    }
+
+    return nullptr;
+}
+
+// VERIFY: 314ab723 manual
+// OFFSET: 0x00494D20
+int32_t CFrameStrata::FrameOccluded(CSimpleFrame* thisFrame) {
+    CRect frameRect = { 0.0f, 0.0f, 0.0f, 0.0f };
+    CRect otherRect = { 0.0f, 0.0f, 0.0f, 0.0f };
+
+    for (uint32_t level = thisFrame->m_level; level < this->topLevel; level++) {
+        CFrameStrataNode* node = this->levels[level];
+
+        for (CSimpleFrame* other = node->frames.Head(); other; other = node->frames.Next(other)) {
+            if (other == thisFrame) {
+                continue;
+            }
+
+            CSimpleFrame* parent = other->m_parent;
+
+            while (parent && parent != thisFrame) {
+                parent = parent->m_parent;
+            }
+
+            if (parent) {
+                continue;
+            }
+
+            thisFrame->GetRect(&frameRect);
+            other->GetRect(&otherRect);
+            frameRect = frameRect & otherRect;
+
+            if (frameRect.maxY > frameRect.minY && frameRect.maxX > frameRect.minX) {
+                return 1;
+            }
+        }
+    }
+
+    return 0;
+}
+
+// VERIFY: 8e94ced8 manual
+// OFFSET: 0x00494E60
+void CFrameStrata::CheckOcclusion() {
+    for (uint32_t i = 0; i < this->topLevel; i++) {
+        CFrameStrataNode* node = this->levels[i];
+
+        for (CSimpleFrame* frame = node->frames.Head(); frame; frame = node->frames.Next(frame)) {
+            if (frame->m_frameFlags & CSimpleFrame::FrameFlags::FRAME_TOPLEVEL) {
+                frame->SetFrameFlag(CSimpleFrame::FrameFlags::FRAME_OCCLUDED, this->FrameOccluded(frame));
+                STORM_ASSERT(levels[i]->frames.IsLinked(frame));
+            }
+        }
+    }
+}
+
+// VERIFY: 2b665fc9 manual
+// OFFSET: 0x00494EE0
+int32_t CFrameStrata::BuildBatches(int32_t noMouseCapture) {
+    if (this->levelsDirty) {
+        this->CheckOcclusion();
+        this->levelsDirty = 0;
+    }
+
+    if (!this->batchDirty) {
+        return this->batchDirty;
+    }
+
+    this->batchDirty = 0;
+
+    for (uint32_t level = 0; level < this->topLevel; level++) {
+        if (this->levels[level]->BuildBatches()) {
+            this->batchDirty = 1;
+        }
+    }
+
+    return this->batchDirty;
+}
+
+// VERIFY: 62b40657 manual
+// OFFSET: 0x00494F30
+void CFrameStrata::RenderBatches() {
+    for (uint32_t level = 0; level < this->topLevel; level++) {
+        CFrameStrataNode* node = this->levels[level];
+
+        auto& renderList = node->renderList;
+        for (CRenderBatch* batch = renderList.Head(); batch; batch = renderList.Next(batch)) {
+            CSimpleRender::DrawBatch(batch);
+            STORM_ASSERT(renderList.IsLinked(batch));
+        }
+    }
+}
+
+// VERIFY: df78660e auto
+// OFFSET: 0x00494F90
+void CSimpleTop::RegisterFrame(CSimpleFrame* frame) {
+    this->m_frames.LinkToTail(frame);
+}
+
+// VERIFY: ee8d9d78 auto
+// OFFSET: 0x00494FA0
+void CSimpleTop::UnregisterFrame(CSimpleFrame* frame) {
+    if (this->m_moveResizeFrame == frame) {
+        this->StopMoveOrResizeFrame();
+    }
+
+    frame->UnregisterForEvents(0);
+
+    CFrameStrata* strata = this->m_strata[frame->m_strata];
+
+    if (frame->m_level < strata->levels.Count()) {
+        strata->batchDirty |= strata->levels[frame->m_level]->RemoveFrame(frame);
+        strata->levelsDirty = 1;
+    }
+
+    this->m_frames.UnlinkNode(frame);
+}
+
+// VERIFY: b22dcea3 auto
+// OFFSET: 0x00495050
+void CSimpleTop::RegisterForCleanup(CSimpleFrame* frame) {
+    this->m_destroyed.LinkToTail(frame);
+}
+
+// VERIFY: cfde847a manual
+// OFFSET: 0x00495060
+void CSimpleTop::CompressStrata(int32_t strata) {
+    if (strata < FRAME_STRATA_WORLD || strata > FRAME_STRATA_TOOLTIP) {
+        return;
+    }
+
+    uint32_t topLevel = this->m_strata[strata]->topLevel;
+    int32_t emptyLevel = -1;
+    uint32_t level = 0;
+
+    while (level < topLevel) {
+        int32_t used = this->m_strata[strata]->levels[level]->frames.Head() != nullptr;
+
+        if (!used) {
+            for (CSimpleFrame* frame = this->m_frames.Head(); frame; frame = this->m_frames.Next(frame)) {
+                if (frame->m_strata == strata && frame->m_level == level) {
+                    used = 1;
+                    break;
+                }
+            }
+        }
+
+        if (!used) {
+            if (emptyLevel == -1) {
+                emptyLevel = level;
+            }
+
+            level++;
+            continue;
+        }
+
+        if (emptyLevel == -1) {
+            level++;
+            continue;
+        }
+
+        uint32_t gap = level - emptyLevel;
+
+        for (uint32_t moveLevel = level; moveLevel < topLevel; moveLevel++) {
+            for (CSimpleFrame* frame = this->m_frames.Head(); frame; frame = this->m_frames.Next(frame)) {
+                if (frame->m_strata == strata && frame->m_level == moveLevel) {
+                    frame->SetFrameLevel(moveLevel - gap, 0);
+                }
+            }
+        }
+
+        topLevel -= gap;
+        emptyLevel = -1;
+    }
+
+    if (emptyLevel != -1) {
+        topLevel = emptyLevel;
+    }
+
+    this->m_strata[strata]->topLevel = topLevel;
+}
+
+// VERIFY: ca612c34 manual
+// OFFSET: 0x004951A0
+int32_t CSimpleTop::RaiseFrame(CSimpleFrame* frame, int32_t checkOcclusion) {
+    while (!(frame->m_frameFlags & CSimpleFrame::FrameFlags::FRAME_TOPLEVEL)) {
+        frame = frame->m_parent;
+
+        if (!frame) {
+            return 0;
+        }
+    }
+
+    if (checkOcclusion) {
+        if (!(frame->m_layoutFlags & CLayoutFrame::LayoutFlags::LAYOUT_RECT_VALID) || frame->IsResizePending()) {
+            frame->Resize(1);
+        }
+
+        frame->SetFrameFlag(CSimpleFrame::FrameFlags::FRAME_OCCLUDED, this->m_strata[frame->m_strata]->FrameOccluded(frame));
+    }
+
+    if (frame->m_frameFlags & CSimpleFrame::FrameFlags::FRAME_OCCLUDED) {
+        this->CompressStrata(frame->m_strata);
+        frame->SetFrameLevel(this->m_strata[frame->m_strata]->topLevel, 1);
+        this->m_checkFocus = 1;
+    }
+
+    return 1;
+}
+
+// VERIFY: 36f05eee manual
+// OFFSET: 0x00495270
+int32_t CSimpleTop::StartMoveOrResizeFrame(const CMouseEvent& evt, MOVERESIZE_REASON reason, int32_t resize) {
+    CSimpleFrame* frame = nullptr;
+
+    for (int32_t strata = FRAME_STRATA_FULLSCREEN_DIALOG; strata >= 0; strata--) {
+        if (frame) {
+            break;
+        }
+
+        C2Vector pt;
+        pt.x = evt.x;
+        pt.y = evt.y;
+        frame = this->m_strata[strata]->GetHitFrame(pt);
+    }
+
+    if (!frame) {
+        return 0;
+    }
+
+    if (resize) {
+        if (!(frame->m_frameFlags & CSimpleFrame::FrameFlags::FRAME_RESIZABLE)) {
+            return 0;
+        }
+    } else if (!(frame->m_frameFlags & CSimpleFrame::FrameFlags::FRAME_MOVABLE)) {
+        return 0;
+    }
+
+    return this->StartMoveOrResizeFrame(frame, reason, evt.x, evt.y, resize);
+}
+
+// VERIFY: 09bbf45a auto
+// OFFSET: 0x00495320
+void CSimpleTop::OnLayerUpdate(float elapsedSec) {
+    PROFILE_ZONE_N("UI update");
+    CSimpleFrame* frame;
+
+    while ((frame = this->m_destroyed.Head()) != nullptr) {
+        this->m_destroyed.UnlinkNode(frame);
+        frame->AllowAttributeChanges(0);
+    }
+
+    CLayoutFrame::ResizePending();
+
+    for (int32_t strata = 0; strata < FRAME_STRATA_TOOLTIP + 1; strata++) {
+        CFrameStrata* frameStrata = this->m_strata[strata];
+
+        for (uint32_t level = 0; level < frameStrata->topLevel; level++) {
+            frameStrata->levels[level]->OnLayerUpdate(elapsedSec);
+        }
+    }
+
+    CLayoutFrame::ResizePending();
+
+    if (this->m_checkFocus) {
+        this->m_checkFocus = 0;
+        CSimpleTop::OnMouseMove(&this->m_mousePosition, this);
+    }
+}
+
+// VERIFY: 587fb7f2 auto
+// OFFSET: 0x00495410
+void CSimpleTop::OnLayerRender() {
+    PROFILE_ZONE_N("UI render");
+    C2Vector offset;
+    CameraSetupScreenProjection(this->m_rect, offset, 0.0f);
+
+    for (int32_t strata = 0; strata < FRAME_STRATA_TOOLTIP + 1; strata++) {
+        {
+            PROFILE_ZONE_N("UI build batches");
+            this->m_strata[strata]->BuildBatches(this->m_mouseCapture == nullptr);
+        }
+        {
+            PROFILE_ZONE_N("UI render batches");
+            this->m_strata[strata]->RenderBatches();
+        }
+    }
+}
+
+// VERIFY: 6721d10a manual
+// OFFSET: 0x00495470
+int32_t CSimpleTop::OnMouseDown(const void* data, void* param) {
+    const EVENT_DATA_MOUSE* mouseData = static_cast<const EVENT_DATA_MOUSE*>(data);
+    CSimpleTop* top = static_cast<CSimpleTop*>(param);
+    int32_t (*callback)(CMouseEvent*) = top->m_mouseButtonCallback;
+
+    CMouseEvent evt;
+    evt = *mouseData;
+    CSimpleTop::s_eventTime = mouseData->time;
+    evt.id = EVENT_MOUSE_DOWN;
+    memcpy(&top->m_mousePosition, mouseData, sizeof(top->m_mousePosition));
+
+    if (top->m_moveResizeEnabled && (EventIsKeyDown(KEY_LCONTROL) || EventIsKeyDown(KEY_LALT))) {
+        top->StartMoveOrResizeFrame(evt, MOVERESIZE_REASON_LAYOUT, EventIsKeyDown(KEY_LCONTROL));
+        return 0;
+    }
+
+    if (callback && !top->m_mouseCapture && callback(&evt)) {
+        return 0;
+    }
+
+    CSimpleFrame* frame = top->m_mouseCapture;
+
+    if (!frame) {
+        frame = top->m_mouseFocus;
+
+        if (!frame) {
+            return 1;
+        }
+    }
+
+    frame->Raise();
+
+    if (frame->m_titleRegion) {
+        C2Vector pt;
+        pt.x = evt.x;
+        pt.y = evt.y;
+
+        if (frame->m_titleRegion->PtInFrameRect(pt)) {
+            top->StartMoveOrResizeFrame(frame, MOVERESIZE_REASON_TITLE, evt.x, evt.y, FRAMEPOINT_CENTER);
+            return 0;
+        }
+    }
+
+    top->m_mouseCapture = frame;
+    frame->OnLayerMouseDown(evt, nullptr);
+
+    return 0;
+}
+
+// VERIFY: c200f27f manual
+// OFFSET: 0x004955E0
+int32_t CSimpleTop::OnDisplaySizeChanged(const void* data, void* param) {
+    const EVENT_DATA_SIZE* sizeData = static_cast<const EVENT_DATA_SIZE*>(data);
+    CSimpleTop* top = static_cast<CSimpleTop*>(param);
+    void (*callback)(const CSizeEvent&) = top->m_displaySizeCallback;
+
+    GxuFontWindowSizeChanged();
+
+    for (CSimpleFrame* frame = top->m_frames.Head(); frame; frame = top->m_frames.Next(frame)) {
+        frame->OnScreenSizeChanged();
+    }
+
+    if (callback) {
+        CSizeEvent evt;
+        static_cast<EVENT_DATA_SIZE&>(evt) = *sizeData;
+        evt.id = EVENT_WINDOW_SIZE;
+        callback(evt);
+    }
+
+    return 1;
+}
+
+// VERIFY: 524e2c20 auto
+// OFFSET: 0x00495840
+void CSimpleTop::NotifyFrameMovedOrResized(CSimpleFrame* frame) {
+    this->m_strata[frame->m_strata]->levelsDirty = 1;
+
+    if (this->m_moveResizeFrame) {
+        this->RaiseFrame(this->m_moveResizeFrame, 0);
+    }
+
+    this->m_checkFocus = 1;
+}
+
+// VERIFY: e3307852 manual
+// OFFSET: 0x00495880
+void CSimpleTop::RegisterForEvent(CSimpleFrame* frame, CSimpleEventType event, BOOL reregister, int32_t priority) {
+    STORM_ASSERT(frame->IsInitialized());
+    STORM_ASSERT(frame->IsVisible());
+    STORM_ASSERT(event < NUM_SIMPLE_EVENTS);
+
+    CSimpleSortedArray<FRAMEPRIORITY*>& queue = this->m_eventqueue[event][frame->m_strata];
+
+    if (priority == -1) {
+        priority = frame->m_level;
+    }
+
+    FRAMEPRIORITY* framePriority = static_cast<FRAMEPRIORITY*>(SMemAlloc(sizeof(FRAMEPRIORITY), __FILE__, __LINE__, 0));
+    framePriority->frame = frame;
+    framePriority->priority = priority;
+    queue.Insert(framePriority);
+
+    if (!reregister && event == SIMPLE_EVENT_MOUSE) {
+        this->m_checkFocus = 1;
+    }
+}
+
+// VERIFY: 4939f5d1 manual
+// OFFSET: 0x00495900
+void CSimpleTop::UnregisterForEvent(CSimpleFrame* frame, CSimpleEventType event, BOOL reregister) {
+    STORM_ASSERT(event < NUM_SIMPLE_EVENTS);
+
+    CSimpleSortedArray<FRAMEPRIORITY*>& queue = this->m_eventqueue[event][frame->m_strata];
+
+    for (uint32_t i = 0; i < queue.m_count; i++) {
+        FRAMEPRIORITY* framePriority = queue.m_array[i];
+
+        if (framePriority->frame != frame) {
+            continue;
+        }
+
+        queue.Remove(i);
+        delete framePriority;
+
+        if (reregister) {
+            return;
+        }
+
+        if (event == SIMPLE_EVENT_KEY) {
+            for (uint32_t key = 0; key < sizeof(this->m_keydownCapture) / sizeof(this->m_keydownCapture[0]); key++) {
+                if (this->m_keydownCapture[key] == frame) {
+                    this->m_keydownCapture[key] = nullptr;
+                }
+            }
+        } else if (event == SIMPLE_EVENT_MOUSE) {
+            if (frame == this->m_mouseCapture) {
+                this->m_mouseCapture = nullptr;
+            }
+
+            if (frame == this->m_mouseFocus) {
+                this->m_mouseFocus = nullptr;
+                this->m_checkFocus = 1;
+
+                if (!frame->IsDeleted()) {
+                    frame->OnLayerCursorExit(0, 1);
+                }
+            }
+        }
+
+        return;
+    }
+}
+
+// VERIFY: f41311c7 auto
+// OFFSET: 0x004959F0
+void CSimpleTop::EnableEvents() {
+    EventRegisterEx(EVENT_ID_CHAR, &CSimpleTop::OnChar, this, EVENT_PRIORITY_ABOVE_NORMAL);
+    EventRegisterEx(EVENT_ID_IME, &CSimpleTop::OnIme, this, EVENT_PRIORITY_ABOVE_NORMAL);
+    EventRegisterEx(EVENT_ID_KEYDOWN, &CSimpleTop::OnKeyDown, this, EVENT_PRIORITY_ABOVE_NORMAL);
+    EventRegisterEx(EVENT_ID_KEYUP, &CSimpleTop::OnKeyUp, this, EVENT_PRIORITY_ABOVE_NORMAL);
+    EventRegisterEx(EVENT_ID_KEYDOWN_REPEATING, &CSimpleTop::OnKeyDownRepeat, this, EVENT_PRIORITY_ABOVE_NORMAL);
+    EventRegisterEx(EVENT_ID_MOUSEMOVE, &CSimpleTop::OnMouseMove, this, EVENT_PRIORITY_ABOVE_NORMAL);
+    EventRegisterEx(EVENT_ID_MOUSEMOVE_RELATIVE, &CSimpleTop::OnMouseMoveRelative, this, EVENT_PRIORITY_ABOVE_NORMAL);
+    EventRegisterEx(EVENT_ID_MOUSEDOWN, &CSimpleTop::OnMouseDown, this, EVENT_PRIORITY_ABOVE_NORMAL);
+    EventRegisterEx(EVENT_ID_MOUSEUP, &CSimpleTop::OnMouseUp, this, EVENT_PRIORITY_ABOVE_NORMAL);
+    EventRegisterEx(EVENT_ID_MOUSEWHEEL, &CSimpleTop::OnMouseWheel, this, EVENT_PRIORITY_ABOVE_NORMAL);
+    EventRegisterEx(EVENT_ID_SIZE, &CSimpleTop::OnDisplaySizeChanged, this, EVENT_PRIORITY_ABOVE_NORMAL);
+    EventRegisterEx(EVENT_ID_FOCUS, &CSimpleTop::OnFocusChanged, this, EVENT_PRIORITY_ABOVE_NORMAL);
+}
+
+// VERIFY: 8b4e6642 auto
+// OFFSET: 0x00495B00
+void CSimpleTop::DisableEvents() {
+    EventUnregisterEx(EVENT_ID_CHAR, &CSimpleTop::OnChar, this, 0xFFFFFFFF);
+    EventUnregisterEx(EVENT_ID_IME, &CSimpleTop::OnIme, this, 0xFFFFFFFF);
+    EventUnregisterEx(EVENT_ID_KEYDOWN, &CSimpleTop::OnKeyDown, this, 0xFFFFFFFF);
+    EventUnregisterEx(EVENT_ID_KEYUP, &CSimpleTop::OnKeyUp, this, 0xFFFFFFFF);
+    EventUnregisterEx(EVENT_ID_KEYDOWN_REPEATING, &CSimpleTop::OnKeyDownRepeat, this, 0xFFFFFFFF);
+    EventUnregisterEx(EVENT_ID_MOUSEMOVE, &CSimpleTop::OnMouseMove, this, 0xFFFFFFFF);
+    EventUnregisterEx(EVENT_ID_MOUSEMOVE_RELATIVE, &CSimpleTop::OnMouseMoveRelative, this, 0xFFFFFFFF);
+    EventUnregisterEx(EVENT_ID_MOUSEDOWN, &CSimpleTop::OnMouseDown, this, 0xFFFFFFFF);
+    EventUnregisterEx(EVENT_ID_MOUSEUP, &CSimpleTop::OnMouseUp, this, 0xFFFFFFFF);
+    EventUnregisterEx(EVENT_ID_MOUSEWHEEL, &CSimpleTop::OnMouseWheel, this, 0xFFFFFFFF);
+    EventUnregisterEx(EVENT_ID_SIZE, &CSimpleTop::OnDisplaySizeChanged, this, 0xFFFFFFFF);
+    EventUnregisterEx(EVENT_ID_FOCUS, &CSimpleTop::OnFocusChanged, this, 0xFFFFFFFF);
+}
+
+// INLINED
+CFrameStrata::CFrameStrata() {
+    this->batchDirty = 0;
+    this->levelsDirty = 0;
+    this->topLevel = 0;
+}
+
+// VERIFY: 46f7c2a5 manual
+// OFFSET: 0x00495DE0
+void CFrameStrata::AddFrame(CSimpleFrame* frame) {
+    uint32_t level = frame->m_level;
+
+    if (level >= this->levels.Count()) {
+        uint32_t count = this->levels.Count();
+        this->levels.SetCount(level + 1);
+
+        for (; count <= level; count++) {
+            this->levels[count] = new (SMemAlloc(sizeof(CFrameStrataNode), __FILE__, __LINE__, 0)) CFrameStrataNode;
+        }
+    }
+
+    if (level >= this->topLevel) {
+        this->topLevel = level + 1;
+    }
+
+    CFrameStrataNode* node = this->levels[level];
+
+    if (!frame->m_strataLink.IsLinked()) {
+        TSExplicitList<CSimpleFrame, offsetof(CSimpleFrame, m_strataLink)>* list = node->pendingFrame ? &node->m_pendingFrames : &node->frames;
+        list->LinkToTail(frame);
+
+        if (!(frame->m_frameFlags & CSimpleFrame::FrameFlags::FRAME_BEING_SCROLLED)) {
+            node->batchDirty = -1;
+        }
+    }
+
+    this->levelsDirty = 1;
+    this->batchDirty |= node->batchDirty != 0;
+}
+
+// VERIFY: a790458c manual
+// OFFSET: 0x00495EB0
+CSimpleTop::CSimpleTop() {
+    STORM_ASSERT(!s_instance);
+
+    this->m_mouseFocus = nullptr;
+    this->m_mouseCapture = nullptr;
+    this->m_checkFocus = 1;
+    this->m_mouseButtonName = nullptr;
+    this->m_mouseButtonCallback = nullptr;
+    this->m_mouseMoveCallback = nullptr;
+    this->m_displaySizeCallback = nullptr;
+    this->m_focusChangedCallback = nullptr;
+    this->m_keyDownCallback = nullptr;
+    this->m_allowProtectedActions = 1;
+    this->unused_1250 = 0;
+    this->m_actionBlockedCallback = nullptr;
+
+    CSimpleTop::s_instance = this;
+    ScrnLayerCreate(nullptr, 1.0f, SCRN_LAYER_FULLSCREEN_VIEWPORT, nullptr, &PaintScreen, &this->m_screenLayer);
+    this->EnableEvents();
+
+    memset(this->m_keydownCapture, 0, sizeof(this->m_keydownCapture));
+
+    NDCToDDC(1.0f, 1.0f, &this->m_rect.maxX, &this->m_rect.maxY);
+    this->m_layoutFlags |= CLayoutFrame::LayoutFlags::LAYOUT_RECT_VALID;
+
+    this->m_moveResizeEnabled = 0;
+    this->m_moveResizeFrame = nullptr;
+    this->m_moveResizeReason = MOVERESIZE_REASON_NONE;
+    this->m_moveResizePoint = FRAMEPOINT_TOPLEFT;
+    this->m_moveResizeLast.x = 0.0f;
+    this->m_moveResizeLast.y = 0.0f;
+
+    for (int32_t strata = 0; strata < FRAME_STRATA_TOOLTIP + 1; strata++) {
+        this->m_strata[strata] = new (SMemAlloc(sizeof(CFrameStrata), __FILE__, __LINE__, 0)) CFrameStrata;
+    }
+
+    this->m_mousePosition.mode = MOUSE_MODE_NORMAL;
+    this->m_mousePosition.button = MOUSE_BUTTON_NONE;
+    this->m_mousePosition.buttonState = 0;
+    this->m_mousePosition.metaKeyState = 0;
+    this->m_mousePosition.flags = 0;
+    this->m_mousePosition.x = 0.0f;
+    this->m_mousePosition.y = 0.0f;
+    this->m_mousePosition.wheelDistance = 0;
+    this->m_mousePosition.time = 0;
+
+    float x;
+    float y;
+    EventInputGetMousePosition(&x, &y);
+    DDCToNDC(x, y, &this->m_mousePosition.x, &this->m_mousePosition.y);
+
+    CSimpleRender::Init();
+    CSimpleTexture::Init();
+}
+
+// VERIFY: 4c3b2719 auto
+// OFFSET: 0x004960D0
+void CSimpleTop::ShowFrame(CSimpleFrame* frame, BOOL reregister) {
+    this->m_strata[frame->m_strata]->AddFrame(frame);
+    frame->RegisterForEvents(reregister);
+}
+
+// VERIFY: 9bb3362f manual
+// OFFSET: 0x00496100
+CFrameStrata::~CFrameStrata() {
+    for (uint32_t level = 0; level < this->levels.Count(); level++) {
+        delete this->levels[level];
+        this->levels[level] = nullptr;
+    }
+}
+
+// VERIFY: caeade74 manual
+// OFFSET: [0x00496170, 0x00496360]
+CSimpleTop::~CSimpleTop() {
+    CSimpleFrame* frame;
+
+    while ((frame = this->m_destroyed.Head()) != nullptr) {
+        this->m_destroyed.UnlinkNode(frame);
+    }
+
+    while ((frame = this->m_frames.Head()) != nullptr) {
+        this->m_frames.UnlinkNode(frame);
+        delete frame;
+    }
+
+    for (int32_t strata = 0; strata < FRAME_STRATA_TOOLTIP + 1; strata++) {
+        delete this->m_strata[strata];
+        this->m_strata[strata] = nullptr;
+    }
+
+    CSimpleFontString::FreeEmbededTextureStorage();
+    CSimpleFont::Destroy();
+    CSimpleTexture::Destroy();
+    CSimpleRender::Destroy();
+
+    this->DisableEvents();
+    HandleClose(reinterpret_cast<HOBJECT>(this->m_screenLayer));
+    CSimpleTop::s_instance = nullptr;
+}
+
+// VERIFY: a98d5c82 auto
+// OFFSET: 0x004899F0
+int32_t CSimpleTop::LowerFrame(CSimpleFrame* frame) {
+    return 0;
+}
+
+// VERIFY: 0cc3f3ae auto
+// OFFSET: 0x00632050
+void CSimpleTop::ValidateDeletedFrame(CSimpleFrame* frame) {
+}
+
+// VERIFY: 7f1b23bd manual
+// OFFSET: 0x00495BD0
+CFrameStrataNode::CFrameStrataNode() {
+    this->pendingFrame = nullptr;
+    this->batchDirty = 0;
+}
+
+// VERIFY: 8460ba54 auto
+// OFFSET: 0x00493E90
+int32_t CFrameStrataNode::RemoveFrame(CSimpleFrame* frame) {
+    if (!frame->m_strataLink.IsLinked()) {
+        return 0;
+    }
+
+    if (frame == this->pendingFrame) {
+        this->pendingFrame = frame->m_strataLink.Next();
+    }
+
+    frame->m_strataLink.Unlink();
+
+    if (!(frame->m_frameFlags & CSimpleFrame::FrameFlags::FRAME_BEING_SCROLLED)) {
+        this->batchDirty = -1;
+    }
+
+    return this->batchDirty != 0;
+}
+
+// VERIFY: e04671c7 manual
+// OFFSET: 0x00495C50
+CFrameStrataNode::~CFrameStrataNode() {
+    this->frames.UnlinkAll();
+    this->renderList.UnlinkAll();
+}

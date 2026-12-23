@@ -1,0 +1,61 @@
+#include <cstddef>
+#include "game/data/Types.h"
+#include <cstdint>
+#include <cstring>
+#include "engine/console/ConsoleVar.h"
+#include "game/data/db/DBClient.h"
+#include "game/entities/players/Player_C.h"
+#include "game/entities/manager/ObjectMgrClient.h"
+#include "game/sound/SoundInterface2.h"
+
+// STATIC: 0x00DCEAF8
+static int32_t s_vocalErrorSounds[NUM_VOCALUISOUNDS];
+
+// STATIC: 0x00DCEC08
+static SI2SoundHandle s_vocalErrorObject;
+
+// VERIFY: 2b3e2ff2 manual
+// OFFSET: 0x00986C90
+void SI2::InitVocalErrorSounds(int32_t race, uint32_t sex) {
+    memset(s_vocalErrorSounds, 0, sizeof(s_vocalErrorSounds));
+
+    if (sex > UNITSEX_FEMALE) {
+        return;
+    }
+
+    for (int32_t i = 0; i < g_vocalUISoundsDB.GetNumRecords(); i++) {
+        VocalUISoundsRec* rec = g_vocalUISoundsDB.GetRecordByIndex(i);
+
+        if (rec && rec->m_vocalUIEnum < NUM_VOCALUISOUNDS && rec->m_raceID == race) {
+            s_vocalErrorSounds[rec->m_vocalUIEnum] = rec->m_NormalSoundID[sex];
+        }
+    }
+}
+
+// VERIFY: 535f9207 auto
+// OFFSET: 0x00986D00
+void SI2::PlayVocalErrorSound(VOCALUISOUNDS error) {
+    static CVar* s_enableErrorSpeech = CVar::Lookup("Sound_EnableErrorSpeech");
+
+    if (!s_enableErrorSpeech || !s_enableErrorSpeech->m_intValue || error >= static_cast<int32_t>(sizeof(s_vocalErrorSounds) / sizeof(s_vocalErrorSounds[0]))) {
+        return;
+    }
+
+    if (SI2::IsPlaying(&s_vocalErrorObject)) {
+        return;
+    }
+
+    int32_t soundKitId = s_vocalErrorSounds[error];
+    SE2SoundKitProperties properties;
+    properties.ResetToDefaults();
+    properties.m_group = SI2_SOUND_GROUP_VOCAL_ERROR;
+
+    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+
+    if (player && player->m_unit->classId == CLASS_DEATH_KNIGHT) {
+        properties.m_useDspChain = 1;
+        SI2::DK_GetPlayerFilterName(player, properties.m_dspChainName, sizeof(properties.m_dspChainName));
+    }
+
+    SI2::PlaySoundKit(soundKitId, nullptr, &s_vocalErrorObject, &properties, 0, nullptr, 1, 0);
+}

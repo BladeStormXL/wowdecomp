@@ -1,0 +1,85 @@
+#ifndef WOW_SOURCE_WOWSERVICES_WOWCONNECTIONNET_H
+#define WOW_SOURCE_WOWSERVICES_WOWCONNECTIONNET_H
+
+#include <cstddef>
+#include <cstdint>
+#include "engine/storm/stpl.h"
+#include "engine/storm/SLock.h"
+#include "engine/storm/SThread.h"
+#include "game/network/login/Types.h"
+#include "game/network/connection/WowConnection.h"
+
+class WowConnectionNet {
+    public:
+    // Work requested for a connection by the network thread; names follow the WowConnection handlers.
+    enum SERVICE_FLAGS : uint32_t {
+        SERVICE_WRITES = 0x1,
+        SERVICE_READS = 0x2,
+        SERVICE_EXCEPTIONS = 0x4,
+        SERVICE_DISCONNECT = 0x8,
+    };
+
+#pragma pack(push, 1)
+    private:
+    struct WORKER {
+        /* 0000 */ WowConnectionNet* owner;
+        /* 0004 */ SThread thread;
+        /* 0008 */ int32_t index;
+        /* 000C */ WowConnection* serviceConn;
+        /* 0010 */ SEvent event;
+        /* 0014 */ bool quit;
+        /* 0015 */ SCritSect lock;
+        /* 003D */ uint8_t unused_003D[3];
+        /* 0040 */ uint32_t lastTime;
+
+        WORKER();
+    };
+#pragma pack(pop)
+
+    /* 0000 */ SThread m_thread;
+    /* 0004 */ SEvent m_stopEvent;
+    /* 0008 */ bool m_stop;
+    /* 0009 */ uint8_t unused_0009[3];
+    /* 000C */ int32_t m_numWorkers;
+    /* 0010 */ WowConnectionNet::WORKER m_workers[32];
+    /* 0890 */ SCritSect m_connectionsLock;
+    /* 08B8 */ TSExplicitList<WowConnection, offsetof(WowConnection, m_netLink)> m_connections;
+    /* 08C4 */ SSemaphore m_workerSemaphore;
+    /* 08C8 */ TSList<WowConnection::SENDNODE> unused_08C8;
+    /* 08D4 */ TSList<WowConnection::SENDNODE> unused_08D4;
+    /* 08E0 */ SSemaphore m_serviceSemaphore;
+    /* 08E4 */ void (*m_threadInit)();
+    /* 08E8 */ void* m_event;
+    /* 08EC */ uint8_t unused_08EC;
+    /* 08ED */ bool m_networkStarted;
+    /* 08EE */ uint8_t unused_08EE[2];
+
+    public:
+    WowConnectionNet(int32_t numThreads, void (*threadInit)());
+    ~WowConnectionNet();
+    void Add(WowConnection* conn);
+    void Delete(WowConnection* conn);
+    void PlatformChangeState(WowConnection* conn, WOW_CONN_STATE oldState);
+    void PlatformDestroy();
+    void PlatformDestruct(WowConnection* conn);
+    void PlatformInit(bool useEngine);
+    void Remove(WowConnection* conn);
+    void Stop();
+    void Start();
+
+    private:
+    static uint32_t STORMAPI NetworkThreadProc(void* param);
+    static uint32_t STORMAPI WorkerThreadProc(void* param);
+    void PlatformStop();
+
+    public:
+    void PlatformAdd(WowConnection* conn);
+    void PlatformRun();
+    void PlatformRemove(WowConnection* conn);
+    void PlatformWorkerReady();
+    void RunWorker(int32_t id);
+    void Service(WowConnection* connection, uint32_t flags);
+    void SignalWorker(WowConnection* conn, uint32_t flags);
+};
+
+#endif

@@ -1,0 +1,1060 @@
+#include "game/world/terrain/CMapChunk.h"
+#include "engine/math/Color.h"
+#include "game/world/map/MapDefs.h"
+#include "game/world/doodads/DetailDoodad.h"
+#include "game/world/doodads/CDetailDoodadData.h"
+#include "engine/math/crandom.h"
+#include "engine/math/geometry/C3Ray.h"
+#include "engine/math/NTempest.h"
+#include <cfloat>
+#include <cmath>
+#include "engine/memory/CDataAllocator.h"
+#include "engine/base/RCString.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/graphics/device/Types.h"
+#include "engine/graphics/util/GxuLight.h"
+#include "engine/services/SysMessage.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C2iVector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/C4Plane.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "engine/math/geometry/CFacet.h"
+#include "engine/math/geometry/CFrustum.h"
+#include "engine/math/CImVector.h"
+#include "engine/math/cmath.h"
+#include "engine/math/geometry/CiRect.h"
+#include "game/data/db/DBClient.h"
+#include "game/data/records/LiquidMaterialRec.h"
+#include "game/data/records/LiquidTypeRec.h"
+#include "game/world/liquid/Liquid.h"
+#include "game/sound/SoundInterface2.h"
+#include "game/world/liquid/CChunkLiquid.h"
+#include "game/world/map/CMapBaseObjLink.h"
+#include "game/world/queries/CWorldMath.h"
+#include "game/world/visibility/CWorldOcclusion.h"
+#include "game/world/map/CMap.h"
+#include "game/world/terrain/CMapArea.h"
+#include "game/world/doodads/MapDoodadDef.h"
+#include "game/world/buildings/MapObjDef.h"
+#include "game/world/buildings/MapObjGroup.h"
+#include "game/world/terrain/MapRenderChunk.h"
+#include "game/world/map/Types.h"
+#include "game/world/World.h"
+#include "game/world/lighting/MapLight.h"
+#include "game/world/lighting/DayNight__DNInfo.h"
+#include "game/world/lighting/DayNight.h"
+#include "engine/models/M2Light.h"
+
+// STATIC: 0x00D25488
+float CMapChunk::s_geoToTex;
+
+// STATIC: 0x00D25498
+C3Vector CMapChunk::vertexList[TERRAIN_CHUNK_VERTEX_COUNT];
+
+// STATIC: 0x00AEEE3C
+const int32_t CMapChunk::cornerVertexIndex[4] = { 0, 8, 136, 144 };
+
+// STATIC: 0x00CD8F38
+int32_t CMapChunk::farCornerIndex;
+
+// STATIC: 0x00CD8F3C
+int32_t CMapChunk::nearCornerIndex;
+
+// VERIFY: ed4a5d5b manual
+// OFFSET: 0x00790520
+void CMapChunk::GetVertexPosition(int32_t index, C3Vector* pos) {
+    pos->x = CMapChunk::vertexList[index].x + this->topLeftCoords.x;
+    pos->y = CMapChunk::vertexList[index].y + this->topLeftCoords.y;
+    pos->z = this->height[index] + this->topLeftCoords.z;
+}
+
+// VERIFY: 3a512c10 auto
+// OFFSET: 0x007C3DB0
+void CMapChunk::SelectLights(CM2Lighting* lighting) {
+    lighting->AddLight(&CMap::s_mapLight->light);
+
+    if (CWorld::farFog > this->distToCamera && (this->flags & MAPOBJ_FLAG_UNPLACED)) {
+        STORM_ASSERT(lightLinkList.Head() == nullptr); // 12213: "lightLinkList.Head() == __null"
+        this->flags = static_cast<MapObjFlag>(this->flags & ~MAPOBJ_FLAG_UNPLACED);
+    }
+
+    DayNight::DNInfo* info = DayNight::GetInfo();
+    C3Vector fogColor(info->fog.color);
+
+    lighting->SetFog(fogColor, info->fog.start, info->fog.end, info->fog.density);
+}
+
+// VERIFY: 092514c8 manual
+// OFFSET: 0x007C3A10
+void CMapChunk::ProcessIffChunks(bool firstUse) {
+    SIffChunk* iffChunk = reinterpret_cast<SIffChunk*>(this->chunkInfoBeginPtr);
+    STORM_ASSERT(iffChunk->token == SIffChunk::TOKEN_MCNK); // 12213: "iffChunk->token=='MCNK'"
+    this->header = reinterpret_cast<SMChunk*>(&iffChunk->data);
+
+    SMChunk* smChunk = this->header;
+
+    int32_t dataSize = iffChunk->size - sizeof(SMChunk);
+    SIffChunk* chunk = reinterpret_cast<SIffChunk*>(reinterpret_cast<uint8_t*>(this->header) + sizeof(SMChunk));
+
+    while (dataSize > 0) {
+        uint8_t* data = reinterpret_cast<uint8_t*>(&chunk->data);
+        dataSize -= offsetof(SIffChunk, data);
+
+        switch (chunk->token) {
+            case SIffChunk::TOKEN_MCNR:
+                this->normals = reinterpret_cast<int8_t*>(data);
+
+                if (firstUse) {
+                    STORM_ASSERT(smChunk->sizeAlpha >= offsetof(SIffChunk, data)); // 12213: "smChunk->sizeAlpha >= sizeof(SIffChunk)"
+                    chunk->size = 448;
+                }
+
+                break;
+
+            case SIffChunk::TOKEN_MCSH:
+                this->shadowMap = data;
+                break;
+
+            case SIffChunk::TOKEN_MCVT:
+                this->height = reinterpret_cast<float*>(data);
+                break;
+
+            case SIffChunk::TOKEN_MCRF:
+                this->mcrfPtr = data;
+                break;
+
+            case SIffChunk::TOKEN_MCSE:
+                if (smChunk->nSndEmitters) {
+                    this->soundEmitters = reinterpret_cast<CWSoundEmitter*>(data);
+                }
+
+                break;
+
+            case SIffChunk::TOKEN_MCLY:
+                this->layers = reinterpret_cast<SMLayer*>(data);
+                break;
+
+            case SIffChunk::TOKEN_MCLQ:
+                if (smChunk->sizeLiquid > 8) {
+                    this->liquid = reinterpret_cast<SMLiquidChunk*>(data);
+                    chunk->size = smChunk->sizeLiquid - 8;
+                }
+
+                break;
+
+            case SIffChunk::TOKEN_MCAL:
+                this->additionalShadowmap = data;
+
+                if (firstUse) {
+                    STORM_ASSERT(smChunk->sizeAlpha >= offsetof(SIffChunk, data)); // 12213: "smChunk->sizeAlpha >= sizeof(SIffChunk)"
+                    chunk->size = smChunk->sizeAlpha - 8;
+                }
+
+                break;
+
+            case SIffChunk::TOKEN_MCCV:
+                this->vertexShading = reinterpret_cast<uint32_t*>(data);
+                break;
+        }
+
+        dataSize -= chunk->size;
+        chunk = reinterpret_cast<SIffChunk*>(data + chunk->size);
+    }
+
+    STORM_ASSERT(dataSize == 0);
+}
+
+// VERIFY: 86d6cd8c manual
+// OFFSET: 0x007C3C60
+void CMapChunk::InitializeVertexGrid() {
+    C3Vector* vertex = CMapChunk::vertexList;
+
+    for (int32_t row = 0; row < TERRAIN_VERTICES_PER_CHUNK_AXIS; row++) {
+        float x = row * -SMOLTILE_SIZE;
+
+        for (int32_t col = 0; col < TERRAIN_VERTICES_PER_CHUNK_AXIS; col++) {
+            vertex->x = x;
+            vertex->y = 0.0f - col * SMOLTILE_SIZE;
+            vertex++;
+        }
+
+        if (row < TERRAIN_TILES_PER_CHUNK_AXIS) {
+            for (int32_t col = 0; col < TERRAIN_TILES_PER_CHUNK_AXIS; col++) {
+                vertex->x = x - HALF_SMOLTILE_SIZE;
+                vertex->y = 0.0f - col * SMOLTILE_SIZE - HALF_SMOLTILE_SIZE;
+                vertex++;
+            }
+        }
+    }
+}
+
+// VERIFY: 6ef0b88b auto
+// OFFSET: 0x007C3D90
+void CMapChunk::Initialize() {
+    CMapRenderChunk::Initialize();
+    CMapChunk::InitializeVertexGrid();
+    CMapChunk::s_geoToTex = -1.0f / CMapChunk::vertexList[1].y;
+}
+
+// VERIFY: b5717665 auto
+// OFFSET: 0x007C3A00
+void CMapChunk::Destroy() {
+    CMapRenderChunk::Destroy();
+}
+
+// VERIFY: 5994fc04 auto
+// OFFSET: 0x007C3B40
+void CMapChunk::AllocRenderChunkAndBatch() {
+    this->m_renderChunk = CMap::AllocRenderChunk();
+    STORM_ASSERT(m_renderChunk);
+    this->m_renderChunk->AddBatch(this, nullptr, &this->topLeftCoords, CMapRenderChunk::BATCH_FLAGS::BATCH_NONE);
+}
+
+// VERIFY: b0c09ba2 manual
+// OFFSET: 0x007C3B60
+int16_t CMapChunk::CreateIndices(char* buf, int32_t baseVertex) {
+    uint16_t* indexDst = reinterpret_cast<uint16_t*>(buf);
+    int16_t totalIndices = 0;
+
+    for (int row = 0; row < TERRAIN_TILES_PER_CHUNK_AXIS; ++row) {
+        for (int col = 0; col < TERRAIN_TILES_PER_CHUNK_AXIS; ++col) {
+            int holeMaskIndex = (row / 2) * 4 + (col / 2);
+            if (this->header->holes & CMap::s_holeMask[holeMaskIndex])
+                continue;
+
+            uint16_t TL = baseVertex + col;
+            uint16_t TR = baseVertex + col + 1;
+            uint16_t C = baseVertex + col + TERRAIN_VERTICES_PER_CHUNK_AXIS;
+            uint16_t BL = baseVertex + col + TERRAIN_CHUNK_VERTEX_ROW_STRIDE;
+            uint16_t BR = baseVertex + col + TERRAIN_CHUNK_VERTEX_ROW_STRIDE + 1;
+
+            indexDst[0] = C;
+            indexDst[1] = TL;
+            indexDst[2] = BL;
+            indexDst[3] = C;
+            indexDst[4] = TR;
+            indexDst[5] = TL;
+            indexDst[6] = C;
+            indexDst[7] = BR;
+            indexDst[8] = TR;
+            indexDst[9] = C;
+            indexDst[10] = BL;
+            indexDst[11] = BR;
+            indexDst += 12;
+            totalIndices += 12;
+        }
+
+        baseVertex += TERRAIN_CHUNK_VERTEX_ROW_STRIDE;
+    }
+
+    return totalIndices;
+}
+
+// VERIFY: 44a339cb manual
+// OFFSET: 0x007C3E70
+void __fastcall CWorldScene::AddMapChunk(CMapChunk* mapChunk) {
+    if (CWorldScene::FrustumCull(&mapChunk->bbox)) {
+        return;
+    }
+
+    C3Vector nearest(0.0f, 0.0f, 0.0f);
+    CWorldScene::GetNearestCornerToCamera(&mapChunk->bbox, &nearest);
+    float* height = mapChunk->height;
+    mapChunk->distToCamera = CWorldScene::camPlane.n.z * nearest.z + CWorldScene::camPlane.n.y * nearest.y + CWorldScene::camPlane.n.x * nearest.x + CWorldScene::camPlane.d;
+
+    int32_t index = CMapChunk::cornerVertexIndex[CMapChunk::farCornerIndex];
+    C3Vector corner;
+    corner.z = 0.0f;
+    corner.x = CMapChunk::vertexList[index].x + mapChunk->topLeftCoords.x;
+    corner.y = CMapChunk::vertexList[index].y + mapChunk->topLeftCoords.y;
+    corner.z = height[index] + mapChunk->topLeftCoords.z;
+    CWorldScene::AddMapChunkToRenderList(mapChunk, &corner);
+}
+
+// VERIFY: d44747a1 manual
+// OFFSET: 0x007C3F30
+void CMapChunk::CreateVerticesWorld(CGxVertexPN* v, const C3Vector& offset) {
+    static float cols[TERRAIN_VERTICES_PER_CHUNK_AXIS];
+    static float rows[TERRAIN_VERTICES_PER_CHUNK_AXIS];
+
+    float left = 17066.666f - this->cOffset.x * 33.333332f;
+    float top = 17066.666f - this->cOffset.y * 33.333332f;
+    rows[0] = top;
+    cols[0] = left;
+    rows[1] = top - SMOLTILE_SIZE;
+    rows[2] = top - 8.333333f;
+    rows[3] = top - 12.5f;
+    rows[4] = top - 16.666666f;
+    rows[5] = top - 20.833332f;
+    rows[6] = top - 25.0f;
+    rows[7] = top - 29.166666f;
+    cols[1] = left - SMOLTILE_SIZE;
+    cols[2] = left - 8.333333f;
+    cols[3] = left - 12.5f;
+    cols[4] = left - 16.666666f;
+    cols[5] = left - 20.833332f;
+    cols[6] = left - 25.0f;
+    cols[7] = left - 29.166666f;
+    rows[8] = 17066.666f - 33.333332f * (this->cOffset.y + 1);
+    cols[8] = 17066.666f - (this->cOffset.x + 1) * 33.333332f;
+
+    float* height = this->height;
+    int8_t* normals = this->normals;
+
+    for (int32_t row = 0; row < TERRAIN_VERTICES_PER_CHUNK_AXIS; row++) {
+        for (int32_t col = 0; col < TERRAIN_VERTICES_PER_CHUNK_AXIS; col++) {
+            v->p.x = rows[row];
+            v->p.y = cols[col];
+            v->p.z = this->topLeftCoords.z + height[col];
+            v->n.x = normals[3 * col + 0] * 0.0078740157f;
+            v->n.y = normals[3 * col + 1] * 0.0078740157f;
+            v->n.z = normals[3 * col + 2] * 0.0078740157f;
+            v++;
+        }
+
+        height += TERRAIN_VERTICES_PER_CHUNK_AXIS;
+        normals += 3 * TERRAIN_VERTICES_PER_CHUNK_AXIS;
+
+        if (row < TERRAIN_TILES_PER_CHUNK_AXIS) {
+            for (int32_t col = 0; col < TERRAIN_TILES_PER_CHUNK_AXIS; col++) {
+                v->p.x = rows[row] - HALF_SMOLTILE_SIZE;
+                v->p.y = cols[col] - HALF_SMOLTILE_SIZE;
+                v->p.z = this->topLeftCoords.z + height[col];
+                v->n.x = normals[3 * col + 0] * 0.0078740157f;
+                v->n.y = normals[3 * col + 1] * 0.0078740157f;
+                v->n.z = normals[3 * col + 2] * 0.0078740157f;
+                v++;
+            }
+
+            height += TERRAIN_TILES_PER_CHUNK_AXIS;
+            normals += 3 * TERRAIN_TILES_PER_CHUNK_AXIS;
+        }
+    }
+}
+
+// VERIFY: 6a9c0ba2 manual
+// OFFSET: 0x007C4620
+void CMapChunk::CreateVerticesWorld(CGxVertexPNC* v, const C3Vector& offset) {
+    static float cols[TERRAIN_VERTICES_PER_CHUNK_AXIS];
+    static float rows[TERRAIN_VERTICES_PER_CHUNK_AXIS];
+
+    float left = 17066.666f - this->cOffset.x * 33.333332f;
+    float top = 17066.666f - this->cOffset.y * 33.333332f;
+    rows[0] = top;
+    cols[0] = left;
+    rows[1] = top - SMOLTILE_SIZE;
+    rows[2] = top - 8.333333f;
+    rows[3] = top - 12.5f;
+    rows[4] = top - 16.666666f;
+    rows[5] = top - 20.833332f;
+    rows[6] = top - 25.0f;
+    rows[7] = top - 29.166666f;
+    cols[1] = left - SMOLTILE_SIZE;
+    cols[2] = left - 8.333333f;
+    cols[3] = left - 12.5f;
+    cols[4] = left - 16.666666f;
+    cols[5] = left - 20.833332f;
+    cols[6] = left - 25.0f;
+    cols[7] = left - 29.166666f;
+    rows[8] = 17066.666f - 33.333332f * (this->cOffset.y + 1);
+    cols[8] = 17066.666f - (this->cOffset.x + 1) * 33.333332f;
+
+    int8_t* normals = this->normals;
+    uint32_t* shading = this->vertexShading;
+    float* height = this->height;
+
+    for (int32_t row = 0; row < TERRAIN_VERTICES_PER_CHUNK_AXIS; row++) {
+        for (int32_t col = 0; col < TERRAIN_VERTICES_PER_CHUNK_AXIS; col++) {
+            v->m_position.x = rows[row];
+            v->m_position.y = cols[col];
+            v->m_position.z = this->topLeftCoords.z + *height;
+            v->m_normal.x = normals[0] * 0.0078740157f;
+            v->m_normal.y = normals[1] * 0.0078740157f;
+            v->m_normal.z = normals[2] * 0.0078740157f;
+
+            uint32_t color;
+
+            if (!this->vertexShading) {
+                color = 0xFF7F7F7F;
+            } else if (g_theGxDevicePtr->Caps().m_colorFormat == GxCF_rgba) {
+                const uint8_t* src = reinterpret_cast<const uint8_t*>(shading);
+                color = src[2] | (src[1] << 8) | (src[0] << 16) | (static_cast<uint32_t>(src[3]) << 24);
+            } else {
+                color = *shading;
+            }
+
+            height++;
+            *reinterpret_cast<uint32_t*>(&v->m_color) = color;
+            v++;
+            normals += 3;
+            shading++;
+        }
+
+        if (row < TERRAIN_TILES_PER_CHUNK_AXIS) {
+            for (int32_t col = 0; col < TERRAIN_TILES_PER_CHUNK_AXIS; col++) {
+                v->m_position.x = rows[row] - HALF_SMOLTILE_SIZE;
+                v->m_position.y = cols[col] - HALF_SMOLTILE_SIZE;
+                v->m_position.z = this->topLeftCoords.z + *height;
+                v->m_normal.x = normals[0] * 0.0078740157f;
+                v->m_normal.y = normals[1] * 0.0078740157f;
+                v->m_normal.z = normals[2] * 0.0078740157f;
+
+                uint32_t color;
+
+                if (!this->vertexShading) {
+                    color = 0xFF7F7F7F;
+                } else if (g_theGxDevicePtr->Caps().m_colorFormat == GxCF_rgba) {
+                    const uint8_t* src = reinterpret_cast<const uint8_t*>(shading);
+                    color = src[2] | (src[1] << 8) | (src[0] << 16) | (static_cast<uint32_t>(src[3]) << 24);
+                } else {
+                    color = *shading;
+                }
+
+                height++;
+                *reinterpret_cast<uint32_t*>(&v->m_color) = color;
+                v++;
+                normals += 3;
+                shading++;
+            }
+        }
+    }
+}
+
+// VERIFY: 421200ee manual
+// OFFSET: 0x007C4960
+void CMapChunk::CreateVerticesLocal(CGxVertexPN* v) {
+    const float stepX = (17066.666f - (float)this->cOffset.x * 33.333332f - (17066.666f - (float)(this->cOffset.x + 1) * 33.333332f)) * -0.125f;
+    const float stepY = (17066.666f - (float)this->cOffset.y * 33.333332f - (17066.666f - (float)(this->cOffset.y + 1) * 33.333332f)) * -0.125f;
+
+    const float halfStepX = stepX * 0.5f;
+
+    float* height = this->height;
+    int8_t* normals = this->normals;
+
+    for (int row = 0; row < TERRAIN_VERTICES_PER_CHUNK_AXIS; row++) {
+        const float outerX = (float)row * stepY;
+
+        for (int col = 0; col < TERRAIN_VERTICES_PER_CHUNK_AXIS; col++) {
+            v->p.x = outerX;
+            v->p.y = (float)col * stepX;
+            v->p.z = height[col];
+            v->n.x = normals[col * 3 + 0] * 0.0078740157f;
+            v->n.y = normals[col * 3 + 1] * 0.0078740157f;
+            v->n.z = normals[col * 3 + 2] * 0.0078740157f;
+            v++;
+        }
+
+        height += TERRAIN_VERTICES_PER_CHUNK_AXIS;
+        normals += 3 * TERRAIN_VERTICES_PER_CHUNK_AXIS;
+
+        if (row < TERRAIN_TILES_PER_CHUNK_AXIS) {
+            const float innerX = (float)row * stepX + 0.5f * stepY;
+
+            for (int col = 0; col < TERRAIN_TILES_PER_CHUNK_AXIS; col++) {
+                v->p.x = innerX;
+                v->p.y = (float)col * stepY + halfStepX;
+                v->p.z = height[col];
+                v->n.x = normals[col * 3 + 0] * 0.0078740157f;
+                v->n.y = normals[col * 3 + 1] * 0.0078740157f;
+                v->n.z = normals[col * 3 + 2] * 0.0078740157f;
+                v++;
+            }
+
+            height += TERRAIN_TILES_PER_CHUNK_AXIS;
+            normals += 3 * TERRAIN_TILES_PER_CHUNK_AXIS;
+        }
+    }
+}
+
+// VERIFY: 682ff916 manual
+// OFFSET: 0x007C4F10
+void CMapChunk::CreateVerticesLocal(CGxVertexPNC* v) {
+    float stepX = (17066.666f - this->cOffset.x * 33.333332f - (17066.666f - (this->cOffset.x + 1) * 33.333332f)) * -0.125f;
+    float stepY = -0.125f * (17066.666f - this->cOffset.y * 33.333332f - (17066.666f - 33.333332f * (this->cOffset.y + 1)));
+    float halfStepX = stepX * 0.5f;
+    float halfStepY = 0.5f * stepY;
+
+    float* height = this->height;
+    int8_t* normals = this->normals;
+    uint32_t* shading = this->vertexShading;
+
+    for (int32_t row = 0; row < TERRAIN_VERTICES_PER_CHUNK_AXIS; row++) {
+        for (int32_t col = 0; col < TERRAIN_VERTICES_PER_CHUNK_AXIS; col++) {
+            v->m_position.x = stepY * row;
+            v->m_position.y = col * stepX;
+            v->m_position.z = *height;
+            v->m_normal.x = normals[0] * 0.0078740157f;
+            v->m_normal.y = normals[1] * 0.0078740157f;
+            v->m_normal.z = normals[2] * 0.0078740157f;
+
+            if (this->vertexShading) {
+                CImVector color = *reinterpret_cast<CImVector*>(shading);
+
+                if (g_theGxDevicePtr->Caps().m_colorFormat == GxCF_rgba) {
+                    CImVector swapped;
+                    swapped.b = color.r;
+                    swapped.g = color.g;
+                    swapped.r = color.b;
+                    swapped.a = color.a;
+                    v->m_color = swapped;
+                } else {
+                    v->m_color = color;
+                }
+            } else {
+                *reinterpret_cast<uint32_t*>(&v->m_color) = COLOR_GRAY_127_ARGB;
+            }
+
+            height++;
+            v++;
+            normals += 3;
+            shading++;
+        }
+
+        if (row < TERRAIN_TILES_PER_CHUNK_AXIS) {
+            float innerX = row * stepX + halfStepY;
+
+            for (int32_t col = 0; col < TERRAIN_TILES_PER_CHUNK_AXIS; col++) {
+                v->m_position.x = innerX;
+                v->m_position.y = col * stepY + halfStepX;
+                v->m_position.z = *height;
+                v->m_normal.x = normals[0] * 0.0078740157f;
+                v->m_normal.y = normals[1] * 0.0078740157f;
+                v->m_normal.z = normals[2] * 0.0078740157f;
+
+                if (this->vertexShading) {
+                    CImVector color = *reinterpret_cast<CImVector*>(shading);
+
+                    if (g_theGxDevicePtr->Caps().m_colorFormat == GxCF_rgba) {
+                        CImVector swapped;
+                        swapped.b = color.r;
+                        swapped.g = color.g;
+                        swapped.r = color.b;
+                        swapped.a = color.a;
+                        v->m_color = swapped;
+                    } else {
+                        v->m_color = color;
+                    }
+                } else {
+                    *reinterpret_cast<uint32_t*>(&v->m_color) = COLOR_GRAY_127_ARGB;
+                }
+
+                height++;
+                v++;
+                normals += 3;
+                shading++;
+            }
+        }
+    }
+}
+
+// VERIFY: a98c62d2 manual
+// OFFSET: 0x007C51B0
+void CMapChunk::CreateIndices(uint16_t* buf, CGxBatch* batch) {
+    int32_t baseVertex = batch->m_maxIndex ? batch->m_maxIndex + 1 : 0;
+    int16_t count = this->CreateIndices(reinterpret_cast<char*>(buf), baseVertex);
+
+    uint16_t minIndex = batch->m_minIndex;
+
+    if (minIndex >= baseVertex) {
+        minIndex = baseVertex;
+    }
+
+    batch->m_minIndex = minIndex;
+
+    int32_t maxIndex = CMapRenderChunk::s_chunkBatch.m_maxIndex + baseVertex;
+
+    if (batch->m_maxIndex > maxIndex) {
+        maxIndex = batch->m_maxIndex;
+    }
+
+    batch->m_maxIndex = maxIndex;
+    batch->m_count += count;
+}
+
+// VERIFY: 868d1564 manual
+// OFFSET: 0x007C5220
+void CMapChunk::CreateBounds() {
+    int32_t tileX = this->cOffset.x;
+    int32_t tileY = this->cOffset.y;
+
+    this->bbox.b.x = 17066.666f - 33.333332f * (tileY + 1);
+    this->bbox.t.x = 17066.666f - 33.333332f * tileY;
+    this->bbox.b.y = 17066.666f - 33.333332f * (tileX + 1);
+    this->bbox.t.y = 17066.666f - 33.333332f * tileX;
+    this->bbox.b.z = FLT_MAX;
+    this->bbox.t.z = -FLT_MAX;
+
+    float* h = this->height;
+    int count = 29;
+    do {
+        for (int i = 0; i < 5; i++) {
+            float height = h[i];
+            if (this->bbox.b.z > height)
+                this->bbox.b.z = height;
+            if (this->bbox.t.z < height)
+                this->bbox.t.z = height;
+        }
+        h += 5;
+    } while (--count);
+
+    this->bbox.b.z += this->topLeftCoords.z;
+    this->bbox.t.z += this->topLeftCoords.z;
+
+    this->sphere.c.x = (this->bbox.b.x + this->bbox.t.x) * 0.5f;
+    this->sphere.c.y = (this->bbox.b.y + this->bbox.t.y) * 0.5f;
+    this->sphere.c.z = (this->bbox.b.z + this->bbox.t.z) * 0.5f;
+
+    this->bbox2 = this->bbox;
+
+    float ex = this->bbox.t.x - this->sphere.c.x;
+    float ey = this->bbox.t.y - this->sphere.c.y;
+    float ez = this->bbox.t.z - this->sphere.c.z;
+    this->sphere.r = CMath::sqrt_(ex * ex + ey * ey + ez * ez);
+}
+
+// VERIFY: baa581e9 auto
+// OFFSET: 0x007C5440
+void CMapChunk::Batch() {
+    if (this->bLoaded) {
+        return;
+    }
+
+    STORM_ASSERT(m_renderChunk == nullptr); // 12213: "m_renderChunk == __null"
+
+    if (CMap::enableChunkBatching) {
+        CMapArea* area = static_cast<CMapArea*>(this->m_parentLinkList.Head()->ref);
+
+        C2iVector pos;
+        pos.x = this->aIndex.x & ~1;
+        pos.y = this->aIndex.y & ~1;
+        area->BatchChunks(pos);
+    } else {
+        this->AllocRenderChunkAndBatch();
+        this->bLoaded = 1;
+    }
+}
+
+// VERIFY: 2c8f1c5e auto
+// OFFSET: 0x007C54C0
+void CMapChunk::CreateVertices(char* buf, int32_t vertexOffset, const C3Vector& offset) {
+    if (CMap::enableTerrainShaderVertex) {
+        if (CMapRenderChunk::s_gxBufVertexFormat == GxVBF_PN) {
+            this->CreateVerticesWorld(reinterpret_cast<CGxVertexPN*>(buf) + vertexOffset, offset);
+        } else {
+            this->CreateVerticesWorld(reinterpret_cast<CGxVertexPNC*>(buf) + vertexOffset, offset);
+        }
+    } else if (CMapRenderChunk::s_gxBufVertexFormat == GxVBF_PN) {
+        this->CreateVerticesLocal(reinterpret_cast<CGxVertexPN*>(buf));
+    } else {
+        this->CreateVerticesLocal(reinterpret_cast<CGxVertexPNC*>(buf));
+    }
+}
+
+// VERIFY: 4f0133d9 auto
+// OFFSET: 0x007C5530
+void CMapChunk::GetLiquidBounds(CAaBox& box) const {
+    box.t = this->bbox.t;
+    box.b = this->bbox.b;
+
+    CChunkLiquid* liquid = const_cast<CMapChunk*>(this)->liquidsList.Head();
+
+    if (liquid) {
+        box.t.z = liquid->m_height.h;
+        box.b.z = liquid->m_height.l;
+
+        do {
+            box.t.z = liquid->m_height.h >= box.t.z ? liquid->m_height.h : box.t.z;
+            box.b.z = liquid->m_height.l <= box.b.z ? liquid->m_height.l : box.b.z;
+            liquid = const_cast<CMapChunk*>(this)->liquidsList.Next(liquid);
+        } while (liquid);
+    }
+}
+
+// VERIFY: 16a231ad manual
+// OFFSET: 0x007C55D0
+bool CMapChunk::GetLiquidHeight(const C2Vector& pos, float* height) const {
+    int32_t x = CMath::fint_(pos.x - 0.5f);
+    int32_t y = CMath::fint_(pos.y - 0.5f);
+
+    C2iVector tile;
+    tile.x = x & 7;
+    tile.y = y & 7;
+
+    C2Vector frac(pos.x - x, pos.y - y);
+
+    for (CChunkLiquid* liquid = const_cast<CMapChunk*>(this)->liquidsList.Head(); liquid; liquid = const_cast<CMapChunk*>(this)->liquidsList.Next(liquid)) {
+        if (liquid->TileExists(tile.x, tile.y) && liquid->GetHeight(frac, tile, *height)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// VERIFY: bb038337 manual
+// OFFSET: 0x007C5690
+void CMapChunk::CreateLiquids(bool firstUse) {
+    CChunkLiquid* liquid = this->liquidsList.Head();
+
+    while (liquid) {
+        liquid->chunkLink.Unlink();
+        liquid->Purge();
+        CMap::FreeChunkLiquid(liquid);
+        liquid = this->liquidsList.Next(liquid);
+    }
+
+    SMLiquidChunk* mclq = this->liquid;
+
+    if (mclq) {
+        uint32_t flag = SMChunk::FLAGS::LIQUID_WATER;
+
+        for (uint32_t i = 0; i < 4; i++) {
+            if (flag & this->header->flags) {
+                uint32_t type = LIQUID_TYPE_WATER + i;
+
+                if (s_mapId == MAP_EXPANSION01 && i == LIQUID_BASIC_TYPE_MAGMA) {
+                    type = LIQUID_TYPE_GREEN_LAVA;
+                }
+
+                LiquidTypeRec* typeRec = g_liquidTypeDB.GetRecord(type);
+                LiquidMaterialRec* materialRec = g_liquidMaterialDB.GetRecord(typeRec->m_materialID);
+
+                CChunkLiquid* chunkLiquid = CMap::AllocChunkLiquid();
+                this->liquidsList.LinkToTail(chunkLiquid);
+                chunkLiquid->type = type;
+                chunkLiquid->owner = this;
+                chunkLiquid->vertexFormat = materialRec->m_lvf;
+                chunkLiquid->topLeftCoords = this->topLeftCoords;
+                chunkLiquid->m_height = mclq->m_height;
+
+                uint8_t* verts = reinterpret_cast<uint8_t*>(mclq->m_verts);
+                chunkLiquid->tileBegin.x = 0;
+                chunkLiquid->tileBegin.y = 0;
+                chunkLiquid->tileEnd.x = LIQUID_TILES_PER_CHUNK_AXIS;
+                chunkLiquid->tileEnd.y = LIQUID_TILES_PER_CHUNK_AXIS;
+
+                void* mem = SMemAlloc(sizeof(Liquid::CChunkVertexData), __FILE__, __LINE__, 0);
+                Liquid::CChunkVertexData* vertexData = mem ? new (mem) Liquid::CChunkVertexData(verts, chunkLiquid->vertexFormat) : nullptr;
+                chunkLiquid->tiles = &mclq->m_tiles;
+                chunkLiquid->m_vtxData = vertexData;
+                mclq++;
+
+                chunkLiquid->CreateVertXY();
+            }
+
+            flag *= 2;
+        }
+    }
+
+    CMapArea* area = static_cast<CMapArea*>(this->m_parentLinkList.Head()->ref);
+
+    if (area->liquid && area->liquid->HasData()) {
+        const SMLiquidChunkDesc* chunkDesc = area->liquid->GetChunkDesc(this->aIndex.x, this->aIndex.y);
+        this->deepBits.SetRawData(const_cast<char*>(reinterpret_cast<const char*>(area->liquid->GetDeepTable(chunkDesc))), 64, false);
+        this->fishableBits.SetRawData(const_cast<char*>(reinterpret_cast<const char*>(area->liquid->GetFishableTable(chunkDesc))), 64, false);
+
+        for (uint32_t i = 0; i < chunkDesc->m_layerCount; i++) {
+            const SMLiquidInstance* instance = area->liquid->GetInstanceDesc(chunkDesc, i);
+
+            CChunkLiquid* chunkLiquid = CMap::AllocChunkLiquid();
+            this->liquidsList.LinkToTail(chunkLiquid);
+            chunkLiquid->owner = this;
+            chunkLiquid->type = instance->liquidType;
+            chunkLiquid->vertexFormat = instance->vertexFormat;
+            chunkLiquid->topLeftCoords = this->topLeftCoords;
+            chunkLiquid->m_height = instance->heightRange;
+
+            uint8_t yOffset = instance->yOffset;
+            uint8_t xOffset = instance->xOffset;
+            chunkLiquid->tileBegin.x = yOffset;
+            chunkLiquid->tileBegin.y = xOffset;
+            chunkLiquid->tileEnd.x = yOffset + instance->height;
+            chunkLiquid->tileEnd.y = xOffset + instance->width;
+
+            void* mem = SMemAlloc(sizeof(Liquid::CInstanceVertexData), __FILE__, __LINE__, 0);
+            chunkLiquid->m_vtxData = mem ? new (mem) Liquid::CInstanceVertexData(area->liquid, instance) : nullptr;
+
+            uint32_t tileCount = instance->width * instance->height;
+            chunkLiquid->tileBits.SetRawData(const_cast<char*>(reinterpret_cast<const char*>(area->liquid->GetExistsTable(instance))), tileCount, false);
+            chunkLiquid->CreateVertXY();
+        }
+    }
+
+    if (!this->liquidsList.Head()) {
+        this->liquidBounds.b = C3Vector(FLT_MAX, FLT_MAX, FLT_MAX);
+        this->liquidBounds.t = C3Vector(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+    } else {
+        this->GetLiquidBounds(this->liquidBounds);
+    }
+}
+
+// VERIFY: 2c9fa8ff manual
+// OFFSET: 0x007C5B20
+void CMapChunk::CullAndBucketChunk() {
+    if (this->liquidBounds.t.x < this->liquidBounds.b.x || CWorldScene::FrustumCull(&this->liquidBounds)) {
+        return;
+    }
+
+    int32_t index = CMapChunk::cornerVertexIndex[CMapChunk::farCornerIndex];
+    float camZ = CWorldScene::s_activeWorldView.z;
+    C3Vector corner(CMapChunk::vertexList[index].x + this->topLeftCoords.x, CMapChunk::vertexList[index].y + this->topLeftCoords.y, this->height[index] + this->topLeftCoords.z);
+
+    for (CChunkLiquid* liquid = this->liquidsList.Head(); liquid; liquid = this->liquidsList.Next(liquid)) {
+        CAaBox box;
+        liquid->GetAaBox(box);
+
+        if (!CWorldScene::FrustumCull(&box)) {
+            corner.z = (camZ <= liquid->m_height.h ? camZ : liquid->m_height.h) < liquid->m_height.l ? liquid->m_height.l : (camZ > liquid->m_height.h ? liquid->m_height.h : camZ);
+            CWorldScene::AddToDistanceBucket(liquid, corner);
+        }
+    }
+}
+
+// VERIFY: 555895ad manual
+// OFFSET: 0x007C5C50
+CMapChunk::CMapChunk() {
+    this->aIndex.x = 0;
+    this->aIndex.y = 0;
+    this->sOffset.x = 0;
+    this->sOffset.y = 0;
+    this->cOffset.x = 0;
+    this->cOffset.y = 0;
+    this->sphere.r = 0.0f;
+    this->sphere.c = C3Vector(0.0f, 0.0f, 0.0f);
+    this->link.m_prevLink = nullptr;
+    this->link.m_next = nullptr;
+    this->sortListLink.m_prevLink = nullptr;
+    this->sortListLink.m_next = nullptr;
+    this->doodadDefLinkList.SetLinkOffset(offsetof(CMapBaseObjLink, refLink));
+    this->mapObjDefLinkList.SetLinkOffset(offsetof(CMapBaseObjLink, refLink));
+    this->entityLinkList.SetLinkOffset(offsetof(CMapBaseObjLink, refLink));
+    this->lightLinkList.SetLinkOffset(offsetof(CMapBaseObjLink, refLink));
+    this->soundHandleList.SetLinkOffset(0);
+    this->AddType(CMapBaseObj::Type_Chunk);
+    this->distToCamera = 0.0f;
+    this->flags = static_cast<MapObjFlag>(this->flags | MAPOBJ_FLAG_UNPLACED);
+    this->detailDoodadInst = nullptr;
+    this->m_renderChunk = nullptr;
+    this->chunkInfoBeginPtr = nullptr;
+    this->header = nullptr;
+    this->predTex = nullptr;
+    this->noEffectDoodad = nullptr;
+    this->height = nullptr;
+    this->vertexShading = nullptr;
+    this->normals = nullptr;
+    this->shadowMap = nullptr;
+    this->layers = nullptr;
+    this->additionalShadowmap = nullptr;
+    this->mcrfPtr = nullptr;
+    this->liquid = nullptr;
+    this->soundEmitters = nullptr;
+    this->bLoaded = 0;
+}
+
+// VERIFY: ecd160bb manual
+// OFFSET: 0x007C6060
+void CMapChunk::CreateSoundEmitters(bool firstUse) {
+    if (!this->soundHandleList.IsEnd(this->soundHandleList.Head())) {
+        return;
+    }
+
+    CWSoundEmitter* emitter = this->soundEmitters;
+
+    if (!emitter) {
+        return;
+    }
+
+    for (uint32_t i = 0; i < this->header->nSndEmitters; i++, emitter++) {
+        SI2SoundHandle* object = new (__FILE__, __LINE__) SI2SoundHandle();
+        this->soundHandleList.LinkToTail(object);
+
+        SE2SoundKitProperties properties;
+        properties.ResetToDefaults();
+        properties.m_coneOrientation = &emitter->size;
+        properties.m_forceLoop = 1;
+        SI2::PlaySoundKit(emitter->entryId, &emitter->position, object, &properties, 0, nullptr, 1, 0);
+    }
+}
+
+// VERIFY: 80daf949 manual
+// OFFSET: 0x007C6150
+void CMapChunk::CreateRefs(CMapArea* area, uint32_t* ref, uint32_t doodadCnt, uint32_t mapObjCnt) {
+    STORM_ASSERT(area);
+    STORM_ASSERT(ref);
+
+    C3Vector center(17066.666f, 17066.666f, 0.0f);
+    uint32_t* mapObjRefList = &ref[doodadCnt];
+
+    for (uint32_t i = 0; i < mapObjCnt; i++) {
+        SMMapObjDef* def = &area->mapObjDef[mapObjRefList[i]];
+
+        if (def->flags & SMMapObjDef::F_DESTROYABLE) {
+            if (def->uniqueId != 0x5476ED || CMap::mapObjDefHash.Ptr(0x5476ED, CMap::s_mapObjDefHashKey)) {
+                continue;
+            }
+
+            CDestructibleProxy* node = CMap::destructibleProxies.Head();
+
+            while (!CMap::destructibleProxies.IsEnd(node) && node->m_uniqueId != def->uniqueId) {
+                node = CMap::destructibleProxies.RawNext(node);
+            }
+
+            if (!CMap::destructibleProxies.IsEnd(node)) {
+                continue;
+            }
+
+            CDestructibleProxy proxy;
+            C3Vector b(center.x - def->extents.t.z, center.y - def->extents.t.x, center.z + def->extents.b.y);
+            C3Vector t(center.x - def->extents.b.z, center.y - def->extents.b.x, center.z + def->extents.t.y);
+            proxy.m_sphere.c = b + t;
+            proxy.m_sphere.c *= 0.5f;
+            proxy.m_uniqueId = def->uniqueId;
+            proxy.m_sphere.r = CMath::sqrt_((t - proxy.m_sphere.c).SquaredMag());
+
+            if (proxy.m_sphere.r < 0.001f) {
+                proxy.m_sphere.r = 50.0f;
+                SysMsgPrintf(SYSMSG_ERROR, SYSMSG_FILTER_WORLD, "Destructible building WMO(%s) has invalid geobox", &area->wmoFileNames[area->wmoFilenamesOffsets[def->nameId]]);
+            }
+
+            World::FindOrCreateDestructibleProxy(&proxy);
+        } else {
+            CMapObjDef* mapObjDef = CMap::CreateMapObjDef(&area->wmoFileNames[area->wmoFilenamesOffsets[def->nameId]], def, &center, true);
+            CMapBaseObjLink* link = CMap::AllocBaseObjLink(mapObjDef);
+            link->ref = this;
+            this->mapObjDefLinkList.LinkToTail(link);
+        }
+    }
+
+    for (uint32_t i = 0; i < doodadCnt; i++) {
+        SMDoodadDef* def = &area->doodadDef[ref[i]];
+        CMapDoodadDef* doodadDef = CMap::CreateDoodadDef(&area->m2FileNames[area->modelFilenamesOffsets[def->nameId]], def, &center);
+        STORM_ASSERT(doodadDef);
+        CMapBaseObjLink* link = CMap::AllocBaseObjLink(doodadDef);
+        link->ref = this;
+        this->doodadDefLinkList.LinkToTail(link);
+        doodadDef->diffuseLightScale = 1.0f;
+        doodadDef->flags = static_cast<MapObjFlag>(doodadDef->flags | MAPOBJ_FLAG_EXTERIOR);
+
+        if (doodadDef->flags & MAPOBJ_FLAG_PREPARED) {
+            CMapDoodadDef::ExtendBounds(doodadDef, this);
+        }
+    }
+}
+
+// VERIFY: 637523f5 manual
+// OFFSET: 0x007C64B0
+void CMapChunk::Create(SIffChunk* data, bool firstUse) {
+    STORM_ASSERT(data);
+    STORM_ASSERT(CMap::bActive);
+
+    this->chunkInfoBeginPtr = reinterpret_cast<uint8_t*>(data);
+    this->ProcessIffChunks(firstUse);
+
+    this->areaId = this->header->areaid;
+    this->topLeftCoords.x = 17066.666f - this->cOffset.y * 33.333332f;
+    this->topLeftCoords.y = 17066.666f - this->cOffset.x * 33.333332f;
+    this->topLeftCoords.z = 0.0f;
+    this->topLeftCoords.z = this->header->position.z;
+    this->predTex = this->header->predTex;
+    this->noEffectDoodad = this->header->noEffectDoodad;
+
+    this->CreateBounds();
+    this->CreateLiquids(firstUse);
+    this->CreateSoundEmitters(firstUse);
+
+    this->flags = MAPOBJ_FLAG_NONE;
+
+    if (this->header->flags & SMChunk::FLAGS::IMPASSABLE) {
+        this->flags = MAPOBJ_FLAG_IMPASSABLE;
+    }
+
+#if defined(WOWDECOMP_ASSERTIONS)
+    const SMChunk* smChunk = this->header;
+    STORM_ASSERT(smChunk->indexX == static_cast<uint32_t>(aIndex.x)); // 12213: "smChunk->indexX == (uint32)aIndex.x"
+    STORM_ASSERT(smChunk->indexY == static_cast<uint32_t>(aIndex.y)); // 12213: "smChunk->indexY == (uint32)aIndex.y"
+#endif
+
+    CMapArea* area = static_cast<CMapArea*>(this->m_parentLinkList.Head()->ref);
+    this->CreateRefs(area, reinterpret_cast<uint32_t*>(this->mcrfPtr), this->header->nDoodadRefs, this->header->nMapObjRefs);
+    area->SetChunk(this->aIndex.x, this->aIndex.y, this);
+    this->flags = static_cast<MapObjFlag>(this->flags | MAPOBJ_FLAG_PREPARED);
+}
+
+// VERIFY: 1d9777de manual
+// OFFSET: 0x007C65A0
+void CMapChunk::UpdateLights() {
+    for (CMapBaseObjLink* link = this->doodadDefLinkList.Head(); link; link = this->doodadDefLinkList.Next(link)) {
+        link->owner->flags = static_cast<MapObjFlag>(link->owner->flags | MAPOBJ_FLAG_UNPLACED);
+    }
+
+    for (CMapBaseObjLink* link = this->entityLinkList.Head(); link; link = this->entityLinkList.Next(link)) {
+        link->owner->flags = static_cast<MapObjFlag>(link->owner->flags | MAPOBJ_FLAG_UNPLACED);
+    }
+}
+
+// VERIFY: 6e3fa3c6 manual
+// OFFSET: 0x007D66D0
+bool CMapChunk::CanMergeChunkLayers(CMapChunk* chunkA, CMapChunk* chunkB) {
+    chunkB->bLoaded = 1;
+    chunkA->bLoaded = 1;
+
+    if (CMap::header.flags & SMMapHeader::MAP_FLAGS::BIG_ALPHA) {
+        uint32_t count = chunkB->header->nLayers;
+        SMLayer* layerA = chunkA->layers;
+
+        for (uint32_t i = 0; i < chunkA->header->nLayers; i++, layerA++) {
+            if (layerA->flags & SMLayer::LAYER_FLAGS::BIG_ALPHA_MERGE_BLOCK_MASK) {
+                return false;
+            }
+
+            SMLayer* layerB = chunkB->layers;
+            bool found = false;
+
+            for (uint32_t j = 0; j < chunkB->header->nLayers; j++, layerB++) {
+                if (layerB->flags & SMLayer::LAYER_FLAGS::BIG_ALPHA_MERGE_BLOCK_MASK) {
+                    return false;
+                }
+
+                if (layerB->textureId == layerA->textureId) {
+                    found = true;
+                    break;
+                }
+            }
+
+            if (!found) {
+                count++;
+            }
+        }
+
+        return count <= 4;
+    }
+
+    uint32_t layerCount = chunkA->header->nLayers;
+
+    if (chunkB->header->nLayers != layerCount) {
+        return false;
+    }
+
+    for (uint32_t i = 0; i < layerCount; i++) {
+        SMLayer& layerA = chunkA->layers[i];
+        SMLayer& layerB = chunkB->layers[i];
+
+        if ((layerA.flags & SMLayer::LAYER_FLAGS::ANIMATED_OR_OVERBRIGHT) || (layerB.flags & SMLayer::LAYER_FLAGS::ANIMATED_OR_OVERBRIGHT) || layerB.textureId != layerA.textureId) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+// VERIFY: 15f51c4a manual
+// OFFSET: [0x007C5E50, 0x007C6480]
+CMapChunk::~CMapChunk() {
+    STORM_ASSERT(detailDoodadInst == nullptr); // 12213: "detailDoodadInst == __null"
+    STORM_ASSERT(m_refCount == 0);
+    STORM_ASSERT(m_renderChunk == nullptr); // 12213: "m_renderChunk == __null"
+    STORM_ASSERT(liquidsList.Head() == nullptr); // 12213: "liquidsList.Head()==__null"
+}

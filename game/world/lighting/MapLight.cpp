@@ -1,0 +1,206 @@
+#include "game/world/lighting/MapLight.h"
+#include "engine/models/M2Light.h"
+#include "engine/storm/storm.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "engine/math/cmath.h"
+#include "game/world/map/CMapBaseObjLink.h"
+#include "game/world/map/CMap.h"
+#include "game/world/terrain/CMapArea.h"
+#include "game/world/terrain/CMapChunk.h"
+#include "game/world/buildings/CMapObj.h"
+#include "game/world/buildings/MapObjDef.h"
+#include "game/world/map/MapDefs.h"
+
+// VERIFY: e1002a60 manual
+// OFFSET: 0x007D9B10
+CMapLight::CMapLight() {
+    this->sphere.r = 0.0f;
+    this->AddType(CMapBaseObj::Type_Light);
+    this->attenDenom = 0.0f;
+    this->attenEnd = 0.0f;
+    this->dynamic = 0;
+    this->attenStart = 0.0f;
+}
+
+// INLINED
+CMapLight::~CMapLight() {
+    STORM_ASSERT(this->m_refCount == 0);
+}
+
+// VERIFY: 0aba9189 manual
+// OFFSET: 0x007D9BD0
+CMapLight* CMap::CreateLight(uint8_t dynamic, uint8_t excludeFromMapObjLighting) {
+    CMapLight* light = CMap::AllocLight();
+    light->flags = MAPOBJ_FLAG_NONE;
+    light->position = C3Vector(0.0f, 0.0f, 0.0f);
+    light->sphere.r = 0.0f;
+    light->sphere.c = C3Vector(0.0f, 0.0f, 0.0f);
+    light->bbox.b = C3Vector(0.0f, 0.0f, 0.0f);
+    light->attenDenom = 0.0f;
+    light->attenEnd = 0.0f;
+    light->bbox.t = C3Vector(0.0f, 0.0f, 0.0f);
+    light->attenStart = 0.0f;
+    light->dynamic = dynamic;
+    light->excludeFromMapObjLighting = excludeFromMapObjLighting;
+
+    return light;
+}
+
+// VERIFY: e4a742da manual
+// OFFSET: 0x007D9C80
+void CMap::UpdateLightBounds(CMapLight* light) {
+    float radius = light->attenEnd;
+
+    if (light->attenDenom == 0.0f) {
+        radius = 5.0f;
+    }
+
+    light->attenEnd = radius;
+
+    C3Vector& pos = light->light.m_pos;
+    light->position = pos;
+    light->bbox.b = C3Vector(pos.x - radius, pos.y - radius, pos.z - radius);
+    light->bbox.t = C3Vector(pos.x + radius, pos.y + radius, pos.z + radius);
+    light->sphere.c = pos;
+    light->sphere.r = radius;
+}
+
+// VERIFY: 66f3244f auto
+// OFFSET: 0x007D9D50
+void CMap::EnableLight(CMapLight* light) {
+    STORM_ASSERT(light);
+    light->flags = static_cast<MapObjFlag>(light->flags & ~MAPOBJ_FLAG_DISABLED);
+    light->light.SetVisible(1);
+}
+
+// VERIFY: c0ee5cb9 manual
+// OFFSET: 0x007D9D70
+void CMap::DestroyLight(CMapLight* light) {
+    STORM_ASSERT(light);
+
+    CMapBaseObjLink* link = light->m_parentLinkList.Head();
+
+    while (link) {
+        CMapBaseObj* ref = link->ref;
+        CMapBaseObjLink* next = light->m_parentLinkList.Next(link);
+
+        if (ref) {
+            if (ref->GetType() & CMapBaseObj::Type_Chunk) {
+                static_cast<CMapChunk*>(ref)->UpdateLights();
+            } else if (ref->GetType() & CMapBaseObj::Type_MapObjDefGroup) {
+                static_cast<CMapObjDefGroup*>(ref)->UpdateLights();
+            }
+        }
+
+        CMap::FreeBaseObjLink(link);
+        link = next;
+    }
+
+    CMap::FreeLight(light);
+}
+
+// VERIFY: 8d2bb286 auto
+// OFFSET: 0x007D9DE0
+void CMap::LinkLightToChunks(CMapLight* light) {
+    STORM_ASSERT(light);
+
+    // Chunk-space bounds of the light: x runs along world y, y along world x (type name unknown).
+    struct {
+        float minx;
+        float miny;
+        float maxx;
+        float maxy;
+    } tLocation;
+
+    tLocation.maxx = -(light->bbox.b.y - HALF_WORLD_SIZE);
+    tLocation.maxy = -(light->bbox.b.x - HALF_WORLD_SIZE);
+    tLocation.minx = -(light->bbox.t.y - HALF_WORLD_SIZE);
+    tLocation.miny = -(light->bbox.t.x - HALF_WORLD_SIZE);
+    STORM_ASSERT(tLocation.minx >= 0.0f && tLocation.miny >= 0.0f);
+    STORM_ASSERT(tLocation.maxx < ((64*16)*((150.0f/36.0f)*8)) && tLocation.maxy < ((64*16)*((150.0f/36.0f)*8)));
+
+    int32_t maxY = CMath::fint_(tLocation.maxx * OO_COORD_TO_CHUNK - 0.5f);
+    int32_t maxX = CMath::fint_(tLocation.maxy * OO_COORD_TO_CHUNK - 0.5f);
+    int32_t minY = CMath::fint_(tLocation.minx * OO_COORD_TO_CHUNK - 0.5f);
+    int32_t minX = CMath::fint_(tLocation.miny * OO_COORD_TO_CHUNK - 0.5f);
+
+    for (int32_t x = minX; x <= maxX; x++) {
+        for (int32_t y = minY; y <= maxY; y++) {
+            CMapArea* area = CMap::GetAreaForChunk(y, x);
+
+            if (!area || area->asyncObject) {
+                continue;
+            }
+
+            CMapChunk* chunk = area->GetChunk(y, x);
+
+            if (!chunk) {
+                continue;
+            }
+
+            CMapBaseObjLink* link = CMap::AllocBaseObjLink(light);
+            link->ref = chunk;
+            chunk->lightLinkList.LinkToTail(link);
+            chunk->UpdateLights();
+        }
+    }
+}
+
+// VERIFY: 75a5e857 manual
+// OFFSET: 0x007D9F90
+void CMap::LinkLightToMapObjDefs(CMapLight* light) {
+    STORM_ASSERT(light);
+
+    CAaBox box;
+
+    for (CMapObjDef* mapObjDef = CMap::mapObjDefHash.m_fulllist.Head(); mapObjDef; mapObjDef = CMap::mapObjDefHash.Next(mapObjDef)) {
+        if (mapObjDef->flags & MAPOBJ_FLAG_DISABLED) {
+            continue;
+        }
+
+        if (light->bbox.t.x >= mapObjDef->bbox.b.x && light->bbox.t.y >= mapObjDef->bbox.b.y && light->bbox.t.z >= mapObjDef->bbox.b.z
+            && light->bbox.b.x <= mapObjDef->bbox.t.x && light->bbox.b.y <= mapObjDef->bbox.t.y && light->bbox.b.z <= mapObjDef->bbox.t.z) {
+            CMapObj* mapObj = mapObjDef->mapObj;
+
+            if (mapObj && mapObj->TestBounds(box)) {
+                for (CMapBaseObjLink* link = mapObjDef->groupLinkList.Head(); link; link = mapObjDef->groupLinkList.Next(link)) {
+                    CMapObjDefGroup* group = static_cast<CMapObjDefGroup*>(link->owner);
+
+                    if (!(group->flags & MAPOBJ_FLAG_INTERIOR) && light->bbox.Intersects(group->aaBox)) {
+                        CMapBaseObjLink* lightLink = CMap::AllocBaseObjLink(light);
+                        lightLink->ref = group;
+                        group->lightLinkList.LinkToTail(lightLink);
+                        group->UpdateLights();
+                    }
+                }
+            }
+        }
+    }
+}
+
+// VERIFY: fe97de56 manual
+// OFFSET: 0x007DA100
+void CMap::UpdateLight(CMapLight* light) {
+    STORM_ASSERT(light);
+
+    if (!light->m_parentLinkList.Head() && !light->light.m_type) {
+        CMapBaseObjLink* link = CMap::AllocBaseObjLink(light);
+        link->ref = nullptr;
+        CMap::s_globalLightList.LinkToTail(link);
+    }
+
+    if (CMap::bActive && light->light.m_type) {
+        CMapBaseObjLink* link = light->m_parentLinkList.Head();
+
+        while (link) {
+            CMapBaseObjLink* next = light->m_parentLinkList.Next(link);
+            CMap::FreeBaseObjLink(link);
+            link = next;
+        }
+
+        CMap::UpdateLightBounds(light);
+        CMap::LinkLightToMapObjDefs(light);
+        CMap::LinkLightToChunks(light);
+    }
+}

@@ -1,0 +1,32 @@
+#include "game/data/records/LightSkyboxRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+
+LightSkyboxRec::LightSkyboxRec() {
+}
+
+LightSkyboxRec::~LightSkyboxRec() {
+}
+
+// VERIFY: ab286ab1 auto
+// OFFSET: 0x008BDFC0
+const char* LightSkyboxRec::GetFilename() {
+    return "DBFilesClient\\LightSkybox.dbc";
+}
+
+bool LightSkyboxRec::Read(SFileImpl* file, const char* stringBuffer) {
+    uint32_t tempnameIndices[1];
+
+    if (!SFileReadTyped(file, &this->m_id)
+        | !SFileReadTyped(file, &tempnameIndices[0])
+        | !SFileReadTyped(file, &this->m_flags)) {
+        return false;
+    }
+
+    if (stringBuffer) {
+        this->m_name = &stringBuffer[tempnameIndices[0]];
+    } else {
+        this->m_name = "";
+    }
+
+    return true;
+}

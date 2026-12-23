@@ -1,0 +1,63 @@
+#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_DYNAMICOBJECT_C_H
+#define WOW_SOURCE_OBJECT_OBJECTCLIENT_DYNAMICOBJECT_C_H
+
+#include <cstddef>
+#include <cstdint>
+#include "engine/storm/stpl.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/C44Matrix.h"
+#include "game/entities/objects/DynamicObject.h"
+#include "game/entities/movement/Passenger.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/sound/SoundInterface2.h"
+
+struct BlizzardObject;
+struct CClientObjCreate;
+class SpellRec;
+class SpellVisualEffectNameRec;
+
+class CGDynamicObject_C : public CGObject_C, public CGDynamicObject {
+    public:
+    // Local animation/transit masks;raw word and the older stand/hold layout differ.
+    enum STATE_FLAGS : int32_t {
+        HAVE_HOLD_SEQUENCE = 0x1,
+        SPELL_IN_TRANSIT = 0x2,
+        STATE_BITS = 0x3,
+    };
+
+    static void Initialize();
+
+    /* 00D8 */ CPassenger m_passenger;
+    /* 0108 */ TSList<void> m_dynamicObjectMirrorLists [CGDynamicObjectData::NUM_FIELDS];
+    /* 0150 */ uint32_t m_stateFlags;
+    /* 0154 */ float m_scale;
+    /* 0158 */ BlizzardObject* m_blizzardVisual;
+    /* 015C */ SI2SoundHandle m_soundKit;
+
+    ~CGDynamicObject_C() override;
+    virtual C3Vector GetPosition() const;
+    virtual C3Vector GetRawPosition() const;
+    virtual float GetFacing() const;
+    float GetRawFacing() const override;
+    float GetScale() const override;
+    uint64_t GetTransportGUID() const override;
+    virtual C44Matrix GetMatrix() const;
+    virtual void ShouldRender(uint32_t flags, int32_t& render, int32_t& hidden);
+    void SetFrameOfReference(const C44Matrix* matrix) override;
+    void Disable() override;
+    void Reenable() override;
+    void PostReenable() override;
+    void HandleOutOfRange(OUT_OF_RANGE_TYPE type) override;
+    void ModelLoaded(CM2Model* model) override;
+    int32_t GetModelFileName(const char** name) const override;
+
+    CGDynamicObject_C(uint32_t time, const CClientObjCreate& create);
+    void HandleAnimEvent(uint32_t eventId, uint32_t data, const C3Vector* position, uint32_t time);
+    void ObjectVisKitProc();
+    void PostInit(uint32_t time, const CClientObjCreate& create, bool reenable);
+    void SetStorage(uint32_t* storage, uint32_t* saved);
+    void UpdateDisplay(uint32_t now);
+    SpellVisualEffectNameRec* GetVisualEffectNameRec(const SpellRec* spell) const;
+};
+
+#endif

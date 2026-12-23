@@ -1,0 +1,704 @@
+#ifndef WOW_SOURCE_UI_CHATFRAME_H
+#define WOW_SOURCE_UI_CHATFRAME_H
+
+#include <cstddef>
+#include <cstdint>
+#include <windows.h>
+#include "engine/storm/stpl.h"
+#include "engine/ui/frames/Types.h"
+#include "engine/math/CImVector.h"
+#include "game/network/Types.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/units/Types.h"
+#include "game/network/client-services/AccountData.h"
+#include "game/ui/framework/Types.h"
+
+struct lua_State;
+class CDataStore;
+class CGPlayer_C;
+class CGUnit_C;
+class SpellRec;
+class ItemStats_C;
+class GameObjectStats_C;
+
+enum SLASH_COMMAND_ID {
+    CHAT_MSG_SYSTEM = 0,
+    CHAT_MSG_SAY = 1,
+    CHAT_MSG_PARTY = 2,
+    CHAT_MSG_RAID = 3,
+    CHAT_MSG_GUILD = 4,
+    CHAT_MSG_OFFICER = 5,
+    CHAT_MSG_YELL = 6,
+    CHAT_MSG_WHISPER = 7,
+    CHAT_MSG_WHISPER_FOREIGN = 8,
+    CHAT_MSG_WHISPER_INFORM = 9,
+    CHAT_MSG_EMOTE = 10,
+    CHAT_MSG_TEXT_EMOTE = 11,
+    CHAT_MSG_MONSTER_SAY = 12,
+    CHAT_MSG_MONSTER_PARTY = 13,
+    CHAT_MSG_MONSTER_YELL = 14,
+    CHAT_MSG_MONSTER_WHISPER = 15,
+    CHAT_MSG_MONSTER_EMOTE = 16,
+    CHAT_MSG_CHANNEL = 17,
+    CHAT_MSG_CHANNEL_JOIN = 18,
+    CHAT_MSG_CHANNEL_LEAVE = 19,
+    CHAT_MSG_CHANNEL_LIST = 20,
+    CHAT_MSG_CHANNEL_NOTICE = 21,
+    CHAT_MSG_CHANNEL_NOTICE_USER = 22,
+    CHAT_MSG_AFK = 23,
+    CHAT_MSG_DND = 24,
+    CHAT_MSG_IGNORED = 25,
+    CHAT_MSG_SKILL = 26,
+    CHAT_MSG_LOOT = 27,
+    CHAT_MSG_MONEY = 28,
+    CHAT_MSG_OPENING = 29,
+    CHAT_MSG_TRADESKILLS = 30,
+    CHAT_MSG_PET_INFO = 31,
+    CHAT_MSG_COMBAT_MISC_INFO = 32,
+    CHAT_MSG_COMBAT_XP_GAIN = 33,
+    CHAT_MSG_COMBAT_HONOR_GAIN = 34,
+    CHAT_MSG_COMBAT_FACTION_CHANGE = 35,
+    CHAT_MSG_BG_SYSTEM_NEUTRAL = 36,
+    CHAT_MSG_BG_SYSTEM_ALLIANCE = 37,
+    CHAT_MSG_BG_SYSTEM_HORDE = 38,
+    CHAT_MSG_RAID_LEADER = 39,
+    CHAT_MSG_RAID_WARNING = 40,
+    CHAT_MSG_RAID_BOSS_EMOTE = 41,
+    CHAT_MSG_RAID_BOSS_WHISPER = 42,
+    CHAT_MSG_FILTERED = 43,
+    CHAT_MSG_BATTLEGROUND = 44,
+    CHAT_MSG_BATTLEGROUND_LEADER = 45,
+    CHAT_MSG_RESTRICTED = 46,
+    CHAT_MSG_BATTLENET = 47,
+    CHAT_MSG_ACHIEVEMENT = 48,
+    CHAT_MSG_GUILD_ACHIEVEMENT = 49,
+    CHAT_MSG_ARENA_POINTS = 50,
+    CHAT_MSG_PARTY_LEADER = 51,
+    CHAT_MSG_TARGETICONS = 52,
+    CHAT_MSG_BN_WHISPER = 53,
+    CHAT_MSG_BN_WHISPER_INFORM = 54,
+    CHAT_MSG_BN_CONVERSATION = 55,
+    CHAT_MSG_BN_CONVERSATION_NOTICE = 56,
+    CHAT_MSG_BN_CONVERSATION_LIST = 57,
+    CHAT_MSG_BN_INLINE_TOAST_ALERT = 58,
+    CHAT_MSG_BN_INLINE_TOAST_BROADCAST = 59,
+    CHAT_MSG_BN_INLINE_TOAST_BROADCAST_INFORM = 60,
+    CHAT_MSG_BN_INLINE_TOAST_CONVERSATION = 61,
+    CHAT_MSG_MAX = 62,
+};
+
+struct RaidInstanceInfo {
+    /* 0000 */ uint32_t m_mapID;
+    /* 0004 */ uint32_t m_difficulty;
+    /* 0008 */ uint64_t m_instanceID;
+    /* 0010 */ uint32_t m_locked;
+    /* 0014 */ uint32_t m_extended;
+    /* 0018 */ uint32_t m_resetTime;
+    /* 001C */ uint32_t unused_001C;
+};
+
+struct ChatConversation {
+    /* 0000 */ uint8_t m_index;
+    /* 0004 */ uint32_t m_presenceID;
+    /* 0008 */ uint8_t m_inactive;
+};
+
+struct PENDINGCHAT {
+    /* 0000 */ TSLink<PENDINGCHAT> link;
+    /* 0008 */ int32_t type;
+    /* 000C */ uint32_t unused_000C;
+    /* 0010 */ WOWGUID senderGuid;
+    /* 0018 */ uint32_t senderUnk;
+    /* 001C */ char* text;
+    /* 0020 */ char* senderName;
+    /* 0024 */ char* targetName;
+    /* 0028 */ uint32_t language;
+    /* 002C */ int32_t queued;
+    /* 0030 */ int32_t unused_0030;
+    /* 0034 */ char channelName[128];
+    /* 00B4 */ uint32_t unused_00B4;
+    /* 00B8 */ WOWGUID targetGuid;
+    /* 00C0 */ char flags[5];
+    /* 00C8 */ int32_t achievementID;
+    /* 00CC */ bool isGM;
+    /* 00D0 */ ChatConversation* conversation;
+    /* 00D4 */ uint32_t unused_00D4;
+
+    PENDINGCHAT() : text(nullptr), senderName(nullptr), conversation(nullptr) {
+    }
+
+    ~PENDINGCHAT();
+};
+
+struct THROTTLEDCHAT {
+    /* 0000 */ TSLink<THROTTLEDCHAT> m_link;
+    /* 0008 */ int32_t m_type;
+    /* 000C */ uint32_t m_language;
+    /* 0010 */ char* m_target;
+    /* 0014 */ char* m_text;
+
+    ~THROTTLEDCHAT();
+};
+
+struct CHATTHROTTLE : public TSHashObject<CHATTHROTTLE, HASHKEY_STR> {
+    public:
+    /* 0018 */ uint32_t m_index;
+    /* 001C */ uint32_t m_times[10];
+};
+
+struct SPAMCHECK : public TSHashObject<SPAMCHECK, HASHKEY_STR> {
+    public:
+    /* 0018 */ bool m_filtered;
+    /* 001C */ char* m_filteredText;
+
+    ~SPAMCHECK();
+};
+
+struct PROFANITYCHECK : public TSHashObject<PROFANITYCHECK, HASHKEY_STR> {
+    public:
+    /* 0018 */ bool m_filtered;
+    /* 001C */ char* m_filteredText;
+
+    ~PROFANITYCHECK();
+};
+
+struct PENDINGUSERLIST : public TSLinkedNode<PENDINGUSERLIST> {
+    enum VOICE_FLAGS : int32_t {
+        VOICE_UNSQUELCHED = 0x10,
+        VOICE_MUTED_OR_SQUELCHED = 0x20,
+        VOICE_SESSION_MEMBER = 0x40,
+        VOICE_MEMBER_STATUS = 0x80,
+        BASE_FLAGS_MASK = 0xF,
+    };
+
+    /* 0008 */ WOWGUID guid;
+    /* 0010 */ uint8_t flags;
+    /* 0014 */ uint32_t unused_0014;
+};
+
+struct ChatChannel {
+    // Channel flags from the join/update packets; only this bit is tested by the client.
+    enum FLAGS : uint8_t {
+        NONE = 0x00,
+        // Toggled by VOICE_ON / VOICE_OFF channel notifications.
+        VOICE_ENABLED = 0x80,
+    };
+
+    /* 0000 */ int32_t channelNumber;
+    /* 0004 */ char name[128];
+    /* 0084 */ TSExplicitList<PENDINGUSERLIST, 0> pendingUsers;
+    /* 0090 */ uint8_t flags; // FLAGS
+    /* 0094 */ uint32_t zoneChannelID;
+    /* 0098 */ int32_t instanceID;
+    /* 009C */ int32_t left;
+    /* 00A0 */ int32_t removed; // Left by the player or slot freed; not listed or saved (name inferred).
+    /* 00A4 */ uint8_t hasVoice;
+    /* 00A5 */ uint8_t permanent;
+
+    ChatChannel();
+    ~ChatChannel();
+};
+
+struct DisplayChannel {
+    enum TYPE : int32_t {
+        CHANNEL = 0,
+        BATTLEGROUND = 1,
+        PARTY = 2,
+        RAID = 3,
+        HEADER = 4,
+    };
+
+    enum HEADER_INDEX : int32_t {
+        NO_HEADER = -1,
+        GROUP_HEADER = 0,
+        WORLD_HEADER = 1,
+        CUSTOM_HEADER = 2,
+        NUM_HEADERS = 3,
+    };
+
+    enum : int32_t {
+        PARTY_INDEX = -1,
+        RAID_INDEX = -2,
+        BATTLEGROUND_INDEX = -3,
+    };
+
+    enum FLAGS : uint32_t {
+        NO_FLAGS = 0,
+        WORLD_CHANNEL = 1,
+    };
+
+    /* 0000 */ int32_t m_channelIndex;
+    /* 0004 */ HEADER_INDEX m_headerIndex;
+    /* 0008 */ TYPE m_type;
+    /* 000C */ int32_t m_collapsed;
+    /* 0010 */ BOOL m_enabled;
+    /* 0014 */ int32_t m_voiceEnabled;
+    /* 0018 */ FLAGS m_flags;
+    /* 001C */ int32_t m_count;
+};
+
+struct PENDINGTEXTEMOTE {
+    /* 0000 */ TSLink<PENDINGTEXTEMOTE> link;
+    /* 0008 */ WOWGUID guid;
+    /* 0010 */ uint32_t emote;
+    /* 0014 */ char* target;
+    /* 0018 */ int32_t queued;
+    /* 001C */ uint32_t emoteNum;
+
+    PENDINGTEXTEMOTE() : target(nullptr) {
+    }
+
+    ~PENDINGTEXTEMOTE();
+};
+
+class HASHKEY_LANGUAGE {
+    public:
+    /* 0000 */ uint32_t m_length;
+    /* 0004 */ uint32_t m_unk04;
+
+    bool operator==(const HASHKEY_LANGUAGE& key) const {
+        return this->m_length == key.m_length && this->m_unk04 == key.m_unk04;
+    }
+};
+
+class LanguageWordsRec;
+
+struct WORDLIST : public TSHashObject<WORDLIST, HASHKEY_LANGUAGE> {
+    /* 001C */ TSGrowableArray<const LanguageWordsRec*> m_words;
+};
+
+struct ZoneChannelDefault {
+    /* 0000 */ int32_t m_channelID;
+    /* 0004 */ int32_t m_addedVersion;
+};
+
+// FrameXML NUM_CHAT_WINDOWS and MAX_WOW_CHAT_CHANNELS.
+constexpr int32_t NUM_CHAT_WINDOWS = 10;
+
+// Chat language sent by SendAddonMessage; the text carries "prefix	message" (inferred name).
+constexpr uint32_t LANG_ADDON = 0xFFFFFFFF;
+
+// SMSG_MESSAGECHAT sender tag. AFK/DND/GM/DEV follow the flag strings the client attaches;
+// UNKNOWN_3 blocks whispers from strangers unless the sender is also tagged GM.
+enum CHAT_TAG : uint8_t {
+    CHAT_TAG_AFK = 0x1,
+    CHAT_TAG_DND = 0x2,
+    CHAT_TAG_GM = 0x4,
+    CHAT_TAG_UNKNOWN_3 = 0x8,
+    CHAT_TAG_DEV = 0x10,
+};
+constexpr int32_t MAX_WOW_CHAT_CHANNELS = 10;
+
+// SMSG_CHAT_RESTRICTED type byte, named after the error each one displays.
+enum CHAT_RESTRICTION_TYPE : uint8_t {
+    CHAT_RESTRICTION_RESTRICTED      = 0, // ERR_CHAT_RESTRICTED
+    CHAT_RESTRICTION_THROTTLED       = 1, // ERR_CHAT_THROTTLED
+    CHAT_RESTRICTION_SQUELCHED       = 2, // ERR_USER_SQUELCHED
+    CHAT_RESTRICTION_YELL_RESTRICTED = 3, // ERR_YELL_RESTRICTED
+};
+
+// Indexes into s_chatMessageGroups, named after the group strings.
+enum CHAT_MESSAGE_GROUP {
+    CHAT_MESSAGE_GROUP_SYSTEM = 0,
+    CHAT_MESSAGE_GROUP_SYSTEM_NOMENU = 1,
+    CHAT_MESSAGE_GROUP_SAY = 2,
+    CHAT_MESSAGE_GROUP_EMOTE = 3,
+    CHAT_MESSAGE_GROUP_YELL = 4,
+    CHAT_MESSAGE_GROUP_WHISPER = 5,
+    CHAT_MESSAGE_GROUP_PARTY = 6,
+    CHAT_MESSAGE_GROUP_PARTY_LEADER = 7,
+    CHAT_MESSAGE_GROUP_RAID = 8,
+    CHAT_MESSAGE_GROUP_RAID_LEADER = 9,
+    CHAT_MESSAGE_GROUP_RAID_WARNING = 10,
+    CHAT_MESSAGE_GROUP_BATTLEGROUND = 11,
+    CHAT_MESSAGE_GROUP_BATTLEGROUND_LEADER = 12,
+    CHAT_MESSAGE_GROUP_GUILD = 13,
+    CHAT_MESSAGE_GROUP_OFFICER = 14,
+    CHAT_MESSAGE_GROUP_MONSTER_SAY = 15,
+    CHAT_MESSAGE_GROUP_MONSTER_YELL = 16,
+    CHAT_MESSAGE_GROUP_MONSTER_EMOTE = 17,
+    CHAT_MESSAGE_GROUP_MONSTER_WHISPER = 18,
+    CHAT_MESSAGE_GROUP_MONSTER_BOSS_EMOTE = 19,
+    CHAT_MESSAGE_GROUP_MONSTER_BOSS_WHISPER = 20,
+    CHAT_MESSAGE_GROUP_ERRORS = 21,
+    CHAT_MESSAGE_GROUP_AFK = 22,
+    CHAT_MESSAGE_GROUP_DND = 23,
+    CHAT_MESSAGE_GROUP_IGNORED = 24,
+    CHAT_MESSAGE_GROUP_BG_HORDE = 25,
+    CHAT_MESSAGE_GROUP_BG_ALLIANCE = 26,
+    CHAT_MESSAGE_GROUP_BG_NEUTRAL = 27,
+    CHAT_MESSAGE_GROUP_COMBAT_FACTION_CHANGE = 28,
+    CHAT_MESSAGE_GROUP_SKILL = 29,
+    CHAT_MESSAGE_GROUP_LOOT = 30,
+    CHAT_MESSAGE_GROUP_MONEY = 31,
+    CHAT_MESSAGE_GROUP_CHANNEL = 32,
+    CHAT_MESSAGE_GROUP_ACHIEVEMENT = 33,
+    CHAT_MESSAGE_GROUP_GUILD_ACHIEVEMENT = 34,
+    CHAT_MESSAGE_GROUP_TARGETICONS = 35,
+    CHAT_MESSAGE_GROUP_BN_WHISPER = 36,
+    CHAT_MESSAGE_GROUP_BN_WHISPER_INFORM = 37,
+    CHAT_MESSAGE_GROUP_BN_CONVERSATION = 38,
+    CHAT_MESSAGE_GROUP_BN_INLINE_TOAST_ALERT = 39,
+    CHAT_MESSAGE_GROUP_OPENING = 40,
+    CHAT_MESSAGE_GROUP_TRADESKILLS = 41,
+    CHAT_MESSAGE_GROUP_PET_INFO = 42,
+    CHAT_MESSAGE_GROUP_COMBAT_XP_GAIN = 43,
+    CHAT_MESSAGE_GROUP_COMBAT_HONOR_GAIN = 44,
+    CHAT_MESSAGE_GROUP_COMBAT_MISC_INFO = 45,
+    NUM_CHAT_MESSAGE_GROUPS = 46,
+};
+
+// Groups from OPENING on default to the second (combat log) window; earlier ones to the first.
+constexpr int32_t CHAT_MESSAGE_GROUP_FIRST_COMBAT_LOG = CHAT_MESSAGE_GROUP_OPENING;
+
+struct ChatMessageGroup {
+    /* 0000 */ const char* m_name;
+    /* 0004 */ bool m_default;
+    /* 0008 */ int32_t m_addedVersion; // chat-cache ADDEDVERSION that introduced the group
+};
+
+class ChatWindowInfo {
+    public:
+    /* 0000 */ char m_name[128];
+    /* 0080 */ uint8_t m_messageGroups[NUM_CHAT_MESSAGE_GROUPS];
+    /* 00B0 */ TSGrowableArray<char*> m_channels;
+    /* 00C0 */ TSGrowableArray<int32_t> m_channelIDs;
+    /* 00D0 */ int32_t m_fontSize; // "SIZE" in chat-cache.txt
+    /* 00D4 */ CImVector m_color;
+    /* 00D8 */ BOOL m_locked; // "LOCKED" in chat-cache.txt
+    /* 00DC */ int32_t m_docked;
+    /* 00E0 */ uint32_t m_shown;
+    /* 00E4 */ BOOL m_uninteractable; // "UNINTERACTABLE" in chat-cache.txt
+    /* 00E8 */ FRAMEPOINT m_anchorPoint;
+    /* 00EC */ float m_xOffsetRatio; // Saved position ratios, not pixel offsets.
+    /* 00F0 */ float m_yOffsetRatio;
+    /* 00F4 */ uint8_t m_hasSavedLayout; // Gates saved position/dimensions; loading either record also sets it.
+    /* 00F8 */ float m_width;
+    /* 00FC */ float m_height;
+
+    void AddChannel(const char* name, int32_t id);
+    void Init();
+    void RemoveChannel(const char* name);
+    void Reset();
+};
+
+struct ChatRecord {
+    /* 0000 */ WOWGUID m_senderGuid;
+    /* 0008 */ uint32_t m_senderUnk;
+    /* 000C */ char m_senderName[48];
+    /* 003C */ char m_description[3000];
+    /* 0BF4 */ char m_text[3000];
+    /* 17AC */ int32_t m_type;
+    /* 17B0 */ uint32_t m_zoneChannelID;
+    /* 17B4 */ uint32_t m_lineID;
+    /* 17B8 */ uint32_t m_time;
+    /* 17BC */ uint32_t unused_17BC;
+};
+
+struct ChatColorInfo {
+    /* 0000 */ char m_name[64];
+    /* 0040 */ uint8_t m_color[4];
+    /* 0044 */ int32_t m_addedVersion; // chat-cache version that introduced this color (like ChatMessageGroup)
+    /* 0048 */ uint8_t m_colorNameByClass;
+};
+
+int32_t Packet_SMSG_LOG_XPGAIN(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+
+// CMSG_CHAT_IGNORED reason byte sent by CGChat::SendIgnoredResponse.
+enum CHAT_IGNORED_REASON : uint8_t {
+    CHAT_IGNORED_REASON_IGNORED = 0, // The sender is on the ignore list.
+    // A CHAT_TAG_UNKNOWN_3 whisper from someone who is not a friend and not in the whisper history.
+    CHAT_IGNORED_REASON_UNKNOWN_1 = 1,
+};
+
+// SMSG_LOG_XPGAIN type byte. Only KILL carries the rest bonus and group multiplier; the
+// refer-a-friend quest line is shown for UNKNOWN_1 and UNKNOWN_6 (other meanings unknown).
+enum XP_GAIN_TYPE : uint8_t {
+    XP_GAIN_KILL = 0,
+    XP_GAIN_UNKNOWN_1 = 1,
+    XP_GAIN_UNKNOWN_6 = 6,
+};
+
+class CGChat {
+    public:
+    enum LOG_TYPE : int32_t {
+        CHAT_LOG = 0,
+        COMBAT_LOG = 1,
+        NUM_LOG_TYPES = 2,
+    };
+
+    enum CHANNEL_NOTIFY : int32_t {
+        JOINED = 0,
+        LEFT = 1,
+        YOU_JOINED = 2,
+        YOU_LEFT = 3,
+        WRONG_PASSWORD = 4,
+        NOT_MEMBER = 5,
+        NOT_MODERATOR = 6,
+        PASSWORD_CHANGED = 7,
+        OWNER_CHANGED = 8,
+        PLAYER_NOT_FOUND = 9,
+        NOT_OWNER = 10,
+        CHANNEL_OWNER = 11,
+        FLAGS_CHANGED = 12,
+        ANNOUNCEMENTS_ON = 13,
+        ANNOUNCEMENTS_OFF = 14,
+        MODERATION_ON = 15,
+        MODERATION_OFF = 16,
+        MUTED = 17,
+        PLAYER_KICKED = 18,
+        BANNED = 19,
+        PLAYER_BANNED = 20,
+        PLAYER_UNBANNED = 21,
+        PLAYER_NOT_BANNED = 22,
+        PLAYER_ALREADY_MEMBER = 23,
+        INVITE = 24,
+        INVITE_WRONG_FACTION = 25,
+        WRONG_FACTION = 26,
+        INVALID_NAME = 27,
+        NOT_MODERATED = 28,
+        PLAYER_INVITED = 29,
+        PLAYER_INVITE_BANNED = 30,
+        THROTTLED = 31,
+        NOT_IN_AREA = 32,
+        NOT_IN_LFG = 33,
+        VOICE_ON = 34,
+        VOICE_OFF = 35,
+        VOICE_ON_SILENT = 36,
+    };
+
+    enum INSTANCE_RESET_FAILURE : int32_t {
+        GENERIC = 0,
+        OFFLINE = 1,
+        ZONING = 2,
+    };
+
+    enum COMPLAINT_PRIORITY : uint32_t {
+        WHISPER_OR_BATTLENET = 0,
+        CHANNEL_NONZERO = 1,
+        CHANNEL_ZERO = 2,
+        BATTLEGROUND_LEADER = 3,
+        BATTLEGROUND = 4,
+        RAID_LEADER = 5,
+        RAID_WARNING = 6,
+        RAID = 7,
+        PARTY_LEADER = 8,
+        PARTY = 9,
+        YELL = 10,
+        SAY = 11,
+        EMOTE = 12,
+        AFK = 13,
+        DND = 14,
+        UNSUPPORTED = 0xFFFFFFFF,
+    };
+
+    enum RAID_INSTANCE_MESSAGE : int32_t {
+        WARNING_HOURS = 1,
+        WARNING_MINUTES = 2,
+        WARNING_MINUTES_SOON = 3,
+        WELCOME = 4,
+        EXPIRED = 5,
+    };
+
+    enum CHANNEL_MEMBER_FLAGS : int32_t {
+        OWNER = 0x1,
+        MODERATOR = 0x2,
+        VOICE = 0x4,
+        SPEAK = 0x10,
+        OWNER_OR_MODERATOR = 0x3,
+    };
+
+    static void InformTargetIcon(WOWGUID setter, WOWGUID target, int32_t index);
+    static void JoiningParty(bool raid, int32_t pvp);
+    static void SaveChatSettings();
+    static void ZoneUpdate();
+    static void ProcessPendingChatQueue();
+    static void LogReactionChanged(int32_t faction, UNIT_REACTION reaction);
+    static void LogFactionChanged(int32_t faction, int32_t delta, int32_t generic, float bonus);
+    static void EnterWorld();
+    static void InitializeGame();
+    static void ShutdownGame();
+    static void LoadChatSettings();
+    static void LoadChatSettingsCallback(HOSFILE localFile, HOSFILE file, void* param);
+    static void SaveChatSettingsCallback(HOSFILE localFile, HOSFILE file, void* param);
+    static const char* GetChannelString(const char* name);
+    static bool ChatTokenToGUID(const char* token, WOWGUID& guid);
+    static CImVector GetChatColor(int32_t type);
+    static const char* GetChannelShortName(int32_t number, bool includeInactive);
+    static uint32_t FindDisplayChannelIndex(const char* name, int32_t type);
+    static int32_t AddChatChannel(const char* name, uint32_t id, bool silent, bool hasVoice, bool permanent, uint32_t number);
+    static BOOL IsChatLogging(int32_t type);
+    static void AddCombatMessage(const char* text);
+    static int32_t m_afk;
+    // Guild recruitment channel mode, saved as "STANDARD"/"AUTO".
+    enum GUILD_RECRUITMENT_MODE : int32_t {
+        GUILD_RECRUITMENT_STANDARD = 0,
+        GUILD_RECRUITMENT_AUTO = 1,
+    };
+
+    static int32_t m_guildRecruitmentMode; // GUILD_RECRUITMENT_MODE
+    static int32_t m_areaID;
+    static int32_t m_voiceChatSystemStatus;
+    static ChatRecord m_chatHistory[60];
+    static uint32_t m_currentChatIndex;
+    static WOWGUID m_whisperDstHistory[128];
+    static WOWGUID m_whisperSrcHistory[16];
+    static TSExplicitList<THROTTLEDCHAT, 0> s_throttledChat;
+    static TSExplicitList<PENDINGCHAT, 0> s_pendingChat;
+    static TSExplicitList<PENDINGTEXTEMOTE, 0> s_pendingTextEmotes;
+
+    static void LogFeedPet(const WOWGUID& guid, int32_t itemId);
+    static void LogPetHappinessDecrease(const WOWGUID& caster, const WOWGUID& target, int32_t amount);
+    static void LogDismissPet(const WOWGUID& guid, const WOWGUID& pet);
+    static void LogTradeSkillCreate(const WOWGUID& guid, int32_t itemId);
+    static void AddChatMessage(const char* text, int32_t type, const char* senderName, uint32_t language, const char* channelName, const char* targetName, const char* flags, WOWGUID senderGuid, uint32_t senderUnk, WOWGUID targetGuid, int32_t achievementID, bool isGM, const ChatConversation* conversation);
+    static int32_t OnMessageChat(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnGMMessageChat(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t ChatMessageReceived(CDataStore* msg, bool isGM);
+    static void RecordWhisperSource(WOWGUID guid);
+    static void RecordWhisperDest(WOWGUID guid);
+    static BOOL IsInWhisperHistory(WOWGUID guid);
+    static BOOL IsInWhisperSourceHistory(const char* name);
+    static void SendIgnoredResponse(WOWGUID guid, CHAT_IGNORED_REASON reason);
+    static TSGrowableArray<ChatChannel> s_channels;
+    static BOOL m_loaded;
+    static BOOL m_registered;
+    static int32_t m_complaintsSystemStatus;
+    static DisplayChannel s_displayChannels[20];
+    static char s_activeDisplayChannelName[128];
+    static int32_t OnChannelNotify(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnChannelList(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnTextEmote(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnZoneUnderAttack(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnDefenseMessage(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnServerMessage(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnRaidInstanceInfo(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnRaidInstanceMessage(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnInstanceReset(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnInstanceResetFailed(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnUpdateInstance(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnUpdateInstanceOwnership(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnCheckReloadSpamFilter(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnTitleEarned(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnResetFailedNotify(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static void OnLogXPGain(int32_t amount);
+    static void LogXPGain(CGUnit_C* unit, int32_t amount, int32_t type /* XP_GAIN_TYPE */, int32_t bonus, float groupMult, bool referAFriend);
+    static int32_t OnDurabilityDamageDeath(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnChannelMemberCount(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnComsatReconnectAttempt(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnComsatDisconnect(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnComsatConnectFail(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnVoiceStatusChanged(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnUserListAdded(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnUserListRemove(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnUserListUpdate(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnVoicesessionFull(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t OnServerFirstAchievement(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+    static int32_t GetChannelID(const char* name);
+    static ChatChannel* GetChannelByChatChannelID(uint32_t id);
+    static void JoinedChannel(uint32_t id, const char* name, uint32_t instanceID, uint8_t flags);
+    static void LeftChannel(uint32_t id, const char* name);
+    static void ResetChannel(uint32_t id, const char* name);
+    static void OnChannelsUpdated();
+    static void UpdateLanguages();
+    static int32_t OnDisplayChannelList(CDataStore* msg);
+    static void NameDisplayQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success);
+    static void DisplayPendingUserList(ChatChannel* channel);
+    static void AddTextEmoteMessage(const WOWGUID& guid, uint32_t emote, const char* target, uint32_t emoteNum);
+    static void QueueTextEmote(const WOWGUID& guid, uint32_t emote, const char* target, int32_t queued, uint32_t emoteNum);
+    static void TextEmoteNameQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success);
+    static void HandleFlagsChanged(WOWGUID guid, uint8_t oldFlags, uint8_t newFlags, const char* channel);
+    static void InviteNameQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success);
+    static BOOL IsRecordedType(int32_t type);
+    static void RecordChat(const char* text, int32_t type, const char* senderName, WOWGUID senderGuid, uint32_t senderUnk, uint32_t zoneChannelID, const char* channelName, uint32_t lineID, const CGPlayer_C* player);
+    static void QueueChatText(const char* text, int32_t type, const char* senderName, const char* targetName, uint32_t language, const char* channelName, const char* flags, int32_t queued, int32_t unknown9, WOWGUID senderGuid, uint32_t senderUnk, WOWGUID targetGuid, int32_t achievementID, bool isGM, const ChatConversation* conversation);
+    static void NameQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success);
+    static void TranslateMessage(uint32_t language, uint32_t skill, const char* text, char* buffer, uint32_t size, BOOL keepTags, BOOL keepSeparators);
+    static void AddWhisperThrottled(uint32_t time);
+    static BOOL IsWhisperThrottled(uint32_t time);
+    static BOOL IsChannelThrottled(const char* channel, uint32_t time);
+    static void AddChannelThrottled(const char* channel, uint32_t time);
+    static void AddThrottledChat(int32_t type, uint32_t language, const char* target, const char* text);
+    static int32_t GetActiveVoiceSession();
+    static void SetGuildRecruitmentMode(int32_t mode, bool fromJoin);
+    static BOOL IsVoiceChatEnabled();
+    static bool CanComplain(WOWGUID guid);
+    static void VoiceSessionUpdate(const char* name, int32_t type);
+    static void NewVoiceSession(const char* name, int32_t type);
+    static void SilencePartyMember(bool silence, const char* name);
+    static void UpdateRosterMember(WOWGUID guid);
+    static void LogHonorGain(CGUnit_C* unit, const WOWGUID& victim, int32_t rank, int32_t honor);
+    static void DisplayParentControlsNotice(UIErrors error);
+    static void LogOpenLock(const WOWGUID& guid, const SpellRec* spell, const ItemStats_C* stats);
+    static void LogOpenLock(const WOWGUID& guid, const SpellRec* spell, const GameObjectStats_C* stats);
+    static const char* GetChannelStringForDisplay(int32_t session, int32_t* type);
+    static BOOL IsPaused();
+    static BOOL IsVoiceChatAllowed();
+    static void ProcessThrottledChat();
+    static void LeaveWorld();
+    static void Pause();
+    static void Resume();
+    static int32_t SetActiveVoiceSession(const char* channel, int32_t type, int32_t index);
+    static void UpdateGuildStatus();
+
+    private:
+    static BOOL m_paused;
+};
+
+int32_t StringToChatType(const char* string, int32_t* type);
+int32_t StringToLanguage(const char* string, uint32_t* language);
+ChatChannel* GetChannelByName(const char* name);
+int32_t FormatTime(char* buffer, uint32_t size, int32_t seconds);
+bool InternalJoinChannel(const char* channelName, const char* password, uint32_t window, bool checkRecruitment, const char** zoneChannelName, int32_t* zoneChannelID, bool silent, BOOL hasVoice, int32_t permanent, uint32_t number);
+int32_t InternalLeaveChannel(const char* channelName, bool clearRecruitment, bool force);
+bool ProfanityFilter(char* text, bool cache, bool force);
+ChatRecord* GetChatRecord(int32_t index);
+void SetCurrentActiveDisplayChannel(const char* name, int32_t type);
+bool ChannelNamesEqual(const char* activeName, const char* name, int32_t activeType, int32_t type);
+extern int32_t s_activeDisplayChannelType;
+extern int32_t s_displayChannelMemberCount;
+extern TSGrowableArray<PENDINGUSERLIST> s_pendingUsers;
+ChatRecord* GetChatRecordEx(const char* name, const char* text, uint32_t lineID);
+void ComplainChat(const char* name, const char* text, uint32_t lineID);
+uint32_t BuildPartyDisplayList();
+uint32_t BuildRaidDisplayList(int32_t type);
+void RebuildDisplayChannelList(int32_t signal);
+bool SpamFilter(char* text, bool cache);
+bool ChatParserParseText(const char* text, char* buffer, uint32_t size);
+bool InebriatedParseText(const char* text, char* buffer, uint32_t size, float drunkness);
+int32_t QuestParserParseText(const char* text, char* buffer, uint32_t size, const WOWGUID& guid, const char* name, int32_t achievement);
+
+void ChatRegisterScriptFunctions();
+void ChatUnregisterScriptFunctions();
+
+extern uint32_t s_numDisplayChannels;
+
+extern int32_t s_activeDisplayChannelType;
+
+extern uint32_t s_activeVoiceChannel;
+
+extern uint32_t s_numSavedInstances;
+
+extern uint8_t s_collapsedHeaders[DisplayChannel::HEADER_INDEX::NUM_HEADERS];
+
+extern ChatWindowInfo s_chatWindows[NUM_CHAT_WINDOWS];
+
+extern const ChatMessageGroup s_chatMessageGroups[NUM_CHAT_MESSAGE_GROUPS];
+
+extern ChatColorInfo s_chatColors[CHAT_MSG_MAX];
+
+extern TSGrowableArray<ChatColorInfo> s_channelColors;
+
+extern int32_t s_chatLogging[CGChat::LOG_TYPE::NUM_LOG_TYPES];
+
+extern HSLOG s_chatLog[CGChat::LOG_TYPE::NUM_LOG_TYPES];
+
+extern const ChatColorInfo s_chatTypeInfo[CHAT_MSG_MAX];
+
+extern uint32_t s_activeDisplayChannelFlags;
+
+extern uint32_t s_joinedZoneChannels;
+
+extern TSGrowableArray<RaidInstanceInfo> s_savedInstances;
+
+#endif
