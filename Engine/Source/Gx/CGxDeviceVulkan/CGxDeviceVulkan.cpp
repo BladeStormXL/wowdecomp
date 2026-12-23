@@ -463,6 +463,9 @@ void CGxDeviceVulkan::DeviceOverride(EGxOverride override, uint32_t value) {
 }
 
 void CGxDeviceVulkan::LogCrashInfo(char* buffer, uint32_t size) {
+    // Windows gives the display mode back when the process ends, but not the gamma.
+    this->IApplyGamma(false);
+
     if (!this->m_vk.m_instance) {
         return;
     }
