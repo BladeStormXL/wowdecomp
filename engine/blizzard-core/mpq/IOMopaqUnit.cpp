@@ -8,7 +8,6 @@
 #include "engine/blizzard-core/mpq/MPQGlobals.h"
 #include "engine/blizzard-core/mpq/SComp.h"
 #include "engine/blizzard-core/mpq/SFile.h"
-#include "engine/blizzard-core/mpq/SFileSignatures.h"
 #include "engine/blizzard-core/files/File.h"
 #include "engine/blizzard-core/system/Hardware.h"
 #include "engine/blizzard-core/threads/Lock.h"
@@ -56,10 +55,6 @@ const char* IOMopaqUnit::GetName() {
 IOMpqArchiveUnit::IOMpqArchiveUnit(System_SFile::ARCHIVEREC* archive, const char* name, uint32_t blockIndex, bool ownsMemory, IOUnit* next) : IOMopaqUnit(archive, name, ownsMemory, next) {
     this->m_blockIndex = blockIndex;
     this->m_blockEntry = archive->GetBlockEntry(blockIndex);
-
-    if (this->m_blockEntry.m_md5Check) {
-        System_SFile::s_signatures.GetSignature(name, &this->m_blockEntry.m_md5);
-    }
 }
 
 // VERIFY: 8184d4ce auto
@@ -119,19 +114,6 @@ uint32_t IOMpqArchiveUnit::GetCrc() {
 // OFFSET: 0x00431F40
 const Blizzard::Util::Digest<16>* IOMpqArchiveUnit::GetMd5() {
     return &this->m_blockEntry.m_md5;
-}
-
-// VERIFY: 9e9495a5 auto
-// OFFSET: 0x00431F50
-bool IOMpqArchiveUnit::HasMd5Check() {
-    return this->m_blockEntry.m_md5Check;
-}
-
-// VERIFY: 636246fc auto
-// OFFSET: 0x00431F80
-void IOMpqArchiveUnit::DisableMd5Check() {
-    this->m_archive->SetMD5Check(this->m_blockIndex, false);
-    this->m_blockEntry.m_md5Check = false;
 }
 
 // VERIFY: 5faa24df auto
@@ -239,13 +221,6 @@ uint32_t IOMpqDiskUnit::GetCrc() {
 // OFFSET: 0x00432120
 const Blizzard::Util::Digest<16>* IOMpqDiskUnit::GetMd5() {
     return &System_SFile::s_emptyMd5;
-}
-
-bool IOMpqDiskUnit::HasMd5Check() {
-    return false;
-}
-
-void IOMpqDiskUnit::DisableMd5Check() {
 }
 
 uint32_t IOMpqDiskUnit::GetFlags() {

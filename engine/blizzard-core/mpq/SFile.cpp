@@ -51,32 +51,6 @@ void Blizzard::Mopaq::SFileSetThreadingMode(uint32_t mode) {
     System_SFile::s_threadingMode = mode;
 }
 
-// VERIFY: 94d8b66b manual
-// OFFSET: 0x0042ED90
-IOUnit* System_SFile::GetLockedUnit(IOUnit* file) {
-    if (!file || file->GetType() != 'mpq ') {
-        return nullptr;
-    }
-
-    IOUnit* lock = file->m_next;
-
-    if (!lock || lock->GetType() != 'lock') {
-        return nullptr;
-    }
-
-    return lock->m_next;
-}
-
-// VERIFY: df584044 auto
-// OFFSET: 0x0042EDD0
-bool System_SFile::InsertLockedUnit(IOUnit* file, IOUnit* unit) {
-    if (!file || !unit || file->GetType() != 'mpq ') {
-        return false;
-    }
-
-    return IOLockUnit::ReplaceNext(file->m_next, unit);
-}
-
 // VERIFY: 07c1b49c manual
 // OFFSET: 0x00437310
 IOUnit* System_SFile::OpenFileUnit(IOUnitContainer* container, const char* path, int32_t mode) {
@@ -209,23 +183,6 @@ int32_t Blizzard::Mopaq::SFileOpenFileEx(System_SFile::ARCHIVEREC* handle, const
 
         if (callback) {
             callback(name, param);
-        }
-
-        if (System_MPQGlobals::GetMopaqGlobals()->m_md5Mode == 1 && file->HasMd5Check()) {
-            int64_t size;
-            file->GetFileSize(&size);
-
-            IOUnit* inner = System_SFile::GetLockedUnit(file);
-            IOUnit* md5Unit = IOMd5Unit::Create(size, System_MPQGlobals::GetMopaqGlobals()->m_md5Callback, true, nullptr, inner);
-            static_cast<IOChecksumUnit*>(md5Unit)->SetContext(file);
-
-            bool inserted = System_SFile::InsertLockedUnit(file, md5Unit);
-
-            if (!inner || !inserted) {
-                inner->m_refCount.Increment();
-                md5Unit->Release();
-                found = 0;
-            }
         }
     }
 

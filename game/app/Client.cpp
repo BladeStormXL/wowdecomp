@@ -45,7 +45,6 @@
 #include "engine/graphics/textures/Texture.h"
 #include "engine/sound/SoundCache.h"
 #include "engine/storm/storm.h"
-#include "engine/storm/crypto/MD5.h"
 #include "engine/math/crandom.h"
 #include "game/entities/appearance/CharacterComponent.h"
 #include "game/app/console/ConsoleClient.h"
@@ -199,28 +198,6 @@ static ARCHIVEINFO s_archives[NUM_ARCHIVES] = {
     { "development.MPQ", ARCHIVE_OPTIONAL, 1, false },
     { "streaming.MPQ", ARCHIVE_STREAMING, 1, false },
     { "streamingloc.MPQ", ARCHIVE_STREAMING, 1, false },
-};
-// STATIC: 0x009E0DA4
-static const uint8_t s_signatureExponent[4] = { 0x01, 0x00, 0x01, 0x00 };
-
-// STATIC: 0x00AB6028
-static const uint8_t s_signatureModulus[256] = {
-    0x4F, 0x6F, 0xD4, 0x65, 0x56, 0x85, 0x88, 0xD9, 0xAA, 0xE6, 0xF7, 0x05, 0x72, 0xBB, 0x2A, 0x20,
-    0xE0, 0x24, 0x38, 0x2B, 0x77, 0xB3, 0x3D, 0xC2, 0xD3, 0x2D, 0x52, 0x5C, 0xB7, 0xA3, 0x0F, 0xE6,
-    0x0F, 0x80, 0x93, 0x8D, 0x5C, 0xC4, 0x81, 0x5E, 0x9D, 0x58, 0x8E, 0xCA, 0xA6, 0x6F, 0x27, 0x36,
-    0x52, 0x58, 0x0D, 0xCE, 0x65, 0xE2, 0xB5, 0x7A, 0xD2, 0x39, 0x74, 0x8A, 0xAC, 0xAA, 0xC1, 0x0E,
-    0xE5, 0x67, 0x2B, 0x79, 0xC1, 0xFE, 0x08, 0x96, 0x54, 0x18, 0x2A, 0x34, 0x31, 0xA4, 0x06, 0x20,
-    0x4B, 0x12, 0xD2, 0x47, 0x63, 0x53, 0x36, 0x38, 0x19, 0x88, 0x8E, 0x50, 0x2F, 0x2F, 0xD1, 0x68,
-    0xC8, 0x5C, 0x9D, 0x3B, 0xDE, 0xFE, 0x56, 0x21, 0xD1, 0x59, 0x4D, 0x1C, 0x32, 0x1B, 0x70, 0x4B,
-    0x40, 0xE2, 0x5E, 0x0C, 0x0E, 0x4B, 0x84, 0xD5, 0xD7, 0x52, 0x00, 0x50, 0x65, 0x81, 0xCE, 0x17,
-    0x53, 0x25, 0x49, 0x9E, 0x40, 0xE9, 0x04, 0x94, 0x2C, 0xA7, 0x93, 0x5C, 0x5D, 0x54, 0xC8, 0xF9,
-    0x6E, 0xD0, 0x69, 0xFC, 0xE5, 0x8F, 0xC0, 0xB6, 0x76, 0xF2, 0xEB, 0x34, 0x67, 0x9F, 0xF8, 0xD0,
-    0x34, 0xB9, 0xEA, 0x9E, 0x80, 0xD0, 0x29, 0x8D, 0xB4, 0xB2, 0xEB, 0x3E, 0xF4, 0x4F, 0xD0, 0x84,
-    0x43, 0x15, 0xF4, 0x19, 0xE3, 0xC6, 0x52, 0xA2, 0x18, 0x40, 0x08, 0x07, 0x21, 0xF4, 0x20, 0xEC,
-    0xE6, 0x5A, 0x9C, 0x2B, 0x08, 0xF6, 0x17, 0x97, 0x72, 0xA6, 0xD7, 0xAB, 0x64, 0x0B, 0x04, 0x95,
-    0x93, 0x0D, 0xCC, 0x8F, 0x02, 0x30, 0x91, 0xA2, 0xEE, 0x30, 0xE6, 0x5F, 0x2F, 0xD4, 0x13, 0xB5,
-    0x5D, 0xCA, 0x5D, 0xCF, 0x7D, 0xC3, 0x6F, 0x6B, 0x9D, 0xBC, 0x6D, 0x86, 0x4C, 0x91, 0xC5, 0x51,
-    0xE8, 0xFD, 0xA6, 0x33, 0x10, 0xD1, 0x12, 0x8F, 0x05, 0x80, 0xDA, 0x42, 0x57, 0x0C, 0xEB, 0xC0,
 };
 // STATIC: 0x00AB6158
 static const char* s_dataDirectories[3] = { "Data\\", "..\\Data\\", "Data\\" };
@@ -696,88 +673,6 @@ static void CheckAvailableLocales(char* locale) {
     }
 
     SStrCopy(locale, g_localeNames[index], STORM_MAX_STR);
-}
-// VERIFY: 979d57c4 manual
-// OFFSET: 0x00402F60
-static void LoadMopaqFileSigningData(const char* locale) {
-#ifdef DISABLE_SIGNATURE_CHECKS
-    return;
-#endif
-
-    STORM_ASSERT(SStrCmp(locale, "----", 4) != 0);
-    SFileClearAllFileFlags();
-
-    char* data;
-    uint32_t size;
-
-    if (!SFile::LoadFile("signaturefile", reinterpret_cast<void**>(&data), &size, 0, nullptr)) {
-        SErrPrepareAppFatal(__FILE__, __LINE__);
-        SErrDisplayAppFatalCustom(2, "file: %s", "signaturefile");
-    }
-
-    SFileSetSignatureCallbacks(1);
-
-    if (!SSignatureVerify(reinterpret_cast<const uint8_t*>(data), size, s_signatureModulus, sizeof(s_signatureModulus), s_signatureExponent, sizeof(s_signatureExponent))) {
-        SErrPrepareAppFatal(__FILE__, __LINE__);
-        SErrDisplayAppFatalCustom(0x4DC, "Could not authenticate the %s file.", "signaturefile");
-    }
-
-    char* line = SStrStr(data, "\r\n");
-    *line = '\0';
-    int32_t version = SStrToInt(data);
-
-    char* signature = line + 2;
-    line = SStrStr(signature, "\r\n");
-    *line = '\0';
-    int32_t signatureVersion = atol(signature);
-
-    if (signatureVersion != 2) {
-        SErrPrepareAppFatal(__FILE__, __LINE__);
-        SErrDisplayAppFatalCustom(0x85100083, "Signature string (%s) in %s file does not match game's signature version (%d).", signature, "signaturefile", signatureVersion);
-    }
-
-    char* scope = line + 2;
-    line = SStrStr(scope, "\r\n");
-    *line = '\0';
-
-    if (SStrCmp(scope, "RELEASE", 7)) {
-        SErrPrepareAppFatal(__FILE__, __LINE__);
-        SErrDisplayAppFatalCustom(0x85100083, "Illegal scope string %s in %s: must be \"RELEASE\".", scope, "signaturefile");
-    }
-
-    char* record = line + 2;
-
-    if (version != 2) {
-        SErrPrepareAppFatal(__FILE__, __LINE__);
-        SErrDisplayAppFatalCustom(0x85100083, "Format version in %s file is not supported.", "signaturefile");
-        SFile::Unload(data);
-        return;
-    }
-
-    bool expansion = s_expansionLevel >= EXPANSION_BURNING_CRUSADE;
-    uint32_t localeTag = *reinterpret_cast<const uint32_t*>(locale);
-
-    while (record < data + size && SStrCmp(record, "NGIS", 4)) {
-        char* hash = record + 7;
-        char* name = hash + 0x21;
-        record[4] = '\0';
-        record[6] = '\0';
-        hash[0x20] = '\0';
-
-        char* end = SStrStr(name, "\r\n");
-        *end = '\0';
-
-        uint32_t tag = *reinterpret_cast<const uint32_t*>(record);
-
-        if ((tag == 'esab' || tag == localeTag) && (record[5] == 'c' || (record[5] == 'e' && expansion))) {
-            MD5 md5(hash);
-            SFileSetFileBlockEntryMD5(name, md5);
-        }
-
-        record = end + 2;
-    }
-
-    SFile::Unload(data);
 }
 // VERIFY: c92cfd5d auto
 // OFFSET: 0x00403300
@@ -1565,7 +1460,6 @@ static void OpenArchives() {
 
     ProfileClose(profile);
     ClientServices::InitLoginServerCVars(1, locale);
-    LoadMopaqFileSigningData(locale);
 }
 
 // VERIFY: 18427c91 manual

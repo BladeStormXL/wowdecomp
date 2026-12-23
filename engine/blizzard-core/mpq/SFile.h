@@ -38,8 +38,6 @@ extern uint32_t s_threadingMode;
 
 bool CheckCrc(void* context, uint32_t crc);
 IOUnit* CreateRangeUnit(IOUnitContainer* container, int64_t start, int64_t end, IOUnit* next);
-IOUnit* GetLockedUnit(IOUnit* file);
-bool InsertLockedUnit(IOUnit* file, IOUnit* unit);
 IOUnit* OpenFileUnit(IOUnitContainer* container, const char* path, int32_t mode);
 
 }
