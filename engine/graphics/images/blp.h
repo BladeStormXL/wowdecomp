@@ -59,6 +59,11 @@ class CBLPFile {
     int32_t DecompPalDither(PIXEL_FORMAT format, uint32_t mipLevel, uint8_t* out, const void* in);
     void DecompPalFastPath(uint8_t* data, const void* tempbuffer, uint32_t colorSize);
     int32_t GetFormatSize(PIXEL_FORMAT format, uint32_t mipLevel, uint32_t* size, uint32_t* stride) const;
+    /**
+     * Whether a file of this size holds a level whole, after its header. A header says that it has none by a size or an
+     * offset of zero.
+     */
+    bool HasLevel(uint32_t mipLevel, uint32_t bytes) const;
     BOOL IsValidMip(uint32_t mipLevel) const;
     /**
      * What is read of the file for a level, whatever size its header gives.

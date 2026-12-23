@@ -125,6 +125,12 @@ uint64_t CBLPFile::StoredBytes(uint32_t mipLevel) const {
     }
 }
 
+bool CBLPFile::HasLevel(uint32_t mipLevel, uint32_t bytes) const {
+    const uint32_t offset = this->m_header.mipOffsets[mipLevel];
+    const size_t headerBytes = this->m_header.colorEncoding == COLOR_PAL ? sizeof(BLPHeader) : offsetof(BLPHeader, m_extended);
+    return this->m_header.mipSizes[mipLevel] && offset >= headerBytes && offset <= bytes && this->StoredBytes(mipLevel) <= bytes - offset;
+}
+
 // VERIFY: ec3a562c manual
 // OFFSET: 0x006AE900
 int32_t CBLPFile::Source(void* fileBits, uint32_t bytes) {
@@ -152,7 +158,8 @@ int32_t CBLPFile::Source(void* fileBits, uint32_t bytes) {
         return 0;
     }
 
-    if (this->m_header.colorEncoding == COLOR_DXT && this->m_header.preferredFormat >= NUM_PIXEL_FORMATS) {
+    // Of blocks, the format says how many bytes there are: one that nothing decodes has no size.
+    if (this->m_header.colorEncoding == COLOR_DXT && (this->m_header.preferredFormat >= NUM_PIXEL_FORMATS || GetBlitFormat(static_cast<PIXEL_FORMAT>(this->m_header.preferredFormat)) == BlitFormat_Unknown)) {
         return 0;
     }
 
@@ -163,9 +170,7 @@ int32_t CBLPFile::Source(void* fileBits, uint32_t bytes) {
     }
 
     for (uint32_t level = 0; level < this->m_numLevels; level++) {
-        const uint32_t offset = this->m_header.mipOffsets[level];
-
-        if (offset > bytes || this->StoredBytes(level) > bytes - offset) {
+        if (!this->HasLevel(level, bytes)) {
             // Some of the game's own files stop where a side gets smaller than a block. A card is given no such level.
             const uint32_t height = this->m_header.height;
             const uint32_t width = this->m_header.width == 6 * height ? height : this->m_header.width;
@@ -1040,7 +1045,8 @@ int32_t CBLPFile::LockChain2(const char* fileName, PIXEL_FORMAT format, MipBits*
                 images[i].mip[0] = nullptr;
 
                 if (mipLevel < this->m_numLevels) {
-                    images[i].mip[0] = reinterpret_cast<C4Pixel*>(static_cast<uint8_t*>(this->m_inMemoryImage) + this->m_header.mipOffsets[mipLevel]);
+                    void* level = static_cast<uint8_t*>(this->m_inMemoryImage) + this->m_header.mipOffsets[mipLevel];
+                    images[i].mip[0] = static_cast<C4Pixel*>(level);
                 }
             }
 

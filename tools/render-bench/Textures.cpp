@@ -13,8 +13,10 @@
 #include "engine/base/Handle.h"
 #include "engine/base/Status.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/blizzard-core/streaming/Streaming.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
+#include "engine/graphics/images/MippedImg.h"
 #include "engine/graphics/images/Types.h"
 #include "engine/graphics/images/blp.h"
 #include "engine/graphics/textures/Texture.h"
@@ -41,6 +43,14 @@ enum class Kind {
 /// What is wrong with a file.
 enum class Damage {
     None,
+    /// It ends with its level of 4 texels, as some of the game do: its picture shows.
+    TailCut,
+    /// Its header has no level under 4 texels: its picture shows.
+    TailEmpty,
+    /// Its header has no second level.
+    Empty,
+    /// Its second level starts in the header.
+    Inside,
     /// It ends in its header.
     Short,
     /// It ends in its first level.
@@ -51,6 +61,9 @@ enum class Damage {
     Offset,
     /// A format the client does not know.
     Format,
+    /// Two of those it has a number for, and no texels.
+    Format8,
+    Format10,
 };
 
 struct File {
@@ -59,6 +72,8 @@ struct File {
     uint32_t side;
     bool levels = true;
     Damage damage = Damage::None;
+    /// Not a square when it is not 0: one much wider has the colours of its top half alone, whatever its small levels lose.
+    uint32_t height = 0;
 };
 
 const File FILES[] = {
@@ -72,6 +87,14 @@ const File FILES[] = {
     { "huge", Kind::Raw, 64, true, Damage::Huge },
     { "offset", Kind::Dxt5, 256, true, Damage::Offset },
     { "format", Kind::Dxt5, 256, true, Damage::Format },
+    { "format-8", Kind::Dxt5, 256, true, Damage::Format8 },
+    { "format-10", Kind::Dxt5, 256, true, Damage::Format10 },
+    { "empty", Kind::Dxt5, 256, true, Damage::Empty },
+    { "inside", Kind::Dxt5, 256, true, Damage::Inside },
+    { "tail-cut", Kind::Dxt5, 256, true, Damage::TailCut },
+    { "tail-empty", Kind::Dxt5, 256, true, Damage::TailEmpty },
+    // The widest a file can be, which is more than some cards take.
+    { "wide", Kind::Dxt5, 32768, true, Damage::None, 64 },
 };
 
 /// Files that come again and again, each under the size the client reads at a time.
@@ -85,27 +108,44 @@ constexpr Color QUARTERS[4] = { { 0, 0, 255, 255 }, { 255, 0, 0, 255 }, { 0, 255
 /// What the client gives for a texture it could not make.
 constexpr Color REFUSED = { COLOR_GREEN_BGRA };
 
-uint32_t Quarter(uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
-    return (x * 2 >= width ? 1 : 0) + (y * 2 >= height ? 2 : 0);
+bool IsWide(uint32_t width, uint32_t height) {
+    return width >= height * 8;
 }
 
-/** What a quarter of a file looks like. */
-Color Seen(const File& file, uint32_t quarter) {
-    if (file.damage != Damage::None) {
+uint32_t Quarter(uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
+    return (x * 2 >= width ? 1 : 0) + (y * 2 >= height && !IsWide(width, height) ? 2 : 0);
+}
+
+bool HasTail(const File& file) {
+    return file.damage != Damage::TailCut && file.damage != Damage::TailEmpty;
+}
+
+bool IsRefused(const File& file) {
+    return file.damage != Damage::None && HasTail(file);
+}
+
+/**
+ * What a quarter of a file looks like.
+ *
+ * @param isLast  drawn so small that only the last level shows, which is a block of one colour
+ */
+Color Seen(const File& file, uint32_t quarter, bool isLast) {
+    if (IsRefused(file)) {
         return REFUSED;
     }
 
-    const Color& color = QUARTERS[quarter];
+    const Color& color = QUARTERS[isLast ? 0 : file.height && IsWide(file.side, file.height) ? quarter & 1 : quarter];
     return file.kind == Kind::Bc5 ? Color{ 255, color[1], color[2], 255 } : color;
 }
 
-void AppendLevel(std::vector<uint8_t>& bytes, Kind kind, uint32_t side) {
+void AppendLevel(std::vector<uint8_t>& bytes, Kind kind, uint32_t width, uint32_t height) {
     if (kind == Kind::Dxt5 || kind == Kind::Bc5) {
-        const uint32_t blocks = std::max(side / 4, 1u);
+        const uint32_t columns = std::max(width / 4, 1u);
+        const uint32_t rows = std::max(height / 4, 1u);
 
-        for (uint32_t y = 0; y < blocks; y++) {
-            for (uint32_t x = 0; x < blocks; x++) {
-                const Color& color = QUARTERS[Quarter(x, y, blocks, blocks)];
+        for (uint32_t y = 0; y < rows; y++) {
+            for (uint32_t x = 0; x < columns; x++) {
+                const Color& color = QUARTERS[Quarter(x, y, columns, rows)];
                 const uint16_t value = static_cast<uint16_t>((color[2] >> 3) << 11 | (color[1] >> 2) << 5 | color[0] >> 3);
                 const uint8_t low = static_cast<uint8_t>(value);
                 const uint8_t high = static_cast<uint8_t>(value >> 8);
@@ -122,9 +162,9 @@ void AppendLevel(std::vector<uint8_t>& bytes, Kind kind, uint32_t side) {
         return;
     }
 
-    for (uint32_t y = 0; y < side; y++) {
-        for (uint32_t x = 0; x < side; x++) {
-            const uint32_t quarter = Quarter(x, y, side, side);
+    for (uint32_t y = 0; y < height; y++) {
+        for (uint32_t x = 0; x < width; x++) {
+            const uint32_t quarter = Quarter(x, y, width, height);
 
             if (kind == Kind::Palette) {
                 bytes.push_back(static_cast<uint8_t>(quarter));
@@ -135,11 +175,12 @@ void AppendLevel(std::vector<uint8_t>& bytes, Kind kind, uint32_t side) {
     }
 
     if (kind == Kind::Palette) {
-        bytes.insert(bytes.end(), static_cast<size_t>(side) * side, 255);
+        bytes.insert(bytes.end(), static_cast<size_t>(width) * height, 255);
     }
 }
 
 bool WriteBlp(const File& file, const std::string& path) {
+    const uint32_t height = file.height ? file.height : file.side;
     BLPHeader header = {};
     header.magic = BLP_MAGIC_BLP2;
     header.formatVersion = 1;
@@ -148,25 +189,29 @@ bool WriteBlp(const File& file, const std::string& path) {
     header.preferredFormat = static_cast<uint8_t>(file.kind == Kind::Dxt5 ? PIXEL_DXT5 : file.kind == Kind::Bc5 ? PIXEL_BC5 : PIXEL_ARGB8888);
     header.hasMips = file.levels;
     header.width = file.side;
-    header.height = file.side;
+    header.height = height;
 
     for (uint32_t i = 0; i < std::size(QUARTERS); i++) {
         header.m_extended.m_palette[i] = { QUARTERS[i][0], QUARTERS[i][1], QUARTERS[i][2], 0 };
     }
 
     std::vector<uint8_t> levels;
-    levels.reserve(static_cast<size_t>(file.side) * file.side * 6);
-    uint32_t level = 0;
+    levels.reserve(static_cast<size_t>(file.side) * height * 6);
 
-    for (uint32_t side = file.side; side; side >>= 1) {
+    for (uint32_t level = 0; level < (file.levels ? CalcLevelCount(file.side, height) : 1); level++) {
         const size_t start = levels.size();
-        AppendLevel(levels, file.kind, side);
-        header.mipOffsets[level] = static_cast<uint32_t>(sizeof(header) + start);
-        header.mipSizes[level++] = static_cast<uint32_t>(levels.size() - start);
+        const bool isTail = file.side >> level < 4;
 
-        if (!file.levels) {
-            break;
+        if (!HasTail(file) && isTail) {
+            // Of a cut file, the header still has them.
+            header.mipOffsets[level] = file.damage == Damage::TailCut ? static_cast<uint32_t>(sizeof(header) + start) : 0;
+            header.mipSizes[level] = file.damage == Damage::TailCut ? 16 : 0;
+            continue;
         }
+
+        AppendLevel(levels, file.kind, std::max(file.side >> level, 1u), std::max(height >> level, 1u));
+        header.mipOffsets[level] = static_cast<uint32_t>(sizeof(header) + start);
+        header.mipSizes[level] = static_cast<uint32_t>(levels.size() - start);
     }
 
     size_t headerBytes = sizeof(header);
@@ -184,6 +229,18 @@ bool WriteBlp(const File& file, const std::string& path) {
             break;
         case Damage::Format:
             header.preferredFormat = 77;
+            break;
+        case Damage::Format8:
+            header.preferredFormat = 8;
+            break;
+        case Damage::Format10:
+            header.preferredFormat = 10;
+            break;
+        case Damage::Empty:
+            header.mipSizes[1] = 0;
+            break;
+        case Damage::Inside:
+            header.mipOffsets[1] = 16;
             break;
         default:
             break;
@@ -276,9 +333,25 @@ bool AllLoaded() {
 
 // ---- What is seen
 
-/// Pixels of a square of the picture, and of the drawing in it: the first shows the large levels, the second the small ones.
+/// Pixels of a square of the picture, and of the drawings under each other in two of them: the first shows the large levels,
+/// the second the small ones, and the third those that a file without a tail does not have.
 constexpr int32_t CELL = 150;
-constexpr int32_t SIDES[2] = { 128, 16 };
+constexpr int32_t SIDES[3] = { 128, 16, 2 };
+constexpr int32_t TOPS[3] = { 0, CELL, CELL + 50 };
+constexpr const char* SIZE_NAMES[3] = { ", large", ", small", ", without its tail" };
+constexpr int32_t COLUMNS = 10;
+
+int32_t Left(uint32_t file) {
+    return static_cast<int32_t>(file) % COLUMNS * CELL;
+}
+
+int32_t Top(uint32_t file, int32_t size) {
+    return static_cast<int32_t>(file) / COLUMNS * 2 * CELL + TOPS[size];
+}
+
+int32_t Sizes(const File& file) {
+    return HasTail(file) ? 2 : 3;
+}
 
 void DrawSquare(CGxTex* texture, int32_t left, int32_t top, int32_t side) {
     static const C2Vector TEXCOORDS[4] = { { 0.0f, 0.0f }, { 0.0f, 1.0f }, { 1.0f, 0.0f }, { 1.0f, 1.0f } };
@@ -319,8 +392,8 @@ void Look(const char* when) {
     GxRsSet(GxRs_Culling, 0);
 
     for (uint32_t i = 0; i < std::size(FILES); i++) {
-        for (int32_t size = 0; size < 2; size++) {
-            DrawSquare(TextureGetGxTex(s_textures[i], 1, nullptr), static_cast<int32_t>(i) * CELL, size * CELL, SIDES[size]);
+        for (int32_t size = 0; size < Sizes(FILES[i]); size++) {
+            DrawSquare(TextureGetGxTex(s_textures[i], 1, nullptr), Left(i), Top(i, size), SIDES[size]);
         }
     }
 
@@ -334,23 +407,22 @@ void Look(const char* when) {
     }
 
     for (uint32_t i = 0; i < std::size(FILES); i++) {
-        for (int32_t size = 0; size < 2; size++) {
+        for (int32_t size = 0; size < Sizes(FILES[i]); size++) {
             std::string seen;
             bool right = true;
 
             for (int32_t quarter = 0; quarter < 4; quarter++) {
-                const int32_t x = static_cast<int32_t>(i) * CELL + SIDES[size] / 4 + (quarter & 1) * SIDES[size] / 2;
-                const int32_t y = size * CELL + SIDES[size] / 4 + (quarter >> 1) * SIDES[size] / 2;
+                const int32_t x = Left(i) + SIDES[size] / 4 + (quarter & 1) * SIDES[size] / 2;
+                const int32_t y = Top(i, size) + SIDES[size] / 4 + (quarter >> 1) * SIDES[size] / 2;
                 const CImVector& pixel = pixels[static_cast<uint32_t>(y * rect.maxX + x)];
-                const Color expected = Seen(FILES[i], static_cast<uint32_t>(quarter));
+                const Color expected = Seen(FILES[i], static_cast<uint32_t>(quarter), size == 2);
                 right = right && abs(pixel.b - expected[0]) <= 2 && abs(pixel.g - expected[1]) <= 2 && abs(pixel.r - expected[2]) <= 2;
                 char text[16];
                 snprintf(text, sizeof(text), " %02x%02x%02x", pixel.r, pixel.g, pixel.b);
                 seen += text;
             }
 
-            Expect(right, std::string(when) + ": " + FILES[i].name + (FILES[i].damage == Damage::None ? " shows its picture" : " is refused") + (size ? ", small" : ", large")
-                + (right ? "" : ":" + seen));
+            Expect(right, std::string(when) + ": " + FILES[i].name + (IsRefused(FILES[i]) ? " is refused" : " shows its picture") + SIZE_NAMES[size] + (right ? "" : ":" + seen));
         }
     }
 }
@@ -360,6 +432,8 @@ void Look(const char* when) {
 constexpr uint32_t FRAME_LIMIT = 1200;
 /// Rounds of textures dropped before, while and after their files are read.
 constexpr uint32_t DROPS = 24;
+/// Frames in which a large file must come, whatever small ones are put before it.
+constexpr uint32_t PASS_LIMIT = 120;
 
 enum STEP {
     STEP_ASK,
@@ -367,6 +441,7 @@ enum STEP {
     STEP_BASE_MIP,
     STEP_NO_BASE_MIP,
     STEP_DROP,
+    STEP_PASS,
     STEP_ASK_AGAIN,
     STEP_LOAD_AGAIN,
     STEP_LEAVE,
@@ -376,6 +451,55 @@ void AskForAll() {
     for (uint32_t i = 0; i < std::size(FILES); i++) {
         s_textures[i] = Ask(FILES[i].name);
     }
+}
+
+/** The texels given for a cube map that cannot be read again: its six faces are read side by side. */
+void CheckDefaultCube() {
+    constexpr uint32_t SIDE = 1024;
+    const MipBits* levels = GetDefaultTexture(GxTex_CubeMap, SIDE, SIDE);
+    bool white = true;
+
+    for (uint32_t level = 0; SIDE >> level; level++) {
+        const uint32_t texels = 6 * (SIDE >> level) * (SIDE >> level);
+        const C4Pixel* bits = levels[level].mip[0];
+        white = white && std::all_of(bits, bits + texels, [](const C4Pixel& texel) { return (texel.b & texel.g & texel.r & texel.a) == 0xFF; });
+    }
+
+    Expect(white, "a cube map that is not read again has six white faces");
+}
+
+/**
+ * A large file, and small ones that are put before it again and again, as those a client that streams needs at once.
+ *
+ * @return whether it is over
+ */
+bool Pass(uint32_t frames) {
+    static HTEXTURE s_large;
+    KeepStreaming();
+
+    if (!s_large) {
+        s_large = Ask("large-dxt5", 3);
+    }
+
+    const bool streaming = Blizzard::Streaming::s_streamingReady;
+    Blizzard::Streaming::s_streamingReady = true;
+
+    for (HTEXTURE texture : s_stream) {
+        if (!TextureIsLoaded(texture)) {
+            TextureIncreasePriority(texture);
+        }
+    }
+
+    Blizzard::Streaming::s_streamingReady = streaming;
+    const bool loaded = TextureIsLoaded(s_large);
+
+    if (!loaded && frames < PASS_LIMIT) {
+        return false;
+    }
+
+    Expect(loaded, "a large file comes though small ones are put before it");
+    Close(s_large);
+    return true;
 }
 
 /** Large files asked for and given up, after as many frames as the round has: 0 to 3. */
@@ -414,6 +538,9 @@ bool TexturesCheck() {
     uint32_t missing = 0;
     uint32_t refused = 0;
     uint32_t oneLevel = 0;
+    /// Files whose header has no such level, and those with a level that nothing is drawn from, for this reason or their end.
+    uint32_t withAbsent = 0;
+    uint32_t withoutTail = 0;
 
     for (const std::string& name : names) {
         if (!SFile::FileExistsEx(name.c_str(), 0)) {
@@ -426,6 +553,19 @@ bool TexturesCheck() {
         const BLPHeader& header = file.m_header;
         read++;
         oneLevel += opened && file.m_numLevels == 1 && header.width >= 256;
+        const uint32_t levels = header.width && header.height && file.HasMips() ? std::min<uint32_t>(CalcLevelCount(header.width, header.height), BLP_MIP_SLOTS) : 1;
+        bool absent = false;
+
+        for (uint32_t level = 0; level < levels; level++) {
+            absent = absent || !header.mipSizes[level] || header.mipOffsets[level] < offsetof(BLPHeader, m_extended);
+        }
+
+        withAbsent += absent;
+        withoutTail += opened && file.m_numLevels < levels;
+
+        if (absent && withAbsent <= 5) {
+            printf("no such level: %s, %ux%u, encoding %u, %u of %u levels\n", name.c_str(), header.width, header.height, header.colorEncoding, file.m_numLevels, levels);
+        }
 
         if (!opened) {
             refused++;
@@ -441,6 +581,7 @@ bool TexturesCheck() {
     }
 
     printf("%u textures read, %u refused, %u listed but not there; %u of 256 texels or more have one level\n", read, refused, missing, oneLevel);
+    printf("%u have a level their header says is not there; %u are drawn without their last levels, for this or for the end of the file\n", withAbsent, withoutTail);
     return !refused;
 }
 
@@ -467,6 +608,7 @@ TEXTURES_STATE TexturesPaint() {
                 return TEXTURES_WRONG;
             }
 
+            CheckDefaultCube();
             KeepStreaming();
             AskForAll();
             s_step = STEP_LOAD;
@@ -501,6 +643,14 @@ TEXTURES_STATE TexturesPaint() {
 
         case STEP_DROP:
             if (Drop(s_frame)) {
+                s_step = STEP_PASS;
+                s_start = s_frame;
+            }
+
+            break;
+
+        case STEP_PASS:
+            if (Pass(s_frame - s_start)) {
                 s_step = STEP_ASK_AGAIN;
             }
 
