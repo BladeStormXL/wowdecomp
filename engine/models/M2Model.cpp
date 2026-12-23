@@ -381,18 +381,17 @@ void CM2Model::UnlinkFromCallbackList() {
     this->m_callbackNext = nullptr;
 }
 
-BOOL CM2Model::IsBatchDoodadCompatible(M2Batch* batch) {
-    uint32_t cacheFlags = M2GetCacheFlags();
-
-    if ((cacheFlags & CM2Cache::CACHE_FLAGS::CACHE_BATCH_DOODADS) && (this->m_runtimeFlags & M2_FLAGS::M2_UNKNOWN_10) && (batch->m_flags & M2Batch::FLAGS::DOODAD_BATCHABLE)) {
-        CM2Lighting* lighting = this->m_currentLighting;
-
-        if (!lighting || !lighting->m_lightCount) {
-            return 1;
-        }
+bool CM2Model::CanGroupBatches() const {
+    if (!(M2GetCacheFlags() & CM2Cache::CACHE_FLAGS::CACHE_BATCH_DOODADS) || !(this->m_runtimeFlags & M2_FLAGS::M2_UNKNOWN_10)) {
+        return false;
     }
 
-    return 0;
+    const CM2Lighting* lighting = this->m_currentLighting;
+    return !lighting || !lighting->m_lightCount;
+}
+
+BOOL CM2Model::IsBatchDoodadCompatible(M2Batch* batch) {
+    return (batch->m_flags & M2Batch::FLAGS::DOODAD_BATCHABLE) && this->CanGroupBatches();
 }
 
 void CM2Model::ComputeLoadProgress(int64_t& loaded, int64_t& total) {

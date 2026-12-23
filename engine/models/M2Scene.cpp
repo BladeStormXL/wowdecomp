@@ -880,6 +880,7 @@ namespace {
     struct ElementModel {
         CM2Model* model;
         uint32_t firstElement; // Room for as many as it can have; those it does not use stay empty.
+        uint32_t firstDoodad; // Its room in s_doodadStates.
         uint32_t particles; // Whether they are those of its particles.
     };
 
@@ -948,9 +949,10 @@ namespace {
     TSGrowableArray<M2SortItem> s_items[ELEMENT_LIST_COUNT];
     M2SortRoom s_sortRooms[ELEMENT_LIST_COUNT];
     TSGrowableArray<M2SortKey> s_keys; // By number of element: the lists of the blended passes share those of an element in both.
-    TSGrowableArray<DoodadGroupState> s_doodadStates; // By place in the list of doodads as it was made.
+    TSGrowableArray<DoodadGroupState> s_doodadStates; // Room for each batch of the models that can be in a group.
     TSGrowableArray<DoodadGroup> s_doodadGroups;
     TSGrowableArray<uint32_t> s_doodadTable;
+    M2MemoryUse s_memoryUse; // Of all of these, which every scene uses in turn.
 
     /** Makes room without what was there before. */
     template <class T>
@@ -958,6 +960,42 @@ namespace {
         array.m_count = 0;
         array.SetCount(count);
     }
+
+    /** Frees what the scenes share to make their elements, but the list of the models, which is short and in use by then. */
+    void FreeMemory() {
+        s_elementBlocks.Clear();
+        s_keys.Clear();
+        s_doodadStates.Clear();
+        s_doodadGroups.Clear();
+        s_doodadTable.Clear();
+
+        for (uint32_t list = 0; list < ELEMENT_LIST_COUNT; list++) {
+            s_items[list].Clear();
+            s_sortRooms[list].m_moved.Clear();
+            s_sortRooms[list].m_run.Clear();
+        }
+    }
+
+    /**
+     * Whether the blended batches of a model that write the depth get a copy that only writes it, drawn before the others of
+     * their pass.
+     */
+    bool CanCopyDepth(const CM2Cache* cache, const CM2Model* model) {
+        return (cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_Z_FILL) && !(model->m_creationFlags & CM2Model::INSTANCE_FLAGS::INSTANCE_DISABLE_DEPTH_SORT_AND_CHILD_INHERITANCE) && (model->m_runtimeFlags & M2_FLAGS::M2_DEPTH_SORT_ALLOWED);
+    }
+}
+
+bool M2MemoryUse::IsTooMuch(uint32_t count, uint32_t room) {
+    this->m_most = std::max(this->m_most, count);
+
+    if (++this->m_frames < PERIOD) {
+        return false;
+    }
+
+    const bool tooMuch = room > LEAST && this->m_most < room / 4;
+    this->m_most = 0;
+    this->m_frames = 0;
+    return tooMuch;
 }
 
 /**
@@ -974,8 +1012,9 @@ class M2ElementWriter {
         this->m_block.firstItem = firstItem;
     }
 
-    void BeginModel(uint32_t firstElement) {
-        this->m_next = firstElement;
+    void BeginModel(const ElementModel& work) {
+        this->m_next = work.firstElement;
+        this->m_nextDoodad = work.firstDoodad;
     }
 
     /** @return the number of the next element of the model */
@@ -985,6 +1024,10 @@ class M2ElementWriter {
 
     uint32_t GetNext() const {
         return this->m_next;
+    }
+
+    uint32_t GetNextDoodad() const {
+        return this->m_nextDoodad;
     }
 
     M2Element& Get(uint32_t index) {
@@ -1004,7 +1047,7 @@ class M2ElementWriter {
 
     /** Puts an element in the list of those that may be drawn in a group. */
     void AddDoodad(uint32_t index) {
-        const uint32_t place = this->m_block.firstItem + this->m_block.counts[ELEMENT_LIST_DOODADS];
+        const uint32_t place = this->m_nextDoodad++;
         this->NewItem(ELEMENT_LIST_DOODADS, index);
         s_doodadStates.m_data[place].Set(this->m_elements[index]);
         this->m_elements[index].m_doodadKey = place;
@@ -1013,6 +1056,7 @@ class M2ElementWriter {
     private:
     M2Element* m_elements;
     uint32_t m_next = 0;
+    uint32_t m_nextDoodad = 0;
     bool m_addParticles;
 
     M2SortItem& NewItem(uint32_t list, uint32_t index) {
@@ -1064,8 +1108,6 @@ void CM2Scene::AddParticleElement(CParticleEmitter2* emitter, CM2Model* model, f
     if (!emitter->HasLiveParticles() || emitter->m_particle.particleType == CParticleEmitter2::PARTICLE_TYPE::PT_MODEL) {
         return;
     }
-
-    STORM_ASSERT(!emitter->IsModelEmitter());
 
     const uint32_t index = writer.New();
     M2Element& element = writer.Get(index);
@@ -1189,6 +1231,7 @@ void CM2Scene::MakeElements(uint32_t& additiveCount) {
 
     s_elementModels.m_count = 0;
     uint32_t elements = 0;
+    uint32_t doodads = 0;
 
     while (this->m_drawList) {
         CM2Model* model = this->m_drawList;
@@ -1208,11 +1251,12 @@ void CM2Scene::MakeElements(uint32_t& additiveCount) {
         model->DebugDraw(this->m_viewInv);
 #endif
 
-        s_elementModels.New({ model, elements, 0 });
+        s_elementModels.New({ model, elements, doodads, 0 });
 
-        // A batch can have a copy that only writes the depth. One more for the callback.
+        // One more for the callback.
         const uint32_t batches = model->m_optGeo ? model->m_optGeo->m_batchCount : model->m_shared->m_skinData->batches.count;
-        elements += 2 * batches + model->m_shared->m_data->ribbons.count + 1;
+        elements += (CanCopyDepth(this->m_cache, model) ? 2 * batches : batches) + model->m_shared->m_data->ribbons.count + 1;
+        doodads += model->CanGroupBatches() ? batches : 0;
     }
 
     while (this->m_particleList) {
@@ -1225,7 +1269,7 @@ void CM2Scene::MakeElements(uint32_t& additiveCount) {
             continue;
         }
 
-        s_elementModels.New({ model, elements, 1 });
+        s_elementModels.New({ model, elements, doodads, 1 });
 
         // Only an emitter whose file names a second model has children.
         const M2Array<M2Particle>& particles = model->m_shared->m_data->particles;
@@ -1237,9 +1281,23 @@ void CM2Scene::MakeElements(uint32_t& additiveCount) {
 
     const uint32_t models = s_elementModels.m_count;
     const uint32_t blocks = (models + ELEMENT_BLOCK - 1) / ELEMENT_BLOCK;
+
+    if (this->m_elementUse.IsTooMuch(elements, this->m_elements.m_alloc)) {
+        this->m_elements.Clear();
+        this->m_doodadElements.Clear();
+
+        for (TSGrowableArray<uint32_t>& list : this->m_passElements) {
+            list.Clear();
+        }
+    }
+
+    if (s_memoryUse.IsTooMuch(elements, s_keys.m_alloc)) {
+        FreeMemory();
+    }
+
     Resize(this->m_elements, elements);
     Resize(s_keys, elements);
-    Resize(s_doodadStates, elements);
+    Resize(s_doodadStates, doodads);
     Resize(s_elementBlocks, blocks);
 
     for (uint32_t list = 0; list < ELEMENT_LIST_COUNT; list++) {
@@ -1251,12 +1309,12 @@ void CM2Scene::MakeElements(uint32_t& additiveCount) {
         s_elementBlocks.m_data[i] = {};
     }
 
-    this->ForModels(models, ELEMENT_BLOCK, [this, elements](uint32_t begin, uint32_t end) {
+    this->ForModels(models, ELEMENT_BLOCK, [this, elements, doodads](uint32_t begin, uint32_t end) {
         M2ElementWriter writer(this, s_elementModels.m_data[begin].firstElement);
 
         for (uint32_t i = begin; i < end; i++) {
             const ElementModel& work = s_elementModels.m_data[i];
-            writer.BeginModel(work.firstElement);
+            writer.BeginModel(work);
 
             if (work.particles) {
                 this->MakeParticleElements(work.model, writer);
@@ -1265,6 +1323,7 @@ void CM2Scene::MakeElements(uint32_t& additiveCount) {
             }
 
             STORM_ASSERT(writer.GetNext() <= (i + 1 < s_elementModels.m_count ? s_elementModels.m_data[i + 1].firstElement : elements));
+            STORM_ASSERT(writer.GetNextDoodad() <= (i + 1 < s_elementModels.m_count ? s_elementModels.m_data[i + 1].firstDoodad : doodads));
         }
 
         s_elementBlocks.m_data[begin / ELEMENT_BLOCK] = writer.m_block;
@@ -1324,7 +1383,7 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
     M2ModelOptGeo* optGeo = model->m_optGeo;
     M2SkinProfile* skinData = model->m_shared->m_skinData;
     int32_t optimized = optGeo != nullptr;
-    int32_t depthSort = (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_Z_FILL) && !(model->m_creationFlags & CM2Model::INSTANCE_FLAGS::INSTANCE_DISABLE_DEPTH_SORT_AND_CHILD_INHERITANCE) && (model->m_runtimeFlags & M2_FLAGS::M2_DEPTH_SORT_ALLOWED);
+    const bool depthSort = CanCopyDepth(this->m_cache, model);
     uint32_t batchCount = optGeo ? optGeo->m_batchCount : skinData->batches.count;
 
     for (uint32_t i = 0; i < batchCount; i++) {
@@ -1487,7 +1546,6 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
             writer.AddToPass(transparent, index);
         }
 
-
         if (depthCopy) {
             const uint32_t copyIndex = writer.New();
             M2Element* copy = &writer.Get(copyIndex);
@@ -1617,6 +1675,60 @@ void CM2Scene::MakeParticleElements(CM2Model* model, M2ElementWriter& writer) {
     }
 }
 
+#if defined(WOWDECOMP_ASSERTIONS)
+/**
+ * Checks a sorted list against its keys made again. The number of the element, which is its place in the scene, may only
+ * decide inside a model, where it is the order of the file: the order of the models in the scene is not one to rely on.
+ */
+static void CheckOrder(const CM2Scene* scene, uint32_t pass, bool addParticles) {
+    const TSGrowableArray<M2SortItem>& items = s_items[pass];
+    M2SortItem before;
+    M2SortKey keyBefore;
+
+    for (uint32_t i = 0; i < items.m_count; i++) {
+        const uint32_t index = items.m_data[i].m_element;
+        const M2Element& element = scene->m_elements.m_data[index];
+        M2SortItem item;
+        M2SortKey key;
+
+        if (pass == ELEMENT_LIST_DOODADS) {
+            MakeDoodadKey(element, s_doodadGroups.m_data[element.m_doodadKey].leastModel, item, key);
+        } else if (pass == ELEMENT_LIST_PASS_0) {
+            MakeOpaqueKey(element, item, key);
+        } else {
+            MakeTransparentKey(element, addParticles, item, key);
+        }
+
+        item.m_element = index;
+
+        if (i) {
+            const bool less = before.m_word < item.m_word || (before.m_word == item.m_word && std::lexicographical_compare(std::begin(keyBefore.m_words), std::end(keyBefore.m_words), std::begin(key.m_words), std::end(key.m_words)));
+            const bool tie = before.m_word == item.m_word && std::equal(std::begin(keyBefore.m_words), std::end(keyBefore.m_words), std::begin(key.m_words));
+            STORM_ASSERT(less || (tie && before.m_element < index && scene->m_elements.m_data[before.m_element].m_model == element.m_model));
+        }
+
+        before = item;
+        keyBefore = key;
+    }
+}
+
+/** Checks that the elements of each doodad group follow each other: they are drawn from the first, whose count is trusted. */
+static void CheckDoodadGroups(const CM2Scene* scene) {
+    const TSGrowableArray<M2SortItem>& items = s_items[ELEMENT_LIST_DOODADS];
+
+    for (uint32_t i = 0; i < items.m_count;) {
+        const M2Element& first = scene->m_elements.m_data[items.m_data[i].m_element];
+        STORM_ASSERT(first.m_count > 1 && first.m_count == s_doodadGroups.m_data[first.m_doodadKey].count);
+        STORM_ASSERT(first.m_count <= items.m_count - i);
+
+        for (const uint32_t end = i + first.m_count; i < end; i++) {
+            const M2Element& element = scene->m_elements.m_data[items.m_data[i].m_element];
+            STORM_ASSERT(element.m_type == M2_ELEMENT_DOODAD_BATCH && element.m_doodadKey == first.m_doodadKey);
+        }
+    }
+}
+#endif
+
 void CM2Scene::GroupDoodads() {
     PROFILE_ZONE_N("M2 doodad groups");
     TSGrowableArray<M2SortItem>& items = s_items[ELEMENT_LIST_DOODADS];
@@ -1690,53 +1802,29 @@ void CM2Scene::GroupDoodads() {
     }
 
     items.m_count = grouped;
+    MakeSortRoom(s_sortRooms[ELEMENT_LIST_DOODADS], grouped, false);
     SortElements(items.m_data, s_keys.m_data, grouped, s_sortRooms[ELEMENT_LIST_DOODADS]);
+
+#if defined(WOWDECOMP_ASSERTIONS)
+    CheckOrder(this, ELEMENT_LIST_DOODADS, false);
+    CheckDoodadGroups(this);
+#endif
+
+    Resize(this->m_doodadElements, grouped);
     this->SetList(this->m_doodadElements, items);
 }
 
 void CM2Scene::SetList(TSGrowableArray<uint32_t>& list, const TSGrowableArray<M2SortItem>& items) {
-    Resize(list, items.m_count);
+    STORM_ASSERT(list.m_count == items.m_count);
 
     for (uint32_t i = 0; i < items.m_count; i++) {
         list.m_data[i] = items.m_data[i].m_element;
     }
 }
 
-#if defined(WOWDECOMP_ASSERTIONS)
-/**
- * Checks a sorted list against its keys made again. The number of the element, which is its place in the scene, may only
- * decide inside a model, where it is the order of the file: the order of the models in the scene is not one to rely on.
- */
-static void CheckOrder(const CM2Scene* scene, uint32_t pass, bool addParticles) {
-    const TSGrowableArray<M2SortItem>& items = s_items[pass];
-    M2SortItem before;
-    M2SortKey keyBefore;
-
-    for (uint32_t i = 0; i < items.m_count; i++) {
-        const uint32_t index = items.m_data[i].m_element;
-        const M2Element& element = scene->m_elements.m_data[index];
-        M2SortItem item;
-        M2SortKey key;
-
-        if (pass == ELEMENT_LIST_PASS_0) {
-            MakeOpaqueKey(element, item, key);
-        } else {
-            MakeTransparentKey(element, addParticles, item, key);
-        }
-
-        item.m_element = index;
-
-        if (i) {
-            const bool less = before.m_word < item.m_word || (before.m_word == item.m_word && std::lexicographical_compare(std::begin(keyBefore.m_words), std::end(keyBefore.m_words), std::begin(key.m_words), std::end(key.m_words)));
-            const bool tie = before.m_word == item.m_word && std::equal(std::begin(keyBefore.m_words), std::end(keyBefore.m_words), std::begin(key.m_words));
-            STORM_ASSERT(less || (tie && before.m_element < index && scene->m_elements.m_data[before.m_element].m_model == element.m_model));
-        }
-
-        before = item;
-        keyBefore = key;
-    }
-}
-#endif
+// Elements of the three passes under which their sorts are not worth a second thread: some microseconds in all. A scene of one
+// model, as a window has, is far under it, and one of the world with something to gain far over.
+static const uint32_t SORT_ALONE_UNDER = 512;
 
 void CM2Scene::SortPasses(uint32_t additiveCount) {
     PROFILE_ZONE_N("M2 sorts");
@@ -1746,25 +1834,51 @@ void CM2Scene::SortPasses(uint32_t additiveCount) {
 
     const bool additiveRuns = (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_BATCH_PARTICLES) && additiveCount > 1;
 
-    // The longest list comes first: the caller takes the first block, and a slow core one it does not wait long for.
     uint32_t passes[] = { ELEMENT_LIST_PASS_0, ELEMENT_LIST_PASS_1, ELEMENT_LIST_PASS_2 };
-    std::sort(std::begin(passes), std::end(passes), [](uint32_t a, uint32_t b) { return s_items[a].m_count != s_items[b].m_count ? s_items[a].m_count > s_items[b].m_count : a < b; });
+    uint32_t count = 0;
 
-    this->ForModels(static_cast<uint32_t>(std::size(passes)), 1, [this, additiveRuns, &passes](uint32_t begin, uint32_t end) {
-        for (uint32_t i = begin; i < end; i++) {
-            const uint32_t pass = passes[i];
-            TSGrowableArray<M2SortItem>& items = s_items[pass];
-            SortElements(items.m_data, s_keys.m_data, items.m_count, s_sortRooms[pass]);
+    for (uint32_t pass : passes) {
+        const uint32_t items = s_items[pass].m_count;
+        MakeSortRoom(s_sortRooms[pass], items, pass != ELEMENT_LIST_PASS_0 && additiveRuns);
+        Resize(this->m_passElements[pass], items);
+        count += items;
+    }
+
+    const auto sortPass = [this, additiveRuns](uint32_t pass) {
+        TSGrowableArray<M2SortItem>& items = s_items[pass];
+        SortElements(items.m_data, s_keys.m_data, items.m_count, s_sortRooms[pass]);
 
 #if defined(WOWDECOMP_ASSERTIONS)
-            CheckOrder(this, pass, (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_FORCE_ADDITIVE_PARTICLE_SORT) != 0);
+        CheckOrder(this, pass, (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_FORCE_ADDITIVE_PARTICLE_SORT) != 0);
 #endif
 
-            if (pass != ELEMENT_LIST_PASS_0 && additiveRuns) {
-                SortAdditiveRuns(items.m_data, s_keys.m_data, items.m_count, s_sortRooms[pass]);
-            }
+        if (pass != ELEMENT_LIST_PASS_0 && additiveRuns) {
+            SortAdditiveRuns(items.m_data, s_keys.m_data, items.m_count, s_sortRooms[pass]);
+        }
 
-            this->SetList(this->m_passElements[pass], items);
+        SetList(this->m_passElements[pass], items);
+    };
+
+    if (count < SORT_ALONE_UNDER) {
+        for (uint32_t pass : passes) {
+            sortPass(pass);
+        }
+
+        return;
+    }
+
+    // The longest first, for it not to be the last one started and waited for.
+    std::sort(std::begin(passes), std::end(passes), [](uint32_t a, uint32_t b) { return s_items[a].m_count != s_items[b].m_count ? s_items[a].m_count > s_items[b].m_count : a < b; });
+
+    // Jobs asks for as many threads as the cost of an element in the last run times their number is worth. With the passes as
+    // its elements that number would always be three, and a short scene would leave a long one without threads: the loop goes
+    // over the elements of the passes, in as many blocks as there are passes, and block n sorts pass n.
+    const uint32_t passCount = static_cast<uint32_t>(std::size(passes));
+    const uint32_t block = (count + passCount - 1) / passCount;
+
+    this->ForModels(count, block, [&sortPass, &passes, block](uint32_t begin, uint32_t end) {
+        for (; begin < end; begin += block) {
+            sortPass(passes[begin / block]);
         }
     });
 }

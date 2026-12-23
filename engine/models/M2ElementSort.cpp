@@ -20,13 +20,11 @@ namespace {
     constexpr uint32_t KEY_WORDS = 3;
 
     /** Makes room without the elements of before, which nobody reads any more. */
-    M2SortItem* MakeRoom(TSGrowableArray<M2SortItem>& array, uint32_t count) {
+    void MakeRoom(TSGrowableArray<M2SortItem>& array, uint32_t count) {
         if (array.m_count < count) {
             array.m_count = 0;
             array.SetCount(count);
         }
-
-        return array.m_data;
     }
 
     uint64_t PackWords(uint32_t high, uint32_t low) {
@@ -107,7 +105,8 @@ namespace {
         }
 
         M2SortItem* from = items;
-        M2SortItem* to = MakeRoom(room.m_moved, count);
+        M2SortItem* to = room.m_moved.m_data;
+        STORM_ASSERT(room.m_moved.m_count >= count);
 
         for (uint32_t digit = 0; digit < digits; digit++) {
             uint32_t* place = places[digit];
@@ -255,6 +254,16 @@ void MakeDoodadKey(const M2Element& element, uint32_t group, M2SortItem& item, M
     key.m_words[2] = 0;
 }
 
+void MakeSortRoom(M2SortRoom& room, uint32_t count, bool additiveRuns) {
+    if (count >= DIGITS_FROM) {
+        MakeRoom(room.m_moved, count);
+    }
+
+    if (additiveRuns) {
+        MakeRoom(room.m_run, 2 * count);
+    }
+}
+
 void SortElements(M2SortItem* items, const M2SortKey* keys, uint32_t count, M2SortRoom& room) {
     SortFrom(items, keys, count, 0, room);
 }
@@ -278,7 +287,8 @@ void SortAdditiveRuns(M2SortItem* items, const M2SortKey* keys, uint32_t count, 
         }
 
         // By material, then by texture in two halves, then by place, which m_element is here.
-        M2SortItem* run = MakeRoom(room.m_run, 2 * size);
+        STORM_ASSERT(room.m_run.m_count >= 2 * size);
+        M2SortItem* run = room.m_run.m_data;
         M2SortItem* before = run + size;
 
         for (uint32_t i = 0; i < size; i++) {
