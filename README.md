@@ -21,7 +21,7 @@ complete executable and the game is 100% playable. Bugs could still be hiding, t
 from the original.
 
 Measured against the 12340 binary on 2026-10-15. A function counted as ported when its address was
-tagged in the source; the tags are no longer in the files.
+tagged in the source; almost all the tags are gone from the files.
 
 | | Ported | Total | Share of the original |
 |---|---:|---:|---:|
