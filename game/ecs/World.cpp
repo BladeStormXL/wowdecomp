@@ -1,5 +1,7 @@
 #include "game/ecs/Host.h"
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <windows.h>
 
@@ -52,6 +54,35 @@ namespace Ecs {
         g_phaseWork[PHASE_AFTER_NETWORK] += static_cast<uint32_t>(host->changed.size() + host->notes.size());
     }
 
+    static FatalFunc s_fatal;
+
+    void SetFatal(FatalFunc fatal) {
+        s_fatal = fatal;
+    }
+
+#ifdef FLECS_LOG
+    // What flecs has to say, in the builds that keep its assertions. A failed assertion comes here with its text, its
+    // file and its line, then flecs asks for the end of the process.
+    static void FlecsLog(int32_t level, const char* file, int32_t line, const char* text) {
+        if (level <= -4) {
+            if (s_fatal) {
+                s_fatal(file ? file : "flecs", line, text);
+            } else {
+                fprintf(stderr, "flecs: %s:%d: %s\n", file ? file : "?", line, text);
+                fflush(stderr);
+            }
+        } else if (level <= -2) {
+            char message[600];
+            snprintf(message, sizeof(message), "flecs: %s (%s:%d)", text, file ? file : "?", line);
+            HostLog(level == -2 ? 1 : 2, message);
+        }
+    }
+
+    static void FlecsAbort() {
+        abort();
+    }
+#endif
+
     static ecs_entity_t NewComponent(ecs_world_t* world, uint32_t size, uint32_t align) {
         ecs_component_desc_t desc = {};
         desc.entity = ecs_new_low_id(world);
@@ -64,6 +95,15 @@ namespace Ecs {
         if (s_host) {
             return;
         }
+
+#ifdef FLECS_LOG
+        ecs_os_set_api_defaults();
+        ecs_os_api_t api = ecs_os_get_api();
+        api.log_ = FlecsLog;
+        api.abort_ = FlecsAbort;
+        ecs_os_set_api(&api);
+        ecs_log_enable_colors(false);
+#endif
 
         Host* host = new Host();
         host->thread = GetCurrentThreadId();

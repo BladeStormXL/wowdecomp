@@ -44,6 +44,12 @@ namespace Ecs {
      */
     void Initialize();
     void SetClient(const Client& client);
+    /**
+     * Where a failed assertion of the library behind goes, in the builds that keep them (debug features): its text, its
+     * file and its line. The process ends when the function returns. Null: the error output. Allowed before Initialize.
+     */
+    typedef void (*FatalFunc)(const char* file, int32_t line, const char* text);
+    void SetFatal(FatalFunc fatal);
     /** Removes every table, then the world. */
     void Shutdown();
 
