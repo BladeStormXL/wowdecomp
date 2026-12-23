@@ -10,7 +10,7 @@ struct FixedVsInput {
 };
 
 struct FixedVsOutput {
-    float4 position : SV_Position;
+    [[vk::ext_decorate(18)]] precise float4 position : SV_Position; // 18: Invariant
     [[vk::location(GXVK_VARYING_COLOR0)]] float4 color0 : COLOR0;
     [[vk::location(GXVK_VARYING_COLOR0 + 1)]] float4 color1 : COLOR1;
     [[vk::location(GXVK_VARYING_TEXCOORD0)]] float4 texcoord[10] : TEXCOORD0;
@@ -25,7 +25,7 @@ struct VertexSpaces {
     float4 world;
     float3 camera;
     float3 normal; // camera space, made unit length only when the key asks
-    float4 clip;   // Vulkan's: y turned
+    precise float4 clip; // Vulkan's: y turned
     float4x4 view;
 };
 

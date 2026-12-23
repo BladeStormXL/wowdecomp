@@ -110,7 +110,6 @@ struct CGxDeviceVulkan::DrawState {
         VkViewport viewport = {};
         VkRect2D scissor = {};
         VkCullModeFlags cullMode = 0;
-        VkFrontFace frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
         VkPrimitiveTopology topology = VK_PRIMITIVE_TOPOLOGY_MAX_ENUM;
         VkBool32 depthTest = VK_FALSE;
         VkBool32 depthWrite = VK_FALSE;

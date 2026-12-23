@@ -178,7 +178,6 @@ void Test::Draw(VkPrimitiveTopology topology, uint32_t draws) {
     rendering.colorAttachmentCount = 1;
     rendering.pColorAttachments = &color;
     rendering.pDepthAttachment = &depth;
-    rendering.pStencilAttachment = &depth;
     vkCmdBeginRendering(commands, &rendering);
 
     const VkViewport viewport = { 0.0f, 0.0f, static_cast<float>(this->color.width), static_cast<float>(this->color.height), 0.0f, 1.0f };
@@ -186,7 +185,6 @@ void Test::Draw(VkPrimitiveTopology topology, uint32_t draws) {
     vkCmdSetViewport(commands, 0, 1, &viewport);
     vkCmdSetScissor(commands, 0, 1, &rendering.renderArea);
     vkCmdSetCullMode(commands, VK_CULL_MODE_NONE);
-    vkCmdSetFrontFace(commands, VK_FRONT_FACE_CLOCKWISE);
     vkCmdSetPrimitiveTopology(commands, topology);
     vkCmdSetDepthTestEnable(commands, VK_TRUE);
     vkCmdSetDepthWriteEnable(commands, VK_TRUE);

@@ -6,6 +6,7 @@ namespace GxVk::ShaderModel {
 namespace {
     constexpr uint32_t COMMENT = 0xFFFE;
     constexpr uint32_t END = 0x0000FFFF;
+    constexpr uint32_t OPERAND = 0x80000000u;
 
     struct Reader {
         const uint8_t* code;
@@ -89,17 +90,45 @@ namespace {
         }
     }
 
+    // The sources each instruction must have; -1 for one the translator refuses by its opcode.
+    int Sources(uint16_t opcode, bool pixel, uint8_t major, uint8_t minor) {
+        switch (opcode) {
+            case OPCODE_NOP: case OPCODE_DCL: case OPCODE_DEF: case OPCODE_DEFI: case OPCODE_DEFB: case OPCODE_TEXKILL: case OPCODE_ELSE:
+            case OPCODE_ENDIF: case OPCODE_ENDLOOP: case OPCODE_ENDREP: case OPCODE_BREAK: return 0;
+            case OPCODE_MOV: case OPCODE_RCP: case OPCODE_RSQ: case OPCODE_EXP: case OPCODE_LOG: case OPCODE_LIT: case OPCODE_FRC:
+            case OPCODE_ABS: case OPCODE_NRM: case OPCODE_REP: case OPCODE_IF: case OPCODE_MOVA: case OPCODE_EXPP: case OPCODE_LOGP:
+            case OPCODE_DSX: case OPCODE_DSY: return 1;
+            case OPCODE_ADD: case OPCODE_SUB: case OPCODE_MUL: case OPCODE_DP3: case OPCODE_DP4: case OPCODE_MIN: case OPCODE_MAX:
+            case OPCODE_SLT: case OPCODE_SGE: case OPCODE_DST: case OPCODE_M4X4: case OPCODE_M4X3: case OPCODE_M3X4: case OPCODE_M3X3:
+            case OPCODE_M3X2: case OPCODE_LOOP: case OPCODE_POW: case OPCODE_CRS: case OPCODE_IFC: case OPCODE_BREAKC:
+            case OPCODE_TEXLDL: return 2;
+            case OPCODE_MAD: case OPCODE_LRP: case OPCODE_CND: case OPCODE_CMP: case OPCODE_DP2ADD: case OPCODE_SGN: return 3;
+            case OPCODE_TEXLDD: return 4;
+            case OPCODE_SINCOS: return major == 2 ? 3 : 1;
+            case OPCODE_TEXCOORD: return pixel && major == 1 ? (minor >= 4 ? 1 : 0) : -1;
+            case OPCODE_TEX: return pixel && major == 1 ? (minor >= 4 ? 1 : 0) : 2;
+            default: return -1;
+        }
+    }
+
     // From shader model 2 on, a relative operand is followed by the token of its address register; vs_1_1 has only a0.x.
-    void Relative(const Reader& tokens, bool model1, size_t& at, size_t end, bool& relative, Register& reg, uint8_t& component, uint32_t token) {
+    // @return false for one without its token.
+    bool Relative(const Reader& tokens, bool model1, size_t& at, size_t end, bool& relative, Register& reg, uint8_t& component, uint32_t token) {
         relative = (token >> 13) & 1;
 
         if (relative && model1) {
             reg.type = RegisterType::Address;
-        } else if (relative && at < end) {
+        } else if (relative) {
+            if (at == end || !(tokens[at] & OPERAND)) {
+                return false;
+            }
+
             const uint32_t address = tokens[at++];
             reg = ReadRegister(address);
             component = static_cast<uint8_t>((address >> 16) & 0x3); // the swizzle's x selects the component
         }
+
+        return true;
     }
 }
 
@@ -165,7 +194,7 @@ bool DecodeBytecode(const uint8_t* code, size_t size, Bytecode& program, std::st
             continue;
         }
 
-        if ((token & 0x80000000u) || opcode == OPCODE_PHASE) {
+        if ((token & OPERAND) || opcode == OPCODE_PHASE) {
             return Fail(error, "an unexpected token where an instruction was expected");
         }
 
@@ -194,14 +223,22 @@ bool DecodeBytecode(const uint8_t* code, size_t size, Bytecode& program, std::st
         instruction.coissue = (token >> 30) & 1;
         size_t p = at + 1;
 
-        if (opcode == OPCODE_DCL && p < end) {
+        if (opcode == OPCODE_DCL) {
+            if (p == end || !(tokens[p] & OPERAND)) {
+                return Fail(error, "a dcl without its meaning");
+            }
+
             const uint32_t declaration = tokens[p++];
             instruction.declaration.usage = static_cast<uint8_t>(declaration & 0x1F);
             instruction.declaration.usageIndex = static_cast<uint8_t>((declaration >> 16) & 0xF);
             instruction.declaration.textureType = static_cast<uint8_t>((declaration >> 27) & 0xF);
         }
 
-        if (HasDestination(opcode) && p < end) {
+        if (HasDestination(opcode)) {
+            if (p == end || !(tokens[p] & OPERAND)) {
+                return Fail(error, "an instruction without its destination");
+            }
+
             const uint32_t dst = tokens[p++];
             instruction.hasDestination = true;
             Destination& d = instruction.destination;
@@ -210,11 +247,20 @@ bool DecodeBytecode(const uint8_t* code, size_t size, Bytecode& program, std::st
             d.resultModifier = static_cast<uint8_t>((dst >> 20) & 0xF);
             const int8_t shift = static_cast<int8_t>((dst >> 24) & 0xF);
             d.shift = shift > 7 ? static_cast<int8_t>(shift - 16) : shift;
-            Relative(tokens, model1, p, end, d.relative, d.relativeReg, d.relativeComponent, dst);
+
+            if (!Relative(tokens, model1, p, end, d.relative, d.relativeReg, d.relativeComponent, dst)) {
+                return Fail(error, "a relative destination without its address register");
+            }
         }
 
         if (opcode == OPCODE_DEF || opcode == OPCODE_DEFI || opcode == OPCODE_DEFB) {
-            for (uint32_t i = 0; p < end && i < 4; i++) {
+            const uint32_t values = opcode == OPCODE_DEFB ? 1 : 4;
+
+            if (end - p != values) {
+                return Fail(error, "a def without its values");
+            }
+
+            for (uint32_t i = 0; i < values; i++) {
                 instruction.immediate[i] = tokens[p++];
             }
         } else if (opcode != OPCODE_DCL) {
@@ -232,7 +278,7 @@ bool DecodeBytecode(const uint8_t* code, size_t size, Bytecode& program, std::st
 
                 const uint32_t src = tokens[p++];
 
-                if (!(src & 0x80000000u)) {
+                if (!(src & OPERAND)) {
                     return Fail(error, "an instruction token where a source was expected");
                 }
 
@@ -240,7 +286,16 @@ bool DecodeBytecode(const uint8_t* code, size_t size, Bytecode& program, std::st
                 s.reg = ReadRegister(src);
                 s.swizzle = static_cast<uint8_t>((src >> 16) & 0xFF);
                 s.modifier = static_cast<uint8_t>((src >> 24) & 0xF);
-                Relative(tokens, model1, p, end, s.relative, s.relativeReg, s.relativeComponent, src);
+
+                if (!Relative(tokens, model1, p, end, s.relative, s.relativeReg, s.relativeComponent, src)) {
+                    return Fail(error, "a relative source without its address register");
+                }
+            }
+
+            const int sources = Sources(opcode, pixel, program.major, program.minor);
+
+            if (sources >= 0 && instruction.sourceCount != sources) {
+                return Fail(error, "an instruction with the wrong number of sources");
             }
         }
 

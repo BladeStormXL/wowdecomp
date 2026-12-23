@@ -90,24 +90,16 @@ void Emitter::DeclareTypes() {
 
     // The register file (Interface.h).
     const Id floats = this->m_w.TypeArray(this->m_vec4, GXVK_FLOAT_REGISTERS);
-    const Id ints = this->m_w.TypeArray(this->m_ivec4, 16);
-    const Id bools = this->m_w.TypeArray(this->m_uint, 16);
     this->m_w.Decorate(floats, spv::Decoration::ArrayStride, { 16 });
-    this->m_w.Decorate(ints, spv::Decoration::ArrayStride, { 16 });
-    this->m_w.Decorate(bools, spv::Decoration::ArrayStride, { 4 });
     const Id planes = this->m_w.TypeArray(this->m_vec4, GXVK_CLIP_PLANES);
     this->m_w.Decorate(planes, spv::Decoration::ArrayStride, { 16 });
-    const Id file = this->m_w.TypeStruct({ floats, ints, bools, planes });
+    const Id file = this->m_w.TypeStruct({ floats, planes });
     this->m_w.Decorate(file, spv::Decoration::Block);
     this->m_w.MemberDecorate(file, 0, spv::Decoration::Offset, { 0 });
-    this->m_w.MemberDecorate(file, 1, spv::Decoration::Offset, { GXVK_INT_OFFSET });
-    this->m_w.MemberDecorate(file, 2, spv::Decoration::Offset, { GXVK_BOOL_OFFSET });
-    this->m_w.MemberDecorate(file, 3, spv::Decoration::Offset, { GXVK_REGISTER_BYTES });
+    this->m_w.MemberDecorate(file, 1, spv::Decoration::Offset, { GXVK_REGISTER_BYTES });
     this->m_w.Name(file, "Registers");
     this->m_pushRegisterType = this->m_w.TypePointer(spv::StorageClass::PhysicalStorageBuffer, file);
     this->m_ptrFileVec4 = this->m_w.TypePointer(spv::StorageClass::PhysicalStorageBuffer, this->m_vec4);
-    this->m_ptrFileIVec4 = this->m_w.TypePointer(spv::StorageClass::PhysicalStorageBuffer, this->m_ivec4);
-    this->m_ptrFileUint = this->m_w.TypePointer(spv::StorageClass::PhysicalStorageBuffer, this->m_uint);
 
     // The push constants (Push).
     const Id stages = this->m_w.TypeArray(this->m_uint, GXVK_STAGES);

@@ -27,11 +27,9 @@
 #define GXVK_VARYING_FOG 12
 #define GXVK_VARYINGS 13
 
-// The register file of one stage: c0 to c255, i0 to i15, b0 to b15.
+// The register file of one stage: c0 to c255. The client sets no i# nor b#: those a program does not define are 0.
 #define GXVK_FLOAT_REGISTERS 256
-#define GXVK_INT_OFFSET 4096
-#define GXVK_BOOL_OFFSET 4352
-#define GXVK_REGISTER_BYTES 4416
+#define GXVK_REGISTER_BYTES 4096
 // After the vertex stage's file, for a program translated to clip: its planes in clip space, y up.
 #define GXVK_CLIP_PLANES 6
 #define GXVK_CLIPPED_REGISTER_BYTES (GXVK_REGISTER_BYTES + 16 * GXVK_CLIP_PLANES)

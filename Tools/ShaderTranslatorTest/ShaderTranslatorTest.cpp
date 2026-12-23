@@ -1,5 +1,6 @@
 // Translates every program of the game's .bls files to SPIR-V, with each of its options (the alpha test of a pixel program,
-// one or all the clip planes of a vertex program), and validates each module for Vulkan 1.3.
+// one or all the clip planes of a vertex program), and validates each module for Vulkan 1.3. Before them come a few programs
+// written here for what the game's own do not show: the malformed ones, that must be refused, and the defaults.
 //
 //   ShaderTranslatorTest [--dump <folder>] [--spirv-tools <SPIRV-Tools-shared.dll>] <.bls files or folders>
 //
@@ -16,6 +17,7 @@
 #include <string>
 #include <vector>
 #include <windows.h>
+#include <spirv/unified1/spirv.hpp11>
 #include "Engine/Source/Gx/Vulkan/Translator/Fixed.h"
 #include "Engine/Source/Gx/Vulkan/Translator/Interface.h"
 #include "Engine/Source/Gx/Vulkan/Translator/Translator.h"
@@ -137,6 +139,129 @@ struct Counts {
     double worstUs = 0.0;
 };
 
+struct Case {
+    const char* name;
+    std::vector<uint32_t> tokens;
+    /// The program is malformed: it must be refused.
+    bool refused;
+    /// An instruction its SPIR-V must have, or 0.
+    spv::Op expected;
+};
+
+constexpr uint32_t VS_2_0 = 0xFFFE0200;
+constexpr uint32_t VS_3_0 = 0xFFFE0300;
+constexpr uint32_t PS_3_0 = 0xFFFF0300;
+constexpr uint32_t END = 0x0000FFFF;
+
+/**
+ * What a module stores in COLOR0, an output at location 0: true for the constant (1, 1, 1, 1).
+ */
+bool StoresWhite(const std::vector<uint32_t>& spirv) {
+    std::map<uint32_t, bool> white;
+    std::set<uint32_t> ones;
+    std::set<uint32_t> outputs;
+    std::set<uint32_t> color;
+
+    for (size_t at = 5; at < spirv.size(); at += std::max<uint32_t>(spirv[at] >> 16, 1)) {
+        const uint32_t* word = &spirv[at];
+        const uint32_t count = word[0] >> 16;
+
+        switch (static_cast<spv::Op>(word[0] & 0xFFFF)) {
+            case spv::Op::OpDecorate:
+                if (word[2] == static_cast<uint32_t>(spv::Decoration::Location) && word[3] == GXVK_VARYING_COLOR0) {
+                    color.insert(word[1]);
+                }
+                break;
+            case spv::Op::OpVariable:
+                if (word[3] == static_cast<uint32_t>(spv::StorageClass::Output)) {
+                    outputs.insert(word[2]);
+                }
+                break;
+            case spv::Op::OpConstant:
+                if (word[3] == 0x3F800000) {
+                    ones.insert(word[2]);
+                }
+                break;
+            case spv::Op::OpConstantComposite:
+                white[word[2]] = count == 7 && std::all_of(word + 3, word + 7, [&](uint32_t part) { return ones.count(part) != 0; });
+                break;
+            case spv::Op::OpStore:
+                if (color.count(word[1]) && outputs.count(word[1])) {
+                    return white[word[2]];
+                }
+                break;
+            default:
+                break;
+        }
+    }
+
+    return false;
+}
+
+bool Has(const std::vector<uint32_t>& spirv, spv::Op op) {
+    for (size_t at = 5; at < spirv.size(); at += std::max<uint32_t>(spirv[at] >> 16, 1)) {
+        if ((spirv[at] & 0xFFFF) == static_cast<uint32_t>(op)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The programs written here.
+ *
+ * @return how many do not translate as they must
+ */
+uint32_t CheckCases(const Validator& validator) {
+    // dcl_position v0; mov oPos, v0, or mov o0, v0 after its dcl.
+    const std::vector<uint32_t> plain2 = { VS_2_0, 0x0200001F, 0x80000000, 0x900F0000, 0x02000001, 0xC00F0000, 0x90E40000, END };
+    const std::vector<uint32_t> plain3 = { VS_3_0, 0x0200001F, 0x80000000, 0x900F0000, 0x0200001F, 0x80000000, 0xE00F0000, 0x02000001, 0xE00F0000, 0x90E40000, END };
+    const Case cases[] = {
+        { "vs_2_0 without oD0", plain2, false, spv::Op::OpNop },
+        { "vs_3_0 without COLOR0", plain3, false, spv::Op::OpNop },
+        { "rep of an undefined i0", { PS_3_0, 0x01000026, 0xF0E40000, 0x00000027, 0x02000001, 0x800F0800, 0xA0E40000, END }, false, spv::Op::OpLoopMerge },
+        { "if of an undefined b0", { PS_3_0, 0x02000001, 0x800F0800, 0xA0E40000, 0x01000028, 0xE0E40800, 0x02000001, 0x800F0800, 0xA0E40001, 0x0000002B, END }, false, spv::Op::OpSelectionMerge },
+        { "if of !b0", { PS_3_0, 0x02000001, 0x800F0800, 0xA0E40000, 0x01000028, 0xEDE40800, 0x02000001, 0x800F0800, 0xA0E40001, 0x0000002B, END }, false, spv::Op::OpLogicalNot },
+        { "mov of length 0", { PS_3_0, 0x00000001, END }, true, spv::Op::OpNop },
+        { "mov without its source", { PS_3_0, 0x01000001, 0x800F0800, END }, true, spv::Op::OpNop },
+        { "add of one source", { PS_3_0, 0x02000002, 0x800F0800, 0xA0E40000, END }, true, spv::Op::OpNop },
+        { "mov of two sources", { PS_3_0, 0x03000001, 0x800F0800, 0xA0E40000, 0xA0E40001, END }, true, spv::Op::OpNop },
+        { "a destination that is no operand", { PS_3_0, 0x02000001, 0x000F0800, 0xA0E40000, END }, true, spv::Op::OpNop },
+        { "ifc of one source", { PS_3_0, 0x01010029, 0xA0E40000, 0x0000002B, END }, true, spv::Op::OpNop },
+        { "def of two values", { PS_3_0, 0x03000051, 0xA00F0000, 0, 0, END }, true, spv::Op::OpNop },
+        { "texkill without its register", { PS_3_0, 0x00000041, END }, true, spv::Op::OpNop },
+        { "a relative source without its address", { VS_3_0, 0x02000001, 0xE00F0000, 0xA0E42000, END }, true, spv::Op::OpNop },
+        { "an instruction past the end", { PS_3_0, 0x0F000001, 0x800F0800, END }, true, spv::Op::OpNop },
+    };
+    uint32_t failures = 0;
+
+    for (const Case& test : cases) {
+        GxVk::Translation translation;
+        std::string error;
+        std::string message;
+        const bool translated = GxVk::Translate(reinterpret_cast<const uint8_t*>(test.tokens.data()), test.tokens.size() * 4, {}, translation, &error);
+
+        if (translated && !test.refused && !validator.Validate(translation.spirv.data(), translation.spirv.size(), message)) {
+            error = "invalid: " + message;
+        } else if (translated == test.refused) {
+            error = translated ? "translated, though malformed" : "refused: " + error;
+        } else if (translated && test.expected != spv::Op::OpNop && !Has(translation.spirv, test.expected)) {
+            error = "without the instruction expected";
+        } else if (translated && !translation.pixel && !StoresWhite(translation.spirv)) {
+            error = "COLOR0 is not white";
+        } else {
+            continue;
+        }
+
+        printf("%s: %s\n", test.name, error.c_str());
+        failures++;
+    }
+
+    printf("%zu programs written here, %u wrong\n", std::size(cases), failures);
+    return failures;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -205,7 +330,7 @@ int main(int argc, char** argv) {
     std::map<std::string, Counts> counts;
     std::map<std::string, uint32_t> refusals;
     std::set<std::vector<uint8_t>> seen;
-    uint32_t failures = 0;
+    uint32_t failures = CheckCases(validator);
     uint32_t otherLanguage = 0;
 
     for (const Program& program : programs) {

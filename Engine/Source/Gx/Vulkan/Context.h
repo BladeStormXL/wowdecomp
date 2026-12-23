@@ -25,8 +25,6 @@ struct Features {
     bool dynamicVertexInput = false;
     /// A device local heap larger than 256 MB the CPU can map.
     bool mappedVideoMemory = false;
-    /// R8G8B8A8_USCALED and R16G16_SSCALED as vertex attributes: true on every device, they are required.
-    bool scaledVertexFormats = false;
     bool fillModeNonSolid = false;
     bool meshShader = false;
     bool drawIndirectCount = false;

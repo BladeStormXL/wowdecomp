@@ -294,7 +294,6 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
     }
 
     Features& features = selection.features;
-    features.scaledVertexFormats = true;
     enabled.core.features.depthClamp = offered.core.features.depthClamp;
     enabled.core.features.fillModeNonSolid = offered.core.features.fillModeNonSolid;
     enabled.v12.drawIndirectCount = offered.v12.drawIndirectCount;
