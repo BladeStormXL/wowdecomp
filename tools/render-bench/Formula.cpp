@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdio>
 #include <iterator>
+#include <span>
 #include <vector>
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
@@ -41,6 +42,11 @@ struct Mesh {
     CGxBuf* indices = nullptr;
     std::vector<Vertex> vertexData;
     std::vector<uint16_t> indexData;
+    /// What comes before the triangles.
+    uint32_t firstIndex = 0;
+    int32_t firstVertex = 0;
+
+    uint32_t IndexCount() const { return static_cast<uint32_t>(this->indexData.size()) - this->firstIndex; }
 };
 
 struct LocalLight {
@@ -61,6 +67,24 @@ struct Look {
     bool emissive = false;
     EGxBlend blend = GxBlend_Opaque;
     bool depth = true;
+    EGxCmp depthFunc = GxCmp_LEqual;
+    uint32_t culling = 1;
+    /// Of GxBlend_ConstantAlpha, in 8 bits as Direct3D takes it.
+    uint32_t factor = 255;
+    /// GxRs_PolygonOffset, which a draw of the world does not have.
+    float offset = 0.0f;
+};
+
+/** Draws of the client with ones of the world between them: how each of them looks. */
+struct Mixed {
+    const char* name;
+    /// Of the balls that are there first.
+    Look first;
+    /// Of a few others just before the draw of the world, and after it of the first ones again.
+    Look client;
+    Look world;
+    /// After the draw of the world, only the last draw of the client once more: nothing of it is set again.
+    bool repeats = false;
 };
 
 /** What both programs are given for a picture. */
@@ -92,6 +116,16 @@ const Look LOOKS[] = {
     { .name = "add", .fog = true, .blend = GxBlend_Add, .depth = false },
 };
 
+/// In each, a state the draw of the world changed under the client would show in the draws after it.
+const Mixed MIXED[] = {
+    { "mixed-depth", { .fog = true }, { .rule = GXVK_LIGHT_ADDED, .fog = true }, { .rule = GXVK_LIGHT_NONE, .blend = GxBlend_ConstantAlpha, .depth = false, .culling = 0, .factor = 90 } },
+    { "mixed-cull", {}, { .fog = true, .blend = GxBlend_Alpha, .depth = false }, { .localLights = 2, .culling = 2 } },
+    { "mixed-factor", { .fog = true }, { .blend = GxBlend_ConstantAlpha, .depth = false, .culling = 2, .factor = 180 },
+        { .rule = GXVK_LIGHT_ADDED, .fog = true, .blend = GxBlend_ConstantAlpha, .depth = false, .culling = 0, .factor = 60 } },
+    { "mixed-offset", { .fog = true }, { .rule = GXVK_LIGHT_NONE, .depthFunc = GxCmp_Less, .offset = 0.0005f }, { .emissive = true, .culling = 2 } },
+    { "mixed-repeat", { .rule = GXVK_LIGHT_NONE }, { .blend = GxBlend_Add, .depth = false }, { .fog = true, .blend = GxBlend_Alpha, .depth = false, .culling = 0 }, true },
+};
+
 const LocalLight LOCAL_LIGHTS[MAX_LOCAL_LIGHTS] = {
     { C3Vector(6.0f, -3.0f, 3.0f), C3Vector(1.0f, 0.6f, 0.2f), 1.0f, 0.1f, 0.02f },
     { C3Vector(9.0f, 4.0f, 1.0f), C3Vector(0.2f, 0.5f, 1.0f), 0.5f, 0.2f, 0.0f },
@@ -112,14 +146,17 @@ const CImVector CLEAR_COLOR(70, 40, 30, 255);
 
 /// A color of ours may be that far from the game's.
 constexpr uint32_t LARGEST_DIFFERENCE = 1;
-/// Drawn in the world's space, an edge falls on the other side of a pixel's middle here and there.
-constexpr double LARGEST_EDGE_SHARE = 0.0005;
+/// Drawn in the world's space, an edge falls on the other side of a pixel's middle here and there: such a pixel has then a color
+/// the game has beside it.
+constexpr double LARGEST_EDGE_SHARE = 0.00005;
 
 // ---- Resources
 
 CGxTex* s_texture;
 Mesh s_sphere;
 Mesh s_smallSphere;
+/// The small one again, behind triangles and vertices that are not to be drawn.
+Mesh s_shiftedSphere;
 
 using TextureLevel = std::vector<CImVector>;
 std::vector<TextureLevel> s_levels;
@@ -169,9 +206,9 @@ void UpdateTexture(EGxTexCommand command, uint32_t width, uint32_t height, uint3
 }
 
 template<typename Item>
-CGxBuf* CreateBuffer(EGxPoolTarget target, const std::vector<Item>& data) {
+CGxBuf* CreateBuffer(EGxPoolTarget target, EGxPoolUsage usage, const std::vector<Item>& data) {
     const uint32_t count = static_cast<uint32_t>(data.size());
-    CGxPool* pool = g_theGxDevicePtr->PoolCreate(target, GxPoolUsage_Static, static_cast<int32_t>(sizeof(Item) * count), GxPoolHintBit_Unk0, "RenderBench_Formula");
+    CGxPool* pool = g_theGxDevicePtr->PoolCreate(target, usage, static_cast<int32_t>(sizeof(Item) * count), GxPoolHintBit_Unk0, "RenderBench_Formula");
     return GxBufCreate(pool, sizeof(Item), count, 0);
 }
 
@@ -209,9 +246,33 @@ Mesh CreateSphere(uint32_t rings, uint32_t sectors) {
         }
     }
 
-    mesh.vertices = CreateBuffer(GxPoolTarget_Vertex, mesh.vertexData);
-    mesh.indices = CreateBuffer(GxPoolTarget_Index, mesh.indexData);
     return mesh;
+}
+
+void CreateBuffers(Mesh& mesh, EGxPoolUsage usage) {
+    mesh.vertices = CreateBuffer(GxPoolTarget_Vertex, usage, mesh.vertexData);
+    mesh.indices = CreateBuffer(GxPoolTarget_Index, usage, mesh.indexData);
+}
+
+/** Puts a large triangle in front of a mesh, a few times: to start anywhere else than after it would show it. */
+Mesh Shift(const Mesh& mesh) {
+    static constexpr uint32_t TRIANGLES = 4;
+    Mesh shifted;
+    const CImVector white(255, 255, 255, 255);
+    const C3Vector normal(0.0f, 0.0f, 1.0f);
+
+    for (uint16_t i = 0; i < TRIANGLES; i++) {
+        shifted.vertexData.push_back({ C3Vector(-9.0f, -9.0f, 0.0f), normal, white, C2Vector(0.0f, 0.0f) });
+        shifted.vertexData.push_back({ C3Vector(9.0f, -9.0f, 1.0f), normal, white, C2Vector(1.0f, 0.0f) });
+        shifted.vertexData.push_back({ C3Vector(0.0f, 9.0f, 9.0f), normal, white, C2Vector(0.0f, 1.0f) });
+        shifted.indexData.insert(shifted.indexData.end(), { 0, 1, 2 });
+    }
+
+    shifted.firstVertex = static_cast<int32_t>(shifted.vertexData.size());
+    shifted.firstIndex = static_cast<uint32_t>(shifted.indexData.size());
+    shifted.vertexData.insert(shifted.vertexData.end(), mesh.vertexData.begin(), mesh.vertexData.end());
+    shifted.indexData.insert(shifted.indexData.end(), mesh.indexData.begin(), mesh.indexData.end());
+    return shifted;
 }
 
 bool CreateResources() {
@@ -225,6 +286,13 @@ bool CreateResources() {
 
     s_sphere = CreateSphere(24, 48);
     s_smallSphere = CreateSphere(6, 8);
+    s_shiftedSphere = Shift(s_smallSphere);
+
+    CreateBuffers(s_sphere, GxPoolUsage_Static);
+    CreateBuffers(s_smallSphere, GxPoolUsage_Static);
+    // The device has all the static ones in one buffer of its own, and each pool of this kind in another: a draw that did not
+    // bind its own would show.
+    CreateBuffers(s_shiftedSphere, GxPoolUsage_Stream);
     return CShaderEffectManager::GetEffect("MapObjDiffuse") && CShaderEffectManager::GetEffect("MapObjUDiffuse");
 }
 
@@ -232,10 +300,13 @@ bool CreateResources() {
 
 C44Matrix s_view;
 
-/** Before each drawing of a scene. */
-void Prepare(const Scene& scene) {
-    FillBuffer(scene.mesh->vertices, scene.mesh->vertexData);
-    FillBuffer(scene.mesh->indices, scene.mesh->indexData);
+/** Before each picture. */
+void Prepare() {
+    for (const Mesh* mesh : { &s_sphere, &s_smallSphere, &s_shiftedSphere }) {
+        FillBuffer(mesh->vertices, mesh->vertexData);
+        FillBuffer(mesh->indices, mesh->indexData);
+    }
+
     C44Matrix projection;
     GxuXformCreateLookAtSgCompat(EYE, EYE + C3Vector(10.0f, 0.0f, -0.5f), C3Vector(0.0f, 0.0f, 1.0f), s_view);
     GxuXformCreateProjection_SG(1.2f, 16.0f / 9.0f, 0.5f, 100.0f, projection);
@@ -281,14 +352,17 @@ void SetGameLocalLights(uint32_t count) {
     GxShaderConstantsSet(GxSh_Vertex, 17, &lights.m_color[0].x, sizeof(lights) / sizeof(C4Vector));
 }
 
-void DrawWithGame(const Scene& scene) {
-    const Look& look = scene.look;
+/** Sets all that the game's program needs but the objects. */
+void SetGameLook(const Look& look, const Mesh& mesh) {
     const bool lit = look.rule != GXVK_LIGHT_NONE;
     GxRsSet(GxRs_BlendingMode, look.blend);
+    // In the middle of a step: the client cuts it to 8 bits.
+    GxRsSet(GxRs_BlendFactor, (static_cast<float>(look.factor) + 0.5f) / 255.0f);
     GxRsSet(GxRs_DepthTest, look.depth);
     GxRsSet(GxRs_DepthWrite, look.depth);
-    GxRsSet(GxRs_DepthFunc, GxCmp_LEqual);
-    GxRsSet(GxRs_Culling, 1);
+    GxRsSet(GxRs_DepthFunc, look.depthFunc);
+    GxRsSet(GxRs_PolygonOffset, look.offset);
+    GxRsSet(GxRs_Culling, static_cast<int32_t>(look.culling));
     GxRsSet(GxRs_Texture0, s_texture);
 
     CShaderEffectManager::GetEffect(look.rule == GXVK_LIGHT_ADDED ? "MapObjUDiffuse" : "MapObjDiffuse")->SetCurrent();
@@ -304,15 +378,27 @@ void DrawWithGame(const Scene& scene) {
     CShaderEffect::SetEmissive(Extend(look.emissive ? EMISSIVE : C3Vector(0.0f, 0.0f, 0.0f), 0.0f));
     SetGameLocalLights(look.localLights);
 
-    GxPrimVertexPtr(scene.mesh->vertices, GxVBF_PNCT);
-    g_theGxDevicePtr->PrimIndexPtr(scene.mesh->indices);
-    CGxBatch batch = { GxPrim_Triangles, 0, static_cast<uint32_t>(scene.mesh->indexData.size()), 0, static_cast<uint16_t>(scene.mesh->vertexData.size() - 1) };
+    GxPrimVertexPtr(mesh.vertices, GxVBF_PNCT);
+    g_theGxDevicePtr->PrimIndexPtr(mesh.indices);
+}
 
-    for (const C44Matrix& object : scene.objects) {
+/** Draws with what is set. */
+void DrawGameBatch(const Mesh& mesh) {
+    CGxBatch batch = { GxPrim_Triangles, 0, mesh.IndexCount(), 0, static_cast<uint16_t>(mesh.vertexData.size() - 1) };
+    GxDraw(&batch, 1);
+}
+
+void DrawGameObjects(const Mesh& mesh, std::span<const C44Matrix> objects) {
+    for (const C44Matrix& object : objects) {
         const C44Matrix worldView = (object * s_view).Transpose();
         GxShaderConstantsSet(GxSh_Vertex, 31, &worldView.a0, 4);
-        GxDraw(&batch, 1);
+        DrawGameBatch(mesh);
     }
+}
+
+void DrawWithGame(const Scene& scene) {
+    SetGameLook(scene.look, *scene.mesh);
+    DrawGameObjects(*scene.mesh, scene.objects);
 }
 
 // ---- With ours
@@ -370,6 +456,9 @@ MaterialNumber CreateMaterial(WorldRenderer& renderer, EGxBlend blend) {
     return renderer.CreateMaterial(material);
 }
 
+/// Records had no room: a picture or a time would not be of what it says.
+bool s_refused = false;
+
 /** @param instanced  one draw for all the objects, instead of one each */
 void DrawWithOurs(const Scene& scene, MaterialNumber material, bool instanced) {
     static std::vector<GxVk::ObjectGpu> s_objects;
@@ -398,15 +487,26 @@ void DrawWithOurs(const Scene& scene, MaterialNumber material, bool instanced) {
     const uint32_t firstInstance = renderer.AddInstances(s_instances);
     const uint32_t count = static_cast<uint32_t>(s_instances.size());
 
+    // In a record 0 is the number of something else than what is meant: DrawWorld could not know.
+    if (!light || !firstObject || !material.value || (look.emissive && !parameters)) {
+        s_refused = true;
+        return;
+    }
+
     WorldDraw draw;
     draw.pipeline.formula = GXVK_FORMULA_BUILDING_DIFFUSE;
     draw.pipeline.vertices = GxVBF_PNCT;
     draw.pipeline.blend = look.blend;
     draw.pipeline.depthTest = look.depth;
     draw.pipeline.depthWrite = look.depth;
+    draw.pipeline.depthFunc = look.depthFunc;
+    draw.pipeline.culling = look.culling;
+    draw.blendFactor = static_cast<float>(look.factor) / 255.0f;
     draw.vertices = scene.mesh->vertices;
     draw.indices = scene.mesh->indices;
-    draw.indexCount = static_cast<uint32_t>(scene.mesh->indexData.size());
+    draw.firstIndex = scene.mesh->firstIndex;
+    draw.firstVertex = scene.mesh->firstVertex;
+    draw.indexCount = scene.mesh->IndexCount();
     draw.view = AddView(renderer, scene.cameraSpace);
 
     if (instanced) {
@@ -477,34 +577,70 @@ bool ShowsSomething(const Image& image) {
     return false;
 }
 
-bool ComparePictures(const Look& look, bool cameraSpace, const std::string& folder) {
-    const Scene scene = { look, &s_sphere, PlaceBalls(), cameraSpace };
-    WorldRenderer& renderer = *g_theGxDevicePtr->World();
-    Prepare(scene);
-    Clear();
-    DrawWithGame(scene);
-    const Image game = ReadImage();
-    Prepare(scene);
-    Clear();
-    const MaterialNumber material = CreateMaterial(renderer, look.blend);
-    DrawWithOurs(scene, material, true);
-    const Image ours = ReadImage();
-    renderer.DestroyMaterial(material);
+/**
+ * Counts the pixels that are not on an edge that moved: further apart than they may be, and of a color the game's picture has
+ * nowhere among the 9 pixels around.
+ */
+uint32_t CountStrays(const Image& game, const Image& ours) {
+    const int32_t width = static_cast<int32_t>(game.width);
+    const int32_t height = static_cast<int32_t>(game.height);
+    const int32_t apart = LARGEST_DIFFERENCE;
+    const auto color = [&](const Image& image, int32_t x, int32_t y, int32_t channel) { return static_cast<int32_t>(image.pixels[static_cast<size_t>(y * width + x) * 4 + static_cast<size_t>(channel)]); };
+    uint32_t strays = 0;
 
+    for (int32_t y = 0; y < height; y++) {
+        for (int32_t x = 0; x < width; x++) {
+            bool differs = false;
+            bool found = true;
+
+            for (int32_t channel = 0; channel < 3; channel++) {
+                differs |= abs(color(game, x, y, channel) - color(ours, x, y, channel)) > apart;
+            }
+
+            for (int32_t channel = 0; differs && channel < 3; channel++) {
+                int32_t least = 255;
+                int32_t most = 0;
+
+                for (int32_t row = std::max(y - 1, 0); row <= std::min(y + 1, height - 1); row++) {
+                    for (int32_t column = std::max(x - 1, 0); column <= std::min(x + 1, width - 1); column++) {
+                        least = std::min(least, color(game, column, row, channel));
+                        most = std::max(most, color(game, column, row, channel));
+                    }
+                }
+
+                const int32_t value = color(ours, x, y, channel);
+                found &= value >= least - apart && value <= most + apart;
+            }
+
+            strays += differs && !found;
+        }
+    }
+
+    return strays;
+}
+
+/** Prints how far our picture is from the game's, and writes both when that is too far. */
+bool Compare(const char* name, bool cameraSpace, const Image& game, const Image& ours, const std::string& folder) {
     ImageDifference result;
     Image difference;
-    const bool drawn = ShowsSomething(game) && ImageCompare(game, ours, LARGEST_DIFFERENCE, 64, result, difference);
-    const bool alike = drawn && (cameraSpace ? result.largest <= LARGEST_DIFFERENCE : result.share <= LARGEST_EDGE_SHARE);
+    const bool drawn = !s_refused && ShowsSomething(game) && ImageCompare(game, ours, LARGEST_DIFFERENCE, 64, result, difference);
+    const uint32_t strays = drawn && !cameraSpace ? CountStrays(game, ours) : 0;
+    const bool alike = drawn && (cameraSpace ? result.largest <= LARGEST_DIFFERENCE : result.share <= LARGEST_EDGE_SHARE && !strays);
 
     if (!drawn) {
-        printf("%-20s no picture\n", look.name);
+        printf("%-20s no picture\n", name);
     } else {
-        printf("%-20s %-12s largest %3u, mean %.5f, %.5f%% of the pixels over %u%s\n", look.name, cameraSpace ? "camera space" : "world space", result.largest, result.mean, result.share * 100.0,
-            LARGEST_DIFFERENCE, alike ? "" : ": TOO DIFFERENT");
+        printf("%-20s %-12s largest %3u, mean %.5f, %.5f%% of the pixels over %u", name, cameraSpace ? "camera space" : "world space", result.largest, result.mean, result.share * 100.0, LARGEST_DIFFERENCE);
+
+        if (!cameraSpace) {
+            printf(", %u of a color not around them", strays);
+        }
+
+        puts(alike ? "" : ": TOO DIFFERENT");
     }
 
     if (!alike) {
-        const std::string path = folder + "\\formula-" + look.name + (cameraSpace ? "" : "-world");
+        const std::string path = folder + "\\formula-" + name + (cameraSpace ? "" : "-world");
         ImageWriteBmp((path + "-game.bmp").c_str(), game);
         ImageWriteBmp((path + "-ours.bmp").c_str(), ours);
         ImageWriteBmp((path + "-difference.bmp").c_str(), difference);
@@ -512,6 +648,77 @@ bool ComparePictures(const Look& look, bool cameraSpace, const std::string& fold
 
     fflush(stdout);
     return alike;
+}
+
+bool ComparePictures(const Look& look, bool cameraSpace, const std::string& folder) {
+    const Scene scene = { look, &s_sphere, PlaceBalls(), cameraSpace };
+    WorldRenderer& renderer = *g_theGxDevicePtr->World();
+    Prepare();
+    Clear();
+    DrawWithGame(scene);
+    const Image game = ReadImage();
+    Prepare();
+    Clear();
+    const MaterialNumber material = CreateMaterial(renderer, look.blend);
+    DrawWithOurs(scene, material, true);
+    const Image ours = ReadImage();
+    renderer.DestroyMaterial(material);
+    return Compare(look.name, cameraSpace, game, ours, folder);
+}
+
+/**
+ * A draw of the world between draws of the client, in one command buffer. In the picture to compare with, the game's program
+ * draws all of it and every state is set for each part; in ours the client sets nothing again after the draw of the world.
+ */
+bool CompareMixed(const Mixed& mixed, const std::string& folder) {
+    const std::vector<C44Matrix> balls = PlaceBalls();
+    const std::span few = std::span(balls).subspan(3, 3);
+    Scene world = { mixed.world, &s_smallSphere, {}, true };
+
+    for (const C44Matrix& ball : balls) {
+        C44Matrix object = ball;
+        object.Translate(C3Vector(0.4f, 0.5f, -0.3f));
+        world.objects.push_back(object);
+    }
+
+    const auto drawAfter = [&] {
+        if (mixed.repeats) {
+            DrawGameBatch(s_sphere);
+        } else {
+            DrawGameObjects(s_sphere, balls);
+        }
+    };
+    const auto drawBefore = [&] {
+        Prepare();
+        Clear();
+        SetGameLook(mixed.first, s_sphere);
+        DrawGameObjects(s_sphere, balls);
+        SetGameLook(mixed.client, s_sphere);
+        DrawGameObjects(s_sphere, few);
+    };
+
+    drawBefore();
+    DrawWithGame(world);
+    SetGameLook(mixed.client, s_sphere);
+
+    if (mixed.repeats) {
+        DrawGameObjects(s_sphere, few.last(1));
+    } else {
+        drawAfter();
+    }
+
+    const Image game = ReadImage();
+    WorldRenderer& renderer = *g_theGxDevicePtr->World();
+    const MaterialNumber material = CreateMaterial(renderer, mixed.world.blend);
+    world.mesh = &s_shiftedSphere;
+    drawBefore();
+    DrawWithOurs(world, material, true);
+    drawAfter();
+    const Image ours = ReadImage();
+    renderer.DestroyMaterial(material);
+    // For what the client draws next.
+    SetGameLook({}, s_sphere);
+    return Compare(mixed.name, true, game, ours, folder);
 }
 
 // ---- The times
@@ -613,7 +820,7 @@ bool TimeScene(const Scene& scene, uint32_t frame) {
     }
 
     s_start = start;
-    Prepare(scene);
+    Prepare();
     Clear();
     const uint32_t program = frame / TURN_FRAMES % PROGRAMS;
     const double before = ClockRealSeconds();
@@ -635,6 +842,7 @@ bool TimeScene(const Scene& scene, uint32_t frame) {
 
 FORMULA_STATE FormulaPaint(uint32_t draws, const std::string& folder) {
     static uint32_t s_picture;
+    static uint32_t s_mixed;
     static uint32_t s_timed;
     static uint32_t s_frame;
     static bool s_alike = true;
@@ -655,6 +863,11 @@ FORMULA_STATE FormulaPaint(uint32_t draws, const std::string& folder) {
         return FORMULA_RUNNING;
     }
 
+    if (s_mixed < std::size(MIXED)) {
+        s_alike = CompareMixed(MIXED[s_mixed++], folder) && s_alike;
+        return FORMULA_RUNNING;
+    }
+
     if (TimeScene(s_scenes[s_timed], s_frame++)) {
         s_frame = 0;
         s_timed++;
@@ -664,5 +877,5 @@ FORMULA_STATE FormulaPaint(uint32_t draws, const std::string& folder) {
         return FORMULA_RUNNING;
     }
 
-    return s_alike ? FORMULA_ALIKE : FORMULA_DIFFERENT;
+    return s_alike && !s_refused ? FORMULA_ALIKE : FORMULA_DIFFERENT;
 }
