@@ -240,14 +240,6 @@ int32_t CGxDeviceVulkan::ICreateWindow(CGxFormat& format) {
 
     this->m_windowState->requested = format;
 
-#ifdef WOWDECOMP_TOOL_FEATURES
-    if (CGxDevice::s_hostWindow) {
-        this->m_hwnd = CGxDevice::CreateHostedWindow(s_windowClassName, format, this);
-        this->m_windowState->placed = format;
-        return this->m_hwnd != nullptr;
-    }
-#endif
-
     // Full screen starts at the desktop's display mode: IEnterFullScreen changes it once the Vulkan device is up, so that
     // nothing that fails before leaves the display changed.
     Placement placement = PlaceWindow(format);
@@ -267,18 +259,6 @@ void CGxDeviceVulkan::IUpdateWindow(CGxFormat& format) {
     }
 
     WindowState& state = *this->m_windowState;
-
-#ifdef WOWDECOMP_TOOL_FEATURES
-    // The host decides the size of its child.
-    if (GetWindowLongPtrA(this->m_hwnd, GWL_STYLE) & WS_CHILD) {
-        format.window = state.placed.window;
-        format.maximize = state.placed.maximize;
-        format.pos = state.placed.pos;
-        format.size.x = static_cast<int32_t>(this->DeviceDefWindow().maxX);
-        format.size.y = static_cast<int32_t>(this->DeviceDefWindow().maxY);
-        return;
-    }
-#endif
 
     if (SamePlace(format, state.requested)) {
         format.pos = state.placed.pos;

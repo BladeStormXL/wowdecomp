@@ -9,7 +9,6 @@
 #include "Engine/Source/Gx/CGxPool.h"
 #include "Engine/Source/Gx/CGxTex.h"
 #include "Engine/Source/Gx/GxPerf.h"
-#include "Engine/Source/Gx/GxToolStats.h"
 #include "Engine/Source/Gx/Gx.h"
 #include "Engine/Source/Os/Error.h"
 #include "Engine/Source/Os/TimeManager.h"
@@ -1537,10 +1536,6 @@ void CGxDeviceD3d9Ex::ISetTexture(uint32_t tmu, CGxTex* texId) {
         }
 
         this->ITexMarkAsUpdated(texId);
-#ifdef WOWDECOMP_TOOL_FEATURES
-        // Tool features: the editor's texture limit (GxToolStats.h).
-        GxToolTexBind(texId);
-#endif
 #ifdef WOWDECOMP_DEBUG_FEATURES
         // Debug feature: the 0.5.3 performance counters (GxPerf.h; 0.5.3 CGxDevice::ITexBind).
         if (GxPerfTexBind(texId)) {
@@ -2305,12 +2300,6 @@ static ATOM WindowClassCreate() {
 // VERIFY: b6762397 manual
 // OFFSET: 0x006A08D0
 int32_t CGxDeviceD3d9Ex::ICreateWindow(CGxFormat& format) {
-#ifdef WOWDECOMP_TOOL_FEATURES
-    if (CGxDevice::s_hostWindow) {
-        this->m_hwnd = CGxDevice::CreateHostedWindow("GxWindowClassD3d9Ex", format, this);
-        return this->m_hwnd != nullptr;
-    }
-#endif
 
     HINSTANCE instance = GetModuleHandleA(nullptr);
     DWORD style;
