@@ -57,9 +57,28 @@ class CGxDeviceVulkan : public CGxDevice {
         VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
     };
 
+    /// How far ICreateDevice got: what IDestroyDevice has to destroy.
+    enum CreateStage : uint32_t {
+        CreateStage_None = 0,
+        CreateStage_Context,
+        CreateStage_Frames,
+        CreateStage_Bindless,
+        CreateStage_Pipelines,
+        CreateStage_Swapchain,
+        CreateStage_BackBuffer,
+        CreateStage_BufferState,
+        CreateStage_TextureState,
+        CreateStage_QueryState,
+        CreateStage_DrawState,
+        CreateStage_Done,
+    };
+
     HWND m_hwnd = nullptr;
     ATOM m_hwndClass = 0;
     int32_t m_ownhwnd = 0;
+    CreateStage m_createStage = CreateStage_None;
+    /// What the back buffer was made for; its size is the window's.
+    CGxFormat m_backBufferFormat;
 
     GxVk::Context m_vk;
     GxVk::Frames m_frames;
@@ -105,6 +124,16 @@ class CGxDeviceVulkan : public CGxDevice {
     void IDestroyDevice();
     void ISetCaps(const CGxFormat& format);
     void ISceneBegin();
+    /**
+     * Changes the format of a device that exists: the window and the back buffer follow, everything else stays.
+     */
+    bool IChangeFormat(CGxFormat& format);
+    /**
+     * Makes the back buffer again when the window's size or the format asks for another one.
+     *
+     * @return false when there is none: the device has no context until one is made
+     */
+    bool IUpdateBackBuffer();
 
     // Window.cpp
     virtual void* DeviceWindow();
@@ -119,6 +148,24 @@ class CGxDeviceVulkan : public CGxDevice {
     int32_t ICreateWindow(CGxFormat& format);
     void IDestroyWindow();
     void ISetWindowFocus(int32_t focus);
+    /**
+     * Gives the window the style, the place and the size of another format.
+     */
+    void IUpdateWindow(CGxFormat& format);
+    /**
+     * Full screen: sets the display mode of the format when it is not the desktop's, and covers the monitor.
+     */
+    void IEnterFullScreen();
+    /**
+     * Gives the desktop its display mode, its gamma and its pointer back.
+     *
+     * @param minimize  minimize the window when it was at another resolution than the desktop's
+     */
+    void ILeaveFullScreen(bool minimize);
+    /// Sets m_gammaRamp on the monitor in full screen, or the system's ramp back.
+    void IApplyGamma(bool enable);
+    /// Shows the hardware cursor now when the pointer is over the window.
+    void ICursorShow();
     static LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
 
     // Buffers.cpp
@@ -194,6 +241,10 @@ class CGxDeviceVulkan : public CGxDevice {
      * Forgets what the command buffer has bound: a new one was opened, so every dynamic state is set again.
      */
     void IStateInvalidate();
+    /**
+     * Lets go of what a shader's first draw made of its code (CGxShader::apiSpecific), before the code changes or goes.
+     */
+    void IShaderRelease(CGxShader* shader);
     void IReleaseShaders();
     /**
      * Records everything the next draw needs. False when it cannot be drawn (a refused program or pipeline).

@@ -18,6 +18,7 @@ static D3DFORMAT s_d3dDepthFormats[4] = { D3DFMT_D16, D3DFMT_D24X8, D3DFMT_D24S8
 // STATIC: 0x00AD8D1C
 static D3DFORMAT s_d3dAdapterFormats[3] = { D3DFMT_R5G6B5, D3DFMT_X8R8G8B8, D3DFMT_A8R8G8B8 };
 
+#if !defined(WOWDECOMP_ARCH_64) // x64: CGxDevice/Win64/CGxDevice.cpp
 // VERIFY: 2414614a manual
 // OFFSET: 0x00689B90
 static uint16_t HToI(const char* h, int32_t count) {
@@ -160,6 +161,8 @@ static int32_t FindDisplayDevice(PDISPLAY_DEVICEA dd, uint32_t flag) {
     return 1;
 }
 
+#endif
+
 // VERIFY: 5a6cdc5d manual
 // OFFSET: 0x00689EF0
 CGxDevice* CreateCGxDeviceD3d() {
@@ -172,6 +175,7 @@ CGxDevice* CreateCGxDeviceD3d() {
     return new (mem) CGxDeviceD3d();
 }
 
+#if !defined(WOWDECOMP_ARCH_64)
 // VERIFY: 0785d8ba auto
 // OFFSET: 0x00689F20
 int32_t CGxDevice::AdapterDesktopMode(CGxMonitorMode& mode) {
@@ -195,6 +199,8 @@ int32_t CGxDevice::AdapterDesktopMode(CGxMonitorMode& mode) {
 
     return 1;
 }
+
+#endif
 
 // VERIFY: b3d599f9 manual
 // OFFSET: 0x0068A170
@@ -326,6 +332,7 @@ int32_t CGxDevice::D3dAdapterFormats(TSGrowableArray<CGxFormat>& formats) {
     return formats.Count() != 0;
 }
 
+#if !defined(WOWDECOMP_ARCH_64)
 // VERIFY: 5c7d8f04 auto
 // OFFSET: 0x0068A4C0
 int32_t CGxDevice::AdapterMonitorModes(TSGrowableArray<CGxMonitorMode>& modes) {
@@ -354,3 +361,4 @@ int32_t CGxDevice::AdapterMonitorModes(TSGrowableArray<CGxMonitorMode>& modes) {
 
     return modes.Count() != 0;
 }
+#endif
