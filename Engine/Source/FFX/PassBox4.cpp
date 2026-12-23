@@ -6,7 +6,7 @@
 
 // VERIFY: 41d87533 auto
 // OFFSET: 0x008C1F70
-PassBox4::PassBox4(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend, bool unk) : FFX::Pass(inputs, count, output, blend, unk) {
+PassBox4::PassBox4(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend) : FFX::Pass(inputs, count, output, blend) {
     this->m_shaderIndex = FFX::SHADER_TEXCOORD::NORMALIZED_COORDS;
 
     if (FFX::s_useRECT) {
@@ -44,7 +44,7 @@ void PassBox4::Execute() {
     };
 
     FFX::SetupGx(this->m_output);
-    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[0]->size, this->m_inputs[0]->texSize, FFX::s_gridPos, FFX::s_gridTex, this->m_flip);
+    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[0]->size, this->m_inputs[0]->texSize, FFX::s_gridPos, FFX::s_gridTex);
 
     CImVector white;
     white.b = 0xFF;

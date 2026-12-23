@@ -63,8 +63,10 @@ class CM2SceneRender {
     /* 00B0 */ CShaderEffect* m_hProjAddEffect;
     /* 00B4 */ CShaderEffect* m_hProjAddUnlitEffect;
     /* 00B8 */ M2Material m_defaultMaterial;
+    uint32_t m_particlePass; // The pass of CM2ParticleBatches being drawn.
 
     static void EndFixed();
+    static uint32_t GetParticleBatch(uint32_t index, M2Element* elements, const uint32_t* indices, uint32_t count, uint32_t& numVertices);
     static int32_t LightingColorsMatch(const CM2Lighting* a, const CM2Lighting* b);
 
     CM2SceneRender(CM2Scene* scene);

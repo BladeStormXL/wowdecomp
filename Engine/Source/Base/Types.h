@@ -5,6 +5,7 @@
 #include <cstdint>
 
 enum CMDOPT {
+    // (port) The options that chose the graphics API: read, and without effect.
     CMD_D3D = 0,
     CMD_D3D9EX = 1,
     CMD_DATA_DIR = 2,

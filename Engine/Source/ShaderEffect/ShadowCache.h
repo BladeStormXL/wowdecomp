@@ -19,6 +19,7 @@ struct CShadowCacheQueryData;
 typedef void (*ShadowMatrixCallback)(C3Vector& center, float radius, C44Matrix& matrix, C3Vector& direction, int32_t band);
 typedef void (*ShadowFrustumCallback)(CFrustum& frustum, C44Matrix& matrix, const C3Vector& direction, CShadowCacheQueryData& data, int32_t band);
 typedef int32_t (*ShadowQueryCallback)(CShadowCacheQueryData& data, uint32_t frame);
+typedef void (*ShadowUpdateCallback)(const C3Vector& pos, BOOL useCullFrustum);
 typedef int32_t (*ShadowRenderCallback)(CShadowCacheQueryData& data, int32_t band, CGxTex* target, CGxTex* colorTarget, C3Vector& direction);
 
 struct CShadowBand {
@@ -30,6 +31,8 @@ struct CShadowBand {
     /* 0028 */ C3Vector m_dir;
     /* 0034 */ uint32_t m_updateCount;
     /* 0038 */ uint32_t m_current;
+    /// The light the map was drawn with: a map kept from an earlier frame is read with the light of its own time.
+    C3Vector m_sunDir;
 
     CShadowBand();
 };
@@ -87,6 +90,20 @@ class CShadowCache {
     static ShadowRenderCallback s_renderCallback;
     static EShadowMode s_shadowMode;
     static C4Vector s_shadowMatrices[12];
+    /// The number of shadow maps an exterior has: the detail map (s_extDynShadow), then the bands.
+    static const uint32_t NUM_MAPS = 4;
+    /// The last of them, drawn over several frames: each has a spare static map, to be drawn while the other is in use.
+    static const uint32_t NUM_FAR_MAPS = 2;
+    /// The casters that do not move, one map for each shadow map, larger than it by s_staticMargin texels on each side.
+    /// The spares of the far maps come after them. Null when they are not kept apart.
+    static HTEXTURE s_staticShadows[NUM_MAPS + NUM_FAR_MAPS];
+    static uint32_t s_staticMargin;
+    /// Whether to keep them apart, for the modes that draw every caster each frame.
+    static BOOL s_useStaticShadows;
+    /// Draws the maps in place of Update when there are static ones.
+    static ShadowUpdateCallback s_updateCallback;
+    /// Grows each time the content of the maps is lost.
+    static uint32_t s_generation;
     static float s_shadowScale;
     static uint32_t s_shadowSize;
     static const char* s_shadowModeDescs[NUM_SHADOW_MODES + 1];
@@ -112,6 +129,8 @@ class CShadowCache {
     static void SetDebugParams(float aspect, int32_t level);
     static void SetFrustumCallback(ShadowFrustumCallback callback);
     static void SetMatrixCallback(ShadowMatrixCallback callback);
+    static void SetUpdateCallback(ShadowUpdateCallback callback);
+    static void SetUseStaticShadows(BOOL use);
     static void SetQueryCallback(ShadowQueryCallback callback);
     static void SetRenderCallback(ShadowRenderCallback callback);
     static void SetShadowMapDetailDoodad();

@@ -12,6 +12,8 @@
 #include "Engine/Source/Gx/CGxDevice/Types.h"
 #include "Engine/Source/Gx/CGxFormat.h"
 #include "Engine/Source/Gx/Gx.h"
+#include "Engine/Source/Gx/Vulkan/Notice.h"
+#include "Engine/Source/Gx/Vulkan/ShaderSetup.h"
 #include "Engine/Source/Os/Gui.h"
 #include "Engine/Source/Os/Input.h"
 #include "Engine/Source/Os/System.h"
@@ -64,10 +66,10 @@ CGxFormat s_requestedFormat;
 static TSGrowableArray<void (*)(OPTION_PAGE)> s_defaultCallbacks;
 
 // STATIC: 0x00CABD40
-CGxFormat s_desktopFormat(true, { 800, 600 }, CGxFormat::Fmt_ArgbX888, CGxFormat::Fmt_Ds24X, 60, 1, true, false, true, true, 0);
+CGxFormat s_desktopFormat(true, { 800, 600 }, CGxFormat::Fmt_ArgbX888, CGxFormat::Fmt_Ds24X, 60, 1, false, true, true, 0);
 
 // STATIC: 0x00CABDA8
-CGxFormat s_fallbackFormat(false, { 640, 480 }, CGxFormat::Fmt_Rgb565, CGxFormat::Fmt_Ds160, 60, 1, true, false, true, true, 0);
+CGxFormat s_fallbackFormat(false, { 640, 480 }, CGxFormat::Fmt_Rgb565, CGxFormat::Fmt_Ds160, 60, 1, false, true, true, 0);
 
 // STATIC: 0x00CABE00
 CGxFormat s_lastGoodFormat;
@@ -123,43 +125,15 @@ void ConsoleGxOverride(const char* list) {
                     overrideValue = 3;
                     break;
 
-                case CONSOLE_PIXEL_SHADER_PROFILE::CONSOLE_PROFILE_NVRC:
-                    overrideValue = 7;
-                    break;
-
-                case CONSOLE_PIXEL_SHADER_PROFILE::CONSOLE_PROFILE_NVTS:
-                    overrideValue = 8;
-                    break;
-
-                case CONSOLE_PIXEL_SHADER_PROFILE::CONSOLE_PROFILE_NVTS2:
-                    overrideValue = 9;
-                    break;
-
-                case CONSOLE_PIXEL_SHADER_PROFILE::CONSOLE_PROFILE_NVTS3:
-                    overrideValue = 10;
-                    break;
-
-                case CONSOLE_PIXEL_SHADER_PROFILE::CONSOLE_PROFILE_ARBFP1:
-                    overrideValue = 12;
-                    break;
-
-                case CONSOLE_PIXEL_SHADER_PROFILE::CONSOLE_PROFILE_GLSL:
-                    overrideValue = 13;
-                    break;
-
+                // The other profiles were OpenGL's: the device keeps the one it found.
                 default:
-                    break;
+                    continue;
             }
         }
 
         s_consoleGxOverrideSet[override] = 1;
         s_consoleGxOverrideVal[override] = overrideValue;
     }
-}
-
-// VERIFY: 5b8b21e9 manual
-// OFFSET: 0x005EEB70
-void __fastcall StereoChangedCallback() {
 }
 
 // VERIFY: 72262368 auto
@@ -183,10 +157,10 @@ DefaultSettings* ConsoleDeviceGetDefaultSettings() {
 // VERIFY: d88758a1 auto
 // OFFSET: 0x00769D40
 void ConsoleDeviceDestroy() {
-    g_theGxDevicePtr->RemoveStereoChangedCallback(StereoChangedCallback);
     s_cvVideoOptionsVersion->Update();
     GxDevDestroy(s_device);
     s_device = nullptr;
+    GxVk::SaveShaders();
     GxLogClose();
 }
 
@@ -312,6 +286,15 @@ void RemoveConsoleDeviceDefaultCallback(void (*callback)(OPTION_PAGE page)) {
 void ConsoleDeviceInitialize(const char* title, bool unused2, bool unused3) {
     GxLogOpen();
 
+    const char* locale = CVar::Lookup("locale")->m_stringValue.m_str;
+
+    // (port) Before the detection of the hardware, whose own message does not say what is missing, and before the search
+    // for a format, which opens a window for each one it tries.
+    if (!GxVk::CheckGpu(locale)) {
+        GxLogClose();
+        exit(0);
+    }
+
     s_cvHwDetect = CVar::Register("hwDetect", "do hardware detection", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     ConsoleDetectDetectHardware(s_hardware, s_hwChanged);
     s_hardwareDetected = true;
@@ -381,34 +364,7 @@ void ConsoleDeviceInitialize(const char* title, bool unused2, bool unused3) {
         SetGxCVars(s_requestedFormat);
     }
 
-    EGxApi api = GxDefaultApi();
-    CVar* apiVar = CVar::Lookup("gxApi");
-
-    if (apiVar) {
-        const char* apiName = apiVar->m_stringValue.m_str;
-
-        for (int32_t i = GxApi_OpenGl; i < GxApis_Last; i++) {
-            if (GxApiSupported(static_cast<EGxApi>(i)) && !SStrCmpI(apiName, g_gxApiNames[i], STORM_MAX_STR)) {
-                api = static_cast<EGxApi>(i);
-                break;
-            }
-        }
-    }
-
-    if (CmdLineGetBool(CMD_OPENGL) && GxApiSupported(GxApi_OpenGl)) {
-        api = GxApi_OpenGl;
-    }
-
-    if (CmdLineGetBool(CMD_D3D) && GxApiSupported(GxApi_D3d9)) {
-        api = GxApi_D3d9;
-    }
-
-    if (CmdLineGetBool(CMD_D3D9EX) && GxApiSupported(GxApi_D3d9Ex)) {
-        api = GxApi_D3d9Ex;
-    }
-
     s_requestedFormat.fixLag = s_cvGxFixLag->m_intValue != 0;
-    s_requestedFormat.hwTnL = !CmdLineGetBool(CMD_SW_TNL);
 
     bool window = s_cvGxWindow->m_intValue != 0;
 
@@ -421,11 +377,13 @@ void ConsoleDeviceInitialize(const char* title, bool unused2, bool unused3) {
     s_requestedFormat.window = window;
     s_desktopFormat.window = window;
 
+    GxVk::PrepareShaders(locale);
+
     bool desktopTried = false;
     CGxFormat format = s_requestedFormat;
     ValidateFormatMonitor(format);
 
-    for (s_device = CreateGxDevice(api, OsWindowProc, format); !s_device; s_device = CreateGxDevice(api, OsWindowProc, format)) {
+    for (s_device = CreateGxDevice(OsWindowProc, format); !s_device; s_device = CreateGxDevice(OsWindowProc, format)) {
         if (format.multisampleCount > 1) {
             if (format.multisampleCount >= 2 && format.multisampleCount <= 3) {
                 format.multisampleCount = 1;
@@ -445,15 +403,8 @@ void ConsoleDeviceInitialize(const char* title, bool unused2, bool unused3) {
 
                 Startup_StringsRec* titleRec = g_startup_StringsDB.GetRecord(MSG_TITLE_WOW);
                 const char* caption = titleRec ? titleRec->m_message : "World of Warcraft";
-                const char* message;
-
-                if (api == GxApi_D3d9 || api == GxApi_D3d9Ex) {
-                    Startup_StringsRec* rec = g_startup_StringsDB.GetRecord(MSG_GX_INIT_FAILED_D3D);
-                    message = rec ? rec->m_message : "World of Warcraft was unable to start up 3D acceleration. Please make sure DirectX 9.0c is installed and your video drivers are up-to-date.";
-                } else {
-                    Startup_StringsRec* rec = g_startup_StringsDB.GetRecord(MSG_GX_INIT_FAILED);
-                    message = rec ? rec->m_message : "World of Warcraft was unable to start up 3D acceleration.";
-                }
+                Startup_StringsRec* rec = g_startup_StringsDB.GetRecord(MSG_GX_INIT_FAILED);
+                const char* message = rec ? rec->m_message : "World of Warcraft was unable to start up 3D acceleration.";
 
                 OsGuiMessageBox(nullptr, OSGUI_MESSAGE_STYLE_OK, message, caption);
                 GxLogClose();
@@ -478,21 +429,8 @@ void ConsoleDeviceInitialize(const char* title, bool unused2, bool unused3) {
         GxDevDestroy(s_device);
         GxLog("ConsoleDeviceInitialize(): output device has 0 streams");
     } else {
-        switch (g_theGxDevicePtr->DeviceApi()) {
-            case GxApi_OpenGl:
-            case GxApi_GLL:
-                ConsoleGxOverride(s_hardware.videoHw->m_oglOverrides);
-                break;
-
-            case GxApi_D3d9:
-            case GxApi_D3d9Ex:
-                ConsoleGxOverride(s_hardware.videoHw->m_d3DOverrides);
-                break;
-
-            default:
-                break;
-        }
-
+        // (port) The overrides of VideoHardware.dbc are not read: the ones for Direct3D only lower the pixel shaders of old
+        // cards.
         ConsoleGxOverride(CmdLineGetString(static_cast<CMDOPT>(CMD_GX_OVERRIDE)));
 
         for (uint32_t i = 0; i < GxOverrides_Last; i++) {
@@ -592,9 +530,6 @@ static CVar* s_cvGxDepthBits;
 // STATIC: 0x00CABB78
 static CVar* s_cvGxColorBits;
 
-// STATIC: 0x00CABBA0
-static CVar* s_cvGxApi;
-
 // STATIC: 0x00CABBA4
 static CVar* s_cvGxAspect;
 
@@ -676,37 +611,12 @@ static bool CVGxTripleBufferCallback(CVar* var, const char* oldValue, const char
     return true;
 }
 
-// VERIFY: 1b35a664 auto
+static const char GX_API_NAME[] = "Vulkan";
+
 // OFFSET: 0x007693B0
+// (port) There is one API: any other value is refused, also the one an older Config.wtf holds when the setting is registered.
 static bool CVGxApiCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
-    for (int32_t api = GxApi_OpenGl; api < GxApis_Last; api++) {
-        if (GxApiSupported(static_cast<EGxApi>(api)) && !SStrCmpI(value, g_gxApiNames[api], STORM_MAX_STR)) {
-            ConsoleWrite("GxApi set pending gxRestart", DEFAULT_COLOR);
-            return true;
-        }
-    }
-
-    char message[1024] = "unsupported api, must be one of ";
-    bool first = true;
-
-    for (int32_t api = GxApi_OpenGl; api < GxApis_Last; api++) {
-        if (!GxApiSupported(static_cast<EGxApi>(api))) {
-            continue;
-        }
-
-        if (!first) {
-            strcat(message, ", ");
-        }
-
-        strcat(message, "'");
-        strcat(message, g_gxApiNames[api]);
-        strcat(message, "'");
-        first = false;
-    }
-
-    ConsoleWrite(message, DEFAULT_COLOR);
-
-    return false;
+    return !SStrCmpI(value, GX_API_NAME, STORM_MAX_STR);
 }
 
 // VERIFY: 05847e9e auto
@@ -842,7 +752,6 @@ bool UpdateGxCVars() {
     s_cvGxResolution->Update();
     s_cvGxRefresh->Update();
     s_cvGxTripleBuffer->Update();
-    s_cvGxApi->Update();
     s_cvGxVSync->Update();
     s_cvGxAspect->Update();
     s_cvGxMaximize->Update();
@@ -893,28 +802,6 @@ bool SetGxCVars(const CGxFormat& format) {
     s_cvGxFixLag->Set(value, true, false, false, true);
 
     return UpdateGxCVars();
-}
-
-// VERIFY: a95866c0 auto
-// OFFSET: 0x00769C00
-static bool CVGxStereoEnabledCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
-    s_requestedFormat.stereoEnabled = SStrToInt(value) == 1;
-    ConsoleWrite("set pending gxRestart", DEFAULT_COLOR);
-    return true;
-}
-
-// VERIFY: 30f5328f auto
-// OFFSET: 0x00769C30
-static bool CVGxStereoConvergenceCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
-    g_theGxDevicePtr->StereoSetConvergence(SStrToFloat(value));
-    return true;
-}
-
-// VERIFY: 75b13ba9 auto
-// OFFSET: 0x00769C60
-static bool CVGxStereoSeparationCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
-    g_theGxDevicePtr->StereoSetSeparation(SStrToFloat(value));
-    return true;
 }
 
 // VERIFY: dc6233ea auto
@@ -1048,10 +935,11 @@ static bool CVVideoOptionsVersionCallback(CVar* var, const char* oldValue, const
 
 // VERIFY: 62bcef94 auto
 // OFFSET: 0x00769C90
+// (port) No device has stereoscopic rendering any more: the settings stay for the options panel of the interface, which
+// reads them when it loads.
 void RegisterStereoCVars() {
-    s_cvGxStereoConvergence = CVar::Register("gxStereoConvergence", "Set stereoscopic rendering convergence depth", CVAR_FLAGS::CVAR_ARCHIVE, "1", CVGxStereoConvergenceCallback, CATEGORY_GRAPHICS, false, nullptr, false);
-    s_cvGxStereoSeparation = CVar::Register("gxStereoSeparation", "Set stereoscopic rendering separation percentage", CVAR_FLAGS::CVAR_ARCHIVE, "25", CVGxStereoSeparationCallback, CATEGORY_GRAPHICS, false, nullptr, false);
-    g_theGxDevicePtr->AddStereoChangedCallback(StereoChangedCallback);
+    s_cvGxStereoConvergence = CVar::Register("gxStereoConvergence", "Set stereoscopic rendering convergence depth", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
+    s_cvGxStereoSeparation = CVar::Register("gxStereoSeparation", "Set stereoscopic rendering separation percentage", CVAR_FLAGS::CVAR_ARCHIVE, "25", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
 }
 
 // VERIFY: 8dcc523c auto
@@ -1076,8 +964,8 @@ void RegisterGxCVars() {
 
     s_cvGxRefresh = CVar::Register("gxRefresh", "refresh rate", CVAR_FLAGS::CVAR_ARCHIVE_LATCH, "75", CVGxRefreshCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     s_cvGxTripleBuffer = CVar::Register("gxTripleBuffer", "triple buffer", CVAR_FLAGS::CVAR_ARCHIVE_LATCH, "0", CVGxTripleBufferCallback, CATEGORY_GRAPHICS, false, nullptr, false);
-    s_cvGxApi = CVar::Register("gxApi", "graphics api", CVAR_FLAGS::CVAR_ARCHIVE_LATCH, g_gxApiNames[GxDefaultApi()], CVGxApiCallback, CATEGORY_GRAPHICS, false, nullptr, false);
-    s_cvGxVSync = CVar::Register("gxVSync", "vsync on or off", CVAR_FLAGS::CVAR_ARCHIVE_LATCH, "1", CVGxVSyncCallback, CATEGORY_GRAPHICS, false, nullptr, false);
+    CVar::Register("gxApi", "graphics api", CVAR_FLAGS::CVAR_NONE, GX_API_NAME, CVGxApiCallback, CATEGORY_GRAPHICS, false, nullptr, false);
+    s_cvGxVSync = CVar::Register("gxVSync", "vsync on or off (above 1 is on, at every refresh)", CVAR_FLAGS::CVAR_ARCHIVE_LATCH, "1", CVGxVSyncCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     s_cvGxAspect = CVar::Register("gxAspect", "constrain window aspect", CVAR_FLAGS::CVAR_ARCHIVE_LATCH, "1", CVGxAspectCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     s_cvGxCursor = CVar::Register("gxCursor", "toggle hardware cursor", CVAR_FLAGS::CVAR_ARCHIVE_LATCH, "1", CVGxCursorCallback, CATEGORY_GRAPHICS, false, nullptr, false);
 
@@ -1090,7 +978,7 @@ void RegisterGxCVars() {
     SStrPrintf(value, sizeof(value), "%d", s_hardware.videoHw->m_fixLag);
     s_cvGxFixLag = CVar::Register("gxFixLag", "prevent cursor lag", CVAR_FLAGS::CVAR_ARCHIVE_LATCH, value, CVGxFixLagCallback, CATEGORY_GRAPHICS, false, nullptr, false);
 
-    s_cvGxStereoEnabled = CVar::Register("gxStereoEnabled", "Enable stereoscopic rendering", CVAR_FLAGS::CVAR_ARCHIVE, "0", CVGxStereoEnabledCallback, CATEGORY_GRAPHICS, false, nullptr, false);
+    s_cvGxStereoEnabled = CVar::Register("gxStereoEnabled", "Enable stereoscopic rendering", CVAR_FLAGS::CVAR_ARCHIVE, "0", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     s_cvGxOverride = CVar::Register("gxOverride", "gx overrides", CVAR_FLAGS::CVAR_ARCHIVE, "", CVGxOverrideCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     s_cvMaxFPS = CVar::Register("maxFPS", "Set FPS limit", CVAR_FLAGS::CVAR_ARCHIVE, "200", CVGxMaxFPSCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     s_cvMaxFPSBk = CVar::Register("maxFPSBk", "Set background FPS limit", CVAR_FLAGS::CVAR_ARCHIVE, "30", CVGxMaxFPSBkCallback, CATEGORY_GRAPHICS, false, nullptr, false);

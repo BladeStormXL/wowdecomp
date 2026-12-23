@@ -959,7 +959,7 @@ void CSimpleTop::OnLayerUpdate(float elapsedSec) {
 void CSimpleTop::OnLayerRender() {
     PROFILE_ZONE_N("UI render");
     C2Vector offset;
-    CameraSetupScreenProjection(this->m_rect, offset, 0.0f, 0);
+    CameraSetupScreenProjection(this->m_rect, offset, 0.0f);
 
     for (int32_t strata = 0; strata < FRAME_STRATA_TOOLTIP + 1; strata++) {
         {

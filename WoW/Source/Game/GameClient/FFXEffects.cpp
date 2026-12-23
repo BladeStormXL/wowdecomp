@@ -59,15 +59,10 @@ PassFogCombine::~PassFogCombine() {
 
 // VERIFY: 874a5f41 manual
 // OFFSET: 0x007E86A0
-PassDeath::PassDeath(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend, bool unk) : FFX::Pass(inputs, count, output, blend, unk) {
+PassDeath::PassDeath(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend) : FFX::Pass(inputs, count, output, blend) {
     this->m_useRect = PassDeath::SHADER_SELECTION::PRIMARY_VARIANT;
     this->m_shaders[PassDeath::SHADER_SELECTION::PRIMARY_VARIANT] = nullptr;
     this->m_shaders[PassDeath::SHADER_SELECTION::RECTANGLE_PERMUTATION] = nullptr;
-
-    if (g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel] == GxShPS_nvts || g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel] == GxShPS_nvts2 || g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel] == GxShPS_nvts3) {
-        g_theGxDevicePtr->ShaderCreate(this->m_shaders, GxSh_Pixel, "Shaders\\Pixel", FFX::s_useRECT ? "FFXDeath_nvts_rect" : "FFXDeath_nvts_2d", 1);
-        return;
-    }
 
     if (FFX::s_useRECT) {
         this->m_useRect = PassDeath::SHADER_SELECTION::RECTANGLE_PERMUTATION;
@@ -86,60 +81,10 @@ PassDeath::~PassDeath() {
     }
 }
 
-// VERIFY: e2aee2fe auto
-// OFFSET: 0x007E8920
-PassDeathNVRC::PassDeathNVRC(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend, bool unk) : FFX::Pass(inputs, count, output, blend, unk) {
-    g_theGxDevicePtr->ShaderCreate(&this->m_shader, GxSh_Pixel, "Shaders\\Pixel", "FFXDeath_nvrc", 1);
-}
-
-// VERIFY: b3213b19 manual
-// OFFSET: 0x007E9950
-PassDeathNVRC::~PassDeathNVRC() {
-    if (this->m_shader) {
-        g_theGxDevicePtr->ShaderDestroy(this->m_shader);
-    }
-}
-
-// VERIFY: 7ab3fdf0 manual
-// OFFSET: 0x007E8970
-bool PassDeathNVRC::Valid() {
-    return this->m_shader && this->m_shader->Valid();
-}
-
-// VERIFY: 45689fc4 manual
-// OFFSET: 0x007E99A0
-void PassDeathNVRC::Execute() {
-    FFX::SetupGx(this->m_output);
-    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[0]->size, this->m_inputs[0]->texSize, FFX::s_gridPos, FFX::s_gridTex, this->m_flip);
-
-    CImVector color;
-    color.b = 0xA8;
-    color.g = 0x93;
-    color.r = 0x53;
-    color.a = 0xFF;
-    GxPrimVertexPtr(4, FFX::s_gridPos, sizeof(C3Vector), nullptr, 0, &color, 0, FFX::s_gridTex, sizeof(C2Vector), nullptr, 0);
-    GxPrimIndexPtr(4, FFX::s_quadIndices);
-
-    g_theGxDevicePtr->RsSet(GxRs_Texture0, TextureGetGxTex(this->m_inputs[0]->texture, 1, nullptr));
-    g_theGxDevicePtr->RsSet(GxRs_PixelShader, this->m_shader);
-    GxRsSet(GxRs_BlendingMode, this->m_blend);
-    GxRsDefault(GxRs_AlphaRef);
-    g_theGxDevicePtr->Draw(&FFX::s_quadBatch, 1);
-
-    FFX::SetupReset();
-}
-
 // VERIFY: 22ef7cce manual
 // OFFSET: 0x007EA260
 EffectDeath::EffectDeath() {
     this->m_cvar = CVar::Register("ffxDeath", "full screen death effect", CVAR_FLAGS::CVAR_ARCHIVE, this->m_defaultEnabled ? "1" : "0", FFX::CVarCallback, 1, false, nullptr, false);
-
-    if (g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel] == GxShPS_nvrc) {
-        FFX::Tex* inputs[] = { &FFX::s_full[0] };
-        FFX::Pass* pass = new (__FILE__, __LINE__) PassDeathNVRC(inputs, 1, &FFX::s_screen, GxBlend_Opaque, true);
-        this->m_passes.New(pass);
-        return;
-    }
 
     if (g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel] <= GxShPS_none) {
         return;
@@ -148,13 +93,13 @@ EffectDeath::EffectDeath() {
     FFX::Tex* deathInputs[] = { &FFX::s_full[0], &FFX::s_quart[0] };
     FFX::Tex* quartInputs[] = { &FFX::s_quart[0] };
 
-    FFX::Pass* pass = new (__FILE__, __LINE__) PassBox4(deathInputs, 1, &FFX::s_quart[0], GxBlend_Opaque, false);
+    FFX::Pass* pass = new (__FILE__, __LINE__) PassBox4(deathInputs, 1, &FFX::s_quart[0], GxBlend_Opaque);
     this->m_passes.New(pass);
 
-    pass = new (__FILE__, __LINE__) PassGauss4(quartInputs, 1, &FFX::s_quart[0], GxBlend_Opaque, false);
+    pass = new (__FILE__, __LINE__) PassGauss4(quartInputs, 1, &FFX::s_quart[0], GxBlend_Opaque);
     this->m_passes.New(pass);
 
-    pass = new (__FILE__, __LINE__) PassDeath(deathInputs, 2, &FFX::s_screen, GxBlend_Opaque, true);
+    pass = new (__FILE__, __LINE__) PassDeath(deathInputs, 2, &FFX::s_screen, GxBlend_Opaque);
     this->m_passes.New(pass);
 }
 
@@ -173,22 +118,22 @@ EffectDeath::~EffectDeath() {
 EffectNetherWorld::EffectNetherWorld() {
     this->m_cvar = CVar::Register("ffxNetherWorld", "full screen nether world effect (for invisibility)", CVAR_FLAGS::CVAR_ARCHIVE, "1", FFX::CVarCallback, 1, false, nullptr, false);
 
-    if (g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel] == GxShPS_nvrc || g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel] <= GxShPS_none) {
+    if (g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel] <= GxShPS_none) {
         return;
     }
 
     FFX::Tex* inputs[] = { &FFX::s_full[0], &FFX::s_quart[0] };
 
-    FFX::Pass* pass = new (__FILE__, __LINE__) PassNetherBlur(inputs, 1, inputs[1], GxBlend_Opaque, false);
+    FFX::Pass* pass = new (__FILE__, __LINE__) PassNetherBlur(inputs, 1, inputs[1], GxBlend_Opaque);
     this->m_passes.New(pass);
 
-    pass = new (__FILE__, __LINE__) PassNetherCombine(inputs, 2, &FFX::s_screen, GxBlend_Opaque, true);
+    pass = new (__FILE__, __LINE__) PassNetherCombine(inputs, 2, &FFX::s_screen, GxBlend_Opaque);
     this->m_passes.New(pass);
 }
 
 // VERIFY: 0058ee1b manual
 // OFFSET: 0x007E80B0
-PassPropagateFog::PassPropagateFog(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, const C2Vector* params, EGxBlend blend, bool unk) : FFX::Pass(inputs, count, output, blend, unk) {
+PassPropagateFog::PassPropagateFog(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, const C2Vector* params, EGxBlend blend) : FFX::Pass(inputs, count, output, blend) {
     this->unk_005C = 0.0f;
     this->m_useRect = FFX::s_useRECT != 0;
     memcpy(this->m_params, params, sizeof(this->m_params));
@@ -207,7 +152,7 @@ PassPropagateFog::~PassPropagateFog() {
 
 // VERIFY: 06969c1d auto
 // OFFSET: 0x007E81B0
-PassFogCombine::PassFogCombine(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend, bool unk) : FFX::Pass(inputs, count, output, blend, unk) {
+PassFogCombine::PassFogCombine(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend) : FFX::Pass(inputs, count, output, blend) {
     this->m_lastWidth = 0;
     this->m_lastHeight = 0;
     this->m_density = 0.0f;
@@ -222,7 +167,7 @@ PassFogCombine::PassFogCombine(FFX::Tex** inputs, uint32_t count, FFX::Tex* outp
 
 // VERIFY: b495395e manual
 // OFFSET: 0x007E8990
-PassNetherBlur::PassNetherBlur(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend, bool unk) : FFX::Pass(inputs, count, output, blend, unk) {
+PassNetherBlur::PassNetherBlur(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend) : FFX::Pass(inputs, count, output, blend) {
     this->m_seed.SetSeed(0);
     this->m_useRect = 0;
 
@@ -277,7 +222,7 @@ bool PassNetherBlur::Valid() {
 
 // VERIFY: 0c5ddefb auto
 // OFFSET: 0x007E8BD0
-PassNetherCombine::PassNetherCombine(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend, bool unk) : FFX::Pass(inputs, count, output, blend, unk) {
+PassNetherCombine::PassNetherCombine(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend) : FFX::Pass(inputs, count, output, blend) {
     this->m_useRect = 0;
 
     if (FFX::s_useRECT) {
@@ -372,13 +317,13 @@ EffectSwirlingFog::EffectSwirlingFog() {
     FFX::Tex* seedInputs[] = { &this->m_seedTex, &FFX::s_full[0] };
     FFX::Tex* fogInputs[] = { &this->m_fogTex, &FFX::s_full[0] };
 
-    FFX::Pass* pass = new (__FILE__, __LINE__) PassFogSeed(seedInputs, 1, &this->m_fogTex, GxBlend_Opaque, false);
+    FFX::Pass* pass = new (__FILE__, __LINE__) PassFogSeed(seedInputs, 1, &this->m_fogTex, GxBlend_Opaque);
     this->m_passes.New(pass);
 
-    pass = new (__FILE__, __LINE__) PassPropagateFog(fogInputs, 1, &this->m_fogTex, s_propagateParams, GxBlend_Opaque, false);
+    pass = new (__FILE__, __LINE__) PassPropagateFog(fogInputs, 1, &this->m_fogTex, s_propagateParams, GxBlend_Opaque);
     this->m_passes.New(pass);
 
-    pass = new (__FILE__, __LINE__) PassFogCombine(fogInputs, 2, &FFX::s_screen, GxBlend_Opaque, true);
+    pass = new (__FILE__, __LINE__) PassFogCombine(fogInputs, 2, &FFX::s_screen, GxBlend_Opaque);
     this->m_passes.New(pass);
 }
 
@@ -482,7 +427,7 @@ void PassNetherBlur::Execute() {
     FFX::SetupGx(this->m_output);
 
     if (!FFX::s_useRECT) {
-        FFX::SetupGeo_Grid(this->m_output->size, this->m_inputs[0]->size, this->m_inputs[0]->texSize, FFX::s_gridPos, FFX::s_gridTex, 6, this->m_flip);
+        FFX::SetupGeo_Grid(this->m_output->size, this->m_inputs[0]->size, this->m_inputs[0]->texSize, FFX::s_gridPos, FFX::s_gridTex, 6);
         FFX::SetupVB_PCT(36, FFX::s_gridPos, FFX::s_gridTex, this->m_blendedNoise);
     }
 
@@ -511,8 +456,10 @@ void PassNetherBlur::Execute() {
     constants[3] = 0.0f;
     g_theGxDevicePtr->ShaderConstantsSet(GxSh_Vertex, 1, constants, 1);
 
-    float convergence = g_theGxDevicePtr->StereoGetConvergence();
-    g_theGxDevicePtr->ShaderConstantsSet(GxSh_Vertex, 2, &convergence, 1);
+    // The convergence of stereoscopic rendering, which the device does not have: its default.
+    constants[0] = 1.0f;
+    constants[1] = 0.0f;
+    g_theGxDevicePtr->ShaderConstantsSet(GxSh_Vertex, 2, constants, 1);
 
     CGxTex* target = TextureGetGxTex(FFX::s_quart[1].texture, 1, nullptr);
     GxRsSet(GxRs_ScissorTest, 0);
@@ -526,7 +473,7 @@ void PassNetherBlur::Execute() {
     g_theGxDevicePtr->RsSet(GxRs_Texture3, TextureGetGxTex(this->m_inputs[0]->texture, 1, nullptr));
 
     if (FFX::s_useRECT) {
-        FFX::SetupGeo_Grid(FFX::s_quart[1].size, this->m_inputs[0]->size, this->m_inputs[0]->texSize, FFX::s_gridPos, FFX::s_gridTex, 6, this->m_flip);
+        FFX::SetupGeo_Grid(FFX::s_quart[1].size, this->m_inputs[0]->size, this->m_inputs[0]->texSize, FFX::s_gridPos, FFX::s_gridTex, 6);
         FFX::SetupVB_PCT(36, FFX::s_gridPos, FFX::s_gridTex, this->m_blendedNoise);
     }
 
@@ -553,7 +500,7 @@ void PassNetherBlur::Execute() {
         constants[2] = 0.0f;
         constants[3] = 0.0f;
         g_theGxDevicePtr->ShaderConstantsSet(GxSh_Vertex, 1, constants, 1);
-        FFX::SetupGeo_Grid(this->m_output->size, FFX::s_quart[1].size, FFX::s_quart[1].texSize, FFX::s_gridPos, FFX::s_gridTex, 6, this->m_flip);
+        FFX::SetupGeo_Grid(this->m_output->size, FFX::s_quart[1].size, FFX::s_quart[1].texSize, FFX::s_gridPos, FFX::s_gridTex, 6);
         FFX::SetupVB_PCT(36, FFX::s_gridPos, FFX::s_gridTex, this->m_blendedNoise);
     }
 
@@ -572,7 +519,7 @@ bool PassPropagateFog::Valid() {
 // OFFSET: 0x007E9080
 void PassPropagateFog::Execute() {
     FFX::SetupGx(this->m_output);
-    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[0]->size, this->m_inputs[0]->texSize, FFX::s_gridPos, FFX::s_gridTex, this->m_flip);
+    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[0]->size, this->m_inputs[0]->texSize, FFX::s_gridPos, FFX::s_gridTex);
     CImVector white;
     *reinterpret_cast<uint32_t*>(&white) = 0xFFFFFFFF;
     FFX::SetupVB_PCT4(FFX::s_gridPos, white, FFX::s_gridTex, this->m_params, this->m_inputs[0]->texelSize);
@@ -655,17 +602,11 @@ void PassFogCombine::BuildVertices(const C2iVector& size, FFX::Tex* tex0, FFX::T
     float scaleU1 = tex1->size.x * tex1->texelSize.x;
     float scaleV1 = tex1->size.y * tex1->texelSize.y;
 
-    bool flip = this->m_flip && !g_theGxDevicePtr->DeviceApi();
-
     FFX::VertexPCT2* vertex = reinterpret_cast<FFX::VertexPCT2*>(g_theGxDevicePtr->BufLock(this->m_vertexBuf));
 
     for (uint32_t y = 0; y <= 32; y++) {
         float py = stepY * y;
-        float v = y * 0.03125f;
-
-        if (!flip) {
-            v = 1.0f - v;
-        }
+        float v = 1.0f - y * 0.03125f;
 
         for (uint32_t x = 0; x <= 32; x++) {
             vertex->p.x = stepX * x;
@@ -733,8 +674,8 @@ void PassDeath::Execute() {
     C2Vector texCoords1[4];
 
     FFX::SetupGx(this->m_output);
-    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[0]->size, this->m_inputs[0]->texSize, FFX::s_gridPos, texCoords0, this->m_flip);
-    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[1]->size, this->m_inputs[1]->texSize, FFX::s_gridPos, texCoords1, this->m_flip);
+    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[0]->size, this->m_inputs[0]->texSize, FFX::s_gridPos, texCoords0);
+    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[1]->size, this->m_inputs[1]->texSize, FFX::s_gridPos, texCoords1);
 
     g_theGxDevicePtr->RsSet(GxRs_Texture0, TextureGetGxTex(this->m_inputs[0]->texture, 1, nullptr));
     g_theGxDevicePtr->RsSet(GxRs_Texture1, TextureGetGxTex(this->m_inputs[1]->texture, 1, nullptr));
@@ -767,8 +708,8 @@ void PassNetherCombine::Execute() {
     C2Vector texCoords1[4];
 
     FFX::SetupGx(this->m_output);
-    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[0]->size, this->m_inputs[0]->texSize, FFX::s_gridPos, texCoords0, this->m_flip);
-    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[1]->size, this->m_inputs[1]->texSize, FFX::s_gridPos, texCoords1, this->m_flip);
+    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[0]->size, this->m_inputs[0]->texSize, FFX::s_gridPos, texCoords0);
+    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[1]->size, this->m_inputs[1]->texSize, FFX::s_gridPos, texCoords1);
 
     g_theGxDevicePtr->RsSet(GxRs_Texture0, TextureGetGxTex(this->m_inputs[0]->texture, 1, nullptr));
     g_theGxDevicePtr->RsSet(GxRs_Texture1, TextureGetGxTex(this->m_inputs[1]->texture, 1, nullptr));

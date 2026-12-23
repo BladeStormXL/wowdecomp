@@ -43,18 +43,6 @@ static float s_perfFontHeight;
 static void (*sTextFunc)(char* text, int32_t size, void* param);
 static void* sTextFuncParam;
 
-static const char* DeviceApiName() {
-    switch (g_theGxDevicePtr ? g_theGxDevicePtr->m_api : GxApis_Last) {
-        case GxApi_OpenGl:
-            return "OpenGL";
-        case GxApi_D3d9:
-        case GxApi_D3d9Ex:
-            return "Direct3D";
-        default:
-            return "<unknown 3D API>";
-    }
-}
-
 // 0.5.3 summed Storm's heaps (SMemFindNextHeap: allocated and committed bytes); the port reads the process's private
 // bytes and its working set.
 static void MemoryBytes(double& allocated, double& committed) {
@@ -103,7 +91,7 @@ static void PaintFunc(void* param, const RECTF* rect, const RECTF* visible, floa
 
     const double toMB = 1.0 / (1024.0 * 1024.0);
     SStrPrintf(lines[0], LINE_SIZE, "%3u FPS, %5.1f/%5.1fMB mem,  Displaying: %s", frameRate, memBytesAlloc * toMB, memBytesComm * toMB, s_activityModes[s_activityMode].title);
-    SStrPrintf(lines[1], LINE_SIZE, "%2u batches, %5u verts, %5u prims, %s", batches, vertices, primitives, DeviceApiName());
+    SStrPrintf(lines[1], LINE_SIZE, "%2u batches, %5u verts, %5u prims, Vulkan", batches, vertices, primitives);
     SStrPrintf(lines[2], LINE_SIZE, "%6u VB, %6u IB", vertexBytes, indexBytes);
     SStrPrintf(lines[3], LINE_SIZE, "tex:%3u, %4.2fMB   ren:%3u, %3.3fMB   upd:%3u, %2.4fMB", textures, textureBytes * toMB, texBinds, texBindBytes * toMB, texUploads, texUploadBytes * toMB);
 

@@ -22,11 +22,7 @@
 void CWorldParam::SetDefaultParticleDensity() {
     switch (g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel]) {
         case GxShPS_none:
-        case GxShPS_ps_1_1:
-        case GxShPS_nvrc:
-        case GxShPS_nvts:
-        case GxShPS_nvts2:
-        case GxShPS_nvts3: {
+        case GxShPS_ps_1_1: {
             CWorldParam::cvar_particleDensity->Set("0.1", true, false, false, true);
             break;
         }
@@ -54,11 +50,7 @@ void CWorldParam::SetDefaultProjectedTextures() {
     switch (g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel]) {
         case GxShPS_none:
         case GxShPS_ps_1_1:
-        case GxShPS_ps_1_4:
-        case GxShPS_nvrc:
-        case GxShPS_nvts:
-        case GxShPS_nvts2:
-        case GxShPS_nvts3: {
+        case GxShPS_ps_1_4: {
             CWorldParam::cvar_projectedTextures->Set("0", true, false, false, true);
             break;
         }

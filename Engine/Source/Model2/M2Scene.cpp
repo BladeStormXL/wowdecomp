@@ -5,11 +5,13 @@
 #include <new>
 #include <xmmintrin.h>
 #include "Engine/Source/Model2/M2Scene.h"
+#include "Engine/Source/Base/Jobs.h"
 #include "Engine/Source/Base/ObjectAlloc.h"
 #include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
 #include "Engine/Source/Model2/M2Cache.h"
 #include "Engine/Source/Model2/M2Light.h"
 #include "Engine/Source/Model2/M2Model.h"
+#include "Engine/Source/Model2/M2ParticleBatches.h"
 #include "Engine/Source/Model2/M2Shared.h"
 #include "Engine/Source/Model2/CM2SceneRender.h"
 #include "Engine/Source/Os/Processor.h"
@@ -242,30 +244,6 @@ CM2Model* CM2ModelHeap::New() {
     model->m_handle = handle;
 
     return model;
-}
-
-// VERIFY: f41c995e auto
-// OFFSET: 0x0081CE70
-void CM2Scene::AnimateThread(void* param) {
-    CM2Scene* scene = static_cast<CM2Scene*>(param);
-
-    for (CM2Model* model = scene->m_animateList; model; model = model->m_animateNext) {
-        model = model->m_animateNext;
-
-        if (!model) {
-            break;
-        }
-
-        if (model->m_attachParent) {
-            continue;
-        }
-
-        if (model->m_runtimeFlags & M2_FLAGS::M2_STATIC_SINGLE_BONE_OPTIMIZED) {
-            model->AnimateMTSimple(&scene->m_view, C3Vector(1.0f, 1.0f, 1.0f), C3Vector(0.0f, 0.0f, 0.0f), 1.0f, 1.0f);
-        } else {
-            model->AnimateMT(&scene->m_view, C3Vector(1.0f, 1.0f, 1.0f), C3Vector(0.0f, 0.0f, 0.0f), 1.0f, 1.0f);
-        }
-    }
 }
 
 // VERIFY: 3ba88f51 manual
@@ -1579,6 +1557,162 @@ CM2Model* CM2Scene::DuplicateModel(CM2Model* source, uint32_t flags) {
     return model;
 }
 
+/**
+ * What SortOpaque(), SortTransparent() or SortAdditiveParticles() read first, copied from the element, its model and its
+ * shaders: comparing the words from the first to the last answers as they do. When all are equal, the comparison itself
+ * is asked for the rest.
+ */
+struct M2SortKey {
+    uint64_t m_words[4];
+    uint32_t m_element; // Index in CM2Scene::m_elements.
+};
+
+static TSGrowableArray<M2SortKey> s_sortKeys;
+static TSGrowableArray<uint32_t> s_sortOrder;
+static TSGrowableArray<uint64_t> s_doodadKeys;
+
+/**
+ * @return a number in the order of the floats, NaN excepted; the two zeros give the same
+ */
+static uint32_t FloatSortBits(float value) {
+    value += 0.0f;
+
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof(bits));
+    return (bits & 0x80000000) ? ~bits : bits | 0x80000000;
+}
+
+/**
+ * @return 0 when the order of the elements is not one of keys: a batch without an effect is not compared by its shaders
+ */
+static int32_t MakeOpaqueKey(const M2Element* element, M2SortKey& key) {
+    key.m_words[0] = static_cast<uint64_t>(element->m_type) << 61;
+    key.m_words[1] = 0;
+    key.m_words[2] = 0;
+    key.m_words[3] = 0;
+
+    if (element->m_type != M2_ELEMENT_BATCH) {
+        return 1;
+    }
+
+    if (!element->m_effect) {
+        return 0;
+    }
+
+    // The addresses of a process have 47 bits, and the two last ones of an object's are zero.
+    const uint64_t vertexShader = reinterpret_cast<uintptr_t>(element->m_effect->GetVertexShader(element->m_vertexPermute));
+    key.m_words[0] |= static_cast<uint64_t>(element->m_batch->m_materialLayer) << 45 | vertexShader >> 2;
+    key.m_words[1] = reinterpret_cast<uintptr_t>(element->m_effect->GetPixelShader(element->m_pixelPermute));
+    key.m_words[2] = reinterpret_cast<uintptr_t>(element->m_model->m_shared);
+    key.m_words[3] = static_cast<uint64_t>((element->m_flags & M2Element::FLAGS::OPTIMIZED) != 0) << 63 | reinterpret_cast<uintptr_t>(element->m_model);
+    return 1;
+}
+
+/**
+ * @return 0 when the order of the elements is not one of keys: a depth is not a number
+ */
+static int32_t MakeTransparentKey(const M2Element* element, M2SortKey& key) {
+    // From far to near, and the copies that only write the depth before the others.
+    const uint32_t notDepthOnly = !(element->m_flags & M2Element::FLAGS::DEPTH_ONLY);
+    key.m_words[0] = static_cast<uint64_t>(~FloatSortBits(element->m_sortDepth)) << 32 | notDepthOnly;
+    key.m_words[1] = static_cast<uint64_t>(static_cast<uint32_t>(element->m_priorityPlane) ^ 0x80000000) << 32 | ~FloatSortBits(element->m_depth);
+    key.m_words[2] = 0;
+    key.m_words[3] = 0;
+    return element->m_sortDepth == element->m_sortDepth && element->m_depth == element->m_depth;
+}
+
+/**
+ * The runs of additive elements, and every other element alone, have a number each.
+ */
+static int32_t MakeAdditiveKey(const M2Element* element, M2SortKey& key) {
+    key.m_words[0] = element->m_sortKey;
+    key.m_words[1] = 0;
+    key.m_words[2] = 0;
+    key.m_words[3] = 0;
+    return 1;
+}
+
+/**
+ * M2HeapSort() of a list of elements with one of the comparisons, and the same order at the end.
+ */
+static void SortElements(const CM2Scene* scene, TSGrowableArray<uint32_t>& list, int32_t (*makeKey)(const M2Element*, M2SortKey&), int32_t (*compare)(uint32_t, uint32_t, const void*)) {
+    const uint32_t count = list.m_count;
+
+    if (count <= 1) {
+        return;
+    }
+
+#if defined(WOWDECOMP_ASSERTIONS)
+    TSGrowableArray<uint32_t> expected;
+    expected.SetCount(count);
+    memcpy(expected.m_data, list.m_data, count * sizeof(uint32_t));
+    M2HeapSort(compare, expected.m_data, count, scene);
+#endif
+
+    s_sortKeys.SetCount(count);
+    s_sortOrder.SetCount(count);
+    M2SortKey* keys = s_sortKeys.m_data;
+    uint32_t* order = s_sortOrder.m_data;
+
+    for (uint32_t i = 0; i < count; i++) {
+        keys[i].m_element = list.m_data[i];
+        order[i] = i;
+
+        if (!makeKey(&scene->m_elements.m_data[list.m_data[i]], keys[i])) {
+            M2HeapSort(compare, list.m_data, count, scene);
+            return;
+        }
+    }
+
+    M2HeapSortItems(order, count, [scene, keys, compare](uint32_t a, uint32_t b) {
+        const M2SortKey& keyA = keys[a];
+        const M2SortKey& keyB = keys[b];
+
+        for (uint32_t i = 0; i < 4; i++) {
+            if (keyA.m_words[i] != keyB.m_words[i]) {
+                return keyA.m_words[i] > keyB.m_words[i];
+            }
+        }
+
+        return compare(keyA.m_element, keyB.m_element, scene) > 0;
+    });
+
+    for (uint32_t i = 0; i < count; i++) {
+        list.m_data[i] = keys[order[i]].m_element;
+    }
+
+    STORM_ASSERT(!memcmp(expected.m_data, list.m_data, count * sizeof(uint32_t)));
+}
+
+/**
+ * M2HeapSort() with SortDoodadProxy(), and the same order at the end.
+ */
+static void SortDoodads(const CM2Scene* scene, TSGrowableArray<uint32_t>& list) {
+    const uint32_t count = list.m_count;
+
+#if defined(WOWDECOMP_ASSERTIONS)
+    TSGrowableArray<uint32_t> expected;
+    expected.SetCount(count);
+    memcpy(expected.m_data, list.m_data, count * sizeof(uint32_t));
+    M2HeapSort(&CM2Scene::SortDoodadProxy, expected.m_data, count, scene);
+#endif
+
+    s_doodadKeys.SetCount(count);
+    uint64_t* keys = s_doodadKeys.m_data;
+
+    for (uint32_t i = 0; i < count; i++) {
+        keys[i] = static_cast<uint64_t>(scene->m_elements.m_data[list.m_data[i]].m_doodadKey) << 32 | list.m_data[i];
+    }
+
+    M2HeapSortItems(keys, count, [](uint64_t a, uint64_t b) { return a >> 32 > b >> 32; });
+
+    for (uint32_t i = 0; i < count; i++) {
+        list.m_data[i] = static_cast<uint32_t>(keys[i]);
+    }
+
+    STORM_ASSERT(!memcmp(expected.m_data, list.m_data, count * sizeof(uint32_t)));
+}
+
 // VERIFY: 4c9b1c1c manual
 // OFFSET: 0x0081F9E0
 void CM2Scene::SortAdditiveParticleElements(uint32_t pass) {
@@ -1621,7 +1755,7 @@ void CM2Scene::SortAdditiveParticleElements(uint32_t pass) {
         element->m_sortKey = group;
     }
 
-    M2HeapSort(&CM2Scene::SortAdditiveParticles, list.m_data, list.m_count, this);
+    SortElements(this, list, MakeAdditiveKey, &CM2Scene::SortAdditiveParticles);
 }
 
 // VERIFY: 3e6be15c manual
@@ -1710,6 +1844,19 @@ M2Element* CM2Scene::AddParticleElement(CParticleEmitter2* emitter, CM2Model* mo
     return element;
 }
 
+// Models of one block of the loops below: some 10 microseconds of animation.
+static const uint32_t ANIMATE_BLOCK = 4;
+
+/** Runs a loop on the threads of Jobs, or on this one when the player turned them off for the models. */
+template <class F>
+void CM2Scene::ForModels(uint32_t count, uint32_t grain, F&& func) {
+    if (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_ANIMATION_THREADS) {
+        Jobs::For(count, grain, func);
+    } else if (count) {
+        func(0, count);
+    }
+}
+
 // VERIFY: d0feeb6c manual
 // OFFSET: 0x00821A20
 int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
@@ -1730,46 +1877,32 @@ int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
     CMath::checkfloats(reinterpret_cast<const float*>(&this->m_viewInv), 16, "CM2Scene::Animate: m_viewInv", -9.9999996e24f, 9.9999996e24f); // 12213
 #endif
 
-    if (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_ANIMATION_THREADS) {
-        this->m_cache->BeginThread(&CM2Scene::AnimateThread, this);
+    // The models that are attached follow their parent.
+    TSGrowableArray<CM2Model*>& roots = this->m_animateRoots;
+    roots.m_count = 0;
 
-        for (CM2Model* model = this->m_animateList; model; ) {
-            if (!model->m_attachParent) {
-                if (model->m_runtimeFlags & M2_FLAGS::M2_STATIC_SINGLE_BONE_OPTIMIZED) {
-                    model->AnimateMTSimple(&this->m_view, C3Vector(1.0f, 1.0f, 1.0f), C3Vector(0.0f, 0.0f, 0.0f), 1.0f, 1.0f);
-                } else {
-                    model->AnimateMT(&this->m_view, C3Vector(1.0f, 1.0f, 1.0f), C3Vector(0.0f, 0.0f, 0.0f), 1.0f, 1.0f);
-                }
-            }
-
-            CM2Model* next = model->m_animateNext;
-
-            if (!next) {
-                break;
-            }
-
-            model = next->m_animateNext;
+    for (CM2Model* model = this->m_animateList; model; model = model->m_animateNext) {
+        if (!model->m_attachParent) {
+            roots.New(model);
         }
+    }
 
-        this->m_cache->WaitThread();
-    } else {
-        for (CM2Model* model = this->m_animateList; model; model = model->m_animateNext) {
-            if (model->m_attachParent) {
-                continue;
-            }
+    this->ForModels(roots.m_count, ANIMATE_BLOCK, [this, &roots](uint32_t begin, uint32_t end) {
+        for (uint32_t i = begin; i < end; i++) {
+            CM2Model* model = roots.m_data[i];
 
             if (model->m_runtimeFlags & M2_FLAGS::M2_STATIC_SINGLE_BONE_OPTIMIZED) {
                 model->AnimateMTSimple(&this->m_view, C3Vector(1.0f, 1.0f, 1.0f), C3Vector(0.0f, 0.0f, 0.0f), 1.0f, 1.0f);
             } else {
                 model->AnimateMT(&this->m_view, C3Vector(1.0f, 1.0f, 1.0f), C3Vector(0.0f, 0.0f, 0.0f), 1.0f, 1.0f);
             }
-        }
-    }
 
-    for (CM2Model* model = this->m_animateList; model; model = model->m_animateNext) {
-        if (!model->m_attachParent) {
-            model->AnimateST();
+            model->AnimateParts();
         }
+    });
+
+    for (uint32_t i = 0; i < roots.m_count; i++) {
+        roots.m_data[i]->AnimateST();
     }
 
     while (this->m_animateList) {
@@ -2188,7 +2321,7 @@ int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
         }
     }
 
-    M2HeapSort(&CM2Scene::SortDoodadProxy, this->m_doodadElements.m_data, doodadCount, this);
+    SortDoodads(this, this->m_doodadElements);
 
     uint32_t out = 0;
 
@@ -2227,9 +2360,9 @@ int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
 
     this->m_doodadElements.SetCount(out);
 
-    M2HeapSort(&CM2Scene::SortOpaque, this->m_passElements[0].m_data, this->m_passElements[0].m_count, this);
-    M2HeapSort(&CM2Scene::SortTransparent, this->m_passElements[1].m_data, this->m_passElements[1].m_count, this);
-    M2HeapSort(&CM2Scene::SortTransparent, this->m_passElements[2].m_data, this->m_passElements[2].m_count, this);
+    SortElements(this, this->m_passElements[0], MakeOpaqueKey, &CM2Scene::SortOpaque);
+    SortElements(this, this->m_passElements[1], MakeTransparentKey, &CM2Scene::SortTransparent);
+    SortElements(this, this->m_passElements[2], MakeTransparentKey, &CM2Scene::SortTransparent);
 
     if ((this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_BATCH_PARTICLES) && additiveCount > 1) {
         this->SortAdditiveParticleElements(1);
@@ -2512,7 +2645,7 @@ void CM2SceneRender::SetupLighting() {
         plane.z = this->m_curLighting->m_liquidPlane.n.z;
         plane.w = this->m_curLighting->m_liquidPlane.d;
 
-        if (g_theGxDevicePtr->DeviceApi() && CShaderEffect::s_enableShaders) {
+        if (CShaderEffect::s_enableShaders) {
             plane = plane * this->m_matrix;
         }
 
@@ -2974,11 +3107,14 @@ void CM2SceneRender::RenderBatchedParticle(CParticleEmitter2* emitter, CGxBuf* b
     CParticleEmitter2::RenderParticleVertices(buf, format, vertexCount, indexCount);
 }
 
-// VERIFY: 1504273d manual
-// OFFSET: 0x00821100
-uint32_t CM2SceneRender::DrawBatchedParticle(uint32_t index, M2Element* elements, uint32_t* indices, uint32_t count) {
-    uint32_t* first = &indices[index];
-    M2Element* element = &elements[*first];
+/**
+ * The start of DrawBatchedParticle in the original: counts the particle elements from one on that one draw can show.
+ *
+ * @param numVertices most vertices they can have
+ * @return 0 when they have nothing to draw
+ */
+uint32_t CM2SceneRender::GetParticleBatch(uint32_t index, M2Element* elements, const uint32_t* indices, uint32_t count, uint32_t& numVertices) {
+    M2Element* element = &elements[indices[index]];
     CParticleEmitter2* emitter = element->emitter;
     STORM_ASSERT(!emitter->IsModelEmitter());
     EGxVertexBufferFormat format = (emitter->m_particle.material.flags & CParticleMat::FLAGS::LIT) ? GxVBF_PNCT : GxVBF_PCT;
@@ -2995,7 +3131,7 @@ uint32_t CM2SceneRender::DrawBatchedParticle(uint32_t index, M2Element* elements
         particles = live;
     }
 
-    uint32_t numVertices = particles * emitter->m_vertsPerParticle;
+    numVertices = particles * emitter->m_vertsPerParticle;
 
     if (0x4000 / emitter->m_vertsPerParticle < live) {
         live = 0x4000 / emitter->m_vertsPerParticle;
@@ -3058,6 +3194,43 @@ uint32_t CM2SceneRender::DrawBatchedParticle(uint32_t index, M2Element* elements
         return 0;
     }
 
+    return batched;
+}
+
+// VERIFY: 1504273d manual
+// OFFSET: 0x00821100
+uint32_t CM2SceneRender::DrawBatchedParticle(uint32_t index, M2Element* elements, uint32_t* indices, uint32_t count) {
+    const CM2ParticleBatches::Batch* written = CM2ParticleBatches::Find(this->m_particlePass, index);
+
+    if (written) {
+        DebugLog("ParticleBatch");
+
+        if (written->vertices) {
+            CParticleEmitter2* emitter = this->m_curElement->emitter;
+            CGxMatrixStack& viewStack = g_theGxDevicePtr->m_xforms[GxXform_View];
+            C44Matrix view = viewStack.m_mtx[viewStack.m_level];
+            EGxVertexBufferFormat format = (emitter->m_particle.material.flags & CParticleMat::FLAGS::LIT) ? GxVBF_PNCT : GxVBF_PCT;
+
+            this->SetupBillboardView(*reinterpret_cast<const C3Vector*>(&this->m_scene->m_viewInv.d0));
+            this->RenderBatchedParticle(emitter, written->buf, format, written->vertices, written->vertices / CParticleEmitter2::VERTICES_PER_QUAD * CParticleEmitter2::INDICES_PER_QUAD);
+            g_theGxDevicePtr->XformSetView(view);
+        }
+
+        return written->emitterCount - 1;
+    }
+
+    uint32_t* first = &indices[index];
+    uint32_t numVertices;
+    uint32_t batched = CM2SceneRender::GetParticleBatch(index, elements, indices, count, numVertices);
+
+    if (!batched) {
+        return 0;
+    }
+
+    CParticleEmitter2* emitter = this->m_curElement->emitter;
+    EGxVertexBufferFormat format = (emitter->m_particle.material.flags & CParticleMat::FLAGS::LIT) ? GxVBF_PNCT : GxVBF_PCT;
+    uint32_t vertexSize = GxVertexSize(format);
+
     DebugLog("ParticleBatch");
 
     CGxMatrixStack& viewStack = g_theGxDevicePtr->m_xforms[GxXform_View];
@@ -3082,7 +3255,6 @@ uint32_t CM2SceneRender::DrawBatchedParticle(uint32_t index, M2Element* elements
 
     if (actualVertices && actualIndices) {
         STORM_ASSERT(actualVertices <= numVertices);
-        STORM_ASSERT(actualIndices <= numIndices);
         this->RenderBatchedParticle(emitter, buf, format, actualVertices, actualIndices);
     }
 
@@ -3203,6 +3375,11 @@ void CM2SceneRender::Draw(M2PASS pass, M2Element* elements, uint32_t* indices, u
     }
 
     this->m_pass = pass;
+    this->m_particlePass = 0;
+
+    if (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_BATCH_PARTICLES) {
+        this->m_particlePass = CM2ParticleBatches::Write(this->m_scene, elements, indices, count);
+    }
 
     for (uint32_t i = 0; i < count; i++) {
         M2Element* element = &elements[indices[i]];

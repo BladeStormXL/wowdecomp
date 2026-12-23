@@ -1,8 +1,10 @@
+#include <algorithm>
 #include <cfloat>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdint>
 #include <cstring>
+#include <emmintrin.h>
 #include <new>
 #include "Engine/Source/Storm/H/storm.h"
 #include "Engine/Source/BlizzardCore/SFile2-Core.h"
@@ -15,6 +17,7 @@
 #include "Engine/Source/Gx/GxPerf.h"
 #include "Engine/Source/Os/Input.h"
 #include "Engine/Source/Os/OsFile.h"
+#include "Engine/Source/Os/PreciseSleep.h"
 #include "Engine/Source/Os/Processor.h"
 #include "Engine/Source/Os/TimeManager.h"
 #include "Engine/Source/ShaderEffect/Types.h"
@@ -38,10 +41,10 @@ static uint32_t s_primVertsExtra[GxPrims_Last] = { 0, 0, 1, 0, 2, 2 };
 const char* s_formatToInt[CGxFormat::Formats_Last] = { "16", "24", "24", "30", "16", "24", "24", "32" };
 
 // STATIC: 0x00AD87FC
-const char* CGxDevice::s_pixelShaderTargetNames[GxShPS_Last] = { "none", "ps_1_1", "ps_1_4", "ps_2_0", "ps_3_0", "ps_4_0", "ps_5_0", "nvrc", "nvts", "nvts2", "nvts3", "nvfp2", "arbfp1", "glsl" };
+const char* CGxDevice::s_pixelShaderTargetNames[GxShPS_Last] = { "none", "ps_1_1", "ps_1_4", "ps_2_0", "ps_3_0", "ps_4_0", "ps_5_0" };
 
 // STATIC: 0x00AD8834
-const char* CGxDevice::s_vertexShaderTargetNames[GxShVS_Last] = { "none", "vs_1_1", "vs_2_0", "vs_3_0", "vs_4_0", "vs_5_0", "arbvp1", "arbvp1_cg12", "nvvp", "nvvp2", "nvvp3", "glsl" };
+const char* CGxDevice::s_vertexShaderTargetNames[GxShVS_Last] = { "none", "vs_1_1", "vs_2_0", "vs_3_0", "vs_4_0", "vs_5_0" };
 
 // STATIC: 0x00AD8864
 static const char* s_geometryShaderTargetNames[3] = { "none", "gs_4_0", "gs_5_0" };
@@ -79,14 +82,8 @@ static C2iVector kWinMinSize = { 320, 240 };
 // STATIC: 0x00C5DF88
 CGxDevice* g_theGxDevicePtr;
 
-// STATIC: 0x00C5DFD8
-CGxShader* CGxDevice::s_uiVertexShader[2];
-
 // STATIC: 0x00C5DFE0
 ShadowConstants CGxDevice::s_shadowConstants[2];
-
-// STATIC: 0x00C5FFFC
-CGxShader* CGxDevice::s_uiPixelShader;
 
 // STATIC: 0x00C5FFF4
 uint32_t CGxDevice::m_logBytes;
@@ -99,35 +96,9 @@ static float kWinAspect;
 
 // STATIC: 0x00C60300
 C2iVector CGxDevice::s_clientAdjust;
-#ifdef WOWDECOMP_TOOL_FEATURES
-HWND CGxDevice::s_hostWindow;
-
-// Tool features (port): the device window as a child filling the host window's client area. Always windowed; the
-// host resizes it, and WM_SIZE resets the device to the new size as for a game window. The engine's other path for
-// tools, DeviceCreate(void* window, ...) on a window the device does not own, is marked "FIX ME" in 3.0 and would
-// leave the input and size messages to the host; the child keeps the device's own window procedure.
-HWND CGxDevice::CreateHostedWindow(const char* windowClass, CGxFormat& format, void* param) {
-    RECT client;
-    GetClientRect(CGxDevice::s_hostWindow, &client);
-
-    format.window = 1;
-    format.maximize = CGxFormat::Maximize_None;
-    format.pos.x = 0;
-    format.pos.y = 0;
-    format.size.x = client.right - client.left > 0 ? client.right - client.left : 1;
-    format.size.y = client.bottom - client.top > 0 ? client.bottom - client.top : 1;
-    CGxDevice::s_clientAdjust.x = 0;
-    CGxDevice::s_clientAdjust.y = 0;
-
-    return CreateWindowExA(0, windowClass, CLIENT_NAME, WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN, 0, 0, format.size.x, format.size.y, CGxDevice::s_hostWindow, nullptr, GetModuleHandleA(nullptr), param);
-}
-#endif
 
 // STATIC: 0x00C60308
-static uint32_t s_nextFrameTime;
-
-void CGxDevice::DeviceEvictResources() {
-}
+static uint64_t s_nextFrameTime; // OsGetTimeNs()
 
 void CGxDevice::DeviceSaveDepthSurface() {
 }
@@ -139,6 +110,9 @@ void CGxDevice::DeviceResolveDepthBuffer(CGxTex* texture) {
 }
 
 void CGxDevice::DeviceCopyTex(CGxTex* source, uint32_t sourcePlane, CGxTex* dest, uint32_t destPlane) {
+}
+
+void CGxDevice::DeviceCopyDepth(CGxTex* source, CGxTex* dest, const DepthCopy* copies, uint32_t count) {
 }
 
 void CGxDevice::LogCrashInfo(char* buffer, uint32_t size) {
@@ -307,27 +281,11 @@ void CGxDevice::DeviceSetRenderTarget(EGxBuffer buffer, CGxTex* texture, uint32_
     }
 }
 
-// VERIFY: 48d0bcc7 auto
-// OFFSET: 0x006843B0
-void CGxDevice::NotifyOnDeviceRestored() {
-    for (uint32_t i = 0; i < this->m_deviceRestoredCallbacks.Count(); i++) {
-        this->m_deviceRestoredCallbacks[i]();
-    }
-}
-
 // VERIFY: 27328acc auto
 // OFFSET: 0x006843E0
 void CGxDevice::NotifyOnTextureRecreation() {
     for (uint32_t i = 0; i < this->m_textureRecreationCallbacks.Count(); i++) {
         this->m_textureRecreationCallbacks[i]();
-    }
-}
-
-// VERIFY: 1bc77089 auto
-// OFFSET: 0x00684410
-void CGxDevice::NotifyOnStereoChanged() {
-    for (uint32_t i = 0; i < this->m_stereoChangedCallbacks.Count(); i++) {
-        this->m_stereoChangedCallbacks[i]();
     }
 }
 
@@ -355,26 +313,6 @@ void CGxDevice::ITexMarkAsUpdated(CGxTex* texId) {
     }
 }
 
-// VERIFY: 62bd795e manual
-// OFFSET: 0x006853B0
-void CGxDevice::AddDeviceRestoredCallback(GxDeviceCallback callback) {
-    this->m_deviceRestoredCallbacks.New(callback);
-}
-
-// VERIFY: 657b2662 manual
-// OFFSET: 0x006853D0
-void CGxDevice::RemoveDeviceRestoredCallback(GxDeviceCallback callback) {
-    uint32_t count = this->m_deviceRestoredCallbacks.Count();
-
-    for (uint32_t i = 0; i < count; i++) {
-        if (this->m_deviceRestoredCallbacks[i] == callback) {
-            this->m_deviceRestoredCallbacks[i] = this->m_deviceRestoredCallbacks[count - 1];
-            this->m_deviceRestoredCallbacks.SetCount(count - 1);
-            return;
-        }
-    }
-}
-
 // VERIFY: 8ea3cd66 manual
 // OFFSET: 0x00685460
 void CGxDevice::AddTextureRecreationCallback(GxDeviceCallback callback) {
@@ -390,26 +328,6 @@ void CGxDevice::RemoveTextureRecreationCallback(GxDeviceCallback callback) {
         if (this->m_textureRecreationCallbacks[i] == callback) {
             this->m_textureRecreationCallbacks[i] = this->m_textureRecreationCallbacks[count - 1];
             this->m_textureRecreationCallbacks.SetCount(count - 1);
-            return;
-        }
-    }
-}
-
-// VERIFY: 3c7c9e71 manual
-// OFFSET: 0x00685510
-void CGxDevice::AddStereoChangedCallback(GxDeviceCallback callback) {
-    this->m_stereoChangedCallbacks.New(callback);
-}
-
-// VERIFY: 94dac580 manual
-// OFFSET: 0x00685530
-void CGxDevice::RemoveStereoChangedCallback(GxDeviceCallback callback) {
-    uint32_t count = this->m_stereoChangedCallbacks.Count();
-
-    for (uint32_t i = 0; i < count; i++) {
-        if (this->m_stereoChangedCallbacks[i] == callback) {
-            this->m_stereoChangedCallbacks[i] = this->m_stereoChangedCallbacks[count - 1];
-            this->m_stereoChangedCallbacks.SetCount(count - 1);
             return;
         }
     }
@@ -516,49 +434,8 @@ void CGxDevice::ICursorDraw() {
     GxXformPush(GxXform_World, world);
 
     float depth = 1.0f;
-    C44Matrix projection;
-
-    if (this->StereoEnabled() && CGxDevice::s_uiVertexShader[1] && CGxDevice::s_uiVertexShader[1]->Valid() && CGxDevice::s_uiPixelShader && CGxDevice::s_uiPixelShader->Valid()) {
-        depth = this->m_cursorDepth;
-
-        float minX;
-        float maxX;
-        float minY;
-        float maxY;
-        float minZ;
-        float maxZ;
-        GxXformViewport(minX, maxX, minY, maxY, minZ, maxZ);
-        GxXformProjection(projection);
-
-        C44Matrix ortho;
-        ortho.a0 = 2.0f / (maxX - minX);
-        ortho.a1 = 0.0f;
-        ortho.a2 = 0.0f;
-        ortho.a3 = 0.0f;
-        ortho.b0 = 0.0f;
-        ortho.b1 = 2.0f / (maxY - minY);
-        ortho.b2 = 0.0f;
-        ortho.b3 = 0.0f;
-        ortho.c0 = 0.0f;
-        ortho.c1 = 0.0f;
-        ortho.c2 = 1.00008f;
-        ortho.c3 = 1.0f;
-        ortho.d0 = -((maxX + minX) / (maxX - minX));
-        ortho.d1 = -((maxY + minY) / (maxY - minY));
-        ortho.d2 = -0.400016f;
-        ortho.d3 = 0.0f;
-        GxXformSetProjection(ortho);
-
-        GxRsSet(GxRs_VertexShader, CGxDevice::s_uiVertexShader[1]);
-        GxRsSet(GxRs_PixelShader, CGxDevice::s_uiPixelShader);
-
-        C44Matrix viewProj;
-        GxXformViewProjNativeTranspose(viewProj);
-        GxShaderConstantsSet(GxSh_Vertex, 0, reinterpret_cast<const float*>(&viewProj), 4);
-    } else {
-        GxRsSet(GxRs_VertexShader, nullptr);
-        GxRsSet(GxRs_PixelShader, nullptr);
-    }
+    GxRsSet(GxRs_VertexShader, nullptr);
+    GxRsSet(GxRs_PixelShader, nullptr);
 
     CGxBuf* buf = GxBufStream(GxPoolTarget_Vertex, 24, 4);
     uint32_t* vertices = reinterpret_cast<uint32_t*>(GxBufLock(buf));
@@ -574,12 +451,10 @@ void CGxDevice::ICursorDraw() {
     float top = 1.0f - static_cast<float>(y - this->m_cursorHotspotY) * invHeight;
     float bottom = 1.0f - static_cast<float>(y - this->m_cursorHotspotY + 32) * invHeight;
 
-    if (this->m_api == GxApi_D3d9 || this->m_api == GxApi_D3d9Ex) {
-        left -= invWidth * 0.5f;
-        right -= invWidth * 0.5f;
-        top += invHeight * 0.5f;
-        bottom += invHeight * 0.5f;
-    }
+    left -= invWidth * 0.5f;
+    right -= invWidth * 0.5f;
+    top += invHeight * 0.5f;
+    bottom += invHeight * 0.5f;
 
     float* v = reinterpret_cast<float*>(vertices);
 
@@ -624,10 +499,6 @@ void CGxDevice::ICursorDraw() {
 
     GxXformPop(GxXform_World);
 
-    if (this->StereoEnabled()) {
-        GxXformSetProjection(projection);
-    }
-
     g_theGxDevicePtr->RsPop();
 }
 
@@ -650,12 +521,6 @@ void CGxDevice::XformPush(EGxXform xf) {
     stack.m_mtx[stack.m_level] = stack.m_mtx[stack.m_level - 1];
     stack.m_flags[stack.m_level] = stack.m_flags[stack.m_level - 1];
     stack.m_dirty = 1;
-}
-
-// VERIFY: a5c0394a auto
-// OFFSET: 0x00682D20
-EGxApi CGxDevice::DeviceApi() {
-    return this->m_api;
 }
 
 // VERIFY: 8d0aae56 manual
@@ -885,17 +750,13 @@ void CGxDevice::ShaderConstantsSet(EGxShTarget target, uint32_t index, const flo
     ShadowConstants& shadow = s_shadowConstants[target ? 0 : 1];
     float* dest = &shadow.constants[index * 4];
 
+    // A register at a time: the client sets the same values again and again, and most calls change nothing.
     for (uint32_t i = index; i < index + count; i++) {
-        BOOL changed = 0;
+        const __m128 value = _mm_loadu_ps(constants);
 
-        for (uint32_t c = 0; c < 4; c++) {
-            if (constants[c] != dest[c]) {
-                dest[c] = constants[c];
-                changed = 1;
-            }
-        }
+        if (_mm_movemask_ps(_mm_cmpneq_ps(value, _mm_loadu_ps(dest)))) {
+            _mm_storeu_ps(dest, value);
 
-        if (changed) {
             if (shadow.dirtyMin > i) {
                 shadow.dirtyMin = i;
             }
@@ -1172,6 +1033,16 @@ void CGxDevice::TexDestroy(CGxTex* texId) {
     GxPerfSubtract(GxPerf_Textures, 1);
     GxPerfSubtract(GxPerf_TextureBytes, this->ITexBitsSize(texId, 0xFFFFFFFF, 0xFFFFFFFF));
 #endif
+
+    // Port: a pop of the render states must not bring the texture back. The Direct3D 9 devices kept it for a while instead.
+    for (uint32_t i = 0; i < this->m_pushedStates.Count(); i++) {
+        CGxPushedRenderState& pushed = this->m_pushedStates[i];
+
+        if (pushed.mWhich >= GxRs_Texture0 && pushed.mWhich <= GxRs_Texture15 && pushed.mValue.m_data.p == texId) {
+            pushed.mValue.m_data.p = nullptr;
+        }
+    }
+
     texId->m_link.Unlink();
     delete texId;
 }
@@ -1583,7 +1454,6 @@ void CGxDevice::Log(const CGxCaps& caps) const {
     CGxDevice::Log("\tvertexShaderTarget: %s", s_vertexShaderTargetNames[caps.m_shaderTargets[GxSh_Vertex]]);
     CGxDevice::Log("\tvertexShaderConstants: %d", caps.m_shaderConstants[GxSh_Vertex]);
     CGxDevice::Log("\tnumStreams: %d", caps.m_numStreams);
-    CGxDevice::Log("\tstereoAvailable: %d", caps.m_stereoAvailable);
 }
 
 // VERIFY: e3c13afb auto
@@ -1602,7 +1472,6 @@ CGxDevice::CGxDevice() : m_defWindowRect(), m_curWindowRect(), m_viewport(), m_s
     this->IRsInit();
     this->m_frameCount = 0;
     this->m_primType = GxPrims_Last;
-    this->m_api = GxApis_Last;
     this->m_windowProc = nullptr;
     this->m_cpuFeatures = OsGetProcessorFeatures();
     memset(&this->m_caps, 0, sizeof(this->m_caps));
@@ -1670,9 +1539,7 @@ CGxDevice::CGxDevice() : m_defWindowRect(), m_curWindowRect(), m_viewport(), m_s
 // VERIFY: ea9f4c67 manual
 // OFFSET: [0x006890C0, 0x00689690]
 CGxDevice::~CGxDevice() {
-    STORM_ASSERT(m_stereoChangedCallbacks.Count() == 0);
     STORM_ASSERT(m_textureRecreationCallbacks.Count() == 0);
-    STORM_ASSERT(m_deviceRestoredCallbacks.Count() == 0);
 
     for (CGxTex* texId = this->m_textures.Head(); texId; texId = this->m_textures.Next(texId)) {
         if (texId->m_apiSpecificData) {
@@ -1806,11 +1673,6 @@ void CGxDevice::IShaderLoad(CGxShader** shaders, EGxShTarget target, const char*
                     profile = GxShPS_ps_2_0;
                     break;
 
-                case GxShPS_nvts2:
-                case GxShPS_nvts3:
-                    profile = GxShPS_nvts;
-                    break;
-
                 default:
                     return;
             }
@@ -1924,15 +1786,18 @@ void CGxDevice::WaitForFPSCap() {
         return;
     }
 
-    uint32_t frameMs = 1000 / maxFps;
-    uint32_t now = OsGetAsyncTimeMs();
+    // The original counts in whole milliseconds, 6 for 144 frames a second, which gives more than 150. Here the moments
+    // follow one another a period apart, whatever each wait was late by; they start again from a frame longer than its
+    // period.
+    const uint64_t period = 1000000000 / maxFps;
 
-    if (s_nextFrameTime - now < 1000) {
-        OsSleep(s_nextFrameTime - now);
-        now = OsGetAsyncTimeMs();
+    if (s_nextFrameTime > OsGetTimeNs() + period) {
+        // The cap was lower until now.
+        s_nextFrameTime = 0;
     }
 
-    s_nextFrameTime = now + frameMs;
+    OsSleepUntilNs(s_nextFrameTime);
+    s_nextFrameTime = std::max(s_nextFrameTime, OsGetTimeNs() - period) + period;
 }
 
 // VERIFY: c1bc4801 manual
@@ -2086,20 +1951,6 @@ uint32_t CGxDevice::ITexBitsSize(CGxTex* texId, uint32_t width, uint32_t height)
     }
 
     return size;
-}
-
-// VERIFY: 4e7d27bc auto
-// OFFSET: 0x00683F60
-int32_t CGxDevice::FormatExists(TSGrowableArray<CGxFormat>& formats, const CGxFormat& format) {
-    for (uint32_t i = 0; i < formats.Count(); i++) {
-        CGxFormat& entry = formats[i];
-
-        if (entry.colorFormat == format.colorFormat && entry.depthFormat == format.depthFormat && entry.multisampleCount == format.multisampleCount) {
-            return 1;
-        }
-    }
-
-    return 0;
 }
 
 // VERIFY: 7045de90 manual

@@ -1,0 +1,105 @@
+#ifndef ENGINE_SOURCE_GX_VULKAN_CONTEXT_H
+#define ENGINE_SOURCE_GX_VULKAN_CONTEXT_H
+
+#include <vector>
+#include "Engine/Source/Gx/Vulkan/Vk.h"
+
+namespace GxVk {
+
+struct Selection;
+
+/**
+ * What the GPU offers beyond what the client requires.
+ *
+ * Required, and refused at creation when missing: Vulkan 1.3, dynamic rendering, synchronization2, buffer device
+ * addresses, timeline semaphores, maintenance4, descriptor indexing (update after bind, partially bound, update unused
+ * while pending, runtime arrays, non uniform sampled images), demote to helper invocation, multi draw indirect with a first
+ * instance, BC textures, anisotropy, clip distances, 64 bit integers, scalar block layout, shader draw parameters,
+ * independent blend, precise occlusion queries, host query reset, and two of the types of the game's vertices
+ * (R8G8B8A8_USCALED, R16G16_SSCALED). Depth clamp is enabled when present.
+ */
+struct Features {
+    /// VK_EXT_extended_dynamic_state3: blend enable, blend equation and write mask are dynamic.
+    bool dynamicBlend = false;
+    /// VK_EXT_vertex_input_dynamic_state.
+    bool dynamicVertexInput = false;
+    /// A device local heap larger than 256 MB the CPU can map.
+    bool mappedVideoMemory = false;
+    bool fillModeNonSolid = false;
+    bool meshShader = false;
+    bool drawIndirectCount = false;
+    /// VK_EXT_sample_locations: the sample counts whose samples can be moved, 0 without it.
+    VkSampleCountFlags movableSamples = 0;
+};
+
+/**
+ * The instance, the GPU, the device and its queue: everything that lives as long as the graphics device.
+ */
+class Context {
+    public:
+    VkInstance m_instance = VK_NULL_HANDLE;
+    VkPhysicalDevice m_physicalDevice = VK_NULL_HANDLE;
+    VkPhysicalDeviceProperties m_properties = {};
+    VkPhysicalDeviceMemoryProperties m_memory = {};
+    VkDevice m_device = VK_NULL_HANDLE;
+    /// The one graphics, compute and present family.
+    uint32_t m_queueFamily = 0;
+    VkQueue m_queue = VK_NULL_HANDLE;
+    VmaAllocator m_allocator = VK_NULL_HANDLE;
+    Features m_features;
+    /// D24_UNORM_S8_UINT, or D32_SFLOAT_S8_UINT on a GPU without it.
+    VkFormat m_depthFormat = VK_FORMAT_UNDEFINED;
+
+    /**
+     * Creates everything for the best GPU: a discrete one first, then an integrated, a virtual and a software one, and the
+     * largest video memory among those of a kind.
+     *
+     * The validation layer is used when the environment variable WOW_VK_VALIDATION is 1; its messages go to
+     * CGxDevice::Log and to the debugger's output.
+     *
+     * @return false when no GPU has what the client requires; the reason is in the graphics log
+     */
+    bool Create();
+    void Destroy();
+    /**
+     * Whether Create would find a GPU; the graphics log says what each one lacks. To be called before the device exists:
+     * it takes volk's pointers for an instance of its own.
+     */
+    static bool Supported();
+
+    Buffer CreateBuffer(VkDeviceSize size, VkBufferUsageFlags usage, BufferMemory memory, const char* name);
+    void DestroyBuffer(Buffer& buffer);
+    /**
+     * Creates an image with its sampling view, and its target views when the usage draws into it.
+     */
+    Image CreateImage(const ImageDesc& desc);
+    void DestroyImage(Image& image);
+
+    /**
+     * The largest sample count up to @p count that colour and depth targets both support.
+     */
+    VkSampleCountFlagBits Samples(uint32_t count) const;
+    void Name(VkObjectType type, uint64_t handle, const char* name) const;
+
+    /**
+     * Lists the GPUs without a device, for the adapter queries made before one exists.
+     */
+    static bool EnumerateAdapters(std::vector<VkPhysicalDeviceProperties>& adapters);
+
+    private:
+    bool CreateInstance();
+    bool ChooseGpu(Selection& selection);
+
+    VkDebugUtilsMessengerEXT m_messenger = VK_NULL_HANDLE;
+};
+
+/**
+ * Checks a Vulkan call: writes a failure to the graphics log.
+ *
+ * @return true on success
+ */
+bool Check(VkResult result, const char* call);
+
+} // namespace GxVk
+
+#endif

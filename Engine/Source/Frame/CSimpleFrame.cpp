@@ -945,10 +945,6 @@ int32_t CSimpleFrame::OnLayerTrackUpdate(const CMouseEvent& evt) {
         return 0;
     }
 
-    if (!this->m_ignoreDepth && g_theGxDevicePtr->StereoEnabled()) {
-        g_theGxDevicePtr->CursorSetDepth(this->m_layoutDepth);
-    }
-
     return 1;
 }
 

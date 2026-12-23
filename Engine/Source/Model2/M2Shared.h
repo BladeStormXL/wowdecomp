@@ -135,4 +135,46 @@ int32_t M2Init(uint8_t* base, uint32_t size, const M2Data& data, M2Particle& par
 int32_t M2Init(uint8_t* base, uint32_t size, M2Data& data);
 void M2HeapSort(int32_t (*compare)(uint32_t, uint32_t, const void*), uint32_t* array, uint32_t count, const void* param);
 
+/**
+ * Heap sort. Equal items end in the order the original's sort leaves them in, which can be seen where they are blended:
+ * it only depends on what the comparisons answer, not on what they read.
+ *
+ * @param greater  whether its first item goes after its second
+ */
+template <class T, class Greater>
+void M2HeapSortItems(T* array, uint32_t count, const Greater& greater) {
+    if (count <= 1) {
+        return;
+    }
+
+    // Puts a value in the heap of the first items, from a place that is free.
+    auto sink = [array, &greater](uint32_t parent, uint32_t size, T value) {
+        for (uint32_t child = 2 * parent + 1; child < size; child = 2 * child + 1) {
+            if (child + 1 < size && greater(array[child + 1], array[child])) {
+                child++;
+            }
+
+            if (!greater(array[child], value)) {
+                break;
+            }
+
+            array[parent] = array[child];
+            parent = child;
+        }
+
+        array[parent] = value;
+    };
+
+    for (uint32_t i = count >> 1; i;) {
+        i--;
+        sink(i, count, array[i]);
+    }
+
+    for (uint32_t i = count - 1; i; i--) {
+        T value = array[i];
+        array[i] = array[0];
+        sink(0, i, value);
+    }
+}
+
 #endif

@@ -11,16 +11,19 @@
 //   FrameRate          CGxDevice::ScenePresent (UpdateFrameRate: frames per second over the last 8)
 //   FrameNum           CGxDevice::ScenePresent; not cleared by the latch
 //   Vertices           PrimLockAndProcessVertexPtrs and BufLock; port: the vertices each draw spans
-//   Primitives         PrimDrawElements and BufRender; port: each draw (CGxDeviceD3d::Draw)
+//   Primitives         PrimDrawElements and BufRender; port: each draw (CGxDeviceVulkan::Draw)
 //   Batches            the same, one per batch drawn
 //   Textures           TexCreate (+1) and TexDestroy (-1): the textures alive; not cleared by the latch
 //   TextureBytes       the same, their bytes (ITexComputeByteSize; port: ITexBitsSize)
 //   TexUploads         ITexMarkAsUpdated: textures uploaded
 //   TexUploadBytes     the same, the bytes of their update rects
-//   TexBinds           ITexBind: textures used in the frame, each once (CGxTex::m_frameTag; port: ISetTexture)
+//   TexBinds           ITexBind: textures used in the frame, each once (CGxTex::m_frameTag; port: ITexture)
 //   TexBindBytes       the same, their bytes
 //   VertexBytes        CGxDeviceD3d::BufLock: vertex bytes written; port: IBufLock, vertex pools
 //   IndexBytes         the same, index bytes
+// Not in 0.5.3:
+//   GpuMicroseconds    Frames::Submit (Vulkan): the time the GPU took for the submissions found finished in the frame,
+//                      which are those of a frame or two before
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
 
@@ -42,7 +45,8 @@ enum EGxPerfCounter {
     GxPerf_TexBindBytes = 10,
     GxPerf_VertexBytes = 11,
     GxPerf_IndexBytes = 12,
-    GxPerfCounters_Last = 13,
+    GxPerf_GpuMicroseconds = 13,
+    GxPerfCounters_Last = 14,
 };
 
 // 0.5.3 0x0058E7A0: what the last frame counted.

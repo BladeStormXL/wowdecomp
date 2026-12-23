@@ -25,6 +25,14 @@ add_compile_options(-fms-extensions -fms-volatile -fno-strict-aliasing -fwrapv -
 # No toolchain DLL next to the executables.
 add_link_options(-static)
 
+# ThinLTO: a function can be inlined into the ones of another file or library. The cache keeps the machine code of the
+# files a change does not reach from one link to the next.
+option(WOWDECOMP_THIN_LTO "Optimize the Release build across files (ThinLTO)" ON)
+if (WOWDECOMP_THIN_LTO)
+    add_compile_options($<$<CONFIG:Release>:-flto=thin>)
+    add_link_options($<$<CONFIG:Release>:-flto=thin> "$<$<CONFIG:Release>:-Wl,--thinlto-cache-dir=${CMAKE_BINARY_DIR}/lto-cache>")
+endif ()
+
 # RelWithDebInfo: a .pdb next to each executable, which the crash logger reads for function names and lines.
 add_compile_options($<$<CONFIG:RelWithDebInfo>:-gcodeview>)
 add_link_options($<$<CONFIG:RelWithDebInfo>:-Wl,--pdb=>)
@@ -83,6 +91,10 @@ if (WOWDECOMP_ASSERTIONS)
     add_compile_definitions(WOWDECOMP_ASSERTIONS=1)
 endif ()
 
+# Off by default: RenderBench (Tools/RenderBench), which draws the game world with no server to compare and measure the
+# renderer.
+option(WOWDECOMP_RENDER_BENCH "Build the RenderBench tool" OFF)
+
 # Off by default: frame profiling with Tracy. ON compiles the Tracy client in and turns the PROFILE_* macros of
 # Engine/Source/Base/Profile.h into zones; OFF, the macros expand to nothing and Tracy is not built.
 option(WOWDECOMP_PROFILING "Build the client with Tracy profiling zones" OFF)
@@ -100,6 +112,8 @@ add_custom_target(WaystoneVersion
     VERBATIM
 )
 include_directories(${CMAKE_BINARY_DIR}/generated)
+
+include(${CMAKE_SOURCE_DIR}/cmake/Hlsl.cmake)
 
 # Third-party code is linked, not decompiled, for now.
 if (EXISTS ${CMAKE_SOURCE_DIR}/ThirdParty/CMakeLists.txt)
@@ -159,9 +173,14 @@ add_subdirectory(WoW/Source/WowSvcs)
 add_subdirectory(WoW/Source)
 if (WIN32)
     add_subdirectory(Tools/WowClient)
+    add_subdirectory(Tools/GxVulkanTest)
+    add_subdirectory(Tools/ShaderTranslatorTest)
 endif ()
 if (WOWDECOMP_ARCH_64)
     add_subdirectory(Tools/XvidDecoder)
+endif ()
+if (WIN32 AND WOWDECOMP_RENDER_BENCH)
+    add_subdirectory(Tools/RenderBench)
 endif ()
 
 add_dependencies(Glue WaystoneVersion)

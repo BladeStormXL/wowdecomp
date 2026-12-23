@@ -1855,7 +1855,6 @@ void CGGameUI::InitializeFrameXML() {
 
     CGGameUI::m_initialized = 1;
     EventRegister(EVENT_ID_IDLE, CGGameUI::Idle);
-    g_theGxDevicePtr->AddDeviceRestoredCallback(UpdateAllPortraits);
     g_theGxDevicePtr->AddTextureRecreationCallback(UpdateAllPortraits);
 
     if (ClntObjMgrGetActivePlayer()) {
@@ -2024,13 +2023,6 @@ void CGGameUI::InitializeGame() {
 // OFFSET: 0x0052AF40
 int32_t CGGameUI::Idle(const void* data, void* param) {
     PROFILE_ZONE_N("Game UI idle");
-    if (g_theGxDevicePtr->StereoEnabled()) {
-        float convergence = g_theGxDevicePtr->StereoGetConvergence();
-
-        if (CGGameUI::m_UISimpleParent) {
-            CGGameUI::m_UISimpleParent->SetFrameDepth(convergence - CGGameUI::m_UISimpleParent->m_parentDepth, false);
-        }
-    }
 
     lua_State* L = FrameScript_GetContext();
     lua_taintexpected = 0;
@@ -7485,7 +7477,6 @@ void TaintEventCallback(lua_State* L, int32_t event, const char* name, const cha
 void CGGameUI::Shutdown() {
     CGGameUI::m_accountDataGeneration++;
     g_theGxDevicePtr->RemoveTextureRecreationCallback(UpdateAllPortraits);
-    g_theGxDevicePtr->RemoveDeviceRestoredCallback(UpdateAllPortraits);
     CGChat::Pause();
     CGGameUI::unused_BD08CC = 0;
 

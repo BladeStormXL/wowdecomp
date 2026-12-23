@@ -1,6 +1,7 @@
 #include "CMap.h"
 #include "WoW/Source/Object/ObjectClient/Types.h"
 #include "WoW/Source/WorldClient/WorldLightingConstants.h"
+#include "WoW/Source/WorldClient/ShadowMaps.h"
 #include "WoW/Common/MapDefs.h"
 #include "Engine/Source/ShaderEffect/ShadowCache.h"
 #include <cfloat>
@@ -419,7 +420,7 @@ CGxShader* CMap::GetTerrainPixelShader(int32_t bigAlpha, int32_t layers, int32_t
             return CMap::pixelShader_Terrain1[16 * unlitLayers + 8 * bigAlpha + 2 * layerIndex + specular];
 
         case 1:
-            if (g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel] == GxShPS_ps_2_0 || g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel] == GxShPS_arbfp1) {
+            if (g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel] == GxShPS_ps_2_0) {
                 return CMap::pixelShader_Terrain2[16 * unlitLayers + 8 * bigAlpha + 2 * layerIndex + specular];
             }
 
@@ -726,14 +727,6 @@ void CMap::Initialize() {
             break;
         }
 
-        case GxShPS_nvts:
-        case GxShPS_nvts2:
-        case GxShPS_nvts3: {
-            g_theGxDevicePtr->ShaderCreate(CMap::pixelShader_Terrain1, GxSh_Pixel, "Shaders\\Pixel", "Terrain1", 4);
-            g_theGxDevicePtr->ShaderCreate(&CMap::pixelShader_Terrain1[8], GxSh_Pixel, "Shaders\\Pixel", "Terrain1w", 4);
-            break;
-        }
-
         default: {
             g_theGxDevicePtr->ShaderCreate(CMap::pixelShader_Terrain1, GxSh_Pixel, "Shaders\\Pixel", "Terrain1", 32);
             break;
@@ -1017,6 +1010,7 @@ void CMap::Load(const char* mapName, int32_t zoneID) {
     CMap::ClearAllFootprints();
 
     s_mapId = zoneID;
+    CShadowMaps::OnMapLoad();
     CMap::bActive = 1;
     CMap::bDungeon = 0;
     CMap::bPreload = 1;

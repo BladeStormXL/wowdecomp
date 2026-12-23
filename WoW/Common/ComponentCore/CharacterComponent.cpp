@@ -4340,10 +4340,6 @@ void CCharacterComponent::CreateBaseTexture() {
 
     CGxTexFlags flags(GxTex_LinearMipLinear, 0, 0, 0, 0, 0, 1);
 
-    if (g_theGxDevicePtr->DeviceApi() == GxApi_GLL) {
-        flags.m_bit14 = 1;
-    }
-
     this->m_baseTexture = TextureCreate(s_textureSize, s_textureSize, this->m_gxTexFormat, dataFormat, flags, this, &CCharacterComponent::UpdateBaseTexture, "CharacterBaseSkin", 1);
     this->m_data.model2->ReplaceTexture(M2TEX_SKIN, this->m_baseTexture);
 }

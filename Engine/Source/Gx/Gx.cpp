@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include "Engine/Source/Gx/Buffer.h"
 #include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
+#include "Engine/Source/Gx/CGxDeviceVulkan/CGxDeviceVulkan.h"
 #include "Engine/Source/Gx/CGxPool.h"
 #include "Engine/Source/Gx/Gx.h"
 #include "Engine/Source/Tempest/cmath.h"
@@ -38,9 +39,6 @@ static BlitFormat s_blitFormats[GxTexFormats_Last] = {
     BlitFormat_Rgb565, BlitFormat_Dxt1, BlitFormat_Dxt3, BlitFormat_Dxt5, BlitFormat_Uv88, BlitFormat_Gr1616F,
     BlitFormat_R32F, BlitFormat_D24X8
 };
-
-// STATIC: 0x00AD87E4
-const char* g_gxApiNames[GxApis_Last] = { "OpenGL", "D3D9", "D3D9Ex", "D3D10", "D3D11", "GLL" };
 
 // STATIC: 0x00AD8AC0
 static uint32_t s_vertexSize[GxVertexBufferFormats_Last] = { 12, 24, 28, 32, 36, 40, 44, 16, 24, 32, 20, 28, 48, 48 };
@@ -113,26 +111,6 @@ static void (*s_drawListPreprocess[GxuSorts_Last])(GxDrawListEntry*, const C3Vec
 // STATIC: 0x00AD88B0
 static int (*s_drawListSorters[GxuSorts_Last])(const void*, const void*) = { DrawListSorterB2F, DrawListSorterVtxStream };
 
-// VERIFY: 0b88acbc auto
-// OFFSET: 0x008C8DE0
-EGxApi GxDefaultApi() {
-    return GxApi_D3d9;
-}
-
-// VERIFY: cef2b995 auto
-// OFFSET: 0x006811D0
-int32_t GxApiSupported(EGxApi api) {
-    switch (api) {
-        case GxApi_OpenGl:
-        case GxApi_D3d9:
-        case GxApi_D3d9Ex:
-            return 1;
-
-        default:
-            return 0;
-    }
-}
-
 // VERIFY: 619cba02 auto
 // OFFSET: 0x00681230
 uint32_t GxVertexSize(EGxVertexBufferFormat format) {
@@ -177,36 +155,11 @@ int32_t GxVertexHasAttrib(EGxVertexBufferFormat format, EGxVertexAttrib attrib) 
 
 // VERIFY: ca53a8f5 auto
 // OFFSET: 0x00681290
-CGxDevice* CreateGxDevice(EGxApi api, GxWindowProc windowProc, const CGxFormat& format) {
-    STORM_ASSERT(api < GxApis_Last); // 3.0: "api < GxApis_Last"
-
-    CGxDevice* device;
-
-    switch (api) {
-        case GxApi_OpenGl:
-            device = CreateCGxDeviceOpenGl();
-            g_theGxDevicePtr = device;
-            break;
-
-        case GxApi_D3d9:
-            device = CreateCGxDeviceD3d();
-            g_theGxDevicePtr = device;
-            break;
-
-        case GxApi_D3d9Ex:
-            device = CreateCGxDeviceD3d9Ex();
-            g_theGxDevicePtr = device;
-            break;
-
-        default:
-            STORM_ASSERT(0); // 3.0: "0"
-            device = g_theGxDevicePtr;
-            break;
-    }
-
+CGxDevice* CreateGxDevice(GxWindowProc windowProc, const CGxFormat& format) {
+    g_theGxDevicePtr = CreateCGxDeviceVulkan();
     STORM_ASSERT(g_theGxDevicePtr); // 3.0: "g_theGxDevicePtr"
 
-    if (device->DeviceCreate(windowProc, format)) {
+    if (g_theGxDevicePtr->DeviceCreate(windowProc, format)) {
         return g_theGxDevicePtr;
     }
 
@@ -946,10 +899,7 @@ void GxLogCrashInfo(char* buffer, uint32_t size) {
     SStrPack(buffer, "\r\n----------------------------------------\r\n", STORM_MAX_STR);
     SStrPack(buffer, "               GxInfo\r\n", STORM_MAX_STR);
     SStrPack(buffer, "----------------------------------------\r\n", STORM_MAX_STR);
-
-    char line[260];
-    SStrPrintf(line, sizeof(line), "GxApi: %s\r\n", g_gxApiNames[g_theGxDevicePtr->DeviceApi()]);
-    SStrPack(buffer, line, size);
+    SStrPack(buffer, "GxApi: Vulkan\r\n", size);
     g_theGxDevicePtr->LogCrashInfo(buffer, size);
     SStrPack(buffer, "\r\n", size);
 }
@@ -1205,10 +1155,3 @@ CImVector GxSwizzleColor(const CImVector& color) {
 
     return result;
 }
-
-#ifdef WOWDECOMP_TOOL_FEATURES
-// See Gx.h.
-void GxSetHostWindow(void* window) {
-    CGxDevice::s_hostWindow = static_cast<HWND>(window);
-}
-#endif

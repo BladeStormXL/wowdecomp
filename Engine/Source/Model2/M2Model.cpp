@@ -7,6 +7,7 @@
 #include <new>
 #include <xmmintrin.h>
 #include <malloc.h>
+#include "Engine/Source/Base/Jobs.h"
 #include "Engine/Source/Model2/M2Model.h"
 #include "Engine/Source/Base/Handle.h"
 #include "Engine/Source/Base/ObjectAlloc.h"
@@ -492,6 +493,7 @@ M2ModelParticle::M2ModelParticle() {
     this->m_emitting = 1;
     this->m_active = 1;
     this->m_burstFired = 0;
+    this->m_serialUpdate = 0;
 }
 
 // VERIFY: f7c9049f manual
@@ -2469,9 +2471,100 @@ void M2AnimateTrack<M2CompQuat, C4Quaternion>(CM2Model* model, M2ModelBone* bone
     }
 }
 
+/**
+ * What the original's AnimateST does for a model alone, and for the attached models too: gives the emitters of ribbons and
+ * particles their new values and moves them, and places the cameras. Runs inside a loop of Jobs after AnimateMT, one
+ * model with all that is attached to it at a time, so it only writes the model, its cameras and its emitters. The
+ * emitters that need the game, a new model or memory are left to AnimateST.
+ */
+void CM2Model::AnimateParts() {
+    if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
+        return;
+    }
+
+    M2Data* data = this->m_shared->m_data;
+    CM2Model* parent = this->m_attachParent;
+
+    if (parent) {
+        this->m_runtimeFlags ^= (this->m_runtimeFlags ^ parent->m_runtimeFlags) & M2_FLAGS::M2_WORLD_TRANSFORM_VALID;
+    }
+
+    uint32_t time = this->m_scene->m_time;
+    uint32_t elapsed = time - this->m_lastEmitterTime;
+    float deltaTime = elapsed * 0.001f;
+    this->m_emitterDelta = deltaTime;
+    this->m_lastEmitterTime = time;
+
+    for (uint32_t i = 0; i < data->ribbons.count; i++) {
+        M2Ribbon* ribbonData = &data->ribbons[i];
+        CRibbonEmitter* emitter = this->m_ribbonEmitters[i];
+        M2ModelRibbon* ribbon = &this->m_ribbons[i];
+
+        if (ribbonData->m_colorTrack.m_sequenceTimes.count > 1 || (ribbonData->m_colorTrack.m_sequenceTimes.count == 1 && ribbonData->m_colorTrack.m_sequenceTimes[0].count > this->m_uint90)) {
+            emitter->SetColor(ribbon->m_colorTrack.m_currentValue.x, ribbon->m_colorTrack.m_currentValue.y, ribbon->m_colorTrack.m_currentValue.z);
+        }
+
+        emitter->SetAlpha(ribbon->m_alphaTrack.m_currentValue * this->m_effectiveAlpha);
+
+        if (ribbonData->m_heightAboveTrack.m_sequenceTimes.count > 1 || (ribbonData->m_heightAboveTrack.m_sequenceTimes.count == 1 && ribbonData->m_heightAboveTrack.m_sequenceTimes[0].count > this->m_uint90)) {
+            emitter->SetAbove(ribbon->m_heightAboveTrack.m_currentValue);
+        }
+
+        if (ribbonData->m_heightBelowTrack.m_sequenceTimes.count > 1 || (ribbonData->m_heightBelowTrack.m_sequenceTimes.count == 1 && ribbonData->m_heightBelowTrack.m_sequenceTimes[0].count > this->m_uint90)) {
+            emitter->SetBelow(ribbon->m_heightBelowTrack.m_currentValue);
+        }
+
+        if (ribbonData->m_textureSlotTrack.m_sequenceTimes.count > 1 || (ribbonData->m_textureSlotTrack.m_sequenceTimes.count == 1 && ribbonData->m_textureSlotTrack.m_sequenceTimes[0].count > this->m_uint90)) {
+            emitter->SetTexSlot(ribbon->m_textureSlotTrack.m_currentValue);
+        }
+
+        C44Matrix transform = this->m_boneMatrices[ribbonData->m_boneIndex];
+        transform.Translate(ribbonData->m_position);
+        transform *= this->m_scene->m_viewInv;
+
+        emitter->SetDataEnabled(ribbon->m_visibilityTrack.m_currentValue != 0);
+
+        if (this->m_runtimeFlags & M2_FLAGS::M2_WORLD_TRANSFORM_VALID) {
+            emitter->SetPos(transform, C3Vector(0.0f, 0.0f, 0.0f), this->m_frameOfReference);
+            emitter->Update(deltaTime, ribbon->m_visibilityTrack.m_currentValue == 0);
+        }
+    }
+
+    for (uint32_t i = 0; i < data->cameras.count; i++) {
+        M2ModelCamera* camera = &this->m_cameras[i];
+        M2Camera* cameraData = &data->cameras[i];
+
+        C3Vector position;
+        position.x = camera->m_positionTrack.m_currentValue.x + cameraData->m_positionBase.x;
+        position.y = cameraData->m_positionBase.y + camera->m_positionTrack.m_currentValue.y;
+        position.z = cameraData->m_positionBase.z + camera->m_positionTrack.m_currentValue.z;
+        DataMgrSetCoord(reinterpret_cast<HDATAMGR>(camera->m_camera), 7, position * this->m_matrixF4 * this->m_scene->m_viewInv);
+
+        C3Vector target;
+        target.x = cameraData->m_targetPositionBase.x + camera->m_targetTrack.m_currentValue.x;
+        target.y = camera->m_targetTrack.m_currentValue.y + cameraData->m_targetPositionBase.y;
+        target.z = camera->m_targetTrack.m_currentValue.z + cameraData->m_targetPositionBase.z;
+        DataMgrSetCoord(reinterpret_cast<HDATAMGR>(camera->m_camera), 8, target * this->m_matrixF4 * this->m_scene->m_viewInv);
+
+        DataMgrSetFloat(reinterpret_cast<HDATAMGR>(camera->m_camera), 5, camera->m_rollTrack.m_currentValue);
+    }
+
+    for (uint32_t i = 0; i < data->particles.count; i++) {
+        this->AnimateParticleEmitter(i);
+    }
+
+    for (CM2Model* child = this->m_attachList; child; child = child->m_attachNext) {
+        if (!this->IsAttachmentHidden(child)) {
+            child->AnimateParts();
+        }
+    }
+}
+
 // VERIFY: 4a40646d manual
 // OFFSET: 0x00828A00
 void CM2Model::AnimateST() {
+    JOBS_ASSERT_SERIAL();
+
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
         return;
     }
@@ -2518,67 +2611,10 @@ void CM2Model::AnimateST() {
         light->m_light.m_stamp = this->m_scene->m_frameStamp;
     }
 
-    for (uint32_t i = 0; i < data->cameras.count; i++) {
-        M2ModelCamera* camera = &this->m_cameras[i];
-        M2Camera* cameraData = &data->cameras[i];
-
-        C3Vector position;
-        position.x = camera->m_positionTrack.m_currentValue.x + cameraData->m_positionBase.x;
-        position.y = cameraData->m_positionBase.y + camera->m_positionTrack.m_currentValue.y;
-        position.z = cameraData->m_positionBase.z + camera->m_positionTrack.m_currentValue.z;
-        DataMgrSetCoord(reinterpret_cast<HDATAMGR>(camera->m_camera), 7, position * this->m_matrixF4 * this->m_scene->m_viewInv);
-
-        C3Vector target;
-        target.x = cameraData->m_targetPositionBase.x + camera->m_targetTrack.m_currentValue.x;
-        target.y = camera->m_targetTrack.m_currentValue.y + cameraData->m_targetPositionBase.y;
-        target.z = camera->m_targetTrack.m_currentValue.z + cameraData->m_targetPositionBase.z;
-        DataMgrSetCoord(reinterpret_cast<HDATAMGR>(camera->m_camera), 8, target * this->m_matrixF4 * this->m_scene->m_viewInv);
-
-        DataMgrSetFloat(reinterpret_cast<HDATAMGR>(camera->m_camera), 5, camera->m_rollTrack.m_currentValue);
-    }
-
-    uint32_t time = this->m_scene->m_time;
-    uint32_t elapsed = time - this->m_lastEmitterTime;
-    float deltaTime = elapsed * 0.001f;
-    this->m_lastEmitterTime = time;
-
-    for (uint32_t i = 0; i < data->ribbons.count; i++) {
-        M2Ribbon* ribbonData = &data->ribbons[i];
-        CRibbonEmitter* emitter = this->m_ribbonEmitters[i];
-        M2ModelRibbon* ribbon = &this->m_ribbons[i];
-
-        if (ribbonData->m_colorTrack.m_sequenceTimes.count > 1 || (ribbonData->m_colorTrack.m_sequenceTimes.count == 1 && ribbonData->m_colorTrack.m_sequenceTimes[0].count > this->m_uint90)) {
-            emitter->SetColor(ribbon->m_colorTrack.m_currentValue.x, ribbon->m_colorTrack.m_currentValue.y, ribbon->m_colorTrack.m_currentValue.z);
-        }
-
-        emitter->SetAlpha(ribbon->m_alphaTrack.m_currentValue * this->m_effectiveAlpha);
-
-        if (ribbonData->m_heightAboveTrack.m_sequenceTimes.count > 1 || (ribbonData->m_heightAboveTrack.m_sequenceTimes.count == 1 && ribbonData->m_heightAboveTrack.m_sequenceTimes[0].count > this->m_uint90)) {
-            emitter->SetAbove(ribbon->m_heightAboveTrack.m_currentValue);
-        }
-
-        if (ribbonData->m_heightBelowTrack.m_sequenceTimes.count > 1 || (ribbonData->m_heightBelowTrack.m_sequenceTimes.count == 1 && ribbonData->m_heightBelowTrack.m_sequenceTimes[0].count > this->m_uint90)) {
-            emitter->SetBelow(ribbon->m_heightBelowTrack.m_currentValue);
-        }
-
-        if (ribbonData->m_textureSlotTrack.m_sequenceTimes.count > 1 || (ribbonData->m_textureSlotTrack.m_sequenceTimes.count == 1 && ribbonData->m_textureSlotTrack.m_sequenceTimes[0].count > this->m_uint90)) {
-            emitter->SetTexSlot(ribbon->m_textureSlotTrack.m_currentValue);
-        }
-
-        C44Matrix transform = this->m_boneMatrices[ribbonData->m_boneIndex];
-        transform.Translate(ribbonData->m_position);
-        transform *= this->m_scene->m_viewInv;
-
-        emitter->SetDataEnabled(ribbon->m_visibilityTrack.m_currentValue != 0);
-
-        if (this->m_runtimeFlags & M2_FLAGS::M2_WORLD_TRANSFORM_VALID) {
-            emitter->SetPos(transform, C3Vector(0.0f, 0.0f, 0.0f), this->m_frameOfReference);
-            emitter->Update(deltaTime, ribbon->m_visibilityTrack.m_currentValue == 0);
-        }
-    }
-
     for (uint32_t i = 0; i < data->particles.count; i++) {
-        this->AnimateParticleST(deltaTime, i);
+        if (this->m_particles[i].m_serialUpdate) {
+            this->UpdateParticles(i);
+        }
     }
 
     if (this->m_runtimeFlags & M2_FLAGS::M2_DRAW_ENABLED) {
@@ -2604,15 +2640,7 @@ void CM2Model::AnimateST() {
     }
 
     for (CM2Model* child = this->m_attachList; child; child = child->m_attachNext) {
-        bool hidden;
-
-        if (child->m_attachmentIndex == 0xFFFF) {
-            hidden = !(child->m_runtimeFlags & M2_FLAGS::M2_ATTACHED_TO_ROOT);
-        } else {
-            hidden = this->m_attachments[child->m_attachmentIndex].m_currentValue == 0;
-        }
-
-        if (!hidden) {
+        if (!this->IsAttachmentHidden(child)) {
             child->AnimateST();
         }
     }
@@ -5698,7 +5726,7 @@ void CM2Model::AnimateMT(const C44Matrix* view, const C3Vector& diffuse, const C
 
 // VERIFY: a2d095a0 manual
 // OFFSET: 0x008309C0
-void CM2Model::AnimateParticleST(float deltaTime, uint32_t index) {
+void CM2Model::AnimateParticleEmitter(uint32_t index) {
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
         return;
     }
@@ -5796,10 +5824,23 @@ void CM2Model::AnimateParticleST(float deltaTime, uint32_t index) {
         emitter->m_alphaScale = alpha;
     }
 
+    particle->m_serialUpdate = 0;
+
     if (!particle->m_active) {
         return;
     }
 
+    if (emitter->NeedsSerialUpdate()) {
+        particle->m_serialUpdate = 1;
+    } else {
+        this->UpdateParticles(index);
+    }
+}
+
+/** The end of AnimateParticleST in the original: moves the particles of an emitter, and draws those that are models. */
+void CM2Model::UpdateParticles(uint32_t index) {
+    M2Particle* particleData = &this->m_shared->m_data->particles[index];
+    CParticleEmitter2* emitter = this->m_particleEmitters[index];
     C44Matrix transform = this->m_boneMatrices[particleData->m_boneIndex];
 #if defined(WOWDECOMP_ASSERTIONS)
     // Assertion builds only: 12213 inlines this into AnimateST, hence the labels.
@@ -5815,7 +5856,7 @@ void CM2Model::AnimateParticleST(float deltaTime, uint32_t index) {
 #if defined(WOWDECOMP_ASSERTIONS)
     CMath::checkfloats(reinterpret_cast<const float*>(&transform), 16, "AnimateST: rotated matrix", -9.9999996e24f, 9.9999996e24f);
 #endif
-    emitter->Update(deltaTime, transform, *reinterpret_cast<const C3Vector*>(&this->m_scene->m_viewInv.d0), this->m_frameOfReference);
+    emitter->Update(this->m_emitterDelta, transform, *reinterpret_cast<const C3Vector*>(&this->m_scene->m_viewInv.d0), this->m_frameOfReference);
 
     uint32_t modelCount = emitter->GetNumParticleModels();
 
@@ -5828,6 +5869,7 @@ void CM2Model::AnimateParticleST(float deltaTime, uint32_t index) {
         CMath::checkfloats(reinterpret_cast<const float*>(&this->m_emissiveColor), 3, "CM2Model::AnimateST: m_currentEmissive", -9.9999996e24f, 9.9999996e24f);
 #endif
         model->AnimateMT(&this->m_scene->m_view, this->m_diffuseColor, this->m_emissiveColor, this->m_effectiveAlpha, this->m_alpha);
+        model->AnimateParts();
         model->AnimateST();
         model->m_currentLighting = this->m_currentLighting;
     }
@@ -7011,48 +7053,80 @@ bool SModelBatchLessThan::operator()(const CModelBatch& a, const CModelBatch& b)
     return batchA < batchB;
 }
 
-// VERIFY: dda4a700 manual
-// OFFSET: 0x00824C60
-static bool CanCombineBatches(const CModelBatch& a, const CModelBatch& b) {
-    CM2Model* modelA = a.m_model;
-    CM2Model* modelB = b.m_model;
+/**
+ * A batch with what SModelBatchLessThan reads through its model, for the sort not to follow the pointers again.
+ */
+struct ModelBatchKey {
+    uint64_t m_influencesAndGeo; // The bones of a vertex, then the address of the optimized geometry (47 bits).
+    uintptr_t m_shared;
+    CModelBatch m_batch;
 
-    if (modelA->m_shared != modelB->m_shared || a.m_batchIndex != b.m_batchIndex || modelA->m_optGeo != modelB->m_optGeo) {
-        return false;
+    // OFFSET: 0x00824C60
+    // CanCombineBatches() of the original.
+    bool Matches(const ModelBatchKey& other) const {
+        return this->m_influencesAndGeo == other.m_influencesAndGeo && this->m_shared == other.m_shared && this->m_batch.m_batchIndex == other.m_batch.m_batchIndex;
     }
 
-    M2SkinSection* sectionA;
-    M2SkinSection* sectionB;
+    bool operator<(const ModelBatchKey& other) const {
+        if (this->m_influencesAndGeo != other.m_influencesAndGeo) {
+            return this->m_influencesAndGeo < other.m_influencesAndGeo;
+        }
 
-    if (modelA->m_optGeo) {
-        sectionA = &modelA->m_optGeo->m_skinSections[modelA->m_optGeo->m_batches[a.m_batchIndex].m_skinSectionIndex];
-        sectionB = &modelB->m_optGeo->m_skinSections[modelB->m_optGeo->m_batches[b.m_batchIndex].m_skinSectionIndex];
-    } else {
-        sectionA = &modelA->m_shared->m_skinSections[modelA->m_shared->m_skinData->batches[a.m_batchIndex].m_skinSectionIndex];
-        sectionB = &modelB->m_shared->m_skinSections[modelB->m_shared->m_skinData->batches[b.m_batchIndex].m_skinSectionIndex];
+        if (this->m_shared != other.m_shared) {
+            return this->m_shared < other.m_shared;
+        }
+
+        return this->m_batch.m_batchIndex < other.m_batch.m_batchIndex;
     }
+};
 
-    return sectionA->boneInfluences == sectionB->boneInfluences;
-}
+static TSGrowableArray<ModelBatchKey> s_batchKeys;
 
 // VERIFY: 01820d35 manual
 // OFFSET: 0x00832DD0
 void CModelBatchList::Optimize() {
-    std::sort(this->m_batches, this->m_batches + this->m_count, SModelBatchLessThan());
+    s_batchKeys.SetCount(this->m_count);
+    ModelBatchKey* keys = s_batchKeys.m_data;
 
-    for (uint32_t i = 0; i < this->m_count; i += this->m_batches[i].m_count) {
-        CModelBatch* batch = &this->m_batches[i];
+    for (uint32_t i = 0; i < this->m_count; i++) {
+        const CModelBatch& batch = this->m_batches[i];
+        const CM2Model* model = batch.m_model;
+        const M2ModelOptGeo* optGeo = model->m_optGeo;
+        const M2SkinSection* section;
+
+        if (optGeo) {
+            section = &optGeo->m_skinSections[optGeo->m_batches[batch.m_batchIndex].m_skinSectionIndex];
+        } else {
+            section = &model->m_shared->m_skinSections[model->m_shared->m_skinData->batches[batch.m_batchIndex].m_skinSectionIndex];
+        }
+
+        keys[i].m_influencesAndGeo = static_cast<uint64_t>(section->boneInfluences) << 48 | reinterpret_cast<uintptr_t>(optGeo);
+        keys[i].m_shared = reinterpret_cast<uintptr_t>(model->m_shared);
+        keys[i].m_batch = batch;
+    }
+
+#if defined(WOWDECOMP_ASSERTIONS)
+    std::sort(this->m_batches, this->m_batches + this->m_count, SModelBatchLessThan());
+#endif
+
+    std::sort(keys, keys + this->m_count);
+
+    for (uint32_t i = 0; i < this->m_count;) {
         uint32_t j = i + 1;
 
-        if (!batch->m_model->m_optGeo) {
-            for (; j < this->m_count; j++) {
-                if (!CanCombineBatches(*batch, this->m_batches[j])) {
-                    break;
-                }
+        if (!keys[i].m_batch.m_model->m_optGeo) {
+            while (j < this->m_count && keys[i].Matches(keys[j])) {
+                j++;
             }
         }
 
-        batch->m_count = j - i;
+        keys[i].m_batch.m_count = j - i;
+        i = j;
+    }
+
+    for (uint32_t i = 0; i < this->m_count; i++) {
+        STORM_ASSERT(this->m_batches[i].m_model == keys[i].m_batch.m_model && this->m_batches[i].m_batchIndex == keys[i].m_batch.m_batchIndex);
+        this->m_batches[i] = keys[i].m_batch;
     }
 }
 
@@ -7754,6 +7828,56 @@ void CM2Model::AttachToSceneRecursive(CM2Scene* scene) {
     for (CM2Model* child = this->m_attachList; child; child = child->m_attachNext) {
         child->AttachToSceneRecursive(scene);
     }
+}
+
+CM2Model::SHADOW_CASTER CM2Model::PrepareShadowCaster() {
+    if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
+        const uint32_t loaded = CM2Shared::SHARED_FLAGS::FLAG_MODEL_LOADED | CM2Shared::SHARED_FLAGS::FLAG_SKIN_LOADED;
+
+        if (!(this->m_creationFlags & INSTANCE_FLAGS::INSTANCE_INITIALIZE_ON_DEMAND) || (this->m_shared->m_flags & loaded) != loaded) {
+            return SHADOW_CASTER_NOT_LOADED;
+        }
+
+        this->InitializeLoaded();
+    }
+
+    if (this->m_attachParent || this->m_attachList || this->m_shared->m_billboardBoneCount) {
+        return SHADOW_CASTER_ANIMATED;
+    }
+
+    M2Data* data = this->m_shared->m_data;
+
+    for (uint32_t i = 0; i < data->bones.count; i++) {
+        if ((data->bones[i].flags | this->m_bones[i].flags) & (M2CompBone::FLAGS::LOCAL_TRANSFORM_MASK | M2CompBone::FLAGS::BILLBOARD_MASK | M2CompBone::FLAGS::PARENT_OVERRIDE_MASK)) {
+            return SHADOW_CASTER_ANIMATED;
+        }
+    }
+
+    for (uint32_t i = 0; i < data->colors.count; i++) {
+        const M2TrackBase& track = data->colors[i].m_alpha;
+
+        if (track.m_sequenceTimes.count > 1 || (track.m_sequenceTimes.count == 1 && track.m_sequenceTimes[0].count > 1)) {
+            return SHADOW_CASTER_ANIMATED;
+        }
+    }
+
+    for (uint32_t i = 0; i < data->textureWeights.count; i++) {
+        const M2TrackBase& track = data->textureWeights[i].m_weight;
+
+        if (track.m_sequenceTimes.count > 1 || (track.m_sequenceTimes.count == 1 && track.m_sequenceTimes[0].count > 1)) {
+            return SHADOW_CASTER_ANIMATED;
+        }
+    }
+
+    if (this->m_frameStamp != this->m_scene->m_frameStamp) {
+        const C44Matrix matrix = this->m_worldTransform * this->m_scene->m_view;
+
+        for (uint32_t i = 0; i < data->bones.count; i++) {
+            this->m_boneMatrices[i] = matrix;
+        }
+    }
+
+    return SHADOW_CASTER_STILL;
 }
 
 // VERIFY: 3596777a manual

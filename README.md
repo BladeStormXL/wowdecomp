@@ -10,7 +10,8 @@ Every function is reconstructed from the original binary and keeps the address i
 `// OFFSET:` tag, so each one can be compared against the original. The source tree follows the layout
 of the original client (`Engine/Source/<Module>`, `WoW/Source/<Module>`, original file names).
 
-x64 is the only target built today. The Win32 sources stay in the tree, but have no llvm-mingw build yet.
+x64 is the only target built today. The Win32 sources stay in the tree, but have no llvm-mingw build yet. The renderer
+is not the original's: Direct3D 9 and OpenGL are replaced by Vulkan (`Engine/Source/Gx/CGxDeviceVulkan`).
 
 ## Progress
 
@@ -39,6 +40,7 @@ parts of FMOD Ex).
 - [llvm-mingw](https://github.com/mstorsjo/llvm-mingw/releases) (clang for mingw-w64, UCRT, x86_64), in
   `%LOCALAPPDATA%\Programs\llvm-mingw`, or anywhere with `LLVM_MINGW_ROOT` naming its folder
 - [Ninja](https://ninja-build.org/) on `PATH` or in `%LOCALAPPDATA%\Programs\ninja`, and CMake 3.21 or newer
+- The [Vulkan SDK](https://vulkan.lunarg.com/), whose DXC compiles the client's own shaders
 - Git for Windows, whose bash runs `build.sh`
 - A World of Warcraft **3.3.5a (12340)** client. No game data is included in this repository.
 
@@ -79,6 +81,7 @@ logger off in `WowClient` with `-DWOWCLIENT_CRASH_LOG=OFF`.
 | `WOWDECOMP_DISABLE_SIGNATURE_CHECKS` | `OFF` | Skip the MPQ file and `.toc.sig` signature checks, so modified game data and interface files load |
 | `WOWCLIENT_CRASH_LOG` | `ON` | Build `WowClient` with the crash logger |
 | `WOWCLIENT_OUTPUT_OVERRIDE` | empty | Name the `WowClient` executable something other than `WowClient64` |
+| `WOWDECOMP_THIN_LTO` | `ON` | Optimize across files and libraries at the link of a Release build. `OFF`: the frame takes longer, but a changed file links in a second instead of five |
 | `WOWDECOMP_PROFILING` | `OFF` | Build the client with [Tracy](https://github.com/wolfpld/tracy) zones, see Profiling |
 
 ## Profiling
@@ -109,6 +112,8 @@ A new zone is one line, `PROFILE_ZONE_N("Name");`, at the top of the scope to ti
 
 ## Running
 
+The client draws with Vulkan: it needs a GPU and a driver with Vulkan 1.3.
+
 1. Copy the `Data` folder of your 3.3.5a client into `bin/Win/`, so you have `bin/Win/Data/`.
 2. Point `Data/<locale>/realmlist.wtf` at the server you want to connect to.
 3. Start `bin/Win/WowClient64.exe` (or `Wow64.exe`).
@@ -117,7 +122,7 @@ A new zone is one line, `PROFILE_ZONE_N("Name");`, at the top of the scope to ti
 
 | Path | Contents |
 |---|---|
-| `Engine/Source/` | Engine modules: Storm, Gx (Direct3D 9 / OpenGL), Model2, Frame/FrameXML UI, SoundEngine, Lua, ... |
+| `Engine/Source/` | Engine modules: Storm, Gx (Vulkan 1.3), Model2, Frame/FrameXML UI, SoundEngine, Lua, ... |
 | `WoW/Source/` | Game modules: objects, world rendering, UI, networking, database, glue screens |
 | `WoW/Common/` | Code shared by the game modules |
 | `ThirdParty/` | Libraries linked from their upstream sources |

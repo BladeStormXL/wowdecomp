@@ -1105,9 +1105,6 @@ void CGlueMgr::Initialize() {
 // OFFSET: 0x004DAB40
 int32_t CGlueMgr::Idle(const void* data, void* param) {
     PROFILE_ZONE_N("Glue idle");
-    if (g_theGxDevicePtr->StereoEnabled()) {
-        CGlueMgr::SetUIDepth(g_theGxDevicePtr->StereoGetConvergence());
-    }
 
     if (ClientServices::LoginConnection()) {
         ClientServices::LoginConnection()->Update();
@@ -1914,22 +1911,6 @@ bool CGlueMgr::RenameCharacter(WOWGUID guid, const char* name) {
     ClientServices::Send2(&msg);
 
     return true;
-}
-
-// VERIFY: 7551aebf manual
-// OFFSET: 0x004D9810
-void CGlueMgr::SetUIDepth(float depth) {
-    CSimpleFrame* frame = static_cast<CSimpleFrame*>(CScriptObject::GetScriptObjectByName("GlueParent", CSimpleFrame::GetObjectType()));
-
-    if (frame) {
-        frame->SetFrameDepth(depth - frame->m_parentDepth, true);
-    }
-
-    frame = static_cast<CSimpleFrame*>(CScriptObject::GetScriptObjectByName("OptionsSelectFrame", CSimpleFrame::GetObjectType()));
-
-    if (frame) {
-        frame->SetFrameDepth(depth - frame->m_parentDepth, true);
-    }
 }
 
 // VERIFY: f70ffd2d auto

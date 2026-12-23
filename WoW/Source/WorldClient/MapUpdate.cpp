@@ -71,6 +71,7 @@
 #include "WoW/Source/WorldClient/MapLowDetail.h"
 #include "WoW/Source/WorldClient/CMapObj.h"
 #include "WoW/Source/WorldClient/MapObjDef.h"
+#include "WoW/Source/WorldClient/ShadowMaps.h"
 #include "WoW/Source/WorldClient/MapObjGroup.h"
 #include "WoW/Source/WorldClient/MapRenderChunk.h"
 #include "WoW/Source/WorldClient/Types.h"
@@ -497,6 +498,7 @@ void CMap::PrepareMapDoodadDefs() {
 
                 doodadDef->ExtendChunkBounds();
                 doodadDef->flags = static_cast<MapObjFlag>(doodadDef->flags | MAPOBJ_FLAG_PREPARED | MAPOBJ_FLAG_UNPLACED);
+                CShadowMaps::OnDoodadDefPlace(doodadDef);
             }
 
             doodadDef->doodadDefLink.Unlink();
@@ -521,6 +523,7 @@ void CMap::UpdateDoodadDefBounds(CMapDoodadDef* doodadDef) {
         if (model->IsLoaded(0, 0)) {
             doodadDef->UpdateBounds();
             doodadDef->flags = static_cast<MapObjFlag>(doodadDef->flags | MAPOBJ_FLAG_PREPARED);
+            CShadowMaps::OnDoodadDefPlace(doodadDef);
         } else {
             doodadDef->bbox = doodadDef->model->m_shared->m_boundingBox;
             doodadDef->bbox.b.x = doodadDef->position.x + doodadDef->bbox.b.x;
@@ -686,6 +689,7 @@ void CMap::PrepareMapObjDef(CMapObjDef* mapObjDef, CMapObj* mapObj) {
     mapObjDef->sphere.c *= mapObjDef->mat;
     mapObj->GetBounds(&aaBox);
     CWorldMath::TransformAABox(mapObjDef->mat, aaBox, mapObjDef->bbox);
+    CShadowMaps::OnMapObjDefPlace(mapObjDef);
     mapObjDef->argbColor = *reinterpret_cast<uint32_t*>(&mapObj->argbColor);
     mapObjDef->lightsArray.SetCount(mapObj->ligtsCount);
 
@@ -874,6 +878,7 @@ void CMap::PrepareMapObjDefs(bool addToScene) {
 // VERIFY: c20df2dc manual
 // OFFSET: 0x007B64F0
 void CMapObjDef::UpdateMoved(CMapObjDef* mapObjDef) {
+    CShadowMaps::OnMapObjDefMove(mapObjDef);
     mapObjDef->flags = static_cast<MapObjFlag>(mapObjDef->flags | MAPOBJ_FLAG_NO_DEPTH_SORT);
     CMapObj* owner = mapObjDef->mapObj;
 

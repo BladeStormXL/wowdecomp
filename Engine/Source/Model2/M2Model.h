@@ -297,7 +297,7 @@ class CM2Model {
     /* 02E0 */ void* m_hitTestOwner;
     /* 02E4 */ uint32_t m_hitTestGroup; // Hit priority; the higher value wins among overlapping hits.
     /* 02E8 */ uint32_t m_handle;
-    /* 02EC */ uint32_t unused_02EC;
+    /* 02EC */ float m_emitterDelta; // unused in the original. Seconds the emitters move by this frame.
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature: which bounds the model shows (0.5.3 CModelBase::m_boundsModel, with m_flags bit 1 telling a
     // sphere from a box). Appended after the 3.3.5 layout.
@@ -389,6 +389,19 @@ class CM2Model {
     void AttachToScene(CM2Scene* scene);
     void AttachToSceneRecursive(CM2Scene* scene);
     void GatherModelBatchesShadowMap(CModelBatchList& untextured, CModelBatchList& textured);
+
+    /// How the shadow of a model changes by itself.
+    enum SHADOW_CASTER : uint32_t {
+        SHADOW_CASTER_NOT_LOADED = 0,
+        SHADOW_CASTER_STILL = 1, // The same until the model is moved, faded or destroyed.
+        SHADOW_CASTER_ANIMATED = 2,
+    };
+
+    /**
+     * Initializes a loaded model as GatherModelBatchesShadowMap does, and tells whether its shadow can be kept. For a
+     * still one, sets every bone matrix, that the frame may not have animated.
+     */
+    SHADOW_CASTER PrepareShadowCaster();
     uint32_t GetBillboardBoneCount() const;
     void CallCallbacks();
     void CallSequenceCallback(M2ModelCallback* entry);
@@ -492,8 +505,11 @@ class CM2Model {
     void AddToHitList(uint32_t mode, uint32_t group, void* owner); // M2Model.inl
     void AnimateMT(const C44Matrix* view, const C3Vector& diffuse, const C3Vector& emissive, float parentEffectiveAlpha, float parentAlpha);
     void AnimateMTSimple(const C44Matrix* view, const C3Vector& diffuse, const C3Vector& emissive, float parentEffectiveAlpha, float parentAlpha);
-    void AnimateParticleST(float deltaTime, uint32_t index);
+    void AnimateParts();
+    void AnimateParticleEmitter(uint32_t index);
     void AnimateST();
+    /** Whether the state of its attachment point keeps an attached model from being animated and drawn. */
+    bool IsAttachmentHidden(const CM2Model* child) const; // M2Model.inl
     int32_t GetRegionBounds(M2SkinSection* section, CAaBox& box, C44Matrix& matrix);
     int32_t Initialize(CM2Scene* scene, CM2Shared* shared, CM2Model* source, uint32_t flags);
     int32_t InitializeLoaded();
@@ -512,6 +528,7 @@ class CM2Model {
     int32_t SetVertices(int32_t optimized, M2SkinSection* skinSection, int32_t texCoord);
     int32_t SetVerticesMultiSample(int32_t optimized, M2SkinSection* skinSection);
     void UnlinkFromCallbackList();
+    void UpdateParticles(uint32_t index);
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug features (M2Model_Debug.cpp): 0.5.3 Model* debug display, stripped from the 3.3.5 release build.
@@ -651,7 +668,7 @@ class M2ModelParticle {
     /* 0084 */ uint8_t m_emitting;
     /* 0085 */ uint8_t m_active;
     /* 0086 */ uint8_t m_burstFired;
-    /* 0087 */ uint8_t unused_0087;
+    /* 0087 */ uint8_t m_serialUpdate; // unused in the original. This frame's update was left to AnimateST.
 
     M2ModelParticle();
 };

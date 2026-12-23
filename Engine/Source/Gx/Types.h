@@ -16,16 +16,6 @@ enum GX_PCI_VENDOR : uint16_t {
     GX_PCI_VENDOR_INTEL = 0x8086,
 };
 
-enum EGxApi {
-    GxApi_OpenGl = 0,
-    GxApi_D3d9 = 1,
-    GxApi_D3d9Ex = 2,
-    GxApi_D3d10 = 3,
-    GxApi_D3d11 = 4,
-    GxApi_GLL = 5,
-    GxApis_Last = 6,
-};
-
 enum EGxEnable : int32_t {
     Gx_Disable = 0,
     Gx_Enable = 1,
@@ -239,7 +229,6 @@ class CGxCaps {
     /* 0068 */ uint32_t m_texNonPow2;
     /* 006C */ uint32_t m_texMaxSize [4];
     /* 007C */ int32_t m_rttFormat [13];
-    /* 00B0 */ uint32_t m_rttOriginUpperLeft; // Render-to-texture (RTT) coordinate origin is at the upper left.
     /* 00B4 */ int32_t m_shaderTargets [6];
     /* 00CC */ uint32_t m_shaderConstants [6];
     /* 00E4 */ int32_t m_texFilterTrilinear;
@@ -255,8 +244,6 @@ class CGxCaps {
     /* 010C */ int32_t m_pointSprite;
     /* 0110 */ uint32_t m_blendFactor;
     /* 0114 */ uint32_t unused_0114 [5];
-    /* 0128 */ int32_t m_oglRtAlpha;
-    /* 012C */ int32_t m_stereoAvailable;
     /* 0130 */ int32_t m_shaderAlphaRef;
     /* 0134 */ int32_t unk_0134;
     /* 0138 */ int32_t unk_0138;
@@ -290,8 +277,7 @@ enum EGxPoolUsage {
     GxPoolUsages_Last = 3,
 };
 
-// GxRs_ColorWrite channel mask; the D3D devices pass it straight to
-// D3DRS_COLORWRITEENABLE, so the bits follow that layout (inferred names).
+// GxRs_ColorWrite channel mask. The original hands it to Direct3D 9 as it is, so the bits have that layout (inferred names).
 enum EGxColorWrite : int32_t {
     GxColorWrite_None = 0x0,
     GxColorWrite_Red = 0x1,
@@ -411,14 +397,7 @@ enum EGxShPixelTarget : int32_t {
     GxShPS_ps_3_0 = 4,
     GxShPS_ps_4_0 = 5,
     GxShPS_ps_5_0 = 6,
-    GxShPS_nvrc = 7,
-    GxShPS_nvts = 8,
-    GxShPS_nvts2 = 9,
-    GxShPS_nvts3 = 10,
-    GxShPS_nvfp2 = 11,
-    GxShPS_arbfp1 = 12,
-    GxShPS_glsl = 13,
-    GxShPS_Last = 14,
+    GxShPS_Last = 7,
 };
 
 // Vertex shader profile in CGxCaps::m_shaderTargets[GxSh_Vertex], named after
@@ -430,13 +409,7 @@ enum EGxShVertexTarget : int32_t {
     GxShVS_vs_3_0 = 3,
     GxShVS_vs_4_0 = 4,
     GxShVS_vs_5_0 = 5,
-    GxShVS_arbvp1 = 6,
-    GxShVS_arbvp1_cg12 = 7,
-    GxShVS_nvvp = 8,
-    GxShVS_nvvp2 = 9,
-    GxShVS_nvvp3 = 10,
-    GxShVS_glsl = 11,
-    GxShVS_Last = 12,
+    GxShVS_Last = 6,
 };
 
 typedef intptr_t (*GxWindowProc)(void* window, uint32_t message, uintptr_t wparam, intptr_t lparam);

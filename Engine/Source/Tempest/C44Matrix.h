@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <xmmintrin.h>
 #include "Engine/Source/Tempest/C3Vector.h"
 #include "Engine/Source/Tempest/c4vector.h"
 
@@ -67,11 +68,20 @@ bool operator!=(const C44Matrix& l, const C44Matrix& r);
 bool operator==(const C44Matrix& l, const C44Matrix& r);
 C44Matrix operator*(const C44Matrix& l, const C44Matrix& r);
 C44Matrix operator*(const C44Matrix& l, float s);
-C3Vector operator*(const C3Vector& v, const C44Matrix& m);
 C3Vector operator*(const C44Matrix& m, const C3Vector& v);
 C4Vector operator*(const C4Vector& v, const C44Matrix& m);
 C3Vector operator*=(C3Vector& v, const C44Matrix& m);
 C44Matrix operator+(const C44Matrix& l, const C44Matrix& r);
 C3Vector TransformDirection(const C3Vector& v, const C44Matrix& m);
+
+// OFFSET: 0x004C21B0
+// The three sums at once, each in the order of the original: c, b, a, d.
+inline C3Vector operator*(const C3Vector& v, const C44Matrix& m) {
+    const __m128 c = _mm_mul_ps(_mm_loadu_ps(&m.c0), _mm_set1_ps(v.z));
+    const __m128 b = _mm_mul_ps(_mm_loadu_ps(&m.b0), _mm_set1_ps(v.y));
+    const __m128 a = _mm_mul_ps(_mm_loadu_ps(&m.a0), _mm_set1_ps(v.x));
+    const __m128 sum = _mm_add_ps(_mm_add_ps(_mm_add_ps(c, b), a), _mm_loadu_ps(&m.d0));
+    return C3Vector(_mm_cvtss_f32(sum), _mm_cvtss_f32(_mm_shuffle_ps(sum, sum, 1)), _mm_cvtss_f32(_mm_movehl_ps(sum, sum)));
+}
 
 #endif

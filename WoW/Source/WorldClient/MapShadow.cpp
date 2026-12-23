@@ -1,4 +1,5 @@
 #include "ShadowQuery.h"
+#include "WoW/Source/WorldClient/ShadowMaps.h"
 #include "Engine/Source/Tempest/Color.h"
 #include "WoW/Common/MapDefs.h"
 #include "Engine/Source/ConsoleBase/ConsoleVar.h"
@@ -95,10 +96,12 @@ void CShadowQuery::Initialize() {
     CShadowCache::SetFrustumCallback(CShadowQuery::FrustumCallback);
     CShadowCache::SetQueryCallback(CShadowQuery::QueryCallback);
     CShadowCache::SetRenderCallback(CShadowQuery::RenderCallback);
+    CShadowCache::SetUpdateCallback(CShadowMaps::Update);
 
     g_shadowCull = CVar::Register("shadowCull", "enable shadow frustum culling", CVAR_FLAGS::CVAR_NONE, "1", nullptr, CATEGORY_DEFAULT, false, nullptr, false);
     g_shadowScissor = CVar::Register("shadowScissor", "enable scissoring when rendering shadowmaps", CVAR_FLAGS::CVAR_NONE, "1", nullptr, CATEGORY_DEFAULT, false, nullptr, false);
     g_shadowInstancing = CVar::Register("shadowInstancing", "enable instancing when rendering shadowmaps", CVAR_FLAGS::CVAR_NONE, "1", nullptr, CATEGORY_DEFAULT, false, nullptr, false);
+    g_shadowStaticMaps = CVar::Register("shadowStaticMaps", "keep the shadows of what does not move from frame to frame", CVAR_FLAGS::CVAR_NONE, "1", nullptr, CATEGORY_DEFAULT, false, nullptr, false);
 
     CShadowCache::Initialize();
 }
@@ -155,6 +158,7 @@ void CShadowQuery::Update() {
     C3Vector viewer(0.0f, 0.0f, 0.0f);
     GetViewerPosition(&viewer);
     CShadowCache::SetDebugParams(1.0f, 0);
+    CShadowCache::SetUseStaticShadows(g_shadowStaticMaps->m_intValue != 0);
     CShadowCache::Update(viewer, useCullFrustum);
     CShadowCache::PostUpdate();
 }
@@ -369,6 +373,13 @@ int32_t CShadowQuery::RenderCallback(CShadowCacheQueryData& data, int32_t band, 
         return 1;
     }
 
+    CShadowQuery::RenderCasters(data, band, target, colorTarget, direction, true);
+    return 1;
+}
+
+void CShadowQuery::RenderCasters(CShadowCacheQueryData& data, int32_t band, CGxTex* target, CGxTex* colorTarget, C3Vector& direction, bool clear) {
+    ShadowQueryBuffers& buffers = CShadowQuery::s_bandBuffers[band];
+
     if (colorTarget) {
         GxRenderTargetSet(GxBuffers_Depth, colorTarget, 0);
     }
@@ -428,7 +439,9 @@ int32_t CShadowQuery::RenderCallback(CShadowCacheQueryData& data, int32_t band, 
     CShaderEffect::UpdateProjMatrix();
     GxRsSet(GxRs_ScissorTest, 0);
     g_theGxDevicePtr->DeviceSetRenderTarget(GxBuffers_Color, target, 0);
-    GxSceneClear(GxBufferBit_Color | GxBufferBit_Depth, CImVector(COLOR_WHITE_BGRA));
+    if (clear) {
+        GxSceneClear(GxBufferBit_Color | GxBufferBit_Depth, CImVector(COLOR_WHITE_BGRA));
+    }
 
     if (g_shadowScissor->m_intValue) {
         GxRsSet(GxRs_ScissorTest, 1);
@@ -474,7 +487,6 @@ int32_t CShadowQuery::RenderCallback(CShadowCacheQueryData& data, int32_t band, 
     g_theGxDevicePtr->DeviceSetRenderTarget(GxBuffers_Color, oldTarget, 0);
     g_theGxDevicePtr->XformSetProjection(projection);
     CShaderEffect::UpdateProjMatrix();
-    return 1;
 }
 
 // VERIFY: f464b8c3 manual
@@ -565,6 +577,7 @@ void CShadowQuery::GatherShadowCasters(CShadowCacheQueryData& data, int32_t firs
             if (extents.Intersects(bbox) && minRadius[band] <= entity->sphere.r && ((flags & MAPOBJ_FLAG_SHADOW_20000) || maxRadius[band] >= entity->sphere.r)) {
                 if (data.m_bandFrustums[band].Cull(bbox) && (!data.m_useCullFrustum[band] || data.m_cullFrustums[band].CullInv(bbox) != WorldCull_notOutside)) {
                     model->GatherModelBatchesShadowMap(CShadowQuery::s_bandBuffers[band].m_untextured, CShadowQuery::s_bandBuffers[band].m_textured);
+                    CShadowMaps::OnMovingCaster(band, bbox);
                 }
             }
         }
@@ -626,7 +639,7 @@ bool CWorldScene::IsBeyondFadeDistance(const C3Vector& position, uint32_t fadeLe
 
 // VERIFY: 18313b4e auto
 // OFFSET: 0x007BB460
-static void GetChunkRect(const CAaBox& box, CiRect& rect) {
+void CShadowQuery::GetChunkRect(const CAaBox& box, CiRect& rect) {
     float minY = -(box.t.x - 17066.666f);
     float minX = -(box.t.y - 17066.666f);
     float maxY = -(box.b.x - 17066.666f);
@@ -765,66 +778,72 @@ void CShadowQuery::QueryMapObjDefsBand(CShadowCacheQueryData& data, int32_t band
 // OFFSET: 0x007BC490
 void CShadowQuery::QueryMapObjDefs(CShadowCacheQueryData& data, int32_t firstBand, int32_t lastBand) {
     for (CMapObjDef* def = CMap::mapObjDefHash.m_fulllist.Head(); def; def = CMap::mapObjDefHash.Next(def)) {
-        if (def->flags & MAPOBJ_FLAG_DISABLED) {
+        CShadowQuery::QueryMapObjDef(def, data, firstBand, lastBand);
+    }
+}
+
+void CShadowQuery::QueryMapObjDef(CMapObjDef* def, CShadowCacheQueryData& data, int32_t firstBand, int32_t lastBand) {
+    if (def->flags & MAPOBJ_FLAG_DISABLED) {
+        return;
+    }
+
+    CAaBox& lastExtents = data.m_extents[lastBand];
+
+    if (!lastExtents.Intersects(def->bbox)) {
+        return;
+    }
+
+    CFrustum& lastFrustum = data.m_bandFrustums[lastBand];
+
+    if (!lastFrustum.Cull(def->bbox)) {
+        return;
+    }
+
+    uint32_t groupCount = def->defGroups.m_count == 0xFFFFFFFF ? def->defGroups.m_dynamic.m_count : def->defGroups.m_count;
+
+    for (uint32_t i = 0; i < groupCount; i++) {
+        CMapObjDefGroup* defGroup = def->defGroups[i];
+        CMapObjGroup* group = def->mapObj->GetGroup(i, 0);
+
+        if (!group || !(group->flags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR_CLASSIFICATION_MASK)) {
             continue;
         }
 
-        CAaBox& lastExtents = data.m_extents[lastBand];
-
-        if (!lastExtents.Intersects(def->bbox)) {
+        if (!lastExtents.Intersects(defGroup->aaBox) || !lastFrustum.Cull(defGroup->aaBox)) {
             continue;
         }
 
-        CFrustum& lastFrustum = data.m_bandFrustums[lastBand];
+        for (int32_t band = firstBand; band <= lastBand; band++) {
+            if (data.m_extents[band].Intersects(defGroup->aaBox) && data.m_bandFrustums[band].Cull(defGroup->aaBox) && (!data.m_useCullFrustum[band] || data.m_cullFrustums[band].CullInv(defGroup->aaBox) != WorldCull_notOutside)) {
+                ShadowQueryBuffers& buffers = CShadowQuery::s_bandBuffers[band];
 
-        if (!lastFrustum.Cull(def->bbox)) {
-            continue;
-        }
+                if (buffers.m_groupCount >= 0x800) {
+                    break;
+                }
 
-        uint32_t groupCount = def->defGroups.m_count == 0xFFFFFFFF ? def->defGroups.m_dynamic.m_count : def->defGroups.m_count;
-
-        for (uint32_t i = 0; i < groupCount; i++) {
-            CMapObjDefGroup* defGroup = def->defGroups[i];
-            CMapObjGroup* group = def->mapObj->GetGroup(i, 0);
-
-            if (!group || !(group->flags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR_CLASSIFICATION_MASK)) {
-                continue;
+                buffers.m_groupMatrices[buffers.m_groupCount] = &def->mat;
+                buffers.m_groups[buffers.m_groupCount++] = group;
+                CShadowMaps::OnMovingCaster(band, defGroup->aaBox);
             }
+        }
 
-            if (!lastExtents.Intersects(defGroup->aaBox) || !lastFrustum.Cull(defGroup->aaBox)) {
+        for (CMapBaseObjLink* link = defGroup->doodadDefLinkList.Head(); link; link = defGroup->doodadDefLinkList.Next(link)) {
+            CMapDoodadDef* doodad = static_cast<CMapDoodadDef*>(link->owner);
+
+            if (!doodad->model || !(doodad->flags & MAPOBJ_FLAG_PREPARED)) {
                 continue;
             }
 
             for (int32_t band = firstBand; band <= lastBand; band++) {
-                if (data.m_extents[band].Intersects(defGroup->aaBox) && data.m_bandFrustums[band].Cull(defGroup->aaBox) && (!data.m_useCullFrustum[band] || data.m_cullFrustums[band].CullInv(defGroup->aaBox) != WorldCull_notOutside)) {
-                    ShadowQueryBuffers& buffers = CShadowQuery::s_bandBuffers[band];
-
-                    if (buffers.m_groupCount >= 0x800) {
-                        break;
-                    }
-
-                    buffers.m_groupMatrices[buffers.m_groupCount] = &def->mat;
-                    buffers.m_groups[buffers.m_groupCount++] = group;
-                }
-            }
-
-            for (CMapBaseObjLink* link = defGroup->doodadDefLinkList.Head(); link; link = defGroup->doodadDefLinkList.Next(link)) {
-                CMapDoodadDef* doodad = static_cast<CMapDoodadDef*>(link->owner);
-
-                if (!doodad->model || !(doodad->flags & MAPOBJ_FLAG_PREPARED)) {
+                if (doodad->shadowStamps[band] == CShadowQuery::s_stamp) {
                     continue;
                 }
 
-                for (int32_t band = firstBand; band <= lastBand; band++) {
-                    if (doodad->shadowStamps[band] == CShadowQuery::s_stamp) {
-                        continue;
-                    }
+                doodad->shadowStamps[band] = CShadowQuery::s_stamp;
 
-                    doodad->shadowStamps[band] = CShadowQuery::s_stamp;
-
-                    if (!CWorldScene::IsBeyondFadeDistance(doodad->sphere.c, doodad->fadeLevel) && data.m_extents[band].Intersects(doodad->bbox) && data.m_bandFrustums[band].Cull(doodad->bbox) && (!data.m_useCullFrustum[band] || data.m_cullFrustums[band].CullInv(doodad->bbox) != WorldCull_notOutside)) {
-                        doodad->model->GatherModelBatchesShadowMap(CShadowQuery::s_bandBuffers[band].m_untextured, CShadowQuery::s_bandBuffers[band].m_textured);
-                    }
+                if (!CWorldScene::IsBeyondFadeDistance(doodad->sphere.c, doodad->fadeLevel) && data.m_extents[band].Intersects(doodad->bbox) && data.m_bandFrustums[band].Cull(doodad->bbox) && (!data.m_useCullFrustum[band] || data.m_cullFrustums[band].CullInv(doodad->bbox) != WorldCull_notOutside)) {
+                    doodad->model->GatherModelBatchesShadowMap(CShadowQuery::s_bandBuffers[band].m_untextured, CShadowQuery::s_bandBuffers[band].m_textured);
+                    CShadowMaps::OnMovingCaster(band, doodad->bbox);
                 }
             }
         }

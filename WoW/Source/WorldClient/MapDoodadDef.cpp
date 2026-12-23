@@ -187,6 +187,8 @@ void CMapDoodadDef::SelectLights(CM2Lighting* lighting) {
 CMapDoodadDef::CMapDoodadDef() {
     this->AddType(CMapBaseObj::Type_DoodadDef);
     this->model = nullptr;
+    this->shadowTags[0] = 0;
+    this->shadowTags[1] = 0;
     this->collisionGuid = WOWGUID();
     this->wmoSpecialDoodadSet = 0;
 }

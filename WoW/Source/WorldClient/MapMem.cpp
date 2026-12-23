@@ -3,6 +3,7 @@
 #include "WoW/Source/DebugFeatures.h"
 #endif
 #include "WoW/Source/WorldClient/CMapArea.h"
+#include "WoW/Source/WorldClient/ShadowMaps.h"
 #include "CMap.h"
 #include "WoW/Source/Object/ObjectClient/Types.h"
 #include "WoW/Source/WorldClient/WorldLightingConstants.h"
@@ -168,6 +169,7 @@ void CMap::FreeDoodadDef(CMapDoodadDef* doodadDef) {
 
     doodadDef->lameAssLink.Unlink();
     CMap::doodadDefHash.Unlink(doodadDef);
+    CShadowMaps::OnDoodadDefFree(doodadDef);
     uint32_t* heap = CMap::doodadDefHeap;
     doodadDef->~CMapDoodadDef();
     ObjectFree(*heap, doodadDef->memHandle);
@@ -237,6 +239,7 @@ void CMap::FreeMapObjDef(CMapObjDef* mapObjDef) {
     STORM_ASSERT(mapObjDef->groupLinkList.Head() == NULL);
 
     mapObjDef->lameAssLink.Unlink();
+    CShadowMaps::OnMapObjDefFree(mapObjDef);
     CMap::mapObjDefHash.Unlink(mapObjDef);
     uint32_t* heap = CMap::mapObjDefHeap;
     mapObjDef->~CMapObjDef();

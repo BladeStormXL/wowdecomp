@@ -1,0 +1,587 @@
+#include "Engine/Source/Gx/Vulkan/Pipelines.h"
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <spirv/unified1/spirv.hpp11>
+#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
+#include "Engine/Source/Gx/Vulkan/Translator/Interface.h"
+#include "Engine/Source/Gx/Vulkan/WholeFile.h"
+
+namespace GxVk {
+
+static uint64_t Hash(const void* data, size_t bytes) {
+    return ankerl::unordered_dense::detail::hash_bytes(data, bytes);
+}
+
+/**
+ * What a pipeline is made for, without a byte that does not change it: hashed as raw memory, up to its last attribute.
+ *
+ * Blending and the vertex layout sit apart at the end, so that a device that sets them dynamically can leave them out.
+ */
+struct PipelineKey {
+    uint32_t vertex = 0;
+    uint32_t pixel = 0;
+    uint32_t colorFormat = 0;
+    uint32_t depthFormat = 0;
+    uint8_t topologyClass = 0;
+    uint8_t polygonMode = 0;
+    uint8_t samples = 0;
+    uint8_t blend = 0;
+    uint8_t source = 0;
+    uint8_t destination = 0;
+    uint8_t writeMask = 0;
+    uint8_t attributeCount = 0;
+    VertexAttribute attributes[GXVK_INPUTS];
+
+    size_t Bytes() const { return offsetof(PipelineKey, attributes) + this->attributeCount * sizeof(VertexAttribute); }
+};
+
+static_assert(sizeof(VertexAttribute) == 8);
+static_assert(offsetof(PipelineKey, attributes) == 24);
+
+/// Set in PipelineKey::samples when every sample is at the centre of its pixel. The greatest count is 64.
+static constexpr uint8_t KEY_WHOLE_PIXELS = 0x80;
+
+/// The pipeline fixes only the class of the topology; the topology within it is dynamic.
+static uint8_t TopologyClass(VkPrimitiveTopology topology) {
+    switch (topology) {
+        case VK_PRIMITIVE_TOPOLOGY_POINT_LIST:
+            return 0;
+        case VK_PRIMITIVE_TOPOLOGY_LINE_LIST:
+        case VK_PRIMITIVE_TOPOLOGY_LINE_STRIP:
+            return 1;
+        default:
+            return 2;
+    }
+}
+
+static bool WholePixels(const PipelineDesc& desc, const Features& features) {
+    return desc.wholePixels && desc.samples != VK_SAMPLE_COUNT_1_BIT && (features.movableSamples & desc.samples);
+}
+
+static bool Same(const PipelineDesc& a, const PipelineDesc& b) {
+    return a.vertex == b.vertex && a.pixel == b.pixel && a.attributeCount == b.attributeCount && a.topology == b.topology && a.polygonMode == b.polygonMode
+        && a.samples == b.samples && a.wholePixels == b.wholePixels && a.colorFormat == b.colorFormat && a.depthFormat == b.depthFormat && a.blend == b.blend && a.source == b.source
+        && a.destination == b.destination && a.writeMask == b.writeMask && memcmp(a.attributes, b.attributes, a.attributeCount * sizeof(VertexAttribute)) == 0;
+}
+
+/**
+ * Finds the locations a vertex entry point reads, one bit each. An input is a scalar, a vector, or an array of
+ * them that takes one location for each element.
+ *
+ * @param integers  the locations read as signed (first) and unsigned (second) integers
+ */
+static uint32_t VertexInputs(const uint32_t* spirv, size_t words, const char* entry, uint32_t integers[2]) {
+    integers[0] = integers[1] = 0;
+
+    if (words < 5) {
+        return 0;
+    }
+
+    struct Id {
+        spv::Op op = spv::Op::OpNop;
+        /// The type a pointer, vector, array or variable is made of; the sign of an integer type; a constant's value.
+        uint32_t base = 0;
+        /// The elements of an array type.
+        uint32_t count = 1;
+        uint32_t location = UINT32_MAX;
+    };
+
+    const uint32_t bound = spirv[3];
+    std::vector<Id> ids(bound);
+    std::vector<uint32_t> variables;
+
+    for (size_t at = 5; at < words;) {
+        const uint32_t* op = spirv + at;
+        const uint32_t length = op[0] >> 16;
+        const spv::Op code = static_cast<spv::Op>(op[0] & 0xFFFF);
+
+        // Types and variables come before the first function.
+        if (!length || at + length > words || code == spv::Op::OpFunction) {
+            break;
+        }
+
+        at += length;
+
+        if (code == spv::Op::OpEntryPoint && static_cast<spv::ExecutionModel>(op[1]) == spv::ExecutionModel::Vertex) {
+            const char* name = reinterpret_cast<const char*>(op + 3);
+
+            if (strcmp(name, entry) == 0) {
+                variables.assign(op + 3 + strlen(name) / 4 + 1, op + length);
+            }
+        } else if (code == spv::Op::OpDecorate && length > 3 && op[1] < bound && static_cast<spv::Decoration>(op[2]) == spv::Decoration::Location) {
+            ids[op[1]].location = op[3];
+        } else if ((code == spv::Op::OpTypeInt || code == spv::Op::OpTypePointer) && op[1] < bound) {
+            ids[op[1]].op = code;
+            ids[op[1]].base = op[3];
+        } else if (code == spv::Op::OpConstant && op[2] < bound) {
+            ids[op[2]].base = op[3];
+        } else if (code == spv::Op::OpTypeArray && op[1] < bound && op[3] < bound) {
+            ids[op[1]].op = code;
+            ids[op[1]].base = op[2];
+            ids[op[1]].count = ids[op[3]].base;
+        } else if (code == spv::Op::OpTypeVector && op[1] < bound) {
+            ids[op[1]].op = code;
+            ids[op[1]].base = op[2];
+        } else if (code == spv::Op::OpVariable && op[2] < bound && static_cast<spv::StorageClass>(op[3]) == spv::StorageClass::Input) {
+            ids[op[2]].op = code;
+            ids[op[2]].base = op[1];
+        }
+    }
+
+    uint32_t inputs = 0;
+
+    for (uint32_t id : variables) {
+        if (id >= bound || ids[id].op != spv::Op::OpVariable || ids[id].location >= GXVK_INPUTS) {
+            continue;
+        }
+
+        uint32_t count = 1;
+        uint32_t type = ids[id].base;
+
+        while (type < bound && (ids[type].op == spv::Op::OpTypePointer || ids[type].op == spv::Op::OpTypeVector || ids[type].op == spv::Op::OpTypeArray)) {
+            count *= ids[type].count;
+            type = ids[type].base;
+        }
+
+        const uint32_t last = std::min(ids[id].location + count, static_cast<uint32_t>(GXVK_INPUTS));
+        const uint32_t bits = ((1u << last) - 1) & ~((1u << ids[id].location) - 1);
+        inputs |= bits;
+
+        if (type < bound && ids[type].op == spv::Op::OpTypeInt) {
+            integers[ids[type].base ? 0 : 1] |= bits;
+        }
+    }
+
+    return inputs;
+}
+
+/// Constant i of a program is word i of its list.
+static void Stage(VkPipelineShaderStageCreateInfo& stage, VkSpecializationInfo& specialization, std::vector<VkSpecializationMapEntry>& entries,
+                  VkShaderStageFlagBits kind, const Program& program) {
+    const uint32_t count = static_cast<uint32_t>(program.constants.size());
+
+    for (uint32_t i = 0; i < count; i++) {
+        entries.push_back({ i, i * 4, 4 });
+    }
+
+    specialization = { count, entries.data(), count * sizeof(uint32_t), program.constants.data() };
+    stage = { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO };
+    stage.stage = kind;
+    stage.module = program.module;
+    stage.pName = program.entry.c_str();
+    stage.pSpecializationInfo = count ? &specialization : nullptr;
+}
+
+/**
+ * Before the driver's data in the cache's file. A driver trusts the data whose own header is right: damaged data, or data
+ * of another version that kept its UUID, can crash it.
+ */
+struct CacheHeader {
+    char magic[8];
+    uint64_t bytes;
+    uint64_t hash;
+    uint32_t driverVersion;
+    uint32_t reserved;
+};
+
+static_assert(sizeof(CacheHeader) == 32);
+
+static constexpr char s_cacheMagic[8] = { 'G', 'x', 'V', 'k', 'P', 'C', '0', '1' };
+
+/**
+ * Reads the driver's data from the cache's file; empty when there is none, or none that this GPU and driver wrote whole.
+ */
+static std::vector<uint8_t> ReadCache(const Context& context, const std::string& file) {
+    std::vector<uint8_t> data;
+    FILE* stream = fopen(file.c_str(), "rb");
+
+    if (!stream) {
+        return data;
+    }
+
+    fseek(stream, 0, SEEK_END);
+    const long size = ftell(stream);
+    fseek(stream, 0, SEEK_SET);
+    data.resize(size > 0 ? size : 0);
+    const bool read = !data.empty() && fread(data.data(), 1, data.size(), stream) == data.size();
+    fclose(stream);
+
+    CacheHeader header = {};
+    VkPipelineCacheHeaderVersionOne driver = {};
+
+    if (read && data.size() >= sizeof(header) + sizeof(driver)) {
+        memcpy(&header, data.data(), sizeof(header));
+        memcpy(&driver, data.data() + sizeof(header), sizeof(driver));
+    }
+
+    if (memcmp(header.magic, s_cacheMagic, sizeof(s_cacheMagic)) != 0 || header.bytes != data.size() - sizeof(header)
+        || header.hash != Hash(data.data() + sizeof(header), header.bytes)) {
+        CGxDevice::Log("Vulkan: the pipeline cache %s is damaged or of another version, it starts empty", file.c_str());
+        return {};
+    }
+
+    if (header.driverVersion != context.m_properties.driverVersion || driver.vendorID != context.m_properties.vendorID
+        || driver.deviceID != context.m_properties.deviceID || memcmp(driver.pipelineCacheUUID, context.m_properties.pipelineCacheUUID, VK_UUID_SIZE) != 0) {
+        CGxDevice::Log("Vulkan: the pipeline cache %s is another GPU's or driver's, it starts empty", file.c_str());
+        return {};
+    }
+
+    data.erase(data.begin(), data.begin() + sizeof(header));
+    return data;
+}
+
+static void WriteCache(const Context& context, VkPipelineCache cache, const std::string& file) {
+    size_t size = 0;
+
+    if (!Check(vkGetPipelineCacheData(context.m_device, cache, &size, nullptr), "vkGetPipelineCacheData") || !size) {
+        return;
+    }
+
+    CacheHeader header = {};
+    std::vector<uint8_t> data(sizeof(header) + size);
+
+    if (vkGetPipelineCacheData(context.m_device, cache, &size, data.data() + sizeof(header)) != VK_SUCCESS) {
+        return;
+    }
+
+    memcpy(header.magic, s_cacheMagic, sizeof(s_cacheMagic));
+    header.bytes = size;
+    header.hash = Hash(data.data() + sizeof(header), size);
+    header.driverVersion = context.m_properties.driverVersion;
+    memcpy(data.data(), &header, sizeof(header));
+    const size_t folder = file.find_last_of("\\/");
+
+    if (folder != std::string::npos) {
+        CreateDirectoryA(file.substr(0, folder).c_str(), nullptr);
+    }
+
+    if (!WriteWholeFile(file, data.data(), sizeof(header) + size)) {
+        CGxDevice::Log("Vulkan: the pipeline cache %s could not be written", file.c_str());
+    }
+}
+
+bool Pipelines::Create(Context& context, Bindless& bindless, const char* cacheFile) {
+    this->m_context = &context;
+    this->m_bindless = &bindless;
+    this->m_cacheFile = cacheFile ? cacheFile : "";
+    std::vector<uint8_t> data;
+
+    if (!this->m_cacheFile.empty()) {
+        data = ReadCache(context, this->m_cacheFile);
+    }
+
+    VkPipelineCacheCreateInfo info = { VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO };
+    info.initialDataSize = data.size();
+    info.pInitialData = data.data();
+    VkResult result = vkCreatePipelineCache(context.m_device, &info, nullptr, &this->m_cache);
+
+    if (result != VK_SUCCESS && info.initialDataSize) {
+        info.initialDataSize = 0;
+        info.pInitialData = nullptr;
+        result = vkCreatePipelineCache(context.m_device, &info, nullptr, &this->m_cache);
+    }
+
+    if (!Check(result, "vkCreatePipelineCache")) {
+        this->m_cache = VK_NULL_HANDLE;
+        this->Destroy();
+        return false;
+    }
+
+    this->m_pipelines.reserve(1024);
+    return true;
+}
+
+void Pipelines::Destroy() {
+    if (!this->m_context) {
+        return;
+    }
+
+    const VkDevice device = this->m_context->m_device;
+    vkDeviceWaitIdle(device);
+
+    if (this->m_cache && this->m_created && !this->m_cacheFile.empty()) {
+        WriteCache(*this->m_context, this->m_cache, this->m_cacheFile);
+    }
+
+    for (const auto* pipelines : { &this->m_pipelines, &this->m_computePipelines }) {
+        for (const auto& [key, pipeline] : *pipelines) {
+            vkDestroyPipeline(device, pipeline, nullptr);
+        }
+    }
+
+    for (Program* program : this->m_programs) {
+        vkDestroyShaderModule(device, program->module, nullptr);
+        delete program;
+    }
+
+    if (this->m_cache) {
+        vkDestroyPipelineCache(device, this->m_cache, nullptr);
+    }
+
+    *this = Pipelines();
+}
+
+const Program* Pipelines::GetProgram(const uint32_t* spirv, size_t bytes, const char* entry, const uint32_t* constants, uint32_t constantCount) {
+    const uint64_t parts[3] = { Hash(spirv, bytes), Hash(entry, strlen(entry)), Hash(constants, constantCount * sizeof(uint32_t)) };
+    const uint64_t hash = Hash(parts, sizeof(parts));
+    const auto found = this->m_programsByHash.find(hash);
+
+    if (found != this->m_programsByHash.end()) {
+        return found->second;
+    }
+
+    VkShaderModuleCreateInfo info = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO };
+    info.codeSize = bytes;
+    info.pCode = spirv;
+    VkShaderModule module = VK_NULL_HANDLE;
+
+    // A refused module is remembered too: it would be refused again.
+    if (!Check(vkCreateShaderModule(this->m_context->m_device, &info, nullptr, &module), "vkCreateShaderModule")) {
+        this->m_programsByHash.emplace(hash, nullptr);
+        return nullptr;
+    }
+
+    Program* program = new Program();
+    this->m_programs.push_back(program);
+    program->id = static_cast<uint32_t>(this->m_programs.size());
+    program->module = module;
+    program->entry = entry;
+    program->constants.assign(constants, constants + constantCount);
+    program->hash = hash;
+    program->inputs = VertexInputs(spirv, bytes / 4, entry, program->integerInputs);
+    this->m_programsByHash.emplace(hash, program);
+    return program;
+}
+
+VkPipeline Pipelines::Get(const PipelineDesc& desc) {
+    if (this->m_last.vertex && Same(desc, this->m_last)) {
+        return this->m_lastPipeline;
+    }
+
+    PipelineKey key;
+    key.vertex = desc.vertex->id;
+    key.pixel = desc.pixel ? desc.pixel->id : 0;
+    key.colorFormat = desc.colorFormat;
+    key.depthFormat = desc.depthFormat;
+    key.topologyClass = TopologyClass(desc.topology);
+    key.polygonMode = this->m_context->m_features.fillModeNonSolid ? desc.polygonMode : VK_POLYGON_MODE_FILL;
+    key.samples = static_cast<uint8_t>(desc.samples | (WholePixels(desc, this->m_context->m_features) ? KEY_WHOLE_PIXELS : 0));
+
+    // What a draw without a colour target or without blending leaves in these fields does not make another pipeline.
+    if (desc.colorFormat != VK_FORMAT_UNDEFINED) {
+        key.writeMask = static_cast<uint8_t>(desc.writeMask);
+        key.blend = desc.blend;
+        key.source = desc.blend ? desc.source : 0;
+        key.destination = desc.blend ? desc.destination : 0;
+    }
+
+    for (uint32_t i = 0; i < desc.attributeCount; i++) {
+        if (desc.vertex->inputs & (1u << desc.attributes[i].location)) {
+            key.attributes[key.attributeCount++] = desc.attributes[i];
+        }
+    }
+
+    const uint64_t hash = Hash(&key, key.Bytes());
+    const auto found = this->m_pipelines.find(hash);
+    VkPipeline pipeline;
+
+    if (found != this->m_pipelines.end()) {
+        pipeline = found->second;
+    } else {
+        pipeline = this->Build(desc);
+        this->m_pipelines.emplace(hash, pipeline);
+    }
+
+    this->m_last = desc;
+    this->m_lastPipeline = pipeline;
+    return pipeline;
+}
+
+VkPipeline Pipelines::Build(const PipelineDesc& desc) {
+    const Features& features = this->m_context->m_features;
+    const bool hasColor = desc.colorFormat != VK_FORMAT_UNDEFINED;
+    VkPipelineShaderStageCreateInfo stages[2];
+    VkSpecializationInfo specializations[2];
+    std::vector<VkSpecializationMapEntry> entries[2];
+    Stage(stages[0], specializations[0], entries[0], VK_SHADER_STAGE_VERTEX_BIT, *desc.vertex);
+
+    if (desc.pixel) {
+        Stage(stages[1], specializations[1], entries[1], VK_SHADER_STAGE_FRAGMENT_BIT, *desc.pixel);
+    }
+
+    // The strides here are placeholders: they are dynamic.
+    VkVertexInputBindingDescription bindings[Bindless::ZERO_BINDING + 1];
+    VkVertexInputAttributeDescription attributes[GXVK_INPUTS * 2];
+    uint32_t bindingCount = 0;
+    uint32_t attributeCount = 0;
+    uint32_t usedBindings = 0;
+    uint32_t given = 0;
+
+    for (uint32_t i = 0; i < desc.attributeCount; i++) {
+        const VertexAttribute& attribute = desc.attributes[i];
+
+        if (!(desc.vertex->inputs & (1u << attribute.location))) {
+            continue;
+        }
+
+        attributes[attributeCount++] = { attribute.location, attribute.binding, attribute.format, attribute.offset };
+        usedBindings |= 1u << attribute.binding;
+        given |= 1u << attribute.location;
+    }
+
+    const uint32_t missing = desc.vertex->inputs & ~given;
+
+    for (uint32_t location = 0; location < GXVK_INPUTS; location++) {
+        const uint32_t bit = 1u << location;
+
+        if (missing & bit) {
+            const VkFormat format = (desc.vertex->integerInputs[0] & bit) ? VK_FORMAT_R32G32B32A32_SINT
+                : (desc.vertex->integerInputs[1] & bit) ? VK_FORMAT_R32G32B32A32_UINT : VK_FORMAT_R32G32B32A32_SFLOAT;
+            attributes[attributeCount++] = { location, Bindless::ZERO_BINDING, format, 0 };
+            usedBindings |= 1u << Bindless::ZERO_BINDING;
+        }
+    }
+
+    for (uint32_t binding = 0; binding <= Bindless::ZERO_BINDING; binding++) {
+        if (usedBindings & (1u << binding)) {
+            bindings[bindingCount++] = { binding, 0, VK_VERTEX_INPUT_RATE_VERTEX };
+        }
+    }
+
+    VkPipelineVertexInputStateCreateInfo vertexInput = { VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO };
+    vertexInput.vertexBindingDescriptionCount = bindingCount;
+    vertexInput.pVertexBindingDescriptions = bindings;
+    vertexInput.vertexAttributeDescriptionCount = attributeCount;
+    vertexInput.pVertexAttributeDescriptions = attributes;
+
+    VkPipelineInputAssemblyStateCreateInfo inputAssembly = { VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO };
+    inputAssembly.topology = desc.topology;
+
+    VkPipelineViewportStateCreateInfo viewport = { VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO };
+    viewport.viewportCount = 1;
+    viewport.scissorCount = 1;
+
+    VkPipelineRasterizationStateCreateInfo raster = { VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO };
+    raster.polygonMode = features.fillModeNonSolid ? desc.polygonMode : VK_POLYGON_MODE_FILL;
+    raster.lineWidth = 1.0f;
+    // Clockwise whatever is culled, as in Direct3D: the vFace of a pixel program depends on it.
+    raster.frontFace = VK_FRONT_FACE_CLOCKWISE;
+
+    VkPipelineMultisampleStateCreateInfo multisample = { VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO };
+    multisample.rasterizationSamples = desc.samples;
+
+    // A target of several samples cannot be drawn with one: they are all moved to the centre of the pixel instead.
+    VkSampleLocationEXT centers[VK_SAMPLE_COUNT_64_BIT];
+    VkPipelineSampleLocationsStateCreateInfoEXT locations = { VK_STRUCTURE_TYPE_PIPELINE_SAMPLE_LOCATIONS_STATE_CREATE_INFO_EXT };
+
+    if (WholePixels(desc, features)) {
+        std::fill(std::begin(centers), std::end(centers), VkSampleLocationEXT { 0.5f, 0.5f });
+        locations.sampleLocationsEnable = VK_TRUE;
+        locations.sampleLocationsInfo = { VK_STRUCTURE_TYPE_SAMPLE_LOCATIONS_INFO_EXT };
+        locations.sampleLocationsInfo.sampleLocationsPerPixel = desc.samples;
+        locations.sampleLocationsInfo.sampleLocationGridSize = { 1, 1 };
+        locations.sampleLocationsInfo.sampleLocationsCount = desc.samples;
+        locations.sampleLocationsInfo.pSampleLocations = centers;
+        multisample.pNext = &locations;
+    }
+
+    VkPipelineDepthStencilStateCreateInfo depth = { VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
+
+    // One pair of factors for colour and alpha: the client has no separate alpha blending.
+    VkPipelineColorBlendAttachmentState attachment = {};
+    attachment.blendEnable = desc.blend;
+    attachment.srcColorBlendFactor = desc.source;
+    attachment.dstColorBlendFactor = desc.destination;
+    attachment.colorBlendOp = VK_BLEND_OP_ADD;
+    attachment.srcAlphaBlendFactor = desc.source;
+    attachment.dstAlphaBlendFactor = desc.destination;
+    attachment.alphaBlendOp = VK_BLEND_OP_ADD;
+    attachment.colorWriteMask = desc.writeMask;
+    VkPipelineColorBlendStateCreateInfo blend = { VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO };
+    blend.attachmentCount = hasColor ? 1 : 0;
+    blend.pAttachments = &attachment;
+
+    static constexpr VkDynamicState DYNAMIC[] = {
+        VK_DYNAMIC_STATE_VIEWPORT,
+        VK_DYNAMIC_STATE_SCISSOR,
+        VK_DYNAMIC_STATE_CULL_MODE,
+        VK_DYNAMIC_STATE_PRIMITIVE_TOPOLOGY,
+        VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE,
+        VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE,
+        VK_DYNAMIC_STATE_DEPTH_COMPARE_OP,
+        VK_DYNAMIC_STATE_DEPTH_BIAS_ENABLE,
+        VK_DYNAMIC_STATE_DEPTH_BIAS,
+        VK_DYNAMIC_STATE_BLEND_CONSTANTS,
+        VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE,
+    };
+    VkPipelineDynamicStateCreateInfo dynamic = { VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO };
+    dynamic.dynamicStateCount = static_cast<uint32_t>(sizeof(DYNAMIC) / sizeof(DYNAMIC[0]));
+    dynamic.pDynamicStates = DYNAMIC;
+
+    VkPipelineRenderingCreateInfo rendering = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO };
+    rendering.colorAttachmentCount = hasColor ? 1 : 0;
+    rendering.pColorAttachmentFormats = &desc.colorFormat;
+    rendering.depthAttachmentFormat = desc.depthFormat;
+    // The client never uses stencil: the passes attach depth alone.
+
+    VkGraphicsPipelineCreateInfo info = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO };
+    info.pNext = &rendering;
+    info.stageCount = desc.pixel ? 2 : 1;
+    info.pStages = stages;
+    info.pVertexInputState = &vertexInput;
+    info.pInputAssemblyState = &inputAssembly;
+    info.pViewportState = &viewport;
+    info.pRasterizationState = &raster;
+    info.pMultisampleState = &multisample;
+    info.pDepthStencilState = &depth;
+    info.pColorBlendState = &blend;
+    info.pDynamicState = &dynamic;
+    info.layout = this->m_bindless->Layout();
+
+    const auto start = std::chrono::steady_clock::now();
+    VkPipeline pipeline = VK_NULL_HANDLE;
+    const VkResult result = vkCreateGraphicsPipelines(this->m_context->m_device, this->m_cache, 1, &info, nullptr, &pipeline);
+    this->m_createdMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+
+    if (!Check(result, "vkCreateGraphicsPipelines")) {
+        CGxDevice::Log("Vulkan: no pipeline for programs %016llx and %016llx: their draws are skipped", static_cast<unsigned long long>(desc.vertex->hash),
+            static_cast<unsigned long long>(desc.pixel ? desc.pixel->hash : 0));
+        return VK_NULL_HANDLE;
+    }
+
+    this->m_created++;
+    return pipeline;
+}
+
+VkPipeline Pipelines::GetCompute(const Program* program) {
+    const auto found = this->m_computePipelines.find(program->hash);
+
+    if (found != this->m_computePipelines.end()) {
+        return found->second;
+    }
+
+    VkSpecializationInfo specialization;
+    std::vector<VkSpecializationMapEntry> entries;
+    VkComputePipelineCreateInfo info = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO };
+    Stage(info.stage, specialization, entries, VK_SHADER_STAGE_COMPUTE_BIT, *program);
+    info.layout = this->m_bindless->Layout();
+
+    const auto start = std::chrono::steady_clock::now();
+    VkPipeline pipeline = VK_NULL_HANDLE;
+    const VkResult result = vkCreateComputePipelines(this->m_context->m_device, this->m_cache, 1, &info, nullptr, &pipeline);
+    this->m_createdMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+
+    if (Check(result, "vkCreateComputePipelines")) {
+        this->m_created++;
+    } else {
+        CGxDevice::Log("Vulkan: no compute pipeline for program %016llx", static_cast<unsigned long long>(program->hash));
+        pipeline = VK_NULL_HANDLE;
+    }
+
+    this->m_computePipelines.emplace(program->hash, pipeline);
+    return pipeline;
+}
+
+} // namespace GxVk

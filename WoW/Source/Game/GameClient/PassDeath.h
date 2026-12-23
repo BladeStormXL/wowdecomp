@@ -22,18 +22,7 @@ class PassDeath : public FFX::Pass {
     virtual bool Valid();
     virtual void Execute();
 
-    PassDeath(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend, bool unk);
-};
-
-class PassDeathNVRC : public FFX::Pass {
-    public:
-    /* 0030 */ CGxShader* m_shader;
-
-    virtual ~PassDeathNVRC();
-    virtual bool Valid();
-    virtual void Execute();
-
-    PassDeathNVRC(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend, bool unk);
+    PassDeath(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend);
 };
 
 #endif
