@@ -11,9 +11,9 @@
 static constexpr uint64_t NS_PER_SECOND = 1000000000;
 static constexpr uint64_t NS_PER_MILLISECOND = 1000000;
 
-// What is left to the spin: more than the timer is usually late.
+// What is left to the spin: more than the timer, or Sleep() at a millisecond, is usually late.
 static constexpr uint64_t TIMER_MARGIN_NS = 600000;
-static constexpr uint64_t SLEEP_MARGIN_NS = 2 * NS_PER_MILLISECOND;
+static constexpr uint64_t SLEEP_MARGIN_NS = NS_PER_MILLISECOND;
 
 /**
  * @return the timer; null before Windows 10 1803, where Sleep() is made precise to a millisecond instead
