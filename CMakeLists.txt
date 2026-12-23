@@ -88,6 +88,10 @@ if (WOWDECOMP_ASSERTIONS)
     add_compile_definitions(WOWDECOMP_ASSERTIONS=1)
 endif ()
 
+# Off by default: RenderBench (Tools/RenderBench), which draws the game world with no server to compare and measure the
+# graphics devices.
+option(WOWDECOMP_RENDER_BENCH "Build the RenderBench tool" OFF)
+
 # Game identity (build 12340, version 3.3.5, client name) lives in GameVersion.h at the repository root.
 # WaystoneVersion.h is regenerated from git on every build; the login screen shows its build number.
 set(WAYSTONE_VERSION_HEADER ${CMAKE_BINARY_DIR}/generated/WaystoneVersion.h)
@@ -169,6 +173,9 @@ if (WIN32 AND WOWDECOMP_TOOL_FEATURES)
 endif ()
 if (WOWDECOMP_ARCH_64)
     add_subdirectory(Tools/XvidDecoder)
+endif ()
+if (WIN32 AND WOWDECOMP_RENDER_BENCH)
+    add_subdirectory(Tools/RenderBench)
 endif ()
 
 add_dependencies(Glue WaystoneVersion)
