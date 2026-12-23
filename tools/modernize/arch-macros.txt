@@ -1,0 +1,12 @@
+# What the "win32" step knows about the processor: a macro is "defined" or "undefined" in every build that is left.
+# A condition made of these alone is decided, and the branch that is never compiled goes.
+WOWDECOMP_ARCH_64 defined
+WOWDECOMP_ARCH_32 undefined
+_WIN64 defined
+_M_X64 defined
+_M_AMD64 defined
+__x86_64__ defined
+__amd64__ defined
+_M_IX86 undefined
+_X86_ undefined
+__i386__ undefined

@@ -1,0 +1,9 @@
+# C headers: those that other programs include and those that C files of the tree include. They keep their include
+# guards and their C spelling (typedef, NULL): the "pragma-once", "tidy" and "format" steps leave them alone.
+game/ecs/ext_api.h
+game/ecs/ext_host_api.h
+game/extensions/ext_tables.h
+
+# Headers that C files of the tree include.
+tools/ecs-host-test/probe.h
+tools/ext-host-test/host_probe.h
