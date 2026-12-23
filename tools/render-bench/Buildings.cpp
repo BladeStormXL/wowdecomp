@@ -321,14 +321,11 @@ bool Use(const BuildingGroup& group, const BuildingRootFacts& root) {
     const BuildingFaces& faces = group.faces;
     const size_t vertices = group.positions.size();
 
-    // The index buffer: a write past its end stops the program.
+    // The index buffer, of the size the device is asked for: a write past its end stops the program. The block
+    // ends at a page, so its start is right for numbers of 16 bits.
     GuardedBytes indexBuffer(faces.CornerCount() * sizeof(uint16_t));
-    std::vector<uint16_t> corners(faces.CornerCount());
-    faces.CopyCorners16(corners);
-
-    if (!corners.empty()) {
-        memcpy(indexBuffer.bytes, corners.data(), indexBuffer.size);
-    }
+    void* const indexStorage = indexBuffer.bytes;
+    faces.CopyCorners16({ static_cast<uint16_t*>(indexStorage), faces.CornerCount() });
 
     if (faces.indices16.size() + faces.indices32.size() != faces.CornerCount() || faces.material.size() != faces.Count()) {
         return Fault("lists of the faces of different lengths");
