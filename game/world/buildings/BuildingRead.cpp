@@ -56,6 +56,7 @@ void BuildingBlock::Free::operator()(std::byte* bytes) const {
 
 BuildingRootFacts::BuildingRootFacts(const BuildingRoot& root)
     : flags(root.flags)
+    , ambientColor(root.ambientColor)
     , materialCount(static_cast<uint32_t>(root.materials.size()))
     , portalRefCount(static_cast<uint32_t>(root.portalRefs.size()))
     , lightCount(static_cast<uint32_t>(root.lights.size()))

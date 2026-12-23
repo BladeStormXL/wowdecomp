@@ -535,6 +535,28 @@ bool Use(const BuildingGroup& group, const BuildingRootFacts& root) {
     return true;
 }
 
+/** The light the groups hold as it is after the read: to compare with sums made from the files. */
+struct GroupLight {
+    uint32_t ownAmbient = 0;
+    uint64_t vertices = 0;
+    uint64_t red = 0;
+    uint64_t green = 0;
+    uint64_t blue = 0;
+    uint64_t outside = 0;
+
+    void Add(const BuildingGroup& group) {
+        this->ownAmbient += group.hasAmbientColor;
+        this->vertices += group.colors.size();
+
+        for (const CImVector& color : group.colors) {
+            this->red += color.r;
+            this->green += color.g;
+            this->blue += color.b;
+            this->outside += color.a;
+        }
+    }
+};
+
 /** What was read of one kind of building, stock or newer. */
 struct Counts {
     uint32_t rootsRead = 0;
@@ -807,6 +829,7 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
     size_t filesTaken = 0;
     Counts stock;
     Counts modern;
+    GroupLight modernLight;
     NamedFiles textures;
     NamedFiles models;
     uint32_t groupsNamedByTable = 0;
@@ -856,6 +879,11 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
         (level ? counts.lowerRead : counts.groupsRead)++;
         counts.groupsTooWide += !group->faces.FitsCorners16();
         faults += !Use(*group, rootFacts);
+
+        if (rootFacts.filesByNumber) {
+            modernLight.Add(*group);
+        }
+
         liquidsWithoutMaterial += (group->flags & BuildingGroup::F_HAS_LIQUID) && group->liquid.material == BuildingLiquid::NO_MATERIAL;
         counts.fileBytes += file.size;
         counts.heldBytes += group->block.size;
@@ -1030,6 +1058,9 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
         printf("last level in the second facts of a group: %u groups; %u differ from the last file their root names; "
                "largest %u; largest unknown number after it %u\n",
             lastLevelGroups, lastLevelDifferent, lastLevelMost, unknownMost);
+        printf("newer groups with an ambient colour of their own: %u; first colours: %llu vertices, red %llu, green %llu, blue %llu, outside %llu\n", modernLight.ownAmbient,
+            static_cast<unsigned long long>(modernLight.vertices), static_cast<unsigned long long>(modernLight.red), static_cast<unsigned long long>(modernLight.green),
+            static_cast<unsigned long long>(modernLight.blue), static_cast<unsigned long long>(modernLight.outside));
         textures.Print("textures");
         models.Print("models");
     }
