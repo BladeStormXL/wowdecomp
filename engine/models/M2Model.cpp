@@ -11,6 +11,7 @@
 #include "engine/models/M2Model.h"
 #include "engine/base/Handle.h"
 #include "engine/base/ObjectAlloc.h"
+#include "engine/base/Profile.h"
 #include "engine/base/SIMD.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/graphics/device/gpu-resources/CGxBuf.h"
@@ -4535,6 +4536,7 @@ int32_t CM2Model::SetVerticesMultiSample(int32_t optimized, M2SkinSection* skinS
 // VERIFY: 7330ed7c manual
 // OFFSET: 0x0082DA40
 void CM2Model::RenderModelBatchesShadowMap(const CModelBatchList& untextured, const CModelBatchList& textured) {
+    PROFILE_ZONE_N("Shadow model draws");
     GxRsSet(GxRs_BlendingMode, GxBlend_Opaque);
     CShaderEffect::SetAlphaRef(0.0f);
     CShaderEffect::SetDefaultShaders(0);
@@ -7072,6 +7074,7 @@ static TSGrowableArray<ModelBatchKey> s_batchKeys;
 // VERIFY: 01820d35 manual
 // OFFSET: 0x00832DD0
 void CModelBatchList::Optimize() {
+    PROFILE_ZONE_N("Shadow sort");
     s_batchKeys.SetCount(this->m_count);
     ModelBatchKey* keys = s_batchKeys.m_data;
 

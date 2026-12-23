@@ -141,7 +141,15 @@ class CM2Scene {
     void ForModels(uint32_t count, uint32_t grain, F&& func);
     M2HitRec* HitTestCollision(const CM2Model* model, uint32_t pass, const C3Vector& dir, float d, const C3Vector& start, M2HitRec* rec, float& t, M2HitRec* best);
     M2HitRec* HitTestGeometry(const CM2Model* model, uint32_t pass, const C3Vector& dir, float d, const C3Vector& start, M2HitRec* rec, float& t, M2HitRec* best);
+    void GroupDoodads();
     M2HitRec* IntersectHitTestTriangles(const uint16_t* indices, const uint16_t* end, uint32_t vertexStart, const C3Vector& start, uint32_t pass, M2HitRec* rec, float& t, M2HitRec* best);
+    /**
+     * Makes the elements of the frame and puts them in the lists of their pass.
+     *
+     * @param additiveCount one more for each additive particle element
+     * @return 0 without memory for them
+     */
+    int32_t MakeElements(uint32_t& additiveCount);
     void PurgeModelCache();
     void Release();
     void SelectLights(CM2Lighting* lighting);
@@ -150,6 +158,7 @@ class CM2Scene {
     void SetProjectTextureCallback(void (*callback)(const CAaBox&, const CImVector&, int32_t, void*, int32_t), void* param);
     void SetTime(uint32_t time);
     void SortAdditiveParticleElements(uint32_t pass);
+    void SortPasses(uint32_t additiveCount);
     uint32_t SphereTestModels(const C3Vector& start, const C3Vector& dir, float length, int32_t frameCheck);
     void TransformHitTestVertices(const CM2Model* model, const M2SkinProfile* skinData, const M2SkinSection* section, int32_t normals, const C3Vector& dir, float d);
     void TransformHitTestVerticesBlend(const CM2Model* model, const M2SkinProfile* skinData, const M2SkinSection* section, int32_t normals, const C3Vector& dir, float d);

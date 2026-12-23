@@ -97,8 +97,8 @@ nothing and Tracy is not built. Use a build directory of its own, and copy the e
 
 The zones follow one frame of the main thread: the scheduler's steps (update, timers, input, poll, queued events,
 idle, paint), network messages, file callbacks, movement, UI update and render, Lua events and `OnUpdate` scripts,
-world update, culling, terrain, buildings, liquids, models, sound. Four curves count the visible objects and units,
-the movers and the missiles. The file, network, texture and animation threads carry their names.
+world update, culling, terrain, buildings, liquids, models (animation, lighting, elements, sorts, draws by pass, shadows),
+sound. Curves count the visible objects and units, the movers, the missiles and the elements of the models. The file, network, texture and animation threads carry their names.
 
 The client records nothing until a capture connects, and it only listens on this machine (port 8086). Use the tools
 of the same Tracy release: its profiler window, or its command line tools to record without one.
