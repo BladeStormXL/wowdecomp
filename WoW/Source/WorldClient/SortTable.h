@@ -25,7 +25,6 @@ class CSortTable {
     /* 1F18 */ TSExplicitList<CMapRenderChunk, offsetof(CMapRenderChunk, m_renderChunkLink)> visRenderChunkList [6][4];
     /* 2038 */ TSList<CMapObjDefGroup, TSGetExplicitLink<CMapObjDefGroup> > visMapObjDefGroupList;
     /* 2044 */ TSList<CMapObjDefGroup, TSGetExplicitLink<CMapObjDefGroup> > visMapObjDefGroupLiquidList;
-    /* 2050 */ TSList<CMapEntity, TSGetExplicitLink<CMapEntity> > visEntityList;
     /* 205C */ TSList<CMapEntity, TSGetExplicitLink<CMapEntity> > nonVisEntityList;
     /* 2068 */ TSList<CWorldOccluder, TSGetExplicitLink<CWorldOccluder> > visOccluderList;
     /* 2074 */ TSList<CMapAreaLow, TSGetExplicitLink<CMapAreaLow> > visLowDetailAreaList;

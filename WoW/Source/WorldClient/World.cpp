@@ -2004,7 +2004,6 @@ void CSortTable::AssertEmpty() {
     STORM_ASSERT(visMapObjDefGroupList.Head() == NULL);
     STORM_ASSERT(moveableMapObjDefGroupList.Head() == NULL);
     STORM_ASSERT(visMapObjDefGroupLiquidList.Head() == NULL);
-    STORM_ASSERT(visEntityList.Head() == NULL);
     STORM_ASSERT(visOccluderList.Head() == NULL);
     STORM_ASSERT(nonVisEntityList.Head() == NULL);
     STORM_ASSERT(visLowDetailAreaList.Head() == NULL);

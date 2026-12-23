@@ -1156,8 +1156,9 @@ void CWorldScene::RunVisibleEntity(uint32_t slot) {
         return;
     }
 
+    // RenderEntitys handles the entities accepted here.
     if (CWorldScene::RunEntityCallback(entity, CWorldScene::s_visibleSet.m_callFlags[slot]) && CWorldScene::s_visibleSet.m_entity[slot]) {
-        CWorldScene::sortTable.visEntityList.LinkToTail(entity);
+        CWorldScene::s_visibleSet.m_accepted[slot] = 1;
     }
 }
 
@@ -1484,11 +1485,13 @@ void CWorldScene::UpdateOcclusion(CSortEntry* entry) {
 // OFFSET: 0x00793980
 void CWorldScene::RenderEntitys() {
     int32_t streaming = SFile::IsStreamingMode();
-    CMapEntity* entity = CWorldScene::sortTable.visEntityList.Head();
 
-    while (entity) {
-        CMapEntity* next = CWorldScene::sortTable.visEntityList.Next(entity);
-        entity->sortEntryLink.Unlink();
+    for (uint32_t slot = 0; slot < CWorldScene::s_visibleSet.m_count; slot++) {
+        CMapEntity* entity = CWorldScene::s_visibleSet.m_entity[slot];
+
+        if (!entity || !CWorldScene::s_visibleSet.m_accepted[slot]) {
+            continue;
+        }
 
         if (entity->model) {
             if (entity->model->IsLoaded(0, 1)) {
@@ -1519,8 +1522,6 @@ void CWorldScene::RenderEntitys() {
                 unit->Render();
             }
         }
-
-        entity = next;
     }
 }
 
@@ -3277,7 +3278,6 @@ CSortTable::CSortTable() {
     this->visDetailDoodadList.SetLinkOffset(offsetof(CDetailDoodadInst, link));
     this->visMapObjDefGroupList.SetLinkOffset(offsetof(CMapObjDefGroup, visLink));
     this->visMapObjDefGroupLiquidList.SetLinkOffset(offsetof(CMapObjDefGroup, liquidLink));
-    this->visEntityList.SetLinkOffset(offsetof(CMapEntity, sortEntryLink));
     this->nonVisEntityList.SetLinkOffset(offsetof(CMapEntity, sortEntryLink));
     this->visOccluderList.SetLinkOffset(offsetof(CWorldOccluder, m_link));
     this->visLowDetailAreaList.SetLinkOffset(offsetof(CMapAreaLow, horizonLink));
