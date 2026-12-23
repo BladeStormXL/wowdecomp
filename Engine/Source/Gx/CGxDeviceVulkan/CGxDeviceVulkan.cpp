@@ -75,10 +75,6 @@ void CGxDeviceVulkan::DeviceDestroy() {
     this->IDestroyWindow();
 }
 
-void CGxDeviceVulkan::DeviceEvictResources() {
-    // Direct3D drops the video memory copy of its managed resources here. There is one copy of each on Vulkan.
-}
-
 int32_t CGxDeviceVulkan::DeviceSetFormat(const CGxFormat& format) {
     CGxDevice::Log("CGxDeviceVulkan::DeviceSetFormat():");
     this->Log(format);
@@ -262,8 +258,6 @@ int32_t CGxDeviceVulkan::ICreateDevice(const CGxFormat& format) {
     this->ISceneBegin();
 
     this->ICursorCreate(format);
-    this->ShaderCreate(CGxDevice::s_uiVertexShader, GxSh_Vertex, "Shaders\\Vertex", "UI", 2);
-    this->ShaderCreate(&CGxDevice::s_uiPixelShader, GxSh_Pixel, "Shaders\\Pixel", "UI", 1);
     this->m_createStage = CreateStage_Done;
 
     return 1;
@@ -286,16 +280,6 @@ void CGxDeviceVulkan::IDestroyDevice() {
     }
 
     if (stage >= CreateStage_DrawState) {
-        for (uint32_t i = 0; i < 2; i++) {
-            if (CGxDevice::s_uiVertexShader[i]) {
-                this->ShaderDestroy(CGxDevice::s_uiVertexShader[i]);
-            }
-        }
-
-        if (CGxDevice::s_uiPixelShader) {
-            this->ShaderDestroy(CGxDevice::s_uiPixelShader);
-        }
-
         this->ICursorDestroy();
         this->IReleaseShaders();
         this->IDestroyDrawState();
@@ -409,7 +393,6 @@ void CGxDeviceVulkan::ISetCaps(const CGxFormat& format) {
     this->m_caps.m_pointSprite = this->m_caps.m_pointScaleMax > 1.0f;
     this->m_caps.m_blendFactor = 1;
     this->m_caps.m_shaderAlphaRef = 1;
-    this->m_caps.m_stereoAvailable = 0;
     this->m_caps.unk_0134 = this->m_caps.m_shaderTargets[GxSh_Pixel] != GxShPS_ps_3_0;
     this->m_caps.unk_0138 = this->m_caps.m_shaderTargets[GxSh_Pixel] != GxShPS_ps_3_0;
 }
@@ -544,31 +527,4 @@ void CGxDeviceVulkan::IShaderReload(CGxShader* shader, const char* path, const c
     shader->loaded = 0;
     this->IShaderLoad(&shader, static_cast<EGxShTarget>(shader->target), path, name, 1);
     this->IShaderCreate(shader);
-}
-
-void CGxDeviceVulkan::StereoSetConvergence(float convergence) {
-}
-
-float CGxDeviceVulkan::StereoGetConvergence() {
-    return 1.0f;
-}
-
-void CGxDeviceVulkan::StereoSetSeparation(float separation) {
-}
-
-float CGxDeviceVulkan::StereoGetSeparation() {
-    return 25.0f;
-}
-
-bool CGxDeviceVulkan::StereoEnabled() {
-    return false;
-}
-
-void CGxDeviceVulkan::DeviceUnk81(uint32_t a, uint32_t b) {
-}
-
-void CGxDeviceVulkan::DeviceUnk82() {
-}
-
-void CGxDeviceVulkan::DeviceUnk83(uint32_t a, uint32_t b) {
 }

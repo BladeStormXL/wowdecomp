@@ -144,7 +144,6 @@ void CMap::Unload() {
     CMapRenderChunk::Destroy();
     CMapObj::DestroyPools();
     TextureGxCacheFlush();
-    g_theGxDevicePtr->DeviceEvictResources();
     DayNight::UnloadMap();
     CMap::DestroyLight(CMap::s_mapLight);
     CMap::FreeAllChunkLiquids();

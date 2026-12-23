@@ -19,13 +19,11 @@ PassFogSeed::PassFogSeed(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EG
     this->m_row = 0;
     this->m_color = 0;
     s_deviceRestored = PassFogSeed::CLEAR_STATE::CLEAR_PENDING;
-    g_theGxDevicePtr->AddDeviceRestoredCallback(PassFogSeed::DeviceRestoredCallback);
 }
 
 // VERIFY: bd3db29a manual
 // OFFSET: 0x007E9260
 PassFogSeed::~PassFogSeed() {
-    g_theGxDevicePtr->RemoveDeviceRestoredCallback(PassFogSeed::DeviceRestoredCallback);
 }
 
 // VERIFY: da3c8c98 auto

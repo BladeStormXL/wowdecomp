@@ -52,7 +52,6 @@ void RegisterGxCVars();
 void RegisterStereoCVars();
 void RemoveConsoleDeviceDefaultCallback(void (*callback)(OPTION_PAGE page));
 bool SetGxCVars(const CGxFormat& format);
-void __fastcall StereoChangedCallback();
 bool UpdateGxCVars();
 void ValidateFormatMonitor(CGxFormat& fmt);
 

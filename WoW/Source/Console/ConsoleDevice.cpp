@@ -65,10 +65,10 @@ CGxFormat s_requestedFormat;
 static TSGrowableArray<void (*)(OPTION_PAGE)> s_defaultCallbacks;
 
 // STATIC: 0x00CABD40
-CGxFormat s_desktopFormat(true, { 800, 600 }, CGxFormat::Fmt_ArgbX888, CGxFormat::Fmt_Ds24X, 60, 1, true, false, true, true, 0);
+CGxFormat s_desktopFormat(true, { 800, 600 }, CGxFormat::Fmt_ArgbX888, CGxFormat::Fmt_Ds24X, 60, 1, false, true, true, 0);
 
 // STATIC: 0x00CABDA8
-CGxFormat s_fallbackFormat(false, { 640, 480 }, CGxFormat::Fmt_Rgb565, CGxFormat::Fmt_Ds160, 60, 1, true, false, true, true, 0);
+CGxFormat s_fallbackFormat(false, { 640, 480 }, CGxFormat::Fmt_Rgb565, CGxFormat::Fmt_Ds160, 60, 1, false, true, true, 0);
 
 // STATIC: 0x00CABE00
 CGxFormat s_lastGoodFormat;
@@ -135,11 +135,6 @@ void ConsoleGxOverride(const char* list) {
     }
 }
 
-// VERIFY: 5b8b21e9 manual
-// OFFSET: 0x005EEB70
-void __fastcall StereoChangedCallback() {
-}
-
 // VERIFY: 72262368 auto
 // OFFSET: 0x00769D00
 Hardware* ConsoleGetHardware() {
@@ -161,7 +156,6 @@ DefaultSettings* ConsoleDeviceGetDefaultSettings() {
 // VERIFY: d88758a1 auto
 // OFFSET: 0x00769D40
 void ConsoleDeviceDestroy() {
-    g_theGxDevicePtr->RemoveStereoChangedCallback(StereoChangedCallback);
     s_cvVideoOptionsVersion->Update();
     GxDevDestroy(s_device);
     s_device = nullptr;
@@ -361,7 +355,6 @@ void ConsoleDeviceInitialize(const char* title, bool unused2, bool unused3) {
     }
 
     s_requestedFormat.fixLag = s_cvGxFixLag->m_intValue != 0;
-    s_requestedFormat.hwTnL = !CmdLineGetBool(CMD_SW_TNL);
 
     bool window = s_cvGxWindow->m_intValue != 0;
 
@@ -793,28 +786,6 @@ bool SetGxCVars(const CGxFormat& format) {
     return UpdateGxCVars();
 }
 
-// VERIFY: a95866c0 auto
-// OFFSET: 0x00769C00
-static bool CVGxStereoEnabledCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
-    s_requestedFormat.stereoEnabled = SStrToInt(value) == 1;
-    ConsoleWrite("set pending gxRestart", DEFAULT_COLOR);
-    return true;
-}
-
-// VERIFY: 30f5328f auto
-// OFFSET: 0x00769C30
-static bool CVGxStereoConvergenceCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
-    g_theGxDevicePtr->StereoSetConvergence(SStrToFloat(value));
-    return true;
-}
-
-// VERIFY: 75b13ba9 auto
-// OFFSET: 0x00769C60
-static bool CVGxStereoSeparationCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
-    g_theGxDevicePtr->StereoSetSeparation(SStrToFloat(value));
-    return true;
-}
-
 // VERIFY: dc6233ea auto
 // OFFSET: 0x0076A220
 static bool CVGxResolutionCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
@@ -946,10 +917,11 @@ static bool CVVideoOptionsVersionCallback(CVar* var, const char* oldValue, const
 
 // VERIFY: 62bcef94 auto
 // OFFSET: 0x00769C90
+// (port) No device has stereoscopic rendering any more: the settings stay for the options panel of the interface, which
+// reads them when it loads.
 void RegisterStereoCVars() {
-    s_cvGxStereoConvergence = CVar::Register("gxStereoConvergence", "Set stereoscopic rendering convergence depth", CVAR_FLAGS::CVAR_ARCHIVE, "1", CVGxStereoConvergenceCallback, CATEGORY_GRAPHICS, false, nullptr, false);
-    s_cvGxStereoSeparation = CVar::Register("gxStereoSeparation", "Set stereoscopic rendering separation percentage", CVAR_FLAGS::CVAR_ARCHIVE, "25", CVGxStereoSeparationCallback, CATEGORY_GRAPHICS, false, nullptr, false);
-    g_theGxDevicePtr->AddStereoChangedCallback(StereoChangedCallback);
+    s_cvGxStereoConvergence = CVar::Register("gxStereoConvergence", "Set stereoscopic rendering convergence depth", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
+    s_cvGxStereoSeparation = CVar::Register("gxStereoSeparation", "Set stereoscopic rendering separation percentage", CVAR_FLAGS::CVAR_ARCHIVE, "25", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
 }
 
 // VERIFY: 8dcc523c auto
@@ -987,7 +959,7 @@ void RegisterGxCVars() {
     SStrPrintf(value, sizeof(value), "%d", s_hardware.videoHw->m_fixLag);
     s_cvGxFixLag = CVar::Register("gxFixLag", "prevent cursor lag", CVAR_FLAGS::CVAR_ARCHIVE_LATCH, value, CVGxFixLagCallback, CATEGORY_GRAPHICS, false, nullptr, false);
 
-    s_cvGxStereoEnabled = CVar::Register("gxStereoEnabled", "Enable stereoscopic rendering", CVAR_FLAGS::CVAR_ARCHIVE, "0", CVGxStereoEnabledCallback, CATEGORY_GRAPHICS, false, nullptr, false);
+    s_cvGxStereoEnabled = CVar::Register("gxStereoEnabled", "Enable stereoscopic rendering", CVAR_FLAGS::CVAR_ARCHIVE, "0", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     s_cvGxOverride = CVar::Register("gxOverride", "gx overrides", CVAR_FLAGS::CVAR_ARCHIVE, "", CVGxOverrideCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     s_cvMaxFPS = CVar::Register("maxFPS", "Set FPS limit", CVAR_FLAGS::CVAR_ARCHIVE, "200", CVGxMaxFPSCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     s_cvMaxFPSBk = CVar::Register("maxFPSBk", "Set background FPS limit", CVAR_FLAGS::CVAR_ARCHIVE, "30", CVGxMaxFPSBkCallback, CATEGORY_GRAPHICS, false, nullptr, false);

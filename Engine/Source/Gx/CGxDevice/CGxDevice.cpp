@@ -79,14 +79,8 @@ static C2iVector kWinMinSize = { 320, 240 };
 // STATIC: 0x00C5DF88
 CGxDevice* g_theGxDevicePtr;
 
-// STATIC: 0x00C5DFD8
-CGxShader* CGxDevice::s_uiVertexShader[2];
-
 // STATIC: 0x00C5DFE0
 ShadowConstants CGxDevice::s_shadowConstants[2];
-
-// STATIC: 0x00C5FFFC
-CGxShader* CGxDevice::s_uiPixelShader;
 
 // STATIC: 0x00C5FFF4
 uint32_t CGxDevice::m_logBytes;
@@ -102,9 +96,6 @@ C2iVector CGxDevice::s_clientAdjust;
 
 // STATIC: 0x00C60308
 static uint32_t s_nextFrameTime;
-
-void CGxDevice::DeviceEvictResources() {
-}
 
 void CGxDevice::DeviceSaveDepthSurface() {
 }
@@ -284,27 +275,11 @@ void CGxDevice::DeviceSetRenderTarget(EGxBuffer buffer, CGxTex* texture, uint32_
     }
 }
 
-// VERIFY: 48d0bcc7 auto
-// OFFSET: 0x006843B0
-void CGxDevice::NotifyOnDeviceRestored() {
-    for (uint32_t i = 0; i < this->m_deviceRestoredCallbacks.Count(); i++) {
-        this->m_deviceRestoredCallbacks[i]();
-    }
-}
-
 // VERIFY: 27328acc auto
 // OFFSET: 0x006843E0
 void CGxDevice::NotifyOnTextureRecreation() {
     for (uint32_t i = 0; i < this->m_textureRecreationCallbacks.Count(); i++) {
         this->m_textureRecreationCallbacks[i]();
-    }
-}
-
-// VERIFY: 1bc77089 auto
-// OFFSET: 0x00684410
-void CGxDevice::NotifyOnStereoChanged() {
-    for (uint32_t i = 0; i < this->m_stereoChangedCallbacks.Count(); i++) {
-        this->m_stereoChangedCallbacks[i]();
     }
 }
 
@@ -332,26 +307,6 @@ void CGxDevice::ITexMarkAsUpdated(CGxTex* texId) {
     }
 }
 
-// VERIFY: 62bd795e manual
-// OFFSET: 0x006853B0
-void CGxDevice::AddDeviceRestoredCallback(GxDeviceCallback callback) {
-    this->m_deviceRestoredCallbacks.New(callback);
-}
-
-// VERIFY: 657b2662 manual
-// OFFSET: 0x006853D0
-void CGxDevice::RemoveDeviceRestoredCallback(GxDeviceCallback callback) {
-    uint32_t count = this->m_deviceRestoredCallbacks.Count();
-
-    for (uint32_t i = 0; i < count; i++) {
-        if (this->m_deviceRestoredCallbacks[i] == callback) {
-            this->m_deviceRestoredCallbacks[i] = this->m_deviceRestoredCallbacks[count - 1];
-            this->m_deviceRestoredCallbacks.SetCount(count - 1);
-            return;
-        }
-    }
-}
-
 // VERIFY: 8ea3cd66 manual
 // OFFSET: 0x00685460
 void CGxDevice::AddTextureRecreationCallback(GxDeviceCallback callback) {
@@ -367,26 +322,6 @@ void CGxDevice::RemoveTextureRecreationCallback(GxDeviceCallback callback) {
         if (this->m_textureRecreationCallbacks[i] == callback) {
             this->m_textureRecreationCallbacks[i] = this->m_textureRecreationCallbacks[count - 1];
             this->m_textureRecreationCallbacks.SetCount(count - 1);
-            return;
-        }
-    }
-}
-
-// VERIFY: 3c7c9e71 manual
-// OFFSET: 0x00685510
-void CGxDevice::AddStereoChangedCallback(GxDeviceCallback callback) {
-    this->m_stereoChangedCallbacks.New(callback);
-}
-
-// VERIFY: 94dac580 manual
-// OFFSET: 0x00685530
-void CGxDevice::RemoveStereoChangedCallback(GxDeviceCallback callback) {
-    uint32_t count = this->m_stereoChangedCallbacks.Count();
-
-    for (uint32_t i = 0; i < count; i++) {
-        if (this->m_stereoChangedCallbacks[i] == callback) {
-            this->m_stereoChangedCallbacks[i] = this->m_stereoChangedCallbacks[count - 1];
-            this->m_stereoChangedCallbacks.SetCount(count - 1);
             return;
         }
     }
@@ -493,49 +428,8 @@ void CGxDevice::ICursorDraw() {
     GxXformPush(GxXform_World, world);
 
     float depth = 1.0f;
-    C44Matrix projection;
-
-    if (this->StereoEnabled() && CGxDevice::s_uiVertexShader[1] && CGxDevice::s_uiVertexShader[1]->Valid() && CGxDevice::s_uiPixelShader && CGxDevice::s_uiPixelShader->Valid()) {
-        depth = this->m_cursorDepth;
-
-        float minX;
-        float maxX;
-        float minY;
-        float maxY;
-        float minZ;
-        float maxZ;
-        GxXformViewport(minX, maxX, minY, maxY, minZ, maxZ);
-        GxXformProjection(projection);
-
-        C44Matrix ortho;
-        ortho.a0 = 2.0f / (maxX - minX);
-        ortho.a1 = 0.0f;
-        ortho.a2 = 0.0f;
-        ortho.a3 = 0.0f;
-        ortho.b0 = 0.0f;
-        ortho.b1 = 2.0f / (maxY - minY);
-        ortho.b2 = 0.0f;
-        ortho.b3 = 0.0f;
-        ortho.c0 = 0.0f;
-        ortho.c1 = 0.0f;
-        ortho.c2 = 1.00008f;
-        ortho.c3 = 1.0f;
-        ortho.d0 = -((maxX + minX) / (maxX - minX));
-        ortho.d1 = -((maxY + minY) / (maxY - minY));
-        ortho.d2 = -0.400016f;
-        ortho.d3 = 0.0f;
-        GxXformSetProjection(ortho);
-
-        GxRsSet(GxRs_VertexShader, CGxDevice::s_uiVertexShader[1]);
-        GxRsSet(GxRs_PixelShader, CGxDevice::s_uiPixelShader);
-
-        C44Matrix viewProj;
-        GxXformViewProjNativeTranspose(viewProj);
-        GxShaderConstantsSet(GxSh_Vertex, 0, reinterpret_cast<const float*>(&viewProj), 4);
-    } else {
-        GxRsSet(GxRs_VertexShader, nullptr);
-        GxRsSet(GxRs_PixelShader, nullptr);
-    }
+    GxRsSet(GxRs_VertexShader, nullptr);
+    GxRsSet(GxRs_PixelShader, nullptr);
 
     CGxBuf* buf = GxBufStream(GxPoolTarget_Vertex, 24, 4);
     uint32_t* vertices = reinterpret_cast<uint32_t*>(GxBufLock(buf));
@@ -598,10 +492,6 @@ void CGxDevice::ICursorDraw() {
     GxDraw(&batch, 0);
 
     GxXformPop(GxXform_World);
-
-    if (this->StereoEnabled()) {
-        GxXformSetProjection(projection);
-    }
 
     g_theGxDevicePtr->RsPop();
 }
@@ -1552,7 +1442,6 @@ void CGxDevice::Log(const CGxCaps& caps) const {
     CGxDevice::Log("\tvertexShaderTarget: %s", s_vertexShaderTargetNames[caps.m_shaderTargets[GxSh_Vertex]]);
     CGxDevice::Log("\tvertexShaderConstants: %d", caps.m_shaderConstants[GxSh_Vertex]);
     CGxDevice::Log("\tnumStreams: %d", caps.m_numStreams);
-    CGxDevice::Log("\tstereoAvailable: %d", caps.m_stereoAvailable);
 }
 
 // VERIFY: e3c13afb auto
@@ -1638,9 +1527,7 @@ CGxDevice::CGxDevice() : m_defWindowRect(), m_curWindowRect(), m_viewport(), m_s
 // VERIFY: ea9f4c67 manual
 // OFFSET: [0x006890C0, 0x00689690]
 CGxDevice::~CGxDevice() {
-    STORM_ASSERT(m_stereoChangedCallbacks.Count() == 0);
     STORM_ASSERT(m_textureRecreationCallbacks.Count() == 0);
-    STORM_ASSERT(m_deviceRestoredCallbacks.Count() == 0);
 
     for (CGxTex* texId = this->m_textures.Head(); texId; texId = this->m_textures.Next(texId)) {
         if (texId->m_apiSpecificData) {

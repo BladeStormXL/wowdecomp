@@ -9,7 +9,6 @@ enum CMDOPT {
     CMD_NO_LAG_FIX = 3,
     CMD_LOADFILE = 4,
     CMD_GAMETYPE = 5,
-    CMD_SW_TNL = 7,
     CMD_TIMEDEMO = 8,
     CMD_DEMOREZ = 9,
     CMD_DEMODEPTH = 10,

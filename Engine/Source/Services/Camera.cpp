@@ -70,7 +70,7 @@ void CCamera::SetupWorldProjection(const CRect& projectionRect, uint32_t flags) 
 
 // VERIFY: 5a7761be auto
 // OFFSET: 0x004BEE60
-void CameraSetupScreenProjection(const CRect& rect, const C2Vector& offset, float depth, BOOL forceOrtho) {
+void CameraSetupScreenProjection(const CRect& rect, const C2Vector& offset, float depth) {
     float centerX = (rect.minX + rect.maxX) * 0.5f;
     float centerY = 0.5f * (rect.minY + rect.maxY);
     float left = rect.minX - centerX;
@@ -80,12 +80,8 @@ void CameraSetupScreenProjection(const CRect& rect, const C2Vector& offset, floa
 
     C44Matrix projection;
 
-    if (forceOrtho || !g_theGxDevicePtr->StereoEnabled()) {
-        GxuXformCreateOrtho(left, right, bottom, top, -DEFAULT_SCREEN_FRUSTUM_LENGTH, DEFAULT_SCREEN_FRUSTUM_LENGTH, projection);
-        projection.Scale(C3Vector(1.0f, 1.0f, -1.0f));
-    } else {
-        GxuXformCreateOrthoDepth(left, right, bottom, top, -DEFAULT_SCREEN_FRUSTUM_LENGTH, DEFAULT_SCREEN_FRUSTUM_LENGTH, projection);
-    }
+    GxuXformCreateOrtho(left, right, bottom, top, -DEFAULT_SCREEN_FRUSTUM_LENGTH, DEFAULT_SCREEN_FRUSTUM_LENGTH, projection);
+    projection.Scale(C3Vector(1.0f, 1.0f, -1.0f));
 
     CGxCaps& caps = g_theGxDevicePtr->Caps();
 

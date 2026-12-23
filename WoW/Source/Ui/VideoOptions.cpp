@@ -157,12 +157,7 @@ static int32_t Script_GetVideoCaps(lua_State* L) {
 // VERIFY: 8a982f74 auto
 // OFFSET: 0x0054EF90
 static int32_t Script_IsStereoVideoAvailable(lua_State* L) {
-    if (g_theGxDevicePtr->Caps().m_stereoAvailable) {
-        lua_pushnumber(L, 1.0);
-    } else {
-        lua_pushnil(L);
-    }
-
+    lua_pushnil(L);
     return 1;
 }
 
