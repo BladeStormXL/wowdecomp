@@ -9,6 +9,7 @@
 #include <dbghelp.h>
 #include <tlhelp32.h>
 #include <winternl.h>
+#include "engine/base/Processor.h"
 #include "engine/storm/storm.h"
 #include "engine/storm/MachineState.h"
 
@@ -792,6 +793,7 @@ void LogComputerInfoHeader(uint32_t logOptions, void (*logLineProc)(void*, const
 
         if (logOptions & LOG_OPTION_COMPUTERNAME) {
             sLogComputerName(logLineProc, logLineProcParam);
+            logLineProc(logLineProcParam, "%-10s%s", "Processor:", Processor::Describe().c_str());
         }
 
         sLogSeparatorLine(logLineProc, logLineProcParam, '-', 1);

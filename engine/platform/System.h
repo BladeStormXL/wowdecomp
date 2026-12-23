@@ -23,6 +23,7 @@ enum OsType {
     OsType_Last = 16,
 };
 
+#if defined(WOWDECOMP_ARCH_32)
 struct CpuIdInfo {
     /* 0000 */ char m_vendor[12];
     /* 000C */ uint32_t m_maxStandard;
@@ -36,11 +37,13 @@ struct CpuIdInfo {
     /* 002C */ char m_brand[48];
 };
 
+int32_t IOsGetProcessorFeatures(CpuIdInfo* info);
+void IOsSystemCpuLog(const CpuIdInfo* info);
+#endif
+
 void* CreateNamedEventA(const char* name, int32_t manualReset);
 int32_t IOsGetPowerProfFrequency();
-int32_t IOsGetProcessorFeatures(CpuIdInfo* info);
 int32_t IOsParseProcessorFrequency(const char* brand);
-void IOsSystemCpuLog(const CpuIdInfo* info);
 void OsFindTextSectionBounds();
 uint32_t OsGetBackgroundSleepMs();
 int32_t OsGetComputerName(char* buffer, uint32_t* size);

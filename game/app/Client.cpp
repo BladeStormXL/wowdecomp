@@ -7,6 +7,7 @@
 #include "game/app/Client.h"
 #include "engine/base/Base.h"
 #include "engine/base/CmdLine.h"
+#include "engine/base/Processor.h"
 #include "engine/blizzard-core/util/OggDecompress.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/blizzard-core/mpq/Types.h"
@@ -43,7 +44,6 @@
 #include "engine/services/Profile.h"
 #include "engine/services/SysMessage.h"
 #include "engine/graphics/textures/Texture.h"
-#include "engine/sound/SoundCache.h"
 #include "engine/storm/storm.h"
 #include "engine/math/crandom.h"
 #include "game/entities/appearance/CharacterComponent.h"
@@ -131,6 +131,7 @@
 #include "game/app/WowSysMessageOutput.h"
 #include "GameVersion.h"
 #include "game/app/DebugFeatures.h"
+#include "game/extensions/Tables.h"
 
 namespace {
 
@@ -527,7 +528,6 @@ static void WowClientDestroy() {
     ObjectEffectSystem_ShutDown();
     SI2::ShutDown(0);
     FrameScript_Destroy();
-    g_soundCache.Clear();
     LoadingScreenShutdown();
     WowSysMessageOutput::Shutdown();
     ConsoleCommandUnregister("reloadUI");
@@ -1692,10 +1692,20 @@ bool InitializeGlobal() {
         affinity->Update();
     }
 
-    uint32_t mask = affinity->m_intValue;
+    // Read from the text: the number kept beside it has 32 bits, and a mask has one bit for each of up to 64 processors.
+    const char* maskText = affinity->m_stringValue.m_str;
+    const uint64_t mask = maskText ? std::strtoull(maskText, nullptr, 10) : 0;
 
     if (mask) {
         SSetCurrentProcessAffinityMask(mask);
+        // The pools are sized from the processors the process has from now on.
+        Processor::RefreshLayout();
+    }
+
+    const CVar* maxWorkers = CVar::Register("maxWorkers", "Most threads the client starts to share the work of a frame, 0 to follow the processor - changes require restart to take effect", CVAR_FLAGS::CVAR_ARCHIVE, "0", nullptr, CATEGORY_DEBUG, false, nullptr, false);
+
+    if (maxWorkers->m_intValue > 0) {
+        Processor::SetWorkerLimit(maxWorkers->m_intValue);
     }
 
     BaseInitializeGlobal();
@@ -1776,7 +1786,8 @@ int32_t CommonMain() {
     OsSystemEnableCpuLog();
     SetPaths();
     // Port: the optional DLL that loads the extensions, once the current folder is the client's, where its log goes.
-    // The tables it may ask for by name are published just above this line (Ecs::ExtensionHostPublish): none yet.
+    // The tables it may ask for by name are published first.
+    ExtensionTables::Publish();
     Ecs::ExtensionHostLoad();
 
     uint32_t sendErrorLogs = 1;
@@ -2656,14 +2667,12 @@ bool UIFasterCallback(CVar* var, const char* oldValue, const char* value, void* 
     return true;
 }
 
-// VERIFY: 1cb25927 auto
-// OFFSET: 0x004022E0
 bool ProcessAffinityMaskCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
-    uint32_t maxMask = 0xFFFFFFFF >> (32 - OsGetNumberOfProcessors());
-    uint32_t mask = atol(value);
+    const uint64_t maxMask = Processor::GetAffinityMaskLimit(Processor::GetGroupProcessorCount());
+    const uint64_t mask = std::strtoull(value, nullptr, 10);
 
     if (mask > maxMask) {
-        ConsolePrintf("Specified mask %08x is greater than the maximum allowable value of %08x", mask, maxMask);
+        ConsolePrintf("Specified mask %016llx is greater than the maximum allowable value of %016llx", static_cast<unsigned long long>(mask), static_cast<unsigned long long>(maxMask));
         return false;
     }
 

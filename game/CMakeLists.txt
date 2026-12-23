@@ -112,6 +112,21 @@ target_link_libraries(Ecs
         flecs
 )
 
+# ---- Extensions
+
+# The tables the client gives to its extension host DLL (ext_tables.h), and what tells them of the client.
+file(GLOB EXTENSIONS_SOURCES CONFIGURE_DEPENDS
+    "extensions/*.cpp"
+)
+add_library(Extensions STATIC
+    ${EXTENSIONS_SOURCES}
+)
+
+target_include_directories(Extensions
+    PUBLIC
+        ${CMAKE_SOURCE_DIR}
+)
+
 # ---- Game
 
 file(GLOB GAME_SOURCES CONFIGURE_DEPENDS
@@ -584,6 +599,7 @@ target_link_libraries(WowClientMain
         ObjectAlloc
         ObjectMgrClient
         Ecs
+        Extensions
         SoundInterface
         UIUtil
         Ui

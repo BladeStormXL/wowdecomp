@@ -29,7 +29,7 @@ enum SI2_RESULT : int32_t {
 };
 
 enum SNDROOMTYPE : int32_t {
-    SNDROOMTYPE_OFF = -1, // Current FMOD disabled-environment sentinel.
+    SNDROOMTYPE_OFF = -1, // No reverb.
     SNDROOMTYPE_GENERIC = 0,
     SNDROOMTYPE_PADDEDCELL = 1,
     SNDROOMTYPE_ROOM = 2,

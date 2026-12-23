@@ -1,6 +1,8 @@
 #include <cstdint>
 #include <cstdlib>
 #include "game/app/console/ConsoleDetect.h"
+#include "game/app/console/HardwareChoice.h"
+#include "engine/base/Processor.h"
 #include "engine/graphics/device/CGxFormat.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/platform/Gui.h"
@@ -43,8 +45,7 @@ static float s_distCull[] = { 350.0f, 350.0f, 400.0f, 400.0f, 450.0f, 450.0f, 50
 // STATIC: 0x00ADBF00
 static float s_farClip[] = { 200.0f, 277.0f, 300.0f, 350.0f, 350.0f, 400.0f, 450.0f, 550.0f, 450.0f, 777.0f };
 
-// STATIC: 0x00ADBF28
-static const char* s_hwRegNames[] = { "HWCpuIdx", "HWMemIdx", "HWVideoID", "HWSoundIdx" };
+static const char* const s_hwRegNames[] = { "HWMemIdx", "HWVideoID", "HWSoundIdx" };
 
 // STATIC: 0x00CABE98
 static CGxFormat s_formats[] = {
@@ -57,8 +58,23 @@ static CGxFormat s_formats[] = {
     CGxFormat(false, { 1600, 1200 }, CGxFormat::Fmt_ArgbX888, CGxFormat::Fmt_Ds24X, 60, 1, false, true, true, 0),
 };
 
-// VERIFY: 419fe4e8 auto
-// OFFSET: 0x0076B3F0
+/**
+ * The format of a first start: the size and the refresh rate of the desktop, which the screen is known to show well.
+ * The size the table of video cards gives, 1600x1200 at 60 Hz at most, is left for a desktop that cannot be read.
+ */
+static const CGxFormat& DefaultFormat(const Hardware& hardware) {
+    static CGxFormat s_desktopFormat;
+
+    CGxMonitorMode desktop;
+
+    if (!GxAdapterDesktopMode(desktop) || desktop.size.x <= 0 || desktop.size.y <= 0 || !desktop.refreshRate) {
+        return s_formats[hardware.videoHw->m_resolutionIdx];
+    }
+
+    s_desktopFormat = CGxFormat(false, desktop.size, CGxFormat::Fmt_ArgbX888, CGxFormat::Fmt_Ds24X, desktop.refreshRate, 1, false, true, true, 0);
+    return s_desktopFormat;
+}
+
 void ConsoleDetectSetDefaults(DefaultSettings& defaults, const Hardware& hardware) {
     const VideoHardwareRec* video = hardware.videoHw;
     const CpuHardware* cpu = hardware.cpuHw;
@@ -77,17 +93,15 @@ void ConsoleDetectSetDefaults(DefaultSettings& defaults, const Hardware& hardwar
     defaults.unitDrawDist = s_unitDrawDist[2 * video->m_unitDrawDistIdx + cpu->unitDrawDistIdx];
     defaults.smallCull = s_smallCull[2 * video->m_smallCullDistIdx + cpu->smallCullDistIdx];
     defaults.distCull = s_distCull[2 * video->m_smallCullDistIdx + cpu->smallCullDistIdx];
-    defaults.format = &s_formats[video->m_resolutionIdx];
+    defaults.format = &DefaultFormat(hardware);
     defaults.baseMipLevel = video->m_baseMipLevel;
     defaults.unk_0019 = true;
     defaults.numChannels = 0;
     defaults.fivePointOne = false;
 }
 
-// VERIFY: 2f86cffe auto
-// OFFSET: 0x0076B520
 void ConsoleDetectSetDefaultsFormat(DefaultSettings& defaults, const Hardware& hardware) {
-    defaults.format = &s_formats[hardware.videoHw->m_resolutionIdx];
+    defaults.format = &DefaultFormat(hardware);
 }
 
 // VERIFY: d4b42eb1 auto
@@ -114,33 +128,30 @@ static void ShowFatalMessageBox(int32_t stringID, const char* message) {
     exit(0);
 }
 
-// VERIFY: ddc03ad3 auto
-// OFFSET: 0x0076B620
+/**
+ * Asks whether to load the first settings again when the computer is not the one of the last start. The class of the
+ * processor is not part of the question: the same processor changes class with the way the class is found.
+ */
 void ConsoleDetectSaveHardware(const Hardware& hardware, bool& changed) {
-    uint32_t cpuIdx;
     uint32_t memIdx;
     uint32_t videoID;
     uint32_t soundIdx;
 
-    if (!SRegLoadValue("World of Warcraft\\Client", s_hwRegNames[0], 0, &cpuIdx)) {
-        cpuIdx = hardware.cpuIdx;
-    }
-
-    if (!SRegLoadValue("World of Warcraft\\Client", s_hwRegNames[1], 0, &memIdx)) {
+    if (!SRegLoadValue("World of Warcraft\\Client", s_hwRegNames[0], 0, &memIdx)) {
         memIdx = hardware.memIdx;
     }
 
-    if (!SRegLoadValue("World of Warcraft\\Client", s_hwRegNames[2], 0, &videoID)) {
+    if (!SRegLoadValue("World of Warcraft\\Client", s_hwRegNames[1], 0, &videoID)) {
         videoID = hardware.videoIdx;
     }
 
-    if (!SRegLoadValue("World of Warcraft\\Client", s_hwRegNames[3], 0, &soundIdx)) {
+    if (!SRegLoadValue("World of Warcraft\\Client", s_hwRegNames[2], 0, &soundIdx)) {
         soundIdx = hardware.soundIdx;
     }
 
-    bool genericVideo = videoID == 1 || videoID == 168 || videoID == 169 || videoID == 170;
+    const bool genericVideo = videoID == 1 || videoID == 168 || videoID == 169 || videoID == 170;
 
-    if (hardware.cpuIdx == cpuIdx && hardware.memIdx == memIdx && (genericVideo || hardware.videoIdx == videoID) && hardware.soundIdx == soundIdx) {
+    if (hardware.memIdx == memIdx && (genericVideo || hardware.videoIdx == videoID) && hardware.soundIdx == soundIdx) {
         changed = false;
     } else {
         Startup_StringsRec* titleRec = g_startup_StringsDB.GetRecord(MSG_TITLE_WOW);
@@ -151,10 +162,9 @@ void ConsoleDetectSaveHardware(const Hardware& hardware, bool& changed) {
         changed = OsGuiMessageBox(OsGuiGetWindow(OSGUI_WINDOW_TYPE_FRONT), OSGUI_MESSAGE_STYLE_YESNO, message, caption) == OSGUI_MESSAGE_RESULT_YESOK;
     }
 
-    SRegSaveValue("World of Warcraft\\Client", s_hwRegNames[0], 0, hardware.cpuIdx);
-    SRegSaveValue("World of Warcraft\\Client", s_hwRegNames[1], 0, hardware.memIdx);
-    SRegSaveValue("World of Warcraft\\Client", s_hwRegNames[2], 0, hardware.videoIdx);
-    SRegSaveValue("World of Warcraft\\Client", s_hwRegNames[3], 0, hardware.soundIdx);
+    SRegSaveValue("World of Warcraft\\Client", s_hwRegNames[0], 0, hardware.memIdx);
+    SRegSaveValue("World of Warcraft\\Client", s_hwRegNames[1], 0, hardware.videoIdx);
+    SRegSaveValue("World of Warcraft\\Client", s_hwRegNames[2], 0, hardware.soundIdx);
 }
 
 // VERIFY: 7f8168dc manual
@@ -166,7 +176,7 @@ void ConsoleDetectDetectHardware(Hardware& hardware, bool& changed) {
 
     g_videoHardwareDB.Load(__FILE__, __LINE__);
 
-    hardware.cpuIdx = static_cast<int64_t>(OsGetProcessorTicksPerSecond()) * 0.000001f > 1500.0f;
+    hardware.cpuIdx = !HardwareChoice::IsSlowProcessor(OsGetNumberOfProcessors(), static_cast<uint32_t>(OsGetProcessorTicksPerSecond() / 1000000));
     hardware.memIdx = 0;
     hardware.videoIdx = 0;
 
@@ -204,4 +214,5 @@ void ConsoleDetectDetectHardware(Hardware& hardware, bool& changed) {
     GxLog(line);
     SStrPrintf(line, sizeof(line), "\tmemIdx: %d", hardware.memIdx);
     GxLog(line);
+    GxLog("Processor: %s", Processor::Describe().c_str());
 }

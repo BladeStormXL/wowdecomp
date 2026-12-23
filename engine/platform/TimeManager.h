@@ -27,8 +27,8 @@ class OsTimeManager {
         TimingTestError_None = 0,
         TimingTestError_NoPerformanceCounter = 1, // QueryPerformanceFrequency failed
         TimingTestError_ZeroFrequency = 2,
-        TimingTestError_TickDrift = 3, // counter and GetTickCount disagree by 5 ms or more
-        TimingTestError_NotMonotonic = 4, // counter went back when switching processors
+        TimingTestError_TickDrift = 3, // no longer reported: the counter is not timed against GetTickCount
+        TimingTestError_NotMonotonic = 4, // no longer reported: the counter is not read on each processor
         TimingTestError_MethodForced = 5, // SystemMethod2 requested after calibration chose SystemMethod1
     };
 

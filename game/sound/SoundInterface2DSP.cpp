@@ -59,36 +59,42 @@ static const char* s_raceFileNames[NUM_PLAYABLE_RACES] = {
 
 // VERIFY: 4b244940 auto
 // OFFSET: 0x004CD9D0
-static FMOD_DSP_TYPE TranslateDspType(SI2_DSP_TYPE type) {
+static bool TranslateDspType(SI2_DSP_TYPE type, audio::EffectKind& kind) {
     switch (type) {
         case SI2_DSP_TYPE_PITCHSHIFT:
-            return FMOD_DSP_TYPE_PITCHSHIFT;
+            kind = audio::EffectKind::PitchShift;
+            return true;
 
         case SI2_DSP_TYPE_HIGHPASS:
-            return FMOD_DSP_TYPE_HIGHPASS;
+            kind = audio::EffectKind::HighPass;
+            return true;
 
         case SI2_DSP_TYPE_LOWPASS:
-            return FMOD_DSP_TYPE_LOWPASS;
+            kind = audio::EffectKind::LowPass;
+            return true;
 
         case SI2_DSP_TYPE_CHORUS:
-            return FMOD_DSP_TYPE_CHORUS;
+            kind = audio::EffectKind::Chorus;
+            return true;
 
         case SI2_DSP_TYPE_ECHO:
-            return FMOD_DSP_TYPE_ECHO;
+            kind = audio::EffectKind::Echo;
+            return true;
 
         default:
-            return FMOD_DSP_TYPE_UNKNOWN;
+            return false;
     }
 }
 
 // INLINED
 SI2DspNode::SI2DspNode() {
-    this->m_dsp = nullptr;
+    this->m_dsp = 0;
     this->m_type = SI2_DSP_TYPE_UNINITIALIZED;
 }
 
 // INLINED
 SI2DspChainHead::SI2DspChainHead() {
+    this->m_channelGroup = 0;
     this->m_expireTime = 0.1f;
 }
 
@@ -130,14 +136,14 @@ void SI2::DSP_ShutDown() {
     for (DSP_CHAIN_HEAD_LOOKUP* head = s_dspChains.m_fulllist.Head(); head; head = s_dspChains.m_fulllist.Next(head)) {
         for (SI2DspNode* node = head->m_chain.m_nodes.Head(); node; node = head->m_chain.m_nodes.Next(node)) {
             SE2::DspDestroy(node->m_dsp);
-            node->m_dsp = nullptr;
+            node->m_dsp = 0;
         }
 
         head->m_chain.m_nodes.Clear();
 
         if (head->m_chain.m_channelGroup) {
             SE2::DestroyChannelGroup(head->m_chain.m_channelGroup);
-            head->m_chain.m_channelGroup = nullptr;
+            head->m_chain.m_channelGroup = 0;
         }
     }
 
@@ -156,18 +162,28 @@ void SI2::DSP_CreateDsp(const char* pszDspChainName, SI2_DSP_TYPE type, const fl
         return;
     }
 
-    SI2DspNode* node = new (SMemAlloc(sizeof(SI2DspNode), __FILE__, __LINE__, 0)) SI2DspNode();
-
-    if (type != SI2_DSP_TYPE_VOLUME && SE2::CreateDSPByType(TranslateDspType(type), &node->m_dsp)) {
-        if (node) {
-            delete node;
-        }
-
-        return;
-    }
-
     DSP_CHAIN_HEAD_LOOKUP* pDSPChainHeadLookup = s_dspChains.Ptr(pszDspChainName);
     STORM_ASSERT(pDSPChainHeadLookup);
+
+    SEEffect dsp = 0;
+
+    if (type != SI2_DSP_TYPE_VOLUME) {
+        audio::EffectKind kind;
+
+        if (!TranslateDspType(type, kind)) {
+            return;
+        }
+
+        // The effect joins its chain as it is made; the one made last is the first a sound goes through.
+        dsp = SE2::CreateEffect(pDSPChainHeadLookup->m_chain.m_channelGroup, kind);
+
+        if (!dsp) {
+            return;
+        }
+    }
+
+    SI2DspNode* node = new (SMemAlloc(sizeof(SI2DspNode), __FILE__, __LINE__, 0)) SI2DspNode();
+    node->m_dsp = dsp;
     pDSPChainHeadLookup->m_chain.m_nodes.LinkToTail(node);
     node->m_type = type;
 
@@ -203,7 +219,7 @@ void SI2::DSP_CreateDsp(const char* pszDspChainName, SI2_DSP_TYPE type, const fl
 
         case SI2_DSP_TYPE_VOLUME:
             if (afParams[0] > 0.0f) {
-                SE2::SetFMODChannelGroupVolume(pDSPChainHeadLookup->m_chain.m_channelGroup, afParams[1]);
+                SE2::SetEffectChainVolume(pDSPChainHeadLookup->m_chain.m_channelGroup, afParams[1]);
             }
 
             break;
@@ -214,14 +230,13 @@ void SI2::DSP_CreateDsp(const char* pszDspChainName, SI2_DSP_TYPE type, const fl
 
     if (type != SI2_DSP_TYPE_VOLUME) {
         SE2::BypassDsp(node->m_dsp, 0.0f == afParams[0]);
-        SE2::ConnectDspToChannelGroup(node->m_dsp, pDSPChainHeadLookup->m_chain.m_channelGroup);
     }
 }
 
 // VERIFY: e4c6f172 manual
 // OFFSET: 0x004CE250
-void SI2::DSP_AttachCustomDspChain(FMOD::Channel* pFmodChannel, char* name) {
-    STORM_ASSERT(pFmodChannel);
+void SI2::DSP_AttachCustomDspChain(SESound* pSound, const char* name) {
+    STORM_ASSERT(pSound);
 
     DSP_CHAIN_HEAD_LOOKUP* head = s_dspChains.Ptr(name);
 
@@ -234,7 +249,7 @@ void SI2::DSP_AttachCustomDspChain(FMOD::Channel* pFmodChannel, char* name) {
     }
 
     head->m_chain.m_expireTime = 3.0f;
-    SE2::AddChannelToChannelGroup(pFmodChannel, head->m_chain.m_channelGroup);
+    SE2::AddSoundToEffectChain(pSound, head->m_chain.m_channelGroup);
 }
 
 // VERIFY: 1f3d2404 manual
@@ -256,7 +271,7 @@ void SI2::DSP_Init() {
 
         for (SI2DspNode* node = head->m_chain.m_nodes.Head(); node; node = head->m_chain.m_nodes.Next(node)) {
             SE2::DspDestroy(node->m_dsp);
-            node->m_dsp = nullptr;
+            node->m_dsp = 0;
         }
 
         head->m_chain.m_nodes.Clear();

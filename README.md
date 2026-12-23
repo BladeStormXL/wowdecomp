@@ -31,8 +31,8 @@ tagged in the source.
 The total leaves out 658 functions that IDA identifies as compiler library code and 132 import thunks.
 Most of the untagged remainder is code the build gets elsewhere: compiler-generated code (static
 initializers, template instances) that our compiler emits on its own, C runtime helpers, and third-party
-libraries that are linked from their upstream sources instead of being decompiled (FreeType, zlib, PCRE,
-parts of FMOD Ex).
+libraries that are linked from their upstream sources instead of being decompiled (FreeType, zlib, PCRE). The
+sound library of the original client is not here: the sound engine is our own, see Sound.
 
 ## Requirements
 
@@ -109,6 +109,31 @@ tracy-csvexport play.tracy > zones.csv         # one line per zone: count, total
 
 A new zone is one line, `PROFILE_ZONE_N("Name");`, at the top of the scope to time. Keep them out of tight loops.
 
+## Sound
+
+The sound engine is in `engine/audio`: its own mixer for one to eight speakers, 3D placement, distance curve, limits,
+effects and reverb, with
+[miniaudio](https://github.com/mackron/miniaudio) 0.11.26 (public domain or MIT No Attribution, in
+`third-party/miniaudio`) for the output device, the list of devices and the WAV, MP3, FLAC and Ogg Vorbis decoders.
+`engine/audio/Audio.h` is the whole interface; `engine/audio/specification.md` says what the game asks of it and what
+was measured. `engine/sound` is the layer the game talks to (handles, volume groups, fades, the cache of decoded
+files). There is no voice chat capture or playback.
+
+The sound can be checked without a sound device, through the environment:
+
+| Variable | Effect |
+|---|---|
+| `WOW_SOUND_OUTPUT` | `null`: mix and drop; `wav:<path>`: mix into a WAV file; `devices:<path>`: the output devices are the names in that file, one a line, read again twice a second, and such a device drops the sound. No real device is opened |
+| `WOW_SOUND_CHANNELS` | 1 to 8: the output channels of `null` and `wav:`; two without it |
+| `WOW_SOUND_TRACE` | `<path>`: one line for each sound created, played, stopped and ended, with its time |
+| `WOW_SOUND_REPLAY` | `<path>`: a list of sound commands with their times (format in `engine/sound/SoundProbe.cpp`) |
+| `WOW_SOUND_AUDIT`, `WOW_SOUND_AUDIT_OUT` | a list of file names; each is decoded whole and described in the output file, then the client ends |
+
+`AudioTest` (`cmake --build <build dir> --target AudioTest`) checks the engine alone: without arguments its own
+checks, `bench [channels]` the mixing time, `scene [channels]` one number for the output of a fixed scene,
+`decode <files>` the decoders, `compare <a.wav> <b.wav>` two recordings, `levels <a.wav>` each channel of one,
+`starve <queue ms> <0|1> <seconds>` the frames a stand-in device lacks on two busy processors.
+
 ## Running
 
 The client draws with Vulkan: it needs a GPU and a driver with Vulkan 1.3.
@@ -121,7 +146,7 @@ The client draws with Vulkan: it needs a GPU and a driver with Vulkan 1.3.
 
 | Path | Contents |
 |---|---|
-| `engine/` | The engine, one folder a part: `base`, `memory`, `math`, `platform`, `storm`, `blizzard-core` (files, MPQ archives, threads), `event`, `console`, `services`, `models` (M2), `sound`, `voice`, `steelseries-mouse` |
+| `engine/` | The engine, one folder a part: `base`, `memory`, `math`, `platform`, `storm`, `blizzard-core` (files, MPQ archives, threads), `event`, `console`, `services`, `models` (M2), `audio`, `sound`, `voice`, `steelseries-mouse` |
 | `engine/graphics/` | The Gx device and its Vulkan back end (`device/`), fonts, images, textures, particles, post effects, screen layers |
 | `engine/ui/` | Frames, regions, widgets, animations, FrameScript (`script`), FrameXML (`xml`) |
 | `game/app/` | Start-up, the client loop, hardware detection, the loading screen, the console, `WinMain` |
@@ -132,7 +157,7 @@ The client draws with Vulkan: it needs a GPU and a driver with Vulkan 1.3.
 | `game/ui/` | One folder a topic: `chat`, `quests`, `group`, `trade`, `map`, `character`, `action-bars`, `login`, ... |
 | `game/world/` | The map, terrain, buildings, doodads, liquid, weather, lighting, shadows, visibility, queries, cameras, time |
 | `third-party/` | Libraries linked from their upstream sources |
-| `tools/` | `wow-client` (the `WowClient` executable target), `xvid-decoder` (x64 movie decoder that replaces the original 32-bit `DivxDecoder.dll`), `render-bench` and three test programs |
+| `tools/` | `wow-client` (the `WowClient` executable target), `xvid-decoder` (x64 movie decoder that replaces the original 32-bit `DivxDecoder.dll`), `render-bench` and four test programs |
 | `resources/`, `cmake/` | The executables' icon; the toolchain file and the build's scripts |
 
 The CMake libraries keep the names of the original client's modules (`Storm`, `Gx`, `WorldClient`, ...) and do not

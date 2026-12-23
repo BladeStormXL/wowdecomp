@@ -20,8 +20,7 @@ static bool EnableReverbHandler(CVar* var, const char* oldValue, const char* val
         SE2::EnableReverb(1);
         SI2::ApplyReverbSettings();
     } else {
-        FMOD_REVERB_PROPERTIES properties = FMOD_PRESET_OFF;
-        SE2::SetReverb(&properties);
+        SE2::SetReverb(audio::ReverbProperties());
         SE2::EnableReverb(0);
     }
 
@@ -281,15 +280,11 @@ void SI2::RegisterCVars() {
     static CVar* s_listenerAtCharacter = CVar::Lookup("Sound_ListenerAtCharacter");
     static CVar* s_enableSoundWhenGameIsInBG = CVar::Lookup("Sound_EnableSoundWhenGameIsInBG");
     static CVar* s_enableReverb = CVar::Lookup("Sound_EnableReverb");
-    static CVar* s_enableSoftwareHRTF = CVar::Lookup("Sound_EnableSoftwareHRTF");
-    static CVar* s_outputQuality = CVar::Lookup("Sound_OutputQuality");
     static CVar* s_numChannels = CVar::Lookup("Sound_NumChannels");
-    static CVar* s_enableHardware = CVar::Lookup("Sound_EnableHardware");
     static CVar* s_masterVolume = CVar::Lookup("Sound_MasterVolume");
     static CVar* s_sfxVolume = CVar::Lookup("Sound_SFXVolume");
     static CVar* s_musicVolume = CVar::Lookup("Sound_MusicVolume");
     static CVar* s_ambienceVolume = CVar::Lookup("Sound_AmbienceVolume");
-    static CVar* s_enableMixMode2 = CVar::Lookup("Sound_EnableMixMode2");
     static CVar* s_armorFoleySelf = CVar::Lookup("Sound_EnableArmorFoleySoundForSelf");
     static CVar* s_armorFoleyOthers = CVar::Lookup("Sound_EnableArmorFoleySoundForOthers");
     static CVar* s_dspBufferSize = CVar::Lookup("Sound_DSPBufferSize");
@@ -306,8 +301,9 @@ void SI2::RegisterCVars() {
     SE2::Log_Write(" - Sound at Character       [%d]", s_listenerAtCharacter->m_intValue);
     SE2::Log_Write(" - Sound in Background      [%d]", s_enableSoundWhenGameIsInBG->m_intValue);
     SE2::Log_Write(" - Enable Reverb            [%d]", s_enableReverb->m_intValue);
-    SE2::Log_Write(" - Enable Software HRTF     [%d]", s_enableSoftwareHRTF->m_intValue);
-    SE2::Log_Write(" - Sound Quality            [%d]", s_outputQuality->m_intValue);
+    // Settings of the old sound library that the engine has no use for are named as such, whatever their value.
+    SE2::Log_Write(" - Enable Software HRTF     [not used]");
+    SE2::Log_Write(" - Sound Quality            [not used]");
     SE2::Log_Write(" -");
     SE2::Log_Write(" - ========== VOLUME ==========");
     SE2::Log_Write(" - Master Volume         [%.2f]", s_masterVolume->m_floatValue);
@@ -317,11 +313,11 @@ void SI2::RegisterCVars() {
     SE2::Log_Write(" -");
     SE2::Log_Write(" - =========== MISC ===========");
     SE2::Log_Write(" - Sound Channels          [%d]", s_numChannels->m_intValue);
-    SE2::Log_Write(" - Use Hardware             [%d]", s_enableHardware->m_intValue);
-    SE2::Log_Write(" - Mix Mode 2               [%d]", s_enableMixMode2->m_intValue);
+    SE2::Log_Write(" - Use Hardware             [not used]");
+    SE2::Log_Write(" - Mix Mode 2               [not used]");
 
     if (s_dspBufferSize->m_intValue) {
-        SE2::Log_Write(" - DSP Buffer Size          [%d]", s_enableAmbience->m_intValue);
+        SE2::Log_Write(" - DSP Buffer Size          [%d]", s_dspBufferSize->m_intValue);
     } else {
         SE2::Log_Write(" - DSP Buffer Size       [AUTO]");
     }
