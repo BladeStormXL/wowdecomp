@@ -77,6 +77,16 @@ class CGxDevice {
         /* 0008 */ void* m_apiSpecific;
     };
 
+    /// A rectangle of DeviceCopyDepth, in texels.
+    struct DepthCopy {
+        int32_t sourceX;
+        int32_t sourceY;
+        int32_t destX;
+        int32_t destY;
+        uint32_t width;
+        uint32_t height;
+    };
+
     private:
     /* 0004 */ TSGrowableArray<CGxPushedRenderState> m_pushedStates;
     /* 0014 */ TSGrowableArray<uint32_t> m_stackOffsets;
@@ -186,6 +196,11 @@ class CGxDevice {
     virtual void DeviceRestoreDepthSurface();
     virtual void DeviceResolveDepthBuffer(CGxTex* texture);
     virtual void DeviceCopyTex(CGxTex* source, uint32_t sourcePlane, CGxTex* dest, uint32_t destPlane);
+    /**
+     * Copies rectangles of a depth texture into another one of the same format, texel for texel. Neither may be a render
+     * target.
+     */
+    virtual void DeviceCopyDepth(CGxTex* source, CGxTex* dest, const DepthCopy* copies, uint32_t count);
     virtual void DeviceOverride(EGxOverride override, uint32_t value);
     virtual void AddTextureRecreationCallback(GxDeviceCallback callback);
     virtual void RemoveTextureRecreationCallback(GxDeviceCallback callback);

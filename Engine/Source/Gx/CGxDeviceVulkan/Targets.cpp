@@ -611,6 +611,41 @@ void CGxDeviceVulkan::DeviceCopyTex(CGxTex* source, uint32_t sourcePlane, CGxTex
     }
 }
 
+void CGxDeviceVulkan::DeviceCopyDepth(CGxTex* source, CGxTex* dest, const DepthCopy* copies, uint32_t count) {
+    static const uint32_t MAX_COPIES = 128;
+
+    if (!this->m_context || !this->m_targetState || !count || count > MAX_COPIES) {
+        return;
+    }
+
+    Texture* from = this->ITexReady(source);
+    Texture* to = this->ITexReady(dest);
+
+    if (!from || !to || !(from->image.aspect & to->image.aspect & VK_IMAGE_ASPECT_DEPTH_BIT) || from->image.format != to->image.format || this->ITargetIsCurrent(from->image) || this->ITargetIsCurrent(to->image)) {
+        return;
+    }
+
+    VkImageCopy regions[MAX_COPIES];
+
+    for (uint32_t i = 0; i < count; i++) {
+        VkImageCopy& region = regions[i];
+        region.srcSubresource = { VK_IMAGE_ASPECT_DEPTH_BIT, 0, 0, 1 };
+        region.srcOffset = { copies[i].sourceX, copies[i].sourceY, 0 };
+        region.dstSubresource = region.srcSubresource;
+        region.dstOffset = { copies[i].destX, copies[i].destY, 0 };
+        region.extent = { copies[i].width, copies[i].height, 1 };
+    }
+
+    this->IPassEnd();
+    VkCommandBuffer commands = this->m_frames.Commands();
+    GxVk::Transition(commands, from->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
+    GxVk::Transition(commands, to->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    vkCmdCopyImage(commands, from->image.handle, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to->image.handle, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, count, regions);
+    from->lastUse = this->m_frames.Current();
+    to->lastUse = this->m_frames.Current();
+    this->ITexFinish(commands, *to);
+}
+
 void CGxDeviceVulkan::DeviceReadPixels(CiRect& rect, TSGrowableArray<CImVector>& pixels) {
     this->ClampRectToWindow(rect);
 

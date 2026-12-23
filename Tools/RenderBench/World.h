@@ -5,7 +5,7 @@
 #include "Engine/Source/Tempest/C3Vector.h"
 
 /**
- * The world drawn around a fixed camera, with no player, no game object and no game interface.
+ * The world drawn around a camera, with no player, no game object and no game interface.
  *
  * The client's world code asks the active world frame for its camera, so there is one (CGWorldFrame), hidden: its
  * update and its drawing are replaced here by the part of them that needs no player.
@@ -39,6 +39,8 @@ int32_t WorldFindMap(const char* name);
  * @param timeOfDay    in minutes since midnight
  */
 bool WorldOpen(int32_t mapId, const C3Vector& position, float yaw, float pitch, int32_t timeOfDay, const WorldLook& look);
+/** Puts the camera elsewhere, for the next WorldDraw. The angles are those of WorldOpen. */
+void WorldMoveCamera(const C3Vector& position, float yaw, float pitch);
 void WorldClose();
 
 /** Updates and draws the world into the current render target, the world's time moved by elapsedSec. */
