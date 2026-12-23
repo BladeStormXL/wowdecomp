@@ -96,30 +96,34 @@ bool Bindless::Create(Context& context, Frames& frames) {
         return false;
     }
 
-    ImageDesc white;
-    white.format = VK_FORMAT_B8G8R8A8_UNORM;
-    white.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-    white.name = "White";
-    this->m_white = context.CreateImage(white);
+    ImageDesc desc;
+    desc.format = VK_FORMAT_B8G8R8A8_UNORM;
+    desc.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    desc.name = "White";
+    this->m_white = context.CreateImage(desc);
+    desc.name = "Black";
+    this->m_black = context.CreateImage(desc);
     this->m_zeros = context.CreateBuffer(ZERO_BYTES, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, BufferMemory::Device, "Zeros");
-    const Slice pixel = frames.Upload(4, 4);
 
-    if (!this->m_white.handle || !this->m_zeros.handle || !pixel.data) {
+    if (!this->m_white.handle || !this->m_black.handle || !this->m_zeros.handle) {
         this->Destroy();
         return false;
     }
 
-    memset(pixel.data, 0xFF, 4);
     VkCommandBuffer uploads = frames.Uploads();
     vkCmdFillBuffer(uploads, this->m_zeros.handle, 0, ZERO_BYTES, 0);
-    Transition(uploads, this->m_white, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
-    VkBufferImageCopy region = {};
-    region.bufferOffset = pixel.offset;
-    region.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
-    region.imageExtent = { 1, 1, 1 };
-    vkCmdCopyBufferToImage(uploads, pixel.buffer, this->m_white.handle, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
-    Transition(uploads, this->m_white, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, SHADER_STAGES, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-    this->AddImage(this->m_white.view);
+
+    // In the order of their slots.
+    for (Image* image : { &this->m_white, &this->m_black }) {
+        const float level = image == &this->m_white ? 1.0f : 0.0f;
+        const VkClearColorValue color = { { level, level, level, 1.0f } };
+        const VkImageSubresourceRange range = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+        Transition(uploads, *image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+        vkCmdClearColorImage(uploads, image->handle, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &color, 1, &range);
+        Transition(uploads, *image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, SHADER_STAGES, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        this->AddImage(image->view);
+    }
+
     return true;
 }
 
@@ -148,6 +152,7 @@ void Bindless::Destroy() {
     }
 
     this->m_context->DestroyImage(this->m_white);
+    this->m_context->DestroyImage(this->m_black);
     this->m_context->DestroyBuffer(this->m_zeros);
     *this = Bindless();
 }

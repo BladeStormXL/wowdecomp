@@ -220,7 +220,8 @@ class CGxDeviceVulkan : public CGxDevice {
      */
     Texture* ITexture(CGxTex* texId);
     /**
-     * The word of Push::stages of a texture for a draw recorded now; null gives the white texture.
+     * The word of Push::stages of a texture for a draw recorded now. Its slot is 0 for null and for a texture that has
+     * nothing to sample.
      */
     uint32_t ITexStageWord(CGxTex* texId);
     void IReleaseTextures();

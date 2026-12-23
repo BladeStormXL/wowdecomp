@@ -29,12 +29,14 @@ struct SamplerDesc {
 
 /**
  * The one descriptor set of every draw: all sampled images (set 0, binding 0) and all samplers (binding 1), addressed by
- * slot. Slot 0 of the images is a white 1x1 texture, for a stage without one.
+ * slot. The first two slots of the images are 1x1 textures for a stage without one: white, and opaque black.
  */
 class Bindless {
     public:
     static constexpr uint32_t MAX_IMAGES = 65536;
     static constexpr uint32_t MAX_SAMPLERS = 1024;
+    /// The slot of the opaque black texture; the white one has slot 0.
+    static constexpr uint32_t BLACK_SLOT = 1;
     /// The stages of the push constants: vkCmdPushConstants has to name them all, whatever stage reads them.
     static constexpr VkShaderStageFlags PUSH_STAGES = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT | VK_SHADER_STAGE_COMPUTE_BIT;
     /// The vertex binding that reads zeros, above those of the draws: bound here, used by Pipelines.
@@ -70,6 +72,7 @@ class Bindless {
     VkDescriptorSet m_set = VK_NULL_HANDLE;
     VkPipelineLayout m_layout = VK_NULL_HANDLE;
     Image m_white;
+    Image m_black;
     Buffer m_zeros;
     /// MAX_IMAGES and MAX_SAMPLERS, or what the GPU allows.
     uint32_t m_imageCapacity = 0;

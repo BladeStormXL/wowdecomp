@@ -127,6 +127,10 @@ struct CGxDeviceVulkan::DrawState {
     uint32_t dirty = DIRTY_ALL;
     /// The stages whose word in the push constants has to be asked for again, a bit each.
     uint32_t dirtyTextures = 0xFFFF;
+    /// The stages whose word stands for no texture, a bit each, and whether that word is the one of the translated pixel
+    /// programs.
+    uint32_t emptyStages = 0;
+    bool emptyIsBlack = false;
 
     // Programs. A null shader is a fixed function stage.
     std::vector<std::unique_ptr<Shader>> shaders;

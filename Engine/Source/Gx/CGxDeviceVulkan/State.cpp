@@ -598,10 +598,18 @@ void CGxDeviceVulkan::ISyncLayout() {
 
 /**
  * Asks for the words of the stages the pixel program samples. May record uploads, and close the pass.
+ *
+ * As with Direct3D 9, a stage without a texture reads as opaque black in a pixel program, and as white in the fixed function.
  */
 void CGxDeviceVulkan::ISyncTextures() {
     DrawState& state = *this->m_drawState;
     const uint32_t samplers = state.pixelShader ? state.samplers : state.fixedSamplers;
+    const bool black = state.pixelShader != nullptr;
+
+    if (state.emptyIsBlack != black) {
+        state.emptyIsBlack = black;
+        state.dirtyTextures |= state.emptyStages;
+    }
 
     uint32_t stages = state.dirtyTextures & samplers;
     state.dirtyTextures &= ~stages;
@@ -610,7 +618,15 @@ void CGxDeviceVulkan::ISyncTextures() {
         const uint32_t stage = static_cast<uint32_t>(std::countr_zero(stages));
         stages &= stages - 1;
         CGxTex* texId = static_cast<CGxTex*>(this->m_appRenderStates[GxRs_Texture0 + stage].mValue.m_data.p);
-        const uint32_t word = this->ITexStageWord(texId);
+        uint32_t word = this->ITexStageWord(texId);
+        const bool empty = !(word & ((1u << GXVK_STAGE_SAMPLER_SHIFT) - 1));
+
+        if (empty) {
+            word |= black ? Bindless::BLACK_SLOT : 0;
+            state.emptyStages |= 1u << stage;
+        } else {
+            state.emptyStages &= ~(1u << stage);
+        }
 
         if (state.push.stages[stage] == word) {
             continue;
@@ -618,10 +634,15 @@ void CGxDeviceVulkan::ISyncTextures() {
 
         state.Push(state.push.stages[stage], word);
 
+        if (empty) {
+            continue;
+        }
+
         // Filling the texture may have given it another image: every stage it is bound to follows.
-        for (uint32_t other = 0; texId && other < 16; other++) {
+        for (uint32_t other = 0; other < 16; other++) {
             if (this->m_appRenderStates[GxRs_Texture0 + other].mValue.m_data.p == texId) {
                 state.Push(state.push.stages[other], word);
+                state.emptyStages &= ~(1u << other);
             }
         }
     }

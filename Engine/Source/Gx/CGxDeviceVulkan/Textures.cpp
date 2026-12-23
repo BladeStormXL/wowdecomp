@@ -69,7 +69,8 @@ struct CGxDeviceVulkan::TextureState {
     std::vector<VkBuffer> buffers;
     std::vector<uint8_t> scratch;
     uint16_t samplers[SAMPLER_KEYS];
-    uint32_t whiteWord = 0;
+    /// The word of a stage without a texture.
+    uint32_t emptyWord = 0;
     /// A draw is asking for a texture: the render states are being sent.
     bool binding = false;
 };
@@ -77,7 +78,7 @@ struct CGxDeviceVulkan::TextureState {
 bool CGxDeviceVulkan::ICreateTextureState() {
     this->m_textureState = new TextureState;
     std::fill_n(this->m_textureState->samplers, SAMPLER_KEYS, SAMPLER_UNKNOWN);
-    this->m_textureState->whiteWord = this->m_bindless.Sampler({}) << GXVK_STAGE_SAMPLER_SHIFT;
+    this->m_textureState->emptyWord = this->m_bindless.Sampler({}) << GXVK_STAGE_SAMPLER_SHIFT;
     return true;
 }
 
@@ -568,7 +569,7 @@ uint32_t CGxDeviceVulkan::ITexStageWord(CGxTex* texId) {
     // Direct3D leaves reading the target being drawn undefined, and Vulkan forbids it. The game only leaves such a
     // texture bound to a stage nothing reads; DeviceSetRenderTarget has the stage ask again when that changes.
     if (!texture || this->ITargetIsCurrent(texture->image)) {
-        return state.whiteWord;
+        return state.emptyWord;
     }
 
     if (texId->m_needsFlagUpdate) {
