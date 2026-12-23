@@ -66,6 +66,12 @@ class Frames {
      */
     void Finish();
 
+    /**
+     * The device is lost, or it refused a submission, and what that one held with it: nothing is submitted any more,
+     * every submission counts as done, and the device has to be made again.
+     */
+    bool Lost() const { return this->m_lost; }
+
     /// Called at the start of each draws' command buffer (the bindless set and other state that has to be bound again).
     void (*m_onBegin)(VkCommandBuffer commands, void* param) = nullptr;
     void* m_onBeginParam = nullptr;
@@ -92,6 +98,8 @@ class Frames {
     };
 
     void Collect();
+    /// Goes on after a call that waits or submits failed: see Lost.
+    void Lose(VkResult result);
 
     Context* m_context = nullptr;
     VkSemaphore m_timeline = VK_NULL_HANDLE;
@@ -100,7 +108,6 @@ class Frames {
     Slot m_slots[FRAMES_IN_FLIGHT];
     uint32_t m_slot = 0;
     std::deque<Retired> m_retired;
-    /// The device is lost: nothing is submitted any more, and every submission counts as done.
     bool m_lost = false;
 };
 

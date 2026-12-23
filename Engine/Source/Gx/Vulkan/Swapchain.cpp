@@ -264,6 +264,11 @@ bool Swapchain::Present(Image& source, bool vsync) {
     this->m_frames->Submit(this->m_acquired[this->m_acquire], this->m_rendered[index]);
     this->m_acquire = (this->m_acquire + 1) % static_cast<uint32_t>(this->m_acquired.size());
 
+    // What the presentation would wait for was not submitted.
+    if (this->m_frames->Lost()) {
+        return false;
+    }
+
     VkPresentInfoKHR info = { VK_STRUCTURE_TYPE_PRESENT_INFO_KHR };
     info.waitSemaphoreCount = 1;
     info.pWaitSemaphores = &this->m_rendered[index];
