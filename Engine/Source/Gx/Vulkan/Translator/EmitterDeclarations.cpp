@@ -343,6 +343,7 @@ bool Emitter::DeclareInterface() {
         Id position = 0;
         Id pointSize = 0;
         Id varyings[GXVK_VARYINGS] = {};
+        bool clamped[GXVK_VARYINGS] = {};
 
         for (const auto& [number, declared] : this->m_outputs) {
             if (declared.usage == USAGE_POSITION) {
@@ -350,7 +351,9 @@ bool Emitter::DeclareInterface() {
             } else if (declared.usage == USAGE_POINTSIZE) {
                 pointSize = declared.variable;
             } else {
-                varyings[VaryingLocation(declared.usage, declared.usageIndex)] = declared.variable;
+                const int32_t location = VaryingLocation(declared.usage, declared.usageIndex);
+                varyings[location] = declared.variable;
+                clamped[location] = declared.usage == USAGE_COLOR && (number & TYPED_OUTPUT_KEY) != 0;
             }
         }
 
@@ -377,7 +380,14 @@ bool Emitter::DeclareInterface() {
             const Id out = this->m_w.GlobalVariable(ptrOutVec4, spv::StorageClass::Output);
             this->m_w.Decorate(out, spv::Decoration::Location, { location });
             this->m_interface.push_back(out);
-            const Id written = varyings[location] ? this->m_w.Op(OpLoad, this->m_vec4, { varyings[location] }) : this->Vec4(0, 0, 0, 1);
+            Id written = varyings[location] ? this->m_w.Op(OpLoad, this->m_vec4, { varyings[location] }) : this->Vec4(0, 0, 0, 1);
+
+            // The colors of models 1 and 2 are clamped before they are interpolated, and some programs count on it: the
+            // snow writes the age of a flake as its alpha.
+            if (clamped[location]) {
+                written = this->m_w.Glsl(GLSLstd450FClamp, this->m_vec4, { written, this->Vec4(0, 0, 0, 0), this->Vec4(1, 1, 1, 1) });
+            }
+
             this->m_w.OpVoid(OpStore, { out, written });
         }
 
