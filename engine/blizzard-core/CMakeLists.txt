@@ -23,8 +23,8 @@ if(WIN32)
     )
 endif()
 
-target_include_directories(BlizzardCore
+# The Ogg decoder of the sound cache.
+target_link_libraries(BlizzardCore
     PRIVATE
-        ${CMAKE_SOURCE_DIR}/third-party/fmodex/lib/ogg_vorbis/ogg/include
-        ${CMAKE_SOURCE_DIR}/third-party/fmodex/lib/ogg_vorbis/vorbis/include
+        Audio
 )

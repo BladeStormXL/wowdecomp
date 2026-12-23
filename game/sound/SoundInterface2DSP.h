@@ -3,13 +3,13 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "third-party/fmodex/src/fmod.hpp"
+#include "engine/sound/SoundEngine.h"
 #include "engine/storm/stpl.h"
 #include "game/sound/Types.h"
 
 class SI2DspNode : public TSLinkedNode<SI2DspNode> {
     public:
-    /* 0008 */ FMOD::DSP* m_dsp;
+    /* 0008 */ SEEffect m_dsp;
     /* 000C */ SI2_DSP_TYPE m_type;
 
     SI2DspNode();
@@ -18,7 +18,7 @@ class SI2DspNode : public TSLinkedNode<SI2DspNode> {
 class SI2DspChainHead {
     public:
     /* 0000 */ TSList<SI2DspNode, TSGetLink<SI2DspNode> > m_nodes;
-    /* 000C */ FMOD::ChannelGroup* m_channelGroup;
+    /* 000C */ SEEffectChain m_channelGroup;
     /* 0010 */ float m_expireTime;
 
     SI2DspChainHead();

@@ -122,13 +122,13 @@ if (WOWDECOMP_PROFILING)
     link_libraries(TracyClient)
 endif ()
 
-# These four are added after link_libraries, like the engine and game libraries, and not in third-party/CMakeLists.txt.
-add_subdirectory(third-party/fmodex)
+# These three are added after link_libraries, like the engine and game libraries, and not in third-party/CMakeLists.txt.
 add_subdirectory(third-party/jpeg)
 add_subdirectory(third-party/lua-5.1)
 add_subdirectory(third-party/pcre-posix)
 
 # One library a folder; where a library has files in other folders, its CMakeLists.txt names them.
+add_subdirectory(engine/audio)
 add_subdirectory(engine/base)
 add_subdirectory(engine/blizzard-core)
 add_subdirectory(engine/console)
@@ -161,6 +161,7 @@ if (WIN32)
     add_subdirectory(tools/ext-host-test)
     add_subdirectory(tools/ext-tables-test)
     add_subdirectory(tools/field-observer-test)
+    add_subdirectory(tools/audio-test)
 endif ()
 if (WOWDECOMP_ARCH_64)
     add_subdirectory(tools/xvid-decoder)
