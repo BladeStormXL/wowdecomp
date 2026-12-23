@@ -1582,6 +1582,8 @@ void ClientDestroyGame(int32_t charSelect, int32_t resumeGlue, int32_t loginErro
 static int32_t DestroyEngineCallback(const void* data, void* param) {
     STORM_ASSERT(EventIsContextInteractive());
 
+    // Port: the last moment at which the world of the game, the interface and the graphics device are all there.
+    Ecs::ExtensionHostStage(EXT_HOST_STAGE_CLOSING);
     RemoveConsoleDeviceDefaultCallback(SetDefaults);
 
     {
@@ -1732,6 +1734,8 @@ bool InitializeGlobal() {
 // VERIFY: 87ba0ad5 manual
 // OFFSET: 0x00406B70
 void BeginCloseGame() {
+    // Port: told by the end of the engine already; here for a client whose engine never ended that way.
+    Ecs::ExtensionHostStage(EXT_HOST_STAGE_CLOSING);
     SMemSetDebugFlags(0, 8);
     OsIMEDestroy();
     OsTimeShutdown();

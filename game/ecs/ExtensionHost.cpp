@@ -177,31 +177,66 @@ namespace Ecs {
             reason[--length] = 0;
         }
 
+        std::string name = FileName(path);
+        std::string text = reason;
+
+        // Windows leaves the place of the file name open in some of its sentences.
+        for (size_t at = text.find("%1"); at != std::string::npos; at = text.find("%1", at + name.size())) {
+            text.replace(at, 2, name);
+        }
+
         char line[512];
 
         if (length) {
-            snprintf(line, sizeof(line), "%s is not loaded: Windows error %lu, %s", FileName(path).c_str(), error, reason);
+            snprintf(line, sizeof(line), "%s is not loaded: Windows error %lu, %s", name.c_str(), error, text.c_str());
         } else {
-            snprintf(line, sizeof(line), "%s is not loaded: Windows error %lu", FileName(path).c_str(), error);
+            snprintf(line, sizeof(line), "%s is not loaded: Windows error %lu", name.c_str(), error);
         }
 
         HostLog(EXT_LOG_ERROR, line);
     }
 
-    bool ExtensionHostLoadFile(const wchar_t* path) {
+    // A full path too long for the plain form, in the form that has no limit.
+    static std::wstring LongForm(const wchar_t* path) {
+        std::wstring full = path;
+
+        if (full.size() < 248 || !full.compare(0, 4, L"\\\\?\\")) {
+            return full;
+        }
+
+        for (wchar_t& each : full) {
+            if (each == L'/') {
+                each = L'\\';
+            }
+        }
+
+        if (!full.compare(0, 2, L"\\\\")) {
+            return L"\\\\?\\UNC" + full.substr(1);
+        }
+
+        return L"\\\\?\\" + full;
+    }
+
+    bool ExtensionHostLoadFile(const wchar_t* file) {
         Initialize();
 
-        if (s_module || !path || !OnMainThread()) {
+        if (s_module || !file || !OnMainThread()) {
             return false;
         }
 
-        // Absent is the usual case and says nothing.
+        std::wstring full = LongForm(file);
+        const wchar_t* path = full.c_str();
+
+        // Absent is the usual case and says nothing. Only a file that is not in its folder is absent: a folder that is
+        // not there, a path that cannot be read or a right that is missing is said.
         if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) {
             DWORD error = GetLastError();
 
-            if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) {
-                return false;
+            if (error != ERROR_FILE_NOT_FOUND) {
+                LogNotLoaded(path, error);
             }
+
+            return false;
         }
 
         // Its own imports come from its folder, the folder of the executable and the system, never from the current

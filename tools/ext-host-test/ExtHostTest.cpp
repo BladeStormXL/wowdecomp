@@ -85,9 +85,16 @@ static void Case(const char* name) {
     fflush(stdout);
 }
 
-// What the client does with a host from its start to its end.
+// What the client does with a host from its start to its end. No file: the one next to this program, found as the
+// client finds its own.
 static void Session(const wchar_t* file, bool* loaded) {
-    *loaded = Load(file);
+    if (file) {
+        *loaded = Ecs::ExtensionHostLoadFile(file);
+    } else {
+        Ecs::ExtensionHostLoad();
+        *loaded = GetModuleHandleW(L"ExtensionHost.dll") != nullptr;
+    }
+
     Ecs::ExtensionHostStage(EXT_HOST_STAGE_ARCHIVES);
     Ecs::ExtensionHostStage(EXT_HOST_STAGE_ENGINE);
     Frame();
@@ -95,7 +102,22 @@ static void Session(const wchar_t* file, bool* loaded) {
     Frame();
     Frame();
     Ecs::WorldLeave();
+    Ecs::ExtensionHostStage(EXT_HOST_STAGE_CLOSING);
     Ecs::ExtensionHostStop();
+}
+
+// The eight lines of the sample for a session.
+static void SampleOk() {
+    CHECK(s_log.size() == 8);
+
+    if (s_log.size() == 8) {
+        CHECK(s_log[0] == "host-sample 0 started");
+        CHECK(s_log[1] == "host-sample 0 stage: the archives are about to be opened");
+        CHECK(s_log[2] == "host-sample 0 stage: the engine starts, no graphics device yet");
+        CHECK(s_log[3] == "host-sample 0 frame 1" && s_log[4] == "host-sample 0 frame 2" && s_log[5] == "host-sample 0 frame 3");
+        CHECK(s_log[6] == "host-sample 0 stage: the client closes");
+        CHECK(s_log[7] == "host-sample 0 stopped after 3 frames");
+    }
 }
 
 // The same file with the machine of its header changed to x86: Windows refuses it as it refuses a 32 bit DLL.
@@ -179,7 +201,7 @@ int main(int argc, char** argv) {
         // Ends by the fault, uncaught; an end without one is a failure for the parent.
         StartWorld();
         Probe(child);
-        Session(L"host_probe.dll", &loaded);
+        Session(File(L"host_probe.dll").c_str(), &loaded);
         Ecs::Shutdown();
         return loaded ? 0 : 3;
     }
@@ -190,7 +212,8 @@ int main(int argc, char** argv) {
     Case("no DLL: nothing, not a line");
     {
         CHECK(!Load(L"host_absent.dll"));
-        CHECK(!Ecs::ExtensionHostLoadFile((s_folder + L"\\no-such-folder\\ExtensionHost.dll").c_str()));
+        // The client's own way: no ExtensionHost.dll next to this program.
+        Ecs::ExtensionHostLoad();
         CHECK(!Ecs::ExtensionHostLoadFile(nullptr));
         CHECK(s_log.empty());
         // The stages and the end go on without one.
@@ -208,7 +231,7 @@ int main(int argc, char** argv) {
     {
         CHECK(MakeWrongArchitecture(L"host_sample.dll", L"host_wrong_architecture.dll"));
         CHECK(!Load(L"host_wrong_architecture.dll"));
-        CHECK(s_log.size() == 1 && LogLines("client 2 host_wrong_architecture.dll is not loaded: Windows error 193") == 1);
+        CHECK(s_log.size() == 1 && LogLines("client 2 host_wrong_architecture.dll is not loaded: Windows error 193, host_wrong_architecture.dll is not a valid Win32 application.") == 1);
         DeleteFileW(File(L"host_wrong_architecture.dll").c_str());
 
         // An import that is not there. Its DLL sits in a folder beside, and the current folder is not searched.
@@ -228,6 +251,10 @@ int main(int argc, char** argv) {
         CHECK(!Load(L"host_text.dll"));
         DeleteFileW(File(L"host_text.dll").c_str());
         CHECK(s_log.size() == 3 && LogLines("client 2 host_text.dll is not loaded: Windows error") == 1);
+
+        // A folder that is not there is not an absent file: it is said.
+        CHECK(!Ecs::ExtensionHostLoadFile((s_folder + L"\\no-such-folder\\ExtensionHost.dll").c_str()));
+        CHECK(s_log.size() == 4 && LogLines("client 2 ExtensionHost.dll is not loaded: Windows error 3,") == 1);
 
         for (const std::string& line : s_log) {
             printf("  %s\n", line.c_str());
@@ -291,7 +318,7 @@ int main(int argc, char** argv) {
         Probe("ok");
         CHECK(Load(L"host_probe.dll"));
         CHECK(Loaded(L"host_probe.dll"));
-        CHECK(s_state.starts == 1 && s_state.stage_count == 0);
+        CHECK(s_state.starts == 1 && s_state.stage_count == 0 && s_state.thread_logs == 1);
         // One host at a time.
         CHECK(!Load(L"host_sample.dll") && !Loaded(L"host_sample.dll"));
 
@@ -347,17 +374,9 @@ int main(int argc, char** argv) {
     {
         for (int round = 0; round < 3; round++) {
             s_log.clear();
-            Session(L"host_sample.dll", &loaded);
+            Session(File(L"host_sample.dll").c_str(), &loaded);
             CHECK(loaded && !Loaded(L"host_sample.dll"));
-            CHECK(s_log.size() == 7);
-
-            if (s_log.size() == 7) {
-                CHECK(s_log[0] == "host-sample 0 started");
-                CHECK(s_log[1] == "host-sample 0 stage: the archives are about to be opened");
-                CHECK(s_log[2] == "host-sample 0 stage: the engine starts, no graphics device yet");
-                CHECK(s_log[3] == "host-sample 0 frame 1" && s_log[4] == "host-sample 0 frame 2" && s_log[5] == "host-sample 0 frame 3");
-                CHECK(s_log[6] == "host-sample 0 stopped after 3 frames");
-            }
+            SampleOk();
         }
 
         for (const std::string& line : s_log) {
@@ -365,6 +384,65 @@ int main(int argc, char** argv) {
         }
 
         s_log.clear();
+        Ecs::Shutdown();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("ExtensionHost.dll next to the program, found by the client's own search");
+    {
+        wchar_t program[MAX_PATH];
+        GetModuleFileNameW(nullptr, program, MAX_PATH);
+        std::wstring host = program;
+        host.resize(host.find_last_of(L"\\/") + 1);
+        host += L"ExtensionHost.dll";
+        StartWorld();
+        CHECK(CopyFileW(File(L"host_sample.dll").c_str(), host.c_str(), FALSE));
+        // Another folder as the current one changes nothing.
+        wchar_t before[MAX_PATH];
+        GetCurrentDirectoryW(MAX_PATH, before);
+        SetCurrentDirectoryW(File(L"gone").c_str());
+        Session(nullptr, &loaded);
+        SetCurrentDirectoryW(before);
+        CHECK(loaded && !GetModuleHandleW(L"ExtensionHost.dll"));
+        SampleOk();
+        CHECK(DeleteFileW(host.c_str()));
+        s_log.clear();
+        Ecs::Shutdown();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("a path longer than 260 characters");
+    {
+        // Three folders of 100 letters under the test folder, made and removed in the form that has no limit.
+        std::wstring folder = L"\\\\?\\" + s_folder;
+        std::wstring plain = s_folder;
+        std::vector<std::wstring> made;
+
+        for (int depth = 0; depth < 3; depth++) {
+            folder += L"\\" + std::wstring(100, static_cast<wchar_t>(L'a' + depth));
+            plain += L"\\" + std::wstring(100, static_cast<wchar_t>(L'a' + depth));
+            CreateDirectoryW(folder.c_str(), nullptr);
+            made.push_back(folder);
+        }
+
+        StartWorld();
+        CHECK(plain.size() > 300);
+        CHECK(CopyFileW(File(L"host_sample.dll").c_str(), (folder + L"\\ExtensionHost.dll").c_str(), FALSE));
+        Session((plain + L"\\ExtensionHost.dll").c_str(), &loaded);
+        CHECK(loaded);
+        SampleOk();
+        s_log.clear();
+
+        // Absent there is still silent, and a wrong file there is still said.
+        CHECK(!Ecs::ExtensionHostLoadFile((plain + L"\\Absent.dll").c_str()));
+        CHECK(s_log.empty());
+        CHECK(DeleteFileW((folder + L"\\ExtensionHost.dll").c_str()));
+
+        while (!made.empty()) {
+            CHECK(RemoveDirectoryW(made.back().c_str()));
+            made.pop_back();
+        }
+
         Ecs::Shutdown();
     }
 

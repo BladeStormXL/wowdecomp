@@ -18,6 +18,7 @@ typedef struct host_probe_state {
     uint32_t stages[8];
     uint32_t stage_count;
     uint32_t frames, calls, logs, lives;
+    uint32_t thread_logs; /* lines that came through the log function on another thread than the main one */
     uint32_t checks, failures;
     char first_failure[160];
 } host_probe_state;

@@ -18,6 +18,9 @@ static void OnStage(uint32_t stage) {
     case EXT_HOST_STAGE_ENGINE:
         Say("stage: the engine starts, no graphics device yet");
         break;
+    case EXT_HOST_STAGE_CLOSING:
+        Say("stage: the client closes");
+        break;
     default: /* a later client may tell more */
         break;
     }

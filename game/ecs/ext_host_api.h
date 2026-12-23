@@ -13,7 +13,8 @@ extern "C" {
  * manifests, their order and their settings are its own business.
  *
  * Every function of the table is called on the main thread, the one that calls ext_host_start; from another thread it
- * does nothing and answers null or 0. One exception: in_host_code answers for the thread that calls it.
+ * does nothing and answers null or 0. One exception: in_host_code answers for the thread that calls it. The `log` of
+ * an extension table (ext_api.h) may be called from any thread too, so the function given to set_log runs on any thread.
  *
  * The client does not guard its calls into this DLL. A fault in ext_host_start, in ext_host_stop or in a function
  * given to set_call, set_log, set_frame or set_stage is not caught: it ends the client like a fault of its own.
@@ -21,10 +22,22 @@ extern "C" {
 
 #define EXT_HOST_ABI 1u
 
-/* Stages of the start of the client, told once each and in this order. Others may be added: ignore those you do not know. */
+/*
+ * Stages of the life of the client, told once each and in this order. Others may be added: ignore those you do not know.
+ *
+ * EXT_HOST_STAGE_ARCHIVES: the archives are about to be opened, nothing can be read from them yet. By then the client
+ * has read Config.wtf and the RunOnce files, settled the locale and opened Data\base.MPQ once: whoever wants to change
+ * those acts in ext_host_start.
+ * EXT_HOST_STAGE_ENGINE: the engine starts. Archives and settings are read, there is no graphics device yet.
+ * EXT_HOST_STAGE_CLOSING: the client starts to close. The world of the game, the interface, the graphics device and
+ * the archives are still there and go right after: what `get` returned works for the last time during this call.
+ * After it only the extension tables answer (open, close, is_running and the functions of ext_api.h), until
+ * ext_host_stop has returned. A client that gives up during its start may never tell it.
+ */
 enum {
-    EXT_HOST_STAGE_ARCHIVES = 1, /* the archives are about to be opened: nothing can be read from them yet */
-    EXT_HOST_STAGE_ENGINE = 2    /* the engine starts: archives and settings are read, there is no graphics device yet */
+    EXT_HOST_STAGE_ARCHIVES = 1,
+    EXT_HOST_STAGE_ENGINE = 2,
+    EXT_HOST_STAGE_CLOSING = 3
 };
 
 /*
@@ -32,7 +45,11 @@ enum {
  * 0 when the extension faulted. A fault while in_host_code answers 1 is the client's: let it through.
  */
 typedef int32_t (*ext_host_call_fn)(const ext_api* table, void (*thunk)(void* data), void* data);
-/* A line an extension logs. `name` is the one its table was opened with; `text` is one line, valid during the call. */
+/*
+ * A line an extension logs. `name` is the one its table was opened with; `text` is one line; both are valid during the
+ * call. It runs on the thread that called `log`, any thread, and two threads may be in it at once. A line of another
+ * thread may still arrive just after close of its table has returned: `table` is then an address and nothing more.
+ */
 typedef void (*ext_host_log_fn)(const ext_api* table, const char* name, int32_t level, const char* text);
 typedef void (*ext_host_frame_fn)(void);
 typedef void (*ext_host_stage_fn)(uint32_t stage);
@@ -54,7 +71,10 @@ typedef struct ext_host_api {
 
     /* Null: the default, which just calls. */
     void (*set_call)(ext_host_call_fn call);
-    /* Where the `log` of the tables goes. Null: the default, the client's own Logs\Extensions.log. */
+    /*
+     * Where the `log` of the tables goes. Null: the default, the client's own Logs\Extensions.log. The lines of the
+     * client itself, such as the one about a DLL that is not loaded, always go to that file and never to `log`.
+     */
     void (*set_log)(ext_host_log_fn log);
     /*
      * Called once in every frame at BeginFrame, after the removals, in the world or not, login screen included.
@@ -68,7 +88,8 @@ typedef struct ext_host_api {
 
     /*
      * A table of the client by its name, one for each subject, each with its own version. Null when this client does
-     * not have it or has another version. What is returned stays valid until ext_host_stop has returned.
+     * not have it or has another version. What is returned stays valid until the call of EXT_HOST_STAGE_CLOSING has
+     * returned, and no longer than ext_host_stop when that stage is never told.
      */
     const void* (*get)(const char* name, uint32_t version);
 } ext_host_api;
@@ -85,6 +106,9 @@ EXT_SIZE_IS(ext_host_api, 80);
 /*
  * Required. Called once, on the main thread, early in the start of the client: the world of entities exists, no archive
  * is open, there is no window. `api` stays valid until ext_host_stop has returned. Return 1 to stay.
+ *
+ * Test the table first: return 0 when `abi` is not EXT_HOST_ABI or when struct_size is smaller than what you use
+ * (EXT_HOST_NEEDS). A larger struct_size is a newer client and is fine.
  *
  * Return 0 to leave, your own threads stopped: the client then puts set_call, set_log, set_frame and set_stage back to
  * their defaults, closes every table you left open and unloads the DLL. It does the same for a DLL without this export.

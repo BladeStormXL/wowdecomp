@@ -10,6 +10,7 @@ static char s_mode[32];
 static const ext_host_api* s_api;
 static const ext_api* s_first;
 static const ext_api* s_second;
+static DWORD s_main;
 
 #define CHECK(condition) do { \
         s_state->checks++; \
@@ -40,6 +41,15 @@ static int32_t OnCall(const ext_api* table, void (*thunk)(void* data), void* dat
 }
 
 static void OnLog(const ext_api* table, const char* name, int32_t level, const char* text) {
+    /* A line of a thread of an extension comes on that thread. */
+    if (!strcmp(text, "from a thread")) {
+        if (GetCurrentThreadId() != s_main && table == s_first && !strcmp(name, "probe-first") && s_api->in_host_code() == 1) {
+            s_state->thread_logs++;
+        }
+
+        return;
+    }
+
     s_state->logs++;
     FaultIf("fault-log");
     CHECK(table == s_first && !strcmp(name, "probe-first") && level == EXT_LOG_WARNING && !strcmp(text, "a line"));
@@ -72,9 +82,11 @@ static void NoSystem(const ext_rows* rows) {
     (void)rows;
 }
 
-/* From another thread every function refuses, and in_host_code answers for that thread. */
+/* From another thread every function refuses but the log of a table, and in_host_code answers for that thread. */
 static DWORD WINAPI OtherThread(void* parameter) {
     (void)parameter;
+    s_first->log(s_first, EXT_LOG_INFO, "from a thread");
+    CHECK(s_state->thread_logs == 1);
     CHECK(s_api->open("probe-thread") == NULL);
     CHECK(s_api->is_running(s_first) == 0);
     CHECK(s_api->get(HOST_PROBE_SUBJECT, 2) == NULL);
@@ -101,6 +113,7 @@ int32_t ext_host_start(const ext_host_api* api) {
 
     s_state = (host_probe_state*)(uintptr_t)address;
     s_state->starts++;
+    s_main = GetCurrentThreadId();
     s_api = api;
     FaultIf("fault-start");
 
