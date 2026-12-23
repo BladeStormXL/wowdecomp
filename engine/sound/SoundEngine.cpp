@@ -43,7 +43,9 @@ struct CacheEntry {
     std::string key;
     audio::SoundId sound = 0;
     int32_t references = 0;
-    uint32_t size = 0;
+    // What the entry counts for in the cache: the file's size while it loads, then the size of its decoded sound.
+    int64_t size = 0;
+    bool measured = false;
 };
 
 enum class SoundKind {
@@ -92,6 +94,8 @@ char s_noDeviceName[1];
 uint32_t s_nextSoundId = 1;
 uint32_t s_lastDeleteTime;
 uint32_t s_lastFadeTime;
+uint64_t s_starvedLogged;
+uint32_t s_starvedLogTime;
 std::vector<uint8_t> s_dirtyGroups;
 
 void WriteLog(const char* text) {
@@ -243,6 +247,7 @@ class SESoundInternal {
     bool m_software = false;
     bool m_play = false;      // Play() was called
     bool m_started = false;   // the voice runs
+    bool m_ended = false;     // the voice reached its end or was stopped: no longer playing, whatever was asked
     bool m_stop = false;
     bool m_loadCompleted = false;
     bool m_attachedToObject = false;
@@ -303,7 +308,31 @@ void ReleaseCacheEntry(CacheEntry* entry) {
     std::erase_if(s_cache, [entry](const std::unique_ptr<CacheEntry>& other) { return other.get() == entry; });
 }
 
+// A compressed file decodes to many times its size: the cache counts what it holds, not what was read. For the
+// uncompressed files, nearly all of them, the two are the same.
+void MeasureCache() {
+    for (const std::unique_ptr<CacheEntry>& entry : s_cache) {
+        if (entry->measured) {
+            continue;
+        }
+        const audio::SoundState state = s_engine->soundState(entry->sound);
+        if (state == audio::SoundState::Loading) {
+            continue;
+        }
+        entry->measured = true;
+        if (state == audio::SoundState::Ready) {
+            const audio::SoundInfo info = s_engine->soundInfo(entry->sound);
+            const int64_t held = static_cast<int64_t>(info.frames) * info.channels * static_cast<int64_t>(sizeof(int16_t));
+            s_cacheBytes += held - entry->size;
+            entry->size = held;
+        }
+    }
+}
+
 void PurgeCache(bool all) {
+    if (s_engine) {
+        MeasureCache();
+    }
     int64_t maxBytes = std::clamp(SettingValue("Sound_MaxCacheSizeInBytes", 0x1000000), 0x400000, 0x8000000);
     if (all) {
         maxBytes = -1;
@@ -392,6 +421,8 @@ void SESoundInternal::Ended() {
     SoundProbe::Trace("end\t%u", this->m_id);
     this->m_voice = 0;
     this->m_started = false;
+    // Before the callbacks: they ask whether the sound still plays, and the film player waits for "no".
+    this->m_ended = true;
 
     SESound handle;
     if (!this->m_handle) {
@@ -478,7 +509,6 @@ void SESoundInternal::CompleteLoad() {
         }
     }
 
-    this->m_playTime = OsGetAsyncTimeMs();
     if (this->m_play) {
         this->Play();
     }
@@ -502,6 +532,9 @@ void SESoundInternal::Play() {
 
     this->UpdateVolume();
     s_engine->setPaused(this->m_voice, false);
+    if (!this->m_started) {
+        this->m_playTime = OsGetAsyncTimeMs();
+    }
     this->m_started = true;
 }
 
@@ -656,7 +689,8 @@ void DropInaudibleSounds() {
             continue;
         }
         const audio::VoiceStatus status = s_engine->status(sound->m_voice);
-        const bool inaudible = sound->m_started && !status.audible;
+        // Not heard yet is not unheard: the mixer must have taken the voice once.
+        const bool inaudible = sound->m_started && status.mixed && !status.audible;
 
         if ((sound->m_priority == SE2_PRIORITY_DEFAULT || sound->m_priority == SE2_PRIORITY_UNSET) && sound->m_started && status.audible && !sound->m_looping) {
             // What is heard now is kept before what starts.
@@ -664,7 +698,8 @@ void DropInaudibleSounds() {
             s_engine->setPriority(sound->m_voice, SE2_PRIORITY_PLAYING);
         }
 
-        if (!sound->m_streaming && now - sound->m_playTime > window) {
+        // The window runs from the start of the voice, not from the arrival of its data.
+        if (!sound->m_streaming && sound->m_started && now - sound->m_playTime > window) {
             if (sound->m_loadSoundGroup) {
                 s_engine->setLimit(sound->m_voice, sound->m_soundGroup);
                 sound->m_loadSoundGroup = 0;
@@ -739,7 +774,7 @@ int32_t CreateFileSound(SESound* handle, const char* filename, bool spatial, boo
         entry->sound = sound->m_sound;
         entry->references = 1;
         entry->size = fileSize;
-        s_cacheBytes += fileSize;
+        s_cacheBytes += entry->size;
         sound->m_cacheEntry = entry.get();
         s_cache.push_back(std::move(entry));
     }
@@ -869,7 +904,9 @@ bool SESound::IsPlaying() {
     if (!this->m_pMySESound) {
         return false;
     }
-    return this->m_pMySESound->m_voice || this->m_pMySESound->m_play;
+    // Asked to play and not over: also true while the data loads. False from the moment the voice ended, inside
+    // the "finished" functions too.
+    return !this->m_pMySESound->m_ended && (this->m_pMySESound->m_voice || this->m_pMySESound->m_play);
 }
 
 void SESound::SetPitch(float pitch) {
@@ -1019,8 +1056,11 @@ void SESound::PlaySoundFromMemory(const char* data, uint32_t length, int32_t cha
     }
     this->Stop(1, -1.0f);
 
-    const std::byte* bytes = reinterpret_cast<const std::byte*>(data);
-    const audio::SoundId loaded = s_engine->loadSound(std::vector<std::byte>(bytes, bytes + length), audio::LoadKind::Streamed, "");
+    std::vector<std::byte> bytes(length);
+    std::memcpy(bytes.data(), data, length);
+    const audio::SoundId loaded = s_engine->loadSound(std::move(bytes), audio::LoadKind::Streamed, "");
+    // The caller wants a sound it can start now: this waits for the file's header to be read, and for a format that
+    // does not tell its length, for the whole of it to be counted.
     s_engine->waitForSound(loaded);
 
     audio::VoiceParams params;
@@ -1038,8 +1078,8 @@ void SESound::PlaySoundFromMemory(const char* data, uint32_t length, int32_t cha
     sound->m_voice = voice;
     sound->m_level = 1.0f / TwoDimensionalGain;
     sound->m_loadCompleted = true;
-    sound->m_playTime = OsGetAsyncTimeMs();
     sound->AttachHandle(*this);
+    SoundProbe::Trace("create\t%u\t<memory %u bytes>\t2d\tonce\tstream", sound->m_id, length);
 }
 
 void SESound::CreateChatSound(SEStreamCallbacks* callbacks, int32_t chatSystem) {
@@ -1147,6 +1187,26 @@ int32_t SE2::GetChannelInfo(SEChannelInfo* info, int32_t maxCount, int32_t playi
     return SE2::GetChannelInfo(false, info, maxCount, playing, isVirtual, loading, other, hardwareCount, softwareCount, virtualCount, loadingCount, otherCount);
 }
 
+namespace {
+
+// A gap in what the device was given is heard as a crackle. Said in the log when it happens, at most every ten
+// seconds, with the way the mixing thread runs.
+void LogStarvation() {
+    const uint32_t now = OsGetAsyncTimeMs();
+    if (now - s_starvedLogTime < 10000) {
+        return;
+    }
+    s_starvedLogTime = now;
+    const uint64_t starved = s_engine->stats().starvedFrames;
+    if (starved != s_starvedLogged) {
+        const uint64_t recent = starved - s_starvedLogged;
+        s_starvedLogged = starved;
+        SE2::Log_Write(" - The output device lacked %u frames (%u ms) in the last ten seconds, %u since the start; mixing thread: %s", static_cast<uint32_t>(recent), static_cast<uint32_t>(recent * 1000 / s_engine->sampleRate()), static_cast<uint32_t>(starved), s_engine->mixingPriority());
+    }
+}
+
+}
+
 int32_t SE2::HeartBeat(const void* data, void* param) {
     PROFILE_ZONE_N("Sound heartbeat");
     static_cast<void>(data);
@@ -1164,10 +1224,17 @@ int32_t SE2::HeartBeat(const void* data, void* param) {
     ProcessEndedVoices();
     DropInaudibleSounds();
 
+    LogStarvation();
+
     if (s_engine->devicesChanged()) {
         RefreshOutputDevices();
+        SE2::Log_Write(" - The output devices changed: %d now", static_cast<int32_t>(s_outputDevices.size()) - 1);
         if (s_deviceChangeCallback) {
+            // May shut the sound down and start it again before it returns.
             s_deviceChangeCallback();
+        }
+        if (!s_initialized) {
+            return 1;
         }
     }
 
@@ -1217,6 +1284,8 @@ void SE2::StopAllSounds(const char* channelGroup, float fadeOutTime) {
 }
 
 int32_t SE2::Init(int32_t maxChannels, bool (*positionCallback)(uint64_t, C3Vector*), int32_t enableReverb, int32_t enableSoftwareHRTF, int32_t* numChannels, int32_t* outputDriverIndex, const char* outputDriverName, float (*volumeCallback)(SESoundUserData*), int32_t restart) {
+    // Every sound is mixed by the engine itself, the same way: the old library's choice of a mixer for the sounds
+    // behind the listener has nothing to choose between.
     static_cast<void>(maxChannels);
     static_cast<void>(enableSoftwareHRTF);
 
@@ -1237,6 +1306,10 @@ int32_t SE2::Init(int32_t maxChannels, bool (*positionCallback)(uint64_t, C3Vect
     s_reverbEnabled = enableReverb != 0;
     SE2::Log_Write(" - Reverb is %s", enableReverb ? "ENABLED" : "DISABLED");
 
+    // First: it may replace the computer's devices by a list of its own.
+    std::string outputPath;
+    const SoundProbe::OutputChoice choice = SoundProbe::Output(outputPath);
+
     RefreshOutputDevices();
     SE2::Log_Write(" - %d Output drivers detected", static_cast<int32_t>(s_outputDevices.size()) - 1);
     for (size_t i = 1; i < s_outputDevices.size(); i++) {
@@ -1247,8 +1320,7 @@ int32_t SE2::Init(int32_t maxChannels, bool (*positionCallback)(uint64_t, C3Vect
     config.twoDimensionalGain = TwoDimensionalGain;
     config.rolloffScale = 4.0f;
 
-    std::string outputPath;
-    switch (SoundProbe::Output(outputPath)) {
+    switch (choice) {
         case SoundProbe::OutputChoice::Null:
             config.output = audio::OutputKind::Null;
             WriteLog(" - Output: none (asked by the environment)");
@@ -1258,15 +1330,11 @@ int32_t SE2::Init(int32_t maxChannels, bool (*positionCallback)(uint64_t, C3Vect
             config.filePath = outputPath;
             SE2::Log_Write(" - Output: file %s (asked by the environment)", outputPath.c_str());
             break;
+        case SoundProbe::OutputChoice::StandIn:
+            WriteLog(" - Output: stand-in devices that drop the sound (asked by the environment)");
+            break;
         case SoundProbe::OutputChoice::Device:
             break;
-    }
-
-    if (config.output == audio::OutputKind::Device && s_outputDevices.size() < 2) {
-        LogInitFailed("no output device");
-        WriteLog("=> Game Sound Init Failed.");
-        WriteLog(" ");
-        return 0;
     }
 
     *outputDriverIndex = FindOutputDevice(outputDriverName, *outputDriverIndex);
@@ -1278,27 +1346,30 @@ int32_t SE2::Init(int32_t maxChannels, bool (*positionCallback)(uint64_t, C3Vect
     config.audibleVoices = static_cast<uint32_t>(*numChannels);
     SE2::Log_Write(" - Using %d channels.", *numChannels);
 
-    // 0 lets the engine choose a short buffer; 4 to 10 ask for that many blocks of 1,024 frames.
+    // 0 lets the engine choose how much sound it keeps ready ahead of the device; 4 to 10 ask for that many blocks
+    // of 1,024 frames at 48,000 Hz, as the setting always meant.
     const int32_t bufferBlocks = SettingValue("Sound_DSPBufferSize", 0);
     if (bufferBlocks >= 4 && bufferBlocks <= 10) {
-        config.periodFrames = 1024;
-        config.periods = static_cast<uint32_t>(bufferBlocks);
-        SE2::Log_Write(" - DSPBufferSize = %d", bufferBlocks);
+        config.queueMilliseconds = static_cast<uint32_t>(bufferBlocks) * 1024 * 1000 / 48000;
+        SE2::Log_Write(" - DSPBufferSize = %d (%u ms)", bufferBlocks, config.queueMilliseconds);
     } else {
         WriteLog(" - DSPBufferSize = AUTO DETECT");
     }
 
     s_engine = audio::Engine::create(config);
+    s_starvedLogged = 0;
+    s_starvedLogTime = OsGetAsyncTimeMs();
     if (s_engine->deviceFailed()) {
-        LogInitFailed("the output device could not be opened");
-        WriteLog("=> Game Sound Init Failed.");
-        WriteLog(" ");
-        s_engine.reset();
-        return 0;
+        // The game's sound goes on without an output: sounds are made, play and end at the pace of the clock, so
+        // nothing that waits for a sound waits for ever, and the engine watches for a device. When one appears the
+        // device change handler starts the sound again on it.
+        WriteLog(" -###########################################################################################");
+        SE2::Log_Write(" -######## %s. GAME SOUND IS NOT HEARD UNTIL A DEVICE APPEARS.", s_outputDevices.size() < 2 ? "NO OUTPUT DEVICE" : "THE OUTPUT DEVICE COULD NOT BE OPENED");
+        WriteLog(" -###########################################################################################");
+    } else {
+        s_gameOutputDeviceName = s_engine->deviceName();
+        SE2::Log_Write(" - Using [%d] %s for Game Output, %u Hz", *outputDriverIndex, s_gameOutputDeviceName.c_str(), s_engine->sampleRate());
     }
-
-    s_gameOutputDeviceName = s_engine->deviceName();
-    SE2::Log_Write(" - Using [%d] %s for Game Output, %u Hz", *outputDriverIndex, s_gameOutputDeviceName.c_str(), s_engine->sampleRate());
 
     s_positionCallback = positionCallback;
     s_volumeCallback = volumeCallback;

@@ -32,8 +32,10 @@ Counted from the archives' lists: 21,001 sound files, 48.6 hours.
 - A file is kept whole in memory when it is not an MP3 and its size is at most `Sound_MaxCacheableSizeInBytes`
   (default 1,048,576, capped at 2,097,152). Otherwise it is streamed.
 - Whole sounds are shared: one copy for a key made of the file name, "has a place" or not, loops or not. A count of
-  users keeps a copy alive. When the sum of the file sizes passes `Sound_MaxCacheSizeInBytes` (default 16,777,216,
+  users keeps a copy alive. When the sum of the decoded sizes passes `Sound_MaxCacheSizeInBytes` (default 16,777,216,
   kept between 4 MB and 128 MB), copies without a user are dropped, oldest first, until the sum is under the limit.
+  The old engine summed the file sizes; for the uncompressed files of the stock data the two differ by the 44 bytes
+  of a header, and a compressed file added later counts for what it really holds.
 - Loading never blocks the frame: the file is opened on the game's thread, read and decoded by another. A sound asked
   to play before its data is ready starts when it is. A sound asked to stop before that never starts.
 - A missing file is not an error worth a log line.
@@ -55,7 +57,8 @@ data released with the sound, two "finished" functions and one "faded out" funct
 - **Stop** with a fade time above 0 starts a fade out; otherwise the sound stops at once. Stopping calls the
   "finished" functions at once, on the game's thread, inside the call. Dropping the handle of a looping sound fades it
   out over 0.5 s.
-- **End**: a sound that reaches its end calls the "finished" functions, on the game's thread.
+- **End**: a sound that reaches its end calls the "finished" functions, on the game's thread. Inside them, and from
+  then on, the sound answers "not playing": the film player ends a film on that answer.
 - **Volume heard** = the sound's volume x its fade volume x the volume and mute of its group and of each parent
   group x what the game's volume function answers for the sound (ducking, see 7).
 - **Position** in milliseconds can be read and set.
@@ -66,9 +69,14 @@ data released with the sound, two "finished" functions and one "faded out" funct
 
 - Up to 512 sounds exist at once. `Sound_NumChannels` (default 32, kept between 12 and 128, a warning above 64) says
   how many are mixed. The others keep their position moving and are not heard.
-- Who is heard: the lower priority number first (0 to 256, default 128), then the louder at the listener.
-- A sound with the default priority that is heard and does not loop gets priority 127: it is kept over a newcomer.
-- A whole (not streamed) sound that is not heard `Sound_VirtualPlayWindow` (default 400) ms after its start is stopped.
+- Who is mixed is chosen again for every block of the mix: the lower priority number first (0 to 256, default 128),
+  then the louder at the listener (volume after distance and after the gain of a muting limit), then the lower voice
+  number.
+- A sound with the default priority that is mixed and does not loop gets priority 127: it is kept over a newcomer.
+- `Sound_VirtualPlayWindow` (default 400) ms after its voice started, counted from the start of the voice and not from
+  the arrival of its data, a sound that the caller did not ask to stream moves from the first limit of its sound kit
+  to the second (section 5) and, when it is not among the mixed ones at that moment or later, is stopped. A voice
+  that the mixer has not taken once yet is not stopped for that. A sound that is mixed but silent by distance stays.
 - Game priorities: 100 zone music and ambience, 110 units, spells and combat, 115 footsteps.
 
 ## 5. Groups
@@ -100,6 +108,10 @@ new level over the fade time (default 0.5 s). So the three nearest of five torch
 - **With a place**: one point, a stereo file is added to mono. Measured on a stereo output, source at full level:
   to one side 1.0 on that side and 0 on the other; straight ahead about 0.707 on each.
 - **Cone**: inside the inner angle full level, outside the outer angle the outside volume, a straight line between.
+  The angle compared is `(1 - cosine) x 180`, the cosine being taken between the way the source points and the way
+  to the listener: 0 in front, 180 at the side, 360 behind, and not the angle of geometry in between. With 90, 180
+  and an outside volume of 0: 1.000 at 60 degrees of geometry, 0.518 at 75, 0 from 90 on. The direction is given
+  at any length.
 - **Pan level** between 0 (as without a place) and 1 (fully placed), per sound, changed while it plays.
 - A sound can follow a game object: once a frame its position is asked; when the object is gone the sound stays where
   it was.
@@ -146,7 +158,9 @@ These live in the game, not in the engine; the engine only has to follow volumes
 
 ## 10. What comes back to the game
 
-- "Finished" for each sound, once (sections 3 and 5: end, stop, or stopped to make room).
+- "Finished" at most once for each sound, and only for a sound whose voice was made: at its end, at a stop (inside
+  the call), or when a limit stopped it to make room. A sound stopped while its data loads, a missing or unreadable
+  file and a sound that a limit refused never call it.
 - Per sound: is it playing, is it heard, its position in ms, how loud it is at the listener.
 - For the debug display: for each sound its state (loading, heard, not heard, other), place, distances, volume,
   priority, fades; and counts by state.
@@ -158,7 +172,13 @@ These live in the game, not in the engine; the engine only has to follow volumes
 - Lists of output devices by index; index 0 is "System Default" (the interface's text `SYSTEM_DEFAULT`).
 - The device is chosen by `Sound_OutputDriverName`, with `Sound_OutputDriverIndex` as a hint; a name that is not found
   gives index 0. The index found is written back to the setting.
-- When the device cannot be opened the game goes on without sound and logs it.
+- When there is no output device, or the device cannot be opened, the game's sound still runs, on an output that
+  drops it, and logs it: sounds are made, play at the pace of the clock and end, so nothing that waits for a sound
+  waits for ever. The list of devices is watched all the while; a device that appears is a change of the list like
+  any other (section 10) and the game starts its sound again on it. The old engine stayed without sound until asked
+  to restart.
+- Entry 1 of the list is the system's default device, whatever its place in the system's own list: the game compares
+  the device in use with it when the setting says "System Default".
 - `Sound_EnableSoundWhenGameIsInBG` (default 0): the game mutes the master when its window loses the focus.
 
 ## 12. Settings and Lua, names and defaults that stay
@@ -169,12 +189,14 @@ These live in the game, not in the engine; the engine only has to follow volumes
 | `Sound_MasterVolume`, `Sound_SFXVolume`, `Sound_MusicVolume`, `Sound_AmbienceVolume` | 1.0, 1.0, 0.4, 0.6 | group volumes |
 | `Sound_EnableErrorSpeech`, `Sound_EnableEmoteSounds`, `Sound_EnablePetSounds`, `Sound_ZoneMusicNoDelay`, `Sound_ListenerAtCharacter`, `Sound_EnableArmorFoleySoundForSelf`, `Sound_EnableArmorFoleySoundForOthers` | 1, 1, 1, 0, 1, 1, 1 | game side |
 | `Sound_EnableSoundWhenGameIsInBG` | 0 | |
-| `Sound_EnableReverb`, `Sound_EnableSoftwareHRTF`, `Sound_EnableDSPEffects` | 0, 0, 1 | |
+| `Sound_EnableReverb`, `Sound_EnableDSPEffects` | 0, 1 | |
 | `Sound_NumChannels` | 32 | sounds mixed together |
-| `Sound_OutputQuality` | 1 | 0, 1, 2: only read with mix mode 2 in the old engine |
 | `Sound_OutputDriverIndex`, `Sound_OutputDriverName` | 0, `Primary Sound Driver` | |
-| `Sound_DSPBufferSize` | 0 | 0 automatic, else 4 to 10 blocks of 1,024 frames |
-| `Sound_EnableHardware`, `Sound_EnableMode2`, `Sound_EnableMixMode2` | 0 | hardware mixing and output formats of the old library |
+| `Sound_DSPBufferSize` | 0 | sound kept ready ahead of the device: 0 lets the engine choose (60 ms), 4 to 10 ask for that many blocks of 1,024 frames (85 to 213 ms) |
+| `Sound_EnableSoftwareHRTF` | 0 | **ignored** (old library: a filter on what is behind the listener) |
+| `Sound_OutputQuality` | 1 | **ignored** (old library: the resampler, only read with mix mode 2) |
+| `Sound_EnableHardware` | 0 | **ignored** (old library: mixing by the sound card) |
+| `Sound_EnableMode2`, `Sound_EnableMixMode2` | 0 | **ignored** (old library: its other output and mixing paths) |
 | `Sound_MaxCacheSizeInBytes`, `Sound_MaxCacheableSizeInBytes` | 16777216, 1048576 | section 2 |
 | `Sound_VoiceChat*`, `EnableVoiceChat`, `EnableMicrophone`, `VoiceChatMode`, ... | | voice chat |
 | `ChatMusicVolume`, `ChatSoundVolume`, `ChatAmbienceVolume` | 0.3, 0.4, 0.3 | levels while someone talks |
@@ -184,7 +206,12 @@ Lua: `PlaySound`, `PlayMusic`, `PlaySoundFile`, `StopMusic`, `Sound_GameSystem_G
 `Sound_GameSystem_GetOutputDriverNameByIndex`, `Sound_GameSystem_RestartSoundSystem`, the same four lists for
 `Sound_ChatSystem_`, and the `VoiceChat_` functions.
 
-`Logs\Sound.log` is deleted at start; `Logs\SESound.log` gets the settings report and the engine's lines.
+The ignored settings keep their names, their defaults and their place in the configuration file, so that an old
+file loads and the interface's scripts find them; changing one changes nothing. The settings report prints
+`[not used]` for them instead of a value.
+
+`Logs\Sound.log` is deleted at start; `Logs\SESound.log` gets the settings report and the engine's lines, among them
+a line whenever the output device lacked frames in the last ten seconds.
 
 ## 13. Measured on the old engine
 
@@ -207,3 +234,9 @@ Lua: `PlaySound`, `PlayMusic`, `PlaySoundFile`, `StopMusic`, `Sound_GameSystem_G
   same time within 0.2 s; inside the tail the two differ by up to 5 dB, and left and right are less alike than before.
 - Time to mix one second of sound: 1.81 ms for 32 voices and 7.18 ms for 128 without a place; 1.82 ms and 5.84 ms
   with a place.
+- The mixing thread against a busy computer: 32 placed voices and a reverb, the program held to two processors, as
+  many busy threads as the computer has processors inside it and as many again outside, a stand-in device that takes
+  10 ms of sound every 10 ms, 20 s a run. At normal priority the device lacked 5.9 to 8.3 s of sound out of 20,
+  whether 30, 60 or 85 ms were kept ready. In the system's class for sound threads it lacked nothing in three runs
+  each at 30, 60 and 85 ms. The thread asks for that class, else for a high priority, and keeps 60 ms ready. Under
+  that load the system can take about a second to grant the class, before the first frame is mixed.

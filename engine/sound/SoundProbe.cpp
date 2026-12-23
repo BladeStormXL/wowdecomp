@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <map>
 #include <memory>
 #include <span>
@@ -32,6 +33,11 @@ std::vector<std::string> s_script;
 size_t s_scriptLine;
 uint32_t s_scriptStart;
 std::map<int, std::unique_ptr<SESound>> s_sounds;
+std::map<int, int> s_watched; // the ids given to the "finished" function; a map keeps their addresses
+std::string s_devicesPath;
+std::vector<std::string> s_devices;
+uint32_t s_devicesRead;
+uint32_t s_watchTraced;
 
 std::string Env(const char* name) {
     const char* value = std::getenv(name);
@@ -144,6 +150,24 @@ int Integer(const std::vector<std::string>& words, size_t index, int fallback) {
     return index < words.size() ? std::atoi(words[index].c_str()) : fallback;
 }
 
+// Reads the stand-in devices' file and hands the list to the engine when it changed.
+void ReadDevices(bool first) {
+    std::vector<std::string> names;
+    ReadLines(s_devicesPath, names);
+    std::erase_if(names, [](const std::string& name) { return name.empty(); });
+    if (first || names != s_devices) {
+        s_devices = names;
+        audio::Engine::useStandInDevices(true, std::move(names));
+        Trace("devices\t%u", static_cast<unsigned>(s_devices.size()));
+    }
+    s_devicesRead = OsGetAsyncTimeMs();
+}
+
+// Says, from inside the "finished" function, what the sound answers there.
+void Finished(SESound* sound, void* param) {
+    Trace("finished\t%d\t%s", *static_cast<const int*>(param), sound->IsPlaying() ? "still playing" : "not playing");
+}
+
 // Each line: a time in milliseconds, a command, its values, separated by tabs.
 //   create2d <id> <file> <loop> <stream> <group> <volume> <pitch> <fade in> <reverb>
 //   create3d <id> <file> <loop> <stream> <group> <volume> <pitch> <fade in> <x> <y> <z> <min> <max>
@@ -151,6 +175,9 @@ int Integer(const std::vector<std::string>& words, size_t index, int fallback) {
 //   groupvol <group> <v>      master <v>      listener <x> <y> <z> <forward x> <forward y> <forward z>
 //   reverb [<environment> <room> <room HF> <decay> <decay HF ratio> <reflections> <reflections delay> <reverb>
 //          <reverb delay> <size> <diffusion>]      quit
+//   memory <id> <file> <volume>   the file's bytes given whole, as the film player gives its sound track
+//   watch <id>                    traces what the sound answers to "is it playing" when it is finished, and twice a
+//                                 second its position and the same answer, which is what paces a film
 void Run(const std::vector<std::string>& w) {
     const std::string& command = w[1];
     const int id = Integer(w, 2, 0);
@@ -188,6 +215,26 @@ void Run(const std::vector<std::string>& w) {
         }
         sound->CompleteNonBlockingLoad();
         sound->Play();
+    } else if (command == "memory") {
+        std::vector<std::byte> data;
+        if (w.size() < 4 || !ReadWhole(w[3].c_str(), data)) {
+            Trace("createfailed\t%d", id);
+            return;
+        }
+        if (!sound) {
+            s_sounds[id] = std::make_unique<SESound>();
+            sound = s_sounds[id].get();
+        }
+        std::vector<char> bytes(data.size());
+        std::memcpy(bytes.data(), data.data(), data.size());
+        sound->PlaySoundFromMemory(bytes.data(), static_cast<uint32_t>(bytes.size()), 0);
+        sound->SetVolume(Number(w, 4, 1.0f));
+        sound->Play();
+    } else if (command == "watch") {
+        if (sound) {
+            s_watched[id] = id;
+            sound->SetFinishedCallback(&Finished, &s_watched[id]);
+        }
     } else if (command == "stop") {
         if (sound) {
             sound->Stop(Integer(w, 3, 1), Number(w, 4, -1.0f));
@@ -272,6 +319,11 @@ OutputChoice Output(std::string& filePath) {
         filePath = value.substr(4);
         return OutputChoice::File;
     }
+    if (value.compare(0, 8, "devices:") == 0 && value.size() > 8) {
+        s_devicesPath = value.substr(8);
+        ReadDevices(true);
+        return OutputChoice::StandIn;
+    }
     return OutputChoice::Device;
 }
 
@@ -309,6 +361,18 @@ void Poll() {
             s_scriptStart = OsGetAsyncTimeMs();
             s_traceStart = s_scriptStart;
             Trace("replay\t%s", replay.c_str());
+        }
+    }
+    if (!s_devicesPath.empty() && OsGetAsyncTimeMs() - s_devicesRead >= 500) {
+        ReadDevices(false);
+    }
+    if (!s_watched.empty() && OsGetAsyncTimeMs() - s_watchTraced >= 500) {
+        s_watchTraced = OsGetAsyncTimeMs();
+        for (const auto& [id, unused] : s_watched) {
+            const auto sound = s_sounds.find(id);
+            if (sound != s_sounds.end() && sound->second->HasSound()) {
+                Trace("position\t%d\t%u\t%s", id, sound->second->GetPosition(), sound->second->IsPlaying() ? "playing" : "not playing");
+            }
         }
     }
     if (!s_script.empty()) {
