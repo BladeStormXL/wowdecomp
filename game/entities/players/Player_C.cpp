@@ -88,7 +88,10 @@
 #include "game/world/World.h"
 #include "game/network/connection/WDataStore.h"
 #include "game/network/client-services/ClientServices.h"
+#include <array>
+#include <iterator>
 #include <new>
+#include <vector>
 #include <ctime>
 #include "game/data/records/AreaTableRec.h"
 #include "game/data/records/LockRec.h"
@@ -380,6 +383,23 @@ static int32_t s_zoneUpdateCounter;
 
 // STATIC: 0x00C9EC6C
 static bool s_dailyQuestsUntouched;
+
+// The items a quest message lists, each an item, a number of them and a display. All of them are read; those past the
+// tables are dropped.
+template <size_t Size>
+static void ReadQuestItems(CDataStore* msg, uint32_t count, uint32_t (&items)[Size], uint32_t (&counts)[Size], uint32_t (&displays)[Size]) {
+    for (uint32_t i = 0; i < count; i++) {
+        uint32_t item = msg->read<uint32_t>();
+        uint32_t number = msg->read<uint32_t>();
+        uint32_t display = msg->read<uint32_t>();
+
+        if (i < Size) {
+            items[i] = item;
+            counts[i] = number;
+            displays[i] = display;
+        }
+    }
+}
 
 // VERIFY: a84630a0 auto
 // OFFSET: 0x006CDD80
@@ -1265,6 +1285,11 @@ int32_t Packet_SMSG_SET_PROFICIENCY(void* param, NETMESSAGE msgId, uint32_t time
     uint32_t mask;
     msg->Get(itemClass);
     msg->Get(mask);
+
+    if (itemClass >= std::size(s_playerProficiencies)) {
+        return 1;
+    }
+
     s_playerProficiencies[itemClass] = mask;
     ConsolePrintf("Proficiency in item class %d set to %08x", itemClass, mask);
 
@@ -2517,6 +2542,11 @@ int32_t CGPlayer_C::OnPetitionShowList(CDataStore* msg) {
     msg->Get(count);
     memset(petitionList, 0, sizeof(petitionList));
 
+    // The list has ten places: what the packet holds past them stays unread.
+    if (count > std::size(petitionList)) {
+        count = static_cast<uint8_t>(std::size(petitionList));
+    }
+
     for (uint32_t i = 0; i < count; i++) {
         msg->Get(petitionList[i].m_index);
         msg->Get(petitionList[i].m_itemID);
@@ -2663,8 +2693,7 @@ int32_t __stdcall CGPlayer_C::OnQuestGiverStatus(CDataStore* msg) {
 // VERIFY: a22feec7 manual
 // OFFSET: 0x006D1230
 int32_t __stdcall CGPlayer_C::OnQuestGiverStatusMultiple(CDataStore* msg) {
-    uint32_t count;
-    msg->Get(count);
+    uint32_t count = msg->heldCount<uint32_t>(1);
 
     for (uint32_t i = 0; i < count; i++) {
         WOWGUID guid;
@@ -3653,6 +3682,9 @@ int32_t Packet_SMSG_DAMAGE_CALC_LOG(void* param, NETMESSAGE msgId, uint32_t time
     msg->Get(sourceType);
     msg->Get(spellId);
     msg->Get(reinterpret_cast<uint32_t&>(count));
+    if (count > 0) {
+        count = static_cast<int32_t>(msg->clampCount(static_cast<uint32_t>(count), 1));
+    }
     CGUnit_C* attackerUnit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(attacker, TYPE_UNIT, __FILE__, __LINE__));
     CGUnit_C* targetUnit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(target, TYPE_UNIT, __FILE__, __LINE__));
     SpellRec spell;
@@ -3699,7 +3731,7 @@ int32_t Packet_SMSG_COMBAT_LOG_MULTIPLE(void* param, NETMESSAGE msgId, uint32_t 
     uint32_t baseTime = 0;
     msg->Get(baseTime);
 
-    for (int32_t i = 0; i < count; i++) {
+    for (int32_t i = 0; i < count && !msg->failed(); i++) {
         uint32_t entryTime = 0;
         msg->Get(entryTime);
         int32_t timeOffset = baseTime - entryTime;
@@ -4188,6 +4220,9 @@ int32_t Packet_SMSG_INITIAL_SPELLS(void* param, NETMESSAGE msgId, uint32_t time,
     }
 
     msg->Get(count);
+    if (count > 0) {
+        count = static_cast<int32_t>(msg->clampCount(static_cast<uint32_t>(count), 1));
+    }
 
     for (int32_t i = 0; i < count; i++) {
         uint32_t spellId;
@@ -4220,6 +4255,7 @@ int32_t Packet_SMSG_GROUP_INVITE(void* param, NETMESSAGE msgId, uint32_t time, C
     uint8_t count = 0;
     TSGrowableArray<uint32_t> dungeons;
     msg->Get(count);
+    count = msg->clampCount(count, 1);
     dungeons.SetCount(count);
 
     for (uint32_t i = 0; i < count; i++) {
@@ -4301,7 +4337,11 @@ int32_t Packet_Group_18(void* param, NETMESSAGE msgId, uint32_t time, CDataStore
             msg->Get(gem3);
             uint32_t socketBonus = 0;
             msg->Get(socketBonus);
-            item->UpdateSockets(gem1, gem2, gem3, socketBonus);
+
+            if (item) {
+                item->UpdateSockets(gem1, gem2, gem3, socketBonus);
+            }
+
             return 1;
         }
         default:
@@ -4652,6 +4692,11 @@ int32_t CGPlayer_C::GetLanguageSkill(uint32_t language, uint32_t& skill) {
     skill = 0;
 
     if (this->m_obj->m_guid != ClntObjMgrGetActivePlayer()) {
+        return 0;
+    }
+
+    // The language comes from a chat packet: one the client does not know is one the character does not speak.
+    if (language >= CGSpellBook::m_languageSpells.Count()) {
         return 0;
     }
 
@@ -5130,9 +5175,9 @@ int32_t Packet_SMSG_GUILD_INFO(void* param, NETMESSAGE msgId, uint32_t time, CDa
     msg->Get(numMembers);
     msg->Get(numAccounts);
     char buffer[3000];
-    SStrPrintf(buffer, sizeof(buffer), FrameScript_GetText("GUILD_NAME_TEMPLATE", -1, GENDER_NOT_APPLICABLE), name);
+    SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat("GUILD_NAME_TEMPLATE", -1, GENDER_NOT_APPLICABLE), name);
     CGChat::AddChatMessage(buffer, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
-    SStrPrintf(buffer, sizeof(buffer), FrameScript_GetText("GUILD_INFO_TEMPLATE", -1, GENDER_NOT_APPLICABLE), created.m_month + 1, created.m_monthDay + 1, created.m_year + 2000, numMembers, numAccounts);
+    SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat("GUILD_INFO_TEMPLATE", -1, GENDER_NOT_APPLICABLE), created.m_month + 1, created.m_monthDay + 1, created.m_year + 2000, numMembers, numAccounts);
     CGChat::AddChatMessage(buffer, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
     return 1;
 }
@@ -5321,10 +5366,12 @@ int32_t Packet_SMSG_ARENA_TEAM_EVENT(void* param, NETMESSAGE msgId, uint32_t tim
     msg->Get(reinterpret_cast<uint8_t&>(event));
     uint8_t count;
     msg->Get(count);
-    char strings[3][256];
+    // The texts the packet does not give are empty, and those past the third are read and dropped.
+    char strings[3][256] = {};
 
     for (uint8_t i = 0; i < count; i++) {
-        msg->GetString(strings[i], sizeof(strings[i]));
+        char extra[256];
+        msg->GetString(i < 3 ? strings[i] : extra, sizeof(strings[0]));
     }
 
     UIErrors error;
@@ -5376,27 +5423,8 @@ int32_t Packet_SMSG_ARENA_TEAM_EVENT(void* param, NETMESSAGE msgId, uint32_t tim
         }
     }
 
-    switch (count) {
-        case 1: {
-            CGGameUI::DisplayError(error, strings[0]);
-            break;
-        }
-
-        case 2: {
-            CGGameUI::DisplayError(error, strings[0], strings[1]);
-            break;
-        }
-
-        case 3: {
-            CGGameUI::DisplayError(error, strings[0], strings[1], strings[2]);
-            break;
-        }
-
-        default: {
-            CGGameUI::DisplayError(error);
-            break;
-        }
-    }
+    // All three texts, whatever the count: the message of the event decides how many it prints.
+    CGGameUI::DisplayError(error, strings[0], strings[1], strings[2]);
 
     for (uint32_t i = 0; i < 3; i++) {
         CGArenaTeamInfo::UpdateRoster(i, 1);
@@ -5701,8 +5729,8 @@ int32_t Packet_SMSG_SEND_UNLEARN_SPELLS(void* param, NETMESSAGE msgId, uint32_t 
         return 1;
     }
 
-    uint32_t count;
-    msg->Get(count);
+    // A spell takes 4 bytes of the packet: a list that claims more of them than the packet holds is dropped.
+    uint32_t count = msg->count<uint32_t>(4);
     CGSpellBook::m_unlearnedSpells.SetCount(count);
 
     for (int32_t i = 0; i < static_cast<int32_t>(count); i++) {
@@ -5727,7 +5755,7 @@ void __stdcall CGPlayer_C::ReportPVPAFK(WOWGUID guid) {
 
     if (name) {
         char buffer[3000];
-        SStrPrintf(buffer, sizeof(buffer), FrameScript_GetText("REPORT_PVP_AFK_SENT", -1, GENDER_NOT_APPLICABLE), name->m_name);
+        SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat("REPORT_PVP_AFK_SENT", -1, GENDER_NOT_APPLICABLE), name->m_name);
         CGChat::AddChatMessage(buffer, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
     }
 }
@@ -6629,7 +6657,10 @@ int32_t CGPlayer_C::OnListInventory(CDataStore* msg) {
     uint8_t count;
     msg->Get(count);
 
-    STORM_ASSERT_FATAL(count <= MAX_MERCHANT_ITEMS); // 3.0: "count <= 150"
+    // The list has MAX_MERCHANT_ITEMS places: the items past them stay unread.
+    if (count > MAX_MERCHANT_ITEMS) {
+        count = MAX_MERCHANT_ITEMS;
+    }
 
     CGPlayer_C::s_lastVendorListReceived = vendor;
     uint8_t error = VENDOR_LIST_RESULT::VENDOR_LIST_RESULT_NOT_READ;
@@ -6721,12 +6752,15 @@ int32_t __stdcall CGPlayer_C::OnQuestGiverQuestDetails(CDataStore* msg) {
 
     uint32_t choiceItems[QUEST_REWARD_CHOICE_ITEMS] = { 0 };
     uint32_t choiceDisplays[QUEST_REWARD_CHOICE_ITEMS] = { 0 };
-    uint32_t choiceCounts[QUEST_REWARD_CHOICE_ITEMS];
+    uint32_t choiceCounts[QUEST_REWARD_CHOICE_ITEMS] = { 0 };
 
-    for (int32_t i = 0; i < static_cast<int32_t>(numChoices); i++) {
-        msg->Get(choiceItems[i]);
-        msg->Get(choiceCounts[i]);
-        msg->Get(choiceDisplays[i]);
+    // Choices past the last place are read and dropped.
+    numChoices = msg->clampCount(numChoices, 12);
+
+    ReadQuestItems(msg, numChoices, choiceItems, choiceCounts, choiceDisplays);
+
+    if (numChoices > QUEST_REWARD_CHOICE_ITEMS) {
+        numChoices = QUEST_REWARD_CHOICE_ITEMS;
     }
 
     uint32_t numRewards;
@@ -6734,12 +6768,14 @@ int32_t __stdcall CGPlayer_C::OnQuestGiverQuestDetails(CDataStore* msg) {
 
     uint32_t rewardItems[QUEST_REWARD_ITEMS] = { 0 };
     uint32_t rewardDisplays[QUEST_REWARD_ITEMS] = { 0 };
-    uint32_t rewardCounts[QUEST_REWARD_ITEMS];
+    uint32_t rewardCounts[QUEST_REWARD_ITEMS] = { 0 };
 
-    for (int32_t i = 0; i < static_cast<int32_t>(numRewards); i++) {
-        msg->Get(rewardItems[i]);
-        msg->Get(rewardCounts[i]);
-        msg->Get(rewardDisplays[i]);
+    numRewards = msg->clampCount(numRewards, 12);
+
+    ReadQuestItems(msg, numRewards, rewardItems, rewardCounts, rewardDisplays);
+
+    if (numRewards > QUEST_REWARD_ITEMS) {
+        numRewards = QUEST_REWARD_ITEMS;
     }
 
     uint32_t money;
@@ -6790,16 +6826,21 @@ int32_t __stdcall CGPlayer_C::OnQuestGiverQuestDetails(CDataStore* msg) {
         msg->Get(factionOverrides[i]);
     }
 
-    uint32_t emoteCount;
-    msg->Get(emoteCount);
-
+    // A unit queues four emotes: the ones past them are read and dropped.
+    uint32_t emoteCount = msg->heldCount<uint32_t>(8);
+    std::array<QUESTGIVEREMOTENODE, 4> emoteNodes = {};
     QUESTGIVEREMOTEQUEUE emotes;
-    emotes.m_nodes = static_cast<QUESTGIVEREMOTENODE*>(alloca(emoteCount * sizeof(QUESTGIVEREMOTENODE)));
-    emotes.m_count = emoteCount;
+    emotes.m_nodes = emoteNodes.data();
+    emotes.m_count = emoteCount < emoteNodes.size() ? emoteCount : static_cast<uint32_t>(emoteNodes.size());
 
-    for (int32_t i = 0; i < static_cast<int32_t>(emoteCount); i++) {
-        msg->Get(reinterpret_cast<uint32_t&>(emotes.m_nodes[i].emoteID));
-        msg->Get(emotes.m_nodes[i].delay);
+    for (uint32_t i = 0; i < emoteCount; i++) {
+        QUESTGIVEREMOTENODE node = {};
+        node.emoteID = msg->read<decltype(node.emoteID)>();
+        msg->Get(node.delay);
+
+        if (i < emoteNodes.size()) {
+            emoteNodes[i] = node;
+        }
     }
 
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(npc, TYPE_UNIT, __FILE__, __LINE__));
@@ -6925,16 +6966,21 @@ int32_t __stdcall CGPlayer_C::OnQuestGiverOfferReward(CDataStore* msg) {
     uint32_t suggestedGroupNum;
     msg->Get(suggestedGroupNum);
 
-    uint32_t emoteCount;
-    msg->Get(emoteCount);
-
+    // A unit queues four emotes: the ones past them are read and dropped.
+    uint32_t emoteCount = msg->heldCount<uint32_t>(8);
+    std::array<QUESTGIVEREMOTENODE, 4> emoteNodes = {};
     QUESTGIVEREMOTEQUEUE emotes;
-    emotes.m_nodes = static_cast<QUESTGIVEREMOTENODE*>(alloca(emoteCount * sizeof(QUESTGIVEREMOTENODE)));
-    emotes.m_count = emoteCount;
+    emotes.m_nodes = emoteNodes.data();
+    emotes.m_count = emoteCount < emoteNodes.size() ? emoteCount : static_cast<uint32_t>(emoteNodes.size());
 
-    for (int32_t i = 0; i < static_cast<int32_t>(emoteCount); i++) {
-        msg->Get(emotes.m_nodes[i].delay);
-        msg->Get(reinterpret_cast<uint32_t&>(emotes.m_nodes[i].emoteID));
+    for (uint32_t i = 0; i < emoteCount; i++) {
+        QUESTGIVEREMOTENODE node = {};
+        msg->Get(node.delay);
+        node.emoteID = msg->read<decltype(node.emoteID)>();
+
+        if (i < emoteNodes.size()) {
+            emoteNodes[i] = node;
+        }
     }
 
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(npc, TYPE_UNIT, __FILE__, __LINE__));
@@ -6948,12 +6994,15 @@ int32_t __stdcall CGPlayer_C::OnQuestGiverOfferReward(CDataStore* msg) {
 
     uint32_t choiceItems[QUEST_REWARD_CHOICE_ITEMS] = { 0 };
     uint32_t choiceDisplays[QUEST_REWARD_CHOICE_ITEMS] = { 0 };
-    uint32_t choiceCounts[QUEST_REWARD_CHOICE_ITEMS];
+    uint32_t choiceCounts[QUEST_REWARD_CHOICE_ITEMS] = { 0 };
 
-    for (int32_t i = 0; i < static_cast<int32_t>(numChoices); i++) {
-        msg->Get(choiceItems[i]);
-        msg->Get(choiceCounts[i]);
-        msg->Get(choiceDisplays[i]);
+    // Choices past the last place are read and dropped.
+    numChoices = msg->clampCount(numChoices, 12);
+
+    ReadQuestItems(msg, numChoices, choiceItems, choiceCounts, choiceDisplays);
+
+    if (numChoices > QUEST_REWARD_CHOICE_ITEMS) {
+        numChoices = QUEST_REWARD_CHOICE_ITEMS;
     }
 
     uint32_t numRewards;
@@ -6961,12 +7010,14 @@ int32_t __stdcall CGPlayer_C::OnQuestGiverOfferReward(CDataStore* msg) {
 
     uint32_t rewardItems[QUEST_REWARD_ITEMS] = { 0 };
     uint32_t rewardDisplays[QUEST_REWARD_ITEMS] = { 0 };
-    uint32_t rewardCounts[QUEST_REWARD_ITEMS];
+    uint32_t rewardCounts[QUEST_REWARD_ITEMS] = { 0 };
 
-    for (int32_t i = 0; i < static_cast<int32_t>(numRewards); i++) {
-        msg->Get(rewardItems[i]);
-        msg->Get(rewardCounts[i]);
-        msg->Get(rewardDisplays[i]);
+    numRewards = msg->clampCount(numRewards, 12);
+
+    ReadQuestItems(msg, numRewards, rewardItems, rewardCounts, rewardDisplays);
+
+    if (numRewards > QUEST_REWARD_ITEMS) {
+        numRewards = QUEST_REWARD_ITEMS;
     }
 
     uint32_t money;
@@ -7350,14 +7401,14 @@ static void CrossedInebriationThresholdItemCallback(int32_t id, const WOWGUID& g
         if (player->m_obj->m_guid != ClntObjMgrGetActivePlayer()) {
             SStrPrintf(token, sizeof(token), "DRUNK_MESSAGE_ITEM_OTHER%d", threshold + 1);
             const char* link = CGTooltip::GetItemHyperlinkString(id, stats->m_quality, 0, 0, 0);
-            SStrPrintf(buffer, sizeof(buffer), FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE), player->GetUnitName(nullptr, 1), link);
+            SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE), player->GetUnitName(nullptr, 1), link);
             CGChat::AddChatMessage(buffer, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
             return;
         }
 
         SStrPrintf(token, sizeof(token), "DRUNK_MESSAGE_ITEM_SELF%d", threshold + 1);
         const char* link = CGTooltip::GetItemHyperlinkString(id, stats->m_quality, 0, 0, 0);
-        SStrPrintf(buffer, sizeof(buffer), FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE), link);
+        SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE), link);
     } else {
         if (player->IsActivePlayer()) {
             SStrPrintf(token, sizeof(token), "DRUNK_MESSAGE_SELF%d", threshold + 1);
@@ -7365,7 +7416,7 @@ static void CrossedInebriationThresholdItemCallback(int32_t id, const WOWGUID& g
             SStrPrintf(token, sizeof(token), "DRUNK_MESSAGE_OTHER%d", threshold + 1);
         }
 
-        SStrPrintf(buffer, sizeof(buffer), FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE), player->GetUnitName(nullptr, 1));
+        SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE), player->GetUnitName(nullptr, 1));
     }
 
     CGChat::AddChatMessage(buffer, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
@@ -7404,7 +7455,7 @@ int32_t __stdcall CGPlayer_C::OnQuestGiverQuestList(CDataStore* msg) {
 
     QUESTGIVEREMOTENODE emote;
     msg->Get(emote.delay);
-    msg->Get(reinterpret_cast<uint32_t&>(emote.emoteID));
+    emote.emoteID = msg->read<decltype(emote.emoteID)>();
 
     uint8_t count;
     msg->Get(count);
@@ -7418,6 +7469,11 @@ int32_t __stdcall CGPlayer_C::OnQuestGiverQuestList(CDataStore* msg) {
     CGQuestInfo::SetState(npc, WOWGUID(), QUEST_GREETING, greeting, 0, 0);
 
     char titles[QUESTGIVER_MAX_QUEST_COUNT][512];
+
+    // The list has 32 places: what the packet holds past them stays unread.
+    if (count > QUESTGIVER_MAX_QUEST_COUNT) {
+        count = QUESTGIVER_MAX_QUEST_COUNT;
+    }
 
     for (uint32_t i = 0; i < count; i++) {
         msg->Get(s_questListIds[i]);
@@ -7467,7 +7523,7 @@ int32_t __stdcall CGPlayer_C::OnQuestGiverRequestItems(CDataStore* msg) {
 
     QUESTGIVEREMOTENODE node;
     msg->Get(node.delay);
-    msg->Get(reinterpret_cast<uint32_t&>(node.emoteID));
+    node.emoteID = msg->read<decltype(node.emoteID)>();
 
     uint32_t autoLaunched;
     msg->Get(autoLaunched);
@@ -7485,13 +7541,15 @@ int32_t __stdcall CGPlayer_C::OnQuestGiverRequestItems(CDataStore* msg) {
     msg->Get(numItems);
 
     uint32_t itemIds[MAX_REQUIRED_ITEMS] = { 0 };
-    uint32_t itemCounts[MAX_REQUIRED_ITEMS];
-    uint32_t itemDisplays[MAX_REQUIRED_ITEMS];
+    uint32_t itemCounts[MAX_REQUIRED_ITEMS] = { 0 };
+    uint32_t itemDisplays[MAX_REQUIRED_ITEMS] = { 0 };
+    // Items past the last place are read and dropped.
+    numItems = msg->clampCount(numItems, 12);
 
-    for (int32_t i = 0; i < static_cast<int32_t>(numItems); i++) {
-        msg->Get(itemIds[i]);
-        msg->Get(itemCounts[i]);
-        msg->Get(itemDisplays[i]);
+    ReadQuestItems(msg, numItems, itemIds, itemCounts, itemDisplays);
+
+    if (numItems > MAX_REQUIRED_ITEMS) {
+        numItems = MAX_REQUIRED_ITEMS;
     }
 
     uint32_t completable0;
@@ -7714,7 +7772,7 @@ static void QuestCompleteCallback(int32_t id, const WOWGUID& guid, void* param, 
 
     if (rewards->m_honor > 0) {
         rewards->m_honor = static_cast<int32_t>(static_cast<uint32_t>(rewards->m_honor) / 10 + 0.5);
-        const char* format = FrameScript_GetText("COMBATLOG_HONORAWARD", -1, GENDER_NOT_APPLICABLE);
+        const char* format = FrameScript_GetFormat("COMBATLOG_HONORAWARD", -1, GENDER_NOT_APPLICABLE);
 
         if (format && *format) {
             SStrPrintf(text, sizeof(text), format, rewards->m_honor);
@@ -7725,7 +7783,7 @@ static void QuestCompleteCallback(int32_t id, const WOWGUID& guid, void* param, 
     }
 
     if (rewards->m_talents > 0) {
-        const char* format = FrameScript_GetText("LEVEL_UP_CHAR_POINTS", -1, GENDER_NOT_APPLICABLE);
+        const char* format = FrameScript_GetFormat("LEVEL_UP_CHAR_POINTS", -1, GENDER_NOT_APPLICABLE);
 
         if (format && *format) {
             SStrPrintf(text, sizeof(text), format, rewards->m_talents);
@@ -7734,7 +7792,7 @@ static void QuestCompleteCallback(int32_t id, const WOWGUID& guid, void* param, 
     }
 
     if (rewards->m_arenaPoints > 0) {
-        const char* format = FrameScript_GetText("COMBATLOG_ARENAPOINTSAWARD", -1, GENDER_NOT_APPLICABLE);
+        const char* format = FrameScript_GetFormat("COMBATLOG_ARENAPOINTSAWARD", -1, GENDER_NOT_APPLICABLE);
 
         if (format && *format) {
             SStrPrintf(text, sizeof(text), format, rewards->m_arenaPoints);
@@ -8038,13 +8096,15 @@ static void ReadInspectItems(CDataStore* msg) {
         item->m_itemId = itemId;
         uint16_t enchantMask = 0;
         msg->Get(enchantMask);
-        int32_t* enchant = item->m_enchants;
-
-        for (uint32_t bits = enchantMask; bits; bits >>= 1, enchant++) {
+        // The mask has 16 bits and an item fewer places: the enchants past them are read and dropped.
+        for (uint32_t bits = enchantMask, place = 0; bits; bits >>= 1, place++) {
             if (bits & 1) {
                 uint16_t enchantId = 0;
                 msg->Get(enchantId);
-                *enchant = enchantId;
+
+                if (place < std::size(item->m_enchants)) {
+                    item->m_enchants[place] = enchantId;
+                }
             }
         }
 
@@ -8442,7 +8502,10 @@ int32_t CGPlayer_C::GetLootItemSlotType(uint32_t slot) {
 // VERIFY: 5e3e02c7 manual
 // OFFSET: 0x006DC770
 void CGPlayer_C::ClearLootItemSlotType(WOWGUID lootObject, uint32_t slot) {
-    STORM_ASSERT_FATAL(slot < NUM_LOOT_SLOTS); // 3.0: "slot < MAX_LOOT_ITEMS"
+    // The slot comes from a packet: one the loot window does not have is left alone.
+    if (slot >= NUM_LOOT_SLOTS) {
+        return;
+    }
 
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -8463,7 +8526,7 @@ int32_t __stdcall CGPlayer_C::OnLootMoneyNotify(CDataStore* msg) {
         char money[1024];
         GetCurrencyText(amount, money, sizeof(money), ", ");
         char text[3000];
-        SStrPrintf(text, sizeof(text), FrameScript_GetText(alone ? "YOU_LOOT_MONEY" : "LOOT_MONEY_SPLIT", -1, GENDER_NOT_APPLICABLE), money);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat(alone ? "YOU_LOOT_MONEY" : "LOOT_MONEY_SPLIT", -1, GENDER_NOT_APPLICABLE), money);
         CGChat::AddChatMessage(text, CHAT_MSG_MONEY, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
     }
 
@@ -8540,7 +8603,9 @@ int32_t CGPlayer_C::OnLootResponse(uint32_t eventTime, CDataStore* msg) {
         for (uint32_t i = 0; i < count; i++) {
             uint8_t slot;
             msg->Get(slot);
-            PlayerLootItem& item = s_lootItems[slot];
+            // An item in a slot the loot window does not have is read and dropped.
+            PlayerLootItem dropped;
+            PlayerLootItem& item = slot < NUM_LOOT_SLOTS ? s_lootItems[slot] : dropped;
             msg->Get(reinterpret_cast<uint32_t&>(item.m_itemId));
             msg->Get(reinterpret_cast<uint32_t&>(item.m_count));
             msg->Get(reinterpret_cast<uint32_t&>(item.m_displayId));
@@ -8548,7 +8613,7 @@ int32_t CGPlayer_C::OnLootResponse(uint32_t eventTime, CDataStore* msg) {
             msg->Get(reinterpret_cast<uint32_t&>(item.m_randomPropertyId));
             uint8_t slotType;
             msg->Get(slotType);
-            s_lootItems[slot].m_slotType = slotType;
+            item.m_slotType = slotType;
         }
 
         CGGameUI::OpenLoot(lootobject, coins, static_cast<LOOT_ACQUIRE>(lootAcquire));
@@ -8614,6 +8679,10 @@ int32_t CGPlayer_C::OnLootRemoved(CDataStore* msg) {
     uint8_t slot;
     msg->Get(slot);
 
+    if (slot >= NUM_LOOT_SLOTS) {
+        return 1;
+    }
+
     if (ClntObjMgrObjectPtr(this->m_lootTarget, TYPE_OBJECT, __FILE__, __LINE__)) {
         memset(&s_lootItems[slot], 0, sizeof(s_lootItems[slot]));
         CGGameUI::ClearLootSlot(slot);
@@ -8630,7 +8699,7 @@ int32_t CGPlayer_C::OnLootSlotChanged(CDataStore* msg) {
     msg->Get(guid.m_guid);
     msg->Get(slot);
 
-    if (!ClntObjMgrObjectPtr(this->m_lootTarget, TYPE_OBJECT, __FILE__, __LINE__) || this->m_lootTarget != guid) {
+    if (slot >= NUM_LOOT_SLOTS || !ClntObjMgrObjectPtr(this->m_lootTarget, TYPE_OBJECT, __FILE__, __LINE__) || this->m_lootTarget != guid) {
         msg->m_read = msg->m_size;
         return 1;
     }
@@ -8951,7 +9020,7 @@ static void RandomRollNameQueryCallback(int32_t id, const WOWGUID& guid, void* p
 
         if (name) {
             char text[3000];
-            SStrPrintf(text, sizeof(text), FrameScript_GetText("RANDOM_ROLL_RESULT", -1, GENDER_NOT_APPLICABLE), name->m_name, roll[2], roll[0], roll[1]);
+            SStrPrintf(text, sizeof(text), FrameScript_GetFormat("RANDOM_ROLL_RESULT", -1, GENDER_NOT_APPLICABLE), name->m_name, roll[2], roll[0], roll[1]);
             CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
         }
     }
@@ -9056,11 +9125,13 @@ int32_t Packet_Group_9(void* param, NETMESSAGE msgId, uint32_t time, CDataStore*
                 case BAG_ITEM_MAX_LIMIT_CATEGORY_EQUIPPED_EXCEEDED_IS: {
                     uint32_t category = 0;
                     msg->Get(category);
-                    STORM_ASSERT_FATAL(category); // 3.0: "limitCategory"
                     ItemLimitCategoryRec* rec = g_itemLimitCategoryDB.GetRecord(category);
-                    STORM_ASSERT_FATAL(rec); // 3.0: "limitRec"
 
-                    CGGameUI::DisplayError(error, rec->m_quantity, rec->m_name);
+                    // A category the client does not know has no text to show.
+                    if (rec) {
+                        CGGameUI::DisplayError(error, rec->m_quantity, rec->m_name);
+                    }
+
                     break;
                 }
 
@@ -9392,7 +9463,7 @@ int32_t Packet_Group_9(void* param, NETMESSAGE msgId, uint32_t time, CDataStore*
                 }
 
                 char text[3000];
-                SStrPrintf(text, sizeof(text), FrameScript_GetText("RANDOM_ROLL_RESULT", -1, GENDER_NOT_APPLICABLE), name->m_name, roll[2], roll[0], roll[1]);
+                SStrPrintf(text, sizeof(text), FrameScript_GetFormat("RANDOM_ROLL_RESULT", -1, GENDER_NOT_APPLICABLE), name->m_name, roll[2], roll[0], roll[1]);
                 CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
             }
 
@@ -9634,9 +9705,9 @@ int32_t Packet_Group_9(void* param, NETMESSAGE msgId, uint32_t time, CDataStore*
         case SMSG_FORCED_DEATH_UPDATE: {
             CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
+            // Without a character there is nothing to update: the packet is dropped.
             if (!player) {
-                SErrDisplayAppFatalMessage("", "", 0);
-                return 0;
+                return 1;
             }
 
             player->UpdateRepopTimer();
@@ -9744,9 +9815,9 @@ int32_t Packet_Group_9(void* param, NETMESSAGE msgId, uint32_t time, CDataStore*
             msg->Get(soundId);
             CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
-            if (!player) {
-                SErrDisplayAppFatalMessage("", "", 0);
-                return 0;
+            // Without a character or a camera there is nothing to shake: the packet is dropped.
+            if (!player || !CGWorldFrame::GetActiveCamera()) {
+                return 1;
             }
 
             C3Vector position = player->GetPosition();
@@ -9847,7 +9918,7 @@ void CGPlayer_C::SwapGuildBankItem(int32_t itemId, uint32_t virtualSlot, uint8_t
     uint8_t tabSlot = virtualSlot % 98;
     CDataStore msg;
 
-    if (tab < 6 && CGGuildInfo::m_rankInfo[this->m_player->playerGuildrank].m_bankTabStacksPerDay[tab]) {
+    if (tab < 6 && CGGuildInfo::RankInfoOf(this->m_player->playerGuildrank).m_bankTabStacksPerDay[tab]) {
         msg.Put(static_cast<uint32_t>(CMSG_GUILD_BANK_SWAP_ITEMS));
         msg.Put(banker.m_guid);
         msg.Put(static_cast<uint8_t>(0));
@@ -11497,8 +11568,10 @@ int32_t Packet_SMSG_GROUP_LIST(void* param, NETMESSAGE msgId, uint32_t time, CDa
         }
     }
 
-    uint32_t memberCount;
-    msg->Get(memberCount);
+    // A member takes at least 13 bytes of the packet.
+    uint32_t memberCount = msg->clampCount(msg->read<uint32_t>(), 13);
+    // The raid arrays keep one place for the player: members past them are read and left out of the raid.
+    const uint32_t maxOthers = CGRaidInfo::MAX_RAID_MEMBERS - 1;
     WOWGUID oldMembers[CGPartyInfo::MAX_PARTY_MEMBERS] = {};
     WOWGUID partyGuids[CGPartyInfo::MAX_PARTY_MEMBERS] = {};
     BOOL wasInGroup = 0;
@@ -11533,17 +11606,24 @@ int32_t Packet_SMSG_GROUP_LIST(void* param, NETMESSAGE msgId, uint32_t time, CDa
 
     uint32_t partyCount = 0;
     int32_t joined = 0;
-    uint32_t subgroups[CGRaidInfo::MAX_RAID_MEMBERS];
-    uint8_t raidFlags[CGRaidInfo::MAX_RAID_MEMBERS];
-    uint32_t raidRoles[CGRaidInfo::MAX_RAID_MEMBERS];
-    uint8_t online[41];
+    uint32_t subgroups[CGRaidInfo::MAX_RAID_MEMBERS] = {};
+    uint8_t raidFlags[CGRaidInfo::MAX_RAID_MEMBERS] = {};
+    uint32_t raidRoles[CGRaidInfo::MAX_RAID_MEMBERS] = {};
+    uint8_t online[41] = {};
     char name[48];
+    name[0] = '\0';
 
     for (uint32_t j = 0; j < memberCount; j++) {
         msg->GetString(name, sizeof(name));
         WOWGUID guid;
         msg->Get(guid.m_guid);
-        msg->Get(online[j]);
+        uint8_t memberOnline;
+        msg->Get(memberOnline);
+
+        if (j < maxOthers) {
+            online[j] = memberOnline;
+        }
+
         uint8_t memberSubgroup;
         msg->Get(memberSubgroup);
         uint8_t memberFlags;
@@ -11555,10 +11635,12 @@ int32_t Packet_SMSG_GROUP_LIST(void* param, NETMESSAGE msgId, uint32_t time, CDa
             continue;
         }
 
-        subgroups[j] = memberSubgroup;
-        raidGuids[j] = guid;
-        raidFlags[j] = memberFlags;
-        raidRoles[j] = memberRoles;
+        if (j < maxOthers) {
+            subgroups[j] = memberSubgroup;
+            raidGuids[j] = guid;
+            raidFlags[j] = memberFlags;
+            raidRoles[j] = memberRoles;
+        }
 
         if (memberSubgroup != subgroup || partyCount >= CGPartyInfo::MAX_PARTY_MEMBERS) {
             continue;
@@ -11592,7 +11674,7 @@ int32_t Packet_SMSG_GROUP_LIST(void* param, NETMESSAGE msgId, uint32_t time, CDa
             readyCheck = &oldReadyChecks[i];
         }
 
-        CGPartyInfo::AddMember(guid, online[j] != 0, state, memberFlags, memberRoles, readyCheck);
+        CGPartyInfo::AddMember(guid, memberOnline != 0, state, memberFlags, memberRoles, readyCheck);
         partyCount++;
     }
 
@@ -11637,12 +11719,13 @@ int32_t Packet_SMSG_GROUP_LIST(void* param, NETMESSAGE msgId, uint32_t time, CDa
             }
 
             uint32_t k = 0;
+            uint32_t searched = memberCount < std::size(partyGuids) ? memberCount : static_cast<uint32_t>(std::size(partyGuids));
 
-            while (k < memberCount && partyGuids[k] != old) {
+            while (k < searched && partyGuids[k] != old) {
                 k++;
             }
 
-            if (k != memberCount) {
+            if (k != searched) {
                 continue;
             }
 
@@ -11694,7 +11777,9 @@ int32_t Packet_SMSG_GROUP_LIST(void* param, NETMESSAGE msgId, uint32_t time, CDa
     bool wasRaid = CGRaidInfo::m_numMembers != 0;
 
     if (isRaid) {
-        STORM_ASSERT_FATAL(memberCount < CGRaidInfo::MAX_RAID_MEMBERS); // 3.0: "count < MAX_RAIDGROUP"
+        if (memberCount > maxOthers) {
+            memberCount = maxOthers;
+        }
 
         raidGuids[memberCount] = ClntObjMgrGetActivePlayer();
         subgroups[memberCount] = subgroup;
@@ -11776,13 +11861,16 @@ int32_t Packet_MSG_SAVE_GUILD_EMBLEM(void* param, NETMESSAGE msgId, uint32_t tim
 int32_t Packet_SMSG_GUILD_EVENT(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint8_t event = 0;
     uint8_t numStrings;
-    char strings[3][1024];
+    // The texts the packet does not give are empty, and those past the third are read and dropped.
+    char strings[3][1024] = {};
     msg->Get(event);
     msg->Get(numStrings);
 
     for (uint8_t i = 0; i < numStrings; i++) {
-        msg->GetString(strings[i], sizeof(strings[i]));
-        TruncateNewLines(strings[i]);
+        char extra[1024];
+        char* string = i < 3 ? strings[i] : extra;
+        msg->GetString(string, sizeof(strings[0]));
+        TruncateNewLines(string);
     }
 
     UIErrors error;
@@ -11857,7 +11945,11 @@ int32_t Packet_SMSG_GUILD_EVENT(void* param, NETMESSAGE msgId, uint32_t time, CD
             uint32_t rank = SStrToInt(strings[0]);
             char name[64];
             SStrCopy(name, strings[1], sizeof(name));
-            ScrubString(name, stats->m_rankNames[rank], 16, sizeof(stats->m_rankNames[rank]), SCRUB_FLAG_TRUNCATE_NEWLINES);
+
+            if (rank < std::size(stats->m_rankNames)) {
+                ScrubString(name, stats->m_rankNames[rank], 16, sizeof(stats->m_rankNames[rank]), SCRUB_FLAG_TRUNCATE_NEWLINES);
+            }
+
             stats->m_numRanks = SStrToInt(strings[2]);
             UpdateGuildRoster(1);
 
@@ -11922,7 +12014,10 @@ int32_t Packet_SMSG_GUILD_EVENT(void* param, NETMESSAGE msgId, uint32_t time, CD
             return 1;
 
         case GUILD_EVENT_BANK_TAB_ADDED:
-            CGGuildBankInfo::m_numTabs++;
+            if (CGGuildBankInfo::m_numTabs < MAX_GUILDBANK_TABS) {
+                CGGuildBankInfo::m_numTabs++;
+            }
+
             FrameScript_SignalEvent(SCRIPT_EVENT_GUILDBANK_UPDATE_TABS, nullptr);
             return 1;
 
@@ -11931,7 +12026,7 @@ int32_t Packet_SMSG_GUILD_EVENT(void* param, NETMESSAGE msgId, uint32_t time, CD
             return 1;
 
         case GUILD_EVENT_BANK_MONEY_SET: {
-            uint64_t money;
+            uint64_t money = 0;
             sscanf(strings[0], "%016I64X", &money);
             CGGuildBankInfo::m_money = money;
             CDataStore query;
@@ -11963,24 +12058,8 @@ int32_t Packet_SMSG_GUILD_EVENT(void* param, NETMESSAGE msgId, uint32_t time, CD
             break;
     }
 
-    switch (numStrings) {
-        case 1:
-            CGGameUI::DisplayError(error, strings[0]);
-            break;
-
-        case 2:
-            CGGameUI::DisplayError(error, strings[0], strings[1]);
-            break;
-
-        case 3:
-            CGGameUI::DisplayError(error, strings[0], strings[1], strings[2]);
-            break;
-
-        default:
-            CGGameUI::DisplayError(error);
-            break;
-    }
-
+    // All three texts, whatever the count: the message of the event decides how many it prints.
+    CGGameUI::DisplayError(error, strings[0], strings[1], strings[2]);
     UpdateGuildRoster(1);
     return 1;
 }
@@ -12148,10 +12227,10 @@ int32_t ReportDailyQuestsRemaining(WOWGUID guid, uint32_t offset, uint32_t count
     char text[3000];
 
     if (completed == 25) {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("NO_DAILY_QUESTS_REMAINING", -1, GENDER_NOT_APPLICABLE));
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("NO_DAILY_QUESTS_REMAINING", -1, GENDER_NOT_APPLICABLE));
         s_dailyQuestsUntouched = false;
     } else {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("DAILY_QUESTS_REMAINING", -1, GENDER_NOT_APPLICABLE), 25 - completed);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("DAILY_QUESTS_REMAINING", -1, GENDER_NOT_APPLICABLE), 25 - completed);
         s_dailyQuestsUntouched = completed == 0;
     }
 
@@ -12489,14 +12568,10 @@ static void ResurrectNameQueryCallback(int32_t id, const WOWGUID& guid, void* pa
 // OFFSET: 0x006DBD00
 int32_t Packet_SMSG_RESURRECT_REQUEST(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID offerer;
-    uint32_t length;
-    void* data;
     uint8_t sickness;
     uint8_t useTimer;
     msg->Get(offerer.m_guid);
-    msg->Get(length);
-    msg->GetDataInSitu(data, length);
-    const char* name = static_cast<const char*>(data);
+    const char* name = msg->sizedString(msg->read<uint32_t>());
     msg->Get(sickness);
     msg->Get(useTimer);
     CGPlayer_C::s_resurrectOfferer = offerer;
@@ -12612,7 +12687,8 @@ void __stdcall CGPlayer_C::ShowTaxiNodes(CDataStore* msg) {
     }
 
     if (show) {
-        if (knownNodes >= 2) {
+        // The map is drawn around the node the character is at: it must be one the client knows.
+        if (knownNodes >= 2 && g_taxiNodesDB.GetRecord(currentNode)) {
             CGTaxiMap::SetupMap(unit, currentNode, nodeMask);
         } else {
             CGGameUI::DisplayError(ERR_TAXINOPATHS);
@@ -13219,7 +13295,7 @@ void CGPlayer_C::Dance() {
 
     int32_t index = this->m_danceMoveIndex;
 
-    if (index < dance->m_count) {
+    if (index >= 0 && index < dance->m_count) {
         DanceMovesRec* move = g_danceMovesDB.GetRecord(dance->m_moves[index]);
 
         if (move) {
@@ -13318,11 +13394,14 @@ void CGPlayer_C::PlayDanceMove(const DanceMovesRec* move) {
             ClientSetTimer(1000 * move->m_param, DanceTimerCallback, this->m_obj->m_guid.m_guid, nullptr);
 
             if (move->m_type == DANCE_MOVE_REPEAT) {
-                DanceMovesRec* previous = g_danceMovesDB.GetRecord(this->m_dance->m_moves[this->m_danceMoveIndex - 1]);
+                // A repeat plays the move before it again: there must be one, and it must be a move that plays.
+                PlayerDance* dance = this->m_dance;
+                int32_t index = this->m_danceMoveIndex;
+                DanceMovesRec* previous = dance && index > 0 && index < dance->m_count ? g_danceMovesDB.GetRecord(dance->m_moves[index - 1]) : nullptr;
 
-                STORM_ASSERT_FATAL(previous->m_type != DANCE_MOVE_REPEAT && previous->m_type != DANCE_MOVE_HOLD); // 3.0: "prevRec->m_type != DANCE_MOVE_REPEAT && prevRec->m_type != DANCE_MOVE_HOLD"
-
-                this->PlayDanceMove(previous);
+                if (previous && previous->m_type != DANCE_MOVE_REPEAT && previous->m_type != DANCE_MOVE_HOLD) {
+                    this->PlayDanceMove(previous);
+                }
             }
 
             break;
@@ -13343,10 +13422,11 @@ void CGPlayer_C::DanceMoveAnimComplete() {
     }
 
     int32_t index = this->m_danceMoveIndex;
-    DanceMovesRec* move = g_danceMovesDB.GetRecord(dance->m_moves[index]);
+    DanceMovesRec* move = index >= 0 && index < dance->m_count ? g_danceMovesDB.GetRecord(dance->m_moves[index]) : nullptr;
+    DanceMovesRec* previous = move && move->m_type == DANCE_MOVE_REPEAT && index > 0 ? g_danceMovesDB.GetRecord(dance->m_moves[index - 1]) : nullptr;
 
-    if (move->m_type == DANCE_MOVE_REPEAT          && index > 0) {
-        this->PlayDanceMove(g_danceMovesDB.GetRecord(dance->m_moves[index - 1]));
+    if (previous && previous->m_type != DANCE_MOVE_REPEAT && previous->m_type != DANCE_MOVE_HOLD) {
+        this->PlayDanceMove(previous);
     } else {
         this->DanceMoveComplete();
     }
@@ -13717,18 +13797,24 @@ int32_t __stdcall CGPlayer_C::OnTrainerList(CDataStore* msg) {
     uint32_t count;
     msg->Get(count);
 
-    int32_t* spellIds = static_cast<int32_t*>(alloca(sizeof(int32_t) * count));
-    uint8_t* states = static_cast<uint8_t*>(alloca(count));
-    int32_t* moneyCosts = static_cast<int32_t*>(alloca(sizeof(int32_t) * count));
-    int32_t* talentCosts = static_cast<int32_t*>(alloca(sizeof(int32_t) * count));
-    int32_t* professionCosts = static_cast<int32_t*>(alloca(sizeof(int32_t) * count));
-    uint8_t* levelReqs = static_cast<uint8_t*>(alloca(count));
-    int32_t* skillReqs = static_cast<int32_t*>(alloca(sizeof(int32_t) * count));
-    int32_t* skillRankReqs = static_cast<int32_t*>(alloca(sizeof(int32_t) * count));
-    int32_t* stepSpells = static_cast<int32_t*>(alloca(sizeof(int32_t) * count));
-    int32_t* abilityReqs0 = static_cast<int32_t*>(alloca(sizeof(int32_t) * count));
-    int32_t* abilityReqs1 = static_cast<int32_t*>(alloca(sizeof(int32_t) * count));
-    int32_t* abilityReqs2 = static_cast<int32_t*>(alloca(sizeof(int32_t) * count));
+    // A service takes 38 bytes of the packet: a list that claims more of them than the packet holds is dropped.
+    if (count > msg->clampCount(count, 38)) {
+        msg->fail();
+        return 1;
+    }
+
+    std::vector<int32_t> spellIds(count);
+    std::vector<uint8_t> states(count);
+    std::vector<int32_t> moneyCosts(count);
+    std::vector<int32_t> talentCosts(count);
+    std::vector<int32_t> professionCosts(count);
+    std::vector<uint8_t> levelReqs(count);
+    std::vector<int32_t> skillReqs(count);
+    std::vector<int32_t> skillRankReqs(count);
+    std::vector<int32_t> stepSpells(count);
+    std::vector<int32_t> abilityReqs0(count);
+    std::vector<int32_t> abilityReqs1(count);
+    std::vector<int32_t> abilityReqs2(count);
 
     for (uint32_t i = 0; i < count; i++) {
         msg->Get(reinterpret_cast<uint32_t&>(spellIds[i]));
@@ -13743,16 +13829,22 @@ int32_t __stdcall CGPlayer_C::OnTrainerList(CDataStore* msg) {
         msg->Get(reinterpret_cast<uint32_t&>(abilityReqs0[i]));
         msg->Get(reinterpret_cast<uint32_t&>(abilityReqs1[i]));
         msg->Get(reinterpret_cast<uint32_t&>(abilityReqs2[i]));
+
+        // The state of a service is counted in a table with one place for each state.
+        if (states[i] >= NUM_TRAINER_SERVICE_TYPES) {
+            msg->fail();
+            return 1;
+        }
     }
 
     char greeting[2048];
     msg->GetString(greeting, sizeof(greeting));
-    const int32_t* pointCosts[2] = { talentCosts, professionCosts };
-    const int32_t* abilityReqs[3] = { abilityReqs0, abilityReqs1, abilityReqs2 };
+    const int32_t* pointCosts[2] = { talentCosts.data(), professionCosts.data() };
+    const int32_t* abilityReqs[3] = { abilityReqs0.data(), abilityReqs1.data(), abilityReqs2.data() };
 
     if (trainer == s_lastTrainerRequest || trainer == CGGossipInfo::s_gossip) {
         CGClassTrainer::SetTrainer(trainer, static_cast<TRAINER_TYPE>(type));
-        CGClassTrainer::AddServices(count, spellIds, moneyCosts, pointCosts, levelReqs, skillReqs, skillRankReqs, stepSpells, abilityReqs, states, greeting);
+        CGClassTrainer::AddServices(count, spellIds.data(), moneyCosts.data(), pointCosts, levelReqs.data(), skillReqs.data(), skillRankReqs.data(), stepSpells.data(), abilityReqs, states.data(), greeting);
     }
 
     return 1;
@@ -13985,7 +14077,7 @@ int32_t CGPlayer_C::OnItemRefundResult(CDataStore* msg) {
     }
 
     char text[3000];
-    SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_REFUND_MSG", -1, GENDER_NOT_APPLICABLE));
+    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_REFUND_MSG", -1, GENDER_NOT_APPLICABLE));
     CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
 
     if (money > 0) {
@@ -13997,9 +14089,9 @@ int32_t CGPlayer_C::OnItemRefundResult(CDataStore* msg) {
         uint32_t current = this->m_player->m_playerFieldHonorCurrency;
 
         if (current + honor <= MAX_HONOR_CURRENCY) {
-            SStrPrintf(text, sizeof(text), FrameScript_GetText("CURRENCY_AMOUNT_REFUND_FORMAT", -1, GENDER_NOT_APPLICABLE), honor, FrameScript_GetText("HONOR_POINTS", -1, GENDER_NOT_APPLICABLE));
+            SStrPrintf(text, sizeof(text), FrameScript_GetFormat("CURRENCY_AMOUNT_REFUND_FORMAT", -1, GENDER_NOT_APPLICABLE), honor, FrameScript_GetText("HONOR_POINTS", -1, GENDER_NOT_APPLICABLE));
         } else {
-            SStrPrintf(text, sizeof(text), FrameScript_GetText("CURRENCY_AMOUNT_REFUND_FORMAT", -1, GENDER_NOT_APPLICABLE), MAX_HONOR_CURRENCY - current, FrameScript_GetText("HONOR_POINTS", -1, GENDER_NOT_APPLICABLE));
+            SStrPrintf(text, sizeof(text), FrameScript_GetFormat("CURRENCY_AMOUNT_REFUND_FORMAT", -1, GENDER_NOT_APPLICABLE), MAX_HONOR_CURRENCY - current, FrameScript_GetText("HONOR_POINTS", -1, GENDER_NOT_APPLICABLE));
         }
 
         CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
@@ -14009,9 +14101,9 @@ int32_t CGPlayer_C::OnItemRefundResult(CDataStore* msg) {
         uint32_t current = this->m_player->m_playerFieldArenaCurrency;
 
         if (current + arena <= MAX_ARENA_CURRENCY) {
-            SStrPrintf(text, sizeof(text), FrameScript_GetText("CURRENCY_AMOUNT_REFUND_FORMAT", -1, GENDER_NOT_APPLICABLE), arena, FrameScript_GetText("ARENA_POINTS", -1, GENDER_NOT_APPLICABLE));
+            SStrPrintf(text, sizeof(text), FrameScript_GetFormat("CURRENCY_AMOUNT_REFUND_FORMAT", -1, GENDER_NOT_APPLICABLE), arena, FrameScript_GetText("ARENA_POINTS", -1, GENDER_NOT_APPLICABLE));
         } else {
-            SStrPrintf(text, sizeof(text), FrameScript_GetText("CURRENCY_AMOUNT_REFUND_FORMAT", -1, GENDER_NOT_APPLICABLE), MAX_ARENA_CURRENCY - current, FrameScript_GetText("ARENA_POINTS", -1, GENDER_NOT_APPLICABLE));
+            SStrPrintf(text, sizeof(text), FrameScript_GetFormat("CURRENCY_AMOUNT_REFUND_FORMAT", -1, GENDER_NOT_APPLICABLE), MAX_ARENA_CURRENCY - current, FrameScript_GetText("ARENA_POINTS", -1, GENDER_NOT_APPLICABLE));
         }
 
         CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
@@ -14035,7 +14127,7 @@ int32_t CGPlayer_C::OnItemRefundResult(CDataStore* msg) {
             name = stats->m_name[0];
         }
 
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("CURRENCY_AMOUNT_REFUND_FORMAT", -1, GENDER_NOT_APPLICABLE), counts[i], name);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("CURRENCY_AMOUNT_REFUND_FORMAT", -1, GENDER_NOT_APPLICABLE), counts[i], name);
         CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
     }
 
@@ -14162,7 +14254,7 @@ void CGPlayer_C::SetAFK(const char* message) {
         }
 
         char buffer[3000];
-        SStrPrintf(buffer, sizeof(buffer), FrameScript_GetText("MARKED_AFK_MESSAGE", -1, GENDER_NOT_APPLICABLE), text);
+        SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat("MARKED_AFK_MESSAGE", -1, GENDER_NOT_APPLICABLE), text);
         CGChat::AddChatMessage(buffer, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
         CGChat::m_afk = 1;
     }

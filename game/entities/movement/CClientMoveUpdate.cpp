@@ -22,6 +22,11 @@ CDataStore& operator>>(CDataStore& msg, CClientMoveUpdate& update) {
 
     if (update.status.moveFlags & MOVEMENTFLAG_SPLINE_ENABLED) {
         msg >> update.moveSpline;
+
+        // A spline without a path cannot be followed: the unit is placed as one that has no spline.
+        if (update.moveSpline.spline.pointCount < MIN_SPLINE_POINTS) {
+            update.status.moveFlags &= ~MOVEMENTFLAG_SPLINE_ENABLED;
+        }
     }
 
     return msg;

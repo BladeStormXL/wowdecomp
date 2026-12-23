@@ -591,7 +591,7 @@ int32_t ClientConnection::PollStatus(WOWCS_OPS& op, const char** text, int32_t& 
     }
 
     if (errorCode == AUTH_WAIT_QUEUE) {
-        SStrPrintf(s_statusText, sizeof(s_statusText), token, ClientServices::Connection()->m_queuePosition);
+        SStrPrintf(s_statusText, sizeof(s_statusText), FrameScript_GetFormat(s_errorTokens[errorCode], -1, GENDER_NOT_APPLICABLE), ClientServices::Connection()->m_queuePosition);
         *text = s_statusText;
         return this->m_statusComplete;
     }
@@ -887,43 +887,32 @@ char* ClientServices::GetClientStamp() {
         return s_clientStamp;
     }
 
-    SStrCopy(s_clientStamp, account, STORM_MAX_STR);
+    SStrCopy(s_clientStamp, account, 64);
     const char* address = realm->realmAddress;
     *reinterpret_cast<uint32_t*>(&s_clientStamp[64]) = time;
-    const char* source = &address[SStrLen(address) - 1];
+    const char* source = &address[SStrLen(address)];
     memset(&s_clientStamp[68], '0', 17);
-    char* dest = &s_clientStamp[84];
 
-    while (*source >= '0' && *source <= '9') {
-        *dest-- = *source--;
-    }
+    // The address is read from its end, each number into its own place of the stamp: never before the start of the
+    // address, never outside the place.
+    auto copyNumber = [&source, address](int32_t first, int32_t last, bool digitsOnly) {
+        char* dest = &s_clientStamp[last];
 
-    source--;
-    dest = &s_clientStamp[79];
+        while (source > address && dest >= &s_clientStamp[first] && (!digitsOnly || (source[-1] >= '0' && source[-1] <= '9'))) {
+            *dest-- = *--source;
+        }
 
-    while (*source >= '0' && *source <= '9') {
-        *dest-- = *source--;
-    }
+        // The separator before the number.
+        if (source > address) {
+            source--;
+        }
+    };
 
-    source--;
-    dest = &s_clientStamp[76];
-
-    while (*source >= '0' && *source <= '9') {
-        *dest-- = *source--;
-    }
-
-    source--;
-    dest = &s_clientStamp[73];
-
-    while (*source >= '0' && *source <= '9') {
-        *dest-- = *source--;
-    }
-
-    source--;
-
-    for (dest = &s_clientStamp[70]; source >= address; dest--) {
-        *dest = *source--;
-    }
+    copyNumber(80, 84, true);
+    copyNumber(77, 79, true);
+    copyNumber(74, 76, true);
+    copyNumber(71, 73, true);
+    copyNumber(68, 70, false);
 
     s_clientStamp[85] = static_cast<char>(0xFF);
     s_clientStamp[86] = 63;

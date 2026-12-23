@@ -44,7 +44,17 @@ int32_t SRP6_Client::CalculateProof(const uint8_t* largeSafePrime, uint32_t larg
 
     int32_t result = -1;
 
-    if (largeSafePrime && largeSafePrimeLength - 1 <= 31 && generator && generatorLength - 1 <= 31 && salt && saltLength - 1 <= 31 && serverPublicKey && serverPublicKeyLength >= 31) {
+    // A modulus of zero cannot be divided by: the logon fails as it does for one that is too short.
+    bool modulusIsZero = true;
+
+    for (uint32_t i = 0; largeSafePrime && i < largeSafePrimeLength; i++) {
+        if (largeSafePrime[i]) {
+            modulusIsZero = false;
+            break;
+        }
+    }
+
+    if (!modulusIsZero && largeSafePrime && largeSafePrimeLength - 1 <= 31 && generator && generatorLength - 1 <= 31 && salt && saltLength - 1 <= 31 && serverPublicKey && serverPublicKeyLength >= 31) {
         SHA1_CONTEXT context;
         uint8_t hash[20];
 

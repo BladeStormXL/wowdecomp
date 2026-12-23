@@ -1308,7 +1308,7 @@ static int32_t Script_GetGuildInfo(lua_State* L) {
 
             if (guild) {
                 char rankName[64];
-                SStrCopy(rankName, guild->m_rankNames[player->m_player->playerGuildrank], STORM_MAX_STR);
+                SStrCopy(rankName, GuildRankName(guild, player->m_player->playerGuildrank), sizeof(rankName));
                 lua_pushstring(L, guild->m_name);
                 lua_pushstring(L, rankName);
                 lua_pushnumber(L, player->m_player->playerGuildrank);

@@ -1,4 +1,5 @@
 #include "game/network/connection/RealmConnection.h"
+#include <cstring>
 #include "engine/blizzard-core/util/SHA1.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/storm/storm.h"
@@ -47,9 +48,26 @@ int32_t RealmConnection::HandleCharEnum(uint32_t msgId, uint32_t time, CDataStor
 
         msg->Get(info->guid.m_guid);
         msg->GetString(info->name, sizeof(info->name));
+
+        // The name becomes a folder of the settings of the account: it holds nothing that leads a path elsewhere.
+        for (char* c = info->name; *c; c++) {
+            if (static_cast<uint8_t>(*c) < 0x20 || std::strchr("\\/:*?\"<>|", *c)) {
+                *c = '_';
+            }
+        }
+
+        if (info->name[0] == '.') {
+            info->name[0] = '_';
+        }
+
         msg->Get(info->raceID);
         msg->Get(info->classID);
         msg->Get(info->sexID);
+
+        // Male, female, or neither.
+        if (info->sexID > 2) {
+            info->sexID = 2;
+        }
         msg->Get(info->skinColorID);
         msg->Get(info->faceID);
         msg->Get(info->hairStyleID);

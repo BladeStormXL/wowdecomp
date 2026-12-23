@@ -66,6 +66,11 @@ void ItemStats_C::Unpack(CDataStore* msg) {
     msg->Get(this->m_requiredCityRank);
     msg->Get(this->m_requiredReputationFaction);
     msg->Get(this->m_requiredReputationRank);
+
+    // The standings go from hated to exalted.
+    if (this->m_requiredReputationRank > 7) {
+        this->m_requiredReputationRank = 0;
+    }
     msg->Get(this->m_maxCount);
     msg->Get(reinterpret_cast<uint32_t&>(this->m_stackable));
     msg->Get(this->m_containerSlots);
@@ -106,6 +111,11 @@ void ItemStats_C::Unpack(CDataStore* msg) {
         msg->Get(reinterpret_cast<uint32_t&>(this->m_damageMin[i]));
         msg->Get(reinterpret_cast<uint32_t&>(this->m_damageMax[i]));
         msg->Get(this->m_damageType[i]);
+
+        // One of the seven schools.
+        if (this->m_damageType[i] > 6) {
+            this->m_damageType[i] = 0;
+        }
     }
 
     for (uint32_t i = 0; i < SPELL_SCHOOL::NUM_SPELL_SCHOOLS; i++) {

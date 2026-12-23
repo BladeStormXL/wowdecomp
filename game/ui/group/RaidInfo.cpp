@@ -415,7 +415,7 @@ int32_t Packet_MSG_RAID_TARGET_UPDATE(void* param, NETMESSAGE msgId, uint32_t ti
     uint8_t index = 0;
     WOWGUID target = WOWGUID();
 
-    while (!msg->IsRead()) {
+    while (msg->remaining()) {
         msg->Get(index);
         msg->Get(target.m_guid);
 
@@ -464,7 +464,7 @@ int32_t Packet_MSG_RAID_READY_CHECK_CONFIRM(void* param, NETMESSAGE msgId, uint3
                     NameCache* name = g_nameDBCache.GetRecord(CGRaidInfo::m_members[i]->m_guid.m_guid, none, nullptr, nullptr, false);
 
                     if (name && initiator) {
-                        SStrPrintf(buffer, sizeof(buffer), FrameScript_GetText("RAID_MEMBER_NOT_READY", -1, GENDER_NOT_APPLICABLE), name->m_name);
+                        SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat("RAID_MEMBER_NOT_READY", -1, GENDER_NOT_APPLICABLE), name->m_name);
                         CGChat::AddChatMessage(buffer, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
                     }
                 }
@@ -504,7 +504,7 @@ int32_t Packet_MSG_RAID_READY_CHECK_CONFIRM(void* param, NETMESSAGE msgId, uint3
                     NameCache* name = g_nameDBCache.GetRecord(info.m_guid.m_guid, none, nullptr, nullptr, false);
 
                     if (name) {
-                        SStrPrintf(buffer, sizeof(buffer), FrameScript_GetText("RAID_MEMBER_NOT_READY", -1, GENDER_NOT_APPLICABLE), name->m_name);
+                        SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat("RAID_MEMBER_NOT_READY", -1, GENDER_NOT_APPLICABLE), name->m_name);
                         CGChat::AddChatMessage(buffer, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
                     }
                 }
@@ -1199,7 +1199,7 @@ void CGRaidInfo::CheckReadyCheckTime() {
     }
 
     CGRaidInfo::m_readyCheckTime = 0;
-    const char* format = FrameScript_GetText("RAID_MEMBERS_AFK", -1, GENDER_NOT_APPLICABLE);
+    const char* format = FrameScript_GetFormat("RAID_MEMBERS_AFK", -1, GENDER_NOT_APPLICABLE);
     BOOL first = 1;
     int32_t allReady = 1;
     char names[512];

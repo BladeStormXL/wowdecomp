@@ -9,6 +9,7 @@
 #include "engine/graphics/device/vulkan/Notice.h"
 #include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
 #include "engine/platform/OsFile.h"
+#include "engine/platform/PreciseSleep.h"
 #include "engine/storm/storm.h"
 
 CGxDevice* CreateCGxDeviceVulkan() {
@@ -424,16 +425,7 @@ void CGxDeviceVulkan::ISetCaps(const CGxFormat& format) {
         this->m_caps.m_shaderTargets[GxSh_Pixel] = GxShPS_ps_2_0;
     }
 
-    for (uint32_t i = 0; i < GxTexFormats_Last; i++) {
-        this->m_caps.m_texFmt[i] = i != GxTex_Unknown;
-        this->m_caps.m_rttFormat[i] = 0;
-    }
-
-    this->m_caps.m_rttFormat[GxTex_Argb8888] = 1;
-    this->m_caps.m_rttFormat[GxTex_Rgb565] = 1;
-    this->m_caps.m_rttFormat[GxTex_Gr1616F] = 1;
-    this->m_caps.m_rttFormat[GxTex_R32F] = 1;
-    this->m_caps.m_rttFormat[GxTex_D24X8] = 1;
+    this->ISetFormatCaps();
 
     this->m_caps.m_generateMipMaps = 1;
     this->m_caps.m_colorWrite = 1;
@@ -530,8 +522,29 @@ void CGxDeviceVulkan::ISceneBegin() {
     }
 }
 
+void CGxDeviceVulkan::ICheckVideoMemory() {
+    constexpr uint64_t PERIOD_NS = 1000000000;
+    const uint64_t now = OsGetTimeNs();
+
+    if (now - this->m_videoMemoryCheckedNs < PERIOD_NS) {
+        return;
+    }
+
+    this->m_videoMemoryCheckedNs = now;
+    const GxVk::VideoMemoryUse use = this->m_vk.VideoMemoryInUse();
+    // Two limits, so that what is given back does not end the shortage that had it given back.
+    const bool isShort = use.used > use.budget / 100 * (this->m_videoMemoryIsShort ? 80 : 90);
+
+    if (isShort != this->m_videoMemoryIsShort) {
+        CGxDevice::Log("Vulkan: video memory is %s: %llu MB in use of the %llu Windows gives", isShort ? "short" : "no longer short", static_cast<unsigned long long>(use.used >> 20),
+            static_cast<unsigned long long>(use.budget >> 20));
+        this->m_videoMemoryIsShort = isShort;
+    }
+}
+
 void CGxDeviceVulkan::ScenePresent() {
     if (this->m_context) {
+        this->ICheckVideoMemory();
         int32_t scrShotClick = this->m_scrShotClick;
 
         CGxDevice::ScenePresent();

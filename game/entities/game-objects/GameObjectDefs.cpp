@@ -1320,7 +1320,7 @@ const CGameObjectDef::ObjectInfo CGameObjectDef::s_objectInfo[NUM_GAMEOBJECT_TYP
 // VERIFY: 65bb1e58 auto
 // OFFSET: 0x00746190
 int32_t CGameObjectDef::GetPropNum(int32_t typeId, int32_t propId) {
-    if (typeId >= NUM_GAMEOBJECT_TYPE || propId >= PROPERTY_ID::NUM_PROP) {
+    if (typeId < 0 || typeId >= NUM_GAMEOBJECT_TYPE || propId < 0 || propId >= PROPERTY_ID::NUM_PROP) {
         return -1;
     }
 

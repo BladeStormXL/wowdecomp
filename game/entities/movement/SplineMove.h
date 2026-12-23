@@ -48,6 +48,8 @@ class CMoveSpline {
     CMoveSpline& CopyFrom(const CMoveSpline& source);
 };
 
+inline constexpr uint32_t MIN_SPLINE_POINTS = 3;
+
 // 12213 asserts from this header in CMoveSpline::Skip (line 110) and in the
 // spline read (line 135), so these are inline; 3.3.5 keeps out-of-line copies
 // wherever they were emitted.
@@ -72,6 +74,13 @@ inline void CMoveSpline::Skip(CDataStore* msg) {
 
     uint32_t count = 0;
     msg->Get(count);
+
+    // 12 bytes a point: a count the packet cannot hold must not wrap to a small size.
+    if (count > msg->clampCount(count, 12)) {
+        msg->fail();
+        return;
+    }
+
     msg->GetDataInSitu(data, 12 * count + 13);
 }
 
@@ -103,6 +112,12 @@ inline CDataStore& operator>>(CDataStore& msg, C3Spline_CatmullRom& spline) {
     uint32_t numPoints = 0;
     msg.Get(numPoints);
 
+    // 12 bytes a point: a count the packet cannot hold must not wrap to a small size.
+    if (numPoints > msg.clampCount(numPoints, sizeof(C3Vector))) {
+        msg.fail();
+        numPoints = 0;
+    }
+
     void* points;
     msg.GetDataInSitu(points, sizeof(C3Vector) * numPoints);
 
@@ -114,7 +129,8 @@ inline CDataStore& operator>>(CDataStore& msg, C3Spline_CatmullRom& spline) {
         bool splinePointsFitInPacket = msg.IsValid();
         STORM_ASSERT(splinePointsFitInPacket); // 12213 (SplineMove.h:135) also prints numPoints
 
-        if (splinePointsFitInPacket) {
+        // A path needs three points; with fewer the spline stays empty and the caller leaves it out.
+        if (splinePointsFitInPacket && points && numPoints >= MIN_SPLINE_POINTS) {
             spline.SetPoints(static_cast<const C3Vector*>(points), numPoints);
         }
     }

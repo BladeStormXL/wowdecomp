@@ -393,6 +393,12 @@ static int32_t Packet_SMSG_TRADE_STATUS_EXTENDED(void* param, NETMESSAGE msgId, 
         STORM_ASSERT(clientStateIndex == s_clientStateIndex);
     }
 
+    // There are two sides in a trade.
+    if (whichPlayer >= 2) {
+        msg->m_read = msg->m_size;
+        return 1;
+    }
+
     msg->Get(CGTradeInfo::m_playerTrade.m_stateIndex[whichPlayer]);
     msg->Get(CGTradeInfo::m_playerTrade.m_money[whichPlayer]);
     bool received[NUM_TRADE_SLOTS] = {};
@@ -421,6 +427,11 @@ static int32_t Packet_SMSG_TRADE_STATUS_EXTENDED(void* param, NETMESSAGE msgId, 
         msg->Get(reinterpret_cast<uint32_t&>(item.m_lockID));
         msg->Get(reinterpret_cast<uint32_t&>(item.m_maxDurability));
         msg->Get(reinterpret_cast<uint32_t&>(item.m_durability));
+
+        // An item cut short, or in a slot the trade window does not have, is left out.
+        if (msg->failed() || slot >= NUM_TRADE_SLOTS) {
+            continue;
+        }
 
         if (!whichPlayer && s_tradeItems[0][slot].m_itemID && !item.m_itemID) {
             CGTradeInfo::DenyPlayerItem(slot);

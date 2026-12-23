@@ -262,7 +262,7 @@ int32_t CM2Shared::SetIndices() {
             return 0;
         }
 
-        int32_t sharedVertices = (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GPU_SHADERS) || (this->m_data->bones.count == 1 && (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_SINGLE_BONE_SHARED_VERTICES));
+        int32_t sharedVertices = this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GPU_SHADERS;
         uint32_t indexStart = 0;
 
         for (uint32_t i = 0; i < this->m_skinData->skinSections.count; i++) {
@@ -1464,6 +1464,7 @@ int32_t M2Init(uint8_t* base, uint32_t size, M2Data& data) {
 int32_t CM2Shared::FinishLoadingLowPrioritySequence(uint32_t sequenceIndex, uint8_t* buffer, uint32_t size) {
     s_sequenceIndex = sequenceIndex;
     s_sequenceData = buffer;
+    s_sequenceSize = size;
 
     int32_t result = M2Init(reinterpret_cast<uint8_t*>(this->m_data), this->m_fileSize, *this->m_data);
     M2Sequence* sequence = &this->m_data->sequences[sequenceIndex];

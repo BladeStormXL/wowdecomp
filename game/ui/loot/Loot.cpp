@@ -105,7 +105,7 @@ void GetCurrencyText(int32_t amount, char* buffer, uint32_t size, const char* se
         }
 
         char text[1024];
-        SStrPrintf(text, sizeof(text), FrameScript_GetText(s_currencyAmountTokens[i], -1, GENDER_NOT_APPLICABLE), value);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat(s_currencyAmountTokens[i], -1, GENDER_NOT_APPLICABLE), value);
         SStrPack(buffer, text, size);
     }
 }
@@ -114,7 +114,7 @@ void GetCurrencyText(int32_t amount, char* buffer, uint32_t size, const char* se
 // OFFSET: 0x007E7E10
 void GetCurrencyTextureString(int32_t amount, char* buffer, uint32_t size, int32_t height) {
     if (!amount) {
-        SStrPrintf(buffer, size, FrameScript_GetText(s_currencyTextureTokens[0], -1, GENDER_NOT_APPLICABLE), 0, height, height);
+        SStrPrintf(buffer, size, FrameScript_GetFormat(s_currencyTextureTokens[0], -1, GENDER_NOT_APPLICABLE), 0, height, height);
         return;
     }
 
@@ -134,7 +134,7 @@ void GetCurrencyTextureString(int32_t amount, char* buffer, uint32_t size, int32
         }
 
         char text[1024];
-        SStrPrintf(text, sizeof(text), FrameScript_GetText(s_currencyTextureTokens[i], -1, GENDER_NOT_APPLICABLE), value, height, height);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat(s_currencyTextureTokens[i], -1, GENDER_NOT_APPLICABLE), value, height, height);
         SStrPack(buffer, text, size);
     }
 }

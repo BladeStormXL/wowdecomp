@@ -42,11 +42,13 @@
 #include "game/app/WowSysMessageOutput.h"
 #include "tools/render-bench/Buildings.h"
 #include "tools/render-bench/Clock.h"
+#include "tools/render-bench/Device.h"
 #include "tools/render-bench/Entities.h"
 #include "tools/render-bench/Formula.h"
 #include "tools/render-bench/Image.h"
 #include "tools/render-bench/Queries.h"
 #include "tools/render-bench/Startup.h"
+#include "tools/render-bench/Textures.h"
 #include "tools/render-bench/World.h"
 
 /**
@@ -84,6 +86,10 @@ static const char USAGE[] =
     "                     objects, then times both, on that many small objects and on a few large ones\n"
     "  -queries <count>   asks the world that many points around the camera of each scene, once it is loaded, and writes\n"
     "                     the answers to <scene>-queries.txt: two builds that answer the same write the same bytes\n"
+    "  -textures 1        no scene: loads texture files made for it in the run folder, larger than what the client reads at a\n"
+    "                     time, or damaged, and looks at them on the screen\n"
+    "  -textures 2        reads every texture of the archives, draws nothing and prints the counts and the refusals\n"
+    "  -device 1          no scene: small drawings with one right answer for the depth bias and the occlusion queries\n"
     "  A scene: name map x y z yaw pitch time [weather=rain|snow|sand] [effect=<ID of ScreenEffect.dbc>]\n"
     "           [view=<left>,<right>,<bottom>,<top>]\n"
     "    map: its ID or its folder's name; yaw: degrees from north to west; pitch: degrees up; time: HH:MM\n"
@@ -184,6 +190,10 @@ struct Options {
     uint32_t pictures = 1;
     /// Objects of the timed scene of -formula; 0: the scenes are drawn instead.
     uint32_t formula = 0;
+    /// In place of the scenes: 1 for the textures made for the test, 2 for those of the archives (Textures.h).
+    int32_t textures = 0;
+    /// In place of the scenes: the small drawings of Device.h.
+    int32_t device = 0;
     /// Points asked around the camera of each scene; 0 for none.
     uint32_t queries = 0;
     /// Reads the buildings in place of drawing; seconds of damaged copies.
@@ -432,12 +442,52 @@ static void PaintFormula() {
     }
 }
 
+/** A frame of -device. */
+static void PaintDevice() {
+    if (s_step == STEP_DONE) {
+        return;
+    }
+
+    const DEVICE_STATE state = DevicePaint();
+
+    if (state != DEVICE_RUNNING) {
+        s_exitCode = state == DEVICE_RIGHT ? EXIT_DONE : EXIT_SCENE;
+        SetStep(STEP_DONE);
+        EventPostCloseEx(s_context);
+    }
+}
+
+/** A frame of -textures. */
+static void PaintTextures() {
+    if (s_step == STEP_DONE) {
+        return;
+    }
+
+    const TEXTURES_STATE state = TexturesPaint();
+
+    if (state != TEXTURES_RUNNING) {
+        s_exitCode = state == TEXTURES_RIGHT ? EXIT_DONE : EXIT_SCENE;
+        SetStep(STEP_DONE);
+        EventPostCloseEx(s_context);
+    }
+}
+
 /** The screen layer: a frame of the scene. */
 static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, float elapsedSec) {
     ClockScope clock;
 
     if (s_options.formula) {
         PaintFormula();
+        return;
+    }
+
+    if (s_options.device) {
+        PaintDevice();
+        return;
+    }
+
+    if (s_options.textures == 1) {
+        PaintTextures();
         return;
     }
 
@@ -692,6 +742,13 @@ static int RunEngine() {
 
     if (s_options.buildings >= 0) {
         const bool read = BuildingsCheck(static_cast<uint32_t>(s_options.buildings));
+        StartupCloseData();
+        s_step = STEP_DONE;
+        return read ? EXIT_DONE : EXIT_SCENE;
+    }
+
+    if (s_options.textures == 2) {
+        const bool read = TexturesCheck();
         StartupCloseData();
         s_step = STEP_DONE;
         return read ? EXIT_DONE : EXIT_SCENE;
@@ -1034,6 +1091,10 @@ static int Run(int argc, char** argv) {
             s_options.pictures = static_cast<uint32_t>(std::max(atoi(value), 1));
         } else if (option == "-formula") {
             s_options.formula = static_cast<uint32_t>(std::max(atoi(value), 1));
+        } else if (option == "-textures") {
+            s_options.textures = atoi(value);
+        } else if (option == "-device") {
+            s_options.device = atoi(value);
         } else if (option == "-move" && sscanf(value, "%f,%f,%f,%f", &s_options.move[0], &s_options.move[1], &s_options.move[2], &s_options.move[3]) == 4) {
             continue;
         } else if (option == "-cvar" && strchr(value, '=')) {

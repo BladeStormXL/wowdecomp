@@ -1,3 +1,7 @@
+#include <array>
+#include <span>
+#include <vector>
+#include <iterator>
 #include "game/spells/Types.h"
 #include "game/entities/appearance/Types.h"
 #include "game/entities/objects/Types.h"
@@ -191,6 +195,32 @@
 #include <cstdint>
 #include "engine/ui/script/FrameScript_Object.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
+
+// Packed movement messages: the largest size they may unpack to.
+static const uint32_t MAX_UNPACKED_MESSAGES = 16 * 1024 * 1024;
+
+// Counts the packets of packets being read, one inside the other, and refuses more than a few levels.
+class MessageNesting {
+    public:
+    MessageNesting() {
+        s_depth++;
+    }
+
+    ~MessageNesting() {
+        s_depth--;
+    }
+
+    MessageNesting(const MessageNesting&) = delete;
+    MessageNesting& operator=(const MessageNesting&) = delete;
+
+    bool Allowed() const {
+        return s_depth <= MAX_DEPTH;
+    }
+
+    private:
+    static const uint32_t MAX_DEPTH = 4;
+    static inline uint32_t s_depth = 0;
+};
 
 static const float UNDERWATER_BUBBLE_THRESHOLD = 5.0f;
 static const float MOUSE_LOOK_SEND_FACING_DELTA = 0.1f;
@@ -7482,6 +7512,12 @@ const char* CGUnit_C::GetFrameScriptText(const char* token, int32_t count) const
     return FrameScript_GetText(token, count, sex == UNITSEX_FEMALE ? GENDER_FEMALE : GENDER_MALE);
 }
 
+// The same text for a caller that formats it.
+const char* CGUnit_C::GetFrameScriptFormat(const char* token, int32_t count) const {
+    bool female = this->IsActivePlayer() ? static_cast<const CGPlayer_C*>(this)->m_player->sex == UNITSEX_FEMALE : this->m_unit->sex == UNITSEX_FEMALE;
+    return FrameScript_GetFormat(token, count, female ? GENDER_FEMALE : GENDER_MALE);
+}
+
 // VERIFY: 2b9830ba manual
 // OFFSET: 0x00722B50
 C44Matrix CGUnit_C::GetMatrix() const {
@@ -7521,6 +7557,14 @@ bool CGUnit_C::IsInVehicle() const {
 // VERIFY: 2230d2c7 auto
 // OFFSET: 0x00714AD0
 BOOL Packet_SMSG_MULTIPLE_PACKETS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
+    // A packet of packets may hold another one, a few levels deep, not without end.
+    MessageNesting nesting;
+
+    if (!nesting.Allowed()) {
+        msg->m_read = msg->m_size;
+        return TRUE;
+    }
+
     while (!msg->IsRead() && msg->m_read <= msg->m_size) {
         ClientServices::Connection()->ProcessMessage(time, msg, 1);
     }
@@ -9197,6 +9241,10 @@ void CGUnit_C::SetEmoteQueue(const QUESTGIVEREMOTENODE* list, uint32_t num) {
     }
 
     uint32_t queued = 0;
+
+    if (num > std::size(this->m_emoteQueue)) {
+        num = static_cast<uint32_t>(std::size(this->m_emoteQueue));
+    }
 
     for (uint32_t i = 0; i < num; i++) {
         if (list[i].emoteID) {
@@ -13094,7 +13142,13 @@ void CGUnit_C::OnMonsterMove(CDataStore* msg, NETMESSAGE msgId, uint64_t transpo
 
     STORM_ASSERT(numPoints > 0);
 
-    C3Vector* points = static_cast<C3Vector*>(alloca(sizeof(C3Vector) * (numPoints + 4)));
+    // Every point but the first takes at least four bytes of the packet.
+    if (!numPoints || numPoints > msg->clampCount(numPoints, 4) + 1) {
+        return;
+    }
+
+    std::vector<C3Vector> pointStorage(numPoints + 4);
+    C3Vector* points = pointStorage.data();
     C3Vector direction = { 0.0f, 0.0f, 0.0f };
     C3Vector end = { 0.0f, 0.0f, 0.0f };
     float facing = this->GetRawFacing();
@@ -13195,6 +13249,11 @@ void CGUnit_C::OnMonsterMove(CDataStore* msg, NETMESSAGE msgId, uint64_t transpo
         }
 
         pointCount = count + 1;
+    }
+
+    // A message that ended before its points gave zeros for them: that is no path to follow.
+    if (msg->failed()) {
+        return;
     }
 
     bool started = false;
@@ -13668,7 +13727,7 @@ void CGUnit_C::OnAuraUpdate(CDataStore* msg, bool updateAll) {
         memset(updated, 0, sizeof(updated));
     }
 
-    while (!msg->IsRead()) {
+    while (msg->remaining()) {
         uint8_t slot;
         msg->Get(slot);
         updated[slot] = 1;
@@ -15152,6 +15211,11 @@ void CGUnit_C::AddWorldText(const WOWGUID& source, MISS_REASON reason, const Spe
 
     STORM_ASSERT(reason < MISS_NUMMISSTYPES);
 
+    // The reason may come from a packet, and the first one has no style of text.
+    if (static_cast<uint32_t>(reason) >= MISS_NUMMISSTYPES || s_combatTextTypes[reason] >= NUM_WORLDTEXTTYPES) {
+        return;
+    }
+
     const char* text = FrameScript_GetText(s_combatTextTokens[reason], -1, GENDER_NOT_APPLICABLE);
 
     if (text && *text) {
@@ -15329,7 +15393,7 @@ BOOL Packet_SMSG_POWER_UPDATE(void* param, NETMESSAGE msgId, uint32_t time, CDat
     msg->Get(value);
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
 
-    if (unit) {
+    if (unit && powerType < NUM_POWER_TYPES) {
         unit->SetPredictedPower(static_cast<POWER_TYPE>(powerType), value);
     }
 
@@ -15764,7 +15828,7 @@ void CGUnit_C::SetUIChannelDirect(int32_t spellId, uint32_t start, uint32_t end)
 // VERIFY: 49e3df47 auto
 // OFFSET: 0x00741210
 void CGUnit_C::UpdateChainTargets(const TSStackArray<WOWGUID>& targets, int32_t spellId) {
-    WOWGUID first = targets.m_data[0];
+    WOWGUID first = targets.m_count ? targets.m_data[0] : WOWGUID{ 0 };
 
     if (first && first != this->m_unit->unitFieldChannelObject) {
         SpellRec spell;
@@ -17792,9 +17856,9 @@ void CGUnit_C::UpdateThreat(CDataStore* msg, bool highest) {
         }
     }
 
-    uint32_t count;
-    msg->Get(count);
-    UnitThreat** entries = static_cast<UnitThreat**>(alloca(count * sizeof(UnitThreat*)));
+    // An entry takes at least 5 bytes of the packet: a count the packet cannot hold stops at what it holds.
+    uint32_t count = msg->clampCount(msg->read<uint32_t>(), 5);
+    std::vector<UnitThreat*> entries(count);
 
     for (uint32_t i = 0; i < count; i++) {
         SmartGUID guid;
@@ -20035,7 +20099,7 @@ int32_t CGUnit_C::UpdateObjectNameStringForUnit(CGUnit_C* unit, int32_t flags, c
         unit->GetUnitName(&realm, 1);
 
         if (realm && *realm && unit->m_obj->m_guid != ClntObjMgrGetActivePlayer()) {
-            SStrPrintf(foreignText, sizeof(foreignText), FrameScript_GetText("FOREIGN_SERVER_LABEL", -1, GENDER_NOT_APPLICABLE));
+            SStrPrintf(foreignText, sizeof(foreignText), FrameScript_GetFormat("FOREIGN_SERVER_LABEL", -1, GENDER_NOT_APPLICABLE));
         }
     } else {
         const CreatureStats_C* stats = unit->m_stats;
@@ -22190,36 +22254,44 @@ void CGUnit_C::ComputeSmoothedSwimMatrix(C44Matrix* matrix, float elapsed, int32
 // VERIFY: 37162a11 manual
 // OFFSET: 0x007169A0
 static int32_t UnpackAndProcessOpcodes(CDataStore* msg, uint32_t time, int32_t compressed) {
-    uint32_t origSize;
-    msg->Get(origSize);
-    uint32_t destSize = origSize;
-    void* data;
+    MessageNesting nesting;
 
-    if (compressed) {
-        uint8_t* buffer = static_cast<uint8_t*>(alloca(origSize));
-        uint32_t packedSize = msg->m_size - msg->m_read;
-        void* packed;
-        msg->GetDataInSitu(packed, packedSize);
-        zlib_uncompress(buffer, &destSize, static_cast<const uint8_t*>(packed), packedSize);
-        data = buffer;
-    } else {
-        destSize = msg->m_size - msg->m_read;
-        msg->GetDataInSitu(data, destSize);
+    if (!nesting.Allowed()) {
+        msg->m_read = msg->m_size;
+        return 1;
     }
 
-    STORM_ASSERT(origSize == destSize);
+    uint32_t origSize = msg->read<uint32_t>();
+    std::vector<uint8_t> unpacked;
+    std::span<const uint8_t> data;
 
-    CDataStore stream(static_cast<uint8_t*>(data), destSize);
+    if (compressed) {
+        std::optional<std::vector<uint8_t>> whole = SCompUnpackAnnounced(msg->bytes(msg->remaining()), origSize, MAX_UNPACKED_MESSAGES);
 
-    if (destSize) {
-        do {
-            uint8_t length;
-            stream.Get(length);
-            void* message;
-            stream.GetDataInSitu(message, length);
-            CDataStore packet(static_cast<uint8_t*>(message), length);
-            ClientServices::Connection()->ProcessMessage(time, &packet, 0);
-        } while (stream.m_read != stream.m_size);
+        if (!whole) {
+            return 1;
+        }
+
+        unpacked = std::move(*whole);
+        data = unpacked;
+    } else {
+        data = msg->bytes(msg->remaining());
+    }
+
+    // The store only reads these bytes.
+    CDataStore stream(const_cast<uint8_t*>(data.data()), static_cast<uint32_t>(data.size()));
+
+    // A message that claims more bytes than are left ends the list.
+    while (!stream.failed() && stream.remaining()) {
+        uint8_t length = stream.read<uint8_t>();
+        std::span<const uint8_t> message = stream.bytes(length);
+
+        if (stream.failed()) {
+            break;
+        }
+
+        CDataStore packet(const_cast<uint8_t*>(message.data()), static_cast<uint32_t>(message.size()));
+        ClientServices::Connection()->ProcessMessage(time, &packet, 0);
     }
 
     return 1;
@@ -23821,6 +23893,12 @@ void CGUnit_C::OnReceiveMirrorImageDataFromServer(CDataStore* msg) {
 
         uint32_t guildId;
         msg->Get(guildId);
+
+        // The race and the sex are indexes into the tables of the looks of characters.
+        if (msg->failed() || !g_chrRacesDB.GetRecord(data.preferences.m_raceID) || data.preferences.m_sexID >= UNITSEX_NONE) {
+            msg->m_read = msg->m_size;
+            return;
+        }
 
         this->m_characterComponent = CCharacterComponent::AllocComponent();
         data.model2 = this->m_worldModel;

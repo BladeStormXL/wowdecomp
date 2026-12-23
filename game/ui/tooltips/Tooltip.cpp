@@ -1611,7 +1611,7 @@ void CGTooltip::GetSummonedByString(CGUnit_C* unit, char* buffer, uint32_t size)
             if (properties && properties->m_title != SUMMON_TYPE_DEFAULT_TITLE) {
                 if (properties->m_title) {
                     SStrPrintf(token, sizeof(token), "UNITNAME_SUMMON_TITLE%d", properties->m_title);
-                    SStrPrintf(buffer, size, FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE), GetObjectNameFromGuid(owner));
+                    SStrPrintf(buffer, size, FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE), GetObjectNameFromGuid(owner));
                 }
 
                 return;
@@ -1627,7 +1627,7 @@ void CGTooltip::GetSummonedByString(CGUnit_C* unit, char* buffer, uint32_t size)
         SStrPrintf(token, sizeof(token), "UNITNAME_SUMMON_TITLE3");
     }
 
-    SStrPrintf(buffer, size, FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE), GetObjectNameFromGuid(owner));
+    SStrPrintf(buffer, size, FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE), GetObjectNameFromGuid(owner));
 }
 
 // VERIFY: 4411ff17 auto
@@ -2103,20 +2103,20 @@ int32_t CGTooltip::SetUnit(const WOWGUID& guid, BOOL showHealth, const WOWGUID& 
 
     if (race[0] && className[0]) {
         if (type[0]) {
-            SStrPrintf(line, sizeof(line), FrameScript_GetText("TOOLTIP_UNIT_LEVEL_RACE_CLASS_TYPE", -1, GENDER_NOT_APPLICABLE), level, race, className, type);
+            SStrPrintf(line, sizeof(line), FrameScript_GetFormat("TOOLTIP_UNIT_LEVEL_RACE_CLASS_TYPE", -1, GENDER_NOT_APPLICABLE), level, race, className, type);
         } else {
-            SStrPrintf(line, sizeof(line), FrameScript_GetText("TOOLTIP_UNIT_LEVEL_RACE_CLASS", -1, GENDER_NOT_APPLICABLE), level, race, className);
+            SStrPrintf(line, sizeof(line), FrameScript_GetFormat("TOOLTIP_UNIT_LEVEL_RACE_CLASS", -1, GENDER_NOT_APPLICABLE), level, race, className);
         }
     } else if (className[0]) {
         if (type[0]) {
-            SStrPrintf(line, sizeof(line), FrameScript_GetText("TOOLTIP_UNIT_LEVEL_CLASS_TYPE", -1, GENDER_NOT_APPLICABLE), level, className, type);
+            SStrPrintf(line, sizeof(line), FrameScript_GetFormat("TOOLTIP_UNIT_LEVEL_CLASS_TYPE", -1, GENDER_NOT_APPLICABLE), level, className, type);
         } else {
-            SStrPrintf(line, sizeof(line), FrameScript_GetText("TOOLTIP_UNIT_LEVEL_CLASS", -1, GENDER_NOT_APPLICABLE), level, className);
+            SStrPrintf(line, sizeof(line), FrameScript_GetFormat("TOOLTIP_UNIT_LEVEL_CLASS", -1, GENDER_NOT_APPLICABLE), level, className);
         }
     } else if (type[0]) {
-        SStrPrintf(line, sizeof(line), FrameScript_GetText("TOOLTIP_UNIT_LEVEL_TYPE", -1, GENDER_NOT_APPLICABLE), level, type);
+        SStrPrintf(line, sizeof(line), FrameScript_GetFormat("TOOLTIP_UNIT_LEVEL_TYPE", -1, GENDER_NOT_APPLICABLE), level, type);
     } else {
-        SStrPrintf(line, sizeof(line), FrameScript_GetText("TOOLTIP_UNIT_LEVEL", -1, GENDER_NOT_APPLICABLE), level);
+        SStrPrintf(line, sizeof(line), FrameScript_GetFormat("TOOLTIP_UNIT_LEVEL", -1, GENDER_NOT_APPLICABLE), level);
     }
 
     this->AddLine(line, nullptr, textColor, textColor, 0);
@@ -2295,7 +2295,7 @@ int32_t CGTooltip::SetUnit(const WOWGUID& guid, BOOL showHealth, const WOWGUID& 
         float percent;
 
         if (unit->CalculateThreat(playerGuid, &status, nullptr, &percent, nullptr)) {
-            SStrPrintf(line, sizeof(line), FrameScript_GetText("THREAT_TOOLTIP", -1, GENDER_NOT_APPLICABLE), static_cast<int32_t>(percent - 0.5f));
+            SStrPrintf(line, sizeof(line), FrameScript_GetFormat("THREAT_TOOLTIP", -1, GENDER_NOT_APPLICABLE), static_cast<int32_t>(percent - 0.5f));
             this->AddLine(line, nullptr, textColor, textColor, 0);
 
             uint32_t threatStatus = status >= 5 ? 1 : status;
@@ -2333,7 +2333,7 @@ void CGTooltip::SetCorpse(const WOWGUID& guid) {
 
     if (name) {
         char line[1024];
-        SStrPrintf(line, sizeof(line), FrameScript_GetText("CORPSE_TOOLTIP", -1, GENDER_NOT_APPLICABLE), name->m_name);
+        SStrPrintf(line, sizeof(line), FrameScript_GetFormat("CORPSE_TOOLTIP", -1, GENDER_NOT_APPLICABLE), name->m_name);
         this->AddLine(line, nullptr, textColor, textColor, 0);
         this->Show();
     }
@@ -2534,9 +2534,9 @@ void CGTooltip::GetDurationString(char* buffer, uint32_t size, uint64_t time, co
     }
 
     if (prefix) {
-        SStrPrintf(buffer, size, FrameScript_GetText(format, -1, GENDER_NOT_APPLICABLE), prefix, count);
+        SStrPrintf(buffer, size, FrameScript_GetFormat(format, -1, GENDER_NOT_APPLICABLE), prefix, count);
     } else {
-        SStrPrintf(buffer, size, FrameScript_GetText(format, -1, GENDER_NOT_APPLICABLE), count);
+        SStrPrintf(buffer, size, FrameScript_GetFormat(format, -1, GENDER_NOT_APPLICABLE), count);
     }
 }
 
@@ -2573,9 +2573,9 @@ void CGTooltip::GetFloatDurationString(char* buffer, uint32_t size, float time, 
     }
 
     if (prefix) {
-        SStrPrintf(buffer, size, FrameScript_GetText(format, -1, GENDER_NOT_APPLICABLE), prefix, value);
+        SStrPrintf(buffer, size, FrameScript_GetFormat(format, -1, GENDER_NOT_APPLICABLE), prefix, value);
     } else {
-        SStrPrintf(buffer, size, FrameScript_GetText(format, -1, GENDER_NOT_APPLICABLE), value);
+        SStrPrintf(buffer, size, FrameScript_GetFormat(format, -1, GENDER_NOT_APPLICABLE), value);
     }
 }
 
@@ -2639,7 +2639,7 @@ int32_t CGTooltip::AddTalentPrereqs(const TalentRec* talent, CGTalentGroup_C* gr
                 SpellRec spell;
 
                 if (g_spellDB.GetRecord(spellId, &spell)) {
-                    SStrPrintf(text, sizeof(text), FrameScript_GetText("TOOLTIP_TALENT_PREREQ", -1, GENDER_NOT_APPLICABLE), rank + 1, spell.m_name_lang);
+                    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("TOOLTIP_TALENT_PREREQ", -1, GENDER_NOT_APPLICABLE), rank + 1, spell.m_name_lang);
                     this->AddLine(text, nullptr, redColor, redColor, 0);
                 }
 
@@ -2656,7 +2656,7 @@ int32_t CGTooltip::AddTalentPrereqs(const TalentRec* talent, CGTalentGroup_C* gr
             uint32_t spent = groupTab ? groupTab->m_pointsSpent + groupTab->m_previewPointsSpent : 0;
 
             if (spent < static_cast<uint32_t>(talent->m_tierID * (2 * (isPet == 0) + 3))) {
-                SStrPrintf(text, sizeof(text), FrameScript_GetText("TOOLTIP_TALENT_TIER_POINTS", -1, GENDER_NOT_APPLICABLE), talent->m_tierID * (2 * (isPet == 0) + 3), tab->m_name);
+                SStrPrintf(text, sizeof(text), FrameScript_GetFormat("TOOLTIP_TALENT_TIER_POINTS", -1, GENDER_NOT_APPLICABLE), talent->m_tierID * (2 * (isPet == 0) + 3), tab->m_name);
                 this->AddLine(text, nullptr, redColor, redColor, 0);
                 met = 0;
             }
@@ -2667,7 +2667,7 @@ int32_t CGTooltip::AddTalentPrereqs(const TalentRec* talent, CGTalentGroup_C* gr
         SpellRec spell;
 
         if (g_spellDB.GetRecord(talent->m_requiredSpellID, &spell)) {
-            SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_REQ_SKILL", -1, GENDER_NOT_APPLICABLE), spell.m_name_lang);
+            SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_REQ_SKILL", -1, GENDER_NOT_APPLICABLE), spell.m_name_lang);
             this->AddLine(text, nullptr, redColor, redColor, 0);
             met = 0;
         }
@@ -2729,7 +2729,7 @@ static int32_t SetSpellPowerCost(char* cost, const SpellRec* spell, const CGUnit
         }
 
         if (runes->m_blood) {
-            SStrPrintf(format, sizeof(format), FrameScript_GetText("RUNE_COST_BLOOD", -1, GENDER_NOT_APPLICABLE), runes->m_blood);
+            SStrPrintf(format, sizeof(format), FrameScript_GetFormat("RUNE_COST_BLOOD", -1, GENDER_NOT_APPLICABLE), runes->m_blood);
             SStrPack(cost, format, STORM_MAX_STR);
 
             if (runes->m_unholy || runes->m_frost) {
@@ -2738,7 +2738,7 @@ static int32_t SetSpellPowerCost(char* cost, const SpellRec* spell, const CGUnit
         }
 
         if (runes->m_unholy) {
-            SStrPrintf(format, sizeof(format), FrameScript_GetText("RUNE_COST_UNHOLY", -1, GENDER_NOT_APPLICABLE), runes->m_unholy);
+            SStrPrintf(format, sizeof(format), FrameScript_GetFormat("RUNE_COST_UNHOLY", -1, GENDER_NOT_APPLICABLE), runes->m_unholy);
             SStrPack(cost, format, STORM_MAX_STR);
 
             if (runes->m_frost) {
@@ -2747,7 +2747,7 @@ static int32_t SetSpellPowerCost(char* cost, const SpellRec* spell, const CGUnit
         }
 
         if (runes->m_frost) {
-            SStrPrintf(format, sizeof(format), FrameScript_GetText("RUNE_COST_FROST", -1, GENDER_NOT_APPLICABLE), runes->m_frost);
+            SStrPrintf(format, sizeof(format), FrameScript_GetFormat("RUNE_COST_FROST", -1, GENDER_NOT_APPLICABLE), runes->m_frost);
             SStrPack(cost, format, STORM_MAX_STR);
         }
 
@@ -2757,18 +2757,18 @@ static int32_t SetSpellPowerCost(char* cost, const SpellRec* spell, const CGUnit
     if (powerCost > 0 && costPerSecond <= 0) {
         if (display) {
             SStrCopy(format, FrameScript_GetText(display->m_globalStringBaseTag, -1, GENDER_NOT_APPLICABLE), sizeof(format));
-            SStrPrintf(cost, 128, FrameScript_GetText("POWER_DISPLAY_COST", -1, GENDER_NOT_APPLICABLE), powerCost, format);
+            SStrPrintf(cost, 128, FrameScript_GetFormat("POWER_DISPLAY_COST", -1, GENDER_NOT_APPLICABLE), powerCost, format);
         } else {
-            SStrCopy(format, FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE), sizeof(format));
+            SStrCopy(format, FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE), sizeof(format));
             SStrPrintf(cost, 128, format, powerCost);
         }
     } else if (costPerSecond > 0) {
         if (display) {
             SStrCopy(format, FrameScript_GetText(display->m_globalStringBaseTag, -1, GENDER_NOT_APPLICABLE), sizeof(format));
-            SStrPrintf(cost, 128, FrameScript_GetText("POWER_DISPLAY_COST_PER_TIME", -1, GENDER_NOT_APPLICABLE), powerCost, format, costPerSecond);
+            SStrPrintf(cost, 128, FrameScript_GetFormat("POWER_DISPLAY_COST_PER_TIME", -1, GENDER_NOT_APPLICABLE), powerCost, format, costPerSecond);
         } else {
             SStrPrintf(format, sizeof(format), "%s_PER_TIME", token);
-            SStrPrintf(cost, 128, FrameScript_GetText(format, -1, GENDER_NOT_APPLICABLE), powerCost, costPerSecond);
+            SStrPrintf(cost, 128, FrameScript_GetFormat(format, -1, GENDER_NOT_APPLICABLE), powerCost, costPerSecond);
         }
     }
 
@@ -2781,7 +2781,7 @@ static void FormatSpellRange(char* range, float minRange, float maxRange, float 
     char distance[32];
 
     if (maxRange >= 50000.0f) {
-        SStrPrintf(range, 128, FrameScript_GetText("SPELL_RANGE_UNLIMITED", -1, GENDER_NOT_APPLICABLE));
+        SStrPrintf(range, 128, FrameScript_GetFormat("SPELL_RANGE_UNLIMITED", -1, GENDER_NOT_APPLICABLE));
         return;
     }
 
@@ -3042,7 +3042,7 @@ static void AddSpellEquippedItemLine(CGTooltip* tooltip, const SpellRec* spell, 
         return;
     }
 
-    SStrCopy(format, FrameScript_GetText(!equipped && brief ? "SPELL_EQUIPPED_ITEM_NOSPACE" : "SPELL_EQUIPPED_ITEM", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+    SStrCopy(format, FrameScript_GetFormat(!equipped && brief ? "SPELL_EQUIPPED_ITEM_NOSPACE" : "SPELL_EQUIPPED_ITEM", -1, GENDER_NOT_APPLICABLE), sizeof(format));
     SStrPrintf(text, sizeof(text), format, items);
     const CImVector& color = *reinterpret_cast<const CImVector*>(equipped ? &s_tooltipTextColor : &s_tooltipRedColor);
     tooltip->AddLine(text, nullptr, color, color, 1);
@@ -3095,7 +3095,7 @@ static void AddSpellFormLine(CGTooltip* tooltip, const SpellRec* spell, CGUnit_C
         return;
     }
 
-    SStrCopy(format, FrameScript_GetText(!usable && brief ? "SPELL_REQUIRED_FORM_NOSPACE" : "SPELL_REQUIRED_FORM", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+    SStrCopy(format, FrameScript_GetFormat(!usable && brief ? "SPELL_REQUIRED_FORM_NOSPACE" : "SPELL_REQUIRED_FORM", -1, GENDER_NOT_APPLICABLE), sizeof(format));
     SStrPrintf(text, sizeof(text), format, forms);
     const CImVector& color = *reinterpret_cast<const CImVector*>(usable ? &s_tooltipTextColor : &s_tooltipRedColor);
     tooltip->AddLine(text, nullptr, color, color, 0);
@@ -3119,7 +3119,7 @@ static void AddSpellReputationLine(CGTooltip* tooltip, const SpellRec* spell, CG
     FactionRec* faction = g_factionDB.GetRecord(spell->m_minFactionID);
     SStrPrintf(token, sizeof(token), "FACTION_STANDING_LABEL%d", spell->m_minReputation + 1);
     const char* name = faction ? faction->m_name_lang : "UNKNOWN";
-    SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_REQ_REPUTATION", -1, GENDER_NOT_APPLICABLE), name, player->GetFrameScriptText(token, -1));
+    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_REQ_REPUTATION", -1, GENDER_NOT_APPLICABLE), name, player->GetFrameScriptText(token, -1));
     const CImVector& color = *reinterpret_cast<const CImVector*>(reached ? &s_tooltipTextColor : &s_tooltipRedColor);
     tooltip->AddLine(text, nullptr, color, color, 0);
 }
@@ -3215,7 +3215,7 @@ static int32_t AddSpellEffectChanceLine(CGTooltip* tooltip, const SpellRec* spel
             return 0;
     }
 
-    SStrPrintf(text, sizeof(text), FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE), chance);
+    SStrPrintf(text, sizeof(text), FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE), chance);
     tooltip->AddLine(text, nullptr, textColor, textColor, 0);
     return 1;
 }
@@ -3227,8 +3227,8 @@ static void AddSpellUseAllPowerLine(CGTooltip* tooltip, const SpellRec* spell, c
     char text[128];
 
     if (display) {
-        SStrPrintf(power, sizeof(power), FrameScript_GetText(display->m_globalStringBaseTag, -1, GENDER_NOT_APPLICABLE));
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("SPELL_USE_ALL_POWER_DISPLAY", -1, GENDER_NOT_APPLICABLE), power);
+        SStrPrintf(power, sizeof(power), FrameScript_GetFormat(display->m_globalStringBaseTag, -1, GENDER_NOT_APPLICABLE));
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("SPELL_USE_ALL_POWER_DISPLAY", -1, GENDER_NOT_APPLICABLE), power);
     } else {
         const char* token = static_cast<uint32_t>(spell->m_powerType) > 6 ? "SPELL_USE_ALL_HEALTH" : s_useAllPowerTokens[spell->m_powerType];
         SStrCopy(text, FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE), sizeof(text));
@@ -3355,7 +3355,7 @@ int32_t CGTooltip::SetSpell(int32_t spellId, BOOL brief, uint32_t cooldown, BOOL
 
     if (talent && !append) {
         if (maxRank >= 0) {
-            SStrPrintf(text, sizeof(text), FrameScript_GetText("TOOLTIP_TALENT_RANK", -1, GENDER_NOT_APPLICABLE), rank + 1, maxRank + 1);
+            SStrPrintf(text, sizeof(text), FrameScript_GetFormat("TOOLTIP_TALENT_RANK", -1, GENDER_NOT_APPLICABLE), rank + 1, maxRank + 1);
             this->AddLine(text, nullptr, textColor, textColor, 0);
         }
 
@@ -3395,7 +3395,7 @@ int32_t CGTooltip::SetSpell(int32_t spellId, BOOL brief, uint32_t cooldown, BOOL
     AddSpellReputationLine(this, &spell, player, brief);
 
     if (isTradeSkill && caster && static_cast<int32_t>(caster->m_unit->unitFieldLevel) < spell.m_baseLevel) {
-        SStrCopy(format, FrameScript_GetText("ITEM_MIN_LEVEL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+        SStrCopy(format, FrameScript_GetFormat("ITEM_MIN_LEVEL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
         SStrPrintf(text, sizeof(text), format, spell.m_baseLevel);
         this->AddLine(text, nullptr, redColor, redColor, 0);
     }
@@ -3680,7 +3680,7 @@ void CGTooltip::GetItemDurationString(char* buffer, uint32_t size, uint64_t time
     char text[1024] = { 0 };
 
     if (time >= 86400000) {
-        SStrPrintf(part, sizeof(part), FrameScript_GetText("DAYS_ABBR", -1, GENDER_NOT_APPLICABLE), static_cast<uint32_t>(time) / 86400000);
+        SStrPrintf(part, sizeof(part), FrameScript_GetFormat("DAYS_ABBR", -1, GENDER_NOT_APPLICABLE), static_cast<uint32_t>(time) / 86400000);
         SStrPack(text, part, sizeof(text));
         time -= time / 86400000 * 86400000;
         units = 1;
@@ -3691,7 +3691,7 @@ void CGTooltip::GetItemDurationString(char* buffer, uint32_t size, uint64_t time
             SStrPack(text, FrameScript_GetText("TIME_UNIT_DELIMITER", -1, GENDER_NOT_APPLICABLE), sizeof(text));
         }
 
-        SStrPrintf(part, sizeof(part), FrameScript_GetText("HOURS_ABBR", -1, GENDER_NOT_APPLICABLE), static_cast<uint32_t>(time) / 3600000);
+        SStrPrintf(part, sizeof(part), FrameScript_GetFormat("HOURS_ABBR", -1, GENDER_NOT_APPLICABLE), static_cast<uint32_t>(time) / 3600000);
         SStrPack(text, part, sizeof(text));
         time -= time / 3600000 * 3600000;
         units++;
@@ -3703,7 +3703,7 @@ void CGTooltip::GetItemDurationString(char* buffer, uint32_t size, uint64_t time
                 SStrPack(text, FrameScript_GetText("TIME_UNIT_DELIMITER", -1, GENDER_NOT_APPLICABLE), sizeof(text));
             }
 
-            SStrPrintf(part, sizeof(part), FrameScript_GetText("MINUTES_ABBR", -1, GENDER_NOT_APPLICABLE), static_cast<uint32_t>(time) / 60000);
+            SStrPrintf(part, sizeof(part), FrameScript_GetFormat("MINUTES_ABBR", -1, GENDER_NOT_APPLICABLE), static_cast<uint32_t>(time) / 60000);
             SStrPack(text, part, sizeof(text));
             time -= time / 60000 * 60000;
             units++;
@@ -3714,12 +3714,12 @@ void CGTooltip::GetItemDurationString(char* buffer, uint32_t size, uint64_t time
                 SStrPack(text, FrameScript_GetText("TIME_UNIT_DELIMITER", -1, GENDER_NOT_APPLICABLE), sizeof(text));
             }
 
-            SStrPrintf(part, sizeof(part), FrameScript_GetText("SECONDS_ABBR", -1, GENDER_NOT_APPLICABLE), static_cast<uint32_t>(time / TIME_MILLISECONDS_PER_SECOND));
+            SStrPrintf(part, sizeof(part), FrameScript_GetFormat("SECONDS_ABBR", -1, GENDER_NOT_APPLICABLE), static_cast<uint32_t>(time / TIME_MILLISECONDS_PER_SECOND));
             SStrPack(text, part, sizeof(text));
         }
     }
 
-    SStrPrintf(buffer, size, FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE), text);
+    SStrPrintf(buffer, size, FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE), text);
 }
 
 // VERIFY: 5b4cf4a8 manual
@@ -3811,32 +3811,32 @@ int32_t GetEnchantmentConditionText(CGPlayer_C* player, const SpellItemEnchantme
 
             switch (condition->m_operator[i]) {
                 case SpellItemEnchantmentConditionRec::COMPARISON_OPERATOR::OPERATOR_EQUAL:
-                    SStrPrintf(text, sizeof(text), FrameScript_GetText("ENCHANT_CONDITION_EQUAL_COMPARE", -1, GENDER_NOT_APPLICABLE), leftName, rightName);
+                    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ENCHANT_CONDITION_EQUAL_COMPARE", -1, GENDER_NOT_APPLICABLE), leftName, rightName);
                     met = left == right;
                     break;
 
                 case SpellItemEnchantmentConditionRec::COMPARISON_OPERATOR::OPERATOR_NOT_EQUAL:
-                    SStrPrintf(text, sizeof(text), FrameScript_GetText("ENCHANT_CONDITION_NOT_EQUAL_COMPARE", -1, GENDER_NOT_APPLICABLE), leftName, rightName);
+                    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ENCHANT_CONDITION_NOT_EQUAL_COMPARE", -1, GENDER_NOT_APPLICABLE), leftName, rightName);
                     met = left != right;
                     break;
 
                 case SpellItemEnchantmentConditionRec::COMPARISON_OPERATOR::OPERATOR_LESS_THAN:
-                    SStrPrintf(text, sizeof(text), FrameScript_GetText("ENCHANT_CONDITION_MORE_COMPARE", -1, GENDER_NOT_APPLICABLE), rightName, leftName);
+                    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ENCHANT_CONDITION_MORE_COMPARE", -1, GENDER_NOT_APPLICABLE), rightName, leftName);
                     met = right > left;
                     break;
 
                 case SpellItemEnchantmentConditionRec::COMPARISON_OPERATOR::OPERATOR_GREATER_THAN:
-                    SStrPrintf(text, sizeof(text), FrameScript_GetText("ENCHANT_CONDITION_MORE_COMPARE", -1, GENDER_NOT_APPLICABLE), leftName, rightName);
+                    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ENCHANT_CONDITION_MORE_COMPARE", -1, GENDER_NOT_APPLICABLE), leftName, rightName);
                     met = left > right;
                     break;
 
                 case SpellItemEnchantmentConditionRec::COMPARISON_OPERATOR::OPERATOR_LESS_OR_EQUAL:
-                    SStrPrintf(text, sizeof(text), FrameScript_GetText("ENCHANT_CONDITION_MORE_EQUAL_COMPARE", -1, GENDER_NOT_APPLICABLE), rightName, leftName);
+                    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ENCHANT_CONDITION_MORE_EQUAL_COMPARE", -1, GENDER_NOT_APPLICABLE), rightName, leftName);
                     met = right >= left;
                     break;
 
                 case SpellItemEnchantmentConditionRec::COMPARISON_OPERATOR::OPERATOR_GREATER_OR_EQUAL:
-                    SStrPrintf(text, sizeof(text), FrameScript_GetText("ENCHANT_CONDITION_MORE_EQUAL_COMPARE", -1, GENDER_NOT_APPLICABLE), leftName, rightName);
+                    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ENCHANT_CONDITION_MORE_EQUAL_COMPARE", -1, GENDER_NOT_APPLICABLE), leftName, rightName);
                     met = left >= right;
                     break;
             }
@@ -3845,34 +3845,34 @@ int32_t GetEnchantmentConditionText(CGPlayer_C* player, const SpellItemEnchantme
 
             switch (condition->m_operator[i]) {
                 case SpellItemEnchantmentConditionRec::COMPARISON_OPERATOR::OPERATOR_EQUAL:
-                    SStrPrintf(text, sizeof(text), FrameScript_GetText("ENCHANT_CONDITION_EQUAL_VALUE", -1, GENDER_NOT_APPLICABLE), value, leftName);
+                    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ENCHANT_CONDITION_EQUAL_VALUE", -1, GENDER_NOT_APPLICABLE), value, leftName);
                     met = left == value;
                     break;
 
                 case SpellItemEnchantmentConditionRec::COMPARISON_OPERATOR::OPERATOR_NOT_EQUAL:
-                    SStrPrintf(text, sizeof(text), FrameScript_GetText("ENCHANT_CONDITION_NOT_EQUAL_VALUE", -1, GENDER_NOT_APPLICABLE), value, leftName);
+                    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ENCHANT_CONDITION_NOT_EQUAL_VALUE", -1, GENDER_NOT_APPLICABLE), value, leftName);
                     met = left != value;
                     break;
 
                 case SpellItemEnchantmentConditionRec::COMPARISON_OPERATOR::OPERATOR_LESS_THAN:
-                    SStrPrintf(text, sizeof(text), FrameScript_GetText("ENCHANT_CONDITION_LESS_VALUE", -1, GENDER_NOT_APPLICABLE), value, leftName);
+                    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ENCHANT_CONDITION_LESS_VALUE", -1, GENDER_NOT_APPLICABLE), value, leftName);
                     met = left < value;
                     break;
 
                 case SpellItemEnchantmentConditionRec::COMPARISON_OPERATOR::OPERATOR_GREATER_THAN:
                     value++;
-                    SStrPrintf(text, sizeof(text), FrameScript_GetText("ENCHANT_CONDITION_MORE_VALUE", -1, GENDER_NOT_APPLICABLE), value, leftName);
+                    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ENCHANT_CONDITION_MORE_VALUE", -1, GENDER_NOT_APPLICABLE), value, leftName);
                     met = left >= value;
                     break;
 
                 case SpellItemEnchantmentConditionRec::COMPARISON_OPERATOR::OPERATOR_LESS_OR_EQUAL:
                     value++;
-                    SStrPrintf(text, sizeof(text), FrameScript_GetText("ENCHANT_CONDITION_LESS_VALUE", -1, GENDER_NOT_APPLICABLE), value, leftName);
+                    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ENCHANT_CONDITION_LESS_VALUE", -1, GENDER_NOT_APPLICABLE), value, leftName);
                     met = left < value;
                     break;
 
                 case SpellItemEnchantmentConditionRec::COMPARISON_OPERATOR::OPERATOR_GREATER_OR_EQUAL:
-                    SStrPrintf(text, sizeof(text), FrameScript_GetText("ENCHANT_CONDITION_MORE_VALUE", -1, GENDER_NOT_APPLICABLE), value, leftName);
+                    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ENCHANT_CONDITION_MORE_VALUE", -1, GENDER_NOT_APPLICABLE), value, leftName);
                     met = left >= value;
                     break;
             }
@@ -4028,7 +4028,7 @@ void CGTooltip::AddSpellReagents(const SpellRec* spell, const char* token, void 
     }
 
     if (!first) {
-        SStrPrintf(line, sizeof(line), FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE), text);
+        SStrPrintf(line, sizeof(line), FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE), text);
         this->AddLine(line, nullptr, textColor, textColor, 1);
     }
 }
@@ -4290,16 +4290,16 @@ static bool AddItemPetitionLines(CGTooltip* tooltip, CGItem_C* item, const WOWGU
     }
 
     if (petition->m_staticType != CGPetition::STATIC_TYPE_GUILD) {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("PETITION_TITLE", -1, GENDER_NOT_APPLICABLE), petition->m_title);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("PETITION_TITLE", -1, GENDER_NOT_APPLICABLE), petition->m_title);
     } else {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("GUILD_CHARTER_TITLE", -1, GENDER_NOT_APPLICABLE), petition->m_title);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("GUILD_CHARTER_TITLE", -1, GENDER_NOT_APPLICABLE), petition->m_title);
     }
 
     tooltip->AddLine(text, nullptr, textColor, textColor, 1);
     NameCache* owner = g_nameDBCache.GetRecord(petition->m_ownerGuid.m_guid, petition->m_ownerGuid, TooltipItemCallback, tooltip, true);
 
     if (owner) {
-        const char* token = petition->m_staticType != CGPetition::STATIC_TYPE_GUILD ? FrameScript_GetText("PETITION_CREATOR", -1, GENDER_NOT_APPLICABLE) : FrameScript_GetText("GUILD_CHARTER_CREATOR", -1, GENDER_NOT_APPLICABLE);
+        const char* token = petition->m_staticType != CGPetition::STATIC_TYPE_GUILD ? FrameScript_GetFormat("PETITION_CREATOR", -1, GENDER_NOT_APPLICABLE) : FrameScript_GetFormat("GUILD_CHARTER_CREATOR", -1, GENDER_NOT_APPLICABLE);
         SStrPrintf(text, sizeof(text), token, owner->m_name);
         tooltip->AddLine(text, nullptr, textColor, textColor, 0);
     }
@@ -4307,7 +4307,7 @@ static bool AddItemPetitionLines(CGTooltip* tooltip, CGItem_C* item, const WOWGU
     int32_t signatures = item->GetPetitionSignatures();
 
     if (signatures) {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("PETITION_NUM_SIGNATURES", signatures, GENDER_NOT_APPLICABLE), signatures);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("PETITION_NUM_SIGNATURES", signatures, GENDER_NOT_APPLICABLE), signatures);
         tooltip->AddLine(text, nullptr, textColor, textColor, 0);
     }
 
@@ -4368,7 +4368,7 @@ static void AddItemLockLines(CGTooltip* tooltip, const ItemStats_C* stats, CGIte
             if (skillSpell) {
                 char format[128];
                 skillColor = *GetSkillColor(skillRequired, skillCurrent, &skillSuffix);
-                SStrCopy(format, FrameScript_GetText("ITEM_MIN_SKILL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+                SStrCopy(format, FrameScript_GetFormat("ITEM_MIN_SKILL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
                 LockTypeRec* lockType = g_lockTypeDB.GetRecord(lock->m_Index[i]);
                 SStrPrintf(text, sizeof(text), format, lockType ? lockType->m_name_lang : "UNKNOWN", lock->m_Skill[i]);
                 tooltip->AddLine(text, nullptr, skillColor, skillColor, 0);
@@ -4392,7 +4392,7 @@ static void AddItemLockLines(CGTooltip* tooltip, const ItemStats_C* stats, CGIte
             ItemStats_C* keyStats = g_itemDBCache.GetRecord(lock->m_Index[i], key, TooltipItemCallback, tooltip, true);
 
             if (keyStats) {
-                SStrPrintf(text, sizeof(text), FrameScript_GetText("LOCKED_WITH_ITEM", -1, GENDER_NOT_APPLICABLE), keyStats->GetName(0));
+                SStrPrintf(text, sizeof(text), FrameScript_GetFormat("LOCKED_WITH_ITEM", -1, GENDER_NOT_APPLICABLE), keyStats->GetName(0));
                 tooltip->AddLine(text, nullptr, textColor, textColor, 0);
             }
 
@@ -4549,7 +4549,7 @@ static void AddItemTypeLines(CGTooltip* tooltip, const ItemStats_C* stats, CGPla
 
     if (stats->m_inventoryType == INVTYPE_BAG) {
         if (subClass && subClass->m_displayName_lang && *subClass->m_displayName_lang) {
-            SStrCopy(format, FrameScript_GetText("CONTAINER_SLOTS", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+            SStrCopy(format, FrameScript_GetFormat("CONTAINER_SLOTS", -1, GENDER_NOT_APPLICABLE), sizeof(format));
             SStrPrintf(slot, sizeof(slot), format, stats->m_containerSlots, subClass->m_displayName_lang);
             tooltip->AddLine(slot, nullptr, textColor, textColor, 0);
         }
@@ -4694,7 +4694,7 @@ static float AddItemDamageLines(CGTooltip* tooltip, const ItemStats_C* stats, co
         }
 
         average = (minDamage + maxDamage) * 0.5f;
-        SStrCopy(format, FrameScript_GetText("DAMAGE_TEMPLATE", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+        SStrCopy(format, FrameScript_GetFormat("DAMAGE_TEMPLATE", -1, GENDER_NOT_APPLICABLE), sizeof(format));
         SStrPrintf(text, sizeof(text), format, static_cast<int32_t>(minDamage), static_cast<int32_t>(maxDamage));
         SStrCopy(format, FrameScript_GetText("SPEED", -1, GENDER_NOT_APPLICABLE), sizeof(format));
         SStrPrintf(speed, sizeof(speed), "%s %.2f", format, static_cast<double>(static_cast<float>(static_cast<int32_t>(stats->m_delay)) * TIME_SECONDS_PER_MILLISECOND_FLOAT));
@@ -4717,25 +4717,25 @@ static float AddItemDamageLines(CGTooltip* tooltip, const ItemStats_C* stats, co
 
                 if (stats->m_class == ITEM_CLASS::ITEM_CLASS_PROJECTILE) {
                     float ammo = (minDamage + maxDamage) * 0.5f;
-                    SStrCopy(format, FrameScript_GetText(first ? "AMMO_SCHOOL_DAMAGE_TEMPLATE" : "PLUS_AMMO_SCHOOL_DAMAGE_TEMPLATE", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+                    SStrCopy(format, FrameScript_GetFormat(first ? "AMMO_SCHOOL_DAMAGE_TEMPLATE" : "PLUS_AMMO_SCHOOL_DAMAGE_TEMPLATE", -1, GENDER_NOT_APPLICABLE), sizeof(format));
                     SStrPrintf(text, sizeof(text), format, static_cast<double>(ammo), school);
                 } else if (minDamage == maxDamage) {
-                    SStrCopy(format, FrameScript_GetText(first ? "SINGLE_DAMAGE_TEMPLATE_WITH_SCHOOL" : "PLUS_SINGLE_DAMAGE_TEMPLATE_WITH_SCHOOL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+                    SStrCopy(format, FrameScript_GetFormat(first ? "SINGLE_DAMAGE_TEMPLATE_WITH_SCHOOL" : "PLUS_SINGLE_DAMAGE_TEMPLATE_WITH_SCHOOL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
                     SStrPrintf(text, sizeof(text), format, minDamage, school);
                 } else {
-                    SStrCopy(format, FrameScript_GetText(first ? "DAMAGE_TEMPLATE_WITH_SCHOOL" : "PLUS_DAMAGE_TEMPLATE_WITH_SCHOOL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+                    SStrCopy(format, FrameScript_GetFormat(first ? "DAMAGE_TEMPLATE_WITH_SCHOOL" : "PLUS_DAMAGE_TEMPLATE_WITH_SCHOOL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
                     SStrPrintf(text, sizeof(text), format, minDamage, maxDamage, school);
                 }
             } else {
                 if (stats->m_class == ITEM_CLASS::ITEM_CLASS_PROJECTILE) {
                     float ammo = 0.5f * (minDamage + maxDamage);
-                    SStrCopy(format, FrameScript_GetText(first ? "AMMO_DAMAGE_TEMPLATE" : "PLUS_AMMO_DAMAGE_TEMPLATE", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+                    SStrCopy(format, FrameScript_GetFormat(first ? "AMMO_DAMAGE_TEMPLATE" : "PLUS_AMMO_DAMAGE_TEMPLATE", -1, GENDER_NOT_APPLICABLE), sizeof(format));
                     SStrPrintf(text, sizeof(text), format, static_cast<double>(ammo));
                 } else if (minDamage == maxDamage) {
-                    SStrCopy(format, FrameScript_GetText(first ? "SINGLE_DAMAGE_TEMPLATE" : "PLUS_SINGLE_DAMAGE_TEMPLATE", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+                    SStrCopy(format, FrameScript_GetFormat(first ? "SINGLE_DAMAGE_TEMPLATE" : "PLUS_SINGLE_DAMAGE_TEMPLATE", -1, GENDER_NOT_APPLICABLE), sizeof(format));
                     SStrPrintf(text, sizeof(text), format, minDamage);
                 } else {
-                    SStrCopy(format, FrameScript_GetText(first ? "DAMAGE_TEMPLATE" : "PLUS_DAMAGE_TEMPLATE", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+                    SStrCopy(format, FrameScript_GetFormat(first ? "DAMAGE_TEMPLATE" : "PLUS_DAMAGE_TEMPLATE", -1, GENDER_NOT_APPLICABLE), sizeof(format));
                     SStrPrintf(text, sizeof(text), format, minDamage, maxDamage);
                 }
             }
@@ -4754,7 +4754,7 @@ static float AddItemDamageLines(CGTooltip* tooltip, const ItemStats_C* stats, co
     }
 
     if (!first && stats->m_class == ITEM_CLASS::ITEM_CLASS_WEAPON) {
-        SStrCopy(format, FrameScript_GetText("DPS_TEMPLATE", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+        SStrCopy(format, FrameScript_GetFormat("DPS_TEMPLATE", -1, GENDER_NOT_APPLICABLE), sizeof(format));
         SStrPrintf(text, sizeof(text), format, static_cast<double>(average / (static_cast<float>(static_cast<int32_t>(stats->m_delay)) * TIME_SECONDS_PER_MILLISECOND_FLOAT)));
         tooltip->AddLine(text, nullptr, textColor, textColor, 0);
     }
@@ -4772,11 +4772,11 @@ static void AddItemArmorAndStatLines(CGTooltip* tooltip, const ItemStats_C* stat
 
     if (stats->m_scalingStatValue & ItemStats_C::SCALING_STAT_FLAGS::ARMOR_MASK) {
         int32_t armor = GetScalingStatArmor(values, stats->m_scalingStatValue);
-        SStrCopy(format, FrameScript_GetText("ARMOR_TEMPLATE", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+        SStrCopy(format, FrameScript_GetFormat("ARMOR_TEMPLATE", -1, GENDER_NOT_APPLICABLE), sizeof(format));
         SStrPrintf(text, sizeof(text), format, armor);
         tooltip->AddLine(text, nullptr, textColor, textColor, 0);
     } else if (static_cast<int32_t>(stats->m_resistances[SPELL_SCHOOL::SPELL_SCHOOL_PHYSICAL]) > 0) {
-        SStrCopy(format, FrameScript_GetText("ARMOR_TEMPLATE", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+        SStrCopy(format, FrameScript_GetFormat("ARMOR_TEMPLATE", -1, GENDER_NOT_APPLICABLE), sizeof(format));
         SStrPrintf(text, sizeof(text), format, stats->m_resistances[SPELL_SCHOOL::SPELL_SCHOOL_PHYSICAL]);
 
         if (stats->m_armorDamageModifier <= 0.0f) {
@@ -4787,7 +4787,7 @@ static void AddItemArmorAndStatLines(CGTooltip* tooltip, const ItemStats_C* stat
     }
 
     if (static_cast<int32_t>(stats->m_block) > 0) {
-        SStrCopy(format, FrameScript_GetText("SHIELD_BLOCK_TEMPLATE", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+        SStrCopy(format, FrameScript_GetFormat("SHIELD_BLOCK_TEMPLATE", -1, GENDER_NOT_APPLICABLE), sizeof(format));
         SStrPrintf(text, sizeof(text), format, stats->m_block);
         tooltip->AddLine(text, nullptr, textColor, textColor, 0);
     }
@@ -4807,7 +4807,7 @@ static void AddItemArmorAndStatLines(CGTooltip* tooltip, const ItemStats_C* stat
             }
 
             format[0] = '\0';
-            SStrCopy(format, FrameScript_GetText(s_itemModTokens[s_primaryStatOrder[i]], -1, GENDER_NOT_APPLICABLE), sizeof(format));
+            SStrCopy(format, FrameScript_GetFormat(s_itemModTokens[s_primaryStatOrder[i]], -1, GENDER_NOT_APPLICABLE), sizeof(format));
 
             if (format[0]) {
                 int32_t value = stats->m_statValue[j];
@@ -4833,7 +4833,7 @@ static void AddItemArmorAndStatLines(CGTooltip* tooltip, const ItemStats_C* stat
             }
 
             format[0] = '\0';
-            SStrCopy(format, FrameScript_GetText(s_itemModTokens[s_primaryStatOrder[i]], -1, GENDER_NOT_APPLICABLE), sizeof(format));
+            SStrCopy(format, FrameScript_GetFormat(s_itemModTokens[s_primaryStatOrder[i]], -1, GENDER_NOT_APPLICABLE), sizeof(format));
 
             if (format[0]) {
                 SStrPrintf(text, sizeof(text), format, value > 0 ? '+' : '-', abs(value));
@@ -4854,7 +4854,7 @@ static void AddItemArmorAndStatLines(CGTooltip* tooltip, const ItemStats_C* stat
 
     if (allEqual) {
         if (resistance) {
-            SStrCopy(format, FrameScript_GetText("ITEM_RESIST_ALL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+            SStrCopy(format, FrameScript_GetFormat("ITEM_RESIST_ALL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
             SStrPrintf(text, sizeof(text), format, resistance > 0 ? '+' : '-', abs(resistance));
             tooltip->AddLine(text, nullptr, textColor, textColor, 0);
         }
@@ -4868,7 +4868,7 @@ static void AddItemArmorAndStatLines(CGTooltip* tooltip, const ItemStats_C* stat
         if (value) {
             SStrPrintf(format, sizeof(format), "SPELL_SCHOOL%d_CAP", i);
             SStrCopy(school, FrameScript_GetText(format, -1, GENDER_NOT_APPLICABLE), sizeof(school));
-            SStrCopy(format, FrameScript_GetText("ITEM_RESIST_SINGLE", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+            SStrCopy(format, FrameScript_GetFormat("ITEM_RESIST_SINGLE", -1, GENDER_NOT_APPLICABLE), sizeof(format));
             SStrPrintf(text, sizeof(text), format, value > 0 ? '+' : '-', abs(value), school);
             tooltip->AddLine(text, nullptr, textColor, textColor, 0);
         }
@@ -4945,7 +4945,7 @@ static int32_t AddItemSocketLines(CGTooltip* tooltip, const ItemStats_C* stats, 
                     SStrCopy(name, s_socketColorNames[i], STORM_MAX_STR);
                     SStrUpper(name);
                     SStrPrintf(format, sizeof(format), "%s%s", "EMPTY_SOCKET_", name);
-                    SStrPrintf(text, sizeof(text), FrameScript_GetText(format, -1, GENDER_NOT_APPLICABLE));
+                    SStrPrintf(text, sizeof(text), FrameScript_GetFormat(format, -1, GENDER_NOT_APPLICABLE));
                     tooltip->AddLine(text, nullptr, grayColor, grayColor, 0);
                     SStrPrintf(text, sizeof(text), "Interface\\ItemSocketingFrame\\UI-EmptySocket-%s.blp", s_socketColorNames[i]);
                     CAaRect coords = { 0.0f, 0.0f, 1.0f, 1.0f };
@@ -4979,7 +4979,7 @@ static int32_t AddItemSocketLines(CGTooltip* tooltip, const ItemStats_C* stats, 
 
                 if (!skillOk) {
                     SkillLineRec* skill = g_skillLineDB.GetRecord(prismatic->m_requiredSkillID);
-                    SStrCopy(format, FrameScript_GetText(prismatic->m_requiredSkillRank ? "SOCKET_ITEM_MIN_SKILL" : "SOCKET_ITEM_REQ_SKILL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+                    SStrCopy(format, FrameScript_GetFormat(prismatic->m_requiredSkillRank ? "SOCKET_ITEM_MIN_SKILL" : "SOCKET_ITEM_REQ_SKILL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
 
                     if (prismatic->m_requiredSkillRank) {
                         SStrPrintf(text, sizeof(text), format, skill ? skill->m_displayName_lang : "UNKNOWN", prismatic->m_requiredSkillRank);
@@ -4991,7 +4991,7 @@ static int32_t AddItemSocketLines(CGTooltip* tooltip, const ItemStats_C* stats, 
                 }
 
                 if (!levelOk) {
-                    SStrCopy(format, FrameScript_GetText("SOCKET_ITEM_REQ_LEVEL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+                    SStrCopy(format, FrameScript_GetFormat("SOCKET_ITEM_REQ_LEVEL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
                     SStrPrintf(text, sizeof(text), format, prismatic->m_minLevel);
                 }
 
@@ -5068,7 +5068,7 @@ static int32_t AddItemSocketLines(CGTooltip* tooltip, const ItemStats_C* stats, 
                 if (item && (item->m_item->m_itemFieldEnchantment[slot].unk_000A & 0xF)) {
                     color = grayColor;
                 } else {
-                    SStrPrintf(charges, sizeof(charges), FrameScript_GetText("ITEM_SPELL_CHARGES", -1, GENDER_NOT_APPLICABLE), count);
+                    SStrPrintf(charges, sizeof(charges), FrameScript_GetFormat("ITEM_SPELL_CHARGES", -1, GENDER_NOT_APPLICABLE), count);
                     SStrPrintf(format, sizeof(format), " (%s)", charges);
                     SStrPack(text, format, sizeof(text));
                 }
@@ -5176,7 +5176,7 @@ static int32_t AddItemSocketLines(CGTooltip* tooltip, const ItemStats_C* stats, 
 
         if (!skillOk && enchant->m_requiredSkillID) {
             SkillLineRec* skill = g_skillLineDB.GetRecord(enchant->m_requiredSkillID);
-            SStrCopy(format, FrameScript_GetText(enchant->m_requiredSkillRank ? "ENCHANT_ITEM_MIN_SKILL" : "ENCHANT_ITEM_REQ_SKILL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+            SStrCopy(format, FrameScript_GetFormat(enchant->m_requiredSkillRank ? "ENCHANT_ITEM_MIN_SKILL" : "ENCHANT_ITEM_REQ_SKILL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
 
             if (enchant->m_requiredSkillRank) {
                 SStrPrintf(text, sizeof(text), format, skill ? skill->m_displayName_lang : "UNKNOWN", enchant->m_requiredSkillRank);
@@ -5188,7 +5188,7 @@ static int32_t AddItemSocketLines(CGTooltip* tooltip, const ItemStats_C* stats, 
         }
 
         if (!levelOk) {
-            SStrCopy(format, FrameScript_GetText("ENCHANT_ITEM_REQ_LEVEL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+            SStrCopy(format, FrameScript_GetFormat("ENCHANT_ITEM_REQ_LEVEL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
             SStrPrintf(text, sizeof(text), format, enchant->m_minLevel);
             tooltip->AddLine(text, nullptr, redColor, redColor, 0);
         }
@@ -5198,7 +5198,7 @@ static int32_t AddItemSocketLines(CGTooltip* tooltip, const ItemStats_C* stats, 
 
             if (socketEnchant && socketEnchant->m_requiredSkillID) {
                 SkillLineRec* skill = g_skillLineDB.GetRecord(socketEnchant->m_requiredSkillID);
-                SStrCopy(format, FrameScript_GetText(socketEnchant->m_requiredSkillRank ? "SOCKET_ITEM_MIN_SKILL" : "SOCKET_ITEM_REQ_SKILL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+                SStrCopy(format, FrameScript_GetFormat(socketEnchant->m_requiredSkillRank ? "SOCKET_ITEM_MIN_SKILL" : "SOCKET_ITEM_REQ_SKILL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
 
                 if (socketEnchant->m_requiredSkillRank) {
                     SStrPrintf(text, sizeof(text), format, skill ? skill->m_displayName_lang : "UNKNOWN", socketEnchant->m_requiredSkillRank);
@@ -5215,7 +5215,7 @@ static int32_t AddItemSocketLines(CGTooltip* tooltip, const ItemStats_C* stats, 
         SpellRec spell;
 
         if (g_spellDB.GetRecord(tooltip->m_itemLinkInfo.m_proposedEnchant, &spell)) {
-            SStrCopy(format, FrameScript_GetText("ITEM_PROPOSED_ENCHANT", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+            SStrCopy(format, FrameScript_GetFormat("ITEM_PROPOSED_ENCHANT", -1, GENDER_NOT_APPLICABLE), sizeof(format));
             SStrPrintf(text, sizeof(text), format, spell.m_name_lang);
             tooltip->AddLine(text, nullptr, greenColor, greenColor, 0);
             tooltip->AddLine(FrameScript_GetText("ITEM_ENCHANT_DISCLAIMER", -1, GENDER_NOT_APPLICABLE), nullptr, brightRedColor, brightRedColor, 0);
@@ -5226,7 +5226,7 @@ static int32_t AddItemSocketLines(CGTooltip* tooltip, const ItemStats_C* stats, 
         SpellItemEnchantmentRec* bonus = g_spellItemEnchantmentDB.GetRecord(abs(static_cast<int32_t>(stats->m_socketBonus)));
 
         if (bonus) {
-            SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_SOCKET_BONUS", -1, GENDER_NOT_APPLICABLE), bonus->m_name_lang);
+            SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_SOCKET_BONUS", -1, GENDER_NOT_APPLICABLE), bonus->m_name_lang);
             CImVector color = allGemsMatch ? greenColor : grayColor;
             tooltip->AddLine(text, nullptr, color, color, 0);
         }
@@ -5260,7 +5260,7 @@ static void AddItemStaticSocketLines(CGTooltip* tooltip, const ItemStats_C* stat
             SStrCopy(name, s_socketColorNames[i], STORM_MAX_STR);
             SStrUpper(name);
             SStrPrintf(format, sizeof(format), "%s%s", "EMPTY_SOCKET_", name);
-            SStrPrintf(text, sizeof(text), FrameScript_GetText(format, -1, GENDER_NOT_APPLICABLE));
+            SStrPrintf(text, sizeof(text), FrameScript_GetFormat(format, -1, GENDER_NOT_APPLICABLE));
             tooltip->AddLine(text, nullptr, grayColor, grayColor, 0);
             SStrPrintf(text, sizeof(text), "Interface\\ItemSocketingFrame\\UI-EmptySocket-%s.blp", s_socketColorNames[i]);
             CAaRect coords = { 0.0f, 0.0f, 1.0f, 1.0f };
@@ -5274,7 +5274,7 @@ static void AddItemStaticSocketLines(CGTooltip* tooltip, const ItemStats_C* stat
         SpellItemEnchantmentRec* bonus = g_spellItemEnchantmentDB.GetRecord(abs(static_cast<int32_t>(stats->m_socketBonus)));
 
         if (bonus) {
-            SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_SOCKET_BONUS", -1, GENDER_NOT_APPLICABLE), bonus->m_name_lang);
+            SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_SOCKET_BONUS", -1, GENDER_NOT_APPLICABLE), bonus->m_name_lang);
             CImVector color = grayColor;
             tooltip->AddLine(text, nullptr, color, color, 0);
         }
@@ -5343,7 +5343,7 @@ static int32_t AddItemDurabilityLines(CGTooltip* tooltip, const ItemStats_C* sta
         }
 
         if ((item && !(item->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) && item->m_item->m_itemFieldMaxdurability) || (useLinkInfo && link.m_maxDurability)) {
-            SStrCopy(format, FrameScript_GetText("DURABILITY_TEMPLATE", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+            SStrCopy(format, FrameScript_GetFormat("DURABILITY_TEMPLATE", -1, GENDER_NOT_APPLICABLE), sizeof(format));
             uint32_t durability;
             uint32_t maxDurability;
 
@@ -5387,7 +5387,7 @@ static int32_t AddItemDurabilityLines(CGTooltip* tooltip, const ItemStats_C* sta
 
     if (stats->m_holidayId) {
         const char* holiday = GetHolidayName(stats->m_holidayId);
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_REQ_SKILL", -1, GENDER_NOT_APPLICABLE), holiday);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_REQ_SKILL", -1, GENDER_NOT_APPLICABLE), holiday);
         tooltip->AddLine(text, nullptr, textColor, textColor, 0);
     }
 
@@ -5450,7 +5450,7 @@ static void AddItemRaceClassLines(CGTooltip* tooltip, const ItemStats_C* stats, 
             }
 
             if (list[0]) {
-                SStrCopy(format, FrameScript_GetText("ITEM_RACES_ALLOWED", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+                SStrCopy(format, FrameScript_GetFormat("ITEM_RACES_ALLOWED", -1, GENDER_NOT_APPLICABLE), sizeof(format));
                 SStrPrintf(line, sizeof(line), format, list);
                 const CImVector& color = allowed ? textColor : redColor;
                 tooltip->AddLine(line, nullptr, color, color, 0);
@@ -5480,7 +5480,7 @@ static void AddItemRaceClassLines(CGTooltip* tooltip, const ItemStats_C* stats, 
             }
 
             if (list[0]) {
-                SStrCopy(format, FrameScript_GetText("ITEM_CLASSES_ALLOWED", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+                SStrCopy(format, FrameScript_GetFormat("ITEM_CLASSES_ALLOWED", -1, GENDER_NOT_APPLICABLE), sizeof(format));
                 SStrPrintf(line, sizeof(line), format, list);
                 const CImVector& color = allowed ? textColor : redColor;
                 tooltip->AddLine(line, nullptr, color, color, 0);
@@ -5520,7 +5520,7 @@ static void AddItemRaceClassLines(CGTooltip* tooltip, const ItemStats_C* stats, 
 
     if (text[0]) {
         char classOnly[128];
-        SStrCopy(format, FrameScript_GetText("RACE_CLASS_ONLY", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+        SStrCopy(format, FrameScript_GetFormat("RACE_CLASS_ONLY", -1, GENDER_NOT_APPLICABLE), sizeof(format));
         SStrPrintf(classOnly, sizeof(classOnly), format, text);
         const CImVector& color = allowed ? textColor : redColor;
         tooltip->AddLine(classOnly, nullptr, color, color, 0);
@@ -5536,13 +5536,13 @@ static void AddItemLevelLines(CGTooltip* tooltip, const ItemStats_C* stats, CGPl
     int32_t requiredLevel = stats->m_requiredLevel;
 
     if (distribution) {
-        SStrCopy(format, FrameScript_GetText("ITEM_LEVEL_RANGE_CURRENT", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+        SStrCopy(format, FrameScript_GetFormat("ITEM_LEVEL_RANGE_CURRENT", -1, GENDER_NOT_APPLICABLE), sizeof(format));
         SStrPrintf(text, sizeof(text), format, requiredLevel <= 0 ? 1 : requiredLevel, distribution->m_maxlevel, displayedLevel);
         int32_t level = player->m_unit->unitFieldLevel;
         const CImVector& color = level < requiredLevel || level > distribution->m_maxlevel ? redColor : textColor;
         tooltip->AddLine(text, nullptr, color, color, 0);
     } else if (requiredLevel > 1) {
-        SStrCopy(format, FrameScript_GetText("ITEM_MIN_LEVEL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+        SStrCopy(format, FrameScript_GetFormat("ITEM_MIN_LEVEL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
         SStrPrintf(text, sizeof(text), format, requiredLevel);
         const CImVector& color = requiredLevel <= static_cast<int32_t>(player->m_unit->unitFieldLevel) ? textColor : redColor;
         tooltip->AddLine(text, nullptr, color, color, 0);
@@ -5554,7 +5554,7 @@ static void AddItemLevelLines(CGTooltip* tooltip, const ItemStats_C* stats, CGPl
         uint32_t itemClass = stats->m_class;
 
         if (itemClass == ITEM_CLASS::ITEM_CLASS_WEAPON || itemClass == ITEM_CLASS::ITEM_CLASS_ARMOR || itemClass == ITEM_CLASS::ITEM_CLASS_REAGENT || itemClass == ITEM_CLASS::ITEM_CLASS_PROJECTILE) {
-            SStrCopy(format, FrameScript_GetText("ITEM_LEVEL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+            SStrCopy(format, FrameScript_GetFormat("ITEM_LEVEL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
             SStrPrintf(text, sizeof(text), format, stats->m_itemLevel);
             tooltip->AddLine(text, nullptr, textColor, textColor, 0);
         }
@@ -5584,7 +5584,7 @@ static void AddItemRequirementLines(CGTooltip* tooltip, const ItemStats_C* stats
                 tooltip->AddLine(FrameScript_GetText("ITEM_MILLABLE", -1, GENDER_NOT_APPLICABLE), nullptr, color, color, 0);
             }
         } else {
-            SStrCopy(format, FrameScript_GetText(stats->m_requiredSkillRank ? "ITEM_MIN_SKILL" : "ITEM_REQ_SKILL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+            SStrCopy(format, FrameScript_GetFormat(stats->m_requiredSkillRank ? "ITEM_MIN_SKILL" : "ITEM_REQ_SKILL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
 
             if (stats->m_requiredSkillRank) {
                 SStrPrintf(text, sizeof(text), format, skill ? skill->m_displayName_lang : "UNKNOWN", stats->m_requiredSkillRank);
@@ -5627,7 +5627,7 @@ static void AddItemRequirementLines(CGTooltip* tooltip, const ItemStats_C* stats
 
     if (stats->m_requiredSpell && g_spellDB.GetRecord(stats->m_requiredSpell, &spell)) {
         bool known = player->IsSpellKnown(stats->m_requiredSpell) || player->IsSpellSuperceded(stats->m_requiredSpell);
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_REQ_SKILL", -1, GENDER_NOT_APPLICABLE), spell.m_name_lang);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_REQ_SKILL", -1, GENDER_NOT_APPLICABLE), spell.m_name_lang);
         const CImVector& color = known ? textColor : redColor;
         tooltip->AddLine(text, nullptr, color, color, 0);
     }
@@ -5635,7 +5635,7 @@ static void AddItemRequirementLines(CGTooltip* tooltip, const ItemStats_C* stats
     if (stats->m_requiredHonorRank) {
         bool ranked = player->m_player->m_maxPvpRank >= stats->m_requiredHonorRank;
         const char* rank = player->GetPVPRankString(stats->m_requiredHonorRank);
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_REQ_SKILL", -1, GENDER_NOT_APPLICABLE), rank);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_REQ_SKILL", -1, GENDER_NOT_APPLICABLE), rank);
         const CImVector& color = ranked ? textColor : redColor;
         tooltip->AddLine(text, nullptr, color, color, 0);
     }
@@ -5659,11 +5659,11 @@ static void AddItemRequirementLines(CGTooltip* tooltip, const ItemStats_C* stats
                     bool rated = CGArenaTeamInfo::CheckPersonalAndTeamRating(cost->m_requiredArenaRating, bracket);
 
                     if (bracket == 2) {
-                        SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_REQ_ARENA_RATING_5V5", -1, GENDER_NOT_APPLICABLE), cost->m_requiredArenaRating);
+                        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_REQ_ARENA_RATING_5V5", -1, GENDER_NOT_APPLICABLE), cost->m_requiredArenaRating);
                     } else if (bracket == 1) {
-                        SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_REQ_ARENA_RATING_3V3", -1, GENDER_NOT_APPLICABLE), cost->m_requiredArenaRating);
+                        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_REQ_ARENA_RATING_3V3", -1, GENDER_NOT_APPLICABLE), cost->m_requiredArenaRating);
                     } else {
-                        SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_REQ_ARENA_RATING", -1, GENDER_NOT_APPLICABLE), cost->m_requiredArenaRating);
+                        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_REQ_ARENA_RATING", -1, GENDER_NOT_APPLICABLE), cost->m_requiredArenaRating);
                     }
 
                     const CImVector& color = rated ? textColor : redColor;
@@ -5683,7 +5683,7 @@ static void AddItemRequirementLines(CGTooltip* tooltip, const ItemStats_C* stats
                             }
                         }
 
-                        SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_REQ_PURCHASE_GROUP", -1, GENDER_NOT_APPLICABLE), group->m_name);
+                        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_REQ_PURCHASE_GROUP", -1, GENDER_NOT_APPLICABLE), group->m_name);
                         const CImVector& color = owned ? textColor : redColor;
                         tooltip->AddLine(text, nullptr, color, color, 0);
                     }
@@ -5696,7 +5696,7 @@ static void AddItemRequirementLines(CGTooltip* tooltip, const ItemStats_C* stats
         bool hasMedal = ((1 << (stats->m_requiredCityRank - 1)) & player->m_player->m_playerFieldPvpMedals) != 0;
         SStrPrintf(format, sizeof(format), "PVP_MEDAL%d", stats->m_requiredCityRank);
         const char* medal = FrameScript_GetText(format, -1, GENDER_NOT_APPLICABLE);
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_REQ_SKILL", -1, GENDER_NOT_APPLICABLE), medal);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_REQ_SKILL", -1, GENDER_NOT_APPLICABLE), medal);
         const CImVector& color = hasMedal ? textColor : redColor;
         tooltip->AddLine(text, nullptr, color, color, 0);
     }
@@ -5708,7 +5708,7 @@ static void AddItemRequirementLines(CGTooltip* tooltip, const ItemStats_C* stats
         SStrPrintf(format, sizeof(format), "FACTION_STANDING_LABEL%d", rank + 1);
         const char* name = faction ? faction->m_name_lang : "UNKNOWN";
         const char* standing = player->GetFrameScriptText(format, -1);
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_REQ_REPUTATION", -1, GENDER_NOT_APPLICABLE), name, standing);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_REQ_REPUTATION", -1, GENDER_NOT_APPLICABLE), name, standing);
         const CImVector& color = reached ? textColor : redColor;
         tooltip->AddLine(text, nullptr, color, color, 0);
     }
@@ -5800,7 +5800,7 @@ static void AddItemSpellStatLines(CGTooltip* tooltip, const ItemStats_C* stats, 
         int32_t attackPower = GetFeralAttackPower(stats, averageDamage);
 
         if (attackPower > 0) {
-            SStrCopy(format, FrameScript_GetText("FERAL_DRUID_ITEM_AP", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+            SStrCopy(format, FrameScript_GetFormat("FERAL_DRUID_ITEM_AP", -1, GENDER_NOT_APPLICABLE), sizeof(format));
             SStrPrintf(bonus, 1024, format, attackPower);
             tooltip->AddLine(bonus, nullptr, greenColor, greenColor, 1);
         }
@@ -5827,7 +5827,7 @@ static void AddItemSpellStatLines(CGTooltip* tooltip, const ItemStats_C* stats, 
             }
 
             format[0] = '\0';
-            SStrCopy(format, FrameScript_GetText(s_itemModTokens[s_spellStatOrder[j]], -1, GENDER_NOT_APPLICABLE), sizeof(format));
+            SStrCopy(format, FrameScript_GetFormat(s_itemModTokens[s_spellStatOrder[j]], -1, GENDER_NOT_APPLICABLE), sizeof(format));
 
             if (format[0]) {
                 if (SStrStr(format, "%c")) {
@@ -5868,7 +5868,7 @@ static void AddItemSpellStatLines(CGTooltip* tooltip, const ItemStats_C* stats, 
                 }
 
                 format[0] = '\0';
-                SStrCopy(format, FrameScript_GetText(s_itemModTokens[s_spellStatOrder[j]], -1, GENDER_NOT_APPLICABLE), sizeof(format));
+                SStrCopy(format, FrameScript_GetFormat(s_itemModTokens[s_spellStatOrder[j]], -1, GENDER_NOT_APPLICABLE), sizeof(format));
 
                 if (format[0]) {
                     if (SStrStr(format, "%c")) {
@@ -5885,7 +5885,7 @@ static void AddItemSpellStatLines(CGTooltip* tooltip, const ItemStats_C* stats, 
     }
 
     if ((stats->m_scalingStatValue & ItemStats_C::SCALING_STAT_FLAGS::SPELL_POWER) && values && values->m_spellPower) {
-        SStrCopy(format, FrameScript_GetText(s_itemModTokens[45], -1, GENDER_NOT_APPLICABLE), sizeof(format));
+        SStrCopy(format, FrameScript_GetFormat(s_itemModTokens[45], -1, GENDER_NOT_APPLICABLE), sizeof(format));
 
         if (format[0]) {
             SStrPrintf(bonus, sizeof(bonus), format, values->m_spellPower);
@@ -6027,9 +6027,9 @@ static int32_t AddItemSpellTriggerLines(CGTooltip* tooltip, const ItemStats_C* s
                 int32_t count = abs(charges);
 
                 if (count) {
-                    SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_SPELL_CHARGES", -1, GENDER_NOT_APPLICABLE), count);
+                    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_SPELL_CHARGES", -1, GENDER_NOT_APPLICABLE), count);
                 } else {
-                    SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_SPELL_CHARGES_NONE", -1, GENDER_NOT_APPLICABLE));
+                    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_SPELL_CHARGES_NONE", -1, GENDER_NOT_APPLICABLE));
                 }
 
                 if (stream) {
@@ -6081,7 +6081,7 @@ static int32_t AddItemSpellTriggerLines(CGTooltip* tooltip, const ItemStats_C* s
             }
 
             if (!first && !missing) {
-                SStrPrintf(format, sizeof(format), FrameScript_GetText("ITEM_REQ_SKILL", -1, GENDER_NOT_APPLICABLE), text);
+                SStrPrintf(format, sizeof(format), FrameScript_GetFormat("ITEM_REQ_SKILL", -1, GENDER_NOT_APPLICABLE), text);
                 SStrPrintf(line, sizeof(line), "\n%s", format);
 
                 if (stream) {
@@ -6114,12 +6114,12 @@ static void AddItemSetLines(CGTooltip* tooltip, const ItemSetRec* set, CGPlayer_
     char text[4096];
     char buffer[4096];
     tooltip->AddLine(" ", nullptr, titleColor, titleColor, 1);
-    SStrCopy(format, FrameScript_GetText("ITEM_SET_NAME", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+    SStrCopy(format, FrameScript_GetFormat("ITEM_SET_NAME", -1, GENDER_NOT_APPLICABLE), sizeof(format));
     SStrPrintf(text, sizeof(text), format, set->m_name, numEquipped, numItems);
     tooltip->AddLine(text, nullptr, titleColor, titleColor, 0);
 
     if (set->m_requiredSkill) {
-        SStrCopy(format, FrameScript_GetText(set->m_requiredSkillRank ? "ITEM_MIN_SKILL" : "ITEM_REQ_SKILL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+        SStrCopy(format, FrameScript_GetFormat(set->m_requiredSkillRank ? "ITEM_MIN_SKILL" : "ITEM_REQ_SKILL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
         SkillLineRec* skill = g_skillLineDB.GetRecord(set->m_requiredSkill);
 
         if (set->m_requiredSkillRank) {
@@ -6192,10 +6192,10 @@ static void AddItemSetLines(CGTooltip* tooltip, const ItemSetRec* set, CGPlayer_
                 SpellParserParseText(&spell, format, sizeof(format), 0, 0, 0, 0, 1, 0);
 
                 if (skillOk && numEquipped >= set->m_setThreshold[index]) {
-                    SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_SET_BONUS", -1, GENDER_NOT_APPLICABLE), format);
+                    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_SET_BONUS", -1, GENDER_NOT_APPLICABLE), format);
                     tooltip->AddLine(text, nullptr, greenColor, greenColor, 1);
                 } else {
-                    SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_SET_BONUS_GRAY", -1, GENDER_NOT_APPLICABLE), set->m_setThreshold[index], format);
+                    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_SET_BONUS_GRAY", -1, GENDER_NOT_APPLICABLE), set->m_setThreshold[index], format);
                     tooltip->AddLine(text, nullptr, grayColor, grayColor, 1);
                 }
 
@@ -6263,7 +6263,7 @@ static void AddItemUseEnchantLine(CGTooltip* tooltip, CGPlayer_C* player, int32_
     }
 
     if (useCharges && useCharges != -1) {
-        SStrPrintf(charges, sizeof(charges), FrameScript_GetText("ITEM_SPELL_CHARGES", abs(useCharges), GENDER_NOT_APPLICABLE));
+        SStrPrintf(charges, sizeof(charges), FrameScript_GetFormat("ITEM_SPELL_CHARGES", abs(useCharges), GENDER_NOT_APPLICABLE));
         SStrPrintf(format, sizeof(format), " (%s)", charges);
         SStrPack(text, format, sizeof(text));
     }
@@ -6273,7 +6273,7 @@ static void AddItemUseEnchantLine(CGTooltip* tooltip, CGPlayer_C* player, int32_
 
     if (!skillOk && onUseEnchantRec->m_requiredSkillID) {
         SkillLineRec* skill = g_skillLineDB.GetRecord(onUseEnchantRec->m_requiredSkillID);
-        SStrCopy(token, FrameScript_GetText(onUseEnchantRec->m_requiredSkillRank ? "ENCHANT_ITEM_MIN_SKILL" : "ENCHANT_ITEM_REQ_SKILL", -1, GENDER_NOT_APPLICABLE), sizeof(token));
+        SStrCopy(token, FrameScript_GetFormat(onUseEnchantRec->m_requiredSkillRank ? "ENCHANT_ITEM_MIN_SKILL" : "ENCHANT_ITEM_REQ_SKILL", -1, GENDER_NOT_APPLICABLE), sizeof(token));
 
         if (onUseEnchantRec->m_requiredSkillRank) {
             SStrPrintf(text, sizeof(text), token, skill ? skill->m_displayName_lang : "UNKNOWN", onUseEnchantRec->m_requiredSkillRank);
@@ -6285,7 +6285,7 @@ static void AddItemUseEnchantLine(CGTooltip* tooltip, CGPlayer_C* player, int32_
     }
 
     if (!levelOk) {
-        SStrCopy(token, FrameScript_GetText("ENCHANT_ITEM_REQ_LEVEL", -1, GENDER_NOT_APPLICABLE), sizeof(token));
+        SStrCopy(token, FrameScript_GetFormat("ENCHANT_ITEM_REQ_LEVEL", -1, GENDER_NOT_APPLICABLE), sizeof(token));
         SStrPrintf(text, sizeof(text), token, onUseEnchantRec->m_minLevel);
         tooltip->AddLine(text, nullptr, redColor, redColor, 0);
     }
@@ -6313,7 +6313,7 @@ static void AddItemCreatorLines(CGTooltip* tooltip, const ItemStats_C* stats, CG
             NameCache* name = g_nameDBCache.GetRecord(guid.m_guid, guid, TooltipItemCallback, tooltip, true);
 
             if (name) {
-                SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_WRAPPED_BY", -1, GENDER_NOT_APPLICABLE), name->m_name);
+                SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_WRAPPED_BY", -1, GENDER_NOT_APPLICABLE), name->m_name);
                 tooltip->AddLine(text, nullptr, textColor, textColor, 0);
             }
         }
@@ -6333,9 +6333,9 @@ static void AddItemCreatorLines(CGTooltip* tooltip, const ItemStats_C* stats, CG
 
             if (name) {
                 if (item && (item->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_HAS_ITEM_TEXT)) {
-                    SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_WRITTEN_BY", -1, GENDER_NOT_APPLICABLE), name->m_name);
+                    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_WRITTEN_BY", -1, GENDER_NOT_APPLICABLE), name->m_name);
                 } else {
-                    SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_CREATED_BY", -1, GENDER_NOT_APPLICABLE), name->m_name);
+                    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_CREATED_BY", -1, GENDER_NOT_APPLICABLE), name->m_name);
                 }
 
                 tooltip->AddLine(text, nullptr, textColor, textColor, 0);
@@ -6378,13 +6378,13 @@ static void AddItemDisenchantLine(CGTooltip* tooltip, const ItemStats_C* stats, 
     const CImVector* color;
 
     if (required > 0) {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_DISENCHANT_MIN_SKILL", -1, GENDER_NOT_APPLICABLE), skill->m_displayName_lang, required);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_DISENCHANT_MIN_SKILL", -1, GENDER_NOT_APPLICABLE), skill->m_displayName_lang, required);
         color = rank >= static_cast<int32_t>(stats->m_requiredDisenchantSkill) ? &disenchantColor : &redColor;
     } else if (!required) {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_DISENCHANT_ANY_SKILL", -1, GENDER_NOT_APPLICABLE));
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_DISENCHANT_ANY_SKILL", -1, GENDER_NOT_APPLICABLE));
         color = &disenchantColor;
     } else {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_DISENCHANT_NOT_DISENCHANTABLE", -1, GENDER_NOT_APPLICABLE));
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_DISENCHANT_NOT_DISENCHANTABLE", -1, GENDER_NOT_APPLICABLE));
         color = &redColor;
     }
 
@@ -6409,12 +6409,12 @@ static int32_t AddItemTradeLines(CGTooltip* tooltip, const ItemStats_C* stats, C
             if (timeLeft < 3660 || timeLeft > 7199) {
                 CGTooltip::GetDurationString(format, sizeof(format), timeLeft, "INT_SPELL_DURATION", nullptr, 0, 1);
             } else {
-                SStrPrintf(text, sizeof(text), FrameScript_GetText("INT_SPELL_DURATION_HOURS", 1, GENDER_NOT_APPLICABLE), 1);
+                SStrPrintf(text, sizeof(text), FrameScript_GetFormat("INT_SPELL_DURATION_HOURS", 1, GENDER_NOT_APPLICABLE), 1);
                 int32_t count = (timeLeft - 3600) / 60;
-                SStrPrintf(minutes, sizeof(minutes), FrameScript_GetText("INT_SPELL_DURATION_MIN", count, GENDER_NOT_APPLICABLE), count);
+                SStrPrintf(minutes, sizeof(minutes), FrameScript_GetFormat("INT_SPELL_DURATION_MIN", count, GENDER_NOT_APPLICABLE), count);
                 SStrPrintf(format, sizeof(format), "%s%s%s", text, FrameScript_GetText("TIME_UNIT_DELIMITER", -1, GENDER_NOT_APPLICABLE), minutes);
             }
-            SStrPrintf(text, sizeof(text), FrameScript_GetText("REFUND_TIME_REMAINING", -1, GENDER_NOT_APPLICABLE), format);
+            SStrPrintf(text, sizeof(text), FrameScript_GetFormat("REFUND_TIME_REMAINING", -1, GENDER_NOT_APPLICABLE), format);
             tooltip->AddLine(" ", nullptr, titleColor, titleColor, 0);
             tooltip->AddLine(text, nullptr, refundColor, refundColor, 1);
             refundable = 1;
@@ -6431,12 +6431,12 @@ static int32_t AddItemTradeLines(CGTooltip* tooltip, const ItemStats_C* stats, C
             if (timeLeft < 3660 || timeLeft > 7199) {
                 CGTooltip::GetDurationString(format, sizeof(format), timeLeft, "INT_SPELL_DURATION", nullptr, 0, 1);
             } else {
-                SStrPrintf(text, sizeof(text), FrameScript_GetText("INT_SPELL_DURATION_HOURS", 1, GENDER_NOT_APPLICABLE), 1);
+                SStrPrintf(text, sizeof(text), FrameScript_GetFormat("INT_SPELL_DURATION_HOURS", 1, GENDER_NOT_APPLICABLE), 1);
                 int32_t count = (timeLeft - 3600) / 60;
-                SStrPrintf(minutes, sizeof(minutes), FrameScript_GetText("INT_SPELL_DURATION_MIN", count, GENDER_NOT_APPLICABLE), count);
+                SStrPrintf(minutes, sizeof(minutes), FrameScript_GetFormat("INT_SPELL_DURATION_MIN", count, GENDER_NOT_APPLICABLE), count);
                 SStrPrintf(format, sizeof(format), "%s%s%s", text, FrameScript_GetText("TIME_UNIT_DELIMITER", -1, GENDER_NOT_APPLICABLE), minutes);
             }
-            SStrPrintf(text, sizeof(text), FrameScript_GetText("BIND_TRADE_TIME_REMAINING", -1, GENDER_NOT_APPLICABLE), format);
+            SStrPrintf(text, sizeof(text), FrameScript_GetFormat("BIND_TRADE_TIME_REMAINING", -1, GENDER_NOT_APPLICABLE), format);
             tooltip->AddLine(" ", nullptr, titleColor, titleColor, 0);
             tooltip->AddLine(text, nullptr, tradeColor, tradeColor, 1);
         }
@@ -6761,7 +6761,7 @@ int32_t CGTooltip::SetItem(int32_t itemId, const WOWGUID* requester, const WOWGU
             CVar* dontShowEquipmentSets = CVar::Lookup("dontShowEquipmentSetsOnItems");
 
             if (equipmentManager && equipmentManager->m_intValue && (!dontShowEquipmentSets || !dontShowEquipmentSets->m_intValue)) {
-                const char* token = FrameScript_GetText("EQUIPMENT_SETS", -1, GENDER_NOT_APPLICABLE);
+                const char* token = FrameScript_GetFormat("EQUIPMENT_SETS", -1, GENDER_NOT_APPLICABLE);
                 char sets[1024];
 
                 if (token && CGEquipmentManager::GetSetList(sets, sizeof(sets), itemGuid)) {
@@ -6977,7 +6977,7 @@ void CGTooltip::SetTalent(const TalentRec* talent, CGTalentGroup_C* group, BOOL 
     char text[2048];
 
     if (maxRank >= 0) {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("TOOLTIP_TALENT_RANK", -1, GENDER_NOT_APPLICABLE), displayRank + 1, maxRank + 1);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("TOOLTIP_TALENT_RANK", -1, GENDER_NOT_APPLICABLE), displayRank + 1, maxRank + 1);
         this->AddLine(text, nullptr, textColor, textColor, 0);
     }
 
@@ -7457,18 +7457,18 @@ void CGTooltip::AddEmpathyText(CGUnit_C* unit, char* buffer, uint32_t size) {
     int32_t maxDamage = static_cast<int32_t>(ceil(static_cast<double>(unit->m_unit->unitFieldMaxdamage)));
 
     if (minDamage == maxDamage) {
-        SStrPrintf(buffer, size, FrameScript_GetText("SINGLE_DAMAGE_TEMPLATE", -1, GENDER_NOT_APPLICABLE), minDamage);
+        SStrPrintf(buffer, size, FrameScript_GetFormat("SINGLE_DAMAGE_TEMPLATE", -1, GENDER_NOT_APPLICABLE), minDamage);
     } else {
-        SStrPrintf(buffer, size, FrameScript_GetText("DAMAGE_TEMPLATE", -1, GENDER_NOT_APPLICABLE), minDamage, maxDamage);
+        SStrPrintf(buffer, size, FrameScript_GetFormat("DAMAGE_TEMPLATE", -1, GENDER_NOT_APPLICABLE), minDamage, maxDamage);
     }
 
     this->AddLine(buffer, nullptr, textColor, textColor, 0);
 
     int32_t armor = unit->m_unit->unitFieldResistances[GetPhysicalDamageClassID()] > 0 ? unit->m_unit->unitFieldResistances[GetPhysicalDamageClassID()] : 0;
-    SStrPrintf(buffer, size, FrameScript_GetText("ARMOR_TEMPLATE", -1, GENDER_NOT_APPLICABLE), armor);
+    SStrPrintf(buffer, size, FrameScript_GetFormat("ARMOR_TEMPLATE", -1, GENDER_NOT_APPLICABLE), armor);
     this->AddLine(buffer, nullptr, textColor, textColor, 0);
 
-    SStrPrintf(buffer, size, FrameScript_GetText("HP_TEMPLATE", -1, GENDER_NOT_APPLICABLE), unit->m_unit->unitFieldHealth);
+    SStrPrintf(buffer, size, FrameScript_GetFormat("HP_TEMPLATE", -1, GENDER_NOT_APPLICABLE), unit->m_unit->unitFieldHealth);
     this->AddLine(buffer, nullptr, textColor, textColor, 0);
 
     for (int32_t i = 0; i < SPELL_SCHOOL::NUM_SPELL_SCHOOLS; i++) {
@@ -7481,7 +7481,7 @@ void CGTooltip::AddEmpathyText(CGUnit_C* unit, char* buffer, uint32_t size) {
         const char* name = FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE);
 
         if (name && *name) {
-            SStrPrintf(buffer, size, FrameScript_GetText("RESISTANCE_TEMPLATE", -1, GENDER_NOT_APPLICABLE), unit->m_unit->unitFieldResistances[i], name);
+            SStrPrintf(buffer, size, FrameScript_GetFormat("RESISTANCE_TEMPLATE", -1, GENDER_NOT_APPLICABLE), unit->m_unit->unitFieldResistances[i], name);
             this->AddLine(buffer, nullptr, textColor, textColor, 0);
         }
     }
@@ -7508,7 +7508,7 @@ void CGTooltip::AddEmpathyText(CGUnit_C* unit, char* buffer, uint32_t size) {
         }
 
         if (!first) {
-            SStrPrintf(buffer, size, FrameScript_GetText("PET_DIET_TEMPLATE", -1, GENDER_NOT_APPLICABLE), diet);
+            SStrPrintf(buffer, size, FrameScript_GetFormat("PET_DIET_TEMPLATE", -1, GENDER_NOT_APPLICABLE), diet);
             this->AddLine(buffer, nullptr, textColor, textColor, 0);
         }
     }
@@ -7554,7 +7554,7 @@ void CGTooltip::AddEmpathyText(CGUnit_C* unit, char* buffer, uint32_t size) {
     }
 
     if (!first) {
-        SStrPrintf(buffer, size, FrameScript_GetText("PET_SPELLS_TEMPLATE", -1, GENDER_NOT_APPLICABLE), spells);
+        SStrPrintf(buffer, size, FrameScript_GetFormat("PET_SPELLS_TEMPLATE", -1, GENDER_NOT_APPLICABLE), spells);
         this->AddLine(buffer, nullptr, textColor, textColor, 0);
     }
 }
@@ -7740,7 +7740,7 @@ int32_t CGTooltip::SetEquipmentSet(uint32_t setId) {
     }
 
     char text[1024];
-    SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEMS_VARIABLE_QUANTITY", -1, GENDER_NOT_APPLICABLE), equipped + inInventory + numMissing);
+    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEMS_VARIABLE_QUANTITY", -1, GENDER_NOT_APPLICABLE), equipped + inInventory + numMissing);
 
     if (text[0]) {
         this->AddLine(set->m_name, text, textColor, titleColor, 0);
@@ -7749,23 +7749,23 @@ int32_t CGTooltip::SetEquipmentSet(uint32_t setId) {
     }
 
     if (equipped) {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEMS_EQUIPPED", -1, GENDER_NOT_APPLICABLE), equipped);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEMS_EQUIPPED", -1, GENDER_NOT_APPLICABLE), equipped);
         this->AddLine(text, nullptr, titleColor, titleColor, 0);
     }
 
     if (inInventory) {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEMS_IN_INVENTORY", -1, GENDER_NOT_APPLICABLE), inInventory);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEMS_IN_INVENTORY", -1, GENDER_NOT_APPLICABLE), inInventory);
         this->AddLine(text, nullptr, textColor, textColor, 0);
     }
 
     if (ignored) {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_SLOTS_IGNORED", -1, GENDER_NOT_APPLICABLE), ignored);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_SLOTS_IGNORED", -1, GENDER_NOT_APPLICABLE), ignored);
         this->AddLine(text, nullptr, grayColor, grayColor, 0);
     }
 
     for (int32_t i = numMissing; i > 0; i--) {
         const char* slotName = FrameScript_GetText(GetInventorySlotToken(missing[i - 1]), -1, GENDER_NOT_APPLICABLE);
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("ITEM_MISSING", -1, GENDER_NOT_APPLICABLE), slotName);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ITEM_MISSING", -1, GENDER_NOT_APPLICABLE), slotName);
         this->AddLine(text, nullptr, redColor, redColor, 0);
     }
 
@@ -7989,7 +7989,7 @@ void CGTooltip::SetObject(const WOWGUID& guid) {
                 ItemStats_C* stats = g_itemDBCache.GetRecord(lock->m_Index[0], requester, TooltipObjectCallback, this, true);
 
                 if (stats) {
-                    SStrPrintf(text, sizeof(text), FrameScript_GetText("LOCKED_WITH_ITEM", -1, GENDER_NOT_APPLICABLE), stats->GetName(0));
+                    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("LOCKED_WITH_ITEM", -1, GENDER_NOT_APPLICABLE), stats->GetName(0));
                     this->AddLine(text, nullptr, textColor, textColor, 0);
                 }
 
@@ -8161,9 +8161,9 @@ int32_t CGTooltip::SetAchievement(int32_t achievementId, WOWGUID guid, bool comp
     char status[1024];
 
     if (completed) {
-        SStrPrintf(status, sizeof(status), FrameScript_GetText("ACHIEVEMENT_TOOLTIP_COMPLETE", -1, GENDER_NOT_APPLICABLE), name ? name->m_name : FrameScript_GetText("UNKNOWN", -1, GENDER_NOT_APPLICABLE), time.m_month, time.m_monthDay, time.m_year);
+        SStrPrintf(status, sizeof(status), FrameScript_GetFormat("ACHIEVEMENT_TOOLTIP_COMPLETE", -1, GENDER_NOT_APPLICABLE), name ? name->m_name : FrameScript_GetText("UNKNOWN", -1, GENDER_NOT_APPLICABLE), time.m_month, time.m_monthDay, time.m_year);
     } else {
-        SStrPrintf(status, sizeof(status), FrameScript_GetText("ACHIEVEMENT_TOOLTIP_IN_PROGRESS", -1, GENDER_NOT_APPLICABLE), name ? name->m_name : FrameScript_GetText("UNKNOWN", -1, GENDER_NOT_APPLICABLE));
+        SStrPrintf(status, sizeof(status), FrameScript_GetFormat("ACHIEVEMENT_TOOLTIP_IN_PROGRESS", -1, GENDER_NOT_APPLICABLE), name ? name->m_name : FrameScript_GetText("UNKNOWN", -1, GENDER_NOT_APPLICABLE));
     }
 
     this->AddLine(status, nullptr, greenColor, greenColor, 0);

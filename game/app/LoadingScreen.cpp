@@ -321,7 +321,7 @@ void LoadingScreenSetTip(const char* tip) {
 // VERIFY: 902a1fd5 auto
 // OFFSET: 0x00407E40
 void LoadingScreenSetScreenTipForRaceData(bool show) {
-    const char* text = FrameScript_GetText("TRIAL_LOADING_MESSAGE", -1, GENDER_NOT_APPLICABLE);
+    const char* text = FrameScript_GetFormat("TRIAL_LOADING_MESSAGE", -1, GENDER_NOT_APPLICABLE);
     s_spellProgress = 0.0f;
     s_raceDataTip = show;
 

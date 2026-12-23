@@ -693,6 +693,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     bool IsActiveMoverTracking(uint32_t typeMask) const;
     void TrackingMakeRelativeTo(const C44Matrix* transform, float facing);
     const char* GetFrameScriptText(const char* token, int32_t count) const;
+    const char* GetFrameScriptFormat(const char* token, int32_t count) const;
     uint64_t GetAuraCaster(uint32_t index);
     void KillCreatureLoopSound();
     bool GetWeaponSwingType(bool offhand, WEAPONSWING_SOUNDTYPES* swingType) const;

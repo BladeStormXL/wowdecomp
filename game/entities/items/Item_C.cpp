@@ -486,6 +486,11 @@ uint32_t CGItem_C::GetExpirationTimeLeft() const {
 void CGItem_C::UpdateEnchantmentTime(int32_t slot, int32_t timeLeft) {
     STORM_ASSERT((slot >= 0) && (slot < NUM_ITEM_ENCHANTMENTS));
 
+    // The slot comes from a packet.
+    if (static_cast<uint32_t>(slot) >= NUM_ITEM_ENCHANTMENTS) {
+        return;
+    }
+
     if (timeLeft > 0) {
         this->m_enchantmentExpiration[slot] = FrameTime::s_curTimeMs + 1000 * timeLeft;
     } else {
@@ -783,7 +788,7 @@ char* CGItem_C::BuildItemName(char* buffer, uint32_t size, int32_t itemId, int32
         ItemRandomPropertiesRec* rec = g_itemRandomPropertiesDB.GetRecord(randomPropertiesId);
 
         if (rec && rec->m_nameLang && *rec->m_nameLang) {
-            SStrPrintf(buffer, size, FrameScript_GetText("ITEM_SUFFIX_TEMPLATE", -1, GENDER_NOT_APPLICABLE), name, rec->m_nameLang);
+            SStrPrintf(buffer, size, FrameScript_GetFormat("ITEM_SUFFIX_TEMPLATE", -1, GENDER_NOT_APPLICABLE), name, rec->m_nameLang);
 
             return buffer;
         }
@@ -792,7 +797,7 @@ char* CGItem_C::BuildItemName(char* buffer, uint32_t size, int32_t itemId, int32
     if (randomPropertiesId < 0) {
         ItemRandomSuffixRec* rec = g_itemRandomSuffixDB.GetRecord(-randomPropertiesId);
         const char* suffix = rec ? rec->m_name : "";
-        SStrPrintf(buffer, size, FrameScript_GetText("ITEM_SUFFIX_TEMPLATE", -1, GENDER_NOT_APPLICABLE), name, suffix);
+        SStrPrintf(buffer, size, FrameScript_GetFormat("ITEM_SUFFIX_TEMPLATE", -1, GENDER_NOT_APPLICABLE), name, suffix);
 
         return buffer;
     }

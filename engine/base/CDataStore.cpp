@@ -281,13 +281,21 @@ CDataStore& CDataStore::PutData(const void* pval, uint32_t bytes) {
 // VERIFY: cef12e51 manual
 // OFFSET: 0x0047B290
 int32_t CDataStore::FetchRead(uint32_t pos, uint32_t bytes) {
-    if (pos + bytes > this->m_size) {
-        STORM_ASSERT(this->IsFinal());
+    // A store that is still being written has nothing to read.
+    if (!this->IsFinal()) {
+        return 0;
+    }
+
+    // In 64 bits: a position or a length close to the 32-bit limit must not wrap past the test.
+    uint64_t end = static_cast<uint64_t>(pos) + bytes;
+
+    if (end > this->m_size) {
         this->m_read = this->m_size + 1;
         return 0;
     }
 
-    if (pos >= this->m_base && pos + bytes <= this->m_base + this->m_alloc) {
+    // m_alloc is all ones for a store that wraps the memory of its caller.
+    if (pos >= this->m_base && (this->IsReadOnly() || end <= static_cast<uint64_t>(this->m_base) + this->m_alloc)) {
         return 1;
     }
 
@@ -318,15 +326,106 @@ CDataStore& CDataStore::PutString(const char* pval) {
     return *this;
 }
 
+// Copies one value out of the store. A short store gives zero, never what val held, and is marked failed.
+bool CDataStore::ReadScalar(void* val, uint32_t bytes) {
+    STORM_ASSERT(this->IsFinal());
+
+    if (!this->FetchRead(this->m_read, bytes)) {
+        memset(val, 0, bytes);
+        return false;
+    }
+
+    memcpy(val, &this->m_data[this->m_read - this->m_base], bytes);
+    this->m_read += bytes;
+    return true;
+}
+
+// The next count bytes, in place. Empty, and the store failed, when it holds fewer.
+std::span<const uint8_t> CDataStore::bytes(uint32_t count) {
+    if (!count || !this->FetchRead(this->m_read, count)) {
+        return {};
+    }
+
+    const uint8_t* data = &this->m_data[this->m_read - this->m_base];
+    this->m_read += count;
+    return { data, count };
+}
+
+// The zero-terminated text at the read position, in place and without its zero. Empty, and the store failed, when no
+// zero ends it inside the store.
+std::string_view CDataStore::string() {
+    uint32_t left = this->remaining();
+
+    if (!left || !this->FetchRead(this->m_read, left)) {
+        this->fail();
+        return {};
+    }
+
+    const char* text = reinterpret_cast<const char*>(&this->m_data[this->m_read - this->m_base]);
+    const void* end = memchr(text, 0, left);
+
+    if (!end) {
+        this->fail();
+        return {};
+    }
+
+    size_t length = static_cast<const char*>(end) - text;
+    this->m_read += static_cast<uint32_t>(length) + 1;
+    return { text, length };
+}
+
+// A text copied into a buffer of a fixed size. A text longer than the buffer is cut on a whole character and the
+// rest of it is passed over, so what comes after it in the store is still read.
+void CDataStore::string(std::span<char> buffer) {
+    std::string_view text = this->string();
+
+    if (buffer.empty()) {
+        return;
+    }
+
+    size_t length = text.size();
+
+    if (length > buffer.size() - 1) {
+        length = buffer.size() - 1;
+
+        // The bytes that continue a character begin with the bits 10.
+        while (length && (static_cast<uint8_t>(text[length]) & 0xC0) == 0x80) {
+            length--;
+        }
+    }
+
+    memcpy(buffer.data(), text.data(), length);
+    buffer[length] = '\0';
+}
+
+// A text announced with its length, in place; length bytes are taken. Some senders count the ending zero in the
+// length and some do not, so the zero may come after these bytes, but the result always ends with a zero inside the
+// store: an empty text, and the store failed, when the store is short or holds no zero from the text on. A length of 0
+// gives an empty text.
+const char* CDataStore::sizedString(uint32_t length) {
+    if (!length) {
+        return "";
+    }
+
+    uint32_t left = this->remaining();
+    std::span<const uint8_t> data = this->bytes(length);
+
+    if (data.empty()) {
+        return "";
+    }
+
+    if (!memchr(data.data(), 0, left)) {
+        this->fail();
+        return "";
+    }
+
+    return reinterpret_cast<const char*>(data.data());
+}
+
 // VERIFY: c61d4ce4 manual
 // OFFSET: 0x0047B340
 CDataStore& CDataStore::Get(uint8_t& val) {
-    STORM_ASSERT(this->IsFinal());
-
-    if (this->FetchRead(this->m_read, sizeof(val))) {
-        val = this->m_data[this->m_read - this->m_base];
-        this->m_read += sizeof(val);
-    }
+    this->ReadScalar(&val, sizeof(val));
 
     return *this;
 }
@@ -334,12 +433,7 @@ CDataStore& CDataStore::Get(uint8_t& val) {
 // VERIFY: 2b9a91aa auto
 // OFFSET: 0x0047B380
 CDataStore& CDataStore::Get(uint16_t& val) {
-    STORM_ASSERT(this->IsFinal());
-
-    if (this->FetchRead(this->m_read, sizeof(val))) {
-        val = *reinterpret_cast<uint16_t*>(&this->m_data[this->m_read - this->m_base]);
-        this->m_read += sizeof(val);
-    }
+    this->ReadScalar(&val, sizeof(val));
 
     return *this;
 }
@@ -347,12 +441,7 @@ CDataStore& CDataStore::Get(uint16_t& val) {
 // VERIFY: 9852bc19 auto
 // OFFSET: 0x0047B3C0
 CDataStore& CDataStore::Get(uint32_t& val) {
-    STORM_ASSERT(this->IsFinal());
-
-    if (this->FetchRead(this->m_read, sizeof(val))) {
-        val = *reinterpret_cast<uint32_t*>(&this->m_data[this->m_read - this->m_base]);
-        this->m_read += sizeof(val);
-    }
+    this->ReadScalar(&val, sizeof(val));
 
     return *this;
 }
@@ -360,12 +449,7 @@ CDataStore& CDataStore::Get(uint32_t& val) {
 // VERIFY: 1e1f3874 auto
 // OFFSET: 0x0047B400
 CDataStore& CDataStore::Get(uint64_t& val) {
-    STORM_ASSERT(this->IsFinal());
-
-    if (this->FetchRead(this->m_read, sizeof(val))) {
-        val = *reinterpret_cast<uint64_t*>(&this->m_data[this->m_read - this->m_base]);
-        this->m_read += sizeof(val);
-    }
+    this->ReadScalar(&val, sizeof(val));
 
     return *this;
 }
@@ -373,12 +457,7 @@ CDataStore& CDataStore::Get(uint64_t& val) {
 // VERIFY: d6408fc8 manual
 // OFFSET: 0x0047B440
 CDataStore& CDataStore::Get(float& val) {
-    STORM_ASSERT(this->IsFinal());
-
-    if (this->FetchRead(this->m_read, sizeof(val))) {
-        val = *reinterpret_cast<float*>(&this->m_data[this->m_read - this->m_base]);
-        this->m_read += sizeof(val);
-    }
+    this->ReadScalar(&val, sizeof(val));
 
     return *this;
 }
@@ -476,6 +555,11 @@ CDataStore& CDataStore::GetArray(uint8_t* pval, uint32_t count) {
         }
     }
 
+    // What the store could not give is zero, not what the caller's memory held.
+    if (count) {
+        memset(pval, 0, count);
+    }
+
     return *this;
 }
 
@@ -489,9 +573,15 @@ CDataStore& CDataStore::GetArray(uint32_t* pval, uint32_t count) {
         return *this;
     }
 
-    if (this->m_read <= this->m_size) {
-        uint32_t remaining = count * sizeof(uint32_t);
+    // The byte count must fit 32 bits: a larger one cannot be in a store.
+    if (count > UINT32_MAX / sizeof(uint32_t)) {
+        this->fail();
+        return *this;
+    }
 
+    uint32_t remaining = count * sizeof(uint32_t);
+
+    if (this->m_read <= this->m_size) {
         while (remaining) {
             uint32_t bytes = this->m_size - this->m_read < remaining ? this->m_size - this->m_read : remaining;
             bytes = bytes < this->m_alloc ? bytes : this->m_alloc;
@@ -511,6 +601,10 @@ CDataStore& CDataStore::GetArray(uint32_t* pval, uint32_t count) {
             this->m_read += bytes;
             remaining -= bytes;
         }
+    }
+
+    if (remaining) {
+        memset(pval, 0, remaining);
     }
 
     return *this;

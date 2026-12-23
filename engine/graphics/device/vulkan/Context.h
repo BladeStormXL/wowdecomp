@@ -28,8 +28,18 @@ struct Features {
     bool fillModeNonSolid = false;
     bool meshShader = false;
     bool drawIndirectCount = false;
+    /// VK_EXT_depth_bias_control: the step of a depth bias has the same length at every depth, in every format.
+    bool exactDepthBias = false;
     /// VK_EXT_sample_locations: the sample counts whose samples can be moved, 0 without it.
     VkSampleCountFlags movableSamples = 0;
+};
+
+/**
+ * The bytes of video memory the process has, and those it can have before Windows moves some of them out.
+ */
+struct VideoMemoryUse {
+    uint64_t used = 0;
+    uint64_t budget = 0;
 };
 
 /**
@@ -49,8 +59,17 @@ class Context {
     Features m_features;
     /// The largest buffer the GPU takes: CreateBuffer has none above it. A test lowers it to be without memory.
     VkDeviceSize m_maxBufferBytes = 0;
-    /// D24_UNORM_S8_UINT, or D32_SFLOAT_S8_UINT on a GPU without it.
+    /// D24_UNORM_S8_UINT; D32_SFLOAT_S8_UINT, then D16_UNORM_S8_UINT, on a GPU without it.
     VkFormat m_depthFormat = VK_FORMAT_UNDEFINED;
+    /// Whether m_depthFormat is read with a linear filter; if not, a shadow map is read by its nearest texel.
+    bool m_depthFiltered = false;
+    /**
+     * The steps of a depth bias in the whole range of depth, exact with Features::exactDepthBias. Without it, a step of D24 or
+     * D16 can be twice as long: measured so for D24 on a driver of NVIDIA, and for D16 on one of AMD. Those of D32 are exact
+     * from 0.5 on, which a view with a near plane at 0.2 reaches at 0.4 from the camera; they are half as long from 0.25 to
+     * 0.5, and so on.
+     */
+    float m_depthSteps = 0.0f;
 
     /**
      * Creates everything for the best GPU: a discrete one first, then an integrated, a virtual and a software one, and the
@@ -78,9 +97,20 @@ class Context {
     void DestroyImage(Image& image);
 
     /**
+     * Asks the driver: not for every frame. WOW_VK_BUDGET (debug features) is the budget in MB of a smaller card.
+     */
+    VideoMemoryUse VideoMemoryInUse();
+
+    /**
      * The largest sample count up to @p count that colour and depth targets both support.
      */
     VkSampleCountFlagBits Samples(uint32_t count) const;
+    /**
+     * What an image of a format can be used for.
+     *
+     * @param name  what WOW_VK_WITHOUT calls it (debug features: the extensions and the formats the GPU is to be without)
+     */
+    VkFormatFeatureFlags ImageFeatures(VkFormat format, const char* name) const;
     void Name(VkObjectType type, uint64_t handle, const char* name) const;
 
     /**
@@ -93,6 +123,7 @@ class Context {
     bool ChooseGpu(Selection& selection);
 
     VkDebugUtilsMessengerEXT m_messenger = VK_NULL_HANDLE;
+    uint32_t m_budgetNumber = 0;
 };
 
 /**

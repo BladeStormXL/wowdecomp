@@ -5,6 +5,7 @@
 #include "game/ui/group/PartyFrame.h"
 #include "game/entities/units/Unit_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
+#include <iterator>
 #include <cstring>
 #include "engine/base/CDataStore.h"
 #include "engine/ui/script/FrameScript.h"
@@ -656,17 +657,36 @@ int32_t Packet_SMSG_GROUP_JOINED_BATTLEGROUND(void* param, NETMESSAGE msgId, uin
 // VERIFY: ded4dbc4 auto
 // OFFSET: 0x0054B3F0
 int32_t Packet_MSG_BATTLEGROUND_PLAYER_POSITIONS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
-    msg->Get(CGBattlefieldInfo::m_numPlayerPositions);
+    // A position takes 16 bytes of the packet. The positions past the last place are read and dropped.
+    uint32_t sentPositions = msg->clampCount(msg->read<uint32_t>(), 16);
+    const uint32_t maxPositions = static_cast<uint32_t>(std::size(CGBattlefieldInfo::m_playerPositions));
+    CGBattlefieldInfo::m_numPlayerPositions = sentPositions < maxPositions ? sentPositions : maxPositions;
 
-    for (uint32_t i = 0; i < CGBattlefieldInfo::m_numPlayerPositions; i++) {
-        msg->Get(CGBattlefieldInfo::m_playerPositionGuids[i].m_guid);
-        msg->Get(CGBattlefieldInfo::m_playerPositions[i].x);
-        msg->Get(CGBattlefieldInfo::m_playerPositions[i].y);
+    for (uint32_t i = 0; i < sentPositions; i++) {
+        WOWGUID guid;
+        C2Vector position;
+        msg->Get(guid.m_guid);
+        msg->Get(position.x);
+        msg->Get(position.y);
+
+        if (i < maxPositions) {
+            CGBattlefieldInfo::m_playerPositionGuids[i] = guid;
+            CGBattlefieldInfo::m_playerPositions[i] = position;
+        }
     }
 
     int32_t numFlagCarriers;
     msg->Get(reinterpret_cast<uint32_t&>(numFlagCarriers));
     STORM_ASSERT(numFlagCarriers <= 2);
+    numFlagCarriers = numFlagCarriers < 0 ? 0 : static_cast<int32_t>(msg->clampCount(numFlagCarriers, 16));
+
+    // There are two flags: the carriers sent before the last two are read and dropped.
+    while (numFlagCarriers > 2) {
+        numFlagCarriers--;
+        msg->read<uint64_t>();
+        msg->read<float>();
+        msg->read<float>();
+    }
 
     if (numFlagCarriers > 0) {
         if (numFlagCarriers < 2) {
@@ -1645,7 +1665,10 @@ int32_t Packet_MSG_PVP_LOG_DATA(void* param, NETMESSAGE msgId, uint32_t time, CD
     }
 
     CGBattlefieldInfo::m_nameCachePending = 0;
-    msg->Get(CGBattlefieldInfo::m_numScoreEntries);
+    // The score table has 80 lines: what the packet holds past them stays unread.
+    uint32_t sentScores = msg->clampCount(msg->read<uint32_t>(), 25);
+    const uint32_t maxScores = static_cast<uint32_t>(std::size(CGBattlefieldInfo::m_scores));
+    CGBattlefieldInfo::m_numScoreEntries = sentScores < maxScores ? sentScores : maxScores;
 
     for (uint32_t i = 0; i < CGBattlefieldInfo::m_numScoreEntries; i++) {
         BattlefieldScore* score = CGBattlefieldInfo::m_scores[i];
@@ -1667,8 +1690,7 @@ int32_t Packet_MSG_PVP_LOG_DATA(void* param, NETMESSAGE msgId, uint32_t time, CD
 
         msg->Get(score->m_damageDone);
         msg->Get(score->m_healingDone);
-        uint32_t count;
-        msg->Get(count);
+        uint32_t count = msg->heldCount<uint32_t>(4);
 
         for (uint32_t j = 0; j < count; j++) {
             uint32_t value;
@@ -1858,8 +1880,7 @@ int32_t Packet_SMSG_BATTLEFIELD_LIST(void* param, NETMESSAGE msgId, uint32_t tim
         CGBattlefieldInfo::m_randomLossHonor = 0;
     }
 
-    uint32_t count;
-    msg->Get(count);
+    uint32_t count = msg->heldCount<uint32_t>(4);
     CGBattlefieldInfo::m_instances.SetCount(count);
 
     for (int32_t i = 0; i < static_cast<int32_t>(count); i++) {

@@ -131,7 +131,7 @@ void CVehiclePassenger_C::StartDeferringVehicleTransitionAnimSpline(CDataStore* 
     CDataStore* spline = new (SMemAlloc(sizeof(CDataStore), __FILE__, __LINE__, 0)) CDataStore();
     this->m_vehicleAnimDeferredSpline = spline;
 
-    uint32_t bytes = msg->m_size - msg->m_read;
+    uint32_t bytes = msg->remaining();
     void* data;
     msg->GetDataInSitu(data, bytes);
     spline->PutData(data, bytes);

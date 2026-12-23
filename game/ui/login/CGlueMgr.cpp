@@ -757,6 +757,7 @@ void CGlueMgr::Resume() {
         SErrDisplayAppFatalCustom(STORM_ERROR_FILE_NOT_FOUND, "file: %s", "Interface\\GlueXML\\GlueXML.toc");
     }
 
+    FrameScript_CaptureStockTexts();
     ExtensionTables::InterfaceLoad(EXT_INTERFACE_GLUE, true, "Interface\\GlueXML\\GlueXML.toc", nullptr);
 
     FrameScript_SignalEvent(GLUE_EVENT_FRAMES_LOADED, nullptr);
@@ -1283,17 +1284,17 @@ int32_t CGlueMgr::Idle(const void* data, void* param) {
 
                 if (CGlueMgr::m_estimatedWaitTime + CGlueMgr::m_queueTime[0] - OsGetAsyncTimeMs() == 0 || (remaining = CGlueMgr::m_estimatedWaitTime + CGlueMgr::m_queueTime[0] - OsGetAsyncTimeMs()) < 60000) {
                     if (hasRealmName) {
-                        SStrPrintf(timeLeft, sizeof(timeLeft), FrameScript_GetText("QUEUE_NAME_TIME_LEFT_SECONDS", -1, GENDER_NOT_APPLICABLE), realmName, CGlueMgr::m_queuePosition[0]);
+                        SStrPrintf(timeLeft, sizeof(timeLeft), FrameScript_GetFormat("QUEUE_NAME_TIME_LEFT_SECONDS", -1, GENDER_NOT_APPLICABLE), realmName, CGlueMgr::m_queuePosition[0]);
                     } else {
-                        SStrPrintf(timeLeft, sizeof(timeLeft), FrameScript_GetText("QUEUE_TIME_LEFT_SECONDS", -1, GENDER_NOT_APPLICABLE), CGlueMgr::m_queuePosition[0]);
+                        SStrPrintf(timeLeft, sizeof(timeLeft), FrameScript_GetFormat("QUEUE_TIME_LEFT_SECONDS", -1, GENDER_NOT_APPLICABLE), CGlueMgr::m_queuePosition[0]);
                     }
                 } else {
                     int32_t minutes = remaining / 60000;
 
                     if (hasRealmName) {
-                        SStrPrintf(timeLeft, sizeof(timeLeft), FrameScript_GetText("QUEUE_NAME_TIME_LEFT", -1, GENDER_NOT_APPLICABLE), realmName, CGlueMgr::m_queuePosition[0], minutes);
+                        SStrPrintf(timeLeft, sizeof(timeLeft), FrameScript_GetFormat("QUEUE_NAME_TIME_LEFT", -1, GENDER_NOT_APPLICABLE), realmName, CGlueMgr::m_queuePosition[0], minutes);
                     } else {
-                        SStrPrintf(timeLeft, sizeof(timeLeft), FrameScript_GetText("QUEUE_TIME_LEFT", -1, GENDER_NOT_APPLICABLE), CGlueMgr::m_queuePosition[0], minutes);
+                        SStrPrintf(timeLeft, sizeof(timeLeft), FrameScript_GetFormat("QUEUE_TIME_LEFT", -1, GENDER_NOT_APPLICABLE), CGlueMgr::m_queuePosition[0], minutes);
                     }
                 }
 
@@ -1310,9 +1311,9 @@ int32_t CGlueMgr::Idle(const void* data, void* param) {
                 char queueText[512];
 
                 if (hasRealmName) {
-                    SStrPrintf(queueText, sizeof(queueText), FrameScript_GetText("QUEUE_NAME_TIME_LEFT_UNKNOWN", -1, GENDER_NOT_APPLICABLE), realmName, CGlueMgr::m_queuePosition[0]);
+                    SStrPrintf(queueText, sizeof(queueText), FrameScript_GetFormat("QUEUE_NAME_TIME_LEFT_UNKNOWN", -1, GENDER_NOT_APPLICABLE), realmName, CGlueMgr::m_queuePosition[0]);
                 } else {
-                    SStrPrintf(queueText, sizeof(queueText), FrameScript_GetText("QUEUE_TIME_LEFT_UNKNOWN", -1, GENDER_NOT_APPLICABLE), CGlueMgr::m_queuePosition[0]);
+                    SStrPrintf(queueText, sizeof(queueText), FrameScript_GetFormat("QUEUE_TIME_LEFT_UNKNOWN", -1, GENDER_NOT_APPLICABLE), CGlueMgr::m_queuePosition[0]);
                 }
 
                 if (connection->m_freeCharacterMigration) {

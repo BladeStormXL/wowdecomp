@@ -182,14 +182,16 @@ void NETEVENTQUEUE::Poll() {
         this->m_client->HandleIdle();
     }
 
+    // The client owns this queue: the queue is emptied and its lock left before the client may go, and nothing
+    // of the queue is used after.
     NetClient* client = this->m_client;
+    this->m_eventQueue.Clear();
+    bool last = client->DelRef() == 0 && client->m_deleteMe;
+    this->m_critSect.Leave();
 
-    if (client->DelRef() == 0 && client->m_deleteMe) {
+    if (last) {
         delete client;
     }
-
-    this->m_eventQueue.Clear();
-    this->m_critSect.Leave();
 }
 
 // VERIFY: dd90b2c3 auto
@@ -521,6 +523,15 @@ void NetClient::HandleAuthChallenge(WowConnection* connection, CDataStore* msg) 
     msg->Get(difficulty);
     msg->Get(challenge->m_serverSeed);
 
+    // The work asked doubles with each bit: past this many the answer would not come in the life of the connection.
+    static constexpr uint32_t MAX_PROOF_OF_WORK_BITS = 24;
+
+    if (difficulty > MAX_PROOF_OF_WORK_BITS || msg->failed()) {
+        SMemFree(challenge, __FILE__, __LINE__, 0);
+        connection->Disconnect();
+        return;
+    }
+
     uint32_t seeds[8];
 
     for (int32_t i = 0; i < 8; i++) {
@@ -818,11 +829,14 @@ void NetClient::HandleResumeComms(WowConnection* connection, CDataStore* msg) {
         old->SetResponse(nullptr, false);
         old->Disconnect();
         old->Release();
-    } else {
+    } else if (this->m_newConnection) {
         this->m_newConnection->SetResponse(nullptr, false);
         this->m_newConnection->Disconnect();
         this->m_newConnection->Release();
         this->m_newConnection = nullptr;
+    } else if (!this->m_suspended) {
+        // Nothing was suspended and no other connection waits: there is nothing to resume.
+        return;
     }
 
     this->m_suspended = 0;

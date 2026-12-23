@@ -175,6 +175,7 @@ void FriendList::ReadPacket(CDataStore* msg) {
     uint32_t count;
     msg->Get(flags);
     msg->Get(count);
+    count = msg->clampCount(count, 1);
 
     if (flags & CONTACT_LIST_FRIEND) {
         for (uint32_t i = 0; i < FriendList::MAX_FRIENDS; i++) {
@@ -568,9 +569,9 @@ static void PrintWho(const char* name, int32_t race, int32_t classId, const char
     char text[3000];
 
     if (guild && *guild) {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("WHO_LIST_GUILD_FORMAT", -1, GENDER_NOT_APPLICABLE), name, name, level, raceName, className, guild, zoneName);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("WHO_LIST_GUILD_FORMAT", -1, GENDER_NOT_APPLICABLE), name, name, level, raceName, className, guild, zoneName);
     } else {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("WHO_LIST_FORMAT", -1, GENDER_NOT_APPLICABLE), name, name, level, raceName, className, zoneName);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("WHO_LIST_FORMAT", -1, GENDER_NOT_APPLICABLE), name, name, level, raceName, className, zoneName);
     }
 
     CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
@@ -931,11 +932,17 @@ int32_t FriendList::DoLocalWho() {
             continue;
         }
 
+        // The name, a dash, then the realm without its spaces, cut to the buffer.
         char buffer[256];
-        sprintf(buffer, "%s-", name->m_name);
-        uint32_t length = strlen(name->m_name) + 1;
+        uint32_t length = 0;
 
-        for (const char* realm = name->m_realmName; *realm; realm++) {
+        for (const char* letter = name->m_name; *letter && length < sizeof(buffer) - 2; letter++) {
+            buffer[length++] = *letter;
+        }
+
+        buffer[length++] = '-';
+
+        for (const char* realm = name->m_realmName; *realm && length < sizeof(buffer) - 1; realm++) {
             if (*realm != ' ') {
                 buffer[length++] = *realm;
             }
@@ -980,6 +987,7 @@ int32_t Packet_SMSG_WHO(void* param, NETMESSAGE msgId, uint32_t time, CDataStore
     uint32_t count;
     uint32_t total;
     msg->Get(count);
+    count = msg->clampCount(count, 1);
     msg->Get(total);
     FriendList::s_numWhoResults = count >= FriendList::MAX_WHO_RESULTS ? FriendList::MAX_WHO_RESULTS : count;
     FriendList::s_totalWhoResults = total;
@@ -1037,7 +1045,7 @@ int32_t Packet_SMSG_WHO(void* param, NETMESSAGE msgId, uint32_t time, CDataStore
 
     if (print) {
         char text[3000];
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("WHO_NUM_RESULTS", -1, GENDER_NOT_APPLICABLE), count);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("WHO_NUM_RESULTS", -1, GENDER_NOT_APPLICABLE), count);
         CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
     } else {
         FrameScript_SignalEvent(SCRIPT_EVENT_WHO_LIST_UPDATE, nullptr);
@@ -1935,6 +1943,8 @@ int32_t Packet_SMSG_RWHOIS(void* param, NETMESSAGE msgId, uint32_t time, CDataSt
         return 1;
     }
 
+    accounts = msg->clampCount(accounts, 9);
+
     for (int32_t i = 0; i < static_cast<int32_t>(accounts); i++) {
         char account[1280];
         msg->GetString(account, sizeof(account));
@@ -1943,6 +1953,7 @@ int32_t Packet_SMSG_RWHOIS(void* param, NETMESSAGE msgId, uint32_t time, CDataSt
         msg->Get(characters);
         uint32_t current = 0;
         msg->Get(current);
+        characters = msg->clampCount(characters, 1);
 
         for (int32_t j = 0; j < static_cast<int32_t>(characters); j++) {
             char name[48];

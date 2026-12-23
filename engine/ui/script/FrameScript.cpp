@@ -16,6 +16,9 @@
 #include "third-party/lua-5.1/src/lua.h"
 #include "third-party/lua-5.1/src/lualib.h"
 #include <ctime>
+#include <string>
+#include <string_view>
+#include <unordered_map>
 
 // STATIC: 0x00D3F780
 double s_scriptTimeDivisor;
@@ -1182,6 +1185,125 @@ int32_t FrameScript_Initialize(int32_t profile) {
     return 1;
 }
 
+// The texts of the interface are Lua globals, which an addon may replace, and the client uses many of them as formats.
+// The texts the game defined are noted with the arguments they take; the present value of a text is given only while
+// it takes the same arguments, or the first of them. Otherwise the noted text is given.
+namespace {
+
+struct StockText {
+    std::string text;
+    /** One letter an argument, in the order of the arguments; meaningless when not a format. */
+    std::string arguments;
+    bool isFormat = false;
+};
+
+struct TextNameHash {
+    using is_transparent = void;
+
+    size_t operator()(std::string_view name) const {
+        return std::hash<std::string_view> {}(name);
+    }
+};
+
+std::unordered_map<std::string, StockText, TextNameHash, std::equal_to<>> s_stockTexts;
+
+// The formatter of the client takes no more arguments than this.
+constexpr size_t MAX_FORMAT_ARGUMENTS = 64;
+
+// Reads the arguments of a text as the formatter of the client does: one character per argument, its size. False
+// for a text that the formatter refuses.
+bool FormatArguments(const char* text, std::string& arguments) {
+    ArgumentSize sizes[MAX_FORMAT_ARGUMENTS];
+    int32_t count = SStrFormatArguments(text, sizes);
+    arguments.clear();
+
+    for (int32_t i = 0; i < count; i++) {
+        arguments.push_back(static_cast<char>('0' + sizes[i]));
+    }
+
+    return count >= 0;
+}
+
+const char* TextSafeAsFormat(const char* name, const char* text) {
+    if (s_stockTexts.empty()) {
+        return text;
+    }
+
+    auto stock = s_stockTexts.find(std::string_view(name));
+
+    // The usual case: the text is the one the game defined.
+    if (stock != s_stockTexts.end() && !strcmp(text, stock->second.text.c_str())) {
+        return text;
+    }
+
+    // STATIC: the arguments of the present text; its storage is kept between calls.
+    static std::string arguments;
+    bool isFormat = FormatArguments(text, arguments);
+
+    if (stock == s_stockTexts.end()) {
+        // A text the game did not define takes no argument.
+        return isFormat && arguments.empty() ? text : "";
+    }
+
+    if (isFormat && stock->second.isFormat && stock->second.arguments.compare(0, arguments.size(), arguments) == 0 && arguments.size() <= stock->second.arguments.size()) {
+        return text;
+    }
+
+    return stock->second.text.c_str();
+}
+
+// Looks a text up under the names of FrameScript_GetText, the most precise first. Returns the name that holds it,
+// empty when none does.
+std::string FindText(const char* token, int32_t count, FRAMESCRIPT_GENDER gender, const char*& text) {
+    uint32_t plural = FrameScript_GetPluralIndex(count);
+    std::string pluralSuffix;
+
+    if (plural >= 1 && plural <= 9) {
+        pluralSuffix = "_P";
+        pluralSuffix.push_back(static_cast<char>('0' + plural));
+    }
+
+    const char* genderSuffix = gender == GENDER_FEMALE ? "_FEMALE" : "";
+
+    std::string name;
+
+    for (int32_t form = 0; form < 4; form++) {
+        name = token;
+
+        if (form < 2) {
+            name += pluralSuffix;
+        }
+
+        if (form == 0 || form == 2) {
+            name += genderSuffix;
+        }
+
+        if (FrameScript_GetVariable(name.c_str(), text)) {
+            return name;
+        }
+    }
+
+    return {};
+}
+
+} // namespace
+
+void FrameScript_CaptureStockTexts() {
+    lua_State* L = s_context;
+    s_stockTexts.clear();
+    lua_pushnil(L);
+
+    while (lua_next(L, LUA_GLOBALSINDEX)) {
+        if (lua_type(L, -2) == LUA_TSTRING && lua_type(L, -1) == LUA_TSTRING) {
+            StockText& stock = s_stockTexts[lua_tostring(L, -2)];
+            stock.text = lua_tostring(L, -1);
+            stock.isFormat = FormatArguments(stock.text.c_str(), stock.arguments);
+        }
+
+        lua_pop(L, 1);
+    }
+}
+
 void FrameScript_SetContextCallback(void (*callback)(lua_State* L)) {
     s_contextCallback = callback;
 }
@@ -1216,6 +1338,9 @@ int32_t FrameScript_GetEventIndex(const char* name, int32_t hint) {
     return -1;
 }
 
+// The text a script gave for a token, with the forms for a count and a gender tried first, and no check: what a
+// font string, a button or a script shows. A text that the client is about to format is read with
+// FrameScript_GetFormat.
 // VERIFY: 65dd09ef manual
 // OFFSET: 0x00819D40
 const char* FrameScript_GetText(const char* token, int32_t count, FRAMESCRIPT_GENDER gender) {
@@ -1223,43 +1348,14 @@ const char* FrameScript_GetText(const char* token, int32_t count, FRAMESCRIPT_GE
     static const char* text;
 
     text = "";
-
-    uint32_t plural = FrameScript_GetPluralIndex(count);
-    char pluralSuffix[4];
-    memset(pluralSuffix, 0, sizeof(pluralSuffix));
-
-    if (plural >= 1 && plural <= 9) {
-        pluralSuffix[0] = '_';
-        pluralSuffix[1] = 'P';
-        pluralSuffix[2] = '0' + plural;
-        pluralSuffix[3] = '\0';
-    }
-
-    const char* genderSuffix = "";
-
-    if (gender == GENDER_FEMALE) {
-        genderSuffix = "_FEMALE";
-    }
-
-    size_t size = SStrLen(genderSuffix) + SStrLen(token) + SStrLen(pluralSuffix) + 1;
-    char* name = static_cast<char*>(alloca(size));
-    name[0] = '\0';
-
-    SStrPrintf(name, size, "%s%s%s", token, pluralSuffix, genderSuffix);
-
-    if (!FrameScript_GetVariable(name, text)) {
-        SStrPrintf(name, size, "%s%s", token, pluralSuffix);
-
-        if (!FrameScript_GetVariable(name, text)) {
-            SStrPrintf(name, size, "%s%s", token, genderSuffix);
-
-            if (!FrameScript_GetVariable(name, text)) {
-                FrameScript_GetVariable(token, text);
-            }
-        }
-    }
-
+    FindText(token, count, gender, text);
     return text;
+}
+
+const char* FrameScript_GetFormat(const char* token, int32_t count, FRAMESCRIPT_GENDER gender) {
+    const char* text = "";
+    std::string name = FindText(token, count, gender, text);
+    return name.empty() ? text : TextSafeAsFormat(name.c_str(), text);
 }
 
 // VERIFY: cfc227f0 manual
@@ -1478,6 +1574,7 @@ void FrameScript_UnregisterScriptEvent(FrameScript_Object* object, FrameScript_E
 void FrameScript_Destroy() {
     STORM_ASSERT(s_context);
 
+    s_stockTexts.clear();
     lua_close(s_context);
     s_context = nullptr;
     luaM_freePool(s_mempool);

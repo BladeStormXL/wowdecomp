@@ -22,9 +22,6 @@
 // STATIC: 0x00D3FCE8
 CM2ModelHeap* g_modelPool;
 
-// STATIC: 0x00D3FCEC
-uint32_t CM2Cache::s_processorFeatures;
-
 // STATIC: 0x00D3FCF0
 static CM2Cache s_cache;
 
@@ -80,8 +77,6 @@ int32_t CM2Cache::Initialize(uint32_t flags) {
         return 1;
     }
 
-    CM2Cache::s_processorFeatures = OsGetProcessorFeatures();
-
     if (OsGetNumberOfProcessors() > 1) {
         this->m_flags |= flags & CM2Cache::CACHE_FLAGS::CACHE_ANIMATION_THREADS;
     }
@@ -97,10 +92,6 @@ int32_t CM2Cache::Initialize(uint32_t flags) {
         if (vertexTarget > GxShVS_none && pixelTarget > GxShPS_none) {
             this->m_flags |= CM2Cache::CACHE_FLAGS::CACHE_GPU_SHADERS;
         }
-    }
-
-    if (!(this->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GPU_SHADERS) && !(CM2Cache::s_processorFeatures & OS_PROCESSOR_FEATURE_SSE)) {
-        this->m_flags |= CM2Cache::CACHE_FLAGS::CACHE_SINGLE_BONE_SHARED_VERTICES;
     }
 
     if (g_theGxDevicePtr->Caps().m_colorWrite) {

@@ -1,0 +1,15 @@
+# The checks of the "tidy" step: fixes that leave the compiled code as it is.
+Checks: >-
+  -*,
+  modernize-use-override,
+  modernize-use-nullptr,
+  modernize-use-using,
+  modernize-use-equals-default,
+  modernize-use-bool-literals,
+  modernize-deprecated-headers
+CheckOptions:
+  modernize-use-override.IgnoreDestructors: false
+  modernize-use-equals-default.IgnoreMacros: true
+  modernize-use-using.IgnoreMacros: true
+  modernize-use-using.IgnoreExternC: true
+  modernize-use-bool-literals.IgnoreMacros: true

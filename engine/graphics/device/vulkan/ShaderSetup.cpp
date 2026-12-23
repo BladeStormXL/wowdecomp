@@ -19,6 +19,7 @@
 #include <vector>
 #include <windows.h>
 #include <ankerl/unordered_dense.h>
+#include "engine/base/Processor.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/blizzard-core/mpq/MPQGlobals.h"
 #include "engine/graphics/device/CGxDevice.h"
@@ -533,8 +534,8 @@ static bool ReadsBones(const Translation& translation) {
 
 /**
  * Translates all programs, a pixel program with and without the alpha test, a vertex program that can draw a model with its
- * bones in the registers and in the bone buffer, on every hardware thread but one. The few vertex programs drawn with a clip
- * plane are translated at their first draw.
+ * bones in the registers and in the bone buffer, on every processor the client may use but one. The few vertex programs drawn
+ * with a clip plane are translated at their first draw.
  *
  * @return the number of threads
  */
@@ -567,7 +568,7 @@ static uint32_t TranslateShaders(const std::vector<ShaderProgram>& programs, Sha
         }
     };
 
-    std::vector<std::thread> threads(std::max(std::thread::hardware_concurrency(), 2u) - 1);
+    std::vector<std::thread> threads(std::max(Processor::GetProcessorCount(), 2u) - 1);
 
     for (std::thread& thread : threads) {
         thread = std::thread(work);

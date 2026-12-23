@@ -532,7 +532,7 @@ int32_t CGCommentator::OnReceivePlayerInfo(void* param, NETMESSAGE msgId, uint32
 
     CGCommentator::PlayerInfo info;
 
-    for (int32_t i = 0; i < count; i++) {
+    for (int32_t i = 0; i < count && !msg->failed(); i++) {
         msg->Get(info.m_guid.m_guid);
         msg->GetString(info.m_name, sizeof(info.m_name));
         msg->Get(info.unk_0070);
@@ -554,7 +554,8 @@ int32_t CGCommentator::OnReceivePlayerInfo(void* param, NETMESSAGE msgId, uint32
         msg->Get(value);
         info.unk_003C = value;
 
-        if (info.m_faction < 2) {
+        // A team has MAX_TEAM_PLAYERS places: a player past them is read and dropped.
+        if (info.m_faction < 2 && !msg->failed() && static_cast<uint32_t>(instance->m_numPlayers[info.m_faction]) < MAX_TEAM_PLAYERS) {
             CGCommentator::PlayerInfo* pPlayerInfo = &instance->m_players[info.m_faction][instance->m_numPlayers[info.m_faction]];
             STORM_ASSERT(pPlayerInfo);
             *pPlayerInfo = info;
@@ -608,8 +609,7 @@ void CGCommentator::SetPlayersInQueue(CDataStore* msg) {
     this->m_skirmishMode = mode;
     this->m_skirmishQueue.Clear();
 
-    uint32_t count = 0;
-    msg->Get(count);
+    uint32_t count = msg->heldCount<uint32_t>(17);
     this->m_skirmishQueue.SetCount(count);
 
     for (uint32_t i = 0; i < count; i++) {
@@ -640,8 +640,7 @@ int32_t CGCommentator::OnSkirmishPlayersInQueue(void* param, NETMESSAGE msgId, u
 // VERIFY: 8f556f09 manual
 // OFFSET: 0x0056BF30
 int32_t CGCommentator::OnReceiveMapInfo(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
-    uint32_t count = 0;
-    msg->Get(count);
+    uint32_t count = msg->heldCount<uint32_t>(16);
     CGCommentator::s_Commentator.m_maps.SetCount(count);
 
     WOWGUID current;
@@ -669,6 +668,7 @@ int32_t CGCommentator::OnReceiveMapInfo(void* param, NETMESSAGE msgId, uint32_t 
 
         value = 0;
         msg->Get(value);
+        value = msg->clampCount(value, 23);
         map->m_instances.SetCount(value);
 
         for (uint32_t j = 0; j < map->m_instances.Count(); j++) {

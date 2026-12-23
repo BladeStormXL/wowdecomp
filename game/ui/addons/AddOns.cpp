@@ -732,19 +732,15 @@ void SetAddOnInfoRequest(CDataStore* msg) {
         }
     }
 
-    uint32_t count = 0;
-    msg->Get(count);
+    uint32_t count = msg->heldCount<uint32_t>(44);
 
     for (uint32_t i = 0; i < count; i++) {
         BannedAddOnCache cache;
-        msg->Get(reinterpret_cast<uint32_t&>(cache.m_id));
+        cache.m_id = msg->read<decltype(cache.m_id)>();
         msg->GetData(cache.m_nameMd5, sizeof(cache.m_nameMd5));
         msg->GetData(cache.m_versionMd5, sizeof(cache.m_versionMd5));
-
-        uint32_t lastModified = 0;
-        msg->Get(lastModified);
-        cache.m_lastModified = lastModified;
-        msg->Get(reinterpret_cast<uint32_t&>(cache.m_flags));
+        cache.m_lastModified = msg->read<uint32_t>();
+        cache.m_flags = msg->read<decltype(cache.m_flags)>();
 
         BannedAddOnCache* registered = RegisterBannedAddOn(cache.m_id, nullptr, nullptr);
 

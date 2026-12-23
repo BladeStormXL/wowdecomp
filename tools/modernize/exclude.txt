@@ -1,0 +1,7 @@
+# Files of engine, game and tools that no step changes. '*' stays inside a folder, '**' crosses folders.
+
+# Generated.
+tools/gx-vulkan-test/TriangleSpirv.h
+
+# The tool itself.
+tools/modernize/**

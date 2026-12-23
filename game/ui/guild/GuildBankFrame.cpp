@@ -1,5 +1,6 @@
 #include "game/ui/guild/GuildBankFrame.h"
 #include <cstring>
+#include <iterator>
 #include "game/network/client-services/ClientServices.h"
 #include "engine/ui/script/FrameScript.h"
 #include "game/ui/framework/GameUI.h"
@@ -91,8 +92,12 @@ void CGGuildBankInfo::InitializeGame() {
 // VERIFY: b01d82c8 auto
 // OFFSET: 0x005A4220
 void CGGuildBankInfo::UpdateTabInfo(uint8_t tab, const char* name, const char* icon) {
+    if (tab >= MAX_GUILDBANK_TABS) {
+        return;
+    }
+
     ScrubString(name, CGGuildBankInfo::m_guildBankTabInfo[tab].m_name, 16, sizeof(CGGuildBankInfo::m_guildBankTabInfo[tab].m_name), SCRUB_FLAG_TRUNCATE_NEWLINES);
-    SStrCopy(CGGuildBankInfo::m_guildBankTabInfo[tab].m_icon, icon, STORM_MAX_STR);
+    SStrCopy(CGGuildBankInfo::m_guildBankTabInfo[tab].m_icon, icon, sizeof(CGGuildBankInfo::m_guildBankTabInfo[tab].m_icon));
     FrameScript_SignalEvent(SCRIPT_EVENT_GUILDBANK_UPDATE_TABS, nullptr);
 }
 
@@ -464,6 +469,10 @@ int32_t Packet_MSG_GUILD_BANK_LOG_QUERY(void* param, NETMESSAGE msgId, uint32_t 
     STORM_ASSERT(tab < sizeof(CGGuildBankInfo::m_guildBankLog) / sizeof(CGGuildBankInfo::m_guildBankLog[0])); // 12213: "tab < ARRSIZE(m_guildBankLog)"
     msg->Get(count);
 
+    if (tab >= std::size(CGGuildBankInfo::m_guildBankLog)) {
+        return 1;
+    }
+
     if (s_pendingLogQueries && CGGuildBankInfo::m_logTab < MAX_GUILDBANK_TABS + 1) {
         s_pendingLogQueries = 0;
 
@@ -479,6 +488,11 @@ int32_t Packet_MSG_GUILD_BANK_LOG_QUERY(void* param, NETMESSAGE msgId, uint32_t 
 
     CGGuildBankInfo::m_logTab = tab;
 
+    // The log of a tab has MAX_GUILDBANK_LOG_ENTRIES places: what the packet holds past them stays unread.
+    if (count > MAX_GUILDBANK_LOG_ENTRIES) {
+        count = MAX_GUILDBANK_LOG_ENTRIES;
+    }
+
     for (uint32_t i = 0; i < count; i++) {
         GuildBankLogEntry* entry = &CGGuildBankInfo::m_guildBankLog[tab][i];
         uint8_t type;
@@ -490,7 +504,7 @@ int32_t Packet_MSG_GUILD_BANK_LOG_QUERY(void* param, NETMESSAGE msgId, uint32_t 
         if (entry->m_type == GUILD_BANK_LOG_TYPE::GUILD_BANK_LOG_DEPOSIT_MONEY || entry->m_type == GUILD_BANK_LOG_TYPE::GUILD_BANK_LOG_WITHDRAW_MONEY || entry->m_type == GUILD_BANK_LOG_TYPE::GUILD_BANK_LOG_REPAIR_MONEY || entry->m_type == GUILD_BANK_LOG_TYPE::GUILD_BANK_LOG_WITHDRAW_MONEY_FOR_TAB || entry->m_type == GUILD_BANK_LOG_TYPE::GUILD_BANK_LOG_BUY_TAB) {
             msg->Get(entry->m_money);
         } else {
-            msg->Get(*reinterpret_cast<uint32_t*>(&entry->m_itemID));
+            entry->m_itemID = msg->read<int32_t>();
             msg->Get(entry->m_count);
 
             if (entry->m_type == GUILD_BANK_LOG_TYPE::GUILD_BANK_LOG_MOVE_ITEM || entry->m_type == GUILD_BANK_LOG_TYPE::GUILD_BANK_LOG_MOVE_ITEM_FROM_TAB) {
@@ -525,7 +539,7 @@ int32_t Packet_MSG_GUILD_BANK_LOG_QUERY(void* param, NETMESSAGE msgId, uint32_t 
 // VERIFY: fa9b79e8 auto
 // OFFSET: 0x005A4AB0
 int32_t Packet_MSG_GUILD_BANK_MONEY_WITHDRAWN(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
-    msg->Get(reinterpret_cast<uint32_t&>(CGGuildBankInfo::m_remainingWithdrawMoney));
+    CGGuildBankInfo::m_remainingWithdrawMoney = msg->read<int32_t>();
     FrameScript_SignalEvent(SCRIPT_EVENT_GUILDBANK_UPDATE_WITHDRAWMONEY, nullptr);
 
     return 1;
@@ -546,6 +560,11 @@ int32_t Packet_MSG_QUERY_GUILD_BANK_TEXT(void* param, NETMESSAGE msgId, uint32_t
     char text[8192];
     msg->Get(tab);
     msg->GetString(text, sizeof(text));
+
+    if (tab >= MAX_GUILDBANK_TABS) {
+        return 1;
+    }
+
     ScrubString(text, CGGuildBankInfo::m_guildBankTabInfo[tab].m_text, 2048, sizeof(CGGuildBankInfo::m_guildBankTabInfo[tab].m_text), SCRUB_FLAG_NONE);
     FrameScript_SignalEvent(SCRIPT_EVENT_GUILDBANK_UPDATE_TEXT, "%d", tab + 1);
     return 1;
@@ -702,6 +721,10 @@ int32_t Packet_SMSG_GUILD_BANK_LIST(void* param, NETMESSAGE msgId, uint32_t time
     msg->Get(CGGuildBankInfo::m_withdrawMoneyRemaining);
     msg->Get(hasTabInfo);
 
+    if (tab >= MAX_GUILDBANK_TABS) {
+        return 1;
+    }
+
     if (s_pendingItemQueries) {
         s_pendingItemQueries = 0;
 
@@ -722,23 +745,29 @@ int32_t Packet_SMSG_GUILD_BANK_LIST(void* param, NETMESSAGE msgId, uint32_t time
     }
 
     if (hasTabInfo && !tab) {
-        msg->Get(CGGuildBankInfo::m_numTabs);
+        uint8_t sentTabs = msg->read<uint8_t>();
+        CGGuildBankInfo::m_numTabs = sentTabs < MAX_GUILDBANK_TABS ? sentTabs : MAX_GUILDBANK_TABS;
 
-        for (uint32_t i = 0; i < CGGuildBankInfo::m_numTabs; i++) {
+        // The tabs past the last place are read and dropped.
+        for (uint32_t i = 0; i < sentTabs; i++) {
             char name[64];
             char icon[256];
             msg->GetString(name, sizeof(name));
             msg->GetString(icon, sizeof(icon));
+
+            if (i >= MAX_GUILDBANK_TABS) {
+                continue;
+            }
+
             ScrubString(name, CGGuildBankInfo::m_guildBankTabInfo[i].m_name, 16, sizeof(name), SCRUB_FLAG_TRUNCATE_NEWLINES);
-            SStrCopy(CGGuildBankInfo::m_guildBankTabInfo[i].m_icon, icon, STORM_MAX_STR);
+            SStrCopy(CGGuildBankInfo::m_guildBankTabInfo[i].m_icon, icon, sizeof(CGGuildBankInfo::m_guildBankTabInfo[i].m_icon));
             FrameScript_SignalEvent(SCRIPT_EVENT_GUILDBANK_UPDATE_TABS, nullptr);
         }
 
         CGGuildBankInfo::ClearGuildTabList(tab);
     }
 
-    uint8_t numSlots;
-    msg->Get(numSlots);
+    uint8_t numSlots = msg->heldCount<uint8_t>(1);
     int32_t cursorId = 0;
     int32_t cursorSlot = 0;
 
@@ -763,16 +792,20 @@ int32_t Packet_SMSG_GUILD_BANK_LIST(void* param, NETMESSAGE msgId, uint32_t time
             CGGameUI::UnlockVirtualItem(cursorId, cursorSlot, 0);
         }
 
-        msg->Get(reinterpret_cast<uint32_t&>(CGGuildBankInfo::m_tabSlots[tab].m_data[slotIndex].m_itemID));
-        GuildBankItem* slot = &CGGuildBankInfo::m_tabSlots[tab].m_data[slotIndex];
+        // An item in a slot the tab does not have is read and dropped.
+        GuildBankItem dropped = {};
+        bool known = slotIndex < CGGuildBankInfo::m_tabSlots[tab].m_count;
+        GuildBankItem& item = known ? CGGuildBankInfo::m_tabSlots[tab].m_data[slotIndex] : dropped;
+        item.m_itemID = msg->read<int32_t>();
+        GuildBankItem* slot = &item;
 
         if (!slot->m_itemID) {
             continue;
         }
 
         msg->Get(slot->m_flags);
-        msg->Get(reinterpret_cast<uint32_t&>(CGGuildBankInfo::m_tabSlots[tab].m_data[slotIndex].m_randomPropertyID));
-        slot = &CGGuildBankInfo::m_tabSlots[tab].m_data[slotIndex];
+        item.m_randomPropertyID = msg->read<int32_t>();
+        slot = &item;
 
         if (slot->m_randomPropertyID) {
             msg->Get(slot->m_suffixFactor);
@@ -780,12 +813,12 @@ int32_t Packet_SMSG_GUILD_BANK_LIST(void* param, NETMESSAGE msgId, uint32_t time
             slot->m_suffixFactor = 0;
         }
 
-        msg->Get(reinterpret_cast<uint32_t&>(CGGuildBankInfo::m_tabSlots[tab].m_data[slotIndex].m_count));
-        msg->Get(CGGuildBankInfo::m_tabSlots[tab].m_data[slotIndex].m_enchantId);
-        msg->Get(reinterpret_cast<uint8_t&>(CGGuildBankInfo::m_tabSlots[tab].m_data[slotIndex].m_spellCharges));
-        uint8_t numEnchants;
-        msg->Get(numEnchants);
-        slot = &CGGuildBankInfo::m_tabSlots[tab].m_data[slotIndex];
+        item.m_count = msg->read<int32_t>();
+        msg->Get(item.m_enchantId);
+        // The charges are one byte of the message and of the field.
+        item.m_spellCharges = (item.m_spellCharges & 0xFFFFFF00) | msg->read<uint8_t>();
+        uint8_t numEnchants = msg->heldCount<uint8_t>(1);
+        slot = &item;
         slot->m_enchants[0] = 0;
         slot->m_enchants[1] = 0;
         slot->m_enchants[2] = 0;
@@ -793,12 +826,20 @@ int32_t Packet_SMSG_GUILD_BANK_LIST(void* param, NETMESSAGE msgId, uint32_t time
         for (uint32_t j = 0; j < numEnchants; j++) {
             uint8_t enchantSlot;
             msg->Get(enchantSlot);
-            msg->Get(CGGuildBankInfo::m_tabSlots[tab].m_data[slotIndex].m_enchants[enchantSlot]);
+            uint32_t enchant = msg->read<uint32_t>();
+
+            if (enchantSlot < std::size(item.m_enchants)) {
+                item.m_enchants[enchantSlot] = enchant;
+            }
         }
 
-        CGGuildBankInfo::m_tabSlots[tab].m_data[slotIndex].m_locked = 0;
+        item.m_locked = 0;
 
-        if (!g_itemDBCache.GetRecord(CGGuildBankInfo::m_tabSlots[tab].m_data[slotIndex].m_itemID, playerGuid, Signal_EVENT_GUILDBANKBAGSLOTS_CHANGED, nullptr, false)) {
+        if (!known) {
+            continue;
+        }
+
+        if (!g_itemDBCache.GetRecord(item.m_itemID, playerGuid, Signal_EVENT_GUILDBANKBAGSLOTS_CHANGED, nullptr, false)) {
             s_pendingItemQueries++;
         }
     }
@@ -827,6 +868,10 @@ int32_t Packet_SMSG_GUILD_BANK_LIST(void* param, NETMESSAGE msgId, uint32_t time
 // VERIFY: 9c7c4a73 auto
 // OFFSET: 0x005A4310
 void CGGuildBankInfo::SetTextUpdate(uint8_t tab, int32_t update) {
+    if (tab >= std::size(CGGuildBankInfo::m_tabContentsDirty)) {
+        return;
+    }
+
     CGGuildBankInfo::m_tabContentsDirty[tab] = update;
 }
 
@@ -911,7 +956,7 @@ static int32_t Script_CanWithdrawGuildBankMoney(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (player && player->m_player->playerGuildid) {
-        const GuildRankInfo& rank = CGGuildInfo::m_rankInfo[player->m_player->playerGuildrank];
+        const GuildRankInfo& rank = CGGuildInfo::RankInfoOf(player->m_player->playerGuildrank);
 
         if (rank.m_bankMoneyPerDay && (rank.m_rights & GUILD_RIGHT_WITHDRAW_BANK_MONEY)) {
             lua_pushnumber(L, 1.0);
@@ -1388,7 +1433,7 @@ static int32_t Script_GetGuildBankTabInfo(lua_State* L) {
         lua_pushstring(L, info->m_name);
     } else {
         char name[64];
-        SStrPrintf(name, sizeof(name), FrameScript_GetText("GUILDBANK_TAB_NUMBER", -1, GENDER_NOT_APPLICABLE), tab + 1);
+        SStrPrintf(name, sizeof(name), FrameScript_GetFormat("GUILDBANK_TAB_NUMBER", -1, GENDER_NOT_APPLICABLE), tab + 1);
         lua_pushstring(L, name);
     }
 

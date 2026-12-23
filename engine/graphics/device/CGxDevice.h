@@ -111,7 +111,6 @@ class CGxDevice {
     /* 0164 */ CRect m_defWindowRect;
     /* 0174 */ CRect m_curWindowRect;
     /* 0194 */ TSGrowableArray<GxDeviceCallback> m_textureRecreationCallbacks;
-    /* 01B8 */ uint32_t m_cpuFeatures;
     /* 01BC */ CGxFormat m_format;
     /* 0214 */ CGxCaps m_caps;
     /* 0350 */ uint32_t m_baseMipLevel;
@@ -169,6 +168,8 @@ class CGxDevice {
     /* 2960 */ uint32_t m_cursor [1024];
     /* 3960 */ CGxTex* m_cursorTexture;
     /* 3964 */ float m_cursorDepth;
+    /// The card has little memory left: what the picture does without is not kept in it.
+    bool m_videoMemoryIsShort = false;
 
     protected:
     virtual void ITexMarkAsUpdated(CGxTex* texId);

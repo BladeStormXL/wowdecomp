@@ -250,7 +250,7 @@ void WorldRendererVulkan::DrawWorld(const WorldDraw& draw, uint32_t firstInstanc
     bound.SetTopology(commands, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
     bound.SetCulling(commands, static_cast<int32_t>(draw.pipeline.culling));
     bound.SetDepth(commands, draw.pipeline.depthTest, draw.pipeline.depthWrite, draw.pipeline.depthFunc);
-    bound.SetDepthBias(commands, 0.0f);
+    bound.SetDepthBias(commands, 0.0f, device.m_vk.m_features.exactDepthBias);
     state.dirty |= CGxDeviceVulkan::DrawState::DIRTY_CULL | CGxDeviceVulkan::DrawState::DIRTY_DEPTH | CGxDeviceVulkan::DrawState::DIRTY_BIAS;
 
     if (draw.pipeline.blend == GxBlend_ConstantAlpha) {

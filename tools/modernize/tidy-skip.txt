@@ -1,0 +1,5 @@
+# Fixes of clang-tidy.yaml that are not applied: "check: words of its message". These change the compiled code.
+
+# A copy written member by member becomes the compiler's own copy: same result, other instructions.
+modernize-use-equals-default: copy constructor
+modernize-use-equals-default: copy-assignment operator

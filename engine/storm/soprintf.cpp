@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstdarg>
 #include <cstddef>
 #include <cstdint>
@@ -8,6 +9,7 @@
 static constexpr int32_t MAX_ARGUMENTS = 64;
 static constexpr int32_t MAX_SPECIFIER_LENGTH = 64;
 static constexpr size_t UNBOUNDED_OUTPUT_SIZE = 0x100000;
+static constexpr int32_t MAX_SPECIFIER_NUMBER = 99999;
 
 struct FormatSpecifier {
     /* 0000 */ const char* start;
@@ -33,7 +35,11 @@ static int32_t ParseFormatSpecifier(const char** format, ArgumentSize* size, int
         char ch = *curr++;
 
         if (ch >= '0' && ch <= '9') {
-            currentNumber = 10 * currentNumber + ch - '0';
+            // A number too long to be a place or a width is held, so that it cannot wrap.
+            if (currentNumber <= MAX_SPECIFIER_NUMBER) {
+                currentNumber = 10 * currentNumber + ch - '0';
+            }
+
             continue;
         }
 
@@ -118,6 +124,91 @@ static int32_t ParseFormatSpecifier(const char** format, ArgumentSize* size, int
     }
 }
 
+// Reads every conversion of a format, as the formatter and the checks of a format both need it. Gives the size of
+// each argument in sizes, which holds MAX_ARGUMENTS + 1 entries, and where each conversion stands in specifiers, if
+// given. Returns the number of arguments, or -1 for a format that is refused: an unknown conversion, too many of them,
+// two sizes for one argument, an argument that no conversion names.
+static int32_t ReadFormat(const char* format, ArgumentSize* sizes, FormatSpecifier* specifiers) {
+    sizes[MAX_ARGUMENTS] = e_takesNoSpace;
+
+    int32_t orderingPtr = 0;
+    int32_t numArguments = 0;
+    int32_t numSpecifiers = 0;
+    const char* formatAt = format;
+    char ch;
+
+    do {
+        ch = *formatAt++;
+
+        if (ch != '%') {
+            continue;
+        }
+
+        if (numSpecifiers >= MAX_ARGUMENTS) {
+            return -1;
+        }
+
+        const char* formatBefore = formatAt - 1;
+        ArgumentSize size;
+        int32_t result = ParseFormatSpecifier(&formatAt, &size, &orderingPtr);
+
+        if (result == -1) {
+            return -1;
+        }
+
+        STORM_ASSERT((formatAt) >= (formatBefore));
+        STORM_ASSERT(((ptrdiff_t)((formatAt)-(formatBefore))) <= 0x7FFFFFF);
+        int32_t argument = MAX_ARGUMENTS;
+
+        if (result > 0) {
+            // A place past the last one has no entry to hold its size.
+            if (orderingPtr >= MAX_ARGUMENTS) {
+                return -1;
+            }
+
+            if (sizes[orderingPtr] && sizes[orderingPtr] != size) {
+                return -1;
+            }
+
+            argument = orderingPtr;
+            sizes[orderingPtr] = size;
+            orderingPtr++;
+
+            if (numArguments < orderingPtr) {
+                numArguments = orderingPtr;
+            }
+        }
+
+        if (specifiers) {
+            specifiers[numSpecifiers].start = formatBefore;
+            specifiers[numSpecifiers].length = formatAt - formatBefore;
+            specifiers[numSpecifiers].argument = argument;
+        }
+
+        numSpecifiers++;
+    } while (ch);
+
+    for (int32_t i = 0; i < numArguments; i++) {
+        if (sizes[i] == e_unspecified) {
+            return -1;
+        }
+    }
+
+    return numArguments;
+}
+
+int32_t SStrFormatArguments(const char* format, std::span<ArgumentSize> arguments) {
+    ArgumentSize sizes[MAX_ARGUMENTS + 1] = {};
+    int32_t numArguments = ReadFormat(format, sizes, nullptr);
+
+    if (numArguments < 0 || static_cast<size_t>(numArguments) > arguments.size()) {
+        return -1;
+    }
+
+    std::copy_n(sizes, numArguments, arguments.begin());
+    return numArguments;
+}
+
 // VERIFY: 7c8d9894 manual
 // OFFSET: 0x00773E10
 static void FixUpLongLongFormatSpecifier(char* specifier) {
@@ -142,67 +233,15 @@ int32_t vsnoprintf(char* start, size_t outSize, const char* format, va_list argu
     ArgumentSize sizes[MAX_ARGUMENTS + 1] = {};
     ArgumentValue values[MAX_ARGUMENTS] = {};
     FormatSpecifier specifiers[MAX_ARGUMENTS] = {};
-    sizes[MAX_ARGUMENTS] = e_takesNoSpace;
+    int32_t numArguments = ReadFormat(format, sizes, specifiers);
 
-    int32_t orderingPtr = 0;
-    int32_t numArguments = 0;
-    int32_t numSpecifiers = 0;
-    FormatSpecifier* spec = specifiers;
-    const char* formatAt = format;
-    char ch;
-
-    do {
-        ch = *formatAt++;
-
-        if (ch != '%') {
-            continue;
-        }
-
-        if (numSpecifiers >= MAX_ARGUMENTS) {
-            *out = 0;
-            return out - start;
-        }
-
-        const char* formatBefore = formatAt - 1;
-        ArgumentSize size;
-        int32_t result = ParseFormatSpecifier(&formatAt, &size, &orderingPtr);
-
-        if (result == -1) {
-            *out = 0;
-            return out - start;
-        }
-
-        spec->start = formatBefore;
-        STORM_ASSERT((formatAt) >= (formatBefore));
-        STORM_ASSERT(((ptrdiff_t)((formatAt)-(formatBefore))) <= 0x7FFFFFF);
-        spec->length = formatAt - formatBefore;
-
-        if (result > 0) {
-            if (sizes[orderingPtr] && sizes[orderingPtr] != size) {
-                *out = 0;
-                return out - start;
-            }
-
-            spec->argument = orderingPtr;
-            sizes[orderingPtr] = size;
-            orderingPtr++;
-
-            if (numArguments < orderingPtr) {
-                numArguments = orderingPtr;
-            }
-        } else {
-            spec->argument = MAX_ARGUMENTS;
-        }
-
-        numSpecifiers++;
-        spec++;
-    } while (ch);
+    if (numArguments < 0) {
+        *out = 0;
+        return 0;
+    }
 
     for (int32_t i = 0; i < numArguments; i++) {
         switch (sizes[i]) {
-        case e_unspecified:
-            *out = 0;
-            return out - start;
         case e_intSized:
             values[i].intValue = va_arg(argumentList, int32_t);
             break;
@@ -221,7 +260,8 @@ int32_t vsnoprintf(char* start, size_t outSize, const char* format, va_list argu
         }
     }
 
-    spec = specifiers;
+    FormatSpecifier* spec = specifiers;
+    char ch;
 
     while (out < end) {
         ch = *format++;

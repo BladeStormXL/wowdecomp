@@ -365,6 +365,11 @@ void CGRuneInfo::SetRuneRechargeTime(int32_t rune, uint32_t time) {
 void CGRuneInfo::ConvertRune(uint8_t index, uint8_t type) {
     STORM_ASSERT(IsRuneIndexValid(index));
 
+    // Both come from a packet: a rune or a kind of rune the client does not have is left alone.
+    if (index >= MAX_RUNE_SLOTS || type >= NUM_RUNE_TYPES) {
+        return;
+    }
+
     CGRuneInfo::m_runes[index] = type;
     FrameScript_SignalEvent(SCRIPT_EVENT_RUNE_TYPE_UPDATE, "%d", index + 1);
     CGSpellBook::UpdateUsable();
@@ -413,15 +418,28 @@ void CGRuneInfo::SetPredictedRunes(uint8_t available, uint8_t used, const uint8_
 void CGRuneInfo::ResyncRunes(CDataStore* msg) {
     STORM_ASSERT(msg);
 
-    msg->Get(CGRuneInfo::m_numRunes);
+    // A rune takes 2 bytes of the packet. The runes past the last slot are read and dropped.
+    uint32_t sentRunes = msg->clampCount(msg->read<uint32_t>(), 2);
+    CGRuneInfo::m_numRunes = sentRunes < MAX_RUNE_SLOTS ? sentRunes : MAX_RUNE_SLOTS;
 
-    for (int32_t i = 0; i < static_cast<int32_t>(CGRuneInfo::m_numRunes); i++) {
+    for (uint32_t sent = 0; sent < sentRunes; sent++) {
+        int32_t i = static_cast<int32_t>(sent);
         uint8_t type;
         msg->Get(type);
-        CGRuneInfo::m_runes[i] = type;
-        CGRuneInfo::m_baseRunes[i] = type;
         uint8_t cooldown;
         msg->Get(cooldown);
+
+        if (sent >= MAX_RUNE_SLOTS) {
+            continue;
+        }
+
+        // A kind of rune the client does not know is kept as the first kind.
+        if (type >= NUM_RUNE_TYPES) {
+            type = 0;
+        }
+
+        CGRuneInfo::m_runes[i] = type;
+        CGRuneInfo::m_baseRunes[i] = type;
         float progress = cooldown * ONE_OVER_255;
 
         if (progress > 1.0f) {

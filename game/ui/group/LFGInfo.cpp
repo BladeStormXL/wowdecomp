@@ -740,8 +740,7 @@ static const LFGJoinResultError s_joinResultErrors[17] = {
 // VERIFY: 5418061a manual
 // OFFSET: 0x0055B080
 void CGLookingForGroup::ParsePartyInfo(CDataStore* msg) {
-    uint8_t count;
-    msg->Get(count);
+    uint8_t count = msg->heldCount<uint8_t>(1);
 
     for (uint32_t i = 0; i < count; i++) {
         WOWGUID guid;
@@ -805,8 +804,7 @@ int32_t LFGPacketHandler(void* param, NETMESSAGE msgId, uint32_t time, CDataStor
             msg->Get(reinterpret_cast<uint32_t&>(reward.m_variableMoney));
             msg->Get(reinterpret_cast<uint32_t&>(reward.m_variableXP));
             DebugLog("LFGMessage: LFG_PLAYER_REWARD - Random Slot: %u, Actual Slot: %u, First: %d, Strangers: %u, Base Money: %d, Base XP: %d, Var Money: %d, Var XP: %d", reward.m_randomSlot, reward.m_actualSlot, reward.m_first, reward.m_strangers, reward.m_baseMoney, reward.m_baseXP, reward.m_variableMoney, reward.m_variableXP);
-            uint8_t itemCount = 0;
-            msg->Get(itemCount);
+            uint8_t itemCount = msg->heldCount<uint8_t>(1);
 
             for (uint32_t i = 0; i < itemCount; i++) {
                 LFGRewardItem* item = new (__FILE__, __LINE__) LFGRewardItem;
@@ -887,8 +885,7 @@ int32_t LFGPacketHandler(void* param, NETMESSAGE msgId, uint32_t time, CDataStor
             msg->Get(proposal.m_proposalId);
             msg->Get(proposal.m_completedMask);
             msg->GetInt8(proposal.m_silent);
-            uint8_t memberCount;
-            msg->Get(memberCount);
+            uint8_t memberCount = msg->heldCount<uint8_t>(1);
             uint8_t declinedSelf = 0;
             uint8_t declinedParty = 0;
 
@@ -944,8 +941,7 @@ int32_t LFGPacketHandler(void* param, NETMESSAGE msgId, uint32_t time, CDataStor
                 msg->Get(CGLookingForGroup::m_roleCheckSlots.m_data[i]);
             }
 
-            uint8_t memberCount;
-            msg->Get(memberCount);
+            uint8_t memberCount = msg->heldCount<uint8_t>(1);
             CGLookingForGroup::m_roleCheckMembers.SetCount(memberCount);
             uint32_t localIndex = 0;
 
@@ -986,7 +982,7 @@ int32_t LFGPacketHandler(void* param, NETMESSAGE msgId, uint32_t time, CDataStor
 
             FrameScript_SignalEvent(SCRIPT_EVENT_LFG_ROLE_CHECK_UPDATE, nullptr);
 
-            if (!CGLookingForGroup::m_roleCheckMembers.m_data[localIndex].m_confirmed && CGLookingForGroup::m_roleCheckState == CGLookingForGroup::ROLE_CHECK_IN_PROGRESS) {
+            if (localIndex < CGLookingForGroup::m_roleCheckMembers.Count() && !CGLookingForGroup::m_roleCheckMembers.m_data[localIndex].m_confirmed && CGLookingForGroup::m_roleCheckState == CGLookingForGroup::ROLE_CHECK_IN_PROGRESS) {
                 FrameScript_SignalEvent(SCRIPT_EVENT_LFG_ROLE_CHECK_SHOW, nullptr);
             } else if (CGLookingForGroup::m_roleCheckState == CGLookingForGroup::ROLE_CHECK_ABORTED) {
                 SI2::PlayUISound(SOUND_ENTRY_ID_LFG_DENIED);
@@ -1079,8 +1075,7 @@ int32_t LFGPacketHandler(void* param, NETMESSAGE msgId, uint32_t time, CDataStor
                 msg->Get(flag4);
                 uint8_t flag5;
                 msg->Get(flag5);
-                uint8_t dungeonCount = 0;
-                msg->Get(dungeonCount);
+                uint8_t dungeonCount = msg->heldCount<uint8_t>(1);
                 info.m_queued = queued != 0;
                 info.m_noPartial = flag4 != 0;
                 info.m_achievements = flag5 != 0;
@@ -1286,8 +1281,7 @@ int32_t LFGPacketHandler(void* param, NETMESSAGE msgId, uint32_t time, CDataStor
             lockInfo.m_valid = 0;
             lockInfo.m_guid = WOWGUID();
             lockInfo.ClearDungeons();
-            uint8_t dungeonCount;
-            msg->Get(dungeonCount);
+            uint8_t dungeonCount = msg->heldCount<uint8_t>(1);
             DebugLog("LFGMessage: MSG_LFG_PLAYER_INFO");
 
             for (uint32_t i = 0; i < dungeonCount; i++) {
@@ -1301,8 +1295,7 @@ int32_t LFGPacketHandler(void* param, NETMESSAGE msgId, uint32_t time, CDataStor
                 msg->Get(reinterpret_cast<uint32_t&>(dungeon->m_baseXP));
                 msg->Get(reinterpret_cast<uint32_t&>(dungeon->m_variableMoney));
                 msg->Get(reinterpret_cast<uint32_t&>(dungeon->m_variableXP));
-                uint8_t itemCount;
-                msg->Get(itemCount);
+                uint8_t itemCount = msg->heldCount<uint8_t>(1);
 
                 for (uint32_t j = 0; j < itemCount; j++) {
                     LFGRewardItem* item = new (__FILE__, __LINE__) LFGRewardItem;
@@ -1413,8 +1406,7 @@ void CGLookingForGroup::ShutdownGame() {
 // VERIFY: 3776dc9d auto
 // OFFSET: 0x00559B10
 void CGLookingForGroup::ParseBlackList(CDataStore* msg, LFGLockInfo* lockInfo) {
-    uint32_t count;
-    msg->Get(count);
+    uint32_t count = msg->heldCount<uint32_t>(8);
 
     for (uint32_t i = 0; i < count; i++) {
         uint32_t slot;
@@ -1723,8 +1715,7 @@ int32_t Packet_SMSG_LFG_SEARCH_RESULTS(void* param, NETMESSAGE msgId, uint32_t t
     msg->Get(incremental);
 
     if (incremental) {
-        uint32_t count;
-        msg->Get(count);
+        uint32_t count = msg->heldCount<uint32_t>(8);
 
         for (uint32_t i = 0; i < count; i++) {
             WOWGUID guid;
@@ -1753,6 +1744,7 @@ int32_t Packet_SMSG_LFG_SEARCH_RESULTS(void* param, NETMESSAGE msgId, uint32_t t
     uint32_t count;
     msg->Get(count);
     msg->Get(list->m_totalParties);
+    count = msg->clampCount(count, 8);
 
     for (uint32_t i = 0; i < count; i++) {
         uint64_t guid;
@@ -1772,6 +1764,7 @@ int32_t Packet_SMSG_LFG_SEARCH_RESULTS(void* param, NETMESSAGE msgId, uint32_t t
     }
 
     msg->Get(count);
+    count = msg->clampCount(count, 8);
     msg->Get(list->m_totalPlayers);
 
     for (uint32_t i = 0; i < count; i++) {

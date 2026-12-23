@@ -13,7 +13,7 @@
 #include "engine/storm/storm.h"
 
 // STATIC: 0x00A2D57C
-static const uint32_t s_texelSize[GxTexFormats_Last] = { 0, 4, 4, 2, 2, 2, 2, 4, 4, 2, 4, 4, 4 };
+static const uint32_t s_texelSize[GxTexFormats_Last] = { 0, 4, 4, 2, 2, 2, 2, 4, 4, 2, 4, 4, 4, 4 };
 
 // STATIC: 0x00A2D5B0
 static const int32_t s_vertexAttribOffset[GxVertexBufferFormats_Last][GxVAs_Last] = {
@@ -37,7 +37,7 @@ static const int32_t s_vertexAttribOffset[GxVertexBufferFormats_Last][GxVAs_Last
 static BlitFormat s_blitFormats[GxTexFormats_Last] = {
     BlitFormat_Unknown, BlitFormat_Abgr8888, BlitFormat_Argb8888, BlitFormat_Argb4444, BlitFormat_Argb1555,
     BlitFormat_Rgb565, BlitFormat_Dxt1, BlitFormat_Dxt3, BlitFormat_Dxt5, BlitFormat_Uv88, BlitFormat_Gr1616F,
-    BlitFormat_R32F, BlitFormat_D24X8
+    BlitFormat_R32F, BlitFormat_D24X8, BlitFormat_Bc5
 };
 
 // STATIC: 0x00AD8AC0
@@ -173,7 +173,7 @@ CGxDevice* CreateGxDevice(GxWindowProc windowProc, const CGxFormat& format) {
 // VERIFY: 930fa88b manual
 // OFFSET: 0x006815F0
 uint32_t GxCalcTexelStrideInBytes(EGxTexFormat format, uint32_t width) {
-    if (format < GxTex_Dxt1 || format > GxTex_Dxt5) {
+    if (!GxTexIsCompressed(format)) {
         return s_texelSize[format] * width;
     }
 
@@ -601,7 +601,7 @@ int32_t GxTexCreate(uint32_t width, uint32_t height, EGxTexFormat format, CGxTex
         return 0;
     }
 
-    if (flags.m_generateMipMaps && (!g_theGxDevicePtr->Caps().m_generateMipMaps || (format >= GxTex_Dxt1 && format <= GxTex_Dxt5))) {
+    if (flags.m_generateMipMaps && (!g_theGxDevicePtr->Caps().m_generateMipMaps || GxTexIsCompressed(format))) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
         return 0;
     }
@@ -636,7 +636,7 @@ int32_t GxTexCreate(EGxTexTarget target, uint32_t width, uint32_t height, uint32
         }
     }
 
-    if (format > GxTexFormats_Last || (flags.m_generateMipMaps && (!g_theGxDevicePtr->Caps().m_generateMipMaps || (format >= GxTex_Dxt1 && format <= GxTex_Dxt5))) || (flags.m_filter == GxTex_Anisotropic && !g_theGxDevicePtr->Caps().m_texFilterAnisotropic) || dataFormat > GxTexFormats_Last || !userFunc) {
+    if (format > GxTexFormats_Last || (flags.m_generateMipMaps && (!g_theGxDevicePtr->Caps().m_generateMipMaps || GxTexIsCompressed(format))) || (flags.m_filter == GxTex_Anisotropic && !g_theGxDevicePtr->Caps().m_texFilterAnisotropic) || dataFormat > GxTexFormats_Last || !userFunc) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
         return 0;
     }

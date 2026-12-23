@@ -27,13 +27,13 @@ DanceCache& DanceCache::operator=(const DanceCache& source) {
 
     if (this->m_dataCount < source.m_dataCount) {
         if (this->m_data) {
-            SMemReAlloc(this->m_data, source.m_dataCount, __FILE__, __LINE__, 0);
+            this->m_data = static_cast<DANCEMOVE*>(SMemReAlloc(this->m_data, sizeof(DANCEMOVE) * source.m_dataCount, __FILE__, __LINE__, 0));
         } else {
             this->m_data = new (__FILE__, __LINE__) DANCEMOVE[source.m_dataCount];
         }
     }
 
-    memcpy(this->m_data, source.m_data, 4 * source.m_dataCount);
+    memcpy(this->m_data, source.m_data, sizeof(DANCEMOVE) * source.m_dataCount);
     this->m_dataCount = source.m_dataCount;
     this->m_version = source.m_version;
 
@@ -67,7 +67,8 @@ void DanceCache::Unpack(CDataStore* msg) {
     *msg >> static_cast<SmartGUID&>(this->m_guid);
     msg->GetString(this->m_name, sizeof(this->m_name));
     msg->Get(this->m_dataCount);
+    this->m_dataCount = msg->clampCount(this->m_dataCount, sizeof(DANCEMOVE));
     this->m_data = new (__FILE__, __LINE__) DANCEMOVE[this->m_dataCount];
-    msg->GetData(this->m_data, 4 * this->m_dataCount);
+    msg->GetData(this->m_data, sizeof(DANCEMOVE) * this->m_dataCount);
     msg->Get(this->m_version);
 }

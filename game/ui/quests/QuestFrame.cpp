@@ -562,6 +562,10 @@ void CGQuestInfo::AddQuest(int32_t questId, const char* title, int32_t level, in
     STORM_ASSERT(m_state == QUEST_GREETING);
     STORM_ASSERT((m_numQuests + m_numInProgress) < (QUESTGIVER_MAX_QUEST_COUNT));
 
+    if (static_cast<uint32_t>(CGQuestInfo::m_numQuests) >= QUESTGIVER_MAX_QUEST_COUNT) {
+        return;
+    }
+
     CGQuestInfo::m_availableQuests[CGQuestInfo::m_numQuests].m_questID = questId;
     CGQuestInfo::m_availableQuests[CGQuestInfo::m_numQuests].m_level = level;
     CGQuestInfo::m_availableQuests[CGQuestInfo::m_numQuests].m_flags = flags;
@@ -580,6 +584,10 @@ void CGQuestInfo::AddQuest(int32_t questId, const char* title, int32_t level, in
 void CGQuestInfo::AddQuestInProgress(int32_t questId, const char* title, int32_t level, int32_t flags, int32_t repeatable) {
     STORM_ASSERT(m_state == QUEST_GREETING);
     STORM_ASSERT((m_numQuests + m_numInProgress) < (QUESTGIVER_MAX_QUEST_COUNT - 1));
+
+    if (static_cast<uint32_t>(CGQuestInfo::m_numInProgress) >= QUESTGIVER_MAX_QUEST_COUNT) {
+        return;
+    }
 
     CGQuestInfo::m_inProgressQuests[CGQuestInfo::m_numInProgress].m_questID = questId;
     CGQuestInfo::m_inProgressQuests[CGQuestInfo::m_numInProgress].m_level = level;

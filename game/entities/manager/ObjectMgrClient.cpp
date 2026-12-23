@@ -3,6 +3,7 @@
 #include <ctime>
 #include <malloc.h>
 #include <new>
+#include <vector>
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ecs/Ecs.h"
 #include "game/data/records/MapRec.h"
@@ -606,15 +607,16 @@ static void DestroyRemovedObject(CGObject_C* object) {
     // Port: the object is still whole. Extensions that know its entity are told now.
     Ecs::ObjectDying(object->m_entity);
 
-    switch (object->m_obj->m_type) {
-        case HEIR_TYPE_OBJECT:
-        case HEIR_TYPE_ITEM:
-        case HEIR_TYPE_CONTAINER:
-        case HEIR_TYPE_UNIT:
-        case HEIR_TYPE_PLAYER:
-        case HEIR_TYPE_GAMEOBJECT:
-        case HEIR_TYPE_DYNAMICOBJECT:
-        case HEIR_TYPE_CORPSE: {
+    // What the object was made as decides, not its type field, which a packet fills.
+    switch (object->m_typeId) {
+        case ID_OBJECT:
+        case ID_ITEM:
+        case ID_CONTAINER:
+        case ID_UNIT:
+        case ID_PLAYER:
+        case ID_GAMEOBJECT:
+        case ID_DYNAMICOBJECT:
+        case ID_CORPSE: {
             object->~CGObject_C();
             break;
         }
@@ -637,8 +639,7 @@ static void DestroyRemovedObject(CGObject_C* object) {
 // VERIFY: e9d855a0 auto
 // OFFSET: 0x004D41C0
 static void SkipSetOfObjects(CDataStore* msg) {
-    uint32_t count;
-    msg->Get(count);
+    uint32_t count = msg->heldCount<uint32_t>(1);
 
     for (uint32_t i = 0; i < count; i++) {
         SmartGUID guid;
@@ -913,6 +914,16 @@ static int32_t FillInPartialObjectData(CGObject_C* obj, WOWGUID guid, CDataStore
             continue;
         }
 
+        // The first words are the identity of the object: its guid and its type. They follow the object the
+        // update was matched to, whatever the packet says, since the size of the object comes from them.
+        if (i == 0) {
+            value = static_cast<uint32_t>(guid.m_guid);
+        } else if (i == 1) {
+            value = static_cast<uint32_t>(guid.m_guid >> 32);
+        } else if (i == 2) {
+            value = obj->m_obj->m_type;
+        }
+
         if (watched && (watched[i >> 3] & (1u << (i & 7)))) {
             Ecs::NoteField(obj->m_entity, i, reinterpret_cast<const uint32_t*>(obj->m_obj)[i]);
         }
@@ -1083,6 +1094,11 @@ static int32_t PostInitObject(uint32_t time, CDataStore* msg, bool reenable) {
         return 0;
     }
 
+    // The object is set up as the type it was made with, not as the one this block names.
+    if (typeId != object->m_typeId) {
+        return 0;
+    }
+
     CClientObjCreate create;
 
     if (!create.Get(msg)) {
@@ -1220,7 +1236,7 @@ static int32_t CreateObject(CDataStore* msg, uint32_t time) {
     uint8_t typeId;
     msg->Get(typeId);
 
-    if (typeId >= NUM_CLIENT_OBJECT_TYPES) {
+    if (typeId == ID_OBJECT || typeId >= NUM_CLIENT_OBJECT_TYPES) {
         return 0;
     }
 
@@ -1247,11 +1263,28 @@ static int32_t CreateObject(CDataStore* msg, uint32_t time) {
         return 0;
     }
 
+    // An object has a guid, and the guid of the character decides where the memory of an object comes from and goes
+    // back to: it is given once, by a player.
+    if (!guid.m_guid) {
+        return 0;
+    }
+
     if (create.updateFlags & OBJECT_UPDATE_FLAGS::UPDATEFLAG_SELF) {
+        if (typeId != ID_PLAYER || (s_curMgr->m_playerGuid.m_guid && s_curMgr->m_playerGuid != guid)) {
+            return 0;
+        }
+
         s_curMgr->m_playerGuid = guid;
+    } else if (guid == s_curMgr->m_playerGuid && typeId != ID_PLAYER) {
+        return 0;
     }
 
     object = ClntObjMgrAllocObject(static_cast<OBJECT_TYPE_ID>(typeId), guid);
+
+    if (!object) {
+        return 0;
+    }
+
     SetupObjectStorage(object, static_cast<OBJECT_TYPE_ID>(typeId), guid);
     object->SetTypeID(static_cast<OBJECT_TYPE_ID>(typeId));
 
@@ -1282,6 +1315,10 @@ static void PostMovementUpdate(CDataStore* msg) {
 
     if (!object) {
         DebugLog("Failed to update object movement.  Object (0x%016I64X) unknown to client!", guid.m_guid);
+        return;
+    }
+
+    if (!(object->m_obj->m_type & TYPE_UNIT)) {
         return;
     }
 
@@ -1329,6 +1366,7 @@ static void UpdateInRangeObjects(CDataStore* msg) {
     uint32_t count;
     msg->Get(count);
     STORM_ASSERT(count > 0);
+    count = msg->clampCount(count, 1);
 
     while (count) {
         count--;
@@ -1384,6 +1422,10 @@ enum OBJECT_UPDATE_TYPE : uint8_t {
 // OFFSET: 0x004D7050
 static int32_t ObjectUpdateFirstPass(uint32_t index, CDataStore* msg, uint32_t time, uint32_t count) {
     for (; index < count; index++) {
+        if (msg->failed()) {
+            return 0;
+        }
+
         OBJECT_UPDATE_TYPE type;
         msg->Get(reinterpret_cast<uint8_t&>(type));
 
@@ -1430,7 +1472,7 @@ static int32_t ObjectUpdateFirstPass(uint32_t index, CDataStore* msg, uint32_t t
 // VERIFY: df5394bc manual
 // OFFSET: 0x004D7100
 static int32_t ObjectUpdateSecondPass(CDataStore* msg, uint32_t time, uint32_t count) {
-    for (uint32_t i = 0; i < count; i++) {
+    for (uint32_t i = 0; i < count && !msg->failed(); i++) {
         OBJECT_UPDATE_TYPE type;
         msg->Get(reinterpret_cast<uint8_t&>(type));
 
@@ -1481,6 +1523,7 @@ static void UpdateOutOfRangeObjects(CDataStore* msg) {
     uint32_t count;
     msg->Get(count);
     STORM_ASSERT(count > 0);
+    count = msg->clampCount(count, 1);
 
     CVehiclePassenger_C::StartAddingPendingRescueTransitions();
 
@@ -1572,46 +1615,27 @@ static int32_t Packet_SMSG_UPDATE_OBJECT(void* param, NETMESSAGE msgId, uint32_t
     return result;
 }
 
+// The most a packed update may unpack to.
+static const uint32_t MAX_UNPACKED_UPDATE = 16 * 1024 * 1024;
+
 // VERIFY: d5d28268 manual
 // OFFSET: 0x004D74D0
 static int32_t Packet_SMSG_COMPRESSED_UPDATE_OBJECT(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t origSize;
     msg->Get(origSize);
 
-    uint32_t compressedSize = msg->m_size - msg->m_read;
-    void* compressed;
-    msg->GetDataInSitu(compressed, compressedSize);
+    std::optional<std::vector<uint8_t>> buffer = SCompUnpackAnnounced(msg->bytes(msg->remaining()), origSize, MAX_UNPACKED_UPDATE);
 
-    uint8_t* buffer;
-    bool stackBuffer;
-
-    if (origSize >= 0x2000) {
-        buffer = static_cast<uint8_t*>(SMemAlloc(origSize, __FILE__, __LINE__, 0));
-        stackBuffer = false;
-    } else {
-        buffer = static_cast<uint8_t*>(alloca(origSize));
-        stackBuffer = true;
+    if (!buffer) {
+        return 0;
     }
 
-    uint32_t destSize = origSize;
-    int32_t result;
+    STORM_ASSERT(buffer->size() == origSize);
 
-    if (zlib_uncompress(buffer, &destSize, static_cast<const uint8_t*>(compressed), compressedSize)) {
-        result = 0;
-    } else {
-        STORM_ASSERT(destSize == origSize);
-
-        WDataStore data;
-        data.PutData(buffer, destSize);
-        data.m_read = 0;
-        result = Packet_SMSG_UPDATE_OBJECT(nullptr, SMSG_UPDATE_OBJECT, time, &data);
-    }
-
-    if (!stackBuffer) {
-        SMemFree(buffer, __FILE__, __LINE__, 0);
-    }
-
-    return result;
+    WDataStore data;
+    data.PutData(buffer->data(), static_cast<uint32_t>(buffer->size()));
+    data.m_read = 0;
+    return Packet_SMSG_UPDATE_OBJECT(nullptr, SMSG_UPDATE_OBJECT, time, &data);
 }
 
 // VERIFY: 2f490dee manual

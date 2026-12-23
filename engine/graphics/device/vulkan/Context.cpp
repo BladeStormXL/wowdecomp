@@ -2,6 +2,9 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
+#include <string>
+#include <vector>
 #include "engine/graphics/device/CGxDevice.h"
 
 namespace GxVk {
@@ -89,16 +92,25 @@ static bool LoadLoader() {
     return true;
 }
 
-static uint64_t VideoMemory(const VkPhysicalDeviceMemoryProperties& memory) {
-    uint64_t largest = 0;
+/**
+ * The largest heap of the GPU's own: a card has a second one, small, for what the processor writes.
+ */
+static uint32_t VideoHeap(const VkPhysicalDeviceMemoryProperties& memory) {
+    uint32_t largest = 0;
 
     for (uint32_t i = 0; i < memory.memoryHeapCount; i++) {
-        if (memory.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) {
-            largest = std::max<uint64_t>(largest, memory.memoryHeaps[i].size);
+        const bool better = !(memory.memoryHeaps[largest].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) || memory.memoryHeaps[i].size > memory.memoryHeaps[largest].size;
+
+        if ((memory.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) && better) {
+            largest = i;
         }
     }
 
     return largest;
+}
+
+static uint64_t VideoMemory(const VkPhysicalDeviceMemoryProperties& memory) {
+    return memory.memoryHeaps[VideoHeap(memory)].size;
 }
 
 /**
@@ -162,8 +174,9 @@ struct FeatureChain {
     VkPhysicalDeviceExtendedDynamicState3FeaturesEXT dynamic3 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT };
     VkPhysicalDeviceVertexInputDynamicStateFeaturesEXT vertexInput = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_INPUT_DYNAMIC_STATE_FEATURES_EXT };
     VkPhysicalDeviceMeshShaderFeaturesEXT mesh = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT };
+    VkPhysicalDeviceDepthBiasControlFeaturesEXT depthBias = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_BIAS_CONTROL_FEATURES_EXT };
 
-    void Link(bool hasDynamic3, bool hasVertexInput, bool hasMesh) {
+    void Link(bool hasDynamic3, bool hasVertexInput, bool hasMesh, bool hasDepthBias) {
         void** next = &this->core.pNext;
         auto add = [&next](auto& features) {
             *next = &features;
@@ -186,9 +199,68 @@ struct FeatureChain {
             add(this->mesh);
         }
 
+        if (hasDepthBias) {
+            add(this->depthBias);
+        }
+
         *next = nullptr;
     }
 };
+
+/**
+ * Debug feature: what an environment variable asks for, to try on one machine what another GPU would have. Empty without one.
+ */
+static std::string Forced(const char* variable) {
+    char value[256] = {};
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    const DWORD length = GetEnvironmentVariableA(variable, value, sizeof(value));
+    value[length < sizeof(value) ? length : 0] = 0;
+#endif
+    return value;
+}
+
+/**
+ * The best format of depth and stencil the GPU can both draw into and read: a shadow map is read with linear comparisons, or
+ * by the nearest texel on a GPU that filters none of the formats. The one the game was made with comes first; AMD has none of
+ * 24 bits.
+ *
+ * WOW_VK_DEPTH (D24, D32 or D16; debug features) leaves one of them, and DepthFilter in WOW_VK_WITHOUT none that is filtered.
+ *
+ * @param filtered  gets whether the format can be read with a linear filter
+ * @return VK_FORMAT_UNDEFINED when the GPU has none
+ */
+static VkFormat ChooseDepthFormat(VkPhysicalDevice device, bool& filtered) {
+    static const struct {
+        VkFormat format;
+        const char* name;
+    } FORMATS[] = {
+        { VK_FORMAT_D24_UNORM_S8_UINT, "D24" },
+        { VK_FORMAT_D32_SFLOAT_S8_UINT, "D32" },
+        { VK_FORMAT_D16_UNORM_S8_UINT, "D16" },
+    };
+    constexpr VkFormatFeatureFlags USES = VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_TRANSFER_SRC_BIT
+        | VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
+    const std::string forced = Forced("WOW_VK_DEPTH");
+    const bool noFilter = Forced("WOW_VK_WITHOUT").find("DepthFilter") != std::string::npos;
+
+    for (VkFormatFeatureFlags filter : std::initializer_list<VkFormatFeatureFlags>{ VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT, 0 }) {
+        if (filter && noFilter) {
+            continue;
+        }
+
+        for (const auto& candidate : FORMATS) {
+            VkFormatProperties properties = {};
+            vkGetPhysicalDeviceFormatProperties(device, candidate.format, &properties);
+
+            if ((properties.optimalTilingFeatures & (USES | filter)) == (USES | filter) && (forced.empty() || forced == candidate.name)) {
+                filtered = filter != 0;
+                return candidate.format;
+            }
+        }
+    }
+
+    return VK_FORMAT_UNDEFINED;
+}
 
 /**
  * A GPU that has what the client requires, and what a device on it is made with.
@@ -198,6 +270,8 @@ struct Selection {
     std::vector<const char*> extensions;
     FeatureChain enabled;
     Features features;
+    VkFormat depthFormat = VK_FORMAT_UNDEFINED;
+    bool depthFiltered = false;
     bool memoryBudget = false;
 };
 
@@ -227,6 +301,12 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
     }
 
     selection.queueFamily = family;
+    selection.depthFormat = ChooseDepthFormat(candidate.handle, selection.depthFiltered);
+
+    if (selection.depthFormat == VK_FORMAT_UNDEFINED) {
+        missing = "depth buffer with a stencil";
+        return false;
+    }
 
     // Two of the types the game declares its vertices with: without them the skinned models would not draw right.
     for (VkFormat format : { VK_FORMAT_R8G8B8A8_USCALED, VK_FORMAT_R16G16_SSCALED }) {
@@ -243,6 +323,9 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
     std::vector<VkExtensionProperties> extensions(count);
     vkEnumerateDeviceExtensionProperties(candidate.handle, nullptr, &count, extensions.data());
     extensions.resize(count);
+    // Debug feature: the names of the extensions the GPU is to be without, whatever stands between them.
+    const std::string without = Forced("WOW_VK_WITHOUT");
+    std::erase_if(extensions, [&without](const VkExtensionProperties& extension) { return without.find(extension.extensionName) != std::string::npos; });
 
     if (!Has(extensions, VK_KHR_SWAPCHAIN_EXTENSION_NAME)) {
         missing = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
@@ -252,8 +335,9 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
     const bool hasDynamic3 = Has(extensions, VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME);
     const bool hasVertexInput = Has(extensions, VK_EXT_VERTEX_INPUT_DYNAMIC_STATE_EXTENSION_NAME);
     const bool hasMesh = Has(extensions, VK_EXT_MESH_SHADER_EXTENSION_NAME);
+    const bool hasDepthBias = Has(extensions, VK_EXT_DEPTH_BIAS_CONTROL_EXTENSION_NAME);
     FeatureChain offered;
-    offered.Link(hasDynamic3, hasVertexInput, hasMesh);
+    offered.Link(hasDynamic3, hasVertexInput, hasMesh, hasDepthBias);
     vkGetPhysicalDeviceFeatures2(candidate.handle, &offered.core);
 
     FeatureChain& enabled = selection.enabled;
@@ -304,6 +388,7 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
         && offered.dynamic3.extendedDynamicState3ColorWriteMask;
     features.dynamicVertexInput = hasVertexInput && offered.vertexInput.vertexInputDynamicState;
     features.meshShader = hasMesh && offered.mesh.meshShader;
+    features.exactDepthBias = hasDepthBias && offered.depthBias.depthBiasControl && offered.depthBias.depthBiasExact && offered.depthBias.leastRepresentableValueForceUnormRepresentation;
     selection.memoryBudget = Has(extensions, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
     selection.extensions = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
 
@@ -334,11 +419,18 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
         selection.extensions.push_back(VK_EXT_MESH_SHADER_EXTENSION_NAME);
     }
 
+    if (features.exactDepthBias) {
+        enabled.depthBias.depthBiasControl = VK_TRUE;
+        enabled.depthBias.depthBiasExact = VK_TRUE;
+        enabled.depthBias.leastRepresentableValueForceUnormRepresentation = VK_TRUE;
+        selection.extensions.push_back(VK_EXT_DEPTH_BIAS_CONTROL_EXTENSION_NAME);
+    }
+
     if (selection.memoryBudget) {
         selection.extensions.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
     }
 
-    enabled.Link(features.dynamicBlend, features.dynamicVertexInput, features.meshShader);
+    enabled.Link(features.dynamicBlend, features.dynamicVertexInput, features.meshShader, features.exactDepthBias);
     return true;
 }
 
@@ -397,13 +489,27 @@ bool Context::CreateInstance() {
 }
 
 bool Context::ChooseGpu(Selection& selection) {
+    const std::string forced = Forced("WOW_VK_GPU");
+
     for (const Candidate& candidate : Candidates(this->m_instance, vkEnumeratePhysicalDevices, vkGetPhysicalDeviceProperties, vkGetPhysicalDeviceMemoryProperties)) {
         const char* missing = nullptr;
         selection = Selection();
 
+        if (!strstr(candidate.properties.deviceName, forced.c_str())) {
+            continue;
+        }
+
         if (Select(candidate, selection, missing)) {
             this->m_physicalDevice = candidate.handle;
             this->m_properties = candidate.properties;
+
+            // Debug feature: the largest side of an image of a smaller card.
+            if (const std::string side = Forced("WOW_VK_MAX_IMAGE"); !side.empty()) {
+                VkPhysicalDeviceLimits& limits = this->m_properties.limits;
+                limits.maxImageDimension2D = std::min(limits.maxImageDimension2D, static_cast<uint32_t>(strtoul(side.c_str(), nullptr, 10)));
+                limits.maxImageDimensionCube = std::min(limits.maxImageDimensionCube, limits.maxImageDimension2D);
+            }
+
             break;
         }
 
@@ -492,17 +598,17 @@ bool Context::Create() {
         }
     }
 
-    constexpr VkFormatFeatureFlags DEPTH_USES = VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
-    VkFormatProperties depth = {};
-    vkGetPhysicalDeviceFormatProperties(this->m_physicalDevice, VK_FORMAT_D24_UNORM_S8_UINT, &depth);
-    this->m_depthFormat = (depth.optimalTilingFeatures & DEPTH_USES) == DEPTH_USES ? VK_FORMAT_D24_UNORM_S8_UINT : VK_FORMAT_D32_SFLOAT_S8_UINT;
+    this->m_depthFormat = selection.depthFormat;
+    this->m_depthFiltered = selection.depthFiltered;
+    this->m_depthSteps = selection.depthFormat == VK_FORMAT_D16_UNORM_S8_UINT ? 65536.0f : 16777216.0f;
 
     CGxDevice::Log("Vulkan: %s, API %u.%u.%u, driver %08x, %llu MB of video memory", this->m_properties.deviceName, VK_API_VERSION_MAJOR(this->m_properties.apiVersion),
         VK_API_VERSION_MINOR(this->m_properties.apiVersion), VK_API_VERSION_PATCH(this->m_properties.apiVersion), this->m_properties.driverVersion,
         static_cast<unsigned long long>(VideoMemory(this->m_memory) >> 20));
-    CGxDevice::Log("Vulkan: dynamic blend %d, dynamic vertex input %d, mapped video memory %d, mesh shader %d, indirect count %d, D24S8 %d",
+    CGxDevice::Log("Vulkan: dynamic blend %d, dynamic vertex input %d, mapped video memory %d, mesh shader %d, indirect count %d, depth of %d bits, filtered %d, exact depth bias %d",
         this->m_features.dynamicBlend, this->m_features.dynamicVertexInput, this->m_features.mappedVideoMemory, this->m_features.meshShader,
-        this->m_features.drawIndirectCount, this->m_depthFormat == VK_FORMAT_D24_UNORM_S8_UINT);
+        this->m_features.drawIndirectCount, this->m_depthFormat == VK_FORMAT_D24_UNORM_S8_UINT ? 24 : this->m_depthFormat == VK_FORMAT_D32_SFLOAT_S8_UINT ? 32 : 16, this->m_depthFiltered,
+        this->m_features.exactDepthBias);
     return true;
 }
 
@@ -596,6 +702,7 @@ static VkComponentMapping SampledChannels(VkFormat format) {
             [[fallthrough]];
         case VK_FORMAT_R8G8_SNORM:
         case VK_FORMAT_R16G16_SFLOAT:
+        case VK_FORMAT_BC5_UNORM_BLOCK:
             channels.b = VK_COMPONENT_SWIZZLE_ONE;
             break;
         default:
@@ -729,6 +836,16 @@ void Context::DestroyImage(Image& image) {
     image = Image();
 }
 
+VideoMemoryUse Context::VideoMemoryInUse() {
+    const uint32_t heap = VideoHeap(this->m_memory);
+    VmaBudget budgets[VK_MAX_MEMORY_HEAPS] = {};
+    // The allocator asks the driver again at each new number, and otherwise adds up its own allocations.
+    vmaSetCurrentFrameIndex(this->m_allocator, ++this->m_budgetNumber);
+    vmaGetHeapBudgets(this->m_allocator, budgets);
+    const std::string forced = Forced("WOW_VK_BUDGET");
+    return { budgets[heap].usage, forced.empty() ? budgets[heap].budget : strtoull(forced.c_str(), nullptr, 10) << 20 };
+}
+
 VkSampleCountFlagBits Context::Samples(uint32_t count) const {
     const VkPhysicalDeviceLimits& limits = this->m_properties.limits;
     const VkSampleCountFlags supported = limits.framebufferColorSampleCounts & limits.framebufferDepthSampleCounts & limits.framebufferStencilSampleCounts;
@@ -740,6 +857,16 @@ VkSampleCountFlagBits Context::Samples(uint32_t count) const {
     }
 
     return VK_SAMPLE_COUNT_1_BIT;
+}
+
+VkFormatFeatureFlags Context::ImageFeatures(VkFormat format, const char* name) const {
+    VkFormatProperties properties = {};
+
+    if (format != VK_FORMAT_UNDEFINED && Forced("WOW_VK_WITHOUT").find(name) == std::string::npos) {
+        vkGetPhysicalDeviceFormatProperties(this->m_physicalDevice, format, &properties);
+    }
+
+    return properties.optimalTilingFeatures;
 }
 
 void Context::Name(VkObjectType type, uint64_t handle, const char* name) const {

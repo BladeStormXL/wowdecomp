@@ -1,5 +1,9 @@
 #include "game/ui/calendar/CalendarEvent.h"
+#include <algorithm>
 #include <cstdlib>
+#include <iterator>
+#include <utility>
+#include <vector>
 #include "game/ui/calendar/Calendar.h"
 #include "engine/base/CDataStore.h"
 #include "engine/ui/script/FrameScript.h"
@@ -367,7 +371,8 @@ static int32_t QSortInvites(const void* a, const void* b) {
         }
 
         case INVITE_SORT_STATUS:
-            result = s_inviteStatusOrder[left->m_status] - s_inviteStatusOrder[right->m_status];
+            // The status comes from a packet: one without a place in the order sorts as the first.
+            result = s_inviteStatusOrder[left->m_status < std::size(s_inviteStatusOrder) ? left->m_status : 0] - s_inviteStatusOrder[right->m_status < std::size(s_inviteStatusOrder) ? right->m_status : 0];
             break;
 
         case INVITE_SORT_PARTY:
@@ -444,12 +449,27 @@ void CGCalendarEvent::SelectInvite(uint32_t index) {
     }
 }
 
+// The names asked for and not yet answered, with the event that waits for each. An answer for a pair that is not here
+// is for an event that is gone, and an event that goes takes its pairs away.
+static std::vector<std::pair<CGCalendarEvent*, uint64_t>> s_awaitedNames;
+
+static bool TakeAwaitedName(CGCalendarEvent* event, uint64_t guid) {
+    auto found = std::find(s_awaitedNames.begin(), s_awaitedNames.end(), std::make_pair(event, guid));
+
+    if (found == s_awaitedNames.end()) {
+        return false;
+    }
+
+    s_awaitedNames.erase(found);
+    return true;
+}
+
 // VERIFY: 23acd6ad auto
 // OFFSET: 0x005F1B10
 static void InviteNameCacheCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     CGCalendarEvent* event = static_cast<CGCalendarEvent*>(param);
 
-    if (!event) {
+    if (!event || !TakeAwaitedName(event, guid.m_guid)) {
         return;
     }
 
@@ -958,6 +978,14 @@ CGCalendarEvent::~CGCalendarEvent() {
         delete this->m_invites.m_data[i];
     }
 
+    // Also the names asked for a place of the list that has another guest since.
+    for (size_t i = s_awaitedNames.size(); i-- > 0;) {
+        if (s_awaitedNames[i].first == this) {
+            g_nameDBCache.CancelCallback(s_awaitedNames[i].second, InviteNameCacheCallback, this);
+            s_awaitedNames.erase(s_awaitedNames.begin() + i);
+        }
+    }
+
     this->m_invites.Clear();
 }
 
@@ -992,6 +1020,8 @@ bool CGCalendarEvent::ProcessGetEvent(CDataStore* msg, int32_t* status) {
 
     uint32_t count = this->m_invites.Count();
     msg->Get(this->m_numInvites);
+    // A guest takes at least 18 bytes of the packet.
+    this->m_numInvites = msg->clampCount(this->m_numInvites, 18);
 
     for (uint32_t i = count; i < this->m_numInvites; i++) {
         void* mem = SMemAlloc(sizeof(EventInviteInfo), __FILE__, __LINE__, 0);
@@ -1008,6 +1038,7 @@ bool CGCalendarEvent::ProcessGetEvent(CDataStore* msg, int32_t* status) {
 
         if (!g_nameDBCache.GetRecord(guid.m_guid, key, InviteNameCacheCallback, this, false)) {
             this->m_pendingNames++;
+            s_awaitedNames.emplace_back(this, guid.m_guid);
         }
 
         uint8_t level;
@@ -1044,7 +1075,7 @@ bool CGCalendarEvent::ProcessGetEvent(CDataStore* msg, int32_t* status) {
         invite->m_moderatorStatus = moderatorStatus;
         invite->m_responseTime = responseTime;
         invite->m_inviteType = inviteType;
-        msg->GetString(this->m_invites.m_data[i]->m_notes, STORM_MAX_STR);
+        msg->string(this->m_invites.m_data[i]->m_notes);
     }
 
     if (!found && (this->m_flags & CALENDAR_EVENT_FLAGS::CALENDAR_EVENT_FLAG_GUILD_EVENT)) {
@@ -1068,8 +1099,16 @@ bool CGCalendarEvent::ProcessInitialInviteList(CDataStore* msg) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     WOWGUID playerGuid = player ? player->m_obj->m_guid : WOWGUID();
 
+    // The character is a guest of its own event.
+    if (!player) {
+        msg->m_read = msg->m_size;
+        return false;
+    }
+
     uint32_t count = this->m_invites.Count();
     msg->Get(this->m_numInvites);
+    // A guest takes at least 2 bytes of the packet.
+    this->m_numInvites = msg->clampCount(this->m_numInvites, 2);
 
     for (uint32_t i = count; i < this->m_numInvites; i++) {
         void* mem = SMemAlloc(sizeof(EventInviteInfo), __FILE__, __LINE__, 0);
@@ -1086,6 +1125,7 @@ bool CGCalendarEvent::ProcessInitialInviteList(CDataStore* msg) {
 
         if (!g_nameDBCache.GetRecord(guid.m_guid, key, InviteNameCacheCallback, this, false)) {
             this->m_pendingNames++;
+            s_awaitedNames.emplace_back(this, guid.m_guid);
         }
 
         uint8_t level;
@@ -1164,6 +1204,7 @@ void CGCalendarEvent::AddInvite(uint64_t inviteID, WOWGUID guid, uint8_t level, 
 
     if (!g_nameDBCache.GetRecord(guid.m_guid, guid, InviteNameCacheCallback, this, false)) {
         this->m_pendingNames++;
+        s_awaitedNames.emplace_back(this, guid.m_guid);
     }
 
     if (guid == playerGuid && inviteType != 1) {

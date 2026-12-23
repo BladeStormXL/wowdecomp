@@ -736,7 +736,7 @@ void ShipPath::FindLegAndSegment(uint32_t pathTime, uint32_t* leg, uint32_t* seg
             continue;
         }
 
-        for (uint32_t j = 0; j < current.m_segments.m_count - 1; j++) {
+        for (uint32_t j = 0; j + 1 < current.m_segments.m_count; j++) {
             ShipPath::Segment& entry = current.m_segments.m_data[j];
 
             if (pathTime < entry.m_time + entry.m_delay) {
@@ -765,6 +765,12 @@ void ShipPath::WaitAtNextPausePoint(uint32_t time, bool pause) {
     uint32_t leg;
     uint32_t segment;
     this->FindLegAndSegment(pathTime % total, &leg, &segment);
+
+    // A path without a leg or a segment has no point to wait at.
+    if (leg >= this->m_leg.m_count || segment >= this->m_leg.m_data[leg].m_segments.m_count) {
+        return;
+    }
+
     ShipPath::Segment& entry = this->m_leg.m_data[leg].m_segments.m_data[segment];
 
     if (pause) {
@@ -790,6 +796,12 @@ void ShipPath::WaitAtCurrentLocation(uint32_t time) {
     uint32_t leg;
     uint32_t segment;
     this->FindLegAndSegment((total + this->m_timeOffset + time - 1) % total, &leg, &segment);
+
+    // A path without a leg or a segment has no point to wait at.
+    if (leg >= this->m_leg.m_count || segment >= this->m_leg.m_data[leg].m_segments.m_count) {
+        return;
+    }
+
     ShipPath::Segment& entry = this->m_leg.m_data[leg].m_segments.m_data[segment];
     this->m_waiting = 1;
     this->m_waitReached = 1;

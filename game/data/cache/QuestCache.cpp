@@ -200,6 +200,11 @@ void QuestCache::Unpack(CDataStore* msg) {
     msg->Get(this->m_hostileFactionAmount);
     msg->Get(this->m_nextQuestId);
     msg->Get(this->m_xPId);
+
+    // The experience of a quest is one of ten columns.
+    if (this->m_xPId > 9) {
+        this->m_xPId = 0;
+    }
     msg->Get(reinterpret_cast<uint32_t&>(this->m_rewardMoney));
     msg->Get(this->m_rewardMoneyInsteadOfXp);
     msg->Get(this->m_rewardSpellId);
@@ -244,7 +249,7 @@ void QuestCache::Unpack(CDataStore* msg) {
     msg->GetString(this->m_objText, sizeof(this->m_objText));
     msg->GetString(this->m_description, sizeof(this->m_description));
     msg->GetString(this->m_endText, sizeof(this->m_endText));
-    msg->GetString(this->m_completionText, 0x7FFFFFFF);
+    msg->string(this->m_completionText);
 
     for (uint32_t i = 0; i < QUEST_OBJECTIVES; i++) {
         msg->Get(this->m_objectiveId[i]);
@@ -259,7 +264,7 @@ void QuestCache::Unpack(CDataStore* msg) {
     }
 
     for (uint32_t i = 0; i < QUEST_OBJECTIVES; i++) {
-        msg->GetString(this->m_objectiveText[i], 0x7FFFFFFF);
+        msg->string(this->m_objectiveText[i]);
     }
 }
 

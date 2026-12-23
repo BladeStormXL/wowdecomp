@@ -18,18 +18,17 @@
 #include "engine/platform/Input.h"
 #include "engine/platform/OsFile.h"
 #include "engine/platform/PreciseSleep.h"
-#include "engine/platform/Processor.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/graphics/shader-effects/Types.h"
 
 // STATIC: 0x00A2DAF8
-const uint32_t CGxDevice::s_texFormatBitDepth[GxTexFormats_Last] = { 0, 32, 32, 16, 16, 16, 4, 8, 8, 16, 32, 32, 32 };
+const uint32_t CGxDevice::s_texFormatBitDepth[GxTexFormats_Last] = { 0, 32, 32, 16, 16, 16, 4, 8, 8, 16, 32, 32, 32, 8 };
 
 // STATIC: 0x00A2DB2C
-const uint32_t CGxDevice::s_texFormatBlockSize[GxTexFormats_Last] = { 1, 1, 1, 1, 1, 1, 4, 4, 4, 1, 1, 1, 1 };
+const uint32_t CGxDevice::s_texFormatBlockSize[GxTexFormats_Last] = { 1, 1, 1, 1, 1, 1, 4, 4, 4, 1, 1, 1, 1, 4 };
 
 // STATIC: 0x00A2DB60
-const uint32_t CGxDevice::s_texFormatBytesPerBlock[GxTexFormats_Last] = { 0, 4, 4, 2, 2, 2, 8, 16, 16, 2, 4, 4, 4 };
+const uint32_t CGxDevice::s_texFormatBytesPerBlock[GxTexFormats_Last] = { 0, 4, 4, 2, 2, 2, 8, 16, 16, 2, 4, 4, 4, 16 };
 
 // STATIC: 0x00AD8B4C
 static uint32_t s_primVertsPerPrim[GxPrims_Last] = { 1, 2, 1, 3, 1, 1 };
@@ -1501,7 +1500,6 @@ CGxDevice::CGxDevice() : m_defWindowRect(), m_curWindowRect(), m_viewport(), m_s
     this->m_frameCount = 0;
     this->m_primType = GxPrims_Last;
     this->m_windowProc = nullptr;
-    this->m_cpuFeatures = OsGetProcessorFeatures();
     memset(&this->m_caps, 0, sizeof(this->m_caps));
     this->m_baseMipLevel = 0;
     this->m_caps.m_maxTexAnisotropy = 1;
@@ -1840,7 +1838,7 @@ void CGxDevice::ITexWHDStartEnd(CGxTex* texId, uint32_t& width, uint32_t& height
         return;
     }
 
-    if (texId->m_format == GxTex_Dxt1 || texId->m_format == GxTex_Dxt3 || texId->m_format == GxTex_Dxt5) {
+    if (GxTexIsCompressed(texId->m_format)) {
         uint32_t size = texId->m_width < texId->m_height ? texId->m_width : texId->m_height;
         mipCount = 1;
 

@@ -303,18 +303,21 @@ void AsyncFileReadWait(CAsyncObject* object) {
 
     STORM_ASSERT(object);
 
+    // Nothing to wait for. A callback that waits for its own file comes here, inside another wait or not.
+    g_queueLock.Enter();
+    const bool isProcessed = object->isProcessed;
+    g_queueLock.Leave();
+
+    if (isProcessed) {
+        return;
+    }
+
     if (s_waiting) {
         SErrDisplayAppFatal("AsyncFileReadWait(): s_waiting != FALSE");
     }
 
     s_waiting++;
     g_queueLock.Enter();
-
-    if (object->isProcessed) {
-        g_queueLock.Leave();
-        return;
-    }
-
     STORM_ASSERT(s_asyncWaitObject == nullptr); // 12213: "s_asyncWaitObject == __null"
     s_asyncWaitObject = object;
 
@@ -721,18 +724,39 @@ bool AsyncFileReadIsReading() {
     return reading;
 }
 
+// How many files wait for their turn to be read.
+static int32_t AsyncFileReadWaitingCount() {
+    int32_t count = 0;
+
+    for (uint32_t i = 0; i < s_asyncStatusHandlers.Count(); i++) {
+        count += s_asyncStatusHandlers[i]();
+    }
+
+    return count;
+}
+
+// True while there is something to wait for. When every read under way was cancelled, the files that waited for their
+// turn are started here; if none of them starts, waiting longer would change nothing.
+static bool AsyncFileReadKeepWaiting() {
+    if (AsyncFileReadIsReading()) {
+        return true;
+    }
+
+    if (AsyncFileReadWaitingCount() <= 0) {
+        return false;
+    }
+
+    AsyncFileReadPollHandler(nullptr, nullptr);
+    return AsyncFileReadIsReading();
+}
+
 void AsyncFileReadWaitAll() {
     DebugLog("AsyncFileReadWaitAll() Enter\n");
 
-    int32_t total = 0;
-
-    for (uint32_t i = 0; i < s_asyncStatusHandlers.Count(); i++) {
-        total += s_asyncStatusHandlers[i]();
-    }
-
+    const int32_t total = AsyncFileReadWaitingCount();
     s_progressCount = total;
 
-    while (AsyncFileReadIsReading()) {
+    while (AsyncFileReadKeepWaiting()) {
         AsyncFileReadPollHandler(nullptr, nullptr);
 
         if (s_asyncProgressCallback) {

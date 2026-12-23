@@ -4,6 +4,7 @@
 #include "game/ui/framework/GameUI.h"
 #include "game/ui/quests/QuestFrame.h"
 #include "game/ui/framework/Types.h"
+#include <iterator>
 #include <malloc.h>
 #include "engine/base/CDataStore.h"
 #include "engine/console/IConsole.h"
@@ -223,16 +224,24 @@ int32_t Packet_SMSG_GOSSIP_MESSAGE(void* param, NETMESSAGE msgId, uint32_t time,
 
     uint32_t count;
     msg->Get(count);
+    // An option takes at least 12 bytes of the packet. The options past the last button are read and dropped, so
+    // that the quests after them are read from their own bytes.
+    uint32_t sentOptions = msg->clampCount(count, 12);
 
     if (count > NUMGOSSIPBUTTONS) {
         count = NUMGOSSIPBUTTONS;
     }
 
+    if (count > sentOptions) {
+        count = sentOptions;
+    }
+
     CGGossipInfo::s_gossipOptionsCount = count;
     char text[2048];
 
-    for (int32_t i = 0; i < static_cast<int32_t>(count); i++) {
-        GossipOption& option = CGGossipInfo::s_options[i];
+    for (uint32_t i = 0; i < sentOptions; i++) {
+        GossipOption dropped = {};
+        GossipOption& option = i < NUMGOSSIPBUTTONS ? CGGossipInfo::s_options[i] : dropped;
         msg->Get(reinterpret_cast<uint32_t&>(option.m_index));
 
         uint8_t type;
@@ -245,6 +254,11 @@ int32_t Packet_SMSG_GOSSIP_MESSAGE(void* param, NETMESSAGE msgId, uint32_t time,
         option.m_coded = coded;
         msg->Get(option.m_boxMoney);
         msg->GetString(text, sizeof(text));
+
+        if (i >= NUMGOSSIPBUTTONS) {
+            msg->string();
+            continue;
+        }
 
         if (option.m_text) {
             SMemFree(option.m_text, __FILE__, __LINE__, 0);
@@ -262,6 +276,11 @@ int32_t Packet_SMSG_GOSSIP_MESSAGE(void* param, NETMESSAGE msgId, uint32_t time,
 
     msg->Get(count);
     STORM_ASSERT(count <= sizeof(CGGossipInfo::m_gossipQuests) / sizeof(CGGossipInfo::m_gossipQuests[0])); // 12213: "count <= ARRSIZE(m_gossipQuests)"
+
+    // The quests past the last button stay unread: nothing follows them in the packet.
+    if (count > std::size(CGGossipInfo::m_gossipQuests)) {
+        count = static_cast<uint32_t>(std::size(CGGossipInfo::m_gossipQuests));
+    }
 
     for (int32_t i = 0; i < static_cast<int32_t>(count); i++) {
         GossipQuestInfo& quest = CGGossipInfo::m_gossipQuests[i];
@@ -573,11 +592,12 @@ static int32_t Script_GetGossipText(lua_State* L) {
 static int32_t Script_GetGossipOptions(lua_State* L) {
     int32_t count = 0;
 
-    for (GossipOption* option = CGGossipInfo::s_options; option < reinterpret_cast<GossipOption*>(CGGossipInfo::s_gossipText); option++) {
+    for (GossipOption* option = CGGossipInfo::s_options; option < std::end(CGGossipInfo::s_options); option++) {
         if (option && option->m_index >= 0) {
             lua_checkstack(L, 2);
             lua_pushstring(L, option->m_text);
-            lua_pushstring(L, s_gossipTypes[option->m_type]);
+            // The kind of an option comes from a packet: one without a name is shown as the first kind.
+            lua_pushstring(L, s_gossipTypes[static_cast<uint32_t>(option->m_type) < std::size(s_gossipTypes) ? option->m_type : 0]);
             count++;
         }
     }

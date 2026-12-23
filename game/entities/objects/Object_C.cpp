@@ -1216,6 +1216,11 @@ void CGObject_C::SetObjectLocked(int32_t locked) {
 void CGObject_C::SetQuestStatus(uint32_t status) {
     STORM_ASSERT(status < QUEST_GIVER_NUMITEMS);
 
+    // The status comes from a packet and names an icon: one the client does not know is not taken.
+    if (status >= QUEST_GIVER_NUMITEMS) {
+        return;
+    }
+
     uint32_t previous = this->m_questStatus;
 
     if (status == previous && (!CGObject_C::s_questStatusIcons[status] || this->m_interactIcon)) {

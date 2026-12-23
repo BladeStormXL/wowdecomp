@@ -426,6 +426,7 @@ int32_t CKBSystem::_OnEvent(void* param, NETMESSAGE msgId, uint32_t time, CDataS
 
     uint32_t lineCount;
     pMsg->Get(lineCount);
+    lineCount = pMsg->clampCount(lineCount, 1);
 
     s_motd.Free();
 

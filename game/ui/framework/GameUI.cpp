@@ -1794,6 +1794,7 @@ void CGGameUI::InitializeFrameXML() {
     FrameXML_FreeHashNodes();
     ExtensionTables::InterfaceLoad(EXT_INTERFACE_GAME, false, "Interface\\FrameXML\\FrameXML.toc", nullptr);
     FrameXML_CreateFrames("Interface\\FrameXML\\FrameXML.toc", nullptr, &md5, &status);
+    FrameScript_CaptureStockTexts();
     ExtensionTables::InterfaceLoad(EXT_INTERFACE_GAME, true, "Interface\\FrameXML\\FrameXML.toc", nullptr);
 
     if (SFile::FileExistsEx("Interface\\FrameXML\\Bindings.xml", 1)) {
@@ -2041,7 +2042,7 @@ int32_t CGGameUI::Idle(const void* data, void* param) {
         } else if (static_cast<int32_t>(now - CGGameUI::m_billingNagCheckTime) >= 0 && !igr) {
             if (minutes <= 30) {
                 char text[3000];
-                SStrPrintf(text, sizeof(text), FrameScript_GetText("BILLING_NAG_WARNING", -1, GENDER_NOT_APPLICABLE), minutes);
+                SStrPrintf(text, sizeof(text), FrameScript_GetFormat("BILLING_NAG_WARNING", -1, GENDER_NOT_APPLICABLE), minutes);
                 CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, 0, 0, 0, 0, nullptr, WOWGUID(), 0, WOWGUID(), 0, 0, 0);
             }
 
@@ -3026,7 +3027,7 @@ void CGGameUI::DisplayError(UIErrors error, ...) {
     }
 
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-    const char* text = player ? player->GetFrameScriptText(token, -1) : FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE);
+    const char* text = player ? player->GetFrameScriptFormat(token, -1) : FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE);
 
     char buffer[3000];
     va_list args;
@@ -3494,11 +3495,11 @@ void OnItemPushResult(WOWGUID guid, uint8_t bag, uint32_t slot, uint32_t itemId,
         if (showInChat) {
             if (static_cast<int32_t>(count) > 1) {
                 const char* token = created ? "LOOT_ITEM_CREATED_SELF_MULTIPLE" : received ? "LOOT_ITEM_PUSHED_SELF_MULTIPLE" : "LOOT_ITEM_SELF_MULTIPLE";
-                const char* format = FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE);
+                const char* format = FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE);
                 SStrPrintf(text, sizeof(text), format, CGTooltip::GetItemHyperlinkString(itemId, stats->m_quality, 0, randomPropertyId, suffixFactor), count);
             } else {
                 const char* token = created ? "LOOT_ITEM_CREATED_SELF" : received ? "LOOT_ITEM_PUSHED_SELF" : "LOOT_ITEM_SELF";
-                const char* format = FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE);
+                const char* format = FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE);
                 SStrPrintf(text, sizeof(text), format, CGTooltip::GetItemHyperlinkString(itemId, stats->m_quality, 0, randomPropertyId, suffixFactor));
             }
 
@@ -3543,11 +3544,11 @@ void OnItemPushResult(WOWGUID guid, uint8_t bag, uint32_t slot, uint32_t itemId,
         SI2::PlayItemSound(ITEMSOUND_DROP, stats->m_displayId);
     } else if ((!received || created) && showInChat) {
         if (static_cast<int32_t>(count) > 1) {
-            const char* format = FrameScript_GetText(created ? "CREATED_ITEM_MULTIPLE" : "LOOT_ITEM_MULTIPLE", -1, GENDER_NOT_APPLICABLE);
+            const char* format = FrameScript_GetFormat(created ? "CREATED_ITEM_MULTIPLE" : "LOOT_ITEM_MULTIPLE", -1, GENDER_NOT_APPLICABLE);
             const char* link = CGTooltip::GetItemHyperlinkString(itemId, stats->m_quality, 0, randomPropertyId, suffixFactor);
             SStrPrintf(text, sizeof(text), format, player->GetUnitName(nullptr, 1), link, count);
         } else {
-            const char* format = FrameScript_GetText(created ? "CREATED_ITEM" : "LOOT_ITEM", -1, GENDER_NOT_APPLICABLE);
+            const char* format = FrameScript_GetFormat(created ? "CREATED_ITEM" : "LOOT_ITEM", -1, GENDER_NOT_APPLICABLE);
             const char* link = CGTooltip::GetItemHyperlinkString(itemId, stats->m_quality, 0, randomPropertyId, suffixFactor);
             SStrPrintf(text, sizeof(text), format, player->GetUnitName(nullptr, 1), link);
         }
@@ -6524,13 +6525,10 @@ int32_t CGGameUI::MessageHandler(void* param, NETMESSAGE msgId, uint32_t time, C
         }
 
         case SMSG_AREA_TRIGGER_MESSAGE: {
-            uint32_t length;
-            msg->Get(length);
-            void* text;
-            msg->GetDataInSitu(text, length);
+            const char* text = msg->sizedString(msg->read<uint32_t>());
 
-            if (text && *static_cast<const char*>(text)) {
-                FrameScript_SignalEvent(SCRIPT_EVENT_UI_INFO_MESSAGE, "%s", static_cast<const char*>(text));
+            if (*text) {
+                FrameScript_SignalEvent(SCRIPT_EVENT_UI_INFO_MESSAGE, "%s", text);
             }
 
             return 1;

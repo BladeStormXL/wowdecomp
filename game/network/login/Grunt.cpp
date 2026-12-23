@@ -648,6 +648,11 @@ int32_t Grunt::ClientLink::CmdAuthLogonChallenge(CDataStore& msg) {
             return 1;
         }
 
+        // A matrix card has cells, and no more challenges than cells.
+        if ((securityFlags & GRUNT_SECURITY_MATRIX) == GRUNT_SECURITY_MATRIX && (!matrixWidth || !matrixHeight || matrixChallengeCount > static_cast<uint32_t>(matrixWidth) * matrixHeight)) {
+            return 1;
+        }
+
         memcpy(this->m_serverChallenge, serverPublicKey, sizeof(this->m_serverChallenge));
 
         uint8_t seed[16];

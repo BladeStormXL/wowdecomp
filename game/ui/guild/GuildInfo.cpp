@@ -255,11 +255,16 @@ int32_t Packet_MSG_GUILD_PERMISSIONS(void* param, NETMESSAGE msgId, uint32_t tim
 
     uint32_t rank;
     msg->Get(rank);
+
+    if (rank >= MAX_GUILD_RANKS) {
+        return 1;
+    }
+
     msg->Get(CGGuildInfo::m_rankInfo[rank].m_rights);
     msg->Get(reinterpret_cast<uint32_t&>(CGGuildInfo::m_rankInfo[rank].m_bankMoneyPerDay));
     uint8_t numTabs = 0;
     msg->Get(numTabs);
-    CGGuildBankInfo::m_numTabs = numTabs;
+    CGGuildBankInfo::m_numTabs = numTabs < MAX_GUILDBANK_TABS ? numTabs : MAX_GUILDBANK_TABS;
 
     for (uint32_t i = 0; i < MAX_GUILDBANK_TABS; i++) {
         msg->Get(CGGuildInfo::m_rankInfo[rank].m_bankTabRights[i]);
@@ -277,7 +282,8 @@ int32_t Packet_SMSG_GUILD_ROSTER(void* param, NETMESSAGE msgId, uint32_t time, C
     uint32_t allocated = CGGuildInfo::m_roster.m_count;
     CGGuildInfo::m_numOnlineMembers = 0;
     CGGuildInfo::m_numRanks = 0;
-    msg->Get(CGGuildInfo::m_numMembers);
+    // A member takes at least 23 bytes of the packet: a count the packet cannot hold stops at what it holds.
+    CGGuildInfo::m_numMembers = msg->clampCount(msg->read<uint32_t>(), 23);
 
     if (CGGuildInfo::m_numMembers > allocated) {
         CGGuildInfo::m_roster.SetCount(CGGuildInfo::m_numMembers);
@@ -293,11 +299,14 @@ int32_t Packet_SMSG_GUILD_ROSTER(void* param, NETMESSAGE msgId, uint32_t time, C
     char infoText[2004];
     msg->GetString(infoText, sizeof(infoText));
     ScrubString(infoText, CGGuildInfo::m_infoText, 501, sizeof(CGGuildInfo::m_infoText), SCRUB_FLAG_NONE);
-    msg->Get(CGGuildInfo::m_numRanks);
+    // A rank takes 56 bytes of the packet. The ranks past the last place are read and dropped.
+    uint32_t sentRanks = msg->clampCount(msg->read<uint32_t>(), 56);
+    CGGuildInfo::m_numRanks = sentRanks < MAX_GUILD_RANKS ? sentRanks : MAX_GUILD_RANKS;
     uint32_t rank = 0;
 
-    for (; rank < CGGuildInfo::m_numRanks; rank++) {
-        GuildRankInfo& info = CGGuildInfo::m_rankInfo[rank];
+    for (; rank < sentRanks; rank++) {
+        GuildRankInfo dropped;
+        GuildRankInfo& info = rank < MAX_GUILD_RANKS ? CGGuildInfo::m_rankInfo[rank] : dropped;
         msg->Get(info.m_rights);
         msg->Get(reinterpret_cast<uint32_t&>(info.m_bankMoneyPerDay));
 
@@ -602,7 +611,7 @@ void CGGuildInfo::SaveToFile() {
             GuildMemberInfo* member = CGGuildInfo::m_roster.m_data[i];
             ChrClassesRec* chrClass = g_chrClassesDB.GetRecord(member->m_class);
             AreaTableRec* area = g_areaTableDB.GetRecord(member->m_zoneID);
-            SStrPrintf(line, sizeof(line), "%s\t%i\t%s\t%s\t%s\t%s\t%s\t%i\r\n", member->m_name, member->m_level, chrClass ? chrClass->m_name_lang : "", area ? area->m_AreaName_lang : "", stats->m_rankNames[member->m_rank], member->m_note, member->m_officerNote, member->m_lastOnline);
+            SStrPrintf(line, sizeof(line), "%s\t%i\t%s\t%s\t%s\t%s\t%s\t%i\r\n", member->m_name, member->m_level, chrClass ? chrClass->m_name_lang : "", area ? area->m_AreaName_lang : "", GuildRankName(stats, member->m_rank), member->m_note, member->m_officerNote, member->m_lastOnline);
             OsWriteFile(file, line, SStrLen(line), &written);
         }
 
@@ -621,7 +630,7 @@ bool CGGuildInfo::CanEditGuildEvent() {
         return false;
     }
 
-    return (CGGuildInfo::m_rankInfo[player->m_player->playerGuildrank].m_rights & GUILD_RIGHT_EDIT_GUILD_EVENT) != 0;
+    return (CGGuildInfo::RankInfoOf(player->m_player->playerGuildrank).m_rights & GUILD_RIGHT_EDIT_GUILD_EVENT) != 0;
 }
 
 // VERIFY: 24e11556 manual
@@ -733,7 +742,7 @@ static int32_t Script_GuildControlDelRank(lua_State* L) {
 static int32_t Script_CanEditGuildEvent(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && player->m_player->playerGuildid && (CGGuildInfo::m_rankInfo[player->m_player->playerGuildrank].m_rights & GUILD_RIGHT_EDIT_GUILD_EVENT)) {
+    if (player && player->m_player->playerGuildid && (CGGuildInfo::RankInfoOf(player->m_player->playerGuildrank).m_rights & GUILD_RIGHT_EDIT_GUILD_EVENT)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -747,7 +756,7 @@ static int32_t Script_CanEditGuildEvent(lua_State* L) {
 static int32_t Script_CanGuildPromote(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && player->m_player->playerGuildid && (CGGuildInfo::m_rankInfo[player->m_player->playerGuildrank].m_rights & GUILD_RIGHT_PROMOTE)) {
+    if (player && player->m_player->playerGuildid && (CGGuildInfo::RankInfoOf(player->m_player->playerGuildrank).m_rights & GUILD_RIGHT_PROMOTE)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -761,7 +770,7 @@ static int32_t Script_CanGuildPromote(lua_State* L) {
 static int32_t Script_CanGuildDemote(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && player->m_player->playerGuildid && (CGGuildInfo::m_rankInfo[player->m_player->playerGuildrank].m_rights & GUILD_RIGHT_DEMOTE)) {
+    if (player && player->m_player->playerGuildid && (CGGuildInfo::RankInfoOf(player->m_player->playerGuildrank).m_rights & GUILD_RIGHT_DEMOTE)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -775,7 +784,7 @@ static int32_t Script_CanGuildDemote(lua_State* L) {
 static int32_t Script_CanGuildInvite(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && player->m_player->playerGuildid && (CGGuildInfo::m_rankInfo[player->m_player->playerGuildrank].m_rights & GUILD_RIGHT_INVITE)) {
+    if (player && player->m_player->playerGuildid && (CGGuildInfo::RankInfoOf(player->m_player->playerGuildrank).m_rights & GUILD_RIGHT_INVITE)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -789,7 +798,7 @@ static int32_t Script_CanGuildInvite(lua_State* L) {
 static int32_t Script_CanGuildRemove(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && player->m_player->playerGuildid && (CGGuildInfo::m_rankInfo[player->m_player->playerGuildrank].m_rights & GUILD_RIGHT_REMOVE)) {
+    if (player && player->m_player->playerGuildid && (CGGuildInfo::RankInfoOf(player->m_player->playerGuildrank).m_rights & GUILD_RIGHT_REMOVE)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -803,7 +812,7 @@ static int32_t Script_CanGuildRemove(lua_State* L) {
 static int32_t Script_CanEditMOTD(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && player->m_player->playerGuildid && (CGGuildInfo::m_rankInfo[player->m_player->playerGuildrank].m_rights & GUILD_RIGHT_EDIT_MOTD)) {
+    if (player && player->m_player->playerGuildid && (CGGuildInfo::RankInfoOf(player->m_player->playerGuildrank).m_rights & GUILD_RIGHT_EDIT_MOTD)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -817,7 +826,7 @@ static int32_t Script_CanEditMOTD(lua_State* L) {
 static int32_t Script_CanEditPublicNote(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && player->m_player->playerGuildid && (CGGuildInfo::m_rankInfo[player->m_player->playerGuildrank].m_rights & GUILD_RIGHT_EDIT_PUBLIC_NOTE)) {
+    if (player && player->m_player->playerGuildid && (CGGuildInfo::RankInfoOf(player->m_player->playerGuildrank).m_rights & GUILD_RIGHT_EDIT_PUBLIC_NOTE)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -831,7 +840,7 @@ static int32_t Script_CanEditPublicNote(lua_State* L) {
 static int32_t Script_CanEditOfficerNote(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && player->m_player->playerGuildid && (CGGuildInfo::m_rankInfo[player->m_player->playerGuildrank].m_rights & GUILD_RIGHT_EDIT_OFFICER_NOTE)) {
+    if (player && player->m_player->playerGuildid && (CGGuildInfo::RankInfoOf(player->m_player->playerGuildrank).m_rights & GUILD_RIGHT_EDIT_OFFICER_NOTE)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -845,7 +854,7 @@ static int32_t Script_CanEditOfficerNote(lua_State* L) {
 static int32_t Script_CanViewOfficerNote(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && player->m_player->playerGuildid && (CGGuildInfo::m_rankInfo[player->m_player->playerGuildrank].m_rights & GUILD_RIGHT_VIEW_OFFICER_NOTE)) {
+    if (player && player->m_player->playerGuildid && (CGGuildInfo::RankInfoOf(player->m_player->playerGuildrank).m_rights & GUILD_RIGHT_VIEW_OFFICER_NOTE)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -859,7 +868,7 @@ static int32_t Script_CanViewOfficerNote(lua_State* L) {
 static int32_t Script_CanEditGuildInfo(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && player->m_player->playerGuildid && (CGGuildInfo::m_rankInfo[player->m_player->playerGuildrank].m_rights & GUILD_RIGHT_EDIT_GUILD_INFO)) {
+    if (player && player->m_player->playerGuildid && (CGGuildInfo::RankInfoOf(player->m_player->playerGuildrank).m_rights & GUILD_RIGHT_EDIT_GUILD_INFO)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -873,7 +882,7 @@ static int32_t Script_CanEditGuildInfo(lua_State* L) {
 static int32_t Script_CanGuildBankRepair(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && player->m_player->playerGuildid && (CGGuildInfo::m_rankInfo[player->m_player->playerGuildrank].m_rights & GUILD_RIGHT_BANK_REPAIR)) {
+    if (player && player->m_player->playerGuildid && (CGGuildInfo::RankInfoOf(player->m_player->playerGuildrank).m_rights & GUILD_RIGHT_BANK_REPAIR)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -975,7 +984,7 @@ static int32_t Script_CanEditGuildTabInfo(lua_State* L) {
     uint32_t tab = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && (tab < MAX_GUILDBANK_TABS ? CGGuildInfo::m_rankInfo[player->m_player->playerGuildrank].m_bankTabRights[tab] : 0) & GUILDBANK_TAB_RIGHT_UPDATE_TEXT) {
+    if (player && (tab < MAX_GUILDBANK_TABS ? CGGuildInfo::RankInfoOf(player->m_player->playerGuildrank).m_bankTabRights[tab] : 0) & GUILDBANK_TAB_RIGHT_UPDATE_TEXT) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -1092,7 +1101,7 @@ static int32_t Script_GetGuildRosterInfo(lua_State* L) {
 
     lua_pushstring(L, member->m_name);
     char rankName[64];
-    SStrCopy(rankName, stats->m_rankNames[member->m_rank], STORM_MAX_STR);
+    SStrCopy(rankName, GuildRankName(stats, member->m_rank), sizeof(rankName));
     lua_pushstring(L, rankName);
     lua_pushnumber(L, member->m_rank);
     lua_pushnumber(L, member->m_level);
@@ -1584,7 +1593,7 @@ static int32_t Script_GetGuildEventInfo(lua_State* L) {
 
         if (stats) {
             char rankName[64];
-            SStrCopy(rankName, stats->m_rankNames[entry->m_rank], STORM_MAX_STR);
+            SStrCopy(rankName, GuildRankName(stats, entry->m_rank), sizeof(rankName));
             lua_pushstring(L, rankName);
         } else {
             lua_pushnil(L);

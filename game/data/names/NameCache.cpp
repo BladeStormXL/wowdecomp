@@ -81,5 +81,10 @@ void NameCache::Unpack(CDataStore* msg) {
     msg->GetString(this->m_realmName, sizeof(this->m_realmName));
     msg->Get(this->m_race);
     msg->Get(this->m_sex);
+
+    // Male, female, or neither.
+    if (this->m_sex > 2) {
+        this->m_sex = 2;
+    }
     msg->Get(this->m_class);
 }

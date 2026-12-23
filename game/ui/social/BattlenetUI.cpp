@@ -358,7 +358,7 @@ bool BattlenetUI::AddToFriendList(uint32_t presenceId) {
     Battlenet::Presence::FieldVal accountName = BattlenetAPI::GetPresenceValue(presenceId, BattlenetUI::s_presenceCallbacks[BN_PRESENCE_ACCOUNT_NAME].m_field);
 
     if (accountName.tag == Battlenet::Presence::FIELDVAL_ACCOUNT_NAME) {
-        SStrPrintf(entry->m_name.m_data, sizeof(entry->m_name.m_data), FrameScript_GetText("BATTLENET_NAME_FORMAT", -1, GENDER_NOT_APPLICABLE), entry->m_givenName.m_data, entry->m_surname.m_data);
+        SStrPrintf(entry->m_name.m_data, sizeof(entry->m_name.m_data), FrameScript_GetFormat("BATTLENET_NAME_FORMAT", -1, GENDER_NOT_APPLICABLE), entry->m_givenName.m_data, entry->m_surname.m_data);
         entry->m_givenName = accountName.m_accountName.m_givenName.m_data;
         entry->m_surname = accountName.m_accountName.m_surname.m_data;
         entry->m_sortSurname = accountName.m_accountName.m_surname.m_data;
@@ -479,7 +479,7 @@ void BattlenetUI::DisambiguateFriendList() {
         }
 
         BattlenetUIFriend& entry = BattlenetUI::m_friends[i];
-        SStrPrintf(entry.m_name.m_data, sizeof(entry.m_name.m_data), FrameScript_GetText("BATTLENET_NAME_FORMAT", -1, GENDER_NOT_APPLICABLE), entry.m_givenName.m_data, entry.m_surname.m_data);
+        SStrPrintf(entry.m_name.m_data, sizeof(entry.m_name.m_data), FrameScript_GetFormat("BATTLENET_NAME_FORMAT", -1, GENDER_NOT_APPLICABLE), entry.m_givenName.m_data, entry.m_surname.m_data);
     }
 }
 
@@ -1454,7 +1454,7 @@ void BattlenetUI::DisplayError(uint16_t error, uint32_t presenceId) {
 
         SStrPrintf(text, sizeof(text), format, name);
     } else {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("INTERNAL_STRING_ERROR", -1, GENDER_NOT_APPLICABLE), error);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("INTERNAL_STRING_ERROR", -1, GENDER_NOT_APPLICABLE), error);
     }
 
     CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
@@ -1910,7 +1910,7 @@ void BattlenetUI_EnterRealm() {
 
     BattlenetUI::PopulateAutoComplete();
 
-    const char* nameFormat = FrameScript_GetText("BATTLENET_NAME_FORMAT", -1, GENDER_NOT_APPLICABLE);
+    const char* nameFormat = FrameScript_GetFormat("BATTLENET_NAME_FORMAT", -1, GENDER_NOT_APPLICABLE);
 
     if (*nameFormat) {
         BattlenetAPI::SetAccountNameFormatString(nameFormat);

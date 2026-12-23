@@ -100,6 +100,7 @@ class CGxDeviceVulkan : public CGxDevice {
     ATOM m_hwndClass = 0;
     int32_t m_ownhwnd = 0;
     CreateStage m_createStage = CreateStage_None;
+    uint64_t m_videoMemoryCheckedNs = 0;
     /// The device was lost this many times in a row, each less than a minute after the one before.
     uint32_t m_losses = 0;
     uint64_t m_lastLoss = 0;
@@ -145,7 +146,13 @@ class CGxDeviceVulkan : public CGxDevice {
      */
     void IRestoreDevice();
     void ISetCaps(const CGxFormat& format);
+    /** The formats of ISetCaps, as the GPU has them. */
+    void ISetFormatCaps();
     void ISceneBegin();
+    /**
+     * Once a second, compares the video memory in use with what Windows lets the client have (m_videoMemoryIsShort).
+     */
+    void ICheckVideoMemory();
     /**
      * Changes the format of a device that exists: the window and the back buffer follow, everything else stays.
      */

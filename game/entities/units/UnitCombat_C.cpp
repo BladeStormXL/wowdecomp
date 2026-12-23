@@ -332,26 +332,47 @@ void ATTACKROUNDINFO::Unpack(CDataStore& msg) {
     uint8_t subDamageCount;
     msg.Get(subDamageCount);
 
+    // The record holds MAX_DAMAGE_TYPES kinds of damage: the ones past them are read and dropped.
     for (uint8_t i = 0; i < subDamageCount; i++) {
-        msg.Get(this->schoolMask[i]);
-        msg.Get(this->subDamageFloat[i]);
-        msg.Get(this->subDamageInt[i]);
+        uint32_t school = msg.read<uint32_t>();
+        float damageFloat = msg.read<float>();
+        uint32_t damageInt = msg.read<uint32_t>();
+
+        if (i < MAX_DAMAGE_TYPES) {
+            this->schoolMask[i] = school;
+            this->subDamageFloat[i] = damageFloat;
+            this->subDamageInt[i] = damageInt;
+        }
     }
 
     if (this->hitInfo & (HIT_INFO_FLAGS::HIT_INFO_FLAG_FULL_ABSORB | HIT_INFO_FLAGS::HIT_INFO_FLAG_PARTIAL_ABSORB)) {
         for (uint8_t i = 0; i < subDamageCount; i++) {
-            msg.Get(this->absorbed[i]);
+            uint32_t value = msg.read<uint32_t>();
+
+            if (i < MAX_DAMAGE_TYPES) {
+                this->absorbed[i] = value;
+            }
         }
     }
 
     if (this->hitInfo & (HIT_INFO_FLAGS::HIT_INFO_FLAG_FULL_RESIST | HIT_INFO_FLAGS::HIT_INFO_FLAG_PARTIAL_RESIST)) {
         for (uint8_t i = 0; i < subDamageCount; i++) {
-            msg.Get(this->resisted[i]);
+            uint32_t value = msg.read<uint32_t>();
+
+            if (i < MAX_DAMAGE_TYPES) {
+                this->resisted[i] = value;
+            }
         }
     }
 
     uint8_t victimState;
     msg.Get(victimState);
+
+    // A state the client has no text for is shown as no state.
+    if (victimState >= NUM_VICTIMSTATES) {
+        victimState = VS_NONE;
+    }
+
     this->victimState = static_cast<VICTIMSTATES>(victimState);
     msg.Get(this->unk_0058);
     msg.Get(this->meleeSpellId);
@@ -874,7 +895,8 @@ int32_t Packet_Group_29(void* param, NETMESSAGE msgId, uint32_t time, CDataStore
             msg->Get(resisted);
             CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ guid }, TYPE_UNIT, __FILE__, __LINE__));
 
-            if (unit) {
+            // The type is an index into the tables of the damage kinds: an unknown one is not shown.
+            if (unit && type < NUM_ENVIRONMENTAL_DAMAGE_TYPES) {
                 unit->HandleEnvironmentDamage(static_cast<ENVIRONMENTAL_DAMAGE_TYPE>(type), damage, absorbed, resisted);
             }
 

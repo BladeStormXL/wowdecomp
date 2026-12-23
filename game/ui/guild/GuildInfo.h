@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <windows.h>
 #include "engine/storm/stpl.h"
+#include "game/data/cache/GuildStats.h"
 #include "game/network/Types.h"
 #include "game/ui/guild/GuildBankFrame.h"
 #include "game/entities/objects/WGUID.h"
@@ -87,9 +88,6 @@ enum GUILDBANK_TAB_RIGHTS : uint32_t {
 
 // Rank permission toggles exposed by GuildControlGetRankFlags/GuildControlSetRankFlag (inferred name).
 constexpr uint32_t NUM_GUILD_RANK_FLAGS = 17;
-
-// Size of CGGuildInfo::m_rankInfo; GuildControlAddRank stops sending CMSG_GUILD_ADD_RANK at this count.
-constexpr uint32_t MAX_GUILD_RANKS = 10;
 
 // GuildMemberInfo::m_status bits from the roster. Any nonzero status marks the member online;
 // GetGuildRosterInfo reports DND and AFK with the CHAT_FLAG_DND and CHAT_FLAG_AFK strings.
@@ -185,6 +183,12 @@ class CGGuildInfo {
     static uint8_t m_saveToFile;
     static TSGrowableArray<GuildMemberInfo*> m_roster;
     static GuildRankInfo m_rankInfo[MAX_GUILD_RANKS];
+
+    // The rights of a rank sent by the server; a rank the guild cannot have has none.
+    static const GuildRankInfo& RankInfoOf(uint32_t rank) {
+        static const GuildRankInfo none = {};
+        return rank < MAX_GUILD_RANKS ? m_rankInfo[rank] : none;
+    }
     static int32_t m_numEventLogEntries;
     static uint32_t m_numRanks;
     static GuildEventLogEntry m_eventLog[100];

@@ -2856,8 +2856,9 @@ static int32_t SortByTexture(const void* elem1, const void* elem2) {
     const CSimpleBatchedMesh* mesh1 = static_cast<const CSimpleBatchedMesh*>(elem1);
     const CSimpleBatchedMesh* mesh2 = static_cast<const CSimpleBatchedMesh*>(elem2);
 
+    // The order of two addresses, not their difference cut to 32 bits, which can be zero or of the wrong sign.
     if (mesh1->m_texSort != mesh2->m_texSort) {
-        return static_cast<int32_t>(reinterpret_cast<uintptr_t>(mesh1->m_texSort) - reinterpret_cast<uintptr_t>(mesh2->m_texSort));
+        return reinterpret_cast<uintptr_t>(mesh1->m_texSort) < reinterpret_cast<uintptr_t>(mesh2->m_texSort) ? -1 : 1;
     }
 
     int32_t alphaMode1 = (mesh1->m_color && mesh1->m_alphaMode < GxBlend_Alpha) ? GxBlend_Alpha : mesh1->m_alphaMode;
@@ -2867,7 +2868,9 @@ static int32_t SortByTexture(const void* elem1, const void* elem2) {
         return alphaMode1 - alphaMode2;
     }
 
-    return static_cast<int32_t>(reinterpret_cast<uintptr_t>(mesh1->m_shader) - reinterpret_cast<uintptr_t>(mesh2->m_shader));
+    uintptr_t shader1 = reinterpret_cast<uintptr_t>(mesh1->m_shader);
+    uintptr_t shader2 = reinterpret_cast<uintptr_t>(mesh2->m_shader);
+    return shader1 == shader2 ? 0 : shader1 < shader2 ? -1 : 1;
 }
 
 // VERIFY: 2cc3a1bc auto

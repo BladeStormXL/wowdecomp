@@ -58,6 +58,12 @@ TSList<EVENTLISTENERNODE>* FrameScript_GetEventListeners(const char* name);
 uint32_t FrameScript_GetPluralIndex(int32_t count);
 double FrameScript_GetScriptCPUUsage();
 const char* FrameScript_GetText(const char* token, int32_t count, FRAMESCRIPT_GENDER gender);
+// The same text for a caller that formats it: a text that a script replaced is given only if it takes the arguments
+// of the text the game defined, else that one is given.
+const char* FrameScript_GetFormat(const char* token, int32_t count, FRAMESCRIPT_GENDER gender);
+/** Notes the texts the interface of the game just defined, before any addon runs: FrameScript_GetFormat then gives the
+ *  present value of a text only while it takes the arguments the noted one takes. */
+void FrameScript_CaptureStockTexts();
 int32_t FrameScript_GetTotalMemoryUsed();
 int32_t FrameScript_GetVariable(const char* name, const char*& value);
 int32_t FrameScript_HookWrapper(lua_State* L);
