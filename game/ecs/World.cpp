@@ -115,6 +115,7 @@ namespace Ecs {
         query.terms[2].inout = EcsInOutNone;
         host->transformQuery = ecs_query_init(world, &query);
 
+        std::unique_lock<std::shared_mutex> lock(g_tablesLock);
         s_host = host;
     }
 

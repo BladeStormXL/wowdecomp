@@ -8,7 +8,8 @@
  * environment variable EXT_HOST_PROBE as "<mode> <address in hexadecimal>".
  *
  * Modes: ok; refuse (sets everything, leaves two tables open, returns 0); fault-start, fault-stage, fault-frame,
- * fault-log, fault-call, fault-stop (writes to address 0 there).
+ * fault-log, fault-call, fault-stop (writes to address 0 there); slow-log and stuck-log (ext_host_stop returns while a
+ * thread of the probe is still inside its log function, for 0.4 and for 8 seconds).
  */
 #define HOST_PROBE_VARIABLE "EXT_HOST_PROBE"
 #define HOST_PROBE_SUBJECT "test.Subject"

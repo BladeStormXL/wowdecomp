@@ -11,6 +11,7 @@ static const ext_host_api* s_api;
 static const ext_api* s_first;
 static const ext_api* s_second;
 static DWORD s_main;
+static HANDLE s_entered;
 
 #define CHECK(condition) do { \
         s_state->checks++; \
@@ -41,6 +42,14 @@ static int32_t OnCall(const ext_api* table, void (*thunk)(void* data), void* dat
 }
 
 static void OnLog(const ext_api* table, const char* name, int32_t level, const char* text) {
+    /* Still here when ext_host_stop has returned: the client must not take the code away under it. */
+    if (!strcmp(text, "slow")) {
+        SetEvent(s_entered);
+        Sleep(Mode("stuck-log") ? 8000 : 400);
+        s_state->thread_logs++;
+        return;
+    }
+
     /* A line of a thread of an extension comes on that thread. */
     if (!strcmp(text, "from a thread")) {
         if (GetCurrentThreadId() != s_main && table == s_first && !strcmp(name, "probe-first") && s_api->in_host_code() == 1) {
@@ -80,6 +89,12 @@ static void OnLife(const ext_life* life) {
 
 static void NoSystem(const ext_rows* rows) {
     (void)rows;
+}
+
+static DWORD WINAPI SlowThread(void* parameter) {
+    (void)parameter;
+    s_first->log(s_first, EXT_LOG_INFO, "slow");
+    return 0;
 }
 
 /* From another thread every function refuses but the log of a table, and in_host_code answers for that thread. */
@@ -173,5 +188,14 @@ void ext_host_stop(void) {
     /* The tables still answer; the second one is left open for the client to close. */
     CHECK(s_api->is_running(s_first) == 1 && s_api->is_running(s_second) == 1);
     CHECK(s_first->phase(s_first, "Update") != 0);
+
+    /* Against the rule, a thread is left inside the log function. */
+    if (Mode("slow-log") || Mode("stuck-log")) {
+        s_entered = CreateEventA(NULL, TRUE, FALSE, NULL);
+        CloseHandle(CreateThread(NULL, 0, SlowThread, NULL, 0, NULL));
+        WaitForSingleObject(s_entered, INFINITE);
+        CloseHandle(s_entered);
+    }
+
     s_api->close(s_first);
 }

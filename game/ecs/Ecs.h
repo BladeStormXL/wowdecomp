@@ -45,7 +45,7 @@ namespace Ecs {
      */
     void Initialize();
     void SetClient(const Client& client);
-    /** Removes every table, then the world. */
+    /** Removes every table, open or closed, then the world. No thread of an extension may call anything after it. */
     void Shutdown();
 
     // ---- Objects. An entity is 0 when there is no world.
@@ -98,8 +98,9 @@ namespace Ecs {
      */
     const ext_api* Open(const char* name);
     /**
-     * Removes all the table registered (systems, events, components) and frees it: at once outside a phase, else at the
-     * next BeginFrame. No callback is made. The table must not be used after the call.
+     * Removes all the table registered (systems, events, components): at once outside a phase, else at the next
+     * BeginFrame. No callback is made. The table must not be used after the call; its memory stays, emptied, until
+     * Shutdown, so that its address serves no other table and a late `log` of another thread is dropped.
      */
     void Close(const ext_api* table);
     /** False once a callback of the table faulted: it gets no more calls and all it registered is removed. */
@@ -134,7 +135,8 @@ namespace Ecs {
 
     /**
      * A table of the client that the DLL may ask for by name (`get`), one for each subject. The name is copied; the
-     * table stays valid until ExtensionHostStop has returned. To be called before ExtensionHostLoad, so that the DLL
+     * table works until the DLL has been told EXT_HOST_STAGE_CLOSING, and its memory stays until ExtensionHostStop has
+     * returned. To be called before ExtensionHostLoad, so that the DLL
      * finds it from its start on. The same name and version again replaces the table.
      */
     void ExtensionHostPublish(const char* name, uint32_t version, const void* table);
@@ -146,7 +148,7 @@ namespace Ecs {
     void ExtensionHostLoad();
     /** The same for a DLL at a full path. True when it is loaded and has started. */
     bool ExtensionHostLoadFile(const wchar_t* path);
-    /** Tells the DLL a stage of the start (EXT_HOST_STAGE_*). A stage is told once, and never after a later one. */
+    /** Tells the DLL a stage of the life of the client (EXT_HOST_STAGE_*). A stage is told once, and never after a later one. */
     void ExtensionHostStage(uint32_t stage);
     /** Before Shutdown: lets the DLL stop, closes what it left open and unloads it. */
     void ExtensionHostStop();

@@ -29,10 +29,14 @@ extern "C" {
  * has read Config.wtf and the RunOnce files, settled the locale and opened Data\base.MPQ once: whoever wants to change
  * those acts in ext_host_start.
  * EXT_HOST_STAGE_ENGINE: the engine starts. Archives and settings are read, there is no graphics device yet.
- * EXT_HOST_STAGE_CLOSING: the client starts to close. The world of the game, the interface, the graphics device and
- * the archives are still there and go right after: what `get` returned works for the last time during this call.
+ * EXT_HOST_STAGE_CLOSING: the client starts to close. The script system, the graphics device and the archives are
+ * still there and go right after: what `get` returned works for the last time during this call. The world of the game
+ * and the game interface are there only when the client closes from inside the world; after a normal exit of the game
+ * the world was left before. So the state of the world is saved at EXT_LIFE_WORLD_LEAVE, never here.
  * After it only the extension tables answer (open, close, is_running and the functions of ext_api.h), until
- * ext_host_stop has returned. A client that gives up during its start may never tell it.
+ * ext_host_stop has returned. When the client closes from inside the world, the LEAVE and WORLD_LEAVE of the tables
+ * still open come after this stage: what `get` returned is dead in them.
+ * A client that gives up during its start may never tell it.
  */
 enum {
     EXT_HOST_STAGE_ARCHIVES = 1,
@@ -49,6 +53,8 @@ typedef int32_t (*ext_host_call_fn)(const ext_api* table, void (*thunk)(void* da
  * A line an extension logs. `name` is the one its table was opened with; `text` is one line; both are valid during the
  * call. It runs on the thread that called `log`, any thread, and two threads may be in it at once. A line of another
  * thread may still arrive just after close of its table has returned: `table` is then an address and nothing more.
+ * In the same way another thread may still enter this function just after set_log has replaced it: keep it callable
+ * until your threads are stopped.
  */
 typedef void (*ext_host_log_fn)(const ext_api* table, const char* name, int32_t level, const char* text);
 typedef void (*ext_host_frame_fn)(void);
@@ -62,8 +68,10 @@ typedef struct ext_host_api {
     /* One table for an extension. `name`: [a-z0-9_-], 1 to 31 characters, not open yet; null otherwise. */
     const ext_api* (*open)(const char* name);
     /*
-     * Removes all the table registered and frees it: at once outside a phase, at the next BeginFrame inside one. No
-     * callback of the extension is made, before or after. The table must not be used after the call.
+     * Removes all the table registered: at once outside a phase, at the next BeginFrame inside one. No callback of
+     * the extension is made, before or after. The table must not be used after the call, with one allowance: its
+     * memory and its address stay, used by no other table, until ext_host_stop has returned, so a `log` that a thread
+     * of the extension still calls through it is dropped and nothing else.
      */
     void (*close)(const ext_api* table);
     /* 0 once a callback of the table faulted: it gets no more calls, and it stays allocated until close. */
@@ -120,6 +128,10 @@ EXT_EXPORT int32_t ext_host_start(const ext_host_api* api);
  * Optional. Called once when the client ends, on the main thread, before the world of entities is destroyed: the
  * tables still answer. Unload your extensions and stop your threads; the client then closes what is left open and
  * unloads the DLL. A client that ends on a fatal error does not call it.
+ *
+ * Once it has returned nothing of the client may be called, not even the `log` of a table, open or closed, from any
+ * thread: every thread of yours and of your extensions is stopped by then. The same holds once ext_host_start has
+ * returned 0. A DLL that has threads therefore exports ext_host_stop.
  */
 EXT_EXPORT void ext_host_stop(void);
 

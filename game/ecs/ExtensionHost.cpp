@@ -6,7 +6,7 @@
 #include <windows.h>
 
 // The one optional DLL that loads the extensions: found next to the executable, given the functions of Ecs.h as the
-// table of ext_host_api.h, told the stages of the start, and taken away whole when it does not start.
+// table of ext_host_api.h, told the stages of the life of the client, and taken away whole when it does not start.
 
 namespace Ecs {
     // A table of the client the DLL may ask for by name.
@@ -135,8 +135,12 @@ namespace Ecs {
         s_subjects.push_back({ name, version, table });
     }
 
-    // Leaves nothing of the DLL behind: the host calls into it no more, its tables are gone, then its code.
-    static void Release() {
+    // Leaves nothing of the DLL behind: the host calls into it no more, its tables are gone, then its code. A thread
+    // of an extension may still be inside its log function: its code stays until that call has returned, and for good
+    // when it does not return in five seconds. False then.
+    static bool Release() {
+        bool idle = true;
+
         if (s_host) {
             SetCall(nullptr);
             SetLog(nullptr);
@@ -145,14 +149,23 @@ namespace Ecs {
             for (const ext_api* table : s_open) {
                 Close(table);
             }
+
+            idle = LogCallsEnd(5000);
         }
 
         s_open.clear();
         s_call = nullptr;
         s_stage = nullptr;
         s_stop = nullptr;
-        FreeLibrary(s_module);
+
+        if (idle) {
+            FreeLibrary(s_module);
+        } else {
+            HostLog(EXT_LOG_ERROR, "the extension host is still inside its log function on another thread: left loaded");
+        }
+
         s_module = nullptr;
+        return idle;
     }
 
     static std::string FileName(const wchar_t* path) {
@@ -196,18 +209,29 @@ namespace Ecs {
         HostLog(EXT_LOG_ERROR, line);
     }
 
-    // A full path too long for the plain form, in the form that has no limit.
+    // The path made whole ("." and ".." resolved, one kind of separator), and when it is too long for the plain form, in
+    // the form that has no limit, which Windows takes as it is written.
     static std::wstring LongForm(const wchar_t* path) {
         std::wstring full = path;
 
-        if (full.size() < 248 || !full.compare(0, 4, L"\\\\?\\")) {
+        if (!full.compare(0, 4, L"\\\\?\\")) {
             return full;
         }
 
-        for (wchar_t& each : full) {
-            if (each == L'/') {
-                each = L'\\';
+        DWORD size = GetFullPathNameW(path, 0, nullptr, nullptr);
+
+        if (size) {
+            std::wstring whole(size, L'\0');
+            DWORD length = GetFullPathNameW(path, size, &whole[0], nullptr);
+
+            if (length && length < size) {
+                whole.resize(length);
+                full = whole;
             }
+        }
+
+        if (full.size() < 248) {
+            return full;
         }
 
         if (!full.compare(0, 2, L"\\\\")) {
@@ -258,16 +282,14 @@ namespace Ecs {
         char line[512];
 
         if (!start) {
-            Release();
-            snprintf(line, sizeof(line), "%s has no ext_host_start: unloaded", FileName(path).c_str());
+            snprintf(line, sizeof(line), "%s has no ext_host_start: %s", FileName(path).c_str(), Release() ? "unloaded" : "not used");
             HostLog(EXT_LOG_ERROR, line);
             return false;
         }
 
         // Not guarded: a fault in there is a fault of the client.
         if (!start(&s_api)) {
-            Release();
-            snprintf(line, sizeof(line), "%s did not start (ext_host_start returned 0): unloaded", FileName(path).c_str());
+            snprintf(line, sizeof(line), "%s did not start (ext_host_start returned 0): %s", FileName(path).c_str(), Release() ? "unloaded" : "not used");
             HostLog(EXT_LOG_ERROR, line);
             return false;
         }

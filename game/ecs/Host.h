@@ -148,6 +148,7 @@ namespace Ecs {
         uint32_t watchBuilds; // times the two above were worked out again
 
         std::vector<Table*> tables;
+        std::vector<Table*> retired; // closed, emptied, kept until Shutdown so that no address serves twice
         std::vector<System*> phaseSystems[NUM_PHASES];
         uint32_t transformReaders[NUM_PHASES];
         int64_t lastRun[NUM_PHASES];
@@ -163,8 +164,8 @@ namespace Ecs {
     };
 
     extern Host* s_host;
-    // Taken whole by the main thread around every change of Host::tables, Table::closing, Host::log and s_host, and
-    // shared by the log of a table, the one function another thread may call.
+    // Taken whole by the main thread around every change of Host::tables, Table::closing, Host::log and s_host (the
+    // making of the world included), and shared by the log of a table, the one function another thread may call.
     extern std::shared_mutex g_tablesLock;
 
     // World.cpp
@@ -179,6 +180,9 @@ namespace Ecs {
     bool Invoke(Table* table, Mode mode, void (*thunk)(void* data), void* data);
     void TablesBeginFrame();
     void TablesShutdown();
+    // Waits until no other thread is inside the log function a loader gave; false when the time is over first. To be
+    // called once SetLog has replaced that function.
+    bool LogCallsEnd(uint32_t milliseconds);
     void RebuildWatches();
     void RunSystems(Phase phase, float delta);
     void SendLife(Table* table, uint32_t event, const ecs_entity_t* entities, uint32_t count);

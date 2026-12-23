@@ -12,6 +12,13 @@
 #include "game/ecs/Ecs.h"
 #include "tools/ext-host-test/host_probe.h"
 
+// How a process ends on a write to address 0: by the fault itself, or by the report of the address check.
+#if defined(__has_feature) && __has_feature(address_sanitizer)
+static const DWORD s_faultCode = 1;
+#else
+static const DWORD s_faultCode = 0xC0000005;
+#endif
+
 static int s_failures;
 static int s_checks;
 
@@ -80,9 +87,28 @@ static uint32_t LogLines(const char* part) {
     return count;
 }
 
+// A case that hangs ends the program with a line instead: each has two minutes.
+static ULONGLONG s_deadline;
+static const char* s_case = "";
+
 static void Case(const char* name) {
+    s_case = name;
+    InterlockedExchange64(reinterpret_cast<LONG64*>(&s_deadline), static_cast<LONG64>(GetTickCount64() + 120000));
     printf("%s\n", name);
     fflush(stdout);
+}
+
+static DWORD WINAPI WatchTime(void*) {
+    for (;;) {
+        Sleep(200);
+        ULONGLONG deadline = static_cast<ULONGLONG>(InterlockedOr64(reinterpret_cast<LONG64*>(&s_deadline), 0));
+
+        if (deadline && GetTickCount64() > deadline) {
+            printf("  FAIL time limit of two minutes passed in: %s\nRESULT FAIL: stopped\n", s_case);
+            fflush(stdout);
+            TerminateProcess(GetCurrentProcess(), 2);
+        }
+    }
 }
 
 // What the client does with a host from its start to its end. No file: the one next to this program, found as the
@@ -195,6 +221,7 @@ int main(int argc, char** argv) {
     }
 
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    CloseHandle(CreateThread(nullptr, 0, WatchTime, nullptr, 0, nullptr));
     bool loaded = false;
 
     if (child) {
@@ -428,7 +455,17 @@ int main(int argc, char** argv) {
         StartWorld();
         CHECK(plain.size() > 300);
         CHECK(CopyFileW(File(L"host_sample.dll").c_str(), (folder + L"\\ExtensionHost.dll").c_str(), FALSE));
-        Session((plain + L"\\ExtensionHost.dll").c_str(), &loaded);
+        // Written with "." and "..", which the form without a limit would take as names.
+        std::wstring dotted = plain + L"\\.\\..\\" + std::wstring(100, L'c') + L"\\ExtensionHost.dll";
+        CHECK(Ecs::ExtensionHostLoadFile(dotted.c_str()));
+        // A DLL loaded this way sees its own path in that form.
+        HMODULE module = GetModuleHandleW((folder + L"\\ExtensionHost.dll").c_str());
+        wchar_t seen[1024] = L"";
+        GetModuleFileNameW(module, seen, 1024);
+        CHECK(module && !wcsncmp(seen, L"\\\\?\\", 4));
+        Ecs::ExtensionHostStop();
+        s_log.clear();
+        Session(dotted.c_str(), &loaded);
         CHECK(loaded);
         SampleOk();
         s_log.clear();
@@ -447,6 +484,44 @@ int main(int argc, char** argv) {
     }
 
     // ---------------------------------------------------------------------------------------------------------------
+    Case("a thread still inside the log function of the host when it stops: its code stays until the call returns");
+    {
+        StartWorld();
+        Probe("slow-log");
+        CHECK(Load(L"host_probe.dll"));
+        uint32_t before = s_state.thread_logs;
+        ULONGLONG start = GetTickCount64();
+        Ecs::ExtensionHostStop();
+        ULONGLONG waited = GetTickCount64() - start;
+        printf("  waited %llu ms\n", waited);
+        // The call ended before the stop did, and only then the DLL went.
+        CHECK(s_state.stops == 1 && s_state.thread_logs == before + 1 && waited >= 300 && waited < 4000);
+        CHECK(!Loaded(L"host_probe.dll") && s_log.empty());
+        Ecs::Shutdown();
+
+        // One that does not return in five seconds: a line, and the DLL stays rather than lose code that runs.
+        StartWorld();
+        Probe("stuck-log");
+        CHECK(Load(L"host_probe.dll"));
+        before = s_state.thread_logs;
+        start = GetTickCount64();
+        Ecs::ExtensionHostStop();
+        waited = GetTickCount64() - start;
+        printf("  waited %llu ms\n", waited);
+        CHECK(s_state.stops == 1 && s_state.thread_logs == before && waited >= 4900 && waited < 7000);
+        CHECK(Loaded(L"host_probe.dll"));
+        CHECK(s_log.size() == 1 && LogLines("client 2 the extension host is still inside its log function on another thread: left loaded") == 1);
+
+        for (int i = 0; i < 50 && s_state.thread_logs == before; i++) {
+            Sleep(100);
+        }
+
+        CHECK(s_state.thread_logs == before + 1);
+        s_log.clear();
+        Ecs::Shutdown();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
     if (faults) {
         Case("a fault in the host is not caught: the process ends with it");
         // The same run without a fault ends well, so each end below is the fault's.
@@ -457,7 +532,7 @@ int main(int argc, char** argv) {
         for (const char* mode : { "fault-start", "fault-stage", "fault-frame", "fault-log", "fault-call", "fault-stop" }) {
             code = Child(mode);
             printf("  %-12s exit code %08lx\n", mode, code);
-            CHECK(code == 0xC0000005);
+            CHECK(code == s_faultCode);
         }
     }
 

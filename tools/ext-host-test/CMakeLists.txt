@@ -38,6 +38,12 @@ target_link_libraries(ExtHostTest
         dbghelp
 )
 
+# The option of EcsHostTest: the address and undefined behaviour checks, for the program and not for its DLLs.
+if (ECS_HOST_TEST_SANITIZE)
+    target_compile_options(ExtHostTest PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer -fno-lto -g)
+    target_link_options(ExtHostTest PRIVATE -fsanitize=address,undefined -fno-lto)
+endif ()
+
 add_library(ExtHostSample MODULE EXCLUDE_FROM_ALL host_sample.c)
 add_library(ExtHostProbe MODULE EXCLUDE_FROM_ALL host_probe.c)
 add_library(ExtHostNoExport MODULE EXCLUDE_FROM_ALL host_other.c)
