@@ -28,6 +28,7 @@
 #include "game/entities/players/Player.h"
 #include "game/entities/units/Unit.h"
 #include "game/entities/manager/CClientObjCreate.h"
+#include "game/entities/manager/FieldObservers.h"
 #include "game/ui/pvp/BattlefieldInfo.h"
 #include "game/ui/framework/GameUI.h"
 #include "game/network/connection/RealmConnection.h"
@@ -47,7 +48,7 @@ static thread_local uint32_t s_localPlayerUpdates;
 static ObjectMgr* s_savMgr;
 
 // STATIC: 0x00B4B020
-static TSList<CMirrorHandler, TSGetLink<CMirrorHandler> > s_typeMirrorHandlers[NUM_CLIENT_OBJECT_TYPES][1326];
+static CFieldObserverTable s_typeObservers[NUM_CLIENT_OBJECT_TYPES];
 
 // STATIC: 0x00B4AFF4
 static uint32_t s_objHeapIds[NUM_CLIENT_OBJECT_TYPES];
@@ -75,22 +76,6 @@ uint32_t s_objTotalSize[NUM_CLIENT_OBJECT_TYPES] = {
     sizeof(CGDynamicObject_C) + sizeof(CGObjectData) + sizeof(CGDynamicObjectData) + CGDynamicObject::TotalFieldsSaved() * sizeof(uint32_t),
     sizeof(CGCorpse_C) + sizeof(CGObjectData) + sizeof(CGCorpseData) + CGCorpse::TotalFieldsSaved() * sizeof(uint32_t),
 };
-
-// VERIFY: 9aded9c4 manual
-// OFFSET: 0x004D5850
-static CMirrorHandler* AssignMirrorHandler(TSList<CMirrorHandler, TSGetLink<CMirrorHandler> >* list, uint32_t fieldByteOffset, uint32_t mirrorByteOffset, uint32_t fieldByteSize, MIRRORHANDLERFUNC function, void* param, HANDLER_PRIORITY priority, int32_t alwaysFire) {
-    CMirrorHandler* handler = list->NewNode(TSLIST_LINK_BEFORE, 0, 0);
-    handler->fieldByteOffset = fieldByteOffset;
-    handler->mirrorByteOffset = mirrorByteOffset;
-    handler->fieldByteSize = fieldByteSize;
-    handler->handler = function;
-    handler->functionParam = param;
-    handler->linkPositionSelector = priority;
-    handler->dispatching = 0;
-    handler->deletePending = 0;
-    handler->alwaysFire = alwaysFire != 0;
-    return handler;
-}
 
 // VERIFY: d0d1c29f manual
 // OFFSET: 0x004D3BF0
@@ -164,20 +149,104 @@ static uint32_t TypeDescriptorToMirrorOffset(OBJECT_TYPE_ID typeId, uint32_t dat
     }
 }
 
-// VERIFY: fbf971d2 manual
-// OFFSET: 0x004D5900
-static void UnassignMirrorHandler(TSList<CMirrorHandler, TSGetLink<CMirrorHandler> >* list, MIRRORHANDLERFUNC function, void* param) {
-    for (CMirrorHandler* handler = list->Head(); handler; handler = list->Next(handler)) {
-        if (handler->handler == function && handler->functionParam == param) {
-            if (handler->dispatching) {
-                handler->deletePending = 1;
-            } else {
-                list->DeleteNode(handler);
-            }
+// The saved fields of a type itself, without its parent's: words from the start of the object's saved fields.
+static void GetSavedFieldRange(OBJECT_TYPE_ID typeId, bool local, uint32_t* first, uint32_t* end) {
+    switch (typeId) {
+        case ID_ITEM: {
+            *first = CGObject::TotalFieldsSaved();
+            *end = CGItem::TotalFieldsSaved();
+            break;
+        }
 
-            return;
+        case ID_CONTAINER: {
+            *first = CGItem::TotalFieldsSaved();
+            *end = CGContainer::TotalFieldsSaved();
+            break;
+        }
+
+        case ID_UNIT: {
+            *first = CGObject::TotalFieldsSaved();
+            *end = CGUnit::TotalFieldsSaved();
+            break;
+        }
+
+        case ID_PLAYER: {
+            *first = CGUnit::TotalFieldsSaved();
+            *end = local ? CGPlayer::TotalFieldsSaved() : CGPlayer::TotalRemoteFieldsSaved();
+            break;
+        }
+
+        case ID_GAMEOBJECT: {
+            *first = CGObject::TotalFieldsSaved();
+            *end = CGGameObject::TotalFieldsSaved();
+            break;
+        }
+
+        case ID_DYNAMICOBJECT: {
+            *first = CGObject::TotalFieldsSaved();
+            *end = CGDynamicObject::TotalFieldsSaved();
+            break;
+        }
+
+        case ID_CORPSE: {
+            *first = CGObject::TotalFieldsSaved();
+            *end = CGCorpse::TotalFieldsSaved();
+            break;
+        }
+
+        default: {
+            *first = 0;
+            *end = CGObject::TotalFieldsSaved();
+            break;
         }
     }
+}
+
+static void AddFieldObserver(CFieldObserverTable* table, OBJECT_TYPE_ID typeId, bool local, uint32_t fieldOffset, uint32_t fieldSize, uint32_t savedOffset, MIRRORHANDLERFUNC function, void* param, HANDLER_PRIORITY priority, int32_t alwaysFire) {
+    uint32_t first;
+    uint32_t end;
+    GetSavedFieldRange(typeId, local, &first, &end);
+
+    // A field without a saved copy gets an offset past the ones of its type: the copy would go over something else.
+    bool isSaved = savedOffset >= first * sizeof(uint32_t) && savedOffset + fieldSize <= end * sizeof(uint32_t);
+    STORM_ASSERT(function);
+    STORM_ASSERT(isSaved);
+
+    if (!isSaved) {
+        return;
+    }
+
+    uint32_t typeOffset = GetObjectTypeFieldByteOffset(typeId);
+    FieldObserver observer = {};
+    observer.func = function;
+    observer.param = param;
+    observer.byteOffset = static_cast<uint16_t>(typeOffset + fieldOffset);
+    observer.savedOffset = static_cast<uint16_t>(savedOffset);
+    observer.byteSize = static_cast<uint16_t>(fieldSize);
+    observer.typeOffset = static_cast<uint16_t>(typeOffset);
+    observer.flags = (priority == HANDLER_PRIORITY_HIGH ? FIELD_OBSERVER_HIGH : 0) | (alwaysFire ? FIELD_OBSERVER_ALWAYS : 0);
+    table->Add(observer);
+}
+
+static FieldObserverTarget ObserverTarget(CGObject_C* object, WOWGUID guid, uint32_t numBlocks) {
+    FieldObserverTarget target = {};
+    target.guid = guid;
+    target.fields = reinterpret_cast<const uint8_t*>(object->m_obj);
+    target.saved = static_cast<uint8_t*>(object->m_objMirror);
+    target.numBlocks = numBlocks;
+    target.object = &object->m_observers;
+
+    // The type ids go up from the base type to the object's own.
+    uint32_t count = 0;
+
+    for (uint32_t typeId = 0; typeId < NUM_CLIENT_OBJECT_TYPES; typeId++) {
+        if (object->m_obj->m_type & (1u << typeId)) {
+            STORM_ASSERT(count < FieldObserverTarget::MAX_TYPES);
+            target.types[count++] = &s_typeObservers[typeId];
+        }
+    }
+
+    return target;
 }
 
 // VERIFY: d1ddc062 manual
@@ -360,8 +429,8 @@ void ClntObjMgrSetMovementGlobals(CMovementGlobals* globals) {
 void ClntObjMgrSetTypeMirrorHandler(OBJECT_TYPE_ID type, uint32_t fieldOffset, uint32_t fieldSize, MIRRORHANDLERFUNC function, void* param, HANDLER_PRIORITY priority, int32_t alwaysFire) {
     STORM_ASSERT(type < NUM_CLIENT_OBJECT_TYPES);
 
-    uint32_t mirrorOffset = TypeDescriptorToMirrorOffset(type, fieldOffset, fieldSize);
-    AssignMirrorHandler(&s_typeMirrorHandlers[type][fieldOffset >> 2], fieldOffset + GetObjectTypeFieldByteOffset(type), mirrorOffset, fieldSize, function, param, priority, alwaysFire);
+    uint32_t savedOffset = TypeDescriptorToMirrorOffset(type, fieldOffset, fieldSize);
+    AddFieldObserver(&s_typeObservers[type], type, false, fieldOffset, fieldSize, savedOffset, function, param, priority, alwaysFire);
 }
 
 // VERIFY: df93f0c4 manual
@@ -378,142 +447,7 @@ void ClntObjMgrShowObject(WOWGUID guid) {
 // VERIFY: 4c96b67b auto
 // OFFSET: 0x004D5C40
 void ClntObjMgrUnsetTypeMirrorHandler(OBJECT_TYPE_ID typeId, uint32_t fieldOffset, MIRRORHANDLERFUNC function, void* param) {
-    UnassignMirrorHandler(&s_typeMirrorHandlers[typeId][fieldOffset >> 2], function, param);
-}
-
-// VERIFY: f01935d7 manual
-// OFFSET: 0x004D3C40
-static OBJECT_TYPE_ID IncTypeId(CGObject_C* object, OBJECT_TYPE_ID typeId) {
-    switch (object->m_obj->m_type) {
-        case HEIR_TYPE_ITEM:
-        case HEIR_TYPE_CONTAINER: {
-            if (typeId == ID_OBJECT) {
-                return ID_ITEM;
-            }
-
-            if (typeId == ID_ITEM) {
-                return ID_CONTAINER;
-            }
-
-            break;
-        }
-
-        case HEIR_TYPE_UNIT:
-        case HEIR_TYPE_PLAYER: {
-            if (typeId == ID_OBJECT) {
-                return ID_UNIT;
-            }
-
-            if (typeId == ID_UNIT) {
-                return ID_PLAYER;
-            }
-
-            break;
-        }
-
-        case HEIR_TYPE_GAMEOBJECT: {
-            if (typeId == ID_OBJECT) {
-                return ID_GAMEOBJECT;
-            }
-
-            break;
-        }
-
-        case HEIR_TYPE_DYNAMICOBJECT: {
-            if (typeId == ID_OBJECT) {
-                return ID_DYNAMICOBJECT;
-            }
-
-            break;
-        }
-
-        case HEIR_TYPE_CORPSE: {
-            if (typeId == ID_OBJECT) {
-                return ID_CORPSE;
-            }
-
-            break;
-        }
-    }
-
-    return NUM_CLIENT_OBJECT_TYPES;
-}
-
-// VERIFY: de904275 manual
-// OFFSET: 0x004D3D40
-static TSList<CMirrorHandler, TSGetLink<CMirrorHandler> >* GetObjectMirrorList(OBJECT_TYPE_ID typeId, CGObject_C* object, uint32_t blockId) {
-    TSList<void>* list;
-
-    switch (typeId) {
-        case ID_OBJECT: {
-            STORM_ASSERT(blockId < sizeof(CGObjectData)/sizeof(DWORD));
-            list = &object->m_objMirrorLists[blockId];
-            break;
-        }
-
-        case ID_ITEM: {
-            STORM_ASSERT(blockId < sizeof(CGItemData)/sizeof(DWORD));
-            list = &static_cast<CGItem_C*>(object)->m_itemMirrorLists[blockId];
-            break;
-        }
-
-        case ID_CONTAINER: {
-            STORM_ASSERT(blockId < sizeof(CGContainerData)/sizeof(DWORD));
-            list = &static_cast<CGContainer_C*>(object)->m_containerMirrorLists[blockId];
-            break;
-        }
-
-        case ID_UNIT: {
-            STORM_ASSERT(blockId < sizeof(CGUnitData)/sizeof(DWORD));
-            list = &static_cast<CGUnit_C*>(object)->m_unitMirrorLists[blockId];
-            break;
-        }
-
-        case ID_PLAYER: {
-            CGPlayer_C* player = static_cast<CGPlayer_C*>(object);
-
-            if (player->IsActivePlayer()) {
-                // 12213: "blockId < sizeof(CGPlayerData)/sizeof(DWORD)"; its CGPlayerData is our CGPlayerLocalData.
-                STORM_ASSERT(blockId < sizeof(CGPlayerLocalData)/sizeof(DWORD));
-
-                if (blockId >= 176) {
-                    list = &player->m_playerLocalMirrorLists[blockId - 176];
-                } else {
-                    list = &player->m_playerMirrorLists[blockId];
-                }
-            } else {
-                // 12213: "blockId < ((sizeof(CGPlayerData)-sizeof(CGLocalPlayerData))/sizeof(DWORD))"
-                STORM_ASSERT(blockId < sizeof(CGPlayerData)/sizeof(DWORD));
-                list = &player->m_playerMirrorLists[blockId];
-            }
-
-            break;
-        }
-
-        case ID_GAMEOBJECT: {
-            STORM_ASSERT(blockId < sizeof(CGGameObjectData)/sizeof(DWORD));
-            list = &static_cast<CGGameObject_C*>(object)->m_gameObjectMirrorLists[blockId];
-            break;
-        }
-
-        case ID_DYNAMICOBJECT: {
-            STORM_ASSERT(blockId < sizeof(CGDynamicObjectData)/sizeof(DWORD));
-            list = &static_cast<CGDynamicObject_C*>(object)->m_dynamicObjectMirrorLists[blockId];
-            break;
-        }
-
-        case ID_CORPSE: {
-            STORM_ASSERT(blockId < sizeof(CGCorpseData)/sizeof(DWORD));
-            list = &static_cast<CGCorpse_C*>(object)->m_corpseMirrorLists[blockId];
-            break;
-        }
-
-        default: {
-            return nullptr;
-        }
-    }
-
-    return reinterpret_cast<TSList<CMirrorHandler, TSGetLink<CMirrorHandler> >*>(list);
+    s_typeObservers[typeId].Remove((fieldOffset + GetObjectTypeFieldByteOffset(typeId)) >> 2, function, param);
 }
 
 // VERIFY: 6db3c6e7 auto
@@ -798,10 +732,8 @@ static void SetupObjectStorage(CGObject_C* object, OBJECT_TYPE_ID typeId, WOWGUI
 
             if (guid == ClntObjMgrGetActivePlayer()) {
                 size = sizeof(CGObjectData) + sizeof(CGUnitData) + sizeof(CGPlayerLocalData);
-                player->m_playerLocalMirrorLists = reinterpret_cast<TSList<void>*>(base + sizeof(CGPlayer_C) + size + CGPlayer::TotalFieldsSaved() * sizeof(uint32_t));
             } else {
                 size = sizeof(CGObjectData) + sizeof(CGUnitData) + sizeof(CGPlayerData);
-                player->m_playerLocalMirrorLists = nullptr;
             }
 
             uint32_t* storage = reinterpret_cast<uint32_t*>(base + sizeof(CGPlayer_C));
@@ -836,22 +768,6 @@ static void SetupObjectStorage(CGObject_C* object, OBJECT_TYPE_ID typeId, WOWGUI
     }
 }
 
-// VERIFY: 550dec9c manual
-// OFFSET: 0x004D4850
-static void ExpirePendingHandlers(TSExplicitList<CMirrorHandler, offsetof(CMirrorHandler, link2)>* pending) {
-    CMirrorHandler* handler = pending->Head();
-
-    while (handler) {
-        CMirrorHandler* next = pending->Next(handler);
-
-        if (handler->count-- == 1) {
-            pending->Link(handler)->Unlink();
-        }
-
-        handler = next;
-    }
-}
-
 // VERIFY: addd8a0a manual
 // OFFSET: 0x004D48C0
 static void ExpireOldObjects(uint32_t expireTime, OBJECT_TYPE_ID typeId) {
@@ -871,7 +787,7 @@ CGObject_C* ClntObjMgrAllocObject(OBJECT_TYPE_ID type, WOWGUID guid) {
     STORM_ASSERT(type < NUM_CLIENT_OBJECT_TYPES);
 
     if (guid == ClntObjMgrGetActivePlayer()) {
-        return static_cast<CGObject_C*>(SMemAlloc(sizeof(CGPlayer_C) + s_objDwordCount[ID_PLAYER] * sizeof(uint32_t) + CGPlayer::TotalFieldsSaved() * sizeof(uint32_t) + 1002 * sizeof(TSList<void>), __FILE__, __LINE__, 0));
+        return static_cast<CGObject_C*>(SMemAlloc(sizeof(CGPlayer_C) + s_objDwordCount[ID_PLAYER] * sizeof(uint32_t) + CGPlayer::TotalFieldsSaved() * sizeof(uint32_t), __FILE__, __LINE__, 0));
     }
 
     ExpireOldObjects(10000, type);
@@ -894,6 +810,11 @@ static int32_t CCommand_ObjUsage(const char* command, const char* arguments) {
     uint32_t visible = 0;
     uint32_t active = 0;
     uint32_t lazy = 0;
+    uint32_t typeObservers = 0;
+    uint32_t typeObserverBytes = 0;
+    uint32_t observedObjects = 0;
+    uint32_t objectObservers = 0;
+    uint32_t objectObserverBytes = 0;
 
     for (CGObject_C* object = mgr->m_visibleObjects.Head(); object; object = mgr->m_visibleObjects.Next(object)) {
         visible++;
@@ -901,15 +822,28 @@ static int32_t CCommand_ObjUsage(const char* command, const char* arguments) {
 
     for (CGObject_C* object = mgr->m_objects.m_fulllist.Head(); object; object = mgr->m_objects.m_fulllist.Next(object)) {
         active++;
+
+        if (object->m_observers) {
+            observedObjects++;
+            objectObservers += object->m_observers->Count();
+            objectObserverBytes += object->m_observers->Bytes();
+        }
     }
 
     for (CGObject_C* object = mgr->m_lazyCleanupObjects.m_fulllist.Head(); object; object = mgr->m_lazyCleanupObjects.m_fulllist.Next(object)) {
         lazy++;
     }
 
+    for (const CFieldObserverTable& observers : s_typeObservers) {
+        typeObservers += observers.Count();
+        typeObserverBytes += observers.Bytes();
+    }
+
     ConsoleWrite("Object manager list status:", HIGHLIGHT_COLOR);
     ConsoleWriteA("    Active objects:              %u objects (%u visible)", HIGHLIGHT_COLOR, active, visible);
     ConsoleWriteA("    Objects waiting to be freed: %u objects", HIGHLIGHT_COLOR, lazy);
+    ConsoleWriteA("    Field observers of types:    %u observers (%u bytes)", HIGHLIGHT_COLOR, typeObservers, typeObserverBytes);
+    ConsoleWriteA("    Field observers of objects:  %u observers (%u bytes) on %u objects", HIGHLIGHT_COLOR, objectObservers, objectObserverBytes, observedObjects);
     return 1;
 }
 
@@ -928,63 +862,6 @@ void ClntObjMgrInitializeShared() {
     ConsoleCommandRegister("ObjUsage", CCommand_ObjUsage, CATEGORY_GAME, nullptr);
 }
 
-// VERIFY: 6d6f17bf manual
-// OFFSET: 0x004D5150
-static void CallMirrorFunctions(TSExplicitList<CMirrorHandler, offsetof(CMirrorHandler, link2)>* pending, WOWGUID guid, CGObject_C* object, OBJECT_TYPE_ID typeId) {
-    CMirrorHandler* mirror = pending->Head();
-
-    while (mirror) {
-        mirror->dispatching = 1;
-        mirror->count = 1;
-
-        const void* oldValue = static_cast<uint8_t*>(object->m_objMirror) + mirror->mirrorByteOffset;
-
-        if (mirror->alwaysFire || memcmp(reinterpret_cast<uint8_t*>(object->m_obj) + mirror->fieldByteOffset, oldValue, mirror->fieldByteSize)) {
-            STORM_ASSERT(mirror->handler);
-            mirror->handler(guid, mirror->fieldByteOffset - GetObjectTypeFieldByteOffset(typeId), mirror->fieldByteSize, oldValue, mirror->functionParam);
-        }
-
-        CMirrorHandler* current = mirror;
-        mirror = pending->Next(mirror);
-
-        if (current->deletePending) {
-            delete current;
-        } else {
-            current->dispatching = 0;
-        }
-    }
-}
-
-// VERIFY: 5369b3f6 manual
-// OFFSET: 0x004D52B0
-static void CopyMirrorFields(TSList<CMirrorHandler, TSGetLink<CMirrorHandler> >* list, CGObject_C* obj) {
-    STORM_ASSERT(obj);
-
-    for (CMirrorHandler* handler = list->Head(); handler; handler = handler->m_link.Next()) {
-        // The offset was found when the handler was added: a search for each handler at each update is most of the cost of one.
-        STORM_ASSERT(handler->mirrorByteOffset == ObjDescriptorToMirrorOffset(obj->m_typeId, obj->m_obj->m_guid == ClntObjMgrGetActivePlayer(), handler->fieldByteOffset, handler->fieldByteSize));
-        memcpy(static_cast<uint8_t*>(obj->m_objMirror) + handler->mirrorByteOffset, reinterpret_cast<uint8_t*>(obj->m_obj) + handler->fieldByteOffset, handler->fieldByteSize);
-    }
-}
-
-// VERIFY: 199f0f4a manual
-// OFFSET: 0x004D5350
-static int32_t LinkPendingNodes(TSExplicitList<CMirrorHandler, offsetof(CMirrorHandler, link2)>* handlerList, TSList<CMirrorHandler, TSGetLink<CMirrorHandler> >* list) {
-    STORM_ASSERT(handlerList);
-
-    if (!list || !list->Head()) {
-        return 0;
-    }
-
-    for (CMirrorHandler* handler = list->Head(); handler; handler = handler->m_link.Next()) {
-        uint32_t misalign = handler->fieldByteOffset & 3;
-        handlerList->LinkNode(handler, (handler->linkPositionSelector != HANDLER_PRIORITY_HIGH) + 1, nullptr);
-        handler->count = (handler->fieldByteSize + misalign + 3) >> 2;
-    }
-
-    return 1;
-}
-
 // VERIFY: 5cf2342e manual
 // OFFSET: 0x004D53C0
 static int32_t FillInPartialObjectData(CGObject_C* obj, WOWGUID guid, CDataStore* msg, bool skipMirrorUpdate, bool zeroFillAbsent) {
@@ -998,33 +875,14 @@ static int32_t FillInPartialObjectData(CGObject_C* obj, WOWGUID guid, CDataStore
         return 0;
     }
 
-    OBJECT_TYPE_ID typeId = ID_OBJECT;
-    uint32_t typeBase = 0;
     uint32_t numBlocks = GetNumDwordBlocks(obj->m_obj->m_type, guid);
-    TSExplicitList<CMirrorHandler, offsetof(CMirrorHandler, link2)> pending;
+
+    // A new object is filled before its constructor runs: it has no observers yet, and m_observers is not set.
+    if (!skipMirrorUpdate) {
+        FieldObserversSave(ObserverTarget(obj, guid, numBlocks));
+    }
 
     for (uint32_t i = 0; i < numBlocks; i++) {
-        if (i >= s_objDwordCount[typeId]) {
-            typeBase = s_objDwordCount[typeId];
-            typeId = IncTypeId(obj, typeId);
-        }
-
-        if (!skipMirrorUpdate) {
-            ExpirePendingHandlers(&pending);
-
-            TSList<CMirrorHandler, TSGetLink<CMirrorHandler> >* list = &s_typeMirrorHandlers[typeId][i - typeBase];
-
-            if (LinkPendingNodes(&pending, list)) {
-                CopyMirrorFields(list, obj);
-            }
-
-            list = GetObjectMirrorList(typeId, obj, i - typeBase);
-
-            if (LinkPendingNodes(&pending, list)) {
-                CopyMirrorFields(list, obj);
-            }
-        }
-
         uint32_t value;
 
         if (IsFieldDirty(masks, i)) {
@@ -1063,92 +921,24 @@ static int32_t CallMirrorHandlers(CDataStore* msg, bool postInit, WOWGUID guid) 
         return 0;
     }
 
-    OBJECT_TYPE_ID typeId = ID_OBJECT;
-    uint32_t typeBase = 0;
     uint32_t numBlocks = GetNumDwordBlocks(object->m_obj->m_type, guid);
-    TSExplicitList<CMirrorHandler, offsetof(CMirrorHandler, link2)> pending;
 
     for (uint32_t i = 0; i < numBlocks; i++) {
-        if (i >= s_objDwordCount[typeId]) {
-            typeBase = s_objDwordCount[typeId];
-            typeId = IncTypeId(object, typeId);
-        }
-
-        ExpirePendingHandlers(&pending);
-        LinkPendingNodes(&pending, &s_typeMirrorHandlers[typeId][i - typeBase]);
-        LinkPendingNodes(&pending, GetObjectMirrorList(typeId, object, i - typeBase));
-
         if (IsFieldDirty(masks, i)) {
             uint32_t value = 0;
             msg->Get(value);
-        } else if (!postInit) {
-            continue;
         }
-
-        CallMirrorFunctions(&pending, guid, object, typeId);
     }
 
+    FieldObserversCall(ObserverTarget(object, guid, numBlocks), masks, postInit);
     return 1;
-}
-
-// VERIFY: 0214d9f3 manual
-// OFFSET: 0x004D5720
-static void FreeMirrorHandlers(TSList<void>* lists, uint32_t count) {
-    TSList<CMirrorHandler, TSGetLink<CMirrorHandler> >* list = reinterpret_cast<TSList<CMirrorHandler, TSGetLink<CMirrorHandler> >*>(lists);
-
-    for (uint32_t i = count; i; i--, list++) {
-        for (CMirrorHandler* handler = list->Head(); handler; handler = list->Head()) {
-            list->DeleteNode(handler);
-        }
-    }
 }
 
 // VERIFY: 249bc521 manual
 // OFFSET: 0x004D5770
 static void ClearMirrorLists(CGObject_C* object) {
-    switch (object->m_typeId) {
-        case ID_CONTAINER: {
-            FreeMirrorHandlers(static_cast<CGContainer_C*>(object)->m_containerMirrorLists, 74);
-        }
-
-        case ID_ITEM: {
-            FreeMirrorHandlers(static_cast<CGItem_C*>(object)->m_itemMirrorLists, 58);
-            FreeMirrorHandlers(object->m_objMirrorLists, 6);
-            return;
-        }
-
-        case ID_PLAYER: {
-            CGPlayer_C* player = static_cast<CGPlayer_C*>(object);
-            FreeMirrorHandlers(player->m_playerMirrorLists, 176);
-
-            if (player->IsActivePlayer()) {
-                FreeMirrorHandlers(player->m_playerLocalMirrorLists, 1002);
-            }
-        }
-
-        case ID_UNIT: {
-            FreeMirrorHandlers(static_cast<CGUnit_C*>(object)->m_unitMirrorLists, 142);
-            FreeMirrorHandlers(object->m_objMirrorLists, 6);
-            return;
-        }
-
-        case ID_GAMEOBJECT: {
-            FreeMirrorHandlers(static_cast<CGGameObject_C*>(object)->m_gameObjectMirrorLists, 12);
-            break;
-        }
-
-        case ID_DYNAMICOBJECT: {
-            FreeMirrorHandlers(static_cast<CGDynamicObject_C*>(object)->m_dynamicObjectMirrorLists, 6);
-            break;
-        }
-
-        case ID_CORPSE: {
-            FreeMirrorHandlers(static_cast<CGCorpse_C*>(object)->m_corpseMirrorLists, 30);
-            break;
-        }
-    }
-
-    FreeMirrorHandlers(object->m_objMirrorLists, 6);
+    delete object->m_observers;
+    object->m_observers = nullptr;
 }
 
 // VERIFY: 3d049fb8 manual
@@ -1189,9 +979,21 @@ void ClntObjMgrSetObjMirrorHandler(WOWGUID guid, OBJECT_TYPE_ID typeId, uint32_t
         return;
     }
 
-    uint32_t fieldByteOffset = fieldOffset + GetObjectTypeFieldByteOffset(typeId);
-    uint32_t mirrorByteOffset = ObjDescriptorToMirrorOffset(object->m_typeId, guid == ClntObjMgrGetActivePlayer(), fieldByteOffset, fieldSize);
-    AssignMirrorHandler(GetObjectMirrorList(typeId, object, fieldOffset >> 2), fieldByteOffset, mirrorByteOffset, fieldSize, function, param, priority, alwaysFire);
+    bool isType = (object->m_obj->m_type & (1u << typeId)) != 0;
+    STORM_ASSERT(isType);
+
+    if (!isType) {
+        return;
+    }
+
+    bool local = guid == ClntObjMgrGetActivePlayer();
+    uint32_t savedOffset = ObjDescriptorToMirrorOffset(object->m_typeId, local, fieldOffset + GetObjectTypeFieldByteOffset(typeId), fieldSize);
+
+    if (!object->m_observers) {
+        object->m_observers = new CFieldObserverTable;
+    }
+
+    AddFieldObserver(object->m_observers, typeId, local, fieldOffset, fieldSize, savedOffset, function, param, priority, alwaysFire);
 }
 
 // VERIFY: a922342a manual
@@ -1199,24 +1001,18 @@ void ClntObjMgrSetObjMirrorHandler(WOWGUID guid, OBJECT_TYPE_ID typeId, uint32_t
 void ClntObjMgrUnsetObjMirrorHandler(WOWGUID guid, OBJECT_TYPE_ID typeId, uint32_t fieldOffset, MIRRORHANDLERFUNC function, void* param) {
     CGObject_C* object = s_curMgr->m_objects.Ptr(guid.GetLow(), CHashKeyGUID(guid.m_guid));
 
-    if (object) {
+    if (object && object->m_observers) {
         // 12213 checks object->IsA(typeId) here through the Object.h type-id IsA.
         STORM_ASSERT(typeId < NUM_OBJECT_TYPES); // 12213: "identity < NUM_OBJECT_TYPES"
-        UnassignMirrorHandler(GetObjectMirrorList(typeId, object, fieldOffset >> 2), function, param);
+        object->m_observers->Remove((fieldOffset + GetObjectTypeFieldByteOffset(typeId)) >> 2, function, param);
     }
 }
 
 // VERIFY: 8be6328a manual
 // OFFSET: 0x004D5C80
 void ClntObjMgrDestroyShared() {
-    for (uint32_t typeId = 0; typeId < NUM_CLIENT_OBJECT_TYPES; typeId++) {
-        for (uint32_t i = 0; i < 1326; i++) {
-            TSList<CMirrorHandler, TSGetLink<CMirrorHandler> >* list = &s_typeMirrorHandlers[typeId][i];
-
-            for (CMirrorHandler* handler = list->Head(); handler; handler = list->Head()) {
-                list->DeleteNode(handler);
-            }
-        }
+    for (CFieldObserverTable& observers : s_typeObservers) {
+        observers.Clear();
     }
 
     ConsoleCommandUnregister("ObjUsage");
@@ -1872,11 +1668,6 @@ void ClntObjMgrUnlockObject(WOWGUID guid, const char* fileName, int32_t lineNumb
         object->Disable();
         ObjDelete(object);
     }
-}
-
-// VERIFY: 88f08ff1 manual
-// OFFSET: 0x004D4C20
-CMirrorHandler::~CMirrorHandler() {
 }
 
 // VERIFY: 7a5ce34e manual

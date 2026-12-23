@@ -19,6 +19,7 @@ class C4Quaternion;
 struct CClientObjCreate;
 class CEffect;
 class CGBag_C;
+class CFieldObserverTable;
 class CGObject_C;
 class CGWorldFrame;
 class CHashKeyGUID;
@@ -208,7 +209,7 @@ class CGObject_C : public CGObject, public TSHashObject<CGObject_C, CHashKeyGUID
 
     /* 0038 */ TSLink<void> m_link;
     /* 0040 */ uint32_t m_disableTime;
-    /* 0044 */ TSList<void> m_objMirrorLists [6];
+    /* 0044 */ CFieldObserverTable* m_observers;
     /* 008C */ CM2Model* m_interactIcon;
     /* 0090 */ uint32_t m_questStatus;
     /* 0094 */ uint32_t m_interactIconType; // INTERACT_ICON

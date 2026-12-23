@@ -1342,6 +1342,8 @@ void CGObject_C::ClearEffectList(int32_t all) {
 // VERIFY: 82510f34 manual
 // OFFSET: [0x004D6010, 0x00745F90]
 CGObject_C::~CGObject_C() {
+    STORM_ASSERT(this->m_observers == nullptr);
+
     if (this->m_worldObject) {
         World::ObjectDestroy(this->m_worldObject);
         this->m_worldObject = nullptr;
@@ -1420,6 +1422,7 @@ CGObject_C::CGObject_C(uint32_t time, const CClientObjCreate& create) {
     this->m_fadeEndAlpha = 0;
     this->m_alphaScale = 0xFF;
     this->m_effectManager = nullptr;
+    this->m_observers = nullptr;
 
     ClntObjMgrLinkInNewObject(this);
     this->m_scale = this->m_obj->m_scale;

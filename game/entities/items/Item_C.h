@@ -69,7 +69,6 @@ class CGItem_C : public CGObject_C, public CGItem {
     static void GetInventoryArtPath(char* buffer, uint32_t size, int32_t displayId);
     void GetInventoryArtPath(char* buffer, uint32_t size) const;
 
-    /* 00DC */ TSList<void> m_itemMirrorLists [CGItemData::NUM_FIELDS];
     /* 0394 */ uint32_t m_itemFlags;
     /* 0398 */ CGUnitVirtualItem m_virtualItem;
     private:
