@@ -1949,6 +1949,11 @@ void CMapObj::RenderGroup(int32_t groupIndex, C44Matrix& matrix, TSExplicitList<
     CMapObjGroup* group = this->GetGroup(groupIndex, 0);
     DebugLog("%s %s", this->wmoName, group->groupName);
 
+    // A group whose file was refused is empty: there is nothing to draw, and no buffer to make for it.
+    if (!group->VertexCount()) {
+        return;
+    }
+
     if (!(group->runtimeFlags & CMapObjGroup::RUNTIME_FLAGS::TRANS_VERTEX_ATTENUATION_HANDLED)) {
         this->AttenTransVerts(group);
     }
