@@ -45,8 +45,6 @@ static void* sTextFuncParam;
 
 static const char* DeviceApiName() {
     switch (g_theGxDevicePtr ? g_theGxDevicePtr->m_api : GxApis_Last) {
-        case GxApi_OpenGl:
-            return "OpenGL";
         case GxApi_D3d9:
         case GxApi_D3d9Ex:
             return "Direct3D";

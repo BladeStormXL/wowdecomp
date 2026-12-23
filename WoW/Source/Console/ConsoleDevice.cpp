@@ -123,32 +123,9 @@ void ConsoleGxOverride(const char* list) {
                     overrideValue = 3;
                     break;
 
-                case CONSOLE_PIXEL_SHADER_PROFILE::CONSOLE_PROFILE_NVRC:
-                    overrideValue = 7;
-                    break;
-
-                case CONSOLE_PIXEL_SHADER_PROFILE::CONSOLE_PROFILE_NVTS:
-                    overrideValue = 8;
-                    break;
-
-                case CONSOLE_PIXEL_SHADER_PROFILE::CONSOLE_PROFILE_NVTS2:
-                    overrideValue = 9;
-                    break;
-
-                case CONSOLE_PIXEL_SHADER_PROFILE::CONSOLE_PROFILE_NVTS3:
-                    overrideValue = 10;
-                    break;
-
-                case CONSOLE_PIXEL_SHADER_PROFILE::CONSOLE_PROFILE_ARBFP1:
-                    overrideValue = 12;
-                    break;
-
-                case CONSOLE_PIXEL_SHADER_PROFILE::CONSOLE_PROFILE_GLSL:
-                    overrideValue = 13;
-                    break;
-
+                // The other profiles were OpenGL's: the device keeps the one it found.
                 default:
-                    break;
+                    continue;
             }
         }
 
@@ -387,16 +364,12 @@ void ConsoleDeviceInitialize(const char* title, bool unused2, bool unused3) {
     if (apiVar) {
         const char* apiName = apiVar->m_stringValue.m_str;
 
-        for (int32_t i = GxApi_OpenGl; i < GxApis_Last; i++) {
+        for (int32_t i = GxApi_D3d9; i < GxApis_Last; i++) {
             if (GxApiSupported(static_cast<EGxApi>(i)) && !SStrCmpI(apiName, g_gxApiNames[i], STORM_MAX_STR)) {
                 api = static_cast<EGxApi>(i);
                 break;
             }
         }
-    }
-
-    if (CmdLineGetBool(CMD_OPENGL) && GxApiSupported(GxApi_OpenGl)) {
-        api = GxApi_OpenGl;
     }
 
     if (CmdLineGetBool(CMD_D3D) && GxApiSupported(GxApi_D3d9)) {
@@ -479,11 +452,6 @@ void ConsoleDeviceInitialize(const char* title, bool unused2, bool unused3) {
         GxLog("ConsoleDeviceInitialize(): output device has 0 streams");
     } else {
         switch (g_theGxDevicePtr->DeviceApi()) {
-            case GxApi_OpenGl:
-            case GxApi_GLL:
-                ConsoleGxOverride(s_hardware.videoHw->m_oglOverrides);
-                break;
-
             case GxApi_D3d9:
             case GxApi_D3d9Ex:
             case GxApi_Vulkan:
@@ -680,7 +648,7 @@ static bool CVGxTripleBufferCallback(CVar* var, const char* oldValue, const char
 // VERIFY: 1b35a664 auto
 // OFFSET: 0x007693B0
 static bool CVGxApiCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
-    for (int32_t api = GxApi_OpenGl; api < GxApis_Last; api++) {
+    for (int32_t api = GxApi_D3d9; api < GxApis_Last; api++) {
         if (GxApiSupported(static_cast<EGxApi>(api)) && !SStrCmpI(value, g_gxApiNames[api], STORM_MAX_STR)) {
             ConsoleWrite("GxApi set pending gxRestart", DEFAULT_COLOR);
             return true;
@@ -690,7 +658,7 @@ static bool CVGxApiCallback(CVar* var, const char* oldValue, const char* value, 
     char message[1024] = "unsupported api, must be one of ";
     bool first = true;
 
-    for (int32_t api = GxApi_OpenGl; api < GxApis_Last; api++) {
+    for (int32_t api = GxApi_D3d9; api < GxApis_Last; api++) {
         if (!GxApiSupported(static_cast<EGxApi>(api))) {
             continue;
         }

@@ -30,10 +30,6 @@ int32_t CGxDevice::AdapterFormats(EGxApi api, TSGrowableArray<CGxFormat>& format
     formats.Reserve(256, 0);
 
     switch (api) {
-        case GxApi_OpenGl:
-            CGxDevice::OpenGlAdapterFormats(formats);
-            break;
-
         case GxApi_D3d9:
             CGxDevice::D3dAdapterFormats(formats);
             break;

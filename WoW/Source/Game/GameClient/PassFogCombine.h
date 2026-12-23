@@ -26,7 +26,7 @@ class PassFogCombine : public FFX::Pass {
     bool Valid() override;
     void Execute() override;
 
-    PassFogCombine(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend, bool unk);
+    PassFogCombine(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend);
     void BuildIndices();
     void BuildVertices(const C2iVector& size, FFX::Tex* tex0, FFX::Tex* tex1);
 };

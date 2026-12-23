@@ -41,9 +41,6 @@ static constexpr uint32_t PORTRAIT_SIZE_SMALL = 64;
 // STATIC: 0x00C5CDF4
 static CGxTex* s_gxAlphaTex;
 
-// STATIC: 0x00C5CDF8
-static HTEXTURE s_portraitDepthTexture;
-
 // STATIC: 0x00C5CDFC
 static int32_t s_rtAlphaSupported;
 
@@ -71,16 +68,9 @@ static TSList<DIRTYFACE, TSGetLink<DIRTYFACE>> s_pendingPortraits;
 // STATIC: 0x00AD28F0
 static TSList<DIRTYFACE, TSGetLink<DIRTYFACE>> s_freePortraits;
 
-static void PortraitDepthTextureCallback(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t depth, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
-}
-
 // VERIFY: 9cb5c23b auto
 // OFFSET: 0x00616DC0
 int32_t RTAlphaSupported() {
-    if (g_theGxDevicePtr->DeviceApi() == GxApi_OpenGl && !g_theGxDevicePtr->Caps().m_oglRtAlpha) {
-        return 0;
-    }
-
     int32_t supported = 0;
     GxSceneClear(GxBufferBit_Color | GxBufferBit_Depth, CImVector());
 
@@ -135,12 +125,6 @@ void PortraitInitialize() {
     }
 
     s_rtAlphaSupported = RTAlphaSupported();
-
-    if (s_rtAlphaSupported && (g_theGxDevicePtr->DeviceApi() == GxApi_OpenGl || g_theGxDevicePtr->DeviceApi() == GxApi_GLL)) {
-        CGxTexFlags flags(GxTex_Linear, 0, 0, 0, 0, 0, 1);
-        flags.m_renderTarget = 1;
-        s_portraitDepthTexture = TextureCreate(GxTex_2d, 64, 64, 24, GxTex_D24X8, GxTex_D24X8, flags, nullptr, PortraitDepthTextureCallback, "PortraitDepth", 1);
-    }
 
     s_playerPortraitCache = nullptr;
     s_unitPortraitCache = nullptr;
@@ -735,7 +719,6 @@ void RenderPortraitTexture(CSimpleTexture* texture, CGUnit_C* unit) {
     texture->SetTexture(cache->m_texture);
     CGxTex* gxTex = cache->m_texture ? TextureGetGxTex(cache->m_texture, 1, nullptr) : nullptr;
     CGxTex* savedColorTarget = nullptr;
-    CGxTex* savedDepthTarget = nullptr;
 
     if (!gxTex) {
         model->Release();
@@ -754,11 +737,6 @@ void RenderPortraitTexture(CSimpleTexture* texture, CGUnit_C* unit) {
     if (renderTarget) {
         g_theGxDevicePtr->DeviceGetRenderTarget(GxBuffers_Color, savedColorTarget);
         GxRenderTargetSet(GxBuffers_Color, gxTex, 0);
-
-        if (s_portraitDepthTexture) {
-            g_theGxDevicePtr->DeviceGetRenderTarget(GxBuffers_Depth, savedDepthTarget);
-            GxRenderTargetSet(GxBuffers_Depth, TextureGetGxTex(s_portraitDepthTexture, 1, nullptr), 0);
-        }
     } else {
         DDCToNDC(viewport.minX, viewport.minY, &viewport.minX, &viewport.minY);
         DDCToNDC(viewport.maxX, viewport.maxY, &viewport.maxX, &viewport.maxY);
@@ -817,10 +795,6 @@ void RenderPortraitTexture(CSimpleTexture* texture, CGUnit_C* unit) {
         GxXformPop(GxXform_World);
         g_theGxDevicePtr->RsPop();
         GxRenderTargetSet(GxBuffers_Color, savedColorTarget, 0);
-
-        if (s_portraitDepthTexture) {
-            GxRenderTargetSet(GxBuffers_Depth, savedDepthTarget, 0);
-        }
 
         CImVector black;
         black.b = 0;
@@ -887,11 +861,6 @@ void PortraitShutdown() {
     s_gxAlphaTex = nullptr;
     HandleClose(reinterpret_cast<HOBJECT>(s_alphaTex));
     s_alphaTex = nullptr;
-
-    if (s_portraitDepthTexture) {
-        HandleClose(reinterpret_cast<HOBJECT>(s_portraitDepthTexture));
-        s_portraitDepthTexture = nullptr;
-    }
 
     PortraitCachePurge(&s_playerPortraitCache, 0, 1);
     PortraitCachePurge(&s_unitPortraitCache, 0, 1);

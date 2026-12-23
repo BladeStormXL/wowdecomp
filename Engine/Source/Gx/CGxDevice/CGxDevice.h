@@ -275,7 +275,6 @@ class CGxDevice {
     static int32_t DeviceAdapterID(uint16_t& vendorID, uint16_t& deviceID, uint32_t& driverVersionHi, uint32_t& driverVersionLo);
     static int32_t DeviceAdapterInfer(uint16_t& deviceID);
     static int32_t FormatExists(TSGrowableArray<CGxFormat>& formats, const CGxFormat& format);
-    static int32_t OpenGlAdapterFormats(TSGrowableArray<CGxFormat>& formats);
     static void ClampRectBottom(CiRect& windowRect);
     static void ClampRectBottomByAspect(CiRect& windowRect);
     static void ClampRectLeftByAspect(CiRect& windowRect);
@@ -375,17 +374,9 @@ class CGxDevice {
 
 extern CGxDevice* g_theGxDevicePtr;
 
-// Inlined helper (name inferred from GxXformViewProjNativeTranspose): the native projection,
-// with its third row (c0..c3) negated on OpenGL.
+// Inlined helper (name inferred from GxXformViewProjNativeTranspose): the native projection.
 inline void GxXformProjNative(C44Matrix& matrix) {
     matrix = g_theGxDevicePtr->m_projNative;
-
-    if (g_theGxDevicePtr->DeviceApi() == GxApi_OpenGl) {
-        matrix.c0 *= -1.0f;
-        matrix.c1 *= -1.0f;
-        matrix.c2 *= -1.0f;
-        matrix.c3 *= -1.0f;
-    }
 }
 extern const char* s_formatToInt[CGxFormat::Formats_Last];
 

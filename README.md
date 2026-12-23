@@ -111,7 +111,7 @@ first. Storm holds the archive open with read sharing only.
 
 | Path | Contents |
 |---|---|
-| `Engine/Source/` | Engine modules: Storm, Gx (Direct3D 9 / OpenGL), Model2, Frame/FrameXML UI, SoundEngine, Lua, ... |
+| `Engine/Source/` | Engine modules: Storm, Gx (Direct3D 9), Model2, Frame/FrameXML UI, SoundEngine, Lua, ... |
 | `WoW/Source/` | Game modules: objects, world rendering, UI, networking, database, glue screens |
 | `WoW/Common/` | Code shared by the game modules |
 | `ThirdParty/` | Libraries linked from their upstream sources |

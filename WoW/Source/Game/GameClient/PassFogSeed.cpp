@@ -15,7 +15,7 @@ void __fastcall PassFogSeed::DeviceRestoredCallback() {
 }
 
 // INLINED
-PassFogSeed::PassFogSeed(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend, bool unk) : FFX::Pass(inputs, count, output, blend, unk) {
+PassFogSeed::PassFogSeed(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend) : FFX::Pass(inputs, count, output, blend) {
     this->m_row = 0;
     this->m_color = 0;
     s_deviceRestored = PassFogSeed::CLEAR_STATE::CLEAR_PENDING;
