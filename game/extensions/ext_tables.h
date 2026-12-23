@@ -36,6 +36,20 @@ extern "C" {
 /*
  * A function the client calls from Lua. `state` is a frame of its own: the arguments are 1 to top. It answers how many
  * values, from the top, are its results; or -1 to raise the value on top as a script error.
+ *
+ * `state` is the state Lua called it on. Inside a coroutine that is the coroutine, not the context in place that
+ * `state` of this table answers: values are read and pushed on the one, an event is signalled on the other.
+ *
+ * Which functions of this table may raise a script error, a jump that must only start under `protect`:
+ *   never: state, top, set_top, type, to_boolean, to_number, raw_geti, push_nil, push_boolean, push_number, is_secure;
+ *   when the memory runs out only: check_stack, raw_set;
+ *   `next`, when the key on top is not one of the table;
+ *   push_lstring, create_table, and to_lstring on a number, which it turns into a string in place: each may run a
+ *   step of the collector, and so the finalizer of a script, which may raise anything;
+ *   set_field, which also runs the metatable of the table when it has one;
+ *   error, always.
+ * Inside `as_own` no finalizer runs: there push_lstring, create_table and to_lstring only raise when the memory runs
+ * out.
  */
 typedef int (*ext_lua_fn)(void* state, void* user);
 
@@ -75,7 +89,8 @@ typedef struct ext_lua_api {
      * Calls fn(state, user) under lua_pcall, through a C function of the client. The top `args` values are its
      * arguments and are removed. Answers the number of results, now on top; or -1 with the error value on top, also
      * when `fn` answers -1 or more results than its stack holds. A wrong use (no function, `args` below 0 or above the
-     * top) answers -1 with a message on top and calls nothing. Leaves the taint as it found it. Nests.
+     * top) answers -1 with a message on top and calls nothing. `fn` gets the state given here. Leaves the taint as it
+     * found it, also when the error came out of an `as_own` inside `fn`. Nests.
      */
     int (*protect)(void* state, int args, ext_lua_fn fn, void* user);
 
@@ -83,8 +98,18 @@ typedef struct ext_lua_api {
     int (*is_secure)(void* state);
 
     /*
-     * Runs fn(user) as the code of the client: the taint is set aside and cannot rise while it runs, a finalizer that
-     * runs during a push included, then it is put back as found. `fn` must return: no script error may leave it.
+     * Runs fn(user) as the code of the client, for what it pushes and writes: the taint is set aside and cannot rise,
+     * and no finalizer runs, since the collector is stopped until `fn` returns; then all is put back as found. What
+     * `fn` pushes is clean. Nests, inside a load notice too.
+     *
+     * A script that `fn` runs keeps the usual rules: one run by `execute` or by an event is tainted by the functions
+     * of an addon it calls, and the metatable of an addon that `set_field` runs is run with the taint of the addon.
+     *
+     * `fn` must return: no script error may leave it. Call `protect` inside it, around whatever may raise:
+     *     as_own(Work, state);   and in Work:   if (protect(state, 0, Push, 0) < 0) { ... the error is on top ... }
+     * From a frame or a notice nothing catches an error and it ends the client. When one does leave `fn`, raised on
+     * the state of the function that called as_own or on the context, the taint and the collector are put back as
+     * found before it goes on.
      */
     void (*as_own)(void (*fn)(void* user), void* user);
 } ext_lua_api;
@@ -105,7 +130,8 @@ typedef struct ext_interface_api {
      * context in place. The name is copied. The client pushes a C function of its own that calls `fn`; when `fn`
      * answers -1, it raises the value on top as the script error. `fn` runs unprotected: call `protect` of "lua" first
      * thing in it. Again with the same name: replaces it, and a script that kept the old function gets a script error
-     * when it calls it. Null: removes it. 1, or 0 (no name, or nothing to remove).
+     * when it calls it. Null: removes it, unless a script has put something else under the name; the function of the
+     * client that had this name comes back at the next load only. 1, or 0 (no name, or nothing to remove).
      */
     int (*register_function)(const char* name, ext_lua_fn fn, void* user);
 
@@ -127,14 +153,16 @@ typedef struct ext_interface_api {
     /*
      * Signals an event to the frames that registered it. `state` is the context in place (`state` of "lua"); on its
      * stack the name of the event then its arguments, `count` counting both; they stay there. Nothing is done for
-     * another state, an index out of the table or a count the stack does not hold.
+     * another state, an index out of the table or a count the stack does not hold. A function called on a coroutine
+     * got another state: it pushes the event on `state()` of "lua".
      */
     void (*signal_event)(void* state, uint32_t index, int count);
 
     /*
      * Called before the first file of a load (`after` 0) and after the last one (1), registered functions in place,
-     * as the code of the client: the taint of an addon is set aside during the call. `addon` is null when `where` is
-     * not EXT_INTERFACE_ADDON.
+     * as the code of the client, as inside `as_own` of "lua": the taint of an addon is set aside and no finalizer
+     * runs during the call. What the call leaves on the stack of the context is removed. `addon` is null when `where`
+     * is not EXT_INTERFACE_ADDON.
      */
     void (*set_load)(void (*fn)(uint32_t where, int after, const char* toc, const char* addon));
 

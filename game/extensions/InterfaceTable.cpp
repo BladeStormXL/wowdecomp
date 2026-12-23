@@ -53,7 +53,7 @@ namespace ExtensionTables {
             return RaiseAtScript(L, lua_tostring(L, -1));
         }
 
-        int results = function->fn(L, function->user);
+        int results = CallHost(L, function->fn, function->user);
 
         if (results < 0) {
             if (lua_gettop(L) == 0) {
@@ -72,6 +72,8 @@ namespace ExtensionTables {
 
     // True when the global of this name is still the closure the client wrote for it.
     static bool IsOurs(lua_State* L, const Function& function) {
+        // Reading the global of an addon must not taint the code that removes a function.
+        Aside aside = AsideBegin(L);
         lua_pushstring(L, function.name.c_str());
         lua_rawget(L, LUA_GLOBALSINDEX);
         bool ours = lua_tocfunction(L, -1) == Dispatch;
@@ -83,6 +85,7 @@ namespace ExtensionTables {
         }
 
         lua_settop(L, -2);
+        AsideEnd(aside);
         return ours;
     }
 
@@ -92,7 +95,7 @@ namespace ExtensionTables {
             return;
         }
 
-        Taint found = TaintSetAside();
+        Aside aside = AsideBegin(L);
         lua_pushstring(L, function.name.c_str());
 
         if (function.fn) {
@@ -104,7 +107,7 @@ namespace ExtensionTables {
         }
 
         lua_rawset(L, LUA_GLOBALSINDEX);
-        TaintSet(found);
+        AsideEnd(aside);
     }
 
     static void WriteAll(lua_State* L) {
@@ -215,6 +218,7 @@ namespace ExtensionTables {
         }
 
         FrameScript_SignalEvent(index, L, count);
+        AsideKeep();
     }
 
     // ---- Loads
@@ -224,6 +228,18 @@ namespace ExtensionTables {
             s_load = fn;
             RefreshWork();
         }
+    }
+
+    struct LoadNotice {
+        uint32_t where;
+        bool after;
+        const char* toc;
+        const char* addon;
+    };
+
+    static void LoadBody(void* user) {
+        LoadNotice* notice = static_cast<LoadNotice*>(user);
+        s_load(notice->where, notice->after, notice->toc, notice->addon);
     }
 
     void InterfaceLoadWork(uint32_t where, bool after, const char* toc, const char* addon) {
@@ -239,9 +255,14 @@ namespace ExtensionTables {
         }
 
         if (s_load) {
-            Taint found = TaintSetAside();
-            s_load(where, after, toc, where == EXT_INTERFACE_ADDON ? addon : nullptr);
-            TaintSet(found);
+            // The loader passes values to the files by their place on the stack: what the DLL left there goes.
+            int top = L ? lua_gettop(L) : 0;
+            LoadNotice notice = { where, after, toc, where == EXT_INTERFACE_ADDON ? addon : nullptr };
+            RunAside(LoadBody, &notice);
+
+            if (L && L == FrameScript_GetContext()) {
+                lua_settop(L, top);
+            }
         }
     }
 
@@ -253,6 +274,7 @@ namespace ExtensionTables {
         Taint found = TaintSetAside();
         FrameScript_Execute(source, name ? name : "extension", nullptr);
         TaintSet(found);
+        AsideKeep();
     }
 
     void InterfaceForget() {

@@ -1,6 +1,8 @@
 #include "game/extensions/Common.h"
 #include "engine/ui/script/FrameScript.h"
 #include "game/ecs/Ecs.h"
+#include "third-party/lua-5.1/src/ldo.h"
+#include "third-party/lua-5.1/src/lstate.h"
 #include <atomic>
 #include <windows.h>
 
@@ -41,6 +43,157 @@ namespace ExtensionTables {
 
         lua_pushstring(L, message);
         return lua_error(L);
+    }
+
+    // ---- The taint set aside
+
+    // How many uses of Aside are open.
+    static int s_asideDepth;
+    // The coroutine a function of the DLL was called on, when it is not the script context itself.
+    static lua_State* s_coroutine;
+
+    static void StopCollector(lua_State* L) {
+        G(L)->GCthreshold = MAX_LUMEM;
+    }
+
+    Aside AsideBegin(lua_State* L) {
+        Aside aside = { TaintNow(), L ? static_cast<uintptr_t>(G(L)->GCthreshold) : 0, L, s_asideDepth };
+        TaintSet({ nullptr, 0, 0 });
+        s_asideDepth++;
+
+        if (L) {
+            StopCollector(L);
+        }
+
+        return aside;
+    }
+
+    void AsideEnd(const Aside& aside) {
+        s_asideDepth = aside.depth;
+        TaintSet(aside.taint);
+
+        // A context destroyed in between took its collector with it.
+        if (aside.L && aside.L == FrameScript_GetContext()) {
+            G(aside.L)->GCthreshold = static_cast<lu_mem>(aside.threshold);
+        }
+    }
+
+    bool AsideActive() {
+        return s_asideDepth > 0;
+    }
+
+    void AsideKeep() {
+        if (s_asideDepth > 0) {
+            if (lua_State* L = FrameScript_GetContext()) {
+                StopCollector(L);
+            }
+        }
+    }
+
+    // What things were at a call, to put them back when a script error crosses it.
+    static Aside AsideNow(lua_State* L) {
+        return { TaintNow(), L ? static_cast<uintptr_t>(G(L)->GCthreshold) : 0, L, s_asideDepth };
+    }
+
+    struct Caught {
+        lua_State* other;
+        Pfunc fn;
+        void* user;
+        int status;
+    };
+
+    static void CatchOther(lua_State*, void* user) {
+        Caught* caught = static_cast<Caught*>(user);
+        caught->status = luaD_rawrunprotected(caught->other, caught->fn, caught->user);
+    }
+
+    // Runs fn with the script errors raised on `L` or on `other` caught here. Answers the status, zero without an
+    // error, and the state the error was raised on. It makes no frame of Lua: the stack is the one of the caller.
+    static int Catch(lua_State* L, lua_State* other, Pfunc fn, void* user, lua_State** raised) {
+        *raised = L;
+
+        if (!other || other == L) {
+            return luaD_rawrunprotected(L, fn, user);
+        }
+
+        Caught caught = { other, fn, user, 0 };
+        lua_longjmp* handler = other->errorJmp;
+        int status = luaD_rawrunprotected(L, CatchOther, &caught);
+
+        if (status) {
+            // The jump passed over the handler of the other state.
+            other->errorJmp = handler;
+            return status;
+        }
+
+        *raised = other;
+        return caught.status;
+    }
+
+    struct AsideCall {
+        void (*fn)(void* user);
+        void* user;
+    };
+
+    static void AsideBody(lua_State*, void* user) {
+        AsideCall* call = static_cast<AsideCall*>(user);
+        call->fn(call->user);
+    }
+
+    void RunAside(void (*fn)(void* user), void* user) {
+        lua_State* L = FrameScript_GetContext();
+        Aside aside = AsideBegin(L);
+
+        if (!L) {
+            fn(user);
+            AsideEnd(aside);
+            return;
+        }
+
+        AsideCall call = { fn, user };
+        lua_State* raised = nullptr;
+        int status = Catch(L, s_coroutine, AsideBody, &call, &raised);
+        AsideEnd(aside);
+
+        if (status) {
+            luaD_throw(raised, status);
+        }
+    }
+
+    struct HostCall {
+        lua_State* L;
+        ext_lua_fn fn;
+        void* user;
+        int results;
+    };
+
+    static void HostBody(lua_State*, void* user) {
+        HostCall* call = static_cast<HostCall*>(user);
+        call->results = call->fn(call->L, call->user);
+    }
+
+    int CallHost(lua_State* L, ext_lua_fn fn, void* user) {
+        lua_State* context = FrameScript_GetContext();
+
+        if (L == context) {
+            return fn(L, user);
+        }
+
+        // On a coroutine the DLL holds two states it can raise an error on: this one and the context.
+        Aside found = AsideNow(context);
+        lua_State* outer = s_coroutine;
+        HostCall call = { L, fn, user, 0 };
+        lua_State* raised = nullptr;
+        s_coroutine = L;
+        int status = Catch(L, context, HostBody, &call, &raised);
+        s_coroutine = outer;
+
+        if (status) {
+            AsideEnd(found);
+            luaD_throw(raised, status);
+        }
+
+        return call.results;
     }
 
     static lua_State* State(void* state) {
@@ -117,7 +270,19 @@ namespace ExtensionTables {
 
     static void ApiSetField(void* state, int index, const char* key) {
         if (lua_State* L = State(state)) {
+            if (!AsideActive()) {
+                lua_setfield(L, index, key);
+                return;
+            }
+
+            // The table may have a metatable of an addon: its function runs with its own taint, as when any code
+            // of the client writes into such a table, and what it tainted does not stay.
+            const char* tainted = lua_tainted;
+            lua_taintexpected++;
             lua_setfield(L, index, key);
+            lua_taintexpected--;
+            lua_tainted = tainted;
+            AsideKeep();
         }
     }
 
@@ -170,7 +335,7 @@ namespace ExtensionTables {
         Protected* call = static_cast<Protected*>(lua_touserdata(L, -1));
         lua_settop(L, -2);
 
-        int results = call->fn(L, call->user);
+        int results = CallHost(L, call->fn, call->user);
 
         if (results < 0) {
             if (lua_gettop(L) == 0) {
@@ -199,11 +364,11 @@ namespace ExtensionTables {
         }
 
         lua_settop(L, -2);
-        Taint found = TaintSetAside();
+        Aside aside = AsideBegin(L == FrameScript_GetContext() ? L : nullptr);
         lua_pushlightuserdata(L, &s_protectedCallKey);
         lua_pushcclosure(L, ProtectedCall, 0);
         lua_rawset(L, LUA_REGISTRYINDEX);
-        TaintSet(found);
+        AsideEnd(aside);
         lua_pushlightuserdata(L, &s_protectedCallKey);
         lua_rawget(L, LUA_REGISTRYINDEX);
     }
@@ -235,6 +400,7 @@ namespace ExtensionTables {
         int status = lua_pcall(L, args + 1, LUA_MULTRET, 0);
 
         TaintSet(found);
+        AsideKeep();
         return status ? -1 : lua_gettop(L) - base;
     }
 
@@ -247,9 +413,7 @@ namespace ExtensionTables {
             return;
         }
 
-        Taint found = TaintSetAside();
-        fn(user);
-        TaintSet(found);
+        RunAside(fn, user);
     }
 
     const ext_lua_api g_lua = {

@@ -33,13 +33,37 @@ namespace ExtensionTables {
         lua_taintedclosure = taint.closure;
     }
 
-    // The code of the client: no taint, and none can rise, since a value read or a closure entered only taints while
-    // a native scope is counted. What is pushed then is clean even when a finalizer of an addon runs in between.
+    // No taint, and none can rise, since a value read or a closure entered only taints while a native scope is counted.
+    // Alone it is for a call into the client that handles the taint itself; anything that pushes uses Aside.
     inline Taint TaintSetAside() {
         Taint found = TaintNow();
         TaintSet({ nullptr, 0, 0 });
         return found;
     }
+
+    // The code of the client, for pushes and writes: the taint is set aside and, in the same time, no finalizer runs,
+    // since the collector is stopped. What is pushed is clean, and no script of an addon runs without its taint.
+    // Uses nest. `L` is the script context, or null when there is none.
+    struct Aside {
+        Taint taint;
+        uintptr_t threshold;
+        lua_State* L;
+        int depth;
+    };
+
+    Aside AsideBegin(lua_State* L);
+    void AsideEnd(const Aside& aside);
+    // True while a taint is set aside.
+    bool AsideActive();
+    // After a call that may have run a script, which may have started the collector again: stops it again while a
+    // taint is set aside.
+    void AsideKeep();
+    // Runs fn(user) between AsideBegin and AsideEnd. A script error that crosses it is caught, all is put back as
+    // found, and the error goes on its way.
+    void RunAside(void (*fn)(void* user), void* user);
+    // Calls a function of the DLL for Lua, on the state Lua gave. On a coroutine a script error that crosses the call
+    // is caught, all is put back as found at the call, and the error goes on its way.
+    int CallHost(lua_State* L, ext_lua_fn fn, void* user);
 
     // Raises `message` as a script error with the position of the nearest script on the call stack. Does not return.
     int RaiseAtScript(lua_State* L, const char* message);
