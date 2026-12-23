@@ -4,8 +4,6 @@
 #include "engine/ui/xml/XMLTree.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/storm/storm.h"
-#include "game/ui/support/CKBArticle.h"
-#include "game/ui/support/CKBQuery.h"
 #include "game/app/Client.h"
 #include "game/data/db/DBClient.h"
 #include "game/ui/framework/GameUI.h"
@@ -16,17 +14,12 @@
 #include "game/ui/support/CKBSystem.h"
 #include "third-party/lua-5.1/src/lua.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
-#include "game/ui/support/CKBQuery.h"
 #include "game/data/names/ValidateName.h"
 #include "game/ui/support/CKBSystem.h"
 #include "engine/base/CDataStore.h"
 #include "game/ui/chat/ChatFrame.h"
 #include "game/network/client-services/ClientServices.h"
 #include "game/ui/support/CKBIterator.h"
-#include "game/ui/support/CKBArticle.h"
-
-// STATIC: 0x00ACD538
-CKBSetup g_KnowledgeBaseSetup;
 
 // STATIC: 0x00BEA7F8
 CKBPage* CKBPage::s_pLoadingQueue_Head;
@@ -121,40 +114,6 @@ bool CKBPage::_LoadingCallback(void* param, const char* data, uint32_t size, boo
     pPage->m_eState = CKBPage::KBState_LoadSuccessful;
     pPage->m_lock.Leave();
     return true;
-}
-
-// VERIFY: ec9f19a2 auto
-// OFFSET: 0x00550E10
-int32_t CKBSetup::BeginLoading(int32_t numArticles, int32_t pageNumber) {
-    if (this->m_eState == CKBPage::KBState_LoadInProgress || this->m_inQueue) {
-        return 0;
-    }
-
-    CDynamicString url;
-    url.SetCapacity(1024);
-    url += KnowledgeBaseGetURLForLocale();
-    url += "getKBSetup.xml";
-    url += "?languageId=";
-    url += s_locale;
-    url += "&numArticles=";
-    url += numArticles;
-    url += "&pageNumber=";
-    url += pageNumber;
-    url += "&locale=";
-    url += s_localeCode;
-
-    if (!OsURLDownload(url.m_buffer, &CKBPage::_LoadingCallback, this)) {
-        this->m_eState = CKBPage::PAGE_STATE::DOWNLOAD_START_FAILED;
-        this->_SendFailureEvent();
-        return 0;
-    }
-
-    this->m_currentCategory = -1;
-    this->m_languages.m_node = nullptr;
-    this->m_categories.m_node = nullptr;
-    this->m_subCategories.m_node = nullptr;
-    this->m_articleHeaders.m_node = nullptr;
-    return this->_BeginLoading();
 }
 
 // VERIFY: 772164f4 auto
@@ -293,190 +252,6 @@ int32_t CKBPage::_GetBodyInt(const char* element, const char* child) const {
     return body ? atol(body) : 0;
 }
 
-// VERIFY: 8c81adf5 manual
-// OFFSET: 0x00550F50
-XMLNode* CKBSetup::GetLanguage(int32_t index) {
-    if (!this->CanReadXMLTree()) {
-        return nullptr;
-    }
-
-    if (!this->m_languages.m_node) {
-        XMLNode* root = XMLTree_GetRoot(this->m_pXMLTree);
-
-        if (root) {
-            XMLNode* languages = root->GetChildByName("Languages");
-
-            if (languages) {
-                this->m_languages.m_node = languages->m_child;
-                this->m_languages.m_index = 0;
-            }
-        }
-    }
-
-    this->m_languages.GoTo(index);
-    return this->m_languages.m_node;
-}
-
-// VERIFY: 6baf22c5 manual
-// OFFSET: 0x00550FB0
-XMLNode* CKBSetup::GetCategoryNode(int32_t index) {
-    if (!this->CanReadXMLTree()) {
-        return nullptr;
-    }
-
-    if (!this->m_categories.m_node) {
-        XMLNode* root = XMLTree_GetRoot(this->m_pXMLTree);
-
-        if (root) {
-            XMLNode* categories = root->GetChildByName("Categories");
-
-            if (categories) {
-                this->m_categories.m_node = categories->m_child;
-                this->m_categories.m_index = 0;
-            }
-        }
-    }
-
-    this->m_categories.GoTo(index);
-    return this->m_categories.m_node;
-}
-
-// VERIFY: 80098012 manual
-// OFFSET: 0x00551050
-XMLNode* CKBSetup::GetArticleHeader(int32_t index) {
-    if (!this->CanReadXMLTree()) {
-        return nullptr;
-    }
-
-    if (!this->m_articleHeaders.m_node) {
-        XMLNode* root = XMLTree_GetRoot(this->m_pXMLTree);
-
-        if (root) {
-            XMLNode* headers = root->GetChildByName("ArticleHeaders");
-
-            if (headers) {
-                this->m_articleHeaders.m_node = headers->m_child;
-                this->m_articleHeaders.m_index = 0;
-            }
-        }
-    }
-
-    this->m_articleHeaders.GoTo(index);
-    return this->m_articleHeaders.m_node;
-}
-
-// VERIFY: 34a727b3 manual
-// OFFSET: 0x00551100
-void CKBSetup::_ComputeCachedData() {
-    XMLNode* node = nullptr;
-    XMLNode* root = XMLTree_GetRoot(this->m_pXMLTree);
-
-    if (root) {
-        XMLNode* languages = root->GetChildByName("Languages");
-
-        if (languages) {
-            node = languages->m_child;
-            this->m_articleHeaders.m_node = node;
-            this->m_articleHeaders.m_index = 0;
-        }
-    }
-
-    for (this->m_numLanguages = 0; node; node = node->m_next) {
-        this->m_numLanguages++;
-    }
-
-    root = XMLTree_GetRoot(this->m_pXMLTree);
-
-    if (root) {
-        XMLNode* categories = root->GetChildByName("Categories");
-
-        if (categories) {
-            node = categories->m_child;
-            this->m_articleHeaders.m_node = node;
-            this->m_articleHeaders.m_index = 0;
-        }
-    }
-
-    for (this->m_numCategories = 0; node; node = node->m_next) {
-        this->m_numCategories++;
-    }
-
-    this->m_numSubCategories = 0;
-    root = XMLTree_GetRoot(this->m_pXMLTree);
-
-    if (root) {
-        XMLNode* headers = root->GetChildByName("ArticleHeaders");
-
-        if (headers) {
-            node = headers->m_child;
-            this->m_articleHeaders.m_node = node;
-            this->m_articleHeaders.m_index = 0;
-        }
-    }
-
-    for (this->m_numArticleHeaders = 0; node; node = node->m_next) {
-        this->m_numArticleHeaders++;
-    }
-}
-
-// VERIFY: 63e48dff auto
-// OFFSET: 0x005511E0
-void CKBSetup::GetCategory(int32_t category) {
-    this->m_subCategories.m_node = nullptr;
-    this->m_subCategories.m_index = 0;
-    this->m_numSubCategories = 0;
-    this->m_currentCategory = -1;
-
-    XMLNode* node = this->GetCategoryNode(category);
-
-    if (!node) {
-        return;
-    }
-
-    XMLNode* subCategories = node->GetChildByName("SubCategories");
-
-    if (!subCategories) {
-        return;
-    }
-
-    XMLNode* child = subCategories->m_child;
-
-    if (!child) {
-        return;
-    }
-
-    this->m_currentCategory = category;
-    this->m_subCategories.m_node = child;
-
-    do {
-        this->m_numSubCategories++;
-        child = child->m_next;
-    } while (child);
-}
-
-// VERIFY: a20cef53 manual
-// OFFSET: 0x005520B0
-XMLNode* CKBSetup::GetSubCategory(int32_t category, int32_t subCategory) {
-    if (!this->CanReadXMLTree() || category < 0) {
-        return nullptr;
-    }
-
-    if (this->m_currentCategory != category || !this->m_subCategories.m_node) {
-        this->GetCategory(category);
-    }
-
-    this->m_subCategories.GoTo(subCategory);
-    return this->m_subCategories.m_node;
-}
-
-// VERIFY: f258e870 auto
-// OFFSET: 0x00552100
-void CKBSetup::_SendSuccessEvent() {
-    if (CGGameUI::m_initialized) {
-        FrameScript_SignalEvent(SCRIPT_EVENT_KNOWLEDGE_BASE_SETUP_LOAD_SUCCESS, nullptr);
-    }
-}
-
 // VERIFY: f1e62326 auto
 // OFFSET: 0x005EEB70
 void CKBPage::_SendSuccessEvent() {
@@ -487,53 +262,9 @@ void CKBPage::_SendSuccessEvent() {
 void CKBPage::_SendFailureEvent() {
 }
 
-// INLINED
-CKBSetup::CKBSetup() {
-    this->m_numLanguages = 0;
-    this->m_numCategories = 0;
-    this->m_numSubCategories = 0;
-    this->m_numArticleHeaders = 0;
-    this->m_currentCategory = -1;
-    this->m_languages.m_node = nullptr;
-    this->m_languages.m_index = 0;
-    this->m_categories.m_node = nullptr;
-    this->m_categories.m_index = 0;
-    this->m_subCategories.m_node = nullptr;
-    this->m_subCategories.m_index = 0;
-    this->m_articleHeaders.m_node = nullptr;
-    this->m_articleHeaders.m_index = 0;
-}
-
 // VERIFY: 1b2d7a48 manual
 // OFFSET: 0x005EEB70
 void CKBPage::Initialize() {
-}
-
-// VERIFY: c721f005 auto
-// OFFSET: 0x00550940
-const char* KnowledgeBaseGetURLForLocale() {
-    switch (LocaleNameToIndex(s_localeCode)) {
-        case DB_LOCALE_deDE:
-        case DB_LOCALE_enGB:
-        case DB_LOCALE_esES:
-        case DB_LOCALE_frFR:
-        case DB_LOCALE_ruRU:
-            return "http://support.wow-europe.com/kb/";
-
-        case DB_LOCALE_koKR:
-            return "http://support.worldofwarcraft.co.kr/kb/";
-
-        case DB_LOCALE_zhCN:
-        case DB_LOCALE_enCN:
-            return "http://cn.kbase.blizzard.com/kb/wow/";
-
-        case DB_LOCALE_zhTW:
-        case DB_LOCALE_enTW:
-            return "http://support.wowtaiwan.com.tw/kb/";
-
-        default:
-            return "http://support.worldofwarcraft.com/kb/";
-    }
 }
 
 // VERIFY: 8a5437bf manual
@@ -576,59 +307,6 @@ void CKBPage::Shutdown() {
         OsSleep(1);
         CKBPage::UpdateLoadingQueue();
     }
-
-    if (g_KnowledgeBaseSetup.m_pXMLTree) {
-        XMLTree_Free(g_KnowledgeBaseSetup.m_pXMLTree);
-        XMLTree_Cleanup();
-        g_KnowledgeBaseSetup.m_pXMLTree = nullptr;
-    }
-
-    if (g_KnowledgeBaseSetup.m_data) {
-        CDynamicString* data = g_KnowledgeBaseSetup.m_data;
-        data->~CDynamicString();
-        SMemFree(data, "delete", SLOG_FUNCTION, 0);
-        g_KnowledgeBaseSetup.m_data = nullptr;
-    }
-
-    g_KnowledgeBaseSetup.m_eState = CKBPage::PAGE_STATE::IDLE;
-
-    if (g_KnowledgeBaseQuery.m_pXMLTree) {
-        XMLTree_Free(g_KnowledgeBaseQuery.m_pXMLTree);
-        XMLTree_Cleanup();
-        g_KnowledgeBaseQuery.m_pXMLTree = nullptr;
-    }
-
-    if (g_KnowledgeBaseQuery.m_data) {
-        CDynamicString* data = g_KnowledgeBaseQuery.m_data;
-        data->~CDynamicString();
-        SMemFree(data, "delete", SLOG_FUNCTION, 0);
-        g_KnowledgeBaseQuery.m_data = nullptr;
-    }
-
-    g_KnowledgeBaseQuery.m_eState = CKBPage::PAGE_STATE::IDLE;
-
-    if (g_KnowledgeBaseArticle.m_pXMLTree) {
-        XMLTree_Free(g_KnowledgeBaseArticle.m_pXMLTree);
-        XMLTree_Cleanup();
-        g_KnowledgeBaseArticle.m_pXMLTree = nullptr;
-    }
-
-    if (g_KnowledgeBaseArticle.m_data) {
-        CDynamicString* data = g_KnowledgeBaseArticle.m_data;
-        data->~CDynamicString();
-        SMemFree(data, "delete", SLOG_FUNCTION, 0);
-        g_KnowledgeBaseArticle.m_data = nullptr;
-    }
-
-    g_KnowledgeBaseArticle.m_eState = CKBPage::PAGE_STATE::IDLE;
-}
-
-// VERIFY: 22ec21ae auto
-// OFFSET: 0x00552120
-void CKBSetup::_SendFailureEvent() {
-    if (CGGameUI::m_initialized) {
-        FrameScript_SignalEvent(SCRIPT_EVENT_KNOWLEDGE_BASE_SETUP_LOAD_FAILURE, nullptr);
-    }
 }
 
 // VERIFY: 9e42057a auto
@@ -652,338 +330,58 @@ static int32_t Script_KBSystem_GetServerNotice(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 64710f8f auto
-// OFFSET: 0x00551720
-static int32_t Script_KBSetup_BeginLoading(lua_State* L) {
-    int32_t numArticles = static_cast<int32_t>(lua_tonumber(L, 1));
-    int32_t pageNumber = static_cast<int32_t>(lua_tonumber(L, 2));
-    g_KnowledgeBaseSetup.BeginLoading(numArticles, pageNumber);
+// The knowledge base was a set of web pages, and the client loads none: a load fails at once and every reader answers
+// as it does while its page is not loaded.
+static int32_t Script_KB_NotLoaded(lua_State* L) {
+    lua_pushboolean(L, 0);
+    return 1;
+}
+
+static int32_t Script_KBSetup_BeginLoading(lua_State*) {
+    if (CGGameUI::m_initialized) {
+        FrameScript_SignalEvent(SCRIPT_EVENT_KNOWLEDGE_BASE_SETUP_LOAD_FAILURE, nullptr);
+    }
+
     return 0;
 }
 
-// VERIFY: e0016275 auto
-// OFFSET: 0x00551760
-static int32_t Script_KBSetup_IsLoaded(lua_State* L) {
-    lua_pushboolean(L, g_KnowledgeBaseSetup.IsLoaded());
-    return 1;
-}
-
-// VERIFY: bc5e561c auto
-// OFFSET: 0x00551B90
-static int32_t Script_KBQuery_IsLoaded(lua_State* L) {
-    lua_pushboolean(L, g_KnowledgeBaseQuery.IsLoaded());
-    return 1;
-}
-
-// VERIFY: 1d0a0bbd auto
-// OFFSET: 0x00551DA0
-static int32_t Script_KBArticle_IsLoaded(lua_State* L) {
-    lua_pushboolean(L, g_KnowledgeBaseArticle.IsLoaded());
-    return 1;
-}
-
-// VERIFY: 3bb58cb3 auto
-// OFFSET: 0x00551790
-static int32_t Script_KBSetup_GetLanguageCount(lua_State* L) {
-    if (!g_KnowledgeBaseSetup.IsLoaded()) {
-        return luaL_error(L, "KBSetup_GetLanguageCount() failed because setup is not loaded");
+static int32_t Script_KBArticle_BeginLoading(lua_State*) {
+    if (CGGameUI::m_initialized) {
+        FrameScript_SignalEvent(SCRIPT_EVENT_KNOWLEDGE_BASE_ARTICLE_LOAD_FAILURE, nullptr);
     }
 
-    lua_pushnumber(L, g_KnowledgeBaseSetup.m_numLanguages);
-    return 1;
-}
-
-// VERIFY: 453300cc auto
-// OFFSET: 0x005518C0
-static int32_t Script_KBSetup_GetCategoryCount(lua_State* L) {
-    if (!g_KnowledgeBaseSetup.IsLoaded()) {
-        return luaL_error(L, "KBSetup_GetCategoryCount() failed because setup is not loaded");
-    }
-
-    lua_pushnumber(L, g_KnowledgeBaseSetup.m_numCategories);
-    return 1;
-}
-
-// VERIFY: 039b02dc auto
-// OFFSET: 0x005519F0
-static int32_t Script_KBSetup_GetArticleHeaderCount(lua_State* L) {
-    if (!g_KnowledgeBaseSetup.IsLoaded()) {
-        return luaL_error(L, "KBSetup_GetArticleHeaderCount() failed because setup is not loaded");
-    }
-
-    lua_pushnumber(L, g_KnowledgeBaseSetup.m_numArticleHeaders);
-    return 1;
-}
-
-// VERIFY: 516cbb9d auto
-// OFFSET: 0x00551BC0
-static int32_t Script_KBQuery_GetArticleHeaderCount(lua_State* L) {
-    if (!g_KnowledgeBaseQuery.IsLoaded()) {
-        return luaL_error(L, "KBQuery_GetArticleHeaderCount() failed because query is not loaded");
-    }
-
-    lua_pushnumber(L, g_KnowledgeBaseQuery.m_numArticleHeaders);
-    return 1;
-}
-
-// VERIFY: 511f6008 manual
-// OFFSET: 0x005517D0
-static int32_t Script_KBSetup_GetLanguageData(lua_State* L) {
-    if (!g_KnowledgeBaseSetup.IsLoaded()) {
-        luaL_error(L, "KBSetup_GetLanguageData() failed because setup is not loaded");
-        return 0;
-    }
-
-    XMLNode* node = g_KnowledgeBaseSetup.GetLanguage(static_cast<int32_t>(lua_tonumber(L, 1)) - 1);
-
-    if (!node) {
-        luaL_error(L, "KBSetup_GetLanguageData() called with invalid category index");
-        return 0;
-    }
-
-    lua_pushnumber(L, g_KnowledgeBaseSetup._GetInt(node, "id"));
-    lua_pushstring(L, g_KnowledgeBaseSetup.CanReadXMLTree() ? node->GetAttributeByName("caption") : nullptr);
-    return 2;
-}
-
-// VERIFY: f63ffcdf manual
-// OFFSET: 0x00551900
-static int32_t Script_KBSetup_GetCategoryData(lua_State* L) {
-    if (!g_KnowledgeBaseSetup.IsLoaded()) {
-        luaL_error(L, "KBSetup_GetCategoryData() failed because setup is not loaded");
-        return 0;
-    }
-
-    XMLNode* node = g_KnowledgeBaseSetup.GetCategoryNode(static_cast<int32_t>(lua_tonumber(L, 1)) - 1);
-
-    if (!node) {
-        luaL_error(L, "KBSetup_GetCategoryData() called with invalid category index");
-        return 0;
-    }
-
-    lua_pushnumber(L, g_KnowledgeBaseSetup._GetInt(node, "id"));
-    lua_pushstring(L, g_KnowledgeBaseSetup.CanReadXMLTree() ? node->GetAttributeByName("caption") : nullptr);
-    return 2;
-}
-
-// VERIFY: 2a3a128f manual
-// OFFSET: 0x00551A30
-static int32_t Script_KBSetup_GetArticleHeaderData(lua_State* L) {
-    if (!g_KnowledgeBaseSetup.IsLoaded()) {
-        luaL_error(L, "KBSetup_GetArticleHeaderData() failed because setup is not loaded");
-        return 0;
-    }
-
-    XMLNode* node = g_KnowledgeBaseSetup.GetArticleHeader(static_cast<int32_t>(lua_tonumber(L, 1)) - 1);
-
-    if (!node) {
-        luaL_error(L, "KBSetup_GetArticleHeaderData() called with invalid article header index");
-        return 0;
-    }
-
-    lua_pushnumber(L, g_KnowledgeBaseSetup._GetInt(node, "id"));
-    lua_pushstring(L, g_KnowledgeBaseSetup.CanReadXMLTree() ? node->GetAttributeByName("subject") : nullptr);
-    lua_pushboolean(L, g_KnowledgeBaseSetup._GetBool(node, "hotIssue"));
-    lua_pushboolean(L, g_KnowledgeBaseSetup._GetBool(node, "updated"));
-    return 4;
-}
-
-// VERIFY: 58c4251a auto
-// OFFSET: 0x00551B40
-static int32_t Script_KBSetup_GetTotalArticleCount(lua_State* L) {
-    if (!g_KnowledgeBaseSetup.IsLoaded()) {
-        luaL_error(L, "KBSetup_GetTotalArticleCount() failed because setup is not loaded");
-        return 0;
-    }
-
-    lua_pushnumber(L, g_KnowledgeBaseSetup._GetInt("ArticleHeaders", "articleCount"));
-    return 1;
-}
-
-// VERIFY: 6159c4ce manual
-// OFFSET: 0x00551C00
-static int32_t Script_KBQuery_GetArticleHeaderData(lua_State* L) {
-    if (!g_KnowledgeBaseQuery.IsLoaded()) {
-        luaL_error(L, "KBQuery_GetArticleHeaderData() failed because query is not loaded");
-        return 0;
-    }
-
-    XMLNode* node = g_KnowledgeBaseQuery.GetArticleHeader(static_cast<int32_t>(lua_tonumber(L, 1)) - 1);
-
-    if (!node) {
-        luaL_error(L, "KBQuery_GetArticleHeaderData() called with invalid article header index");
-        return 0;
-    }
-
-    lua_pushnumber(L, g_KnowledgeBaseQuery._GetInt(node, "id"));
-    lua_pushstring(L, g_KnowledgeBaseQuery.CanReadXMLTree() ? node->GetAttributeByName("subject") : nullptr);
-    lua_pushboolean(L, g_KnowledgeBaseQuery._GetBool(node, "hotIssue"));
-    lua_pushboolean(L, g_KnowledgeBaseQuery._GetBool(node, "updated"));
-    return 4;
-}
-
-// VERIFY: 73c4bd52 auto
-// OFFSET: 0x00551D10
-static int32_t Script_KBQuery_GetTotalArticleCount(lua_State* L) {
-    if (!g_KnowledgeBaseQuery.IsLoaded()) {
-        luaL_error(L, "KBQuery_GetTotalArticleCount() failed because query is not loaded");
-        return 0;
-    }
-
-    lua_pushnumber(L, g_KnowledgeBaseQuery._GetInt("ArticleHeaders", "articleCount"));
-    return 1;
-}
-
-// VERIFY: f4fc784c auto
-// OFFSET: 0x00551D60
-static int32_t Script_KBArticle_BeginLoading(lua_State* L) {
-    int32_t articleId = static_cast<int32_t>(lua_tonumber(L, 1));
-    int32_t searchType = static_cast<int32_t>(lua_tonumber(L, 2));
-    g_KnowledgeBaseArticle.BeginLoading(articleId, searchType);
     return 0;
 }
 
-// VERIFY: 0075add2 manual
-// OFFSET: 0x00551DD0
-static int32_t Script_KBArticle_GetData(lua_State* L) {
-    if (!g_KnowledgeBaseArticle.IsLoaded()) {
-        luaL_error(L, "KBArticle_GetData() failed because article is not loaded");
-        return 0;
-    }
+#define KB_NEEDS(name, page) \
+    { name, [](lua_State* L) -> int { return luaL_error(L, name "() failed because " page " is not loaded"); } }
 
-    lua_pushnumber(L, g_KnowledgeBaseArticle._GetBodyInt("Article", "id"));
-    lua_pushstring(L, g_KnowledgeBaseArticle._GetBodyString("Article", "subject"));
-    lua_pushstring(L, g_KnowledgeBaseArticle._GetBodyString("Article", "subjectAlt"));
-    lua_pushstring(L, g_KnowledgeBaseArticle._GetBodyString("Article", "ArticleText"));
-    lua_pushstring(L, g_KnowledgeBaseArticle._GetBodyString("Article", "keyword"));
-    lua_pushnumber(L, g_KnowledgeBaseArticle._GetBodyInt("Article", "languageId"));
-    lua_pushboolean(L, g_KnowledgeBaseArticle._GetBodyBool("Article", "hotIssue"));
-    return 7;
-}
-
-// VERIFY: 52b22198 manual
-// OFFSET: 0x005523A0
-static int32_t Script_KBSetup_GetSubCategoryCount(lua_State* L) {
-    if (!g_KnowledgeBaseSetup.IsLoaded()) {
-        luaL_error(L, "KBSetup_GetSubCategoryCount() failed because setup is not loaded");
-        return 0;
-    }
-
-    double category = lua_tonumber(L, 1);
-    int32_t count;
-
-    if (g_KnowledgeBaseSetup.m_currentCategory == category - 1.0) {
-        count = g_KnowledgeBaseSetup.m_numSubCategories;
-    } else if (g_KnowledgeBaseSetup.CanReadXMLTree()) {
-        g_KnowledgeBaseSetup.GetCategory(static_cast<int32_t>(category - 1.0));
-        count = g_KnowledgeBaseSetup.m_numSubCategories;
-    } else {
-        count = 0;
-    }
-
-    lua_pushnumber(L, count);
-    return 1;
-}
-
-// VERIFY: cc04f165 manual
-// OFFSET: 0x00552440
-static int32_t Script_KBSetup_GetSubCategoryData(lua_State* L) {
-    if (!g_KnowledgeBaseSetup.IsLoaded()) {
-        luaL_error(L, "KBSetup_GetSubCategoryData() failed because setup is not loaded");
-        return 0;
-    }
-
-    int32_t subCategory = static_cast<int32_t>(lua_tonumber(L, 2)) - 1;
-    int32_t category = static_cast<int32_t>(lua_tonumber(L, 1) - 1.0);
-    XMLNode* node = g_KnowledgeBaseSetup.GetSubCategory(category, subCategory);
-
-    if (!node) {
-        luaL_error(L, "KBSetup_GetSubCategoryData() called with invalid category or sub category index");
-        return 0;
-    }
-
-    lua_pushnumber(L, g_KnowledgeBaseSetup._GetInt(node, "id"));
-    lua_pushstring(L, g_KnowledgeBaseSetup.CanReadXMLTree() ? node->GetAttributeByName("caption") : nullptr);
-    return 2;
-}
-
-// VERIFY: f0e5209c manual
-// OFFSET: 0x00552580
-static int32_t Script_KBQuery_BeginLoading(lua_State* L) {
-    if (!g_KnowledgeBaseSetup.IsLoaded()) {
-        luaL_error(L, "KBQuery_BeginLoading() failed because setup is not loaded");
-        return 0;
-    }
-
-    const char* query = lua_tolstring(L, 1, nullptr);
-
-    if (!query) {
-        luaL_error(L, "KBQuery_BeginLoading() called with a null string for search query");
-        return 0;
-    }
-
-    if (SStrLen(query) > 128) {
-        luaL_error(L, "KBQuery_BeginLoading() called with a string > 128 bytes for search query");
-        return 0;
-    }
-
-    int32_t category = static_cast<int32_t>(lua_tonumber(L, 2));
-    int32_t subCategory = static_cast<int32_t>(lua_tonumber(L, 3));
-    int32_t numArticles = static_cast<int32_t>(lua_tonumber(L, 4));
-    int32_t pageNumber = static_cast<int32_t>(lua_tonumber(L, 5));
-    int32_t categoryId = -1;
-
-    if (subCategory || category) {
-        XMLNode* node;
-
-        if (subCategory) {
-            if (!category) {
-                luaL_error(L, "KBQuery_BeginLoading() called with subcategory without category");
-                return 0;
-            }
-
-            node = g_KnowledgeBaseSetup.GetSubCategory(category - 1, subCategory - 1);
-        } else {
-            node = g_KnowledgeBaseSetup.GetCategoryNode(category - 1);
-        }
-
-        if (!node) {
-            luaL_error(L, "KBSetup_GetCategoryData() called with invalid category index");
-            return 0;
-        }
-
-        categoryId = g_KnowledgeBaseSetup._GetInt(node, "id");
-    }
-
-    g_KnowledgeBaseQuery.BeginLoading(query, categoryId, numArticles, pageNumber);
-    return 0;
-}
-
-// STATIC: 0x00ACD488
-static FrameScript_Method s_apMethodMap[] = {
+static const FrameScript_Method s_apMethodMap[] = {
     { "KBSetup_BeginLoading", &Script_KBSetup_BeginLoading },
-    { "KBSetup_IsLoaded", &Script_KBSetup_IsLoaded },
-    { "KBSetup_GetLanguageCount", &Script_KBSetup_GetLanguageCount },
-    { "KBSetup_GetLanguageData", &Script_KBSetup_GetLanguageData },
-    { "KBSetup_GetCategoryCount", &Script_KBSetup_GetCategoryCount },
-    { "KBSetup_GetCategoryData", &Script_KBSetup_GetCategoryData },
-    { "KBSetup_GetSubCategoryCount", &Script_KBSetup_GetSubCategoryCount },
-    { "KBSetup_GetSubCategoryData", &Script_KBSetup_GetSubCategoryData },
-    { "KBSetup_GetArticleHeaderCount", &Script_KBSetup_GetArticleHeaderCount },
-    { "KBSetup_GetArticleHeaderData", &Script_KBSetup_GetArticleHeaderData },
-    { "KBSetup_GetTotalArticleCount", &Script_KBSetup_GetTotalArticleCount },
-    { "KBQuery_BeginLoading", &Script_KBQuery_BeginLoading },
-    { "KBQuery_IsLoaded", &Script_KBQuery_IsLoaded },
-    { "KBQuery_GetArticleHeaderCount", &Script_KBQuery_GetArticleHeaderCount },
-    { "KBQuery_GetArticleHeaderData", &Script_KBQuery_GetArticleHeaderData },
-    { "KBQuery_GetTotalArticleCount", &Script_KBQuery_GetTotalArticleCount },
+    { "KBSetup_IsLoaded", &Script_KB_NotLoaded },
+    KB_NEEDS("KBSetup_GetLanguageCount", "setup"),
+    KB_NEEDS("KBSetup_GetLanguageData", "setup"),
+    KB_NEEDS("KBSetup_GetCategoryCount", "setup"),
+    KB_NEEDS("KBSetup_GetCategoryData", "setup"),
+    KB_NEEDS("KBSetup_GetSubCategoryCount", "setup"),
+    KB_NEEDS("KBSetup_GetSubCategoryData", "setup"),
+    KB_NEEDS("KBSetup_GetArticleHeaderCount", "setup"),
+    KB_NEEDS("KBSetup_GetArticleHeaderData", "setup"),
+    KB_NEEDS("KBSetup_GetTotalArticleCount", "setup"),
+    KB_NEEDS("KBQuery_BeginLoading", "setup"),
+    { "KBQuery_IsLoaded", &Script_KB_NotLoaded },
+    KB_NEEDS("KBQuery_GetArticleHeaderCount", "query"),
+    KB_NEEDS("KBQuery_GetArticleHeaderData", "query"),
+    KB_NEEDS("KBQuery_GetTotalArticleCount", "query"),
     { "KBArticle_BeginLoading", &Script_KBArticle_BeginLoading },
-    { "KBArticle_IsLoaded", &Script_KBArticle_IsLoaded },
-    { "KBArticle_GetData", &Script_KBArticle_GetData },
+    { "KBArticle_IsLoaded", &Script_KB_NotLoaded },
+    KB_NEEDS("KBArticle_GetData", "article"),
     { "KBSystem_GetMOTD", &Script_KBSystem_GetMOTD },
     { "KBSystem_GetServerStatus", &Script_KBSystem_GetServerStatus },
     { "KBSystem_GetServerNotice", &Script_KBSystem_GetServerNotice },
 };
+
+#undef KB_NEEDS
 
 // VERIFY: a3329701 auto
 // OFFSET: 0x00552010
@@ -1001,149 +399,8 @@ void KnowledgeBase_UnregisterScriptFunctions() {
     }
 }
 
-// STATIC: 0x00ACD5B0
-CKBQuery g_KnowledgeBaseQuery;
-
 // STATIC: 0x00ACD474
 static const char s_hexDigits[] = "0123456789ABCDEF";
-
-// INLINED
-CKBQuery::CKBQuery() {
-    this->m_numArticleHeaders = 0;
-    this->m_articleHeaders.m_node = nullptr;
-    this->m_articleHeaders.m_index = 0;
-}
-
-// VERIFY: 6e2f7385 manual
-// OFFSET: 0x00551250
-XMLNode* CKBQuery::GetArticleHeader(int32_t index) {
-    if (!this->CanReadXMLTree()) {
-        return nullptr;
-    }
-
-    if (!this->m_articleHeaders.m_node) {
-        XMLNode* root = XMLTree_GetRoot(this->m_pXMLTree);
-
-        if (root) {
-            XMLNode* headers = root->GetChildByName("ArticleHeaders");
-
-            if (headers) {
-                this->m_articleHeaders.m_node = headers->m_child;
-                this->m_articleHeaders.m_index = 0;
-            }
-        }
-    }
-
-    this->m_articleHeaders.GoTo(index);
-    return this->m_articleHeaders.m_node;
-}
-
-// VERIFY: 01823e52 auto
-// OFFSET: 0x00551350
-void CKBQuery::_ComputeCachedData() {
-    XMLNode* node = XMLTree_GetRoot(this->m_pXMLTree);
-
-    if (node) {
-        node = node->GetChildByName("ArticleHeaders");
-
-        if (node) {
-            node = node->m_child;
-            this->m_articleHeaders.m_node = node;
-            this->m_articleHeaders.m_index = 0;
-        }
-    }
-
-    for (this->m_numArticleHeaders = 0; node; node = node->m_next) {
-        this->m_numArticleHeaders++;
-    }
-}
-
-// VERIFY: 28ed3119 manual
-// OFFSET: 0x005513A0
-void CKBQuery::_AppendMangledSearchQuery(CDynamicString& url, const char* query) {
-    for (uint8_t c = *query; c; c = *++query) {
-        if (IsAlphaEnglish(c) || IsNumeric(c)) {
-            url += *query;
-        } else {
-            url += '%';
-            url += s_hexDigits[c >> 4];
-            url += s_hexDigits[c & 0xF];
-        }
-    }
-}
-
-// VERIFY: e70fa306 auto
-// OFFSET: 0x00552140
-int32_t CKBQuery::BeginLoading(const char* query, int32_t categoryId, int32_t numArticles, int32_t pageNumber) {
-    if (this->m_eState == CKBPage::KBState_LoadInProgress || this->m_inQueue) {
-        return 0;
-    }
-
-    if (!*query) {
-        query = nullptr;
-    }
-
-    CDynamicString url;
-    url.SetCapacity(1024);
-    url += KnowledgeBaseGetURLForLocale();
-    url += "sendKBQuery.xml";
-    url += '?';
-    STORM_ASSERT(m_eState != KBState_LoadInProgress);
-
-    if (query) {
-        url += "searchQuery=";
-        CKBQuery::_AppendMangledSearchQuery(url, query);
-
-        if (categoryId != -1) {
-            url += '&';
-            url += "categoryId=";
-            url += categoryId;
-        }
-
-        url += '&';
-    } else if (categoryId != -1) {
-        url += "categoryId=";
-        url += categoryId;
-        url += '&';
-    }
-
-    url += "languageId=";
-    url += s_locale;
-    url += "&numArticles=";
-    url += numArticles;
-    url += "&pageNumber=";
-    url += pageNumber;
-    url += "&locale=";
-    url += s_localeCode;
-
-    STORM_ASSERT(m_eState != KBState_LoadInProgress);
-
-    if (!OsURLDownload(url.m_buffer, &CKBPage::_LoadingCallback, this)) {
-        this->m_eState = CKBPage::PAGE_STATE::DOWNLOAD_START_FAILED;
-        this->_SendFailureEvent();
-        return 0;
-    }
-
-    this->m_articleHeaders.m_node = nullptr;
-    STORM_ASSERT(m_eState != KBState_LoadInProgress);
-    return this->_BeginLoading();
-}
-
-// VERIFY: 956da126 auto
-// OFFSET: 0x00552300
-void CKBQuery::_SendSuccessEvent() {
-    if (CGGameUI::m_initialized) {
-        FrameScript_SignalEvent(SCRIPT_EVENT_KNOWLEDGE_BASE_QUERY_LOAD_SUCCESS, nullptr);
-    }
-}
-
-// VERIFY: 7b9f8b96 auto
-// OFFSET: 0x00552320
-void CKBQuery::_SendFailureEvent() {
-    if (CGGameUI::m_initialized) {
-        FrameScript_SignalEvent(SCRIPT_EVENT_KNOWLEDGE_BASE_QUERY_LOAD_FAILURE, nullptr);
-    }
-}
 
 // STATIC: 0x00BEA7FC
 CDynamicString s_motd;
@@ -1315,61 +572,4 @@ void CKBIterator::GoToChild(const char* name) {
     }
 
     this->m_node = child;
-}
-
-// STATIC: 0x00ACD600
-CKBArticle g_KnowledgeBaseArticle;
-
-// INLINED
-CKBArticle::CKBArticle() {
-}
-
-// VERIFY: 431409c4 auto
-// OFFSET: 0x005EEB70
-void CKBArticle::_ComputeCachedData() {
-}
-
-// VERIFY: ffc220ae auto
-// OFFSET: 0x00551430
-int32_t CKBArticle::BeginLoading(int32_t articleId, int32_t searchType) {
-    if (this->m_eState == CKBPage::KBState_LoadInProgress || this->m_inQueue) {
-        return 0;
-    }
-
-    CDynamicString url;
-    url.SetCapacity(1024);
-    url += KnowledgeBaseGetURLForLocale();
-    url += "sendKBArticleQuery.xml";
-    url += "?articleId=";
-    url += articleId;
-    url += "&languageId=";
-    url += s_locale;
-    url += "&searchType=";
-    url += searchType;
-    url += "&locale=";
-    url += s_localeCode;
-
-    if (!OsURLDownload(url.m_buffer, &CKBPage::_LoadingCallback, this)) {
-        this->m_eState = CKBPage::PAGE_STATE::DOWNLOAD_START_FAILED;
-        this->_SendFailureEvent();
-        return 0;
-    }
-
-    return this->_BeginLoading();
-}
-
-// VERIFY: 224696f2 auto
-// OFFSET: 0x00552340
-void CKBArticle::_SendSuccessEvent() {
-    if (CGGameUI::m_initialized) {
-        FrameScript_SignalEvent(SCRIPT_EVENT_KNOWLEDGE_BASE_ARTICLE_LOAD_SUCCESS, nullptr);
-    }
-}
-
-// VERIFY: cd1f15d5 auto
-// OFFSET: 0x00552360
-void CKBArticle::_SendFailureEvent() {
-    if (CGGameUI::m_initialized) {
-        FrameScript_SignalEvent(SCRIPT_EVENT_KNOWLEDGE_BASE_ARTICLE_LOAD_FAILURE, nullptr);
-    }
 }

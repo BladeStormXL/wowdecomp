@@ -90,33 +90,6 @@ class CKBPage {
     int32_t _GetBodyInt(const char* element, const char* child) const;
 };
 
-class CKBSetup : public CKBPage {
-    public:
-    /* 0040 */ int32_t m_numLanguages;
-    /* 0044 */ int32_t m_numCategories;
-    /* 0048 */ int32_t m_numSubCategories;
-    /* 004C */ int32_t m_numArticleHeaders;
-    /* 0050 */ int32_t m_currentCategory;
-    /* 0054 */ CKBIterator m_languages;
-    /* 005C */ CKBIterator m_categories;
-    /* 0064 */ CKBIterator m_subCategories;
-    /* 006C */ CKBIterator m_articleHeaders;
-
-    CKBSetup();
-    int32_t BeginLoading(int32_t numArticles, int32_t pageNumber);
-    XMLNode* GetLanguage(int32_t index);
-    XMLNode* GetCategoryNode(int32_t index);
-    XMLNode* GetArticleHeader(int32_t index);
-    void GetCategory(int32_t category);
-    XMLNode* GetSubCategory(int32_t category, int32_t subCategory);
-    virtual void _ComputeCachedData();
-    virtual void _SendSuccessEvent();
-    virtual void _SendFailureEvent();
-};
-
-extern CKBSetup g_KnowledgeBaseSetup;
-
-const char* KnowledgeBaseGetURLForLocale();
 void KnowledgeBase_RegisterScriptFunctions();
 void KnowledgeBase_UnregisterScriptFunctions();
 
