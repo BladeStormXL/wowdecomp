@@ -186,6 +186,20 @@ typedef struct ext_manifest {
 /* api_size of an extension whose last used function is `member`. */
 #define EXT_NEEDS(member) ((uint32_t)(offsetof(ext_api, member) + sizeof(((ext_api*)0)->member)))
 
+/* ---- Sizes, x64. A packing option of your compiler that changes one of them stops the build here. */
+
+#define EXT_SIZE_IS(type, size) typedef char type##_size_is_##size[sizeof(type) == (size) ? 1 : -1]
+
+EXT_SIZE_IS(ext_term, 16);
+EXT_SIZE_IS(ext_column, 16);
+EXT_SIZE_IS(ext_transform, 32);
+EXT_SIZE_IS(ext_rows, 48);
+EXT_SIZE_IS(ext_life, 40);
+EXT_SIZE_IS(ext_field_change, 24);
+EXT_SIZE_IS(ext_field_changes, 32);
+EXT_SIZE_IS(ext_manifest, 24);
+EXT_SIZE_IS(ext_api, 184);
+
 EXT_EXPORT const ext_manifest* ext_describe(void);
 EXT_EXPORT int32_t ext_load(const ext_api* api); /* EXT_OK, or anything else to refuse */
 EXT_EXPORT void ext_unload(const ext_api* api);
