@@ -231,7 +231,9 @@ char* CGxDeviceVulkan::IBufLockStream(CGxBuf* buf) {
         index = 0;
 
         if (stream->current.handle) {
-            stream->used.push_back({ this->m_frames.Current(), stream->current });
+            // One submission more than the current one: pieces locked before the wrap are drawn later in the pass, and a query
+            // read in between submits.
+            stream->used.push_back({ this->m_frames.Current() + 1, stream->current });
             stream->current = {};
         }
     }
