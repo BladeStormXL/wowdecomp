@@ -111,11 +111,10 @@ Emitter::Id Emitter::IntRegister(uint32_t number) {
 
     if (number >= 16) {
         this->Refuse("an integer register above i15");
-        return this->m_w.ConstNull(this->m_ivec4);
     }
 
-    const Id element = this->m_w.Op(OpAccessChain, this->m_ptrFileIVec4, { this->RegisterFile(), this->m_w.ConstInt(1), this->m_w.ConstInt(static_cast<int32_t>(number)) });
-    return this->m_w.Op(OpLoad, this->m_ivec4, { element, static_cast<uint32_t>(spv::MemoryAccessMask::Aligned), 16 });
+    // Nobody sets the integer registers.
+    return this->m_w.ConstNull(this->m_ivec4);
 }
 
 Emitter::Id Emitter::BoolRegister(uint32_t number) {
@@ -127,12 +126,10 @@ Emitter::Id Emitter::BoolRegister(uint32_t number) {
 
     if (number >= 16) {
         this->Refuse("a boolean register above b15");
-        return this->m_w.ConstBool(false);
     }
 
-    const Id element = this->m_w.Op(OpAccessChain, this->m_ptrFileUint, { this->RegisterFile(), this->m_w.ConstInt(2), this->m_w.ConstInt(static_cast<int32_t>(number)) });
-    const Id word = this->m_w.Op(OpLoad, this->m_uint, { element, static_cast<uint32_t>(spv::MemoryAccessMask::Aligned), 4 });
-    return this->m_w.Op(OpINotEqual, this->m_bool, { word, this->m_w.ConstUint(0) });
+    // Nobody sets the boolean registers.
+    return this->m_w.ConstBool(false);
 }
 
 Emitter::Id Emitter::TempVariable(uint32_t number) {

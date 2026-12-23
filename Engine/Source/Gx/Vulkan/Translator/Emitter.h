@@ -175,8 +175,6 @@ class Emitter {
     Id m_ptrPushPointer = 0;
     Id m_ptrPushUint = 0;
     Id m_ptrFileVec4 = 0;
-    Id m_ptrFileIVec4 = 0;
-    Id m_ptrFileUint = 0;
     /// The pointer to a register file.
     Id m_pushRegisterType = 0;
 

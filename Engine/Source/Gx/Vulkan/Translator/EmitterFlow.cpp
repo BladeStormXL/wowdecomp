@@ -4,6 +4,11 @@ namespace GxVk::ShaderModel {
 
 using enum spv::Op;
 
+namespace {
+    // The only source modifier a b# can have: if !b0.
+    constexpr uint8_t MODIFIER_NOT = 13;
+}
+
 Emitter::Id Emitter::Compare(uint8_t control, Id a, Id b) {
     spv::Op op;
 
@@ -65,13 +70,19 @@ bool Emitter::EmitFlow(const Instruction& instruction, bool& handled) {
     const Source* s = instruction.sources;
 
     switch (instruction.opcode) {
-        case OPCODE_IF:
+        case OPCODE_IF: {
             if (instruction.sourceCount != 1 || s[0].reg.type != RegisterType::ConstBool) {
                 return this->Refuse("an if on something other than b#");
             }
 
-            this->OpenIf(this->BoolRegister(s[0].reg.number));
+            if (s[0].modifier != 0 && s[0].modifier != MODIFIER_NOT) {
+                return this->Refuse("source modifier " + std::to_string(s[0].modifier) + " on b#");
+            }
+
+            const Id value = this->BoolRegister(s[0].reg.number);
+            this->OpenIf(s[0].modifier == MODIFIER_NOT ? this->m_w.Op(OpLogicalNot, this->m_bool, { value }) : value);
             return this->m_error.empty();
+        }
 
         case OPCODE_IFC:
             this->OpenIf(this->Compare(instruction.control, this->ReadScalar(s[0]), this->ReadScalar(s[1])));

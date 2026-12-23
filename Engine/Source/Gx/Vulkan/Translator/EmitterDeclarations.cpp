@@ -319,7 +319,7 @@ void Emitter::ClipDistances(Id position) {
 
     for (uint32_t i = 0; i < count; i++) {
         const Id index = this->m_w.ConstInt(static_cast<int32_t>(i));
-        const Id element = this->m_w.Op(OpAccessChain, this->m_ptrFileVec4, { this->RegisterFile(), this->m_w.ConstInt(3), index });
+        const Id element = this->m_w.Op(OpAccessChain, this->m_ptrFileVec4, { this->RegisterFile(), this->m_w.ConstInt(1), index });
         const Id plane = this->m_w.Op(OpLoad, this->m_vec4, { element, ALIGNED, 16 });
         this->m_w.OpVoid(OpStore, { this->m_w.Op(OpAccessChain, ptrOutFloat, { distances, index }), this->m_w.Op(OpDot, this->m_float, { position, plane }) });
     }
