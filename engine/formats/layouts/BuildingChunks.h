@@ -16,6 +16,10 @@ inline constexpr size_t GROUP_HEADER_SIZE = 0x44;
 inline constexpr size_t GROUP_HEADER_FLAGS = 0x08;
 inline constexpr size_t GROUP_HEADER_BATCH_COUNTS = 0x28; // three counts of 16 bits: transparent, interior, exterior
 inline constexpr size_t GROUP_HEADER_FLAGS2 = 0x3C;
+/// In the flags of a group: the sets of colours and of coordinates it says it has.
+inline constexpr uint32_t GROUP_FLAG_TWO_COLOURS = 0x01000000;
+inline constexpr uint32_t GROUP_FLAG_TWO_COORDINATES = 0x02000000;
+inline constexpr uint32_t GROUP_FLAG_THREE_COORDINATES = 0x40000000;
 
 /// A batch whose material is the 16 bits at 0x0A of its record, where older files end a box; else the byte at 0x17.
 inline constexpr uint8_t BATCH_FLAG_WIDE_MATERIAL = 0x2;

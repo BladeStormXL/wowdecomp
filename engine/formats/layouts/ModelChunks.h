@@ -76,6 +76,8 @@ inline constexpr HeaderArray SKIN_ARRAYS[] = {
     { 0x04, 2, "VertexLookup" }, { 0x0C, 2, "Indices" },  { 0x14, 4, "BoneIndices" },
     { 0x1C, 0x30, "Sections" },  { 0x24, 0x18, "Batches" },
 };
+/// The word after the five arrays: where the vertices of the skin start in the model, 0 for the first level.
+inline constexpr size_t SKIN_VERTEX_START = 0x2C;
 inline constexpr HeaderArray SKIN_SHADOW_BATCHES = { 0x30, 0x0C, "ShadowBatches" };
 /// In a section: the level, which holds the high bits of the first index, and the count of bones.
 inline constexpr size_t SECTION_LEVEL = 0x02;
