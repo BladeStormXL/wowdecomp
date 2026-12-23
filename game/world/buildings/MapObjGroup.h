@@ -270,6 +270,12 @@ class CMapObjGroup {
     void SetIndexVB();
     void SetVertexVB();
     void SetTransparencyVB();
+    /**
+     * The vertices and the indices, filled, for a draw that names its buffers.
+     *
+     * @return false when there is no memory for them
+     */
+    bool PrepareBuffers(CGxBuf*& vertices, CGxBuf*& indices);
     bool GetTris(const CWFrustum& frustum, uint32_t flags, uint16_t faceIgnoreFlags, World::TriData* triData, CMapObjDef* mapObjDef);
     bool GetTris(const C3Segment& seg, float* dist, uint32_t flags, uint16_t faceIgnoreFlags, World::TriData* triData, CMapObjDef* mapObjDef);
     bool GetTris(const CAaBox& box, uint32_t flags, uint16_t faceIgnoreFlags, World::TriData* triData, CMapObjDef* mapObjDef);

@@ -434,7 +434,7 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
             CImVector base;
             base.a = 0xFF;
 
-            if (this->parent->root->flags & BuildingRoot::UNIFIED_RENDER) {
+            if ((this->parent->root->flags & BuildingRoot::UNIFIED_RENDER) || this->parent->root->filesByNumber) {
                 base.b = 0;
                 base.g = 0;
                 base.r = 0;
@@ -473,6 +473,8 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
     }
 
     CGxVertexPNC2T2* vertex = reinterpret_cast<CGxVertexPNC2T2*>(g_theGxDevicePtr->BufLock(buf));
+    // The programs of the newer buildings mix the second layer by the alpha of the second colour: without one the first layer shows alone.
+    const CImVector none(0, 0, 0, this->parent->root->filesByNumber ? 0xFF : 0);
 
     if (!this->data->colors.empty()) {
         for (uint32_t i = 0; i < static_cast<uint32_t>(this->data->positions.size()); i++, vertex++) {
@@ -491,9 +493,7 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
             }
 
             vertex->m_color[0] = color0;
-            CImVector zero;
-            *reinterpret_cast<uint32_t*>(&zero) = 0;
-            const CImVector& extra = !this->data->colors2.empty() ? this->data->colors2[i] : zero;
+            const CImVector& extra = !this->data->colors2.empty() ? this->data->colors2[i] : none;
             CImVector color1;
 
             if (g_theGxDevicePtr->Caps().m_colorFormat == GxCF_rgba) {
@@ -517,7 +517,7 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
         CImVector base;
         base.a = 0xFF;
 
-        if (this->parent->root->flags & BuildingRoot::UNIFIED_RENDER) {
+        if ((this->parent->root->flags & BuildingRoot::UNIFIED_RENDER) || this->parent->root->filesByNumber) {
             base.b = 0;
             base.g = 0;
             base.r = 0;
@@ -542,9 +542,7 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
             }
 
             vertex->m_color[0] = color0;
-            CImVector zero;
-            *reinterpret_cast<uint32_t*>(&zero) = 0;
-            const CImVector& extra = !this->data->colors2.empty() ? this->data->colors2[i] : zero;
+            const CImVector& extra = !this->data->colors2.empty() ? this->data->colors2[i] : none;
             CImVector color1;
 
             if (g_theGxDevicePtr->Caps().m_colorFormat == GxCF_rgba) {
@@ -696,6 +694,28 @@ void CMapObjGroup::SetIndexVB() {
     }
 
     g_theGxDevicePtr->PrimIndexPtr(buf);
+}
+
+bool CMapObjGroup::PrepareBuffers(CGxBuf*& vertices, CGxBuf*& indices) {
+    this->AllocVB();
+
+    if (!this->vertsBlock || !this->indicesBlock) {
+        return false;
+    }
+
+    vertices = this->vertsBlock->buf;
+    indices = this->indicesBlock->buf;
+
+    if (!vertices->m_hasData || !vertices->m_valid) {
+        this->FillVertexVB(vertices, this->runtimeFlags & CMapObjGroup::RUNTIME_FLAGS::EXTENDED_VERTEX_FORMAT ? GxVBF_PNC2T2 : GxVBF_PNCT);
+    }
+
+    if (!indices->m_hasData || !indices->m_valid) {
+        this->UploadIndexBuffer(indices);
+    }
+
+    // Without room on the card the content is written where no draw reads it.
+    return vertices->m_valid && indices->m_valid;
 }
 
 bool CMapObjGroup::GetTris(const C3Segment& seg, float* dist, uint32_t flags, uint16_t faceIgnoreFlags, World::TriData* triData, CMapObjDef* mapObjDef) {

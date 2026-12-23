@@ -31,17 +31,25 @@ constexpr NumberedFormula NUMBERED[] = {
 /// Its first texture is what it reflects, and the layers come after it.
 constexpr uint32_t SHADER_LAYERS_AFTER_REFLECTION = 23;
 
+NumberedFormula FindNumber(uint32_t shader) {
+    for (const NumberedFormula& numbered : NUMBERED) {
+        if (numbered.shader == shader) {
+            return numbered;
+        }
+    }
+
+    return { shader, GXVK_FORMULA_BUILDING_ONE_LAYER, 0, 1 };
+}
+
 } // namespace
+
+uint32_t BuildingTextureCount(uint32_t shader) {
+    return FindNumber(shader).textures + (shader == SHADER_LAYERS_AFTER_REFLECTION);
+}
 
 uint32_t SetBuildingMaterial(GxVk::MaterialGpu& record, const BuildingSurface& material) {
     const auto texture = [&](uint32_t i) { return i < material.textures.size() ? material.textures[i] : 0; };
-    NumberedFormula found = { material.shader, GXVK_FORMULA_BUILDING_ONE_LAYER, 0, 1 };
-
-    for (const NumberedFormula& numbered : NUMBERED) {
-        if (numbered.shader == material.shader) {
-            found = numbered;
-        }
-    }
+    NumberedFormula found = FindNumber(material.shader);
 
     // Until its layers are drawn, the first of them stands for it.
     const bool layersAfter = material.shader == SHADER_LAYERS_AFTER_REFLECTION;

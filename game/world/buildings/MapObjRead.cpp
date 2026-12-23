@@ -3,6 +3,7 @@
 #include "engine/math/geometry/C3Ray.h"
 #include "game/world/queries/AaBsp.h"
 #include "engine/storm/storm.h"
+#include "engine/graphics/device/BuildingFormulas.h"
 #include "engine/graphics/shader-effects/CShaderEffect.h"
 #include <cmath>
 #include <memory>
@@ -209,6 +210,18 @@ void CMapObj::CreateMaterial(uint16_t materialId) {
         material.textures[BuildingMaterial::MAPID_ENV] = CMap::LoadTexture(texture2);
     } else {
         material.textures[BuildingMaterial::MAPID_ENV] = nullptr;
+    }
+
+    if (!this->root->filesByNumber) {
+        return;
+    }
+
+    // The programs of the newer buildings read others too, for the shader the file names.
+    for (uint32_t i = BuildingMaterial::MAPID_ENV; i < BuildingTextureCount(material.fileShader); i++) {
+        if (!material.textures[i]) {
+            const char* const texture = TextureName(*this->root, material.textureFiles[i], name2, sizeof(name2));
+            material.textures[i] = *texture ? CMap::LoadTexture(texture) : nullptr;
+        }
     }
 }
 
@@ -488,6 +501,11 @@ void CMapObjGroup::Attach(std::unique_ptr<BuildingGroup> read) {
     }
 
     this->runtimeFlags |= CMapObjGroup::RUNTIME_FLAGS::ALL_BATCHES_OPAQUE;
+
+    // One format for all the newer groups, whatever their materials: fewer pipelines.
+    if (root.filesByNumber) {
+        this->runtimeFlags |= CMapObjGroup::RUNTIME_FLAGS::EXTENDED_VERTEX_FORMAT;
+    }
 
     if (group.batches.empty()) {
         return;

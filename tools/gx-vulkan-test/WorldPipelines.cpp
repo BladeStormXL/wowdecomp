@@ -536,6 +536,19 @@ static void CheckBuildingNumbers() {
 
     Expect(found, "each number of a building has its formula, and a plain one without its textures");
 
+    bool enough = true;
+
+    for (uint32_t shader = 0; shader < 30; shader++) {
+        uint32_t words[9] = { 100, 101, 102, 103, 104, 105, 106, 107, 108 };
+        MaterialGpu all = {};
+        MaterialGpu counted = {};
+        const uint32_t formula = SetBuildingMaterial(all, { shader, words });
+        std::fill(std::begin(words) + BuildingTextureCount(shader), std::end(words), 0);
+        enough &= SetBuildingMaterial(counted, { shader, words }) == formula && !memcmp(&all, &counted, sizeof(all));
+    }
+
+    Expect(enough, "the textures a number is said to need are all it reads");
+
     // The texture repeats in one of the two directions, whatever the material says.
     static constexpr uint32_t U = GXVK_SAMPLER_WRAP_U << GXVK_TEXTURE_SAMPLER_SHIFT;
     static constexpr uint32_t V = GXVK_SAMPLER_WRAP_V << GXVK_TEXTURE_SAMPLER_SHIFT;

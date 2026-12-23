@@ -18,6 +18,11 @@ struct BuildingSurface {
 };
 
 /**
+ * How many textures the formula of a number of a shader reads, the first ones of the file: the others need no memory.
+ */
+uint32_t BuildingTextureCount(uint32_t shader);
+
+/**
  * Finds the formula of a material, and writes in its record the textures the formula reads and the flags it needs beside those of
  * the caller. Every number has a formula: a surface drawn plainer is better than a hole, and a file may come from anyone.
  *
