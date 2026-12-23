@@ -18,5 +18,3 @@ target_link_libraries(Gx
         d3d9
         opengl32
 )
-
-wowdecomp_ide_layout()

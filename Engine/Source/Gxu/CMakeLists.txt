@@ -13,5 +13,3 @@ target_link_libraries(Gxu
     PUBLIC
         freetype
 )
-
-wowdecomp_ide_layout()

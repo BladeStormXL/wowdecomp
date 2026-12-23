@@ -13,5 +13,3 @@ target_link_libraries(pcreposix
     PRIVATE
         pcre
 )
-
-wowdecomp_ide_layout()

@@ -13,5 +13,3 @@ target_link_libraries(FrameXML
     PUBLIC
         expat
 )
-
-wowdecomp_ide_layout()

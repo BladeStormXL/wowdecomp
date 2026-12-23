@@ -14,5 +14,3 @@ target_link_libraries(Net
         ws2_32
         wsock32
 )
-
-wowdecomp_ide_layout()

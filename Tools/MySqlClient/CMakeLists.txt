@@ -10,5 +10,3 @@ target_include_directories(MySqlClient
     PUBLIC
         ${CMAKE_SOURCE_DIR}
 )
-
-wowdecomp_ide_layout()

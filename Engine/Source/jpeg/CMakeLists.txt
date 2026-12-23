@@ -14,5 +14,3 @@ target_include_directories(jpeg
 
 # C++17 has no register storage class; the sources predate it.
 target_compile_options(jpeg PRIVATE -Wno-register)
-
-wowdecomp_ide_layout()

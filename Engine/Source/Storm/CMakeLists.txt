@@ -15,5 +15,3 @@ target_link_libraries(Storm
         bzip2
         zlib
 )
-
-wowdecomp_ide_layout()
