@@ -343,5 +343,6 @@ void WorldRendererVulkan::DrawParticles(const ParticleDraw& draw, uint32_t first
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
     GxPerfAdd(GxPerf_Batches, 1);
+    GxPerfAdd(GxPerf_Primitives, draw.triangles);
 #endif
 }

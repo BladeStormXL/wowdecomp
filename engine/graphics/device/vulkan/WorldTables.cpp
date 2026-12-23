@@ -394,8 +394,13 @@ void WorldTables::DestroyMaterial(uint32_t number) {
 
 uint32_t WorldTables::CreateParticleStyle(std::span<const ParticleRowGpu> rows) {
     const std::lock_guard lock(this->m_mutex);
-    this->m_changed = true;
-    return this->m_styles.Create(rows);
+    const uint32_t number = this->m_styles.Create(rows);
+
+    if (this->m_styles.Changed()) {
+        this->m_changed = true;
+    }
+
+    return number;
 }
 
 void WorldTables::DestroyParticleStyle(uint32_t number) {

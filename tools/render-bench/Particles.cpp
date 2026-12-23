@@ -92,6 +92,10 @@ struct Kind {
     enum SIZES { SIZES_SAME, SIZES_VARY, SIZES_APART, SIZES_COUNT };
     enum TWINKLE { TWINKLE_NONE, TWINKLE_HIDES, TWINKLE_SCALES, TWINKLE_BOTH, TWINKLES };
     enum SPACE { SPACE_WORLD, SPACE_FRAME, SPACE_MODEL, SPACES };
+    /// The scale of its bone: a file may bring it to nothing.
+    enum SCALE { SCALE_WHOLE, SCALE_NONE, SCALE_FLAT, SCALES };
+    /// The last two keys of the stuck ones are at one time: the game divides by nothing there.
+    enum TRACKS { TRACKS_WHOLE, TRACKS_FEW_TIMES, TRACKS_STUCK, TRACKS_COUNT };
 
     uint32_t head = HEAD_FLAT;
     uint32_t tail = TAIL_NONE;
@@ -101,6 +105,8 @@ struct Kind {
     uint32_t sizes = SIZES_SAME;
     uint32_t twinkle = TWINKLE_NONE;
     uint32_t space = SPACE_WORLD;
+    uint32_t scale = SCALE_WHOLE;
+    uint32_t tracks = TRACKS_WHOLE;
     bool scaled = false;
     bool replaced = false;
     bool sorted = false;
@@ -121,6 +127,8 @@ Kind RollKind(Dice& dice) {
     // The game has three colours to give, and reads what is behind them for a fourth key.
     kind.replaced = kind.curves != Kind::CURVES_MANY_KEYS && dice.Number(4) == 0;
     kind.sorted = dice.Number(4) == 0;
+    kind.scale = dice.Number(8) ? Kind::SCALE_WHOLE : 1 + dice.Number(Kind::SCALES - 1);
+    kind.tracks = kind.curves != Kind::CURVES_SHORT && !kind.replaced && !dice.Number(8) ? 1 + dice.Number(Kind::TRACKS_COUNT - 1) : Kind::TRACKS_WHOLE;
     return kind;
 }
 
@@ -180,6 +188,16 @@ class TestEmitter {
     const C44Matrix* FrameOfReference() const { return this->m_kind.space == Kind::SPACE_FRAME ? &this->frame : nullptr; }
     const Kind& GetKind() const { return this->m_kind; }
 
+    /** The game reads what lies behind the times when a track has fewer than values: the right answer is that of whole tracks. */
+    void DropValuesWithoutTime() {
+        const auto drop = [](auto& curve) { curve.track.m_values.count = std::min(curve.track.m_values.count, curve.track.m_times.count); };
+        drop(this->m_colors);
+        drop(this->m_alphas);
+        drop(this->m_sizes);
+        drop(this->m_headCells);
+        drop(this->m_tailCells);
+    }
+
     private:
     Kind m_kind;
     Extent m_extent;
@@ -197,8 +215,19 @@ class TestEmitter {
         };
         turn(this->frame);
         turn(this->emitter.m_xform);
-        this->emitter.m_xformScale = dice.Between(0.2f, 3.0f);
+        this->emitter.m_xformScale = this->m_kind.scale == Kind::SCALE_NONE ? 0.0f : dice.Between(0.2f, 3.0f);
         this->emitter.m_xform.Scale(this->emitter.m_xformScale);
+
+        if (this->m_kind.scale == Kind::SCALE_FLAT) {
+            // The axis of a tilted head, or one of those its quad is made of.
+            const uint32_t axis = dice.Number(3);
+            const C3Vector scale(axis == 0 ? 0.0f : 1.0f, axis == 1 ? 0.0f : 1.0f, axis == 2 ? 0.0f : 1.0f);
+            this->emitter.m_xform.Scale(scale);
+            this->frame.Scale(scale);
+            this->emitter.m_xformScale *= scale.x;
+        } else if (this->m_kind.scale == Kind::SCALE_NONE) {
+            this->frame.Scale(0.0f);
+        }
     }
 
     /// @param count  of keys; the first is for a birth, the last for a death
@@ -246,6 +275,24 @@ class TestEmitter {
         particle.headCellTrack = setCells(this->m_headCells);
         particle.tailCellTrack = setCells(this->m_tailCells);
 
+        if (this->m_kind.tracks != Kind::TRACKS_WHOLE) {
+            const bool stuck = this->m_kind.tracks == Kind::TRACKS_STUCK;
+            const auto drop = [&dice, stuck](auto& curve) {
+                uint32_t& times = curve.track.m_times.count;
+                times -= !stuck && times > 1 ? 1 + dice.Number(times - 1) : 0;
+
+                if (times > 1) {
+                    const int32_t before = curve.times[times - 2].m_value;
+                    curve.times[times - 1].m_value = static_cast<int16_t>(stuck ? before : std::max<int32_t>(curve.times[times - 1].m_value, before + 100));
+                }
+            };
+            drop(this->m_colors);
+            drop(this->m_alphas);
+            drop(this->m_sizes);
+            drop(this->m_headCells);
+            drop(this->m_tailCells);
+        }
+
         if (shortened) {
             this->emitter.DetermineIfSimple();
         }
@@ -261,7 +308,9 @@ class TestEmitter {
     void SetParticles(uint32_t count, const C44Matrix& view, Dice& dice) {
         CParticleEmitter2::ParticleXform xform;
         this->emitter.RenderParticlesPrep(this->FrameOfReference(), view, xform);
-        const C44Matrix fromView = xform.m_particle.AffineInverse();
+        // There is no way back into a space without a size.
+        const bool flat = this->m_kind.scale != Kind::SCALE_WHOLE && this->m_kind.space != Kind::SPACE_WORLD;
+        const C44Matrix fromView = flat ? C44Matrix() : xform.m_particle.AffineInverse();
         this->emitter.m_particles.SetCount(count);
         this->emitter.m_liveList.SetCount(count);
 
@@ -274,8 +323,10 @@ class TestEmitter {
             particle.m_lifeSeed.m_value = static_cast<int16_t>(static_cast<int32_t>(dice.Number(65535)) - KEY_UNIT);
             particle.m_randomSeed = static_cast<uint16_t>(dice.Number(65536));
             const float life = static_cast<float>(particle.m_lifeSeed.m_value) * this->emitter.m_particle.lifeVariation / static_cast<float>(KEY_UNIT) + this->emitter.m_particle.life;
-            // Some have just been born.
-            particle.m_age = dice.Number(12) ? dice.Between(0.0f, 0.999f) * std::max(life, 0.001f) : 0.0f;
+            // Some have just been born, and some are at the end of their life or past it.
+            const uint32_t stage = dice.Number(24);
+            const float whole = std::max(life, 0.001f);
+            particle.m_age = stage > 3 ? dice.Between(0.0f, 0.999f) * whole : stage > 1 ? 0.0f : stage ? whole : dice.Between(1.0f, 1.3f) * whole;
             // Not in the order of their memory.
             this->emitter.m_liveList[i] = (i * 7) % count;
         }
@@ -335,15 +386,17 @@ struct Differences {
     uint32_t hidden = 0;
     /// Emitters that do not show the same quads.
     uint32_t others = 0;
+    /// Corners with a number that is none.
+    uint32_t broken = 0;
 
     void Print(const char* name) const {
-        printf("%-28s %6u emitters %8u quads, %6u hidden: %.5f pixels of %.0f lines, color %.3f of 255, texture %.7f, %u emitters with other quads%s\n", name, this->emitters, this->quads, this->hidden, this->pixels,
-            PICTURE_HEIGHT, this->color, this->texcoord, this->others, this->Alike() ? "" : ": TOO DIFFERENT");
+        printf("%-28s %6u emitters %8u quads, %6u hidden: %.5f pixels of %.0f lines, color %.3f of 255, texture %.7f, %u emitters with other quads, %u broken corners%s\n", name, this->emitters, this->quads, this->hidden, this->pixels,
+            PICTURE_HEIGHT, this->color, this->texcoord, this->others, this->broken, this->Alike() ? "" : ": TOO DIFFERENT");
         fflush(stdout);
     }
 
     bool Alike() const {
-        return this->pixels <= LARGEST_PIXELS && this->color <= 1.0f && this->texcoord <= LARGEST_TEXCOORD && !this->others;
+        return this->pixels <= LARGEST_PIXELS && this->color <= 1.0f && this->texcoord <= LARGEST_TEXCOORD && !this->others && !this->broken;
     }
 
     void Add(const Differences& more) {
@@ -354,6 +407,7 @@ struct Differences {
         this->quads += more.quads;
         this->hidden += more.hidden;
         this->others += more.others;
+        this->broken += more.broken;
     }
 };
 
@@ -386,6 +440,11 @@ std::vector<Quad> ShownQuads(std::span<const CornerRow> corners) {
     return quads;
 }
 
+bool IsWhole(const CornerRow& corner) {
+    const float numbers[] = { corner.position.x, corner.position.y, corner.position.z, corner.u, corner.v, corner.color[0], corner.color[1], corner.color[2], corner.color[3] };
+    return std::all_of(std::begin(numbers), std::end(numbers), [](float number) { return std::isfinite(number); });
+}
+
 /** The corners the game writes, as the program would. */
 std::vector<CornerRow> GameCorners(const Asked& asked, const C44Matrix& view) {
     CParticleEmitter2& emitter = *asked.emitter;
@@ -416,6 +475,10 @@ float PixelsApart(const C3Vector& game, const C3Vector& ours) {
     return (game - ours).Mag() / halfHeight * PICTURE_HEIGHT * 0.5f / outside;
 }
 
+uint32_t CountBroken(std::span<const CornerRow> corners) {
+    return static_cast<uint32_t>(std::count_if(corners.begin(), corners.end(), [](const CornerRow& corner) { return !IsWhole(corner); }));
+}
+
 Differences CompareCorners(std::span<const CornerRow> game, std::span<const CornerRow> ours) {
     Differences result;
     const std::vector<Quad> expected = ShownQuads(game);
@@ -424,6 +487,8 @@ Differences CompareCorners(std::span<const CornerRow> game, std::span<const Corn
     result.quads = static_cast<uint32_t>(expected.size());
     result.hidden = static_cast<uint32_t>(ours.size() / 4 - made.size());
     result.others = expected.size() != made.size();
+    // No comparison is false for them.
+    result.broken = CountBroken(ours) + CountBroken(game);
 
     for (size_t i = 0; i < std::min(expected.size(), made.size()); i++) {
         for (uint32_t corner = 0; corner < 4; corner++) {
@@ -546,7 +611,16 @@ bool CheckKinds() {
     std::vector<Differences> found;
 
     for (uint32_t i = 0; i < EMITTERS; i++) {
-        found.push_back(CompareCorners(GameCorners(asked[i], view), ours[i]));
+        if (emitters[i]->GetKind().tracks == Kind::TRACKS_FEW_TIMES) {
+            emitters[i]->DropValuesWithoutTime();
+        }
+
+        if (emitters[i]->GetKind().tracks == Kind::TRACKS_STUCK) {
+            // Nothing to compare with, but the program has to give numbers.
+            found.push_back({ .emitters = 1, .hidden = static_cast<uint32_t>(ours[i].size() / 4), .broken = CountBroken(ours[i]) });
+        } else {
+            found.push_back(CompareCorners(GameCorners(asked[i], view), ours[i]));
+        }
     }
 
     const auto sum = [&](const char* name, auto&& belongs) {
@@ -559,7 +633,7 @@ bool CheckKinds() {
         }
 
         total.Print(name);
-        return total.Alike() && total.quads;
+        return total.Alike() && (total.quads || total.hidden);
     };
     using Emitter = CParticleEmitter2;
     bool alike = sum("all", [](const Kind&, const Emitter&) { return true; });
@@ -585,6 +659,10 @@ bool CheckKinds() {
     alike &= sum("twinkle scales", [](const Kind& kind, const Emitter&) { return kind.twinkle == Kind::TWINKLE_SCALES; });
     alike &= sum("in the space of a model", [](const Kind& kind, const Emitter&) { return kind.space == Kind::SPACE_MODEL; });
     alike &= sum("on something that moves", [](const Kind& kind, const Emitter&) { return kind.space == Kind::SPACE_FRAME; });
+    alike &= sum("scaled to nothing", [](const Kind& kind, const Emitter&) { return kind.scale == Kind::SCALE_NONE && kind.space != Kind::SPACE_WORLD; });
+    alike &= sum("one flat axis", [](const Kind& kind, const Emitter&) { return kind.scale == Kind::SCALE_FLAT && kind.space != Kind::SPACE_WORLD; });
+    alike &= sum("fewer times than values", [](const Kind& kind, const Emitter&) { return kind.tracks == Kind::TRACKS_FEW_TIMES; });
+    alike &= sum("two keys at one time", [](const Kind& kind, const Emitter&) { return kind.tracks == Kind::TRACKS_STUCK; });
     alike &= sum("sorted", [](const Kind& kind, const Emitter&) { return kind.sorted; });
     return alike;
 }
@@ -595,8 +673,10 @@ constexpr uint32_t TEXTURE_SIZE = 128;
 constexpr uint32_t MOST_LIGHTS = 4;
 constexpr uint32_t LARGEST_DIFFERENCE = 1;
 /// The pixels that may be further apart, of a million: with corners some ten thousandths of a pixel from the game's, an edge falls
-/// on the other side of the middle of a pixel here and there.
+/// on the other side of the middle of a pixel here and there. Each sample of a pixel has edges of its own.
 constexpr uint32_t MOST_EDGES = 10;
+/// Those that may be apart at all among close lights: taken at the wrong place of a pixel, the light is off by little, but at every edge.
+constexpr uint32_t MOST_APART = 100;
 const CImVector CLEAR_COLOR(70, 40, 30, 90);
 constexpr float LIGHT_COLORS[MOST_LIGHTS][3] = { { 1.0f, 0.6f, 0.2f }, { 0.2f, 0.5f, 1.0f }, { 0.3f, 0.9f, 0.3f }, { 0.8f, 0.1f, 0.7f } };
 
@@ -611,6 +691,9 @@ struct Look {
     uint32_t lights = 0;
     /// Of a model that fades.
     float alpha = 1.0f;
+    /// Small particles with strong lights among them: their light is another one from corner to corner, and with several samples a
+    /// pixel shows where it is taken.
+    bool closeLights = false;
 
     bool Fades() const { return this->alpha < 1.0f; }
 
@@ -625,6 +708,7 @@ struct Look {
         name += this->lit ? "-lit" : "";
         name += this->fog ? "-fog" : "";
         name += this->lights ? "-" + std::to_string(this->lights) + "-lights" : "";
+        name += this->closeLights ? "-close" : "";
         return name + (this->Fades() ? "-fading" : "");
     }
 };
@@ -647,6 +731,8 @@ std::vector<Look> MakeLooks() {
         }
     }
 
+    looks.push_back({ .blend = GxBlend_Alpha, .lit = true, .lights = 4, .closeLights = true });
+    looks.push_back({ .blend = GxBlend_Add, .lit = true, .lights = 4, .closeLights = true });
     return looks;
 }
 
@@ -655,7 +741,7 @@ class TestLighting {
     public:
     CM2Lighting lighting;
 
-    TestLighting(uint32_t count, bool fog, Dice& dice) {
+    TestLighting(uint32_t count, bool fog, bool close, Dice& dice) {
         this->lighting.m_sunDir = C3Vector(dice.Between(-0.5f, 0.5f), dice.Between(-0.5f, 0.5f), dice.Between(0.3f, 1.0f));
         this->lighting.m_sunDiffuse = C3Vector(dice.Between(0.2f, 1.2f), dice.Between(0.2f, 0.9f), dice.Between(0.2f, 0.6f));
         this->lighting.m_sunAmbient = C3Vector(dice.Between(0.1f, 0.4f), dice.Between(0.1f, 0.4f), dice.Between(0.1f, 0.4f));
@@ -669,6 +755,14 @@ class TestLighting {
             light.m_constantAttenuation = dice.Between(0.0f, 1.0f);
             light.m_linearAttenuation = dice.Between(0.1f, 0.4f);
             light.m_quadraticAttenuation = dice.Between(0.0f, 0.05f);
+
+            if (close) {
+                light.m_viewPos = C3Vector(dice.Between(-12.0f, 12.0f), dice.Between(-7.0f, 7.0f), dice.Between(24.0f, 28.0f));
+                light.m_dirColor = light.m_dirColor * 4.0f;
+                light.m_constantAttenuation = 0.05f;
+                light.m_linearAttenuation = 0.0f;
+                light.m_quadraticAttenuation = 0.6f;
+            }
             this->lighting.m_lights[i] = &light;
         }
 
@@ -694,11 +788,14 @@ struct Group {
 
 Group MakeGroup(const Look& look, uint32_t emitters, uint32_t particles, const Extent& extent, Dice& dice) {
     Group group = { look, {}, {} };
-    group.lightings.push_back(std::make_unique<TestLighting>(look.lights, look.fog, dice));
-    group.lightings.push_back(std::make_unique<TestLighting>(look.lights ? look.lights - 1 : 0, look.fog, dice));
+    group.lightings.push_back(std::make_unique<TestLighting>(look.lights, look.fog, look.closeLights, dice));
+    group.lightings.push_back(std::make_unique<TestLighting>(look.lights ? look.lights - 1 : 0, look.fog, look.closeLights, dice));
 
     for (uint32_t i = 0; i < emitters; i++) {
-        group.emitters.push_back(std::make_unique<TestEmitter>(RollKind(dice), look.Material(), particles, extent, TurnedView(), dice));
+        Kind kind = RollKind(dice);
+        // The game has no right picture of the others.
+        kind.tracks = Kind::TRACKS_WHOLE;
+        group.emitters.push_back(std::make_unique<TestEmitter>(kind, look.Material(), particles, extent, TurnedView(), dice));
     }
 
     return group;
@@ -912,8 +1009,9 @@ PixelDifferences ComparePixels(const Image& a, const Image& b) {
  * group finds the states as those before it left them, and nothing sets them again.
  *
  * @param chunk  the most commands of one call, as on a card that takes fewer; 0 for what this one takes
+ * @param total  of all the pictures
  */
-bool ComparePicture(const Look& look, uint32_t seed, uint32_t chunk, const std::string& folder) {
+bool ComparePicture(const Look& look, uint32_t seed, uint32_t chunk, const std::string& folder, PixelDifferences& total) {
     Dice dice(seed);
     const Extent close = { .largest = 0.5f, .nearest = 3.0f, .farthest = 18.0f };
     const Group behind = MakeGroup({ .blend = GxBlend_Opaque, .fog = true }, 6, 60, { .largest = 1.5f, .nearest = 12.0f, .farthest = 40.0f }, dice);
@@ -921,7 +1019,7 @@ bool ComparePicture(const Look& look, uint32_t seed, uint32_t chunk, const std::
     // Under an alpha key only what is nearly whole shows.
     Extent own = close;
     own.leastAlpha = look.blend == GxBlend_AlphaKey ? 0.95f : 0.0f;
-    const Group group = MakeGroup(look, 12, 30, own, dice);
+    const Group group = look.closeLights ? MakeGroup(look, 12, 400, { .largest = 0.4f, .nearest = 22.0f, .farthest = 30.0f }, dice) : MakeGroup(look, 12, 30, own, dice);
     const Group after = MakeGroup({ .blend = GxBlend_Alpha, .lit = true, .lights = 3 }, 1, 20, close, dice);
     const auto drawBefore = [&] {
         SetCamera();
@@ -955,7 +1053,9 @@ bool ComparePicture(const Look& look, uint32_t seed, uint32_t chunk, const std::
 
     const PixelDifferences result = ComparePixels(game, ours);
     const PixelDifferences shown = ComparePixels(background, game);
-    const bool alike = drawn && shown.over && result.over <= MOST_EDGES * (game.pixels.size() / 4) / 1000000 && !game.pixels.empty() && game.pixels.size() == ours.pixels.size();
+    total = { std::max(total.largest, result.largest), total.pixels + result.pixels, total.over + result.over };
+    const uint32_t mostApart = look.closeLights ? static_cast<uint32_t>(MOST_APART * (game.pixels.size() / 4) / 1000000) : UINT32_MAX;
+    const bool alike = drawn && shown.over && result.pixels <= mostApart && result.over <= MOST_EDGES * Device().m_targets.samples * (game.pixels.size() / 4) / 1000000 && !game.pixels.empty() && game.pixels.size() == ours.pixels.size();
     printf("%-28s %7u pixels, %6u apart by %u at most, %u by more than %u%s\n", look.Name().c_str(), shown.pixels, result.pixels, result.largest, result.over, LARGEST_DIFFERENCE, alike ? "" : ": TOO DIFFERENT");
     fflush(stdout);
 
@@ -978,6 +1078,7 @@ PARTICLES_STATE ParticlesPaint(const std::string& folder) {
     static const std::vector<Look> s_looks = MakeLooks();
     static uint32_t s_picture;
     static bool s_alike = true;
+    static PixelDifferences s_total;
 
     if (!s_texture) {
         // Sampled as the client's settings have the world's textures sampled, which is how the records name theirs.
@@ -997,11 +1098,12 @@ PARTICLES_STATE ParticlesPaint(const std::string& folder) {
 
     if (s_picture < s_looks.size()) {
         const uint32_t chunks[] = { 0, 1, 3 };
-        s_alike &= ComparePicture(s_looks[s_picture], s_picture + 1, chunks[s_picture % std::size(chunks)], folder);
+        s_alike &= ComparePicture(s_looks[s_picture], s_picture + 1, chunks[s_picture % std::size(chunks)], folder, s_total);
         s_picture++;
         return PARTICLES_RUNNING;
     }
 
+    printf("%zu pictures with %u samples: %u pixels apart, %u by more than %u, the largest by %u\n", s_looks.size(), Device().m_targets.samples, s_total.pixels, s_total.over, LARGEST_DIFFERENCE, s_total.largest);
     return s_alike ? PARTICLES_ALIKE : PARTICLES_DIFFERENT;
 }
 

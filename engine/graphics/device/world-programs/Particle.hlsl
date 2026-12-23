@@ -11,7 +11,8 @@
 
 struct Varyings {
     float4 position : SV_Position;
-    [[vk::location(0)]] float4 color : COLOR0;
+    /// At the centroid, as the game's: at the middle of a pixel that a quad only touches, the light would be one from outside of it.
+    [[vk::location(0)]] centroid float4 color : COLOR0;
     [[vk::location(1)]] float2 texcoord : TEXCOORD0;
     [[vk::location(2)]] float fog : FOG;
     // The same for all of an emitter.

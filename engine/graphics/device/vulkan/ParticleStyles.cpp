@@ -8,7 +8,7 @@ namespace GxVk {
 
 static constexpr size_t FIRST_ROWS = 16384;
 
-/// Number 0 is the style of an emitter that has none: no quad of it shows.
+/// Number 0 is that of an emitter without a style, which the program does not read.
 ParticleStyles::ParticleStyles() : m_rows(GXVK_STYLE_ROWS) {}
 
 bool ParticleStyles::Style::operator==(const Style& other) const {

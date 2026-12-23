@@ -142,6 +142,11 @@ uint FindKey(uint first, uint count, float time) {
     return min(low, count - 2);
 }
 
+/// How far a time is from one to another. Two that are one leave nothing between them: the second has been reached.
+float GetShare(float time, float from, float to) {
+    return to > from ? (time - from) / (to - from) : 1.0;
+}
+
 /// @param number  of the style
 /// @param keys  as the style names those of a curve; there has to be one
 KeyPair GetKeys(uint number, uint keys, float time) {
@@ -174,9 +179,10 @@ KeyPair GetKeys(uint number, uint keys, float time) {
         pair.blend = time;
     } else if (count == 3) {
         const float middle = (key != 0 ? from.x : to.x) * FIXED_UNIT;
-        pair.blend = key != 0 ? (time - middle) / (1.0 - middle) : time / middle;
+        pair.blend = key != 0 ? GetShare(time, middle, 1.0) : time / middle;
     } else {
-        pair.blend = (time - from.x * FIXED_UNIT) / (FIXED_UNIT * (to.x - from.x));
+        // A product of the difference, as the game has it, and not a difference of products.
+        pair.blend = to.x > from.x ? (time - from.x * FIXED_UNIT) / (FIXED_UNIT * (to.x - from.x)) : 1.0;
     }
 
     return pair;
@@ -204,7 +210,7 @@ struct ParticleLook {
 /// The curves of most particles: three keys at most, at the same ages for all the curves, and of whole numbers.
 ParticleLook GetShortLook(uint number, ParticleStyleGpu style, float alphaScale, float time) {
     const bool second = time >= style.midTime;
-    const float blend = second ? (time - style.midTime) / (1.0 - style.midTime) : time / style.midTime;
+    const float blend = second ? GetShare(time, style.midTime, 1.0) : time / style.midTime;
     const uint row = number + (style.colorKeys & 0xFFFF) + (second ? GXVK_SHORT_KEY_ROWS : 0);
     const float4 color = asfloat(GetStyleRow(row));
     const float4 colorChange = asfloat(GetStyleRow(row + 1));
@@ -293,8 +299,8 @@ float2 GetSineCosine(float angle) {
 
 float GetSpinAngle(ParticleStyleGpu style, float age, uint seed) {
     RandomNumbers random = SeedRandom(seed);
-    float spin = style.spin.x;
-    float spinRate = style.spinRate.x;
+    precise float spin = style.spin.x;
+    precise float spinRate = style.spinRate.x;
 
     if (style.spin.y != 0.0) {
         spin += NextSignedRandom(random) * style.spin.y;
@@ -304,7 +310,7 @@ float GetSpinAngle(ParticleStyleGpu style, float age, uint seed) {
         spinRate += NextSignedRandom(random) * style.spinRate.y;
     }
 
-    const float angle = age * spinRate + spin;
+    precise const float angle = age * spinRate + spin;
     return HasStyle(style, GXVK_STYLE_SPINS_BOTH_WAYS) && (seed & 1) != 0 ? -angle : angle;
 }
 
@@ -338,7 +344,10 @@ float3 GetHeadCorner(ParticleEmitterGpu emitter, ParticleStyleGpu style, Particl
 
     if (HasStyle(style, GXVK_STYLE_TILTED)) {
         offset = (GetColumn(emitter.toView, 0) * offset.x + GetColumn(emitter.toView, 1) * offset.y) * emitter.planeScale;
-        axis = -normalize(GetColumn(emitter.toView, 2));
+        axis = GetColumn(emitter.toView, 2) * -emitter.planeScale;
+        // A bone may be scaled to nothing: there is no direction then, and no quad either.
+        const float squared = dot(axis, axis);
+        axis = squared > SMALLEST_LENGTH ? axis / sqrt(squared) : axis;
     }
 
     return HasStyle(style, GXVK_STYLE_SPINS) ? TurnAround(axis, GetSpinAngle(style, particle.age, particle.seeds >> 16), offset) : offset;
@@ -360,6 +369,13 @@ float3 GetTailCorner(ParticleEmitterGpu emitter, ParticleStyleGpu style, Particl
 
 /// @param vertex  4 a quad, from the first quad of the emitter on
 ParticleCorner GetParticleCorner(ParticleEmitterGpu emitter, uint vertex) {
+    ParticleCorner result = (ParticleCorner)0;
+
+    // Without a style there is no curve to read, and nothing shows.
+    if (emitter.style == 0) {
+        return result;
+    }
+
     const ParticleStyleGpu style = GetParticleStyle(emitter.style);
     const uint quad = vertex / 4;
     const bool both = HasStyle(style, GXVK_STYLE_HEAD) && HasStyle(style, GXVK_STYLE_TAIL);
@@ -373,7 +389,6 @@ ParticleCorner GetParticleCorner(ParticleEmitterGpu emitter, uint vertex) {
         twinkle = asfloat(GetStyleRow(emitter.style + GXVK_STYLE_ROWS + place / 4)[place % 4]);
     }
 
-    ParticleCorner result = (ParticleCorner)0;
     result.position = ToViewPosition(emitter.toView, particle.position);
 
     // Hidden: a quad without a surface.

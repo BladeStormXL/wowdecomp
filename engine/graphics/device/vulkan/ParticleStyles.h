@@ -28,6 +28,8 @@ class ParticleStyles {
      */
     uint32_t Create(std::span<const ParticleRowGpu> rows);
     void Destroy(uint32_t number);
+    /// Some were made since the last Sync.
+    bool Changed() const { return !this->m_new.empty(); }
 
     /// @param submission  the last one that read what was let go in the frame
     void EndFrame(uint64_t submission);

@@ -38,7 +38,8 @@ struct ParticleCommand {
 
 /**
  * Room for the particles of a frame, in memory of the card: it is written in order and never read. Several threads may fill it at
- * once, each a part of its own; all of it has to be filled before the first draw that names any of it.
+ * once, each a part of its own. All of it has to be filled before the first draw that names any of it, and before anything is
+ * submitted: tables that grow are copied by the card at the next submission.
  */
 struct ParticleRoom {
     std::span<GxVk::ParticleGpu> particles;
@@ -100,6 +101,8 @@ struct ParticleDraw {
     /// From AddView. The particles and their lights are in the space of the view: its viewProjection is the projection alone, and
     /// toView goes there from the world, whose up lights them.
     uint32_t view = 0;
+    /// For the counters of the console alone: what the commands say cannot be read back.
+    uint32_t triangles = 0;
 };
 
 /**

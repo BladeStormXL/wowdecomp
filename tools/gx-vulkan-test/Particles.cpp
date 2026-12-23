@@ -28,7 +28,6 @@ static void CheckStyles(Test& test) {
     Expect(first && second && first != second && tables.CreateParticleStyle(FilledStyle(1)) == first, "styles that are alike have one number, others have their own");
     const auto readFirst = ReadStyle(test, tables, first);
     const auto readSecond = ReadStyle(test, tables, second);
-    const auto readNone = ReadStyle(test, tables, 0);
 
     // One of its two users lets it go, then the other, while the draws above are not even submitted.
     tables.DestroyParticleStyle(first);
@@ -41,7 +40,6 @@ static void CheckStyles(Test& test) {
     tables.EndFrame();
     test.frames.Finish();
     Expect(Shows(readFirst, 1) && Shows(readSecond, 2) && Shows(readMeanwhile, 3) && meanwhile != first, "a program reads every member of a style, even one that has been let go since");
-    Expect(Same(readNone->Results().style, ParticleStyleGpu()), "an emitter without a style has one of zeros");
     tables.EndFrame();
     Expect(tables.CreateParticleStyle(FilledStyle(4)) == first, "its rows are given again once the GPU is done");
 
@@ -218,6 +216,22 @@ static void CheckPicture(Test& test) {
         room.commands[i + 2] = command;
     }
 
+    // One without a style, over the first column.
+    ParticleEmitterGpu unstyled = {};
+    unstyled.toView[0] = unstyled.toView[5] = unstyled.toView[10] = 1.0f;
+    unstyled.firstParticle = room.firstParticle;
+    unstyled.life = 10.0f;
+    unstyled.alphaScale = unstyled.sizeScale = 1.0f;
+    room.emitters[3] = unstyled;
+    ParticleCommand none;
+    none.indexCount = 12;
+    none.firstInstance = room.firstEmitter + 3;
+    room.commands[5] = none;
+    // The commands above are in a table that another pass has grow.
+    const VkBuffer before = tables.ParticleCommands();
+    ParticleRoom large;
+    Expect(tables.AddParticles(large, 1, 5000) && tables.ParticleCommands() != before, "the table of the commands grows after some are written");
+
     const uint16_t order[12] = { 0, 1, 2, 3, 2, 1, 4, 5, 6, 7, 6, 5 };
     const Slice indices = test.frames.Upload(sizeof(order), sizeof(uint16_t));
     memcpy(indices.data, order, sizeof(order));
@@ -236,10 +250,10 @@ static void CheckPicture(Test& test) {
     vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
     vkCmdBindIndexBuffer(commands, indices.buffer, indices.offset, VK_INDEX_TYPE_UINT16);
     vkCmdPushConstants(commands, test.bindless.Layout(), Bindless::PUSH_STAGES, 0, offsetof(WorldPush, spare), &push);
-    vkCmdDrawIndexedIndirect(commands, tables.ParticleCommands(), (tables.Resolve(room.firstCommand) + 2) * sizeof(ParticleCommand), 3, sizeof(ParticleCommand));
+    vkCmdDrawIndexedIndirect(commands, tables.ParticleCommands(), (tables.Resolve(room.firstCommand) + 2) * sizeof(ParticleCommand), 4, sizeof(ParticleCommand));
     vkCmdEndRendering(commands);
     test.ReadBack();
-    Expect(IsColor(test, 0, 200, 100, 0) && IsColor(test, 1, 100, 100, 100), "the particles of an emitter are quads, each with the colour of its age");
+    Expect(IsColor(test, 0, 200, 100, 0) && IsColor(test, 1, 100, 100, 100), "the particles of an emitter are quads, each with the colour of its age, and one without a style shows nothing");
     Expect(IsColor(test, 2, 100, 178, 0), "one in the fog");
     Expect(IsColor(test, 3, 150, 100, 0), "and one that is lit");
     pipelines.Destroy();

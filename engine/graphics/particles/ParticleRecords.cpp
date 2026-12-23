@@ -18,6 +18,12 @@ static constexpr float ALPHA_KEY = 0.87843138f;
 /// Under this scale the game takes the axes of the model as they are.
 static constexpr float SMALLEST_SCALE = 0.00000023841858f;
 
+/// The keys of one curve. A style names a row by 16 bits: only a damaged file has more, and its curve then ends early.
+static constexpr uint32_t MOST_KEYS = 8192;
+/// Colour, alpha, size, and the cells of the head and of the tail.
+static constexpr uint32_t CURVES = 5;
+static_assert(GXVK_STYLE_ROWS + GXVK_TWINKLE_ROWS + CURVES * MOST_KEYS <= 1 << 16);
+
 static ParticleRowGpu Row(float x, float y, float z, float w) {
     return std::bit_cast<ParticleRowGpu>(std::array { x, y, z, w });
 }
@@ -27,7 +33,7 @@ static ParticleRowGpu Row(float x, float y, float z, float w) {
  */
 template<typename Value>
 static uint32_t CountKeys(const M2PartTrack<Value>& track) {
-    return track.m_values.count > 1 ? std::max(1u, std::min(track.m_values.count, track.m_times.count)) : track.m_values.count;
+    return track.m_values.count > 1 ? std::clamp(std::min(track.m_values.count, track.m_times.count), 1u, MOST_KEYS) : track.m_values.count;
 }
 
 /**
