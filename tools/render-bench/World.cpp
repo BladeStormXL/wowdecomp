@@ -428,7 +428,7 @@ static void RenderWorld(CGCamera* camera, float elapsedSec) {
     FFX::Finish();
 }
 
-void WorldDraw(float elapsedSec) {
+void WorldDraw(float elapsedSec, const std::function<void()>& after) {
     CImVector black;
     black.b = 0x00;
     black.g = 0x00;
@@ -458,6 +458,10 @@ void WorldDraw(float elapsedSec) {
     area.maxY = window.minY + s_look.top * (window.maxY - window.minY);
     UpdateWorld(s_frame->m_camera, area, elapsedSec);
     RenderWorld(s_frame->m_camera, elapsedSec);
+
+    if (after) {
+        after();
+    }
 
     g_theGxDevicePtr->XformSetProjection(projection);
     g_theGxDevicePtr->XformSetView(view);

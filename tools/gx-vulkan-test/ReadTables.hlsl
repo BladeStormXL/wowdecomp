@@ -91,9 +91,10 @@ void PutLight(LightGpu light) {
     Put(light.sunColor);
     Put(light.shadow);
 
-    for (uint i = 0; i < 3; i++) {
-        Put(light.ambient[i]);
-    }
+    Put(light.ambient);
+    Put(light.inside);
+    Put(light.ambientBelow[0]);
+    Put(light.ambientBelow[1]);
 
     Put(light.specular);
     Put(light.fogColor);

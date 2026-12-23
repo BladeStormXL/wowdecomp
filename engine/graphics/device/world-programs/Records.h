@@ -135,8 +135,13 @@ struct LightGpu {
     /// The number of a ShadowGpu: 0 for a surface that receives no shadow. AddShadow gives 0 too when it has no room, and nothing
     /// can tell the two apart here: the caller checks what it got.
     uint shadow;
-    /// From the sky, the horizon and the ground; three times the same where the rule knows one.
-    float4 ambient[3];
+    /// From the sky, or from everywhere where the rule knows one.
+    float3 ambient;
+    /// GXVK_LIGHT_BETWEEN: the number of the light of inside. 0 for none: it is dark there. AddLight gives 0 too when it has no
+    /// room, and nothing can tell the two apart here: the caller checks what it got.
+    uint inside;
+    /// From the horizon and from the ground; the same as the first where the rule knows one.
+    float4 ambientBelow[2];
     /// The colour, and the power in w.
     float4 specular;
     /// Of 8 bits for each channel in the end, as the target.

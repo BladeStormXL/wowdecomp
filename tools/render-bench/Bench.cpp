@@ -48,6 +48,7 @@
 #include "tools/render-bench/Image.h"
 #include "tools/render-bench/Particles.h"
 #include "tools/render-bench/Queries.h"
+#include "tools/render-bench/Shadows.h"
 #include "tools/render-bench/Startup.h"
 #include "tools/render-bench/Textures.h"
 #include "tools/render-bench/World.h"
@@ -87,6 +88,9 @@ static const char USAGE[] =
     "                     objects, then times both, on that many small objects and on a few large ones\n"
     "  -queries <count>   asks the world that many points around the camera of each scene, once it is loaded, and writes\n"
     "                     the answers to <scene>-queries.txt: two builds that answer the same write the same bytes\n"
+    "  -shadows 1         compares what the game's program and ours draw in the shadow of the maps of each scene, in place of\n"
+    "                     its pictures; fails when no scene has a shadow outside, or none inside: the scenes\n"
+    "                     of shadow-scenes.txt, next to the sources, have both at every quality\n"
     "  -textures 1        no scene: loads texture files made for it in the run folder, larger than what the client reads at a\n"
     "                     time, or damaged, and looks at them on the screen\n"
     "  -textures 2        reads every texture of the archives, draws nothing and prints the counts and the refusals\n"
@@ -214,6 +218,8 @@ struct Options {
     int32_t device = 0;
     /// Points asked around the camera of each scene; 0 for none.
     uint32_t queries = 0;
+    /// In place of the pictures of the scenes: their shadow maps, read by both programs (Shadows.h).
+    int32_t shadows = 0;
     /// Reads the buildings in place of drawing; seconds of damaged copies.
     int32_t buildings = -1;
     /// Buildings drawn alone, in place of the scenes.
@@ -408,6 +414,10 @@ static void NextScene() {
     SetStep(s_scene < s_scenes.size() ? STEP_OPEN : STEP_DONE);
 
     if (s_step == STEP_DONE) {
+        if (s_options.shadows && !ShadowsProved()) {
+            s_exitCode = EXIT_SCENE;
+        }
+
         EventPostCloseEx(s_context);
     }
 }
@@ -556,6 +566,13 @@ static void PaintTextures() {
     }
 }
 
+/** At the picture of a scene, in its place: it stays on the screen, and is saved as the scene's. */
+static void CompareShadows() {
+    if (!ShadowsCompare(s_scenes[s_scene].name, s_options.out)) {
+        s_exitCode = EXIT_SCENE;
+    }
+}
+
 /** The screen layer: a frame of the scene. */
 static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, float elapsedSec) {
     ClockScope clock;
@@ -650,7 +667,7 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
     }
 
     if (s_step != STEP_DONE) {
-        WorldDraw(worldSec);
+        WorldDraw(worldSec, s_options.shadows && s_takePicture ? CompareShadows : nullptr);
     }
 }
 
@@ -1249,6 +1266,8 @@ static int Run(int argc, char** argv) {
             s_options.pictures = static_cast<uint32_t>(std::max(atoi(value), 1));
         } else if (option == "-formula") {
             s_options.formula = static_cast<uint32_t>(std::max(atoi(value), 1));
+        } else if (option == "-shadows") {
+            s_options.shadows = atoi(value);
         } else if (option == "-textures") {
             s_options.textures = atoi(value);
         } else if (option == "-particles") {

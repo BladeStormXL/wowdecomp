@@ -24,7 +24,7 @@ float3 LocalLightReceived(LocalLightGpu light, float3 position, float3 normal) {
 
 /// The sun, the ambient light and the local lights on one point, 1 at most.
 float3 LightReceived(LightGpu light, float3 position, float3 normal) {
-    float3 sum = light.ambient[0].rgb + saturate(dot(-light.sunDirection, normal)) * light.sunColor;
+    float3 sum = light.ambient + saturate(dot(-light.sunDirection, normal)) * light.sunColor;
 
     for (uint i = 0; i < light.localCount; i++) {
         sum += LocalLightReceived(GetLocalLight(light.firstLocal + i), position, normal);

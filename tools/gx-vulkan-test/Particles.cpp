@@ -180,8 +180,8 @@ static void CheckPicture(Test& test) {
 
     // A fog that leaves half of the colour, and light from above that lets three quarters of the red through.
     LightGpu light = {};
-    light.ambient[0][0] = 0.75f;
-    light.ambient[0][1] = 1.0f;
+    light.ambient[0] = 0.75f;
+    light.ambient[1] = 1.0f;
     light.fogOffset = 0.5f;
     light.fogDensity = 1.0f;
     light.fogColor[1] = 1.0f;

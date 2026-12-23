@@ -209,6 +209,15 @@ class WorldRenderer {
 };
 
 /**
+ * Has a texture word repeat the texture past its edges, or hold the color of the edge. TextureWord takes that from the texture,
+ * but in the newer files it is a choice of the material, and two of them may share a texture: SetBuildingMaterial makes it.
+ */
+inline uint32_t WrapTextureWord(uint32_t word, bool wrapU, bool wrapV) {
+    const uint32_t wrap = (wrapU ? GXVK_SAMPLER_WRAP_U : 0) | (wrapV ? GXVK_SAMPLER_WRAP_V : 0);
+    return (word & ~((GXVK_SAMPLER_WRAP_U | GXVK_SAMPLER_WRAP_V) << GXVK_TEXTURE_SAMPLER_SHIFT)) | wrap << GXVK_TEXTURE_SAMPLER_SHIFT;
+}
+
+/**
  * Writes a matrix as the three rows a record holds. It has no projection: its last column is (0, 0, 0, 1).
  */
 inline void SetRows(GxVk::float3x4& rows, const C44Matrix& matrix) {

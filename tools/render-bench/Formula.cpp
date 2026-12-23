@@ -1,10 +1,12 @@
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstdio>
 #include <iterator>
 #include <span>
 #include <vector>
+#include "engine/graphics/device/BuildingFormulas.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/graphics/device/GxPerf.h"
@@ -16,6 +18,7 @@
 #include "engine/graphics/util/Gxu.h"
 #include "engine/math/C2Vector.h"
 #include "engine/math/CImVector.h"
+#include "tools/render-bench/BuildingReference.h"
 #include "tools/render-bench/Clock.h"
 #include "tools/render-bench/Formula.h"
 #include "tools/render-bench/Image.h"
@@ -38,15 +41,39 @@ struct Vertex {
 
 static_assert(sizeof(Vertex) == 36);
 
+/** GxVBF_PNC2T2. */
+struct BuildingVertex {
+    C3Vector position;
+    C3Vector normal;
+    CImVector colors[2];
+    C2Vector texcoords[2];
+};
+
+static_assert(sizeof(BuildingVertex) == 48);
+
+/** GxVBF_PNT2: a building that has no color. */
+struct ColorlessVertex {
+    C3Vector position;
+    C3Vector normal;
+    C2Vector texcoords[2];
+};
+
+static_assert(sizeof(ColorlessVertex) == 40);
+
 struct Mesh {
     CGxBuf* vertices = nullptr;
     CGxBuf* indices = nullptr;
+    EGxVertexBufferFormat format = GxVBF_PNCT;
+    /// Those of the format are filled.
     std::vector<Vertex> vertexData;
+    std::vector<BuildingVertex> buildingData;
+    std::vector<ColorlessVertex> colorlessData;
     std::vector<uint16_t> indexData;
     /// What comes before the triangles.
     uint32_t firstIndex = 0;
     int32_t firstVertex = 0;
 
+    size_t VertexCount() const { return this->vertexData.size() + this->buildingData.size() + this->colorlessData.size(); }
     uint32_t IndexCount() const { return static_cast<uint32_t>(this->indexData.size()) - this->firstIndex; }
 };
 
@@ -57,6 +84,10 @@ struct LocalLight {
     float linear;
     float quadratic;
 };
+
+/// Look::shader of an older building.
+constexpr uint32_t OLDER_BUILDING = 0xFFFFFFFF;
+constexpr uint32_t BUILDING_TEXTURES = 3;
 
 /** One way to draw, which both programs know. */
 struct Look {
@@ -86,6 +117,23 @@ struct Look {
     bool colored = false;
     /// The alpha a pixel needs follows the opacity.
     bool cutout = false;
+    /// The number a file of the newer buildings gives. The game has programs for 0 to 6.
+    uint32_t shader = OLDER_BUILDING;
+    /// Those textures of the newer building its file has, a bit each.
+    uint32_t textures = 0x7;
+    /// Whether its material repeats the textures.
+    bool wrapU = true;
+    bool wrapV = true;
+    /// The second coordinates do not leave the texture.
+    bool secondWithin = false;
+    /// The light is the one of the inside alone.
+    bool inside = false;
+    /// The textures have no detail, for the reference.
+    bool smooth = false;
+    /// The objects have an opacity and no tint, which the game cannot give to a building.
+    bool faded = false;
+    /// The shadow of the reference: all is in it.
+    bool allShadowed = false;
 };
 
 /** Draws of the client with ones of the world between them: how each of them looks. */
@@ -151,6 +199,76 @@ const Look LOOKS[] = {
     { .name = "opacity-cutout-shadow", .blend = GxBlend_Alpha, .shadow = GXVK_SHADOW_DYNAMIC_BANDS, .colored = true, .cutout = true },
 };
 
+/// The newer buildings. Both programs have the same mesh, but for the alpha of the first color: ours has any, since it is no opacity.
+const Look BUILDING_LOOKS[] = {
+    { .name = "building-0", .rule = GXVK_LIGHT_ADDED, .fog = true, .emissive = true, .blend = GxBlend_Alpha, .depth = false, .shader = 0 },
+    { .name = "building-0-unlit", .rule = GXVK_LIGHT_NONE, .fog = true, .shader = 0 },
+    { .name = "building-0-key", .rule = GXVK_LIGHT_ADDED, .localLights = 1, .blend = GxBlend_AlphaKey, .shadow = GXVK_SHADOW_BANDS, .shader = 0 },
+    { .name = "building-4", .rule = GXVK_LIGHT_ADDED, .localLights = 2, .fog = true, .blend = GxBlend_Alpha, .depth = false, .shader = 4 },
+    { .name = "building-4-wrap-v", .rule = GXVK_LIGHT_ADDED, .shader = 4, .wrapU = false },
+    { .name = "building-4-wrap-u", .rule = GXVK_LIGHT_ADDED, .shader = 4, .wrapV = false },
+    { .name = "building-3", .rule = GXVK_LIGHT_ADDED, .fog = true, .emissive = true, .shader = 3 },
+    { .name = "building-3-shadow", .rule = GXVK_LIGHT_ADDED, .localLights = 4, .fog = true, .shadow = GXVK_SHADOW_NEAR, .comparedByHardware = false, .shader = 3 },
+    { .name = "building-3-alpha", .rule = GXVK_LIGHT_ADDED, .blend = GxBlend_Alpha, .depth = false, .shader = 3 },
+    { .name = "building-5", .rule = GXVK_LIGHT_ADDED, .localLights = 1, .fog = true, .shader = 5 },
+    { .name = "building-5-shadow", .rule = GXVK_LIGHT_ADDED, .emissive = true, .shadow = GXVK_SHADOW_BANDS, .shader = 5 },
+    { .name = "building-5-clamped", .rule = GXVK_LIGHT_ADDED, .fog = true, .shader = 5, .wrapU = false, .wrapV = false },
+    { .name = "building-5-tint", .rule = GXVK_LIGHT_ADDED, .fog = true, .emissive = true, .colored = true, .shader = 5 },
+    { .name = "building-6", .rule = GXVK_LIGHT_ADDED, .localLights = 1, .fog = true, .blend = GxBlend_Alpha, .depth = false, .shader = 6 },
+    // The game repeats the second texture, where ours follows the material: the same only while its coordinates stay within it.
+    { .name = "building-6-clamped", .rule = GXVK_LIGHT_ADDED, .fog = true, .shader = 6, .wrapU = false, .wrapV = false, .secondWithin = true },
+    { .name = "building-6-key", .rule = GXVK_LIGHT_ADDED, .fog = true, .blend = GxBlend_AlphaKey, .shadow = GXVK_SHADOW_DYNAMIC_BANDS, .shader = 6 },
+    { .name = "building-13", .rule = GXVK_LIGHT_ADDED, .fog = true, .emissive = true, .shader = 13 },
+    { .name = "building-13-shadow", .rule = GXVK_LIGHT_ADDED, .localLights = 3, .shadow = GXVK_SHADOW_NEAR, .cutoff = true, .shader = 13 },
+};
+
+/** A surface of a newer building beside the same computed on the processor. */
+struct Referenced {
+    Look look;
+    /// Without the two colors.
+    bool colorless = false;
+};
+
+const Referenced REFERENCED[] = {
+    { { .name = "reference-0", .rule = GXVK_LIGHT_ADDED, .emissive = true, .blend = GxBlend_Alpha, .shader = 0, .smooth = true } },
+    { { .name = "reference-3", .rule = GXVK_LIGHT_ADDED, .fog = true, .shader = 3, .smooth = true, .allShadowed = true } },
+    { { .name = "reference-4", .rule = GXVK_LIGHT_ADDED, .fog = true, .blend = GxBlend_Alpha, .shader = 4, .smooth = true, .faded = true } },
+    { { .name = "reference-5", .rule = GXVK_LIGHT_ADDED, .fog = true, .blend = GxBlend_Alpha, .shader = 5, .smooth = true } },
+    { { .name = "reference-6", .rule = GXVK_LIGHT_ADDED, .blend = GxBlend_Alpha, .shader = 6, .smooth = true } },
+    { { .name = "reference-7", .rule = GXVK_LIGHT_ADDED, .fog = true, .emissive = true, .shader = 7, .smooth = true } },
+    { { .name = "reference-7-alpha", .rule = GXVK_LIGHT_ADDED, .blend = GxBlend_Alpha, .shader = 7, .smooth = true, .faded = true } },
+    { { .name = "reference-7-shadow", .rule = GXVK_LIGHT_ADDED, .fog = true, .shader = 7, .smooth = true, .allShadowed = true } },
+    { { .name = "reference-7-clamped", .rule = GXVK_LIGHT_ADDED, .shader = 7, .wrapU = false, .wrapV = false, .smooth = true } },
+    { { .name = "reference-6-clamped", .rule = GXVK_LIGHT_ADDED, .shader = 6, .wrapU = false, .wrapV = false, .smooth = true } },
+    { { .name = "reference-5-clamped", .rule = GXVK_LIGHT_ADDED, .fog = true, .shader = 5, .wrapU = false, .wrapV = false, .smooth = true } },
+    { { .name = "reference-21-clamped", .rule = GXVK_LIGHT_ADDED, .shader = 21, .wrapU = false, .smooth = true } },
+    { { .name = "reference-10", .rule = GXVK_LIGHT_ADDED, .fog = true, .blend = GxBlend_Alpha, .shader = 10, .smooth = true } },
+    { { .name = "reference-13", .rule = GXVK_LIGHT_ADDED, .fog = true, .blend = GxBlend_Alpha, .shader = 13, .smooth = true } },
+    { { .name = "reference-16", .rule = GXVK_LIGHT_ADDED, .fog = true, .blend = GxBlend_Alpha, .shader = 16, .smooth = true } },
+    { { .name = "reference-21", .rule = GXVK_LIGHT_ADDED, .fog = true, .emissive = true, .shader = 21, .smooth = true } },
+    { { .name = "reference-21-alpha", .rule = GXVK_LIGHT_ADDED, .blend = GxBlend_Alpha, .shader = 21, .smooth = true } },
+    { { .name = "reference-21-shadow", .rule = GXVK_LIGHT_ADDED, .fog = true, .shader = 21, .smooth = true, .allShadowed = true } },
+    { { .name = "reference-between-4", .rule = GXVK_LIGHT_BETWEEN, .fog = true, .shader = 4, .smooth = true } },
+    { { .name = "reference-between-7", .rule = GXVK_LIGHT_BETWEEN, .fog = true, .emissive = true, .shader = 7, .smooth = true, .allShadowed = true } },
+    { { .name = "reference-between-0", .rule = GXVK_LIGHT_BETWEEN, .blend = GxBlend_Alpha, .shader = 0, .smooth = true } },
+    // A texture is missing: the number is as 4.
+    { { .name = "reference-13-lacking", .rule = GXVK_LIGHT_ADDED, .blend = GxBlend_Alpha, .shader = 13, .textures = 0x1, .smooth = true } },
+    { { .name = "reference-7-lacking", .rule = GXVK_LIGHT_ADDED, .blend = GxBlend_Alpha, .shader = 7, .textures = 0x3, .smooth = true } },
+    // Its first texture is what it reflects: until its layers are drawn, the second one is there.
+    { { .name = "reference-23", .rule = GXVK_LIGHT_ADDED, .blend = GxBlend_Alpha, .shader = 23, .smooth = true } },
+    { { .name = "reference-colorless-13", .rule = GXVK_LIGHT_ADDED, .fog = true, .shader = 13, .smooth = true }, true },
+    { { .name = "reference-colorless-4", .rule = GXVK_LIGHT_BETWEEN, .shader = 4, .smooth = true }, true },
+};
+
+/// The light between inside and outside, all outside then all inside, beside the light it is then.
+const Look BETWEEN_LOOKS[] = {
+    { .name = "between", .fog = true, .emissive = true, .shader = 0 },
+    { .name = "between-lights", .localLights = 4, .shader = 13 },
+    { .name = "between-shadow", .localLights = 1, .fog = true, .shadow = GXVK_SHADOW_BANDS, .shader = 5 },
+    { .name = "between-tint", .colored = true, .shader = 7 },
+    { .name = "between-faded", .blend = GxBlend_Alpha, .depth = false, .shader = 21, .faded = true },
+};
+
 /// In each, a state the draw of the world changed under the client would show in the draws after it.
 const Mixed MIXED[] = {
     { "mixed-depth", { .fog = true }, { .rule = GXVK_LIGHT_ADDED, .fog = true }, { .rule = GXVK_LIGHT_NONE, .blend = GxBlend_ConstantAlpha, .depth = false, .culling = 0, .factor = 90 } },
@@ -172,6 +290,7 @@ const C3Vector EYE(0.0f, 0.0f, 0.5f);
 const C3Vector SUN_DIRECTION(0.6f, 0.48f, -0.64f);
 const C3Vector SUN_COLOR(0.9f, 0.8f, 0.65f);
 const C3Vector AMBIENT(0.25f, 0.3f, 0.4f);
+const C3Vector AMBIENT_INSIDE(0.5f, 0.2f, 0.15f);
 const C3Vector EMISSIVE(0.12f, 0.05f, 0.2f);
 /// The way the maps are drawn: another one than the sun's, for a program that takes one for the other to show.
 const C3Vector SHADOW_DIRECTION(0.28f, 0.72f, -0.635f);
@@ -235,29 +354,42 @@ Mesh s_whiteSphere;
 Mesh s_smallSphere;
 /// One triangle, larger than the picture.
 Mesh s_wall;
+/// The ball and the triangle of the newer buildings. A game program takes the alpha of the first color for an opacity: it has 1.
+Mesh s_buildingSphere;
+Mesh s_buildingSphereForGame;
+Mesh s_buildingWall;
+/// The two balls again, for Look::secondWithin.
+Mesh s_withinSphere;
+Mesh s_withinSphereForGame;
+/// The ball where all the light comes from outside, then where none does.
+Mesh s_betweenSpheres[2];
+/// Few triangles with much between their corners, and the same without colors.
+Mesh s_patch;
+Mesh s_colorlessPatch;
 /// The small one again, behind triangles and vertices that are not to be drawn.
 Mesh s_shiftedSphere;
 
 using TextureLevel = std::vector<CImVector>;
 std::vector<TextureLevel> s_levels;
 
-/** Colors and an alpha that change at every scale, for each level and each blend to have something to show. */
-void MakeTextureLevels() {
-    TextureLevel level(TEXTURE_SIZE * TEXTURE_SIZE);
+/** The three textures of a newer building, each unlike the others. */
+struct BuildingTextures {
+    std::vector<TextureLevel> levels[BUILDING_TEXTURES];
+    CGxTex* textures[BUILDING_TEXTURES] = {};
+};
 
-    for (uint32_t y = 0; y < TEXTURE_SIZE; y++) {
-        for (uint32_t x = 0; x < TEXTURE_SIZE; x++) {
-            const bool tile = ((x >> 4) + (y >> 4)) & 1;
-            const uint32_t wave = static_cast<uint32_t>(127.5f + 127.5f * sinf(static_cast<float>(x) * 0.2f) * cosf(static_cast<float>(y) * 0.15f));
-            level[y * TEXTURE_SIZE + x] = CImVector(static_cast<uint8_t>(tile ? 200 : 60), static_cast<uint8_t>(40 + x), static_cast<uint8_t>(40 + y), static_cast<uint8_t>(wave));
-        }
-    }
+/// [0] with some detail, [1] smooth and with one level that is looked at.
+BuildingTextures s_buildingTextures[2];
+
+/** A picture and all its smaller ones. */
+std::vector<TextureLevel> MakeSmallerLevels(TextureLevel level) {
+    std::vector<TextureLevel> levels;
 
     for (uint32_t size = TEXTURE_SIZE; ; size /= 2) {
-        s_levels.push_back(level);
+        levels.push_back(level);
 
         if (size == 1) {
-            return;
+            return levels;
         }
 
         const uint32_t half = size / 2;
@@ -278,10 +410,48 @@ void MakeTextureLevels() {
     }
 }
 
-void UpdateTexture(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t depth, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
+/** Colors and an alpha that change at every scale, for each level and each blend to have something to show. */
+void MakeTextureLevels() {
+    TextureLevel level(TEXTURE_SIZE * TEXTURE_SIZE);
+
+    for (uint32_t y = 0; y < TEXTURE_SIZE; y++) {
+        for (uint32_t x = 0; x < TEXTURE_SIZE; x++) {
+            const bool tile = ((x >> 4) + (y >> 4)) & 1;
+            const uint32_t wave = static_cast<uint32_t>(127.5f + 127.5f * sinf(static_cast<float>(x) * 0.2f) * cosf(static_cast<float>(y) * 0.15f));
+            level[y * TEXTURE_SIZE + x] = CImVector(static_cast<uint8_t>(tile ? 200 : 60), static_cast<uint8_t>(40 + x), static_cast<uint8_t>(40 + y), static_cast<uint8_t>(wave));
+        }
+    }
+
+    s_levels = MakeSmallerLevels(level);
+}
+
+/** Waves of another length and direction for each channel of each texture. */
+void MakeBuildingLevels() {
+    for (uint32_t smooth = 0; smooth < 2; smooth++) {
+        for (uint32_t texture = 0; texture < BUILDING_TEXTURES; texture++) {
+            TextureLevel level(TEXTURE_SIZE * TEXTURE_SIZE);
+
+            for (uint32_t i = 0; i < level.size(); i++) {
+                const float x = 2.0f * PI * static_cast<float>(i % TEXTURE_SIZE) / TEXTURE_SIZE;
+                const float y = 2.0f * PI * static_cast<float>(i / TEXTURE_SIZE) / TEXTURE_SIZE;
+                // Whole waves: the texture goes on past its edge.
+                const auto wave = [&](uint32_t channel) {
+                    const float across = static_cast<float>(1 + (channel + texture) % 3) * (smooth ? 1.0f : 5.0f);
+                    const float down = static_cast<float>(1 + (channel + 2 * texture) % 2) * (smooth ? 1.0f : 7.0f);
+                    return static_cast<uint8_t>(130.0f + 110.0f * sinf(across * x + static_cast<float>(channel)) * cosf(down * y + static_cast<float>(texture)));
+                };
+                level[i] = CImVector(wave(0), wave(1), wave(2), wave(3));
+            }
+
+            s_buildingTextures[smooth].levels[texture] = MakeSmallerLevels(level);
+        }
+    }
+}
+
+void UpdateTexture(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t depth, uint32_t mipLevel, void* levels, uint32_t& texelStrideInBytes, const void*& texels) {
     if (command == GxTex_Latch) {
         texelStrideInBytes = width * sizeof(CImVector);
-        texels = s_levels[mipLevel].data();
+        texels = (*static_cast<const std::vector<TextureLevel>*>(levels))[mipLevel].data();
     }
 }
 
@@ -330,7 +500,8 @@ Mesh CreateSphere(uint32_t rings, uint32_t sectors) {
 }
 
 void CreateBuffers(Mesh& mesh, EGxPoolUsage usage) {
-    mesh.vertices = CreateBuffer(GxPoolTarget_Vertex, usage, mesh.vertexData);
+    mesh.vertices = mesh.format == GxVBF_PNC2T2 ? CreateBuffer(GxPoolTarget_Vertex, usage, mesh.buildingData)
+        : mesh.format == GxVBF_PNT2 ? CreateBuffer(GxPoolTarget_Vertex, usage, mesh.colorlessData) : CreateBuffer(GxPoolTarget_Vertex, usage, mesh.vertexData);
     mesh.indices = CreateBuffer(GxPoolTarget_Index, usage, mesh.indexData);
 }
 
@@ -355,6 +526,93 @@ Mesh Shift(const Mesh& mesh) {
     return shifted;
 }
 
+/** The mesh of a newer building in the place of an older one. */
+Mesh MakeBuilding(const Mesh& mesh) {
+    Mesh building;
+    building.format = GxVBF_PNC2T2;
+    building.indexData = mesh.indexData;
+
+    for (const Vertex& vertex : mesh.vertexData) {
+        const uint32_t i = static_cast<uint32_t>(building.buildingData.size());
+        CImVector light = vertex.color;
+        // Low enough for what is added to it to show.
+        light = CImVector(light.b / 3, light.g / 3, light.r / 3, static_cast<uint8_t>(i * 37));
+        const CImVector layers(static_cast<uint8_t>(i * 11), static_cast<uint8_t>(i * 71), static_cast<uint8_t>(i * 5), static_cast<uint8_t>(i * 53));
+        building.buildingData.push_back({ vertex.position, vertex.normal, { light, layers }, { vertex.texcoord, C2Vector(0.7f * vertex.texcoord.y - 0.3f, 1.3f * vertex.texcoord.x) } });
+    }
+
+    return building;
+}
+
+/** The second coordinates stay so far from the edge of the texture that no reading mixes with the other side, wide as it is at a slant. */
+Mesh WithSecondWithin(const Mesh& building) {
+    Mesh mesh = building;
+
+    for (BuildingVertex& vertex : mesh.buildingData) {
+        const auto within = [](float at) { return 0.5f + 0.1f * sinf(at); };
+        vertex.texcoords[1] = C2Vector(within(5.0f * vertex.texcoords[1].x), within(4.0f * vertex.texcoords[1].y));
+    }
+
+    return mesh;
+}
+
+Mesh WithOutside(const Mesh& building, uint8_t outside) {
+    Mesh mesh = building;
+
+    for (BuildingVertex& vertex : mesh.buildingData) {
+        vertex.colors[0].a = outside;
+    }
+
+    return mesh;
+}
+
+/** A few squares that the camera sees at a slant and that nothing hides, larger on the picture than their textures are. */
+Mesh MakePatch() {
+    static constexpr uint32_t COLUMNS = 4;
+    static constexpr uint32_t ROWS = 3;
+    Mesh mesh;
+    mesh.format = GxVBF_PNC2T2;
+
+    for (uint32_t row = 0; row <= ROWS; row++) {
+        for (uint32_t column = 0; column <= COLUMNS; column++) {
+            const uint32_t i = static_cast<uint32_t>(mesh.buildingData.size());
+            const float across = static_cast<float>(column) / COLUMNS;
+            const float down = static_cast<float>(row) / ROWS;
+            C3Vector normal(-1.0f, across - 0.6f + 0.3f * static_cast<float>(i % 3), 0.8f - down);
+            normal.Normalize();
+            const auto shade = [i](uint32_t factor, uint32_t most) { return static_cast<uint8_t>((i + 1) * factor % (most + 1)); };
+            mesh.buildingData.push_back({ C3Vector(8.0f + 3.0f * across + 2.0f * down, 5.0f - 11.0f * across, 3.5f - 6.0f * down), normal,
+                { CImVector(shade(31, 90), shade(47, 90), shade(13, 90), shade(83, 255)), CImVector(shade(7, 255), shade(201, 255), shade(77, 255), shade(119, 255)) },
+                { C2Vector(1.2f * across - 0.1f, 1.1f * down - 0.15f), C2Vector(0.9f * down + 0.3f, 0.8f - 1.1f * across) } });
+        }
+    }
+
+    for (uint32_t row = 0; row < ROWS; row++) {
+        for (uint32_t column = 0; column < COLUMNS; column++) {
+            const uint32_t first = row * (COLUMNS + 1) + column;
+            const uint32_t below = first + COLUMNS + 1;
+
+            for (const uint32_t index : { first, below, first + 1, first + 1, below, below + 1 }) {
+                mesh.indexData.push_back(static_cast<uint16_t>(index));
+            }
+        }
+    }
+
+    return mesh;
+}
+
+Mesh WithoutColors(const Mesh& building) {
+    Mesh mesh;
+    mesh.format = GxVBF_PNT2;
+    mesh.indexData = building.indexData;
+
+    for (const BuildingVertex& vertex : building.buildingData) {
+        mesh.colorlessData.push_back({ vertex.position, vertex.normal, { vertex.texcoords[0], vertex.texcoords[1] } });
+    }
+
+    return mesh;
+}
+
 /** A target is not filled by the client: it is drawn into. */
 void KeepTarget(EGxTexCommand, uint32_t, uint32_t, uint32_t, uint32_t, void*, uint32_t&, const void*&) {
 }
@@ -374,12 +632,43 @@ bool CreateShadowMaps() {
     return created && CShaderEffectManager::GetEffect("ShadowMapRenderSL");
 }
 
+bool CreateBuildingResources(const CGxTexFlags& flags) {
+    MakeBuildingLevels();
+    bool created = true;
+
+    for (BuildingTextures& set : s_buildingTextures) {
+        for (uint32_t i = 0; i < BUILDING_TEXTURES; i++) {
+            created = created && GxTexCreate(TEXTURE_SIZE, TEXTURE_SIZE, GxTex_Argb8888, flags, &set.levels[i], UpdateTexture, set.textures[i]);
+        }
+    }
+
+    s_buildingSphere = MakeBuilding(s_sphere);
+    s_buildingSphereForGame = WithOutside(s_buildingSphere, 255);
+    s_withinSphere = WithSecondWithin(s_buildingSphere);
+    s_withinSphereForGame = WithOutside(s_withinSphere, 255);
+    s_buildingWall = WithOutside(MakeBuilding(s_wall), 255);
+    s_betweenSpheres[0] = s_buildingSphereForGame;
+    s_betweenSpheres[1] = WithOutside(s_buildingSphere, 0);
+    s_patch = MakePatch();
+    s_colorlessPatch = WithoutColors(s_patch);
+
+    for (Mesh* mesh : { &s_buildingSphere, &s_buildingSphereForGame, &s_withinSphere, &s_withinSphereForGame, &s_buildingWall, &s_betweenSpheres[0], &s_betweenSpheres[1], &s_patch, &s_colorlessPatch }) {
+        CreateBuffers(*mesh, GxPoolUsage_Static);
+    }
+
+    for (const char* name : { "MapObjUOpaque", "MapObjUEnv", "MapObjUEnvMetal", "MapObjUComposite" }) {
+        created = created && CShaderEffectManager::GetEffect(name);
+    }
+
+    return created;
+}
+
 bool CreateResources() {
     MakeTextureLevels();
     // Sampled as the client's settings have the world's textures sampled, which is how the records name theirs.
     const CGxTexFlags flags(GxTex_Anisotropic, 1, 1, 0, 0, 0, 16);
 
-    if (!GxTexCreate(TEXTURE_SIZE, TEXTURE_SIZE, GxTex_Argb8888, flags, nullptr, UpdateTexture, s_texture)) {
+    if (!GxTexCreate(TEXTURE_SIZE, TEXTURE_SIZE, GxTex_Argb8888, flags, &s_levels, UpdateTexture, s_texture)) {
         return false;
     }
 
@@ -409,17 +698,25 @@ bool CreateResources() {
     CreateBuffers(s_shiftedSphere, GxPoolUsage_Stream);
     s_modelEffect = CShaderEffectManager::CreateEffect("RenderBench_Model");
     s_modelEffect->InitEffect("Diffuse_T1", "Combiners_Mod2x");
-    return CreateShadowMaps() && CShaderEffectManager::GetEffect("MapObjDiffuse") && CShaderEffectManager::GetEffect("MapObjUDiffuse");
+    return CreateBuildingResources(flags) && CreateShadowMaps() && CShaderEffectManager::GetEffect("MapObjDiffuse") && CShaderEffectManager::GetEffect("MapObjUDiffuse");
 }
 
 // ---- The camera
 
 C44Matrix s_view;
 
+void FillVertices(const Mesh& mesh) {
+    switch (mesh.format) {
+        case GxVBF_PNC2T2: FillBuffer(mesh.vertices, mesh.buildingData); break;
+        case GxVBF_PNT2: FillBuffer(mesh.vertices, mesh.colorlessData); break;
+        default: FillBuffer(mesh.vertices, mesh.vertexData); break;
+    }
+}
+
 /** Before each picture. */
 void Prepare() {
-    for (const Mesh* mesh : { &s_sphere, &s_whiteSphere, &s_smallSphere, &s_shiftedSphere, &s_wall }) {
-        FillBuffer(mesh->vertices, mesh->vertexData);
+    for (const Mesh* mesh : { &s_sphere, &s_whiteSphere, &s_smallSphere, &s_shiftedSphere, &s_wall, &s_buildingSphere, &s_buildingSphereForGame, &s_withinSphere, &s_withinSphereForGame, &s_buildingWall, &s_betweenSpheres[0], &s_betweenSpheres[1], &s_patch, &s_colorlessPatch }) {
+        FillVertices(*mesh);
         FillBuffer(mesh->indices, mesh->indexData);
     }
 
@@ -470,7 +767,7 @@ void SetGameLocalLights(uint32_t count) {
 
 /** Draws with what is set. */
 void DrawGameBatch(const Mesh& mesh) {
-    CGxBatch batch = { GxPrim_Triangles, 0, mesh.IndexCount(), 0, static_cast<uint16_t>(mesh.vertexData.size() - 1) };
+    CGxBatch batch = { GxPrim_Triangles, 0, mesh.IndexCount(), 0, static_cast<uint16_t>(mesh.VertexCount() - 1) };
     GxDraw(&batch, 1);
 }
 
@@ -543,7 +840,7 @@ void DrawShadowMaps(const Mesh& mesh, std::span<const C44Matrix> objects, bool c
     CShaderEffect::SetTexMtx_Identity(0);
     const C4Vector scale = Extend(C3Vector(0.0f, 0.0f, 0.0f), SHADOW_SCALE);
     GxShaderConstantsSet(GxSh_Pixel, 0, &scale.x, 1);
-    GxPrimVertexPtr(mesh.vertices, GxVBF_PNCT);
+    GxPrimVertexPtr(mesh.vertices, mesh.format);
     g_theGxDevicePtr->PrimIndexPtr(mesh.indices);
 
     for (uint32_t i = 0; i < SHADOW_MAPS; i++) {
@@ -594,13 +891,21 @@ void SetGameShadow(const Look& look) {
     GxShaderConstantsSet(GxSh_Pixel, 5, &CShadowCache::s_pcfOffsets[0].x, 8);
 }
 
+bool IsNewer(const Look& look) {
+    return look.shader != OLDER_BUILDING;
+}
+
 /** Those of a building have no color of the object. The one that adds the vertex colors has a constant in the place of a tint. */
 bool UsesModelProgram(const Look& look) {
-    return look.colored && look.rule != GXVK_LIGHT_ADDED;
+    return look.colored && look.rule != GXVK_LIGHT_ADDED && !IsNewer(look);
 }
 
 CImVector ObjectColor(const Look& look, size_t object) {
     CImVector color = look.colored ? OBJECT_COLORS[object % std::size(OBJECT_COLORS)] : CImVector(255, 255, 255, 255);
+
+    if (look.faded) {
+        return CImVector(255, 255, 255, OBJECT_COLORS[0].a);
+    }
 
     if (!UsesModelProgram(look)) {
         color.a = 255;
@@ -628,6 +933,26 @@ void SetGameObjectColor(const Look& look, size_t object) {
     CShaderEffect::SetDiffuse(diffuse);
 }
 
+/** The first texture, then the others of a newer building. */
+CGxTex* const* LookTextures(const Look& look) {
+    return IsNewer(look) ? s_buildingTextures[look.smooth].textures : &s_texture;
+}
+
+const char* GameEffect(const Look& look) {
+    if (!IsNewer(look)) {
+        return look.rule == GXVK_LIGHT_ADDED ? "MapObjUDiffuse" : "MapObjDiffuse";
+    }
+
+    switch (look.shader) {
+        case 3: return "MapObjUEnv";
+        case 4: return "MapObjUOpaque";
+        case 5: return "MapObjUEnvMetal";
+        case 6:
+        case 13: return "MapObjUComposite";
+        default: return "MapObjUDiffuse";
+    }
+}
+
 /** Sets all that the game's program needs but the objects. */
 void SetGameLook(const Look& look, const Mesh& mesh) {
     const bool lit = look.rule != GXVK_LIGHT_NONE;
@@ -639,16 +964,23 @@ void SetGameLook(const Look& look, const Mesh& mesh) {
     GxRsSet(GxRs_DepthFunc, look.depthFunc);
     GxRsSet(GxRs_PolygonOffset, look.offset);
     GxRsSet(GxRs_Culling, static_cast<int32_t>(look.culling));
-    GxRsSet(GxRs_Texture0, s_texture);
+    CGxTex* const* textures = LookTextures(look);
+    GxRsSet(GxRs_Texture0, textures[0]);
+
+    if (IsNewer(look)) {
+        GxTexSetWrap(textures[0], look.wrapU ? GxTex_Wrap : GxTex_Clamp, look.wrapV ? GxTex_Wrap : GxTex_Clamp);
+        GxRsSet(GxRs_Texture1, textures[1]);
+    }
 
     const bool model = UsesModelProgram(look);
-    CShaderEffect* effect = model ? s_modelEffect : CShaderEffectManager::GetEffect(look.rule == GXVK_LIGHT_ADDED ? "MapObjUDiffuse" : "MapObjDiffuse");
+    CShaderEffect* effect = model ? s_modelEffect : CShaderEffectManager::GetEffect(GameEffect(look));
     effect->SetCurrent();
     CShaderEffect::SetAlphaRefDefault();
     SetGameShadow(look);
     CShaderEffect::SetShaders((lit ? 1 : 0) + 2 * (look.localLights + 15 * std::min(look.shadow, 2u)), CShaderEffect::SelectShadowShader());
     CShaderEffect::UpdateProjMatrix();
     CShaderEffect::SetTexMtx_Identity(0);
+    CShaderEffect::SetTexMtx_Identity(1);
     CShaderEffect::SetFogParams(FOG_START, FOG_END, FOG_DENSITY, FOG_COLOR);
     CShaderEffect::SetFogEnabled(look.fog);
 
@@ -658,7 +990,7 @@ void SetGameLook(const Look& look, const Mesh& mesh) {
     CShaderEffect::SetEmissive(Extend(look.emissive ? EMISSIVE : C3Vector(0.0f, 0.0f, 0.0f), 0.0f));
     SetGameLocalLights(look.localLights);
 
-    GxPrimVertexPtr(mesh.vertices, GxVBF_PNCT);
+    GxPrimVertexPtr(mesh.vertices, mesh.format);
     g_theGxDevicePtr->PrimIndexPtr(mesh.indices);
 }
 
@@ -725,18 +1057,36 @@ uint32_t AddShadow(WorldRenderer& renderer, const Look& look, bool cameraSpace) 
     return renderer.AddShadow(shadow);
 }
 
+/** One with all in it, whatever its place. */
+uint32_t AddWholeShadow(WorldRenderer& renderer) {
+    GxVk::ShadowGpu shadow = {};
+    shadow.rule = GXVK_SHADOW_NEAR;
+    shadow.texelSize = 1.0f / SHADOW_MAP_SIZE;
+    Set(shadow.mapDirection, SHADOW_DIRECTION);
+    // In the middle of a map that is 0 everywhere.
+    shadow.toMap[0][11] = 0.5f;
+    shadow.maps[0] = renderer.TextureWord(s_shadowMaps[0][0]);
+    return renderer.AddShadow(shadow);
+}
+
 uint32_t AddLight(WorldRenderer& renderer, const Look& look, bool cameraSpace) {
     GxVk::LightGpu light = {};
-    light.shadow = look.shadow ? AddShadow(renderer, look, cameraSpace) : 0;
-    s_refused |= look.shadow && !light.shadow;
+    light.shadow = look.allShadowed ? AddWholeShadow(renderer) : look.shadow ? AddShadow(renderer, look, cameraSpace) : 0;
+    s_refused |= (look.shadow || look.allShadowed) && !light.shadow;
     light.rule = look.rule;
     Set(light.sunDirection, cameraSpace ? DirectionInView(SUN_DIRECTION) : SUN_DIRECTION);
-    Set(light.sunColor, SUN_COLOR);
+    Set(light.sunColor, look.inside ? C3Vector(0.0f, 0.0f, 0.0f) : SUN_COLOR);
+    Set(light.ambient, look.inside ? AMBIENT_INSIDE : AMBIENT);
 
-    for (GxVk::float4& ambient : light.ambient) {
-        ambient[0] = AMBIENT.x;
-        ambient[1] = AMBIENT.y;
-        ambient[2] = AMBIENT.z;
+    if (look.rule == GXVK_LIGHT_BETWEEN) {
+        // Only its ambient light is to be read: the rest would show.
+        GxVk::LightGpu inside = {};
+        inside.rule = GXVK_LIGHT_NONE;
+        Set(inside.ambient, AMBIENT_INSIDE);
+        Set(inside.sunColor, C3Vector(1.0f, 0.0f, 1.0f));
+        inside.fogOffset = 0.3f;
+        light.inside = renderer.AddLight(inside, {});
+        s_refused |= !light.inside;
     }
 
     const C4Vector fogColor(FOG_COLOR);
@@ -757,11 +1107,30 @@ uint32_t AddLight(WorldRenderer& renderer, const Look& look, bool cameraSpace) {
     return renderer.AddLight(light, std::span(locals).first(look.localLights));
 }
 
+/** @return the formula of a look, with what it needs in the record of its material */
+uint32_t SetMaterial(WorldRenderer& renderer, const Look& look, GxVk::MaterialGpu& material) {
+    CGxTex* const* textures = LookTextures(look);
+
+    if (!IsNewer(look)) {
+        material.textures[0] = renderer.TextureWord(textures[0]);
+        return GXVK_FORMULA_BUILDING_DIFFUSE;
+    }
+
+    uint32_t words[BUILDING_TEXTURES];
+
+    for (uint32_t i = 0; i < BUILDING_TEXTURES; i++) {
+        words[i] = look.textures & 1u << i ? renderer.TextureWord(textures[i]) : 0;
+    }
+
+    return SetBuildingMaterial(material, { look.shader, words, look.wrapU, look.wrapV });
+}
+
 MaterialNumber CreateMaterial(WorldRenderer& renderer, const Look& look) {
     GxVk::MaterialGpu material = {};
     material.flags = look.cutout ? GXVK_MATERIAL_CUTOUT : 0;
-    material.alphaTest = (look.cutout ? CUTOUT_ALPHA : static_cast<float>(CGxDevice::s_alphaRef[look.blend])) / 255.0f;
-    material.textures[0] = renderer.TextureWord(s_texture);
+    // To the last bit what the client gives its program, for the alphas that are the limit itself.
+    material.alphaTest = look.cutout ? CUTOUT_ALPHA / 255.0f : static_cast<float>(CGxDevice::s_alphaRef[look.blend]) * (1.0f / 255.0f);
+    SetMaterial(renderer, look, material);
     return renderer.CreateMaterial(material);
 }
 
@@ -801,10 +1170,11 @@ void DrawWithOurs(const Scene& scene, MaterialNumber material, bool instanced) {
     }
 
     WorldDraw draw;
-    draw.pipeline.formula = GXVK_FORMULA_BUILDING_DIFFUSE;
-    draw.pipeline.vertices = GxVBF_PNCT;
+    GxVk::MaterialGpu ofFormula = {};
+    draw.pipeline.formula = SetMaterial(renderer, look, ofFormula);
+    draw.pipeline.vertices = scene.mesh->format;
     draw.pipeline.blend = look.blend;
-    draw.pipeline.shadow = look.shadow || look.looksForShadow;
+    draw.pipeline.shadow = look.shadow || look.looksForShadow || look.allShadowed;
     draw.pipeline.depthTest = look.depth;
     draw.pipeline.depthWrite = look.depth;
     draw.pipeline.depthFunc = look.depthFunc;
@@ -850,30 +1220,6 @@ void Clear() {
     GxSceneClear(GxBufferBit_Color | GxBufferBit_Depth, CLEAR_COLOR);
 }
 
-Image ReadImage() {
-    CRect window = { 0.0f, 0.0f, 0.0f, 0.0f };
-    g_theGxDevicePtr->CapsWindowSize(window);
-    CiRect rect;
-    rect.minX = 0;
-    rect.minY = 0;
-    rect.maxX = static_cast<int32_t>(window.maxX - window.minX);
-    rect.maxY = static_cast<int32_t>(window.maxY - window.minY);
-    TSGrowableArray<CImVector> pixels;
-    GxReadPixels(rect, pixels);
-
-    Image image;
-    image.width = static_cast<uint32_t>(rect.maxX);
-    image.height = static_cast<uint32_t>(rect.maxY);
-    image.pixels.reserve(static_cast<size_t>(image.width) * image.height * 4);
-
-    for (uint32_t i = 0; i < pixels.Count(); i++) {
-        const CImVector& pixel = pixels[i];
-        image.pixels.insert(image.pixels.end(), { pixel.b, pixel.g, pixel.r, pixel.a });
-    }
-
-    return image;
-}
-
 /** @return whether something else than the background is on the picture */
 bool ShowsSomething(const Image& image) {
     for (size_t i = 0; i + 4 <= image.pixels.size(); i += 4) {
@@ -885,54 +1231,12 @@ bool ShowsSomething(const Image& image) {
     return false;
 }
 
-/**
- * Counts the pixels that are not on an edge that moved: further apart than they may be, and of a color the game's picture has
- * nowhere among the 9 pixels around.
- */
-uint32_t CountStrays(const Image& game, const Image& ours) {
-    const int32_t width = static_cast<int32_t>(game.width);
-    const int32_t height = static_cast<int32_t>(game.height);
-    const int32_t apart = LARGEST_DIFFERENCE;
-    const auto color = [&](const Image& image, int32_t x, int32_t y, int32_t channel) { return static_cast<int32_t>(image.pixels[static_cast<size_t>(y * width + x) * 4 + static_cast<size_t>(channel)]); };
-    uint32_t strays = 0;
-
-    for (int32_t y = 0; y < height; y++) {
-        for (int32_t x = 0; x < width; x++) {
-            bool differs = false;
-            bool found = true;
-
-            for (int32_t channel = 0; channel < 3; channel++) {
-                differs |= abs(color(game, x, y, channel) - color(ours, x, y, channel)) > apart;
-            }
-
-            for (int32_t channel = 0; differs && channel < 3; channel++) {
-                int32_t least = 255;
-                int32_t most = 0;
-
-                for (int32_t row = std::max(y - 1, 0); row <= std::min(y + 1, height - 1); row++) {
-                    for (int32_t column = std::max(x - 1, 0); column <= std::min(x + 1, width - 1); column++) {
-                        least = std::min(least, color(game, column, row, channel));
-                        most = std::max(most, color(game, column, row, channel));
-                    }
-                }
-
-                const int32_t value = color(ours, x, y, channel);
-                found &= value >= least - apart && value <= most + apart;
-            }
-
-            strays += differs && !found;
-        }
-    }
-
-    return strays;
-}
-
 /** Prints how far our picture is from the game's, and writes both when that is too far. */
 bool Compare(const char* name, bool cameraSpace, const Image& game, const Image& ours, const std::string& folder) {
     ImageDifference result;
     Image difference;
     const bool drawn = !s_refused && ShowsSomething(game) && ImageCompare(game, ours, LARGEST_DIFFERENCE, 64, result, difference);
-    const uint32_t strays = drawn && !cameraSpace ? CountStrays(game, ours) : 0;
+    const uint32_t strays = drawn && !cameraSpace ? ImageStrays(game, ours, LARGEST_DIFFERENCE) : 0;
     const bool alike = drawn && (cameraSpace ? result.largest <= LARGEST_DIFFERENCE : result.share <= LARGEST_EDGE_SHARE && strays <= MOST_STRAYS);
 
     if (!drawn) {
@@ -959,7 +1263,10 @@ bool Compare(const char* name, bool cameraSpace, const Image& game, const Image&
 }
 
 bool ComparePictures(const Look& look, bool cameraSpace, const std::string& folder) {
-    const Scene scene = { look, UsesModelProgram(look) ? &s_whiteSphere : &s_sphere, PlaceBalls(), cameraSpace };
+    // Close to the outline of a ball what is reflected changes fast: with some detail, an edge that moves gives any color.
+    Look seen = look;
+    seen.smooth = IsNewer(look) && !cameraSpace;
+    Scene scene = { seen, look.secondWithin ? &s_withinSphereForGame : IsNewer(look) ? &s_buildingSphereForGame : UsesModelProgram(look) ? &s_whiteSphere : &s_sphere, PlaceBalls(), cameraSpace };
     WorldRenderer& renderer = *g_theGxDevicePtr->World();
     Prepare();
 
@@ -970,14 +1277,133 @@ bool ComparePictures(const Look& look, bool cameraSpace, const std::string& fold
 
     Clear();
     DrawWithGame(scene);
-    const Image game = ReadImage();
+    const Image game = ImageReadScreen();
     Prepare();
     Clear();
-    const MaterialNumber material = CreateMaterial(renderer, look);
+
+    if (IsNewer(look)) {
+        scene.mesh = look.secondWithin ? &s_withinSphere : &s_buildingSphere;
+    }
+
+    const MaterialNumber material = CreateMaterial(renderer, seen);
     DrawWithOurs(scene, material, true);
-    const Image ours = ReadImage();
+    const Image ours = ImageReadScreen();
     renderer.DestroyMaterial(material);
     return Compare(look.name, cameraSpace, game, ours, folder);
+}
+
+/** A picture of ours alone. */
+Image DrawOurs(const Scene& scene) {
+    WorldRenderer& renderer = *g_theGxDevicePtr->World();
+    Prepare();
+    Clear();
+    const MaterialNumber material = CreateMaterial(renderer, scene.look);
+    DrawWithOurs(scene, material, true);
+    const Image image = ImageReadScreen();
+    renderer.DestroyMaterial(material);
+    return image;
+}
+
+/**
+ * The light between inside and outside at its two ends, beside the light of each.
+ *
+ * @param inside  at the end where nothing comes from outside
+ */
+bool CompareBetween(const Look& look, bool inside, const std::string& folder) {
+    Scene scene = { look, &s_betweenSpheres[inside], PlaceBalls(), false };
+    Prepare();
+
+    if (look.shadow) {
+        DrawShadowMaps(*scene.mesh, scene.objects, look.comparedByHardware);
+    }
+
+    scene.look.rule = GXVK_LIGHT_ADDED;
+    scene.look.inside = inside;
+    const Image alone = DrawOurs(scene);
+    scene.look.rule = GXVK_LIGHT_BETWEEN;
+    scene.look.inside = false;
+    return Compare((std::string(look.name) + (inside ? "-inside" : "-outside")).c_str(), true, alone, DrawOurs(scene), folder);
+}
+
+/** All that is drawn of a picture is what the processor computes, away from the edges. */
+bool CompareReference(const Referenced& referenced, const std::string& folder) {
+    const Look& look = referenced.look;
+    const C44Matrix place;
+    const Scene scene = { look, referenced.colorless ? &s_colorlessPatch : &s_patch, { place }, false };
+    Prepare();
+
+    if (look.allShadowed) {
+        CGxTex* color;
+        CGxTex* depth;
+        g_theGxDevicePtr->DeviceGetRenderTarget(GxBuffers_Color, color);
+        g_theGxDevicePtr->DeviceGetRenderTarget(GxBuffers_Depth, depth);
+        GxRenderTargetSet(GxBuffers_Color, s_shadowMaps[0][0], 0);
+        GxRenderTargetSet(GxBuffers_Depth, nullptr, 0);
+        GxSceneClear(GxBufferBit_Color, CImVector(0, 0, 0, 0));
+        GxRenderTargetSet(GxBuffers_Color, color, 0);
+        GxRenderTargetSet(GxBuffers_Depth, depth, 0);
+    }
+
+    Image ours = DrawOurs(scene);
+    // Those a number reads, and the one it reads where the eye sees something reflected.
+    const uint32_t reflected = look.shader == 7 ? 2 : look.shader == 3 || look.shader == 5 ? 1 : BUILDING_TEXTURES;
+    const uint32_t read = look.shader == 7 ? 3 : look.shader == 3 || look.shader == 5 || look.shader == 6 || look.shader == 13 || look.shader == 21 ? 2 : 1;
+    const bool complete = look.shader != 23 && std::popcount(look.textures & ((1u << read) - 1)) == static_cast<int>(read);
+    ReferenceSurface surface;
+    surface.shader = complete ? look.shader : 4;
+    surface.opacity = static_cast<float>(ObjectColor(look, 0).a) / 255.0f;
+    surface.blended = look.blend == GxBlend_Alpha;
+
+    for (uint32_t i = 0; i < BUILDING_TEXTURES; i++) {
+        const uint32_t ofFile = look.shader == 23 ? (i + 1) % BUILDING_TEXTURES : i;
+        surface.textures[i] = { s_buildingTextures[look.smooth].levels[ofFile][0], TEXTURE_SIZE, look.wrapU || i == reflected, look.wrapV || i == reflected };
+    }
+
+    ReferenceLight light;
+    light.sunDirection = SUN_DIRECTION;
+    light.sunColor = SUN_COLOR;
+    light.ambient = AMBIENT;
+    light.ambientInside = AMBIENT_INSIDE;
+    light.between = look.rule == GXVK_LIGHT_BETWEEN;
+    light.emissive = look.emissive ? EMISSIVE : C3Vector(0.0f, 0.0f, 0.0f);
+    light.shadowed = look.allShadowed;
+    light.shadowDirection = SHADOW_DIRECTION;
+    light.fogStart = FOG_START;
+    light.fogEnd = FOG_END;
+    light.fogDensity = look.fog ? FOG_DENSITY : 0.0f;
+    const C4Vector fogColor(FOG_COLOR);
+    light.fogColor = C3Vector(fogColor.x, fogColor.y, fogColor.z);
+    std::vector<ReferenceVertex> vertices;
+
+    for (const BuildingVertex& vertex : s_patch.buildingData) {
+        ReferenceVertex reference = { vertex.position, vertex.normal, C4Vector(vertex.colors[0]), C4Vector(vertex.colors[1]).w, { vertex.texcoords[0], vertex.texcoords[1] } };
+
+        if (referenced.colorless) {
+            reference.light = Extend(C3Vector(0.0f, 0.0f, 0.0f), 1.0f);
+            reference.layer = 1.0f;
+        }
+
+        vertices.push_back(reference);
+    }
+
+    ReferencePicture reference = DrawReference(surface, light, vertices, s_patch.indexData, s_view, g_theGxDevicePtr->m_projNative, CLEAR_COLOR, ours.width, ours.height);
+    size_t known = 0;
+
+    for (size_t i = 0; i < reference.known.size(); i++) {
+        if (reference.known[i]) {
+            known++;
+        } else {
+            std::copy_n(reference.image.pixels.begin() + static_cast<ptrdiff_t>(4 * i), 4, ours.pixels.begin() + static_cast<ptrdiff_t>(4 * i));
+        }
+    }
+
+    // Else it would say nothing.
+    if (known < reference.known.size() / 4) {
+        printf("%-20s only %zu pixels to compare\n", look.name, known);
+        return false;
+    }
+
+    return Compare(look.name, true, reference.image, ours, folder);
 }
 
 /**
@@ -1021,14 +1447,14 @@ bool CompareMixed(const Mixed& mixed, const std::string& folder) {
         drawAfter();
     }
 
-    const Image game = ReadImage();
+    const Image game = ImageReadScreen();
     WorldRenderer& renderer = *g_theGxDevicePtr->World();
     const MaterialNumber material = CreateMaterial(renderer, mixed.world);
     world.mesh = &s_shiftedSphere;
     drawBefore();
     DrawWithOurs(world, material, true);
     drawAfter();
-    const Image ours = ReadImage();
+    const Image ours = ImageReadScreen();
     renderer.DestroyMaterial(material);
     // For what the client draws next.
     SetGameLook({}, s_sphere);
@@ -1121,6 +1547,15 @@ Scene MakeWallsScene(const char* name, EGxBlend blend, bool nearFirst) {
     return scene;
 }
 
+/** The triangles of MakeWallsScene with a surface of a newer building, all of them seen. */
+Scene MakeBuildingScene(const char* name, uint32_t shader) {
+    Scene scene = MakeWallsScene(name, GxBlend_Alpha, false);
+    scene.look.rule = GXVK_LIGHT_ADDED;
+    scene.look.shader = shader;
+    scene.mesh = &s_buildingWall;
+    return scene;
+}
+
 /**
  * One frame of the times of a scene.
  *
@@ -1183,6 +1618,8 @@ bool TimeScene(const Scene& scene, uint32_t frame) {
 
 FORMULA_STATE FormulaPaint(uint32_t draws, const std::string& folder) {
     static uint32_t s_picture;
+    static uint32_t s_between;
+    static uint32_t s_referenced;
     static uint32_t s_mixed;
     static uint32_t s_timed;
     static uint32_t s_frame;
@@ -1197,19 +1634,33 @@ FORMULA_STATE FormulaPaint(uint32_t draws, const std::string& folder) {
 
         s_scenes = { MakeDrawsScene(draws), MakePixelsScene("pixels", 0), MakeWallsScene("walls", GxBlend_Alpha, false),
             MakeWallsScene("walls-near-first", GxBlend_Opaque, true), MakeWallsScene("walls-far-first", GxBlend_Opaque, false), MakePixelsScene("pixels-near", GXVK_SHADOW_NEAR), MakePixelsScene("pixels-bands", GXVK_SHADOW_BANDS),
-            MakePixelsScene("pixels-dynamic", GXVK_SHADOW_DYNAMIC_BANDS) };
+            MakePixelsScene("pixels-dynamic", GXVK_SHADOW_DYNAMIC_BANDS),
+            // Where the game has no program, 7 and 21, its times are those of its simplest one.
+            MakeBuildingScene("walls-0", 0), MakeBuildingScene("walls-4", 4), MakeBuildingScene("walls-3", 3), MakeBuildingScene("walls-5", 5), MakeBuildingScene("walls-6", 6), MakeBuildingScene("walls-7", 7), MakeBuildingScene("walls-21", 21) };
     }
 
-    if (s_picture < 2 * std::size(LOOKS)) {
+    if (s_picture < 2 * (std::size(LOOKS) + std::size(BUILDING_LOOKS))) {
+        const uint32_t look = s_picture / 2;
         const bool cameraSpace = s_picture % 2 == 0;
 
         // Where a pixel has several samples, an edge of the world's space that moves by one of them gives it a mix the game has
         // nowhere around: only the camera's space says something then.
         if (cameraSpace || g_theGxDevicePtr->m_format.multisampleCount <= 1) {
-            s_alike = ComparePictures(LOOKS[s_picture / 2], cameraSpace, folder) && s_alike;
+            s_alike = ComparePictures(look < std::size(LOOKS) ? LOOKS[look] : BUILDING_LOOKS[look - std::size(LOOKS)], cameraSpace, folder) && s_alike;
         }
 
         s_picture++;
+        return FORMULA_RUNNING;
+    }
+
+    if (s_between < 2 * std::size(BETWEEN_LOOKS)) {
+        s_alike = CompareBetween(BETWEEN_LOOKS[s_between / 2], s_between % 2, folder) && s_alike;
+        s_between++;
+        return FORMULA_RUNNING;
+    }
+
+    if (s_referenced < std::size(REFERENCED)) {
+        s_alike = CompareReference(REFERENCED[s_referenced++], folder) && s_alike;
         return FORMULA_RUNNING;
     }
 

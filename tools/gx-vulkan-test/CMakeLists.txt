@@ -20,6 +20,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${GX_VULKAN}/WholeFile.cpp
     ${GX_VULKAN}/WorldPipelines.cpp
     ${GX_VULKAN}/WorldTables.cpp
+    ${CMAKE_SOURCE_DIR}/engine/graphics/device/BuildingFormulas.cpp
     ${CMAKE_SOURCE_DIR}/engine/graphics/device/gpu-resources/Buffer.cpp
     ${CMAKE_SOURCE_DIR}/engine/math/C2Vector.cpp
 )

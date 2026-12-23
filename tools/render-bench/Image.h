@@ -28,3 +28,13 @@ struct ImageDifference {
  * @param amplify    factor on the differences drawn in the difference picture
  */
 bool ImageCompare(const Image& a, const Image& b, uint32_t threshold, uint32_t amplify, ImageDifference& result, Image& difference);
+/**
+ * Counts the pixels that are not on an edge that moved: further apart than they may be, and of a color the first picture has
+ * nowhere among the 9 pixels around. Both have the same size.
+ *
+ * @param apart  how far a color may be from the one of the other picture, 0 to 255
+ */
+uint32_t ImageStrays(const Image& a, const Image& b, uint32_t apart);
+
+/** What has been drawn, read back from the window. On the main thread, before the present. */
+Image ImageReadScreen();

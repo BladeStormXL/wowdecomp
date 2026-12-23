@@ -7,20 +7,23 @@
 
 [[vk::push_constant]] WorldPush g_push;
 
-#include "engine/graphics/device/world-programs/Tables.hlsli"
-#include "engine/graphics/device/world-programs/Light.hlsli"
-#include "engine/graphics/device/world-programs/Shadow.hlsli"
-
 [[vk::constant_id(GXVK_WORLD_CONSTANT_FORMULA)]] const uint kFormula = 0;
 [[vk::constant_id(GXVK_WORLD_CONSTANT_INPUTS)]] const uint kInputs = 0;
 [[vk::constant_id(GXVK_WORLD_CONSTANT_SHADOW)]] const uint kShadow = 0;
 [[vk::constant_id(GXVK_WORLD_CONSTANT_ALPHA_TEST)]] const uint kAlphaTest = 0;
 
+#include "engine/graphics/device/world-programs/Tables.hlsli"
+#include "engine/graphics/device/world-programs/Light.hlsli"
+#include "engine/graphics/device/world-programs/Building.hlsli"
+#include "engine/graphics/device/world-programs/Shadow.hlsli"
+
 struct VertexInput {
     [[vk::location(GXVK_INPUT_POSITION)]] float3 position : POSITION;
     [[vk::location(GXVK_INPUT_NORMAL)]] float3 normal : NORMAL;
     [[vk::location(GXVK_INPUT_COLOR0)]] float4 color : COLOR0;
-    [[vk::location(GXVK_INPUT_TEXCOORD0)]] float2 texcoord : TEXCOORD0;
+    [[vk::location(GXVK_INPUT_COLOR0 + 1)]] float4 color1 : COLOR1;
+    [[vk::location(GXVK_INPUT_TEXCOORD0)]] float2 texcoord0 : TEXCOORD0;
+    [[vk::location(GXVK_INPUT_TEXCOORD0 + 1)]] float2 texcoord1 : TEXCOORD1;
     uint instance : SV_InstanceID;
 };
 
@@ -30,12 +33,10 @@ struct Varyings {
     /// At the centroid, as the game has every color. At the centre of a pixel the triangle only touches, with several samples, it would
     /// be a light from outside of the triangle, often far too bright.
     [[vk::location(0)]] centroid float4 color : COLOR0;
-    [[vk::location(1)]] float2 texcoord : TEXCOORD0;
     [[vk::location(2)]] float fog : FOG;
     // What the pixels of a triangle share is read from the tables once a vertex, not once a pixel. It is packed: each number that
     // goes to a pixel costs it more than the work to take it apart.
-    /// The slots of the texture, as those of a stage (Interface.h).
-    [[vk::location(3)]] nointerpolation uint texture0 : TEXTURE0;
+    SurfacePlace surface;
     /// Eight bits each: the fog's color, red in the low ones, and the alpha a pixel needs.
     [[vk::location(4)]] nointerpolation uint fogColorAlphaTest : FOGCOLOR;
     ShadowPlace shadow;
@@ -49,10 +50,10 @@ Varyings WorldVs(VertexInput input) {
     const InstanceGpu instance = GetInstance(input.instance);
     const ObjectGpu object = GetObject(instance.object);
     const ViewGpu view = GetView();
-    const LightGpu light = GetLight(instance.light);
+    LightGpu light = GetLight(instance.light);
     const MaterialGpu material = GetMaterial(instance.material);
     const float3 position = mul(object.toWorld, float4(input.position, 1.0));
-    const float4 color = HasInput(GXVK_INPUT_COLOR0) ? input.color : float4(1.0, 1.0, 1.0, 1.0);
+    float4 color = HasInput(GXVK_INPUT_COLOR0) ? input.color : IsBuilding() ? float4(0.0, 0.0, 0.0, 1.0) : float4(1.0, 1.0, 1.0, 1.0);
     const float4 tint = UnpackColor(object.color);
     const float3 normal = SafeNormalize(mul((float3x3)object.toWorld, input.normal));
     const float distance = dot(view.toView[2], float4(position, 1.0));
@@ -60,27 +61,40 @@ Varyings WorldVs(VertexInput input) {
     Varyings output;
     output.position = mul(float4(position, 1.0), view.viewProjection);
     output.position.y = -output.position.y;
-    output.texcoord = input.texcoord;
     output.fog = FogFactor(light, distance);
-    output.texture0 = GetTextureSlots(material.textures[0]);
+    output.surface = FindSurface(material, input.texcoord0, input.texcoord1, HasInput(GXVK_INPUT_COLOR0 + 1) ? input.color1.a : GXVK_LAYER_WITHOUT_COLOR);
     // The game's hardware cuts the limit to 8 bits. One that is a whole number stays one.
     const float alphaTest = material.alphaTest * (material.flags & GXVK_MATERIAL_CUTOUT ? tint.a : 1.0);
     output.fogColorAlphaTest = PackColor(float4(light.fogColor, floor(alphaTest * 255.0 + 0.001) / 255.0));
     output.shadow = FindShadow(kShadow ? light.shadow : 0, position, normal, distance);
     output.shadow.alphaTest = alphaTest;
+
+    if (IsReflecting()) {
+        output.surface.reflected = Reflect(view, position, normal);
+    }
+
+    if (IsBuilding()) {
+        if (light.rule == GXVK_LIGHT_BETWEEN) {
+            light = LightBetween(light, color.a);
+        }
+
+        color.a = 1.0;
+    }
+
     output.color = color * tint;
 
     if (light.rule != GXVK_LIGHT_NONE) {
         const float3 received = LightReceived(light, position, normal) * tint.rgb;
         const float3 given = GetParameter(instance.parameters).rgb;
-        output.color.rgb = saturate((light.rule == GXVK_LIGHT_ADDED ? received * (127.0 / 255.0) + color.rgb : received * color.rgb) + given);
+        output.color.rgb = saturate((light.rule >= GXVK_LIGHT_ADDED ? received * (127.0 / 255.0) + color.rgb : received * color.rgb) + given);
     }
 
     return output;
 }
 
 float4 WorldPs(Varyings input) : SV_Target {
-    float4 color = SampleSlots(input.texture0, input.texcoord) * input.color;
+    const Surface surface = GetSurface(input.surface);
+    float4 color = float4(surface.color * (input.color.rgb + surface.baked), surface.alpha * input.color.a);
     const float4 fogColorAlphaTest = UnpackColor(input.fogColorAlphaTest);
 
     const bool receivesShadow = kShadow && input.shadow.rule != 0;
@@ -101,5 +115,5 @@ float4 WorldPs(Varyings input) : SV_Target {
         color.rgb *= ShadowLeaves(input.shadow);
     }
 
-    return float4(lerp(fogColorAlphaTest.rgb, color.rgb * 2.0, input.fog), color.a);
+    return float4(lerp(fogColorAlphaTest.rgb, color.rgb * 2.0 + surface.glow, input.fog), color.a);
 }

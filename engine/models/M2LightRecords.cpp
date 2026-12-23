@@ -23,7 +23,9 @@ M2LightRecord MakeLightRecord(const CM2Lighting& lighting) {
     Set(light.sunDirection, direction);
     Set(light.sunColor, C3Vector(std::min(lighting.m_sunDiffuse.x, 1.0f), std::min(lighting.m_sunDiffuse.y, 1.0f), std::min(lighting.m_sunDiffuse.z, 1.0f)));
 
-    for (GxVk::float4& ambient : light.ambient) {
+    Set(light.ambient, lighting.m_sunAmbient);
+
+    for (GxVk::float4& ambient : light.ambientBelow) {
         ambient[0] = lighting.m_sunAmbient.x;
         ambient[1] = lighting.m_sunAmbient.y;
         ambient[2] = lighting.m_sunAmbient.z;
