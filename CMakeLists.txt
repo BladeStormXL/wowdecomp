@@ -17,9 +17,10 @@ if (NOT MINGW OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
     message(FATAL_ERROR "wowdecomp builds with clang for mingw-w64 (llvm-mingw): pass --toolchain cmake/toolchain/llvm-mingw-x86_64.cmake, or use build.sh.")
 endif ()
 
-# -fms-extensions: __try/__except and __declspec. The three others: the code follows the original binary, which reads
-# memory through other types, lets signed integers wrap and tests pointers it has already used.
-add_compile_options(-fms-extensions -fno-strict-aliasing -fwrapv -fno-delete-null-pointer-checks)
+# -fms-extensions: __try/__except and __declspec. -fms-volatile: volatile orders memory between threads, which the locks
+# rely on. The three others: the code follows the original binary, which reads memory through other types, lets signed
+# integers wrap and tests pointers it has already used.
+add_compile_options(-fms-extensions -fms-volatile -fno-strict-aliasing -fwrapv -fno-delete-null-pointer-checks)
 
 # No toolchain DLL next to the executables.
 add_link_options(-static)

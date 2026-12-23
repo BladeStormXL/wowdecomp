@@ -47,7 +47,7 @@ parts of FMOD Ex).
 From Git Bash:
 
 ```bash
-git clone https://github.com/SatyPardus/wowdecomp.git
+git clone <this repository> wowdecomp
 cd wowdecomp
 ./build.sh
 ```

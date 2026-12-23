@@ -27,7 +27,9 @@ extern "C" int start() {
 
 // VERIFY: d518fe65 auto
 // OFFSET: 0x00406D70
-int main() {
+// Not named main: mingw-w64's startup code calls main when a program has one and WinMain only when it has none, and
+// WinMain is what gives the client its 8 MB stack.
+int ClientMain() {
     _set_invalid_parameter_handler(InvalidParameterHandler);
     _clearfp();
     _control87(0x9001F, 0xFFFFFFFF);
@@ -39,7 +41,7 @@ int main() {
 // VERIFY: e860ff37 auto
 // OFFSET: 0x0040B7D0
 static VOID CALLBACK MainFiberProc(LPVOID parameter) {
-    *static_cast<int*>(parameter) = main();
+    *static_cast<int*>(parameter) = ClientMain();
     SwitchToFiber(lpFiber);
 }
 

@@ -1,7 +1,7 @@
 # Debug and developer commands
 
 This page lists the console commands, CVars and Lua functions that only exist when the client is built with
-`WOWDECOMP_DEBUG_FEATURES` or `WOWDECOMP_TOOL_FEATURES`. They come from debug code that was stripped from the 3.3.5
+`WOWDECOMP_DEBUG_FEATURES`. They come from debug code that was stripped from the 3.3.5
 retail build. Most were recovered from 0.5.3, where the code was still compiled in.
 
 Retail console commands (`port`, `worldport`, `perf` and the like) are not listed here. They are always compiled.
