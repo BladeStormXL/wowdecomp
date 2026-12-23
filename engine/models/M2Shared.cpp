@@ -1558,8 +1558,6 @@ int32_t CM2Shared::FinishLoading() {
         return 0;
     }
 
-    this->m_data->flags &= ~M2Data::FLAGS::RUNTIME_ALLOCATION_MASK;
-
     if (!this->Initialize()) {
         DebugLog("Failed to initialize model: %s", this->m_fileName);
         return 0;
