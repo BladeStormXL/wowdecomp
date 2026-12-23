@@ -30,6 +30,10 @@ struct TableColumn {
     int32_t field;
     uint16_t elements;
     ColumnKind kind;
+    /// How many bits of the value count: 8, 16 or 32, or 0 for the width the file gives the field. A column narrower
+    /// than 32 bits says so: the file stores the values of a pallet and of the common data as 32 bits, and their high
+    /// bytes hold anything.
+    uint8_t bits = 0;
 };
 
 /// How to open a table. Without columns the fields are read by number, as the file describes them.
@@ -60,8 +64,13 @@ struct SkippedSection {
  */
 class PackedTable {
     public:
-    /// False when the file is refused; `fault` then starts with the name of the table.
-    bool Open(std::vector<std::byte> file, const TableOpen& how, std::string& fault);
+    /// False when the file is refused: the reason then starts with the name of the table, and the place is a byte of
+    /// the file. A file names at most what it holds: the rows, fields and texts of an open table take a small multiple
+    /// of the size of the file, whatever its header says.
+    bool Open(std::vector<std::byte> file, const TableOpen& how, ReadReport& fault);
+
+    /// Takes the file back, for a caller that keeps the texts it read and nothing else. The table is then empty.
+    std::vector<std::byte> Release();
 
     const std::string& Name() const { return this->m_name; }
     /// "WDC1" or "WDC5".
@@ -72,7 +81,8 @@ class PackedTable {
     bool Sparse() const { return this->m_sparse; }
     size_t FileSize() const { return this->m_file.size(); }
     std::span<const SkippedSection> Skipped() const { return this->m_skipped; }
-    /// Rows of the copy table left out: their source is in a skipped section, or their id is already a row.
+    /// Rows of the copy table left out: their source is in a skipped section, or their id is already a row or an
+    /// earlier copy. An id names one row, and the first one keeps it.
     uint32_t CopiesLeftOut() const { return this->m_copiesLeftOut; }
 
     uint32_t Rows() const { return static_cast<uint32_t>(this->m_ids.size()); }
@@ -103,7 +113,12 @@ class PackedTable {
     /// The number of a column for Read, or -1.
     int32_t Column(std::string_view name) const;
     uint32_t Columns() const { return static_cast<uint32_t>(this->m_columns.size()); }
-    const TableColumn& ColumnAt(int32_t column) const { return this->m_columns[static_cast<size_t>(column)].column; }
+    /// The column as it was given. Its name is a view of the table's own copy: it holds while the table is not moved.
+    TableColumn ColumnAt(int32_t column) const {
+        TableColumn found = this->m_columns[static_cast<size_t>(column)].column;
+        found.name = this->m_columns[static_cast<size_t>(column)].name;
+        return found;
+    }
     /// One element as a word of 32 bits: the bits of a float for F32, 0 for a text. An element the column does not
     /// have gives 0.
     uint32_t Read(uint32_t row, int32_t column, uint32_t element = 0) const;
@@ -144,15 +159,15 @@ class PackedTable {
 
     struct Header;
 
-    bool Fail(std::string& fault, const std::string& reason) const;
-    bool ReadLayout(const Header& header, std::string& fault);
-    bool ReadSections(const Header& header, std::string& fault);
-    bool ReadSparseRows(const Header& header, const Section& section, size_t mapAt, size_t mapCount, size_t mapIdsAt, bool mapByRange, std::vector<uint32_t>& recordOfRow, std::string& fault);
-    bool ReadRelationship(const Header& header, size_t at, size_t size, size_t firstRow, const std::vector<uint32_t>& recordOfRow, std::string& fault);
-    bool AddCopies(const std::vector<std::pair<uint32_t, uint32_t>>& copies, std::string& fault);
-    bool BindColumns(const TableOpen& how, std::string& fault);
-    bool PlaceSparseFields(std::string& fault);
-    bool CheckValues(std::string& fault);
+    bool Fail(ReadReport& fault, const std::string& reason, uint64_t place = ReadReport::NOWHERE) const;
+    bool ReadLayout(const Header& header, ReadReport& fault);
+    bool ReadSections(const Header& header, ReadReport& fault);
+    bool ReadSparseRows(const Header& header, const Section& section, size_t mapAt, size_t mapCount, size_t mapIdsAt, bool mapByRange, std::vector<uint32_t>& recordOfRow, ReadReport& fault);
+    bool ReadRelationship(const Header& header, size_t at, size_t size, size_t firstRow, const std::vector<uint32_t>& recordOfRow, ReadReport& fault);
+    bool AddCopies(const std::vector<std::pair<uint32_t, uint32_t>>& copies, ReadReport& fault);
+    bool BindColumns(const TableOpen& how, ReadReport& fault);
+    bool PlaceSparseFields(ReadReport& fault);
+    bool CheckValues(ReadReport& fault);
     uint32_t FieldAt(uint32_t row, uint32_t field) const;
     uint64_t Bits(size_t at, uint32_t offsetBits, uint32_t sizeBits) const;
     Bytes File() const { return Bytes(this->m_file); }
@@ -170,6 +185,7 @@ class PackedTable {
     uint32_t m_copiesLeftOut = 0;
     std::vector<Field> m_fields;
     std::vector<Section> m_sections;
+    std::vector<uint32_t> m_sectionsByPlace; // the sections that have rows, in the order of the file
     std::vector<SkippedSection> m_skipped;
     std::vector<std::pair<uint32_t, uint32_t>> m_common; // id, value; sorted by id inside the part of each field
     std::vector<uint32_t> m_ids;

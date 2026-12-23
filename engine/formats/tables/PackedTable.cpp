@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <unordered_set>
 
 namespace Formats {
 
@@ -22,6 +23,8 @@ constexpr size_t RELATIONSHIP_ENTRY_SIZE = 8;
 constexpr uint16_t FLAG_OFFSET_MAP = 0x01;
 constexpr uint16_t FLAG_SECONDARY_KEYS = 0x02;
 constexpr uint16_t FLAG_ID_LIST = 0x04;
+/// Says that rows are packed, which the description of each field says again: nothing to read from it.
+constexpr uint16_t FLAG_PACKED = 0x10;
 
 /// The bytes a sparse row may end with after its last field: rows are padded to their widest field.
 constexpr uint32_t SPARSE_ROW_PADDING = 7;
@@ -49,6 +52,7 @@ struct SectionPlan {
     bool mapByRange = false; // WDC1: one entry for each id from the lowest to the highest
     uint64_t relationshipAt = 0;
     uint64_t relationshipSize = 0;
+    uint64_t headerAt = 0; // where the file describes the section
 };
 
 } // namespace
@@ -75,12 +79,17 @@ struct PackedTable::Header {
     std::vector<SectionPlan> sections;
 };
 
-bool PackedTable::Fail(std::string& fault, const std::string& reason) const {
-    fault = this->m_name + ": " + reason;
-    return false;
+bool PackedTable::Fail(ReadReport& fault, const std::string& reason, uint64_t place) const {
+    return fault.Refuse(this->m_name + ": " + reason, place);
 }
 
-bool PackedTable::Open(std::vector<std::byte> file, const TableOpen& how, std::string& fault) {
+std::vector<std::byte> PackedTable::Release() {
+    std::vector<std::byte> file = std::move(this->m_file);
+    *this = PackedTable();
+    return file;
+}
+
+bool PackedTable::Open(std::vector<std::byte> file, const TableOpen& how, ReadReport& fault) {
     *this = PackedTable();
     this->m_file = std::move(file);
     this->m_name = std::string(how.name);
@@ -163,7 +172,7 @@ bool PackedTable::Open(std::vector<std::byte> file, const TableOpen& how, std::s
     if (how.layoutHash && *how.layoutHash != header.layoutHash) {
         return this->Fail(fault, "the layout of the file is " + Hex(header.layoutHash) + ", the reader was written for " + Hex(*how.layoutHash));
     }
-    if ((header.flags & ~(FLAG_OFFSET_MAP | FLAG_SECONDARY_KEYS | FLAG_ID_LIST)) != 0) {
+    if ((header.flags & ~(FLAG_OFFSET_MAP | FLAG_SECONDARY_KEYS | FLAG_ID_LIST | FLAG_PACKED)) != 0) {
         return this->Fail(fault, "the header has flags of unknown meaning (" + Hex(header.flags) + ")");
     }
     if (!this->m_wdc5 && (header.flags & FLAG_SECONDARY_KEYS) != 0) {
@@ -190,6 +199,7 @@ bool PackedTable::Open(std::vector<std::byte> file, const TableOpen& how, std::s
         for (uint32_t i = 0; i < sectionCount; ++i) {
             const size_t base = sectionsAt + i * WDC5_SECTION_HEADER_SIZE;
             SectionPlan plan;
+            plan.headerAt = base;
             plan.key = Load<uint64_t>(bytes, base);
             plan.recordsAt = Load<uint32_t>(bytes, base + 8);
             plan.recordCount = Load<uint32_t>(bytes, base + 12);
@@ -200,7 +210,7 @@ bool PackedTable::Open(std::vector<std::byte> file, const TableOpen& how, std::s
             plan.mapCount = Load<uint32_t>(bytes, base + 32);
             plan.copyCount = Load<uint32_t>(bytes, base + 36);
             if (this->m_sparse && plan.variableEnd < plan.recordsAt) {
-                return this->Fail(fault, "section " + std::to_string(i) + ": its rows end before they start");
+                return this->Fail(fault, "section " + std::to_string(i) + ": its rows end before they start", base);
             }
             const uint64_t rowsEnd = this->m_sparse ? plan.variableEnd : plan.recordsAt + plan.recordCount * header.recordSize + plan.stringsSize;
             plan.idListAt = rowsEnd;
@@ -253,7 +263,7 @@ bool PackedTable::Open(std::vector<std::byte> file, const TableOpen& how, std::s
     return this->BindColumns(how, fault) && this->CheckValues(fault);
 }
 
-bool PackedTable::ReadLayout(const Header& header, std::string& fault) {
+bool PackedTable::ReadLayout(const Header& header, ReadReport& fault) {
     const Bytes bytes = this->File();
     const size_t size = bytes.size();
     if (!Fits(size, header.fieldsAt, static_cast<uint64_t>(header.totalFieldCount) * FIELD_STRUCTURE_SIZE) || !Fits(size, header.fieldInfoAt, header.fieldInfoSize) ||
@@ -272,6 +282,7 @@ bool PackedTable::ReadLayout(const Header& header, std::string& fault) {
         const std::string where = "field " + std::to_string(i) + ": ";
         const int32_t sizeCode = Load<int16_t>(bytes, static_cast<size_t>(header.fieldsAt) + i * FIELD_STRUCTURE_SIZE);
         const size_t info = static_cast<size_t>(header.fieldInfoAt) + i * FIELD_INFO_SIZE;
+        const auto refuse = [&](const std::string& reason) { return this->Fail(fault, where + reason, info); };
         field.offsetBits = Load<uint16_t>(bytes, info);
         field.sizeBits = Load<uint16_t>(bytes, info + 2);
         const uint32_t extraSize = Load<uint32_t>(bytes, info + 4);
@@ -279,14 +290,14 @@ bool PackedTable::ReadLayout(const Header& header, std::string& fault) {
         const uint32_t first = Load<uint32_t>(bytes, info + 12);
         const uint32_t third = Load<uint32_t>(bytes, info + 20);
         if (storage > static_cast<uint32_t>(Storage::SignedBits) || (!this->m_wdc5 && storage == static_cast<uint32_t>(Storage::SignedBits))) {
-            return this->Fail(fault, where + "unknown kind of storage " + std::to_string(storage));
+            return refuse("unknown kind of storage " + std::to_string(storage));
         }
         field.storage = static_cast<Storage>(storage);
         switch (field.storage) {
             case Storage::Plain:
                 field.elementBits = static_cast<uint32_t>(32 - sizeCode);
                 if (sizeCode > 24 || sizeCode < -32 || field.elementBits % 8 != 0 || field.sizeBits == 0 || field.sizeBits % field.elementBits != 0 || field.offsetBits % 8 != 0) {
-                    return this->Fail(fault, where + "a plain field of " + std::to_string(field.sizeBits) + " bits with elements of " + std::to_string(32 - sizeCode) + " bits");
+                    return refuse("a plain field of " + std::to_string(field.sizeBits) + " bits with elements of " + std::to_string(32 - sizeCode) + " bits");
                 }
                 field.elements = field.sizeBits / field.elementBits;
                 break;
@@ -297,7 +308,7 @@ bool PackedTable::ReadLayout(const Header& header, std::string& fault) {
                 // is a field of one element.
                 field.elementBits = sizeCode < 32 ? static_cast<uint32_t>(32 - sizeCode) : field.sizeBits;
                 if (field.elementBits == 0 || field.elementBits > 32 || field.sizeBits % field.elementBits != 0) {
-                    return this->Fail(fault, where + "a packed field of " + std::to_string(field.sizeBits) + " bits with elements of " + std::to_string(field.elementBits) + " bits has no reader");
+                    return refuse("a packed field of " + std::to_string(field.sizeBits) + " bits with elements of " + std::to_string(field.elementBits) + " bits has no reader");
                 }
                 field.elements = field.sizeBits / field.elementBits;
                 field.isSigned = field.storage == Storage::SignedBits || (third & 1) != 0;
@@ -307,7 +318,7 @@ bool PackedTable::ReadLayout(const Header& header, std::string& fault) {
                 field.elements = 1;
                 field.defaultValue = first;
                 if (extraSize % 8 != 0 || !Fits(static_cast<size_t>(header.commonAt) + header.commonSize, commonAt, extraSize)) {
-                    return this->Fail(fault, where + "its common data runs past the common block");
+                    return refuse("its common data runs past the common block");
                 }
                 field.commonFirst = static_cast<uint32_t>(this->m_common.size());
                 field.extraCount = extraSize / 8;
@@ -324,7 +335,7 @@ bool PackedTable::ReadLayout(const Header& header, std::string& fault) {
                 field.elementBits = 32;
                 field.elements = field.storage == Storage::IndexedArray ? third : 1;
                 if (field.elements == 0 || extraSize % 4 != 0 || !Fits(static_cast<size_t>(header.palletAt) + header.palletSize, palletAt, extraSize)) {
-                    return this->Fail(fault, where + "its pallet runs past the pallet block, or its array has no element");
+                    return refuse("its pallet runs past the pallet block, or its array has no element");
                 }
                 field.extraAt = static_cast<uint32_t>(palletAt);
                 field.extraCount = extraSize / 4;
@@ -334,13 +345,32 @@ bool PackedTable::ReadLayout(const Header& header, std::string& fault) {
         const bool packed = field.storage != Storage::Plain && field.storage != Storage::Common;
         const bool indexed = field.storage == Storage::Indexed || field.storage == Storage::IndexedArray;
         if (packed && (field.sizeBits == 0 || (indexed && field.sizeBits > 32))) {
-            return this->Fail(fault, where + "a packed field of " + std::to_string(field.sizeBits) + " bits has no reader");
+            return refuse("a packed field of " + std::to_string(field.sizeBits) + " bits has no reader");
         }
         if (packed && this->m_sparse) {
-            return this->Fail(fault, where + "a packed field in a file whose rows hold their texts has no reader");
+            return refuse("a packed field in a file whose rows hold their texts has no reader");
         }
         if (!this->m_sparse && field.storage != Storage::Common && static_cast<uint64_t>(field.offsetBits) + field.sizeBits > static_cast<uint64_t>(header.recordSize) * 8) {
-            return this->Fail(fault, where + "it ends past the end of a row");
+            return refuse("it ends past the end of a row");
+        }
+    }
+
+    // The fields of a row follow one another. Two on the same bits would let a small file name any number of fields,
+    // and every check that reads each field of each row would then cost far more than the file is large.
+    if (!this->m_sparse) {
+        std::vector<std::pair<uint32_t, uint32_t>> places; // first bit, field
+        for (uint32_t i = 0; i < header.totalFieldCount; ++i) {
+            if (this->m_fields[i].storage != Storage::Common) {
+                places.emplace_back(this->m_fields[i].offsetBits, i);
+            }
+        }
+        std::sort(places.begin(), places.end());
+        for (size_t i = 1; i < places.size(); ++i) {
+            const Field& before = this->m_fields[places[i - 1].second];
+            if (before.offsetBits + before.sizeBits > places[i].first) {
+                return this->Fail(fault, "field " + std::to_string(places[i].second) + " starts on the bits of field " + std::to_string(places[i - 1].second),
+                                  static_cast<size_t>(header.fieldInfoAt) + places[i].second * FIELD_INFO_SIZE);
+            }
         }
     }
 
@@ -357,7 +387,7 @@ bool PackedTable::ReadLayout(const Header& header, std::string& fault) {
     return true;
 }
 
-bool PackedTable::ReadSections(const Header& header, std::string& fault) {
+bool PackedTable::ReadSections(const Header& header, ReadReport& fault) {
     const Bytes bytes = this->File();
     const size_t size = bytes.size();
 
@@ -382,33 +412,80 @@ bool PackedTable::ReadSections(const Header& header, std::string& fault) {
         section.virtualStrings += allRecords;
     }
 
-    std::vector<std::pair<uint32_t, uint32_t>> copies;
+    // Every block of the file has bytes of its own. Blocks checked against the end of the file alone could all lie on
+    // the same bytes, and a file of a few thousand bytes would then name millions of rows: with this rule, what a
+    // file names is at most what it holds.
+    struct Block {
+        uint64_t at, size;
+        uint32_t section;
+        const char* what;
+    };
+    std::vector<Block> blocks;
+    const uint32_t noSection = 0xFFFFFFFF;
+    const uint64_t headerEnd = this->m_wdc5 ? WDC5_HEADER_SIZE + header.sections.size() * WDC5_SECTION_HEADER_SIZE : WDC1_HEADER_SIZE;
+    blocks.push_back({ 0, headerEnd, noSection, "the header" });
+    blocks.push_back({ header.fieldsAt, static_cast<uint64_t>(header.totalFieldCount) * FIELD_STRUCTURE_SIZE, noSection, "the sizes of the fields" });
+    blocks.push_back({ header.fieldInfoAt, header.fieldInfoSize, noSection, "the storage of the fields" });
+    blocks.push_back({ header.palletAt, header.palletSize, noSection, "the pallet" });
+    blocks.push_back({ header.commonAt, header.commonSize, noSection, "the common data" });
     bool anyParent = false;
-    for (const SectionPlan& plan : header.sections) {
+    for (size_t index = 0; index < header.sections.size(); ++index) {
+        const SectionPlan& plan = header.sections[index];
+        const Section& section = this->m_sections[index];
+        if (section.skipped) {
+            continue;
+        }
         anyParent = anyParent || plan.relationshipSize != 0;
+        const uint32_t number = static_cast<uint32_t>(index);
+        blocks.push_back({ section.recordsAt, static_cast<uint64_t>(section.recordsSize) + section.stringsSize, number, "its rows and texts" });
+        blocks.push_back({ plan.idListAt, plan.idCount * 4, number, "its list of ids" });
+        blocks.push_back({ plan.copiesAt, plan.copyCount * COPY_ENTRY_SIZE, number, "its copy table" });
+        blocks.push_back({ plan.mapAt, plan.mapCount * OFFSET_MAP_ENTRY_SIZE, number, "its offset map" });
+        blocks.push_back({ plan.relationshipAt, plan.relationshipSize, number, "its relationship block" });
+        if (plan.mapIdsAt != 0) {
+            blocks.push_back({ plan.mapIdsAt, plan.mapCount * 4, number, "the ids of its offset map" });
+        }
+    }
+    const auto named = [](const Block& block) { return block.section == 0xFFFFFFFF ? std::string(block.what) : "section " + std::to_string(block.section) + ": " + block.what; };
+    std::erase_if(blocks, [](const Block& block) { return block.size == 0; });
+    for (const Block& block : blocks) {
+        if (!Fits(size, block.at, block.size)) {
+            return this->Fail(fault, named(block) + " (" + std::to_string(block.size) + " bytes) run past the end of the file", block.at);
+        }
+    }
+    std::sort(blocks.begin(), blocks.end(), [](const Block& a, const Block& b) { return a.at < b.at; });
+    for (size_t i = 1; i < blocks.size(); ++i) {
+        if (blocks[i - 1].at + blocks[i - 1].size > blocks[i].at) {
+            return this->Fail(fault, named(blocks[i]) + " lie on the bytes of: " + named(blocks[i - 1]), blocks[i].at);
+        }
     }
 
+    // Where the rows of each section are, in the order of the file: a text is found from the place of its row.
+    for (uint32_t index = 0; index < this->m_sections.size(); ++index) {
+        if (!this->m_sections[index].skipped && this->m_sections[index].recordsSize != 0) {
+            this->m_sectionsByPlace.push_back(index);
+        }
+    }
+    std::sort(this->m_sectionsByPlace.begin(), this->m_sectionsByPlace.end(), [this](uint32_t a, uint32_t b) { return this->m_sections[a].recordsAt < this->m_sections[b].recordsAt; });
+
+    std::vector<std::pair<uint32_t, uint32_t>> copies;
     for (size_t index = 0; index < header.sections.size(); ++index) {
         const SectionPlan& plan = header.sections[index];
         const Section& section = this->m_sections[index];
         const std::string where = "section " + std::to_string(index) + ": ";
+        const uint64_t described = this->m_wdc5 ? plan.headerAt : ReadReport::NOWHERE;
         if (section.skipped) {
             // The rows of such a section are encrypted, or left out of the file: there is no key to try.
             this->m_skipped.push_back({ static_cast<uint32_t>(index), plan.key, static_cast<uint32_t>(plan.recordCount), "encrypted, and the client has no key" });
             continue;
         }
-        if (!Fits(size, section.recordsAt, static_cast<uint64_t>(section.recordsSize) + section.stringsSize) || !Fits(size, plan.idListAt, plan.idCount * 4) ||
-            !Fits(size, plan.copiesAt, plan.copyCount * COPY_ENTRY_SIZE) || !Fits(size, plan.mapAt, plan.mapCount * OFFSET_MAP_ENTRY_SIZE) ||
-            !Fits(size, plan.relationshipAt, plan.relationshipSize) || (plan.mapIdsAt != 0 && !Fits(size, plan.mapIdsAt, plan.mapCount * 4))) {
-            return this->Fail(fault, where + "one of its blocks runs past the end of the file");
-        }
         if (section.stringsSize != 0 && bytes[section.stringsAt + section.stringsSize - 1] != std::byte{ 0 }) {
-            return this->Fail(fault, where + "its texts do not end with a zero");
+            return this->Fail(fault, where + "its texts do not end with a zero", section.stringsAt + section.stringsSize - 1);
         }
 
         // Rows of no byte would let a header name any number of them: the rows a file names are those it has bytes for.
         if (!this->m_sparse && header.recordSize == 0 && plan.recordCount != 0) {
-            return this->Fail(fault, where + "it names " + std::to_string(plan.recordCount) + " rows of no byte");
+            return this->Fail(fault, where + "it names " + std::to_string(plan.recordCount) + " rows of no byte", described);
         }
 
         const size_t firstRow = this->m_ids.size();
@@ -420,7 +497,7 @@ bool PackedTable::ReadSections(const Header& header, std::string& fault) {
         } else {
             const bool idList = (header.flags & FLAG_ID_LIST) != 0;
             if (idList && plan.idCount != plan.recordCount) {
-                return this->Fail(fault, where + "it has " + std::to_string(plan.recordCount) + " rows and " + std::to_string(plan.idCount) + " ids");
+                return this->Fail(fault, where + "it has " + std::to_string(plan.recordCount) + " rows and " + std::to_string(plan.idCount) + " ids", described);
             }
             for (uint64_t record = 0; record < plan.recordCount; ++record) {
                 const size_t rowAt = section.recordsAt + static_cast<size_t>(record) * header.recordSize;
@@ -445,32 +522,39 @@ bool PackedTable::ReadSections(const Header& header, std::string& fault) {
     return this->AddCopies(copies, fault);
 }
 
-bool PackedTable::ReadSparseRows(const Header& header, const Section& section, size_t mapAt, size_t mapCount, size_t mapIdsAt, bool mapByRange, std::vector<uint32_t>& recordOfRow, std::string& fault) {
+bool PackedTable::ReadSparseRows(const Header& header, const Section& section, size_t mapAt, size_t mapCount, size_t mapIdsAt, bool mapByRange, std::vector<uint32_t>& recordOfRow, ReadReport& fault) {
     const Bytes bytes = this->File();
     if (!mapByRange && mapIdsAt == 0 && mapCount != 0) {
-        return this->Fail(fault, "the offset map has no list of ids");
+        return this->Fail(fault, "the offset map has no list of ids", mapAt);
     }
     // The position of a row among the rows of the section, in file order: the relationship block names rows by it. Two
-    // entries of the map may name the same row.
-    std::vector<uint32_t> starts;
+    // entries of the map may name the same row, which is then one row under two ids.
+    std::vector<std::pair<uint32_t, uint16_t>> starts;
     const size_t firstRow = this->m_ids.size();
     for (size_t entry = 0; entry < mapCount; ++entry) {
-        const uint32_t offset = Load<uint32_t>(bytes, mapAt + entry * OFFSET_MAP_ENTRY_SIZE);
-        const uint16_t rowSize = Load<uint16_t>(bytes, mapAt + entry * OFFSET_MAP_ENTRY_SIZE + 4);
+        const size_t entryAt = mapAt + entry * OFFSET_MAP_ENTRY_SIZE;
+        const uint32_t offset = Load<uint32_t>(bytes, entryAt);
+        const uint16_t rowSize = Load<uint16_t>(bytes, entryAt + 4);
         if (mapByRange && offset == 0 && rowSize == 0) {
             continue; // no row has this id
         }
         if (offset < section.recordsAt || !Fits(section.recordsAt + section.recordsSize, offset, rowSize)) {
-            return this->Fail(fault, "entry " + std::to_string(entry) + " of the offset map names a row outside the rows of its section");
+            return this->Fail(fault, "entry " + std::to_string(entry) + " of the offset map names a row outside the rows of its section", entryAt);
         }
         this->m_ids.push_back(mapByRange ? header.minId + static_cast<uint32_t>(entry) : Load<uint32_t>(bytes, mapIdsAt + entry * 4));
         this->m_rowAt.push_back(offset);
         this->m_rowSize.push_back(rowSize);
-        starts.push_back(offset);
+        starts.emplace_back(offset, rowSize);
     }
-    std::vector<uint32_t> sorted = starts;
+    std::vector<std::pair<uint32_t, uint16_t>> sorted = starts;
     std::sort(sorted.begin(), sorted.end());
     sorted.erase(std::unique(sorted.begin(), sorted.end()), sorted.end());
+    // The same row twice is the same bytes twice. Two rows that share only a part of their bytes are a damaged map.
+    for (size_t i = 1; i < sorted.size(); ++i) {
+        if (static_cast<uint64_t>(sorted[i - 1].first) + sorted[i - 1].second > sorted[i].first) {
+            return this->Fail(fault, "the offset map names two rows that share a part of their bytes", sorted[i].first);
+        }
+    }
     recordOfRow.resize(this->m_ids.size() - firstRow);
     for (size_t row = 0; row < recordOfRow.size(); ++row) {
         recordOfRow[row] = static_cast<uint32_t>(std::lower_bound(sorted.begin(), sorted.end(), starts[row]) - sorted.begin());
@@ -478,7 +562,7 @@ bool PackedTable::ReadSparseRows(const Header& header, const Section& section, s
     return true;
 }
 
-bool PackedTable::ReadRelationship(const Header& header, size_t at, size_t size, size_t firstRow, const std::vector<uint32_t>& recordOfRow, std::string& fault) {
+bool PackedTable::ReadRelationship(const Header& header, size_t at, size_t size, size_t firstRow, const std::vector<uint32_t>& recordOfRow, ReadReport& fault) {
     const Bytes bytes = this->File();
     if (size < RELATIONSHIP_HEADER_SIZE) {
         return this->Fail(fault, "the relationship block is shorter than its header");
@@ -529,13 +613,16 @@ bool PackedTable::ReadRelationship(const Header& header, size_t at, size_t size,
     return true;
 }
 
-bool PackedTable::AddCopies(const std::vector<std::pair<uint32_t, uint32_t>>& copies, std::string& fault) {
+bool PackedTable::AddCopies(const std::vector<std::pair<uint32_t, uint32_t>>& copies, ReadReport& fault) {
     if (copies.empty()) {
         return true;
     }
+    // A copy is its source under another id. An id names one row: a copy whose id is already a row is left out, and of
+    // two copies that give the same id the first is the row. Both are counted in CopiesLeftOut.
     IdIndex index;
     index.Build(this->m_ids);
     const size_t own = this->m_ids.size();
+    std::unordered_set<uint32_t> added;
     for (const auto& [id, sourceId] : copies) {
         const uint32_t source = index.Find(sourceId);
         if (source == IdIndex::NONE) {
@@ -546,12 +633,20 @@ bool PackedTable::AddCopies(const std::vector<std::pair<uint32_t, uint32_t>>& co
             this->m_copiesLeftOut += 1;
             continue;
         }
-        if (index.Find(id) != IdIndex::NONE) {
+        if (index.Find(id) != IdIndex::NONE || !added.insert(id).second) {
             this->m_copiesLeftOut += 1;
             continue;
         }
+        if (this->m_copyOf.empty()) {
+            this->m_copyOf.resize(own);
+            for (size_t row = 0; row < own; ++row) {
+                this->m_copyOf[row] = static_cast<uint32_t>(row);
+            }
+        }
         this->m_ids.push_back(id);
         this->m_rowAt.push_back(this->m_rowAt[source]);
+        // The common data of a copy is the one of its source, found again by the id of the source.
+        this->m_copyOf.push_back(source);
         if (this->m_sparse) {
             this->m_rowSize.push_back(this->m_rowSize[source]);
         }
@@ -559,23 +654,10 @@ bool PackedTable::AddCopies(const std::vector<std::pair<uint32_t, uint32_t>>& co
             this->m_parents.push_back(this->m_parents[source]);
         }
     }
-    // A copy is its source under another id: the common data is the one of the source, found again by its id.
-    if (this->m_ids.size() != own) {
-        this->m_copyOf.resize(this->m_ids.size());
-        for (size_t row = 0; row < this->m_ids.size(); ++row) {
-            this->m_copyOf[row] = static_cast<uint32_t>(row);
-        }
-        size_t row = own;
-        for (const auto& [id, sourceId] : copies) {
-            if (row < this->m_ids.size() && this->m_ids[row] == id) {
-                this->m_copyOf[row++] = index.Find(sourceId);
-            }
-        }
-    }
     return true;
 }
 
-bool PackedTable::BindColumns(const TableOpen& how, std::string& fault) {
+bool PackedTable::BindColumns(const TableOpen& how, ReadReport& fault) {
     for (const TableColumn& column : how.columns) {
         const std::string where = "column " + std::string(column.name) + ": ";
         if (column.field == COLUMN_ID || column.field == COLUMN_PARENT) {
@@ -600,10 +682,11 @@ bool PackedTable::BindColumns(const TableOpen& how, std::string& fault) {
                 return this->Fail(fault, where + "a float is 32 bits, and the file gives it " + std::to_string(field.elementBits));
             }
         }
+        if (column.bits != 0 && column.bits != 8 && column.bits != 16 && column.bits != 32) {
+            return this->Fail(fault, where + "a column is 8, 16 or 32 bits wide");
+        }
         this->m_columns.push_back({ column, std::string(column.name) });
-    }
-    for (BoundColumn& bound : this->m_columns) {
-        bound.column.name = bound.name;
+        this->m_columns.back().column.name = {};
     }
 
     if (this->m_sparse && !how.columns.empty()) {
@@ -619,7 +702,8 @@ bool PackedTable::BindColumns(const TableOpen& how, std::string& fault) {
                 for (uint32_t element = 0; element < field.elements; ++element) {
                     std::string_view text;
                     if (!this->TextAt(row, fieldIndex, element, text)) {
-                        return this->Fail(fault, "field " + std::to_string(fieldIndex) + " of the row " + std::to_string(this->Id(row)) + " names no text of the file");
+                        return this->Fail(fault, "field " + std::to_string(fieldIndex) + ", element " + std::to_string(element) + " of the row " + std::to_string(this->Id(row)) + " names no text of the file",
+                                          this->m_rowAt[row] + field.offsetBits / 8 + element * 4);
                     }
                 }
             }
@@ -628,12 +712,13 @@ bool PackedTable::BindColumns(const TableOpen& how, std::string& fault) {
     return true;
 }
 
-bool PackedTable::PlaceSparseFields(std::string& fault) {
+bool PackedTable::PlaceSparseFields(ReadReport& fault) {
     const Bytes bytes = this->File();
     const size_t fields = this->m_fields.size();
     const uint64_t cells = static_cast<uint64_t>(this->Rows()) * fields;
-    // A row has at least a byte for nearly every field: a file that asks for far more places than it has bytes is damaged.
-    if (cells > static_cast<uint64_t>(bytes.size()) * 16 + (1u << 20)) {
+    // A field that is in the row takes a byte of it or more: a file that asks for far more places than it has bytes is
+    // damaged, and is refused before the places are counted out.
+    if (cells > static_cast<uint64_t>(bytes.size()) * 2 + 1024) {
         return this->Fail(fault, "the file names more rows and fields than its size can hold");
     }
     this->m_sparseFields.resize(static_cast<size_t>(cells));
@@ -656,17 +741,17 @@ bool PackedTable::PlaceSparseFields(std::string& fault) {
                 }
             }
             if (at > rowSize) {
-                return this->Fail(fault, "field " + std::to_string(fieldIndex) + " of the row " + std::to_string(this->Id(row)) + " ends past the end of the row");
+                return this->Fail(fault, "field " + std::to_string(fieldIndex) + " of the row " + std::to_string(this->Id(row)) + " ends past the end of the row", rowAt);
             }
         }
         if (rowSize - at > SPARSE_ROW_PADDING) {
-            return this->Fail(fault, "the layout leaves " + std::to_string(rowSize - at) + " bytes of the row " + std::to_string(this->Id(row)) + " unread: it does not name every text field");
+            return this->Fail(fault, "the layout leaves " + std::to_string(rowSize - at) + " bytes of the row " + std::to_string(this->Id(row)) + " unread: it does not name every text field", rowAt + at);
         }
     }
     return true;
 }
 
-bool PackedTable::CheckValues(std::string& fault) {
+bool PackedTable::CheckValues(ReadReport& fault) {
     for (uint32_t fieldIndex = 0; fieldIndex < this->Fields(); ++fieldIndex) {
         const Field& field = this->m_fields[fieldIndex];
         if (field.storage != Storage::Indexed && field.storage != Storage::IndexedArray) {
@@ -676,7 +761,9 @@ bool PackedTable::CheckValues(std::string& fault) {
         for (uint32_t row = 0; row < this->Rows(); ++row) {
             const uint64_t index = this->Bits(this->m_rowAt[row], field.offsetBits, field.sizeBits);
             if ((index + 1) * step > field.extraCount) {
-                return this->Fail(fault, "field " + std::to_string(fieldIndex) + " of the row " + std::to_string(this->Id(row)) + " names a value past the end of its pallet");
+                return this->Fail(fault, "field " + std::to_string(fieldIndex) + " of the row " + std::to_string(this->Id(row)) + " names the value " + std::to_string(index) + " of a pallet of " +
+                                             std::to_string(field.extraCount / step),
+                                  this->m_rowAt[row] + field.offsetBits / 8);
             }
         }
     }
@@ -782,23 +869,24 @@ bool PackedTable::TextAt(uint32_t row, uint32_t fieldIndex, uint32_t element, st
         }
         // The value is the distance from the field to the text, with the rows of all sections, then their texts, laid
         // end to end.
-        const Section* home = nullptr;
-        for (const Section& section : this->m_sections) {
-            if (rowAt >= section.recordsAt && rowAt < section.recordsAt + section.recordsSize) {
-                home = &section;
-            }
-        }
-        if (!home) {
+        // The section of the row: the last one that starts at the row or before it.
+        const auto after = std::upper_bound(this->m_sectionsByPlace.begin(), this->m_sectionsByPlace.end(), rowAt, [this](size_t place, uint32_t index) { return place < this->m_sections[index].recordsAt; });
+        if (after == this->m_sectionsByPlace.begin()) {
             return false;
         }
-        const uint64_t target = home->virtualRecords + (rowAt - home->recordsAt) + fieldAt + value;
-        const Section* holder = nullptr;
-        for (const Section& section : this->m_sections) {
-            if (target >= section.virtualStrings && target < section.virtualStrings + section.stringsSize) {
-                holder = &section;
-            }
+        const Section* home = &this->m_sections[*(after - 1)];
+        if (rowAt >= home->recordsAt + home->recordsSize) {
+            return false;
         }
-        if (!holder || holder->skipped) {
+        // The section of the text: their texts follow one another in the order of the sections, so it is the last
+        // one whose texts start at the target or before it.
+        const uint64_t target = home->virtualRecords + (rowAt - home->recordsAt) + fieldAt + value;
+        const auto past = std::upper_bound(this->m_sections.begin(), this->m_sections.end(), target, [](uint64_t place, const Section& section) { return place < section.virtualStrings; });
+        if (past == this->m_sections.begin()) {
+            return false;
+        }
+        const Section* holder = &*(past - 1);
+        if (target >= holder->virtualStrings + holder->stringsSize || holder->skipped) {
             return false;
         }
         stringAt = holder->stringsAt + static_cast<size_t>(target - holder->virtualStrings);
@@ -818,7 +906,7 @@ bool PackedTable::TextAt(uint32_t row, uint32_t fieldIndex, uint32_t element, st
 
 int32_t PackedTable::Column(std::string_view name) const {
     for (size_t i = 0; i < this->m_columns.size(); ++i) {
-        if (this->m_columns[i].name == name) {
+        if (this->m_columns[i].name == name) { // the name the caller gave when it opened the table
             return static_cast<int32_t>(i);
         }
     }
@@ -842,8 +930,15 @@ uint32_t PackedTable::Read(uint32_t row, int32_t columnIndex, uint32_t element) 
         return static_cast<uint32_t>(this->Raw(row, fieldIndex, element / 2) >> (32 * (element & 1)));
     }
     uint32_t value = static_cast<uint32_t>(this->Raw(row, fieldIndex, element));
-    if (column.kind == ColumnKind::I32 && field.storage == Storage::Plain && field.elementBits < 32 && (value >> (field.elementBits - 1)) != 0) {
-        value |= 0xFFFFFFFFu << field.elementBits;
+    // A plain field has the width the file gives it. A value of the pallet or of the common data is stored as 32 bits
+    // whatever the width of the column, and its high bytes are then whatever the writer left there: the column says
+    // how many bits count.
+    const uint32_t bits = column.bits != 0 ? column.bits : field.storage == Storage::Plain ? field.elementBits : 32;
+    if (bits < 32) {
+        value &= (1u << bits) - 1;
+        if (column.kind == ColumnKind::I32 && (value >> (bits - 1)) != 0) {
+            value |= 0xFFFFFFFFu << bits;
+        }
     }
     return value;
 }
