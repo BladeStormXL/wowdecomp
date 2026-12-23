@@ -28,7 +28,7 @@
 #include "game/ui/framework/GameUI.h"
 #include "game/network/client-services/ClientServices.h"
 #include "GameVersion.h"
-#include "WaystoneVersion.h"
+#include "ClientVersion.h"
 
 static const char* s_bugReportFile = "Logs\\BugReport.txt";
 
@@ -197,7 +197,7 @@ static void ReportBuild(FILE* file) {
     OsGetVersionString(os, sizeof(os));
 
     fprintf(file, "[build]\n");
-    fprintf(file, "  client          " CLIENT_NAME " " WAYSTONE_BUILD_STRING " (" WAYSTONE_COMMIT "), " GAME_VERSION " (" GAME_BUILD_STRING "), %s\n", sizeof(void*) == 8 ? "x64" : "x86");
+    fprintf(file, "  client          " CLIENT_NAME " " CLIENT_BUILD_STRING " (" CLIENT_COMMIT "), " GAME_VERSION " (" GAME_BUILD_STRING "), %s\n", sizeof(void*) == 8 ? "x64" : "x86");
     fprintf(file, "  compiled        %s %s\n", __DATE__, __TIME__);
     fprintf(file, "  signature check none for the archives and the interface (modified files load); secure addons only\n");
 
