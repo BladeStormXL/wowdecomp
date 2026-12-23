@@ -290,11 +290,6 @@ class EngineImpl final : public Engine {
         start->busIndex = busIndex(params.bus);
         if (sound->kind == LoadKind::Streamed) {
             record.stream = makeStream(sound, start->startFrame, params.looping);
-            if (!record.stream) {
-                record.used = false;
-                m_freeVoices.push_back(slot);
-                return 0;
-            }
             start->stream = record.stream.get();
         }
         record.start = std::move(start);
@@ -354,10 +349,7 @@ class EngineImpl final : public Engine {
         command.slot = slotOf(voice);
         if (record->stream) {
             // A new decoder at the new place takes over; the old one leaves once the mixing thread has let go of it.
-            std::unique_ptr<Stream> stream = makeStream(record->sound, std::min(frame, record->sound->info.frames), record->looping);
-            if (!stream) {
-                return;
-            }
+            std::shared_ptr<Stream> stream = makeStream(record->sound, std::min(frame, record->sound->info.frames), record->looping);
             command.op = Op::SwapStream;
             command.stream = stream.get();
             command.extra = std::min(frame, record->sound->info.frames);
@@ -566,11 +558,9 @@ class EngineImpl final : public Engine {
         // Streams are decoded here, between blocks, so that a manual render gives the same frames every time.
         const uint32_t total = static_cast<uint32_t>(stereoFrames.size() / 2);
         for (uint32_t done = 0; done < total;) {
-            {
-                std::lock_guard lock(m_streamMutex);
-                for (Stream* stream : m_streams) {
-                    stream->fill();
-                }
+            // Only this thread changes the list, and with this output only this thread fills.
+            for (const std::shared_ptr<Stream>& stream : m_streams) {
+                stream->fill();
             }
             const uint32_t count = std::min(total - done, Mixer::ChunkFrames);
             m_mixer.mix(stereoFrames.data() + static_cast<size_t>(done) * 2, count);
@@ -591,7 +581,7 @@ class EngineImpl final : public Engine {
         bool looping = false;
         uint16_t generation = 0;
         std::shared_ptr<SoundData> sound;
-        std::unique_ptr<Stream> stream;
+        std::shared_ptr<Stream> stream;
         std::unique_ptr<StartData> start;
         LimitId limit = 0;
         BusId bus = 0;
@@ -614,7 +604,7 @@ class EngineImpl final : public Engine {
     // Something the mixing thread may still hold: freed two chunks later.
     struct Grave {
         uint64_t chunk;
-        std::unique_ptr<Stream> stream;
+        std::shared_ptr<Stream> stream;
         std::unique_ptr<Effect> effect;
         std::unique_ptr<Bus> bus;
         std::unique_ptr<StartData> start;
@@ -699,6 +689,20 @@ class EngineImpl final : public Engine {
         send(command);
     }
 
+    void retire(std::shared_ptr<Stream> stream) {
+        if (!stream) {
+            return;
+        }
+        {
+            std::lock_guard lock(m_streamMutex);
+            std::erase(m_streams, stream);
+        }
+        Grave grave;
+        grave.chunk = m_mixer.chunks.load(std::memory_order_acquire);
+        grave.stream = std::move(stream);
+        m_graveyard.push_back(std::move(grave));
+    }
+
     template <class T>
     void retire(std::unique_ptr<T> object) {
         if (!object) {
@@ -706,13 +710,7 @@ class EngineImpl final : public Engine {
         }
         Grave grave;
         grave.chunk = m_mixer.chunks.load(std::memory_order_acquire);
-        if constexpr (std::is_same_v<T, Stream>) {
-            {
-                std::lock_guard lock(m_streamMutex);
-                std::erase(m_streams, object.get());
-            }
-            grave.stream = std::move(object);
-        } else if constexpr (std::is_same_v<T, Effect>) {
+        if constexpr (std::is_same_v<T, Effect>) {
             grave.effect = std::move(object);
         } else if constexpr (std::is_same_v<T, Bus>) {
             grave.bus = std::move(object);
@@ -722,14 +720,16 @@ class EngineImpl final : public Engine {
         m_graveyard.push_back(std::move(grave));
     }
 
-    std::unique_ptr<Stream> makeStream(const std::shared_ptr<SoundData>& sound, uint64_t frame, bool looping) {
-        auto stream = std::make_unique<Stream>(sound, frame, looping);
-        if (!stream->valid()) {
-            return nullptr;
+    // The stream thread opens the decoder and decodes the first frames: the game's thread waits for neither. The
+    // voice is silent, and stays at its first frame, until they are there.
+    std::shared_ptr<Stream> makeStream(const std::shared_ptr<SoundData>& sound, uint64_t frame, bool looping) {
+        auto stream = std::make_shared<Stream>(sound, frame, looping);
+        {
+            std::lock_guard lock(m_streamMutex);
+            m_streams.push_back(stream);
+            m_streamWork = true;
         }
-        stream->fill();
-        std::lock_guard lock(m_streamMutex);
-        m_streams.push_back(stream.get());
+        m_streamSignal.notify_all();
         return stream;
     }
 
@@ -737,7 +737,7 @@ class EngineImpl final : public Engine {
         VoiceRecord& record = m_voices[slot];
         if (record.stream) {
             std::lock_guard lock(m_streamMutex);
-            std::erase(m_streams, record.stream.get());
+            std::erase(m_streams, record.stream);
         }
         // The mixing thread told that it has let go of the voice: its data can leave now.
         record = VoiceRecord {};
@@ -820,17 +820,23 @@ class EngineImpl final : public Engine {
                 job = std::move(m_jobs.front());
                 m_jobs.pop_front();
             }
-            std::vector<std::byte> bytes(job.source->size());
-            size_t done = 0;
-            while (done < bytes.size()) {
-                const size_t read = job.source->read(std::span(bytes).subspan(done));
-                if (read == 0) {
-                    break;
+            // Nothing a file can do may end this thread: a load that throws is a load that failed.
+            bool ok = false;
+            try {
+                std::vector<std::byte> bytes(job.source->size());
+                size_t done = 0;
+                while (done < bytes.size()) {
+                    const size_t read = job.source->read(std::span(bytes).subspan(done));
+                    if (read == 0) {
+                        break;
+                    }
+                    done += read;
                 }
-                done += read;
+                job.source.reset();
+                ok = done == bytes.size() && loadSoundData(*job.sound, std::move(bytes));
+            } catch (...) {
+                ok = false;
             }
-            job.source.reset();
-            const bool ok = done == bytes.size() && loadSoundData(*job.sound, std::move(bytes));
             {
                 std::lock_guard lock(m_loadMutex);
                 job.sound->state.store(ok ? SoundState::Ready : SoundState::Failed, std::memory_order_release);
@@ -841,14 +847,20 @@ class EngineImpl final : public Engine {
 
     void streamThread(std::stop_token stop) {
         auto lastList = std::chrono::steady_clock::now();
-        std::mutex idle;
-        std::condition_variable_any timer;
+        std::vector<std::shared_ptr<Stream>> streams;
         while (!stop.stop_requested()) {
-            {
-                std::lock_guard lock(m_streamMutex);
-                for (Stream* stream : m_streams) {
+            // The list is copied and the decoding done outside the lock, which the game's thread takes for every
+            // voice that starts or ends. With the manual output the caller of render() decodes.
+            if (m_output != OutputKind::Manual) {
+                {
+                    std::lock_guard lock(m_streamMutex);
+                    streams = m_streams;
+                    m_streamWork = false;
+                }
+                for (const std::shared_ptr<Stream>& stream : streams) {
                     stream->fill();
                 }
+                streams.clear();
             }
             if (m_device && std::chrono::steady_clock::now() - lastList > 2s) {
                 lastList = std::chrono::steady_clock::now();
@@ -858,8 +870,8 @@ class EngineImpl final : public Engine {
                     m_listChanged.store(true, std::memory_order_release);
                 }
             }
-            std::unique_lock lock(idle);
-            timer.wait_for(lock, stop, 10ms, [] { return false; });
+            std::unique_lock lock(m_streamMutex);
+            m_streamSignal.wait_for(lock, stop, 10ms, [this] { return m_streamWork && m_output != OutputKind::Manual; });
         }
     }
 
@@ -942,7 +954,9 @@ class EngineImpl final : public Engine {
     std::deque<Job> m_jobs;
 
     std::mutex m_streamMutex;
-    std::vector<Stream*> m_streams;
+    std::condition_variable_any m_streamSignal;
+    bool m_streamWork = false; // a stream was added since the last pass
+    std::vector<std::shared_ptr<Stream>> m_streams;
     std::vector<std::string> m_knownDevices; // stream thread, after the constructor
     std::atomic<bool> m_listChanged { false };
 

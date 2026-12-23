@@ -655,6 +655,73 @@ void testStreamEqualsDecoded() {
     check(different == 0, "a streamed sound gives the frames of the decoded one, loop included; frames that differ", static_cast<double>(different), 0);
 }
 
+// A jump to the end of a streamed sound ends it, as for a decoded one; it must not play again from its start.
+void testStreamSeek() {
+    const std::vector<int16_t> samples = sine(48000, 48000, 440.0, 0.5);
+    for (audio::LoadKind kind : { audio::LoadKind::Decoded, audio::LoadKind::Streamed }) {
+        const char* name = kind == audio::LoadKind::Decoded ? "decoded" : "streamed";
+        char text[128];
+        for (uint64_t target : { uint64_t { 48000 }, uint64_t { 47999 }, uint64_t { 1000000 } }) {
+            auto engine = makeEngine();
+            const audio::SoundId sound = load(*engine, makeWav(samples, 1, 48000), kind);
+            const audio::VoiceId voice = engine->createVoice(sound, {});
+            engine->setPaused(voice, false);
+            render(*engine, 4800);
+            engine->seek(voice, target);
+            render(*engine, 512);
+            const std::vector<float> out = render(*engine, 9600);
+            bool ended = !engine->status(voice).playing;
+            std::snprintf(text, sizeof(text), "%s: a jump to frame %llu of 48000 ends the sound, level after it", name, static_cast<unsigned long long>(target));
+            check(ended && rms(out, 0, 0, 9600) == 0.0, text, rms(out, 0, 0, 9600), 0.0);
+        }
+        auto engine = makeEngine();
+        const audio::SoundId sound = load(*engine, makeWav(samples, 1, 48000), kind);
+        const audio::VoiceId voice = engine->createVoice(sound, {});
+        engine->setPaused(voice, false);
+        render(*engine, 4800);
+        engine->seek(voice, 24000);
+        render(*engine, 4800);
+        std::snprintf(text, sizeof(text), "%s: a jump to the middle goes on from there, frame", name);
+        check(engine->status(voice).playing && engine->status(voice).frame == 28800, text, static_cast<double>(engine->status(voice).frame), 28800);
+    }
+}
+
+// A file whose header promises far more sound than it holds must fail or load empty, not take the memory.
+void testDamaged() {
+    std::vector<std::byte> flac;
+    for (int c : { 0x66, 0x4C, 0x61, 0x43, 0x80, 0x00, 0x00, 0x22, 0x10, 0x00, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0A, 0xC4, 0x42, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF }) {
+        flac.push_back(static_cast<std::byte>(c));
+    }
+    flac.resize(flac.size() + 16, std::byte { 0 });
+    for (audio::LoadKind kind : { audio::LoadKind::Decoded, audio::LoadKind::Streamed }) {
+        auto engine = makeEngine();
+        const audio::SoundId sound = engine->loadSound(flac, kind, "damaged.flac");
+        engine->waitForSound(sound);
+        const audio::VoiceId voice = engine->createVoice(sound, {});
+        engine->setPaused(voice, false);
+        const std::vector<float> out = render(*engine, 4800);
+        check(peak(out) == 0.0 && !engine->status(voice).playing, kind == audio::LoadKind::Decoded ? "a FLAC file with a false length, decoded whole, plays nothing and ends" : "a FLAC file with a false length, streamed, plays nothing and ends", static_cast<double>(engine->soundInfo(sound).frames));
+    }
+    audio::DecodedSound decoded;
+    check(!audio::decode(flac, "damaged.flac", decoded) || decoded.samples.empty(), "and decodes to nothing", static_cast<double>(decoded.samples.size()), 0);
+    // Bytes that are no sound at all.
+    std::vector<std::byte> noise(5000);
+    uint32_t seed = 99;
+    for (std::byte& b : noise) {
+        seed = seed * 1664525u + 1013904223u;
+        b = static_cast<std::byte>(seed >> 24);
+    }
+    for (const char* name : { "noise.wav", "noise.mp3", "noise.ogg", "noise.flac", "noise" }) {
+        auto engine = makeEngine();
+        const audio::SoundId sound = engine->loadSound(noise, audio::LoadKind::Decoded, name);
+        engine->waitForSound(sound);
+        const audio::VoiceId voice = engine->createVoice(sound, {});
+        engine->setPaused(voice, false);
+        const std::vector<float> out = render(*engine, 48000);
+        check(allFinite(out) && peak(out) <= 1.0, "bytes that are no sound do no harm", peak(out));
+    }
+}
+
 int runTests() {
     testOneShot();
     testLoopPoints();
@@ -669,6 +736,8 @@ int runTests() {
     testEffects();
     testReverb();
     testStreamEqualsDecoded();
+    testStreamSeek();
+    testDamaged();
     std::printf("%d checks, %d failed\n", s_checks, s_failures);
     return s_failures ? 1 : 0;
 }

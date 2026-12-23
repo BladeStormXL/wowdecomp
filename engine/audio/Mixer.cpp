@@ -246,7 +246,9 @@ void Mixer::render(Voice& voice, uint16_t slot, bool audible, uint32_t frameCoun
         const uint32_t available = stream.available();
         if (available < need && !finished) {
             // Nothing is taken: the voice waits for its data.
-            streamUnderruns.fetch_add(1, std::memory_order_relaxed);
+            if (stream.primed()) {
+                streamUnderruns.fetch_add(1, std::memory_order_relaxed);
+            }
             return;
         }
         const uint32_t have = std::min(available, need);

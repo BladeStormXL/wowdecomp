@@ -59,11 +59,13 @@ struct SoundData {
 };
 
 Encoding encodingOf(std::string_view name);
-// Fills info, and samples or keeps encoded, from the bytes of a file.
+// Fills info, and samples or keeps encoded, from the bytes of a file. False for a file that cannot be played, whatever
+// is wrong with it; nothing is thrown.
 bool loadSoundData(SoundData& sound, std::vector<std::byte> bytes);
 
-// A playing instance of a streamed sound: a decoder and the frames it has ready. fill() is called by one thread at a
-// time (the game's before the voice starts, then the stream thread); the other functions by the mixing thread.
+// A playing instance of a streamed sound: a decoder and the frames it has ready. fill() is called by one thread (the
+// stream thread, or the game's with the manual output) and opens the decoder the first time; the other functions are
+// for the mixing thread.
 class Stream {
     public:
     Stream(std::shared_ptr<const SoundData> sound, uint64_t startFrame, bool looping);
@@ -71,18 +73,21 @@ class Stream {
     Stream(const Stream&) = delete;
     Stream& operator=(const Stream&) = delete;
 
-    bool valid() const { return m_decoder != nullptr; }
     // Decodes until the buffer is full or the sound ends. False when there was nothing to do.
     bool fill();
 
     uint32_t channels() const { return m_channels; }
     uint32_t available() const { return m_write.load(std::memory_order_acquire) - m_read.load(std::memory_order_relaxed); }
     bool finished() const { return m_finished.load(std::memory_order_acquire); }
+    // True once fill() ran: before that an empty buffer is not a late decoder.
+    bool primed() const { return m_primed.load(std::memory_order_acquire); }
     // Copies frames without taking them; count must not be more than available().
     void peek(int16_t* into, uint32_t count) const;
     void consume(uint32_t count) { m_read.store(m_read.load(std::memory_order_relaxed) + count, std::memory_order_release); }
 
     private:
+    bool open();
+
     struct Decoder;
     struct DecoderDeleter {
         void operator()(Decoder* decoder) const;
@@ -95,7 +100,10 @@ class Stream {
     uint32_t m_capacity = 0; // frames, a power of two
     uint32_t m_channels = 0;
     uint64_t m_frame = 0;    // next frame the decoder gives
+    uint64_t m_startFrame = 0;
     bool m_looping = false;
+    bool m_opened = false;
+    std::atomic<bool> m_primed { false };
     std::atomic<uint32_t> m_write { 0 };
     std::atomic<uint32_t> m_read { 0 };
     std::atomic<bool> m_finished { false };
