@@ -36,6 +36,7 @@ class CShadowMaps {
     static void OnMapObjDefPlace(CMapObjDef* mapObjDef);
     /// Called before the object is freed: the lists of casters hold pointers.
     static void OnDoodadDefFree(CMapDoodadDef* doodadDef);
+    /// And before it leaves the list of the map objects, that a gathering goes through over several frames.
     static void OnMapObjDefFree(CMapObjDef* mapObjDef);
     /// Called before a map object is placed elsewhere.
     static void OnMapObjDefMove(CMapObjDef* mapObjDef);

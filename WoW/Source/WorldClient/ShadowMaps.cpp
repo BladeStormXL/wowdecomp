@@ -133,8 +133,8 @@ struct Gathering {
     bool covered[5] = {};
     /// Of the doodads visited: their shadowTag when it is in steps, since the others go on between them, or their queryTag.
     uint32_t tag = 0;
-    /// Where the next step starts: the place in the list of map objects and the group, then the chunk.
-    uint32_t def = 0;
+    /// Where the next step starts: the map object, null when they are all done, and its group, then the chunk.
+    CMapObjDef* def = nullptr;
     uint32_t group = 0;
     CiRect chunks;
     int32_t row = 0;
@@ -383,16 +383,15 @@ bool GatherMapObjDefs(Gathering& gathering, uint32_t& casters, uint32_t limit) {
     ShadowQueryBuffers& buffers = CShadowQuery::s_bandBuffers[0];
     CAaBox& extents = gathering.data.m_extents[0];
     CFrustum& frustum = gathering.data.m_bandFrustums[0];
-    uint32_t place = 0;
 
-    // One loaded or freed between two steps shifts the others: the signature is then not the one of the next gathering,
-    // which has the map drawn again.
-    for (CMapObjDef* def = CMap::mapObjDefHash.m_fulllist.Head(); def; def = CMap::mapObjDefHash.Next(def), place++) {
-        if (place < gathering.def || def->flags & (MAPOBJ_FLAG_DISABLED | MAPOBJ_FLAG_NO_DEPTH_SORT)) {
+    // Between two steps, those loaded are put at the end of the list, and OnMapObjDefFree moves the next step off one that
+    // is freed: each of the others is looked at once, whatever comes and goes.
+    for (CMapObjDef* def = gathering.def; def; def = CMap::mapObjDefHash.Next(def)) {
+        if (def->flags & (MAPOBJ_FLAG_DISABLED | MAPOBJ_FLAG_NO_DEPTH_SORT)) {
             continue;
         }
 
-        const uint32_t first = place == gathering.def ? gathering.group : 0;
+        const uint32_t first = def == gathering.def ? gathering.group : 0;
         const uint32_t groupCount = def->defGroups.m_count == 0xFFFFFFFF ? def->defGroups.m_dynamic.m_count : def->defGroups.m_count;
 
         if (!extents.Intersects(def->bbox) || !frustum.Cull(def->bbox)) {
@@ -401,7 +400,7 @@ bool GatherMapObjDefs(Gathering& gathering, uint32_t& casters, uint32_t limit) {
 
         for (uint32_t i = first; i < groupCount; i++) {
             if (casters >= limit) {
-                gathering.def = place;
+                gathering.def = def;
                 gathering.group = i;
                 return false;
             }
@@ -428,8 +427,16 @@ bool GatherMapObjDefs(Gathering& gathering, uint32_t& casters, uint32_t limit) {
     }
 
     // The next steps have only the terrain left.
-    gathering.def = UINT32_MAX;
+    gathering.def = nullptr;
     return true;
+}
+
+/// Has the next step of a gathering start after a map object that leaves the list, when it was to start with it.
+void SkipMapObjDef(Gathering& gathering, CMapObjDef* def) {
+    if (gathering.active && gathering.def == def) {
+        gathering.def = CMap::mapObjDefHash.Next(def);
+        gathering.group = 0;
+    }
 }
 
 /// CShadowQuery::QueryTerrain for a static map. The same return value as GatherMapObjDefs.
@@ -485,7 +492,7 @@ void StartGathering(Gathering& gathering, uint32_t index, HTEXTURE texture, cons
         gathering.tag = ++CMap::s_queryTag;
     }
 
-    gathering.def = 0;
+    gathering.def = CMap::mapObjDefHash.m_fulllist.Head();
     gathering.group = 0;
     gathering.movingDefs.clear();
     gathering.events.clear();
@@ -1087,6 +1094,8 @@ void CShadowMaps::OnMapObjDefPlace(CMapObjDef* mapObjDef) {
 }
 
 void CShadowMaps::OnMapObjDefFree(CMapObjDef* mapObjDef) {
+    SkipMapObjDef(s_far, mapObjDef);
+
     for (std::vector<CMapObjDef*>* defs : { &s_movingDefs, &s_far.movingDefs }) {
         defs->erase(std::remove(defs->begin(), defs->end(), mapObjDef), defs->end());
     }

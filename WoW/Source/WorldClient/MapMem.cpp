@@ -235,8 +235,8 @@ void CMap::FreeMapObjDef(CMapObjDef* mapObjDef) {
     STORM_ASSERT(mapObjDef->groupLinkList.Head() == NULL);
 
     mapObjDef->lameAssLink.Unlink();
-    CMap::mapObjDefHash.Unlink(mapObjDef);
     CShadowMaps::OnMapObjDefFree(mapObjDef);
+    CMap::mapObjDefHash.Unlink(mapObjDef);
     uint32_t* heap = CMap::mapObjDefHeap;
     mapObjDef->~CMapObjDef();
     ObjectFree(*heap, mapObjDef->memHandle);
