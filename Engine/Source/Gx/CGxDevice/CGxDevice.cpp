@@ -110,6 +110,9 @@ void CGxDevice::DeviceResolveDepthBuffer(CGxTex* texture) {
 void CGxDevice::DeviceCopyTex(CGxTex* source, uint32_t sourcePlane, CGxTex* dest, uint32_t destPlane) {
 }
 
+void CGxDevice::DeviceCopyDepth(CGxTex* source, CGxTex* dest, const DepthCopy* copies, uint32_t count) {
+}
+
 void CGxDevice::LogCrashInfo(char* buffer, uint32_t size) {
 }
 
