@@ -11,14 +11,14 @@
 #include <new>
 #include <string>
 #include <thread>
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/Vulkan/Bindless.h"
-#include "Engine/Source/Gx/Vulkan/Context.h"
-#include "Engine/Source/Gx/Vulkan/Frames.h"
-#include "Engine/Source/Gx/Vulkan/Pipelines.h"
-#include "Engine/Source/Gx/Vulkan/Swapchain.h"
-#include "Engine/Source/Gx/Vulkan/Translator/Interface.h"
-#include "Tools/GxVulkanTest/TriangleSpirv.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/vulkan/Bindless.h"
+#include "engine/graphics/device/vulkan/Context.h"
+#include "engine/graphics/device/vulkan/Frames.h"
+#include "engine/graphics/device/vulkan/Pipelines.h"
+#include "engine/graphics/device/vulkan/Swapchain.h"
+#include "engine/graphics/device/shader-translator/Interface.h"
+#include "tools/gx-vulkan-test/TriangleSpirv.h"
 
 using namespace GxVk;
 

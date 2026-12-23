@@ -2,9 +2,9 @@
 #define WOW_SOURCE_GLUE_CHARACTERCREATION_H
 
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Game/NameGen.h"
-#include "WoW/Source/Glue/Types.h"
+#include "engine/storm/stpl.h"
+#include "game/data/names/NameGen.h"
+#include "game/ui/login/Types.h"
 
 class CCharacterComponent;
 class ChrClassesRec;

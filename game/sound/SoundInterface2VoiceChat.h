@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/SoundEngine/SoundEngine.h"
+#include "engine/sound/SoundEngine.h"
 
 class SI2LoopbackCapture : public SECaptureCallbacks {
     public:

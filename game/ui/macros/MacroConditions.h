@@ -3,10 +3,10 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Object/WGUID.h"
-#include "WoW/Source/Ui/MacroCondition.h"
-#include "WoW/Source/Ui/MacroSubstring.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/ui/macros/MacroCondition.h"
+#include "game/ui/macros/MacroSubstring.h"
 
 typedef int32_t (*MACROCONDITIONFUNC)(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args);
 

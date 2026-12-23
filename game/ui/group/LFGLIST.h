@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Object/ObjectClient/Object_C.h"
-#include "WoW/Source/Ui/LFGListParty.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/ui/group/LFGListParty.h"
 
 class LFGLIST {
     public:

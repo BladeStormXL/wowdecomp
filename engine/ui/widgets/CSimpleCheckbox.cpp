@@ -2,16 +2,16 @@
 #include <cstdint>
 #include <new>
 #include <typeinfo>
-#include "Engine/Source/Frame/CSimpleCheckbox.h"
-#include "Engine/Source/Frame/CScriptObject.h"
-#include "Engine/Source/Frame/CScriptRegion.h"
-#include "Engine/Source/Frame/CSimpleButton.h"
-#include "Engine/Source/Frame/CSimpleFrame.h"
-#include "Engine/Source/Frame/CSimpleTexture.h"
-#include "Engine/Source/FrameXML/LoadXML.h"
-#include "Engine/Source/FrameXML/XMLTree.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/lua-5.1/src/lauxlib.h"
+#include "engine/ui/widgets/CSimpleCheckbox.h"
+#include "engine/ui/frames/CScriptObject.h"
+#include "engine/ui/frames/CScriptRegion.h"
+#include "engine/ui/widgets/CSimpleButton.h"
+#include "engine/ui/frames/CSimpleFrame.h"
+#include "engine/ui/regions/CSimpleTexture.h"
+#include "engine/ui/xml/LoadXML.h"
+#include "engine/ui/xml/XMLTree.h"
+#include "engine/storm/storm.h"
+#include "third-party/lua-5.1/src/lauxlib.h"
 
 // STATIC: 0x00B2D414
 int32_t CSimpleCheckbox::s_metatable = LUA_NOREF;

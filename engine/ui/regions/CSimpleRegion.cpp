@@ -1,16 +1,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/Frame/CSimpleRegion.h"
-#include "Engine/Source/Frame/CSimpleAlphaAnim.h"
-#include "Engine/Source/Frame/CSimpleAnimGroup.h"
-#include "Engine/Source/Frame/CSimpleFrame.h"
-#include "Engine/Source/FrameXML/XMLTree.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/C3Vector.h"
+#include "engine/ui/regions/CSimpleRegion.h"
+#include "engine/ui/animations/CSimpleAlphaAnim.h"
+#include "engine/ui/animations/CSimpleAnimGroup.h"
+#include "engine/ui/frames/CSimpleFrame.h"
+#include "engine/ui/xml/XMLTree.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/C3Vector.h"
 #include <cmath>
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Tempest/cmath.h"
+#include "engine/math/CImVector.h"
+#include "engine/math/cmath.h"
 
 // VERIFY: 8fb2cb5e auto
 // OFFSET: 0x00482BD0

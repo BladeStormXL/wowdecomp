@@ -1,15 +1,15 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/ConsoleBase/ConsoleVar.h"
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/lua-5.1/src/lauxlib.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
-#include "WoW/Source/Ui/ChatFrame.h"
+#include "engine/console/ConsoleVar.h"
+#include "engine/ui/script/FrameScript.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/storm/storm.h"
+#include "third-party/lua-5.1/src/lauxlib.h"
+#include "third-party/lua-5.1/src/lua.h"
+#include "game/sound/SoundInterface2.h"
+#include "game/ui/chat/ChatFrame.h"
 
 // VERIFY: 1ef15c2e auto
 // OFFSET: 0x009858B0

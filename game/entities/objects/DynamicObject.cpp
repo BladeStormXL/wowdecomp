@@ -1,6 +1,6 @@
-#include "DynamicObject.h"
-#include "WoW/Source/Object/MirrorCheck.h"
-#include "WoW/Source/Object/Object.h"
+#include "game/entities/objects/DynamicObject.h"
+#include "game/entities/objects/MirrorCheck.h"
+#include "game/entities/objects/Object.h"
 
 // VERIFY: 1c11978c auto
 // OFFSET: 0x004D4340

@@ -1,9 +1,9 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
-#include "SCmd.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/SCmd.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00ADE8A0
 static TSList<CMDDEF> s_arglist;

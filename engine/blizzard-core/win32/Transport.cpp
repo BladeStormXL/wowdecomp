@@ -6,17 +6,17 @@
 #include <string>
 #include <vector>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Include/Blizzard/Util/Digest.h"
-#include "Engine/Source/BlizzardCore/Include/Blizzard/Util/MD5.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/Manifests.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/Streaming.h"
-#include "Engine/Source/BlizzardCore/Source/System/Debug/ErrorStack.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/File.h"
-#include "Engine/Source/BlizzardCore/Source/System/Log/Log.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
-#include "Engine/Source/BlizzardCore/Source/System/Time/Time.h"
-#include "Engine/Source/BlizzardCore/Source/System/URL/URL.h"
-#include "Engine/Source/BlizzardCore/Source/System/Using/Using.h"
+#include "engine/blizzard-core/util/Digest.h"
+#include "engine/blizzard-core/util/MD5.h"
+#include "engine/blizzard-core/streaming/Manifests.h"
+#include "engine/blizzard-core/streaming/Streaming.h"
+#include "engine/blizzard-core/debug/ErrorStack.h"
+#include "engine/blizzard-core/files/File.h"
+#include "engine/blizzard-core/debug/Log.h"
+#include "engine/blizzard-core/text/String.h"
+#include "engine/blizzard-core/system/Time.h"
+#include "engine/blizzard-core/text/URL.h"
+#include "engine/blizzard-core/system/Using.h"
 
 // STATIC: 0x00AB938C
 static Blizzard::Using::Use s_useFile("Blizzard::File");

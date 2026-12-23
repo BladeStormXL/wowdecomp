@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Battlenet/BattlenetProtocol.h"
-#include "WoW/Source/Battlenet/Tumor/Tendril.h"
-#include "WoW/Source/Battlenet/Tumor/TumorManager.h"
+#include "game/network/battlenet/BattlenetProtocol.h"
+#include "game/network/battlenet/tumor/Tendril.h"
+#include "game/network/battlenet/tumor/TumorManager.h"
 
 // 12213 RTTI: Battlenet::CreepTendril::Instance : Tendril, Creep::Interface::Remote.
 // Remote is the host side the creep module calls back into.

@@ -1,8 +1,8 @@
-#include "HttpDownload.h"
+#include "game/network/download/HttpDownload.h"
 #include <cstdint>
-#include "Engine/Source/BlizzardCore/Source/System/Memory/MemoryStorm.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
-#include "Engine/Source/BlizzardCore/Source/System/Thread/Thread.h"
+#include "engine/blizzard-core/memory/MemoryStorm.h"
+#include "engine/blizzard-core/text/String.h"
+#include "engine/blizzard-core/threads/Thread.h"
 
 // INLINED
 DownloadFileCallback::DownloadFileCallback() {

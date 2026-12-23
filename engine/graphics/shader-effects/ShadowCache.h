@@ -4,14 +4,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/ShaderEffect/Types.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/c4vector.h"
-#include "Engine/Source/Tempest/CAaBox.h"
-#include "Engine/Source/Tempest/CFrustum.h"
-#include "Engine/Source/Tempest/CRect.h"
-#include "Engine/Source/Services/Types.h"
+#include "engine/graphics/shader-effects/Types.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/c4vector.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "engine/math/geometry/CFrustum.h"
+#include "engine/math/geometry/CRect.h"
+#include "engine/services/Types.h"
 
 class CGxTex;
 struct CShadowCacheQueryData;

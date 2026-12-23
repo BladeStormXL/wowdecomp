@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Battlenet/BSN/Types.h"
+#include "game/network/battlenet/bsn/Types.h"
 
 namespace BSN {
 class FourCC {

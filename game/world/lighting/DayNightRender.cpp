@@ -1,43 +1,43 @@
-#include "WoW/Source/WorldClient/DayNight__DNInfo.h"
+#include "game/world/lighting/DayNight__DNInfo.h"
 #include <cmath>
-#include "Engine/Source/Base/Status.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/CGxTexFlags.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Model2/M2Cache.h"
-#include "Engine/Source/Model2/M2Model.h"
-#include "Engine/Source/Model2/M2Scene.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Services/SysMessage.h"
-#include "Engine/Source/Services/Texture.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/cmath.h"
-#include "Engine/Source/ShaderEffect/Types.h"
-#include "WoW/Source/Object/ObjectClient/Types.h"
+#include "engine/base/Status.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/models/M2Cache.h"
+#include "engine/models/M2Model.h"
+#include "engine/models/M2Scene.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/services/SysMessage.h"
+#include "engine/graphics/textures/Texture.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/cmath.h"
+#include "engine/graphics/shader-effects/Types.h"
+#include "game/entities/units/Types.h"
 #include <new>
 #include <typeinfo>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/ConsoleBase/ConsoleCommand.h"
-#include "Engine/Source/ConsoleBase/ConsoleVar.h"
-#include "Engine/Source/ConsoleBase/IConsole.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/CRect.h"
-#include "Engine/Source/Tempest/NTempest.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
-#include "WoW/Source/DB/Rec/LightFloatBandRec.h"
-#include "WoW/Source/DB/Rec/LightParamsRec.h"
-#include "WoW/Source/DB/Rec/LightRec.h"
-#include "WoW/Source/DB/Rec/LightSkyboxRec.h"
-#include "WoW/Source/DB/Rec/LiquidTypeRec.h"
-#include "WoW/Source/Game/GameTime.h"
-#include "WoW/Source/WorldClient/CPortalView.h"
-#include "WoW/Source/WorldClient/World.h"
-#include "WoW/Source/WorldClient/WorldParam.h"
-#include "Engine/Source/Gxu/Gxu.h"
-#include "WoW/Source/Ui/WorldFrame.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/console/ConsoleCommand.h"
+#include "engine/console/ConsoleVar.h"
+#include "engine/console/IConsole.h"
+#include "engine/storm/storm.h"
+#include "engine/math/geometry/CRect.h"
+#include "engine/math/NTempest.h"
+#include "game/data/db/DBClient.h"
+#include "game/data/records/LightFloatBandRec.h"
+#include "game/data/records/LightParamsRec.h"
+#include "game/data/records/LightRec.h"
+#include "game/data/records/LightSkyboxRec.h"
+#include "game/data/records/LiquidTypeRec.h"
+#include "game/world/time/GameTime.h"
+#include "game/world/buildings/CPortalView.h"
+#include "game/world/World.h"
+#include "game/world/WorldParam.h"
+#include "engine/graphics/util/Gxu.h"
+#include "game/ui/framework/WorldFrame.h"
 
 // STATIC: 0x00AF4B70
 static uint16_t s_glareIndices[4] = { 0, 2, 1, 3 };
@@ -48,11 +48,11 @@ static C3Vector s_glareVertices[4] = { C3Vector(0.0f, -0.5f, 0.5f), C3Vector(0.0
 // STATIC: 0x00AF4CE0
 static C2Vector s_glareTexCoords[4] = { C2Vector(0.0f, 0.0f), C2Vector(1.0f, 0.0f), C2Vector(0.0f, 1.0f), C2Vector(1.0f, 1.0f) };
 
-#include "WoW/Source/DebugFeatures.h"
+#include "game/app/DebugFeatures.h"
 #include <cstdint>
-#include "Engine/Source/Tempest/Color.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "WoW/Source/DB/Rec/LightIntBandRec.h"
+#include "engine/math/Color.h"
+#include "engine/math/CImVector.h"
+#include "game/data/records/LightIntBandRec.h"
 
 // VERIFY: 0e747bc2 auto
 // OFFSET: 0x009ABAC0

@@ -1,6 +1,6 @@
-#include "WoW/Source/DB/Rec/Cfg_CategoriesRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "WoW/Source/Client.h"
+#include "game/data/records/Cfg_CategoriesRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "game/app/Client.h"
 
 Cfg_CategoriesRec::Cfg_CategoriesRec() {
 }

@@ -1,9 +1,9 @@
-#include "Engine/Source/Tempest/cmath.h"
+#include "engine/math/cmath.h"
 #include <cmath>
-#include "Engine/Source/Tempest/C33Matrix.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/C4Quaternion.h"
+#include "engine/math/C33Matrix.h"
+#include "engine/storm/storm.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/C4Quaternion.h"
 
 // VERIFY: 2c41a0cf auto
 // OFFSET: 0x004C5100

@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Object/ObjectClient/Object_C.h"
+#include "game/entities/objects/Object_C.h"
 
 enum BAG_SEARCH_FLAGS : uint32_t {
     BAG_SEARCH_NONE = 0,

@@ -3,8 +3,8 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "ThirdParty/lgLcd/lglcd.h"
-#include "Engine/Source/Tempest/C2iVector.h"
+#include "third-party/lg-lcd/lglcd.h"
+#include "engine/math/C2iVector.h"
 
 class CLCDGfxBase {
     public:

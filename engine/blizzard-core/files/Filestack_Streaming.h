@@ -4,9 +4,9 @@
 #include <cstdint>
 #include <map>
 #include <string>
-#include "Engine/Source/BlizzardCore/Source/System/File/Filestack.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/Types.h"
-#include "Engine/Source/Storm/H/Types.h"
+#include "engine/blizzard-core/files/Filestack.h"
+#include "engine/blizzard-core/files/Types.h"
+#include "engine/storm/Types.h"
 
 namespace Blizzard {
 namespace Streaming {

@@ -3,15 +3,15 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CAaBox.h"
-#include "WoW/Source/WorldClient/Mists.h"
-#include "WoW/Source/WorldClient/Rain.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Tempest/CiRect.h"
-#include "Engine/Source/Tempest/C2iVector.h"
-#include "Engine/Source/Services/Types.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "game/world/weather/Mists.h"
+#include "game/world/weather/Rain.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/CImVector.h"
+#include "engine/math/geometry/CiRect.h"
+#include "engine/math/C2iVector.h"
+#include "engine/services/Types.h"
 
 struct CVar;
 class WeatherRec;

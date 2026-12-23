@@ -1,6 +1,6 @@
 #include <cstdint>
-#include "Engine/Source/Os/Time.h"
-#include "Engine/Source/Os/TimeManager.h"
+#include "engine/platform/Time.h"
+#include "engine/platform/TimeManager.h"
 
 // VERIFY: de97a1c7 auto
 // OFFSET: 0x0086D400

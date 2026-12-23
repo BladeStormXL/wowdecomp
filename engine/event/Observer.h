@@ -2,8 +2,8 @@
 #define ENGINE_SOURCE_EVENT_OBSERVER_H
 
 #include <cstdint>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Storm/Source/SLock.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/storm/SLock.h"
 
 struct EventReg {
     struct EVENTCALLBACKREG;

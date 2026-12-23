@@ -4,10 +4,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/SoundEngine/fmodex/src/fmod.hpp"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CRange.h"
+#include "third-party/fmodex/src/fmod.hpp"
+#include "engine/storm/stpl.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/CRange.h"
 
 class SESound;
 class SESoundInternal;

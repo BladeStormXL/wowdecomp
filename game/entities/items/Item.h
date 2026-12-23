@@ -4,10 +4,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Object/Object.h"
-#include "WoW/Source/Object/WGUID.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Common/ItemTypes.h"
+#include "game/entities/objects/Object.h"
+#include "game/entities/objects/WGUID.h"
+#include "engine/storm/storm.h"
+#include "game/entities/items/ItemTypes.h"
 
 class CGItemData;
 

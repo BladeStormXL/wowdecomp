@@ -4,10 +4,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Frame/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/CRect.h"
+#include "engine/ui/frames/Types.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/storm.h"
+#include "engine/math/geometry/CRect.h"
 
 class C2Vector;
 class CFramePoint;

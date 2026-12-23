@@ -4,11 +4,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Frame/CLayoutFrame.h"
-#include "Engine/Source/Frame/CScriptObject.h"
-#include "Engine/Source/Frame/CSimpleAnimGroup.h"
-#include "Engine/Source/Frame/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/ui/frames/CLayoutFrame.h"
+#include "engine/ui/frames/CScriptObject.h"
+#include "engine/ui/animations/CSimpleAnimGroup.h"
+#include "engine/ui/frames/Types.h"
+#include "engine/storm/stpl.h"
 
 class C2Vector;
 class CSimpleFrame;

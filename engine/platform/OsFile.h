@@ -2,7 +2,7 @@
 #define ENGINE_SOURCE_OS_OSFILE_H
 
 #include <cstdint>
-#include "Engine/Source/BlizzardCore/Source/System/File/Types.h"
+#include "engine/blizzard-core/files/Types.h"
 
 struct HOSFILE__;
 typedef HOSFILE__* HOSFILE;

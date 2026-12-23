@@ -1,5 +1,5 @@
-#include "WGUID.h"
-#include "Engine/Source/Base/CDataStore.h"
+#include "game/entities/objects/WGUID.h"
+#include "engine/base/CDataStore.h"
 
 // VERIFY: df1d6b6b auto
 // OFFSET: 0x0076DC20

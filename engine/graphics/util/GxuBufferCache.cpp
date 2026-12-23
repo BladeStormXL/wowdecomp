@@ -1,11 +1,11 @@
-#include "Engine/Source/Gxu/GxuDebugDraw.h"
+#include "engine/graphics/util/GxuDebugDraw.h"
 
 #ifdef WOWDECOMP_GXU_DEBUG_DRAW
 
-#include "Engine/Source/Gx/CGxBuf.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/CGxPool.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/graphics/device/gpu-resources/CGxBuf.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/gpu-resources/CGxPool.h"
+#include "engine/storm/storm.h"
 
 // Debug features: GxuBufferCache (4.1 Engine/Source/Gxu/GxuBufferCache.cpp, 13850 Mac 0x00AE5810..0x00AE6970).
 // Shared vertex/index buffers addressed by small handles; the debug shape factories keep one handle each. Every entry

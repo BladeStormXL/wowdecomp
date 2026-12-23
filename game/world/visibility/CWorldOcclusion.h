@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/C4Plane.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/C4Plane.h"
+#include "engine/storm/stpl.h"
 
 class C3Vector;
 class CAaBox;

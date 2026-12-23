@@ -1,15 +1,15 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CSimpleAnim.h"
-#include "Engine/Source/Base/Coordinate.h"
-#include "Engine/Source/Frame/CScriptRegion.h"
-#include "Engine/Source/Frame/CSimpleAnimGroup.h"
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/FrameXML/LoadXML.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/lua-5.1/src/lauxlib.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
+#include "engine/ui/animations/CSimpleAnim.h"
+#include "engine/base/Coordinate.h"
+#include "engine/ui/frames/CScriptRegion.h"
+#include "engine/ui/animations/CSimpleAnimGroup.h"
+#include "engine/ui/script/FrameScript.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "engine/ui/xml/LoadXML.h"
+#include "engine/math/C2Vector.h"
+#include "third-party/lua-5.1/src/lauxlib.h"
+#include "third-party/lua-5.1/src/lua.h"
 
 // VERIFY: 6240f242 manual
 // OFFSET: 0x004A4BA0

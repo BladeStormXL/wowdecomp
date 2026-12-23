@@ -1,5 +1,5 @@
-#include "Engine/Source/Base/Coordinate.h"
-#include "Engine/Source/Event/CMouseEvent.h"
+#include "engine/base/Coordinate.h"
+#include "engine/event/CMouseEvent.h"
 
 // VERIFY: ed0a27f8 manual
 // OFFSET: 0x0055DCE0

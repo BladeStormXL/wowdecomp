@@ -2,7 +2,7 @@
 #define ENGINE_SOURCE_STORM_SOURCE_SSIGNATURE_H
 
 #include <cstdint>
-#include "Sha1.h"
+#include "engine/storm/crypto/Sha1.h"
 
 struct SSignatureData {
     /* 0000 */ uint32_t modulusSize;

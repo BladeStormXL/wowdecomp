@@ -1,5 +1,5 @@
 #include <cstdlib>
-#include "Engine/Source/Tempest/C2iVector.h"
+#include "engine/math/C2iVector.h"
 
 // VERIFY: 22f22c58 auto
 // OFFSET: 0x00984C70

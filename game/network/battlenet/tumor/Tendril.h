@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Battlenet/Tumor/Tumor.h"
+#include "game/network/battlenet/tumor/Tumor.h"
 
 namespace Battlenet {
 class TumorManager;

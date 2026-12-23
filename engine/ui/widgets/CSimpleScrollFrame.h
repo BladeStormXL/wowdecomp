@@ -1,14 +1,14 @@
 #ifndef ENGINE_SOURCE_FRAME_CSIMPLESCROLLFRAME_H
 #define ENGINE_SOURCE_FRAME_CSIMPLESCROLLFRAME_H
 
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 #include <typeinfo>
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Frame/CSimpleFrame.h"
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/Tempest/C2Vector.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/ui/frames/CSimpleFrame.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "engine/math/C2Vector.h"
 
 class CRect;
 class CRenderBatch;

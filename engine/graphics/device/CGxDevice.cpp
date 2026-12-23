@@ -6,21 +6,21 @@
 #include <cstring>
 #include <emmintrin.h>
 #include <new>
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/Gx/Buffer.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
+#include "engine/storm/storm.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/graphics/device/gpu-resources/Buffer.h"
+#include "engine/graphics/device/CGxDevice.h"
 #include "GameVersion.h"
-#include "Engine/Source/Gx/CGxDevice/CGxShader.h"
-#include "Engine/Source/Gx/CGxPool.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Gx/GxPerf.h"
-#include "Engine/Source/Os/Input.h"
-#include "Engine/Source/Os/OsFile.h"
-#include "Engine/Source/Os/PreciseSleep.h"
-#include "Engine/Source/Os/Processor.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/ShaderEffect/Types.h"
+#include "engine/graphics/device/gpu-resources/CGxShader.h"
+#include "engine/graphics/device/gpu-resources/CGxPool.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/graphics/device/GxPerf.h"
+#include "engine/platform/Input.h"
+#include "engine/platform/OsFile.h"
+#include "engine/platform/PreciseSleep.h"
+#include "engine/platform/Processor.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/graphics/shader-effects/Types.h"
 
 // STATIC: 0x00A2DAF8
 const uint32_t CGxDevice::s_texFormatBitDepth[GxTexFormats_Last] = { 0, 32, 32, 16, 16, 16, 4, 8, 8, 16, 32, 32, 32 };

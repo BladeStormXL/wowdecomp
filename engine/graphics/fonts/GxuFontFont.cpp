@@ -2,14 +2,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include "Engine/Source/Gxu/GxuFontFont.h"
-#include "Engine/Source/Base/ConvertUTF.h"
-#include "Engine/Source/Gxu/GxuFontFace.h"
-#include "Engine/Source/Gxu/GxuFont.h"
-#include "Engine/Source/Gxu/GxuFontUtil.h"
-#include "Engine/Source/Gxu/IGxuFontGlyph.h"
-#include "Engine/Source/Services/Texture.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/graphics/fonts/GxuFontFont.h"
+#include "engine/base/ConvertUTF.h"
+#include "engine/graphics/fonts/GxuFontFace.h"
+#include "engine/graphics/fonts/GxuFont.h"
+#include "engine/graphics/fonts/GxuFontUtil.h"
+#include "engine/graphics/fonts/IGxuFontGlyph.h"
+#include "engine/graphics/textures/Texture.h"
+#include "engine/storm/storm.h"
 
 // INLINED
 KERNINGHASHKEY& KERNINGHASHKEY::operator=(const KERNINGHASHKEY& key) {

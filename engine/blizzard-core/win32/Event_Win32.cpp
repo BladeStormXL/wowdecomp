@@ -2,7 +2,7 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
+#include "engine/blizzard-core/threads/Lock.h"
 
 // VERIFY: aa3fb77e auto
 // OFFSET: 0x00435C00

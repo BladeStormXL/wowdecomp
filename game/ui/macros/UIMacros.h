@@ -3,10 +3,10 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Object/WGUID.h"
-#include "WoW/Source/Ui/MacroSubstring.h"
-#include "WoW/Source/WowSvcs/WowSvcsClient/AccountData.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/ui/macros/MacroSubstring.h"
+#include "game/network/client-services/AccountData.h"
 
 struct lua_State;
 

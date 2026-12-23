@@ -2,10 +2,10 @@
 #include <cstdint>
 #include <limits>
 #include <typeinfo>
-#include "Engine/Source/Frame/CFramePoint.h"
-#include "Engine/Source/Frame/CLayoutFrame.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/CRect.h"
+#include "engine/ui/frames/CFramePoint.h"
+#include "engine/ui/frames/CLayoutFrame.h"
+#include "engine/storm/storm.h"
+#include "engine/math/geometry/CRect.h"
 
 // STATIC: 0x00AC147C
 float CFramePoint::UNDEFINED = std::numeric_limits<float>::infinity();

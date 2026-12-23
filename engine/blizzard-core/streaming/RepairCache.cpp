@@ -1,10 +1,10 @@
 #include <cstdint>
 #include <map>
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/RepairCache.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/File.h"
-#include "Engine/Source/BlizzardCore/Source/System/Memory/MemoryStorm.h"
-#include "Engine/Source/BlizzardCore/Source/System/Process/Process.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/Path.h"
+#include "engine/blizzard-core/streaming/RepairCache.h"
+#include "engine/blizzard-core/files/File.h"
+#include "engine/blizzard-core/memory/MemoryStorm.h"
+#include "engine/blizzard-core/system/Process.h"
+#include "engine/blizzard-core/text/Path.h"
 
 struct RepairRecord {
     /* 0000 */ Blizzard::Util::Digest<16> m_md5;

@@ -1,6 +1,6 @@
-#include "WoW/Source/Battlenet/Battlenet.h"
+#include "game/network/battlenet/Battlenet.h"
 #include <cstring>
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00DCED2C
 Battlenet::Allocator* Battlenet::g_allocator;

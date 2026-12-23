@@ -4,8 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Model2/M2Shared.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/models/M2Shared.h"
+#include "engine/storm/stpl.h"
 
 class CM2Scene;
 

@@ -4,12 +4,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "WoW/Source/Object/WGUID.h"
-#include "Engine/Source/Services/Types.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/CImVector.h"
+#include "game/entities/objects/WGUID.h"
+#include "engine/services/Types.h"
 
 struct CVar;
 class CEffect;

@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Game/Types.h"
+#include "game/data/names/Types.h"
 
 class CDataStore;
 

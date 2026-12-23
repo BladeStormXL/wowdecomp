@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Common/ComponentCore/Types.h"
+#include "game/entities/appearance/Types.h"
 
 class VisibleItem_C {
     public:

@@ -1,4 +1,4 @@
-#include "KEYBINDING.h"
+#include "game/ui/input/KEYBINDING.h"
 #include <cstring>
 
 // VERIFY: 4c0baa0c manual

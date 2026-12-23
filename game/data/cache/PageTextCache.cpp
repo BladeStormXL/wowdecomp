@@ -1,6 +1,6 @@
-#include "PageTextCache.h"
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "game/data/cache/PageTextCache.h"
+#include "engine/base/CDataStore.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: ead7370d manual
 // OFFSET: 0x00668550

@@ -1,16 +1,16 @@
-#include "Engine/Source/Base/Profile.h"
-#include "NetClient.h"
+#include "engine/base/Profile.h"
+#include "game/network/connection/NetClient.h"
 #include <cstdlib>
 #include <cstring>
 #include <new>
-#include "Engine/Source/Base/Prop.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Util/SHA1.h"
-#include "Engine/Source/ConsoleBase/IConsole.h"
-#include "Engine/Source/Event/Types.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Glue/CGlueMgr.h"
-#include "WoW/Source/WowServices/HMAC.h"
+#include "engine/base/Prop.h"
+#include "engine/blizzard-core/util/SHA1.h"
+#include "engine/console/IConsole.h"
+#include "engine/event/Types.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/storm/storm.h"
+#include "game/ui/login/CGlueMgr.h"
+#include "game/network/login/HMAC.h"
 
 // STATIC: 0x00AD2ED0
 static TSList<NETCLIENTNODE> s_clientList;

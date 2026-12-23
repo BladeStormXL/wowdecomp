@@ -1,4 +1,4 @@
-#include "MacroCondition.h"
+#include "game/ui/macros/MacroCondition.h"
 #include <cstring>
-#include "WoW/Source/Ui/GameUI.h"
-#include "WoW/Source/Ui/MacroConditions.h"
+#include "game/ui/framework/GameUI.h"
+#include "game/ui/macros/MacroConditions.h"

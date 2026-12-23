@@ -1,9 +1,9 @@
 #include <cmath>
-#include "Engine/Source/Tempest/cmath.h"
+#include "engine/math/cmath.h"
 #include <cstdint>
 #include <cstdlib>
-#include "Engine/Source/Tempest/crandom.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/math/crandom.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x009F1700
 static const uint32_t s_rndTable[64] = {

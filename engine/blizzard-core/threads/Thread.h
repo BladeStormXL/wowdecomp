@@ -6,10 +6,10 @@
 #include <set>
 #include <vector>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
-#include "Engine/Source/BlizzardCore/Source/System/Memory/AllocSTL.h"
-#include "Engine/Source/BlizzardCore/Source/System/Thread/ThreadLocalStorage.h"
-#include "Engine/Source/BlizzardCore/Source/System/Using/Using.h"
+#include "engine/blizzard-core/threads/Lock.h"
+#include "engine/blizzard-core/memory/AllocSTL.h"
+#include "engine/blizzard-core/threads/ThreadLocalStorage.h"
+#include "engine/blizzard-core/system/Using.h"
 
 namespace System_Thread {
 

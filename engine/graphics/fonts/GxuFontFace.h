@@ -4,9 +4,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <freetype/freetype.h>
-#include "Engine/Source/Base/Handle.h"
-#include "Engine/Source/Gxu/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/base/Handle.h"
+#include "engine/graphics/util/Types.h"
+#include "engine/storm/stpl.h"
 
 void FontFaceCloseHandle(HFACE handle);
 FT_Face FontFaceGetFace(HFACE handle);

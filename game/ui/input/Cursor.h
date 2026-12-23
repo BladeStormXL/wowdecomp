@@ -2,8 +2,8 @@
 #define WOW_SOURCE_UIUTIL_CURSOR_H
 
 #include <cstdint>
-#include "WoW/Source/UIUtil/Types.h"
-#include "WoW/Source/Object/WGUID.h"
+#include "game/ui/input/Types.h"
+#include "game/entities/objects/WGUID.h"
 
 struct MipBits;
 

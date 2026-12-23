@@ -1,14 +1,14 @@
 #ifndef ENGINE_SOURCE_FRAME_CSIMPLESTATUSBAR_H
 #define ENGINE_SOURCE_FRAME_CSIMPLESTATUSBAR_H
 
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 #include <typeinfo>
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Frame/CSimpleFrame.h"
-#include "Engine/Source/Frame/Types.h"
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/ui/frames/CSimpleFrame.h"
+#include "engine/ui/frames/Types.h"
+#include "engine/ui/script/FrameScript_Object.h"
 
 class CImVector;
 class CSimpleRegion;

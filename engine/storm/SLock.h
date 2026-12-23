@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 
 class CInitCritSect;
 

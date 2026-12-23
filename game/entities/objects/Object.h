@@ -4,9 +4,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Object/ObjectClient/Types.h"
-#include "WoW/Source/Object/Types.h"
-#include "WoW/Source/Object/WGUID.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/objects/Types.h"
+#include "game/entities/objects/WGUID.h"
 
 class CGObjectData;
 

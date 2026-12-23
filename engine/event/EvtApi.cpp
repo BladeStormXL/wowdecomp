@@ -1,14 +1,14 @@
 #include <cstdint>
-#include "Engine/Source/Base/Prop.h"
-#include "Engine/Source/Event/Event.h"
-#include "Engine/Source/Event/EvtInt.h"
-#include "Engine/Source/Event/EvtInput.h"
-#include "Engine/Source/Event/EvtQueue.h"
-#include "Engine/Source/Event/EvtSched.h"
-#include "Engine/Source/Event/EvtTimer.h"
-#include "Engine/Source/Event/Observer.h"
-#include "Engine/Source/Os/Input.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/base/Prop.h"
+#include "engine/event/Event.h"
+#include "engine/event/EvtInt.h"
+#include "engine/event/EvtInput.h"
+#include "engine/event/EvtQueue.h"
+#include "engine/event/EvtSched.h"
+#include "engine/event/EvtTimer.h"
+#include "engine/event/Observer.h"
+#include "engine/platform/Input.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: 849b60d4 auto
 // OFFSET: 0x0047CFF0

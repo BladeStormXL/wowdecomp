@@ -3,10 +3,10 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/BlizzardCore/Source/Packages/Util/SHA1.h"
-#include "WoW/Source/WowServices/Grunt.h"
-#include "WoW/Source/WowServices/HMAC.h"
-#include "WoW/Source/WowServices/Login.h"
+#include "engine/blizzard-core/util/SHA1.h"
+#include "game/network/login/Grunt.h"
+#include "game/network/login/HMAC.h"
+#include "game/network/login/Login.h"
 
 class GruntLogin : public Login {
     public:

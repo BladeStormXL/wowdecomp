@@ -22,7 +22,7 @@
 #include "ltable.h"
 #include "ltm.h"
 
-#include "Engine/Source/Os/TimeManager.h"
+#include "engine/platform/TimeManager.h"
 
 
 // STATIC: 0x00D413C8

@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/SpellDurationRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/SpellDurationRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 SpellDurationRec::SpellDurationRec() {
 }

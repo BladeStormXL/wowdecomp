@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/PageTextMaterialRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/PageTextMaterialRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 PageTextMaterialRec::PageTextMaterialRec() {
 }

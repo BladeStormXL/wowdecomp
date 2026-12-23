@@ -1,6 +1,6 @@
-#include "WoW/Source/Ui/UILCD/Windows/LCDOutput.h"
-#include "WoW/Source/Ui/UILCD/Windows/LCDGfx.h"
-#include "WoW/Source/Ui/UILCD/Windows/LCDPage.h"
+#include "game/ui/lcd/LCDOutput.h"
+#include "game/ui/lcd/LCDGfx.h"
+#include "game/ui/lcd/LCDPage.h"
 
 // VERIFY: 6d339fda auto
 // OFFSET: 0x00959C80

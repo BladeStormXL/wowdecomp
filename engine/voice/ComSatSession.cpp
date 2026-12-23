@@ -1,4 +1,4 @@
-#include "Engine/Source/ComSat/ComSatSession.h"
+#include "engine/voice/ComSatSession.h"
 
 // VERIFY: 0de96b64 auto
 // OFFSET: 0x0087F960

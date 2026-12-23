@@ -1,7 +1,7 @@
 #include <cstdint>
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
-#include "WoW/Source/Game/GameClient/tables.h"
+#include "engine/storm/storm.h"
+#include "game/data/db/DBClient.h"
+#include "game/data/db/tables.h"
 
 // STATIC: 0x00AF4FC0
 static ClientGameTable<gtBarberShopCostBaseRec> s_gtBarberShopCostBase("BarberShopCostBase", &g_gtBarberShopCostBaseDB);

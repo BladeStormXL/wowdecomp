@@ -4,7 +4,7 @@
 #include <deque>
 #include <unordered_map>
 #include <vector>
-#include "Engine/Source/Gx/Vulkan/Frames.h"
+#include "engine/graphics/device/vulkan/Frames.h"
 
 namespace GxVk {
 
@@ -52,7 +52,7 @@ class Bindless {
     /// The slot of a sampler, created the first time it is asked for.
     uint32_t Sampler(const SamplerDesc& desc);
 
-    /// The pipeline layout of every pipeline: this set, and the push constants of Translator/Interface.h.
+    /// The pipeline layout of every pipeline: this set, and the push constants of engine/graphics/device/shader-translator/Interface.h.
     VkPipelineLayout Layout() const { return this->m_layout; }
     /// Binds the set for draws and for compute, and the zeros of ZERO_BINDING: once for each command buffer.
     void Bind(VkCommandBuffer commands) const;

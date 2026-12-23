@@ -1,13 +1,13 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CSimpleControlPoint.h"
-#include "Engine/Source/Base/Coordinate.h"
-#include "Engine/Source/Frame/CSimplePathAnim.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/lua-5.1/src/lauxlib.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
+#include "engine/ui/animations/CSimpleControlPoint.h"
+#include "engine/base/Coordinate.h"
+#include "engine/ui/animations/CSimplePathAnim.h"
+#include "engine/math/C2Vector.h"
+#include "engine/ui/script/FrameScript.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "third-party/lua-5.1/src/lauxlib.h"
+#include "third-party/lua-5.1/src/lua.h"
 
 // VERIFY: 0a8264fc auto
 // OFFSET: 0x004A6790

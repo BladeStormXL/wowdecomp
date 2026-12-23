@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/storm/stpl.h"
 
 struct DBCACHETRAILER_GUID {
     /* 0000 */ uint64_t m_key;

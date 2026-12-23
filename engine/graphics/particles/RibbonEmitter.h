@@ -4,13 +4,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Gx/CGxVertexPCT.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CAaBox.h"
-#include "Engine/Source/Tempest/CAaRect.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Services/Types.h"
+#include "engine/graphics/device/gpu-resources/CGxVertexPCT.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "engine/math/geometry/CAaRect.h"
+#include "engine/math/CImVector.h"
+#include "engine/services/Types.h"
 
 class C44Matrix;
 

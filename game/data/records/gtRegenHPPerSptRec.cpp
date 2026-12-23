@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/gtRegenHPPerSptRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/gtRegenHPPerSptRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 gtRegenHPPerSptRec::gtRegenHPPerSptRec() {
 }

@@ -1,7 +1,7 @@
 #include <cstdint>
-#include "Engine/Source/Images/MippedImg.h"
-#include "Engine/Source/Services/Types.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/graphics/images/MippedImg.h"
+#include "engine/services/Types.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: 0827e897 auto
 // OFFSET: 0x006AB5C0

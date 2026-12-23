@@ -1,7 +1,7 @@
-#include "SRP6_Client.h"
+#include "game/network/login/SRP6_Client.h"
 #include <cstring>
-#include "WoW/Source/WowServices/BigInteger.h"
-#include "WoW/Source/WowServices/SRP6_Random.h"
+#include "game/network/login/BigInteger.h"
+#include "game/network/login/SRP6_Random.h"
 
 // VERIFY: f3ad7c9f auto
 // OFFSET: 0x009A8300

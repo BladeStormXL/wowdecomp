@@ -1,13 +1,13 @@
-#include "Engine/Source/Gxu/GxuDebugDraw.h"
+#include "engine/graphics/util/GxuDebugDraw.h"
 
 #ifdef WOWDECOMP_GXU_DEBUG_DRAW
 
 #include <cmath>
 #include <cstring>
-#include "Engine/Source/Gx/CGxBuf.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/CGxDevice/Types.h"
-#include "Engine/Source/Gx/Gx.h"
+#include "engine/graphics/device/gpu-resources/CGxBuf.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/gpu-resources/Types.h"
+#include "engine/graphics/device/Gx.h"
 
 // Debug features: Gxu debug shapes (4.1 Engine/Source/Gxu/GxuDebugDrawShapes.cpp, see GxuDebugDraw.h).
 // 4.1 addresses are the 13850 Mac build's. Geometry, LOD tables and render states are 4.1's; the draw loop is this

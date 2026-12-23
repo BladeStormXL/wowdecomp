@@ -1,8 +1,8 @@
-#include "DeclinedNames.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Client.h"
-#include "WoW/Source/Game/DeclinedRussianNames.h"
-#include "WoW/Source/Game/ValidateName.h"
+#include "game/data/names/DeclinedNames.h"
+#include "engine/storm/storm.h"
+#include "game/app/Client.h"
+#include "game/data/names/DeclinedRussianNames.h"
+#include "game/data/names/ValidateName.h"
 
 // VERIFY: ab213c53 auto
 // OFFSET: 0x0076DD20

@@ -1,13 +1,13 @@
-#include "WTOBJECT.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Model2/M2Model.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Tempest/cmath.h"
-#include "Engine/Source/Gx/CGxBuf.h"
-#include "Engine/Source/Gx/CGxVertexPC.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "WoW/Source/WorldClient/FrameTime.h"
+#include "game/entities/effects/WTOBJECT.h"
+#include "engine/storm/storm.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/models/M2Model.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/math/cmath.h"
+#include "engine/graphics/device/gpu-resources/CGxBuf.h"
+#include "engine/graphics/device/gpu-resources/CGxVertexPC.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "game/world/time/FrameTime.h"
 #include <typeinfo>
 
 // STATIC: 0x00D38074

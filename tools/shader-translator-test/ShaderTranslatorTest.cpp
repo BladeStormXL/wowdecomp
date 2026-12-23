@@ -18,9 +18,9 @@
 #include <vector>
 #include <windows.h>
 #include <spirv/unified1/spirv.hpp11>
-#include "Engine/Source/Gx/Vulkan/Translator/Fixed.h"
-#include "Engine/Source/Gx/Vulkan/Translator/Interface.h"
-#include "Engine/Source/Gx/Vulkan/Translator/Translator.h"
+#include "engine/graphics/device/shader-translator/Fixed.h"
+#include "engine/graphics/device/shader-translator/Interface.h"
+#include "engine/graphics/device/shader-translator/Translator.h"
 
 namespace {
 

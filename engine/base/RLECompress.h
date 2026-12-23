@@ -2,7 +2,7 @@
 #define ENGINE_SOURCE_BASE_RLECOMPRESS_H
 
 #include <cstdint>
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 
 // Byte run-length coding for packed rows: a repeated byte is followed by the
 // count of further repeats.

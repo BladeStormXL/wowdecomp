@@ -1,6 +1,6 @@
-#include "WoW/Source/DB/Rec/BattlemasterListRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "WoW/Source/Client.h"
+#include "game/data/records/BattlemasterListRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "game/app/Client.h"
 
 BattlemasterListRec::BattlemasterListRec() {
 }

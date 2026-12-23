@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/FFX/FFX.h"
-#include "Engine/Source/FFX/PassGlow.h"
+#include "engine/graphics/post-effects/FFX.h"
+#include "engine/graphics/post-effects/PassGlow.h"
 
 class CGxShader;
 

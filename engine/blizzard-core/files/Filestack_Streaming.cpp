@@ -6,15 +6,15 @@
 #include <new>
 #include <string>
 #include <vector>
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/Manifests.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/Storage.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/Streaming.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/File.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/Filestack_Streaming.h"
-#include "Engine/Source/BlizzardCore/Source/System/Log/Log.h"
-#include "Engine/Source/BlizzardCore/Source/System/Memory/MemoryStorm.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
-#include "Engine/Source/BlizzardCore/Source/System/Unicode/Unicode.h"
+#include "engine/blizzard-core/streaming/Manifests.h"
+#include "engine/blizzard-core/streaming/Storage.h"
+#include "engine/blizzard-core/streaming/Streaming.h"
+#include "engine/blizzard-core/files/File.h"
+#include "engine/blizzard-core/files/Filestack_Streaming.h"
+#include "engine/blizzard-core/debug/Log.h"
+#include "engine/blizzard-core/memory/MemoryStorm.h"
+#include "engine/blizzard-core/text/String.h"
+#include "engine/blizzard-core/text/Unicode.h"
 
 // STATIC: 0x00AB9240
 Blizzard::File::Filesystem System_File::Stacked::s_streamstack = {

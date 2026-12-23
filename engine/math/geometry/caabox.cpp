@@ -1,7 +1,7 @@
 #include <cstdint>
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/CAaBox.h"
+#include "engine/storm/storm.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/geometry/CAaBox.h"
 
 // VERIFY: 1bea3dca manual
 // OFFSET: 0x0070BCF0

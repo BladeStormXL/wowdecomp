@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/RCString.h"
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
+#include "engine/base/RCString.h"
+#include "engine/ui/script/FrameScript_Object.h"
 
 class CScriptObject : public FrameScript_Object {
     public:

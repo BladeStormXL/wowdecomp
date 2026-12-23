@@ -4,11 +4,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Net/NetClient/NetClient.h"
-#include "WoW/Source/Object/ObjectClient/Object_C.h"
-#include "WoW/Source/WowServices/Types.h"
+#include "engine/math/C3Vector.h"
+#include "engine/storm/stpl.h"
+#include "game/network/connection/NetClient.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/network/login/Types.h"
 
 struct CHARACTER_INFO;
 class RealmConnection;

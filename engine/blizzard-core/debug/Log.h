@@ -4,10 +4,10 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
-#include "Engine/Source/BlizzardCore/Source/System/Thread/Thread.h"
-#include "Engine/Source/BlizzardCore/Source/System/Time/Types.h"
-#include "Engine/Source/BlizzardCore/Source/System/Using/Using.h"
+#include "engine/blizzard-core/threads/Lock.h"
+#include "engine/blizzard-core/threads/Thread.h"
+#include "engine/blizzard-core/system/Types.h"
+#include "engine/blizzard-core/system/Using.h"
 
 namespace Blizzard {
 namespace Log {

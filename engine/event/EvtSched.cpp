@@ -1,20 +1,20 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/Base/Profile.h"
-#include "Engine/Source/Base/Prop.h"
-#include "Engine/Source/Event/EvtInt.h"
-#include "Engine/Source/Event/EvtInput.h"
-#include "Engine/Source/Event/EvtQueue.h"
-#include "Engine/Source/Event/EvtSched.h"
-#include "Engine/Source/Event/EvtThread.h"
-#include "Engine/Source/Event/EvtTimer.h"
-#include "Engine/Source/Os/OsCall.h"
-#include "Engine/Source/Os/OsTcp.h"
-#include "Engine/Source/Os/System.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Event/CSBasePriorityQueue.h"
+#include "engine/base/Profile.h"
+#include "engine/base/Prop.h"
+#include "engine/event/EvtInt.h"
+#include "engine/event/EvtInput.h"
+#include "engine/event/EvtQueue.h"
+#include "engine/event/EvtSched.h"
+#include "engine/event/EvtThread.h"
+#include "engine/event/EvtTimer.h"
+#include "engine/platform/OsCall.h"
+#include "engine/platform/OsTcp.h"
+#include "engine/platform/System.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/storm/storm.h"
+#include "engine/event/CSBasePriorityQueue.h"
 
 namespace Event {
     // STATIC: 0x00AC0DC0

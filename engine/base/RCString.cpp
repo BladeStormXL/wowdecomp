@@ -1,8 +1,8 @@
 #include <cstdint>
 #include <cstring>
 #include <new>
-#include "Engine/Source/Base/RCString.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/base/RCString.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00B4166C
 CStringManager* CStringManager::s_stringManager;

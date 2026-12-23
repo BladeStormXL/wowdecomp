@@ -4,10 +4,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Gx/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "WoW/Source/LiquidSystem/Liquid.h"
+#include "engine/graphics/device/Types.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C44Matrix.h"
+#include "game/world/liquid/Liquid.h"
 
 class CChunkLiquid;
 class CMapChunkLiquidBuf;

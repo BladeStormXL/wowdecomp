@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/storm/stpl.h"
 
 class NetClient;
 

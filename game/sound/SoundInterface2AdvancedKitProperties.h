@@ -4,10 +4,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CRange.h"
-#include "WoW/Source/SoundInterface/Types.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/CRange.h"
+#include "game/sound/Types.h"
 
 class SI2SoundHandle;
 class SI2AdvancedSound;

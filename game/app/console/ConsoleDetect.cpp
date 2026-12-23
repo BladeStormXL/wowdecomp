@@ -1,14 +1,14 @@
 #include <cstdint>
 #include <cstdlib>
-#include "ConsoleDetect.h"
-#include "Engine/Source/Gx/CGxFormat.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Os/Gui.h"
-#include "Engine/Source/Os/Processor.h"
-#include "Engine/Source/Os/System.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Client.h"
-#include "WoW/Source/Hardware.h"
+#include "game/app/console/ConsoleDetect.h"
+#include "engine/graphics/device/CGxFormat.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/platform/Gui.h"
+#include "engine/platform/Processor.h"
+#include "engine/platform/System.h"
+#include "engine/storm/storm.h"
+#include "game/app/Client.h"
+#include "game/app/Hardware.h"
 
 // STATIC: 0x00ADBE24
 static CpuHardware s_cpuHwSettings[] = {

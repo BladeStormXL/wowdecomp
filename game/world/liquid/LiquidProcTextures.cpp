@@ -1,13 +1,13 @@
-#include "Liquid.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Base/Handle.h"
-#include "Engine/Source/Gx/CGxTexFlags.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Services/Texture.h"
-#include "Engine/Source/Tempest/CiRect.h"
-#include "Engine/Source/Tempest/cmath.h"
-#include "Engine/Source/Tempest/NTempest.h"
-#include "WoW/Source/WorldClient/DayNight__DNInfo.h"
+#include "game/world/liquid/Liquid.h"
+#include "engine/storm/storm.h"
+#include "engine/base/Handle.h"
+#include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/graphics/textures/Texture.h"
+#include "engine/math/geometry/CiRect.h"
+#include "engine/math/cmath.h"
+#include "engine/math/NTempest.h"
+#include "game/world/lighting/DayNight__DNInfo.h"
 
 static const int32_t WATERTEX_HEIGHT = 64;
 static const float kDeepDarken = 0.9f;

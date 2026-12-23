@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "WoW/Source/LiquidSystem/Liquid.h"
+#include "engine/memory/CDataAllocator.h"
+#include "game/world/liquid/Liquid.h"
 
 class CM2Lighting;
 

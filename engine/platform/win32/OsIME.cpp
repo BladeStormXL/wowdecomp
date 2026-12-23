@@ -5,10 +5,10 @@
 #include <malloc.h>
 #include <windows.h>
 #include <imm.h>
-#include "Engine/Source/Base/ConvertUTF.h"
-#include "Engine/Source/Os/Gui.h"
-#include "Engine/Source/Os/OsIME.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/base/ConvertUTF.h"
+#include "engine/platform/Gui.h"
+#include "engine/platform/OsIME.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00D4165C
 static HIMC s_context;

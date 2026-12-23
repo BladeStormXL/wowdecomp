@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/ObjectAlloc.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/ObjectAlloc/IObjectAlloc.h"
+#include "engine/base/ObjectAlloc.h"
+#include "engine/storm/stpl.h"
+#include "engine/memory/IObjectAlloc.h"
 
 class CObjectHeapList {
     private:

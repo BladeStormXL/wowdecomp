@@ -3,8 +3,8 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C2iVector.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C2iVector.h"
 
 struct BITMAPBYICON : public TSHashObject<BITMAPBYICON, HASHKEY_NONE> {
     /* 0018 */ void* m_bitmap;

@@ -1,11 +1,11 @@
 #include <cmath>
 #include <cstdint>
-#include "Engine/Source/Tempest/C33Matrix.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/C4Quaternion.h"
-#include "Engine/Source/Tempest/cmath.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/math/C33Matrix.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/C4Quaternion.h"
+#include "engine/math/cmath.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00AA2E4C
 static const uint32_t s_nextAxis[3] = { 1, 2, 0 };

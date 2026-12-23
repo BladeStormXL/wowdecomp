@@ -1,7 +1,7 @@
-#include "WoW/Source/Ui/UILCD/Windows/LCDUtils.h"
+#include "game/ui/lcd/LCDUtils.h"
 #include <malloc.h>
 #include <cstring>
-#include "Engine/Source/BLPFile/blp.h"
+#include "engine/graphics/images/blp.h"
 
 // STATIC: 0x00D41374
 TSHashTable<BITMAPBYICON, HASHKEY_NONE> CLCDUtils::m_bitmapCache;

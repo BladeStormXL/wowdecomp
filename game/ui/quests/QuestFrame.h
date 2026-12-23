@@ -4,8 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Object/QuestCache.h"
-#include "WoW/Source/Object/WGUID.h"
+#include "game/data/cache/QuestCache.h"
+#include "game/entities/objects/WGUID.h"
 
 // Quest giver dialog list sizes (QuestFrame.cpp assertion and FrameXML MAX_REQUIRED_ITEMS).
 // Each QuestItemSlot holds the reward, choice and required item at one index.

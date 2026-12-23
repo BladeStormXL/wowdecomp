@@ -1,13 +1,13 @@
 #include <cstdint>
-#include "Engine/Source/Base/Coordinate.h"
-#include "Engine/Source/Base/Handle.h"
-#include "Engine/Source/Gxu/GxuDebugDraw.h"
-#include "Engine/Source/Gxu/GxuFont.h"
-#include "Engine/Source/Os/Path.h"
-#include "Engine/Source/Scrn/Scrn.h"
-#include "Engine/Source/Scrn/Stock.h"
-#include "Engine/Source/Services/TextBlock.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/base/Coordinate.h"
+#include "engine/base/Handle.h"
+#include "engine/graphics/util/GxuDebugDraw.h"
+#include "engine/graphics/fonts/GxuFont.h"
+#include "engine/platform/Path.h"
+#include "engine/graphics/screen/Scrn.h"
+#include "engine/graphics/screen/Stock.h"
+#include "engine/graphics/fonts/TextBlock.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x009EDCC8
 static const float s_stockObjectHeights[SCRNSTOCKOBJECTS] = { 0.01953125f, 0.01953125f };

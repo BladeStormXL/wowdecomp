@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/SoundEngine/fmodex/src/fmod.hpp"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/SoundInterface/Types.h"
+#include "third-party/fmodex/src/fmod.hpp"
+#include "engine/storm/stpl.h"
+#include "game/sound/Types.h"
 
 class SI2DspNode : public TSLinkedNode<SI2DspNode> {
     public:

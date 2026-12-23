@@ -4,13 +4,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Frame/CSimpleRegion.h"
-#include "Engine/Source/Frame/Types.h"
-#include "Engine/Source/Gx/Types.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Services/Types.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/ui/regions/CSimpleRegion.h"
+#include "engine/ui/frames/Types.h"
+#include "engine/graphics/device/Types.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/services/Types.h"
 
 class CImVector;
 class CRect;

@@ -1,9 +1,9 @@
 #include <cstdint>
 #include <cstring>
 #include <malloc.h>
-#include "RSA.h"
-#include "SSignature.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/crypto/RSA.h"
+#include "engine/storm/crypto/SSignature.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: 95b95c12 auto
 // OFFSET: 0x00770C90

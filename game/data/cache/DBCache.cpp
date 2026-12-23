@@ -1,9 +1,9 @@
-#include "DBCache.h"
+#include "game/data/cache/DBCache.h"
 #include <cstring>
-#include "Engine/Source/Os/OsFile.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Client.h"
-#include "WoW/Source/Game/GameClient/WardenClient.h"
+#include "engine/platform/OsFile.h"
+#include "engine/storm/storm.h"
+#include "game/app/Client.h"
+#include "game/network/warden/WardenClient.h"
 
 // INLINED
 HASHKEY_INT::HASHKEY_INT() {

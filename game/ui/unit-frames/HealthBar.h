@@ -1,13 +1,13 @@
 #ifndef WOW_SOURCE_UI_HEALTHBAR_H
 #define WOW_SOURCE_UI_HEALTHBAR_H
 
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 #include <typeinfo>
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Frame/CSimpleStatusBar.h"
-#include "WoW/Source/Object/WGUID.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/ui/widgets/CSimpleStatusBar.h"
+#include "game/entities/objects/WGUID.h"
 
 class CGUnit_C;
 class CImVector;

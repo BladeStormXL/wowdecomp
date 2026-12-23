@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/System/Thread/Thread.h"
+#include "engine/blizzard-core/threads/Thread.h"
 
 // VERIFY: aa42bb09 auto
 // OFFSET: 0x0044B770

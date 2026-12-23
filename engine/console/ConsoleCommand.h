@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/ConsoleBase/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/console/Types.h"
+#include "engine/storm/stpl.h"
 
 struct CONSOLECOMMAND;
 

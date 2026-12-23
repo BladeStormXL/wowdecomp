@@ -1,6 +1,6 @@
 #if defined(WOWDECOMP_ARCH_64)
 
-#include "Engine/Source/Storm/H/SCritSect.h"
+#include "engine/storm/SCritSect.h"
 
 // INLINED
 CCritSect::CCritSect() {

@@ -1,15 +1,15 @@
 #ifndef ENGINE_SOURCE_FRAME_CSIMPLEHTML_H
 #define ENGINE_SOURCE_FRAME_CSIMPLEHTML_H
 
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 #include <typeinfo>
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Frame/CSimpleFontedFrame.h"
-#include "Engine/Source/Frame/CSimpleHyperlinkedFrame.h"
-#include "Engine/Source/Frame/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/ui/regions/CSimpleFontedFrame.h"
+#include "engine/ui/widgets/CSimpleHyperlinkedFrame.h"
+#include "engine/ui/frames/Types.h"
+#include "engine/storm/stpl.h"
 
 class CLayoutFrame;
 class CRect;

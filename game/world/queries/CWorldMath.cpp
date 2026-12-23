@@ -1,13 +1,13 @@
-#include "CWorldMath.h"
+#include "game/world/queries/CWorldMath.h"
 #include <cstring>
 #include <cfloat>
 #include <cmath>
 #include <cmath>
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/C33Matrix.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/C4Plane.h"
-#include "Engine/Source/Tempest/CAaBox.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/C33Matrix.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/geometry/C4Plane.h"
+#include "engine/math/geometry/CAaBox.h"
 
 // STATIC: 0x00D39650
 static int32_t s_clipSide[32];

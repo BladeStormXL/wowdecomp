@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/Status.h"
-#include "Engine/Source/Base/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/base/Status.h"
+#include "engine/base/Types.h"
+#include "engine/storm/stpl.h"
 
 class CSimpleFrame;
 class XMLNode;

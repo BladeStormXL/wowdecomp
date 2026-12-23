@@ -4,9 +4,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <windows.h>
-#include "Engine/Source/Storm/Source/SCmd.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/SCmd.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/storm.h"
 
 #define SCMD_STRING_INVALID_ARGUMENT 0x5201
 #define SCMD_STRING_SYNTAX_INCORRECT 0x5202

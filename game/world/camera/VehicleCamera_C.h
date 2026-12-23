@@ -4,10 +4,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Object/WGUID.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "WoW/Source/Object/ObjectClient/Missile_C.h"
-#include "WoW/Source/Object/ObjectClient/Unit_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "engine/math/C3Vector.h"
+#include "game/entities/effects/Missile_C.h"
+#include "game/entities/units/Unit_C.h"
 
 class CGObject_C;
 class CGUnit_C;

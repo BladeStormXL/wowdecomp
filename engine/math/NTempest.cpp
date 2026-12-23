@@ -1,16 +1,16 @@
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 #include <cfloat>
 #include <cmath>
 #include <cstdint>
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/C3Ray.h"
-#include "Engine/Source/Tempest/C3Segment.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/C4Plane.h"
-#include "Engine/Source/Tempest/CAaBox.h"
-#include "Engine/Source/Tempest/CAaSphere.h"
-#include "Engine/Source/Tempest/cmath.h"
-#include "Engine/Source/Tempest/NTempest.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/geometry/C3Ray.h"
+#include "engine/math/geometry/C3Segment.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/C4Plane.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "engine/math/geometry/CAaSphere.h"
+#include "engine/math/cmath.h"
+#include "engine/math/NTempest.h"
 
 // INLINED
 static float Noise2D(int32_t x, int32_t y) {

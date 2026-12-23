@@ -4,16 +4,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Gx/Types.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CAaSphere.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Gx/CGxTex.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/c4vector.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "WoW/Common/MapDefs.h"
-#include "Engine/Source/Services/Types.h"
+#include "engine/graphics/device/Types.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/CAaSphere.h"
+#include "engine/storm/stpl.h"
+#include "engine/graphics/device/gpu-resources/CGxTex.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/c4vector.h"
+#include "engine/math/CImVector.h"
+#include "game/world/map/MapDefs.h"
+#include "engine/services/Types.h"
 
 class CMapArea;
 class CM2Lighting;

@@ -1,5 +1,5 @@
-#include "Engine/Source/Base/CDataStore.h"
-#include "WoW/Source/ObjectMgrClient/CClientObjCreate.h"
+#include "engine/base/CDataStore.h"
+#include "game/entities/manager/CClientObjCreate.h"
 
 // VERIFY: e0224246 auto
 // OFFSET: 0x004D3A80

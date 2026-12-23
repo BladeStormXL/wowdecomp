@@ -3,12 +3,12 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/WorldClient/DayNight.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/c4vector.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "game/world/lighting/DayNight.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/c4vector.h"
+#include "engine/math/CImVector.h"
+#include "engine/storm/stpl.h"
 
 class CMapObjDef;
 class LightParamsRec;

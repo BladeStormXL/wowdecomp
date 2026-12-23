@@ -3,7 +3,7 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Event/Types.h"
+#include "engine/event/Types.h"
 
 struct tagRECT;
 

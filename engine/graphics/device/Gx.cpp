@@ -1,16 +1,16 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdlib>
-#include "Engine/Source/Gx/Buffer.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/CGxDeviceVulkan/CGxDeviceVulkan.h"
-#include "Engine/Source/Gx/CGxPool.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Tempest/cmath.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/graphics/device/gpu-resources/Buffer.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
+#include "engine/graphics/device/gpu-resources/CGxPool.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/math/cmath.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/CImVector.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00A2D57C
 static const uint32_t s_texelSize[GxTexFormats_Last] = { 0, 4, 4, 2, 2, 2, 2, 4, 4, 2, 4, 4, 4 };

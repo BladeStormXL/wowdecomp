@@ -2,7 +2,7 @@
 #define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_UNICODE_UNICODE_H
 
 #include <cstdint>
-#include "Engine/Source/BlizzardCore/Source/System/Memory/TempBuffer.h"
+#include "engine/blizzard-core/memory/TempBuffer.h"
 
 namespace Blizzard {
 namespace Unicode {

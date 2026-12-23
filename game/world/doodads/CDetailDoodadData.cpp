@@ -1,1 +1,1 @@
-#include "CDetailDoodadData.h"
+#include "game/world/doodads/CDetailDoodadData.h"

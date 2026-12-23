@@ -3,21 +3,21 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Game/Types.h"
+#include "game/data/names/Types.h"
 #include <windows.h>
-#include "Engine/Source/Event/Types.h"
-#include "Engine/Source/Os/OsFile.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
-#include "WoW/Source/Net/Types.h"
-#include "WoW/Source/Object/ObjectClient/Types.h"
-#include "WoW/Source/Object/ObjectClient/Object_C.h"
-#include "WoW/Source/Object/WGUID.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
-#include "WoW/Source/Ui/PartyFrame.h"
-#include "WoW/Source/Ui/TotemInfo.h"
-#include "WoW/Source/Ui/Types.h"
+#include "engine/event/Types.h"
+#include "engine/platform/OsFile.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C3Vector.h"
+#include "third-party/lua-5.1/src/lua.h"
+#include "game/network/Types.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/sound/SoundInterface2.h"
+#include "game/ui/group/PartyFrame.h"
+#include "game/ui/unit-frames/TotemInfo.h"
+#include "game/ui/framework/Types.h"
 
 // Unit filter for TargetNearest*, TargetDirection* and ClosestObjectMatch,
 // named after the Script_TargetNearest* function that passes each value.

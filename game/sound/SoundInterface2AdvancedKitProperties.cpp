@@ -2,16 +2,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <new>
-#include "Engine/Source/Base/Profile.h"
-#include "WoW/Source/SoundInterface/SoundInterface2AdvancedKitProperties.h"
-#include "Engine/Source/SoundEngine/SoundEngine.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/crandom.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
-#include "WoW/Source/Game/GameTime.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
-#include "WoW/Source/SoundInterface/SoundInterface2Internal.h"
-#include "Engine/Source/Tempest/cmath.h"
+#include "engine/base/Profile.h"
+#include "game/sound/SoundInterface2AdvancedKitProperties.h"
+#include "engine/sound/SoundEngine.h"
+#include "engine/storm/storm.h"
+#include "engine/math/crandom.h"
+#include "game/data/db/DBClient.h"
+#include "game/world/time/GameTime.h"
+#include "game/sound/SoundInterface2.h"
+#include "game/sound/SoundInterface2Internal.h"
+#include "engine/math/cmath.h"
 
 // STATIC: 0x00AC390C
 static uint32_t s_nextAdvancedId = 1;

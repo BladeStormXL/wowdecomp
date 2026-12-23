@@ -4,12 +4,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Object/WGUID.h"
-#include "Engine/Source/Os/OsURLDownload.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Glue/Types.h"
-#include "WoW/Source/Net/Types.h"
-#include "WoW/Source/WowServices/Types.h"
+#include "game/entities/objects/WGUID.h"
+#include "engine/platform/OsURLDownload.h"
+#include "engine/storm/stpl.h"
+#include "game/ui/login/Types.h"
+#include "game/network/Types.h"
+#include "game/network/login/Types.h"
 
 struct CVar;
 class SFileImpl;

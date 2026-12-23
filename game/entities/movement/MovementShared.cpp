@@ -1,19 +1,19 @@
-#include "MovementShared.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "game/entities/movement/MovementShared.h"
+#include "engine/storm/storm.h"
 #include <cmath>
 #include <cstdio>
 #include <malloc.h>
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Tempest/C33Matrix.h"
-#include "Engine/Source/Tempest/C3Spline.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/cmath.h"
-#include "WoW/Source/Net/Types.h"
-#include "WoW/Source/Object/MovementGlobals.h"
-#include "WoW/Source/Object/CMovementStatus.h"
-#include "WoW/Source/Object/SplineMove.h"
-#include "WoW/Source/Object/ObjectClient/Movement_C.h"
-#include "WoW/Source/Object/Types.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/math/C33Matrix.h"
+#include "engine/math/geometry/C3Spline.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/cmath.h"
+#include "game/network/Types.h"
+#include "game/entities/movement/MovementGlobals.h"
+#include "game/entities/movement/CMovementStatus.h"
+#include "game/entities/movement/SplineMove.h"
+#include "game/entities/movement/Movement_C.h"
+#include "game/entities/objects/Types.h"
 
 // STATIC: 0x00B2D9E8
 float CMovementShared::s_terminalVelocity = 60.148003f;

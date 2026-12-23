@@ -4,8 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
+#include "engine/storm/stpl.h"
+#include "game/sound/SoundInterface2.h"
 
 class SE2SoundKitProperties;
 

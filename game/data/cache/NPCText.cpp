@@ -1,6 +1,6 @@
-#include "NPCText.h"
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "game/data/cache/NPCText.h"
+#include "engine/base/CDataStore.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: e8ce9f4d manual
 // OFFSET: 0x00668070

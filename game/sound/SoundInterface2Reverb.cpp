@@ -1,9 +1,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/SoundEngine/SoundEngine.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
+#include "engine/sound/SoundEngine.h"
+#include "game/data/db/DBClient.h"
+#include "game/sound/SoundInterface2.h"
 
 // STATIC: 0x00B4AF2C
 static const char* s_reverbDescription;

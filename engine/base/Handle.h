@@ -2,8 +2,8 @@
 #define ENGINE_SOURCE_BASE_HANDLE_H
 
 #include <cstdint>
-#include "Engine/Source/Base/Types.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/base/Types.h"
+#include "engine/storm/storm.h"
 
 class CHandleObject {
     public:

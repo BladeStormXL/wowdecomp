@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 
 // Observed Emotes.dbc flag uses; independent of the special-procedure selector/mask.
 enum EMOTE_FLAGS : int32_t {

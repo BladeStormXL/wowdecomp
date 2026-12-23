@@ -1,7 +1,7 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CSimpleFontable.h"
-#include "Engine/Source/Frame/CSimpleFont.h"
+#include "engine/ui/regions/CSimpleFontable.h"
+#include "engine/ui/regions/CSimpleFont.h"
 
 // INLINED
 CSimpleFontable::CSimpleFontable() {

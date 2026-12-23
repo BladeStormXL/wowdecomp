@@ -1,5 +1,5 @@
-#include "Engine/Source/Gx/Vulkan/Translator/Translator.h"
-#include "Engine/Source/Gx/Vulkan/Translator/Emitter.h"
+#include "engine/graphics/device/shader-translator/Translator.h"
+#include "engine/graphics/device/shader-translator/Emitter.h"
 
 namespace GxVk {
 

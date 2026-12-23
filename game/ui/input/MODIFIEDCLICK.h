@@ -4,8 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Ui/Types.h"
+#include "engine/storm/stpl.h"
+#include "game/ui/framework/Types.h"
 
 class HASHKEY_STRI;
 struct MODIFIEDCLICK;

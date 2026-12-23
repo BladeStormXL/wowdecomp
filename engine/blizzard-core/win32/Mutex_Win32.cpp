@@ -1,7 +1,7 @@
 #if defined(WOWDECOMP_ARCH_32)
 
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
+#include "engine/blizzard-core/threads/Lock.h"
 
 // VERIFY: 05456e98 auto
 // OFFSET: 0x004283A0

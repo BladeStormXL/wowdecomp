@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/C2Vector.h"
+#include "engine/math/C2Vector.h"
 
 enum KEY : uint32_t {
     KEY_NONE = 0xFFFFFFFF,

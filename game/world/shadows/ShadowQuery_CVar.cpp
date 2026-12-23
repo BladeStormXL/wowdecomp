@@ -1,4 +1,4 @@
-#include "ShadowQuery.h"
+#include "game/world/shadows/ShadowQuery.h"
 
 // STATIC: 0x00D25308
 CVar* g_shadowCull;

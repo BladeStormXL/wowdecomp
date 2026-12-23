@@ -3,7 +3,7 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Ui/UILCD/Windows/LCDPage.h"
+#include "game/ui/lcd/LCDPage.h"
 
 class CEzLcd;
 class CLCDBitmap;

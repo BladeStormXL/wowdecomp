@@ -1,28 +1,28 @@
 #include <cstddef>
-#include "Engine/Source/ShaderEffect/Types.h"
+#include "engine/graphics/shader-effects/Types.h"
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <malloc.h>
 #include <typeinfo>
 #include <freetype/ftmodule.h>
-#include "Engine/Source/Gxu/GxuFont.h"
-#include "Engine/Source/Base/ConvertUTF.h"
-#include "Engine/Source/Gx/CGxBuf.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/CGxVertexPC.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Gxu/Gxu.h"
-#include "Engine/Source/Gxu/GxuFontFont.h"
-#include "Engine/Source/Gxu/GxuFontMiscClasses.h"
-#include "Engine/Source/Gxu/GxuFontUtil.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Tempest/cmath.h"
-#include "Engine/Source/Tempest/CRect.h"
+#include "engine/graphics/fonts/GxuFont.h"
+#include "engine/base/ConvertUTF.h"
+#include "engine/graphics/device/gpu-resources/CGxBuf.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/gpu-resources/CGxVertexPC.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/graphics/util/Gxu.h"
+#include "engine/graphics/fonts/GxuFontFont.h"
+#include "engine/graphics/fonts/GxuFontMiscClasses.h"
+#include "engine/graphics/fonts/GxuFontUtil.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/storm/storm.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/CImVector.h"
+#include "engine/math/cmath.h"
+#include "engine/math/geometry/CRect.h"
 
 // STATIC: 0x00A31560
 const int32_t g_quotedCodeLengths[NUM_QUOTEDCODES] = { 0, 10, 2, 2, 2, 2, 2, 2, 2 };

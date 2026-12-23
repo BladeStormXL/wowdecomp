@@ -2,7 +2,7 @@
 #define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_HARDWARE_HARDWARE_H
 
 #include <cstdint>
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
+#include "engine/blizzard-core/threads/Lock.h"
 
 namespace Blizzard {
 namespace Hardware {

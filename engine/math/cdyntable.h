@@ -3,8 +3,8 @@
 
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/cmemblock.h"
+#include "engine/storm/storm.h"
+#include "engine/math/cmemblock.h"
 
 template <class T>
 class CDynTable : public CMemBlockT<T> {

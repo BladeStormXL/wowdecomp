@@ -2,9 +2,9 @@
 
 #include <winsock2.h>
 #include <windows.h>
-#include "WoW/Source/WowServices/BattlenetLogin.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Battlenet/Tumor/TumorManager.h"
+#include "game/network/login/BattlenetLogin.h"
+#include "engine/storm/storm.h"
+#include "game/network/battlenet/tumor/TumorManager.h"
 
 // OFFSET: 0x008C67B0
 uint32_t BattlenetApplication::Resolve(uint32_t token, const char* hostname) {

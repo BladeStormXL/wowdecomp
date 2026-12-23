@@ -1,6 +1,6 @@
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: c3553682 manual
 // OFFSET: 0x00774EA0

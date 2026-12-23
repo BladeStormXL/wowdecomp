@@ -17,8 +17,8 @@ target_link_libraries(Gx
         unordered_dense
 )
 
-# Gx/Vulkan is C++20; the headers the rest of the client includes stay C++17.
+# The Vulkan device is C++20; the headers the rest of the client includes stay C++17.
 target_compile_features(Gx PRIVATE cxx_std_20)
 
-wowdecomp_add_hlsl(Gx Vulkan/Translator/Fixed.hlsl ENTRY FixedVs PROFILE vs_6_6)
-wowdecomp_add_hlsl(Gx Vulkan/Translator/Fixed.hlsl ENTRY FixedPs PROFILE ps_6_6)
+wowdecomp_add_hlsl(Gx shader-translator/Fixed.hlsl ENTRY FixedVs PROFILE vs_6_6)
+wowdecomp_add_hlsl(Gx shader-translator/Fixed.hlsl ENTRY FixedPs PROFILE ps_6_6)

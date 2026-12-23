@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/ObjectEffectRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/ObjectEffectRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 ObjectEffectRec::ObjectEffectRec() {
 }

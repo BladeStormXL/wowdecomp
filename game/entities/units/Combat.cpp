@@ -1,6 +1,6 @@
-#include "Combat.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/ObjectMgrClient/CClientObjCreate.h"
+#include "game/entities/units/Combat.h"
+#include "engine/storm/storm.h"
+#include "game/entities/manager/CClientObjCreate.h"
 
 // VERIFY: 596a8ec9 auto
 // OFFSET: 0x0098E520

@@ -2,9 +2,9 @@
 #define WOW_SOURCE_UI_PETITIONINFO_H
 
 #include <cstdint>
-#include "WoW/Source/Net/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Object/WGUID.h"
+#include "game/network/Types.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/objects/WGUID.h"
 
 struct lua_State;
 class CGPetition;

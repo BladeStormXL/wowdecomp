@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 
 class SFileImpl;
 enum WEAPONSWING_SOUNDTYPES : int32_t;

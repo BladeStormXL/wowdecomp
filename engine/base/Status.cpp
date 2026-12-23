@@ -1,8 +1,8 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/Base/Status.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/base/Status.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00AC0CE4
 static CStatus s_errorList;

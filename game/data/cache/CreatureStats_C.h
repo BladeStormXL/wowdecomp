@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Object/CreatureStats.h"
+#include "game/data/cache/CreatureStats.h"
 
 class CreatureStats_C : public CreatureStats {
     public:

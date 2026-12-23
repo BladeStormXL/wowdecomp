@@ -1,12 +1,12 @@
 #include <cstdint>
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/ConsoleBase/IConsole.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Game/GameTime.h"
-#include "WoW/Source/Net/Types.h"
-#include "WoW/Source/WorldClient/DayNight.h"
-#include "WoW/Source/WorldClient/DayNight__DNInfo.h"
-#include "WoW/Source/WowSvcs/WowSvcsClient/ClientServices.h"
+#include "engine/base/CDataStore.h"
+#include "engine/console/IConsole.h"
+#include "engine/storm/storm.h"
+#include "game/world/time/GameTime.h"
+#include "game/network/Types.h"
+#include "game/world/lighting/DayNight.h"
+#include "game/world/lighting/DayNight__DNInfo.h"
+#include "game/network/client-services/ClientServices.h"
 
 // STATIC: 0x00D37F80
 static void (*s_timeCallbacks[4])(int32_t hour, int32_t minute);

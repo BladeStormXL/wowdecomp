@@ -1,14 +1,14 @@
-#include "ScanDLLGlue.h"
+#include "game/ui/login/ScanDLLGlue.h"
 #include <new>
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "Engine/Source/Os/OsFile.h"
-#include "Engine/Source/Os/OsURLDownload.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/Source/SThread.h"
-#include "WoW/Source/Glue/CGlueMgr.h"
-#include "WoW/Source/Glue/Types.h"
-#include "WoW/Source/WowSvcs/WowSvcsClient/CheckExecutableSignature.h"
+#include "engine/base/CDataStore.h"
+#include "engine/ui/script/FrameScript.h"
+#include "engine/platform/OsFile.h"
+#include "engine/platform/OsURLDownload.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/SThread.h"
+#include "game/ui/login/CGlueMgr.h"
+#include "game/ui/login/Types.h"
+#include "game/network/warden/CheckExecutableSignature.h"
 
 // STATIC: 0x00B6B268
 char CGlueMgr::m_scandllHackName[512];

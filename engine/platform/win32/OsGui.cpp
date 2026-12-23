@@ -4,8 +4,8 @@
 #include <malloc.h>
 #include <windows.h>
 #include <commctrl.h>
-#include "Engine/Source/Os/Gui.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/platform/Gui.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00D41620
 static HWND s_GxDevWindow;

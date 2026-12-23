@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/ConsoleBase/Types.h"
+#include "engine/console/Types.h"
 
 void ConsoleCommandExecute(const char* commandLine, int32_t addToHistory);
 void ConsolePostClose();

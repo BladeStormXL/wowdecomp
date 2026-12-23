@@ -3,7 +3,7 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Object/WGUID.h"
+#include "game/entities/objects/WGUID.h"
 
 struct lua_State;
 class SpellRec;

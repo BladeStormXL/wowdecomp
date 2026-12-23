@@ -4,10 +4,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Object/WGUID.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
+#include "game/entities/objects/WGUID.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/CImVector.h"
+#include "game/sound/SoundInterface2.h"
 
 class C44Matrix;
 class CGObject_C;

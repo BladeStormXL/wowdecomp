@@ -10,10 +10,10 @@
 #include <ddraw.h>
 #include <mmsystem.h>
 #include <dsound.h>
-#include "Engine/Source/Storm/Source/SOption.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/Source/MachineState.h"
+#include "engine/storm/SOption.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/MachineState.h"
 
 #define STORM_FACILITY 0x510
 #define SERR_STRING_BASE 0x5100

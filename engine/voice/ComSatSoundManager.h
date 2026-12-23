@@ -3,12 +3,12 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/ComSat/ComSatInterface.h"
-#include "Engine/Source/ComSat/ComSatMap.h"
-#include "Engine/Source/ComSat/ComSatRunningAverageCalculator.h"
-#include "Engine/Source/ComSat/ComSatSoundCODEC.h"
-#include "Engine/Source/ComSat/ComSatSoundIOSoundEngine.h"
-#include "Engine/Source/ComSat/ComSatVector.h"
+#include "engine/voice/ComSatInterface.h"
+#include "engine/voice/ComSatMap.h"
+#include "engine/voice/ComSatRunningAverageCalculator.h"
+#include "engine/voice/ComSatSoundCODEC.h"
+#include "engine/voice/ComSatSoundIOSoundEngine.h"
+#include "engine/voice/ComSatVector.h"
 
 namespace ComSat {
 namespace Sound {

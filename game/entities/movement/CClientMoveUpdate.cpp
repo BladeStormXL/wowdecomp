@@ -1,6 +1,6 @@
-#include "Engine/Source/Base/CDataStore.h"
-#include "WoW/Source/Object/CClientMoveUpdate.h"
-#include "WoW/Source/Object/Types.h"
+#include "engine/base/CDataStore.h"
+#include "game/entities/movement/CClientMoveUpdate.h"
+#include "game/entities/objects/Types.h"
 
 // VERIFY: 02297c12 auto
 // OFFSET: 0x004F5050

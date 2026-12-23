@@ -30,8 +30,8 @@
 #include "lvm.h"
 #include "lzio.h"
 
-#include "Engine/Source/Os/System.h"
-#include "Engine/Source/Os/TimeManager.h"
+#include "engine/platform/System.h"
+#include "engine/platform/TimeManager.h"
 
 
 

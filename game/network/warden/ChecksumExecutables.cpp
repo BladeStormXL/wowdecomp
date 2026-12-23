@@ -1,8 +1,8 @@
-#include "ChecksumExecutables.h"
+#include "game/network/warden/ChecksumExecutables.h"
 #include <cstring>
-#include "Engine/Source/BlizzardCore/Source/Packages/Util/SHA1.h"
-#include "Engine/Source/Os/OsVersionHash.h"
-#include "WoW/Source/WowServices/HMAC.h"
+#include "engine/blizzard-core/util/SHA1.h"
+#include "engine/platform/OsVersionHash.h"
+#include "game/network/login/HMAC.h"
 
 // Names inferred from IOsVersionChecksum: LOADED hashes the module image already in memory
 // (a null path is the executable itself), ON_DISK hashes the file read from disk.

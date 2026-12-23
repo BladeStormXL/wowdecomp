@@ -3,8 +3,8 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
-#include "Engine/Source/BlizzardCore/Source/System/Time/Types.h"
+#include "engine/blizzard-core/threads/Lock.h"
+#include "engine/blizzard-core/system/Types.h"
 
 namespace System_Time {
 

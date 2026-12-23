@@ -3,10 +3,10 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Gx/Types.h"
-#include "Engine/Source/Model2/M2Data.h"
-#include "Engine/Source/Model2/Types.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
+#include "engine/graphics/device/Types.h"
+#include "engine/models/M2Data.h"
+#include "engine/models/Types.h"
+#include "engine/math/C44Matrix.h"
 
 class C3Vector;
 class CM2Cache;

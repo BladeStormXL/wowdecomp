@@ -1,15 +1,15 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CSimpleFont.h"
+#include "engine/ui/regions/CSimpleFont.h"
 #include <cmath>
-#include "Engine/Source/Services/Types.h"
-#include "Engine/Source/Base/Coordinate.h"
-#include "Engine/Source/Frame/CScriptObject.h"
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/FrameXML/LoadXML.h"
-#include "Engine/Source/lua-5.1/src/lauxlib.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
+#include "engine/services/Types.h"
+#include "engine/base/Coordinate.h"
+#include "engine/ui/frames/CScriptObject.h"
+#include "engine/ui/script/FrameScript.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "engine/ui/xml/LoadXML.h"
+#include "third-party/lua-5.1/src/lauxlib.h"
+#include "third-party/lua-5.1/src/lua.h"
 
 // VERIFY: 5882a621 auto
 // OFFSET: 0x004A3940

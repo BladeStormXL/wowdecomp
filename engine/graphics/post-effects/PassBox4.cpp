@@ -1,8 +1,8 @@
-#include "Engine/Source/FFX/PassBox4.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/CGxDevice/CGxShader.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Services/Texture.h"
+#include "engine/graphics/post-effects/PassBox4.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/gpu-resources/CGxShader.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/graphics/textures/Texture.h"
 
 // VERIFY: 41d87533 auto
 // OFFSET: 0x008C1F70

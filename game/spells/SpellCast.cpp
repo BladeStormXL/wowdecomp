@@ -1,10 +1,10 @@
-#include "SpellCast.h"
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "WoW/Source/Magic/MagicClient/PendingSpellCastData.h"
-#include "WoW/Source/Object/MovementShared.h"
-#include "WoW/Source/Object/ObjectClient/Movement_C.h"
-#include "WoW/Source/Object/WGUID.h"
+#include "game/spells/SpellCast.h"
+#include "engine/base/CDataStore.h"
+#include "engine/math/C44Matrix.h"
+#include "game/spells/PendingSpellCastData.h"
+#include "game/entities/movement/MovementShared.h"
+#include "game/entities/movement/Movement_C.h"
+#include "game/entities/objects/WGUID.h"
 
 // VERIFY: 2ee73875 auto
 // OFFSET: 0x009AB770

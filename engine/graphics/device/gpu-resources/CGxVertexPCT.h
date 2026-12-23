@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CImVector.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/CImVector.h"
 
 struct CGxVertexPCT0 {
     public:

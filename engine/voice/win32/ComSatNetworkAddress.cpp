@@ -3,7 +3,7 @@
 #include <winsock2.h>
 #include <cstdlib>
 #include <cstring>
-#include "Engine/Source/ComSat/ComSatNetwork.h"
+#include "engine/voice/ComSatNetwork.h"
 
 // VERIFY: 4d04cc78 auto
 // OFFSET: 0x00885C40

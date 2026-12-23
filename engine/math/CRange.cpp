@@ -1,7 +1,7 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/CRange.h"
-#include "Engine/Source/Tempest/crandom.h"
+#include "engine/math/CRange.h"
+#include "engine/math/crandom.h"
 
 // VERIFY: 1d48f892 auto
 // OFFSET: 0x004C5D40

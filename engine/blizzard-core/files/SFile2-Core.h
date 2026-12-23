@@ -6,11 +6,11 @@
 #include <deque>
 #include <map>
 #include <string>
-#include "Engine/Source/BlizzardCore/Source/System/File/Types.h"
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
-#include "Engine/Source/BlizzardCore/Source/System/Memory/TempBuffer.h"
-#include "Engine/Source/BlizzardCore/Source/System/Thread/ThreadLocalStorage.h"
-#include "Engine/Source/Storm/H/Types.h"
+#include "engine/blizzard-core/files/Types.h"
+#include "engine/blizzard-core/threads/Lock.h"
+#include "engine/blizzard-core/memory/TempBuffer.h"
+#include "engine/blizzard-core/threads/ThreadLocalStorage.h"
+#include "engine/storm/Types.h"
 
 class IOMopaqUnit;
 class SEvent;

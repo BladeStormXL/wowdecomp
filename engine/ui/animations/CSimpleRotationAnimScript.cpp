@@ -1,13 +1,13 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CSimpleRotationAnim.h"
-#include "Engine/Source/FrameXML/LoadXML.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/lua-5.1/src/lauxlib.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
-#include "Engine/Source/Tempest/cmath.h"
+#include "engine/ui/animations/CSimpleRotationAnim.h"
+#include "engine/ui/xml/LoadXML.h"
+#include "engine/math/C2Vector.h"
+#include "engine/ui/script/FrameScript.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "third-party/lua-5.1/src/lauxlib.h"
+#include "third-party/lua-5.1/src/lua.h"
+#include "engine/math/cmath.h"
 
 // VERIFY: 7ff99a36 auto
 // OFFSET: 0x004A61F0

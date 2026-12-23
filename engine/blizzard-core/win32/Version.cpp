@@ -2,9 +2,9 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/System/File/File.h"
-#include "Engine/Source/BlizzardCore/Source/System/Unicode/Unicode.h"
-#include "Engine/Source/BlizzardCore/Source/System/Version/Version.h"
+#include "engine/blizzard-core/files/File.h"
+#include "engine/blizzard-core/text/Unicode.h"
+#include "engine/blizzard-core/system/Version.h"
 
 typedef DWORD (WINAPI* GETFILEVERSIONINFOSIZEAPROC)(LPCSTR filename, LPDWORD handle);
 typedef BOOL (WINAPI* GETFILEVERSIONINFOAPROC)(LPCSTR filename, DWORD handle, DWORD size, LPVOID data);

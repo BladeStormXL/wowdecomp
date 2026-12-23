@@ -1,7 +1,7 @@
 #if defined(WOWDECOMP_ARCH_32)
 
 #include <windows.h>
-#include "Engine/Source/Os/Error.h"
+#include "engine/platform/Error.h"
 
 // VERIFY: dfb26c0a auto
 // OFFSET: 0x008714E0

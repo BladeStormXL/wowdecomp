@@ -2,8 +2,8 @@
 #define WOW_SOURCE_WORLDCLIENT_SHADOWQUERY_H
 
 #include <cstdint>
-#include "Engine/Source/ShaderEffect/ShadowCache.h"
-#include "Engine/Source/Model2/M2Model.h"
+#include "engine/graphics/shader-effects/ShadowCache.h"
+#include "engine/models/M2Model.h"
 
 struct CVar;
 class CMapObjGroup;

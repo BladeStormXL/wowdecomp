@@ -1,13 +1,13 @@
 #ifndef ENGINE_SOURCE_FRAME_CSIMPLECHECKBOX_H
 #define ENGINE_SOURCE_FRAME_CSIMPLECHECKBOX_H
 
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 #include <typeinfo>
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Frame/CSimpleButton.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/ui/widgets/CSimpleButton.h"
 
 class CSimpleFrame;
 class CSimpleRegion;

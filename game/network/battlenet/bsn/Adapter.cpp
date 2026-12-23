@@ -1,4 +1,4 @@
-#include "WoW/Source/Battlenet/BSN/Adapter.h"
+#include "game/network/battlenet/bsn/Adapter.h"
 
 // VERIFY: 46115984 auto
 // OFFSET: 0x008BE770

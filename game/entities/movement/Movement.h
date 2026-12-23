@@ -4,13 +4,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Object/WGUID.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Object/CPlayerMoveEvent.h"
-#include "WoW/Source/Object/MovementShared.h"
-#include "WoW/Source/Object/Types.h"
+#include "game/entities/objects/WGUID.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/movement/CPlayerMoveEvent.h"
+#include "game/entities/movement/MovementShared.h"
+#include "game/entities/objects/Types.h"
 
 class CAaBox;
 class C4Plane;

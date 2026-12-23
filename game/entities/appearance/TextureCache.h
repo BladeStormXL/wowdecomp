@@ -4,9 +4,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/BLPFile/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Common/ComponentCore/Types.h"
+#include "engine/graphics/images/Types.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/appearance/Types.h"
 
 class CACHEENTRY;
 typedef CACHEENTRY* HTEXTURECACHE;

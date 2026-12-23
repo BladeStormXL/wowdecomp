@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/CFrustum.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/math/geometry/CFrustum.h"
+#include "engine/storm/stpl.h"
 
 class CWFrustum : public CFrustum {
     public:

@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Object/Object.h"
-#include "WoW/Source/Object/WGUID.h"
-#include "Engine/Source/Tempest/C4Quaternion.h"
+#include "game/entities/objects/Object.h"
+#include "game/entities/objects/WGUID.h"
+#include "engine/math/C4Quaternion.h"
 
 class CGGameObjectData;
 

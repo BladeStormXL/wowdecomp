@@ -1,9 +1,9 @@
-#include "WoW/Source/DB/DBClient/DBClient.h"
-#include "Engine/Source/ConsoleBase/ConsoleVar.h"
-#include "Engine/Source/ConsoleBase/IConsole.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/DB/Rec/MapDifficultyRec.h"
+#include "game/data/db/DBClient.h"
+#include "engine/console/ConsoleVar.h"
+#include "engine/console/IConsole.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/stpl.h"
+#include "game/data/records/MapDifficultyRec.h"
 
 // STATIC: 0x00AD3028
 const char* g_localeNames[NUM_DB_LOCALES] = { "deDE", "enGB", "enUS", "esES", "frFR", "koKR", "zhCN", "zhTW", "enCN", "enTW", "esMX", "ruRU" };

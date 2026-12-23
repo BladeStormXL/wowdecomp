@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Battlenet/Battlenet.h"
-#include "WoW/Source/Battlenet/BSN/Encoder.h"
-#include "WoW/Source/Battlenet/BSN/Protocol.h"
+#include "game/network/battlenet/Battlenet.h"
+#include "game/network/battlenet/bsn/Encoder.h"
+#include "game/network/battlenet/bsn/Protocol.h"
 
 namespace Battlenet {
 namespace Authentication {

@@ -2,15 +2,15 @@
 #include <cctype>
 #include <cstring>
 #include <string>
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/File.h"
-#include "Engine/Source/BlizzardCore/Source/System/Memory/MemoryStorm.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/Path.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/Storage.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/Streaming.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
-#include "Engine/Source/BlizzardCore/Source/System/Time/Time.h"
-#include "Engine/Source/BlizzardCore/Source/System/Using/Using.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/blizzard-core/files/File.h"
+#include "engine/blizzard-core/memory/MemoryStorm.h"
+#include "engine/blizzard-core/text/Path.h"
+#include "engine/blizzard-core/streaming/Storage.h"
+#include "engine/blizzard-core/streaming/Streaming.h"
+#include "engine/blizzard-core/text/String.h"
+#include "engine/blizzard-core/system/Time.h"
+#include "engine/blizzard-core/system/Using.h"
 
 // STATIC: 0x00AB93E8
 static Blizzard::Using::Use s_useFile("Blizzard::File");

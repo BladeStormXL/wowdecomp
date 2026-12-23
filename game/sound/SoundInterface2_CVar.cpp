@@ -2,16 +2,16 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
-#include "Engine/Source/Base/CmdLine.h"
-#include "Engine/Source/ConsoleBase/ConsoleVar.h"
-#include "Engine/Source/ConsoleBase/IConsole.h"
-#include "Engine/Source/Os/System.h"
-#include "Engine/Source/SoundEngine/SoundEngine.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Client.h"
-#include "WoW/Source/Game/GameClient/ComSatClient.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
-#include "WoW/Source/Ui/GameUI.h"
+#include "engine/base/CmdLine.h"
+#include "engine/console/ConsoleVar.h"
+#include "engine/console/IConsole.h"
+#include "engine/platform/System.h"
+#include "engine/sound/SoundEngine.h"
+#include "engine/storm/storm.h"
+#include "game/app/Client.h"
+#include "game/sound/voice/ComSatClient.h"
+#include "game/sound/SoundInterface2.h"
+#include "game/ui/framework/GameUI.h"
 
 // VERIFY: 416b0558 auto
 // OFFSET: 0x004D0BC0

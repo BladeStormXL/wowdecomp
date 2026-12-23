@@ -1,14 +1,14 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/Model2/M2Light.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/CGxLight.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Model2/M2Scene.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/CImVector.h"
+#include "engine/models/M2Light.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/CGxLight.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/models/M2Scene.h"
+#include "engine/storm/storm.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/CImVector.h"
 
 // STATIC: 0x00AF59D4
 static float s_lightGridScale = 0.05f;

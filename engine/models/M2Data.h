@@ -3,12 +3,12 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Model2/Types.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/C4Quaternion.h"
-#include "Engine/Source/Tempest/CAaBox.h"
-#include "Engine/Source/Tempest/CRange.h"
+#include "engine/models/Types.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/C4Quaternion.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "engine/math/CRange.h"
 
 template <class T>
 class M2Array {

@@ -1,8 +1,8 @@
-#include "Spell.h"
+#include "game/spells/Spell.h"
 #include <cmath>
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "WoW/Source/Magic/MagicClient/SpellEnums.h"
-#include "Engine/Source/Tempest/cmath.h"
+#include "engine/math/C3Vector.h"
+#include "game/spells/SpellEnums.h"
+#include "engine/math/cmath.h"
 
 // VERIFY: cbd89f17 auto
 // OFFSET: 0x0076BD50

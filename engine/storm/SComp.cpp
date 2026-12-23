@@ -1,12 +1,12 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
-#include "SComp.h"
-#include "Engine/Source/Storm/H/SCritSect.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "ThirdParty/bzip2/bzlib.h"
-#include "ThirdParty/zlib/zlib.h"
+#include "engine/storm/SComp.h"
+#include "engine/storm/SCritSect.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/storm.h"
+#include "third-party/bzip2/bzlib.h"
+#include "third-party/zlib/zlib.h"
 
 namespace {
 

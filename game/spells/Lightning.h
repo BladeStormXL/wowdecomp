@@ -3,14 +3,14 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Services/LightningCoordUpdateData.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CAaBox.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "WoW/Source/DB/Rec/SpellChainEffectsRec.h"
-#include "Engine/Source/Services/Types.h"
+#include "engine/graphics/particles/LightningCoordUpdateData.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "engine/math/CImVector.h"
+#include "game/data/records/SpellChainEffectsRec.h"
+#include "engine/services/Types.h"
 
 
 struct LightningJoint {

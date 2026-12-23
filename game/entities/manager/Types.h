@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Object/WGUID.h"
+#include "game/entities/objects/WGUID.h"
 
 class CGGameObject_C;
 class CGObject_C;

@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Frame/Types.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/ui/frames/Types.h"
 
 class CLayoutFrame;
 class CRect;

@@ -3,12 +3,12 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/cpriorityq.h"
-#include "WoW/Source/WorldClient/DayNight.h"
-#include "WoW/Source/WorldClient/MapLoad.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/CImVector.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/cpriorityq.h"
+#include "game/world/lighting/DayNight.h"
+#include "game/world/map/MapLoad.h"
 
 struct MINIMAPQUADINFO;
 class CMapObjDef;

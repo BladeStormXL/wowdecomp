@@ -1,8 +1,8 @@
 #include <cstdint>
-#include "Engine/Source/Base/FileCache.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/Source/SLock.h"
+#include "engine/base/FileCache.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/SLock.h"
 
 // STATIC: 0x00B415F0
 static TSHashTable<PrefetchNode, HASHKEY_STRI> s_activeFiles;

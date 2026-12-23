@@ -2,8 +2,8 @@
 #define WOW_SOURCE_UI_PETITIONVENDOR_H
 
 #include <cstdint>
-#include "WoW/Source/Object/WGUID.h"
-#include "WoW/Source/Ui/GuildRegistrar.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/ui/guild/GuildRegistrar.h"
 
 struct lua_State;
 

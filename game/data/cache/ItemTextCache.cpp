@@ -1,5 +1,5 @@
-#include "ItemTextCache.h"
-#include "Engine/Source/Base/CDataStore.h"
+#include "game/data/cache/ItemTextCache.h"
+#include "engine/base/CDataStore.h"
 
 // INLINED
 ItemTextCache_C::ItemTextCache_C() {

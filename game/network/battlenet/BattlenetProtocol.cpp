@@ -1,4 +1,4 @@
-#include "WoW/Source/Battlenet/BattlenetProtocol.h"
+#include "game/network/battlenet/BattlenetProtocol.h"
 #include <cstring>
 
 // STATIC: 0x00D4511C

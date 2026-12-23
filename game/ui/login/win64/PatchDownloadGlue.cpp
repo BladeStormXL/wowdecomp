@@ -3,9 +3,9 @@
 #include <windows.h>
 #include <shellapi.h>
 #include <cstdint>
-#include "WoW/Source/Glue/CGlueMgr.h"
-#include "Engine/Source/BlizzardCore/Source/System/Process/Process.h"
-#include "Engine/Source/BlizzardCore/Source/System/Unicode/Unicode.h"
+#include "game/ui/login/CGlueMgr.h"
+#include "engine/blizzard-core/system/Process.h"
+#include "engine/blizzard-core/text/Unicode.h"
 
 // OFFSET: 0x004620A0
 static bool ShellExecuteRunAs(const char* path, const char* arguments) {

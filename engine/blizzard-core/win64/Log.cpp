@@ -6,14 +6,14 @@
 #include <cstdlib>
 #include <cstring>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/System/File/File.h"
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
-#include "Engine/Source/BlizzardCore/Source/System/Log/Log.h"
-#include "Engine/Source/BlizzardCore/Source/System/Process/Process.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/Path.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
-#include "Engine/Source/BlizzardCore/Source/System/Thread/Thread.h"
-#include "Engine/Source/BlizzardCore/Source/System/Time/Time.h"
+#include "engine/blizzard-core/files/File.h"
+#include "engine/blizzard-core/threads/Lock.h"
+#include "engine/blizzard-core/debug/Log.h"
+#include "engine/blizzard-core/system/Process.h"
+#include "engine/blizzard-core/text/Path.h"
+#include "engine/blizzard-core/text/String.h"
+#include "engine/blizzard-core/threads/Thread.h"
+#include "engine/blizzard-core/system/Time.h"
 
 // OFFSET: 0x004383E0
 char* System_Log::DefaultPreamble() {

@@ -1,6 +1,6 @@
-#include "WoW/Source/DB/Rec/SpellShapeshiftFormRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "WoW/Source/Client.h"
+#include "game/data/records/SpellShapeshiftFormRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "game/app/Client.h"
 
 SpellShapeshiftFormRec::SpellShapeshiftFormRec() {
 }

@@ -4,8 +4,8 @@
 #include <cwchar>
 #include <malloc.h>
 #include <windows.h>
-#include "Engine/Source/Os/Path.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/platform/Path.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00D41618
 static CommandLineUTF8 s_commandLineUTF8;

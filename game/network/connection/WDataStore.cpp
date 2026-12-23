@@ -1,7 +1,7 @@
-#include "WDataStore.h"
+#include "game/network/connection/WDataStore.h"
 #include <cstring>
-#include "Engine/Source/Base/ObjectAlloc.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/base/ObjectAlloc.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00B38CF0
 // Buffer heap sizes; names from the 12213 InternalFetchWrite assertion.

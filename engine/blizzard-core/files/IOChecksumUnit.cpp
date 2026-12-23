@@ -1,11 +1,11 @@
 #include <cstdint>
 #include <new>
-#include "Engine/Source/BlizzardCore/Source/Packages/iounit/IOChecksumUnit.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/iounit/IOUnitContainer.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/MPQGlobals.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/File.h"
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
-#include "ThirdParty/zlib/zlib.h"
+#include "engine/blizzard-core/files/IOChecksumUnit.h"
+#include "engine/blizzard-core/files/IOUnitContainer.h"
+#include "engine/blizzard-core/mpq/MPQGlobals.h"
+#include "engine/blizzard-core/files/File.h"
+#include "engine/blizzard-core/threads/Lock.h"
+#include "third-party/zlib/zlib.h"
 
 // VERIFY: 759a2ec7 manual
 // OFFSET: 0x00426820

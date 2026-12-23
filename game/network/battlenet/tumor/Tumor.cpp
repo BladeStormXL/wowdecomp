@@ -1,8 +1,8 @@
-#include "WoW/Source/Battlenet/Tumor/Tumor.h"
+#include "game/network/battlenet/tumor/Tumor.h"
 #include <cstring>
 #include <new>
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Battlenet/Battlenet.h"
+#include "engine/storm/storm.h"
+#include "game/network/battlenet/Battlenet.h"
 
 // VERIFY: ee519690 manual
 // OFFSET: 0x009BFF90

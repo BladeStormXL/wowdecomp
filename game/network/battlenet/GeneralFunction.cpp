@@ -1,4 +1,4 @@
-#include "WoW/Source/Battlenet/GeneralFunction.h"
+#include "game/network/battlenet/GeneralFunction.h"
 #include <cstdlib>
 
 // INLINED

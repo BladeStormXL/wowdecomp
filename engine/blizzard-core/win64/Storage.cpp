@@ -7,14 +7,14 @@
 #include <string>
 #include <vector>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/Storage.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/Streaming.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/File.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/Filestack.h"
-#include "Engine/Source/BlizzardCore/Source/System/Log/Log.h"
-#include "Engine/Source/BlizzardCore/Source/System/Memory/MemoryStorm.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
-#include "Engine/Source/BlizzardCore/Source/System/Thread/Thread.h"
+#include "engine/blizzard-core/streaming/Storage.h"
+#include "engine/blizzard-core/streaming/Streaming.h"
+#include "engine/blizzard-core/files/File.h"
+#include "engine/blizzard-core/files/Filestack.h"
+#include "engine/blizzard-core/debug/Log.h"
+#include "engine/blizzard-core/memory/MemoryStorm.h"
+#include "engine/blizzard-core/text/String.h"
+#include "engine/blizzard-core/threads/Thread.h"
 
 // STATIC: 0x00AB909F
 bool Blizzard::Storage::s_usePartFiles = true;

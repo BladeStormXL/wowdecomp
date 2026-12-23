@@ -1,8 +1,8 @@
 #include <cstdint>
-#include "WoW/Source/WowServices/PatchFiles.h"
-#include "Engine/Source/Base/Sort.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Client.h"
+#include "game/network/download/PatchFiles.h"
+#include "engine/base/Sort.h"
+#include "engine/storm/storm.h"
+#include "game/app/Client.h"
 
 // VERIFY: 204ba559 auto
 // OFFSET: 0x00401200

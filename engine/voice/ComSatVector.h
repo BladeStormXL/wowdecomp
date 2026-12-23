@@ -5,8 +5,8 @@
 #include <cstdint>
 #include <cstring>
 #include <new>
-#include "Engine/Source/ComSat/ComSatInterface.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/voice/ComSatInterface.h"
+#include "engine/storm/storm.h"
 
 namespace ComSat {
 

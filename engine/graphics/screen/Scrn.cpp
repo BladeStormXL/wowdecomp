@@ -1,8 +1,8 @@
 #include <cstdint>
-#include "Engine/Source/Scrn/Layer.h"
-#include "Engine/Source/Scrn/Perf.h"
-#include "Engine/Source/Scrn/Scrn.h"
-#include "Engine/Source/Scrn/Stock.h"
+#include "engine/graphics/screen/Layer.h"
+#include "engine/graphics/screen/Perf.h"
+#include "engine/graphics/screen/Scrn.h"
+#include "engine/graphics/screen/Stock.h"
 
 // STATIC: 0x00B49A24
 static int32_t s_initParam;

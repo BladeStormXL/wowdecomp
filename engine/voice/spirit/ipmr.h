@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/ComSat/ComSatSpirit.h"
+#include "engine/voice/ComSatSpirit.h"
 
 struct SPIRIT_IPMR_TABLES {
     /* 0000 */ float unk_0000[4480];

@@ -1,5 +1,5 @@
 #include <cstdint>
-#include "Engine/Source/Gx/CGxFormat.h"
+#include "engine/graphics/device/CGxFormat.h"
 
 // VERIFY: f33003a7 auto
 // OFFSET: 0x00681950

@@ -4,13 +4,13 @@
 #include <cstdio>
 #include <cstdlib>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/System/Debug/Debug.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/File.h"
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
-#include "Engine/Source/BlizzardCore/Source/System/Process/Process.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/Path.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
-#include "Engine/Source/BlizzardCore/Source/System/Time/Time.h"
+#include "engine/blizzard-core/debug/Debug.h"
+#include "engine/blizzard-core/files/File.h"
+#include "engine/blizzard-core/threads/Lock.h"
+#include "engine/blizzard-core/system/Process.h"
+#include "engine/blizzard-core/text/Path.h"
+#include "engine/blizzard-core/text/String.h"
+#include "engine/blizzard-core/system/Time.h"
 
 // STATIC: 0x00B325BB
 static bool s_continueAfterAssert;

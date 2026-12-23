@@ -1,6 +1,6 @@
-#include "WoW/Source/DB/Rec/HolidayDescriptionsRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "WoW/Source/Client.h"
+#include "game/data/records/HolidayDescriptionsRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "game/app/Client.h"
 
 HolidayDescriptionsRec::HolidayDescriptionsRec() {
 }

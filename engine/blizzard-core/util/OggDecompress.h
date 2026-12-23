@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <vector>
-#include "Engine/Source/BlizzardCore/Source/System/Memory/TempBuffer.h"
+#include "engine/blizzard-core/memory/TempBuffer.h"
 
 typedef Blizzard::Memory::TempBuffer<uint8_t, 0x400000> OggDecompressBuffer;
 

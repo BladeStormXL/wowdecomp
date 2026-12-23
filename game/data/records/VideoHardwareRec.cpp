@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/VideoHardwareRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/VideoHardwareRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 VideoHardwareRec::VideoHardwareRec() {
 }

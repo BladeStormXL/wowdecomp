@@ -1,7 +1,7 @@
-#include "Engine/Source/ComSat/ComSatNetwork.h"
-#include "Engine/Source/ComSat/ComSatAllocator.h"
+#include "engine/voice/ComSatNetwork.h"
+#include "engine/voice/ComSatAllocator.h"
 #include <cstring>
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 #include <new>
 
 // VERIFY: 4e6c6ef0 manual

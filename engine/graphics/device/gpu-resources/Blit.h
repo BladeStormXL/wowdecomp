@@ -2,9 +2,9 @@
 #define ENGINE_SOURCE_GX_BLIT_H
 
 #include <cstdint>
-#include "Engine/Source/Gx/Types.h"
-#include "Engine/Source/Tempest/C2iVector.h"
-#include "Engine/Source/Tempest/CImVector.h"
+#include "engine/graphics/device/Types.h"
+#include "engine/math/C2iVector.h"
+#include "engine/math/CImVector.h"
 
 enum BlitAlpha {
     BlitAlpha_0 = 0,

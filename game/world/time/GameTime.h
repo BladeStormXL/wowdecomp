@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Common/WowTime.h"
+#include "engine/storm/stpl.h"
+#include "game/world/time/WowTime.h"
 
 class CGameTime;
 

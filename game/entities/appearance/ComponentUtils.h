@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Common/ComponentCore/Types.h"
-#include "WoW/Source/DB/Rec/CharSectionsRec.h"
+#include "game/entities/appearance/Types.h"
+#include "game/data/records/CharSectionsRec.h"
 
 struct st_race {
     /* 0000 */ CharVariationList sections [NUM_COMPONENT_VARIATIONS];

@@ -1,17 +1,17 @@
-#include "CSimpleModelFFX.h"
+#include "game/ui/character-select/CSimpleModelFFX.h"
 #include <cstdint>
 #include <new>
 #include <typeinfo>
-#include "Engine/Source/FFX/FFX.h"
-#include "Engine/Source/FFX/EffectGlow.h"
-#include "Engine/Source/Frame/CRenderBatch.h"
-#include "Engine/Source/FrameXML/XMLTree.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Model2/M2Model.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "WoW/Source/Glue/CGlueMgr.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
+#include "engine/graphics/post-effects/FFX.h"
+#include "engine/graphics/post-effects/EffectGlow.h"
+#include "engine/ui/frames/CRenderBatch.h"
+#include "engine/ui/xml/XMLTree.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/models/M2Model.h"
+#include "engine/storm/storm.h"
+#include "engine/math/CImVector.h"
+#include "game/ui/login/CGlueMgr.h"
+#include "game/sound/SoundInterface2.h"
 
 // STATIC: 0x00B6B48C
 CDataAllocator CSimpleModelFFX::s_simpleModelFFXHeap(sizeof(CSimpleModelFFX), 5);

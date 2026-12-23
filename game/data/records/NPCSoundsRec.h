@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Object/ObjectClient/Types.h"
+#include "engine/storm/storm.h"
+#include "game/entities/units/Types.h"
 
 class SFileImpl;
 

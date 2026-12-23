@@ -2,9 +2,9 @@
 #define WOW_SOURCE_UI_TUTORIAL_H
 
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Net/Types.h"
-#include "WoW/Source/WowServices/BitField.h"
+#include "engine/storm/stpl.h"
+#include "game/network/Types.h"
+#include "engine/base/BitField.h"
 
 class CDataStore;
 struct lua_State;

@@ -3,7 +3,7 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/storm/stpl.h"
 
 enum OS_IME_LANGUAGEMODE : int32_t {
     OS_IME_MODE_ROMAN = 0,

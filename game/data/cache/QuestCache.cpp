@@ -1,6 +1,6 @@
-#include "QuestCache.h"
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "game/data/cache/QuestCache.h"
+#include "engine/base/CDataStore.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: 43c9bc4a manual
 // OFFSET: 0x00634E70

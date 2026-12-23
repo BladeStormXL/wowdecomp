@@ -3,10 +3,10 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Os/OsURLDownload.h"
-#include "Engine/Source/Storm/Source/SLock.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Ui/CKBIterator.h"
+#include "engine/platform/OsURLDownload.h"
+#include "engine/storm/SLock.h"
+#include "engine/storm/storm.h"
+#include "game/ui/support/CKBIterator.h"
 
 class CDynamicString;
 class XMLNode;

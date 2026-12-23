@@ -2,12 +2,12 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/Packages/iounit/IOFileUnit.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/File.h"
-#include "Engine/Source/BlizzardCore/Source/System/Memory/MemoryStorm.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
-#include "Engine/Source/BlizzardCore/Source/System/Unicode/Unicode.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/blizzard-core/files/IOFileUnit.h"
+#include "engine/blizzard-core/files/File.h"
+#include "engine/blizzard-core/memory/MemoryStorm.h"
+#include "engine/blizzard-core/text/String.h"
+#include "engine/blizzard-core/text/Unicode.h"
+#include "engine/storm/storm.h"
 
 // OFFSET: 0x00434F20
 bool IOFileUnit::ReadNative(uint32_t offset, const char* path, void* buffer, uint32_t count, uint32_t* bytesRead) {

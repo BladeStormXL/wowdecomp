@@ -1,7 +1,7 @@
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/BlizzardCore/Include/Blizzard/Util/Digest.h"
-#include "Engine/Source/BlizzardCore/Include/Blizzard/Util/MD5.h"
+#include "engine/blizzard-core/util/Digest.h"
+#include "engine/blizzard-core/util/MD5.h"
 
 #define MD5_ROTATE_LEFT(x, n) (((x) << (n)) | ((x) >> (32 - (n))))
 #define MD5_F(x, y, z) (((x) & (y)) | (~(x) & (z)))

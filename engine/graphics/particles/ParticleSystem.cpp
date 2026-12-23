@@ -1,7 +1,7 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Services/ParticleSystem.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/graphics/particles/ParticleSystem.h"
+#include "engine/storm/storm.h"
 
 // INLINED
 CParticle::~CParticle() {

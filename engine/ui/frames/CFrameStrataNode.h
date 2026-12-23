@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CRenderBatch.h"
-#include "Engine/Source/Frame/CSimpleFrame.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/ui/frames/CRenderBatch.h"
+#include "engine/ui/frames/CSimpleFrame.h"
+#include "engine/storm/stpl.h"
 
 class CFrameStrataNode {
     private:

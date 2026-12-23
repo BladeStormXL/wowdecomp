@@ -3,10 +3,10 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/RCString.h"
-#include "Engine/Source/Frame/Types.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/CImVector.h"
+#include "engine/base/RCString.h"
+#include "engine/ui/frames/Types.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/CImVector.h"
 
 class CSimpleFontString;
 

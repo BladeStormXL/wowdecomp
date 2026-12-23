@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <cstring>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/System/Unicode/Unicode.h"
+#include "engine/blizzard-core/text/Unicode.h"
 
 // VERIFY: cebdf53d manual
 // OFFSET: 0x00433650

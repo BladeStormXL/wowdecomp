@@ -2,8 +2,8 @@
 #define WOW_SOURCE_WOWSVCS_WOWSVCSCLIENT_ACCOUNTDATA_H
 
 #include <cstdint>
-#include "Engine/Source/Os/OsFile.h"
-#include "WoW/Source/Net/Types.h"
+#include "engine/platform/OsFile.h"
+#include "game/network/Types.h"
 
 class CDataStore;
 struct CVar;

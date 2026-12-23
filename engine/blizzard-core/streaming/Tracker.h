@@ -3,8 +3,8 @@
 
 #include <cstdint>
 #include <string>
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
-#include "Engine/Source/BlizzardCore/Source/System/URL/URL.h"
+#include "engine/blizzard-core/threads/Lock.h"
+#include "engine/blizzard-core/text/URL.h"
 
 namespace Tracker {
 

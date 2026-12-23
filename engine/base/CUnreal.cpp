@@ -1,6 +1,6 @@
-#include "Engine/Source/Base/CUnreal.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/cmath.h"
+#include "engine/base/CUnreal.h"
+#include "engine/storm/storm.h"
+#include "engine/math/cmath.h"
 
 // STATIC: 0x00A9B660
 static const uint32_t s_reciprocalTable[1025] = {

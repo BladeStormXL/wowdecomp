@@ -1,6 +1,6 @@
 #include <cstdint>
-#include "WoW/Common/ComponentCore/CharacterComponent.h"
-#include "Engine/Source/ConsoleBase/ConsoleVar.h"
+#include "game/entities/appearance/CharacterComponent.h"
+#include "engine/console/ConsoleVar.h"
 
 // STATIC: 0x00B2F9EC
 CVar* CCharacterComponent::g_componentTextureLevelVar;

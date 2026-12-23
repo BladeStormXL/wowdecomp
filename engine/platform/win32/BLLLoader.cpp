@@ -3,8 +3,8 @@
 #include <windows.h>
 #include <cstdio>
 #include <cstring>
-#include "Engine/Source/Os/BLLLoader.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/platform/BLLLoader.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: f3eb8a26 auto
 // OFFSET: 0x008722C0

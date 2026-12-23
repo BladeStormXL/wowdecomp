@@ -5,9 +5,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <new>
-#include "Engine/Source/ComSat/ComSatHash.h"
-#include "Engine/Source/ComSat/ComSatInterface.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/voice/ComSatHash.h"
+#include "engine/voice/ComSatInterface.h"
+#include "engine/storm/storm.h"
 
 namespace ComSat {
 

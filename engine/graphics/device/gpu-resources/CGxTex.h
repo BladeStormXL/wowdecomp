@@ -3,11 +3,11 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Gx/CGxDevice/Types.h"
-#include "Engine/Source/Gx/CGxTexFlags.h"
-#include "Engine/Source/Gx/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/CiRect.h"
+#include "engine/graphics/device/gpu-resources/Types.h"
+#include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
+#include "engine/graphics/device/Types.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/geometry/CiRect.h"
 
 class CGxTex;
 

@@ -1,8 +1,8 @@
 #include <cstdint>
 #include <typeinfo>
-#include "Engine/Source/Base/RefCount.h"
-#include "Engine/Source/Event/Observer.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/base/RefCount.h"
+#include "engine/event/Observer.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00B4186C
 static TRefCnt* s_inputObserver;

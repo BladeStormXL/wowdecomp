@@ -4,11 +4,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Gx/Types.h"
-#include "Engine/Source/ShaderEffect/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/c4vector.h"
+#include "engine/graphics/device/Types.h"
+#include "engine/graphics/shader-effects/Types.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/c4vector.h"
 
 class C44Matrix;
 class CGxShader;

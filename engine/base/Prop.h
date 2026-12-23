@@ -1,7 +1,7 @@
 #ifndef ENGINE_SOURCE_BASE_PROP_H
 #define ENGINE_SOURCE_BASE_PROP_H
 
-#include "Engine/Source/Base/Types.h"
+#include "engine/base/Types.h"
 
 HPROPCONTEXT PropCreateContext();
 void PropDeleteContext(HPROPCONTEXT context);

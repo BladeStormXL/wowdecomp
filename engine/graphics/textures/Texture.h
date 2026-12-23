@@ -4,15 +4,15 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Base/Handle.h"
-#include "Engine/Source/Base/Status.h"
-#include "Engine/Source/BLPFile/Types.h"
-#include "Engine/Source/Gx/CGxTex.h"
-#include "Engine/Source/Gx/CGxTexFlags.h"
-#include "Engine/Source/Gx/Types.h"
-#include "Engine/Source/Services/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/CImVector.h"
+#include "engine/base/Handle.h"
+#include "engine/base/Status.h"
+#include "engine/graphics/images/Types.h"
+#include "engine/graphics/device/gpu-resources/CGxTex.h"
+#include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
+#include "engine/graphics/device/Types.h"
+#include "engine/services/Types.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/CImVector.h"
 
 class CTexture;
 class C2Vector;

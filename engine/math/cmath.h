@@ -6,7 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <xmmintrin.h>
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 
 static const float PI = 3.1415927f;
 static const float HALF_PI = 1.5707964f;

@@ -1,21 +1,21 @@
-#include "Engine/Source/Frame/MessageFrameConstants.h"
+#include "engine/ui/widgets/MessageFrameConstants.h"
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <new>
 #include <typeinfo>
-#include "Engine/Source/Frame/CSimpleMessageScrollFrame.h"
-#include "Engine/Source/Base/Status.h"
-#include "Engine/Source/Frame/CScriptObject.h"
-#include "Engine/Source/Frame/CScriptRegion.h"
-#include "Engine/Source/Frame/CSimpleFrame.h"
-#include "Engine/Source/Frame/CSimpleTop.h"
-#include "Engine/Source/FrameXML/LoadXML.h"
-#include "Engine/Source/FrameXML/XMLTree.h"
-#include "Engine/Source/Gxu/GxuFont.h"
-#include "Engine/Source/Services/TextBlock.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/lua-5.1/src/lauxlib.h"
+#include "engine/ui/widgets/CSimpleMessageScrollFrame.h"
+#include "engine/base/Status.h"
+#include "engine/ui/frames/CScriptObject.h"
+#include "engine/ui/frames/CScriptRegion.h"
+#include "engine/ui/frames/CSimpleFrame.h"
+#include "engine/ui/frames/CSimpleTop.h"
+#include "engine/ui/xml/LoadXML.h"
+#include "engine/ui/xml/XMLTree.h"
+#include "engine/graphics/fonts/GxuFont.h"
+#include "engine/graphics/fonts/TextBlock.h"
+#include "engine/storm/storm.h"
+#include "third-party/lua-5.1/src/lauxlib.h"
 
 // STATIC: 0x00DCE4A8
 CDataAllocator CSimpleMessageScrollFrame::s_simpleMessageScrollHeap(sizeof(CSimpleMessageScrollFrame), 5);

@@ -3,7 +3,7 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Ui/UILCD/Windows/LCDBase.h"
+#include "game/ui/lcd/LCDBase.h"
 
 class CLCDText : public CLCDBase {
     public:

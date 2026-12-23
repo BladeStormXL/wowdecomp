@@ -1,5 +1,5 @@
 #include <cmath>
-#include "Engine/Source/Tempest/C34Matrix.h"
+#include "engine/math/C34Matrix.h"
 
 // VERIFY: bd72ae6c auto
 // OFFSET: 0x00984310

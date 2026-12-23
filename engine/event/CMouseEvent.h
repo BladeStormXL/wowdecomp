@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Event/CEvent.h"
-#include "Engine/Source/Event/Types.h"
+#include "engine/event/CEvent.h"
+#include "engine/event/Types.h"
 
 // Mouse CEvent IDs, named after the CSimpleTop handler that posts each one.
 enum : uint32_t {

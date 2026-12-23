@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Object/WGUID.h"
+#include "game/entities/objects/WGUID.h"
 
-#include "Engine/Source/Tempest/C2Vector.h"
+#include "engine/math/C2Vector.h"
 
 class C3Vector;
 class CAaSphere;

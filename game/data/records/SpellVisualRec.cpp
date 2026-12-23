@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/SpellVisualRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/SpellVisualRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 SpellVisualRec::SpellVisualRec() {
 }

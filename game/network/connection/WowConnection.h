@@ -3,13 +3,13 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
-#include "Engine/Source/Os/OsTcp.h"
-#include "Engine/Source/Storm/H/Types.h"
-#include "Engine/Source/Storm/Source/SLock.h"
-#include "WoW/Source/WowServices/Types.h"
-#include "WoW/Source/WowServices/BitField.h"
+#include "engine/storm/stpl.h"
+#include "engine/blizzard-core/threads/Lock.h"
+#include "engine/platform/OsTcp.h"
+#include "engine/storm/Types.h"
+#include "engine/storm/SLock.h"
+#include "game/network/login/Types.h"
+#include "engine/base/BitField.h"
 
 class CDataStore;
 class WowConnectionResponse;

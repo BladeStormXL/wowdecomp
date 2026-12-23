@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/CharBaseInfoRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/CharBaseInfoRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 CharBaseInfoRec::CharBaseInfoRec() {
 }

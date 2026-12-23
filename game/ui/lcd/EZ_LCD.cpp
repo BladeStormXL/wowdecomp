@@ -1,10 +1,10 @@
-#include "WoW/Source/Ui/UILCD/Windows/EZ_LCD.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "game/ui/lcd/EZ_LCD.h"
+#include "engine/storm/storm.h"
 #include <new>
-#include "WoW/Source/Ui/UILCD/Windows/EZ_LCD_Page.h"
-#include "WoW/Source/Ui/UILCD/Windows/LCDBitmap.h"
-#include "WoW/Source/Ui/UILCD/Windows/LCDOutput.h"
-#include "WoW/Source/Ui/UILCD/Windows/LCDText.h"
+#include "game/ui/lcd/EZ_LCD_Page.h"
+#include "game/ui/lcd/LCDBitmap.h"
+#include "game/ui/lcd/LCDOutput.h"
+#include "game/ui/lcd/LCDText.h"
 
 // VERIFY: 12b1cb5e auto
 // OFFSET: 0x009591B0

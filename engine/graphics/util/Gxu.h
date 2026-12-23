@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Gx/CGxTex.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
+#include "engine/graphics/device/gpu-resources/CGxTex.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/C44Matrix.h"
 
 void GxuUpdateSingleColorTexture(EGxTexCommand command, uint32_t width, uint32_t h, uint32_t d, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels);
 int32_t GxuXformCalc3dScreenCoords(uint32_t count, const C3Vector* points, C3Vector* screen);

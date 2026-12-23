@@ -1,18 +1,18 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/Profile.h"
-#include "WoW/Source/SoundInterface/SoundInterface2Water.h"
-#include "Engine/Source/ConsoleBase/ConsoleVar.h"
-#include "Engine/Source/Event/Event.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
-#include "WoW/Source/DB/Rec/LiquidTypeRec.h"
-#include "WoW/Source/Object/ObjectClient/Player_C.h"
-#include "WoW/Source/ObjectMgrClient/ObjectMgrClient.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
-#include "WoW/Source/Ui/GameUI.h"
-#include "WoW/Source/WorldClient/World.h"
+#include "engine/base/Profile.h"
+#include "game/sound/SoundInterface2Water.h"
+#include "engine/console/ConsoleVar.h"
+#include "engine/event/Event.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/storm/stpl.h"
+#include "game/data/db/DBClient.h"
+#include "game/data/records/LiquidTypeRec.h"
+#include "game/entities/players/Player_C.h"
+#include "game/entities/manager/ObjectMgrClient.h"
+#include "game/sound/SoundInterface2.h"
+#include "game/ui/framework/GameUI.h"
+#include "game/world/World.h"
 
 static const float FADEINTIME = 1.0f;
 static const float FADEOUTTIME = 1.0f;

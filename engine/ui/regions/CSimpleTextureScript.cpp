@@ -1,18 +1,18 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CSimpleTexture.h"
-#include "Engine/Source/Frame/CScriptObject.h"
-#include "Engine/Source/Frame/CScriptRegion.h"
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/FrameXML/LoadXML.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Tempest/CRect.h"
-#include "Engine/Source/lua-5.1/src/lauxlib.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
-#include "Engine/Source/Tempest/cmath.h"
+#include "engine/ui/regions/CSimpleTexture.h"
+#include "engine/ui/frames/CScriptObject.h"
+#include "engine/ui/frames/CScriptRegion.h"
+#include "engine/ui/script/FrameScript.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "engine/ui/xml/LoadXML.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/CImVector.h"
+#include "engine/math/geometry/CRect.h"
+#include "third-party/lua-5.1/src/lauxlib.h"
+#include "third-party/lua-5.1/src/lua.h"
+#include "engine/math/cmath.h"
 
 // STATIC: 0x00AC1110
 int32_t CSimpleTexture::s_metatable = LUA_NOREF;

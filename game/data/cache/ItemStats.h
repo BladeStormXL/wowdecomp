@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Common/ItemTypes.h"
-#include "WoW/Source/Object/Types.h"
+#include "game/entities/items/ItemTypes.h"
+#include "game/entities/objects/Types.h"
 
 class CDataStore;
 

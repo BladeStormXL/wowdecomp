@@ -1,6 +1,6 @@
 #include <cstdint>
-#include "Engine/Source/Os/Path.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/platform/Path.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: 191ce23a manual
 // OFFSET: 0x0086BC30

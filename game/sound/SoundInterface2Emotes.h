@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Common/Types.h"
+#include "game/data/Types.h"
 
 struct TEXTEMOTELOOKUP {
     /* 0000 */ int32_t m_soundIds[NUM_RACES + 1][2];

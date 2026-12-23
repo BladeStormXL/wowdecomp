@@ -1,8 +1,8 @@
-#include "Engine/Source/Gx/Vulkan/Frames.h"
+#include "engine/graphics/device/vulkan/Frames.h"
 #include <algorithm>
 #include <cstdlib>
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/GxPerf.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/GxPerf.h"
 
 namespace GxVk {
 

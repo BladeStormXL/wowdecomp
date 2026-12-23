@@ -1,22 +1,22 @@
 #ifndef ENGINE_SOURCE_FRAME_CSIMPLEMESSAGESCROLLFRAME_H
 #define ENGINE_SOURCE_FRAME_CSIMPLEMESSAGESCROLLFRAME_H
 
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 #include <typeinfo>
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Base/RefCount.h"
-#include "Engine/Source/Frame/CSimpleFontedFrame.h"
-#include "Engine/Source/Frame/CSimpleFrame.h"
-#include "Engine/Source/Frame/CSimpleHyperlinkedFrame.h"
-#include "Engine/Source/Frame/CSimpleRender.h"
-#include "Engine/Source/Frame/Types.h"
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Tempest/CRect.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/base/RefCount.h"
+#include "engine/ui/regions/CSimpleFontedFrame.h"
+#include "engine/ui/frames/CSimpleFrame.h"
+#include "engine/ui/widgets/CSimpleHyperlinkedFrame.h"
+#include "engine/ui/frames/CSimpleRender.h"
+#include "engine/ui/frames/Types.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/CImVector.h"
+#include "engine/math/geometry/CRect.h"
 
 class CStatus;
 class XMLNode;

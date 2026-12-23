@@ -1,7 +1,7 @@
-#include "WoW/Source/Battlenet/BattlenetProtocol.h"
+#include "game/network/battlenet/BattlenetProtocol.h"
 #include <cstdint>
-#include "WoW/Source/Battlenet/BattlenetProtocolTypes.h"
-#include "WoW/Source/Battlenet/BSN/Adapter.h"
+#include "game/network/battlenet/BattlenetProtocolTypes.h"
+#include "game/network/battlenet/bsn/Adapter.h"
 
 // STATIC: 0x00A67688
 const uint8_t Protocol::s_bytecode[0x2CA4E] = {

@@ -1,10 +1,10 @@
-#include "WoW/Source/Ui/UILCD/Windows/LCDText.h"
+#include "game/ui/lcd/LCDText.h"
 #include <cstring>
 #include <cwchar>
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Client.h"
-#include "WoW/Source/Ui/UILCD/Windows/LCDGfx.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/storm/storm.h"
+#include "game/app/Client.h"
+#include "game/ui/lcd/LCDGfx.h"
 
 typedef HANDLE (WINAPI* ADDFONTMEMRESOURCEEXPROC)(PVOID fileView, DWORD size, PVOID reserved, DWORD* numFonts);
 

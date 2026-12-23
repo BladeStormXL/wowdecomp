@@ -1,8 +1,8 @@
-#include "Engine/Source/Gx/Vulkan/Context.h"
+#include "engine/graphics/device/vulkan/Context.h"
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
+#include "engine/graphics/device/CGxDevice.h"
 
 namespace GxVk {
 

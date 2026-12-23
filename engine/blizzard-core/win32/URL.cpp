@@ -5,10 +5,10 @@
 #include <cstring>
 #include <windows.h>
 #include <wininet.h>
-#include "Engine/Source/BlizzardCore/Source/System/URL/URL.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
-#include "Engine/Source/BlizzardCore/Source/System/Thread/Thread.h"
-#include "Engine/Source/BlizzardCore/Source/System/Unicode/Unicode.h"
+#include "engine/blizzard-core/text/URL.h"
+#include "engine/blizzard-core/text/String.h"
+#include "engine/blizzard-core/threads/Thread.h"
+#include "engine/blizzard-core/text/Unicode.h"
 
 // STATIC: 0x00B38010
 static HINTERNET s_session;

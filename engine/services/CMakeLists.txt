@@ -1,7 +1,15 @@
-file(GLOB_RECURSE PRIVATE_SOURCES CONFIGURE_DEPENDS "*.cpp")
+file(GLOB SERVICES_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_SOURCE_DIR}/engine/graphics/camera/*.cpp"
+    "${CMAKE_SOURCE_DIR}/engine/graphics/particles/*.cpp"
+    "${CMAKE_SOURCE_DIR}/engine/graphics/textures/*.cpp"
+    "*.cpp"
+)
 
+# The two files named here share their folder with another library.
 add_library(Services STATIC
-    ${PRIVATE_SOURCES}
+    ${SERVICES_SOURCES}
+    ${CMAKE_SOURCE_DIR}/engine/graphics/fonts/TextBlock.cpp
+    ${CMAKE_SOURCE_DIR}/engine/models/ModelBlob.cpp
 )
 
 target_include_directories(Services

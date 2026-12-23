@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/RandPropPointsRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/RandPropPointsRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 RandPropPointsRec::RandPropPointsRec() {
 }

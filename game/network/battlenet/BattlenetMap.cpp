@@ -1,4 +1,4 @@
-#include "WoW/Source/Battlenet/BattlenetMap.h"
+#include "game/network/battlenet/BattlenetMap.h"
 
 // INLINED
 Battlenet::String::String() {

@@ -3,11 +3,11 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/BitArray.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
-#include "WoW/Source/Object/ObjectClient/Types.h"
+#include "engine/base/BitArray.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C3Vector.h"
+#include "game/sound/SoundInterface2.h"
+#include "game/entities/units/Types.h"
 
 class CGObject_C;
 class CObjectEffectDef;

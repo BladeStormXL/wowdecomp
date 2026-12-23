@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Model2/M2Light.h"
-#include "Engine/Source/Model2/M2Model.h"
-#include "Engine/Source/Tempest/C3Vector.h"
+#include "engine/models/M2Light.h"
+#include "engine/models/M2Model.h"
+#include "engine/math/C3Vector.h"
 
 class C3Vector;
 

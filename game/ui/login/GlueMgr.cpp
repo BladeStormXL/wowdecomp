@@ -1,4 +1,4 @@
-#include "GlueMgr.h"
+#include "game/ui/login/GlueMgr.h"
 
 // STATIC: 0x00B6AFF8
 const char* g_glueScriptEvents[NUM_GLUE_SCRIPT_EVENTS];

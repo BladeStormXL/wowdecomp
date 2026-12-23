@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Common/WowTime.h"
-#include "WoW/Source/Object/WGUID.h"
+#include "engine/storm/stpl.h"
+#include "game/world/time/WowTime.h"
+#include "game/entities/objects/WGUID.h"
 
 class CDataStore;
 

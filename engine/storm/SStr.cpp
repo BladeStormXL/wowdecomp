@@ -4,8 +4,8 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include "SOption.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/SOption.h"
+#include "engine/storm/storm.h"
 
 #define mix(a, b, c) \
     { \

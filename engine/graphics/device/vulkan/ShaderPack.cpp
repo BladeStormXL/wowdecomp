@@ -5,8 +5,8 @@
 #include <string_view>
 #include <vector>
 #include <windows.h>
-#include "Engine/Source/Gx/Vulkan/ShaderPack.h"
-#include "Engine/Source/Gx/Vulkan/WholeFile.h"
+#include "engine/graphics/device/vulkan/ShaderPack.h"
+#include "engine/graphics/device/vulkan/WholeFile.h"
 
 namespace GxVk {
 

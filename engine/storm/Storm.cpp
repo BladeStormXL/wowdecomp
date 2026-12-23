@@ -2,8 +2,8 @@
 #include <cstdlib>
 #include <process.h>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00CAE948
 static int32_t s_exitcode;

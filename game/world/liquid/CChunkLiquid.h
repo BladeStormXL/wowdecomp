@@ -3,17 +3,17 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/BitArray.h"
-#include "Engine/Source/Gx/Types.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/CRange.h"
-#include "Engine/Source/Tempest/C2iVector.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CAaBox.h"
-#include "Engine/Source/Tempest/CAaSphere.h"
-#include "WoW/Common/MapDefs.h"
+#include "engine/base/BitArray.h"
+#include "engine/graphics/device/Types.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/CRange.h"
+#include "engine/math/C2iVector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "engine/math/geometry/CAaSphere.h"
+#include "game/world/map/MapDefs.h"
 
 class CMapChunk;
 

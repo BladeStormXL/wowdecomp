@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 #include <ankerl/unordered_dense.h>
-#include "Engine/Source/Gx/Vulkan/Bindless.h"
+#include "engine/graphics/device/vulkan/Bindless.h"
 
 namespace GxVk {
 

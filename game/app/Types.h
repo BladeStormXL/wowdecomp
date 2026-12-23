@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Gx/Types.h"
+#include "engine/graphics/device/Types.h"
 
 struct CGxFormat;
 struct CpuHardware;

@@ -1,7 +1,7 @@
 #include <cstdint>
 #include <cstring>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/System/Unicode/Unicode.h"
+#include "engine/blizzard-core/text/Unicode.h"
 
 // STATIC: 0x009E5360
 const uint32_t System_Unicode::s_offsetsFromUTF8[7] = { 0x00000000, 0x00000000, 0x00003080, 0x000E2080, 0x03C82080, 0xFA082080, 0x82082080 };

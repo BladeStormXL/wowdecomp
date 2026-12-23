@@ -1,16 +1,16 @@
 #ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_ITEM_C_H
 #define WOW_SOURCE_OBJECT_OBJECTCLIENT_ITEM_C_H
 
-#include "WoW/Common/ComponentCore/Types.h"
+#include "game/entities/appearance/Types.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Magic/MagicClient/SpellEnums.h"
-#include "WoW/Source/Object/Item.h"
-#include "WoW/Source/Object/ObjectClient/Object_C.h"
-#include "WoW/Source/Object/ObjectClient/Unit_C.h"
+#include "engine/storm/stpl.h"
+#include "game/spells/SpellEnums.h"
+#include "game/entities/items/Item.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Unit_C.h"
 
 struct CClientObjCreate;
 class CImVector;

@@ -1,6 +1,6 @@
-#include "ArenaTeamCache.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Base/CDataStore.h"
+#include "game/data/cache/ArenaTeamCache.h"
+#include "engine/storm/storm.h"
+#include "engine/base/CDataStore.h"
 
 // VERIFY: ca1384a9 auto
 // OFFSET: 0x0098D1B0

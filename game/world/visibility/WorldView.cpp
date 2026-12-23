@@ -1,9 +1,9 @@
-#include "WorldView.h"
-#include "WoW/Common/MapDefs.h"
-#include "Engine/Source/Tempest/cmath.h"
-#include "WoW/Source/WorldClient/CWorldOcclusion.h"
-#include "WoW/Source/WorldClient/SortTable.h"
-#include "WoW/Source/WorldClient/World.h"
+#include "game/world/visibility/WorldView.h"
+#include "game/world/map/MapDefs.h"
+#include "engine/math/cmath.h"
+#include "game/world/visibility/CWorldOcclusion.h"
+#include "game/world/visibility/SortTable.h"
+#include "game/world/World.h"
 
 // STATIC: 0x00ADF378
 float CWorldView::s_fadeSize[5] = { 1.0f, 4.0f, 15.0f, 100.0f, 100000.0f };

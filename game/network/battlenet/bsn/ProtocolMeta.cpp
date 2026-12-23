@@ -1,4 +1,4 @@
-#include "WoW/Source/Battlenet/BSN/Protocol.h"
+#include "game/network/battlenet/bsn/Protocol.h"
 
 // VERIFY: b89f54af auto
 // OFFSET: 0x008889E0

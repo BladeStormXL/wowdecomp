@@ -4,17 +4,17 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Gx/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/c4vector.h"
-#include "Engine/Source/Tempest/CAaSphere.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "WoW/Source/LiquidSystem/Types.h"
-#include "Engine/Source/Services/Types.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/graphics/device/Types.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/c4vector.h"
+#include "engine/math/geometry/CAaSphere.h"
+#include "engine/math/CImVector.h"
+#include "game/world/liquid/Types.h"
+#include "engine/services/Types.h"
 
 template <class T>
 class IDatabase;

@@ -4,9 +4,9 @@
 #include <cstdint>
 #include <cstring>
 #include <windows.h>
-#include "Engine/Source/Storm/Source/SLog.h"
-#include "Engine/Source/Storm/Source/SOption.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/SLog.h"
+#include "engine/storm/SOption.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00CB7220
 static int32_t s_logsysteminit;

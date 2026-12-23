@@ -3,10 +3,10 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/Handle.h"
-#include "Engine/Source/Services/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C3Vector.h"
+#include "engine/base/Handle.h"
+#include "engine/services/Types.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C3Vector.h"
 
 class C2Vector;
 class CImVector;

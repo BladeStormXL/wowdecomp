@@ -1,4 +1,4 @@
-#include "Engine/Source/Model2/M2Data.h"
+#include "engine/models/M2Data.h"
 
 // VERIFY: f762ece4 auto
 // OFFSET: 0x0081CE60

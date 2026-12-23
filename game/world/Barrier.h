@@ -3,11 +3,11 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/C4Plane.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Services/Types.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/C4Plane.h"
+#include "engine/math/CImVector.h"
+#include "engine/storm/stpl.h"
+#include "engine/services/Types.h"
 
 class C2Vector;
 class C44Matrix;

@@ -3,15 +3,15 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/Os/OsTcp.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/Source/SLock.h"
-#include "Engine/Source/Storm/Source/SThread.h"
-#include "WoW/Source/WowServices/SRP6_Client.h"
-#include "WoW/Source/WowServices/Types.h"
-#include "WoW/Source/WowServices/WowConnection.h"
+#include "engine/base/CDataStore.h"
+#include "engine/platform/OsTcp.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/SLock.h"
+#include "engine/storm/SThread.h"
+#include "game/network/login/SRP6_Client.h"
+#include "game/network/login/Types.h"
+#include "game/network/connection/WowConnection.h"
 
 bool CanReadNumBytes(CDataStore& msg, uint32_t bytes);
 

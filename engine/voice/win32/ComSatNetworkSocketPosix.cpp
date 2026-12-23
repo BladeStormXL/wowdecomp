@@ -3,7 +3,7 @@
 #include <winsock2.h>
 #include <windows.h>
 #include <cstring>
-#include "Engine/Source/ComSat/ComSatNetwork.h"
+#include "engine/voice/ComSatNetwork.h"
 
 typedef int (WSAAPI* WSAIOCTLPROC)(SOCKET, DWORD, LPVOID, DWORD, LPVOID, DWORD, LPDWORD, LPWSAOVERLAPPED, LPWSAOVERLAPPED_COMPLETION_ROUTINE);
 

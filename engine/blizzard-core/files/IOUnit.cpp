@@ -1,7 +1,7 @@
 #include <cstdint>
 #include <new>
-#include "Engine/Source/BlizzardCore/Source/Packages/iounit/IOUnit.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/iounit/IOUnitContainer.h"
+#include "engine/blizzard-core/files/IOUnit.h"
+#include "engine/blizzard-core/files/IOUnitContainer.h"
 
 // INLINED
 IOUnit::IOUnit(IOUnit* next, bool ownsMemory) {

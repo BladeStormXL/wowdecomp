@@ -3,22 +3,22 @@
 #include <cstdio>
 #include <cstring>
 #include <new>
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/IOMopaqUnit.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/SFile.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/SFileArchives.h"
-#include "Engine/Source/BlizzardCore/Source/System/Debug/Debug.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/Streaming.h"
-#include "Engine/Source/BlizzardCore/Source/System/Debug/ErrorStack.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/File.h"
-#include "Engine/Source/BlizzardCore/Source/System/Log/Log.h"
-#include "Engine/Source/BlizzardCore/Source/System/Memory/MemoryStorm.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/Path.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
-#include "Engine/Source/BlizzardCore/Source/System/Thread/Thread.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Util/Hash.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/Source/MD5.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/blizzard-core/mpq/IOMopaqUnit.h"
+#include "engine/blizzard-core/mpq/SFile.h"
+#include "engine/blizzard-core/mpq/SFileArchives.h"
+#include "engine/blizzard-core/debug/Debug.h"
+#include "engine/blizzard-core/streaming/Streaming.h"
+#include "engine/blizzard-core/debug/ErrorStack.h"
+#include "engine/blizzard-core/files/File.h"
+#include "engine/blizzard-core/debug/Log.h"
+#include "engine/blizzard-core/memory/MemoryStorm.h"
+#include "engine/blizzard-core/text/Path.h"
+#include "engine/blizzard-core/text/String.h"
+#include "engine/blizzard-core/threads/Thread.h"
+#include "engine/blizzard-core/util/Hash.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/crypto/MD5.h"
 
 // STATIC: 0x00B32038
 static SFileStreamingStatus s_streamingStatus;

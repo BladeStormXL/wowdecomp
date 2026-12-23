@@ -4,12 +4,12 @@
 #include <cstdint>
 #include <string>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/Manifests.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/Storage.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/Streaming.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/File.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/Filestack_Streaming.h"
-#include "Engine/Source/BlizzardCore/Source/System/Memory/MemoryStorm.h"
+#include "engine/blizzard-core/streaming/Manifests.h"
+#include "engine/blizzard-core/streaming/Storage.h"
+#include "engine/blizzard-core/streaming/Streaming.h"
+#include "engine/blizzard-core/files/File.h"
+#include "engine/blizzard-core/files/Filestack_Streaming.h"
+#include "engine/blizzard-core/memory/MemoryStorm.h"
 
 // STATIC: 0x00AB9345
 static bool s_stackedClose = true;

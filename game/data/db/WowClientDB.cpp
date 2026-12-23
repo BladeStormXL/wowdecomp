@@ -1,4 +1,4 @@
-#include "WoW/Source/DB/WowClientDB.h"
+#include "game/data/db/WowClientDB.h"
 
 // INLINED
 WowClientDB_Base::WowClientDB_Base() {

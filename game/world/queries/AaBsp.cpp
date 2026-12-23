@@ -1,10 +1,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include "WoW/Common/AaBsp.h"
-#include "WoW/Common/Types.h"
-#include "WoW/Source/WorldClient/Types.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "game/world/queries/AaBsp.h"
+#include "game/data/Types.h"
+#include "game/world/map/Types.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00CDD7A0
 CAaBspDigestCache* g_BspDigestCache;

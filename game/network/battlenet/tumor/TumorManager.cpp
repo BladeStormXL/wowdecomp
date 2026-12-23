@@ -1,8 +1,8 @@
-#include "WoW/Source/Battlenet/Tumor/TumorManager.h"
+#include "game/network/battlenet/tumor/TumorManager.h"
 #include <cstring>
 #include <new>
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Battlenet/Tumor/CreepTendril.h"
+#include "engine/storm/storm.h"
+#include "game/network/battlenet/tumor/CreepTendril.h"
 
 // STATIC: 0x00DCEE58
 BSN::FourCC Battlenet::Event::CREEP("Crep");

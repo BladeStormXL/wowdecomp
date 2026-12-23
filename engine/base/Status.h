@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/base/Types.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/storm.h"
 
 class CStatus {
     public:

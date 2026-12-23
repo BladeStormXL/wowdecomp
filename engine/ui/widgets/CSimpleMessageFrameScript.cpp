@@ -1,13 +1,13 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CSimpleMessageFrame.h"
-#include "Engine/Source/Frame/CSimpleFont.h"
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/FrameXML/LoadXML.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/lua-5.1/src/lauxlib.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
+#include "engine/ui/widgets/CSimpleMessageFrame.h"
+#include "engine/ui/regions/CSimpleFont.h"
+#include "engine/ui/script/FrameScript.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "engine/ui/xml/LoadXML.h"
+#include "engine/storm/storm.h"
+#include "third-party/lua-5.1/src/lauxlib.h"
+#include "third-party/lua-5.1/src/lua.h"
 
 // VERIFY: 792a676f auto
 // OFFSET: 0x009748D0

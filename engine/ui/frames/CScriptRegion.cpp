@@ -1,18 +1,18 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CScriptRegion.h"
-#include "Engine/Source/Base/Coordinate.h"
-#include "Engine/Source/Base/Status.h"
-#include "Engine/Source/Frame/CSimpleAlphaAnim.h"
-#include "Engine/Source/Frame/CSimpleAnimGroup.h"
-#include "Engine/Source/Frame/CSimpleFrame.h"
-#include "Engine/Source/Frame/CSimpleTop.h"
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "Engine/Source/FrameXML/LoadXML.h"
-#include "Engine/Source/FrameXML/XMLTree.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/CRect.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
+#include "engine/ui/frames/CScriptRegion.h"
+#include "engine/base/Coordinate.h"
+#include "engine/base/Status.h"
+#include "engine/ui/animations/CSimpleAlphaAnim.h"
+#include "engine/ui/animations/CSimpleAnimGroup.h"
+#include "engine/ui/frames/CSimpleFrame.h"
+#include "engine/ui/frames/CSimpleTop.h"
+#include "engine/ui/script/FrameScript.h"
+#include "engine/ui/xml/LoadXML.h"
+#include "engine/ui/xml/XMLTree.h"
+#include "engine/storm/storm.h"
+#include "engine/math/geometry/CRect.h"
+#include "third-party/lua-5.1/src/lua.h"
 
 // STATIC: 0x00B49978
 int32_t CScriptRegion::s_objectType;

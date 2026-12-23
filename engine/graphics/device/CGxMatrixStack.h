@@ -1,10 +1,10 @@
 #ifndef ENGINE_SOURCE_GX_CGXMATRIXSTACK_H
 #define ENGINE_SOURCE_GX_CGXMATRIXSTACK_H
 
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/C44Matrix.h"
+#include "engine/math/C44Matrix.h"
 
 class CGxMatrixStack {
     public:

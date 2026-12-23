@@ -1,16 +1,16 @@
 #ifndef WOW_SOURCE_UI_COOLDOWN_H
 #define WOW_SOURCE_UI_COOLDOWN_H
 
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 #include <typeinfo>
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Frame/CSimpleFrame.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Services/Types.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/ui/frames/CSimpleFrame.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/CImVector.h"
+#include "engine/services/Types.h"
 
 class CRect;
 class CRenderBatch;

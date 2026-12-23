@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/TransportRotationRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/TransportRotationRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 TransportRotationRec::TransportRotationRec() {
 }

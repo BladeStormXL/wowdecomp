@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/ComSat/ComSatInterface.h"
-#include "Engine/Source/ComSat/ComSatNetwork.h"
+#include "engine/voice/ComSatInterface.h"
+#include "engine/voice/ComSatNetwork.h"
 
 namespace ComSat {
 

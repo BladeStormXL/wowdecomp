@@ -3,9 +3,9 @@
 #include <cstdint>
 #include <string>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/Manifests.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/File.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
+#include "engine/blizzard-core/streaming/Manifests.h"
+#include "engine/blizzard-core/files/File.h"
+#include "engine/blizzard-core/text/String.h"
 
 // VERIFY: ef87a039 manual
 // OFFSET: 0x0042E100

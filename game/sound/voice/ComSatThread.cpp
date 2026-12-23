@@ -1,11 +1,11 @@
-#include "ComSatThread.h"
-#include "Engine/Source/ComSat/ComSatInterface.h"
-#include "Engine/Source/Os/Input.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/SoundEngine/SoundEngine.h"
-#include "WoW/Source/Game/GameClient/ComSatClient.h"
-#include "Engine/Source/Storm/Source/SLock.h"
-#include "Engine/Source/Storm/Source/SThread.h"
+#include "game/sound/voice/ComSatThread.h"
+#include "engine/voice/ComSatInterface.h"
+#include "engine/platform/Input.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/sound/SoundEngine.h"
+#include "game/sound/voice/ComSatClient.h"
+#include "engine/storm/SLock.h"
+#include "engine/storm/SThread.h"
 
 // STATIC: 0x00D37D20
 int32_t ComSatThread::s_threadRunning;

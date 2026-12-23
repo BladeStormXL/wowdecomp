@@ -1,6 +1,6 @@
 #include <cstring>
 #include "lmemPool.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00A47FBC
 static const uint32_t s_blocksizes[] = { 16, 24, 32, 40, 64, 80, 128, 160, 256 };

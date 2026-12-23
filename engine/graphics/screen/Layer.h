@@ -2,9 +2,9 @@
 #define ENGINE_SOURCE_SCRN_LAYER_H
 
 #include <cstdint>
-#include "Engine/Source/Base/Handle.h"
-#include "Engine/Source/Storm/H/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/base/Handle.h"
+#include "engine/storm/Types.h"
+#include "engine/storm/stpl.h"
 
 class CILayer : public CHandleObject {
     public:

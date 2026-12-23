@@ -1,5 +1,5 @@
-#include "Object.h"
-#include "WoW/Source/Object/MirrorCheck.h"
+#include "game/entities/objects/Object.h"
+#include "game/entities/objects/MirrorCheck.h"
 
 // STATIC: 0x00AC47D8
 const uint32_t CGObject::s_savedFields[CGObject::NUM_SAVED_FIELDS] = {

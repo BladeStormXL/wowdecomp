@@ -2,7 +2,7 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
+#include "engine/blizzard-core/threads/Lock.h"
 
 // OFFSET: 0x00428300
 int32_t Blizzard::Lock::Atomic::Increment() {

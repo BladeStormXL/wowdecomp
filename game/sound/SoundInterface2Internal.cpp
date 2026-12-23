@@ -4,14 +4,14 @@
 #include <cstdlib>
 #include <cstring>
 #include <new>
-#include "WoW/Source/SoundInterface/SoundInterface2Internal.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/crandom.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
-#include "WoW/Source/SoundInterface/SoundInterface2ZoneSounds.h"
-#include "WoW/Source/Ui/CGWorldStateInfo.h"
+#include "game/sound/SoundInterface2Internal.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/storm/storm.h"
+#include "engine/math/crandom.h"
+#include "game/data/db/DBClient.h"
+#include "game/sound/SoundInterface2.h"
+#include "game/sound/SoundInterface2ZoneSounds.h"
+#include "game/ui/pvp/CGWorldStateInfo.h"
 
 // STATIC: 0x00B4AD3C
 static TSGrowableArray<SOUNDKITDEF*> s_soundKitDefs;

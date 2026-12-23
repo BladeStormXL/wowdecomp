@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Common/ComponentCore/Types.h"
-#include "WoW/Source/Glue/Types.h"
+#include "game/entities/appearance/Types.h"
+#include "game/ui/login/Types.h"
 
 class CM2Model;
 

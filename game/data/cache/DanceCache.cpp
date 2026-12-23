@@ -1,7 +1,7 @@
-#include "DanceCache.h"
+#include "game/data/cache/DanceCache.h"
 #include <cstring>
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/base/CDataStore.h"
+#include "engine/storm/storm.h"
 
 // INLINED
 DanceCache::DanceCache() {

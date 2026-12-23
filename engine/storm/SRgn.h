@@ -2,8 +2,8 @@
 #define ENGINE_SOURCE_STORM_SOURCE_SRGN_H
 
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/storm.h"
 
 struct HLOCKEDRGN__ {
     /* 0000 */ int32_t unused;

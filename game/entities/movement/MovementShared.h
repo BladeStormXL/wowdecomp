@@ -4,12 +4,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Net/Types.h"
-#include "WoW/Source/Object/ObjectClient/Object_C.h"
-#include "WoW/Source/Object/Passenger.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/storm/stpl.h"
+#include "game/network/Types.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/movement/Passenger.h"
 
 class C44Matrix;
 class CMoveSpline;

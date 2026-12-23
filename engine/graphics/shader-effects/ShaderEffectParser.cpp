@@ -2,8 +2,8 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
-#include "Engine/Source/ShaderEffect/ShaderEffectParser.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/graphics/shader-effects/ShaderEffectParser.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00A4D678
 const EGxTexOp CShaderEffectParser::s_gxTexOpValues[GxTexOps_Last] = {

@@ -2,7 +2,7 @@
 #define ENGINE_SOURCE_GX_VULKAN_SWAPCHAIN_H
 
 #include <vector>
-#include "Engine/Source/Gx/Vulkan/Frames.h"
+#include "engine/graphics/device/vulkan/Frames.h"
 
 namespace GxVk {
 

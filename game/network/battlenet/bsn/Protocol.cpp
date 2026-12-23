@@ -1,5 +1,5 @@
-#include "WoW/Source/Battlenet/BSN/Protocol.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "game/network/battlenet/bsn/Protocol.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: fcec72ef auto
 // OFFSET: 0x00889E50

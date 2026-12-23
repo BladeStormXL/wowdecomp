@@ -1,9 +1,9 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CScriptObject.h"
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
+#include "engine/ui/frames/CScriptObject.h"
+#include "engine/ui/script/FrameScript.h"
+#include "engine/storm/storm.h"
+#include "third-party/lua-5.1/src/lua.h"
 
 // STATIC: 0x00B4997C
 int32_t CScriptObject::s_objectType;

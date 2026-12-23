@@ -2,8 +2,8 @@
 #define WOW_SOURCE_UI_SCRIPTEVENTS_H
 
 #include <cstdint>
-#include "WoW/Source/Object/WGUID.h"
-#include "WoW/Source/Ui/Types.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/ui/framework/Types.h"
 
 class CGUnit_C;
 class SpellRec;

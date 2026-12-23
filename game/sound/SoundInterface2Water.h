@@ -4,8 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
+#include "engine/math/C3Vector.h"
+#include "game/sound/SoundInterface2.h"
 
 struct SI2WaterSound {
     /* 0000 */ float m_distanceSq;

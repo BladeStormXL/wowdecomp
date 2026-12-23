@@ -1,7 +1,7 @@
-#include "Engine/Source/ComSat/ComSatSoundCODEC.h"
-#include "Engine/Source/ComSat/ComSatAllocator.h"
-#include "Engine/Source/ComSat/ComSatSoundLevelCalculator.h"
-#include "Engine/Source/ComSat/ComSatSpirit.h"
+#include "engine/voice/ComSatSoundCODEC.h"
+#include "engine/voice/ComSatAllocator.h"
+#include "engine/voice/ComSatSoundLevelCalculator.h"
+#include "engine/voice/ComSatSpirit.h"
 #include <cstring>
 #include <new>
 

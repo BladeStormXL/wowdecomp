@@ -1,6 +1,6 @@
-#include "WoW/Source/Ui/UILCD/Windows/LCDCollection.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Ui/UILCD/Windows/LCDGfx.h"
+#include "game/ui/lcd/LCDCollection.h"
+#include "engine/storm/storm.h"
+#include "game/ui/lcd/LCDGfx.h"
 
 // VERIFY: 33719c71 manual
 // OFFSET: 0x0095B820

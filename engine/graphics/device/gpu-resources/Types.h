@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/C2iVector.h"
+#include "engine/math/C2iVector.h"
 
 enum : uint32_t {
     PrimMask_Vertex = 0x1,

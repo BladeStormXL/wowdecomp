@@ -4,9 +4,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Frame/CSimpleModel.h"
-#include "WoW/Source/Object/WGUID.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/ui/widgets/CSimpleModel.h"
+#include "game/entities/objects/WGUID.h"
 
 class CGUnit_C;
 class CreatureStats_C;

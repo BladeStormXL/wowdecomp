@@ -3,10 +3,10 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "ThirdParty/lgLcd/lglcd.h"
-#include "WoW/Source/Ui/UILCD/Windows/LCDConnection.h"
-#include "WoW/Source/Ui/UILCD/Windows/LCDBase.h"
+#include "engine/storm/stpl.h"
+#include "third-party/lg-lcd/lglcd.h"
+#include "game/ui/lcd/LCDConnection.h"
+#include "game/ui/lcd/LCDBase.h"
 
 class CEzLcdPage;
 class CLCDBitmap;

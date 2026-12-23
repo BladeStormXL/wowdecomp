@@ -1,14 +1,14 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CSimpleScrollFrame.h"
-#include "Engine/Source/Base/Coordinate.h"
-#include "Engine/Source/Frame/CScriptObject.h"
-#include "Engine/Source/Frame/CSimpleFrame.h"
-#include "Engine/Source/Frame/CSimpleTop.h"
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/lua-5.1/src/lauxlib.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
+#include "engine/ui/widgets/CSimpleScrollFrame.h"
+#include "engine/base/Coordinate.h"
+#include "engine/ui/frames/CScriptObject.h"
+#include "engine/ui/frames/CSimpleFrame.h"
+#include "engine/ui/frames/CSimpleTop.h"
+#include "engine/ui/script/FrameScript.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "third-party/lua-5.1/src/lauxlib.h"
+#include "third-party/lua-5.1/src/lua.h"
 
 // VERIFY: 37637b0d manual
 // OFFSET: 0x00972210

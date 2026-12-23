@@ -1,14 +1,14 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/ConsoleBase/ConsoleVar.h"
-#include "Engine/Source/SoundEngine/SoundEngine.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
-#include "WoW/Source/DB/Rec/ItemGroupSoundsRec.h"
-#include "WoW/Source/Object/ObjectClient/Item_C.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
-#include "Engine/Source/Tempest/crandom.h"
-#include "WoW/Source/Object/ObjectClient/Unit_C.h"
-#include "WoW/Source/ObjectMgrClient/ObjectMgrClient.h"
+#include "engine/console/ConsoleVar.h"
+#include "engine/sound/SoundEngine.h"
+#include "game/data/db/DBClient.h"
+#include "game/data/records/ItemGroupSoundsRec.h"
+#include "game/entities/items/Item_C.h"
+#include "game/sound/SoundInterface2.h"
+#include "engine/math/crandom.h"
+#include "game/entities/units/Unit_C.h"
+#include "game/entities/manager/ObjectMgrClient.h"
 
 // VERIFY: 88e41fa1 auto
 // OFFSET: 0x004CFB50

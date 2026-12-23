@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/DeathThudLookupsRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/DeathThudLookupsRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 DeathThudLookupsRec::DeathThudLookupsRec() {
 }

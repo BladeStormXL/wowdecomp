@@ -1,23 +1,23 @@
-#include "CWorldOcclusion.h"
+#include "game/world/visibility/CWorldOcclusion.h"
 #include <cfloat>
 #include <malloc.h>
 #include <cmath>
 #include <cstring>
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/CAaBox.h"
-#include "Engine/Source/Tempest/CAaSphere.h"
-#include "Engine/Source/Tempest/CFrustum.h"
-#include "Engine/Source/Tempest/cmath.h"
-#include "WoW/Source/WorldClient/CPortalView.h"
-#include "WoW/Source/WorldClient/CWorldMath.h"
-#include "WoW/Source/WorldClient/CMap.h"
-#include "WoW/Source/WorldClient/Types.h"
-#include "WoW/Source/WorldClient/World.h"
-#include "WoW/Source/WorldClient/WorldView.h"
-#include "WoW/Source/WorldClient/CMapChunk.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Gx/CGxBuf.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "engine/math/geometry/CAaSphere.h"
+#include "engine/math/geometry/CFrustum.h"
+#include "engine/math/cmath.h"
+#include "game/world/buildings/CPortalView.h"
+#include "game/world/queries/CWorldMath.h"
+#include "game/world/map/CMap.h"
+#include "game/world/map/Types.h"
+#include "game/world/World.h"
+#include "game/world/visibility/WorldView.h"
+#include "game/world/terrain/CMapChunk.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/graphics/device/gpu-resources/CGxBuf.h"
+#include "engine/graphics/device/CGxDevice.h"
 
 static const float CBSCALE = 64.0f;
 

@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Object/WGUID.h"
-#include "WoW/Source/Object/ObjectClient/Types.h"
-#include "WoW/Source/Net/Types.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/units/Types.h"
+#include "game/network/Types.h"
 
 class CDataStore;
 

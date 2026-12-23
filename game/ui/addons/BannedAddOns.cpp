@@ -1,10 +1,10 @@
-#include "BannedAddOns.h"
+#include "game/ui/addons/BannedAddOns.h"
 #include <cstring>
-#include "Engine/Source/Os/OsFile.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/Source/MD5.h"
-#include "WoW/Source/Client.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
+#include "engine/platform/OsFile.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/crypto/MD5.h"
+#include "game/app/Client.h"
+#include "game/data/db/DBClient.h"
 
 // STATIC: 0x00A1D648
 static const uint8_t s_emptyMd5[16] = { 0xD4, 0x1D, 0x8C, 0xD9, 0x8F, 0x00, 0xB2, 0x04, 0xE9, 0x80, 0x09, 0x98, 0xEC, 0xF8, 0x42, 0x7E };

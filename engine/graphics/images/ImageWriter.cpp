@@ -4,10 +4,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include "Engine/Source/Images/ImageWriter.h"
-#include "Engine/Source/jpeg/jpeglib.h"
-#include "Engine/Source/jpeg/jmemnobs.h"
-#include "Engine/Source/jpeg/jmemsrc.h"
+#include "engine/graphics/images/ImageWriter.h"
+#include "third-party/jpeg/jpeglib.h"
+#include "third-party/jpeg/jmemnobs.h"
+#include "third-party/jpeg/jmemsrc.h"
 
 // STATIC: 0x009EE118
 static const int32_t s_luminanceTables[11][64] = {

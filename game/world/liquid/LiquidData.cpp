@@ -1,6 +1,6 @@
-#include "Liquid.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/WorldClient/CMapChunk.h"
+#include "game/world/liquid/Liquid.h"
+#include "engine/storm/storm.h"
+#include "game/world/terrain/CMapChunk.h"
 
 // STATIC: 0x00A59484
 uint8_t Liquid::CAreaData::s_emptyTable[8] = { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };

@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/ItemGroupSoundsRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/ItemGroupSoundsRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 ItemGroupSoundsRec::ItemGroupSoundsRec() {
 }

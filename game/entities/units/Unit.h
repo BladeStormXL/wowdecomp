@@ -4,10 +4,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Object/Types.h"
-#include "WoW/Source/Object/Object.h"
-#include "WoW/Source/Object/WGUID.h"
-#include "Engine/Source/Tempest/C3Vector.h"
+#include "game/entities/objects/Types.h"
+#include "game/entities/objects/Object.h"
+#include "game/entities/objects/WGUID.h"
+#include "engine/math/C3Vector.h"
 
 class CGUnitData;
 enum EMOTE_FLAGS : int32_t;

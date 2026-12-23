@@ -2,18 +2,18 @@
 #include <cstdint>
 #include <cstring>
 #include <malloc.h>
-#include "Engine/Source/Base/Profile.h"
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/Base/Status.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/Source/MD5.h"
-#include "Engine/Source/lua-5.1/src/lauxlib.h"
-#include "Engine/Source/lua-5.1/src/lmemPool.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
-#include "Engine/Source/lua-5.1/src/lualib.h"
+#include "engine/base/Profile.h"
+#include "engine/ui/script/FrameScript.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "engine/base/Status.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/crypto/MD5.h"
+#include "third-party/lua-5.1/src/lauxlib.h"
+#include "third-party/lua-5.1/src/lmemPool.h"
+#include "third-party/lua-5.1/src/lua.h"
+#include "third-party/lua-5.1/src/lualib.h"
 #include <ctime>
 
 // STATIC: 0x00D3F780

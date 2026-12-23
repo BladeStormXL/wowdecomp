@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/C3Ray.h"
-#include "Engine/Source/Tempest/C3Segment.h"
-#include "WoW/Source/WorldClient/MapObjGroup.h"
+#include "engine/math/geometry/C3Ray.h"
+#include "engine/math/geometry/C3Segment.h"
+#include "game/world/buildings/MapObjGroup.h"
 
 class CAaBsp;
 class CAaBspNode;

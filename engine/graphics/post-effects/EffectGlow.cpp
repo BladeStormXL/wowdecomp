@@ -1,11 +1,11 @@
-#include "Engine/Source/FFX/EffectGlow.h"
-#include "Engine/Source/ConsoleBase/ConsoleVar.h"
-#include "Engine/Source/FFX/PassBox4.h"
-#include "Engine/Source/FFX/PassGauss4.h"
-#include "Engine/Source/FFX/PassGlow.h"
-#include "Engine/Source/FFX/PassGlowWave.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/graphics/post-effects/EffectGlow.h"
+#include "engine/console/ConsoleVar.h"
+#include "engine/graphics/post-effects/PassBox4.h"
+#include "engine/graphics/post-effects/PassGauss4.h"
+#include "engine/graphics/post-effects/PassGlow.h"
+#include "engine/graphics/post-effects/PassGlowWave.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: 4c7e5407 auto
 // OFFSET: 0x008BFD30

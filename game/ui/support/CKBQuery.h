@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Ui/KnowledgeBase.h"
+#include "game/ui/support/KnowledgeBase.h"
 
 class CKBQuery : public CKBPage {
     public:

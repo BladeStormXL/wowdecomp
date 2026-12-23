@@ -4,11 +4,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/ComSat/ComSatInterface.h"
-#include "Engine/Source/SoundEngine/SoundEngine.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/Source/SLock.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
+#include "engine/voice/ComSatInterface.h"
+#include "engine/sound/SoundEngine.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/SLock.h"
+#include "game/sound/SoundInterface2.h"
 
 namespace ComSat {
 namespace Sound {

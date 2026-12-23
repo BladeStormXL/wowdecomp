@@ -1,12 +1,12 @@
 #if defined(WOWDECOMP_ARCH_64)
 
-#include "WoW/Source/Game/GameClient/WardenClient.h"
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/Source/SLock.h"
-#include "WoW/Source/Net/Types.h"
-#include "WoW/Source/WowSvcs/WowSvcsClient/ClientServices.h"
+#include "game/network/warden/WardenClient.h"
+#include "engine/base/CDataStore.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/SLock.h"
+#include "game/network/Types.h"
+#include "game/network/client-services/ClientServices.h"
 
 // STATIC: 0x00D31A58
 static uint32_t s_lastProcessTime;

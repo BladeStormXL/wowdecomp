@@ -1,15 +1,15 @@
 #ifndef WOW_SOURCE_UI_CHATBUBBLEFRAME_H
 #define WOW_SOURCE_UI_CHATBUBBLEFRAME_H
 
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 #include <typeinfo>
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Frame/CSimpleFrame.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "WoW/Source/Object/WGUID.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/ui/frames/CSimpleFrame.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C3Vector.h"
+#include "game/entities/objects/WGUID.h"
 
 class CGUnit_C;
 class CGWorldFrame;

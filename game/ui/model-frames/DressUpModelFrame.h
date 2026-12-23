@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "WoW/Source/Ui/CharacterModelBase.h"
-#include "WoW/Source/Object/ObjectClient/Unit_C.h"
+#include "engine/memory/CDataAllocator.h"
+#include "game/ui/model-frames/CharacterModelBase.h"
+#include "game/entities/units/Unit_C.h"
 
 class CCharacterComponent;
 class CSimpleFrame;

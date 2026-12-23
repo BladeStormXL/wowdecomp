@@ -3,12 +3,12 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/Source/SLock.h"
-#include "WoW/Source/Battlenet/Battlenet.h"
-#include "WoW/Source/Battlenet/BattlenetProtocol.h"
-#include "WoW/Source/WowServices/Login.h"
-#include "WoW/Source/WowServices/WowConnection.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/SLock.h"
+#include "game/network/battlenet/Battlenet.h"
+#include "game/network/battlenet/BattlenetProtocol.h"
+#include "game/network/login/Login.h"
+#include "game/network/connection/WowConnection.h"
 
 #ifdef GetCurrentTime
 #undef GetCurrentTime

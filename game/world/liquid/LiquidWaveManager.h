@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "WoW/Source/LiquidSystem/Liquid.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/math/C3Vector.h"
+#include "game/world/liquid/Liquid.h"
 
 namespace Liquid {
     struct SWave {

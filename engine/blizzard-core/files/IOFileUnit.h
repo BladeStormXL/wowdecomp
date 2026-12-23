@@ -2,8 +2,8 @@
 #define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_IOUNIT_IOFILEUNIT_H
 
 #include <cstdint>
-#include "Engine/Source/BlizzardCore/Source/Packages/iounit/IOUnit.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/Types.h"
+#include "engine/blizzard-core/files/IOUnit.h"
+#include "engine/blizzard-core/files/Types.h"
 
 class IOFileUnit : public IOUnitWithIdentifier<'file'> {
     public:

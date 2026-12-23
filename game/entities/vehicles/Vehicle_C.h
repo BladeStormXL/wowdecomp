@@ -4,10 +4,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Object/WGUID.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "WoW/Source/Object/Passenger.h"
+#include "game/entities/objects/WGUID.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C44Matrix.h"
+#include "game/entities/movement/Passenger.h"
 
 class CM2Model;
 struct CClientObjCreate;

@@ -1,7 +1,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/System/Thread/Thread.h"
+#include "engine/blizzard-core/threads/Thread.h"
 
 // STATIC: 0x00B38334
 static System_Thread::UsingThread s_usingThread;

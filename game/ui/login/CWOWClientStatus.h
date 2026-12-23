@@ -3,8 +3,8 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Base/Status.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/base/Status.h"
+#include "engine/storm/storm.h"
 
 class CWOWClientStatus : public CStatus {
     public:

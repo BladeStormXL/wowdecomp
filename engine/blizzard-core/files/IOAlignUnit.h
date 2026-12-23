@@ -2,7 +2,7 @@
 #define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_IOUNIT_IOALIGNUNIT_H
 
 #include <cstdint>
-#include "Engine/Source/BlizzardCore/Source/Packages/iounit/IOUnit.h"
+#include "engine/blizzard-core/files/IOUnit.h"
 
 class IOAlignUnit : public IOUnitWithIdentifier<'alig'> {
     public:

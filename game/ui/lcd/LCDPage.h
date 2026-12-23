@@ -3,8 +3,8 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Ui/UILCD/Windows/LCDBitmap.h"
-#include "WoW/Source/Ui/UILCD/Windows/LCDCollection.h"
+#include "game/ui/lcd/LCDBitmap.h"
+#include "game/ui/lcd/LCDCollection.h"
 
 class CLCDPage : public CLCDCollection {
     public:

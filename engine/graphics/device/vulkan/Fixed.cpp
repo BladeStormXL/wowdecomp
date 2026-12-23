@@ -1,8 +1,8 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
-#include "Engine/Source/Gx/CGxDeviceVulkan/DrawState.h"
-#include "Engine/Source/ShaderEffect/Types.h"
+#include "engine/graphics/device/vulkan/DrawState.h"
+#include "engine/graphics/shader-effects/Types.h"
 
 using namespace GxVk;
 

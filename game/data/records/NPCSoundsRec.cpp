@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/NPCSoundsRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/NPCSoundsRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 NPCSoundsRec::NPCSoundsRec() {
 }

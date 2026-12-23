@@ -4,9 +4,9 @@
 #include <windows.h>
 #include <cstdlib>
 #include <new>
-#include "Engine/Source/Os/System.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/platform/System.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00D4159C
 static OsTimeManager* s_OsTimeMgr;

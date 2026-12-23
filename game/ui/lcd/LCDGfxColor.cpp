@@ -1,4 +1,4 @@
-#include "WoW/Source/Ui/UILCD/Windows/LCDGfx.h"
+#include "game/ui/lcd/LCDGfx.h"
 #include <cstring>
 
 // VERIFY: f9cf7e53 auto

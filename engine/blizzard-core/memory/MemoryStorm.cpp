@@ -1,7 +1,7 @@
 #include <cstdint>
-#include "Engine/Source/BlizzardCore/Source/System/Memory/MemoryStorm.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/BlizzardCore/Source/System/Using/Using.h"
+#include "engine/blizzard-core/memory/MemoryStorm.h"
+#include "engine/storm/storm.h"
+#include "engine/blizzard-core/system/Using.h"
 
 static System_Memory::UsingMemory s_usingMemory;
 

@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Net/Types.h"
+#include "game/network/Types.h"
 
 class CDataStore;
 struct lua_State;

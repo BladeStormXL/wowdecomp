@@ -3,14 +3,14 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Object/Container.h"
-#include "WoW/Source/Object/Corpse.h"
-#include "WoW/Source/Object/DynamicObject.h"
-#include "WoW/Source/Object/GameObject.h"
-#include "WoW/Source/Object/Item.h"
-#include "WoW/Source/Object/Object.h"
-#include "WoW/Source/Object/Player.h"
-#include "WoW/Source/Object/Unit.h"
+#include "game/entities/items/Container.h"
+#include "game/entities/corpses/Corpse.h"
+#include "game/entities/objects/DynamicObject.h"
+#include "game/entities/game-objects/GameObject.h"
+#include "game/entities/items/Item.h"
+#include "game/entities/objects/Object.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/units/Unit.h"
 
 static const int32_t NUM_OBJECT_FIELD_DESCRIPTORS = 5;
 static const int32_t NUM_ITEM_FIELD_DESCRIPTORS = 38;

@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/SpellRadiusRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/SpellRadiusRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 SpellRadiusRec::SpellRadiusRec() {
 }

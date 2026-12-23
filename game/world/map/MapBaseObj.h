@@ -3,10 +3,10 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/ObjectAlloc.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/WorldClient/CMapBaseObjLink.h"
-#include "WoW/Source/WorldClient/Types.h"
+#include "engine/base/ObjectAlloc.h"
+#include "engine/storm/stpl.h"
+#include "game/world/map/CMapBaseObjLink.h"
+#include "game/world/map/Types.h"
 
 class CM2Lighting;
 class CMapBaseObj;

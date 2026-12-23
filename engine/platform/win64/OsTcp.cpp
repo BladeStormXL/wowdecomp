@@ -8,10 +8,10 @@
 #include <winsock2.h>
 #include <mswsock.h>
 #include <windows.h>
-#include "Engine/Source/Os/W64/OsTcpConn.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/Source/SLock.h"
+#include "engine/platform/win64/OsTcpConn.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/SLock.h"
 
 // STATIC: 0x00B1D3F4
 const char* OsNet::OSNETERR_INTERNAL = "Internal error";

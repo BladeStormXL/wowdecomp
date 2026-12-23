@@ -1,23 +1,23 @@
-#include "RealmList.h"
+#include "game/ui/login/RealmList.h"
 #include <cmath>
 #include <cstdlib>
 #include <new>
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
-#include "WoW/Source/Glue/Types.h"
-#include "WoW/Source/WowServices/Types.h"
-#include "WoW/Source/WowSvcs/WowSvcsClient/ClientServices.h"
+#include "engine/ui/script/FrameScript.h"
+#include "engine/storm/storm.h"
+#include "game/data/db/DBClient.h"
+#include "game/ui/login/Types.h"
+#include "game/network/login/Types.h"
+#include "game/network/client-services/ClientServices.h"
 #include <cstdint>
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/FrameXML/LoadXML.h"
-#include "Engine/Source/lua-5.1/src/lauxlib.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
-#include "WoW/Source/Client.h"
-#include "WoW/Source/Glue/CGlueMgr.h"
-#include "WoW/Source/WowServices/Login.h"
-#include "Engine/Source/Tempest/cmath.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "engine/ui/xml/LoadXML.h"
+#include "third-party/lua-5.1/src/lauxlib.h"
+#include "third-party/lua-5.1/src/lua.h"
+#include "game/app/Client.h"
+#include "game/ui/login/CGlueMgr.h"
+#include "game/network/login/Login.h"
+#include "engine/math/cmath.h"
 
 // STATIC: 0x00AC4188
 int32_t CRealmList::m_selectedCategory = -1;

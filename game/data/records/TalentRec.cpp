@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/TalentRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/TalentRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 TalentRec::TalentRec() {
 }

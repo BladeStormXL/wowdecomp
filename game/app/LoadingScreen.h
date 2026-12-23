@@ -4,12 +4,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Tempest/CRect.h"
-#include "WoW/Source/DB/WowClientDB.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/CImVector.h"
+#include "engine/math/geometry/CRect.h"
+#include "game/data/db/WowClientDB.h"
 
 struct BackgroundImage {
     /* 0000 */ const char* m_path;

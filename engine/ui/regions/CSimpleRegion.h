@@ -4,10 +4,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Frame/CScriptRegion.h"
-#include "Engine/Source/Frame/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/CImVector.h"
+#include "engine/ui/frames/CScriptRegion.h"
+#include "engine/ui/frames/Types.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/CImVector.h"
 
 class C2Vector;
 class C3Vector;

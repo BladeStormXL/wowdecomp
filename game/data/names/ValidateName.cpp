@@ -1,10 +1,10 @@
-#include "ValidateName.h"
+#include "game/data/names/ValidateName.h"
 #include <cstring>
-#include "Engine/Source/Base/ConvertUTF.h"
-#include "Engine/Source/ConsoleBase/ConsoleVar.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Client.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
+#include "engine/base/ConvertUTF.h"
+#include "engine/console/ConsoleVar.h"
+#include "engine/storm/storm.h"
+#include "game/app/Client.h"
+#include "game/data/db/DBClient.h"
 
 // STATIC: 0x00AF2B98
 static const uint16_t s_koreanSyllables[2350] = {

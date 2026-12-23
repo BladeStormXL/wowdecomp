@@ -2,7 +2,7 @@
 #define ENGINE_SOURCE_OS_OSVERSIONHASH_H
 
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/storm/stpl.h"
 
 class OsFileVersionInfo {
     public:

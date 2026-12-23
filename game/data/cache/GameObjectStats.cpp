@@ -1,7 +1,7 @@
-#include "GameObjectStats.h"
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/DB/DBClient/GameObjectStats_C.h"
+#include "game/data/cache/GameObjectStats.h"
+#include "engine/base/CDataStore.h"
+#include "engine/storm/storm.h"
+#include "game/data/cache/GameObjectStats_C.h"
 
 // VERIFY: ce0291e3 manual
 // OFFSET: 0x00667FA0

@@ -1,8 +1,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/Tempest/cmemblock.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/math/cmemblock.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: ba4475ac manual
 // OFFSET: 0x009844E0

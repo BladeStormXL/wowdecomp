@@ -1,10 +1,10 @@
-#include "WoW/Source/Battlenet/Tumor/CreepTendril.h"
+#include "game/network/battlenet/tumor/CreepTendril.h"
 #include <cstring>
 #include <malloc.h>
 #include <new>
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Battlenet/Tumor/Tendril.h"
-#include "WoW/Source/Battlenet/Tumor/TumorManager.h"
+#include "engine/storm/storm.h"
+#include "game/network/battlenet/tumor/Tendril.h"
+#include "game/network/battlenet/tumor/TumorManager.h"
 
 // STATIC: 0x00DCED30
 uint32_t Battlenet::CreepTendril::s_instances;

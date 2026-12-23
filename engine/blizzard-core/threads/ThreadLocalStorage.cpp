@@ -1,8 +1,8 @@
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
-#include "Engine/Source/BlizzardCore/Source/System/Thread/Thread.h"
-#include "Engine/Source/BlizzardCore/Source/System/Thread/ThreadLocalStorage.h"
+#include "engine/blizzard-core/threads/Lock.h"
+#include "engine/blizzard-core/threads/Thread.h"
+#include "engine/blizzard-core/threads/ThreadLocalStorage.h"
 
 // STATIC: 0x00AB93F0
 static System_Thread::UsingThreadLocalStorage s_usingThreadLocalStorage;

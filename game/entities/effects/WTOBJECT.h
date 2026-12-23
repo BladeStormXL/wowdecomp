@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CImVector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/CImVector.h"
 
 class CM2Model;
 struct CGxVertexPC;

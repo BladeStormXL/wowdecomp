@@ -2,10 +2,10 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/System/File/File.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/Path.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
-#include "Engine/Source/Os/OsFile.h"
+#include "engine/blizzard-core/files/File.h"
+#include "engine/blizzard-core/text/Path.h"
+#include "engine/blizzard-core/text/String.h"
+#include "engine/platform/OsFile.h"
 
 // OFFSET: 0x00461B00
 bool OsCloseFile(HOSFILE file) {

@@ -3,10 +3,10 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CSimpleAnim.h"
-#include "Engine/Source/Frame/CSimpleFontStringAttributes.h"
-#include "Engine/Source/Frame/CSimpleFontable.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/ui/animations/CSimpleAnim.h"
+#include "engine/ui/regions/CSimpleFontStringAttributes.h"
+#include "engine/ui/regions/CSimpleFontable.h"
+#include "engine/storm/stpl.h"
 
 class CSimpleFont;
 class CStatus;

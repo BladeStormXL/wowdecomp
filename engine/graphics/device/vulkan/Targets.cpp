@@ -2,9 +2,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/Gx/CGxDeviceVulkan/CGxDeviceVulkan.h"
-#include "Engine/Source/Gx/CGxDeviceVulkan/ViewportRect.h"
-#include "Engine/Source/Gx/CGxTex.h"
+#include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
+#include "engine/graphics/device/vulkan/ViewportRect.h"
+#include "engine/graphics/device/gpu-resources/CGxTex.h"
 
 // Rendering opens at the first draw and stays open until the target changes or something has to be recorded outside of
 // it. A texture is back in its read layout when it stops being a target, not at the end of each pass, so a pass that is

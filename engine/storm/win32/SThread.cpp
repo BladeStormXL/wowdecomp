@@ -4,8 +4,8 @@
 #include <cstring>
 #include <new>
 #include <windows.h>
-#include "Engine/Source/Storm/Source/SThread.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/SThread.h"
+#include "engine/storm/storm.h"
 
 #define MS_VC_EXCEPTION 0x406D1388
 

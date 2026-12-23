@@ -3,11 +3,11 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/Source/SLock.h"
-#include "Engine/Source/Storm/Source/SThread.h"
-#include "WoW/Source/WowServices/Types.h"
-#include "WoW/Source/WowServices/WowConnection.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/SLock.h"
+#include "engine/storm/SThread.h"
+#include "game/network/login/Types.h"
+#include "game/network/connection/WowConnection.h"
 
 class WowConnectionNet {
     public:

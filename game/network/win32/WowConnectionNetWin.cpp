@@ -2,8 +2,8 @@
 
 #include <winsock2.h>
 #include <windows.h>
-#include "WoW/Source/WowServices/WowConnectionNet.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "game/network/connection/WowConnectionNet.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: 55df08d6 auto
 // OFFSET: 0x004697E0

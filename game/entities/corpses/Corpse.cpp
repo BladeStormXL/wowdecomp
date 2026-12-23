@@ -1,6 +1,6 @@
-#include "Corpse.h"
-#include "WoW/Source/Object/MirrorCheck.h"
-#include "WoW/Source/Object/Object.h"
+#include "game/entities/corpses/Corpse.h"
+#include "game/entities/objects/MirrorCheck.h"
+#include "game/entities/objects/Object.h"
 
 // STATIC: 0x00AC5C34
 const uint32_t CGCorpse::s_mirrorFields[CGCorpse::NUM_MIRROR_FIELDS] = {

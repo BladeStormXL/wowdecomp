@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/AnimationDataRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/AnimationDataRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 AnimationDataRec::AnimationDataRec() {
 }

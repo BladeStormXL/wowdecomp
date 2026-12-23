@@ -1,9 +1,9 @@
-#include "HealthBar.h"
-#include "Engine/Source/Frame/CSimpleTexture.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "WoW/Source/Object/ObjectClient/Unit_C.h"
-#include "WoW/Source/Object/Unit.h"
-#include "WoW/Source/ObjectMgrClient/ObjectMgrClient.h"
+#include "game/ui/unit-frames/HealthBar.h"
+#include "engine/ui/regions/CSimpleTexture.h"
+#include "engine/math/CImVector.h"
+#include "game/entities/units/Unit_C.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/manager/ObjectMgrClient.h"
 
 static const float HPBAR_RED_THRESHOLD = 0.2f;
 

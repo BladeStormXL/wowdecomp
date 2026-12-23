@@ -1,8 +1,8 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Gxu/GxuFontFace.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/graphics/fonts/GxuFontFace.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/storm/storm.h"
 
 // 12213 RTTI declares TSHashObject first; CHandleObject is still laid out at 0
 // as the polymorphic base.

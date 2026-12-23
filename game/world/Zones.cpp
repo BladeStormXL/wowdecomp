@@ -1,6 +1,6 @@
-#include "Zones.h"
+#include "game/world/Zones.h"
 #include <cfloat>
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 
 // INLINED
 ZonePath::ZonePath(const char* path) {

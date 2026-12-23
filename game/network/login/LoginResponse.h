@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/WowServices/Types.h"
+#include "engine/storm/stpl.h"
+#include "game/network/login/Types.h"
 
 class CDataStore;
 

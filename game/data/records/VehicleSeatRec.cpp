@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/VehicleSeatRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/VehicleSeatRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 VehicleSeatRec::VehicleSeatRec() {
 }

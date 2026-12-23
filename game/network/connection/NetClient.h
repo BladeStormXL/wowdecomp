@@ -3,15 +3,15 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/Event/Types.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/Source/SLock.h"
-#include "WoW/Source/Net/NetClient/Types.h"
-#include "WoW/Source/Net/Types.h"
-#include "WoW/Source/Object/ObjectClient/Object_C.h"
-#include "WoW/Source/WowServices/WowConnection.h"
+#include "engine/base/CDataStore.h"
+#include "engine/event/Types.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/SLock.h"
+#include "game/network/connection/Types.h"
+#include "game/network/Types.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/network/connection/WowConnection.h"
 
 class CGObject_C;
 class CHashKeyGUID;

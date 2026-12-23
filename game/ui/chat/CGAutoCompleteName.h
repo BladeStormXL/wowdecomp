@@ -2,8 +2,8 @@
 #define WOW_SOURCE_UI_CGAUTOCOMPLETENAME_H
 
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Object/WGUID.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/objects/WGUID.h"
 
 struct lua_State;
 

@@ -5,9 +5,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <windows.h>
-#include "Engine/Source/Os/OsFile.h"
-#include "Engine/Source/Os/OsVersionHash.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/platform/OsFile.h"
+#include "engine/platform/OsVersionHash.h"
+#include "engine/storm/storm.h"
 
 // OFFSET: 0x00871520
 OsVersionHash::~OsVersionHash() {

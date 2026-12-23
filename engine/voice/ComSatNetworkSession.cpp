@@ -1,5 +1,5 @@
-#include "Engine/Source/ComSat/ComSatNetwork.h"
-#include "Engine/Source/ComSat/ComSatAllocator.h"
+#include "engine/voice/ComSatNetwork.h"
+#include "engine/voice/ComSatAllocator.h"
 #include <cstring>
 #include <new>
 

@@ -1,7 +1,7 @@
 #if defined(WOWDECOMP_ARCH_64)
 
 #include <windows.h>
-#include "Engine/Source/Os/Error.h"
+#include "engine/platform/Error.h"
 
 // OFFSET: 0x008714E0
 char* OsGetLastErrorStr() {

@@ -3,10 +3,10 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Object/Container.h"
-#include "WoW/Source/Object/ObjectClient/Bag_C.h"
-#include "WoW/Source/Object/ObjectClient/Item_C.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/items/Container.h"
+#include "game/entities/items/Bag_C.h"
+#include "game/entities/items/Item_C.h"
 
 class CGContainer_C : public CGItem_C, public CGContainer {
     public:

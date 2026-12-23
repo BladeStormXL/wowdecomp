@@ -1,6 +1,6 @@
 #include <cstdint>
 #include <vector>
-#include "Engine/Source/Gx/CGxDeviceVulkan/CGxDeviceVulkan.h"
+#include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
 
 /// Parts of queries begun and not read yet, over all queries.
 static constexpr uint32_t QUERY_SLOTS = 256;

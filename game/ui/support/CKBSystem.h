@@ -1,8 +1,8 @@
 #ifndef WOW_SOURCE_UI_CKBSYSTEM_H
 #define WOW_SOURCE_UI_CKBSYSTEM_H
 
-#include "Engine/Source/Base/DynamicString.h"
-#include "WoW/Source/Net/Types.h"
+#include "engine/base/DynamicString.h"
+#include "game/network/Types.h"
 
 class CDataStore;
 

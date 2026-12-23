@@ -1,10 +1,10 @@
-#include "Tracker.h"
+#include "engine/blizzard-core/streaming/Tracker.h"
 #include <cstdint>
 #include <cstdlib>
 #include <string>
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/Streaming.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
-#include "Engine/Source/Os/TimeManager.h"
+#include "engine/blizzard-core/streaming/Streaming.h"
+#include "engine/blizzard-core/text/String.h"
+#include "engine/platform/TimeManager.h"
 
 // STATIC: 0x00AB9414
 static const uint32_t s_frameTimeBuckets[25] = { 0, 1, 8, 11, 14, 18, 24, 32, 42, 56, 74, 97, 128, 170, 224, 295, 390, 515, 680, 897, 1184, 1563, 2063, 2724, 3595 };

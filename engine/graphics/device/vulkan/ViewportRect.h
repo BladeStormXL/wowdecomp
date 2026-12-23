@@ -5,7 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <volk.h>
-#include "Engine/Source/Tempest/CBoundingBox.h"
+#include "engine/math/geometry/CBoundingBox.h"
 
 /**
  * The client's viewport in whole pixels of a target, before the half pixel a draw adds.

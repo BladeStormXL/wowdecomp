@@ -4,12 +4,12 @@
 #include <cstdarg>
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/FrameScript/Types.h"
-#include "Engine/Source/Os/OsFile.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/lua-5.1/src/lauxlib.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "engine/ui/script/Types.h"
+#include "engine/platform/OsFile.h"
+#include "engine/storm/stpl.h"
+#include "third-party/lua-5.1/src/lauxlib.h"
+#include "third-party/lua-5.1/src/lua.h"
 
 class CImVector;
 struct MD5_CTX;

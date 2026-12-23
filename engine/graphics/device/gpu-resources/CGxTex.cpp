@@ -1,5 +1,5 @@
 #include <cstdint>
-#include "Engine/Source/Gx/CGxTex.h"
+#include "engine/graphics/device/gpu-resources/CGxTex.h"
 
 // VERIFY: 39ee55f7 manual
 // OFFSET: 0x006852C0

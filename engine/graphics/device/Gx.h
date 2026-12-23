@@ -4,14 +4,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Gx/CGxBuf.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/CGxPool.h"
-#include "Engine/Source/Gx/Types.h"
-#include "Engine/Source/Gx/CGxTex.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/C2iVector.h"
+#include "engine/graphics/device/gpu-resources/CGxBuf.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/gpu-resources/CGxPool.h"
+#include "engine/graphics/device/Types.h"
+#include "engine/graphics/device/gpu-resources/CGxTex.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/storm.h"
+#include "engine/math/C2iVector.h"
 
 static const float oo255 = (1.0f / 255.0f);
 

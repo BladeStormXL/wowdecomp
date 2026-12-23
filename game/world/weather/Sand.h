@@ -3,10 +3,10 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CAaBox.h"
-#include "WoW/Source/WorldClient/Mists.h"
-#include "WoW/Source/WorldClient/Rain.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "game/world/weather/Mists.h"
+#include "game/world/weather/Rain.h"
 
 class CGxShader;
 struct SandGrainParticleBuffer;

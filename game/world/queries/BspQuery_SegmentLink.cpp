@@ -1,9 +1,9 @@
-#include "BspQuery_SegmentLink.h"
+#include "game/world/queries/BspQuery_SegmentLink.h"
 #include <cmath>
-#include "Engine/Source/Tempest/NTempest.h"
-#include "WoW/Source/WorldClient/Types.h"
-#include "WoW/Common/AaBsp.h"
-#include "Engine/Source/Tempest/cmath.h"
+#include "engine/math/NTempest.h"
+#include "game/world/map/Types.h"
+#include "game/world/queries/AaBsp.h"
+#include "engine/math/cmath.h"
 
 // VERIFY: d9cfa43d auto
 // OFFSET: 0x007C77D0

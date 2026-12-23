@@ -3,10 +3,10 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Object/WGUID.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Net/Types.h"
-#include "WoW/Common/WowTime.h"
+#include "game/entities/objects/WGUID.h"
+#include "engine/storm/stpl.h"
+#include "game/network/Types.h"
+#include "game/world/time/WowTime.h"
 
 class AchievementRec;
 class Achievement_CriteriaRec;

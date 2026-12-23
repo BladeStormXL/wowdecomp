@@ -2,8 +2,8 @@
 #define WOW_SOURCE_UI_STABLEINFO_H
 
 #include <cstdint>
-#include "WoW/Source/Net/Types.h"
-#include "WoW/Source/Object/WGUID.h"
+#include "game/network/Types.h"
+#include "game/entities/objects/WGUID.h"
 
 struct lua_State;
 

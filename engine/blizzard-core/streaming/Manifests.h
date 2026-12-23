@@ -5,9 +5,9 @@
 #include <map>
 #include <string>
 #include <vector>
-#include "Engine/Source/BlizzardCore/Source/System/Time/Types.h"
-#include "Engine/Source/BlizzardCore/Source/System/URL/URL.h"
-#include "Engine/Source/Storm/H/Types.h"
+#include "engine/blizzard-core/system/Types.h"
+#include "engine/blizzard-core/text/URL.h"
+#include "engine/storm/Types.h"
 
 namespace Blizzard {
 namespace Streaming {

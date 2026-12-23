@@ -2,15 +2,15 @@
 #include <cstdint>
 #include <new>
 #include <typeinfo>
-#include "Engine/Source/Frame/CBackdropGenerator.h"
-#include "Engine/Source/Base/Status.h"
-#include "Engine/Source/Frame/CSimpleFrame.h"
-#include "Engine/Source/Frame/CSimpleTexture.h"
-#include "Engine/Source/FrameXML/LoadXML.h"
-#include "Engine/Source/FrameXML/XMLTree.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/CRect.h"
+#include "engine/ui/frames/CBackdropGenerator.h"
+#include "engine/base/Status.h"
+#include "engine/ui/frames/CSimpleFrame.h"
+#include "engine/ui/regions/CSimpleTexture.h"
+#include "engine/ui/xml/LoadXML.h"
+#include "engine/ui/xml/XMLTree.h"
+#include "engine/storm/storm.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/geometry/CRect.h"
 
 static const float DEFAULT_CORNER_SIZE = 0.025f;
 

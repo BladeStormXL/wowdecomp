@@ -1,6 +1,6 @@
-#include "Engine/Source/ComSat/ComSatManager.h"
-#include "Engine/Source/ComSat/ComSatAllocator.h"
-#include "Engine/Source/ComSat/ComSatBitPacker.h"
+#include "engine/voice/ComSatManager.h"
+#include "engine/voice/ComSatAllocator.h"
+#include "engine/voice/ComSatBitPacker.h"
 #include <cstring>
 #include <new>
 

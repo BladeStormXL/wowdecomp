@@ -3,11 +3,11 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/ComSat/ComSatInterface.h"
-#include "Engine/Source/ComSat/ComSatNetwork.h"
-#include "Engine/Source/ComSat/ComSatSession.h"
-#include "Engine/Source/ComSat/ComSatSoundManager.h"
-#include "Engine/Source/ComSat/ComSatVector.h"
+#include "engine/voice/ComSatInterface.h"
+#include "engine/voice/ComSatNetwork.h"
+#include "engine/voice/ComSatSession.h"
+#include "engine/voice/ComSatSoundManager.h"
+#include "engine/voice/ComSatVector.h"
 
 namespace ComSat {
 

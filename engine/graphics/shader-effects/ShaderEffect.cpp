@@ -2,16 +2,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/ShaderEffect/CShaderEffect.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/CGxDevice/CGxShader.h"
-#include "Engine/Source/Gx/CGxMatrixStack.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Model2/M2Light.h"
-#include "Engine/Source/ShaderEffect/ShadowCache.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Tempest/cmath.h"
+#include "engine/graphics/shader-effects/CShaderEffect.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/gpu-resources/CGxShader.h"
+#include "engine/graphics/device/CGxMatrixStack.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/models/M2Light.h"
+#include "engine/graphics/shader-effects/ShadowCache.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/CImVector.h"
+#include "engine/math/cmath.h"
 
 // STATIC: 0x00D43008
 BOOL CShaderEffect::s_useAlphaRef;

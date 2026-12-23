@@ -1,16 +1,16 @@
-#include "Cursor.h"
+#include "game/ui/input/Cursor.h"
 #include <cstring>
-#include "Engine/Source/BLPFile/Types.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Services/Texture.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "WoW/Source/Ui/Types.h"
-#include "WoW/Source/Object/WGUID.h"
-#include "WoW/Source/Object/ObjectClient/Item_C.h"
-#include "WoW/Source/ObjectMgrClient/ObjectMgrClient.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
-#include "WoW/Source/Ui/LootFrame.h"
+#include "engine/graphics/images/Types.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/textures/Texture.h"
+#include "engine/storm/storm.h"
+#include "engine/ui/script/FrameScript.h"
+#include "game/ui/framework/Types.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/items/Item_C.h"
+#include "game/entities/manager/ObjectMgrClient.h"
+#include "game/data/db/DBClient.h"
+#include "game/ui/loot/LootFrame.h"
 
 enum CURSORITEMTYPE : uint32_t {
     CURSOR_EMPTY = 0,

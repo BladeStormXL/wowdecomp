@@ -4,13 +4,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Scrn/Types.h"
-#include "Engine/Source/Event/Types.h"
-#include "Engine/Source/Frame/CLayoutFrame.h"
-#include "Engine/Source/Frame/CSimpleFrame.h"
-#include "Engine/Source/Frame/Types.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/graphics/screen/Types.h"
+#include "engine/event/Types.h"
+#include "engine/ui/frames/CLayoutFrame.h"
+#include "engine/ui/frames/CSimpleFrame.h"
+#include "engine/ui/frames/Types.h"
+#include "engine/math/C2Vector.h"
+#include "engine/storm/stpl.h"
 
 class CFrameStrataNode;
 class CKeyEvent;

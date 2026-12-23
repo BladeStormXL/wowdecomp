@@ -1,6 +1,6 @@
-#include "WoW/Source/Ui/UILCD/Windows/LCDGfx.h"
+#include "game/ui/lcd/LCDGfx.h"
 #include <cstring>
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: bbc154bc auto
 // OFFSET: 0x0095CA00

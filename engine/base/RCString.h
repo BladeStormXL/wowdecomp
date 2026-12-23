@@ -2,8 +2,8 @@
 #define ENGINE_SOURCE_BASE_RCSTRING_H
 
 #include <cstdint>
-#include "Engine/Source/Base/RefCount.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/base/RefCount.h"
+#include "engine/storm/stpl.h"
 
 class RCString : public TRefCnt {
     public:

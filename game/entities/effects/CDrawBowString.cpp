@@ -1,13 +1,13 @@
-#include "CDrawBowString.h"
-#include "Engine/Source/Gx/CGxBuf.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/CGxVertexPC.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Model2/M2Light.h"
-#include "Engine/Source/Model2/M2Model.h"
-#include "WoW/Source/DB/DBClient/DBCacheInstances.h"
-#include "WoW/Source/Object/GuildStats.h"
-#include "WoW/Source/Object/ObjectClient/Unit_C.h"
+#include "game/entities/effects/CDrawBowString.h"
+#include "engine/graphics/device/gpu-resources/CGxBuf.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/gpu-resources/CGxVertexPC.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/models/M2Light.h"
+#include "engine/models/M2Model.h"
+#include "game/data/cache/DBCacheInstances.h"
+#include "game/data/cache/GuildStats.h"
+#include "game/entities/units/Unit_C.h"
 
 // VERIFY: b6048102 manual
 // OFFSET: 0x007EA9B0

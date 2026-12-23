@@ -4,8 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/storm/stpl.h"
 
 class CGxShader : public TSHashObject<CGxShader, HASHKEY_STRI> {
     public:

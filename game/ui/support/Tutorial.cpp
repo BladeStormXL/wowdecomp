@@ -1,17 +1,17 @@
-#include "Tutorial.h"
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/ConsoleBase/ConsoleVar.h"
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
-#include "WoW/Source/Ui/Types.h"
-#include "WoW/Source/WowSvcs/WowSvcsClient/ClientServices.h"
+#include "game/ui/support/Tutorial.h"
+#include "engine/base/CDataStore.h"
+#include "engine/console/ConsoleVar.h"
+#include "engine/ui/script/FrameScript.h"
+#include "game/sound/SoundInterface2.h"
+#include "game/ui/framework/Types.h"
+#include "game/network/client-services/ClientServices.h"
 #include <cstring>
-#include "WoW/Source/Net/Types.h"
+#include "game/network/Types.h"
 #include <cstdint>
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/lua-5.1/src/lauxlib.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
-#include "WoW/Source/Ui/GameUI.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "third-party/lua-5.1/src/lauxlib.h"
+#include "third-party/lua-5.1/src/lua.h"
+#include "game/ui/framework/GameUI.h"
 
 // STATIC: 0x00BD19F0
 static int32_t s_tutorialsCompleted[TUTORIAL::NUM_TUTORIALS];

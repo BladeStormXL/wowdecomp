@@ -2,9 +2,9 @@
 #define ENGINE_SOURCE_SCRN_SCRN_H
 
 #include <cstdint>
-#include "Engine/Source/Scrn/Types.h"
-#include "Engine/Source/Services/Types.h"
-#include "Engine/Source/Storm/H/Types.h"
+#include "engine/graphics/screen/Types.h"
+#include "engine/services/Types.h"
+#include "engine/storm/Types.h"
 
 uint32_t ScrnLayerGetFlags(HLAYER layer);
 void ScrnLayerSetFlags(HLAYER layer, uint32_t flags);

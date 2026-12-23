@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Services/Types.h"
+#include "engine/services/Types.h"
 
 class CM2Model;
 class GroundEffectDoodadRec;

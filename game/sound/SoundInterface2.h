@@ -4,11 +4,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Object/WGUID.h"
-#include "Engine/Source/SoundEngine/SoundEngine.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "WoW/Source/SoundInterface/Types.h"
+#include "game/entities/objects/WGUID.h"
+#include "engine/sound/SoundEngine.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C3Vector.h"
+#include "game/sound/Types.h"
 
 class CGUnit_C;
 class CGUnitVirtualItem;

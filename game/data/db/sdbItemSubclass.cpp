@@ -1,7 +1,7 @@
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
+#include "engine/storm/stpl.h"
+#include "game/data/db/DBClient.h"
 
 // STATIC: 0x00C5DEA8
 static TSFixedArray<const ItemSubClassRec*> s_itemSubClassList[ITEM_CLASS::NUM_ITEM_CLASSES];

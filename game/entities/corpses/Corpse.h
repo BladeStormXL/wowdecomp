@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Object/Object.h"
-#include "WoW/Source/Object/WGUID.h"
+#include "game/entities/objects/Object.h"
+#include "game/entities/objects/WGUID.h"
 
 class CGCorpseData;
 

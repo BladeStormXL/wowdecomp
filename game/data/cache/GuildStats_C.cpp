@@ -1,6 +1,6 @@
-#include "WoW/Source/Object/GuildStats.h"
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "game/data/cache/GuildStats.h"
+#include "engine/base/CDataStore.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: 6df25489 auto
 // OFFSET: 0x0075B3E0

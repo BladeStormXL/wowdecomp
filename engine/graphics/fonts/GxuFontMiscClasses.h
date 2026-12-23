@@ -3,15 +3,15 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Gx/Types.h"
-#include "Engine/Source/Gxu/GxuFontString.h"
-#include "Engine/Source/Services/Texture.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Tempest/CRect.h"
-#include "Engine/Source/Services/Types.h"
+#include "engine/graphics/device/Types.h"
+#include "engine/graphics/fonts/GxuFontString.h"
+#include "engine/graphics/textures/Texture.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/CImVector.h"
+#include "engine/math/geometry/CRect.h"
+#include "engine/services/Types.h"
 
 struct CGxVertexPCT0;
 struct CGxBuf;

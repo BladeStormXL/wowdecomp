@@ -1,11 +1,11 @@
-#include "NameGen.h"
+#include "game/data/names/NameGen.h"
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/crandom.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
-#include "WoW/Source/DB/Rec/NameGenRec.h"
+#include "engine/storm/storm.h"
+#include "engine/math/crandom.h"
+#include "game/data/db/DBClient.h"
+#include "game/data/records/NameGenRec.h"
 
 // VERIFY: 671b4278 auto
 // OFFSET: 0x004E6360

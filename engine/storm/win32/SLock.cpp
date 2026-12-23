@@ -2,9 +2,9 @@
 
 #include <cstring>
 #include <intrin.h>
-#include "Engine/Source/Storm/Source/SLock.h"
-#include "Engine/Source/Storm/Source/SThread.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/SLock.h"
+#include "engine/storm/SThread.h"
+#include "engine/storm/storm.h"
 
 #define SLOCK_SPIN_NOPS() __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop();
 

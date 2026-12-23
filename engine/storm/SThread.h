@@ -4,8 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Storm/H/SCritSect.h"
-#include "Engine/Source/Storm/Source/SLock.h"
+#include "engine/storm/SCritSect.h"
+#include "engine/storm/SLock.h"
 
 class SThread : public SSyncObject {
     public:

@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/FFX/FFX.h"
-#include "Engine/Source/Tempest/crandom.h"
+#include "engine/graphics/post-effects/FFX.h"
+#include "engine/math/crandom.h"
 
 class CGxShader;
 

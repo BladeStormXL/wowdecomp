@@ -2,7 +2,7 @@
 #define WOW_SOURCE_GLUE_REALMLIST_H
 
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/storm/stpl.h"
 
 class Cfg_CategoriesRec;
 

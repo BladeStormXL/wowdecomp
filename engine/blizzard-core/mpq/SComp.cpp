@@ -1,18 +1,18 @@
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/SComp.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/File.h"
-#include "Engine/Source/BlizzardCore/Source/System/Memory/MemoryStorm.h"
-#include "Engine/Source/BlizzardCore/Source/System/Memory/TempBuffer.h"
-#include "Engine/Source/Storm/Source/SComp.h"
+#include "engine/blizzard-core/mpq/SComp.h"
+#include "engine/blizzard-core/files/File.h"
+#include "engine/blizzard-core/memory/MemoryStorm.h"
+#include "engine/blizzard-core/memory/TempBuffer.h"
+#include "engine/storm/SComp.h"
 extern "C" {
-#include "ThirdParty/zlib/contrib/blast/blast.h"
+#include "third-party/zlib/contrib/blast/blast.h"
 }
-#include "ThirdParty/bzip2/bzlib.h"
-#include "ThirdParty/zlib/zlib.h"
+#include "third-party/bzip2/bzlib.h"
+#include "third-party/zlib/zlib.h"
 
 extern "C" {
-#include "ThirdParty/lzma/LzmaDecode.h"
+#include "third-party/lzma/LzmaDecode.h"
 }
 
 // STATIC: 0x00B38324

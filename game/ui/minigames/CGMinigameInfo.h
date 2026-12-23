@@ -2,7 +2,7 @@
 #define WOW_SOURCE_UI_CGMINIGAMEINFO_H
 
 #include <cstdint>
-#include "WoW/Source/Net/Types.h"
+#include "game/network/Types.h"
 
 struct lua_State;
 class CMinigame_C;

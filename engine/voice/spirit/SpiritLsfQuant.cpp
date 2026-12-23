@@ -1,7 +1,7 @@
 #include <cfloat>
 #include <cmath>
 #include <cstdint>
-#include "Engine/Source/ComSat/SPIRIT/ipmr.h"
+#include "engine/voice/spirit/ipmr.h"
 
 extern "C" {
 

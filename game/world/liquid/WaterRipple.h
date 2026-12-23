@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C3Vector.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C3Vector.h"
 
 class CGxShader;
 

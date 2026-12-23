@@ -1,6 +1,6 @@
 #include <cstdint>
-#include "Engine/Source/Base/Handle.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/base/Handle.h"
+#include "engine/storm/storm.h"
 
 // INLINED
 CHandleObject::CHandleObject() {

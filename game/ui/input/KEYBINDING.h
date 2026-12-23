@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/RCString.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/base/RCString.h"
+#include "engine/storm/stpl.h"
 
 class HASHKEY_STRI;
 struct KEYBINDING;

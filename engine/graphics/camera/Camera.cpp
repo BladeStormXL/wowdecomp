@@ -1,18 +1,18 @@
-#include "Engine/Source/Tempest/cmath.h"
+#include "engine/math/cmath.h"
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <new>
-#include "Engine/Source/Services/Camera.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Gxu/Gxu.h"
-#include "Engine/Source/Services/CameraInt.h"
-#include "Engine/Source/ShaderEffect/CShaderEffect.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/CRect.h"
+#include "engine/graphics/camera/Camera.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/graphics/util/Gxu.h"
+#include "engine/graphics/camera/CameraInt.h"
+#include "engine/graphics/shader-effects/CShaderEffect.h"
+#include "engine/storm/storm.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/geometry/CRect.h"
 
 static const float DEFAULT_DIST = 100.0f;
 static const float DEFAULT_FARZ = 5000.0f;

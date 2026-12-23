@@ -1,19 +1,19 @@
-#include "GuildRegistrar.h"
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "WoW/Source/Ui/GameUI.h"
-#include "WoW/Source/Ui/Types.h"
+#include "game/ui/guild/GuildRegistrar.h"
+#include "engine/ui/script/FrameScript.h"
+#include "game/ui/framework/GameUI.h"
+#include "game/ui/framework/Types.h"
 #include <cstring>
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Client.h"
-#include "WoW/Source/Game/ValidateName.h"
-#include "WoW/Source/Object/CGPetition.h"
-#include "WoW/Source/Object/Player.h"
-#include "WoW/Source/Object/ObjectClient/Player_C.h"
-#include "WoW/Source/ObjectMgrClient/ObjectMgrClient.h"
+#include "engine/storm/storm.h"
+#include "game/app/Client.h"
+#include "game/data/names/ValidateName.h"
+#include "game/data/cache/CGPetition.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/Player_C.h"
+#include "game/entities/manager/ObjectMgrClient.h"
 #include <cstdint>
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
-#include "Engine/Source/lua-5.1/src/lauxlib.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "third-party/lua-5.1/src/lua.h"
+#include "third-party/lua-5.1/src/lauxlib.h"
 
 // STATIC: 0x00C0E570
 WOWGUID CGGuildRegistrar::m_registrar;

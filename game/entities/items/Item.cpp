@@ -1,6 +1,6 @@
-#include "Item.h"
-#include "WoW/Source/Object/MirrorCheck.h"
-#include "WoW/Source/Object/Object.h"
+#include "game/entities/items/Item.h"
+#include "game/entities/objects/MirrorCheck.h"
+#include "game/entities/objects/Object.h"
 
 // STATIC: 0x00AC47F0
 const uint32_t CGItem::s_mirrorFields[CGItem::NUM_MIRROR_FIELDS] = {

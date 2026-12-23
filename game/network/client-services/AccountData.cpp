@@ -1,16 +1,16 @@
-#include "AccountData.h"
+#include "game/network/client-services/AccountData.h"
 #include <cstring>
 #include <malloc.h>
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/ConsoleBase/ConsoleVar.h"
-#include "Engine/Source/ConsoleBase/Types.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/Source/MD5.h"
-#include "WoW/Source/Glue/CGlueMgr.h"
-#include "WoW/Source/WowSvcs/WowSvcsClient/ClientServices.h"
-#include "ThirdParty/zlib/zlib.h"
-#include "WoW/Source/Client.h"
-#include "Engine/Source/Event/Event.h"
+#include "engine/base/CDataStore.h"
+#include "engine/console/ConsoleVar.h"
+#include "engine/console/Types.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/crypto/MD5.h"
+#include "game/ui/login/CGlueMgr.h"
+#include "game/network/client-services/ClientServices.h"
+#include "third-party/zlib/zlib.h"
+#include "game/app/Client.h"
+#include "engine/event/Event.h"
 
 // STATIC: 0x00AD94E0
 static AccountDataInfo s_accountData[ACCOUNT_DATA_TYPE::NUM_ACCOUNT_DATA_TYPES] = {

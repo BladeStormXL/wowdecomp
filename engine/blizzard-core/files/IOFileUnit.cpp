@@ -2,15 +2,15 @@
 #include <cstdint>
 #include <cstring>
 #include <new>
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/iounit/IOFileUnit.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/iounit/IOUnitContainer.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/SFile.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/Storage.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/Streaming.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/File.h"
-#include "Engine/Source/BlizzardCore/Source/System/Memory/MemoryStorm.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/blizzard-core/files/IOFileUnit.h"
+#include "engine/blizzard-core/files/IOUnitContainer.h"
+#include "engine/blizzard-core/mpq/SFile.h"
+#include "engine/blizzard-core/streaming/Storage.h"
+#include "engine/blizzard-core/streaming/Streaming.h"
+#include "engine/blizzard-core/files/File.h"
+#include "engine/blizzard-core/memory/MemoryStorm.h"
+#include "engine/blizzard-core/text/String.h"
 
 // VERIFY: dc549ade manual
 // OFFSET: 0x0042FA40

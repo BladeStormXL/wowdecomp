@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Os/OsFile.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/platform/OsFile.h"
+#include "engine/storm/stpl.h"
 
 struct PATCHARCHIVESPEC {
     /* 0000 */ int32_t m_pass;

@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Object/GameObjectStats.h"
+#include "game/data/cache/GameObjectStats.h"
 
 class CDataStore;
 

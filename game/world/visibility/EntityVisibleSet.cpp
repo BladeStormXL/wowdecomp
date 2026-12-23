@@ -1,6 +1,6 @@
-#include "WoW/Source/WorldClient/EntityVisibleSet.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/WorldClient/MapEntity.h"
+#include "game/world/visibility/EntityVisibleSet.h"
+#include "engine/storm/storm.h"
+#include "game/world/map/MapEntity.h"
 
 void CEntityVisibleSet::Reset() {
     for (uint32_t slot = 0; slot < this->m_count; slot++) {

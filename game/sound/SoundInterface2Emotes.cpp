@@ -1,11 +1,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include "WoW/Source/SoundInterface/SoundInterface2Emotes.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
-#include "WoW/Source/SoundInterface/SoundInterface2Internal.h"
+#include "game/sound/SoundInterface2Emotes.h"
+#include "engine/storm/stpl.h"
+#include "game/data/db/DBClient.h"
+#include "game/sound/SoundInterface2.h"
+#include "game/sound/SoundInterface2Internal.h"
 
 // STATIC: 0x00B4ADE4
 static TSGrowableArray<TEXTEMOTELOOKUP> s_textEmoteLookups;

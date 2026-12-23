@@ -2,7 +2,7 @@
 #define TOOLS_RENDERBENCH_WORLD_H
 
 #include <cstdint>
-#include "Engine/Source/Tempest/C3Vector.h"
+#include "engine/math/C3Vector.h"
 
 /**
  * The world drawn around a camera, with no player, no game object and no game interface.

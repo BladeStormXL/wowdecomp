@@ -2,7 +2,7 @@
 #define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_NEWZEROFILL_H
 
 #include <new>
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: dc87be8b manual
 // OFFSET: 0x0044C460

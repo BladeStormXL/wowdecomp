@@ -3,10 +3,10 @@
 
 #include <array>
 #include <map>
-#include "Engine/Source/Gx/Vulkan/Translator/Bytecode.h"
-#include "Engine/Source/Gx/Vulkan/Translator/Fixed.h"
-#include "Engine/Source/Gx/Vulkan/Translator/SpirvWriter.h"
-#include "Engine/Source/Gx/Vulkan/Translator/Translator.h"
+#include "engine/graphics/device/shader-translator/Bytecode.h"
+#include "engine/graphics/device/shader-translator/Fixed.h"
+#include "engine/graphics/device/shader-translator/SpirvWriter.h"
+#include "engine/graphics/device/shader-translator/Translator.h"
 
 namespace GxVk::ShaderModel {
 

@@ -21,7 +21,7 @@
 // Not described: per pixel fog, vertex blending, positions already transformed, flat shading. CheckFixed refuses the
 // operations and the generation the programs do not have, rather than have them drawn wrong.
 
-#include "Engine/Source/Gx/Vulkan/Translator/Interface.h"
+#include "engine/graphics/device/shader-translator/Interface.h"
 
 #define GXVK_FIXED_WORDS 12
 #define GXVK_FIXED_STAGES 4

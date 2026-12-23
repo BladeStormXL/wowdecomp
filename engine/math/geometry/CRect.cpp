@@ -1,5 +1,5 @@
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/CRect.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/geometry/CRect.h"
 
 // VERIFY: 58e5bdcd auto
 // OFFSET: 0x0047FC40

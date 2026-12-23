@@ -3,8 +3,8 @@
 #include <windows.h>
 #include <cstdlib>
 #include <float.h>
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Client.h"
+#include "engine/storm/storm.h"
+#include "game/app/Client.h"
 
 // STATIC: 0x00B311E8
 static LPVOID lpFiber;

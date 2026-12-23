@@ -1,19 +1,19 @@
 #ifndef ENGINE_SOURCE_FRAME_CSIMPLEMODEL_H
 #define ENGINE_SOURCE_FRAME_CSIMPLEMODEL_H
 
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 #include <typeinfo>
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Frame/CSimpleAnim.h"
-#include "Engine/Source/Frame/CSimpleFrame.h"
-#include "Engine/Source/Model2/M2Light.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CAaBox.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Services/Types.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/ui/animations/CSimpleAnim.h"
+#include "engine/ui/frames/CSimpleFrame.h"
+#include "engine/models/M2Light.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "engine/math/CImVector.h"
+#include "engine/services/Types.h"
 
 class CM2Lighting;
 class CM2Model;

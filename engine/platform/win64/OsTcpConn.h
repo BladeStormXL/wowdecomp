@@ -6,10 +6,10 @@
 #include <winsock2.h>
 #include <mswsock.h>
 #include <windows.h>
-#include "Engine/Source/Os/OsTcp.h"
-#include "Engine/Source/Storm/H/SCritSect.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/H/Types.h"
+#include "engine/platform/OsTcp.h"
+#include "engine/storm/SCritSect.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/Types.h"
 
 class SEvent;
 

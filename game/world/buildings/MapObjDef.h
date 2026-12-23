@@ -1,18 +1,18 @@
 #ifndef WOW_SOURCE_WORLDCLIENT_MAPOBJDEF_H
 #define WOW_SOURCE_WORLDCLIENT_MAPOBJDEF_H
 
-#include "Engine/Source/Model2/M2Model.h"
+#include "engine/models/M2Model.h"
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Object/WGUID.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/CAaBox.h"
-#include "Engine/Source/Tempest/CAaSphere.h"
-#include "Engine/Source/Tempest/CWFrustum.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/WorldClient/MapBaseObj.h"
+#include "game/entities/objects/WGUID.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "engine/math/geometry/CAaSphere.h"
+#include "engine/math/geometry/CWFrustum.h"
+#include "engine/storm/stpl.h"
+#include "game/world/map/MapBaseObj.h"
 
 class CM2Lighting;
 

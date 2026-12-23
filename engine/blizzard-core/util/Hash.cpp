@@ -1,7 +1,7 @@
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/BlizzardCore/Source/Packages/Util/Hash.h"
+#include "engine/blizzard-core/util/Hash.h"
 
 #define rot(x, k) (((x) << (k)) | ((x) >> (32 - (k))))
 

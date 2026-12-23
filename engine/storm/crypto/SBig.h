@@ -2,8 +2,8 @@
 #define ENGINE_SOURCE_STORM_SOURCE_SBIG_H
 
 #include <cstdint>
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/stpl.h"
 
 class BigBuffer {
     public:

@@ -1,6 +1,6 @@
-#include "ItemStats.h"
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "game/data/cache/ItemStats.h"
+#include "engine/base/CDataStore.h"
+#include "engine/storm/storm.h"
 #include <cstring>
 
 // INLINED

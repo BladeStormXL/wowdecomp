@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "WoW/Source/Object/ObjectClient/GameObject_C.h"
+#include "engine/math/C3Vector.h"
+#include "game/entities/game-objects/GameObject_C.h"
 
 class TransportRotationRec;
 

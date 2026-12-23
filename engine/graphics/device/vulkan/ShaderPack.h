@@ -7,7 +7,7 @@
 #include <mutex>
 #include <string>
 #include <ankerl/unordered_dense.h>
-#include "Engine/Source/Gx/Vulkan/Translator/Translator.h"
+#include "engine/graphics/device/shader-translator/Translator.h"
 
 namespace GxVk {
 

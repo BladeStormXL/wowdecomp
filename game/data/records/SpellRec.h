@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 #include <windows.h>
-#include "WoW/Source/Magic/MagicClient/SpellEnums.h"
+#include "game/spells/SpellEnums.h"
 
 class SFileImpl;
 

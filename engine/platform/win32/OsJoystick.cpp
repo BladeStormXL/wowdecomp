@@ -6,14 +6,14 @@
 #define DIRECTINPUT_VERSION 0x0800
 #include <windows.h>
 #include <dinput.h>
-#include "Engine/Source/Os/Gui.h"
-#include "Engine/Source/Os/Input.h"
-#include "Engine/Source/Os/Joystick.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/cmath.h"
+#include "engine/platform/Gui.h"
+#include "engine/platform/Input.h"
+#include "engine/platform/Joystick.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/cmath.h"
 
 struct W32JoystickRange {
     /* 0000 */ LONG m_min;

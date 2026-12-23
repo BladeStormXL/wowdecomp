@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/StableSlotPricesRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/StableSlotPricesRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 StableSlotPricesRec::StableSlotPricesRec() {
 }

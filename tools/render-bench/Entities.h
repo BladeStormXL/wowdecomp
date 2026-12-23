@@ -3,7 +3,7 @@
 
 #include <cstdint>
 #include <vector>
-#include "Engine/Source/Tempest/C3Vector.h"
+#include "engine/math/C3Vector.h"
 
 /**
  * Creatures in the world, with no game object behind them.

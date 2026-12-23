@@ -1,12 +1,12 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CSimpleCheckbox.h"
-#include "Engine/Source/Frame/CSimpleTexture.h"
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/FrameXML/LoadXML.h"
-#include "Engine/Source/lua-5.1/src/lauxlib.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
+#include "engine/ui/widgets/CSimpleCheckbox.h"
+#include "engine/ui/regions/CSimpleTexture.h"
+#include "engine/ui/script/FrameScript.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "engine/ui/xml/LoadXML.h"
+#include "third-party/lua-5.1/src/lauxlib.h"
+#include "third-party/lua-5.1/src/lua.h"
 
 // VERIFY: 36a58313 manual
 // OFFSET: 0x00976B40

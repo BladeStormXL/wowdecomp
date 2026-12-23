@@ -1,12 +1,12 @@
-#include "CGTabardCreationFrame.h"
-#include "WoW/Source/Object/ObjectClient/Player_C.h"
-#include "WoW/Source/ObjectMgrClient/ObjectMgrClient.h"
-#include "WoW/Source/Ui/GameUI.h"
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "WoW/Source/Ui/Types.h"
-#include "WoW/Source/Ui/ScriptEvents.h"
+#include "game/ui/guild/CGTabardCreationFrame.h"
+#include "game/entities/players/Player_C.h"
+#include "game/entities/manager/ObjectMgrClient.h"
+#include "game/ui/framework/GameUI.h"
+#include "engine/ui/script/FrameScript.h"
+#include "game/ui/framework/Types.h"
+#include "game/ui/framework/ScriptEvents.h"
 #include <cstdint>
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
+#include "engine/ui/script/FrameScript_Object.h"
 
 // STATIC: 0x00C0E518
 WOWGUID CGTabardCreationFrame::m_vendor;

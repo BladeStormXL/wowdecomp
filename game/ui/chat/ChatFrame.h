@@ -4,14 +4,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Frame/Types.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "WoW/Source/Net/Types.h"
-#include "WoW/Source/Object/WGUID.h"
-#include "WoW/Source/Object/ObjectClient/Types.h"
-#include "WoW/Source/WowSvcs/WowSvcsClient/AccountData.h"
-#include "WoW/Source/Ui/Types.h"
+#include "engine/storm/stpl.h"
+#include "engine/ui/frames/Types.h"
+#include "engine/math/CImVector.h"
+#include "game/network/Types.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/units/Types.h"
+#include "game/network/client-services/AccountData.h"
+#include "game/ui/framework/Types.h"
 
 struct lua_State;
 class CDataStore;

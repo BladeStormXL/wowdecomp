@@ -25,6 +25,6 @@ endif()
 
 target_include_directories(BlizzardCore
     PRIVATE
-        ${CMAKE_SOURCE_DIR}/Engine/Source/SoundEngine/fmodex/lib/ogg_vorbis/ogg/include
-        ${CMAKE_SOURCE_DIR}/Engine/Source/SoundEngine/fmodex/lib/ogg_vorbis/vorbis/include
+        ${CMAKE_SOURCE_DIR}/third-party/fmodex/lib/ogg_vorbis/ogg/include
+        ${CMAKE_SOURCE_DIR}/third-party/fmodex/lib/ogg_vorbis/vorbis/include
 )

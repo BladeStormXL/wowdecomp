@@ -4,8 +4,8 @@
 #include <cstring>
 #include <windows.h>
 #include <wininet.h>
-#include "Engine/Source/Os/OsURLDownload.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/platform/OsURLDownload.h"
+#include "engine/storm/storm.h"
 
 // OFFSET: 0x0086F960
 static uint32_t STORMAPI OsUrlDownloadCallback(void* param) {

@@ -3,7 +3,7 @@
 #include <winsock2.h>
 #include <cstdlib>
 #include <cstring>
-#include "Engine/Source/ComSat/ComSatNetwork.h"
+#include "engine/voice/ComSatNetwork.h"
 
 // OFFSET: 0x00885C40
 void ComSat::Network::Address::SetPort(int32_t port) {

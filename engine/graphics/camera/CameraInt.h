@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Services/DataMgrInt.h"
-#include "Engine/Source/Tempest/C3Vector.h"
+#include "engine/graphics/camera/DataMgrInt.h"
+#include "engine/math/C3Vector.h"
 
 class CRect;
 

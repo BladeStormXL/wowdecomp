@@ -1,9 +1,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/Gxu/IGxuFontGlyph.h"
-#include "Engine/Source/Gxu/GxuFontMiscClasses.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/graphics/fonts/IGxuFontGlyph.h"
+#include "engine/graphics/fonts/GxuFontMiscClasses.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: fff26b99 manual
 // OFFSET: 0x006C8C10

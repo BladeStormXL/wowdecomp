@@ -1,1 +1,1 @@
-#include "CGameObjectDef.h"
+#include "game/entities/game-objects/CGameObjectDef.h"

@@ -1,16 +1,16 @@
-#include "GruntLogin.h"
-#include "Engine/Source/Os/OsSecureRandom.h"
-#include "WoW/Source/Net/NetClient/NetClient.h"
+#include "game/network/login/GruntLogin.h"
+#include "engine/platform/OsSecureRandom.h"
+#include "game/network/connection/NetClient.h"
 #include <cstring>
 #include <malloc.h>
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/Os/OsTcp.h"
-#include "Engine/Source/Os/System.h"
-#include "Engine/Source/Os/Time.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/Source/MD5.h"
-#include "WoW/Source/WowServices/LoginResponse.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/platform/OsTcp.h"
+#include "engine/platform/System.h"
+#include "engine/platform/Time.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/crypto/MD5.h"
+#include "game/network/login/LoginResponse.h"
 #include "GameVersion.h"
 
 // INLINED

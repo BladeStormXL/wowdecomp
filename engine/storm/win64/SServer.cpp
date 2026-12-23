@@ -1,7 +1,7 @@
 #if defined(WOWDECOMP_ARCH_64)
 
 #include <windows.h>
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00CB74F0
 static BOOL (WINAPI* s_tryEnterPtr)(LPCRITICAL_SECTION);

@@ -1,7 +1,7 @@
 #include <cstdint>
 #include <cstring>
 #include <xvid.h>
-#include "ThirdParty/DivxDecoder/DivxDecoder.h"
+#include "third-party/divx-decoder/DivxDecoder.h"
 
 struct XvidDecoderSlot {
     void* m_handle;

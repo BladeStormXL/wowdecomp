@@ -2,7 +2,7 @@
 #define ENGINE_SOURCE_TEMPEST_CPRIORITYQ_H
 
 #include <typeinfo>
-#include "Engine/Source/Tempest/cdyntable.h"
+#include "engine/math/cdyntable.h"
 
 // 12213 RTTI: CPriorityQ<T, B> : CDynTable<T>, with B the element type T points
 // to (CPriorityQ<CGxuLight*, CGxuLight> in 0.5.3; B == T for value queues).

@@ -1,5 +1,5 @@
 #include <cstdint>
-#include "Engine/Source/Gx/CGxLight.h"
+#include "engine/graphics/device/CGxLight.h"
 
 // VERIFY: 836f4142 manual
 // OFFSET: 0x00683FB0

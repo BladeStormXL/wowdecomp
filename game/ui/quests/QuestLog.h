@@ -4,11 +4,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C2iVector.h"
-#include "WoW/Source/Object/WGUID.h"
-#include "WoW/Source/Net/Types.h"
-#include "WoW/Source/Object/Player.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C2iVector.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/network/Types.h"
+#include "game/entities/players/Player.h"
 
 // FrameXML WatchFrame.lua MAX_WATCHABLE_QUESTS.
 constexpr uint32_t MAX_WATCHABLE_QUESTS = 25;

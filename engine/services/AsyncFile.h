@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Services/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/Source/SThread.h"
+#include "engine/services/Types.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/SThread.h"
 
 class CAsyncQueue : public TSLinkedNode<CAsyncQueue> {
     public:

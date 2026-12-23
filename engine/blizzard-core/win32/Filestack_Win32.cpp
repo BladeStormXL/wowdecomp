@@ -7,16 +7,16 @@
 #include <cstring>
 #include <windows.h>
 #include <sddl.h>
-#include "Engine/Source/BlizzardCore/Source/System/Debug/Debug.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/File.h"
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
-#include "Engine/Source/BlizzardCore/Source/System/Memory/MemoryStorm.h"
-#include "Engine/Source/BlizzardCore/Source/System/Memory/TempBuffer.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/Path.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
-#include "Engine/Source/BlizzardCore/Source/System/Time/Time.h"
-#include "Engine/Source/BlizzardCore/Source/System/Unicode/Unicode.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/blizzard-core/debug/Debug.h"
+#include "engine/blizzard-core/files/File.h"
+#include "engine/blizzard-core/threads/Lock.h"
+#include "engine/blizzard-core/memory/MemoryStorm.h"
+#include "engine/blizzard-core/memory/TempBuffer.h"
+#include "engine/blizzard-core/text/Path.h"
+#include "engine/blizzard-core/text/String.h"
+#include "engine/blizzard-core/system/Time.h"
+#include "engine/blizzard-core/text/Unicode.h"
+#include "engine/storm/storm.h"
 
 #undef CreateDirectory
 #undef GetFreeSpace

@@ -4,13 +4,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/Source/SLock.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "WoW/Source/Object/ObjectClient/Object_C.h"
-#include "WoW/Source/Object/ObjectClient/Types.h"
-#include "WoW/Source/Magic/MagicClient/Spell_C.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/SLock.h"
+#include "engine/math/C3Vector.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Types.h"
+#include "game/spells/Spell_C.h"
+#include "game/sound/SoundInterface2.h"
 
 // Minimum follow-ground parameters used when constructing native missiles.
 constexpr float MISSILE_MIN_HEIGHT = 0.25f;

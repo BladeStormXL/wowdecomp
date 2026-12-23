@@ -4,8 +4,8 @@
 #include <cstring>
 #include <intrin.h>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/System/Hardware/Hardware.h"
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
+#include "engine/blizzard-core/system/Hardware.h"
+#include "engine/blizzard-core/threads/Lock.h"
 
 // CPUID feature bits tested here, named from the processor feature flag each one sets.
 enum : uint32_t {

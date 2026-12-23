@@ -2,10 +2,10 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include "Engine/Source/BlizzardCore/Source/System/Debug/Debug.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/Path.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
-#include "Engine/Source/BlizzardCore/Source/System/Using/Using.h"
+#include "engine/blizzard-core/debug/Debug.h"
+#include "engine/blizzard-core/text/Path.h"
+#include "engine/blizzard-core/text/String.h"
+#include "engine/blizzard-core/system/Using.h"
 
 // STATIC: 0x00AB9358
 static System_Debug::UsingDebug s_usingDebug;

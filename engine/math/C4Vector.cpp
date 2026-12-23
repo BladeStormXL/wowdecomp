@@ -1,7 +1,7 @@
 #include <cmath>
-#include "Engine/Source/Tempest/c4vector.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Tempest/cmath.h"
+#include "engine/math/c4vector.h"
+#include "engine/math/CImVector.h"
+#include "engine/math/cmath.h"
 
 // VERIFY: 42d2cfec manual
 // OFFSET: 0x00979110

@@ -1,8 +1,8 @@
-#include "Engine/Source/FFX/PassGauss4.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/CGxDevice/CGxShader.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Services/Texture.h"
+#include "engine/graphics/post-effects/PassGauss4.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/gpu-resources/CGxShader.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/graphics/textures/Texture.h"
 
 // VERIFY: f0206923 auto
 // OFFSET: 0x008C1B40

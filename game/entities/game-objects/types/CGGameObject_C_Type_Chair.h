@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Object/ObjectClient/GameObject_C.h"
+#include "game/entities/game-objects/GameObject_C.h"
 
 constexpr uint32_t MAX_CHAIR_SLOTS = 5;
 

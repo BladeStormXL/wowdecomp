@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/ItemCondExtCostsRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/ItemCondExtCostsRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 ItemCondExtCostsRec::ItemCondExtCostsRec() {
 }

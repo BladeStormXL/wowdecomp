@@ -1,10 +1,10 @@
 #include <cstdint>
 #include <xmmintrin.h>
 #include <emmintrin.h>
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/CAaBox.h"
-#include "Engine/Source/Tempest/CAaSphere.h"
-#include "Engine/Source/Tempest/CFrustum.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "engine/math/geometry/CAaSphere.h"
+#include "engine/math/geometry/CFrustum.h"
 
 // VERIFY: e0dd73d2 auto
 // OFFSET: 0x00983990

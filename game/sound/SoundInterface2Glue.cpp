@@ -1,9 +1,9 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Event/Event.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
-#include "WoW/Source/SoundInterface/SoundInterface2Internal.h"
+#include "engine/event/Event.h"
+#include "engine/storm/storm.h"
+#include "game/sound/SoundInterface2.h"
+#include "game/sound/SoundInterface2Internal.h"
 
 static const float FADEOUT_TIME = 3.0f;
 

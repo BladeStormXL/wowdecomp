@@ -4,20 +4,20 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Object/GameObjectDef.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CAaBox.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/Source/SLock.h"
-#include "WoW/Source/Game/ShipPath.h"
-#include "WoW/Source/Net/Types.h"
-#include "WoW/Source/Object/GameObject.h"
-#include "WoW/Source/Object/ObjectClient/Object_C.h"
-#include "WoW/Source/Object/ObjectClient/Types.h"
-#include "WoW/Source/Object/Passenger.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
-#include "WoW/Source/WorldClient/CMap.h"
+#include "game/entities/game-objects/GameObjectDef.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/SLock.h"
+#include "game/entities/game-objects/ShipPath.h"
+#include "game/network/Types.h"
+#include "game/entities/game-objects/GameObject.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/movement/Passenger.h"
+#include "game/sound/SoundInterface2.h"
+#include "game/world/map/CMap.h"
 
 static const float MAX_SHOP_DISTANCE = 5.5555553f;
 static const float MAX_BIND_DISTANCE = 10.0f;

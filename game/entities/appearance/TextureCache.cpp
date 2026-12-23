@@ -1,14 +1,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <new>
-#include "WoW/Common/TextureCache.h"
-#include "Engine/Source/Base/ObjectAlloc.h"
-#include "Engine/Source/BLPFile/blp.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/Services/AsyncFile.h"
-#include "Engine/Source/Services/Texture.h"
-#include "Engine/Source/Services/Types.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "game/entities/appearance/TextureCache.h"
+#include "engine/base/ObjectAlloc.h"
+#include "engine/graphics/images/blp.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/services/AsyncFile.h"
+#include "engine/graphics/textures/Texture.h"
+#include "engine/services/Types.h"
+#include "engine/storm/storm.h"
 
 class CACHEENTRY : public TSHashObject<CACHEENTRY, HASHKEY_NONE> {
     public:

@@ -1,15 +1,15 @@
-#include "FileDownload.h"
+#include "game/network/download/FileDownload.h"
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/Os/OsFile.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/Source/IOUnit/IOFileUnit.h"
-#include "Engine/Source/Storm/Source/MD5.h"
-#include "Engine/Source/Storm/Source/SLock.h"
-#include "WoW/Source/Glue/CGlueMgr.h"
-#include "WoW/Source/WowServices/BattlenetLogin.h"
-#include "WoW/Source/WowSvcs/WowSvcsClient/ClientServices.h"
-#include "WoW/Source/WowSvcs/WowSvcsClient/HttpDownload.h"
+#include "engine/platform/OsFile.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/IOFileUnit.h"
+#include "engine/storm/crypto/MD5.h"
+#include "engine/storm/SLock.h"
+#include "game/ui/login/CGlueMgr.h"
+#include "game/network/login/BattlenetLogin.h"
+#include "game/network/client-services/ClientServices.h"
+#include "game/network/download/HttpDownload.h"
 
 // STATIC: 0x00C7C000
 static SCritSect s_downloadLock;

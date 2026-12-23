@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/SpellChainEffectsRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/SpellChainEffectsRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 SpellChainEffectsRec::SpellChainEffectsRec() {
 }

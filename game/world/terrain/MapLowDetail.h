@@ -3,13 +3,13 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C2iVector.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CAaBox.h"
-#include "Engine/Source/Tempest/CAaSphere.h"
-#include "WoW/Source/WorldClient/FVBBList.h"
-#include "WoW/Common/MapDefs.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C2iVector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "engine/math/geometry/CAaSphere.h"
+#include "game/world/map/FVBBList.h"
+#include "game/world/map/MapDefs.h"
 
 class CMapObjDef;
 struct SMMapObjDef;

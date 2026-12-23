@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Gx/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Services/Types.h"
+#include "engine/graphics/device/Types.h"
+#include "engine/storm/stpl.h"
+#include "engine/services/Types.h"
 
 // Input to CMap::ObjectCreate, separate from entity static/runtime flags.
 enum MAP_OBJECT_CREATE_FLAGS : uint32_t {

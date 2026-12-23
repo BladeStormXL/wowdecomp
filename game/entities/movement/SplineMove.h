@@ -3,14 +3,14 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C3Spline_CatmullRom.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "WoW/Source/Object/WGUID.h"
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "WoW/Source/Object/Types.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/geometry/C3Spline_CatmullRom.h"
+#include "engine/math/C3Vector.h"
+#include "game/entities/objects/WGUID.h"
+#include "engine/base/CDataStore.h"
+#include "engine/platform/TimeManager.h"
+#include "game/entities/objects/Types.h"
+#include "engine/storm/storm.h"
 
 #pragma pack(push, 4)
 union CMoveSplineFaceData {

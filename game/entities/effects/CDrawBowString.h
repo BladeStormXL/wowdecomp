@@ -2,7 +2,7 @@
 #define WOW_SOURCE_GAME_GAMECLIENT_CDRAWBOWSTRING_H
 
 #include <cstdint>
-#include "WoW/Source/Object/WGUID.h"
+#include "game/entities/objects/WGUID.h"
 
 class CGUnit_C;
 class CM2Lighting;

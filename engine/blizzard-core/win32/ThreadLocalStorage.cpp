@@ -2,9 +2,9 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
-#include "Engine/Source/BlizzardCore/Source/System/Thread/Thread.h"
-#include "Engine/Source/BlizzardCore/Source/System/Thread/ThreadLocalStorage.h"
+#include "engine/blizzard-core/threads/Lock.h"
+#include "engine/blizzard-core/threads/Thread.h"
+#include "engine/blizzard-core/threads/ThreadLocalStorage.h"
 
 // VERIFY: 2db2cf83 auto
 // OFFSET: 0x00433760

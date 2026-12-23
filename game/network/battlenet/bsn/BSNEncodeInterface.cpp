@@ -1,4 +1,4 @@
-#include "WoW/Source/Battlenet/BSN/BSNEncodeInterface.h"
+#include "game/network/battlenet/bsn/BSNEncodeInterface.h"
 #include <cstring>
 #include <malloc.h>
 

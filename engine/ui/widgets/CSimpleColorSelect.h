@@ -1,15 +1,15 @@
 #ifndef ENGINE_SOURCE_FRAME_CSIMPLECOLORSELECT_H
 #define ENGINE_SOURCE_FRAME_CSIMPLECOLORSELECT_H
 
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 #include <typeinfo>
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Frame/CSimpleFrame.h"
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CImVector.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/ui/frames/CSimpleFrame.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/CImVector.h"
 
 class CMouseEvent;
 class CSimpleRegion;

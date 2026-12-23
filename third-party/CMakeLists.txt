@@ -136,14 +136,14 @@ add_library(DivxDecoder INTERFACE)
 
 target_include_directories(DivxDecoder
     INTERFACE
-        ${CMAKE_CURRENT_SOURCE_DIR}/DivxDecoder
+        ${CMAKE_CURRENT_SOURCE_DIR}/divx-decoder
 )
 
 if (WOWDECOMP_ARCH_32)
     set(DIVXDECODER_IMPORT_LIB ${CMAKE_CURRENT_BINARY_DIR}/DivxDecoder.lib)
 
     execute_process(
-        COMMAND ${CMAKE_AR} /NOLOGO /MACHINE:X86 /DEF:${CMAKE_CURRENT_SOURCE_DIR}/DivxDecoder/DivxDecoder.def /OUT:${DIVXDECODER_IMPORT_LIB}
+        COMMAND ${CMAKE_AR} /NOLOGO /MACHINE:X86 /DEF:${CMAKE_CURRENT_SOURCE_DIR}/divx-decoder/DivxDecoder.def /OUT:${DIVXDECODER_IMPORT_LIB}
         RESULT_VARIABLE DIVXDECODER_RESULT
     )
 
@@ -151,14 +151,14 @@ if (WOWDECOMP_ARCH_32)
         message(FATAL_ERROR "DivxDecoder: creating the import library failed")
     endif ()
 
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/DivxDecoder/DivxDecoder.def)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/divx-decoder/DivxDecoder.def)
 
     target_link_libraries(DivxDecoder
         INTERFACE
             ${DIVXDECODER_IMPORT_LIB}
     )
 
-    set(DIVXDECODER_DLL ${CMAKE_CURRENT_SOURCE_DIR}/DivxDecoder/DivxDecoder.dll)
+    set(DIVXDECODER_DLL ${CMAKE_CURRENT_SOURCE_DIR}/divx-decoder/DivxDecoder.dll)
 
     if (EXISTS ${DIVXDECODER_DLL})
         add_custom_target(DivxDecoderDll
@@ -179,7 +179,7 @@ endif ()
 
 if (WIN32)
     add_library(lgLcd STATIC
-        lgLcd/lglcd.cpp
+        lg-lcd/lglcd.cpp
     )
 
     target_include_directories(lgLcd
@@ -192,7 +192,7 @@ add_library(vulkan-headers INTERFACE)
 
 target_include_directories(vulkan-headers
     INTERFACE
-        ${CMAKE_CURRENT_SOURCE_DIR}/Vulkan-Headers/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/vulkan-headers/include
 )
 
 target_compile_definitions(vulkan-headers
@@ -219,7 +219,7 @@ add_library(vulkan-memory-allocator INTERFACE)
 
 target_include_directories(vulkan-memory-allocator
     INTERFACE
-        ${CMAKE_CURRENT_SOURCE_DIR}/VulkanMemoryAllocator/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/vulkan-memory-allocator/include
 )
 
 target_compile_definitions(vulkan-memory-allocator
@@ -244,7 +244,7 @@ add_library(unordered_dense INTERFACE)
 
 target_include_directories(unordered_dense
     INTERFACE
-        ${CMAKE_CURRENT_SOURCE_DIR}/unordered_dense/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/unordered-dense/include
 )
 
 # Tracy 0.15.1, the client library only: compiled into profiling builds.

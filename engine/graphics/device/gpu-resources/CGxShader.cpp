@@ -1,6 +1,6 @@
 #include <cstdint>
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/CGxDevice/CGxShader.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/gpu-resources/CGxShader.h"
 
 // INLINED
 CGxShader::CGxShader() : refCount(0), apiSpecific(nullptr), target(0), unused_0028(0), valid(0), loaded(0), unused_0034(0), patched(0) {

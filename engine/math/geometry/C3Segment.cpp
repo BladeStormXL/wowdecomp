@@ -1,4 +1,4 @@
-#include "Engine/Source/Tempest/C3Segment.h"
+#include "engine/math/geometry/C3Segment.h"
 
 // VERIFY: 92f6ed53 auto
 // OFFSET: 0x0078F4D0

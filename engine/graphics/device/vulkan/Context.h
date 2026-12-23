@@ -2,7 +2,7 @@
 #define ENGINE_SOURCE_GX_VULKAN_CONTEXT_H
 
 #include <vector>
-#include "Engine/Source/Gx/Vulkan/Vk.h"
+#include "engine/graphics/device/vulkan/Vk.h"
 
 namespace GxVk {
 

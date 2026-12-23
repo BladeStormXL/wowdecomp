@@ -1,8 +1,8 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/blizzard-core/text/String.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: 7b459c65 manual
 // OFFSET: 0x00428670

@@ -4,8 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/BLPFile/Types.h"
-#include "Engine/Source/Services/Types.h"
+#include "engine/graphics/images/Types.h"
+#include "engine/services/Types.h"
 
 class CBLPFile {
 

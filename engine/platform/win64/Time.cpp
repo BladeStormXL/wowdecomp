@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <ctime>
 #include <windows.h>
-#include "Engine/Source/Os/Time.h"
+#include "engine/platform/Time.h"
 
 // OFFSET: 0x0086D450
 int32_t OsGetTimeZone() {

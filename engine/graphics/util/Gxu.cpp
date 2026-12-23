@@ -1,14 +1,14 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Gxu/Gxu.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/c4vector.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Tempest/CRect.h"
-#include "Engine/Source/Tempest/cmath.h"
+#include "engine/graphics/util/Gxu.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/storm/storm.h"
+#include "engine/math/c4vector.h"
+#include "engine/math/CImVector.h"
+#include "engine/math/geometry/CRect.h"
+#include "engine/math/cmath.h"
 
 // VERIFY: 4c6a7536 manual
 // OFFSET: 0x006BF370

@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Ui/MacroSubstring.h"
+#include "engine/storm/stpl.h"
+#include "game/ui/macros/MacroSubstring.h"
 
 struct MacroCondition {
     public:

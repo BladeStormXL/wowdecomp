@@ -2,8 +2,8 @@
 #define WOW_SOURCE_UI_ITEMSOCKETINFO_H
 
 #include <cstdint>
-#include "WoW/Common/ItemTypes.h"
-#include "WoW/Source/Object/WGUID.h"
+#include "game/entities/items/ItemTypes.h"
+#include "game/entities/objects/WGUID.h"
 
 struct lua_State;
 

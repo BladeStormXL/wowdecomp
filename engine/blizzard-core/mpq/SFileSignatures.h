@@ -2,8 +2,8 @@
 #define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_SFILESIGNATURES_H
 
 #include <cstdint>
-#include "Engine/Source/BlizzardCore/Include/Blizzard/Util/Digest.h"
-#include "Engine/Source/BlizzardCore/Include/Blizzard/Util/HashMap.h"
+#include "engine/blizzard-core/util/Digest.h"
+#include "engine/blizzard-core/util/HashMap.h"
 
 namespace System_SFile {
 

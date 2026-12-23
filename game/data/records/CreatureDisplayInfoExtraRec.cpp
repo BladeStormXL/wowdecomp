@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/CreatureDisplayInfoExtraRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/CreatureDisplayInfoExtraRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 CreatureDisplayInfoExtraRec::CreatureDisplayInfoExtraRec() {
 }

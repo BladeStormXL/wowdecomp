@@ -1,4 +1,4 @@
-#include "Engine/Source/Gx/Vulkan/Translator/Emitter.h"
+#include "engine/graphics/device/shader-translator/Emitter.h"
 
 namespace GxVk::ShaderModel {
 

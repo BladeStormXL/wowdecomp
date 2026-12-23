@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/FFX/FFX.h"
+#include "engine/graphics/post-effects/FFX.h"
 
 class EffectDeath : public FFX::Effect {
     public:

@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <new>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/System/Process/Process.h"
+#include "engine/blizzard-core/system/Process.h"
 
 namespace Blizzard {
 namespace Lock {

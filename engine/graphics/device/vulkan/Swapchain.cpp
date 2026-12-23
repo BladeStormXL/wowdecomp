@@ -1,6 +1,6 @@
-#include "Engine/Source/Gx/Vulkan/Swapchain.h"
+#include "engine/graphics/device/vulkan/Swapchain.h"
 #include <algorithm>
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
+#include "engine/graphics/device/CGxDevice.h"
 
 namespace GxVk {
 

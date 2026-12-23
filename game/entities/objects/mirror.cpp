@@ -1,6 +1,6 @@
-#include "WoW/Source/ObjectMgrClient/Mirror.h"
+#include "game/entities/objects/Mirror.h"
 #include <cstring>
-#include "WoW/Source/ObjectMgrClient/ObjectMgrClient.h"
+#include "game/entities/manager/ObjectMgrClient.h"
 
 // STATIC: 0xAC5C48
 CGFieldDescriptor OBJECT_DISCRIPTORS[NUM_OBJECT_FIELD_DESCRIPTORS] = {

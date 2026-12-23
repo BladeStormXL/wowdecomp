@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Battlenet/BSN/BSNEncodeInterface.h"
+#include "game/network/battlenet/bsn/BSNEncodeInterface.h"
 
 #ifdef GetCurrentTime
 #undef GetCurrentTime

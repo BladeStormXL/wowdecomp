@@ -1,4 +1,4 @@
-#include "Manifests.h"
+#include "engine/blizzard-core/streaming/Manifests.h"
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -6,12 +6,12 @@
 #include <ctime>
 #include <string>
 #include <vector>
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/Streaming.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/File.h"
-#include "Engine/Source/BlizzardCore/Source/System/Memory/MemoryStorm.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/Path.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
-#include "Engine/Source/BlizzardCore/Source/System/Time/Time.h"
+#include "engine/blizzard-core/streaming/Streaming.h"
+#include "engine/blizzard-core/files/File.h"
+#include "engine/blizzard-core/memory/MemoryStorm.h"
+#include "engine/blizzard-core/text/Path.h"
+#include "engine/blizzard-core/text/String.h"
+#include "engine/blizzard-core/system/Time.h"
 
 // STATIC: 0x00AB90A4
 const char* Blizzard::Streaming::s_httpPrefix = "http://";

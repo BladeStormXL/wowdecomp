@@ -5,10 +5,10 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
-#include "Engine/Source/Gx/Buffer.h"
-#include "Engine/Source/Gx/CGxDeviceVulkan/DrawState.h"
-#include "Engine/Source/Gx/CGxDeviceVulkan/ViewportRect.h"
-#include "Engine/Source/Gx/Vulkan/ShaderPack.h"
+#include "engine/graphics/device/gpu-resources/Buffer.h"
+#include "engine/graphics/device/vulkan/DrawState.h"
+#include "engine/graphics/device/vulkan/ViewportRect.h"
+#include "engine/graphics/device/vulkan/ShaderPack.h"
 
 using namespace GxVk;
 

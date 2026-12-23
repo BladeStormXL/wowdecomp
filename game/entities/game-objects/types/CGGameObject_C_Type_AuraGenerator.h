@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Object/ObjectClient/GameObject_C.h"
+#include "game/entities/game-objects/GameObject_C.h"
 
 class CGGameObject_C_Type_AuraGenerator : public CGGameObject_C_TypeAnimated {
     public:

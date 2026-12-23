@@ -1,7 +1,7 @@
-#include "WowConnectionNet.h"
-#include "Engine/Source/ConsoleBase/IConsole.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "game/network/connection/WowConnectionNet.h"
+#include "engine/console/IConsole.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: 1491f4aa auto
 // OFFSET: 0x00469060

@@ -1,1 +1,1 @@
-#include "CGSkillInfo.h"
+#include "game/ui/abilities/CGSkillInfo.h"

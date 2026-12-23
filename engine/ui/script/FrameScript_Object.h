@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/lua-5.1/src/lua.h"
+#include "third-party/lua-5.1/src/lua.h"
 
 struct FrameScript_Method {
     /* 0000 */ const char* name;

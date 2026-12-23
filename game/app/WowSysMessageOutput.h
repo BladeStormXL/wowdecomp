@@ -2,9 +2,9 @@
 #define WOW_SOURCE_WOWSYSMESSAGEOUTPUT_H
 
 #include <cstdint>
-#include "Engine/Source/Base/Types.h"
-#include "Engine/Source/Storm/H/Types.h"
-#include "Engine/Source/Tempest/CImVector.h"
+#include "engine/base/Types.h"
+#include "engine/storm/Types.h"
+#include "engine/math/CImVector.h"
 
 struct CGxString;
 

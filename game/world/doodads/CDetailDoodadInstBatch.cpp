@@ -1,1 +1,1 @@
-#include "CDetailDoodadInstBatch.h"
+#include "game/world/doodads/CDetailDoodadInstBatch.h"

@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CSimpleAnim.h"
-#include "Engine/Source/Frame/CSimpleControlPoint.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/ui/animations/CSimpleAnim.h"
+#include "engine/ui/animations/CSimpleControlPoint.h"
+#include "engine/storm/stpl.h"
 
 class CSimpleAnimGroup;
 class CStatus;

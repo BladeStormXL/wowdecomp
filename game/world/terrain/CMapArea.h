@@ -3,15 +3,15 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CAaBox.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/LiquidSystem/Liquid.h"
-#include "WoW/Source/WorldClient/MapBaseObj.h"
-#include "WoW/Common/MapDefs.h"
-#include "Engine/Source/Tempest/C2iVector.h"
-#include "WoW/Source/WorldClient/World.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/storm.h"
+#include "game/world/liquid/Liquid.h"
+#include "game/world/map/MapBaseObj.h"
+#include "game/world/map/MapDefs.h"
+#include "engine/math/C2iVector.h"
+#include "game/world/World.h"
 
 class CiRect;
 

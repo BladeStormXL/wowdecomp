@@ -1,6 +1,6 @@
-#include "Engine/Source/Frame/CSimpleEmbeddedTexture.h"
+#include "engine/ui/regions/CSimpleEmbeddedTexture.h"
 #include <typeinfo>
-#include "Engine/Source/Frame/CSimpleTexture.h"
+#include "engine/ui/regions/CSimpleTexture.h"
 
 // INLINED
 CSimpleEmbeddedTexture::CSimpleEmbeddedTexture() {

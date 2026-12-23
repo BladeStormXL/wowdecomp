@@ -1,1 +1,1 @@
-#include "CGQuest_C.h"
+#include "game/ui/quests/CGQuest_C.h"

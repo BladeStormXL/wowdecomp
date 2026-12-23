@@ -1,5 +1,5 @@
-#include "WoW/Source/Object/GameObjectDef.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "game/entities/game-objects/GameObjectDef.h"
+#include "engine/storm/storm.h"
 
 // The final word differs from the old valueBaseType mapping; retain its raw value.
 struct PropertyInfo {

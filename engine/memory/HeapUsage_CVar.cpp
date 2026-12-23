@@ -1,8 +1,8 @@
 #include <cstdint>
-#include "WoW/Source/ObjectAlloc/HeapUsage.h"
-#include "Engine/Source/ConsoleBase/ConsoleVar.h"
-#include "Engine/Source/ConsoleBase/IConsole.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/memory/HeapUsage.h"
+#include "engine/console/ConsoleVar.h"
+#include "engine/console/IConsole.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00B4AFBC
 CVar* s_cvHeapAllocTracking;

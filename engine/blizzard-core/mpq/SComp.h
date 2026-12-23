@@ -2,8 +2,8 @@
 #define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_SCOMP_H
 
 #include <cstdint>
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/Types.h"
-#include "Engine/Source/BlizzardCore/Source/System/Thread/ThreadLocalStorage.h"
+#include "engine/blizzard-core/mpq/Types.h"
+#include "engine/blizzard-core/threads/ThreadLocalStorage.h"
 
 bool LzmaMemDecode(const uint8_t* source, uint32_t sourceSize, uint8_t* dest, uint32_t destSize, uint32_t* destProcessed, void* (*alloc)(uint32_t size), void (*free)(void* address));
 

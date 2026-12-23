@@ -1,9 +1,9 @@
-#include "CGlueLoading.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/Model2/M2Model.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "WoW/Common/ComponentCore/CharacterComponent.h"
-#include "WoW/Source/LoadingScreen.h"
+#include "game/ui/character-select/CGlueLoading.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/models/M2Model.h"
+#include "engine/platform/TimeManager.h"
+#include "game/entities/appearance/CharacterComponent.h"
+#include "game/app/LoadingScreen.h"
 
 // STATIC: 0x00B6B4A0
 uint32_t CGlueLoading::m_loadStartTime;

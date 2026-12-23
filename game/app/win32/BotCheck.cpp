@@ -1,12 +1,12 @@
 #include <intrin.h>
 #include <cstdint>
-#include "Engine/Source/Os/OsLibrary.h"
-#include "Engine/Source/Os/System.h"
-#include "Engine/Source/Base/CDataStore.h"
-#include "WoW/Source/Client.h"
-#include "WoW/Source/Net/Types.h"
-#include "WoW/Source/WowSvcs/WowSvcsClient/AccountData.h"
-#include "WoW/Source/WowSvcs/WowSvcsClient/FriendList.h"
+#include "engine/platform/OsLibrary.h"
+#include "engine/platform/System.h"
+#include "engine/base/CDataStore.h"
+#include "game/app/Client.h"
+#include "game/network/Types.h"
+#include "game/network/client-services/AccountData.h"
+#include "game/ui/social/FriendList.h"
 
 // OFFSET: 0x004046C0
 void AdditionalCheck1() {

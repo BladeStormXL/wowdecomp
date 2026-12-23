@@ -1,13 +1,13 @@
-#include "Liquid.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Model2/M2Light.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/ShaderEffect/CShaderEffect.h"
-#include "Engine/Source/Tempest/C33Matrix.h"
-#include "Engine/Source/Tempest/cmath.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/ShaderEffect/Types.h"
+#include "game/world/liquid/Liquid.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/models/M2Light.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/graphics/shader-effects/CShaderEffect.h"
+#include "engine/math/C33Matrix.h"
+#include "engine/math/cmath.h"
+#include "engine/storm/storm.h"
+#include "engine/graphics/shader-effects/Types.h"
 
 static const float WATER_SPEC_EXP = 6.0f;
 

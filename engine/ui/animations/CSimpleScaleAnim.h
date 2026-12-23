@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CSimpleAnim.h"
-#include "Engine/Source/Frame/Types.h"
-#include "Engine/Source/Tempest/C2Vector.h"
+#include "engine/ui/animations/CSimpleAnim.h"
+#include "engine/ui/frames/Types.h"
+#include "engine/math/C2Vector.h"
 
 class CSimpleAnimGroup;
 class CStatus;

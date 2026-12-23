@@ -2,9 +2,9 @@
 #define WOW_SOURCE_UI_UILCD_LCD_H
 
 #include <cstdint>
-#include "Engine/Source/Base/RCString.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C2iVector.h"
+#include "engine/base/RCString.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C2iVector.h"
 
 class CEzLcd;
 class CGPlayer_C;

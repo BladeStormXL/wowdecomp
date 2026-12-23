@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Services/Types.h"
+#include "engine/math/C3Vector.h"
+#include "engine/services/Types.h"
 
 
 struct LiquidParticle {

@@ -2,21 +2,21 @@
 #include <cstdint>
 #include <cstring>
 #include <new>
-#include "Engine/Source/BlizzardCore/Source/Packages/iounit/IOUnitContainer.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/IOMopaqUnit.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/MPQEncrypt.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/MPQGlobals.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/SComp.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/SFile.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/SFileSignatures.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/File.h"
-#include "Engine/Source/BlizzardCore/Source/System/Hardware/Hardware.h"
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
+#include "engine/blizzard-core/files/IOUnitContainer.h"
+#include "engine/blizzard-core/mpq/IOMopaqUnit.h"
+#include "engine/blizzard-core/mpq/MPQEncrypt.h"
+#include "engine/blizzard-core/mpq/MPQGlobals.h"
+#include "engine/blizzard-core/mpq/SComp.h"
+#include "engine/blizzard-core/mpq/SFile.h"
+#include "engine/blizzard-core/mpq/SFileSignatures.h"
+#include "engine/blizzard-core/files/File.h"
+#include "engine/blizzard-core/system/Hardware.h"
+#include "engine/blizzard-core/threads/Lock.h"
+#include "engine/blizzard-core/text/String.h"
 extern "C" {
-#include "ThirdParty/zlib/contrib/blast/blast.h"
+#include "third-party/zlib/contrib/blast/blast.h"
 }
-#include "ThirdParty/zlib/zlib.h"
+#include "third-party/zlib/zlib.h"
 
 // VERIFY: ca82d7d9 manual
 // OFFSET: 0x00431DB0

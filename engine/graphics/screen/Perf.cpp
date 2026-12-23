@@ -1,16 +1,16 @@
-#include "Engine/Source/Scrn/Perf.h"
+#include "engine/graphics/screen/Perf.h"
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
 
 #include <cstdint>
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/GxPerf.h"
-#include "Engine/Source/Gxu/GxuFont.h"
-#include "Engine/Source/Scrn/Scrn.h"
-#include "Engine/Source/Services/TextBlock.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CImVector.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/GxPerf.h"
+#include "engine/graphics/fonts/GxuFont.h"
+#include "engine/graphics/screen/Scrn.h"
+#include "engine/graphics/fonts/TextBlock.h"
+#include "engine/storm/storm.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/CImVector.h"
 
 #if defined(_WIN32)
 #include <windows.h>

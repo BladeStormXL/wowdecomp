@@ -1,9 +1,9 @@
-#include "WoW/Source/DebugFeatures.h"
-#include "Engine/Source/ConsoleBase/ConsoleCommand.h"
-#include "Engine/Source/ConsoleBase/IConsole.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/WorldClient/DayNight.h"
-#include "WoW/Source/WorldClient/DayNight__DNInfo.h"
+#include "game/app/DebugFeatures.h"
+#include "engine/console/ConsoleCommand.h"
+#include "engine/console/IConsole.h"
+#include "engine/storm/storm.h"
+#include "game/world/lighting/DayNight.h"
+#include "game/world/lighting/DayNight__DNInfo.h"
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
 

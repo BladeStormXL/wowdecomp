@@ -1,5 +1,5 @@
 #include <cstring>
-#include "Engine/Source/Gx/Vulkan/Translator/Bytecode.h"
+#include "engine/graphics/device/shader-translator/Bytecode.h"
 
 namespace GxVk::ShaderModel {
 

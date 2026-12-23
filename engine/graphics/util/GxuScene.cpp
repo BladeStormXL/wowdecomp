@@ -1,4 +1,4 @@
-#include "Engine/Source/Gxu/GxuScene.h"
+#include "engine/graphics/util/GxuScene.h"
 
 // VERIFY: 900a5aaa manual
 // OFFSET: 0x009A8180

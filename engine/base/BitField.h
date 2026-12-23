@@ -3,8 +3,8 @@
 
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/stpl.h"
 
 template <class T>
 class TSBitField {

@@ -1,7 +1,7 @@
 #include <cstdint>
-#include "Engine/Source/Base/Jobs.h"
-#include "Engine/Source/Gx/CGxDeviceVulkan/DrawState.h"
-#include "Engine/Source/Gx/GxPerf.h"
+#include "engine/base/Jobs.h"
+#include "engine/graphics/device/vulkan/DrawState.h"
+#include "engine/graphics/device/GxPerf.h"
 
 using namespace GxVk;
 

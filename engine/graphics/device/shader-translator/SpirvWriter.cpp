@@ -1,6 +1,6 @@
 #include <algorithm>
 #include <bit>
-#include "Engine/Source/Gx/Vulkan/Translator/SpirvWriter.h"
+#include "engine/graphics/device/shader-translator/SpirvWriter.h"
 
 namespace GxVk {
 

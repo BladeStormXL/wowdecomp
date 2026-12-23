@@ -1,22 +1,22 @@
-#include "BattlenetUI.h"
+#include "game/ui/social/BattlenetUI.h"
 #include <cstdarg>
 #include <cstdlib>
 #include <cstring>
-#include "Engine/Source/ConsoleBase/ConsoleVar.h"
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Battlenet/Tumor/TumorManager.h"
-#include "WoW/Source/Ui/CGAutoCompleteName.h"
-#include "WoW/Source/Ui/ChatFrame.h"
-#include "WoW/Source/Ui/GameUI.h"
-#include "WoW/Source/WowServices/BattlenetLogin.h"
-#include "WoW/Source/WowServices/Login.h"
-#include "WoW/Source/WowSvcs/WowSvcsClient/ClientServices.h"
+#include "engine/console/ConsoleVar.h"
+#include "engine/ui/script/FrameScript.h"
+#include "engine/storm/storm.h"
+#include "game/network/battlenet/tumor/TumorManager.h"
+#include "game/ui/chat/CGAutoCompleteName.h"
+#include "game/ui/chat/ChatFrame.h"
+#include "game/ui/framework/GameUI.h"
+#include "game/network/login/BattlenetLogin.h"
+#include "game/network/login/Login.h"
+#include "game/network/client-services/ClientServices.h"
 #include <cstdint>
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/lua-5.1/src/lauxlib.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
-#include "Engine/Source/Os/Time.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "third-party/lua-5.1/src/lauxlib.h"
+#include "third-party/lua-5.1/src/lua.h"
+#include "engine/platform/Time.h"
 
 // STATIC: 0x00ACC8B0
 BattlenetUI::EventCallback BattlenetUI::s_eventCallbacks[26] = {

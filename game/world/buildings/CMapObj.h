@@ -4,16 +4,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/C4Plane.h"
-#include "Engine/Source/Tempest/C4Quaternion.h"
-#include "Engine/Source/Tempest/CAaBox.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/CWFrustum.h"
-#include "WoW/Source/WorldClient/MapObjGroup.h"
-#include "WoW/Source/WorldClient/DayNight.h"
-#include "Engine/Source/Services/Types.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/C4Plane.h"
+#include "engine/math/C4Quaternion.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "engine/math/CImVector.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/geometry/CWFrustum.h"
+#include "game/world/buildings/MapObjGroup.h"
+#include "game/world/lighting/DayNight.h"
+#include "engine/services/Types.h"
 
 struct MINIMAPQUADINFO;
 class C2Vector;

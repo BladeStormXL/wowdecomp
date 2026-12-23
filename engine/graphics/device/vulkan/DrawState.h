@@ -4,9 +4,9 @@
 #include <cstdint>
 #include <memory>
 #include <vector>
-#include "Engine/Source/Gx/CGxDeviceVulkan/CGxDeviceVulkan.h"
-#include "Engine/Source/Gx/Vulkan/Translator/Fixed.h"
-#include "Engine/Source/Gx/Vulkan/Translator/Translator.h"
+#include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
+#include "engine/graphics/device/shader-translator/Fixed.h"
+#include "engine/graphics/device/shader-translator/Translator.h"
 
 /**
  * What draws need from one call to the next, private to State.cpp, Fixed.cpp and Draw.cpp.

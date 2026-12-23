@@ -4,27 +4,27 @@
 #include <malloc.h>
 #include <new>
 #include <typeinfo>
-#include "Engine/Source/Model2/M2Shared.h"
-#include "Engine/Source/Base/Handle.h"
-#include "Engine/Source/Base/SIMD.h"
-#include "Engine/Source/Base/Status.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/Gx/CGxBuf.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/CGxPool.h"
-#include "Engine/Source/Gx/CGxTexFlags.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Model2/M2Cache.h"
-#include "Engine/Source/Model2/M2Model.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Services/AsyncFile.h"
-#include "Engine/Source/Services/Texture.h"
-#include "Engine/Source/ShaderEffect/CShaderEffect.h"
-#include "Engine/Source/ShaderEffect/ShaderEffectManager.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Os/OsMemory.h"
-#include "WoW/Source/Object/ObjectClient/Types.h"
+#include "engine/models/M2Shared.h"
+#include "engine/base/Handle.h"
+#include "engine/base/SIMD.h"
+#include "engine/base/Status.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/graphics/device/gpu-resources/CGxBuf.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/gpu-resources/CGxPool.h"
+#include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/models/M2Cache.h"
+#include "engine/models/M2Model.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/services/AsyncFile.h"
+#include "engine/graphics/textures/Texture.h"
+#include "engine/graphics/shader-effects/CShaderEffect.h"
+#include "engine/graphics/shader-effects/ShaderEffectManager.h"
+#include "engine/storm/storm.h"
+#include "engine/math/CImVector.h"
+#include "engine/platform/OsMemory.h"
+#include "game/entities/units/Types.h"
 // STATIC: 0x00A45644
 static const uint32_t s_skinProfileBoneCounts[4] = { 256, 64, 53, 21 };
 
@@ -137,7 +137,7 @@ static void MakeSkinFileName(const char* fileName, uint32_t profile, char* resul
     sprintf(&result[strlen(result)], "%02d.skin", profile);
 }
 
-#include "Engine/Source/Model2/M2DataInit.inl"
+#include "engine/models/M2DataInit.inl"
 
 // VERIFY: 89b5df34 auto
 // OFFSET: 0x00835C70

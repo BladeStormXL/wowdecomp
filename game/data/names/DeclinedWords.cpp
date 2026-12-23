@@ -1,16 +1,16 @@
-#include "WoW/Source/Game/DeclinedWords.h"
+#include "game/data/names/DeclinedWords.h"
 #include <cstring>
-#include "Engine/Source/Frame/CSimpleRender.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Client.h"
-#include "WoW/Source/DB/DBClient/DBCacheInstances.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
-#include "WoW/Source/DB/Rec/DeclinedWordCasesRec.h"
-#include "WoW/Source/DB/Rec/DeclinedWordRec.h"
-#include "WoW/Source/Game/GameClient/NameCache.h"
-#include "WoW/Source/Game/GameClient/PetNameCache.h"
-#include "WoW/Source/Game/DeclinedNames.h"
-#include "WoW/Source/Game/ValidateName.h"
+#include "engine/ui/frames/CSimpleRender.h"
+#include "engine/storm/storm.h"
+#include "game/app/Client.h"
+#include "game/data/cache/DBCacheInstances.h"
+#include "game/data/db/DBClient.h"
+#include "game/data/records/DeclinedWordCasesRec.h"
+#include "game/data/records/DeclinedWordRec.h"
+#include "game/data/names/NameCache.h"
+#include "game/data/names/PetNameCache.h"
+#include "game/data/names/DeclinedNames.h"
+#include "game/data/names/ValidateName.h"
 
 // STATIC: 0x00D37DE4
 static TSHashTable<DECLINEDWORD, HASHKEY_CONSTSTR> s_declinedWords;

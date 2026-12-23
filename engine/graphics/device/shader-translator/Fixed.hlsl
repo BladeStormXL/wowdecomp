@@ -23,7 +23,7 @@
 // A pipeline binds every input FixedVs reads; one the vertex format lacks may point at any buffer, since the key says so and
 // it is not read.
 
-#include "Engine/Source/Gx/Vulkan/Translator/Fixed.h"
+#include "engine/graphics/device/shader-translator/Fixed.h"
 
 // Push of Interface.h.
 struct PushConstants {
@@ -92,5 +92,5 @@ float4x4 LoadMatrix(uint64_t base, uint offset) {
     return float4x4(Load4(base, offset), Load4(base, offset + 16), Load4(base, offset + 32), Load4(base, offset + 48));
 }
 
-#include "FixedVertex.hlsli"
-#include "FixedPixel.hlsli"
+#include "engine/graphics/device/shader-translator/FixedVertex.hlsli"
+#include "engine/graphics/device/shader-translator/FixedPixel.hlsli"

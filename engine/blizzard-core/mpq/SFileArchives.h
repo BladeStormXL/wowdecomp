@@ -6,11 +6,11 @@
 #include <map>
 #include <string>
 #include <vector>
-#include "Engine/Source/BlizzardCore/Include/Blizzard/Util/Digest.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/iounit/IOUnit.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/Types.h"
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
-#include "Engine/Source/BlizzardCore/Source/System/Memory/TempBuffer.h"
+#include "engine/blizzard-core/util/Digest.h"
+#include "engine/blizzard-core/files/IOUnit.h"
+#include "engine/blizzard-core/mpq/Types.h"
+#include "engine/blizzard-core/threads/Lock.h"
+#include "engine/blizzard-core/memory/TempBuffer.h"
 
 namespace Blizzard {
 namespace Mopaq {

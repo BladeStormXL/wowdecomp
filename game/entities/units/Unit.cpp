@@ -1,10 +1,10 @@
-#include "Unit.h"
-#include "WoW/Source/Object/MirrorCheck.h"
-#include "WoW/Source/DB/Rec/EmotesRec.h"
-#include "WoW/Source/Object/Types.h"
-#include "WoW/Source/Object/SplineMove.h"
-#include "WoW/Source/Object/Movement.h"
-#include "WoW/Source/Object/Object.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/objects/MirrorCheck.h"
+#include "game/data/records/EmotesRec.h"
+#include "game/entities/objects/Types.h"
+#include "game/entities/movement/SplineMove.h"
+#include "game/entities/movement/Movement.h"
+#include "game/entities/objects/Object.h"
 
 // STATIC: 0x00AC49D8
 const uint32_t CGUnit::s_mirrorFieldIndices[CGUnit::NUM_MIRROR_FIELDS] = {

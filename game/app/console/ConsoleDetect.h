@@ -2,7 +2,7 @@
 #define WOW_SOURCE_CONSOLEDEVICE_CONSOLEDETECT_H
 
 #include <cstdint>
-#include "WoW/Source/Types.h"
+#include "game/app/Types.h"
 
 void ConsoleDetectDetectHardware(Hardware& hardware, bool& changed);
 void ConsoleDetectSaveHardware(const Hardware& hardware, bool& changed);

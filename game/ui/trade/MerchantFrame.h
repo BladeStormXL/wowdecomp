@@ -3,8 +3,8 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Common/ComponentCore/Types.h"
-#include "WoW/Source/Object/WGUID.h"
+#include "game/entities/appearance/Types.h"
+#include "game/entities/objects/WGUID.h"
 
 class ItemStats_C;
 class CGItem_C;

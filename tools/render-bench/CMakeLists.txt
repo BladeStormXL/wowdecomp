@@ -5,8 +5,8 @@ file(GLOB PRIVATE_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
 
 add_executable(RenderBench
     ${PRIVATE_SOURCES}
-    ${CMAKE_SOURCE_DIR}/WoW/Source/Hardware.cpp
-    ${CMAKE_SOURCE_DIR}/WoW/Source/WowSysMessageOutput.cpp
+    ${CMAKE_SOURCE_DIR}/game/app/Hardware.cpp
+    ${CMAKE_SOURCE_DIR}/game/app/WowSysMessageOutput.cpp
 )
 
 set_target_properties(RenderBench PROPERTIES
@@ -24,7 +24,7 @@ target_link_options(RenderBench PRIVATE
     "-Wl,--wrap=rand"
 )
 
-# The libraries of WowClientMain (WoW/Source/CMakeLists.txt), without the client's own objects.
+# The libraries of WowClientMain (game/CMakeLists.txt), without the client's own objects.
 get_target_property(CLIENT_LIBRARIES WowClientMain INTERFACE_LINK_LIBRARIES)
 
 target_link_libraries(RenderBench

@@ -4,16 +4,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Base/Handle.h"
-#include "Engine/Source/Gx/Types.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/cmath.h"
-#include "Engine/Source/Tempest/CRange.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Tempest/cpriorityq.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Services/Types.h"
+#include "engine/base/Handle.h"
+#include "engine/graphics/device/Types.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/cmath.h"
+#include "engine/math/CRange.h"
+#include "engine/math/CImVector.h"
+#include "engine/math/cpriorityq.h"
+#include "engine/storm/stpl.h"
+#include "engine/services/Types.h"
 
 class LightFloatBandRec;
 class LightParamsRec;

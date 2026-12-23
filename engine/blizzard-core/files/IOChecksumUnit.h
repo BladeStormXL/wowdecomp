@@ -2,8 +2,8 @@
 #define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_IOUNIT_IOCHECKSUMUNIT_H
 
 #include <cstdint>
-#include "Engine/Source/BlizzardCore/Include/Blizzard/Util/MD5.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/iounit/IOUnit.h"
+#include "engine/blizzard-core/util/MD5.h"
+#include "engine/blizzard-core/files/IOUnit.h"
 
 class IOChecksumUnit : public IOUnitWithIdentifier<'crc '> {
     public:

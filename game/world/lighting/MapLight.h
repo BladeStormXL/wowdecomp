@@ -3,11 +3,11 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CAaBox.h"
-#include "Engine/Source/Tempest/CAaSphere.h"
-#include "Engine/Source/Model2/M2Light.h"
-#include "WoW/Source/WorldClient/MapBaseObj.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "engine/math/geometry/CAaSphere.h"
+#include "engine/models/M2Light.h"
+#include "game/world/map/MapBaseObj.h"
 
 class CMapLight : public CMapBaseObj {
     public:

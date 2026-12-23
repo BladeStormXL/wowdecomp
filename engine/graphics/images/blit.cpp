@@ -1,9 +1,9 @@
 #include <cstdint>
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 #include <cstring>
-#include "Engine/Source/Gx/Blit.h"
-#include "Engine/Source/Tempest/C2iVector.h"
-#include "Engine/Source/Tempest/CImVector.h"
+#include "engine/graphics/device/gpu-resources/Blit.h"
+#include "engine/math/C2iVector.h"
+#include "engine/math/CImVector.h"
 
 // STATIC: 0x00C60930
 static BLIT_FUNCTION s_blits[BlitFormats_Last][BlitFormats_Last][BlitAlphas_Last];

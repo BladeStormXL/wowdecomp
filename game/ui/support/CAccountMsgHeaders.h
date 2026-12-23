@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Ui/KnowledgeBase.h"
+#include "engine/storm/stpl.h"
+#include "game/ui/support/KnowledgeBase.h"
 
 class CAccountMsgHeaders : public CKBPage {
     public:

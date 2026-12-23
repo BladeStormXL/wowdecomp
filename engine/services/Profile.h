@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/Handle.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/base/Handle.h"
+#include "engine/storm/stpl.h"
 
 namespace ProfileInternal {
     struct STRINGBLOCK : public TSLinkedNode<STRINGBLOCK> {

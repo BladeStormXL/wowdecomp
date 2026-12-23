@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CAaBox.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/CAaBox.h"
 
 class CAaSphere {
     public:

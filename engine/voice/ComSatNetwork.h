@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/ComSat/ComSatInterface.h"
-#include "Engine/Source/ComSat/ComSatMD5.h"
-#include "Engine/Source/ComSat/ComSatVector.h"
+#include "engine/voice/ComSatInterface.h"
+#include "engine/voice/ComSatMD5.h"
+#include "engine/voice/ComSatVector.h"
 
 namespace ComSat {
 namespace Network {

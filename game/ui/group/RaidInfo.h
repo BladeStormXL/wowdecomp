@@ -4,9 +4,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Net/Types.h"
-#include "WoW/Source/Object/WGUID.h"
-#include "WoW/Source/Ui/PartyFrame.h"
+#include "game/network/Types.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/ui/group/PartyFrame.h"
 
 class CDataStore;
 class CGPlayer_C;

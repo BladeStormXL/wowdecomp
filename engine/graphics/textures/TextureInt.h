@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/BLPFile/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/graphics/images/Types.h"
+#include "engine/storm/stpl.h"
 
 class CMipBitsCache {
     public:

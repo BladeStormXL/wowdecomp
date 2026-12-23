@@ -4,13 +4,13 @@
 #include <windows.h>
 #include <imm.h>
 #include <malloc.h>
-#include "Engine/Source/Event/Types.h"
-#include "Engine/Source/Os/Gui.h"
-#include "Engine/Source/Os/Input.h"
-#include "Engine/Source/Os/Joystick.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/C2iVector.h"
+#include "engine/event/Types.h"
+#include "engine/platform/Gui.h"
+#include "engine/platform/Input.h"
+#include "engine/platform/Joystick.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/storm/storm.h"
+#include "engine/math/C2iVector.h"
 
 #define WM_POPUPSYSTEMMENU 0x313
 

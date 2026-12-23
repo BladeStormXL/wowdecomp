@@ -1,11 +1,11 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CSimpleFontStringAttributes.h"
+#include "engine/ui/regions/CSimpleFontStringAttributes.h"
 #include <cmath>
-#include "Engine/Source/Base/Handle.h"
-#include "Engine/Source/Frame/CSimpleRender.h"
-#include "Engine/Source/Services/TextBlock.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/base/Handle.h"
+#include "engine/ui/frames/CSimpleRender.h"
+#include "engine/graphics/fonts/TextBlock.h"
+#include "engine/storm/storm.h"
 
 // INLINED
 CSimpleFontStringAttributes::CSimpleFontStringAttributes() {

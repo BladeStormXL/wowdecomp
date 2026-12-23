@@ -1,9 +1,9 @@
 #include <cfloat>
 #include <cstdint>
-#include "SRgn.h"
-#include "Engine/Source/Storm/H/SCritSect.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/SRgn.h"
+#include "engine/storm/SCritSect.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/storm.h"
 
 #define SOURCE_NEWRECT 0x1
 #define SOURCE_OVERLAPPED 0x2

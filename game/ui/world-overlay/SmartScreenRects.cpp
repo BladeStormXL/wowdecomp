@@ -1,15 +1,15 @@
-#include "SmartScreenRect.h"
+#include "game/ui/world-overlay/SmartScreenRect.h"
 #include <new>
 #include <typeinfo>
-#include "Engine/Source/Tempest/cmath.h"
-#include "Engine/Source/Base/Coordinate.h"
-#include "Engine/Source/Frame/CLayoutFrame.h"
-#include "Engine/Source/Frame/CSimpleFrame.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CRect.h"
+#include "engine/math/cmath.h"
+#include "engine/base/Coordinate.h"
+#include "engine/ui/frames/CLayoutFrame.h"
+#include "engine/ui/frames/CSimpleFrame.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/storm.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/CRect.h"
 #include <cmath>
 
 enum SCREENRECT_CLAMP_FLAGS : uint32_t {

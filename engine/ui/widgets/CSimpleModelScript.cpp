@@ -1,18 +1,18 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CSimpleModel.h"
-#include "WoW/Source/Object/ObjectClient/Types.h"
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/Model2/M2Light.h"
-#include "Engine/Source/Model2/M2Model.h"
-#include "Engine/Source/Model2/M2Shared.h"
-#include "Engine/Source/Model2/Types.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Tempest/cmath.h"
-#include "Engine/Source/lua-5.1/src/lauxlib.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
+#include "engine/ui/widgets/CSimpleModel.h"
+#include "game/entities/units/Types.h"
+#include "engine/ui/script/FrameScript.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "engine/models/M2Light.h"
+#include "engine/models/M2Model.h"
+#include "engine/models/M2Shared.h"
+#include "engine/models/Types.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/CImVector.h"
+#include "engine/math/cmath.h"
+#include "third-party/lua-5.1/src/lauxlib.h"
+#include "third-party/lua-5.1/src/lua.h"
 
 // STATIC: 0x00B2CBD0
 int32_t CSimpleModel::s_metatable = LUA_NOREF;

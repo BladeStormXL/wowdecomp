@@ -3,7 +3,7 @@
 #include <cstring>
 #include <winerror.h>
 #include <malloc.h>
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00ADE850
 static int32_t s_exitonfailure = 1;

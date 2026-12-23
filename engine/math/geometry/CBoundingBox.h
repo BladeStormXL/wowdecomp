@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/CRange.h"
+#include "engine/math/CRange.h"
 
 class CBoundingBox {
     public:

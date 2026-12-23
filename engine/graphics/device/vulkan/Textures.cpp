@@ -2,11 +2,11 @@
 #include <cstdint>
 #include <cstring>
 #include <vector>
-#include "Engine/Source/Gx/Blit.h"
-#include "Engine/Source/Gx/CGxDeviceVulkan/CGxDeviceVulkan.h"
-#include "Engine/Source/Gx/CGxTex.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Gx/GxPerf.h"
+#include "engine/graphics/device/gpu-resources/Blit.h"
+#include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
+#include "engine/graphics/device/gpu-resources/CGxTex.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/graphics/device/GxPerf.h"
 
 // Between two passes every texture is in its read layout, except the current targets. So binding one records nothing.
 //

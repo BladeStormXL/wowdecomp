@@ -4,14 +4,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Magic/MagicClient/SpellEnums.h"
-#include "WoW/Source/Object/Types.h"
-#include "WoW/Source/Object/ObjectClient/VisibleItem_C.h"
-#include "WoW/Source/Object/QuestCache.h"
-#include "WoW/Source/Object/Object.h"
-#include "WoW/Source/Object/Unit.h"
-#include "WoW/Source/Object/WGUID.h"
+#include "engine/storm/storm.h"
+#include "game/spells/SpellEnums.h"
+#include "game/entities/objects/Types.h"
+#include "game/entities/items/VisibleItem_C.h"
+#include "game/data/cache/QuestCache.h"
+#include "game/entities/objects/Object.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/objects/WGUID.h"
 
 // Combat rating index; names follow FrameXML CR_* (whose Lua values are this index + 1).
 // Player quest log size (FrameXML MAX_QUESTLOG_QUESTS).

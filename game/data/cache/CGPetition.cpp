@@ -1,6 +1,6 @@
-#include "CGPetition.h"
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "game/data/cache/CGPetition.h"
+#include "engine/base/CDataStore.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: f4e45cbe manual
 // OFFSET: 0x00599FD0

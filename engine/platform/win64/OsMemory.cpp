@@ -2,7 +2,7 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Os/OsMemory.h"
+#include "engine/platform/OsMemory.h"
 
 static const uintptr_t s_nearRange = 0x60000000;
 

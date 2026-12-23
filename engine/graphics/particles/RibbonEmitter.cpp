@@ -2,16 +2,16 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Services/RibbonEmitter.h"
-#include "Engine/Source/Base/Handle.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Services/Texture.h"
-#include "Engine/Source/ShaderEffect/CShaderEffect.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/c4vector.h"
-#include "Engine/Source/Tempest/cmath.h"
+#include "engine/graphics/particles/RibbonEmitter.h"
+#include "engine/base/Handle.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/graphics/textures/Texture.h"
+#include "engine/graphics/shader-effects/CShaderEffect.h"
+#include "engine/storm/storm.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/c4vector.h"
+#include "engine/math/cmath.h"
 
 static const float MIN_EDGE_LIFE_SPAN = 0.25f;
 

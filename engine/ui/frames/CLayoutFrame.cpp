@@ -2,15 +2,15 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
-#include "Engine/Source/Frame/CLayoutFrame.h"
-#include "Engine/Source/Base/Coordinate.h"
-#include "Engine/Source/Base/Status.h"
-#include "Engine/Source/Frame/CFramePoint.h"
-#include "Engine/Source/FrameXML/LoadXML.h"
-#include "Engine/Source/FrameXML/XMLTree.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/cmath.h"
+#include "engine/ui/frames/CLayoutFrame.h"
+#include "engine/base/Coordinate.h"
+#include "engine/base/Status.h"
+#include "engine/ui/frames/CFramePoint.h"
+#include "engine/ui/xml/LoadXML.h"
+#include "engine/ui/xml/XMLTree.h"
+#include "engine/storm/storm.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/cmath.h"
 
 // STATIC: 0x009EA83C
 static const FRAMEPOINT s_centerXPoints[3] = { FRAMEPOINT_TOP, FRAMEPOINT_CENTER, FRAMEPOINT_BOTTOM };

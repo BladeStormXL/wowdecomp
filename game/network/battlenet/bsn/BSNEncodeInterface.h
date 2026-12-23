@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Battlenet/BSN/Protocol.h"
-#include "WoW/Source/Battlenet/BSN/Types.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "game/network/battlenet/bsn/Protocol.h"
+#include "game/network/battlenet/bsn/Types.h"
+#include "engine/storm/storm.h"
 
 namespace BSN {
 struct EncodeContext {

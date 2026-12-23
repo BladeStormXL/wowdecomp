@@ -2,7 +2,7 @@
 
 #include <windows.h>
 #include <new>
-#include "WoW/Source/Battlenet/Battlenet.h"
+#include "game/network/battlenet/Battlenet.h"
 
 // OFFSET: 0x009C28B0
 void* Battlenet::WindowsLibrary::GetProc(const char* name) {

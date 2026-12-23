@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/DB/WowClientDB.h"
-#include "WoW/Source/DB/Rec/VideoHardwareRec.h"
+#include "game/data/db/WowClientDB.h"
+#include "game/data/records/VideoHardwareRec.h"
 
 struct CpuHardware {
     /* 0000 */ uint32_t farclipIdx;

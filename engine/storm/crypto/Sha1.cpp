@@ -1,5 +1,5 @@
 #include <cstdint>
-#include "Sha1.h"
+#include "engine/storm/crypto/Sha1.h"
 
 // STATIC: 0x00ADEDA8
 static uint8_t pads[64] = { 0x80 };

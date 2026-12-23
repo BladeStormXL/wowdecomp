@@ -1,5 +1,5 @@
-#include "CPortalView.h"
-#include "Engine/Source/Tempest/CRect.h"
+#include "game/world/buildings/CPortalView.h"
+#include "engine/math/geometry/CRect.h"
 
 // VERIFY: 5a33ee73 auto
 // OFFSET: 0x00790570

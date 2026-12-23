@@ -1,7 +1,15 @@
-file(GLOB_RECURSE PRIVATE_SOURCES CONFIGURE_DEPENDS "*.cpp")
-
+# ModelBlob.cpp of this folder belongs to Services (engine/services): a new .cpp must be added to one of the two lists
+# by hand.
 add_library(Model2 STATIC
-    ${PRIVATE_SOURCES}
+    M2Cache.cpp
+    M2Data.cpp
+    M2Light.cpp
+    M2Model.cpp
+    M2ModelLight.cpp
+    M2Model_Debug.cpp
+    M2ParticleBatches.cpp
+    M2Scene.cpp
+    M2Shared.cpp
 )
 
 target_include_directories(Model2

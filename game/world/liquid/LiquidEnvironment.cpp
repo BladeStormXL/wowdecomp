@@ -1,12 +1,12 @@
-#include "LiquidEnvironment.h"
-#include "Engine/Source/Model2/M2Light.h"
-#include "Engine/Source/Model2/M2Scene.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/LiquidSystem/Liquid.h"
-#include "WoW/Source/WorldClient/DayNight__DNInfo.h"
-#include "WoW/Source/WorldClient/CMap.h"
-#include "WoW/Source/WorldClient/MapLight.h"
-#include "WoW/Source/WorldClient/World.h"
+#include "game/world/liquid/LiquidEnvironment.h"
+#include "engine/models/M2Light.h"
+#include "engine/models/M2Scene.h"
+#include "engine/storm/storm.h"
+#include "game/world/liquid/Liquid.h"
+#include "game/world/lighting/DayNight__DNInfo.h"
+#include "game/world/map/CMap.h"
+#include "game/world/lighting/MapLight.h"
+#include "game/world/World.h"
 
 // STATIC: 0x00D31A00
 CDataAllocator Liquid::s_clientEnvironmentAllocator(sizeof(Liquid::CClientEnvironment), 0x10);

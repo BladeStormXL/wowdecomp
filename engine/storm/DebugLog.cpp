@@ -2,7 +2,7 @@
 #include <cstdio>
 #include <cstring>
 #include <windows.h>
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 
 #ifndef NDEBUG
 void DebugLog(const char* format, ...) {

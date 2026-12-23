@@ -1,6 +1,6 @@
 #include <cstdint>
-#include "Engine/Source/Base/ConvertUTF.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/base/ConvertUTF.h"
+#include "engine/storm/storm.h"
 
 #define UNI_REPLACEMENT_CHAR 0xFFFD
 #define UNI_MAX_BMP 0xFFFF

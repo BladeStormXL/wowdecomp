@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/C3Vector.h"
+#include "engine/math/C3Vector.h"
 #include <windows.h>
 
 enum CHAR_CUSTOMIZATION_TYPE {

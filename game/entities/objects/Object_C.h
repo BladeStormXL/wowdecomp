@@ -3,13 +3,13 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Object/ObjectClient/Types.h"
+#include "game/entities/units/Types.h"
 #include <windows.h>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Object/Object.h"
-#include "WoW/Source/Object/WGUID.h"
-#include "WoW/Source/Ui/DBCACHEHASH_NAME.h"
-#include "Engine/Source/Services/Types.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/objects/Object.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/data/cache/DBCACHEHASH_NAME.h"
+#include "engine/services/Types.h"
 
 class CObjectEffectManager;
 struct CVar;

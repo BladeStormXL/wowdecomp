@@ -1,5 +1,5 @@
 #include <cstdint>
-#include "Engine/Source/Gx/CGxMatrixStack.h"
+#include "engine/graphics/device/CGxMatrixStack.h"
 
 // VERIFY: ff34dc12 manual
 // OFFSET: 0x0057C340

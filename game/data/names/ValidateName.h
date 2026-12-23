@@ -2,9 +2,9 @@
 #define WOW_SOURCE_GAME_VALIDATENAME_H
 
 #include <cstdint>
-#include "WoW/Source/Game/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/pcre/pcreposix.h"
+#include "game/data/names/Types.h"
+#include "engine/storm/stpl.h"
+#include "third-party/pcre-posix/pcreposix.h"
 
 extern TSFixedArray<regex_t> g_chatSpamTokens;
 extern TSFixedArray<regex_t> g_profanityTokens[9];

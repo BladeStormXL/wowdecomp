@@ -3,11 +3,11 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/ConsoleBase/Types.h"
-#include "Engine/Source/Event/Types.h"
-#include "Engine/Source/Services/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/math/CImVector.h"
+#include "engine/console/Types.h"
+#include "engine/event/Types.h"
+#include "engine/services/Types.h"
+#include "engine/storm/stpl.h"
 
 struct CGxString;
 struct CONSOLELINE;

@@ -4,12 +4,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/CAaBox.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/WorldClient/MapLoad.h"
-#include "WoW/Source/Object/WGUID.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "engine/storm/stpl.h"
+#include "game/world/map/MapLoad.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/sound/SoundInterface2.h"
 
 class CM2Lighting;
 class CMapBaseObj;

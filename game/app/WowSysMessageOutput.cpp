@@ -1,14 +1,14 @@
 #include <cstdint>
-#include "Engine/Source/Base/Handle.h"
-#include "Engine/Source/ConsoleBase/IConsole.h"
-#include "Engine/Source/Gxu/GxuFont.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Scrn/Scrn.h"
-#include "Engine/Source/Services/SysMessage.h"
-#include "Engine/Source/Services/TextBlock.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "WoW/Source/WowSysMessageOutput.h"
+#include "engine/base/Handle.h"
+#include "engine/console/IConsole.h"
+#include "engine/graphics/fonts/GxuFont.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/graphics/screen/Scrn.h"
+#include "engine/services/SysMessage.h"
+#include "engine/graphics/fonts/TextBlock.h"
+#include "engine/storm/storm.h"
+#include "engine/math/C3Vector.h"
+#include "game/app/WowSysMessageOutput.h"
 
 // STATIC: 0x00B30758
 static bool s_initialized;

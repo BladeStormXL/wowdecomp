@@ -4,10 +4,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/C4Plane.h"
-#include "Engine/Source/Tempest/CAaSphere.h"
-#include "Engine/Source/Model2/Types.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/C4Plane.h"
+#include "engine/math/geometry/CAaSphere.h"
+#include "engine/models/Types.h"
 
 class CM2Light;
 class CM2Scene;

@@ -3,15 +3,15 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Event/Types.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/Source/SThread.h"
-#include "WoW/Source/DB/Types.h"
-#include "WoW/Source/DB/WowClientDB.h"
-#include "WoW/Source/DB/Rec/Startup_StringsRec.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "WoW/Source/Net/Types.h"
+#include "engine/event/Types.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/SThread.h"
+#include "game/data/db/Types.h"
+#include "game/data/db/WowClientDB.h"
+#include "game/data/records/Startup_StringsRec.h"
+#include "engine/math/C3Vector.h"
+#include "game/network/Types.h"
 
 struct CVar;
 class CDataStore;

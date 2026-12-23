@@ -1,7 +1,7 @@
-#include "ItemName.h"
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Object/ItemNameCache.h"
+#include "game/data/cache/ItemName.h"
+#include "engine/base/CDataStore.h"
+#include "engine/storm/storm.h"
+#include "game/data/cache/ItemNameCache.h"
 
 // INLINED
 ItemNameCache_C::~ItemNameCache_C() {

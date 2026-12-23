@@ -4,12 +4,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Object/WGUID.h"
-#include "WoW/Source/Net/Types.h"
-#include "WoW/Source/Object/ObjectClient/Types.h"
-#include "Engine/Source/Base/RCString.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/WowServices/BitField.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/network/Types.h"
+#include "game/entities/units/Types.h"
+#include "engine/base/RCString.h"
+#include "engine/storm/stpl.h"
+#include "engine/base/BitField.h"
 
 struct ATTACKROUNDINFO;
 class CGUnit_C;

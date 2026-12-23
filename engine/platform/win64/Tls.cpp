@@ -2,8 +2,8 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Os/Tls.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/platform/Tls.h"
+#include "engine/storm/storm.h"
 
 // OFFSET: 0x0086D6B0
 uint32_t OsTlsAlloc() {

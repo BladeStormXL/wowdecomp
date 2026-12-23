@@ -1,7 +1,7 @@
 #include <cstdarg>
 #include <cstdint>
-#include "Engine/Source/BlizzardCore/Source/Packages/iounit/IOUnitContainer.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/blizzard-core/files/IOUnitContainer.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: 8efaa12c manual
 // OFFSET: 0x0042B9C0

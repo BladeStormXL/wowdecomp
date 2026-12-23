@@ -1,10 +1,10 @@
-#include "CSimpleModelFFX.h"
+#include "game/ui/character-select/CSimpleModelFFX.h"
 #include <cstdint>
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/Model2/M2Light.h"
-#include "Engine/Source/lua-5.1/src/lauxlib.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
+#include "engine/ui/script/FrameScript.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "engine/models/M2Light.h"
+#include "third-party/lua-5.1/src/lauxlib.h"
+#include "third-party/lua-5.1/src/lua.h"
 
 // STATIC: 0x00AC467C
 int32_t CSimpleModelFFX::s_metatable = LUA_NOREF;

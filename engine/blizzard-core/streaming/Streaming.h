@@ -5,14 +5,14 @@
 #include <map>
 #include <string>
 #include <vector>
-#include "Engine/Source/BlizzardCore/Include/Blizzard/Util/Digest.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/Types.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/Manifests.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/Storage.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/StreamingManager.h"
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
-#include "Engine/Source/BlizzardCore/Source/System/Time/Time.h"
-#include "Engine/Source/BlizzardCore/Source/System/URL/URL.h"
+#include "engine/blizzard-core/util/Digest.h"
+#include "engine/blizzard-core/files/Types.h"
+#include "engine/blizzard-core/streaming/Manifests.h"
+#include "engine/blizzard-core/streaming/Storage.h"
+#include "engine/blizzard-core/streaming/StreamingManager.h"
+#include "engine/blizzard-core/threads/Lock.h"
+#include "engine/blizzard-core/system/Time.h"
+#include "engine/blizzard-core/text/URL.h"
 
 namespace Blizzard {
 namespace Streaming {

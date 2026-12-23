@@ -3,9 +3,9 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Net/Types.h"
-#include "WoW/Source/Object/WGUID.h"
+#include "engine/storm/stpl.h"
+#include "game/network/Types.h"
+#include "game/entities/objects/WGUID.h"
 
 // FrameXML names for the guild bank limits.
 static const int32_t MAX_GUILDBANK_TABS = 6;

@@ -1,18 +1,18 @@
 #include <cstddef>
 #include <cstdint>
 #include <new>
-#include "Engine/Source/Base/Profile.h"
-#include "WoW/Source/SoundInterface/SoundInterface2ZoneSounds.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/ConsoleBase/ConsoleVar.h"
-#include "Engine/Source/Event/Event.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/crandom.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
-#include "WoW/Source/Game/GameTime.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
-#include "WoW/Source/Ui/GameUI.h"
+#include "engine/base/Profile.h"
+#include "game/sound/SoundInterface2ZoneSounds.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/console/ConsoleVar.h"
+#include "engine/event/Event.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/storm/storm.h"
+#include "engine/math/crandom.h"
+#include "game/data/db/DBClient.h"
+#include "game/world/time/GameTime.h"
+#include "game/sound/SoundInterface2.h"
+#include "game/ui/framework/GameUI.h"
 
 // STATIC: 0x00AC3878
 static AMBIENCE s_zoneSoundTimeOfDay = AMB_NIGHT;

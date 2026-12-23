@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <cstring>
 #include <new>
-#include "WoW/Source/Battlenet/Battlenet.h"
+#include "game/network/battlenet/Battlenet.h"
 
 namespace Battlenet {
 class String {

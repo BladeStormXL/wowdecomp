@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/ComSat/ComSatInterface.h"
-#include "Engine/Source/ComSat/ComSatMap.h"
-#include "Engine/Source/ComSat/SPIRIT/ipmr.h"
+#include "engine/voice/ComSatInterface.h"
+#include "engine/voice/ComSatMap.h"
+#include "engine/voice/spirit/ipmr.h"
 
 namespace ComSat {
 namespace Sound {

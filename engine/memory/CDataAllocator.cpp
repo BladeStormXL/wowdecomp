@@ -1,7 +1,7 @@
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: 2f8f0703 manual
 // OFFSET: 0x0095D080

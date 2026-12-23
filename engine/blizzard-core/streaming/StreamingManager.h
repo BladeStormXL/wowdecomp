@@ -5,8 +5,8 @@
 #include <map>
 #include <string>
 #include <vector>
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
-#include "Engine/Source/BlizzardCore/Source/System/Thread/Thread.h"
+#include "engine/blizzard-core/threads/Lock.h"
+#include "engine/blizzard-core/threads/Thread.h"
 
 namespace System_SFile {
 class ARCHIVEREC;

@@ -1,7 +1,7 @@
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/CGxTexFlags.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
 
 // VERIFY: e9d54e21 manual
 // OFFSET: 0x00681BE0

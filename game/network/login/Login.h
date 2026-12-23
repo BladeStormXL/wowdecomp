@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/WowServices/Grunt.h"
-#include "WoW/Source/WowServices/Types.h"
+#include "game/network/login/Grunt.h"
+#include "game/network/login/Types.h"
 
 class CDataStore;
 struct LoginData;

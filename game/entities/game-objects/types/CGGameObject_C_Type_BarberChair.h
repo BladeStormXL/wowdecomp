@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Object/ObjectClient/GameObject_C.h"
-#include "WoW/Source/Object/ObjectClient/CGGameObject_C_Type_Chair.h"
+#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/types/CGGameObject_C_Type_Chair.h"
 
 class CGGameObject_C_Type_BarberChair : public CGGameObject_C_Type_Chair {
     public:

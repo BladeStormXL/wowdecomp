@@ -5,12 +5,12 @@
 #include <cerrno>
 #include <malloc.h>
 #include <new>
-#include "WoW/Source/WowServices/WowConnection.h"
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/WowServices/WDataStore.h"
-#include "WoW/Source/WowServices/WowConnectionNet.h"
+#include "game/network/connection/WowConnection.h"
+#include "engine/base/CDataStore.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/storm/storm.h"
+#include "game/network/connection/WDataStore.h"
+#include "game/network/connection/WowConnectionNet.h"
 
 // OFFSET: 0x00466670
 char* WowConnection::PeerAddrToStr(char* buffer, uint32_t size) {

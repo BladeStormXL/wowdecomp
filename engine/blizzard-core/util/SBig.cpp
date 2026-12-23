@@ -1,9 +1,9 @@
-#include "SBig.h"
+#include "engine/blizzard-core/util/SBig.h"
 #include <cstdint>
 #include <cstring>
 #include <malloc.h>
 #include <vector>
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 
 // INLINED
 inline uint32_t ExtractLowPart(uint64_t& value) {

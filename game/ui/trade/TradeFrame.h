@@ -3,7 +3,7 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Object/WGUID.h"
+#include "game/entities/objects/WGUID.h"
 
 // Native slots 0..5 transfer items; slot 6 is retained for services such as enchanting.
 constexpr int32_t NUM_TRADED_ITEM_SLOTS = 6;

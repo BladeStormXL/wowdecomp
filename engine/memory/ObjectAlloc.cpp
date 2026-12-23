@@ -1,9 +1,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include "WoW/Source/ObjectAlloc/ObjectAlloc.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/Source/SLock.h"
+#include "engine/memory/ObjectAlloc.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/SLock.h"
 
 // STATIC: 0x00B4AFC0
 static OBJALLOCGLOBALS s_globals;

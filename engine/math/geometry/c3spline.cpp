@@ -1,15 +1,15 @@
 #include <cmath>
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/Tempest/C3Spline.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/C3Spline_Bezier3.h"
-#include "Engine/Source/Tempest/C34Matrix.h"
-#include "Engine/Source/Tempest/cmath.h"
-#include "Engine/Source/Tempest/C3Spline_CatmullRom.h"
-#include "Engine/Source/Base/CDataStore.h"
+#include "engine/math/geometry/C3Spline.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/geometry/C3Spline_Bezier3.h"
+#include "engine/math/C34Matrix.h"
+#include "engine/math/cmath.h"
+#include "engine/math/geometry/C3Spline_CatmullRom.h"
+#include "engine/base/CDataStore.h"
 
 // VERIFY: f58fcef3 manual
 // OFFSET: 0x004096D0

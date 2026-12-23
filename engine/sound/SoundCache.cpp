@@ -2,13 +2,13 @@
 #include <cstdint>
 #include <malloc.h>
 #include <typeinfo>
-#include "Engine/Source/SoundEngine/SoundCache.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/BlizzardCore/Source/System/Using/Using.h"
-#include "Engine/Source/ConsoleBase/ConsoleVar.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/Source/SLock.h"
+#include "engine/sound/SoundCache.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/blizzard-core/system/Using.h"
+#include "engine/console/ConsoleVar.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/SLock.h"
 
 // STATIC: 0x00D43430
 static CSRWLock s_cacheLock;

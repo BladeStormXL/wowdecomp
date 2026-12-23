@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/SheatheSoundLookupsRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/SheatheSoundLookupsRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 SheatheSoundLookupsRec::SheatheSoundLookupsRec() {
 }

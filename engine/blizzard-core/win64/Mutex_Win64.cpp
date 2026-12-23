@@ -1,7 +1,7 @@
 #if defined(WOWDECOMP_ARCH_64)
 
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
+#include "engine/blizzard-core/threads/Lock.h"
 
 // OFFSET: 0x004283A0
 void Blizzard::Lock::MutexCreate(Mutex& mutex) {

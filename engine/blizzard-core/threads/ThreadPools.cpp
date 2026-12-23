@@ -1,10 +1,10 @@
 #include <cstdint>
 #include <cstdlib>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/System/Hardware/Hardware.h"
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
-#include "Engine/Source/BlizzardCore/Source/System/Thread/Thread.h"
-#include "Engine/Source/BlizzardCore/Source/System/Thread/ThreadLocalStorage.h"
+#include "engine/blizzard-core/system/Hardware.h"
+#include "engine/blizzard-core/threads/Lock.h"
+#include "engine/blizzard-core/threads/Thread.h"
+#include "engine/blizzard-core/threads/ThreadLocalStorage.h"
 
 // STATIC: 0x00B382B4
 Blizzard::Thread::ThreadPoolRecord* System_Thread::s_defaultPool;

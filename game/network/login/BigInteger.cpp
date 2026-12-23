@@ -1,6 +1,6 @@
-#include "BigInteger.h"
+#include "game/network/login/BigInteger.h"
 #include <cstring>
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: 06d3b0b1 auto
 // OFFSET: 0x009A8AA0

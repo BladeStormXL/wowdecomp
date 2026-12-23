@@ -4,8 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Object/WGUID.h"
-#include "WoW/Source/Ui/Types.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/ui/framework/Types.h"
 
 struct lua_State;
 class CGObject_C;

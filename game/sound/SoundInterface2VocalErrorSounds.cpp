@@ -1,12 +1,12 @@
 #include <cstddef>
-#include "WoW/Common/Types.h"
+#include "game/data/Types.h"
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/ConsoleBase/ConsoleVar.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
-#include "WoW/Source/Object/ObjectClient/Player_C.h"
-#include "WoW/Source/ObjectMgrClient/ObjectMgrClient.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
+#include "engine/console/ConsoleVar.h"
+#include "game/data/db/DBClient.h"
+#include "game/entities/players/Player_C.h"
+#include "game/entities/manager/ObjectMgrClient.h"
+#include "game/sound/SoundInterface2.h"
 
 // STATIC: 0x00DCEAF8
 static int32_t s_vocalErrorSounds[NUM_VOCALUISOUNDS];

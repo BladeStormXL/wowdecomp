@@ -1,8 +1,8 @@
 #include <cmath>
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 #include <cstdint>
-#include "Engine/Source/Tempest/CAaSphere.h"
-#include "Engine/Source/Tempest/cmath.h"
+#include "engine/math/geometry/CAaSphere.h"
+#include "engine/math/cmath.h"
 
 // VERIFY: 0e73d0a5 manual
 // OFFSET: 0x006FC1E0

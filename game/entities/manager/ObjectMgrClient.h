@@ -4,11 +4,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Object/ObjectClient/Object_C.h"
-#include "WoW/Source/Object/ObjectClient/Types.h"
-#include "WoW/Source/Net/Types.h"
-#include "WoW/Source/Object/WGUID.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Types.h"
+#include "game/network/Types.h"
+#include "game/entities/objects/WGUID.h"
 
 class CDataStore;
 class CGObject_C;

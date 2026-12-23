@@ -1,13 +1,13 @@
-#include "CGMinigameInfo.h"
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "WoW/Source/Minigame/Minigame_c.h"
-#include "WoW/Source/Ui/Types.h"
-#include "WoW/Source/WowSvcs/WowSvcsClient/ClientServices.h"
+#include "game/ui/minigames/CGMinigameInfo.h"
+#include "engine/base/CDataStore.h"
+#include "engine/ui/script/FrameScript.h"
+#include "game/ui/minigames/Minigame_c.h"
+#include "game/ui/framework/Types.h"
+#include "game/network/client-services/ClientServices.h"
 #include <cstdint>
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
-#include "Engine/Source/lua-5.1/src/lauxlib.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "third-party/lua-5.1/src/lua.h"
+#include "third-party/lua-5.1/src/lauxlib.h"
 
 // STATIC: 0x00C20FEC
 CMinigame_C* CGMinigameInfo::m_minigame;

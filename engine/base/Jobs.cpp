@@ -3,13 +3,13 @@
 #include <cstdint>
 #include <cstdlib>
 #include <xmmintrin.h>
-#include "Engine/Source/Base/Jobs.h"
-#include "Engine/Source/Base/Profile.h"
-#include "Engine/Source/Base/Prop.h"
-#include "Engine/Source/Os/System.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/Source/SLock.h"
-#include "Engine/Source/Storm/Source/SThread.h"
+#include "engine/base/Jobs.h"
+#include "engine/base/Profile.h"
+#include "engine/base/Prop.h"
+#include "engine/platform/System.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/SLock.h"
+#include "engine/storm/SThread.h"
 
 namespace {
     const uint32_t MAX_WORKERS = 31;

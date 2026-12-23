@@ -1,7 +1,7 @@
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/BlizzardCore/Source/System/String/Path.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
+#include "engine/blizzard-core/text/Path.h"
+#include "engine/blizzard-core/text/String.h"
 
 // VERIFY: d8739b6c manual
 // OFFSET: 0x00428500

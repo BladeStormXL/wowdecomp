@@ -1,1 +1,1 @@
-#include "CGItemStats_C.h"
+#include "game/ui/tooltips/CGItemStats_C.h"

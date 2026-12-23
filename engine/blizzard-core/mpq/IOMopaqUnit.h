@@ -3,11 +3,11 @@
 
 #include <cstdint>
 #include <vector>
-#include "Engine/Source/BlizzardCore/Include/Blizzard/Util/Digest.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/iounit/IOUnit.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/SFileArchives.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/Types.h"
-#include "Engine/Source/BlizzardCore/Source/System/Memory/TempBuffer.h"
+#include "engine/blizzard-core/util/Digest.h"
+#include "engine/blizzard-core/files/IOUnit.h"
+#include "engine/blizzard-core/mpq/SFileArchives.h"
+#include "engine/blizzard-core/mpq/Types.h"
+#include "engine/blizzard-core/memory/TempBuffer.h"
 
 class IOMopaqUnit : public IOUnitWithIdentifier<'mpq '> {
     public:

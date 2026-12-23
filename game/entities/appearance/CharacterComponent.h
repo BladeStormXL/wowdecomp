@@ -4,16 +4,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/DB/Rec/CharSectionsRec.h"
-#include "Engine/Source/BLPFile/Types.h"
-#include "Engine/Source/Gx/Types.h"
-#include "Engine/Source/Services/Types.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C2iVector.h"
-#include "WoW/Common/ComponentCore/Types.h"
-#include "WoW/Common/TextureCache.h"
-#include "WoW/Source/Glue/ComponentData.h"
+#include "game/data/records/CharSectionsRec.h"
+#include "engine/graphics/images/Types.h"
+#include "engine/graphics/device/Types.h"
+#include "engine/services/Types.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C2iVector.h"
+#include "game/entities/appearance/Types.h"
+#include "game/entities/appearance/TextureCache.h"
+#include "game/ui/character-select/ComponentData.h"
 
 class CCharacterComponent;
 class CComponentMipBits;

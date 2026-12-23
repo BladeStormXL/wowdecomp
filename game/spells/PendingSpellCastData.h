@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Magic/MagicClient/SpellEnums.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "WoW/Source/Object/WGUID.h"
+#include "game/spells/SpellEnums.h"
+#include "engine/math/C3Vector.h"
+#include "game/entities/objects/WGUID.h"
 
 class CDataStore;
 

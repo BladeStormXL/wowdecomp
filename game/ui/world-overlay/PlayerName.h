@@ -4,9 +4,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Object/WGUID.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/CImVector.h"
+#include "game/entities/objects/WGUID.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/CImVector.h"
 
 struct CVar;
 class CGObject_C;

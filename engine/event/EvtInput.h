@@ -2,9 +2,9 @@
 #define ENGINE_SOURCE_EVENT_EVTINPUT_H
 
 #include <cstdint>
-#include "Engine/Source/Event/Types.h"
-#include "Engine/Source/Os/Input.h"
-#include "Engine/Source/Tempest/CRect.h"
+#include "engine/event/Types.h"
+#include "engine/platform/Input.h"
+#include "engine/math/geometry/CRect.h"
 
 struct EvtContext;
 

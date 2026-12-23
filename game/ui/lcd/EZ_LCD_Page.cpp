@@ -1,8 +1,8 @@
-#include "WoW/Source/Ui/UILCD/Windows/EZ_LCD_Page.h"
+#include "game/ui/lcd/EZ_LCD_Page.h"
 #include <new>
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Ui/UILCD/Windows/LCDBitmap.h"
-#include "WoW/Source/Ui/UILCD/Windows/LCDText.h"
+#include "engine/storm/storm.h"
+#include "game/ui/lcd/LCDBitmap.h"
+#include "game/ui/lcd/LCDText.h"
 
 // VERIFY: 7e56e1fb auto
 // OFFSET: 0x0095AFF0

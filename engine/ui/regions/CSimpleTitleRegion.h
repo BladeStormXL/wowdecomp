@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CScriptRegion.h"
+#include "engine/ui/frames/CScriptRegion.h"
 
 class CSimpleTitleRegion : public CScriptRegion {
     public:

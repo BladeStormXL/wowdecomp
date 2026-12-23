@@ -1,6 +1,6 @@
 #include <cstdint>
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
-#include "Engine/Source/BlizzardCore/Source/System/Using/Using.h"
+#include "engine/blizzard-core/text/String.h"
+#include "engine/blizzard-core/system/Using.h"
 
 // STATIC: 0x00B325E0
 char System_Using::s_UsingNames[STRINGPOOL_SIZE];

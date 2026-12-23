@@ -4,8 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Object/WGUID.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "game/entities/objects/WGUID.h"
+#include "engine/storm/stpl.h"
 
 struct lua_State;
 class AreaPOIRec;

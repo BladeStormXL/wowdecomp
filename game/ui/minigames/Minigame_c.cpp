@@ -1,11 +1,11 @@
-#include "Minigame_c.h"
+#include "game/ui/minigames/Minigame_c.h"
 #include <cstring>
 #include <new>
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Net/Types.h"
-#include "WoW/Source/WowSvcs/WowSvcsClient/ClientServices.h"
+#include "engine/base/CDataStore.h"
+#include "third-party/lua-5.1/src/lua.h"
+#include "engine/storm/storm.h"
+#include "game/network/Types.h"
+#include "game/network/client-services/ClientServices.h"
 
 // INLINED
 CMinigame_C::CMinigame_C(MINIGAME_TYPE type, uint64_t guid) {

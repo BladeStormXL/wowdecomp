@@ -1,5 +1,5 @@
-#include "WoW/Source/Ui/UILCD/Windows/LCDPage.h"
-#include "WoW/Source/Ui/UILCD/Windows/LCDGfx.h"
+#include "game/ui/lcd/LCDPage.h"
+#include "game/ui/lcd/LCDGfx.h"
 
 // VERIFY: 9323e88a auto
 // OFFSET: 0x0095B4F0

@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "WoW/Source/WowServices/RealmConnection.h"
+#include "engine/math/C3Vector.h"
+#include "game/network/connection/RealmConnection.h"
 
 class CCharacterComponent;
 class CM2Model;

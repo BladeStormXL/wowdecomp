@@ -15,7 +15,7 @@ Status values:
 
 Open the console with the `~` key (`²` on AZERTY keyboards).
 
-## Rendering / graphics device (`WoW/Source/Client_Debug.cpp`, DEBUG)
+## Rendering / graphics device (`game/app/Client_Debug.cpp`, DEBUG)
 
 | Command | Status | Notes |
 |---|---|---|
@@ -37,7 +37,7 @@ Open the console with the `~` key (`²` on AZERTY keyboards).
 | `showGUIDs` (CVar) | stub | No callback yet. |
 | `ErrorFileLog` (CVar) | stub | |
 
-## World (`WoW/Source/WorldClient/World_Debug.cpp`, DEBUG)
+## World (`game/world/World_Debug.cpp`, DEBUG)
 
 | Command | Status | Notes |
 |---|---|---|
@@ -68,7 +68,7 @@ Open the console with the `~` key (`²` on AZERTY keyboards).
 0.5.3 compiled some of these handlers without registering them (`showTerrain` and the commands after it in
 `World_Debug.cpp`). Their command names were made up from the handler names.
 
-## Entity callbacks (`WoW/Source/WorldClient/EntityFrameTrace_Debug.cpp`, port)
+## Entity callbacks (`game/world/visibility/EntityFrameTrace_Debug.cpp`, port)
 
 The original ran the callback of each entity (game logic: `CGWorldFrame::ObjectEnumProc` and the others registered with
 `World::ObjectCreate`) in the middle of the cull that accepted it. The port's cull only fills a set, and the callbacks run
@@ -93,7 +93,7 @@ counts and the first 32 lines of each.
   and an entity created by a callback, which waits for the next frame where the original could accept it in the same
   frame.
 
-## Sky (`WoW/Source/WorldClient/DayNight_Debug.cpp`, DEBUG)
+## Sky (`game/world/lighting/DayNight_Debug.cpp`, DEBUG)
 
 | Command | Status |
 |---|---|
@@ -101,7 +101,7 @@ counts and the first 32 lines of each.
 | `SkyCloudLayers` | untested: 0 or 1 cloud layers; 3.3.5 has a single layer, so this turns the clouds off or on (`DNClouds::m_enabled`) |
 | `SkyCloudDensity` | untested: overrides the cloud density, 0..1; 0 gives it back to the sky data |
 
-## Units / combat (`WoW/Source/Object/ObjectClient/Unit_C_Debug.cpp`, DEBUG)
+## Units / combat (`game/entities/units/Unit_C_Debug.cpp`, DEBUG)
 
 | Command | Status | Notes |
 |---|---|---|
@@ -114,7 +114,7 @@ counts and the first 32 lines of each.
 | `showEffectsStandalone` (CVar) | stub | |
 | `animDebug` | works | Makes the locked target the anim debug target (no target: off), from 0.8. Every animation its model starts is printed to the console, with the 0.8 wording: `**** <time> "<unit>" "<anim>" playing [on bone "<key bone>"]`, with the 0.8 key bone names (the wheel bones, which 0.8 lacked, are named after the 3.3.5 enum). When the model lacks the animation, a `doesn't have "<anim>", falling back to "<anim>"` line comes first. The command name is the port's; 0.8 had the setter without a command. Its queueing and interrupting lines are not ported, because they came from the 0.8 unit animation queue, which 3.3.5 does not have. |
 
-## Sound (`WoW/Source/SoundInterface/SndDebug.cpp`, DEBUG)
+## Sound (`game/sound/SndDebug.cpp`, DEBUG)
 
 | Command | Status |
 |---|---|
@@ -127,11 +127,11 @@ counts and the first 32 lines of each.
 
 | Command | File | Status |
 |---|---|---|
-| `PLightEnable`, `PLightInfo`, `PLightOmni`, `PLightAmbColor`, `PLightAmbIntens`, `PLightDirColor`, `PLightDirIntens`, `PLightDirPos` | `UIUtil/PortraitButton_Debug.cpp` | stub. Portrait lighting. |
-| `showsmartrects` (CVar) | `UIUtil/SmartScreenRect_Debug.cpp` | stub |
-| `SeeIfWorldFrameSucks` | `Ui/WorldFrame_Debug.cpp` | stub |
+| `PLightEnable`, `PLightInfo`, `PLightOmni`, `PLightAmbColor`, `PLightAmbIntens`, `PLightDirColor`, `PLightDirIntens`, `PLightDirPos` | `game/ui/unit-frames/PortraitButton_Debug.cpp` | stub. Portrait lighting. |
+| `showsmartrects` (CVar) | `game/ui/world-overlay/SmartScreenRect_Debug.cpp` | stub |
+| `SeeIfWorldFrameSucks` | `game/ui/framework/WorldFrame_Debug.cpp` | stub |
 
-## Lua functions (`WoW/Source/Ui/GameUI_Scripts.cpp`, DEBUG)
+## Lua functions (`game/ui/framework/GameUI.cpp`, DEBUG)
 
 In the release build, these functions are bound to the shared return-0 stub.
 

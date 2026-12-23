@@ -1,12 +1,12 @@
-#include "InstanceEncounter_C.h"
+#include "game/ui/unit-frames/InstanceEncounter_C.h"
 #include <cstdlib>
 #include <cstring>
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "WoW/Source/Ui/GameUI.h"
-#include "WoW/Source/Ui/Types.h"
-#include "WoW/Source/WowSvcs/WowSvcsClient/ClientServices.h"
+#include "engine/base/CDataStore.h"
+#include "engine/ui/script/FrameScript.h"
+#include "engine/platform/TimeManager.h"
+#include "game/ui/framework/GameUI.h"
+#include "game/ui/framework/Types.h"
+#include "game/network/client-services/ClientServices.h"
 
 // STATIC: 0x00C242F8
 TSFixedArray<ENCOUNTER_UNIT> CGInstanceEncounter_C::m_units;

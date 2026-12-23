@@ -1,8 +1,8 @@
-#include "CheckExecutableSignature.h"
-#include "Engine/Source/Os/OsFile.h"
-#include "Engine/Source/Os/OsLibrary.h"
-#include "Engine/Source/Os/OsVersionHash.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "game/network/warden/CheckExecutableSignature.h"
+#include "engine/platform/OsFile.h"
+#include "engine/platform/OsLibrary.h"
+#include "engine/platform/OsVersionHash.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00A31508
 static const uint8_t s_signaturePublicExponent[4] = { 0x01, 0x00, 0x01, 0x00 };

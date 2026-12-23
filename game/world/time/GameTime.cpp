@@ -1,6 +1,6 @@
-#include "GameTime.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "game/world/time/GameTime.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/storm/storm.h"
 
 static const float MAXMINUTES_PER_SECOND = 60.0f;
 

@@ -1,17 +1,17 @@
 #ifndef ENGINE_SOURCE_FRAME_CSIMPLEHYPERLINKEDFRAME_H
 #define ENGINE_SOURCE_FRAME_CSIMPLEHYPERLINKEDFRAME_H
 
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 #include <typeinfo>
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Frame/CSimpleButton.h"
-#include "Engine/Source/Frame/CSimpleFrame.h"
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/Gxu/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/ui/widgets/CSimpleButton.h"
+#include "engine/ui/frames/CSimpleFrame.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "engine/graphics/util/Types.h"
+#include "engine/storm/stpl.h"
 
 class CSimpleFontString;
 struct lua_State;

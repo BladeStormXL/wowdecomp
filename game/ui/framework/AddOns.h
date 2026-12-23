@@ -3,8 +3,8 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/UIUtil/Types.h"
+#include "engine/storm/stpl.h"
+#include "game/ui/input/Types.h"
 
 void ClearAddOnEnableState(const char* character);
 const char* GetAddOnByIndex(uint32_t index);

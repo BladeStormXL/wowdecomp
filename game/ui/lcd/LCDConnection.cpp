@@ -1,8 +1,8 @@
-#include "WoW/Source/Ui/UILCD/Windows/LCDConnection.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "game/ui/lcd/LCDConnection.h"
+#include "engine/storm/storm.h"
 #include <cstring>
-#include "WoW/Source/Ui/UILCD/Windows/LCDGfx.h"
-#include "WoW/Source/Ui/UILCD/Windows/LCDOutput.h"
+#include "game/ui/lcd/LCDGfx.h"
+#include "game/ui/lcd/LCDOutput.h"
 
 // STATIC: 0x00DCE1A4
 LONG CLCDConnection::g_lInitCount;

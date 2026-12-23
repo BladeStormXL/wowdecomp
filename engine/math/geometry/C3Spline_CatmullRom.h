@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/C3Spline.h"
+#include "engine/math/geometry/C3Spline.h"
 
 class CDataStore;
 

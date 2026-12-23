@@ -1,6 +1,6 @@
 #include <cstdint>
-#include "Engine/Source/Gx/Buffer.h"
-#include "Engine/Source/Gx/Gx.h"
+#include "engine/graphics/device/gpu-resources/Buffer.h"
+#include "engine/graphics/device/Gx.h"
 
 // STATIC: 0x00C60000
 static CGxVertexAttrib s_vertexAttribsP[] = {

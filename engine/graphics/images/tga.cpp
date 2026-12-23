@@ -1,10 +1,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/Images/tga.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/Os/OsFile.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/graphics/images/tga.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/platform/OsFile.h"
+#include "engine/storm/storm.h"
 
 // INLINED
 CTgaFile::CTgaFile() {

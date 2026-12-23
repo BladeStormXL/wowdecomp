@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Event/EvtContextQueue.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/Source/SLock.h"
+#include "engine/event/EvtContextQueue.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/SLock.h"
 
 struct EvtThread;
 

@@ -1,19 +1,19 @@
-#include "WoW/Source/DebugFeatures.h"
+#include "game/app/DebugFeatures.h"
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
 #include <vector>
-#include "Engine/Source/ConsoleBase/ConsoleCommand.h"
-#include "Engine/Source/ConsoleBase/ConsoleVar.h"
-#include "Engine/Source/ConsoleBase/IConsole.h"
-#include "Engine/Source/Os/OsFile.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Ui/WorldFrame.h"
-#include "WoW/Source/WorldClient/CMap.h"
-#include "WoW/Source/WorldClient/CMapBaseObjLink.h"
-#include "WoW/Source/WorldClient/MapEntity.h"
-#include "WoW/Source/WorldClient/World.h"
+#include "engine/console/ConsoleCommand.h"
+#include "engine/console/ConsoleVar.h"
+#include "engine/console/IConsole.h"
+#include "engine/platform/OsFile.h"
+#include "engine/storm/storm.h"
+#include "game/ui/framework/WorldFrame.h"
+#include "game/world/map/CMap.h"
+#include "game/world/map/CMapBaseObjLink.h"
+#include "game/world/map/MapEntity.h"
+#include "game/world/World.h"
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
 

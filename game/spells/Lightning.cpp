@@ -1,17 +1,17 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Common/Lightning.h"
-#include "Engine/Source/Base/Handle.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Services/Texture.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/cmath.h"
-#include "Engine/Source/Tempest/crandom.h"
-#include "WoW/Source/WorldClient/World.h"
-#include "Engine/Source/ShaderEffect/Types.h"
+#include "game/spells/Lightning.h"
+#include "engine/base/Handle.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/graphics/textures/Texture.h"
+#include "engine/storm/storm.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/cmath.h"
+#include "engine/math/crandom.h"
+#include "game/world/World.h"
+#include "engine/graphics/shader-effects/Types.h"
 
 // STATIC: 0x00DCEC98
 static C3Vector s_beamAxisX;

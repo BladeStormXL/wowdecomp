@@ -3,7 +3,7 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Types.h"
+#include "game/app/Types.h"
 
 struct CGxFormat;
 struct CVar;

@@ -3,10 +3,10 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Model2/M2Data.h"
-#include "Engine/Source/Tempest/CAaBox.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Services/Types.h"
+#include "engine/models/M2Data.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "engine/storm/stpl.h"
+#include "engine/services/Types.h"
 
 class CAsyncObject;
 struct CGxBuf;

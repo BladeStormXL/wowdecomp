@@ -1,13 +1,13 @@
-#include "WowConnection.h"
+#include "game/network/connection/WowConnection.h"
 #include <cstdlib>
 #include <cstring>
 #include <new>
-#include "Engine/Source/BlizzardCore/Source/Packages/Util/SHA1.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/WowServices/HMAC.h"
-#include "WoW/Source/WowServices/WDataStore.h"
-#include "WoW/Source/WowServices/WowConnectionNet.h"
+#include "engine/blizzard-core/util/SHA1.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/storm/storm.h"
+#include "game/network/login/HMAC.h"
+#include "game/network/connection/WDataStore.h"
+#include "game/network/connection/WowConnectionNet.h"
 
 // STATIC: 0x00AB96F8
 WowConnection::IDBITS WowConnection::s_idBits;

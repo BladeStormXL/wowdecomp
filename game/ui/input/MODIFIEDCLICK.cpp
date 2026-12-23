@@ -1,9 +1,9 @@
-#include "WoW/Source/Ui/MODIFIEDCLICK.h"
-#include "Engine/Source/Frame/CSimpleButton.h"
-#include "Engine/Source/Frame/CSimpleTop.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Ui/GameUI.h"
-#include "WoW/Source/Ui/UIBindings.h"
+#include "game/ui/input/MODIFIEDCLICK.h"
+#include "engine/ui/widgets/CSimpleButton.h"
+#include "engine/ui/frames/CSimpleTop.h"
+#include "engine/storm/storm.h"
+#include "game/ui/framework/GameUI.h"
+#include "game/ui/input/UIBindings.h"
 
 // VERIFY: dfca5dad manual
 // OFFSET: 0x0055D6B0

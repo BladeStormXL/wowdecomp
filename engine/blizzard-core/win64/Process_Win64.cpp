@@ -6,12 +6,12 @@
 #include <set>
 #include <string>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/System/File/File.h"
-#include "Engine/Source/BlizzardCore/Source/System/Memory/TempBuffer.h"
-#include "Engine/Source/BlizzardCore/Source/System/Process/Process.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/Path.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
-#include "Engine/Source/BlizzardCore/Source/System/Unicode/Unicode.h"
+#include "engine/blizzard-core/files/File.h"
+#include "engine/blizzard-core/memory/TempBuffer.h"
+#include "engine/blizzard-core/system/Process.h"
+#include "engine/blizzard-core/text/Path.h"
+#include "engine/blizzard-core/text/String.h"
+#include "engine/blizzard-core/text/Unicode.h"
 
 struct ChildProcess {
     /* 0000 */ HANDLE m_process;

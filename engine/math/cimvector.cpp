@@ -1,7 +1,7 @@
 #include <cstdint>
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/cmath.h"
-#include "Engine/Source/Tempest/CImVector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/cmath.h"
+#include "engine/math/CImVector.h"
 
 // VERIFY: 29546a0f manual
 // OFFSET: 0x0048BD20

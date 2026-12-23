@@ -4,13 +4,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Base/Status.h"
-#include "Engine/Source/Event/Types.h"
-#include "Engine/Source/Os/OsFile.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Ui/KEYBINDING.h"
-#include "WoW/Source/Ui/MODIFIEDCLICK.h"
-#include "WoW/Source/Ui/Types.h"
+#include "engine/base/Status.h"
+#include "engine/event/Types.h"
+#include "engine/platform/OsFile.h"
+#include "engine/storm/stpl.h"
+#include "game/ui/input/KEYBINDING.h"
+#include "game/ui/input/MODIFIEDCLICK.h"
+#include "game/ui/framework/Types.h"
 
 class CKeyEvent;
 class CMouseEvent;

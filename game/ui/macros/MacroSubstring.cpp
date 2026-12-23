@@ -1,4 +1,4 @@
-#include "MacroSubstring.h"
+#include "game/ui/macros/MacroSubstring.h"
 #include <cstring>
 
 // VERIFY: 8f25a363 manual

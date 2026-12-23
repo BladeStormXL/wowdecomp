@@ -1,8 +1,8 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CScriptObject.h"
-#include "Engine/Source/lua-5.1/src/lauxlib.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
+#include "engine/ui/frames/CScriptObject.h"
+#include "third-party/lua-5.1/src/lauxlib.h"
+#include "third-party/lua-5.1/src/lua.h"
 
 // VERIFY: 2f726e9e auto
 // OFFSET: 0x004A81B0

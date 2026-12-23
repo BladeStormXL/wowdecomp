@@ -2,10 +2,10 @@
 #define WOW_SOURCE_UI_CALENDAR_H
 
 #include <cstdint>
-#include "WoW/Source/Net/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Object/WGUID.h"
-#include "WoW/Source/DB/Rec/HolidaysRec.h"
+#include "game/network/Types.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/data/records/HolidaysRec.h"
 
 class CDataStore;
 class CGCalendarEvent;

@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/VehicleUIIndicatorRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/VehicleUIIndicatorRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 VehicleUIIndicatorRec::VehicleUIIndicatorRec() {
 }

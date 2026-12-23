@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/SoundInterface/Types.h"
+#include "engine/storm/storm.h"
+#include "game/sound/Types.h"
 
 class SFileImpl;
 

@@ -3,11 +3,11 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Event/EvtThread.h"
-#include "Engine/Source/Event/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/Source/SLock.h"
-#include "Engine/Source/Storm/Source/SThread.h"
+#include "engine/event/EvtThread.h"
+#include "engine/event/Types.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/SLock.h"
+#include "engine/storm/SThread.h"
 
 struct EvtContext;
 

@@ -1,7 +1,7 @@
 #if defined(WOWDECOMP_ARCH_64)
 
 #include <windows.h>
-#include "Engine/Source/Os/OsLibrary.h"
+#include "engine/platform/OsLibrary.h"
 
 // OFFSET: 0x0086C4E0
 void* OsLoadLibrary(const char* fileName) {

@@ -1,19 +1,19 @@
 #include <cmath>
-#include "Engine/Source/ShaderEffect/Types.h"
+#include "engine/graphics/shader-effects/Types.h"
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Gxu/GxuFontMiscClasses.h"
-#include "Engine/Source/Gx/CGxBuf.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/CGxDevice/CGxShader.h"
-#include "Engine/Source/Gx/CGxVertexPCT.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Gxu/GxuFontFont.h"
-#include "Engine/Source/Gxu/GxuFont.h"
-#include "Engine/Source/Gxu/GxuFontUtil.h"
-#include "Engine/Source/Services/Texture.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
+#include "engine/graphics/fonts/GxuFontMiscClasses.h"
+#include "engine/graphics/device/gpu-resources/CGxBuf.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/gpu-resources/CGxShader.h"
+#include "engine/graphics/device/gpu-resources/CGxVertexPCT.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/graphics/fonts/GxuFontFont.h"
+#include "engine/graphics/fonts/GxuFont.h"
+#include "engine/graphics/fonts/GxuFontUtil.h"
+#include "engine/graphics/textures/Texture.h"
+#include "engine/storm/storm.h"
+#include "engine/math/C44Matrix.h"
 
 static const double ONEOVERTEXSIZE = (1.0 / 256.0);
 

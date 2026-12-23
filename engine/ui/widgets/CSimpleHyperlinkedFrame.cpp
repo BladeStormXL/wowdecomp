@@ -1,11 +1,11 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CSimpleHyperlinkedFrame.h"
-#include "Engine/Source/Base/Coordinate.h"
-#include "Engine/Source/Frame/CSimpleRender.h"
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
+#include "engine/ui/widgets/CSimpleHyperlinkedFrame.h"
+#include "engine/base/Coordinate.h"
+#include "engine/ui/frames/CSimpleRender.h"
+#include "engine/ui/script/FrameScript.h"
+#include "engine/storm/storm.h"
+#include "third-party/lua-5.1/src/lua.h"
 
 // STATIC: 0x00DCE668
 CDataAllocator CSimpleHyperlinkButton::s_simpleHyperlinkButtonHeap(sizeof(CSimpleHyperlinkButton), 10);

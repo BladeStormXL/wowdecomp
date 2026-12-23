@@ -1,15 +1,15 @@
 #include <cmath>
 #include <cstdint>
-#include "Engine/Source/Base/Coordinate.h"
-#include "Engine/Source/Event/Event.h"
-#include "Engine/Source/Event/EvtInt.h"
-#include "Engine/Source/Event/EvtInput.h"
-#include "Engine/Source/Event/EvtQueue.h"
-#include "Engine/Source/Os/Input.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/cmath.h"
+#include "engine/base/Coordinate.h"
+#include "engine/event/Event.h"
+#include "engine/event/EvtInt.h"
+#include "engine/event/EvtInput.h"
+#include "engine/event/EvtQueue.h"
+#include "engine/platform/Input.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/storm/storm.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/cmath.h"
 
 namespace Input {
     // STATIC: 0x00B41828

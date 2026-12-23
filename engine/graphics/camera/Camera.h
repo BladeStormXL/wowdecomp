@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Services/Types.h"
+#include "engine/services/Types.h"
 
 // Object-camera IDs accepted by simple models; M2 camera array counts are separate.
 enum : uint32_t {

@@ -1,12 +1,12 @@
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/SoundInterface/SoundInterface2Combat.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
-#include "WoW/Source/Object/ObjectClient/Item_C.h"
-#include "WoW/Source/Object/ObjectClient/Unit_C.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
+#include "game/sound/SoundInterface2Combat.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/storm.h"
+#include "game/data/db/DBClient.h"
+#include "game/entities/items/Item_C.h"
+#include "game/entities/units/Unit_C.h"
+#include "game/sound/SoundInterface2.h"
 
 // STATIC: 0x00B4AE7C
 static TSFixedArray<IMPACTSOUNDARRAY> s_impactSounds;

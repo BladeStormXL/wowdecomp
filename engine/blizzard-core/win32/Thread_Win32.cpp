@@ -5,10 +5,10 @@
 #include <cstring>
 #include <process.h>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
-#include "Engine/Source/BlizzardCore/Source/System/Thread/Thread.h"
-#include "Engine/Source/BlizzardCore/Source/System/Thread/ThreadLocalStorage.h"
+#include "engine/blizzard-core/threads/Lock.h"
+#include "engine/blizzard-core/text/String.h"
+#include "engine/blizzard-core/threads/Thread.h"
+#include "engine/blizzard-core/threads/ThreadLocalStorage.h"
 
 // STATIC: 0x00B33C58
 bool System_Thread::s_initialized;

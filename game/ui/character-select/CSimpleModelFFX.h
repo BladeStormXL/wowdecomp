@@ -1,13 +1,13 @@
 #ifndef WOW_SOURCE_GLUE_CSIMPLEMODELFFX_H
 #define WOW_SOURCE_GLUE_CSIMPLEMODELFFX_H
 
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 #include <typeinfo>
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Frame/CSimpleModel.h"
-#include "Engine/Source/Model2/M2Light.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/ui/widgets/CSimpleModel.h"
+#include "engine/models/M2Light.h"
 
 class CM2Model;
 class CRenderBatch;

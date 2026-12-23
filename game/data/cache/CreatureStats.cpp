@@ -1,6 +1,6 @@
-#include "CreatureStats.h"
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "game/data/cache/CreatureStats.h"
+#include "engine/base/CDataStore.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: 5eb2b3d8 auto
 // OFFSET: 0x0053B8E0

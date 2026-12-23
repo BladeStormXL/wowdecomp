@@ -3,10 +3,10 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Object/WGUID.h"
-#include "Engine/Source/ComSat/ComSatInterface.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Object/ObjectClient/Object_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "engine/voice/ComSatInterface.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/objects/Object_C.h"
 
 struct CVar;
 struct lua_State;

@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/VehicleRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/VehicleRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 VehicleRec::VehicleRec() {
 }

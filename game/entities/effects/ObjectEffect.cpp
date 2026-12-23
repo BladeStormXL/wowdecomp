@@ -1,12 +1,12 @@
-#include "ObjectEffect.h"
+#include "game/entities/effects/ObjectEffect.h"
 #include <new>
 #include <typeinfo>
-#include "Engine/Source/Model2/M2Model.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
-#include "WoW/Source/Object/ObjectClient/Object_C.h"
-#include "WoW/Source/Object/ObjectClient/Types.h"
+#include "engine/models/M2Model.h"
+#include "engine/storm/storm.h"
+#include "engine/math/C44Matrix.h"
+#include "game/data/db/DBClient.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Types.h"
 
 // STATIC: 0x00C9ECD0
 static ObjectEffectAnimState s_objectEffectAnimStateMap[ANIM_COUNT];

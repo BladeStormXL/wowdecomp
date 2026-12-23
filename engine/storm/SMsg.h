@@ -2,7 +2,7 @@
 #define ENGINE_SOURCE_STORM_SOURCE_SMSG_H
 
 #include <windows.h>
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/storm/stpl.h"
 
 struct WNDREC : TSLinkedNode<WNDREC> {
     /* 0008 */ HWND window;

@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/DeclinedWordRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/DeclinedWordRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 DeclinedWordRec::DeclinedWordRec() {
 }

@@ -1,17 +1,17 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
-#include "Engine/Source/FFX/FFX.h"
-#include "Engine/Source/Base/Handle.h"
-#include "Engine/Source/ConsoleBase/ConsoleVar.h"
-#include "Engine/Source/ConsoleBase/IConsole.h"
-#include "Engine/Source/Gx/CGxBuf.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/CGxVertexPCT.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Gxu/Gxu.h"
-#include "Engine/Source/Services/Texture.h"
-#include "Engine/Source/Tempest/CRect.h"
+#include "engine/graphics/post-effects/FFX.h"
+#include "engine/base/Handle.h"
+#include "engine/console/ConsoleVar.h"
+#include "engine/console/IConsole.h"
+#include "engine/graphics/device/gpu-resources/CGxBuf.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/gpu-resources/CGxVertexPCT.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/graphics/util/Gxu.h"
+#include "engine/graphics/textures/Texture.h"
+#include "engine/math/geometry/CRect.h"
 #include <cstdint>
 
 // STATIC: 0x00B24A80

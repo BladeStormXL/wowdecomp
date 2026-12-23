@@ -2,19 +2,19 @@
 #include <cstddef>
 #include <cstdint>
 #include <cwctype>
-#include "Engine/Source/Gxu/GxuFontUtil.h"
-#include "Engine/Source/Base/ConvertUTF.h"
-#include "Engine/Source/Base/Coordinate.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Gxu/Gxu.h"
-#include "Engine/Source/Gxu/GxuFont.h"
-#include "Engine/Source/Gxu/GxuFontFont.h"
-#include "Engine/Source/Gxu/GxuFontMiscClasses.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/cmath.h"
-#include "Engine/Source/Tempest/CRect.h"
+#include "engine/graphics/fonts/GxuFontUtil.h"
+#include "engine/base/ConvertUTF.h"
+#include "engine/base/Coordinate.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/graphics/util/Gxu.h"
+#include "engine/graphics/fonts/GxuFont.h"
+#include "engine/graphics/fonts/GxuFontFont.h"
+#include "engine/graphics/fonts/GxuFontMiscClasses.h"
+#include "engine/storm/storm.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/cmath.h"
+#include "engine/math/geometry/CRect.h"
 
 // VERIFY: f6a00a90 manual
 // OFFSET: 0x006C02F0

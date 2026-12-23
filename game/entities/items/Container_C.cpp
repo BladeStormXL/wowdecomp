@@ -1,5 +1,5 @@
-#include "Container_C.h"
-#include "WoW/Source/ObjectMgrClient/ObjectMgrClient.h"
+#include "game/entities/items/Container_C.h"
+#include "game/entities/manager/ObjectMgrClient.h"
 
 // VERIFY: 5c3fa743 manual
 // OFFSET: 0x00706A20

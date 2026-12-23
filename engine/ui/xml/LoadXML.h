@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/Types.h"
-#include "Engine/Source/Gx/Types.h"
+#include "engine/ui/frames/Types.h"
+#include "engine/graphics/device/Types.h"
 
 class C2Vector;
 class CImVector;

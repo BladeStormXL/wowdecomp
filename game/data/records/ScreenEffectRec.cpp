@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/ScreenEffectRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/ScreenEffectRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 ScreenEffectRec::ScreenEffectRec() {
 }

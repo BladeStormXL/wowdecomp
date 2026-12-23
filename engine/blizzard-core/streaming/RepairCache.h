@@ -3,7 +3,7 @@
 
 #include <cstdint>
 #include <map>
-#include "Engine/Source/BlizzardCore/Include/Blizzard/Util/Digest.h"
+#include "engine/blizzard-core/util/Digest.h"
 
 namespace Blizzard {
 namespace File {

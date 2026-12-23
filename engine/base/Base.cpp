@@ -1,8 +1,8 @@
-#include "Engine/Source/Base/Base.h"
-#include "Engine/Source/Base/FileCache.h"
-#include "Engine/Source/Base/Handle.h"
-#include "Engine/Source/Base/Prop.h"
-#include "Engine/Source/Base/RCString.h"
+#include "engine/base/Base.h"
+#include "engine/base/FileCache.h"
+#include "engine/base/Handle.h"
+#include "engine/base/Prop.h"
+#include "engine/base/RCString.h"
 
 void BaseDestroyContext() {
     HandleDestroy();

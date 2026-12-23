@@ -4,11 +4,11 @@
 #include <new>
 #include <vector>
 #include <windows.h>
-#include "Engine/Source/Gx/CGxDeviceVulkan/CGxDeviceVulkan.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Gx/Vulkan/Notice.h"
-#include "Engine/Source/Os/OsFile.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/graphics/device/vulkan/Notice.h"
+#include "engine/platform/OsFile.h"
+#include "engine/storm/storm.h"
 
 CGxDevice* CreateCGxDeviceVulkan() {
     void* mem = SMemAlloc(sizeof(CGxDeviceVulkan), __FILE__, __LINE__, 0);

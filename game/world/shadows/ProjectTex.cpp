@@ -1,9 +1,9 @@
-#include "Engine/Source/Tempest/cmath.h"
-#include "ProjectTex.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/CAaBox.h"
-#include "WoW/Source/Ui/WorldFrame.h"
+#include "engine/math/cmath.h"
+#include "game/world/shadows/ProjectTex.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "game/ui/framework/WorldFrame.h"
 
 // VERIFY: f43753f0 manual
 // OFFSET: 0x007E2D60

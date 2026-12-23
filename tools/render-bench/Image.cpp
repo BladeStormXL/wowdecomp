@@ -1,4 +1,4 @@
-#include "Tools/RenderBench/Image.h"
+#include "tools/render-bench/Image.h"
 
 #include <windows.h>
 #include <cstdio>

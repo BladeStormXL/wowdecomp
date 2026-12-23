@@ -1,15 +1,15 @@
-#include "CGAutoCompleteName.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "game/ui/chat/CGAutoCompleteName.h"
+#include "engine/storm/storm.h"
 #include <new>
 #include <typeinfo>
-#include "WoW/Source/WorldClient/FrameTime.h"
-#include "WoW/Source/WowServices/RealmConnection.h"
-#include "WoW/Source/WowSvcs/WowSvcsClient/ClientServices.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
-#include "WoW/Source/DB/DBClient/DBCacheInstances.h"
+#include "game/world/time/FrameTime.h"
+#include "game/network/connection/RealmConnection.h"
+#include "game/network/client-services/ClientServices.h"
+#include "third-party/lua-5.1/src/lua.h"
+#include "game/data/cache/DBCacheInstances.h"
 #include <cstdint>
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
+#include "engine/ui/script/FrameScript.h"
+#include "engine/ui/script/FrameScript_Object.h"
 
 // STATIC: 0x00ACEB70
 TSList<AUTOCOMPLETE_NAMENODE, TSGetLink<AUTOCOMPLETE_NAMENODE>> CGAutoCompleteName::m_list;

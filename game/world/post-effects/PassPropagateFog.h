@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/FFX/FFX.h"
-#include "Engine/Source/Tempest/C2Vector.h"
+#include "engine/graphics/post-effects/FFX.h"
+#include "engine/math/C2Vector.h"
 
 class CGxShader;
 

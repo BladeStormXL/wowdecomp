@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/CDataRecycler.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/memory/CDataRecycler.h"
+#include "engine/storm/stpl.h"
 
 class SFileImpl;
 

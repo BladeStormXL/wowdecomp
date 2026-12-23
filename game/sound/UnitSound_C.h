@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Object/ObjectClient/Types.h"
+#include "game/entities/units/Types.h"
 
 class CreatureSoundDataRec;
 

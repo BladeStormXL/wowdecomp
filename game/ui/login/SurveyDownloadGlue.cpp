@@ -1,18 +1,18 @@
-#include "SurveyDownloadGlue.h"
+#include "game/ui/login/SurveyDownloadGlue.h"
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Os/OsFile.h"
-#include "Engine/Source/Os/OsLibrary.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Glue/CGlueMgr.h"
-#include "WoW/Source/WowServices/Login.h"
-#include "WoW/Source/WowServices/LoginResponse.h"
-#include "WoW/Source/WowSvcs/WowSvcsClient/ClientServices.h"
-#include "WoW/Source/WowSvcs/WowSvcsClient/FileDownload.h"
-#include "ThirdParty/zlib/zlib.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/ui/script/FrameScript.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/platform/OsFile.h"
+#include "engine/platform/OsLibrary.h"
+#include "engine/storm/storm.h"
+#include "game/ui/login/CGlueMgr.h"
+#include "game/network/login/Login.h"
+#include "game/network/login/LoginResponse.h"
+#include "game/network/client-services/ClientServices.h"
+#include "game/network/download/FileDownload.h"
+#include "third-party/zlib/zlib.h"
 
 // STATIC: 0x009F6418
 static const uint8_t s_surveyExponent[4] = {

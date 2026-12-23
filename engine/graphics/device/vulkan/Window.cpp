@@ -1,8 +1,8 @@
 #include <cstdint>
 #include <cstring>
 #include <windows.h>
-#include "Engine/Source/Gx/CGxDeviceVulkan/CGxDeviceVulkan.h"
-#include "Engine/Source/Os/Error.h"
+#include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
+#include "engine/platform/Error.h"
 #include "GameVersion.h"
 
 static const char* const s_windowClassName = "GxWindowClassVulkan";

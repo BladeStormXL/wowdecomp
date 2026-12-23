@@ -1,5 +1,5 @@
 #include <cstdint>
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/MPQEncrypt.h"
+#include "engine/blizzard-core/mpq/MPQEncrypt.h"
 
 // STATIC: 0x00AB7B90
 const uint32_t System_MPQEncrypt::s_cryptTable[1280] = {

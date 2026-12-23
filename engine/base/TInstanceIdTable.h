@@ -2,8 +2,8 @@
 #define ENGINE_SOURCE_BASE_TINSTANCEIDTABLE_H
 
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/Source/SLock.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/SLock.h"
 
 typedef uint32_t INSTANCEID;
 

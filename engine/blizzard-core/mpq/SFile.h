@@ -2,8 +2,8 @@
 #define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_SFILE_H
 
 #include <cstdint>
-#include "Engine/Source/BlizzardCore/Include/Blizzard/Util/Digest.h"
-#include "Engine/Source/BlizzardCore/Source/System/Thread/ThreadLocalStorage.h"
+#include "engine/blizzard-core/util/Digest.h"
+#include "engine/blizzard-core/threads/ThreadLocalStorage.h"
 
 class IOMopaqUnit;
 class IOUnit;

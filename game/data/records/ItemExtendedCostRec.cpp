@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/ItemExtendedCostRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/ItemExtendedCostRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 ItemExtendedCostRec::ItemExtendedCostRec() {
 }

@@ -2,9 +2,9 @@
 #include <cstdint>
 #include <cstring>
 #include <ctime>
-#include "WoW/Common/WowTime.h"
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "game/world/time/WowTime.h"
+#include "engine/base/CDataStore.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00ADC064
 static const char* s_weekDayNames[7] = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };

@@ -3,8 +3,8 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "ThirdParty/lgLcd/lglcd.h"
-#include "WoW/Source/Ui/UILCD/Windows/LCDCollection.h"
+#include "third-party/lg-lcd/lglcd.h"
+#include "game/ui/lcd/LCDCollection.h"
 
 class CLCDGfxBase;
 class CLCDPage;

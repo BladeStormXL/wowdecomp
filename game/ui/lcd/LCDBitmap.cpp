@@ -1,7 +1,7 @@
-#include "WoW/Source/Ui/UILCD/Windows/LCDBitmap.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "game/ui/lcd/LCDBitmap.h"
+#include "engine/storm/storm.h"
 #include <cmath>
-#include "WoW/Source/Ui/UILCD/Windows/LCDGfx.h"
+#include "game/ui/lcd/LCDGfx.h"
 
 typedef BOOL (WINAPI* ALPHABLENDPROC)(HDC hdcDest, int xDest, int yDest, int widthDest, int heightDest, HDC hdcSrc, int xSrc, int ySrc, int widthSrc, int heightSrc, BLENDFUNCTION blend);
 

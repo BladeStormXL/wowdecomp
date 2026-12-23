@@ -1,6 +1,6 @@
 #include <cstdint>
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Base/BitArray.h"
+#include "engine/storm/storm.h"
+#include "engine/base/BitArray.h"
 
 // VERIFY: 08b8f5fb auto
 // OFFSET: 0x0095DA10

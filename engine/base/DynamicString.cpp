@@ -1,7 +1,7 @@
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/Base/DynamicString.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/base/DynamicString.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: 62178965 auto
 // OFFSET: 0x0095D680

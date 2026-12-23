@@ -3,12 +3,12 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Model2/M2Data.h"
-#include "Engine/Source/Model2/Types.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/CRange.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/models/M2Data.h"
+#include "engine/models/Types.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/CRange.h"
+#include "engine/storm/stpl.h"
 
 class C3Vector;
 class CAaBox;

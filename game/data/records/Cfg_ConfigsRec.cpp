@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/Cfg_ConfigsRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/Cfg_ConfigsRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 Cfg_ConfigsRec::Cfg_ConfigsRec() {
 }

@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/OverrideSpellDataRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/OverrideSpellDataRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 OverrideSpellDataRec::OverrideSpellDataRec() {
 }

@@ -2,12 +2,12 @@
 #include <cstdint>
 #include <cstdlib>
 #include <new>
-#include "Engine/Source/Services/GfxSingletonManager.h"
-#include "Engine/Source/Services/ParticleSystem.h"
-#include "Engine/Source/Services/ParticleSystem2.h"
-#include "Engine/Source/Services/RibbonEmitter.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/crandom.h"
+#include "engine/graphics/particles/GfxSingletonManager.h"
+#include "engine/graphics/particles/ParticleSystem.h"
+#include "engine/graphics/particles/ParticleSystem2.h"
+#include "engine/graphics/particles/RibbonEmitter.h"
+#include "engine/storm/storm.h"
+#include "engine/math/crandom.h"
 
 // STATIC: 0x00B2D678
 static float s_scaler = 1.0f;

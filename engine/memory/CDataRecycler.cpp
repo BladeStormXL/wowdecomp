@@ -1,7 +1,7 @@
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Base/CDataRecycler.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/memory/CDataRecycler.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: a2b3cf86 manual
 // OFFSET: 0x0095CD20

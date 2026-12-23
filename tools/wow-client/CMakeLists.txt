@@ -14,7 +14,7 @@ if (WOWCLIENT_CRASH_LOG)
     add_library(CrashLog OBJECT crash_log.cpp)
 endif ()
 
-# The client's objects come from WowClientMain (WoW/Source/CMakeLists.txt).
+# The client's objects come from WowClientMain (game/CMakeLists.txt).
 add_executable(WowClient WIN32)
 
 set_target_properties(WowClient PROPERTIES

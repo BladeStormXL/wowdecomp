@@ -4,14 +4,14 @@
 #include <cstdlib>
 #include <cstring>
 #include <new>
-#include "WoW/Source/Client.h"
-#include "WoW/Source/SoundInterface/SoundInterface2VoiceChat.h"
-#include "Engine/Source/Base/CmdLine.h"
-#include "Engine/Source/ConsoleBase/ConsoleVar.h"
-#include "Engine/Source/Event/Event.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
-#include "Engine/Source/Tempest/cmath.h"
+#include "game/app/Client.h"
+#include "game/sound/SoundInterface2VoiceChat.h"
+#include "engine/base/CmdLine.h"
+#include "engine/console/ConsoleVar.h"
+#include "engine/event/Event.h"
+#include "engine/storm/storm.h"
+#include "game/sound/SoundInterface2.h"
+#include "engine/math/cmath.h"
 
 // STATIC: 0x00B2D9E4
 static SI2LoopbackCapture s_loopbackCapture;

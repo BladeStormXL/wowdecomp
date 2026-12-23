@@ -1,14 +1,14 @@
 #ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_FILE_FILE_H
 #define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_FILE_FILE_H
 
-#include "Engine/Source/BlizzardCore/Source/System/Using/Using.h"
+#include "engine/blizzard-core/system/Using.h"
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/BlizzardCore/Source/System/Debug/ErrorStack.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/Filestack.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/Types.h"
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
-#include "Engine/Source/BlizzardCore/Source/System/Thread/ThreadLocalStorage.h"
+#include "engine/blizzard-core/debug/ErrorStack.h"
+#include "engine/blizzard-core/files/Filestack.h"
+#include "engine/blizzard-core/files/Types.h"
+#include "engine/blizzard-core/threads/Lock.h"
+#include "engine/blizzard-core/threads/ThreadLocalStorage.h"
 
 #undef CreateDirectory
 #undef GetFreeSpace

@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CScriptObject.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/ui/frames/CScriptObject.h"
+#include "engine/math/C2Vector.h"
+#include "engine/storm/stpl.h"
 
 class CSimplePathAnim;
 class CStatus;

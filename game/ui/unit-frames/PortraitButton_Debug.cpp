@@ -1,5 +1,5 @@
-#include "WoW/Source/DebugFeatures.h"
-#include "Engine/Source/ConsoleBase/ConsoleCommand.h"
+#include "game/app/DebugFeatures.h"
+#include "engine/console/ConsoleCommand.h"
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
 

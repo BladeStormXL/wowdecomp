@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CSimpleAnim.h"
+#include "engine/ui/animations/CSimpleAnim.h"
 
 class CSimpleAnimGroup;
 class CStatus;

@@ -2,7 +2,7 @@
 #define ENGINE_SOURCE_EVENT_EVENT_H
 
 #include <cstdint>
-#include "Engine/Source/Event/Types.h"
+#include "engine/event/Types.h"
 
 static const float EVENT_PRIORITY_BELOW_NORMAL = -1.0f;
 static const float EVENT_PRIORITY_NORMAL = 0.0f;

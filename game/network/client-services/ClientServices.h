@@ -4,12 +4,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Net/NetClient/NetClient.h"
-#include "WoW/Source/Object/WGUID.h"
-#include "WoW/Source/WowServices/LoginResponse.h"
-#include "WoW/Source/WowServices/RealmConnection.h"
-#include "WoW/Source/WowServices/Types.h"
-#include "WoW/Source/WowSvcs/WowSvcsClient/Types.h"
+#include "game/network/connection/NetClient.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/network/login/LoginResponse.h"
+#include "game/network/connection/RealmConnection.h"
+#include "game/network/login/Types.h"
+#include "game/network/client-services/Types.h"
 
 struct CVar;
 class Login;

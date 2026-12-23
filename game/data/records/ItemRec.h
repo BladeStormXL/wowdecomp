@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Common/ItemTypes.h"
+#include "engine/storm/storm.h"
+#include "game/entities/items/ItemTypes.h"
 
 class SFileImpl;
 enum INVENTORY_TYPES : int32_t;

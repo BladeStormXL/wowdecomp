@@ -1,13 +1,13 @@
-#include "CSimpleCamera.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gxu/Gxu.h"
-#include "Engine/Source/Model2/M2Cache.h"
-#include "Engine/Source/Model2/M2Scene.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/CRect.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "game/world/camera/CSimpleCamera.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/util/Gxu.h"
+#include "engine/models/M2Cache.h"
+#include "engine/models/M2Scene.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/geometry/CRect.h"
+#include "engine/storm/storm.h"
 #include <cmath>
-#include "Engine/Source/Tempest/cmath.h"
+#include "engine/math/cmath.h"
 
 // VERIFY: fbf6cda8 auto
 // OFFSET: 0x005FEE70

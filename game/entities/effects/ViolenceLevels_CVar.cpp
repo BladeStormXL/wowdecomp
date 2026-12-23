@@ -1,9 +1,9 @@
-#include "ViolenceLevels.h"
-#include "Engine/Source/ConsoleBase/ConsoleVar.h"
-#include "Engine/Source/ConsoleBase/Types.h"
-#include "Engine/Source/Services/Texture.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Client.h"
+#include "game/entities/effects/ViolenceLevels.h"
+#include "engine/console/ConsoleVar.h"
+#include "engine/console/Types.h"
+#include "engine/graphics/textures/Texture.h"
+#include "engine/storm/storm.h"
+#include "game/app/Client.h"
 
 // STATIC: 0x00AF4E14
 static VIOLENCELEVELS s_maxViolenceLevel[9] = { VIOLENCELEVEL_HIGH, VIOLENCELEVEL_MEDIUM, VIOLENCELEVEL_HIGH, VIOLENCELEVEL_HIGH, VIOLENCELEVEL_MEDIUM, VIOLENCELEVEL_HIGH, VIOLENCELEVEL_HIGH, VIOLENCELEVEL_HIGH, VIOLENCELEVEL_HIGH };

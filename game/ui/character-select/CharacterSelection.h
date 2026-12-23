@@ -2,9 +2,9 @@
 #define WOW_SOURCE_GLUE_CHARACTERSELECTION_H
 
 #include <cstdint>
-#include "WoW/Source/Object/WGUID.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Glue/CharacterSelectionDisplay.h"
+#include "game/entities/objects/WGUID.h"
+#include "engine/storm/stpl.h"
+#include "game/ui/character-select/CharacterSelectionDisplay.h"
 
 struct CHARACTER_INFO;
 class CM2Lighting;

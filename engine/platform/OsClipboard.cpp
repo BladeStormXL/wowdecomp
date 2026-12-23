@@ -1,5 +1,5 @@
-#include "Engine/Source/Os/OsClipboard.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
+#include "engine/platform/OsClipboard.h"
+#include "engine/graphics/device/CGxDevice.h"
 
 // VERIFY: a242c6ef auto
 // OFFSET: 0x00872280

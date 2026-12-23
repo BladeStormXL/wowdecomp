@@ -2,7 +2,7 @@
 #define ENGINE_SOURCE_GX_CGXBUF_H
 
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/storm/stpl.h"
 
 struct CGxPool;
 

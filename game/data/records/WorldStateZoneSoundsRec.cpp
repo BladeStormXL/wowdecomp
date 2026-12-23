@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/WorldStateZoneSoundsRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/WorldStateZoneSoundsRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 WorldStateZoneSoundsRec::WorldStateZoneSoundsRec() {
 }

@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Battlenet/BattlenetProtocol.h"
-#include "WoW/Source/Battlenet/BSN/Types.h"
+#include "game/network/battlenet/BattlenetProtocol.h"
+#include "game/network/battlenet/bsn/Types.h"
 
 namespace Battlenet { namespace Attribute { namespace Access {
 enum Enum {

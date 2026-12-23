@@ -1,15 +1,15 @@
-#include "WoW/Source/DebugFeatures.h"
-#include "WoW/Source/WorldClient/World.h"
+#include "game/app/DebugFeatures.h"
+#include "game/world/World.h"
 #include <cstdio>
-#include "Engine/Source/ConsoleBase/ConsoleCommand.h"
-#include "Engine/Source/ConsoleBase/IConsole.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
-#include "WoW/Source/Ui/GameUI.h"
-#include "WoW/Source/WorldClient/CMap.h"
-#include "WoW/Source/WorldClient/CMapObj.h"
-#include "WoW/Source/WorldClient/Types.h"
+#include "engine/console/ConsoleCommand.h"
+#include "engine/console/IConsole.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/storm/storm.h"
+#include "game/data/db/DBClient.h"
+#include "game/ui/framework/GameUI.h"
+#include "game/world/map/CMap.h"
+#include "game/world/buildings/CMapObj.h"
+#include "game/world/map/Types.h"
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
 

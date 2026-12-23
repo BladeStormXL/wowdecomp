@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Object/WGUID.h"
-#include "WoW/Source/Net/Types.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/network/Types.h"
 
 enum FRIEND_RESULT : uint8_t {
     FRIEND_DB_ERROR = 0,

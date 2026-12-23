@@ -3,10 +3,10 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Object/ObjectClient/Object_C.h"
-#include "WoW/Source/Ui/LFGRoles.h"
-#include "WoW/Source/Ui/TalentInfo.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/ui/group/LFGRoles.h"
+#include "game/ui/abilities/TalentInfo.h"
 
 struct LFGListParty;
 

@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Battlenet/Battlenet.h"
+#include "game/network/battlenet/Battlenet.h"
 
 namespace Battlenet {
 class Tumor : public SystemClient {

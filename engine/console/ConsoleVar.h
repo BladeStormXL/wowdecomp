@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/RCString.h"
-#include "Engine/Source/Os/OsFile.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/base/RCString.h"
+#include "engine/platform/OsFile.h"
+#include "engine/storm/stpl.h"
 
 enum CVAR_FLAGS : uint32_t {
     CVAR_NONE = 0,

@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/SkillCostsDataRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/SkillCostsDataRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 SkillCostsDataRec::SkillCostsDataRec() {
 }

@@ -1,4 +1,4 @@
-#include "WoW/Source/Battlenet/BSN/Encoder.h"
+#include "game/network/battlenet/bsn/Encoder.h"
 #include <cstring>
 
 // VERIFY: 6ad2f43e manual

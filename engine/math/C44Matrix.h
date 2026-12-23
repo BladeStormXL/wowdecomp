@@ -4,8 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <xmmintrin.h>
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/c4vector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/c4vector.h"
 
 class C33Matrix;
 class C34Matrix;

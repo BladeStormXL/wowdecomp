@@ -1,4 +1,4 @@
-#include "Engine/Source/ComSat/ComSatHash.h"
+#include "engine/voice/ComSatHash.h"
 
 // VERIFY: a913c4f0 auto
 // OFFSET: 0x00887330

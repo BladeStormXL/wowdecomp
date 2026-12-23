@@ -1,6 +1,6 @@
 #include <cstdint>
-#include "Engine/Source/Base/CmdLine.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/base/CmdLine.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x009E9CB0
 // (port) d3d, d3d9ex, opengl and swtnl have no effect any more. They stay: the arguments after an unknown one are not read.

@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/SoundInterface/Types.h"
+#include "game/sound/Types.h"
 
 struct IMPACTSOUND {
     /* 0000 */ int32_t m_soundId;

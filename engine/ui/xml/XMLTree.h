@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Base/RCString.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/base/RCString.h"
+#include "engine/storm/stpl.h"
 
 class CXMLAttribute;
 class XMLNode;

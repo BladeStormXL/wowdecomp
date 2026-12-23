@@ -1,15 +1,15 @@
-#include "ShipPath.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/cmath.h"
+#include "game/entities/game-objects/ShipPath.h"
+#include "engine/storm/storm.h"
+#include "engine/math/cmath.h"
 #include <malloc.h>
 #include <new>
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
-#include "WoW/Source/DB/Rec/TaxiPathNodeRec.h"
+#include "engine/math/C3Vector.h"
+#include "game/data/db/DBClient.h"
+#include "game/data/records/TaxiPathNodeRec.h"
 #include <cmath>
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "WoW/Source/DB/Rec/TransportPhysicsRec.h"
-#include "WoW/Source/Object/ObjectClient/Types.h"
+#include "engine/math/C44Matrix.h"
+#include "game/data/records/TransportPhysicsRec.h"
+#include "game/entities/units/Types.h"
 
 // INLINED
 ShipPath::ShipPath() {

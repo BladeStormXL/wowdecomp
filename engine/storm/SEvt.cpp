@@ -1,7 +1,7 @@
 #include <cstdint>
-#include "SEvt.h"
-#include "Engine/Source/Storm/H/SCritSect.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/SEvt.h"
+#include "engine/storm/SCritSect.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00CB74F8
 static int32_t s_modified;

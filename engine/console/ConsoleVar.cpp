@@ -1,12 +1,12 @@
 #include <cstdint>
 #include <cstring>
 #include <malloc.h>
-#include "Engine/Source/ConsoleBase/ConsoleVar.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/ConsoleBase/ConsoleCommand.h"
-#include "Engine/Source/ConsoleBase/IConsole.h"
-#include "Engine/Source/Os/System.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/console/ConsoleVar.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/console/ConsoleCommand.h"
+#include "engine/console/IConsole.h"
+#include "engine/platform/System.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00CA19F4
 const char* CVar::s_configFile;

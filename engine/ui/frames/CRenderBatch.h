@@ -3,10 +3,10 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CSimpleBatchedMesh.h"
-#include "Engine/Source/Gx/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Services/Types.h"
+#include "engine/ui/frames/CSimpleBatchedMesh.h"
+#include "engine/graphics/device/Types.h"
+#include "engine/storm/stpl.h"
+#include "engine/services/Types.h"
 
 class C2Vector;
 class C3Vector;

@@ -1,6 +1,6 @@
-#include "WoW/Source/DB/Rec/Achievement_CategoryRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "WoW/Source/Client.h"
+#include "game/data/records/Achievement_CategoryRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "game/app/Client.h"
 
 Achievement_CategoryRec::Achievement_CategoryRec() {
 }

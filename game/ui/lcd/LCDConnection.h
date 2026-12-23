@@ -3,8 +3,8 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "ThirdParty/lgLcd/lglcd.h"
+#include "engine/storm/stpl.h"
+#include "third-party/lg-lcd/lglcd.h"
 
 class CLCDGfxBase;
 class CLCDOutput;

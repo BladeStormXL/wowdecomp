@@ -2,7 +2,7 @@
 #define WOW_SOURCE_UI_GUILDREGISTRAR_H
 
 #include <cstdint>
-#include "WoW/Source/Object/WGUID.h"
+#include "game/entities/objects/WGUID.h"
 
 struct lua_State;
 

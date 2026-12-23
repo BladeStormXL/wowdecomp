@@ -2,7 +2,7 @@
 #define TOOLS_RENDERBENCH_STARTUP_H
 
 /**
- * What the engine and the world need before they run, as the client's own start-up (WoW/Source/Client.cpp) without the
+ * What the engine and the world need before they run, as the client's own start-up (game/app/Client.cpp) without the
  * login, the interface and the network.
  */
 

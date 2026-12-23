@@ -2,8 +2,8 @@
 #define WOW_SOURCE_WOWSVCS_WOWSVCSCLIENT_FILEDOWNLOAD_H
 
 #include <cstdint>
-#include "Engine/Source/Storm/H/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/storm/Types.h"
+#include "engine/storm/stpl.h"
 
 class HttpDownload;
 

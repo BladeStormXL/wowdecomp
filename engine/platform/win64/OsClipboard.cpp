@@ -3,9 +3,9 @@
 #include <cstdint>
 #include <malloc.h>
 #include <windows.h>
-#include "Engine/Source/Base/ConvertUTF.h"
-#include "Engine/Source/Os/OsClipboard.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/base/ConvertUTF.h"
+#include "engine/platform/OsClipboard.h"
+#include "engine/storm/storm.h"
 
 // OFFSET: 0x008726F0
 char* IOsClipboardGetString(void* window) {

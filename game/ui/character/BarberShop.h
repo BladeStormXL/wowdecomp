@@ -3,10 +3,10 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/DB/Rec/BarberShopStyleRec.h"
-#include "WoW/Source/Net/Types.h"
-#include "WoW/Source/Ui/USEABLESTYLE.h"
+#include "engine/storm/stpl.h"
+#include "game/data/records/BarberShopStyleRec.h"
+#include "game/network/Types.h"
+#include "game/ui/character/USEABLESTYLE.h"
 
 struct lua_State;
 

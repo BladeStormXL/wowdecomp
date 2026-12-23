@@ -1,9 +1,9 @@
-#include "DeclinedRussianNames.h"
+#include "game/data/names/DeclinedRussianNames.h"
 #include <cstring>
-#include "Engine/Source/Base/ConvertUTF.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Game/ValidateName.h"
-#include "WoW/Source/Object/ObjectClient/Types.h"
+#include "engine/base/ConvertUTF.h"
+#include "engine/storm/storm.h"
+#include "game/data/names/ValidateName.h"
+#include "game/entities/units/Types.h"
 
 struct RussianNameInfo {
     /* 0000 */ int32_t m_rule;

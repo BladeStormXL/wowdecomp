@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/BLPFile/Types.h"
+#include "engine/graphics/images/Types.h"
 
 enum ERROR_TEXT_PLACEMENT : int32_t {
     ERRORTEXT_CHAT = 0,

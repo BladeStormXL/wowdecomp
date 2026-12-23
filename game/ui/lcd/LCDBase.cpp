@@ -1,4 +1,4 @@
-#include "WoW/Source/Ui/UILCD/Windows/LCDBase.h"
+#include "game/ui/lcd/LCDBase.h"
 
 // VERIFY: e5a4ccc5 auto
 // OFFSET: 0x0095BC70

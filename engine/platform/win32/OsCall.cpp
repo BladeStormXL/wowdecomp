@@ -2,11 +2,11 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Os/OsCall.h"
-#include "Engine/Source/Os/Tls.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/Source/SThread.h"
+#include "engine/platform/OsCall.h"
+#include "engine/platform/Tls.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/SThread.h"
 
 // STATIC: 0x00B1D49C
 static TSList<OsCallThread, TSGetLink<OsCallThread> > s_threadList;

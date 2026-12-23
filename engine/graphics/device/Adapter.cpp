@@ -5,9 +5,9 @@
 #include <cstring>
 #include <vector>
 #include <windows.h>
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/Vulkan/Context.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/vulkan/Context.h"
+#include "engine/storm/storm.h"
 
 // OFFSET: 0x00684D70
 int32_t CGxDevice::AdjustWindowRectToWorkArea(float aspectRatio, C2iVector* adjust, tagRECT* rect) {

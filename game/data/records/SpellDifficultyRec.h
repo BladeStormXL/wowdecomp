@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/DB/Rec/MapDifficultyRec.h"
+#include "engine/storm/storm.h"
+#include "game/data/records/MapDifficultyRec.h"
 
 class SFileImpl;
 

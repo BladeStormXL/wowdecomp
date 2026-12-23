@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/ShaderEffect/CShaderEffect.h"
-#include "Engine/Source/ShaderEffect/ShaderEffectParser.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/graphics/shader-effects/CShaderEffect.h"
+#include "engine/graphics/shader-effects/ShaderEffectParser.h"
+#include "engine/storm/stpl.h"
 
 class CShaderEffectManager {
     public:

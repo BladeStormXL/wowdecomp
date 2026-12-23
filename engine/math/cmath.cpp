@@ -1,8 +1,8 @@
 #include <cfloat>
 #include <cmath>
 #include <cstdint>
-#include "Engine/Source/Tempest/cmath.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/math/cmath.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x009F1970
 static const double s_exp2Table[64] = {

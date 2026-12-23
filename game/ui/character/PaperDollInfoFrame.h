@@ -3,10 +3,10 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Net/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Object/WGUID.h"
-#include "WoW/Source/Object/Player.h"
+#include "game/network/Types.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
 
 struct lua_State;
 

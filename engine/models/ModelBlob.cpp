@@ -1,8 +1,8 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Services/ModelBlob.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/models/ModelBlob.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/storm/storm.h"
 
 namespace {
 

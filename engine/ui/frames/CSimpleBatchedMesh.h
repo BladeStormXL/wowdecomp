@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Gx/Types.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Services/Types.h"
+#include "engine/graphics/device/Types.h"
+#include "engine/math/C2Vector.h"
+#include "engine/services/Types.h"
 
 class C3Vector;
 class CGxShader;

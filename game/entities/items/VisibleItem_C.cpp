@@ -1,12 +1,12 @@
-#include "WoW/Common/ComponentCore/Types.h"
-#include "VisibleItem_C.h"
+#include "game/entities/appearance/Types.h"
+#include "game/entities/items/VisibleItem_C.h"
 #include <cstdlib>
-#include "WoW/Source/DB/DBClient/DBCacheInstances.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
-#include "WoW/Source/DB/Rec/ItemRec.h"
-#include "WoW/Source/DB/Rec/ItemDisplayInfoRec.h"
-#include "WoW/Source/DB/Rec/SpellItemEnchantmentRec.h"
-#include "WoW/Source/Object/ItemStats.h"
+#include "game/data/cache/DBCacheInstances.h"
+#include "game/data/db/DBClient.h"
+#include "game/data/records/ItemRec.h"
+#include "game/data/records/ItemDisplayInfoRec.h"
+#include "game/data/records/SpellItemEnchantmentRec.h"
+#include "game/data/cache/ItemStats.h"
 
 // STATIC
 // VERIFY: 9c793a34 auto

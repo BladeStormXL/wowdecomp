@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Gx/CGxDevice/Types.h"
-#include "Engine/Source/Gx/Types.h"
+#include "engine/graphics/device/gpu-resources/Types.h"
+#include "engine/graphics/device/Types.h"
 
 class VertexBufDesc {
     public:

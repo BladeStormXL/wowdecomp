@@ -4,9 +4,9 @@
 #include <cstdint>
 #include <cstring>
 #include <windows.h>
-#include "Engine/Source/Storm/Source/IOUnit/IOFileUnit.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/Source/SOption.h"
+#include "engine/storm/IOFileUnit.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/SOption.h"
 
 namespace Storm {
 

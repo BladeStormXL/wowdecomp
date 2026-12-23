@@ -2,8 +2,8 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Os/Tls.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/platform/Tls.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: fe2dbf30 auto
 // OFFSET: 0x0086D6B0

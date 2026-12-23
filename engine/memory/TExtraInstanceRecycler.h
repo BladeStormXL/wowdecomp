@@ -4,8 +4,8 @@
 #include <cstdint>
 #include <new>
 #include <typeinfo>
-#include "Engine/Source/Base/CDataRecycler.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/memory/CDataRecycler.h"
+#include "engine/storm/storm.h"
 
 struct TExtraInstanceRecyclable {
     /* 0000 */ uint32_t m_recycleBytes;

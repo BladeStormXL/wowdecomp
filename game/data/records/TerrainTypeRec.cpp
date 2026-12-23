@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/TerrainTypeRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/TerrainTypeRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 TerrainTypeRec::TerrainTypeRec() {
 }

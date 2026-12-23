@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <cstring>
 #include <new>
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 
 // BSN container checks. The 12213 Mac build reports the failed expression (STORM_ASSERT); the 3.3.5a release keeps
 // the check as an empty fatal message. Macro name inferred.

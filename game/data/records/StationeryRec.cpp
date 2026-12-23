@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/StationeryRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/StationeryRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 StationeryRec::StationeryRec() {
 }

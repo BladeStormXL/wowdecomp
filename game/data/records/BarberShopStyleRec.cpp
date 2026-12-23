@@ -1,6 +1,6 @@
-#include "WoW/Source/DB/Rec/BarberShopStyleRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "WoW/Source/Client.h"
+#include "game/data/records/BarberShopStyleRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "game/app/Client.h"
 
 BarberShopStyleRec::BarberShopStyleRec() {
 }

@@ -1,8 +1,8 @@
-#include "Engine/Source/ComSat/ComSatSoundIOSoundEngine.h"
-#include "Engine/Source/ComSat/ComSatAllocator.h"
-#include "Engine/Source/ConsoleBase/ConsoleVar.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Game/GameClient/ComSatClient.h"
+#include "engine/voice/ComSatSoundIOSoundEngine.h"
+#include "engine/voice/ComSatAllocator.h"
+#include "engine/console/ConsoleVar.h"
+#include "engine/storm/storm.h"
+#include "game/sound/voice/ComSatClient.h"
 #include <malloc.h>
 #include <new>
 

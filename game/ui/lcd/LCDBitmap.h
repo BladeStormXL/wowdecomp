@@ -3,8 +3,8 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Ui/UILCD/Windows/LCDBase.h"
-#include "Engine/Source/Tempest/C2iVector.h"
+#include "game/ui/lcd/LCDBase.h"
+#include "engine/math/C2iVector.h"
 
 class CLCDBitmap : public CLCDBase {
     public:

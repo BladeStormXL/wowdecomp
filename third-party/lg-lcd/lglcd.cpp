@@ -1,4 +1,4 @@
-#include "ThirdParty/lgLcd/lglcd.h"
+#include "third-party/lg-lcd/lglcd.h"
 
 DWORD WINAPI lgLcdInit(void) {
     return RPC_S_SERVER_UNAVAILABLE;

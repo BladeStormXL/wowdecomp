@@ -2,8 +2,8 @@
 #define WOW_SOURCE_UI_CONTAINERFRAME_H
 
 #include <cstdint>
-#include "WoW/Common/ComponentCore/Types.h"
-#include "WoW/Source/Object/WGUID.h"
+#include "game/entities/appearance/Types.h"
+#include "game/entities/objects/WGUID.h"
 
 struct lua_State;
 

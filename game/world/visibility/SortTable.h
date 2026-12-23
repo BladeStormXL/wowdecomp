@@ -1,14 +1,14 @@
 #ifndef WOW_SOURCE_WORLDCLIENT_SORTTABLE_H
-#include "WoW/Source/WorldClient/CWorldOcclusion.h"
-#include "WoW/Source/WorldClient/MapLowDetail.h"
+#include "game/world/visibility/CWorldOcclusion.h"
+#include "game/world/terrain/MapLowDetail.h"
 #define WOW_SOURCE_WORLDCLIENT_SORTTABLE_H
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/c4vector.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/WorldClient/World.h"
-#include "WoW/Source/WorldClient/MapRenderChunk.h"
+#include "engine/math/c4vector.h"
+#include "engine/storm/stpl.h"
+#include "game/world/World.h"
+#include "game/world/terrain/MapRenderChunk.h"
 
 class CDetailDoodadInst;
 

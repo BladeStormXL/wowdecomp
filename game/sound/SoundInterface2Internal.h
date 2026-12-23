@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/SoundEngine/fmodex/src/fmod.hpp"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "third-party/fmodex/src/fmod.hpp"
+#include "engine/storm/stpl.h"
 
 enum SE2_FILE_SELECT_MODE : int32_t;
 

@@ -1,9 +1,9 @@
 #include <cctype>
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/SFileSignatures.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Util/Hash.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
+#include "engine/blizzard-core/mpq/SFileSignatures.h"
+#include "engine/blizzard-core/util/Hash.h"
+#include "engine/blizzard-core/text/String.h"
 
 // STATIC: 0x00B38338
 System_SFile::SignatureTable System_SFile::s_signatures;

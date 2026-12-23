@@ -1,10 +1,10 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Services/TextureBlob.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Services/Texture.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/graphics/textures/TextureBlob.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/graphics/textures/Texture.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00AC3754
 static TSExplicitList<CTextureBlob, offsetof(CTextureBlob, m_link)> s_textureBlobList;

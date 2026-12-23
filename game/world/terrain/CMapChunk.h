@@ -3,19 +3,19 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "WoW/Source/WorldClient/CChunkLiquid.h"
-#include "Engine/Source/Base/BitArray.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CAaBox.h"
-#include "Engine/Source/Tempest/CAaSphere.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/WorldClient/MapBaseObj.h"
-#include "WoW/Common/MapDefs.h"
-#include "Engine/Source/Tempest/C2iVector.h"
-#include "Engine/Source/Tempest/CRange.h"
-#include "WoW/Source/WorldClient/MapObjGroup.h"
+#include "engine/math/C2Vector.h"
+#include "game/world/liquid/CChunkLiquid.h"
+#include "engine/base/BitArray.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "engine/math/geometry/CAaSphere.h"
+#include "engine/math/CImVector.h"
+#include "engine/storm/stpl.h"
+#include "game/world/map/MapBaseObj.h"
+#include "game/world/map/MapDefs.h"
+#include "engine/math/C2iVector.h"
+#include "engine/math/CRange.h"
+#include "game/world/buildings/MapObjGroup.h"
 
 struct CFacet;
 class CFrustum;

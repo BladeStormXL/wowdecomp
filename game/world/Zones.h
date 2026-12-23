@@ -2,7 +2,7 @@
 #define WOW_SOURCE_WORLDCLIENT_ZONES_H
 
 #include <cstdint>
-#include "Engine/Source/Tempest/CAaRect.h"
+#include "engine/math/geometry/CAaRect.h"
 
 class C2Vector;
 

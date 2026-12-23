@@ -1,13 +1,13 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/Profile.h"
-#include "Engine/Source/Services/AsyncFile.h"
-#include "Engine/Source/Base/Prop.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/Event/Event.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/base/Profile.h"
+#include "engine/services/AsyncFile.h"
+#include "engine/base/Prop.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/event/Event.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00AC3438
 static const char* const s_asyncQueueNames[3] = { "Disk Queue", "Net Geometry Queue", "Net Texture Queue" };

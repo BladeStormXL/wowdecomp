@@ -3,10 +3,10 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Battlenet/BattlenetProtocol.h"
-#include "WoW/Source/Battlenet/GeneralFunction.h"
-#include "WoW/Source/Ui/BattlenetAPI.h"
-#include "WoW/Source/Ui/Types.h"
+#include "game/network/battlenet/BattlenetProtocol.h"
+#include "game/network/battlenet/GeneralFunction.h"
+#include "game/ui/social/BattlenetAPI.h"
+#include "game/ui/framework/Types.h"
 
 struct lua_State;
 

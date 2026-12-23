@@ -1,8 +1,8 @@
-#include "Login.h"
+#include "game/network/login/Login.h"
 #include <cstring>
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/WowServices/LoginResponse.h"
+#include "engine/base/CDataStore.h"
+#include "engine/storm/storm.h"
+#include "game/network/login/LoginResponse.h"
 
 // STATIC: 0x00AB9548
 const char* g_LoginResultStringNames[41] = {

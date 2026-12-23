@@ -1,12 +1,12 @@
-#include "Engine/Source/Gx/Vulkan/Pipelines.h"
+#include "engine/graphics/device/vulkan/Pipelines.h"
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <spirv/unified1/spirv.hpp11>
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/Vulkan/Translator/Interface.h"
-#include "Engine/Source/Gx/Vulkan/WholeFile.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/shader-translator/Interface.h"
+#include "engine/graphics/device/vulkan/WholeFile.h"
 
 namespace GxVk {
 

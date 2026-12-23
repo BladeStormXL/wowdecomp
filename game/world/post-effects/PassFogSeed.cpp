@@ -1,9 +1,9 @@
-#include "PassFogSeed.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/CGxBuf.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Services/Texture.h"
-#include "Engine/Source/Tempest/CImVector.h"
+#include "game/world/post-effects/PassFogSeed.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/gpu-resources/CGxBuf.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/graphics/textures/Texture.h"
+#include "engine/math/CImVector.h"
 
 // STATIC: 0x00AF4938
 static PassFogSeed::CLEAR_STATE s_deviceRestored;

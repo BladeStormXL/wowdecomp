@@ -1,10 +1,10 @@
-#include "OggDecompress.h"
+#include "engine/blizzard-core/util/OggDecompress.h"
 #include <cstdint>
 #include <cstring>
 #include <vector>
 #include <vorbis/vorbisfile.h>
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/BlizzardCore/Source/System/Memory/MemoryStorm.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/blizzard-core/memory/MemoryStorm.h"
 
 // VERIFY: 70759a69 manual
 // OFFSET: 0x0041D140

@@ -1,8 +1,8 @@
-#include "CharacterSelectionDisplay.h"
-#include "Engine/Source/Model2/M2Model.h"
-#include "WoW/Common/ComponentCore/CharacterComponent.h"
-#include "WoW/Source/Glue/CGlueMgr.h"
-#include "WoW/Source/Glue/CharacterSelection.h"
+#include "game/ui/character-select/CharacterSelectionDisplay.h"
+#include "engine/models/M2Model.h"
+#include "game/entities/appearance/CharacterComponent.h"
+#include "game/ui/login/CGlueMgr.h"
+#include "game/ui/character-select/CharacterSelection.h"
 
 // INLINED
 CharacterSelectionDisplay::CharacterSelectionDisplay() {

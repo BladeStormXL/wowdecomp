@@ -1,13 +1,13 @@
-#include "SpellTable.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
-#include "WoW/Source/Object/ObjectClient/Player_C.h"
-#include "WoW/Source/Object/Types.h"
-#include "WoW/Source/ObjectMgrClient/ObjectMgrClient.h"
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "WoW/Source/Ui/SkillInfo.h"
-#include "WoW/Source/DB/Rec/SkillLineRec.h"
-#include "WoW/Source/DB/Rec/SkillCostsDataRec.h"
-#include "WoW/Source/DB/Rec/SkillRaceClassInfoRec.h"
+#include "game/spells/SpellTable.h"
+#include "game/data/db/DBClient.h"
+#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/Types.h"
+#include "game/entities/manager/ObjectMgrClient.h"
+#include "engine/memory/CDataAllocator.h"
+#include "game/ui/abilities/SkillInfo.h"
+#include "game/data/records/SkillLineRec.h"
+#include "game/data/records/SkillCostsDataRec.h"
+#include "game/data/records/SkillRaceClassInfoRec.h"
 
 // STATIC: 0x00D3F60C
 static bool s_skillLineLinkInfoDirty;

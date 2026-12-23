@@ -1,9 +1,9 @@
 #include <cstdint>
 #include <new>
-#include "Engine/Source/Event/EvtInt.h"
-#include "Engine/Source/Event/EvtTimer.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/event/EvtInt.h"
+#include "engine/event/EvtTimer.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: 7c7d1a68 auto
 // OFFSET: 0x00480F70

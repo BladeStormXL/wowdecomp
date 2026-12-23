@@ -4,8 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/Battlenet/BSN/Types.h"
+#include "engine/storm/storm.h"
+#include "game/network/battlenet/bsn/Types.h"
 
 namespace BSN {
 namespace Adapter {

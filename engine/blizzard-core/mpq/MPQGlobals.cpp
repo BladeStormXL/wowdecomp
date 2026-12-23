@@ -1,8 +1,8 @@
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/SFileArchives.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/MPQGlobals.h"
-#include "Engine/Source/BlizzardCore/Source/System/Process/Process.h"
+#include "engine/blizzard-core/mpq/SFileArchives.h"
+#include "engine/blizzard-core/mpq/MPQGlobals.h"
+#include "engine/blizzard-core/system/Process.h"
 
 // STATIC: 0x00B33E58
 Blizzard::Lock::ConstructOnce<System_MPQGlobals::Globals> System_MPQGlobals::s_globals;

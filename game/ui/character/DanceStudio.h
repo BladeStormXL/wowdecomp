@@ -3,10 +3,10 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Net/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Game/GameClient/RandomSeed.h"
-#include "WoW/Source/Object/WGUID.h"
+#include "game/network/Types.h"
+#include "engine/storm/stpl.h"
+#include "game/ui/character/RandomSeed.h"
+#include "game/entities/objects/WGUID.h"
 
 class CDataStore;
 class DanceCache;

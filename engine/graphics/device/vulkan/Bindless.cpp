@@ -1,8 +1,8 @@
-#include "Engine/Source/Gx/Vulkan/Bindless.h"
+#include "engine/graphics/device/vulkan/Bindless.h"
 #include <algorithm>
 #include <cstring>
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/Vulkan/Translator/Interface.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/shader-translator/Interface.h"
 
 namespace GxVk {
 

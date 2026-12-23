@@ -1,13 +1,13 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CSimpleStatusBar.h"
-#include "Engine/Source/Frame/CSimpleTexture.h"
-#include "Engine/Source/FrameScript/FrameScript.h"
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/FrameXML/LoadXML.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/lua-5.1/src/lauxlib.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
+#include "engine/ui/widgets/CSimpleStatusBar.h"
+#include "engine/ui/regions/CSimpleTexture.h"
+#include "engine/ui/script/FrameScript.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "engine/ui/xml/LoadXML.h"
+#include "engine/math/CImVector.h"
+#include "third-party/lua-5.1/src/lauxlib.h"
+#include "third-party/lua-5.1/src/lua.h"
 
 // VERIFY: bbf92432 auto
 // OFFSET: 0x00971A20

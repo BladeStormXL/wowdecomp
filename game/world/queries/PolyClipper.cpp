@@ -1,7 +1,7 @@
-#include "PolyClipper.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "game/world/queries/PolyClipper.h"
+#include "engine/storm/storm.h"
 #include <cmath>
-#include "Engine/Source/Tempest/C4Plane.h"
+#include "engine/math/geometry/C4Plane.h"
 
 // VERIFY: d86786f4 manual
 // OFFSET: 0x005EEB70

@@ -1,4 +1,4 @@
-#include "Engine/Source/Gx/CGxDevice/EmergencyMem.h"
+#include "engine/graphics/device/EmergencyMem.h"
 
 // INLINED
 EmergencyMem::EmergencyMem() : m_lock(false) {

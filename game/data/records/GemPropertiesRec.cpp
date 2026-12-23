@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/GemPropertiesRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/GemPropertiesRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 GemPropertiesRec::GemPropertiesRec() {
 }

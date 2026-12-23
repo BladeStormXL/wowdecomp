@@ -1,14 +1,14 @@
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Frame/CSimpleFont.h"
+#include "engine/ui/regions/CSimpleFont.h"
 #include <cmath>
-#include "Engine/Source/Services/Types.h"
-#include "Engine/Source/Base/Coordinate.h"
-#include "Engine/Source/Base/Status.h"
-#include "Engine/Source/FrameXML/LoadXML.h"
-#include "Engine/Source/FrameXML/XMLTree.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/lua-5.1/src/lauxlib.h"
+#include "engine/services/Types.h"
+#include "engine/base/Coordinate.h"
+#include "engine/base/Status.h"
+#include "engine/ui/xml/LoadXML.h"
+#include "engine/ui/xml/XMLTree.h"
+#include "engine/storm/storm.h"
+#include "third-party/lua-5.1/src/lauxlib.h"
 
 // STATIC: 0x00B499B4
 static TSHashTable<SIMPLEFONT, HASHKEY_STRI> s_fontList;

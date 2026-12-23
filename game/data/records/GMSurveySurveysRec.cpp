@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/GMSurveySurveysRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/GMSurveySurveysRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 GMSurveySurveysRec::GMSurveySurveysRec() {
 }

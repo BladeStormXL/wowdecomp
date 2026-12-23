@@ -3,7 +3,7 @@
 
 #include <cstdint>
 #include <string>
-#include "Engine/Source/BlizzardCore/Source/System/URL/URL.h"
+#include "engine/blizzard-core/text/URL.h"
 
 struct HttpDownloadState {
     /* 0000 */ volatile bool m_receiving;

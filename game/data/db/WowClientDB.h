@@ -6,9 +6,9 @@
 #include <windows.h>
 #include <cstring>
 #include <new>
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Base/RLECompress.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/storm/storm.h"
+#include "engine/base/RLECompress.h"
 
 extern int32_t g_clientDbPerformCompress;
 

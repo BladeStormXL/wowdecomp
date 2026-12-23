@@ -1,7 +1,7 @@
 #include <cstdint>
-#include "Engine/Source/Base/Prop.h"
-#include "Engine/Source/Os/Tls.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/base/Prop.h"
+#include "engine/platform/Tls.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00B41668
 static uint32_t s_tlsIndex;

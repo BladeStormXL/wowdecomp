@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/CRange.h"
+#include "engine/math/CRange.h"
 
 // On-disk MH2O vertex formats; runtime caches retain their native DWORD carriers.
 enum LIQUID_VERTEX_FORMAT : uint16_t {

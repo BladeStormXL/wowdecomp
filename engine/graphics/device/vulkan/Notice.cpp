@@ -1,8 +1,8 @@
-#include "Engine/Source/Gx/Vulkan/Notice.h"
+#include "engine/graphics/device/vulkan/Notice.h"
 #include <cstring>
 #include <string>
 #include <windows.h>
-#include "Engine/Source/Gx/Vulkan/Context.h"
+#include "engine/graphics/device/vulkan/Context.h"
 #include "GameVersion.h"
 
 namespace GxVk {

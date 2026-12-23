@@ -2,7 +2,7 @@
 #define ENGINE_SOURCE_GXU_GXUSCENE_H
 
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/storm/stpl.h"
 
 class GxuSceneObject {
     public:

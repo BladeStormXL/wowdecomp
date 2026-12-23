@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Battlenet/BattlenetMap.h"
-#include "WoW/Source/Battlenet/GeneralFunction.h"
-#include "WoW/Source/Battlenet/Tumor/Tumor.h"
+#include "game/network/battlenet/BattlenetMap.h"
+#include "game/network/battlenet/GeneralFunction.h"
+#include "game/network/battlenet/tumor/Tumor.h"
 
 namespace Battlenet {
 class Tendril;

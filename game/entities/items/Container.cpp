@@ -1,7 +1,7 @@
-#include "Container.h"
-#include "WoW/Source/Object/MirrorCheck.h"
-#include "WoW/Source/Object/Item.h"
-#include "WoW/Source/Object/Object.h"
+#include "game/entities/items/Container.h"
+#include "game/entities/objects/MirrorCheck.h"
+#include "game/entities/items/Item.h"
+#include "game/entities/objects/Object.h"
 
 // STATIC: 0x00AC48B0
 const uint32_t CGContainer::s_mirrorFields[CGContainer::NUM_MIRROR_FIELDS] = {

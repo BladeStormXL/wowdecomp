@@ -1,13 +1,13 @@
-#include "StreamingManager.h"
+#include "engine/blizzard-core/streaming/StreamingManager.h"
 #include <cstdint>
 #include <cstring>
 #include <string>
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/MPQGlobals.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/SFile.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/SFileArchives.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/Streaming.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/Path.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
+#include "engine/blizzard-core/mpq/MPQGlobals.h"
+#include "engine/blizzard-core/mpq/SFile.h"
+#include "engine/blizzard-core/mpq/SFileArchives.h"
+#include "engine/blizzard-core/streaming/Streaming.h"
+#include "engine/blizzard-core/text/Path.h"
+#include "engine/blizzard-core/text/String.h"
 
 // STATIC: 0x00AB7AD0
 static std::string s_emptyFile;

@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/CharStartOutfitRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/CharStartOutfitRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 CharStartOutfitRec::CharStartOutfitRec() {
 }

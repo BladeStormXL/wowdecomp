@@ -1,16 +1,16 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/ShaderEffect/ShadowCache.h"
-#include "Engine/Source/Base/Handle.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/CGxTexFlags.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Services/Texture.h"
-#include "Engine/Source/ShaderEffect/CShaderEffect.h"
-#include "Engine/Source/Tempest/CFrustum.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Tempest/cmath.h"
+#include "engine/graphics/shader-effects/ShadowCache.h"
+#include "engine/base/Handle.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/graphics/textures/Texture.h"
+#include "engine/graphics/shader-effects/CShaderEffect.h"
+#include "engine/math/geometry/CFrustum.h"
+#include "engine/math/CImVector.h"
+#include "engine/math/cmath.h"
 
 // STATIC: 0x00B1D518
 float CShadowCache::s_debugAspect = 1.0f;

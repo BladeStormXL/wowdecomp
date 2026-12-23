@@ -2,7 +2,7 @@
 #define ENGINE_SOURCE_STORM_SOURCE_RSA_H
 
 #include <cstdint>
-#include "BigNum.h"
+#include "engine/storm/crypto/BigNum.h"
 
 namespace Crypt {
 class RSA {

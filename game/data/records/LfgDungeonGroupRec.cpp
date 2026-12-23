@@ -1,6 +1,6 @@
-#include "WoW/Source/DB/Rec/LfgDungeonGroupRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "WoW/Source/Client.h"
+#include "game/data/records/LfgDungeonGroupRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "game/app/Client.h"
 
 LfgDungeonGroupRec::LfgDungeonGroupRec() {
 }

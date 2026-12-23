@@ -2,7 +2,7 @@
 #define ENGINE_SOURCE_OS_TIME_H
 
 #include <cstdint>
-#include "Engine/Source/Os/TimeManager.h"
+#include "engine/platform/TimeManager.h"
 
 float OsGetAsyncTimeSec();
 void OsGetTimeStamp(char* buffer, uint32_t size);

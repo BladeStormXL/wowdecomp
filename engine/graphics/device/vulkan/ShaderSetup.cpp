@@ -18,12 +18,12 @@
 #include <vector>
 #include <windows.h>
 #include <ankerl/unordered_dense.h>
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/MPQGlobals.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/Vulkan/ShaderPack.h"
-#include "Engine/Source/Gx/Vulkan/ShaderSetup.h"
-#include "Engine/Source/Os/OsFile.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/blizzard-core/mpq/MPQGlobals.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/vulkan/ShaderPack.h"
+#include "engine/graphics/device/vulkan/ShaderSetup.h"
+#include "engine/platform/OsFile.h"
 
 namespace GxVk {
 

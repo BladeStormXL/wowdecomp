@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Object/ObjectClient/Object_C.h"
+#include "game/entities/objects/Object_C.h"
 
 struct lua_State;
 

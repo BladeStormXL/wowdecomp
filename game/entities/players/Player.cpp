@@ -1,6 +1,6 @@
-#include "Player.h"
-#include "WoW/Source/Object/MirrorCheck.h"
-#include "WoW/Source/Object/Unit.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/objects/MirrorCheck.h"
+#include "game/entities/units/Unit.h"
 
 // STATIC: 0x00AC4BC8
 const uint32_t CGPlayer::s_mirrorFields[CGPlayer::NUM_REMOTE_MIRROR_FIELDS] = {

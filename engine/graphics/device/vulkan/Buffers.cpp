@@ -3,11 +3,11 @@
 #include <cstring>
 #include <deque>
 #include <vector>
-#include "Engine/Source/Base/Jobs.h"
-#include "Engine/Source/Gx/CGxBuf.h"
-#include "Engine/Source/Gx/CGxDeviceVulkan/CGxDeviceVulkan.h"
-#include "Engine/Source/Gx/CGxPool.h"
-#include "Engine/Source/Gx/GxPerf.h"
+#include "engine/base/Jobs.h"
+#include "engine/graphics/device/gpu-resources/CGxBuf.h"
+#include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
+#include "engine/graphics/device/gpu-resources/CGxPool.h"
+#include "engine/graphics/device/GxPerf.h"
 
 // The game's pools are only sizes here. A static or dynamic buffer takes a range of a large block the first time it is
 // locked, and another one when it is locked while the GPU may still read it: locking never waits. The buffers of a

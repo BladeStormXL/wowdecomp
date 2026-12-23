@@ -3,17 +3,17 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Gx/Types.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/C3Ray.h"
-#include "Engine/Source/Tempest/C3Segment.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CAaBox.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Common/AaBsp.h"
-#include "WoW/Common/Types.h"
-#include "Engine/Source/Tempest/C2iVector.h"
+#include "engine/graphics/device/Types.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/geometry/C3Ray.h"
+#include "engine/math/geometry/C3Segment.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "engine/math/CImVector.h"
+#include "engine/storm/stpl.h"
+#include "game/world/queries/AaBsp.h"
+#include "game/data/Types.h"
+#include "engine/math/C2iVector.h"
 
 class CFrustum;
 class CWFrustum;

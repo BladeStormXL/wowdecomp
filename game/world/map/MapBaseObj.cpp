@@ -1,4 +1,4 @@
-#include "MapBaseObj.h"
+#include "game/world/map/MapBaseObj.h"
 
 // VERIFY: a9c26690 manual
 // OFFSET: [0x007D71D0, 0x007D72A0]

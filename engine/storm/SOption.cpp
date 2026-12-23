@@ -1,6 +1,6 @@
 #include <cstdint>
-#include "SOption.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/SOption.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00CAE950
 static int32_t s_freecount;

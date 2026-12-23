@@ -1,15 +1,15 @@
 # Translates the game's .bls files and validates the SPIR-V: "ninja ShaderTranslatorTest", then
 # "ShaderTranslatorTest <files or folders>". The translator is compiled here rather than taken from Gx, which needs the
 # whole client.
-file(GLOB TRANSLATOR_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/Engine/Source/Gx/Vulkan/Translator/*.cpp")
+file(GLOB TRANSLATOR_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/engine/graphics/device/shader-translator/*.cpp")
 
 add_executable(ShaderTranslatorTest EXCLUDE_FROM_ALL
     ShaderTranslatorTest.cpp
     ${TRANSLATOR_SOURCES}
 )
 
-wowdecomp_add_hlsl(ShaderTranslatorTest ${CMAKE_SOURCE_DIR}/Engine/Source/Gx/Vulkan/Translator/Fixed.hlsl ENTRY FixedVs PROFILE vs_6_6)
-wowdecomp_add_hlsl(ShaderTranslatorTest ${CMAKE_SOURCE_DIR}/Engine/Source/Gx/Vulkan/Translator/Fixed.hlsl ENTRY FixedPs PROFILE ps_6_6)
+wowdecomp_add_hlsl(ShaderTranslatorTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/shader-translator/Fixed.hlsl ENTRY FixedVs PROFILE vs_6_6)
+wowdecomp_add_hlsl(ShaderTranslatorTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/shader-translator/Fixed.hlsl ENTRY FixedPs PROFILE ps_6_6)
 
 target_include_directories(ShaderTranslatorTest
     PRIVATE

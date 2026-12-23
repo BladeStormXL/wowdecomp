@@ -3,11 +3,11 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Base/RCString.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Object/WGUID.h"
-#include "WoW/Source/Ui/TotemInfo.h"
-#include "WoW/Source/WowServices/BitField.h"
+#include "engine/base/RCString.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/ui/unit-frames/TotemInfo.h"
+#include "engine/base/BitField.h"
 
 struct lua_State;
 class CGUnit_C;

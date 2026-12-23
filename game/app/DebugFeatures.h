@@ -10,7 +10,7 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/SoundInterface/Types.h"
+#include "game/sound/Types.h"
 
 class C3Vector;
 class CDataStore;
@@ -26,7 +26,7 @@ void ClientDebugRegisterConsoleCommands();
 void GameClientCommandsDebugInstall();
 void GameClientCommandsDebugUninstall();
 
-// Object/CollisionInfo_Debug.cpp
+// game/entities/movement/CollisionInfo_Debug.cpp
 enum FACET_COLOR {
     FACET_UNTESTED = 0,
     FACET_TESTED_UNTOUCHED = 1,
@@ -46,23 +46,23 @@ void CollisionInfoAddVector(const C3Vector& start, const C3Vector& end);
 int32_t ToggleCollisionInfo();
 void RenderCollisionInfo();
 
-// Object/ObjectClient/Unit_C_Debug.cpp: the DebugTargetPath ground circles queued this frame (from
+// game/entities/units/Unit_C_Debug.cpp: the DebugTargetPath ground circles queued this frame (from
 // CGWorldFrame::OnWorldRender, after the selection circles).
 void RenderDebugPathingCircles();
 
-// Object/ObjectClient/Unit_C_Debug.cpp
+// game/entities/units/Unit_C_Debug.cpp
 void UnitDebugRegisterConsoleCommands();
 void UnitCombatDebugLogEnable(BOOL enable);
 void UnitDebugCombatLogOnEnable(BOOL enable);
 
-// WorldClient/WorldRender_Debug.cpp
+// game/world/WorldRender_Debug.cpp
 void WorldDebugRenderLate();
 
-// WorldClient/World_Debug.cpp
+// game/world/World_Debug.cpp
 void ZoneDebugInitialize();
 bool ZoneDebugIsInCurrentZone(float x, float y);
 
-// WorldClient/EntityFrameTrace_Debug.cpp
+// game/world/visibility/EntityFrameTrace_Debug.cpp
 void EntityFrameTraceRegisterConsoleCommands();
 void EntityFrameTraceBeginFrame();
 bool EntityFrameTraceInline();
@@ -75,19 +75,19 @@ void EntityFrameTraceFreed(CMapEntity* entity);
 void EntityFrameTraceCreated(CMapEntity* entity);
 void EntityFrameTraceTripwire(const char* reader);
 
-// WorldClient/DayNight_Debug.cpp
+// game/world/lighting/DayNight_Debug.cpp
 void DayNightDebugRegisterConsoleCommands();
 
-// UIUtil/PortraitButton_Debug.cpp
+// game/ui/unit-frames/PortraitButton_Debug.cpp
 void PortraitDebugRegisterConsoleCommands();
 
-// UIUtil/SmartScreenRect_Debug.cpp
+// game/ui/world-overlay/SmartScreenRect_Debug.cpp
 void SmartScreenRectInitialize();
 
-// Ui/WorldFrame_Debug.cpp
+// game/ui/framework/WorldFrame_Debug.cpp
 void WorldFrameDebugInitialize();
 
-// SoundInterface/SndDebug.cpp
+// game/sound/SndDebug.cpp
 void SndDebugInitialize();
 void SndDebugShutdown();
 void SndDebugDungeonTransition(int32_t indoors, uint32_t id);

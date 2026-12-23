@@ -1,18 +1,18 @@
 #ifndef ENGINE_SOURCE_FRAME_CSIMPLEMESSAGEFRAME_H
 #define ENGINE_SOURCE_FRAME_CSIMPLEMESSAGEFRAME_H
 
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 #include <typeinfo>
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Base/RefCount.h"
-#include "Engine/Source/Frame/CSimpleFontedFrame.h"
-#include "Engine/Source/Frame/CSimpleFrame.h"
-#include "Engine/Source/Frame/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Tempest/CRect.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/base/RefCount.h"
+#include "engine/ui/regions/CSimpleFontedFrame.h"
+#include "engine/ui/frames/CSimpleFrame.h"
+#include "engine/ui/frames/Types.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/CImVector.h"
+#include "engine/math/geometry/CRect.h"
 
 class CSimpleFontString;
 class CStatus;

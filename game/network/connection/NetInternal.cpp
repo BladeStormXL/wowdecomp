@@ -1,1 +1,1 @@
-#include "NetInternal.h"
+#include "game/network/connection/NetInternal.h"

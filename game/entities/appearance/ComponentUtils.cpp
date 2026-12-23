@@ -1,11 +1,11 @@
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Common/ComponentCore/ComponentUtils.h"
-#include "WoW/Common/Types.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
-#include "WoW/Source/DB/Rec/CharSectionsRec.h"
-#include "WoW/Source/DB/Rec/CharacterFacialHairStylesRec.h"
+#include "game/entities/appearance/ComponentUtils.h"
+#include "game/data/Types.h"
+#include "engine/storm/storm.h"
+#include "game/data/db/DBClient.h"
+#include "game/data/records/CharSectionsRec.h"
+#include "game/data/records/CharacterFacialHairStylesRec.h"
 
 // VERIFY: 764bd294 manual
 // OFFSET: 0x004F39A0

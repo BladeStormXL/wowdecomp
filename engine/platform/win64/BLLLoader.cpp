@@ -1,5 +1,5 @@
 #if defined(WOWDECOMP_ARCH_64)
 
-#include "Engine/Source/Os/BLLLoader.h"
+#include "engine/platform/BLLLoader.h"
 
 #endif

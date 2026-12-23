@@ -4,15 +4,15 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "WoW/Source/Magic/MagicClient/SpellEnums.h"
-#include "WoW/Source/Game/GameClient/tables.h"
-#include "WoW/Source/Object/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "WoW/Source/Magic/MagicClient/PendingSpellCastData.h"
-#include "WoW/Source/Net/Types.h"
-#include "WoW/Source/Object/ObjectClient/Object_C.h"
-#include "WoW/Source/Object/WGUID.h"
+#include "game/spells/SpellEnums.h"
+#include "game/data/db/tables.h"
+#include "game/entities/objects/Types.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C3Vector.h"
+#include "game/spells/PendingSpellCastData.h"
+#include "game/network/Types.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/objects/WGUID.h"
 
 struct lua_State;
 class CGGameObject_C;

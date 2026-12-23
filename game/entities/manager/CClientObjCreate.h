@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Object/CClientMoveUpdate.h"
+#include "game/entities/movement/CClientMoveUpdate.h"
 
 class CDataStore;
 

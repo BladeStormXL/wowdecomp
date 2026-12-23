@@ -3,10 +3,10 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Object/ObjectClient/Object_C.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Services/Types.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/objects/Object_C.h"
+#include "engine/math/CImVector.h"
+#include "engine/services/Types.h"
 
 class CGPartyPetState;
 class CGUnit_C;

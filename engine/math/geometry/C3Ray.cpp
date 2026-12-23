@@ -1,6 +1,6 @@
 #include <cmath>
-#include "Engine/Source/Tempest/C3Ray.h"
-#include "Engine/Source/Tempest/cmath.h"
+#include "engine/math/geometry/C3Ray.h"
+#include "engine/math/cmath.h"
 
 // VERIFY: a5d6e75f manual
 // OFFSET: 0x00985200

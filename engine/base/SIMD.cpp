@@ -1,6 +1,6 @@
 #include <cstdint>
-#include "Engine/Source/Base/SIMD.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/base/SIMD.h"
+#include "engine/storm/storm.h"
 
 // VERIFY: aaf6c69b auto
 // OFFSET: 0x0083DE50

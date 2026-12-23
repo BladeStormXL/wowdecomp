@@ -4,16 +4,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Services/SysMessage.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "WoW/Common/ComponentCore/Types.h"
-#include "WoW/Source/Net/Types.h"
-#include "WoW/Source/Object/ObjectClient/Bag_C.h"
-#include "WoW/Source/Object/ObjectClient/Unit_C.h"
-#include "WoW/Source/Object/Player.h"
-#include "WoW/Source/Object/WGUID.h"
-#include "WoW/Source/Ui/TradeSkillFrame.h"
+#include "engine/services/SysMessage.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C3Vector.h"
+#include "game/entities/appearance/Types.h"
+#include "game/network/Types.h"
+#include "game/entities/items/Bag_C.h"
+#include "game/entities/units/Unit_C.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/ui/abilities/TradeSkillFrame.h"
 
 class CGPartyMemberState;
 struct CClientObjCreate;

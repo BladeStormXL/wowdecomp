@@ -1,6 +1,6 @@
-#include "BattlenetAPI.h"
-#include "WoW/Source/Battlenet/Tumor/TumorManager.h"
-#include "WoW/Source/WowServices/BattlenetLogin.h"
+#include "game/ui/social/BattlenetAPI.h"
+#include "game/network/battlenet/tumor/TumorManager.h"
+#include "game/network/login/BattlenetLogin.h"
 
 // VERIFY: 47bdd12c manual
 // OFFSET: 0x005312E0

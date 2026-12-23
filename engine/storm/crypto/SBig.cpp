@@ -1,8 +1,8 @@
 #include <cstdint>
 #include <cstring>
 #include <new>
-#include "SBig.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/crypto/SBig.h"
+#include "engine/storm/storm.h"
 
 static const uint64_t SMALL_BOUND = 0x100000000ULL; // (inferred)
 

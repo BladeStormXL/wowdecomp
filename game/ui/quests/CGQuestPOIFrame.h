@@ -3,14 +3,14 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Frame/CSimpleFrame.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CRect.h"
-#include "WoW/Source/Ui/QuestLog.h"
-#include "Engine/Source/Services/Types.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/ui/frames/CSimpleFrame.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/CRect.h"
+#include "game/ui/quests/QuestLog.h"
+#include "engine/services/Types.h"
 
 class CRenderBatch;
 class CStatus;

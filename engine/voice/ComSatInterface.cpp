@@ -1,7 +1,7 @@
-#include "Engine/Source/ComSat/ComSatInterface.h"
-#include "Engine/Source/ComSat/ComSatManager.h"
-#include "Engine/Source/ComSat/ComSatNetwork.h"
-#include "Engine/Source/ComSat/ComSatSoundManager.h"
+#include "engine/voice/ComSatInterface.h"
+#include "engine/voice/ComSatManager.h"
+#include "engine/voice/ComSatNetwork.h"
+#include "engine/voice/ComSatSoundManager.h"
 #include <new>
 
 // STATIC: 0x00D43988

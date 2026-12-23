@@ -1,18 +1,18 @@
-#include "Engine/Source/Gxu/GxuDebugDraw.h"
+#include "engine/graphics/util/GxuDebugDraw.h"
 
 #ifdef WOWDECOMP_GXU_DEBUG_DRAW
 
 #include <cstring>
-#include "Engine/Source/Base/Coordinate.h"
-#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Gxu/Gxu.h"
-#include "Engine/Source/Gxu/GxuFont.h"
-#include "Engine/Source/Gxu/GxuFontFont.h"
-#include "Engine/Source/Os/Path.h"
-#include "Engine/Source/ShaderEffect/Types.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/C2Vector.h"
+#include "engine/base/Coordinate.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/graphics/util/Gxu.h"
+#include "engine/graphics/fonts/GxuFont.h"
+#include "engine/graphics/fonts/GxuFontFont.h"
+#include "engine/platform/Path.h"
+#include "engine/graphics/shader-effects/Types.h"
+#include "engine/storm/storm.h"
+#include "engine/math/C2Vector.h"
 
 // Debug features: Gxu debug texture and text drawers (4.1 Engine/Source/Gxu/GxuDebugDrawTexture.cpp, plus the text
 // drawers of which 4.1 kept only the shutdown functions; see GxuDebugDraw.h). 4.1 addresses are the 13850 Mac

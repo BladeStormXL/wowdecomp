@@ -7,11 +7,11 @@ Join the discord for other clients and to show off some cool stuff you build.
 https://discord.gg/DsZMGUD8aT
 
 Every function is reconstructed from the original binary and keeps the address it came from in an
-`// OFFSET:` tag, so each one can be compared against the original. The source tree follows the layout
-of the original client (`Engine/Source/<Module>`, `WoW/Source/<Module>`, original file names).
+`// OFFSET:` tag, so each one can be compared against the original. The files keep their original names;
+the folders group them by what they are for, see Layout.
 
 x64 is the only target built today. The Win32 sources stay in the tree, but have no llvm-mingw build yet. The renderer
-is not the original's: Direct3D 9 and OpenGL are replaced by Vulkan (`Engine/Source/Gx/CGxDeviceVulkan`).
+is not the original's: Direct3D 9 and OpenGL are replaced by Vulkan (`engine/graphics/device/vulkan`).
 
 ## Progress
 
@@ -86,8 +86,8 @@ logger off in `WowClient` with `-DWOWCLIENT_CRASH_LOG=OFF`.
 
 ## Profiling
 
-`-DWOWDECOMP_PROFILING=ON` compiles the Tracy 0.15.1 client (`ThirdParty/tracy`) into the game and turns the
-`PROFILE_*` macros of `Engine/Source/Base/Profile.h` into timing zones. Without the option the macros expand to
+`-DWOWDECOMP_PROFILING=ON` compiles the Tracy 0.15.1 client (`third-party/tracy`) into the game and turns the
+`PROFILE_*` macros of `engine/base/Profile.h` into timing zones. Without the option the macros expand to
 nothing and Tracy is not built. Use a build directory of its own, and copy the executable away: both builds write to
 `bin/Win/`.
 
@@ -122,12 +122,23 @@ The client draws with Vulkan: it needs a GPU and a driver with Vulkan 1.3.
 
 | Path | Contents |
 |---|---|
-| `Engine/Source/` | Engine modules: Storm, Gx (Vulkan 1.3), Model2, Frame/FrameXML UI, SoundEngine, Lua, ... |
-| `WoW/Source/` | Game modules: objects, world rendering, UI, networking, database, glue screens |
-| `WoW/Common/` | Code shared by the game modules |
-| `ThirdParty/` | Libraries linked from their upstream sources |
-| `Tools/WowClient/` | The `WowClient` executable target |
-| `Tools/XvidDecoder/` | x64 movie decoder that replaces the original 32-bit `DivxDecoder.dll` |
+| `engine/` | The engine, one folder a part: `base`, `memory`, `math`, `platform`, `storm`, `blizzard-core` (files, MPQ archives, threads), `event`, `console`, `services`, `models` (M2), `sound`, `voice`, `steelseries-mouse` |
+| `engine/graphics/` | The Gx device and its Vulkan back end (`device/`), fonts, images, textures, particles, post effects, screen layers |
+| `engine/ui/` | Frames, regions, widgets, animations, FrameScript (`script`), FrameXML (`xml`) |
+| `game/app/` | Start-up, the client loop, hardware detection, the loading screen, the console, `WinMain` |
+| `game/data/` | DBC records and tables, the caches of server queries, names |
+| `game/entities/` | Objects, units, players, items, game objects, movement, vehicles, their effects, the object manager |
+| `game/network/` | Connection, login, Battle.net, downloads, Warden |
+| `game/sound/`, `game/spells/` | Game sounds and voice chat; spells, casts and their visuals |
+| `game/ui/` | One folder a topic: `chat`, `quests`, `group`, `trade`, `map`, `character`, `action-bars`, `login`, ... |
+| `game/world/` | The map, terrain, buildings, doodads, liquid, weather, lighting, shadows, visibility, queries, cameras, time |
+| `third-party/` | Libraries linked from their upstream sources |
+| `tools/` | `wow-client` (the `WowClient` executable target), `xvid-decoder` (x64 movie decoder that replaces the original 32-bit `DivxDecoder.dll`), `render-bench` and two test programs |
+| `resources/`, `cmake/` | The executables' icon; the toolchain file and the build's scripts |
+
+The CMake libraries keep the names of the original client's modules (`Storm`, `Gx`, `WorldClient`, ...) and do not
+follow the folders one to one: the `CMakeLists.txt` of each engine library and `game/CMakeLists.txt` say which
+folders and files a library takes.
 
 ## Special thanks
 

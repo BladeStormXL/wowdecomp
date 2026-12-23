@@ -1,9 +1,9 @@
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/BlizzardCore/Source/System/Debug/ErrorStack.h"
-#include "Engine/Source/BlizzardCore/Source/System/Memory/MemoryStorm.h"
-#include "Engine/Source/BlizzardCore/Source/System/Memory/TempBuffer.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
+#include "engine/blizzard-core/debug/ErrorStack.h"
+#include "engine/blizzard-core/memory/MemoryStorm.h"
+#include "engine/blizzard-core/memory/TempBuffer.h"
+#include "engine/blizzard-core/text/String.h"
 
 // STATIC: 0x00AB909D
 bool Blizzard::Debug::g_ErrorStackEnabled = true;

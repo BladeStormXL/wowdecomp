@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CRange.h"
-#include "Engine/Source/Tempest/C33Matrix.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/CRange.h"
+#include "engine/math/C33Matrix.h"
 
 class CM2Scene;
 class CRect;

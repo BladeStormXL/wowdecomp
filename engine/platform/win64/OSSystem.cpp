@@ -7,11 +7,11 @@
 #include <intrin.h>
 #include <windows.h>
 #include <shellapi.h>
-#include "Engine/Source/Os/OsFile.h"
-#include "Engine/Source/Os/Processor.h"
-#include "Engine/Source/Os/System.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/platform/OsFile.h"
+#include "engine/platform/Processor.h"
+#include "engine/platform/System.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/storm/storm.h"
 
 // CPUID feature bits tested here, named from the processor feature flag each one sets.
 enum : uint32_t {

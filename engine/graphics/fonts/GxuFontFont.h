@@ -4,10 +4,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <freetype/freetype.h>
-#include "Engine/Source/Gxu/GxuFontMiscClasses.h"
-#include "Engine/Source/Gxu/GxuFontString.h"
-#include "Engine/Source/Gxu/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/graphics/fonts/GxuFontMiscClasses.h"
+#include "engine/graphics/fonts/GxuFontString.h"
+#include "engine/graphics/util/Types.h"
+#include "engine/storm/stpl.h"
 
 class KERNINGHASHKEY {
     public:

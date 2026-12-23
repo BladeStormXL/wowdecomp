@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/CharHairGeosetsRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/CharHairGeosetsRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 CharHairGeosetsRec::CharHairGeosetsRec() {
 }

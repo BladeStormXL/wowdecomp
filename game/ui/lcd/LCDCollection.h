@@ -2,8 +2,8 @@
 #define WOW_SOURCE_UI_UILCD_WINDOWS_LCDCOLLECTION_H
 
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Source/Ui/UILCD/Windows/LCDBase.h"
+#include "engine/storm/stpl.h"
+#include "game/ui/lcd/LCDBase.h"
 
 struct CLCDBASE_NODE : public TSLinkedNode<CLCDBASE_NODE> {
     /* 0008 */ CLCDBase* m_pObject;

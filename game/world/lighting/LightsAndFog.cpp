@@ -1,12 +1,12 @@
 #include <cstdint>
-#include "Engine/Source/Tempest/Color.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Tempest/cmath.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
-#include "WoW/Source/DB/Rec/LightIntBandRec.h"
-#include "WoW/Source/DB/Rec/LightParamsRec.h"
-#include "WoW/Source/WorldClient/DayNight__DNInfo.h"
-#include "WoW/Source/WorldClient/World.h"
+#include "engine/math/Color.h"
+#include "engine/math/CImVector.h"
+#include "engine/math/cmath.h"
+#include "game/data/db/DBClient.h"
+#include "game/data/records/LightIntBandRec.h"
+#include "game/data/records/LightParamsRec.h"
+#include "game/world/lighting/DayNight__DNInfo.h"
+#include "game/world/World.h"
 
 // VERIFY: 7c5384b3 manual
 // OFFSET: 0x007EAE70

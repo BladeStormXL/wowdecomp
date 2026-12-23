@@ -1,4 +1,4 @@
-#include "WoW/Source/Battlenet/BattlenetProtocolTypes.h"
+#include "game/network/battlenet/BattlenetProtocolTypes.h"
 
 // STATIC: 0x00D45168
 const BSN::String<32> Battlenet::Account::FullName::s_default_givenName("");

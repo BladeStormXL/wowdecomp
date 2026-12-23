@@ -1,21 +1,21 @@
 #ifndef WOW_SOURCE_UIUTIL_TOOLTIP_H
 #define WOW_SOURCE_UIUTIL_TOOLTIP_H
 
-#include "WoW/Common/ComponentCore/Types.h"
+#include "game/entities/appearance/Types.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
 #include <cstdio>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Frame/CSimpleFrame.h"
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/FrameScript/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "WoW/Common/WowTime.h"
-#include "WoW/Source/DB/Rec/ItemSetRec.h"
-#include "WoW/Source/Object/WGUID.h"
-#include "WoW/Source/UIUtil/Types.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/ui/frames/CSimpleFrame.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "engine/ui/script/Types.h"
+#include "engine/storm/stpl.h"
+#include "game/world/time/WowTime.h"
+#include "game/data/records/ItemSetRec.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/ui/input/Types.h"
 
 enum ITEM_ENCHANTMENT_EFFECT : int32_t;
 

@@ -1,13 +1,13 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Gxu/GxuFontString.h"
-#include "Engine/Source/Gxu/GxuFontFont.h"
-#include "Engine/Source/Gxu/GxuFont.h"
-#include "Engine/Source/Gxu/GxuFontUtil.h"
-#include "Engine/Source/Gxu/GxuFontMiscClasses.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/CRect.h"
+#include "engine/graphics/fonts/GxuFontString.h"
+#include "engine/graphics/fonts/GxuFontFont.h"
+#include "engine/graphics/fonts/GxuFont.h"
+#include "engine/graphics/fonts/GxuFontUtil.h"
+#include "engine/graphics/fonts/GxuFontMiscClasses.h"
+#include "engine/storm/storm.h"
+#include "engine/math/geometry/CRect.h"
 
 // VERIFY: acac9576 auto
 // OFFSET: 0x006C5E60

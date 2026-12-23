@@ -4,8 +4,8 @@
 #include <mbstring.h>
 #include <new>
 #include <utility>
-#include "Engine/Source/SteelseriesMouse/Win64/HidManagerImpl.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/steelseries-mouse/win64/HidManagerImpl.h"
+#include "engine/storm/storm.h"
 
 // INLINED
 HidManager::~HidManager() {

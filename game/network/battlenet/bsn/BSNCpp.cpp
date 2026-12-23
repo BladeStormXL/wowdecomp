@@ -1,4 +1,4 @@
-#include "WoW/Source/Battlenet/BSN/Protocol.h"
+#include "game/network/battlenet/bsn/Protocol.h"
 
 // STATIC: 0x00A50650
 const BSN::Utf8Sequence BSN::s_utf8Sequences[9] = {

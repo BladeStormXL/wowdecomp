@@ -5,11 +5,11 @@
 #include <functional>
 #include <set>
 #include <vector>
-#include "Engine/Source/BlizzardCore/Source/Packages/Mopaq/SFileArchives.h"
-#include "Engine/Source/BlizzardCore/Source/System/Lock/Lock.h"
-#include "Engine/Source/BlizzardCore/Source/System/Memory/AllocSTL.h"
-#include "Engine/Source/BlizzardCore/Source/System/Thread/Thread.h"
-#include "Engine/Source/BlizzardCore/Source/System/Using/Using.h"
+#include "engine/blizzard-core/mpq/SFileArchives.h"
+#include "engine/blizzard-core/threads/Lock.h"
+#include "engine/blizzard-core/memory/AllocSTL.h"
+#include "engine/blizzard-core/threads/Thread.h"
+#include "engine/blizzard-core/system/Using.h"
 
 namespace System_MPQGlobals {
 

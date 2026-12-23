@@ -3,10 +3,10 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Frame/CScriptObject.h"
-#include "Engine/Source/Frame/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/storm/storm.h"
+#include "engine/ui/frames/CScriptObject.h"
+#include "engine/ui/frames/Types.h"
+#include "engine/storm/stpl.h"
 
 class C2Vector;
 class CScriptRegion;

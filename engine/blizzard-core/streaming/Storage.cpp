@@ -1,7 +1,7 @@
 #include <cstdint>
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/Storage.h"
-#include "Engine/Source/BlizzardCore/Source/System/String/String.h"
-#include "Engine/Source/BlizzardCore/Source/System/Using/Using.h"
+#include "engine/blizzard-core/streaming/Storage.h"
+#include "engine/blizzard-core/text/String.h"
+#include "engine/blizzard-core/system/Using.h"
 
 // STATIC: 0x00AB93C8
 static Blizzard::Using::Use s_useFile("Blizzard::File");

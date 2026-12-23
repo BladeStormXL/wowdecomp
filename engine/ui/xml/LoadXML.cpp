@@ -4,19 +4,19 @@
 #include <cstring>
 #include <new>
 #include <typeinfo>
-#include "Engine/Source/FrameXML/LoadXML.h"
-#include "Engine/Source/Base/Coordinate.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/Base/Status.h"
-#include "Engine/Source/Frame/CSimpleAnimGroup.h"
-#include "Engine/Source/Frame/CSimpleRender.h"
-#include "Engine/Source/Frame/CSimpleTexture.h"
-#include "Engine/Source/FrameXML/XMLTree.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/Source/MD5.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/lua-5.1/src/lua.h"
+#include "engine/ui/xml/LoadXML.h"
+#include "engine/base/Coordinate.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/base/Status.h"
+#include "engine/ui/animations/CSimpleAnimGroup.h"
+#include "engine/ui/frames/CSimpleRender.h"
+#include "engine/ui/regions/CSimpleTexture.h"
+#include "engine/ui/xml/XMLTree.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/crypto/MD5.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/CImVector.h"
+#include "third-party/lua-5.1/src/lua.h"
 
 // STATIC: 0x00A43F38
 static const XMLENUMVALUE s_frameStrata[] = {

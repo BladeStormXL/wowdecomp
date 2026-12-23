@@ -9,7 +9,7 @@
 #include <windows.h>
 #include <setupapi.h>
 #include <hidsdi.h>
-#include "Engine/Source/SteelseriesMouse/HidManager.h"
+#include "engine/steelseries-mouse/HidManager.h"
 
 class HidManagerImpl;
 

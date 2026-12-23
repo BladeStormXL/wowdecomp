@@ -1,11 +1,11 @@
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/SoundInterface/SoundInterface2Footsteps.h"
-#include "Engine/Source/ConsoleBase/ConsoleVar.h"
-#include "WoW/Source/DB/DBClient/DBClient.h"
-#include "WoW/Source/Object/ObjectClient/Unit_C.h"
-#include "WoW/Source/ObjectMgrClient/ObjectMgrClient.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
+#include "game/sound/SoundInterface2Footsteps.h"
+#include "engine/console/ConsoleVar.h"
+#include "game/data/db/DBClient.h"
+#include "game/entities/units/Unit_C.h"
+#include "game/entities/manager/ObjectMgrClient.h"
+#include "game/sound/SoundInterface2.h"
 
 static const float MaximumFoostepDistance = 20.0f;
 

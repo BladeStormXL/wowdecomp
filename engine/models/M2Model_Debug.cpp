@@ -1,13 +1,13 @@
-#include "Engine/Source/Model2/M2Model.h"
+#include "engine/models/M2Model.h"
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
 
-#include "Engine/Source/Gxu/GxuDebugDraw.h"
-#include "Engine/Source/Model2/M2Data.h"
-#include "Engine/Source/Model2/M2Scene.h"
-#include "Engine/Source/Model2/M2Shared.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/cmath.h"
+#include "engine/graphics/util/GxuDebugDraw.h"
+#include "engine/models/M2Data.h"
+#include "engine/models/M2Scene.h"
+#include "engine/models/M2Shared.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/cmath.h"
 
 // Model bounds display.
 //

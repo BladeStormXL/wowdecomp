@@ -1,9 +1,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include "Engine/Source/ShaderEffect/ShaderEffectManager.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/graphics/shader-effects/ShaderEffectManager.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00D43408
 TSHashTable<CShaderEffect, HASHKEY_STRI> CShaderEffectManager::m_ShaderList;

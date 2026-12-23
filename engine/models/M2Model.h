@@ -4,20 +4,20 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Model2/Types.h"
-#include "Engine/Source/Gx/CGxVertexPNT0.h"
-#include "Engine/Source/Model2/Attachment.h"
+#include "engine/models/Types.h"
+#include "engine/graphics/device/gpu-resources/CGxVertexPNT0.h"
+#include "engine/models/Attachment.h"
 #include <cstring>
-#include "Engine/Source/Model2/M2Light.h"
-#include "Engine/Source/Model2/M2Shared.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "Engine/Source/Tempest/C4Quaternion.h"
-#include "Engine/Source/Tempest/CAaBox.h"
-#include "Engine/Source/Tempest/CAaSphere.h"
-#include "Engine/Source/Tempest/CRange.h"
-#include "Engine/Source/Services/Types.h"
+#include "engine/models/M2Light.h"
+#include "engine/models/M2Shared.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/C4Quaternion.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "engine/math/geometry/CAaSphere.h"
+#include "engine/math/CRange.h"
+#include "engine/services/Types.h"
 
 class C3Vector;
 class C44Matrix;
@@ -703,7 +703,7 @@ M2ModelTrack<T>::M2ModelTrack() {
     memset(&this->m_currentValue, 0, sizeof(T));
 }
 
-#include "Engine/Source/Model2/M2Scene.h"
-#include "Engine/Source/Model2/M2Model.inl"
+#include "engine/models/M2Scene.h"
+#include "engine/models/M2Model.inl"
 
 #endif

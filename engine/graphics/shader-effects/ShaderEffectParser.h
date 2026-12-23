@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/ShaderEffect/Types.h"
+#include "engine/graphics/shader-effects/Types.h"
 
 class CShaderEffectParser {
     public:

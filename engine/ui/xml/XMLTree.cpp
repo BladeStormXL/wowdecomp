@@ -3,9 +3,9 @@
 #include <cstring>
 #include <typeinfo>
 #include <expat.h>
-#include "Engine/Source/FrameXML/XMLTree.h"
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/ui/xml/XMLTree.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00D3F710
 static XML_Parser s_parser;

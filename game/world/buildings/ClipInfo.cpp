@@ -1,5 +1,5 @@
-#include "ClipInfo.h"
-#include "Engine/Source/Tempest/C3Vector.h"
+#include "game/world/buildings/ClipInfo.h"
+#include "engine/math/C3Vector.h"
 
 // VERIFY: caefdc42 auto
 // OFFSET: 0x0078FFA0

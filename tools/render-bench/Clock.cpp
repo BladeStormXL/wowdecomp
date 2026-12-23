@@ -1,4 +1,4 @@
-#include "Tools/RenderBench/Clock.h"
+#include "tools/render-bench/Clock.h"
 
 #include <windows.h>
 

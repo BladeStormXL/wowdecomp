@@ -1,17 +1,17 @@
 #ifndef ENGINE_SOURCE_FRAME_CSIMPLEMOVIEFRAME_H
 #define ENGINE_SOURCE_FRAME_CSIMPLEMOVIEFRAME_H
 
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 #include <typeinfo>
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Frame/CSimpleFrame.h"
-#include "Engine/Source/FrameScript/FrameScript_Object.h"
-#include "Engine/Source/SoundEngine/SoundEngine.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C2iVector.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/ui/frames/CSimpleFrame.h"
+#include "engine/ui/script/FrameScript_Object.h"
+#include "engine/sound/SoundEngine.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C2iVector.h"
 
 class CGxTex;
 class CRenderBatch;

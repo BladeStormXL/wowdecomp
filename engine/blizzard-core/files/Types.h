@@ -4,8 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
-#include "Engine/Source/BlizzardCore/Source/Packages/Streaming/Storage.h"
-#include "Engine/Source/BlizzardCore/Source/System/Time/Types.h"
+#include "engine/blizzard-core/streaming/Storage.h"
+#include "engine/blizzard-core/system/Types.h"
 
 namespace Blizzard { namespace File { struct Filesystem; }}
 namespace Blizzard { namespace Streaming { struct StorageEntry; }}

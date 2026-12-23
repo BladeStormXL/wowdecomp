@@ -1,4 +1,4 @@
-#include "Engine/Source/ComSat/ComSatRunningAverageCalculator.h"
+#include "engine/voice/ComSatRunningAverageCalculator.h"
 
 // VERIFY: 08159cc8 auto
 // OFFSET: 0x00886600

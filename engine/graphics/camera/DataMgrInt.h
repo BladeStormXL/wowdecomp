@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/Handle.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/base/Handle.h"
+#include "engine/storm/storm.h"
+#include "engine/storm/stpl.h"
 
 class CBaseManaged {
     public:

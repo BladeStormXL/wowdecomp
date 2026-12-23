@@ -1,6 +1,6 @@
-#include "Engine/Source/Base/CDataStore.h"
-#include "WoW/Source/Object/CMovementStatus.h"
-#include "WoW/Source/Object/Types.h"
+#include "engine/base/CDataStore.h"
+#include "game/entities/movement/CMovementStatus.h"
+#include "game/entities/objects/Types.h"
 
 // VERIFY: be14d437 manual
 // OFFSET: 0x004F4CA0

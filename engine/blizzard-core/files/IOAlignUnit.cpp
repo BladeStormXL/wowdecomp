@@ -2,10 +2,10 @@
 #include <cstdint>
 #include <cstring>
 #include <new>
-#include "Engine/Source/BlizzardCore/Source/Packages/iounit/IOAlignUnit.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/iounit/IOUnitContainer.h"
-#include "Engine/Source/BlizzardCore/Source/System/File/File.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/blizzard-core/files/IOAlignUnit.h"
+#include "engine/blizzard-core/files/IOUnitContainer.h"
+#include "engine/blizzard-core/files/File.h"
+#include "engine/storm/storm.h"
 
 // INLINED
 bool IOAlignUnit::CacheBlock::operator<(const CacheBlock& other) const {

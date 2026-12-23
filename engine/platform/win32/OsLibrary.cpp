@@ -1,7 +1,7 @@
 #if defined(WOWDECOMP_ARCH_32)
 
 #include <windows.h>
-#include "Engine/Source/Os/OsLibrary.h"
+#include "engine/platform/OsLibrary.h"
 
 // VERIFY: e2181d2b auto
 // OFFSET: 0x0086C4E0

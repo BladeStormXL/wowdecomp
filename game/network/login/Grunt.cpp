@@ -1,14 +1,14 @@
-#include "Grunt.h"
+#include "game/network/login/Grunt.h"
 #include <cstdio>
 #include <cstring>
 #include <malloc.h>
-#include "Engine/Source/Os/OsSecureRandom.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Storm/Source/MD5.h"
-#include "WoW/Source/WowServices/SRP6_Random.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/BlizzardCore/Source/Packages/Util/SHA1.h"
-#include "WoW/Source/Client.h"
+#include "engine/platform/OsSecureRandom.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/storm/crypto/MD5.h"
+#include "game/network/login/SRP6_Random.h"
+#include "engine/storm/storm.h"
+#include "engine/blizzard-core/util/SHA1.h"
+#include "game/app/Client.h"
 
 // STATIC: 0x00B24D00
 static Grunt::Command<Grunt::ClientLink> s_authCmds[] = {

@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/QuestXPRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/QuestXPRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 QuestXPRec::QuestXPRec() {
 }

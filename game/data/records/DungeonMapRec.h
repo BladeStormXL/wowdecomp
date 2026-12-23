@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/CRange.h"
+#include "engine/storm/storm.h"
+#include "engine/math/CRange.h"
 
 class SFileImpl;
 

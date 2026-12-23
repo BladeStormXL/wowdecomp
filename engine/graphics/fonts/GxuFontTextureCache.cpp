@@ -1,14 +1,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/Base/Handle.h"
-#include "Engine/Source/Gx/CGxTexFlags.h"
-#include "Engine/Source/Gx/Gx.h"
-#include "Engine/Source/Gxu/GxuFontFont.h"
-#include "Engine/Source/Gxu/GxuFontMiscClasses.h"
-#include "Engine/Source/Gxu/GxuFontUtil.h"
-#include "Engine/Source/Services/Texture.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/base/Handle.h"
+#include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/graphics/fonts/GxuFontFont.h"
+#include "engine/graphics/fonts/GxuFontMiscClasses.h"
+#include "engine/graphics/fonts/GxuFontUtil.h"
+#include "engine/graphics/textures/Texture.h"
+#include "engine/storm/storm.h"
 
 // STATIC: 0x00C7D328
 static uint16_t s_textureData[256 * 256];

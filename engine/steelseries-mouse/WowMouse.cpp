@@ -1,6 +1,6 @@
-#include "Engine/Source/SteelseriesMouse/WowMouse.h"
-#include "Engine/Source/Os/Gui.h"
-#include "Engine/Source/SteelseriesMouse/HidManager.h"
+#include "engine/steelseries-mouse/WowMouse.h"
+#include "engine/platform/Gui.h"
+#include "engine/steelseries-mouse/HidManager.h"
 
 // VERIFY: f6868da0 manual
 // OFFSET: 0x00635DD0

@@ -2,9 +2,9 @@
 #define WOW_SOURCE_GAME_GAMECLIENT_TABLES_H
 
 #include <cstdint>
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/DB/Rec/GameTablesRec.h"
-#include "WoW/Source/DB/WowClientDB.h"
+#include "engine/storm/storm.h"
+#include "game/data/records/GameTablesRec.h"
+#include "game/data/db/WowClientDB.h"
 
 // Indices in tables.cpp's client game-table registry.
 enum GAME_TABLE : int32_t {

@@ -3,7 +3,7 @@
 
 #include <cstdint>
 #include <vector>
-#include "Engine/Source/BlizzardCore/Source/Packages/Util/SHA1.h"
+#include "engine/blizzard-core/util/SHA1.h"
 
 namespace Blizzard {
 

@@ -1,13 +1,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <new>
-#include "Engine/Source/Services/TextBlock.h"
-#include "Engine/Source/Base/Coordinate.h"
-#include "Engine/Source/Gxu/GxuFont.h"
-#include "Engine/Source/Gxu/GxuFontFont.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/CImVector.h"
+#include "engine/graphics/fonts/TextBlock.h"
+#include "engine/base/Coordinate.h"
+#include "engine/graphics/fonts/GxuFont.h"
+#include "engine/graphics/fonts/GxuFontFont.h"
+#include "engine/storm/storm.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/CImVector.h"
 class TEXTBLOCK : public CHandleObject {
     public:
     /* 0008 */ CGxString* string;

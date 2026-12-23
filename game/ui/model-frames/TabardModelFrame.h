@@ -3,9 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Gx/Types.h"
-#include "WoW/Source/Ui/CharacterModelBase.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/graphics/device/Types.h"
+#include "game/ui/model-frames/CharacterModelBase.h"
 
 class CSimpleFrame;
 class CGPlayer_C;

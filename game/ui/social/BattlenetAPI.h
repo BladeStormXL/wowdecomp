@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Battlenet/BattlenetProtocol.h"
-#include "WoW/Source/Battlenet/GeneralFunction.h"
+#include "game/network/battlenet/BattlenetProtocol.h"
+#include "game/network/battlenet/GeneralFunction.h"
 
 namespace BattlenetAPI {
 uint16_t AcceptFriendInvite(uint32_t presenceId);

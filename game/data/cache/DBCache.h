@@ -4,16 +4,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
-#include "WoW/Source/Object/WGUID.h"
-#include "Engine/Source/Base/CDataStore.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "Engine/Source/BlizzardCore/Source/System/Using/Using.h"
-#include "Engine/Source/ConsoleBase/IConsole.h"
-#include "Engine/Source/Os/OsFile.h"
-#include "Engine/Source/Os/TimeManager.h"
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/WowSvcs/WowSvcsClient/ClientServices.h"
+#include "game/entities/objects/WGUID.h"
+#include "engine/base/CDataStore.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/blizzard-core/system/Using.h"
+#include "engine/console/IConsole.h"
+#include "engine/platform/OsFile.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/storm/stpl.h"
+#include "engine/storm/storm.h"
+#include "game/network/client-services/ClientServices.h"
 #include "GameVersion.h"
 
 class CHashKeyGUID;

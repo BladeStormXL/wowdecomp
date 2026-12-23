@@ -1,6 +1,6 @@
-#include "FrameTime.h"
-#include "WoW/Source/WorldClient/MapWeather.h"
-#include "WoW/Source/WorldClient/World.h"
+#include "game/world/time/FrameTime.h"
+#include "game/world/weather/MapWeather.h"
+#include "game/world/World.h"
 
 // STATIC: 0x00CD7698
 int32_t FrameTime::s_tickTimeFixed;

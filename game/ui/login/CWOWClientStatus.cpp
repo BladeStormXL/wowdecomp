@@ -1,5 +1,5 @@
-#include "Engine/Source/Services/SysMessage.h"
-#include "WoW/Source/Glue/CWOWClientStatus.h"
+#include "engine/services/SysMessage.h"
+#include "game/ui/login/CWOWClientStatus.h"
 
 // INLINED
 CWOWClientStatus::CWOWClientStatus(const char* logFileName) {

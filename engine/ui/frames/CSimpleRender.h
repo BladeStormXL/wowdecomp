@@ -3,16 +3,16 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Base/CDataAllocator.h"
-#include "Engine/Source/Frame/CSimpleEmbeddedTexture.h"
-#include "Engine/Source/Frame/CSimpleFontable.h"
-#include "Engine/Source/Frame/CSimpleRegion.h"
-#include "Engine/Source/Frame/Types.h"
-#include "Engine/Source/Services/Types.h"
-#include "Engine/Source/Tempest/C2Vector.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/memory/CDataAllocator.h"
+#include "engine/ui/regions/CSimpleEmbeddedTexture.h"
+#include "engine/ui/regions/CSimpleFontable.h"
+#include "engine/ui/regions/CSimpleRegion.h"
+#include "engine/ui/frames/Types.h"
+#include "engine/services/Types.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/CImVector.h"
+#include "engine/storm/stpl.h"
 
 class CGxShader;
 class CRect;

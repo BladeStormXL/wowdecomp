@@ -1,6 +1,6 @@
-#include "WoW/Source/DB/Rec/ItemSubClassRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "WoW/Source/Client.h"
+#include "game/data/records/ItemSubClassRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "game/app/Client.h"
 
 ItemSubClassRec::ItemSubClassRec() {
 }

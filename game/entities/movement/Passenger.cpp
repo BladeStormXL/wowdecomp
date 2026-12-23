@@ -1,8 +1,8 @@
-#include "Passenger.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "Engine/Source/Tempest/cmath.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "WoW/Source/Object/ObjectClient/Movement_C.h"
+#include "game/entities/movement/Passenger.h"
+#include "engine/storm/storm.h"
+#include "engine/math/cmath.h"
+#include "engine/math/C44Matrix.h"
+#include "game/entities/movement/Movement_C.h"
 
 // VERIFY: 185d3db3 auto
 // OFFSET: 0x004F48E0

@@ -1,9 +1,9 @@
-#include "Engine/Source/Gx/GxPerf.h"
+#include "engine/graphics/device/GxPerf.h"
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
 
 #include <cstdint>
-#include "Engine/Source/Os/TimeManager.h"
+#include "engine/platform/TimeManager.h"
 
 // See GxPerf.h.
 

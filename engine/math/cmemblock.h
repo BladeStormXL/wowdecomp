@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Tempest/CEntity.h"
+#include "engine/math/CEntity.h"
 
 class CMemBlock : public CEntity {
     public:

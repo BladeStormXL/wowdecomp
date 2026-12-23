@@ -1,10 +1,10 @@
-#include "WoW/Source/WorldClient/CMap.h"
-#include "Engine/Source/Base/Status.h"
-#include "Engine/Source/Gx/CGxTexFlags.h"
-#include "Engine/Source/Services/SysMessage.h"
-#include "Engine/Source/Services/Texture.h"
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/WorldClient/MapLoad.h"
+#include "game/world/map/CMap.h"
+#include "engine/base/Status.h"
+#include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
+#include "engine/services/SysMessage.h"
+#include "engine/graphics/textures/Texture.h"
+#include "engine/storm/storm.h"
+#include "game/world/map/MapLoad.h"
 
 // VERIFY: 6db55b9e manual
 // OFFSET: 0x007D9990

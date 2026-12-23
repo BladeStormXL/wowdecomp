@@ -1,5 +1,5 @@
-#include "WoW/Source/DB/Rec/PvpDifficultyRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
+#include "game/data/records/PvpDifficultyRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 
 PvpDifficultyRec::PvpDifficultyRec() {
 }

@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/BlizzardCore/Source/System/File/Types.h"
+#include "engine/blizzard-core/files/Types.h"
 
 namespace System_File {
 namespace Stacked {

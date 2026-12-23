@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "WoW/Source/Object/WGUID.h"
+#include "game/entities/objects/WGUID.h"
 
 // FrameXML MAX_TOTEMS.
 constexpr uint32_t MAX_TOTEMS = 4;

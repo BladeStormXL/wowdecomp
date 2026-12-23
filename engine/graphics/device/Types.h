@@ -3,8 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Gx/CGxDevice/Types.h"
-#include "Engine/Source/Storm/H/stpl.h"
+#include "engine/graphics/device/gpu-resources/Types.h"
+#include "engine/storm/stpl.h"
 
 struct CGxBuf;
 struct CGxPool;

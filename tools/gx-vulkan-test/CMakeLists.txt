@@ -1,7 +1,7 @@
-# Checks the Vulkan layer of Gx (Engine/Source/Gx/Vulkan) on the machine's GPU, without the client: it compiles the
+# Checks the Vulkan layer of Gx (engine/graphics/device/vulkan) on the machine's GPU, without the client: it compiles the
 # layer's sources and gives them a log of its own. Run it with WOW_VK_VALIDATION=1. It opens a window: start it on a desktop
 # that is not shown, where it works the same.
-set(GX_VULKAN ${CMAKE_SOURCE_DIR}/Engine/Source/Gx/Vulkan)
+set(GX_VULKAN ${CMAKE_SOURCE_DIR}/engine/graphics/device/vulkan)
 
 add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     GxVulkanTest.cpp

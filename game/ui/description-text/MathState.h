@@ -1,7 +1,7 @@
 #ifndef WOW_SOURCE_UI_MATHSTATE_H
 #define WOW_SOURCE_UI_MATHSTATE_H
 
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/storm/storm.h"
 #include <cstddef>
 #include <cstdint>
 

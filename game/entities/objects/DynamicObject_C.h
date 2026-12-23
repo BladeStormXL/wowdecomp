@@ -3,13 +3,13 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C3Vector.h"
-#include "Engine/Source/Tempest/C44Matrix.h"
-#include "WoW/Source/Object/DynamicObject.h"
-#include "WoW/Source/Object/Passenger.h"
-#include "WoW/Source/Object/ObjectClient/Object_C.h"
-#include "WoW/Source/SoundInterface/SoundInterface2.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/C44Matrix.h"
+#include "game/entities/objects/DynamicObject.h"
+#include "game/entities/movement/Passenger.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/sound/SoundInterface2.h"
 
 struct BlizzardObject;
 struct CClientObjCreate;

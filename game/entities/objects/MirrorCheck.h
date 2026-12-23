@@ -2,8 +2,8 @@
 #define WOW_SOURCE_OBJECT_MIRRORCHECK_H
 
 #include <cstdint>
-#include "Engine/Source/Storm/H/storm.h"
-#include "WoW/Source/ObjectMgrClient/Mirror.h"
+#include "engine/storm/storm.h"
+#include "game/entities/objects/Mirror.h"
 
 #if defined(WOWDECOMP_ASSERTIONS)
 // Assertion builds only. Each type's GetSavedIndexFromDataIndex (Object, Item, Container, Unit, Player, GameObject,

@@ -3,10 +3,10 @@
 
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Tempest/C2iVector.h"
-#include "Engine/Source/Tempest/CImVector.h"
-#include "Engine/Source/Tempest/CiRect.h"
+#include "engine/storm/stpl.h"
+#include "engine/math/C2iVector.h"
+#include "engine/math/CImVector.h"
+#include "engine/math/geometry/CiRect.h"
 
 enum : int32_t {
     OSGUI_MESSAGE_STYLE_OK = 0,

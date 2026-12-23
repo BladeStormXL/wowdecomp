@@ -1,9 +1,9 @@
 #include <cstdint>
 #include <cstring>
-#include "Engine/Source/ConsoleBase/ConsoleCommand.h"
-#include "Engine/Source/Base/ConvertUTF.h"
-#include "Engine/Source/ConsoleBase/IConsole.h"
-#include "Engine/Source/Storm/H/storm.h"
+#include "engine/console/ConsoleCommand.h"
+#include "engine/base/ConvertUTF.h"
+#include "engine/console/IConsole.h"
+#include "engine/storm/storm.h"
 #include "GameVersion.h"
 
 // STATIC: 0x00ADBD48

@@ -1,6 +1,6 @@
-#include "WoW/Source/DB/Rec/CurrencyCategoryRec.h"
-#include "Engine/Source/BlizzardCore/SFile2-Core.h"
-#include "WoW/Source/Client.h"
+#include "game/data/records/CurrencyCategoryRec.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "game/app/Client.h"
 
 CurrencyCategoryRec::CurrencyCategoryRec() {
 }

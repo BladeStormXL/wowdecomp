@@ -4,7 +4,7 @@
 #include <cstdarg>
 #include <cstddef>
 #include <cstdint>
-#include "Engine/Source/Storm/H/Types.h"
+#include "engine/storm/Types.h"
 
 #define STORM_MAX_STR 0x7FFFFFFF
 
