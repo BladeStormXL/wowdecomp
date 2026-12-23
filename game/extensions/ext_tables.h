@@ -10,7 +10,7 @@ extern "C" {
 
 /*
  * The tables the client gives to its extension host DLL behind get(name, version) of ext_host_api.h: "lua",
- * "interface" and "net", each with the version its section names. This header stands alone.
+ * "interface", "net" and "files", each with the version its section names. This header stands alone.
  *
  * Every function is called on the main thread, the one that calls ext_host_start; from another thread it does nothing
  * and answers 0, null or -1. The few exceptions say so.
@@ -20,7 +20,7 @@ extern "C" {
  * holds one of its Lua functions gets a script error.
  *
  * The tables serve until the call of EXT_HOST_STAGE_CLOSING has returned. The client then forgets every function it
- * was given, and each function of a table does nothing and answers 0, null or -1.
+ * was given, and each function of a table does nothing and answers 0, null, -1 or EXT_FILE_NOT_FOUND.
  *
  * A table grows at its end only: struct_size says how far it goes.
  */
@@ -29,6 +29,7 @@ extern "C" {
 #define EXT_LUA_VERSION 1u
 #define EXT_INTERFACE_VERSION 2u
 #define EXT_NET_VERSION 1u
+#define EXT_FILES_VERSION 2u
 
 /* ---- "lua", version 1: the Lua of the client as it is, and the things a DLL cannot do by itself. */
 
@@ -173,6 +174,47 @@ typedef struct ext_net_api {
     void (*set_character_create)(void (*fn)(void));
 } ext_net_api;
 
+/* ---- "files", version 2: the files of the client, read as they are, and the names it asks for. */
+
+#define EXT_FILE_OK 0
+#define EXT_FILE_NOT_FOUND 1 /* no such file, or the archives are not open yet */
+#define EXT_FILE_TOO_LARGE 2 /* larger than `max_size`; nothing written */
+#define EXT_FILE_NOT_READ 3  /* size unknown, or not read whole; nothing written */
+
+/* For `read` and `exists`: the file of this very name, the resolver of names is not asked. */
+#define EXT_FILE_RAW 1u
+
+/* The size of `other` in a resolver of names, zero included. */
+#define EXT_FILE_NAME_SIZE 260u
+
+/*
+ * A resolver of names: the client is about to look for `name`. Write another name into `other`, zero-terminated, and
+ * answer nonzero for the client to look for that one instead; answer 0 to change nothing. It may be called from any
+ * thread and by two at once. `read` and `exists` called from inside it do not ask it again.
+ */
+typedef int (*ext_file_resolver)(const char* name, char* other, uint32_t size);
+
+typedef struct ext_files_api {
+    uint32_t struct_size;
+    uint32_t version;
+
+    /*
+     * The whole file, its bytes as they are stored, in one call of `write` (none for an empty file). Without
+     * EXT_FILE_RAW it is the copy the client itself would open, the resolver of names asked. Any thread.
+     */
+    int (*read)(const char* name, uint32_t flags, uint32_t max_size, void (*write)(void* user, const void* bytes, uint32_t size), void* user);
+
+    /* Nonzero when the client would find the file; `flags` as for `read`. Any thread. */
+    int (*exists)(const char* name, uint32_t flags);
+
+    /*
+     * One resolver for every name the client opens or looks for without naming an archive. A name of the code of the
+     * interface (Interface\FrameXML, Interface\GlueXML) is only ever changed into another such name, and so never
+     * into a loose file. Main thread; it returns once no thread is inside the old resolver. Never from a resolver.
+     */
+    void (*set_resolver)(ext_file_resolver fn);
+} ext_files_api;
+
 /* ---- Sizes, x64. A packing option of your compiler that changes one of them stops the build here. */
 
 #define EXT_TABLE_SIZE_IS(type, size) typedef char type##_size_is_##size[sizeof(type) == (size) ? 1 : -1]
@@ -180,6 +222,7 @@ typedef struct ext_net_api {
 EXT_TABLE_SIZE_IS(ext_lua_api, 176);
 EXT_TABLE_SIZE_IS(ext_interface_api, 56);
 EXT_TABLE_SIZE_IS(ext_net_api, 48);
+EXT_TABLE_SIZE_IS(ext_files_api, 32);
 
 /* The size of a table whose last used function is `member`: test it against struct_size. */
 #define EXT_TABLE_NEEDS(type, member) ((uint32_t)(offsetof(type, member) + sizeof(((type*)0)->member)))

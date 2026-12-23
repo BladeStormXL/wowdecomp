@@ -47,11 +47,13 @@ namespace ExtensionTables {
     extern const ext_lua_api g_lua;
     extern const ext_interface_api g_interface;
     extern const ext_net_api g_net;
+    extern const ext_files_api g_files;
 
     // What each table drops when the DLL goes.
     void InterfacePublish();
     void InterfaceForget();
     void NetForget();
+    void FilesForget();
 }
 
 #endif

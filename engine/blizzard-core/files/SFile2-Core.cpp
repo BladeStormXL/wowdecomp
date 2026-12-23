@@ -1,8 +1,10 @@
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <new>
+#include <thread>
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/blizzard-core/mpq/IOMopaqUnit.h"
 #include "engine/blizzard-core/mpq/SFile.h"
@@ -21,6 +23,55 @@
 
 // STATIC: 0x00B32038
 static SFileStreamingStatus s_streamingStatus;
+
+static std::atomic<SFile::NAME_RESOLVER> s_nameResolver;
+static std::atomic<uint32_t> s_nameResolving; // threads inside the resolver, or about to enter it
+static thread_local bool t_rawNames;
+
+static bool ResolveNameWork(const char* name, char* other) {
+    if (t_rawNames || !name) {
+        return false;
+    }
+
+    s_nameResolving++;
+    SFile::NAME_RESOLVER resolver = s_nameResolver.load();
+    bool changed = false;
+
+    if (resolver) {
+        other[0] = '\0';
+        // What the resolver itself asks of the files is not resolved again.
+        t_rawNames = true;
+        changed = resolver(name, other, SFile::NAME_RESOLVER_SIZE) != 0;
+        t_rawNames = false;
+        other[SFile::NAME_RESOLVER_SIZE - 1] = '\0';
+
+        // The code of the interface is taken from the archives only: its name never leads out of its folders.
+        changed = changed && other[0] && (!System_SFile::IsInterfaceCodeName(name) || System_SFile::IsInterfaceCodeName(other));
+    }
+
+    s_nameResolving--;
+    return changed;
+}
+
+// The name to look for in place of `name`. One test when there is no resolver.
+static inline const char* ResolveName(const char* name, char* other) {
+    return s_nameResolver.load(std::memory_order_relaxed) && ResolveNameWork(name, other) ? other : name;
+}
+
+void SFile::SetNameResolver(SFile::NAME_RESOLVER resolver) {
+    s_nameResolver.store(resolver);
+
+    // A thread that read the old one is counted: wait for it to be out before the caller unloads its code.
+    while (s_nameResolving.load()) {
+        std::this_thread::yield();
+    }
+}
+
+bool SFile::SetRawNames(bool raw) {
+    bool before = t_rawNames;
+    t_rawNames = raw;
+    return before;
+}
 
 // STATIC: 0x00B38CD0
 uint32_t SFile::s_locale;
@@ -573,6 +624,8 @@ int32_t STORMAPI SFileCloseArchive(SArchive* archive) {
 // VERIFY: cd537558 auto
 // OFFSET: 0x00421FC0
 int32_t STORMAPI SFile::FileExistsInArchives(const char* name) {
+    char other[SFile::NAME_RESOLVER_SIZE];
+    name = ResolveName(name, other);
     int32_t result = Blizzard::Mopaq::SFileFileExists(nullptr, name, 0, nullptr);
 
     if (result) {
@@ -979,6 +1032,8 @@ bool System_SFile2::FindFile(const char* name, char* path, uint32_t size, uint32
 // VERIFY: 6401cce4 auto
 // OFFSET: 0x00424B10
 int32_t STORMAPI SFile::FileExistsEx(const char* name, uint32_t flags) {
+    char other[SFile::NAME_RESOLVER_SIZE];
+    name = ResolveName(name, other);
     char path[260];
     SFILE_TYPE type;
 
@@ -988,6 +1043,12 @@ int32_t STORMAPI SFile::FileExistsEx(const char* name, uint32_t flags) {
 // VERIFY: 8c71c618 manual
 // OFFSET: 0x00424B50
 int32_t STORMAPI SFile::OpenEx(SArchive* archive, const char* name, uint32_t flags, SFileImpl** result) {
+    char other[SFile::NAME_RESOLVER_SIZE];
+
+    if (!archive) {
+        name = ResolveName(name, other);
+    }
+
     Blizzard::File::SetLastErrorStack(nullptr);
 
     if (CheckIfStreamingAndTrial() && System_SFile2::s_soundCacheArchive && Blizzard::String::FindI(name, ".wav", 0x7FFFFFFF)) {
@@ -1094,6 +1155,8 @@ fail:
 // VERIFY: 663ae688 auto
 // OFFSET: 0x00424E50
 int32_t STORMAPI SFile::FileExists(const char* name) {
+    char other[SFile::NAME_RESOLVER_SIZE];
+    name = ResolveName(name, other);
     char path[260];
     SFILE_TYPE type;
 
