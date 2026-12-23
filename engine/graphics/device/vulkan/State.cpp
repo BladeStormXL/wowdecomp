@@ -7,16 +7,11 @@
 #include <string>
 #include "engine/graphics/device/gpu-resources/Buffer.h"
 #include "engine/graphics/device/vulkan/DrawState.h"
+#include "engine/graphics/device/vulkan/StateTables.h"
 #include "engine/graphics/device/vulkan/ViewportRect.h"
 #include "engine/graphics/device/vulkan/ShaderPack.h"
 
 using namespace GxVk;
-
-static const VkBlendFactor s_srcBlend[GxBlends_Last] = { VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_SRC_ALPHA, VK_BLEND_FACTOR_SRC_ALPHA, VK_BLEND_FACTOR_DST_COLOR, VK_BLEND_FACTOR_DST_COLOR, VK_BLEND_FACTOR_DST_COLOR, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, VK_BLEND_FACTOR_SRC_ALPHA, VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_CONSTANT_COLOR };
-
-static const VkBlendFactor s_dstBlend[GxBlends_Last] = { VK_BLEND_FACTOR_ZERO, VK_BLEND_FACTOR_ZERO, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ZERO, VK_BLEND_FACTOR_SRC_COLOR, VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ZERO, VK_BLEND_FACTOR_ZERO, VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_COLOR };
-
-static const VkCompareOp s_cmpFunc[GxCmps_Last] = { VK_COMPARE_OP_LESS_OR_EQUAL, VK_COMPARE_OP_EQUAL, VK_COMPARE_OP_GREATER_OR_EQUAL, VK_COMPARE_OP_LESS };
 
 /// Triangle fans are drawn as lists, except indexed ones (see Draw).
 static const VkPrimitiveTopology s_topology[2][GxPrims_Last] = {
@@ -26,10 +21,6 @@ static const VkPrimitiveTopology s_topology[2][GxPrims_Last] = {
 
 /// The topology that stands for each class in a pipeline's description, so that a class has one pipeline.
 static const VkPrimitiveTopology s_topologyClass[GxPrims_Last] = { VK_PRIMITIVE_TOPOLOGY_POINT_LIST, VK_PRIMITIVE_TOPOLOGY_LINE_LIST, VK_PRIMITIVE_TOPOLOGY_LINE_LIST, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST };
-
-static const uint32_t s_attribLocation[GxVAs_Last] = { GXVK_INPUT_POSITION, GXVK_INPUT_BLENDWEIGHT, GXVK_INPUT_BLENDINDICES, GXVK_INPUT_NORMAL, GXVK_INPUT_COLOR0, GXVK_INPUT_COLOR0 + 1, GXVK_INPUT_TEXCOORD0, GXVK_INPUT_TEXCOORD0 + 1, GXVK_INPUT_TEXCOORD0 + 2, GXVK_INPUT_TEXCOORD0 + 3, GXVK_INPUT_TEXCOORD0 + 4, GXVK_INPUT_TEXCOORD0 + 5, GXVK_INPUT_TEXCOORD0 + 6, GXVK_INPUT_TEXCOORD0 + 7 };
-
-static const VkFormat s_attribFormat[GxVertexAttribTypes_Last] = { VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_R8G8B8A8_USCALED, VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R32G32_SFLOAT, VK_FORMAT_R32G32B32_SFLOAT, VK_FORMAT_R16G16_SSCALED, VK_FORMAT_R32_SFLOAT };
 
 static const uint32_t s_attribSize[GxVertexAttribTypes_Last] = { 4, 4, 4, 8, 12, 4, 4 };
 
@@ -525,8 +516,8 @@ void CGxDeviceVulkan::ISyncLayout() {
 
         for (uint32_t i = 0; i < desc.attribCount; i++) {
             const CGxVertexAttrib& attrib = desc.attribs[i];
-            const uint32_t location = s_attribLocation[attrib.m_attrib];
-            byLocation[location] = { static_cast<uint8_t>(location), 0, static_cast<uint16_t>(attrib.m_offset), s_attribFormat[attrib.m_type] };
+            const uint32_t location = ATTRIBUTE_LOCATIONS[attrib.m_attrib];
+            byLocation[location] = { static_cast<uint8_t>(location), 0, static_cast<uint16_t>(attrib.m_offset), ATTRIBUTE_FORMATS[attrib.m_type] };
             bound |= 1u << location;
 
             if (attrib.m_attrib >= GxVA_TexCoord0) {
@@ -559,9 +550,9 @@ void CGxDeviceVulkan::ISyncLayout() {
 
             // A stream's vertex is its attributes, one after the other.
             const CGxVertexAttrib& attrib = this->m_primVertexFormatAttrib[i];
-            const uint32_t location = s_attribLocation[i];
+            const uint32_t location = ATTRIBUTE_LOCATIONS[i];
             state.streamStrides[stream] += s_attribSize[attrib.m_type];
-            byLocation[location] = { static_cast<uint8_t>(location), static_cast<uint8_t>(stream), static_cast<uint16_t>(attrib.m_offset), s_attribFormat[attrib.m_type] };
+            byLocation[location] = { static_cast<uint8_t>(location), static_cast<uint8_t>(stream), static_cast<uint16_t>(attrib.m_offset), ATTRIBUTE_FORMATS[attrib.m_type] };
             bound |= 1u << location;
 
             if (i >= GxVA_TexCoord0) {
@@ -905,26 +896,37 @@ VkRect2D CGxDeviceVulkan::IScissor() {
 }
 
 /**
- * Records the dynamic states that differ from the command buffer's; all of them on a new one.
+ * Follows the targets, the viewport and the scissor of the client: before what is drawn, and before the pass is opened.
  */
-void CGxDeviceVulkan::ISyncDynamicStates(VkCommandBuffer commands, VkPrimitiveTopology topology) {
+void CGxDeviceVulkan::ISyncArea() {
+    DrawState& state = *this->m_drawState;
+
+    if (!this->m_inPass) {
+        this->ISyncTargets();
+    }
+
+    if (this->m_viewportDirty) {
+        this->m_viewportDirty = 0;
+        state.dirty |= DrawState::DIRTY_VIEWPORT | DrawState::DIRTY_SCISSOR | DrawState::DIRTY_FIXED_VERTEX;
+    }
+
+    if (this->m_scissorRectDirty) {
+        this->m_scissorRectDirty = 0;
+        state.dirty |= DrawState::DIRTY_SCISSOR;
+    }
+}
+
+/**
+ * Records the viewport and the scissor when they differ from the command buffer's.
+ */
+void CGxDeviceVulkan::ISyncViewport(VkCommandBuffer commands) {
     DrawState& state = *this->m_drawState;
     DrawState::Bound& bound = state.bound;
-    const bool all = !bound.dynamic;
-
-    if (all || bound.topology != topology) {
-        vkCmdSetPrimitiveTopology(commands, topology);
-        bound.topology = topology;
-    }
-
-    if (!(state.dirty & DrawState::DIRTY_DYNAMIC)) {
-        return;
-    }
 
     if (state.dirty & DrawState::DIRTY_VIEWPORT) {
         const VkViewport viewport = this->IViewport();
 
-        if (all || Differs(bound.viewport, viewport)) {
+        if (!bound.dynamic || Differs(bound.viewport, viewport)) {
             vkCmdSetViewport(commands, 0, 1, &viewport);
             bound.viewport = viewport;
         }
@@ -933,67 +935,47 @@ void CGxDeviceVulkan::ISyncDynamicStates(VkCommandBuffer commands, VkPrimitiveTo
     if (state.dirty & DrawState::DIRTY_SCISSOR) {
         const VkRect2D scissor = this->IScissor();
 
-        if (all || Differs(bound.scissor, scissor)) {
+        if (!bound.dynamic || Differs(bound.scissor, scissor)) {
             vkCmdSetScissor(commands, 0, 1, &scissor);
             bound.scissor = scissor;
         }
     }
 
-    if (state.dirty & DrawState::DIRTY_CULL) {
-        const int32_t culling = this->m_appMasterEnables & (1 << GxMasterEnable_Culling) ? this->m_appRenderStates[GxRs_Culling].mValue.m_data.i[0] : 0;
-        const VkCullModeFlags cullMode = !culling ? VK_CULL_MODE_NONE : culling == 1 ? VK_CULL_MODE_FRONT_BIT : VK_CULL_MODE_BACK_BIT;
+    state.dirty &= ~(DrawState::DIRTY_VIEWPORT | DrawState::DIRTY_SCISSOR);
+}
 
-        if (all || bound.cullMode != cullMode) {
-            vkCmdSetCullMode(commands, cullMode);
-            bound.cullMode = cullMode;
-        }
+/**
+ * Records the dynamic states that differ from the command buffer's; all of them on a new one.
+ */
+void CGxDeviceVulkan::ISyncDynamicStates(VkCommandBuffer commands, VkPrimitiveTopology topology) {
+    DrawState& state = *this->m_drawState;
+    DrawState::Bound& bound = state.bound;
+    bound.SetTopology(commands, topology);
+
+    if (!(state.dirty & DrawState::DIRTY_DYNAMIC)) {
+        return;
+    }
+
+    this->ISyncViewport(commands);
+
+    if (state.dirty & DrawState::DIRTY_CULL) {
+        bound.SetCulling(commands, this->m_appMasterEnables & (1 << GxMasterEnable_Culling) ? this->m_appRenderStates[GxRs_Culling].mValue.m_data.i[0] : 0);
     }
 
     if (state.dirty & DrawState::DIRTY_DEPTH) {
         const bool test = (this->m_appMasterEnables & (1 << GxMasterEnable_DepthTest)) && this->m_appRenderStates[GxRs_DepthTest].mValue.m_data.i[0];
-        const VkBool32 write = (this->m_appMasterEnables & (1 << GxMasterEnable_DepthWrite)) && this->m_appRenderStates[GxRs_DepthWrite].mValue.m_data.i[0] ? VK_TRUE : VK_FALSE;
-        const VkCompareOp compare = test ? s_cmpFunc[this->m_appRenderStates[GxRs_DepthFunc].mValue.m_data.i[0]] : VK_COMPARE_OP_ALWAYS;
-        // Vulkan writes no depth with the test disabled: a draw that only writes passes always instead.
-        const VkBool32 enable = test || write ? VK_TRUE : VK_FALSE;
-
-        if (all || bound.depthTest != enable) {
-            vkCmdSetDepthTestEnable(commands, enable);
-            bound.depthTest = enable;
-        }
-
-        if (all || bound.depthWrite != write) {
-            vkCmdSetDepthWriteEnable(commands, write);
-            bound.depthWrite = write;
-        }
-
-        if (all || bound.depthCompare != compare) {
-            vkCmdSetDepthCompareOp(commands, compare);
-            bound.depthCompare = compare;
-        }
+        const bool write = (this->m_appMasterEnables & (1 << GxMasterEnable_DepthWrite)) && this->m_appRenderStates[GxRs_DepthWrite].mValue.m_data.i[0];
+        bound.SetDepth(commands, test, write, static_cast<EGxCmp>(this->m_appRenderStates[GxRs_DepthFunc].mValue.m_data.i[0]));
     }
 
     if (state.dirty & DrawState::DIRTY_BIAS) {
-        const float bias = this->m_caps.m_depthBias ? -this->m_appRenderStates[GxRs_PolygonOffset].mValue.m_data.f[0] * s_depthBiasSteps : 0.0f;
-
-        if (all || (bound.depthBias != 0.0f) != (bias != 0.0f)) {
-            vkCmdSetDepthBiasEnable(commands, bias != 0.0f ? VK_TRUE : VK_FALSE);
-        }
-
-        if (all || bound.depthBias != bias) {
-            vkCmdSetDepthBias(commands, bias, 0.0f, 0.0f);
-            bound.depthBias = bias;
-        }
+        bound.SetDepthBias(commands, this->m_caps.m_depthBias ? -this->m_appRenderStates[GxRs_PolygonOffset].mValue.m_data.f[0] * s_depthBiasSteps : 0.0f);
     }
 
     if (state.dirty & DrawState::DIRTY_BLEND_FACTOR) {
         // Direct3D 9 takes the factor as a colour of 8 bits a channel.
         const float factor = static_cast<float>(static_cast<uint32_t>(this->m_appRenderStates[GxRs_BlendFactor].mValue.m_data.f[0] * 255.0f) & 0xFF) * (1.0f / 255.0f);
-
-        if (all || bound.blendFactor != factor) {
-            const float constants[4] = { factor, factor, factor, factor };
-            vkCmdSetBlendConstants(commands, constants);
-            bound.blendFactor = factor;
-        }
+        bound.SetBlendFactor(commands, factor);
     }
 
     bound.dynamic = true;
@@ -1013,19 +995,7 @@ bool CGxDeviceVulkan::IStateSync(EGxPrim primType, bool indexed) {
 
     this->IRsSync(0);
 
-    if (!this->m_inPass) {
-        this->ISyncTargets();
-    }
-
-    if (this->m_viewportDirty) {
-        this->m_viewportDirty = 0;
-        state.dirty |= DrawState::DIRTY_VIEWPORT | DrawState::DIRTY_SCISSOR | DrawState::DIRTY_FIXED_VERTEX;
-    }
-
-    if (this->m_scissorRectDirty) {
-        this->m_scissorRectDirty = 0;
-        state.dirty |= DrawState::DIRTY_SCISSOR;
-    }
+    this->ISyncArea();
 
     if (this->m_clipPlaneMask) {
         this->m_clipPlaneMask = 0;
@@ -1069,12 +1039,12 @@ bool CGxDeviceVulkan::IStateSync(EGxPrim primType, bool indexed) {
     if (state.dirty & DrawState::DIRTY_BLEND) {
         const uint32_t mode = this->m_appRenderStates[GxRs_BlendingMode].mValue.m_data.u[0];
         const uint32_t mask = this->m_appMasterEnables & (1 << GxMasterEnable_ColorWrite) ? this->m_appRenderStates[GxRs_ColorWrite].mValue.m_data.u[0] : 0;
-        const bool blend = mode >= 2 && mode < GxBlends_Last;
+        const bool blend = Blends(mode);
         // The client's masks have green and blue the other way round.
         const VkColorComponentFlags writeMask = (mask & 0x1 ? VK_COLOR_COMPONENT_R_BIT : 0) | (mask & 0x4 ? VK_COLOR_COMPONENT_G_BIT : 0) | (mask & 0x2 ? VK_COLOR_COMPONENT_B_BIT : 0) | (mask & 0x8 ? VK_COLOR_COMPONENT_A_BIT : 0);
         SetPipeline(state, state.pipeline.blend, blend);
-        SetPipeline(state, state.pipeline.source, blend ? s_srcBlend[mode] : VK_BLEND_FACTOR_ONE);
-        SetPipeline(state, state.pipeline.destination, blend ? s_dstBlend[mode] : VK_BLEND_FACTOR_ZERO);
+        SetPipeline(state, state.pipeline.source, blend ? SOURCE_BLENDS[mode] : VK_BLEND_FACTOR_ONE);
+        SetPipeline(state, state.pipeline.destination, blend ? DESTINATION_BLENDS[mode] : VK_BLEND_FACTOR_ZERO);
         SetPipeline(state, state.pipeline.writeMask, writeMask);
         state.dirty &= ~DrawState::DIRTY_BLEND;
     }
@@ -1134,15 +1104,13 @@ bool CGxDeviceVulkan::IStateSync(EGxPrim primType, bool indexed) {
         return false;
     }
 
-    if (state.bound.pipeline != state.pipelineHandle) {
-        vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, state.pipelineHandle);
-        state.bound.pipeline = state.pipelineHandle;
-    }
+    state.bound.SetPipeline(commands, state.pipelineHandle);
 
     if (state.pushMin < state.pushMax) {
         vkCmdPushConstants(commands, this->m_bindless.Layout(), DrawState::PUSH_STAGES, state.pushMin, state.pushMax - state.pushMin, reinterpret_cast<const uint8_t*>(&state.push) + state.pushMin);
         state.pushMin = sizeof(GxVk::Push);
         state.pushMax = 0;
+        state.bound.world.tables.address = 0;
     }
 
     this->ISyncDynamicStates(commands, s_topology[indexed][primType]);

@@ -14,14 +14,12 @@
 #include <vector>
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/GxPerf.h"
-#include "engine/graphics/device/vulkan/Bindless.h"
 #include "engine/graphics/device/vulkan/Bones.h"
-#include "engine/graphics/device/vulkan/Context.h"
-#include "engine/graphics/device/vulkan/Frames.h"
-#include "engine/graphics/device/vulkan/Pipelines.h"
-#include "engine/graphics/device/vulkan/Swapchain.h"
 #include "engine/graphics/device/shader-translator/Interface.h"
+#include "engine/graphics/device/vulkan/WorldTables.h"
 #include "engine/models/M2BoneError.h"
+#include "engine/storm/storm.h"
+#include "tools/gx-vulkan-test/Test.h"
 #include "tools/gx-vulkan-test/TriangleSpirv.h"
 
 using namespace GxVk;
@@ -29,6 +27,8 @@ using namespace GxVk;
 static uint32_t s_failures = 0;
 static uint32_t s_validation = 0;
 static std::atomic<uint64_t> s_allocations = 0;
+uint32_t s_assertions = 0;
+uint32_t s_logLines = 0;
 
 void* operator new(size_t size) {
     s_allocations++;
@@ -57,6 +57,7 @@ void CGxDevice::Log(const char* format, ...) {
     va_end(args);
     printf("  %s\n", line);
     s_validation += strncmp(line, "Vulkan validation", 17) == 0;
+    s_logLines++;
 }
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
@@ -65,7 +66,15 @@ void GxPerfAdd(EGxPerfCounter, uint32_t) {
 }
 #endif
 
-static void Expect(bool condition, const char* what) {
+#ifdef WOWDECOMP_ASSERTIONS
+/// An assertion that does not hold ends the client; the checks make one fail on purpose.
+int32_t STORMAPI SErrDisplayError(uint32_t, const char*, int32_t, const char*, int32_t, uint32_t, uint32_t) {
+    s_assertions++;
+    return 0;
+}
+#endif
+
+void Expect(bool condition, const char* what) {
     printf("%s: %s\n", condition ? "ok" : "FAILED", what);
     s_failures += !condition;
 }
@@ -89,25 +98,6 @@ static void Pump() {
         DispatchMessageA(&message);
     }
 }
-
-struct Test {
-    Context context;
-    Frames frames;
-    Bindless bindless;
-    Pipelines pipelines;
-    Swapchain swapchain;
-    Image color;
-    Image depth;
-    Buffer readback;
-    PipelineDesc desc;
-
-    bool Create(HWND window, const char* cacheFile);
-    void Destroy();
-    void MakeTargets(uint32_t width, uint32_t height);
-    void Draw(VkPrimitiveTopology topology, uint32_t draws);
-    void ReadBack();
-    const uint8_t* Pixel(uint32_t x, uint32_t y) const { return this->readback.mapped + (y * this->color.width + x) * 4; }
-};
 
 bool Test::Create(HWND window, const char* cacheFile) {
     if (!this->context.Create() || !this->frames.Create(this->context) || !this->bindless.Create(this->context, this->frames)
@@ -159,11 +149,8 @@ void Test::MakeTargets(uint32_t width, uint32_t height) {
     this->readback = this->context.CreateBuffer(static_cast<VkDeviceSize>(width) * height * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, BufferMemory::Readback, "Readback");
 }
 
-/**
- * Clears to blue, then draws the triangle: orange in the lower left half, twice as dark as its registers say.
- */
-void Test::Draw(VkPrimitiveTopology topology, uint32_t draws) {
-    VkCommandBuffer commands = this->frames.Commands();
+VkCommandBuffer Test::BeginPass() {
+    const VkCommandBuffer commands = this->frames.Commands();
     Transition(commands, this->color, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
         VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
     Transition(commands, this->depth, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
@@ -195,13 +182,22 @@ void Test::Draw(VkPrimitiveTopology topology, uint32_t draws) {
     vkCmdSetViewport(commands, 0, 1, &viewport);
     vkCmdSetScissor(commands, 0, 1, &rendering.renderArea);
     vkCmdSetCullMode(commands, VK_CULL_MODE_NONE);
-    vkCmdSetPrimitiveTopology(commands, topology);
+    vkCmdSetPrimitiveTopology(commands, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
     vkCmdSetDepthTestEnable(commands, VK_TRUE);
     vkCmdSetDepthWriteEnable(commands, VK_TRUE);
     vkCmdSetDepthCompareOp(commands, VK_COMPARE_OP_LESS_OR_EQUAL);
     vkCmdSetDepthBiasEnable(commands, VK_FALSE);
     vkCmdSetDepthBias(commands, 0.0f, 0.0f, 0.0f);
     vkCmdSetBlendConstants(commands, blendConstants);
+    return commands;
+}
+
+/**
+ * Clears to blue, then draws the triangle: orange in the lower left half, twice as dark as its registers say.
+ */
+void Test::Draw(VkPrimitiveTopology topology, uint32_t draws) {
+    const VkCommandBuffer commands = this->BeginPass();
+    vkCmdSetPrimitiveTopology(commands, topology);
     this->desc.topology = topology;
     SamplerDesc sampler;
 
@@ -582,7 +578,9 @@ int main() {
     DeleteFileA(cacheFile.c_str());
     std::vector<VkPhysicalDeviceProperties> adapters;
     Expect(Context::EnumerateAdapters(adapters), "the adapters are listed without a device");
+    CheckLayouts();
     HWND window = MakeWindow(320, 240);
+    WorldTables tables;
 
     {
         Test test;
@@ -601,7 +599,10 @@ int main() {
         CheckBones(test);
         CheckModelFiles();
         CheckPipelines(test);
+        CheckWorldTables(test);
+        CheckWorldPipelines(test);
         CheckDrawCost(test);
+        LeaveWorldTables(test, tables);
         printf("  %u pipelines made in %.2f ms\n", test.pipelines.m_created, test.pipelines.m_createdMs);
         test.Destroy();
     }
@@ -631,6 +632,11 @@ int main() {
         test.swapchain.Present(test.color, false);
         test.ReadBack();
         Expect(TrianglePixels(test), "a device made again draws the triangle");
+
+        if (run == 0) {
+            CheckRestoredTables(test, tables);
+        }
+
         printf("  %u pipelines made in %.2f ms\n", test.pipelines.m_created, test.pipelines.m_createdMs);
         test.Destroy();
     }

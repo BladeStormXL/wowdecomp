@@ -1,3 +1,4 @@
+#include "game/world/buildings/BuildingData.h"
 #include "game/world/map/MapLoad.h"
 #include "engine/math/cmath.h"
 #include "engine/math/NTempest.h"
@@ -311,7 +312,7 @@ CMapDoodadDef* CMap::CreateDoodadDef(const char* fileName, SMDoodadDef* def, C3V
 
 // VERIFY: ea13d7f6 manual
 // OFFSET: 0x007BEF40
-CMapDoodadDef* CMap::CreateDoodadDef(uint32_t doodadRef, SMODoodadDef* def, char* name, uint32_t key, C44Matrix* mat, uint16_t doodadSet) {
+CMapDoodadDef* CMap::CreateDoodadDef(uint32_t doodadRef, const BuildingDoodad* def, const char* name, uint32_t key, C44Matrix* mat, uint16_t doodadSet) {
     STORM_ASSERT(bActive);
 
     HASHKEY_DWORD hashKey = { key };
@@ -336,7 +337,7 @@ CMapDoodadDef* CMap::CreateDoodadDef(uint32_t doodadRef, SMODoodadDef* def, char
     doodadDef->wmoSpecialDoodadSet = doodadSet;
     doodadDef->flags = MAPOBJ_FLAG_UNPLACED;
 
-    if (def->flags & SMODoodadDef::F_ACCEPT_PROJ_TEX) {
+    if (def->flags & BuildingDoodad::F_ACCEPT_PROJ_TEX) {
         doodadDef->flags = static_cast<MapObjFlag>(MAPOBJ_FLAG_PROJ_TEX | MAPOBJ_FLAG_UNPLACED);
     }
 

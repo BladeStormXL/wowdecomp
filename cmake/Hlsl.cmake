@@ -9,7 +9,8 @@
 # a change in any of them compiles the shader again.
 #
 # DXC is DXC_EXECUTABLE when set, else the one of the Vulkan SDK (VULKAN_SDK, then the newest in C:/VulkanSDK), else the
-# one on the PATH.
+# one on the PATH. It has to know vk::BufferPointer: release 1.9.2602 is the oldest that compiles our programs right (1.8.2505,
+# the first that has the type, gives SPIR-V the validator refuses).
 
 file(GLOB _dxc_hints "C:/VulkanSDK/*/Bin")
 list(SORT _dxc_hints COMPARE NATURAL ORDER DESCENDING)
@@ -21,6 +22,19 @@ find_program(DXC_EXECUTABLE NAMES dxc HINTS ${_dxc_hints} DOC "The DirectX shade
 
 if (NOT DXC_EXECUTABLE)
     message(FATAL_ERROR "The client's shaders are compiled with DXC, which was not found: install the Vulkan SDK (https://vulkan.lunarg.com), or pass -DDXC_EXECUTABLE=<path to dxc>.")
+endif ()
+
+execute_process(
+    COMMAND "${DXC_EXECUTABLE}" -spirv -fspv-target-env=vulkan1.3 -HV 2021 -Zpr -O3 -T vs_6_6 -E Check
+        -Fo "${CMAKE_BINARY_DIR}/CheckDxc.spv" "${CMAKE_CURRENT_LIST_DIR}/CheckDxc.hlsl"
+    RESULT_VARIABLE _dxc_result OUTPUT_VARIABLE _dxc_output ERROR_VARIABLE _dxc_output)
+
+if (NOT _dxc_result EQUAL 0)
+    execute_process(COMMAND "${DXC_EXECUTABLE}" --version OUTPUT_VARIABLE _dxc_version ERROR_VARIABLE _dxc_version OUTPUT_STRIP_TRAILING_WHITESPACE)
+    message(FATAL_ERROR "This DXC does not compile the pointers (vk::BufferPointer) of the client's shaders:\n"
+        "  ${DXC_EXECUTABLE}\n  ${_dxc_version}\n"
+        "Version 1.9.2602 or a later one is needed: install a newer Vulkan SDK (https://vulkan.lunarg.com) or a release of https://github.com/microsoft/DirectXShaderCompiler, or pass -DDXC_EXECUTABLE=<path to dxc>.\n"
+        "It says:\n${_dxc_output}")
 endif ()
 
 set(_WOWDECOMP_COMPILE_HLSL "${CMAKE_CURRENT_LIST_DIR}/CompileHlsl.cmake")

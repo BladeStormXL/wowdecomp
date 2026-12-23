@@ -85,6 +85,24 @@ class Pipelines {
      */
     VkPipeline Get(const PipelineDesc& desc);
 
+    /// A pipeline that was made on another thread: Make, then Add on the main thread.
+    struct Made {
+        VkPipeline pipeline = VK_NULL_HANDLE;
+        VkResult result = VK_SUCCESS;
+        double milliseconds = 0.0;
+    };
+
+    /**
+     * Makes the pipeline of a description, from any thread. The programs come from the main thread.
+     */
+    Made Make(const PipelineDesc& desc) const;
+    /**
+     * Keeps what Make made, for the next Get of its description.
+     */
+    void Add(const PipelineDesc& desc, const Made& made);
+    /// Get has no pipeline to make for this description.
+    bool Has(const PipelineDesc& desc) const;
+
     VkPipeline GetCompute(const Program* program);
 
     /// Pipelines made since the start, and the milliseconds they took.
@@ -97,7 +115,7 @@ class Pipelines {
         uint64_t operator()(uint64_t key) const noexcept { return key; }
     };
 
-    VkPipeline Build(const PipelineDesc& desc);
+    uint64_t Key(const PipelineDesc& desc) const;
 
     Context* m_context = nullptr;
     Bindless* m_bindless = nullptr;

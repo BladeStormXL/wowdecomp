@@ -3,6 +3,7 @@
 #include <cstdint>
 #include "engine/base/Profile.h"
 #include "engine/services/AsyncFile.h"
+#include "engine/services/JobThreads.h"
 #include "engine/base/Prop.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/event/Event.h"
@@ -74,7 +75,7 @@ static TSGrowableArray<int32_t (*)()> s_asyncStatusHandlers;
 // STATIC: 0x00B4A240
 static SCritSect g_queueLock;
 
-/// Raised by a disk thread each time a file it read joins the post list.
+/// Raised each time a file that was read, and parsed when it asks for it, is ready for the main thread.
 static Signal s_fileRead;
 
 // VERIFY: 5a8ab5a9 auto
@@ -136,7 +137,9 @@ int32_t AsyncFileReadPollHandler(const void* data, void* param) {
 
         CAsyncObject* object = s_asyncFileReadPostList.Head();
 
-        if (!object) {
+        // An object whose bytes a job thread still works on holds back those read after it: the calls come in
+        // the order of the reads.
+        if (!object || object->isCurrent) {
             g_queueLock.Leave();
             break;
         }
@@ -283,8 +286,11 @@ static int32_t NetQueuePromoteLocalFiles(const void* data, void* param) {
 }
 
 void AsyncFileReadWaitForRead(uint32_t timeoutMs) {
+    // A file at the head that is still being parsed is not ready: its job raises the signal when it is, and the
+    // signal stays up until a wait takes it, so a job that ends between this look and the wait is not missed.
     g_queueLock.Enter();
-    const bool readFileWaits = s_asyncFileReadPostList.Head() != nullptr;
+    const CAsyncObject* head = s_asyncFileReadPostList.Head();
+    const bool readFileWaits = head && !head->isCurrent;
     g_queueLock.Leave();
 
     if (!readFileWaits) {
@@ -369,6 +375,8 @@ CAsyncObject* AsyncFileReadAllocObject() {
     object->userArg = nullptr;
     object->userPostloadCallback = nullptr;
     object->userPostUnloadCallback = nullptr;
+    object->userParseCallback = nullptr;
+    object->userParseArg = nullptr;
     object->queue = nullptr;
     object->isProcessed = 0;
     object->isRead = 0;
@@ -492,10 +500,28 @@ static uint32_t STORMAPI AsyncFileReadThread(void* param) {
             g_queueLock.Enter();
             s_asyncFileReadPostList.LinkToTail(object);
             thread->currentObject = nullptr;
-            object->isCurrent = 0;
-            object->isRead = 1;
-            g_queueLock.Leave();
-            s_fileRead.Raise();
+
+            if (object->userParseCallback) {
+                // The object stays current, so that it is neither taken nor freed, until the job has run. What the
+                // job is given was copied here: a cancelled read changes the other fields.
+                const CAsyncObject::POST_CALLBACK parse = object->userParseCallback;
+                void* const parseArg = object->userParseArg;
+                g_queueLock.Leave();
+
+                JobThreads::Run([object, parse, parseArg] {
+                    parse(parseArg);
+                    g_queueLock.Enter();
+                    object->isCurrent = 0;
+                    object->isRead = 1;
+                    g_queueLock.Leave();
+                    s_fileRead.Raise();
+                });
+            } else {
+                object->isCurrent = 0;
+                object->isRead = 1;
+                g_queueLock.Leave();
+                s_fileRead.Raise();
+            }
 
             if (s_threadSleep && ++count == s_threadSleep) {
                 OsSleep(1);
@@ -629,6 +655,8 @@ void AsyncFileReadDestroy() {
         thread->queue->m_work.Raise();
         thread->thread.Wait(0xFFFFFFFF);
     }
+
+    JobThreads::Stop();
 
     AsyncFileReadUnloadPostList();
     AsyncFileRead::s_asyncFileReadFreeList.Clear();

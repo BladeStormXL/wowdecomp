@@ -31,8 +31,8 @@ class CMapObj;
 class CMapObjDef;
 class CMapObjDefGroup;
 class CPortalView;
-struct SMOPortal;
-struct SMOPortalRef;
+struct BuildingPortal;
+struct BuildingPortalRef;
 
 class CAaBox;
 class C44Matrix;
@@ -62,7 +62,7 @@ enum WORLD_QUERY_FLAGS : uint32_t {
     // WMO groups, mapped to SMOPoly ignore flags by CMapObj::CreateWmoIgnoreFlags.
     WORLD_QUERY_WMO_COLLISION           = 0x00000010u,
     WORLD_QUERY_WMO_RENDER              = 0x00000020u,
-    WORLD_QUERY_WMO_CAMERA              = 0x00000040u, // Skips SMOPoly::F_NOCAMCOLLIDE faces.
+    WORLD_QUERY_WMO_CAMERA              = 0x00000040u, // Skips BuildingFace::F_NOCAMCOLLIDE faces.
     WORLD_QUERY_WMO_NON_OPAQUE          = 0x00000080u, // Render faces with a blended material only.
     WORLD_QUERY_TERRAIN                 = 0x00000100u,
     // Adds the per-area flight ceiling (MFBO) facets to box facet queries; set for flying movers.
@@ -250,7 +250,7 @@ class CWorldScene {
     // Screen area through which the exterior world is visible, grown by MergeIntoWorldRect;
     // m_maxViewDepth < 0 means none of it is (name inferred).
     static CPortalView s_worldPortalView;
-    static char* s_interiorSkybox;
+    static const char* s_interiorSkybox;
     // Set by CMapObj::RenderInterior when a viewer group is not exterior-classified (name inferred).
     static int32_t s_interiorGroupRendered;
     static float s_lodFarClip;

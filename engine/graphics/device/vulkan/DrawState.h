@@ -5,11 +5,13 @@
 #include <memory>
 #include <vector>
 #include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
+#include "engine/graphics/device/vulkan/StateTables.h"
 #include "engine/graphics/device/shader-translator/Fixed.h"
 #include "engine/graphics/device/shader-translator/Translator.h"
+#include "engine/graphics/device/world-programs/Records.h"
 
 /**
- * What draws need from one call to the next, private to State.cpp, Fixed.cpp and Draw.cpp.
+ * What draws need from one call to the next, private to State.cpp, Fixed.cpp, Draw.cpp and WorldRendererVulkan.cpp.
  *
  * It has three levels: the client's render states (CGxDevice), what they make (the pipeline's description, the fixed
  * function's key, the constants' slices, redone only for the dirty groups), and what the command buffer has bound
@@ -121,7 +123,8 @@ struct CGxDeviceVulkan::DrawState {
     };
 
     /**
-     * What the draws' command buffer has bound. A pipeline of null and counts of 0 stand for nothing.
+     * What the draws' command buffer has bound. A pipeline of null and counts of 0 stand for nothing. The functions record a
+     * state when it differs, or always on a command buffer that was never told any.
      */
     struct Bound {
         VkPipeline pipeline = VK_NULL_HANDLE;
@@ -141,6 +144,73 @@ struct CGxDeviceVulkan::DrawState {
         VkDeviceSize vertexStrides[MAX_STREAMS] = {};
         VkBuffer indexBuffer = VK_NULL_HANDLE;
         VkDeviceSize indexOffset = 0;
+        /// The push constants of the last draw of the world; without tables when another draw pushed its own since.
+        GxVk::WorldPush world = {};
+
+        void SetPipeline(VkCommandBuffer commands, VkPipeline value) {
+            if (this->pipeline != value) {
+                vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, value);
+                this->pipeline = value;
+            }
+        }
+
+        void SetTopology(VkCommandBuffer commands, VkPrimitiveTopology value) {
+            if (!this->dynamic || this->topology != value) {
+                vkCmdSetPrimitiveTopology(commands, value);
+                this->topology = value;
+            }
+        }
+
+        /// @param culling  as GxRs_Culling
+        void SetCulling(VkCommandBuffer commands, int32_t culling) {
+            const VkCullModeFlags value = !culling ? VK_CULL_MODE_NONE : culling == 1 ? VK_CULL_MODE_FRONT_BIT : VK_CULL_MODE_BACK_BIT;
+
+            if (!this->dynamic || this->cullMode != value) {
+                vkCmdSetCullMode(commands, value);
+                this->cullMode = value;
+            }
+        }
+
+        void SetDepth(VkCommandBuffer commands, bool test, bool write, EGxCmp function) {
+            const VkCompareOp compare = test ? GxVk::COMPARES[function] : VK_COMPARE_OP_ALWAYS;
+            // Vulkan writes no depth with the test disabled: a draw that only writes passes always instead.
+            const VkBool32 enable = test || write ? VK_TRUE : VK_FALSE;
+            const VkBool32 writes = write ? VK_TRUE : VK_FALSE;
+
+            if (!this->dynamic || this->depthTest != enable) {
+                vkCmdSetDepthTestEnable(commands, enable);
+                this->depthTest = enable;
+            }
+
+            if (!this->dynamic || this->depthWrite != writes) {
+                vkCmdSetDepthWriteEnable(commands, writes);
+                this->depthWrite = writes;
+            }
+
+            if (!this->dynamic || this->depthCompare != compare) {
+                vkCmdSetDepthCompareOp(commands, compare);
+                this->depthCompare = compare;
+            }
+        }
+
+        void SetDepthBias(VkCommandBuffer commands, float value) {
+            if (!this->dynamic || (this->depthBias != 0.0f) != (value != 0.0f)) {
+                vkCmdSetDepthBiasEnable(commands, value != 0.0f ? VK_TRUE : VK_FALSE);
+            }
+
+            if (!this->dynamic || this->depthBias != value) {
+                vkCmdSetDepthBias(commands, value, 0.0f, 0.0f);
+                this->depthBias = value;
+            }
+        }
+
+        void SetBlendFactor(VkCommandBuffer commands, float value) {
+            if (!this->dynamic || this->blendFactor != value) {
+                const float constants[4] = { value, value, value, value };
+                vkCmdSetBlendConstants(commands, constants);
+                this->blendFactor = value;
+            }
+        }
     };
 
     uint32_t dirty = DIRTY_ALL;

@@ -40,9 +40,12 @@
 #include "game/world/WorldParam.h"
 #include "game/world/shadows/shadow.h"
 #include "game/app/WowSysMessageOutput.h"
+#include "tools/render-bench/Buildings.h"
 #include "tools/render-bench/Clock.h"
 #include "tools/render-bench/Entities.h"
+#include "tools/render-bench/Formula.h"
 #include "tools/render-bench/Image.h"
+#include "tools/render-bench/Queries.h"
 #include "tools/render-bench/Startup.h"
 #include "tools/render-bench/World.h"
 
@@ -77,6 +80,10 @@ static const char USAGE[] =
     "  -restart <W>x<H>   changes the window's size with gxRestart, halfway through the first warm-up: the pictures then\n"
     "                     compare with those of a run that starts at that size\n"
     "  -cvar <name=value> any setting of the client; can be repeated\n"
+    "  -formula <draws>   no scene: compares the first world program of our own with the game's, on pictures of the same\n"
+    "                     objects, then times both, on that many small objects and on a few large ones\n"
+    "  -queries <count>   asks the world that many points around the camera of each scene, once it is loaded, and writes\n"
+    "                     the answers to <scene>-queries.txt: two builds that answer the same write the same bytes\n"
     "  A scene: name map x y z yaw pitch time [weather=rain|snow|sand] [effect=<ID of ScreenEffect.dbc>]\n"
     "           [view=<left>,<right>,<bottom>,<top>]\n"
     "    map: its ID or its folder's name; yaw: degrees from north to west; pitch: degrees up; time: HH:MM\n"
@@ -89,6 +96,9 @@ static const char USAGE[] =
     "    * count x y z facing spacing columns scale display[:weapon] ...\n"
     "      a block of them. x y z: the middle of its first row, the next ones behind it; the displays, then four\n"
     "      animations (stand, run, walk, ready) and the phases, take turns\n"
+    "RenderBench64 -data <Data folder> -buildings <seconds> [-run <folder>]\n"
+    "  reads every building of the archives with the client's readers and prints the counts and the refusals, then\n"
+    "  reads damaged copies of them for that many seconds; draws nothing. Exit code 4 when a file was refused\n"
     "RenderBench64 -compare <a.bmp> <b.bmp> [<difference.bmp>] [-threshold <0 to 255>]\n"
     "  prints the mean absolute difference (0 to 255) and the share of the pixels over the threshold (default 8);\n"
     "  the difference picture is 8 times brighter than the difference\n"
@@ -172,6 +182,12 @@ struct Options {
     uint32_t warmup = 240;
     uint32_t limit = 180;
     uint32_t pictures = 1;
+    /// Objects of the timed scene of -formula; 0: the scenes are drawn instead.
+    uint32_t formula = 0;
+    /// Points asked around the camera of each scene; 0 for none.
+    uint32_t queries = 0;
+    /// Reads the buildings in place of drawing; seconds of damaged copies.
+    int32_t buildings = -1;
     /// Yards a second forward, left and up, degrees a second to the left.
     float move[4] = {};
 };
@@ -401,9 +417,29 @@ static void MoveCamera() {
     WorldMoveCamera(position, yaw + move[3] * DEGREE * seconds, scene.pitch * DEGREE);
 }
 
+/** A frame of -formula. */
+static void PaintFormula() {
+    if (s_step == STEP_DONE) {
+        return;
+    }
+
+    const FORMULA_STATE state = FormulaPaint(s_options.formula, s_options.out);
+
+    if (state != FORMULA_RUNNING) {
+        s_exitCode = state == FORMULA_ALIKE ? EXIT_DONE : EXIT_SCENE;
+        SetStep(STEP_DONE);
+        EventPostCloseEx(s_context);
+    }
+}
+
 /** The screen layer: a frame of the scene. */
 static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, float elapsedSec) {
     ClockScope clock;
+
+    if (s_options.formula) {
+        PaintFormula();
+        return;
+    }
 
     if (s_step == STEP_OPEN) {
         OpenScene();
@@ -421,6 +457,17 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
             s_idleFrames = 0;
         } else if (s_idleFrames >= LOADED_IDLE_FRAMES) {
             s_loadSeconds = ClockRealSeconds() - s_sceneStart;
+
+            if (s_options.queries) {
+                const Scene& scene = s_scenes[s_scene];
+                const std::string path = s_options.out + "\\" + scene.name + "-queries.txt";
+
+                if (!QueriesWrite(path.c_str(), C3Vector(scene.position[0], scene.position[1], scene.position[2]), s_options.queries)) {
+                    printf("%s: could not write %s\n", scene.name.c_str(), path.c_str());
+                    s_exitCode = EXIT_SCENE;
+                }
+            }
+
             g_rndSeed.SetSeed(1);
             SetStep(STEP_WARM_UP);
         }
@@ -641,6 +688,13 @@ static int RunEngine() {
     if (!StartupOpenData((s_options.data + "\\").c_str())) {
         printf("no game data in %s\\Data\n", s_options.data.c_str());
         return EXIT_START;
+    }
+
+    if (s_options.buildings >= 0) {
+        const bool read = BuildingsCheck(static_cast<uint32_t>(s_options.buildings));
+        StartupCloseData();
+        s_step = STEP_DONE;
+        return read ? EXIT_DONE : EXIT_SCENE;
     }
 
     BaseInitializeGlobal();
@@ -972,8 +1026,14 @@ static int Run(int argc, char** argv) {
             s_options.warmup = static_cast<uint32_t>(std::max(atoi(value), 1));
         } else if (option == "-limit") {
             s_options.limit = static_cast<uint32_t>(std::max(atoi(value), 1));
+        } else if (option == "-buildings") {
+            s_options.buildings = std::max(atoi(value), 0);
+        } else if (option == "-queries") {
+            s_options.queries = static_cast<uint32_t>(atoi(value));
         } else if (option == "-pictures") {
             s_options.pictures = static_cast<uint32_t>(std::max(atoi(value), 1));
+        } else if (option == "-formula") {
+            s_options.formula = static_cast<uint32_t>(std::max(atoi(value), 1));
         } else if (option == "-move" && sscanf(value, "%f,%f,%f,%f", &s_options.move[0], &s_options.move[1], &s_options.move[2], &s_options.move[3]) == 4) {
             continue;
         } else if (option == "-cvar" && strchr(value, '=')) {
@@ -1060,5 +1120,6 @@ int main() {
     }
 
     fflush(nullptr);
-    return fiber.result;
+    // Storm ends the process with its own exit code once it is destroyed: 0 unless it is told.
+    StormExit(fiber.result);
 }
