@@ -273,6 +273,7 @@ class EngineImpl final : public Engine {
         record.bus = params.bus;
         record.order = m_nextOrder++;
         record.looping = params.looping;
+        record.priority = params.priority;
         auto start = std::make_unique<StartData>();
         start->samples = sound->samples.data();
         start->stream = nullptr;
@@ -288,6 +289,13 @@ class EngineImpl final : public Engine {
         const float coneLength = std::sqrt(cone.x * cone.x + cone.y * cone.y + cone.z * cone.z);
         cone = coneLength > 1e-6f && std::isfinite(coneLength) ? Vec3 { cone.x / coneLength, cone.y / coneLength, cone.z / coneLength } : Vec3 {};
         start->busIndex = busIndex(params.bus);
+        // Over a limit that mutes, the newcomer starts silent; update() then ranks it with the others.
+        record.limitTarget = overMuteLimit(params.limit) ? 0.0f : 1.0f;
+        start->limitGain = record.limitTarget;
+        const Vec3 offset { params.position.x - m_listener.x, params.position.y - m_listener.y, params.position.z - m_listener.z };
+        const float distance = std::sqrt(offset.x * offset.x + offset.y * offset.y + offset.z * offset.z);
+        const float loudness = params.volume * (params.spatial ? distanceGain(params.minDistance, params.maxDistance, distance, m_config.rolloffScale) : 1.0f);
+        m_mixer.shared[slot].loudness.store(std::isfinite(loudness) ? loudness : 0.0f, std::memory_order_relaxed);
         if (sound->kind == LoadKind::Streamed) {
             record.stream = makeStream(sound, start->startFrame, params.looping);
             start->stream = record.stream.get();
@@ -322,7 +330,13 @@ class EngineImpl final : public Engine {
         }
     }
 
-    void setPriority(VoiceId voice, int32_t priority) override { sendValue(voice, Op::Priority, static_cast<float>(priority)); }
+    void setPriority(VoiceId voice, int32_t priority) override {
+        if (VoiceRecord* record = voiceRecord(voice)) {
+            record->priority = priority;
+            sendValue(voice, Op::Priority, static_cast<float>(priority));
+        }
+    }
+
     void setPosition(VoiceId voice, const Vec3& position) override { sendValue(voice, Op::Position, position.x, position.y, position.z); }
     void setDistances(VoiceId voice, float minDistance, float maxDistance) override { sendValue(voice, Op::Distances, minDistance, maxDistance); }
     void setSpatialBlend(VoiceId voice, float blend) override { sendValue(voice, Op::Blend, blend); }
@@ -335,8 +349,13 @@ class EngineImpl final : public Engine {
     }
 
     void setLimit(VoiceId voice, LimitId limit) override {
-        if (VoiceRecord* record = voiceRecord(voice)) {
+        if (VoiceRecord* record = voiceRecord(voice); record && record->limit != limit) {
+            record->limit = 0;
+            const bool over = overMuteLimit(limit);
             record->limit = limit;
+            if (over && !record->stopped) {
+                setLimitGain(slotOf(voice), 0.0f, m_limits[limit - 1].fade);
+            }
         }
     }
 
@@ -586,6 +605,8 @@ class EngineImpl final : public Engine {
         LimitId limit = 0;
         BusId bus = 0;
         uint64_t order = 0;
+        int32_t priority = 128;
+        float loudness = 0.0f; // as read for the last ranking
         float limitTarget = 1.0f;
     };
 
@@ -779,17 +800,63 @@ class EngineImpl final : public Engine {
         return true;
     }
 
+    void setLimitGain(uint16_t slot, float target, float fadeSeconds) {
+        m_voices[slot].limitTarget = target;
+        Command command;
+        command.op = Op::LimitGain;
+        command.slot = slot;
+        command.values[0] = target;
+        command.values[1] = fadeSeconds;
+        send(command);
+    }
+
+    bool mutes(const VoiceRecord& record) const {
+        return record.used && !record.stopped && !record.ended && record.limit >= 1 && record.limit <= m_limits.size() && m_limits[record.limit - 1].used && m_limits[record.limit - 1].behavior == LimitBehavior::Mute;
+    }
+
+    // True when a limit that mutes already lets as many voices be heard as it may.
+    bool overMuteLimit(LimitId limitId) const {
+        if (limitId < 1 || limitId > m_limits.size() || !m_limits[limitId - 1].used || m_limits[limitId - 1].behavior != LimitBehavior::Mute) {
+            return false;
+        }
+        uint32_t heard = 0;
+        for (const VoiceRecord& record : m_voices) {
+            if (record.limit == limitId && mutes(record) && record.limitTarget > 0.0f) {
+                heard++;
+            }
+        }
+        return heard >= m_limits[limitId - 1].maxAudible;
+    }
+
+    // Under each limit that mutes, the voices heard are the most important ones, then the loudest, then the oldest,
+    // chosen again at every update: a voice that comes near takes the place of one that went far.
     void applyMuteLimits() {
         // There can be thousands of limits and few voices: start from the voices.
         m_ordered.clear();
         for (uint16_t slot = 0; slot < Mixer::MaxVoices; slot++) {
-            const VoiceRecord& record = m_voices[slot];
-            if (record.used && !record.stopped && !record.ended && record.limit >= 1 && record.limit <= m_limits.size() && m_limits[record.limit - 1].used && m_limits[record.limit - 1].behavior == LimitBehavior::Mute) {
+            VoiceRecord& record = m_voices[slot];
+            if (mutes(record)) {
+                // Read once: the mixing thread changes it, and a sort needs values that hold still.
+                record.loudness = m_mixer.shared[slot].loudness.load(std::memory_order_relaxed);
                 m_ordered.push_back(slot);
+            } else if (record.used && !record.stopped && !record.ended && record.limitTarget != 1.0f) {
+                // It left the limit that held it down.
+                setLimitGain(slot, 1.0f, 0.0f);
             }
         }
         std::sort(m_ordered.begin(), m_ordered.end(), [this](uint16_t a, uint16_t b) {
-            return m_voices[a].limit != m_voices[b].limit ? m_voices[a].limit < m_voices[b].limit : m_voices[a].order < m_voices[b].order;
+            const VoiceRecord& ra = m_voices[a];
+            const VoiceRecord& rb = m_voices[b];
+            if (ra.limit != rb.limit) {
+                return ra.limit < rb.limit;
+            }
+            if (ra.priority != rb.priority) {
+                return ra.priority < rb.priority;
+            }
+            if (ra.loudness != rb.loudness) {
+                return ra.loudness > rb.loudness;
+            }
+            return ra.order < rb.order;
         });
         uint32_t rank = 0;
         for (size_t n = 0; n < m_ordered.size(); n++) {
@@ -798,13 +865,7 @@ class EngineImpl final : public Engine {
             const Limit& limit = m_limits[record.limit - 1];
             const float target = rank < limit.maxAudible ? 1.0f : 0.0f;
             if (record.limitTarget != target) {
-                record.limitTarget = target;
-                Command command;
-                command.op = Op::LimitGain;
-                command.slot = m_ordered[n];
-                command.values[0] = target;
-                command.values[1] = limit.fade;
-                send(command);
+                setLimitGain(m_ordered[n], target, limit.fade);
             }
         }
     }

@@ -70,6 +70,7 @@ void Mixer::apply(const Command& command) {
             voice.minDistance = voice.data.params.minDistance;
             voice.maxDistance = voice.data.params.maxDistance;
             voice.bus = voice.data.busIndex;
+            voice.limitGain = voice.limitTarget = voice.data.limitGain;
             Shared& s = shared[command.slot % MaxVoices];
             s.frame.store(voice.position, std::memory_order_relaxed);
             s.audibility.store(0.0f, std::memory_order_relaxed);
@@ -163,7 +164,7 @@ void Mixer::apply(const Command& command) {
 // Sets the gains a voice should reach in this chunk and how loud it is, for the choice of the voices that are mixed.
 void Mixer::prepare(Voice& voice) {
     const VoiceParams& params = voice.data.params;
-    float gain = voice.volume * voice.limitGain;
+    float gain = voice.volume;
     float left = m_config.twoDimensionalGain;
     float right = m_config.twoDimensionalGain;
     float doppler = 1.0f;
@@ -203,6 +204,8 @@ void Mixer::prepare(Voice& voice) {
         left = 0.0f;
         right = 0.0f;
     }
+    voice.loudness = gain;
+    gain *= voice.limitGain;
     voice.audibility = gain;
     voice.targetLeft = gain * left;
     voice.targetRight = gain * right;
@@ -405,10 +408,11 @@ void Mixer::chunk(float* out, uint32_t frameCount) {
         if (voice.bus && m_buses[voice.bus % MaxBuses]) {
             m_buses[voice.bus % MaxBuses]->voices.fetch_add(1, std::memory_order_relaxed);
         }
+        prepare(voice);
+        shared[slot].loudness.store(voice.loudness, std::memory_order_relaxed);
         if (voice.state == State::Paused) {
             continue;
         }
-        prepare(voice);
         m_order[playing++] = slot;
     }
 

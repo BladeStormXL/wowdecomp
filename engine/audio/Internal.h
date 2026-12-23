@@ -136,6 +136,7 @@ struct StartData {
     uint32_t sampleRate;
     VoiceParams params; // bus and limit are resolved by the sender
     uint16_t busIndex;
+    float limitGain;    // 0 for a voice that starts over a limit that mutes
 };
 
 struct Command {
@@ -179,6 +180,9 @@ class Mixer {
     struct Shared {
         std::atomic<uint64_t> frame { 0 };
         std::atomic<float> audibility { 0.0f };
+        // Volume after distance, before the gain of a limit. The game's thread writes its own estimate when it makes
+        // the voice, then the mixing thread keeps it up to date, also while the voice is paused.
+        std::atomic<float> loudness { 0.0f };
         std::atomic<bool> audible { false };
     };
     std::array<Shared, MaxVoices> shared;
@@ -219,6 +223,7 @@ class Mixer {
         float targetRight = 0.0f;
         float targetSend = 0.0f;
         float audibility = 0.0f;
+        float loudness = 0.0f;
         float step = 1.0f;
     };
 

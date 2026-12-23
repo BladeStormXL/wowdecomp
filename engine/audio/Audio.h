@@ -59,7 +59,7 @@ class FileSource {
 };
 
 enum class LimitBehavior {
-    Mute,        // a voice over the limit plays silent and comes up when a place frees
+    Mute,        // the most important, then the loudest voices are heard; the others play silent until they rank
     StealLowest, // a voice over the limit stops the quietest one
     Fail,        // a voice over the limit does not start
 };

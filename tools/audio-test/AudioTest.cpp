@@ -462,6 +462,47 @@ void testLimits() {
     render(*engine, 9600);
     check(near(engine->status(second).audibility, 1.0, 1e-3), "and lets it up when the first stops", engine->status(second).audibility, 1.0);
 
+    // The voice heard under a limit that mutes is the most important one, then the loudest; not the oldest.
+    {
+        auto ranked = makeEngine();
+        const audio::SoundId tone = load(*ranked, makeWav(sine(48000, 48000, 440.0, 0.25), 1, 48000));
+        ranked->setListener({ 0, 0, 0 }, { 1, 0, 0 }, { 0, 0, 1 }, { 0, 0, 0 });
+        const audio::LimitId one = ranked->createLimit(1);
+        ranked->setLimitBehavior(one, audio::LimitBehavior::Mute, 0.05f);
+        audio::VoiceParams placed;
+        placed.spatial = true;
+        placed.looping = true;
+        placed.limit = one;
+        placed.minDistance = 2.0f;
+        placed.maxDistance = 100.0f;
+        placed.position = { 40, 0, 0 };
+        const audio::VoiceId far = ranked->createVoice(tone, placed);
+        ranked->setPaused(far, false);
+        render(*ranked, 4800);
+        placed.position = { 4, 0, 0 };
+        const audio::VoiceId close = ranked->createVoice(tone, placed);
+        ranked->setPaused(close, false);
+        // The newcomer starts silent over the limit, then takes the place: one voice at most is heard at full gain.
+        std::vector<float> out = render(*ranked, 256);
+        const double nearLevel = 0.25 / std::sqrt(2.0) * std::cos(std::numbers::pi / 4.0) * audio::Engine::distanceGain(2.0f, 100.0f, 4.0f, 4.0f);
+        check(peak(out) < nearLevel * 0.5, "a newcomer over a limit that mutes starts silent", peak(out), 0.0);
+        render(*ranked, 9600);
+        out = render(*ranked, 9600);
+        check(ranked->status(far).audibility == 0.0f && ranked->status(close).audibility > 0.0f && near(rms(out, 0, 0, 9600), nearLevel, 0.0005), "then the nearer voice is the one heard, the older and farther one is silent", rms(out, 0, 0, 9600), nearLevel);
+        ranked->setPosition(close, { 80, 0, 0 });
+        render(*ranked, 9600);
+        render(*ranked, 9600);
+        check(ranked->status(far).audibility > 0.0f && ranked->status(close).audibility == 0.0f, "the two change places when the near one goes far", ranked->status(far).audibility);
+        ranked->setPriority(close, 10);
+        render(*ranked, 9600);
+        render(*ranked, 9600);
+        check(ranked->status(far).audibility == 0.0f && ranked->status(close).audibility > 0.0f, "and a more important voice is heard before a louder one", ranked->status(close).audibility);
+        ranked->setLimit(close, 0);
+        render(*ranked, 9600);
+        render(*ranked, 9600);
+        check(ranked->status(far).audibility > 0.0f && ranked->status(close).audibility > 0.0f, "a voice that leaves the limit frees its place and is heard", ranked->status(far).audibility);
+    }
+
     // Every voice in use: a newcomer cannot start, so the limit must not stop a voice for it.
     auto full = makeEngine();
     const audio::SoundId loop = load(*full, makeWav(sine(48000, 48000, 440.0, 0.25), 1, 48000));

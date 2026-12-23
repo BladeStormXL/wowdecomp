@@ -80,8 +80,11 @@ sounds at the next frame.
 
 **Limits by sound kit.** Each sound kit has two limits of 3 sounds heard together. A sound starts under the first
 (the quietest is stopped to make room) and moves to the second after the 400 ms window. The second limit has one of
-three behaviours, chosen per play: stop the quietest (default), refuse the newcomer, or keep the newcomer silent and
-bring it up when a place frees, with a fade time (default 0.5 s).
+three behaviours, chosen per play: stop the quietest (default), refuse the newcomer, or mute. Under a limit that
+mutes every sound keeps playing and the ones heard are chosen again at each update, as in section 4: the lower
+priority number first, then the louder at the listener (volume after distance, before the limit), then the older.
+The others are silent. A newcomer over the limit starts silent; a sound that gains or loses its place moves to its
+new level over the fade time (default 0.5 s). So the three nearest of five torches are heard, whichever lit first.
 
 **Limits by kind**, kept by the game itself: at most 1 racial cinematic, 1 vocal error, 2 splashes, 1 exertion,
 2 weapon swings, 2 injuries, 1 player injury, 6 footsteps, 4 impacts, ... A play over the limit is refused.
