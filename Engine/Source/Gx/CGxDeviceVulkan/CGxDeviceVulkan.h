@@ -18,8 +18,8 @@
  * the client reads its back buffer, and copies from it, in the middle of a frame.
  *
  * Its code is split by subject: CGxDeviceVulkan.cpp (life cycle, caps, shaders, presentation), Window.cpp, Buffers.cpp,
- * Textures.cpp, Targets.cpp (render targets, passes, copies, read back), Queries.cpp, State.cpp (render states and fixed
- * function) and Draw.cpp.
+ * Textures.cpp, Targets.cpp (render targets, passes, copies, read back), Queries.cpp, State.cpp (render states),
+ * Fixed.cpp (fixed function) and Draw.cpp.
  */
 class CGxDeviceVulkan : public CGxDevice {
     public:
@@ -247,9 +247,33 @@ class CGxDeviceVulkan : public CGxDevice {
     void IShaderRelease(CGxShader* shader);
     void IReleaseShaders();
     /**
+     * Frees what a shader has on the GPU: before it is destroyed, and when its code changed. The next draw that uses it
+     * translates it again.
+     */
+    void IShaderRelease(CGxShader* shader);
+    /**
      * Records everything the next draw needs. False when it cannot be drawn (a refused program or pipeline).
      */
     bool IStateSync(EGxPrim primType, bool indexed);
+    void ISetTexGen(uint32_t tmu, int32_t texGen);
+    void ISyncTargets();
+    void ISyncPrograms();
+    void ISyncLayout();
+    void ISyncTextures();
+    bool ISyncRegisters(uint32_t stage, uint32_t rows);
+    bool ISyncVertexBuffers(VkCommandBuffer commands);
+    void ISyncDynamicStates(VkCommandBuffer commands, VkPrimitiveTopology topology);
+    VkViewport IViewport();
+    VkRect2D IScissor();
+
+    // Fixed.cpp
+    void ISyncFixedTransforms();
+    /**
+     * Finds the fixed function programs of the draw and puts them in the pipeline's description.
+     */
+    void ISyncFixedPrograms();
+    bool ISyncFixedVertex();
+    bool ISyncFixedPixel();
 
     // Draw.cpp
     virtual void Draw(CGxBatch* batch, int32_t count);
