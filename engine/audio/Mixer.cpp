@@ -279,6 +279,8 @@ void Mixer::apply(const Command& command) {
             if (voice.state != State::Free && !voice.data.stream) {
                 voice.position = std::min(command.frame, voice.data.frames);
                 voice.fraction = 0;
+                // The place is the new one from now on, also while the new decoder has given nothing yet.
+                shared[command.slot % MaxVoices].frame.store(command.extra, std::memory_order_relaxed);
             }
             break;
         case Op::SwapStream:
@@ -287,6 +289,7 @@ void Mixer::apply(const Command& command) {
                 voice.data.startFrame = command.extra;
                 voice.consumed = 0;
                 voice.fraction = 0;
+                shared[command.slot % MaxVoices].frame.store(voice.position, std::memory_order_relaxed);
             }
             break;
         case Op::Listener:
@@ -381,6 +384,22 @@ void Mixer::render(Voice& voice, uint16_t slot, bool audible, uint32_t frameCoun
     const uint64_t advance = span >> 32;
     const uint32_t need = static_cast<uint32_t>(advance) + 2;
 
+    bool finished = false;
+    uint32_t available = 0;
+    if (data.stream) {
+        // In this order: what the decoder adds between the two reads must not be taken for the end.
+        finished = data.stream->finished();
+        available = data.stream->available();
+        if (available < need && !finished) {
+            // Nothing is taken: the voice waits for its data and is not heard yet. Its first block still starts at
+            // full level, and a stop before it is silent.
+            if (data.stream->primed()) {
+                streamUnderruns.fetch_add(1, std::memory_order_relaxed);
+            }
+            return;
+        }
+    }
+
     std::array<float, MaxChannels> targets {};
     float targetSend = 0.0f;
     if (audible && voice.state != State::Stopping) {
@@ -401,16 +420,6 @@ void Mixer::render(Voice& voice, uint16_t slot, bool audible, uint32_t frameCoun
     bool ended = false;
     if (data.stream) {
         Stream& stream = *data.stream;
-        // In this order: what the decoder adds between the two reads must not be taken for the end.
-        const bool finished = stream.finished();
-        const uint32_t available = stream.available();
-        if (available < need && !finished) {
-            // Nothing is taken: the voice waits for its data.
-            if (stream.primed()) {
-                streamUnderruns.fetch_add(1, std::memory_order_relaxed);
-            }
-            return;
-        }
         const uint32_t have = std::min(available, need);
         if (!silent) {
             stream.peek(m_scratch.data(), have);

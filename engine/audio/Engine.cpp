@@ -383,6 +383,8 @@ class EngineImpl final : public Engine {
             command.op = Op::SwapStream;
             command.stream = stream.get();
             command.extra = std::min(frame, record->sound->info.frames);
+            // Told at once to who asks for the place; the mixing thread confirms it when it takes the new decoder.
+            m_mixer.shared[command.slot].frame.store(command.extra, std::memory_order_relaxed);
             send(command);
             retire(std::move(record->stream));
             record->stream = std::move(stream);
