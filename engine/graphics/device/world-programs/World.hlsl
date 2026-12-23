@@ -48,7 +48,7 @@ Varyings WorldVs(VertexInput input) {
     const MaterialGpu material = GetMaterial(instance.material);
     const float3 position = mul(object.toWorld, float4(input.position, 1.0));
     const float4 color = HasInput(GXVK_INPUT_COLOR0) ? input.color : float4(1.0, 1.0, 1.0, 1.0);
-
+    const float4 tint = UnpackColor(object.color);
     const float3 normal = SafeNormalize(mul((float3x3)object.toWorld, input.normal));
     const float distance = dot(view.toView[2], float4(position, 1.0));
 
@@ -58,12 +58,12 @@ Varyings WorldVs(VertexInput input) {
     output.texcoord = input.texcoord;
     output.fog = FogFactor(light, distance);
     output.texture0 = GetTextureSlots(material.textures[0]);
-    output.fogColorAlphaTest = float4(light.fogColor, material.alphaTest);
+    output.fogColorAlphaTest = float4(light.fogColor, material.alphaTest * (material.flags & GXVK_MATERIAL_CUTOUT ? tint.a : 1.0));
     output.shadow = FindShadow(kShadow ? light.shadow : 0, position, normal, distance);
-    output.color = color;
+    output.color = color * tint;
 
     if (light.rule != GXVK_LIGHT_NONE) {
-        const float3 received = LightReceived(light, position, normal);
+        const float3 received = LightReceived(light, position, normal) * tint.rgb;
         const float3 given = GetParameter(instance.parameters).rgb;
         output.color.rgb = saturate((light.rule == GXVK_LIGHT_ADDED ? received * (127.0 / 255.0) + color.rgb : received * color.rgb) + given);
     }
@@ -75,12 +75,12 @@ float4 WorldPs(Varyings input) : SV_Target {
     float4 color = SampleSlots(input.texture0, input.texcoord) * input.color;
 
     const bool receivesShadow = kShadow && input.shadow.rule != 0;
-    const float2 alphas = float2(color.a, input.fogColorAlphaTest.w);
-    // The game leaves the test to the hardware, which makes it on the 8 bits of the target, but where there is a shadow the program
-    // makes it itself, on the whole value.
-    const float2 tested = receivesShadow ? alphas : round(saturate(alphas) * 255.0);
+    const float needed = input.fogColorAlphaTest.w;
+    // The game leaves the test to the hardware, which makes it on the 8 bits of the target, with a limit cut to 8 bits. But where
+    // there is a shadow the program makes it itself, on the whole values. A limit that is a whole number stays one.
+    const bool passes = receivesShadow ? color.a >= needed : round(saturate(color.a) * 255.0) >= floor(needed * 255.0 + 0.001);
 
-    if (tested.x < tested.y) {
+    if (!passes) {
         discard;
     }
 

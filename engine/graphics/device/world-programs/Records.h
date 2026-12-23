@@ -136,7 +136,7 @@ struct ObjectGpu {
     float3x4 toWorld;
     /// Of the placement, the same on every axis: normals are divided by it.
     float scale;
-    /// A tint and the opacity, 8 bits each, red in the low ones.
+    /// A tint and the opacity, 8 bits each, red in the low ones: all ones for neither.
     uint color;
     /// From CGxDevice::PlaceBones: good until the end of the frame, as every number here. A matrix is GXVK_BONE_ROWS rows.
     uint firstBone;

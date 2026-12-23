@@ -60,6 +60,11 @@ float4 GetBoneRow(uint row) {
     return tables.boneRows.Get().at[row];
 }
 
+/// ObjectGpu::color, each from 0 to 1.
+float4 UnpackColor(uint color) {
+    return float4(uint4(color, color >> 8, color >> 16, color >> 24) & 0xFF) / 255.0;
+}
+
 uint GetImageSlot(uint textureWord) {
     const TablesGpu tables = GetTables();
     return tables.textures.Get().at[textureWord & GXVK_TEXTURE_NUMBER_MASK];

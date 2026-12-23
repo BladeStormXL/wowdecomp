@@ -138,6 +138,7 @@ static_assert(sizeof(Vertex) == 36);
 static void SetPlace(ObjectGpu& object, float x) {
     object.toWorld[0] = object.toWorld[5] = object.toWorld[10] = object.scale = 1.0f;
     object.toWorld[3] = x;
+    object.color = UINT32_MAX;
 }
 
 static void SetColor(float3& color, float red, float green, float blue) {

@@ -4,17 +4,22 @@
 
 // The surface of a building with one texture:
 //
-//   colour = texture * light * 2, in the fog of the setting. The light comes from LightGpu::rule, for each vertex.
+//   colour = texture * light * 2, in the fog of the setting. The light comes from LightGpu::rule, for each vertex. The tint of
+//            ObjectGpu::color multiplies what the surface receives: not what it gives, nor a light made in advance.
 //            A shadow then darkens it (LightGpu::shadow), for each pixel.
-//   alpha  = texture * vertex colour; below MaterialGpu::alphaTest nothing is drawn.
+//   alpha  = texture * vertex colour * the opacity of ObjectGpu::color; below MaterialGpu::alphaTest nothing is drawn.
 //
+//   MaterialGpu::flags           GXVK_MATERIAL_CUTOUT
 //   MaterialGpu::textures[0]     the texture
 //   InstanceGpu::parameters      a row: the light the surface gives by itself, added to the one it receives; 0 for none
 #define GXVK_FORMULA_BUILDING_DIFFUSE 0
 #define GXVK_FORMULAS 1
 
+// MaterialGpu::flags: alphaTest follows the opacity of the object, so that the outline of a leaf stays the same while it fades.
+#define GXVK_MATERIAL_CUTOUT 0x1u
+
 // LightGpu::rule. The light is half of what it is on screen, so that it can brighten.
-#define GXVK_LIGHT_NONE 0 // the vertex colour alone
+#define GXVK_LIGHT_NONE 0 // the vertex colour and the tint alone
 #define GXVK_LIGHT_TINTED 1 // what the sun, the ambient and the local lights give, times the vertex colour
 #define GXVK_LIGHT_ADDED 2 // half of it, added to the vertex colour: that one is a light too, made in advance
 
