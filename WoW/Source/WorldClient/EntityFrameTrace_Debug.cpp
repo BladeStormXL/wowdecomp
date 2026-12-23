@@ -283,6 +283,8 @@ int32_t ConsoleCommand_EntityFrameTrace(const char* command, const char* argumen
 void EntityFrameTraceRegisterConsoleCommands() {
     ConsoleCommandRegister("entityFrameTrace", ConsoleCommand_EntityFrameTrace, CATEGORY_DEBUG, "start | stop | dump: checks the deferred entity callbacks against the original order, into Logs\\EntityFrameTrace.log");
     s_cvDeferred = CVar::Register("entityLogicDeferred", "1: the entity callbacks run after the cull. 0: in the middle of it, as in the original", CVAR_FLAGS::CVAR_NONE, "1", nullptr, CATEGORY_DEBUG, false, nullptr, false);
+    // Register archives every variable; a route left at 0 must not come back in the next session.
+    s_cvDeferred->m_flags &= ~CVAR_FLAGS::CVAR_ARCHIVE;
 }
 
 void EntityFrameTraceBeginFrame() {
@@ -319,7 +321,8 @@ void EntityFrameTraceAccepted(CMapEntity* entity, uint32_t set, uint32_t slot, u
         return;
     }
 
-    if (s_lines.empty() || s_lines.back().m_entity != entity || s_lines.back().m_accepted) {
+    // The hidden set is filled without a test of the cull: its lines are always their own.
+    if (set == 1 || s_lines.empty() || s_lines.back().m_entity != entity || s_lines.back().m_accepted) {
         TraceLine line = {};
         line.m_entity = entity;
         line.m_guid = entity->funcParam64;
