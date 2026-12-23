@@ -26,10 +26,17 @@ static const uint32_t* Fields(void* object) {
     return reinterpret_cast<const uint32_t*>(static_cast<const CGObject_C*>(object)->m_obj);
 }
 
-// Complete: PostInit has run, and PostReenable for an object that came back.
+// Complete: PostInit has run, and PostReenable for an object that came back. An item never clears the flag of a pending
+// PostReenable (CGItem_C::PostReenable does not call its base), so it is not asked for one.
 static bool Ready(void* object) {
-    uint32_t flags = static_cast<const CGObject_C*>(object)->m_modelFlags;
-    return (flags & OBJECT_MODEL_FLAG_POST_INITED) && !(flags & OBJECT_MODEL_FLAG_POST_REENABLE_PENDING);
+    const CGObject_C* self = static_cast<const CGObject_C*>(object);
+    uint32_t flags = self->m_modelFlags;
+
+    if (!(flags & OBJECT_MODEL_FLAG_POST_INITED)) {
+        return false;
+    }
+
+    return (self->m_obj->m_type & TYPE_ITEM) || !(flags & OBJECT_MODEL_FLAG_POST_REENABLE_PENDING);
 }
 
 static void Transform(void* object, ext_transform* out) {

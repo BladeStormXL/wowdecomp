@@ -679,6 +679,13 @@ static void DestroyRemovedObject(CGObject_C* object) {
             object->~CGObject_C();
             break;
         }
+        default: {
+            // Port: no destructor runs for a type that is none of these, and the memory goes all the same: its entity
+            // goes with it.
+            Ecs::ObjectDead(object->m_entity);
+            object->m_entity = 0;
+            break;
+        }
     }
 
     if (activePlayer) {
