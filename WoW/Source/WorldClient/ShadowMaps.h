@@ -17,8 +17,9 @@ class CMapObjDef;
  * The window moves by whole texels, so the shadows of what stands still do not crawl with the camera.
  *
  * A static map is drawn again when the window leaves it, when the light has turned, and when its casters are no longer
- * the ones it was drawn with: they are gathered again several times a second, each map at its turn, and at once when one
- * of them moves.
+ * the ones it was drawn with: they are gathered again several times a second, each map at its turn, and drawn when one of
+ * them moves. The two far maps have thousands of casters: both are done in small steps over several frames, into a spare
+ * map that takes the place of the old one once it is complete. A jump or another light draws every map at once.
  */
 class CShadowMaps {
     public:

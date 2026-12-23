@@ -93,8 +93,8 @@ class CShadowCache {
     /// The number of shadow maps an exterior has: the detail map (s_extDynShadow), then the bands.
     static const uint32_t NUM_MAPS = 4;
     /// The casters that do not move, one map for each shadow map, larger than it by s_staticMargin texels on each side.
-    /// Null when they are not kept apart.
-    static HTEXTURE s_staticShadows[NUM_MAPS];
+    /// The last is a spare, to draw one of them again while it is in use. Null when they are not kept apart.
+    static HTEXTURE s_staticShadows[NUM_MAPS + 1];
     static uint32_t s_staticMargin;
     /// Whether to keep them apart, for the modes that draw every caster each frame.
     static BOOL s_useStaticShadows;
