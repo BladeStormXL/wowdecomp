@@ -1,17 +1,12 @@
 #include "game/world/buildings/BuildingRead.h"
-#include <cmath>
-#include <cstring>
-#include <malloc.h>
-#include <type_traits>
-#include <vector>
-#include "game/world/buildings/BuildingChunks.h"
-#include "game/world/map/MapDefs.h"
+#include "game/world/buildings/BuildingReadParts.h"
 
-// See BuildingRead.h. This file is the only place that knows how the stock files are laid out.
+// See BuildingRead.h. This file is the only place that knows how the stock files are laid out; the newer files have
+// their reader in BuildingReadModern.cpp.
+
+using namespace BuildingReadParts;
 
 namespace {
-
-constexpr uint32_t STOCK_VERSION = 17;
 
 constexpr uint32_t MVER = ChunkTag("MVER");
 // The root file.
@@ -53,205 +48,6 @@ constexpr uint32_t MLIQ = ChunkTag("MLIQ");
 constexpr uint32_t MORI = ChunkTag("MORI");
 constexpr uint32_t MORB = ChunkTag("MORB");
 
-// The sizes of the records of the stock files.
-constexpr size_t HEADER_SIZE = 64;
-constexpr size_t MATERIAL_SIZE = 64;
-constexpr size_t GROUP_INFO_SIZE = 32;
-constexpr size_t PORTAL_SIZE = 20;
-constexpr size_t PORTAL_REF_SIZE = 8;
-constexpr size_t VISIBLE_BLOCK_SIZE = 4;
-constexpr size_t LIGHT_SIZE = 48;
-constexpr size_t DOODAD_SET_SIZE = 32;
-constexpr size_t DOODAD_SIZE = 40;
-constexpr size_t GROUP_HEADER_SIZE = 68;
-constexpr size_t BATCH_SIZE = 24;
-constexpr size_t LIQUID_HEADER_SIZE = 30;
-
-static_assert(sizeof(C3Vector) == 12 && sizeof(C2Vector) == 8 && sizeof(CImVector) == 4 && sizeof(C4Plane) == 16);
-static_assert(sizeof(C4Quaternion) == 16 && sizeof(CAaBox) == 24 && sizeof(CAaBspNode) == 16 && sizeof(SMOFog) == 48);
-static_assert(sizeof(BuildingLiquidVertex) == 8 && sizeof(BuildingLiquidTile) == 1);
-
-/** A value of the file at an offset the caller has checked. */
-template <class T>
-T Load(Bytes bytes, size_t offset) {
-    static_assert(std::is_trivially_copyable_v<T>);
-    T value;
-    memcpy(static_cast<void*>(&value), bytes.data() + offset, sizeof(T));
-    return value;
-}
-
-struct Chunk {
-    uint32_t tag;
-    Bytes bytes;
-};
-
-class Chunks {
-    public:
-    bool Walk(Bytes bytes) {
-        return WalkChunks(bytes, [this](uint32_t tag, Bytes data) { m_chunks.push_back({ tag, data }); });
-    }
-
-    /** The bytes of the chunk with this tag, the first one or a later one; empty for none. */
-    Bytes Find(uint32_t tag, uint32_t occurrence = 0) const {
-        for (const Chunk& chunk : m_chunks) {
-            if (chunk.tag == tag && !occurrence--) {
-                return chunk.bytes;
-            }
-        }
-
-        return {};
-    }
-
-    bool Has(uint32_t tag, uint32_t occurrence = 0) const {
-        for (const Chunk& chunk : m_chunks) {
-            if (chunk.tag == tag && !occurrence--) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    template <class Use>
-    uint32_t FirstUnknown(Use&& use) const {
-        for (const Chunk& chunk : m_chunks) {
-            if (use(chunk.tag) == ChunkUse::Unknown) {
-                return chunk.tag;
-            }
-        }
-
-        return 0;
-    }
-
-    private:
-    std::vector<Chunk> m_chunks;
-};
-
-/** Where each list of a block goes: all the sizes are added first, then the block is made in one piece. */
-class Layout {
-    public:
-    template <class T>
-    size_t Add(size_t count) {
-        m_size = (m_size + ALIGNMENT - 1) & ~(ALIGNMENT - 1);
-        const size_t offset = m_size;
-        m_size += count * sizeof(T);
-        return offset;
-    }
-
-    BuildingBlock Make() const {
-        BuildingBlock block;
-        block.size = m_size ? m_size : ALIGNMENT;
-        block.bytes.reset(static_cast<std::byte*>(_aligned_malloc(block.size, ALIGNMENT)));
-
-        if (block.bytes) {
-            memset(block.bytes.get(), 0, block.size);
-        }
-
-        return block;
-    }
-
-    private:
-    /// Wide loops read the lists of floats eight at a time.
-    static constexpr size_t ALIGNMENT = 32;
-    size_t m_size = 0;
-};
-
-template <class T>
-std::span<T> Place(const BuildingBlock& block, size_t offset, size_t count) {
-    // The one place where raw storage of the block becomes a list: its records are then made in place, or copied
-    // in as bytes.
-    void* const storage = block.bytes.get() + offset;
-    return { static_cast<T*>(storage), count };
-}
-
-/** Copies records that have the same bytes in the file and in memory. */
-template <class T>
-std::span<T> PlaceCopy(const BuildingBlock& block, size_t offset, size_t count, Bytes source) {
-    std::span<T> list = Place<T>(block, offset, count);
-
-    if (count) {
-        memcpy(static_cast<void*>(list.data()), source.data(), count * sizeof(T));
-    }
-
-    return list;
-}
-
-std::nullptr_t Refuse(ReadReport& report, uint32_t chunk, const char* reason) {
-    report.chunk = chunk;
-    report.reason = reason;
-    return nullptr;
-}
-
-bool ReadVersion(const Chunks& chunks, ReadReport& report) {
-    const Bytes version = chunks.Find(MVER);
-
-    if (version.size() < sizeof(uint32_t) || Load<uint32_t>(version, 0) != STOCK_VERSION) {
-        Refuse(report, MVER, "not a building file of version 17");
-        return false;
-    }
-
-    return true;
-}
-
-/** The vertex colours as the client draws them: see the root's NO_VERTEX_ALPHA_FIX. */
-void FixColorAlpha(std::span<CImVector> colors, uint32_t firstExterior) {
-    for (uint32_t i = 0; i < colors.size(); i++) {
-        CImVector& color = colors[i];
-
-        if (i >= firstExterior) {
-            const uint32_t alpha = color.a;
-            const uint32_t r = (color.r + ((alpha * color.r) >> 6)) >> 1;
-            const uint32_t g = (color.g + ((alpha * color.g) >> 6)) >> 1;
-            const uint32_t b = (color.b + ((alpha * color.b) >> 6)) >> 1;
-            color.r = r > 0xFF ? 0xFF : static_cast<uint8_t>(r);
-            color.g = g > 0xFF ? 0xFF : static_cast<uint8_t>(g);
-            color.b = b > 0xFF ? 0xFF : static_cast<uint8_t>(b);
-            color.a = 0xFF;
-        } else {
-            color.r >>= 1;
-            color.g >>= 1;
-            color.b >>= 1;
-        }
-    }
-}
-
-/** Whether the walk from the first node meets each node once at most: the walks of the queries then end. */
-bool IsTree(std::span<const CAaBspNode> nodes) {
-    if (nodes.empty()) {
-        return true;
-    }
-
-    std::vector<bool> met(nodes.size());
-    std::vector<uint32_t> waiting = { 0 };
-
-    while (!waiting.empty()) {
-        const uint32_t at = waiting.back();
-        waiting.pop_back();
-
-        if (met[at]) {
-            return false;
-        }
-
-        met[at] = true;
-        const CAaBspNode& node = nodes[at];
-
-        if (node.flags & CAaBspNode::Flag_Leaf) {
-            continue;
-        }
-
-        // The children were checked against the length of the list.
-        if (node.negChild != CAaBspNode::Flag_NoChild) {
-            waiting.push_back(static_cast<uint32_t>(node.negChild));
-        }
-
-        if (node.posChild != CAaBspNode::Flag_NoChild) {
-            waiting.push_back(static_cast<uint32_t>(node.posChild));
-        }
-    }
-
-    return true;
-}
-
 } // namespace
 
 void BuildingBlock::Free::operator()(std::byte* bytes) const {
@@ -266,7 +62,10 @@ BuildingRootFacts::BuildingRootFacts(const BuildingRoot& root)
     , doodadCount(static_cast<uint32_t>(root.doodads.size()))
     , fogCount(static_cast<uint32_t>(root.fogs.size()))
     , groupNamesBase(root.groupNamesBase)
-    , groupNamesSize(root.groupNamesSize) {
+    , groupNamesSize(root.groupNamesSize)
+    , filesByNumber(root.filesByNumber)
+    , groupCount(static_cast<uint32_t>(root.groups.size()))
+    , newLightCount(static_cast<uint32_t>(root.newLights.size())) {
 }
 
 ChunkUse BuildingRootChunkUse(uint32_t tag) {
@@ -297,7 +96,7 @@ ChunkUse BuildingGroupChunkUse(uint32_t tag) {
     }
 }
 
-std::unique_ptr<BuildingRoot> ReadBuildingRoot(Bytes file, ReadReport& report) {
+static std::unique_ptr<BuildingRoot> ReadStockBuildingRoot(Bytes file, ReadReport& report) {
     report = {};
     Chunks chunks;
 
@@ -424,6 +223,7 @@ std::unique_ptr<BuildingRoot> ReadBuildingRoot(Bytes file, ReadReport& report) {
         material.color2 = Load<CImVector>(record, 0x28);
         material.flags2 = Load<uint32_t>(record, 0x2C);
 
+        material.fileShader = material.shader;
         const uint32_t textures[3] = { Load<uint32_t>(record, 0x0C), Load<uint32_t>(record, 0x18), Load<uint32_t>(record, 0x24) };
         material.textureCount = 3;
 
@@ -462,83 +262,33 @@ std::unique_ptr<BuildingRoot> ReadBuildingRoot(Bytes file, ReadReport& report) {
 
     std::span<BuildingPortal> portalList = Place<BuildingPortal>(block, portalsAt, portalCount);
 
-    for (size_t i = 0; i < portalCount; i++) {
-        const Bytes record = portals.subspan(i * PORTAL_SIZE, PORTAL_SIZE);
-        BuildingPortal& portal = *new (&portalList[i]) BuildingPortal();
-        portal.startVertex = Load<uint16_t>(record, 0x00);
-        portal.count = Load<uint16_t>(record, 0x02);
-        portal.plane = Load<C4Plane>(record, 0x04);
-
-        if (static_cast<size_t>(portal.startVertex) + portal.count > portalVertexCount) {
-            return Refuse(report, MOPT, "a portal has vertices past the end of the list");
-        }
-
-        // A plane that is not a number faces up, far away: nothing is ever behind it.
-        if (std::isnan(static_cast<double>(portal.plane.d))) {
-            portal.plane.n.x = 0.0f;
-            portal.plane.n.y = 0.0f;
-            portal.plane.n.z = 1.0f;
-            portal.plane.d = 800000.0f;
-        }
+    if (const char* fault = FillPortals(portalList, portals, portalVertexCount)) {
+        return Refuse(report, ChunkTag("MOPT"), fault);
     }
 
     root->portals = portalList;
 
     std::span<BuildingPortalRef> portalRefList = Place<BuildingPortalRef>(block, portalRefsAt, portalRefCount);
 
-    for (size_t i = 0; i < portalRefCount; i++) {
-        const Bytes record = portalRefs.subspan(i * PORTAL_REF_SIZE, PORTAL_REF_SIZE);
-        BuildingPortalRef& ref = *new (&portalRefList[i]) BuildingPortalRef();
-        ref.portalIndex = Load<uint16_t>(record, 0x00);
-        ref.groupIndex = Load<uint16_t>(record, 0x02);
-        ref.side = Load<int16_t>(record, 0x04);
-
-        if (ref.portalIndex >= portalCount || ref.groupIndex >= groupCount) {
-            return Refuse(report, MOPR, "a portal reference names a portal or a group that does not exist");
-        }
+    if (const char* fault = FillPortalRefs(portalRefList, portalRefs, portalCount, groupCount)) {
+        return Refuse(report, ChunkTag("MOPR"), fault);
     }
 
     root->portalRefs = portalRefList;
     root->visibleBlockVertices = PlaceCopy<C3Vector>(block, visibleVerticesAt, visibleVertexCount, visibleVertices);
 
     std::span<BuildingVisibleBlock> visibleBlockList = Place<BuildingVisibleBlock>(block, visibleBlocksAt, visibleBlockCount);
-
-    for (size_t i = 0; i < visibleBlockCount; i++) {
-        visibleBlockList[i].firstVertex = Load<uint16_t>(visibleBlocks, i * VISIBLE_BLOCK_SIZE);
-        visibleBlockList[i].count = Load<uint16_t>(visibleBlocks, i * VISIBLE_BLOCK_SIZE + 2);
-    }
-
+    FillVisibleBlocks(visibleBlockList, visibleBlocks);
     root->visibleBlocks = visibleBlockList;
 
     std::span<BuildingLight> lightList = Place<BuildingLight>(block, lightsAt, lightCount);
-
-    for (size_t i = 0; i < lightCount; i++) {
-        const Bytes record = lights.subspan(i * LIGHT_SIZE, LIGHT_SIZE);
-        BuildingLight& light = *new (&lightList[i]) BuildingLight();
-        light.type = static_cast<BuildingLight::Kind>(Load<uint8_t>(record, 0x00));
-        light.atten = Load<uint8_t>(record, 0x01) != 0;
-        light.color = Load<CImVector>(record, 0x04);
-        light.position = Load<C3Vector>(record, 0x08);
-        light.intensity = Load<float>(record, 0x14);
-        light.rotation = Load<C4Quaternion>(record, 0x18);
-        light.attenStart = Load<float>(record, 0x28);
-        light.attenEnd = Load<float>(record, 0x2C);
-    }
-
+    FillLights(lightList, lights);
     root->lights = lightList;
 
     std::span<BuildingDoodadSet> doodadSetList = Place<BuildingDoodadSet>(block, doodadSetsAt, doodadSetCount);
 
-    for (size_t i = 0; i < doodadSetCount; i++) {
-        const Bytes record = doodadSets.subspan(i * DOODAD_SET_SIZE, DOODAD_SET_SIZE);
-        BuildingDoodadSet& set = *new (&doodadSetList[i]) BuildingDoodadSet();
-        memcpy(set.name, record.data(), sizeof(set.name));
-        set.startIndex = Load<uint32_t>(record, 0x14);
-        set.count = Load<uint32_t>(record, 0x18);
-
-        if (static_cast<uint64_t>(set.startIndex) + set.count > doodadCount) {
-            return Refuse(report, MODS, "a doodad set has doodads past the end of the list");
-        }
+    if (const char* fault = FillDoodadSets(doodadSetList, doodadSets, doodadCount)) {
+        return Refuse(report, ChunkTag("MODS"), fault);
     }
 
     root->doodadSets = doodadSetList;
@@ -569,7 +319,7 @@ std::unique_ptr<BuildingRoot> ReadBuildingRoot(Bytes file, ReadReport& report) {
     return root;
 }
 
-std::unique_ptr<BuildingGroup> ReadBuildingGroup(Bytes file, const BuildingRootFacts& root, ReadReport& report) {
+static std::unique_ptr<BuildingGroup> ReadStockBuildingGroup(Bytes file, const BuildingRootFacts& root, ReadReport& report) {
     report = {};
     Chunks frame;
 
@@ -687,37 +437,16 @@ std::unique_ptr<BuildingGroup> ReadBuildingGroup(Bytes file, const BuildingRootF
         return Refuse(report, MOVI, "fewer corners than three for each face");
     }
 
-    uint32_t liquidVertsX = 0;
-    uint32_t liquidVertsY = 0;
-    uint32_t liquidTilesX = 0;
-    uint32_t liquidTilesY = 0;
-    size_t liquidVertexCount = 0;
-    size_t liquidTileCount = 0;
+    LiquidSides liquidSides;
 
     if (hasLiquid) {
-        liquidVertsX = Load<uint32_t>(liquid, 0x00);
-        liquidVertsY = Load<uint32_t>(liquid, 0x04);
-        liquidTilesX = Load<uint32_t>(liquid, 0x08);
-        liquidTilesY = Load<uint32_t>(liquid, 0x0C);
-
-        // A side is counted in tiles of about four yards: far below this bound in any file that makes sense.
-        constexpr uint32_t MAX_SIDE = 0x4000;
-
-        if (liquidVertsX > MAX_SIDE || liquidVertsY > MAX_SIDE || liquidTilesX > MAX_SIDE || liquidTilesY > MAX_SIDE) {
-            return Refuse(report, MLIQ, "a liquid with a side that makes no sense");
-        }
-
-        liquidVertexCount = static_cast<size_t>(liquidVertsX) * liquidVertsY;
-        liquidTileCount = static_cast<size_t>(liquidTilesX) * liquidTilesY;
-
-        if (liquid.size() - LIQUID_HEADER_SIZE < liquidVertexCount * sizeof(BuildingLiquidVertex) + liquidTileCount) {
-            return Refuse(report, MLIQ, "a liquid larger than its chunk");
-        }
-
-        if (liquidTileCount && (liquidVertsX <= liquidTilesX || liquidVertsY <= liquidTilesY)) {
-            return Refuse(report, MLIQ, "a liquid with fewer vertices than its tiles need");
+        if (const char* fault = MeasureLiquid(liquid, liquidSides)) {
+            return Refuse(report, MLIQ, fault);
         }
     }
+
+    const size_t liquidVertexCount = liquidSides.vertexCount;
+    const size_t liquidTileCount = liquidSides.tileCount;
 
     Layout layout;
     const size_t positionsAt = layout.Add<C3Vector>(vertexCount);
@@ -902,51 +631,25 @@ std::unique_ptr<BuildingGroup> ReadBuildingGroup(Bytes file, const BuildingRootF
     group->nodeFaces16 = nodeFaceList;
 
     if (hasLiquid) {
-        BuildingLiquid& out = group->liquid;
-        out.vertsX = liquidVertsX;
-        out.vertsY = liquidVertsY;
-        out.tilesX = liquidTilesX;
-        out.tilesY = liquidTilesY;
-        out.corner = Load<C3Vector>(liquid, 0x10);
-        out.material = Load<uint16_t>(liquid, 0x1C);
-
-        // A stock file names a material its root does not have: its liquid is kept, without one.
-        if (out.material >= root.materialCount) {
-            out.material = BuildingLiquid::NO_MATERIAL;
-        }
-
-        const Bytes vertexBytes = liquid.subspan(LIQUID_HEADER_SIZE);
-        out.vertices = PlaceCopy<BuildingLiquidVertex>(block, liquidVerticesAt, liquidVertexCount, vertexBytes);
-        out.tiles = PlaceCopy<BuildingLiquidTile>(block, liquidTilesAt, liquidTileCount, vertexBytes.subspan(liquidVertexCount * sizeof(BuildingLiquidVertex)));
-
-        std::span<C3Vector> liquidPositions = Place<C3Vector>(block, liquidPositionsAt, liquidVertexCount);
-
-        if (liquidVertexCount) {
-            // The sums go on from vertex to vertex along a row, as they always did: the positions keep their bits.
-            float x = out.corner.x;
-            float y = out.corner.y;
-            size_t i = 0;
-            out.minLevel = out.vertices[0].height;
-            out.maxLevel = out.vertices[0].height;
-
-            for (uint32_t row = 0; row < liquidVertsY; row++) {
-                for (uint32_t col = 0; col < liquidVertsX; col++, i++) {
-                    const float height = out.vertices[i].height;
-                    liquidPositions[i].x = x;
-                    liquidPositions[i].y = y;
-                    liquidPositions[i].z = height;
-                    out.minLevel = height <= out.minLevel ? height : out.minLevel;
-                    out.maxLevel = height < out.maxLevel ? out.maxLevel : height;
-                    x += SMOLTILE_SIZE;
-                }
-
-                x = out.corner.x;
-                y += SMOLTILE_SIZE;
-            }
-        }
-
-        out.positions = liquidPositions;
+        FillLiquid(group->liquid, liquid, liquidSides, root.materialCount, block, liquidVerticesAt, liquidTilesAt, liquidPositionsAt);
     }
 
     return group;
+}
+
+std::unique_ptr<BuildingRoot> ReadBuildingRoot(Bytes file, ReadReport& report) {
+    // A newer root names the files of its groups by number, in a chunk no stock root has. Anything else is read
+    // as a stock root, one without textures too.
+    bool hasGroupFiles = false;
+    WalkChunks(file, [&](uint32_t tag, Bytes) { hasGroupFiles = hasGroupFiles || tag == ChunkTag("GFID"); });
+    return hasGroupFiles ? ReadModernBuildingRoot(file, report) : ReadStockBuildingRoot(file, report);
+}
+
+std::unique_ptr<BuildingGroup> ReadBuildingGroup(Bytes file, const BuildingRootFacts& root, ReadReport& report, uint8_t level) {
+    if (root.filesByNumber) {
+        return ReadModernBuildingGroup(file, root, level, report);
+    }
+
+    // A stock building has no file of a lower level.
+    return level ? Refuse(report, 0, "a level of detail of a building that has none") : ReadStockBuildingGroup(file, root, report);
 }

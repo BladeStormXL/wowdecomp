@@ -275,6 +275,13 @@ int32_t CMapObjDef::GetGroundType(uint32_t groupNum, uint32_t faceIndex) {
     CMapObjGroup* group = this->mapObj->GetGroup(groupNum, 0);
 
     if (group && faceIndex < group->data->faces.Count()) {
+        // A face of a newer file may give its ground type by itself.
+        uint32_t ownGroundType = 0;
+
+        if (group->data->faces.HasFaceFacts() && group->data->faces.OwnGroundType(faceIndex, ownGroundType)) {
+            return static_cast<int32_t>(ownGroundType);
+        }
+
         // A face that is only there to collide has no material, and so no ground type.
         uint16_t material = group->data->faces.material[faceIndex];
 

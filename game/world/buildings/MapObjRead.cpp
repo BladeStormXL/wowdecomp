@@ -13,6 +13,9 @@
 #include "game/world/map/CMap.h"
 #include "game/world/buildings/CMapObj.h"
 #include "game/world/buildings/MapObjGroup.h"
+#include "game/world/map/WorldFileNames.h"
+#include "game/world/liquid/KnownLiquidType.h"
+#include "engine/console/IConsole.h"
 
 /**
  * How a building's files come in.
@@ -62,9 +65,54 @@ struct BuildingGroupLoad {
     }
 };
 
-static void LogRefusal(const char* fileName, const ReadReport& report) {
-    char tag[5] = { static_cast<char>(report.chunk >> 24), static_cast<char>(report.chunk >> 16), static_cast<char>(report.chunk >> 8), static_cast<char>(report.chunk), 0 };
-    DebugLog("Building file refused: %s: %s%s%s", fileName, report.reason ? report.reason : "", report.chunk ? ", in " : "", report.chunk ? tag : "");
+struct TagText {
+    char text[5];
+
+    explicit TagText(uint32_t tag) : text{ static_cast<char>(tag >> 24), static_cast<char>(tag >> 16), static_cast<char>(tag >> 8), static_cast<char>(tag), 0 } {}
+};
+
+/**
+ * Says what the reader of a building file found wrong or left aside: one line of the console for each kind, once for
+ * the file. Called on the main thread, when what was read is attached.
+ */
+static void LogReport(const char* fileName, const ReadReport& report) {
+    if (report.reason) {
+        ConsoleWriteA("Building file refused: %s: %s%s%s", ERROR_COLOR, fileName, report.reason, report.chunk ? ", in " : "", report.chunk ? TagText(report.chunk).text : "");
+    }
+
+    if (report.unknownChunk) {
+        ConsoleWriteA("Building file with a chunk no reader knows: %s: %s", WARNING_COLOR, fileName, TagText(report.unknownChunk).text);
+    }
+
+    if (report.unreadChunk) {
+        ConsoleWriteA("Building file with a chunk that is not read yet: %s: %s", WARNING_COLOR, fileName, TagText(report.unreadChunk).text);
+    }
+}
+
+/**
+ * The name of a texture of a material: the text its root has for it, or the name of its number. A texture named by
+ * number that the archives do not have is no texture.
+ *
+ * @return    an empty text for none
+ */
+static const char* TextureName(const BuildingRoot& root, const FileRef& file, char* buffer, size_t bufferSize) {
+    if (!file.id) {
+        return root.Name(file.name);
+    }
+
+    WorldFileNames::Find(file.id, "blp", buffer, bufferSize);
+    return SFile::FileExists(buffer) ? buffer : "";
+}
+
+void BuildingGroupFileName(const char* rootName, uint32_t group, uint32_t level, char* out, size_t outSize) {
+    const char* const extension = strrchr(rootName, '.');
+    const int stem = static_cast<int>(extension ? extension - rootName : strlen(rootName));
+
+    if (level) {
+        snprintf(out, outSize, "%.*s_%03u_lod%u.wmo", stem, rootName, group, level);
+    } else {
+        snprintf(out, outSize, "%.*s_%03u.wmo", stem, rootName, group);
+    }
 }
 
 void CMapObj::ParseCallback(void* arg) {
@@ -118,8 +166,10 @@ void CMapObj::CreateMaterial(uint16_t materialId) {
         return;
     }
 
-    const char* texture1 = this->root->Name(material.textureFiles[BuildingMaterial::MAPID_DIFFUSE].name);
-    const char* texture2 = this->root->Name(material.textureFiles[BuildingMaterial::MAPID_ENV].name);
+    char name1[260];
+    char name2[260];
+    const char* texture1 = TextureName(*this->root, material.textureFiles[BuildingMaterial::MAPID_DIFFUSE], name1, sizeof(name1));
+    const char* texture2 = TextureName(*this->root, material.textureFiles[BuildingMaterial::MAPID_ENV], name2, sizeof(name2));
 
     if (!*texture1) {
         texture1 = "createcrappygreentexture.blp";
@@ -271,9 +321,7 @@ void CMapObj::PostloadCallback(void* arg) {
     mapObj->load = nullptr;
     load->Parse();
 
-    if (!load->root) {
-        LogRefusal(mapObj->wmoName, load->report);
-    }
+    LogReport(mapObj->wmoName, load->report);
 
     mapObj->AttachRoot(std::move(load->root));
 }
@@ -359,6 +407,24 @@ void CMapObjGroup::Attach(std::unique_ptr<BuildingGroup> read) {
     mapObj->m_mapObjGroupList.LinkToTail(this);
 
     this->data = read ? std::move(read) : std::make_unique<BuildingGroup>();
+
+    // The device draws with corners of 16 bits. A group with more vertices than those can name answers the lines, and
+    // is not drawn: its batches are set aside.
+    if (!this->data->faces.FitsCorners16()) {
+        uint32_t number = 0;
+
+        while (number < mapObj->root->groups.size() && mapObj->groups[number] != this) {
+            number++;
+        }
+
+        ConsoleWriteA("Building group not drawn, more vertices than the corners of the device can name: %s group %u", WARNING_COLOR, mapObj->wmoName, number);
+        this->data->undrawnBatches = this->data->batches;
+        this->data->batches = {};
+        this->data->transBatchCount = 0;
+        this->data->intBatchCount = 0;
+        this->data->extBatchCount = 0;
+    }
+
     const BuildingGroup& group = *this->data;
     const BuildingRoot& root = *mapObj->root;
 
@@ -377,10 +443,12 @@ void CMapObjGroup::Attach(std::unique_ptr<BuildingGroup> read) {
     this->extBatchCount = group.extBatchCount;
     memcpy(this->fogs, group.fogs, sizeof(this->fogs));
 
+    // A group that names a liquid and has no grid for it is full of that liquid: the queries answer so, and nothing
+    // is drawn for it, since the liquid of a group is drawn from its grid.
     if (root.flags & BuildingRoot::LIQUID_TYPE_IDS) {
-        this->liquidType = this->GetLiquidType(group.groupLiquid);
+        this->liquidType = KnownLiquidType(this->GetLiquidType(group.groupLiquid));
     } else {
-        int32_t liquidType = this->GetLiquidType(group.groupLiquid == 15 ? 0 : group.groupLiquid + 1);
+        int32_t liquidType = KnownLiquidType(this->GetLiquidType(group.groupLiquid == 15 ? 0 : group.groupLiquid + 1));
         this->liquidType = liquidType;
         STORM_ASSERT(!liquidType || !(group.flags & BuildingGroup::F_HAS_LIQUID));
     }
@@ -398,7 +466,7 @@ void CMapObjGroup::Attach(std::unique_ptr<BuildingGroup> read) {
         this->liquidMaterialId = group.liquid.material;
 
         if (!this->liquidType) {
-            this->liquidType = this->GetLiquidType(this->FindLiquidType());
+            this->liquidType = KnownLiquidType(this->GetLiquidType(this->FindLiquidType()));
         }
 
         this->liquidHeight = group.liquid.minLevel;
@@ -430,13 +498,21 @@ void CMapObjGroup::Attach(std::unique_ptr<BuildingGroup> read) {
     this->vertexMin = 0xFFFFFFFF;
     this->vertexMax = 0;
 
+    bool drawn = false;
+
     for (const BuildingBatch& batch : group.batches) {
         if (root.materials[batch.material].blendMode) {
             this->runtimeFlags &= ~CMapObjGroup::RUNTIME_FLAGS::ALL_BATCHES_OPAQUE;
             break;
         }
 
-        STORM_ASSERT(batch.count > 0);
+        // A batch without a corner draws nothing and bounds nothing.
+        if (!batch.count) {
+            continue;
+        }
+
+        drawn = true;
+
         uint32_t indexEnd = batch.count + batch.indexStart - 1;
 
         if (this->vertexMax < batch.vertexEnd) {
@@ -456,6 +532,11 @@ void CMapObjGroup::Attach(std::unique_ptr<BuildingGroup> read) {
         }
     }
 
+    // Without one corner in all its batches there are no bounds to draw at once.
+    if (!drawn) {
+        this->runtimeFlags &= ~CMapObjGroup::RUNTIME_FLAGS::ALL_BATCHES_OPAQUE;
+    }
+
     for (const BuildingBatch& batch : group.batches) {
         if (root.materials[batch.material].shader == CMapObj::SHADER_TYPE::COMPOSITE) {
             this->runtimeFlags |= CMapObjGroup::RUNTIME_FLAGS::EXTENDED_VERTEX_FORMAT;
@@ -472,10 +553,10 @@ void CMapObjGroup::AsyncPostloadCallback(void* arg) {
     mapObjGroup->load = nullptr;
     load->Parse();
 
-    if (!load->group) {
+    if (load->report.reason || load->report.unknownChunk || load->report.unreadChunk) {
         char fileName[512];
         SFile::GetActualFileName(mapObjGroup->asyncObject->file, fileName, sizeof(fileName));
-        LogRefusal(fileName, load->report);
+        LogReport(fileName, load->report);
     }
 
     AsyncFileReadDestroyObject(mapObjGroup->asyncObject);
@@ -492,13 +573,24 @@ void CMapObj::ReadGroup(uint32_t index) {
     STORM_ASSERT(group->asyncObject == nullptr);
 
     char fileName[sizeof(this->wmoName) + 16];
-    strcpy(fileName, this->wmoName);
-    char* extension = strrchr(fileName, '.');
-    SStrPrintf(extension, sizeof(fileName) - (extension - fileName), "_%03d", index);
-    strcat(fileName, ".wmo");
-
+    const uint32_t fileId = this->root->GroupFile(index, 0).id;
     SFileImpl* file = nullptr;
-    CMap::SafeOpen(fileName, &file);
+
+    if (fileId) {
+        WorldFileNames::Find(fileId, "wmo", fileName, sizeof(fileName));
+    } else {
+        BuildingGroupFileName(this->wmoName, index, 0, fileName, sizeof(fileName));
+    }
+
+    if (!this->root->filesByNumber) {
+        CMap::SafeOpen(fileName, &file);
+    } else if (!SFileOpenFile(fileName, &file)) {
+        // A group of a newer building that the archives do not have is an empty group, as a refused one is.
+        ConsoleWriteA("Building file missing: %s", ERROR_COLOR, fileName);
+        group->parent = this;
+        group->Attach(nullptr);
+        return;
+    }
 
     group->load = new BuildingGroupLoad();
     group->load->size = SFileGetFileSize(file, nullptr);

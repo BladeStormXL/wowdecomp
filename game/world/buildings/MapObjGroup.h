@@ -311,6 +311,10 @@ class CMapObjGroup {
 
     public:
     void CopyIndices(void* buffer) const;
+
+    /** The first texture coordinates of a vertex; zero for a group whose file has none. */
+    C2Vector TexCoord(uint32_t vertex) const;
+
     int32_t FaceCount() const;
     int32_t IndexCount() const;
     int32_t VertexCount() const;

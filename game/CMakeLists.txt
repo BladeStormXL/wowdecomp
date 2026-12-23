@@ -462,6 +462,12 @@ target_include_directories(WorldClient
 # The buildings' own structures use std::span.
 target_compile_features(WorldClient PRIVATE cxx_std_20)
 
+# The lists of the chunks of the newer files, and the names of the files they name by number.
+target_link_libraries(WorldClient
+    PUBLIC
+        Formats
+)
+
 # ---- WowServices
 
 file(GLOB WOWSERVICES_SOURCES CONFIGURE_DEPENDS

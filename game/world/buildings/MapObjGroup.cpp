@@ -188,7 +188,7 @@ bool BspQuery_Segment::GetFaceIndicesUsingCache(const CAaBsp& aaBsp, const CAaBs
 
         uint16_t materialId = this->m_group->faces.material[face];
 
-        if (ignore & this->m_group->faces.flags[face]) {
+        if (ignore & (this->m_group->faces.flags[face] & BuildingFace::F_QUERY_MASK)) {
             continue;
         }
 
@@ -324,7 +324,8 @@ void CMapObjGroup::GetTrisFromQuery(World::TriData* triData, BspQuery& q, CMapOb
 
     uint32_t hitCount = static_cast<uint32_t>(BspQuery::hitFaces.size());
 
-    if (!hitCount) {
+    // The triangles are given with corners of 16 bits: a group that needs wider ones gives none, not wrong ones.
+    if (!hitCount || !this->data->faces.FitsCorners16()) {
         return;
     }
 
@@ -427,7 +428,7 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
                 }
 
                 vertex->m_color = color;
-                vertex->m_texture = this->data->texCoords[0][i];
+                vertex->m_texture = this->TexCoord(i);
             }
         } else {
             CImVector base;
@@ -458,7 +459,7 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
                 }
 
                 vertex->m_color = color;
-                vertex->m_texture = this->data->texCoords[0][i];
+                vertex->m_texture = this->TexCoord(i);
             }
         }
 
@@ -505,7 +506,7 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
             }
 
             vertex->m_color[1] = color1;
-            vertex->m_texture[0] = this->data->texCoords[0][i];
+            vertex->m_texture[0] = this->TexCoord(i);
 
             C2Vector noTexture(0.0f, 0.0f);
             const C2Vector& texture1 = !this->data->texCoords[1].empty() ? this->data->texCoords[1][i] : noTexture;
@@ -556,7 +557,7 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
             }
 
             vertex->m_color[1] = color1;
-            vertex->m_texture[0] = this->data->texCoords[0][i];
+            vertex->m_texture[0] = this->TexCoord(i);
 
             C2Vector noTexture(0.0f, 0.0f);
             const C2Vector& texture1 = !this->data->texCoords[1].empty() ? this->data->texCoords[1][i] : noTexture;
@@ -595,7 +596,7 @@ void CMapObjGroup::FillTransparencyVB(CGxBuf* buf) {
         }
 
         vertex->m_color = color;
-        vertex->m_texture = this->data->texCoords[0][i];
+        vertex->m_texture = this->TexCoord(i);
     }
 
     g_theGxDevicePtr->BufUnlock(buf, 0);
@@ -2093,6 +2094,10 @@ bool CMapObjGroup::GetTris(const CWFrustum& frustum, uint32_t flags, uint16_t fa
 
 int32_t CMapObjGroup::FaceCount() const {
     return static_cast<int32_t>(this->data->faces.Count());
+}
+
+C2Vector CMapObjGroup::TexCoord(uint32_t vertex) const {
+    return this->data->texCoords[0].empty() ? C2Vector(0.0f, 0.0f) : this->data->texCoords[0][vertex];
 }
 
 int32_t CMapObjGroup::IndexCount() const {

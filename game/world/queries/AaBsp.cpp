@@ -85,7 +85,7 @@ void CAaBspDigestCache::GenerateDigest(CAaBspNodeDigest* digest, const CAaBsp& b
             digest->m_faceVertexIndices[digest->m_nFaces * 3 + j] = slots[found];
         }
 
-        digest->m_faceFlags[digest->m_nFaces] = group.faces.flags[face] & ~BuildingFace::F_COLLIDE_HIT;
+        digest->m_faceFlags[digest->m_nFaces] = group.faces.flags[face] & BuildingFace::F_QUERY_MASK & ~BuildingFace::F_COLLIDE_HIT;
         digest->m_nFaces++;
     }
 }
