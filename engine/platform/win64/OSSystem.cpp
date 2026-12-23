@@ -1,9 +1,11 @@
 #if defined(WOWDECOMP_ARCH_64)
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <vector>
 #include <intrin.h>
 #include <windows.h>
 #include <shellapi.h>
@@ -435,26 +437,48 @@ int32_t IOsParseProcessorFrequency(const char* brand) {
     return 1;
 }
 
-// OFFSET: 0x0086B710
+/**
+ * Reads the speed the processors are sold at from the power information of the system, which has one record a
+ * processor: the highest one counts, as the cores of one computer are not all the same any more.
+ */
 int32_t IOsGetPowerProfFrequency() {
-    typedef LONG (WINAPI* CallNtPowerInformationFunc)(int32_t level, void* inputBuffer, ULONG inputBufferLength, void* outputBuffer, ULONG outputBufferLength);
+    struct ProcessorPowerInformation {
+        ULONG number;
+        ULONG maxMhz;
+        ULONG currentMhz;
+        ULONG mhzLimit;
+        ULONG maxIdleState;
+        ULONG currentIdleState;
+    };
 
-    int32_t result = 0;
-    HMODULE library = LoadLibraryA("powrprof.dll");
+    using CallNtPowerInformationFunc = LONG (WINAPI*)(int32_t level, void* inputBuffer, ULONG inputBufferLength, void* outputBuffer, ULONG outputBufferLength);
+    constexpr int32_t PROCESSOR_INFORMATION_LEVEL = 11;
 
-    if (library) {
-        CallNtPowerInformationFunc callNtPowerInformation = reinterpret_cast<CallNtPowerInformationFunc>(GetProcAddress(library, "CallNtPowerInformation"));
-        uint32_t information[24];
+    const HMODULE library = LoadLibraryA("powrprof.dll");
 
-        if (callNtPowerInformation && !callNtPowerInformation(11, nullptr, 0, information, sizeof(information))) {
-            s_MaxCpuSpeed = static_cast<uint64_t>(information[1]) * 1000000;
-            result = 1;
-        }
-
-        FreeLibrary(library);
+    if (!library) {
+        return 0;
     }
 
-    return result;
+    bool found = false;
+    const auto callNtPowerInformation = reinterpret_cast<CallNtPowerInformationFunc>(GetProcAddress(library, "CallNtPowerInformation"));
+    std::vector<ProcessorPowerInformation> processors(std::max<DWORD>(GetActiveProcessorCount(ALL_PROCESSOR_GROUPS), 1));
+
+    if (callNtPowerInformation && !callNtPowerInformation(PROCESSOR_INFORMATION_LEVEL, nullptr, 0, processors.data(), static_cast<ULONG>(processors.size() * sizeof(ProcessorPowerInformation)))) {
+        ULONG maxMhz = 0;
+
+        for (const ProcessorPowerInformation& processor : processors) {
+            maxMhz = std::max(maxMhz, processor.maxMhz);
+        }
+
+        if (maxMhz) {
+            s_MaxCpuSpeed = static_cast<uint64_t>(maxMhz) * 1000000;
+            found = true;
+        }
+    }
+
+    FreeLibrary(library);
+    return found;
 }
 
 // OFFSET: 0x0086B780

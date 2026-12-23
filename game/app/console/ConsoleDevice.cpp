@@ -1,9 +1,13 @@
+#include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <vector>
 #include "game/app/console/ConsoleDevice.h"
 #include "game/app/console/ConsoleDetect.h"
+#include "game/app/console/HardwareChoice.h"
 #include "engine/base/CmdLine.h"
 #include "engine/console/ConsoleCommand.h"
 #include "engine/console/ConsoleVar.h"
@@ -164,10 +168,13 @@ void ConsoleDeviceDestroy() {
     GxLogClose();
 }
 
-// VERIFY: 9ae0e177 manual
-// OFFSET: 0x00769E10
+/**
+ * Brings a format to what the screen can show. Full screen, or in a window larger than the desktop, a size the screen
+ * does not have gives way to the largest of the usual ones below it that the screen has. A refresh rate the screen does
+ * not have at that size gives way to the nearest one it has.
+ */
 void ValidateFormatMonitor(CGxFormat& fmt) {
-    static C2iVector s_resolutions[] = {
+    static const std::array<C2iVector, 7> s_usualSizes = { {
         { 1600, 1200 },
         { 1280, 1024 },
         { 1280, 960 },
@@ -175,68 +182,66 @@ void ValidateFormatMonitor(CGxFormat& fmt) {
         { 1024, 768 },
         { 800, 600 },
         { 640, 480 },
-    };
+    } };
 
-    int32_t width = fmt.size.x;
-    int32_t height = fmt.size.y;
-    int32_t index = -1;
     STORM_ASSERT(static_cast<uint32_t>(fmt.colorFormat) < ARRSIZE(s_formatToBpp)); // 12213: "fmt.colorFormat < ARRSIZE(s_FormatTobpp)"
-    uint32_t bpp = s_formatToBpp[fmt.colorFormat];
-    uint32_t minRefresh = 9999;
+    const uint32_t bpp = s_formatToBpp[fmt.colorFormat];
+
+    const auto screenHasSize = [](const C2iVector& size) {
+        for (uint32_t i = 0; i < s_gxMonitorModes.Count(); i++) {
+            if (size.x == s_gxMonitorModes[i].size.x && size.y == s_gxMonitorModes[i].size.y) {
+                return true;
+            }
+        }
+
+        return false;
+    };
 
     CGxMonitorMode desktop;
     desktop.size.x = 0;
     desktop.size.y = 0;
 
     if (!fmt.window || !GxAdapterDesktopMode(desktop) || desktop.size.x < fmt.size.x || desktop.size.y < fmt.size.y) {
-        while (true) {
-            uint32_t i;
+        C2iVector size = fmt.size;
+        auto usual = s_usualSizes.begin();
 
-            for (i = 0; i < s_gxMonitorModes.Count(); i++) {
-                if (width == s_gxMonitorModes[i].size.x && height == s_gxMonitorModes[i].size.y) {
-                    break;
-                }
-            }
+        while (!screenHasSize(size)) {
+            usual = std::find_if(usual, s_usualSizes.end(), [&size](const C2iVector& smaller) { return smaller.x < size.x && smaller.y < size.y; });
 
-            if (i < s_gxMonitorModes.Count()) {
-                fmt.size.x = width;
-                fmt.size.y = height;
+            if (usual == s_usualSizes.end()) {
+                size = fmt.size;
                 break;
             }
 
-            do {
-                if (++index >= static_cast<int32_t>(sizeof(s_resolutions) / sizeof(s_resolutions[0]))) {
-                    goto refresh;
-                }
-            } while (s_resolutions[index].x >= width || s_resolutions[index].y >= height);
-
-            width = s_resolutions[index].x;
-            height = s_resolutions[index].y;
+            size = *usual;
         }
+
+        fmt.size = size;
     }
 
-refresh:
+    std::vector<uint32_t> rates;
+
     for (uint32_t i = 0; i < s_gxMonitorModes.Count(); i++) {
-        CGxMonitorMode& mode = s_gxMonitorModes[i];
+        const CGxMonitorMode& mode = s_gxMonitorModes[i];
 
         if (fmt.size.x == mode.size.x && fmt.size.y == mode.size.y && bpp == mode.bpp) {
-            if (mode.refreshRate < minRefresh) {
-                minRefresh = mode.refreshRate;
-            }
-
-            if (fmt.refreshRate == mode.refreshRate) {
-                return;
-            }
+            rates.push_back(mode.refreshRate);
         }
     }
 
-    if (minRefresh == 9999) {
-        minRefresh = 60;
+    if (std::find(rates.begin(), rates.end(), fmt.refreshRate) != rates.end()) {
+        return;
+    }
+
+    uint32_t refreshRate = HardwareChoice::NearestRefreshRate(rates, fmt.refreshRate);
+
+    if (!refreshRate) {
+        refreshRate = 60;
         GxLog("ValidateFormatMonitor(): unable to find monitor refresh");
     }
 
-    GxLog("ValidateFormatMonitor(): invalid refresh rate %d, set to %d", fmt.refreshRate, minRefresh);
-    fmt.refreshRate = minRefresh;
+    GxLog("ValidateFormatMonitor(): invalid refresh rate %d, set to %d", fmt.refreshRate, refreshRate);
+    fmt.refreshRate = refreshRate;
 }
 
 // VERIFY: 35de767a auto
@@ -942,8 +947,6 @@ void RegisterStereoCVars() {
     s_cvGxStereoSeparation = CVar::Register("gxStereoSeparation", "Set stereoscopic rendering separation percentage", CVAR_FLAGS::CVAR_ARCHIVE, "25", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
 }
 
-// VERIFY: 8dcc523c auto
-// OFFSET: 0x0076A630
 void RegisterGxCVars() {
     const CGxFormat& format = *s_defaults.format;
     bool window = s_locale == LOCALE_zh_CN;
@@ -962,7 +965,9 @@ void RegisterGxCVars() {
     SStrPrintf(value, sizeof(value), "%dx%d", format.size.x, format.size.y);
     s_cvGxResolution = CVar::Register("gxResolution", "resolution", CVAR_FLAGS::CVAR_ARCHIVE_LATCH, value, CVGxResolutionCallback, CATEGORY_GRAPHICS, false, nullptr, false);
 
-    s_cvGxRefresh = CVar::Register("gxRefresh", "refresh rate", CVAR_FLAGS::CVAR_ARCHIVE_LATCH, "75", CVGxRefreshCallback, CATEGORY_GRAPHICS, false, nullptr, false);
+    // The rate of the first format, the desktop's: a rate no screen is asked about would fall on any nearby one.
+    SStrPrintf(value, sizeof(value), "%u", format.refreshRate);
+    s_cvGxRefresh = CVar::Register("gxRefresh", "refresh rate", CVAR_FLAGS::CVAR_ARCHIVE_LATCH, value, CVGxRefreshCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     s_cvGxTripleBuffer = CVar::Register("gxTripleBuffer", "triple buffer", CVAR_FLAGS::CVAR_ARCHIVE_LATCH, "0", CVGxTripleBufferCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     CVar::Register("gxApi", "graphics api", CVAR_FLAGS::CVAR_NONE, GX_API_NAME, CVGxApiCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     s_cvGxVSync = CVar::Register("gxVSync", "vsync on or off (above 1 is on, at every refresh)", CVAR_FLAGS::CVAR_ARCHIVE_LATCH, "1", CVGxVSyncCallback, CATEGORY_GRAPHICS, false, nullptr, false);
