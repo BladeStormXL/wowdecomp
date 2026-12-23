@@ -4,6 +4,7 @@
 #endif
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -21,6 +22,7 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/blizzard-core/mpq/MPQGlobals.h"
 #include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/shader-translator/Interface.h"
 #include "engine/graphics/device/vulkan/ShaderPack.h"
 #include "engine/graphics/device/vulkan/ShaderSetup.h"
 #include "engine/platform/OsFile.h"
@@ -517,8 +519,22 @@ struct Refusal {
 };
 
 /**
- * Translates all programs, a pixel program with and without the alpha test, on every hardware thread but one. The few vertex
- * programs drawn with a clip plane are translated at their first draw.
+ * Tells whether a vertex program can draw a model: it reads bones from c31 through a0, or one bone there by number. Those that
+ * have something else in these registers read more of them by number.
+ */
+static bool ReadsBones(const Translation& translation) {
+    static_assert(GXVK_BONE_REGISTER + GXVK_BONE_ROWS < 64);
+    constexpr uint64_t BONE = static_cast<uint64_t>((1u << GXVK_BONE_ROWS) - 1) << GXVK_BONE_REGISTER;
+    constexpr uint64_t LATER = ~0ull << (GXVK_BONE_REGISTER + GXVK_BONE_ROWS);
+    const std::array<uint64_t, 4>& reads = translation.floatReads;
+    const bool other = (reads[0] & LATER) || reads[1] || reads[2] || (reads[3] & ((1ull << (GXVK_BONE_REGISTERS_END - 192)) - 1));
+    return !other && (translation.floatRows == GXVK_FLOAT_REGISTERS || (reads[0] & BONE) == BONE);
+}
+
+/**
+ * Translates all programs, a pixel program with and without the alpha test, a vertex program that can draw a model with its
+ * bones in the registers and in the bone buffer, on every hardware thread but one. The few vertex programs drawn with a clip
+ * plane are translated at their first draw.
  *
  * @return the number of threads
  */
@@ -533,7 +549,16 @@ static uint32_t TranslateShaders(const std::vector<ShaderProgram>& programs, Sha
             const ShaderProgram& program = programs[i];
             std::string error;
 
-            if (!pack.Add(program.code, program.size, { .alphaTest = program.pixel }, &error) || (program.pixel && !pack.Add(program.code, program.size, {}, &error))) {
+            const Translation* first = pack.Add(program.code, program.size, { .alphaTest = program.pixel }, &error);
+            bool done = first != nullptr;
+
+            if (done && program.pixel) {
+                done = pack.Add(program.code, program.size, {}, &error);
+            } else if (done && ReadsBones(*first)) {
+                done = pack.Add(program.code, program.size, { .bones = true }, &error);
+            }
+
+            if (!done) {
                 std::lock_guard<std::mutex> lock(refusalLock);
                 refusals.push_back({ &program, error });
             }

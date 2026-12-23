@@ -1,9 +1,11 @@
 #ifndef GAME_ECS_HOST_H
 #define GAME_ECS_HOST_H
 
-// Inner header of the Ecs library: the only place, with its two sources, that sees flecs.
+// Inner header of the Ecs library: the only place, with its sources, that sees flecs.
 
 #include <cstdint>
+#include <mutex>
+#include <shared_mutex>
 #include <vector>
 #include "flecs.h"
 #include "game/ecs/Ecs.h"
@@ -143,8 +145,10 @@ namespace Ecs {
         std::vector<FieldNote> notes;
         uint8_t watchBits[NUM_TYPES][WATCH_BYTES];
         bool typeWatched[NUM_TYPES];
+        uint32_t watchBuilds; // times the two above were worked out again
 
         std::vector<Table*> tables;
+        std::vector<Table*> retired; // closed, emptied, kept until Shutdown so that no address serves twice
         std::vector<System*> phaseSystems[NUM_PHASES];
         uint32_t transformReaders[NUM_PHASES];
         int64_t lastRun[NUM_PHASES];
@@ -160,18 +164,25 @@ namespace Ecs {
     };
 
     extern Host* s_host;
+    // Taken whole by the main thread around every change of Host::tables, Table::closing, Host::log and s_host (the
+    // making of the world included), and shared by the log of a table, the one function another thread may call.
+    extern std::shared_mutex g_tablesLock;
 
     // World.cpp
     bool OnMainThread();
     Life* LifeOf(ecs_entity_t entity);
     uint32_t KindOf(ecs_entity_t entity);
     void HostLog(int32_t level, const char* text);
+    void ClientLog(const char* name, int32_t level, const char* text);
     void RefreshWork();
 
     // Extensions.cpp
     bool Invoke(Table* table, Mode mode, void (*thunk)(void* data), void* data);
     void TablesBeginFrame();
     void TablesShutdown();
+    // Waits until no other thread is inside the log function a loader gave; false when the time is over first. To be
+    // called once SetLog has replaced that function.
+    bool LogCallsEnd(uint32_t milliseconds);
     void RebuildWatches();
     void RunSystems(Phase phase, float delta);
     void SendLife(Table* table, uint32_t event, const ecs_entity_t* entities, uint32_t count);

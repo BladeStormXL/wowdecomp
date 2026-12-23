@@ -3,6 +3,7 @@
 //
 // EcsHostTest [folder of probe.dll and sample.dll] [--no-fault]
 #include <windows.h>
+#include <atomic>
 #include <psapi.h>
 #include <cstdio>
 #include <cstring>
@@ -11,10 +12,12 @@
 #include <unordered_map>
 #include <vector>
 #include "game/ecs/Ecs.h"
+#include "game/ecs/Host.h"
 #include "tools/ecs-host-test/probe.h"
 
-static int s_failures;
-static int s_checks;
+// Counted by the threads of the cases too.
+static std::atomic<int> s_failures;
+static std::atomic<int> s_checks;
 
 // The address check keeps freed memory aside: the process grows whatever the host does.
 #if defined(__has_feature) && __has_feature(address_sanitizer)
@@ -272,9 +275,29 @@ static double Seconds() {
     return static_cast<double>(now.QuadPart) / static_cast<double>(frequency.QuadPart);
 }
 
+// A case that hangs ends the program with a line instead: each has two minutes.
+static std::atomic<uint64_t> s_deadline;
+static const char* s_case = "";
+
 static void Case(const char* name) {
+    s_case = name;
+    s_deadline = GetTickCount64() + 120000;
     printf("%s\n", name);
     fflush(stdout);
+}
+
+static void WatchTime() {
+    std::thread([] {
+        for (;;) {
+            Sleep(200);
+
+            if (s_deadline.load() && GetTickCount64() > s_deadline.load()) {
+                printf("  FAIL time limit of two minutes passed in: %s\nRESULT FAIL: stopped\n", s_case);
+                fflush(stdout);
+                TerminateProcess(GetCurrentProcess(), 2);
+            }
+        }
+    }).detach();
 }
 
 static uint32_t LogLines(const char* part) {
@@ -322,6 +345,7 @@ int main(int argc, char** argv) {
     }
 
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    WatchTime();
 
     // ---------------------------------------------------------------------------------------------------------------
     Case("a table before anything else: the world makes itself");
@@ -596,7 +620,8 @@ int main(int argc, char** argv) {
         ext_component found = 1;
         const char* error = nullptr;
 
-        // From another thread every function refuses and nothing of the table is touched, its last error included.
+        // From another thread every function but the log refuses and nothing of the table is touched, its last error
+        // included.
         CHECK(table->phase(table, "no such phase") == 0);
         const char* mine = table->last_error(table);
         bool running = true;
@@ -612,7 +637,8 @@ int main(int argc, char** argv) {
             Ecs::Close(table);
         }).join();
         CHECK(found == 0 && error && strstr(error, "thread"));
-        CHECK(LogLines("from a thread") == 0);
+        // But for the log: a line may come from a thread of the extension.
+        CHECK(LogLines("from a thread") == 1);
         CHECK(!running && Ecs::IsRunning(table));
         CHECK(table->last_error(table) == mine && strstr(mine, "phase"));
 
@@ -899,6 +925,208 @@ int main(int argc, char** argv) {
     }
 
     // ---------------------------------------------------------------------------------------------------------------
+    Case("a frame function: the field watch bits are worked out again only when a table changes them");
+    {
+        Ecs::SetFrame([] { s_frameCalls++; });
+        CHECK(Load("probe.dll", &s_probe));
+        probe = ProbeState(s_probe);
+        Frame();
+        uint32_t builds = Ecs::s_host->watchBuilds;
+        uint32_t watches = Ecs::g_fieldWatches;
+        uint32_t records = probe->field_records;
+        CHECK(watches > 0);
+
+        for (uint32_t i = 0; i < 10; i++) {
+            Frame([i] { SetField(s_objects[0x4100], 24, 50 + i); });
+        }
+
+        CHECK(Ecs::s_host->watchBuilds == builds);
+        CHECK(probe->field_records == records + 10);
+
+        // A table that comes and one that goes change them at once.
+        Extension sample;
+        CHECK(Load("sample.dll", &sample));
+        CHECK(Ecs::s_host->watchBuilds > builds && Ecs::g_fieldWatches == watches + 1);
+        builds = Ecs::s_host->watchBuilds;
+        Frame();
+        Frame();
+        CHECK(Ecs::s_host->watchBuilds == builds);
+        Unload(&sample);
+        CHECK(Ecs::s_host->watchBuilds > builds && Ecs::g_fieldWatches == watches);
+        builds = Ecs::s_host->watchBuilds;
+        Frame([] { SetField(s_objects[0x4100], 24, 100); });
+        CHECK(Ecs::s_host->watchBuilds == builds && probe->field_records == records + 11);
+
+        if (s_faults) {
+            // One that faults loses its watches at the next BeginFrame.
+            probe->command = PROBE_FAULT_FIELD;
+            s_faultExpected = true;
+            Frame([] { SetField(s_objects[0x4100], 24, 5); });
+            probe->command = PROBE_NONE;
+            s_faultExpected = false;
+            CHECK(s_faultsCaught == 1 && !Ecs::IsRunning(s_probe.table));
+            s_faultsCaught = 0;
+            Frame([] { SetField(s_objects[0x4100], 24, 100); });
+            CHECK(Ecs::s_host->watchBuilds == builds + 1 && Ecs::g_fieldWatches == 0);
+            CHECK(Ecs::WatchedFields(s_objects[0x4100]->entity) == nullptr);
+            Frame();
+            CHECK(Ecs::s_host->watchBuilds == builds + 1);
+            Unload(&s_probe, false);
+        } else {
+            Unload(&s_probe);
+        }
+
+        CHECK(Ecs::g_fieldWatches == 0);
+        Frame();
+        Ecs::SetFrame(nullptr);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("the log of a table from four threads, 200 tables open, 5000 rounds of close and open");
+    {
+        enum { SLOTS = 200, THREADS = 4, ROUNDS = 5000 };
+        // A thread logs through a table only while it holds a pin on its slot, and a slot is closed only when nobody
+        // holds one: so every line is for an open table and must arrive, whatever happens to the other tables.
+        static std::atomic<const ext_api*> tables[SLOTS];
+        static std::atomic<uint32_t> pins[SLOTS];
+        static char names[SLOTS][32];
+        static std::atomic<uint32_t> ready, sent, received, wrong;
+        static std::atomic<bool> stop;
+        ready = 0;
+        sent = 0;
+        received = 0;
+        wrong = 0;
+        stop = false;
+
+        for (int slot = 0; slot < SLOTS; slot++) {
+            tables[slot] = nullptr;
+            pins[slot] = 0;
+        }
+
+        Ecs::SetLog([](const ext_api* table, const char* name, int32_t level, const char* text) {
+            received++;
+            wrong += !table || level != EXT_LOG_INFO || strcmp(name, text) != 0 || !Ecs::InHostCode();
+        });
+        std::vector<std::thread> threads;
+
+        for (uint32_t i = 0; i < THREADS; i++) {
+            threads.emplace_back([i] {
+                uint32_t seed = i * 7919 + 1;
+
+                while (!stop.load()) {
+                    uint32_t open = ready.load();
+
+                    if (!open) {
+                        continue;
+                    }
+
+                    seed = seed * 1664525 + 1013904223;
+                    uint32_t slot = (seed >> 8) % open;
+                    pins[slot]++;
+                    const ext_api* table = tables[slot].load();
+
+                    if (table) {
+                        // Through the table itself, as an extension does.
+                        table->log(table, EXT_LOG_INFO, names[slot]);
+                        sent++;
+                    }
+
+                    pins[slot]--;
+                }
+            });
+        }
+
+        // The list grows under the threads that read it.
+        for (uint32_t slot = 0; slot < SLOTS; slot++) {
+            snprintf(names[slot], sizeof(names[slot]), "t%u-0", slot);
+            const ext_api* table = Ecs::Open(names[slot]);
+            CHECK(table != nullptr);
+            tables[slot] = table;
+            ready = slot + 1;
+        }
+
+        // Then it loses a table anywhere and gains one at its end, 5000 times.
+        for (uint32_t round = 0; round < ROUNDS; round++) {
+            uint32_t slot = (round * 37) % SLOTS;
+            const ext_api* old = tables[slot].exchange(nullptr);
+
+            while (pins[slot].load()) {
+                std::this_thread::yield();
+            }
+
+            Ecs::Close(old);
+            // Closed: its log is still there to call and drops the line.
+            old->log(old, EXT_LOG_INFO, "closed");
+
+            if (round % 16 == 0) {
+                Frame();
+            }
+
+            snprintf(names[slot], sizeof(names[slot]), "t%u-%u", slot, round + 1);
+            const ext_api* table = Ecs::Open(names[slot]);
+            CHECK(table != nullptr && table != old);
+            tables[slot] = table;
+        }
+
+        stop = true;
+
+        for (std::thread& thread : threads) {
+            thread.join();
+        }
+
+        Ecs::SetLog(nullptr);
+
+        for (int slot = 0; slot < SLOTS; slot++) {
+            Ecs::Close(tables[slot].load());
+        }
+
+        printf("  %u lines sent, %u received\n", sent.load(), received.load());
+        CHECK(sent.load() > 0 && sent.load() == received.load());
+        CHECK(wrong.load() == 0);
+        Frame();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("a log function that logs, opens, closes its own table and changes the log function");
+    {
+        static uint32_t depth, lines;
+        static bool opened;
+        depth = 0;
+        lines = 0;
+        opened = false;
+        const ext_api* own = Ecs::Open("own");
+        CHECK(own != nullptr);
+        static Ecs::LogFunc second = [](const ext_api*, const char*, int32_t, const char*) { lines += 100; };
+        Ecs::SetLog([](const ext_api* table, const char*, int32_t, const char*) {
+            lines++;
+
+            // The line it logs itself comes back here, once.
+            if (depth++) {
+                return;
+            }
+
+            table->log(table, EXT_LOG_INFO, "again");
+            const ext_api* other = Ecs::Open("own-other");
+            opened = other != nullptr;
+            Ecs::Close(other);
+            Ecs::SetLog(second);
+            table->log(table, EXT_LOG_INFO, "to the second");
+            Ecs::Close(table);
+            table->log(table, EXT_LOG_INFO, "closed");
+        });
+        own->log(own, EXT_LOG_INFO, "first");
+        CHECK(lines == 102 && opened && !Ecs::IsRunning(own));
+        own->log(own, EXT_LOG_INFO, "after");
+        CHECK(lines == 102);
+        // The name is free, and the new table is not at the address of the old one.
+        const ext_api* again = Ecs::Open("own");
+        CHECK(again != nullptr && again != own);
+        Ecs::Close(again);
+        Ecs::SetLog(nullptr);
+        Frame();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
     Case("no world: BeginFrame goes on, nothing else runs; the end with a table open");
     {
         CHECK(Load("probe.dll", &s_probe));
@@ -936,7 +1164,57 @@ int main(int argc, char** argv) {
         CHECK(Ecs::ObjectCount() == 0 && Ecs::Open("x") != nullptr);
         Ecs::Shutdown();
     }
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("the end of the world while four threads log");
+    {
+        // The threads keep the function and addresses that go stale: the host never reads through them, and after the
+        // end of a world it finds no table.
+        static std::atomic<const ext_api*> stale[8];
+        static std::atomic<bool> stop;
+        static std::atomic<uint32_t> calls;
+        static void (*log)(const ext_api* api, int32_t level, const char* text);
+        stop = false;
+        calls = 0;
+        std::vector<std::thread> threads;
 
-    printf("RESULT %s: %d failed of %d checks\n", s_failures ? "FAIL" : "PASS", s_failures, s_checks);
-    return s_failures ? 1 : 0;
+        for (uint32_t cycle = 0; cycle < 30; cycle++) {
+            Ecs::SetClient(MakeClient());
+
+            for (uint32_t i = 0; i < 64; i++) {
+                char name[16];
+                snprintf(name, sizeof(name), "end-%u", i);
+                const ext_api* table = Ecs::Open(name);
+                CHECK(table != nullptr);
+                log = table->log;
+                stale[i % 8] = table;
+            }
+
+            if (!cycle) {
+                for (uint32_t i = 0; i < 4; i++) {
+                    threads.emplace_back([i] {
+                        for (uint32_t line = i; !stop.load(); line++) {
+                            log(stale[line % 8].load(), EXT_LOG_INFO, "late");
+                            calls++;
+                        }
+                    });
+                }
+            }
+
+            Sleep(2);
+            Ecs::Shutdown();
+        }
+
+        stop = true;
+
+        for (std::thread& thread : threads) {
+            thread.join();
+        }
+
+        CHECK(calls.load() > 0 && Ecs::ObjectCount() == 0);
+        s_log.clear();
+    }
+
+
+    printf("RESULT %s: %d failed of %d checks\n", s_failures.load() ? "FAIL" : "PASS", s_failures.load(), s_checks.load());
+    return s_failures.load() ? 1 : 0;
 }

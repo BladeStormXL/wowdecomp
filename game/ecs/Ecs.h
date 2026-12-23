@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include "game/ecs/ext_api.h"
+#include "game/ecs/ext_host_api.h"
 
 /**
  * The world of entities of the client, and the host of the extension tables (ext_api.h).
@@ -50,7 +51,7 @@ namespace Ecs {
      */
     typedef void (*FatalFunc)(const char* file, int32_t line, const char* text);
     void SetFatal(FatalFunc fatal);
-    /** Removes every table, then the world. */
+    /** Removes every table, open or closed, then the world. No thread of an extension may call anything after it. */
     void Shutdown();
 
     // ---- Objects. An entity is 0 when there is no world.
@@ -103,8 +104,9 @@ namespace Ecs {
      */
     const ext_api* Open(const char* name);
     /**
-     * Removes all the table registered (systems, events, components) and frees it: at once outside a phase, else at the
-     * next BeginFrame. No callback is made. The table must not be used after the call.
+     * Removes all the table registered (systems, events, components): at once outside a phase, else at the next
+     * BeginFrame. No callback is made. The table must not be used after the call; its memory stays, emptied, until
+     * Shutdown, so that its address serves no other table and a late `log` of another thread is dropped.
      */
     void Close(const ext_api* table);
     /** False once a callback of the table faulted: it gets no more calls and all it registered is removed. */
@@ -133,6 +135,41 @@ namespace Ecs {
      * extension, and the function given to SetCall must let it through.
      */
     bool InHostCode();
+
+    // ---- The extension host: one optional DLL that loads the extensions, given the functions above as a plain C table
+    // (ext_host_api.h). Main thread only.
+
+    /**
+     * A table of the client that the DLL may ask for by name (`get`), one for each subject. The name is copied; the
+     * table works until the DLL has been told EXT_HOST_STAGE_CLOSING, and its memory stays until ExtensionHostStop has
+     * returned. To be called before ExtensionHostLoad, so that the DLL
+     * finds it from its start on. The same name and version again replaces the table.
+     *
+     * `forget`, when given, is called when the table has served for the last time: once the DLL has been told that the
+     * client closes (EXT_HOST_STAGE_CLOSING), and each time the DLL is about to be unloaded, its code still in memory.
+     * The owner of the table drops there every function the DLL gave it, and answers nothing until it is published
+     * again. It may be called more than once.
+     */
+    void ExtensionHostPublish(const char* name, uint32_t version, const void* table, void (*forget)() = nullptr);
+    /**
+     * For `forget` of a table: code of the DLL still runs on another thread and did not end in time. The DLL is then
+     * left loaded, with `why` in the log of the client.
+     */
+    void ExtensionHostKeepLoaded(const char* why);
+    /** A line of the client about the DLL or its tables, in the log of the client. */
+    void ExtensionHostLog(int32_t level, const char* text);
+    /**
+     * Loads ExtensionHost.dll from the folder of the executable, by its full path, and starts it. Absent: nothing, not
+     * a line. Not loadable, without ext_host_start or refusing to start: one line in the log of the client, and
+     * nothing of it stays.
+     */
+    void ExtensionHostLoad();
+    /** The same for a DLL at a full path. True when it is loaded and has started. */
+    bool ExtensionHostLoadFile(const wchar_t* path);
+    /** Tells the DLL a stage of the life of the client (EXT_HOST_STAGE_*). A stage is told once, and never after a later one. */
+    void ExtensionHostStage(uint32_t stage);
+    /** Before Shutdown: lets the DLL stop, closes what it left open and unloads it. */
+    void ExtensionHostStop();
 }
 
 #endif

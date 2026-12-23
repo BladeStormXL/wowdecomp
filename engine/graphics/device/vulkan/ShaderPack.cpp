@@ -277,14 +277,14 @@ bool ShaderPack::Translate(const uint8_t* code, size_t size, const TranslateOpti
     return !translation.spirv.empty();
 }
 
-bool ShaderPack::Add(const uint8_t* code, size_t size, const TranslateOptions& options, std::string* error) {
+const Translation* ShaderPack::Add(const uint8_t* code, size_t size, const TranslateOptions& options, std::string* error) {
     const Added& added = this->Keep(MakeKey(code, size, options), code, size, options);
 
     if (error) {
         *error = added.error;
     }
 
-    return !added.translation.spirv.empty();
+    return added.translation.spirv.empty() ? nullptr : &added.translation;
 }
 
 bool ShaderPack::Save() {

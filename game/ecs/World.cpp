@@ -9,6 +9,9 @@ namespace Ecs {
     Host* s_host;
     uint32_t g_fieldWatches;
     uint32_t g_phaseWork[NUM_PHASES];
+    std::shared_mutex g_tablesLock;
+    // One line of the client's log at a time, whatever the thread.
+    static std::mutex s_logLock;
 
     bool OnMainThread() {
         return s_host && GetCurrentThreadId() == s_host->thread;
@@ -23,10 +26,17 @@ namespace Ecs {
         return kind ? kind->kind : 0;
     }
 
-    void HostLog(int32_t level, const char* text) {
+    void ClientLog(const char* name, int32_t level, const char* text) {
+        std::shared_lock<std::shared_mutex> world(g_tablesLock);
+        std::lock_guard<std::mutex> lock(s_logLock);
+
         if (s_host && s_host->client.log) {
-            s_host->client.log(nullptr, level, text);
+            s_host->client.log(name, level, text);
         }
+    }
+
+    void HostLog(int32_t level, const char* text) {
+        ClientLog(nullptr, level, text);
     }
 
     // What each phase has to do, for the test of RunPhase.
@@ -145,11 +155,13 @@ namespace Ecs {
         query.terms[2].inout = EcsInOutNone;
         host->transformQuery = ecs_query_init(world, &query);
 
+        std::unique_lock<std::shared_mutex> lock(g_tablesLock);
         s_host = host;
     }
 
     void SetClient(const Client& client) {
         Initialize();
+        std::lock_guard<std::mutex> lock(s_logLock);
         s_host->client = client;
     }
 
@@ -160,10 +172,20 @@ namespace Ecs {
             return;
         }
 
-        TablesShutdown();
+        {
+            // A thread of an extension that still logs finds no table from here on.
+            std::unique_lock<std::shared_mutex> lock(g_tablesLock);
+            TablesShutdown();
+        }
+
         ecs_query_fini(host->transformQuery);
         ecs_fini(host->world);
-        s_host = nullptr;
+
+        {
+            std::unique_lock<std::shared_mutex> lock(g_tablesLock);
+            s_host = nullptr;
+        }
+
         delete host;
         g_fieldWatches = 0;
         memset(g_phaseWork, 0, sizeof(g_phaseWork));

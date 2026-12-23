@@ -20,6 +20,7 @@
 #include "third-party/zlib/zlib.h"
 #include "game/ui/framework/Types.h"
 #include "game/ui/input/UIBindings.h"
+#include "game/extensions/Tables.h"
 
 // Interface version this client accepts from .toc files, and the oldest one
 // it still treats as compatible (inferred names).
@@ -1057,7 +1058,9 @@ bool LoadAddOn(const char* name, bool demandLoad, CStatus* status) {
         SStrPrintf(path, sizeof(path), "Interface\\AddOns\\%s\\%s.toc", addonName, addonName);
         lua_State* L = FrameScript_GetContext();
         lua_createtable(L, 0, 0);
+        ExtensionTables::InterfaceLoad(EXT_INTERFACE_ADDON, false, path, addonName);
         FrameXML_CreateFrames(path, addonName, &md5, &addonStatus);
+        ExtensionTables::InterfaceLoad(EXT_INTERFACE_ADDON, true, path, addonName);
         lua_settop(L, -2);
 
         SStrPrintf(path, sizeof(path), "Interface\\AddOns\\%s\\Bindings.xml", addonName);
