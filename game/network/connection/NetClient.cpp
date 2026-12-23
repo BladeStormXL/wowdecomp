@@ -21,6 +21,8 @@ static HPROPCONTEXT s_propContext;
 // STATIC: 0x00C5D628
 static uint32_t s_stats[6];
 
+NetClient::UNKNOWN_MESSAGE_HANDLER NetClient::s_unknownMessageHandler;
+
 // STATIC: 0x00C5D640
 static uint32_t s_initializeTime;
 
@@ -290,6 +292,11 @@ int32_t NetClient::ProcessMessage(uint32_t timeReceived, CDataStore* msg, int32_
 
     if (msgId < NUM_MSG_TYPES && this->m_handlers[msgId]) {
         return this->m_handlers[msgId](this->m_handlerParams[msgId], static_cast<NETMESSAGE>(msgId), timeReceived, msg);
+    }
+
+    // A message cut before the end of its number left msgId unset: it is not valid, and is never handed over.
+    if (NetClient::s_unknownMessageHandler && msg->IsValid() && msgId >= NUM_MSG_TYPES && NetClient::s_unknownMessageHandler(msgId, timeReceived, msg)) {
+        return 1;
     }
 
     msg->Reset();

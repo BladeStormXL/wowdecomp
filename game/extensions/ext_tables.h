@@ -9,8 +9,8 @@ extern "C" {
 #endif
 
 /*
- * The tables the client gives to its extension host DLL behind get(name, version) of ext_host_api.h: "lua" and
- * "interface", each with the version its section names. This header stands alone.
+ * The tables the client gives to its extension host DLL behind get(name, version) of ext_host_api.h: "lua",
+ * "interface" and "net", each with the version its section names. This header stands alone.
  *
  * Every function is called on the main thread, the one that calls ext_host_start; from another thread it does nothing
  * and answers 0, null or -1. The few exceptions say so.
@@ -28,6 +28,7 @@ extern "C" {
 /* The version to ask `get` for, and the one each table carries. */
 #define EXT_LUA_VERSION 1u
 #define EXT_INTERFACE_VERSION 2u
+#define EXT_NET_VERSION 1u
 
 /* ---- "lua", version 1: the Lua of the client as it is, and the things a DLL cannot do by itself. */
 
@@ -143,12 +144,42 @@ typedef struct ext_interface_api {
     void (*execute)(const char* source, const char* name);
 } ext_interface_api;
 
+/* ---- "net", version 1: the messages the client does not know. */
+
+typedef struct ext_net_api {
+    uint32_t struct_size;
+    uint32_t version;
+
+    /* The first opcode the table of the client does not hold. */
+    uint32_t (*first_opcode)(void);
+
+    /*
+     * `fn` gets every whole message (two bytes of opcode at least) from first_opcode() on: its body after the opcode,
+     * already marked read, valid during the call. Nonzero: taken; 0: dropped as without you. `time` is the time of
+     * reception of the client. It outlives a connection.
+     */
+    void (*set_receive)(int (*fn)(uint32_t opcode, uint32_t time, const uint8_t* body, uint32_t size));
+
+    /* Nonzero while a connection to a world server exists and can carry a message. */
+    int (*connected)(void);
+
+    /* Sends the four bytes of `opcode` then the body. 1, or 0 when not connected or when `body` is null with a size. */
+    int (*send)(uint32_t opcode, const void* body, uint32_t size);
+
+    /*
+     * Called when the client is about to ask the server for a new character, first thing, before its own message is
+     * built: a message sent from it goes first. Test `connected`: the client gives up after it when it is not.
+     */
+    void (*set_character_create)(void (*fn)(void));
+} ext_net_api;
+
 /* ---- Sizes, x64. A packing option of your compiler that changes one of them stops the build here. */
 
 #define EXT_TABLE_SIZE_IS(type, size) typedef char type##_size_is_##size[sizeof(type) == (size) ? 1 : -1]
 
 EXT_TABLE_SIZE_IS(ext_lua_api, 176);
 EXT_TABLE_SIZE_IS(ext_interface_api, 56);
+EXT_TABLE_SIZE_IS(ext_net_api, 48);
 
 /* The size of a table whose last used function is `member`: test it against struct_size. */
 #define EXT_TABLE_NEEDS(type, member) ((uint32_t)(offsetof(type, member) + sizeof(((type*)0)->member)))

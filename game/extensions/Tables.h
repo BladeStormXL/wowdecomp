@@ -32,6 +32,15 @@ namespace ExtensionTables {
         }
     }
 
+    // ---- "net"
+
+    extern void (*g_characterCreate)();
+    /** The client is about to build its request for a new character. */
+    inline void CharacterCreate() {
+        if (g_characterCreate) {
+            g_characterCreate();
+        }
+    }
 }
 
 #endif
