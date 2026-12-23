@@ -144,6 +144,8 @@ const Look LOOKS[] = {
     { .name = "tint-added", .rule = GXVK_LIGHT_ADDED, .localLights = 1, .emissive = true, .colored = true },
     { .name = "tint-shadow", .fog = true, .emissive = true, .shadow = GXVK_SHADOW_BANDS, .colored = true },
     { .name = "opacity", .fog = true, .blend = GxBlend_Alpha, .depth = false, .colored = true },
+    { .name = "opacity-add", .localLights = 1, .blend = GxBlend_Add, .depth = false, .colored = true },
+    { .name = "opacity-mod", .fog = true, .blend = GxBlend_Mod, .depth = false, .colored = true },
     { .name = "opacity-key", .blend = GxBlend_AlphaKey, .colored = true },
     { .name = "opacity-cutout", .fog = true, .blend = GxBlend_Alpha, .colored = true, .cutout = true },
     { .name = "opacity-cutout-shadow", .blend = GxBlend_Alpha, .shadow = GXVK_SHADOW_DYNAMIC_BANDS, .colored = true, .cutout = true },
@@ -231,6 +233,8 @@ Mesh s_sphere;
 /// With white vertices: the program of the models knows no other.
 Mesh s_whiteSphere;
 Mesh s_smallSphere;
+/// One triangle, larger than the picture.
+Mesh s_wall;
 /// The small one again, behind triangles and vertices that are not to be drawn.
 Mesh s_shiftedSphere;
 
@@ -383,6 +387,13 @@ bool CreateResources() {
     s_smallSphere = CreateSphere(6, 8);
     s_shiftedSphere = Shift(s_smallSphere);
 
+    for (const C2Vector& corner : { C2Vector(-1.0f, -1.0f), C2Vector(3.0f, -1.0f), C2Vector(-1.0f, 3.0f) }) {
+        const CImVector color(200, 170, 120, 230);
+        s_wall.vertexData.push_back({ C3Vector(0.0f, 20.0f * corner.x, 20.0f * corner.y), C3Vector(-1.0f, 0.0f, 0.0f), color, C2Vector(6.0f * corner.x, 6.0f * corner.y) });
+    }
+
+    s_wall.indexData = { 0, 1, 2 };
+
     s_whiteSphere = s_sphere;
 
     for (Vertex& vertex : s_whiteSphere.vertexData) {
@@ -391,6 +402,7 @@ bool CreateResources() {
 
     CreateBuffers(s_sphere, GxPoolUsage_Static);
     CreateBuffers(s_whiteSphere, GxPoolUsage_Static);
+    CreateBuffers(s_wall, GxPoolUsage_Static);
     CreateBuffers(s_smallSphere, GxPoolUsage_Static);
     // The device has all the static ones in one buffer of its own, and each pool of this kind in another: a draw that did not
     // bind its own would show.
@@ -406,7 +418,7 @@ C44Matrix s_view;
 
 /** Before each picture. */
 void Prepare() {
-    for (const Mesh* mesh : { &s_sphere, &s_whiteSphere, &s_smallSphere, &s_shiftedSphere }) {
+    for (const Mesh* mesh : { &s_sphere, &s_whiteSphere, &s_smallSphere, &s_shiftedSphere, &s_wall }) {
         FillBuffer(mesh->vertices, mesh->vertexData);
         FillBuffer(mesh->indices, mesh->indexData);
     }
@@ -1093,6 +1105,23 @@ Scene MakePixelsScene(const char* name, uint32_t shadow) {
 }
 
 /**
+ * Few triangles that each cover the picture, one behind the other: what a pixel costs, without the vertices.
+ *
+ * @param nearFirst  each hides all that comes after it
+ */
+Scene MakeWallsScene(const char* name, EGxBlend blend, bool nearFirst) {
+    Scene scene = { { .name = name, .fog = true, .blend = blend, .depth = blend == GxBlend_Opaque, .culling = 0 }, &s_wall, {}, false };
+
+    for (uint32_t i = 0; i < 48; i++) {
+        C44Matrix object;
+        object.Translate(C3Vector(10.0f + 0.05f * static_cast<float>(nearFirst ? i : 47 - i), 0.0f, 0.0f));
+        scene.objects.push_back(object);
+    }
+
+    return scene;
+}
+
+/**
  * One frame of the times of a scene.
  *
  * @return whether it was the last
@@ -1122,7 +1151,7 @@ bool TimeScene(const Scene& scene, uint32_t frame) {
 
     if (frame == TURNS * PROGRAMS * TURN_FRAMES) {
         for (uint32_t i = 0; i < PROGRAMS; i++) {
-            printf("%-14s %5zu objects  %-20s recorded in %7.4f ms, frame %7.4f ms, GPU %7.4f ms\n", scene.look.name, scene.objects.size(), PROGRAM_NAMES[i], Median(s_times[i].record) * 1000.0, Median(s_times[i].frame) * 1000.0,
+            printf("%-16s %5zu objects  %-20s recorded in %7.4f ms, frame %7.4f ms, GPU %7.4f ms\n", scene.look.name, scene.objects.size(), PROGRAM_NAMES[i], Median(s_times[i].record) * 1000.0, Median(s_times[i].frame) * 1000.0,
                 Median(s_times[i].gpu) * 1000.0);
         }
 
@@ -1166,7 +1195,8 @@ FORMULA_STATE FormulaPaint(uint32_t draws, const std::string& folder) {
             return FORMULA_DIFFERENT;
         }
 
-        s_scenes = { MakeDrawsScene(draws), MakePixelsScene("pixels", 0), MakePixelsScene("pixels-near", GXVK_SHADOW_NEAR), MakePixelsScene("pixels-bands", GXVK_SHADOW_BANDS),
+        s_scenes = { MakeDrawsScene(draws), MakePixelsScene("pixels", 0), MakeWallsScene("walls", GxBlend_Alpha, false),
+            MakeWallsScene("walls-near-first", GxBlend_Opaque, true), MakeWallsScene("walls-far-first", GxBlend_Opaque, false), MakePixelsScene("pixels-near", GXVK_SHADOW_NEAR), MakePixelsScene("pixels-bands", GXVK_SHADOW_BANDS),
             MakePixelsScene("pixels-dynamic", GXVK_SHADOW_DYNAMIC_BANDS) };
     }
 
