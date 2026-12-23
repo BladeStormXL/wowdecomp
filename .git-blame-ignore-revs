@@ -1,0 +1,11 @@
+# Mechanical changes of the whole tree, made by tools/modernize. Once in each clone:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Remove the comments that quote addresses of another program
+fce7e1360397792099c1de831c162f72dc245c95
+# Remove the last branches for 32-bit Windows
+0d18e96d45d883e23c721e1f6c61931e61cca51b
+# Use #pragma once in the headers
+ee5fb392c69ea5933ca2c8e543a8fc75b9c9aff2
+# Use override, nullptr, using and default members
+947ac7a07b33a75d9ba86dee367a20bf2e69495f
