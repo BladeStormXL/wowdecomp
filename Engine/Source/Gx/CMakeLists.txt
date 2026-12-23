@@ -16,7 +16,14 @@ target_include_directories(Gx
 target_link_libraries(Gx
     PRIVATE
         d3d9
+        volk
+        vulkan-memory-allocator
+        spirv-headers
+        unordered_dense
         opengl32
 )
+
+# Gx/Vulkan is C++20; the headers the rest of the client includes stay C++17.
+target_compile_features(Gx PRIVATE cxx_std_20)
 
 wowdecomp_ide_layout()

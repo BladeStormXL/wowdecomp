@@ -188,4 +188,63 @@ if (WIN32)
     )
 endif ()
 
+add_library(vulkan-headers INTERFACE)
+
+target_include_directories(vulkan-headers
+    INTERFACE
+        ${CMAKE_CURRENT_SOURCE_DIR}/Vulkan-Headers/include
+)
+
+target_compile_definitions(vulkan-headers
+    INTERFACE
+        VK_USE_PLATFORM_WIN32_KHR
+)
+
+add_library(volk STATIC
+    volk/volk.c
+)
+
+target_include_directories(volk
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/volk
+)
+
+target_link_libraries(volk
+    PUBLIC
+        vulkan-headers
+)
+
+# Header only: VulkanMemoryAllocator, SPIRV-Headers and unordered_dense.
+add_library(vulkan-memory-allocator INTERFACE)
+
+target_include_directories(vulkan-memory-allocator
+    INTERFACE
+        ${CMAKE_CURRENT_SOURCE_DIR}/VulkanMemoryAllocator/include
+)
+
+target_compile_definitions(vulkan-memory-allocator
+    INTERFACE
+        VMA_STATIC_VULKAN_FUNCTIONS=0
+        VMA_DYNAMIC_VULKAN_FUNCTIONS=1
+)
+
+target_link_libraries(vulkan-memory-allocator
+    INTERFACE
+        volk
+)
+
+add_library(spirv-headers INTERFACE)
+
+target_include_directories(spirv-headers
+    INTERFACE
+        ${CMAKE_CURRENT_SOURCE_DIR}/spirv-headers/include
+)
+
+add_library(unordered_dense INTERFACE)
+
+target_include_directories(unordered_dense
+    INTERFACE
+        ${CMAKE_CURRENT_SOURCE_DIR}/unordered_dense/include
+)
+
 wowdecomp_ide_layout()

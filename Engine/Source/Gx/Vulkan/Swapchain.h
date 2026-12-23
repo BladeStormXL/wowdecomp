@@ -1,0 +1,47 @@
+#ifndef ENGINE_SOURCE_GX_VULKAN_SWAPCHAIN_H
+#define ENGINE_SOURCE_GX_VULKAN_SWAPCHAIN_H
+
+#include <vector>
+#include "Engine/Source/Gx/Vulkan/Frames.h"
+
+namespace GxVk {
+
+/**
+ * The window's images. The client draws into its own back buffer; presenting copies it to one of these.
+ */
+class Swapchain {
+    public:
+    bool Create(Context& context, Frames& frames, HWND window);
+    void Destroy();
+
+    /**
+     * Presents an image: records the copy (a blit when the sizes differ), submits everything recorded so far, and queues
+     * the window's image. The swapchain is made again when the window's size or the wait for the vertical sync changed.
+     *
+     * @param source  the single sampled image to show; left in the transfer source layout
+     * @return false when nothing could be shown (a minimized window): the frame is submitted all the same
+     */
+    bool Present(Image& source, bool vsync);
+
+    private:
+    bool Recreate(bool vsync);
+
+    Context* m_context = nullptr;
+    Frames* m_frames = nullptr;
+    HWND m_window = nullptr;
+    VkSurfaceKHR m_surface = VK_NULL_HANDLE;
+    VkSwapchainKHR m_swapchain = VK_NULL_HANDLE;
+    VkExtent2D m_extent = {};
+    bool m_vsync = false;
+    bool m_stale = true;
+    std::vector<VkImage> m_images;
+    /// Signalled by the submission that fills image i, waited for by its presentation.
+    std::vector<VkSemaphore> m_rendered;
+    /// Signalled when an image is acquired: one for each submission in flight, and one more.
+    std::vector<VkSemaphore> m_acquired;
+    uint32_t m_acquire = 0;
+};
+
+} // namespace GxVk
+
+#endif

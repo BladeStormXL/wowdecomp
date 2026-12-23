@@ -486,6 +486,7 @@ void ConsoleDeviceInitialize(const char* title, bool unused2, bool unused3) {
 
             case GxApi_D3d9:
             case GxApi_D3d9Ex:
+            case GxApi_Vulkan:
                 ConsoleGxOverride(s_hardware.videoHw->m_d3DOverrides);
                 break;
 

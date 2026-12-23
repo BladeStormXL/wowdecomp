@@ -1,0 +1,234 @@
+#ifndef ENGINE_SOURCE_GX_CGXDEVICEVULKAN_CGXDEVICEVULKAN_H
+#define ENGINE_SOURCE_GX_CGXDEVICEVULKAN_CGXDEVICEVULKAN_H
+
+#include <cstdint>
+#include <vector>
+#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
+#include "Engine/Source/Gx/Vulkan/Bindless.h"
+#include "Engine/Source/Gx/Vulkan/Context.h"
+#include "Engine/Source/Gx/Vulkan/Frames.h"
+#include "Engine/Source/Gx/Vulkan/Pipelines.h"
+#include "Engine/Source/Gx/Vulkan/Swapchain.h"
+#include "Engine/Source/Gx/Vulkan/Translator/Interface.h"
+
+/**
+ * The client's graphics device on Vulkan 1.3.
+ *
+ * It draws into its own back buffer (m_color, m_depth), which it copies to the window's image when a frame is presented:
+ * the client reads its back buffer, and copies from it, in the middle of a frame.
+ *
+ * Its code is split by subject: CGxDeviceVulkan.cpp (life cycle, caps, shaders, presentation), Window.cpp, Buffers.cpp,
+ * Textures.cpp, Targets.cpp (render targets, passes, copies, read back), Queries.cpp, State.cpp (render states and fixed
+ * function) and Draw.cpp.
+ */
+class CGxDeviceVulkan : public CGxDevice {
+    public:
+    /// What a CGxTex has on the GPU (CGxTex::m_apiSpecificData).
+    struct Texture {
+        GxVk::Image image;
+        /// Its slot in the bindless images.
+        uint32_t slot = 0;
+        /// Its word for Push::stages with its current flags; 0 when the flags changed since.
+        uint32_t stageWord = 0;
+        /// The last submission a draw sampled it in, or drew into it.
+        uint64_t lastUse = 0;
+    };
+
+    /// Where a buffer's data is for the next draw.
+    struct BufferPlace {
+        VkBuffer buffer = VK_NULL_HANDLE;
+        VkDeviceSize offset = 0;
+    };
+
+    /// One attachment of the current pass.
+    struct Target {
+        GxVk::Image* image = nullptr;
+        uint32_t layer = 0;
+    };
+
+    /// The targets draws go to, as DeviceSetRenderTarget left them.
+    struct Targets {
+        Target color;
+        Target depth;
+        uint32_t width = 0;
+        uint32_t height = 0;
+        /// The colour target is the back buffer: viewports and scissors count from the bottom.
+        bool backBuffer = true;
+        VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
+    };
+
+    HWND m_hwnd = nullptr;
+    ATOM m_hwndClass = 0;
+    int32_t m_ownhwnd = 0;
+
+    GxVk::Context m_vk;
+    GxVk::Frames m_frames;
+    GxVk::Bindless m_bindless;
+    GxVk::Pipelines m_pipelines;
+    GxVk::Swapchain m_swapchain;
+
+    /// The back buffer; with multisampling, m_resolved is its single sampled copy.
+    GxVk::Image m_color;
+    GxVk::Image m_depth;
+    GxVk::Image m_resolved;
+    Targets m_targets;
+    /// Rendering is open on the draws' command buffer.
+    bool m_inPass = false;
+
+    CGxDeviceVulkan();
+    virtual ~CGxDeviceVulkan();
+
+    // CGxDeviceVulkan.cpp
+    virtual int32_t DeviceCreate(GxWindowProc windowProc, const CGxFormat& format);
+    virtual int32_t DeviceCreate(void* window, const CGxFormat& format);
+    virtual void DeviceDestroy();
+    virtual void DeviceEvictResources();
+    virtual int32_t DeviceSetFormat(const CGxFormat& format);
+    virtual void DeviceSetGamma(float gamma);
+    virtual void DeviceSetGamma(const CGxGammaRamp& ramp);
+    virtual void DeviceOverride(EGxOverride override, uint32_t value);
+    virtual void LogCrashInfo(char* buffer, uint32_t size);
+    virtual void ScenePresent();
+    virtual void ShaderCreate(CGxShader** shaders, EGxShTarget target, const char* path, const char* name, uint32_t permutations);
+    virtual void ShaderDestroy(CGxShader*& shader);
+    virtual void IShaderReload(CGxShader* shader, const char* path, const char* name);
+    virtual void IShaderCreate(CGxShader* shader);
+    virtual void StereoSetConvergence(float convergence);
+    virtual float StereoGetConvergence();
+    virtual void StereoSetSeparation(float separation);
+    virtual float StereoGetSeparation();
+    virtual bool StereoEnabled();
+    virtual void DeviceUnk81(uint32_t a, uint32_t b);
+    virtual void DeviceUnk82();
+    virtual void DeviceUnk83(uint32_t a, uint32_t b);
+    int32_t ICreateDevice(const CGxFormat& format);
+    void IDestroyDevice();
+    void ISetCaps(const CGxFormat& format);
+    void ISceneBegin();
+
+    // Window.cpp
+    virtual void* DeviceWindow();
+    virtual int32_t DeviceWM(EGxWM wm, uintptr_t param1, uintptr_t param2);
+    virtual void CapsWindowSize(CRect& dst);
+    virtual void CapsWindowSizeInScreenCoords(CRect& dst);
+    virtual void ICursorCreate(const CGxFormat& format);
+    virtual void ICursorDestroy();
+    virtual void ICursorDraw();
+    virtual void CursorSetVisible(BOOL visible);
+    virtual void CursorUnlock(uint32_t x, uint32_t y);
+    int32_t ICreateWindow(CGxFormat& format);
+    void IDestroyWindow();
+    void ISetWindowFocus(int32_t focus);
+    static LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
+
+    // Buffers.cpp
+    virtual void PoolSizeSet(CGxPool* pool, uint32_t size);
+    virtual void PoolDestroy(CGxPool* pool);
+    virtual char* BufLock(CGxBuf* buf);
+    virtual int32_t BufUnlock(CGxBuf* buf, uint32_t size);
+    virtual void BufData(CGxBuf* buf, const void* data, uint32_t size, uint32_t offset);
+    /**
+     * Where the data of a buffer is for a draw recorded now, and marks it used by the current submission.
+     */
+    BufferPlace IBufPlace(CGxBuf* buf);
+    void IReleasePools();
+
+    // Textures.cpp
+    virtual void ITexMarkAsUpdated(CGxTex* texId);
+    virtual void DeviceSetBaseMipLevel(uint32_t baseMipLevel);
+    virtual void TexDestroy(CGxTex* texId);
+    virtual void TexSetCacheSize(uint32_t size);
+    /**
+     * The texture of a CGxTex, created and filled when it has to be, and ready to be sampled by a draw recorded now.
+     */
+    Texture* ITexture(CGxTex* texId);
+    /**
+     * The word of Push::stages of a texture for a draw recorded now; null gives the white texture.
+     */
+    uint32_t ITexStageWord(CGxTex* texId);
+    void IReleaseTextures();
+
+    // Targets.cpp
+    virtual void DeviceSetRenderTarget(EGxBuffer buffer, CGxTex* gxTex, uint32_t plane);
+    virtual void DeviceSaveDepthSurface();
+    virtual void DeviceRestoreDepthSurface();
+    virtual void DeviceResolveDepthBuffer(CGxTex* texture);
+    virtual void DeviceCopyTex(CGxTex* source, uint32_t sourcePlane, CGxTex* dest, uint32_t destPlane);
+    virtual int32_t TexCopy(CGxTex* dest, const C2iVector& destPos, const C2iVector& sourcePos, const C2iVector& size, uint32_t level, uint32_t plane);
+    virtual int32_t TexStretch(CGxTex* dest, const CiRect* destRect, const CiRect* sourceRect, uint32_t level, uint32_t face);
+    virtual void DeviceReadPixels(CiRect& rect, TSGrowableArray<CImVector>& pixels);
+    virtual void DeviceReadDepths(CiRect& rect, TSGrowableArray<float>& depths);
+    virtual void SceneClear(uint32_t mask, CImVector color);
+    bool ICreateBackBuffer(const CGxFormat& format);
+    void IDestroyBackBuffer();
+    /**
+     * Opens rendering on the current targets when it is not. State set on the command buffer stays.
+     */
+    void IPassBegin();
+    /**
+     * Closes rendering: before a copy, a barrier or a change of target.
+     */
+    void IPassEnd();
+    /**
+     * The back buffer with one sample, resolved when it has several, outside a pass and ready to be copied from.
+     */
+    GxVk::Image& IBackBufferSource();
+
+    // Queries.cpp
+    virtual void QueryCreate(CGxQuery*& query, EGxQueryType type);
+    virtual void QueryDestroy(CGxQuery*& query);
+    virtual bool QueryBegin(CGxQuery* query);
+    virtual bool QueryEnd(CGxQuery* query);
+    virtual bool QueryGetParam(CGxQuery* query, EGxQueryParam param, uint32_t& data);
+    virtual bool QueryGetData(CGxQuery* query, uint32_t& data);
+    void IReleaseQueries();
+    /// Around the end and the start of rendering, for a query under way.
+    void IQueryPassEnd();
+    void IQueryPassBegin();
+
+    // State.cpp
+    virtual void IRsSendToHw(EGxRenderState which);
+    virtual void XformSetProjection(const C44Matrix& matrix);
+    virtual void XformSetView(const C44Matrix& matrix);
+    /**
+     * Forgets what the command buffer has bound: a new one was opened, so every dynamic state is set again.
+     */
+    void IStateInvalidate();
+    void IReleaseShaders();
+    /**
+     * Records everything the next draw needs. False when it cannot be drawn (a refused program or pipeline).
+     */
+    bool IStateSync(EGxPrim primType, bool indexed);
+
+    // Draw.cpp
+    virtual void Draw(CGxBatch* batch, int32_t count);
+
+    /// The state of each subject's file, private to it.
+    struct WindowState;
+    struct BufferState;
+    struct TextureState;
+    struct TargetState;
+    struct QueryState;
+    struct DrawState;
+
+    WindowState* m_windowState = nullptr;
+    BufferState* m_bufferState = nullptr;
+    TextureState* m_textureState = nullptr;
+    TargetState* m_targetState = nullptr;
+    QueryState* m_queryState = nullptr;
+    DrawState* m_drawState = nullptr;
+
+    // Each subject's state is made after the device exists and destroyed before it goes, GPU idle.
+    bool ICreateBufferState();
+    void IDestroyBufferState();
+    bool ICreateTextureState();
+    void IDestroyTextureState();
+    bool ICreateQueryState();
+    void IDestroyQueryState();
+    bool ICreateDrawState();
+    void IDestroyDrawState();
+};
+
+CGxDevice* CreateCGxDeviceVulkan();
+
+#endif

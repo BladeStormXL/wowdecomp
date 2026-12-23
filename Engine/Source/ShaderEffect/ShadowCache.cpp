@@ -205,6 +205,7 @@ int32_t CShadowCache::ValidateShadowMode(EShadowMode mode) {
             switch (g_theGxDevicePtr->DeviceApi()) {
                 case GxApi_D3d9:
                 case GxApi_D3d9Ex:
+                case GxApi_Vulkan:
                     if (vertexTarget != GxShVS_vs_1_1 && vertexTarget != GxShVS_vs_2_0 && vertexTarget != GxShVS_vs_3_0) {
                         return 0;
                     }
@@ -236,6 +237,7 @@ int32_t CShadowCache::ValidateShadowMode(EShadowMode mode) {
             switch (g_theGxDevicePtr->DeviceApi()) {
                 case GxApi_D3d9:
                 case GxApi_D3d9Ex:
+                case GxApi_Vulkan:
                     if (vertexTarget != GxShVS_vs_3_0 || pixelTarget != GxShPS_ps_3_0) {
                         return 0;
                     }

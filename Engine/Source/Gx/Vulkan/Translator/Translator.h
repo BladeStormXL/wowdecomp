@@ -1,0 +1,41 @@
+#ifndef ENGINE_SOURCE_GX_VULKAN_TRANSLATOR_TRANSLATOR_H
+#define ENGINE_SOURCE_GX_VULKAN_TRANSLATOR_TRANSLATOR_H
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace GxVk {
+
+/**
+ * A program of the game's .bls files as a SPIR-V 1.6 module for Vulkan 1.3, against Interface.h. Its entry is "main".
+ */
+struct Translation {
+    std::vector<uint32_t> spirv;
+    bool pixel = false;
+    /// Vertex: the input locations read, a bit each. Pixel: the varyings.
+    uint32_t inputs = 0;
+    /// The texture stages sampled, a bit each; of those, the cube maps and the volume textures.
+    uint32_t samplers = 0;
+    uint32_t cubeSamplers = 0;
+    uint32_t volumeSamplers = 0;
+    /// The float registers read are c0 to c(floatRows - 1).
+    uint32_t floatRows = 0;
+    bool kills = false;
+};
+
+/**
+ * Translates a program from the shader model bytecode of the game's .bls files (vs_1_1 to vs_3_0, ps_1_1 to ps_3_0).
+ *
+ * Clip space y is turned for Vulkan; z stays in [0, 1]. The half pixel offset belongs to the viewport. Thread-safe.
+ *
+ * @param alphaTest  a pixel program ends with the alpha test of Push::fixedState[0]; false gives a module without it, so
+ *                   that the GPU can test depth before the program
+ * @return false for a program it cannot translate, with the reason in @p error
+ */
+bool Translate(const uint8_t* code, size_t size, bool alphaTest, Translation& translation, std::string* error);
+
+} // namespace GxVk
+
+#endif

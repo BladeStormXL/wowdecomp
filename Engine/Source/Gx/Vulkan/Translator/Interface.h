@@ -1,0 +1,63 @@
+#ifndef ENGINE_SOURCE_GX_VULKAN_TRANSLATOR_INTERFACE_H
+#define ENGINE_SOURCE_GX_VULKAN_TRANSLATOR_INTERFACE_H
+
+// What a translated program, the fixed function programs and a draw agree on. Read by C++ and by HLSL.
+//
+// The game pairs any vertex program with any pixel program by meaning (a usage and its index), so the interface is fixed
+// by meaning too.
+
+#ifdef __cplusplus
+#include <cstdint>
+#endif
+
+// Vertex input locations.
+#define GXVK_INPUT_POSITION 0
+#define GXVK_INPUT_BLENDWEIGHT 1
+#define GXVK_INPUT_BLENDINDICES 2
+#define GXVK_INPUT_NORMAL 3
+#define GXVK_INPUT_COLOR0 4 // and COLOR1 at 5
+#define GXVK_INPUT_TANGENT 6
+#define GXVK_INPUT_BINORMAL 7
+#define GXVK_INPUT_TEXCOORD0 8 // to TEXCOORD7 at 15
+#define GXVK_INPUTS 16
+
+// Varying locations: one vec4 each, all written by every vertex program.
+#define GXVK_VARYING_COLOR0 0 // and COLOR1 at 1
+#define GXVK_VARYING_TEXCOORD0 2 // to TEXCOORD9 at 11
+#define GXVK_VARYING_FOG 12
+#define GXVK_VARYINGS 13
+
+// The register file of one stage: c0 to c255, i0 to i15, b0 to b15.
+#define GXVK_FLOAT_REGISTERS 256
+#define GXVK_INT_OFFSET 4096
+#define GXVK_BOOL_OFFSET 4352
+#define GXVK_REGISTER_BYTES 4416
+
+#define GXVK_STAGES 16
+
+// In a stage's word: the image's slot in the low 16 bits, the sampler's slot above it, and this bit when the texture is
+// a depth texture read through a comparison.
+#define GXVK_STAGE_SAMPLER_SHIFT 16
+#define GXVK_STAGE_COMPARE 0x80000000u
+
+#ifdef __cplusplus
+namespace GxVk {
+
+/**
+ * The push constants of every draw, 128 bytes, visible to both stages.
+ */
+struct Push {
+    /// The device address of each stage's register file; a fixed function stage reads its block there instead.
+    uint64_t vertexRegisters;
+    uint64_t pixelRegisters;
+    uint32_t stages[GXVK_STAGES];
+    /// The fixed function key (Fixed.h); word 0 also holds the alpha test and the fog of a translated pixel program.
+    uint32_t fixedState[12];
+};
+
+static_assert(sizeof(Push) == 128);
+
+} // namespace GxVk
+#endif
+
+#endif

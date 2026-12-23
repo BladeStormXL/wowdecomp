@@ -50,6 +50,8 @@ static const char* DeviceApiName() {
         case GxApi_D3d9:
         case GxApi_D3d9Ex:
             return "Direct3D";
+        case GxApi_Vulkan:
+            return "Vulkan";
         default:
             return "<unknown 3D API>";
     }
