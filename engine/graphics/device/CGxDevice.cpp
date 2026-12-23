@@ -18,7 +18,6 @@
 #include "engine/platform/Input.h"
 #include "engine/platform/OsFile.h"
 #include "engine/platform/PreciseSleep.h"
-#include "engine/platform/Processor.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/graphics/shader-effects/Types.h"
 
@@ -1501,7 +1500,6 @@ CGxDevice::CGxDevice() : m_defWindowRect(), m_curWindowRect(), m_viewport(), m_s
     this->m_frameCount = 0;
     this->m_primType = GxPrims_Last;
     this->m_windowProc = nullptr;
-    this->m_cpuFeatures = OsGetProcessorFeatures();
     memset(&this->m_caps, 0, sizeof(this->m_caps));
     this->m_baseMipLevel = 0;
     this->m_caps.m_maxTexAnisotropy = 1;

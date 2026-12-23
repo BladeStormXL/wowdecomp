@@ -328,7 +328,7 @@ class CM2Model {
     static DebugSequenceCallback s_debugSequenceCallback;
 #endif
 
-    static void (*s_transformVertices[5])(CM2Model*, M2SkinSection*, uint8_t*, int32_t);
+    static void (*const s_transformVertices[5])(CM2Model*, M2SkinSection*, uint8_t*, int32_t);
     static TSGrowableArray<M2ModelCallback> s_callbacks;
     static TSGrowableArray<C3Vector> s_collisionPositions;
     static TSGrowableArray<uint32_t> s_collisionCodes;

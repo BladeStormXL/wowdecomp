@@ -262,7 +262,7 @@ int32_t CM2Shared::SetIndices() {
             return 0;
         }
 
-        int32_t sharedVertices = (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GPU_SHADERS) || (this->m_data->bones.count == 1 && (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_SINGLE_BONE_SHARED_VERTICES));
+        int32_t sharedVertices = this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GPU_SHADERS;
         uint32_t indexStart = 0;
 
         for (uint32_t i = 0; i < this->m_skinData->skinSections.count; i++) {

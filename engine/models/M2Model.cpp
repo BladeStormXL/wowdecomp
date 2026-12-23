@@ -21,7 +21,6 @@
 #include "engine/models/M2Cache.h"
 #include "engine/models/M2ModelLight.h"
 #include "engine/models/M2Scene.h"
-#include "engine/platform/Processor.h"
 #include "engine/services/AsyncFile.h"
 #include "engine/graphics/camera/Camera.h"
 #include "engine/graphics/particles/ParticleSystem2.h"
@@ -40,8 +39,10 @@
 // STATIC: 0x00A45570
 static const uint32_t s_ribbonBlendModes[] = { 0, 1, 2, 10, 3, 4, 5 };
 
-// STATIC: 0x00D4118C
-void (*CM2Model::s_transformVertices[5])(CM2Model*, M2SkinSection*, uint8_t*, int32_t);
+/// By the count of bones of a vertex.
+void (*const CM2Model::s_transformVertices[5])(CM2Model*, M2SkinSection*, uint8_t*, int32_t) = {
+    CM2Model::TransformVertices_sse, CM2Model::TransformVerticesOneBone_sse, CM2Model::TransformVertices_sse, CM2Model::TransformVertices_sse, CM2Model::TransformVertices_sse
+};
 
 // STATIC: 0x00D411A0
 TSGrowableArray<C3Vector> CM2Model::s_collisionPositions;
@@ -425,7 +426,7 @@ void CM2Model::UnlinkFromCallbackList() {
 BOOL CM2Model::IsBatchDoodadCompatible(M2Batch* batch) {
     uint32_t cacheFlags = M2GetCacheFlags();
 
-    if ((cacheFlags & CM2Cache::CACHE_FLAGS::CACHE_BATCH_DOODADS) && (this->m_runtimeFlags & M2_FLAGS::M2_UNKNOWN_10) && (this->m_shared->m_data->bones.count > 1 || !(cacheFlags & CM2Cache::CACHE_FLAGS::CACHE_SINGLE_BONE_SHARED_VERTICES)) && (batch->m_flags & M2Batch::FLAGS::DOODAD_BATCHABLE)) {
+    if ((cacheFlags & CM2Cache::CACHE_FLAGS::CACHE_BATCH_DOODADS) && (this->m_runtimeFlags & M2_FLAGS::M2_UNKNOWN_10) && (batch->m_flags & M2Batch::FLAGS::DOODAD_BATCHABLE)) {
         CM2Lighting* lighting = this->m_currentLighting;
 
         if (!lighting || !lighting->m_lightCount) {
@@ -2664,11 +2665,6 @@ int32_t CM2Model::SetIndices() {
         CM2Shared* shared = this->m_shared;
         M2SkinProfile* skin = shared->m_skinData;
         uint32_t copyIndices = shared->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GPU_SHADERS;
-        int32_t singleBone;
-
-        if (shared->m_data->bones.count != 1 || (singleBone = 1, !(this->m_shared->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_SINGLE_BONE_SHARED_VERTICES))) {
-            singleBone = 0;
-        }
 
         for (uint32_t i = 0; i < this->m_optGeo->m_skinSectionCount; i++) {
             M2BatchRange* range = &this->m_optGeo->m_batchRanges[this->m_optGeo->m_skinSections[i].skinSectionId];
@@ -2683,7 +2679,7 @@ int32_t CM2Model::SetIndices() {
 
                 M2SkinSection* section = &skin->skinSections[sectionIndex];
 
-                if (copyIndices || singleBone) {
+                if (copyIndices) {
                     memcpy(indices, &skin->indices[section->indexStart], section->indexCount * sizeof(uint16_t));
                 } else {
                     for (uint32_t j = 0; j < section->indexCount; j++) {
@@ -2767,11 +2763,7 @@ int32_t CM2Model::GetRegionBounds(M2SkinSection* section, CAaBox& box, C44Matrix
             weights = *reinterpret_cast<uint32_t*>(&vertex->m_weights);
             indices = *reinterpret_cast<uint32_t*>(&vertex->m_indices);
 
-            if (CM2Cache::s_processorFeatures & OS_PROCESSOR_FEATURE_SSE) {
-                M2BlendBoneMatricesSSE(this->m_boneMatrices, vertex->m_weights, vertex->m_indices, &transform);
-            } else {
-                M2BlendBoneMatrices(this->m_boneMatrices, vertex->m_weights, vertex->m_indices, &transform);
-            }
+            M2BlendBoneMatrices(this->m_boneMatrices, vertex->m_weights, vertex->m_indices, &transform);
 
             transform *= this->m_scene->m_viewInv;
         }
@@ -3868,22 +3860,6 @@ CM2Model::CM2Model() {
     this->m_debugCollision = 0;
     this->m_debugUnselectableColor = 0;
 #endif
-
-    if (!CM2Model::s_transformVertices[0]) {
-        CM2Model::s_transformVertices[0] = CM2Model::TransformVertices_cpp;
-        CM2Model::s_transformVertices[1] = CM2Model::TransformVerticesOneBone_cpp;
-        CM2Model::s_transformVertices[2] = CM2Model::TransformVertices_cpp;
-        CM2Model::s_transformVertices[3] = CM2Model::TransformVertices_cpp;
-        CM2Model::s_transformVertices[4] = CM2Model::TransformVertices_cpp;
-
-        if (CM2Cache::s_processorFeatures & OS_PROCESSOR_FEATURE_SSE) {
-            CM2Model::s_transformVertices[0] = CM2Model::TransformVertices_sse;
-            CM2Model::s_transformVertices[1] = CM2Model::TransformVerticesOneBone_sse;
-            CM2Model::s_transformVertices[2] = CM2Model::TransformVertices_sse;
-            CM2Model::s_transformVertices[3] = CM2Model::TransformVertices_sse;
-            CM2Model::s_transformVertices[4] = CM2Model::TransformVertices_sse;
-        }
-    }
 }
 
 // VERIFY: 6ff1ddfd manual
@@ -4145,7 +4121,7 @@ void CM2Model::OptimizeVisibleGeometry() {
     uint32_t batchCount = 0;
     uint32_t sectionCount = 0;
     uint32_t visibleCount = 0;
-    BOOL keepVertices = (cacheFlags & CM2Cache::CACHE_FLAGS::CACHE_GPU_SHADERS) || (shared->m_data->bones.count == 1 && (cacheFlags & CM2Cache::CACHE_FLAGS::CACHE_SINGLE_BONE_SHARED_VERTICES));
+    BOOL keepVertices = cacheFlags & CM2Cache::CACHE_FLAGS::CACHE_GPU_SHADERS;
 
     for (uint32_t i = 0; i < skin->batches.count; i++) {
         M2Batch* batch = &skin->batches[i];

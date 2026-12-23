@@ -15,7 +15,6 @@
 #include "engine/models/M2ParticleBatches.h"
 #include "engine/models/M2Shared.h"
 #include "engine/models/CM2SceneRender.h"
-#include "engine/platform/Processor.h"
 #include "engine/graphics/particles/GfxSingletonManager.h"
 #include "engine/graphics/particles/ParticleSystem2.h"
 #include "engine/graphics/particles/RibbonEmitter.h"
@@ -365,7 +364,7 @@ uint32_t CM2Scene::SphereTestModels(const C3Vector& start, const C3Vector& dir, 
 
 // VERIFY: d49fadc9 manual
 // OFFSET: 0x0081D2C0
-void M2BlendBoneMatricesSSE(const C44Matrix* bones, ubyte4 weights, ubyte4 indices, C44Matrix* result) {
+void M2BlendBoneMatrices(const C44Matrix* bones, ubyte4 weights, ubyte4 indices, C44Matrix* result) {
     const float* bone = reinterpret_cast<const float*>(&bones[indices.b[0]]);
     __m128 weight = _mm_set1_ps(weights.b[0] * ONE_OVER_255);
     __m128 row0 = _mm_mul_ps(_mm_loadu_ps(&bone[0]), weight);
@@ -395,46 +394,6 @@ void M2BlendBoneMatricesSSE(const C44Matrix* bones, ubyte4 weights, ubyte4 indic
     result->b3 = 0.0f;
     result->c3 = 0.0f;
     result->d3 = 1.0f;
-}
-
-// VERIFY: f7794afd auto
-// OFFSET: 0x0081D3D0
-void M2BlendBoneMatrices(const C44Matrix* bones, ubyte4 weights, ubyte4 indices, C44Matrix* result) {
-    const C44Matrix* bone = &bones[indices.b[0]];
-    float weight = weights.b[0] * ONE_OVER_255;
-    result->a0 = bone->a0 * weight;
-    result->a1 = bone->a1 * weight;
-    result->a2 = bone->a2 * weight;
-    result->b0 = bone->b0 * weight;
-    result->b1 = bone->b1 * weight;
-    result->b2 = bone->b2 * weight;
-    result->c0 = bone->c0 * weight;
-    result->c1 = bone->c1 * weight;
-    result->c2 = bone->c2 * weight;
-    result->d0 = bone->d0 * weight;
-    result->d1 = bone->d1 * weight;
-    result->d2 = weight * bone->d2;
-
-    for (uint32_t i = 1; i < 4; i++) {
-        if (!weights.b[i]) {
-            break;
-        }
-
-        bone = &bones[indices.b[i]];
-        weight = weights.b[i] * ONE_OVER_255;
-        result->a0 = bone->a0 * weight + result->a0;
-        result->a1 = bone->a1 * weight + result->a1;
-        result->a2 = bone->a2 * weight + result->a2;
-        result->b0 = bone->b0 * weight + result->b0;
-        result->b1 = bone->b1 * weight + result->b1;
-        result->b2 = bone->b2 * weight + result->b2;
-        result->c0 = bone->c0 * weight + result->c0;
-        result->c1 = bone->c1 * weight + result->c1;
-        result->c2 = bone->c2 * weight + result->c2;
-        result->d0 = bone->d0 * weight + result->d0;
-        result->d1 = bone->d1 * weight + result->d1;
-        result->d2 = weight * bone->d2 + result->d2;
-    }
 }
 
 // VERIFY: 27fe3564 manual
@@ -488,41 +447,6 @@ M2HitRec* CM2Scene::IntersectHitTestTriangles(const uint16_t* indices, const uin
 
 // VERIFY: 5ae1f294 manual
 // OFFSET: 0x0081D680
-void CM2Scene::TransformHitTestVerticesBlendSSE(const CM2Model* model, const M2SkinProfile* skinData, const M2SkinSection* section, int32_t normals, const C3Vector& dir, float d) {
-    M2Data* data = model->m_shared->m_data;
-    C3Vector* out = this->m_hitVerts;
-    C44Matrix matrix;
-    uint32_t weights = 0;
-    uint32_t indices = 0;
-    uint32_t end = section->vertexStart + section->vertexCount;
-
-    for (uint32_t i = section->vertexStart; i < end; i++) {
-        M2Vertex* vertex = &data->vertices[skinData->vertices[i]];
-
-        if (*reinterpret_cast<uint32_t*>(&vertex->m_weights) != weights || *reinterpret_cast<uint32_t*>(&vertex->m_indices) != indices) {
-            weights = *reinterpret_cast<uint32_t*>(&vertex->m_weights);
-            indices = *reinterpret_cast<uint32_t*>(&vertex->m_indices);
-            M2BlendBoneMatricesSSE(model->m_boneMatrices, vertex->m_weights, vertex->m_indices, &matrix);
-        }
-
-        C3Vector p = vertex->m_position * matrix;
-
-        if (normals) {
-            p.x = vertex->m_normal.z * matrix.c0 + vertex->m_normal.y * matrix.b0 + vertex->m_normal.x * matrix.a0 + p.x;
-            p.y = vertex->m_normal.z * matrix.c1 + vertex->m_normal.y * matrix.b1 + vertex->m_normal.x * matrix.a1 + p.y;
-            p.z = vertex->m_normal.z * matrix.c2 + vertex->m_normal.y * matrix.b2 + vertex->m_normal.x * matrix.a2 + p.z;
-        }
-
-        float dist = dir.z * p.z + dir.y * p.y + dir.x * p.x - d;
-        out->x = p.x - dir.x * dist;
-        out->y = p.y - dir.y * dist;
-        out->z = dist;
-        out++;
-    }
-}
-
-// VERIFY: 28c512ee manual
-// OFFSET: 0x0081D830
 void CM2Scene::TransformHitTestVerticesBlend(const CM2Model* model, const M2SkinProfile* skinData, const M2SkinSection* section, int32_t normals, const C3Vector& dir, float d) {
     M2Data* data = model->m_shared->m_data;
     C3Vector* out = this->m_hitVerts;
@@ -641,8 +565,6 @@ M2HitRec* CM2Scene::HitTestGeometry(const CM2Model* model, uint32_t pass, const 
 
         if (section->boneInfluences == 1) {
             this->TransformHitTestVertices(model, skinData, section, pass, dir, d);
-        } else if (CM2Cache::s_processorFeatures & OS_PROCESSOR_FEATURE_SSE) {
-            this->TransformHitTestVerticesBlendSSE(model, skinData, section, pass, dir, d);
         } else {
             this->TransformHitTestVerticesBlend(model, skinData, section, pass, dir, d);
         }
@@ -2552,7 +2474,7 @@ void CM2SceneRender::EndFixed() {
 
 // VERIFY: fc4925ef auto
 // OFFSET: 0x0081F700
-void CM2SceneRender::SetBatchVertices(int32_t sharedVertices) {
+void CM2SceneRender::SetBatchVertices() {
     if (CShaderEffect::s_enableShaders) {
         if (this->m_curType != this->m_prevType || this->m_curShared != this->m_prevShared) {
             this->m_curShared->SetVertices(0);
@@ -2564,11 +2486,7 @@ void CM2SceneRender::SetBatchVertices(int32_t sharedVertices) {
     uint32_t env = this->m_curBatch->m_shader & M2Batch::SHADER_ID::TEX_COORD_1;
     int32_t sameEnv = this->m_prevBatch && env == (this->m_prevBatch->m_shader & M2Batch::SHADER_ID::TEX_COORD_1);
 
-    if (sharedVertices) {
-        if (this->m_curType != this->m_prevType || this->m_curShared != this->m_prevShared || !sameEnv) {
-            this->m_curShared->SetVertices(env != 0);
-        }
-    } else if (this->m_curType != this->m_prevType || this->m_curModel != this->m_prevModel || this->m_skinSection != this->m_prevSkinSection || !sameEnv) {
+    if (this->m_curType != this->m_prevType || this->m_curModel != this->m_prevModel || this->m_skinSection != this->m_prevSkinSection || !sameEnv) {
         if (this->m_curBatch->m_flags & M2Batch::FLAGS::MULTI_SAMPLE_VERTICES) {
             this->m_curModel->SetVerticesMultiSample(this->m_curElement->m_flags & M2Element::FLAGS::OPTIMIZED, this->m_skinSection);
         } else {
@@ -2821,8 +2739,7 @@ void CM2SceneRender::DrawBatch() {
         this->m_curShared->SetIndices();
     }
 
-    int32_t sharedVertices = this->m_curModel->m_shared->m_data->bones.count == 1 && (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_SINGLE_BONE_SHARED_VERTICES);
-    this->SetBatchVertices(sharedVertices);
+    this->SetBatchVertices();
     CShaderEffect::SetShaders(this->m_curElement->m_vertexPermute, this->m_curElement->m_pixelPermute);
 
     CGxBatch batch;
@@ -2838,14 +2755,6 @@ void CM2SceneRender::DrawBatch() {
         if (this->m_curModel->PlaceBones(this->m_skinSection, firstBone)) {
             g_theGxDevicePtr->DrawBones(&batch, &firstBone, 1);
         }
-    } else if (sharedVertices) {
-        GxXformSet(GxXform_World, this->m_curModel->m_boneMatrices[0]);
-
-        batch.m_minIndex = this->m_skinSection->vertexStart;
-        batch.m_maxIndex = this->m_skinSection->vertexCount + this->m_skinSection->vertexStart - 1;
-        g_theGxDevicePtr->Draw(&batch, 1);
-
-        GxXformSet(GxXform_World, s_identity);
     } else {
         batch.m_minIndex = 0;
         batch.m_maxIndex = this->m_skinSection->vertexCount - 1;
