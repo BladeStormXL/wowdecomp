@@ -27,8 +27,10 @@ struct Varyings {
     [[vk::location(0)]] float4 color : COLOR0;
     [[vk::location(1)]] float2 texcoord : TEXCOORD0;
     [[vk::location(2)]] float fog : FOG;
-    [[vk::location(3)]] nointerpolation uint light : LIGHT;
-    [[vk::location(4)]] nointerpolation uint material : MATERIAL;
+    // What the pixels of a triangle share is read from the tables once a vertex, not once a pixel.
+    [[vk::location(3)]] nointerpolation uint2 texture0 : TEXTURE0;
+    /// In w, the alpha a pixel needs, 0 to 255.
+    [[vk::location(4)]] nointerpolation float4 fogColorAlphaTest : FOGCOLOR;
 };
 
 bool HasInput(uint location) {
@@ -40,6 +42,7 @@ Varyings WorldVs(VertexInput input) {
     const ObjectGpu object = GetObject(instance.object);
     const ViewGpu view = GetView();
     const LightGpu light = GetLight(instance.light);
+    const MaterialGpu material = GetMaterial(instance.material);
     const float3 position = mul(object.toWorld, float4(input.position, 1.0));
     const float4 color = HasInput(GXVK_INPUT_COLOR0) ? input.color : float4(1.0, 1.0, 1.0, 1.0);
 
@@ -48,8 +51,8 @@ Varyings WorldVs(VertexInput input) {
     output.position.y = -output.position.y;
     output.texcoord = input.texcoord;
     output.fog = FogFactor(light, dot(view.toView[2], float4(position, 1.0)));
-    output.light = instance.light;
-    output.material = instance.material;
+    output.texture0 = GetTextureSlots(material.textures[0]);
+    output.fogColorAlphaTest = float4(light.fogColor, round(material.alphaTest * 255.0));
     output.color = color;
 
     if (light.rule != GXVK_LIGHT_NONE) {
@@ -63,14 +66,12 @@ Varyings WorldVs(VertexInput input) {
 }
 
 float4 WorldPs(Varyings input) : SV_Target {
-    const MaterialGpu material = GetMaterial(input.material);
-    const float4 color = SampleTexture(material.textures[0], input.texcoord) * input.color;
+    const float4 color = SampleSlots(input.texture0, input.texcoord) * input.color;
 
     // As the test of the hardware was: on the 8 bits the target has.
-    if (round(saturate(color.a) * 255.0) < round(material.alphaTest * 255.0)) {
+    if (round(saturate(color.a) * 255.0) < input.fogColorAlphaTest.w) {
         discard;
     }
 
-    const float3 fogColor = GetLight(input.light).fogColor;
-    return float4(lerp(fogColor, color.rgb * 2.0, input.fog), color.a);
+    return float4(lerp(input.fogColorAlphaTest.rgb, color.rgb * 2.0, input.fog), color.a);
 }

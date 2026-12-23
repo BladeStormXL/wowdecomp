@@ -69,8 +69,14 @@ uint GetSamplerSlot(uint textureWord) {
     return g_push.tables.Get().samplers[(textureWord >> GXVK_TEXTURE_SAMPLER_SHIFT) & GXVK_TEXTURE_SAMPLER_MASK];
 }
 
+/// The slots of a texture's image and of its sampler. They are the same for a whole triangle: the vertex program finds them, and
+/// the pixels do not go through the tables one by one.
+uint2 GetTextureSlots(uint textureWord) {
+    return uint2(GetImageSlot(textureWord), GetSamplerSlot(textureWord));
+}
+
 /// The instances of one draw may have different materials, so the slots may differ within it. NonUniformResourceIndex has to be
 /// written in the index itself: through a variable the compiler loses it.
-float4 SampleTexture(uint textureWord, float2 coordinates) {
-    return g_images[NonUniformResourceIndex(GetImageSlot(textureWord))].Sample(g_samplers[NonUniformResourceIndex(GetSamplerSlot(textureWord))], coordinates);
+float4 SampleSlots(uint2 slots, float2 coordinates) {
+    return g_images[NonUniformResourceIndex(slots.x)].Sample(g_samplers[NonUniformResourceIndex(slots.y)], coordinates);
 }
