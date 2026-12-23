@@ -309,17 +309,26 @@ static void EndUploads(VkCommandBuffer commands, bool meshShader) {
 }
 
 /**
- * Debug feature: the environment variable WOW_VK_LOSE_DEVICE has each device lost at its nth submission.
+ * Debug feature: the environment variable WOW_VK_LOSE_DEVICE has each device lost at its nth submission, or with "n,times" only
+ * the first ones: the game gives up when it loses too many in a row.
  */
 static bool InjectedLoss(uint64_t submission) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
-    static const uint64_t s_lossAt = [] {
-        char value[16] = {};
+    static uint64_t s_lossAt;
+    static uint64_t s_left = [] {
+        char value[32] = {};
+        char* end = value;
         GetEnvironmentVariableA("WOW_VK_LOSE_DEVICE", value, sizeof(value));
-        return strtoull(value, nullptr, 10);
+        s_lossAt = strtoull(value, &end, 10);
+        return *end == ',' ? strtoull(end + 1, nullptr, 10) : UINT64_MAX;
     }();
 
-    return submission == s_lossAt;
+    if (submission != s_lossAt || !s_left) {
+        return false;
+    }
+
+    s_left--;
+    return true;
 #else
     return false;
 #endif
