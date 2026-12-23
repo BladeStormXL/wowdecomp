@@ -423,7 +423,7 @@ class M2SkinSection {
 
 class M2Data {
     public:
-    // File options and runtime ownership bits; keep the mutable carrier raw.
+    // Options of the file.
     enum FLAGS : uint32_t {
         NONE = 0,
         ALIGN_UP_KEEP_Y_HORIZONTAL = 1,
@@ -431,10 +431,7 @@ class M2Data {
         LOCAL_TINT_ONLY = 4,
         HAS_TEXTURE_COMBINER_COMBOS = 8,
         SORT_BY_DISTANCE = 0x10,
-        OWNS_TEXTURE_COMBOS = 0x20,
-        OWNS_TEXTURE_TRANSFORM_COMBOS = 0x40,
         UP_ALIGNMENT_MASK = 3,
-        RUNTIME_ALLOCATION_MASK = 0x60,
     };
 
     static const uint32_t MAGIC = 0x3032444D; // 'MD20'

@@ -25,6 +25,7 @@ struct Entity {
     float height;
     CM2Model* model;
     CMapEntity* object;
+    bool placed; // The world knows where it is.
 };
 
 /** How far above and under the given height the ground is looked for. */
@@ -61,7 +62,7 @@ bool EntitiesCreate(const std::vector<Creature>& creatures) {
             return false;
         }
 
-        Entity entity = { creature, creature.scale * display->m_creatureModelScale * data->m_modelScale, data->m_collisionHeight, nullptr, nullptr };
+        Entity entity = { creature, creature.scale * display->m_creatureModelScale * data->m_modelScale, data->m_collisionHeight, nullptr, nullptr, false };
         entity.model = World::s_m2Scene->CreateModel(data->m_ModelName, 0);
 
         if (!entity.model) {
@@ -116,6 +117,7 @@ void EntitiesPlace() {
         CAaSphere sphere = model->GetMaxBoundingSpherePlusAttachments();
         C3Vector center(0.0f, 0.0f, entity.height * 0.5f);
         CMap::ObjectUpdate(entity.object, matrix, box, sphere, center, false, 0xFFFFFFFF);
+        entity.placed = true;
     }
 }
 
@@ -136,8 +138,11 @@ void EntitiesUpdate() {
     s_drawn = 0;
     s_culled = 0;
 
-    // The game does it for each of its units: their light goes to that of the place in a moment.
+    // The game does it for each of its units: their light goes to that of the place in a moment. One
+    // that has no place yet is left alone: the world would look for the ground under it outside of the map.
     for (const Entity& entity : s_entities) {
-        World::TickObject(entity.object);
+        if (entity.placed) {
+            World::TickObject(entity.object);
+        }
     }
 }
