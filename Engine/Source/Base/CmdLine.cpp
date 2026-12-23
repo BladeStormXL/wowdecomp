@@ -3,11 +3,16 @@
 #include "Engine/Source/Storm/H/storm.h"
 
 // STATIC: 0x009E9CB0
+// (port) d3d, d3d9ex, opengl and swtnl have no effect any more. They stay: the arguments after an unknown one are not read.
 static const _ARGLIST s_argList[] = {
+    { SCMD_TYPE_BOOL, CMD_D3D, "d3d", nullptr },
+    { SCMD_TYPE_BOOL, CMD_D3D9EX, "d3d9ex", nullptr },
     { SCMD_TYPE_STRING, CMD_DATA_DIR, "datadir", nullptr },
     { SCMD_TYPE_BOOL, CMD_NO_LAG_FIX, "nolagfix", nullptr },
     { SCMD_TYPE_STRING, CMD_LOADFILE, "loadfile", nullptr },
     { SCMD_TYPE_STRING, CMD_GAMETYPE, "gametype", nullptr },
+    { SCMD_TYPE_BOOL, CMD_OPENGL, "opengl", nullptr },
+    { SCMD_TYPE_BOOL, CMD_SW_TNL, "swtnl", nullptr },
     { SCMD_TYPE_BOOL, CMD_TIMEDEMO, "timedemo", nullptr },
     { SCMD_TYPE_STRING, CMD_DEMOREZ, "rez", nullptr },
     { SCMD_TYPE_STRING, CMD_DEMODEPTH, "depth", nullptr },
