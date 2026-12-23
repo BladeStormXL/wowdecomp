@@ -104,6 +104,8 @@ add_custom_target(WaystoneVersion
 )
 include_directories(${CMAKE_BINARY_DIR}/generated)
 
+include(${CMAKE_SOURCE_DIR}/cmake/Hlsl.cmake)
+
 # Third-party code is linked, not decompiled, for now.
 if (EXISTS ${CMAKE_SOURCE_DIR}/ThirdParty/CMakeLists.txt)
     add_subdirectory(ThirdParty)
@@ -161,6 +163,7 @@ endif ()
 if (WIN32)
     add_subdirectory(Tools/WowClient)
     add_subdirectory(Tools/GxVulkanTest)
+    add_subdirectory(Tools/ShaderTranslatorTest)
 endif ()
 if (WIN32 AND WOWDECOMP_TOOL_FEATURES)
     add_subdirectory(Tools/MySqlClient)

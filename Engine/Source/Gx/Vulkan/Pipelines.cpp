@@ -1,4 +1,5 @@
 #include "Engine/Source/Gx/Vulkan/Pipelines.h"
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -57,13 +58,9 @@ static bool Same(const PipelineDesc& a, const PipelineDesc& b) {
         && a.destination == b.destination && a.writeMask == b.writeMask && memcmp(a.attributes, b.attributes, a.attributeCount * sizeof(VertexAttribute)) == 0;
 }
 
-static bool HasStencil(VkFormat format) {
-    return format == VK_FORMAT_D24_UNORM_S8_UINT || format == VK_FORMAT_D32_SFLOAT_S8_UINT || format == VK_FORMAT_D16_UNORM_S8_UINT;
-}
-
 /**
- * Finds the locations a vertex entry point reads, one bit each. Interface.h makes every input a scalar or a vector, so
- * that an input is one location.
+ * Finds the locations a vertex entry point reads, one bit each. An input is a scalar, a vector, or an array of
+ * them that takes one location for each element.
  *
  * @param integers  the locations read as signed (first) and unsigned (second) integers
  */
@@ -76,8 +73,10 @@ static uint32_t VertexInputs(const uint32_t* spirv, size_t words, const char* en
 
     struct Id {
         spv::Op op = spv::Op::OpNop;
-        /// The type a pointer, vector or variable is made of; the sign of an integer type.
+        /// The type a pointer, vector, array or variable is made of; the sign of an integer type; a constant's value.
         uint32_t base = 0;
+        /// The elements of an array type.
+        uint32_t count = 1;
         uint32_t location = UINT32_MAX;
     };
 
@@ -108,6 +107,12 @@ static uint32_t VertexInputs(const uint32_t* spirv, size_t words, const char* en
         } else if ((code == spv::Op::OpTypeInt || code == spv::Op::OpTypePointer) && op[1] < bound) {
             ids[op[1]].op = code;
             ids[op[1]].base = op[3];
+        } else if (code == spv::Op::OpConstant && op[2] < bound) {
+            ids[op[2]].base = op[3];
+        } else if (code == spv::Op::OpTypeArray && op[1] < bound && op[3] < bound) {
+            ids[op[1]].op = code;
+            ids[op[1]].base = op[2];
+            ids[op[1]].count = ids[op[3]].base;
         } else if (code == spv::Op::OpTypeVector && op[1] < bound) {
             ids[op[1]].op = code;
             ids[op[1]].base = op[2];
@@ -124,17 +129,20 @@ static uint32_t VertexInputs(const uint32_t* spirv, size_t words, const char* en
             continue;
         }
 
-        const uint32_t bit = 1u << ids[id].location;
+        uint32_t count = 1;
         uint32_t type = ids[id].base;
 
-        while (type < bound && (ids[type].op == spv::Op::OpTypePointer || ids[type].op == spv::Op::OpTypeVector)) {
+        while (type < bound && (ids[type].op == spv::Op::OpTypePointer || ids[type].op == spv::Op::OpTypeVector || ids[type].op == spv::Op::OpTypeArray)) {
+            count *= ids[type].count;
             type = ids[type].base;
         }
 
-        inputs |= bit;
+        const uint32_t last = std::min(ids[id].location + count, static_cast<uint32_t>(GXVK_INPUTS));
+        const uint32_t bits = ((1u << last) - 1) & ~((1u << ids[id].location) - 1);
+        inputs |= bits;
 
         if (type < bound && ids[type].op == spv::Op::OpTypeInt) {
-            integers[ids[type].base ? 0 : 1] |= bit;
+            integers[ids[type].base ? 0 : 1] |= bits;
         }
     }
 
@@ -470,7 +478,7 @@ VkPipeline Pipelines::Build(const PipelineDesc& desc) {
     rendering.colorAttachmentCount = hasColor ? 1 : 0;
     rendering.pColorAttachmentFormats = &desc.colorFormat;
     rendering.depthAttachmentFormat = desc.depthFormat;
-    rendering.stencilAttachmentFormat = HasStencil(desc.depthFormat) ? desc.depthFormat : VK_FORMAT_UNDEFINED;
+    // The client never uses stencil: the passes attach depth alone.
 
     VkGraphicsPipelineCreateInfo info = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO };
     info.pNext = &rendering;
