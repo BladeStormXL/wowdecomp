@@ -239,7 +239,10 @@ class CGxDeviceVulkan : public CGxDevice {
      * @return its data, or null when it could not be created
      */
     Texture* ITexReady(CGxTex* texId);
-    void ITexUpload(CGxTex* texId);
+    /**
+     * @return false when there was no memory for a part of the texels
+     */
+    bool ITexUpload(CGxTex* texId);
     void ITexRelease(CGxTex* texId);
     void ITexForceRecreation();
     /**
