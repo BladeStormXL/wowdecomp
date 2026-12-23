@@ -27,17 +27,27 @@ namespace {
 }
 
 void OsURLDownloadCancelAll() {
-    std::lock_guard lock(s_activeMutex);
+    std::vector<HINTERNET> requests;
 
-    for (OsUrlDownload* download : s_active) {
-        // The request ends with an error, which takes the usual way to the last callback. A thread that reads the answer
-        // is told not to wait for more of it.
-        download->m_done = true;
-        SetEvent(download->m_dataEvent);
+    {
+        std::lock_guard lock(s_activeMutex);
 
-        if (download->m_request) {
-            InternetCloseHandle(download->m_request);
+        for (OsUrlDownload* download : s_active) {
+            // The request ends with an error, which takes the usual way to the last callback. A thread that reads the
+            // answer is told not to wait for more of it.
+            download->m_done = true;
+            SetEvent(download->m_dataEvent);
+
+            if (download->m_request) {
+                requests.push_back(download->m_request);
+                download->m_request = nullptr;
+            }
         }
+    }
+
+    // Not under the lock: the last callback may come inside the call, and takes the download off the list.
+    for (HINTERNET request : requests) {
+        InternetCloseHandle(request);
     }
 }
 
