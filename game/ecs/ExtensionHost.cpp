@@ -14,6 +14,7 @@ namespace Ecs {
         std::string name;
         uint32_t version;
         const void* table;
+        void (*forget)();
     };
 
     static HMODULE s_module;
@@ -120,7 +121,7 @@ namespace Ecs {
 
     // ---- For the client
 
-    void ExtensionHostPublish(const char* name, uint32_t version, const void* table) {
+    void ExtensionHostPublish(const char* name, uint32_t version, const void* table, void (*forget)()) {
         if (!name || !*name) {
             return;
         }
@@ -128,11 +129,25 @@ namespace Ecs {
         for (Subject& subject : s_subjects) {
             if (subject.version == version && subject.name == name) {
                 subject.table = table;
+                subject.forget = forget;
                 return;
             }
         }
 
-        s_subjects.push_back({ name, version, table });
+        s_subjects.push_back({ name, version, table, forget });
+    }
+
+    void ExtensionHostLog(int32_t level, const char* text) {
+        HostLog(level, text);
+    }
+
+    // The tables of the client drop what the DLL gave them and answer nothing from here on.
+    static void Forget() {
+        for (const Subject& subject : s_subjects) {
+            if (subject.forget) {
+                subject.forget();
+            }
+        }
     }
 
     // Leaves nothing of the DLL behind: the host calls into it no more, its tables are gone, then its code. A thread
@@ -140,6 +155,9 @@ namespace Ecs {
     // when it does not return in five seconds. False then.
     static bool Release() {
         bool idle = true;
+
+        // While its code is still there.
+        Forget();
 
         if (s_host) {
             SetCall(nullptr);
@@ -339,6 +357,11 @@ namespace Ecs {
 
         if (s_stage) {
             s_stage(stage);
+        }
+
+        // What `get` returned has worked for the last time: the interface and the archives go right after.
+        if (stage == EXT_HOST_STAGE_CLOSING && s_module) {
+            Forget();
         }
     }
 

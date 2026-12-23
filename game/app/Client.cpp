@@ -131,6 +131,7 @@
 #include "game/app/WowSysMessageOutput.h"
 #include "GameVersion.h"
 #include "game/app/DebugFeatures.h"
+#include "game/extensions/Tables.h"
 
 namespace {
 
@@ -1776,7 +1777,8 @@ int32_t CommonMain() {
     OsSystemEnableCpuLog();
     SetPaths();
     // Port: the optional DLL that loads the extensions, once the current folder is the client's, where its log goes.
-    // The tables it may ask for by name are published just above this line (Ecs::ExtensionHostPublish): none yet.
+    // The tables it may ask for by name are published first.
+    ExtensionTables::Publish();
     Ecs::ExtensionHostLoad();
 
     uint32_t sendErrorLogs = 1;
