@@ -599,6 +599,17 @@ static VkComponentMapping SampledChannels(VkFormat format) {
     return channels;
 }
 
+static VkFormat SrgbTwin(VkFormat format) {
+    switch (format) {
+        case VK_FORMAT_B8G8R8A8_UNORM:
+            return VK_FORMAT_B8G8R8A8_SRGB;
+        case VK_FORMAT_R8G8B8A8_UNORM:
+            return VK_FORMAT_R8G8B8A8_SRGB;
+        default:
+            return VK_FORMAT_UNDEFINED;
+    }
+}
+
 Image Context::CreateImage(const ImageDesc& desc) {
     constexpr VkImageUsageFlags TARGET = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
     Image image;
@@ -616,6 +627,17 @@ Image Context::CreateImage(const ImageDesc& desc) {
     // Asked of the depth a pipeline with moved samples is used with (PipelineDesc::wholePixels).
     if (desc.samples != VK_SAMPLE_COUNT_1_BIT && (desc.usage & VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT) && (this->m_features.movableSamples & desc.samples)) {
         info.flags |= VK_IMAGE_CREATE_SAMPLE_LOCATIONS_COMPATIBLE_DEPTH_BIT_EXT;
+    }
+
+    // The two formats are listed, so that the driver keeps the image compressed.
+    const VkFormat formats[2] = { desc.format, desc.linearResolve ? SrgbTwin(desc.format) : VK_FORMAT_UNDEFINED };
+    VkImageFormatListCreateInfo formatList = { VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO };
+    formatList.viewFormatCount = 2;
+    formatList.pViewFormats = formats;
+
+    if (formats[1] != VK_FORMAT_UNDEFINED) {
+        info.flags |= VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
+        info.pNext = &formatList;
     }
 
     info.imageType = VK_IMAGE_TYPE_2D;
@@ -665,6 +687,13 @@ Image Context::CreateImage(const ImageDesc& desc) {
         }
     }
 
+    if (formats[1] != VK_FORMAT_UNDEFINED && complete) {
+        view.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        view.format = formats[1];
+        view.subresourceRange = { image.aspect, 0, 1, 0, 1 };
+        complete = Check(vkCreateImageView(this->m_device, &view, nullptr, &image.srgbView), "vkCreateImageView");
+    }
+
     if (!complete) {
         this->DestroyImage(image);
     }
@@ -675,6 +704,10 @@ Image Context::CreateImage(const ImageDesc& desc) {
 void Context::DestroyImage(Image& image) {
     if (image.view) {
         vkDestroyImageView(this->m_device, image.view, nullptr);
+    }
+
+    if (image.srgbView) {
+        vkDestroyImageView(this->m_device, image.srgbView, nullptr);
     }
 
     for (VkImageView view : image.targetViews) {

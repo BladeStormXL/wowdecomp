@@ -50,6 +50,8 @@ struct Image {
     VkImageView view = VK_NULL_HANDLE;
     /// One view of mip 0 for each layer, for an image that is drawn into.
     VkImageView targetViews[6] = {};
+    /// The same colors as sRGB, for ImageDesc::linearResolve. Null for a format without an sRGB twin.
+    VkImageView srgbView = VK_NULL_HANDLE;
     VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
     VkPipelineStageFlags2 stages = VK_PIPELINE_STAGE_2_NONE;
     VkAccessFlags2 access = VK_ACCESS_2_NONE;
@@ -72,6 +74,8 @@ struct ImageDesc {
     bool cube = false;
     VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
     VkImageUsageFlags usage = 0;
+    /// The image is one side of a resolve that averages light, not the numbers that stand for it.
+    bool linearResolve = false;
     const char* name = nullptr;
 };
 
