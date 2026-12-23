@@ -25,7 +25,6 @@ class IOMopaqUnit : public IOUnitWithIdentifier<'mpq '> {
     virtual int64_t GetOffset() = 0;
     virtual uint64_t GetFileTime() = 0;
     virtual uint32_t GetCrc() = 0;
-    virtual const Blizzard::Util::Digest<16>* GetMd5() = 0;
     virtual uint32_t GetFlags() = 0;
     virtual bool MarkDeleted() = 0;
     virtual bool IsEncrypted() = 0;
@@ -47,7 +46,6 @@ class IOMpqArchiveUnit : public IOMopaqUnit {
     virtual int64_t GetOffset();
     virtual uint64_t GetFileTime();
     virtual uint32_t GetCrc();
-    virtual const Blizzard::Util::Digest<16>* GetMd5();
     virtual uint32_t GetFlags();
     virtual bool MarkDeleted();
     virtual bool IsEncrypted();
@@ -86,7 +84,6 @@ class IOMpqDiskUnit : public IOMopaqUnit {
     virtual int64_t GetOffset();
     virtual uint64_t GetFileTime();
     virtual uint32_t GetCrc();
-    virtual const Blizzard::Util::Digest<16>* GetMd5();
     virtual uint32_t GetFlags();
     virtual bool MarkDeleted();
     virtual bool IsEncrypted();

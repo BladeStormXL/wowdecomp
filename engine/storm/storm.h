@@ -258,7 +258,6 @@ void STORMAPI SRgnDelete(HSRGN handle);
 void STORMAPI SRgnDestroy();
 void STORMAPI SRgnGetBoundingRectf(HSRGN handle, RECTF* rect);
 
-int32_t SSignatureVerify(const uint8_t* data, uint32_t size, const uint8_t* modulus, uint32_t modulusSize, const uint8_t* pubExponent, uint32_t pubExponentSize);
 void SSignatureVerifyStream_Begin(SSignatureData** token, uint32_t modulusSize, uint32_t pubExponentSize);
 int32_t SSignatureVerifyStream_Finish(SSignatureData* token, const uint8_t* modulus, const uint8_t* pubExponent);
 uint32_t SSignatureVerifyStream_GetSignatureLength(SSignatureData* token);

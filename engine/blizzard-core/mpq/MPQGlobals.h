@@ -24,8 +24,7 @@ struct MopaqGlobals {
     /* 0004 */ char m_basePath[260];
     /* 0108 */ void (*m_openCallback)(const char* name, void* param);
     /* 010C */ void* m_openCallbackParam;
-    /* 0110 */ uint32_t m_md5Mode;
-    /* 0114 */ bool (*m_md5Callback)(void* context, const uint8_t* md5);
+    // The original ends with the mode (0110) and the callback (0114) of a per-file MD5 check, which this client does not do.
 };
 
 class Worker {
@@ -57,6 +56,7 @@ class Globals {
     /* 0000 */ ArchiveList m_archives;
     /* 000C */ Blizzard::Lock::RMutex m_archiveLock;
     /* 0024 */ MopaqGlobals m_mopaq;
+    // The offsets below are those of the original, where m_mopaq is 8 bytes longer.
     /* 013C */ Blizzard::Lock::RMutex m_mopaqLock;
     /* 0154 */ WorkerPool m_workerPool;
 

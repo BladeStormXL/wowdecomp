@@ -110,12 +110,6 @@ uint32_t IOMpqArchiveUnit::GetCrc() {
     return this->m_blockEntry.m_crc;
 }
 
-// VERIFY: c2fc05db auto
-// OFFSET: 0x00431F40
-const Blizzard::Util::Digest<16>* IOMpqArchiveUnit::GetMd5() {
-    return &this->m_blockEntry.m_md5;
-}
-
 // VERIFY: 5faa24df auto
 // OFFSET: 0x00431F60
 uint32_t IOMpqArchiveUnit::GetFlags() {
@@ -215,12 +209,6 @@ uint64_t IOMpqDiskUnit::GetFileTime() {
 
 uint32_t IOMpqDiskUnit::GetCrc() {
     return 0;
-}
-
-// VERIFY: 70a1b3db auto
-// OFFSET: 0x00432120
-const Blizzard::Util::Digest<16>* IOMpqDiskUnit::GetMd5() {
-    return &System_SFile::s_emptyMd5;
 }
 
 uint32_t IOMpqDiskUnit::GetFlags() {
