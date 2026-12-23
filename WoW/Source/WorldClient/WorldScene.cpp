@@ -1110,6 +1110,40 @@ uint32_t CWorldScene::AddViewerGroup(TSGrowableArray<uint32_t>* groups, uint32_t
     return groups->Count();
 }
 
+// The part CullEntitys and CullEntitysInterior share for an entity they accept: its model's draw flags, then its
+// callback. Both stay together, in the order the entities are accepted: a callback reads the flags of attached models.
+// Returns 0 when the callback refuses the entity, which may then be freed.
+int32_t CWorldScene::RunEntityCallback(CMapEntity* entity, uint32_t flags) {
+    CM2Model* model = entity->model;
+
+    if (model) {
+        model->SetAnimating(1);
+
+        uint32_t modelVisible = !(entity->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_HIDDEN);
+        uint32_t runtimeFlags = model->m_runtimeFlags;
+
+        if (model->m_attachParent) {
+            runtimeFlags = (runtimeFlags & ~M2_FLAGS::M2_ATTACHED_DRAW_ENABLED) | (modelVisible << M2_BITS::M2_BIT_ATTACHED_DRAW_ENABLED);
+        } else {
+            runtimeFlags = (runtimeFlags & ~M2_FLAGS::M2_DRAW_ENABLED) | (modelVisible << M2_BITS::M2_BIT_DRAW_ENABLED);
+        }
+
+        model->m_runtimeFlags = runtimeFlags;
+
+        if (model->m_attachParent) {
+            runtimeFlags = (runtimeFlags & ~M2_FLAGS::M2_ATTACHED_PARTICLES_ENABLED) | (modelVisible << M2_BITS::M2_BIT_ATTACHED_PARTICLES_ENABLED);
+        } else {
+            runtimeFlags = (runtimeFlags & ~M2_FLAGS::M2_PARTICLES_ENABLED) | (modelVisible << M2_BITS::M2_BIT_PARTICLES_ENABLED);
+        }
+
+        model->m_runtimeFlags = runtimeFlags;
+        model->m_lightingCallback = CMapStaticEntity::ModelLightingCallback;
+        model->m_lightingArg = entity;
+    }
+
+    return !entity->m_func || entity->m_func(entity->funcParam, flags, entity->funcParam64, entity->funcParam32);
+}
+
 // VERIFY: 3118c690 manual
 // OFFSET: 0x00793060
 void CWorldScene::CullEntitys(CSortEntry* sortEntry) {
@@ -1133,34 +1167,8 @@ void CWorldScene::CullEntitys(CSortEntry* sortEntry) {
         }
 
         entity->culled = CMapStaticEntity::CULL_VISIBLE;
-        CM2Model* model = entity->model;
 
-        if (model) {
-            model->SetAnimating(1);
-
-            uint32_t modelVisible = !(entity->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_HIDDEN);
-            uint32_t runtimeFlags = model->m_runtimeFlags;
-
-            if (model->m_attachParent) {
-                runtimeFlags = (runtimeFlags & ~M2_FLAGS::M2_ATTACHED_DRAW_ENABLED) | (modelVisible << M2_BITS::M2_BIT_ATTACHED_DRAW_ENABLED);
-            } else {
-                runtimeFlags = (runtimeFlags & ~M2_FLAGS::M2_DRAW_ENABLED) | (modelVisible << M2_BITS::M2_BIT_DRAW_ENABLED);
-            }
-
-            model->m_runtimeFlags = runtimeFlags;
-
-            if (model->m_attachParent) {
-                runtimeFlags = (runtimeFlags & ~M2_FLAGS::M2_ATTACHED_PARTICLES_ENABLED) | (modelVisible << M2_BITS::M2_BIT_ATTACHED_PARTICLES_ENABLED);
-            } else {
-                runtimeFlags = (runtimeFlags & ~M2_FLAGS::M2_PARTICLES_ENABLED) | (modelVisible << M2_BITS::M2_BIT_PARTICLES_ENABLED);
-            }
-
-            model->m_runtimeFlags = runtimeFlags;
-            model->m_lightingCallback = CMapStaticEntity::ModelLightingCallback;
-            model->m_lightingArg = entity;
-        }
-
-        if (!entity->m_func || entity->m_func(entity->funcParam, MAP_OBJECT_FUNC_VISIBLE | MAP_OBJECT_FUNC_IN_SCENE, entity->funcParam64, entity->funcParam32)) {
+        if (CWorldScene::RunEntityCallback(entity, MAP_OBJECT_FUNC_VISIBLE | MAP_OBJECT_FUNC_IN_SCENE)) {
             CWorldScene::sortTable.visEntityList.LinkToTail(entity);
         }
 
@@ -1203,34 +1211,7 @@ void CWorldScene::CullEntitysInterior(TSList<CMapBaseObjLink, TSGetExplicitLink<
                 entity->flags = static_cast<MapObjFlag>(entity->flags & ~MAPOBJ_FLAG_INT_FOG);
             }
 
-            CM2Model* model = entity->model;
-
-            if (model) {
-                model->SetAnimating(1);
-
-                uint32_t modelVisible = !(entity->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_HIDDEN);
-                uint32_t runtimeFlags = model->m_runtimeFlags;
-
-                if (model->m_attachParent) {
-                    runtimeFlags = (runtimeFlags & ~M2_FLAGS::M2_ATTACHED_DRAW_ENABLED) | (modelVisible << M2_BITS::M2_BIT_ATTACHED_DRAW_ENABLED);
-                } else {
-                    runtimeFlags = (runtimeFlags & ~M2_FLAGS::M2_DRAW_ENABLED) | (modelVisible << M2_BITS::M2_BIT_DRAW_ENABLED);
-                }
-
-                model->m_runtimeFlags = runtimeFlags;
-
-                if (model->m_attachParent) {
-                    runtimeFlags = (runtimeFlags & ~M2_FLAGS::M2_ATTACHED_PARTICLES_ENABLED) | (modelVisible << M2_BITS::M2_BIT_ATTACHED_PARTICLES_ENABLED);
-                } else {
-                    runtimeFlags = (runtimeFlags & ~M2_FLAGS::M2_PARTICLES_ENABLED) | (modelVisible << M2_BITS::M2_BIT_PARTICLES_ENABLED);
-                }
-
-                model->m_runtimeFlags = runtimeFlags;
-                model->m_lightingCallback = CMapStaticEntity::ModelLightingCallback;
-                model->m_lightingArg = entity;
-            }
-
-            if (!entity->m_func || entity->m_func(entity->funcParam, MAP_OBJECT_FUNC_VISIBLE | MAP_OBJECT_FUNC_IN_SCENE, entity->funcParam64, entity->funcParam32)) {
+            if (CWorldScene::RunEntityCallback(entity, MAP_OBJECT_FUNC_VISIBLE | MAP_OBJECT_FUNC_IN_SCENE)) {
                 CWorldScene::sortTable.visEntityList.LinkToTail(entity);
             }
 

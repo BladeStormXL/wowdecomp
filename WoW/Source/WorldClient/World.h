@@ -398,6 +398,7 @@ class CWorldScene {
     static void CullHorizon(CRect* rect);
     static void CullMapObjDefGroup();
     static void CullEntitys(CSortEntry* sortEntry);
+    static int32_t RunEntityCallback(CMapEntity* entity, uint32_t flags);
     static void CullChunks(CSortEntry* entry, int32_t index);
     static void RenderChunks();
     static void RenderMapObjDefGroups();
