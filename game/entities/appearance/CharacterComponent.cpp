@@ -4916,10 +4916,12 @@ uint32_t STORMAPI CCharacterComponent::ThreadProc(void* param) {
             }
 
             if (!(request->m_flags & CComponentRequest::REQUEST_FLAGS::IN_USE)) {
+                // Marked under the lock: once the request is on the list and the lock is left, the main thread may
+                // hand it to another component.
                 s_finishedListCritSect.Enter();
+                request->m_flags |= CComponentRequest::REQUEST_FLAGS::FINISHED;
                 s_threadComponentFinishedList.LinkToTail(request);
                 s_finishedListCritSect.Leave();
-                request->m_flags |= CComponentRequest::REQUEST_FLAGS::FINISHED;
                 continue;
             }
 
@@ -4929,6 +4931,12 @@ uint32_t STORMAPI CCharacterComponent::ThreadProc(void* param) {
                 s_requestListCritSect.Enter();
                 s_threadComponentRequestList.LinkToHead(request);
                 s_requestListCritSect.Leave();
+
+                // At the end nobody frees a buffer any more: the requests left are for ThreadDestroy.
+                if (!CCharacterComponent::s_bComponentThread) {
+                    break;
+                }
+
                 s_mipBitsFreed.WaitFor(std::chrono::milliseconds(10));
                 continue;
             }
@@ -4939,9 +4947,9 @@ uint32_t STORMAPI CCharacterComponent::ThreadProc(void* param) {
                 CCharacterComponent::ProcessComponentRequest(request);
             }
             s_finishedListCritSect.Enter();
+            request->m_flags |= CComponentRequest::REQUEST_FLAGS::FINISHED;
             s_threadComponentFinishedList.LinkToTail(request);
             s_finishedListCritSect.Leave();
-            request->m_flags |= CComponentRequest::REQUEST_FLAGS::FINISHED;
         }
 
         s_threadBeginEvent.Wait(0xFFFFFFFF);
@@ -5232,6 +5240,7 @@ bool CCharacterComponent::Initialize(EGxTexFormat format, uint32_t mipLevels, BO
 void CCharacterComponent::ThreadDestroy() {
     CCharacterComponent::s_bComponentThread = 0;
     s_threadBeginEvent.Set();
+    s_mipBitsFreed.Raise();
     s_thread.Wait(0xFFFFFFFF);
 
     for (CComponentRequest* request = s_threadComponentRequestList.Head(); request;) {
