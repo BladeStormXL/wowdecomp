@@ -81,10 +81,10 @@ static void DrawBspFaces(CMapObjGroup* group, uint8_t require, uint8_t exclude) 
     CGxBuf* indexBuf = g_theGxDevicePtr->BufStream(GxPoolTarget_Index, sizeof(uint16_t), BSP_INDEX_BATCH);
     uint16_t* indices = reinterpret_cast<uint16_t*>(g_theGxDevicePtr->BufLock(indexBuf));
     uint32_t count = 0;
-    const uint16_t* poly = group->data->faces.flags.data();
+    const std::span<const uint16_t> faceFlags = group->data->faces.flags;
 
-    for (uint32_t i = 0; i < group->data->faces.Count(); i++, poly++) {
-        if (!((*poly) & require) || ((*poly) & exclude)) {
+    for (uint32_t i = 0; i < group->data->faces.Count(); i++) {
+        if (!(faceFlags[i] & require) || (faceFlags[i] & exclude)) {
             continue;
         }
 
@@ -154,8 +154,8 @@ void CMapObj::RenderGroupBsp(CMapObjGroup* group, uint32_t index) {
 // Debug feature: the 4.1 face mode NO_CAM_COLLIDE_FACES (showMapObjBSP nocamcollide).
 // TOOL: 4.1 0x00CD0030 CMapObj::RenderGroupNoCamCollide(const CMapObjGroup*), chosen by CMapObj::RenderGroupDebug for
 // its render mode 5. The 3.3.5 face renderers' shape (RenderGroupCollisionFaces): the group's positions and normals,
-// lit in the material color, opaque yellow (0xFFFFFF00), and the faces flagged BuildingFace::F_NOCAMCOLLIDE, the ones the
-// camera passes through. Drawn as an overlay over the normal rendering here (see RenderGroupFaceOverlay).
+// lit in the material color, opaque yellow (0xFFFFFF00), and the faces flagged BuildingFace::F_NOCAMCOLLIDE, the ones
+// the camera passes through. Drawn as an overlay over the normal rendering here (see RenderGroupFaceOverlay).
 static const uint32_t NO_CAM_COLLIDE_COLOR = 0xFFFFFF00;
 
 void CMapObj::RenderGroupNoCamCollide(CMapObjGroup* group, uint32_t index) {

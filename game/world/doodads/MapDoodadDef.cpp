@@ -481,7 +481,7 @@ void CMapDoodadDef::Update(const C44Matrix& newMat) {
 
 // VERIFY: 33a4955f manual
 // OFFSET: 0x007C1C40
-bool CMapDoodadDef::QueryInteriorLighting(CMapObjDef* mapObjDef, int32_t groupNum, uint16_t* faceIndex, C3Vector* pos) {
+bool CMapDoodadDef::QueryInteriorLighting(CMapObjDef* mapObjDef, int32_t groupNum, uint32_t* faceIndex, C3Vector* pos) {
     CImVector color;
     *reinterpret_cast<uint32_t*>(&color) = 0;
     uint8_t flag;

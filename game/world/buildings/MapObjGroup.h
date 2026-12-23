@@ -201,7 +201,7 @@ class CMapObjGroup {
         return (this->runtimeFlags & RUNTIME_FLAGS::LOADED) != 0;
     }
 
-    bool QueryLighting(const C3Vector& point, uint16_t face, CImVector* color, uint8_t* flag);
+    bool QueryLighting(const C3Vector& point, uint32_t face, CImVector* color, uint8_t* flag);
 
     static VBBList indexVBList;
     static VBBList vertexVBList;

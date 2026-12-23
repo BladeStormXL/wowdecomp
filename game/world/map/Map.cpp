@@ -1138,7 +1138,7 @@ void CMap::ClassifyStaticEntityLink(CMapStaticEntity* entity, CMapObjDef* mapObj
     }
 
     if (entity->flags & MAPOBJ_FLAG_INTERIOR) {
-        entity->QueryInteriorLighting(mapObjDef, mapObjDefGroup->groupNum, reinterpret_cast<uint16_t*>(&faceInfo), pos);
+        entity->QueryInteriorLighting(mapObjDef, mapObjDefGroup->groupNum, &faceInfo, pos);
     }
 }
 

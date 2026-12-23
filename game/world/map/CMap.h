@@ -152,8 +152,8 @@ struct MapObjIntersectData {
     /* 0000 */ CMapObjDef* mapObjDef;
     /* 0004 */ CMapObjDefGroup* group;
     /* 0008 */ float t;
-    /* 000C */ int16_t faceIndex;
-    /* 000E */ int16_t interior;
+    /* 000C */ int32_t faceIndex;
+    /* 0010 */ int16_t interior;
 };
 
 class CDestructibleProxy {

@@ -875,7 +875,7 @@ bool CMapObj::TestGroupBounds(CAaBox& box, uint32_t groupNum, BOOL requireLoaded
 
 // VERIFY: aacb9f67 manual
 // OFFSET: 0x007AEB40
-bool CMapObj::QueryLighting(uint32_t groupNum, const C3Vector& point, uint16_t face, CImVector* color, uint8_t* flag) {
+bool CMapObj::QueryLighting(uint32_t groupNum, const C3Vector& point, uint32_t face, CImVector* color, uint8_t* flag) {
     if (!this->isGroupLoaded) {
         return false;
     }

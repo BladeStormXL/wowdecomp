@@ -2061,7 +2061,7 @@ bool CMapObjGroup::GetFacesForLinking(C3Segment& seg, float* t0, int32_t* face0,
 
 // VERIFY: 3a8057f6 manual
 // OFFSET: 0x007C7FE0
-bool CMapObjGroup::QueryLighting(const C3Vector& point, uint16_t face, CImVector* color, uint8_t* flag) {
+bool CMapObjGroup::QueryLighting(const C3Vector& point, uint32_t face, CImVector* color, uint8_t* flag) {
     if (face >= this->data->faces.Count()) {
         *color = this->parent->argbColor;
         *flag = 0;

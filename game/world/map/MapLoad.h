@@ -172,7 +172,7 @@ class CMapStaticEntity : public CMapBaseObj {
 
     virtual void SelectLights(CM2Lighting* lighting);
     virtual void SelectUnderwater(CM2Lighting* lighting);
-    virtual bool QueryInteriorLighting(CMapObjDef* mapObjDef, int32_t groupNum, uint16_t* faceIndex, C3Vector* pos) = 0;
+    virtual bool QueryInteriorLighting(CMapObjDef* mapObjDef, int32_t groupNum, uint32_t* faceIndex, C3Vector* pos) = 0;
 
     CMapStaticEntity();
 

@@ -2,6 +2,7 @@
 #include "game/world/buildings/CMapObj.h"
 #include "engine/math/Color.h"
 #include "game/world/map/MapDefs.h"
+#include <bit>
 #include <cfloat>
 #include <cstdlib>
 #include <malloc.h>
@@ -324,11 +325,11 @@ void __stdcall CMapObj::RenderGroupCollidableFaces(CMapObjGroup* mapObjGroup) {
     GxPrimVertexPtr(vertexBuf, GxVBF_PN);
     CGxBuf* indexBuf = g_theGxDevicePtr->BufStream(GxPoolTarget_Index, 2, FACE_DEBUG_INDEX_BATCH);
     uint16_t* indices = reinterpret_cast<uint16_t*>(g_theGxDevicePtr->BufLock(indexBuf));
-    const uint16_t* poly = mapObjGroup->data->faces.flags.data();
+    const std::span<const uint16_t> faceFlags = mapObjGroup->data->faces.flags;
     uint32_t count = 0;
 
-    for (uint32_t i = 0; i < mapObjGroup->data->faces.Count(); i++, poly++) {
-        uint8_t flags = (*poly);
+    for (uint32_t i = 0; i < mapObjGroup->data->faces.Count(); i++) {
+        uint8_t flags = faceFlags[i];
 
         if (!(flags & BuildingFace::F_COLLISION) && (!(flags & BuildingFace::F_RENDER) || (flags & BuildingFace::F_DETAIL))) {
             continue;
@@ -1114,7 +1115,7 @@ void CMapObj::UnifiedRender(CMapObjGroup* group, uint32_t index) {
 
         GxRsSet(GxRs_Culling, static_cast<int32_t>((material.flags & BuildingMaterial::F_UNCULLED) == 0));
 
-        uint32_t sidn = (material.flags & BuildingMaterial::F_SIDN) ? *reinterpret_cast<uint32_t*>(&material.frameSidnColor) : 0;
+        uint32_t sidn = (material.flags & BuildingMaterial::F_SIDN) ? std::bit_cast<uint32_t>(material.frameSidnColor) : 0;
         uint32_t sum = s_emissiveAmbient + sidn;
         uint32_t carry = (sum ^ s_emissiveAmbient ^ sidn) & 0x1010100;
         uint32_t saturated = (carry - (carry >> 8)) | (sum - carry);
@@ -1413,11 +1414,11 @@ void CMapObj::RenderGroupCollisionFaces(CMapObjGroup* group, uint32_t index) {
     GxPrimVertexPtr(vertexBuf, GxVBF_PN);
     CGxBuf* indexBuf = g_theGxDevicePtr->BufStream(GxPoolTarget_Index, 2, FACE_DEBUG_INDEX_BATCH);
     uint16_t* indices = reinterpret_cast<uint16_t*>(g_theGxDevicePtr->BufLock(indexBuf));
-    const uint16_t* poly = group->data->faces.flags.data();
+    const std::span<const uint16_t> faceFlags = group->data->faces.flags;
     uint32_t count = 0;
 
-    for (uint32_t i = 0; i < group->data->faces.Count(); i++, poly++) {
-        if (!((*poly) & BuildingFace::F_COLLISION)) {
+    for (uint32_t i = 0; i < group->data->faces.Count(); i++) {
+        if (!(faceFlags[i] & BuildingFace::F_COLLISION)) {
             continue;
         }
 
@@ -1490,11 +1491,11 @@ void CMapObj::RenderGroupDetailFaces(CMapObjGroup* group, uint32_t index) {
     GxPrimVertexPtr(vertexBuf, GxVBF_PN);
     CGxBuf* indexBuf = g_theGxDevicePtr->BufStream(GxPoolTarget_Index, 2, FACE_DEBUG_INDEX_BATCH);
     uint16_t* indices = reinterpret_cast<uint16_t*>(g_theGxDevicePtr->BufLock(indexBuf));
-    const uint16_t* poly = group->data->faces.flags.data();
+    const std::span<const uint16_t> faceFlags = group->data->faces.flags;
     uint32_t count = 0;
 
-    for (uint32_t i = 0; i < group->data->faces.Count(); i++, poly++) {
-        if (!((*poly) & BuildingFace::F_DETAIL)) {
+    for (uint32_t i = 0; i < group->data->faces.Count(); i++) {
+        if (!(faceFlags[i] & BuildingFace::F_DETAIL)) {
             continue;
         }
 
@@ -1567,11 +1568,11 @@ void CMapObj::RenderGroupRenderFaces(CMapObjGroup* group, uint32_t index) {
     GxPrimVertexPtr(vertexBuf, GxVBF_PN);
     CGxBuf* indexBuf = g_theGxDevicePtr->BufStream(GxPoolTarget_Index, 2, FACE_DEBUG_INDEX_BATCH);
     uint16_t* indices = reinterpret_cast<uint16_t*>(g_theGxDevicePtr->BufLock(indexBuf));
-    const uint16_t* poly = group->data->faces.flags.data();
+    const std::span<const uint16_t> faceFlags = group->data->faces.flags;
     uint32_t count = 0;
 
-    for (uint32_t i = 0; i < group->data->faces.Count(); i++, poly++) {
-        if (!((*poly) & BuildingFace::F_RENDER) || ((*poly) & BuildingFace::F_DETAIL)) {
+    for (uint32_t i = 0; i < group->data->faces.Count(); i++) {
+        if (!(faceFlags[i] & BuildingFace::F_RENDER) || (faceFlags[i] & BuildingFace::F_DETAIL)) {
             continue;
         }
 
@@ -1650,11 +1651,11 @@ void CMapObj::RenderGroupTransFaces(CMapObjGroup* group, uint32_t index) {
     GxPrimVertexPtr(vertexBuf, GxVBF_PNC);
     CGxBuf* indexBuf = g_theGxDevicePtr->BufStream(GxPoolTarget_Index, 2, FACE_DEBUG_INDEX_BATCH);
     uint16_t* indices = reinterpret_cast<uint16_t*>(g_theGxDevicePtr->BufLock(indexBuf));
-    const uint16_t* poly = group->data->faces.flags.data();
+    const std::span<const uint16_t> faceFlags = group->data->faces.flags;
     uint32_t count = 0;
 
-    for (uint32_t i = 0; i < group->data->faces.Count(); i++, poly++) {
-        if (!((*poly) & BuildingFace::F_TRANSITION) || !((*poly) & (BuildingFace::F_DETAIL | BuildingFace::F_RENDER))) {
+    for (uint32_t i = 0; i < group->data->faces.Count(); i++) {
+        if (!(faceFlags[i] & BuildingFace::F_TRANSITION) || !(faceFlags[i] & (BuildingFace::F_DETAIL | BuildingFace::F_RENDER))) {
             continue;
         }
 
@@ -2256,7 +2257,7 @@ void CMapObj::ExteriorRender(CMapObjGroup* group, uint32_t index) {
 
         GxRsSet(GxRs_Culling, static_cast<int32_t>((material.flags & BuildingMaterial::F_UNCULLED) == 0));
 
-        uint32_t sidn = (material.flags & BuildingMaterial::F_SIDN) ? *reinterpret_cast<uint32_t*>(&material.frameSidnColor) : 0;
+        uint32_t sidn = (material.flags & BuildingMaterial::F_SIDN) ? std::bit_cast<uint32_t>(material.frameSidnColor) : 0;
         uint32_t sum = s_emissiveAmbient + sidn;
         uint32_t carry = (sum ^ s_emissiveAmbient ^ sidn) & 0x1010100;
         uint32_t saturated = (carry - (carry >> 8)) | (sum - carry);
@@ -2358,7 +2359,7 @@ void CMapObj::InteriorRender(CMapObjGroup* group, uint32_t index) {
 
         GxRsSet(GxRs_Culling, static_cast<int32_t>((material.flags & BuildingMaterial::F_UNCULLED) == 0));
 
-        uint32_t sidn = (material.flags & BuildingMaterial::F_SIDN) ? *reinterpret_cast<uint32_t*>(&material.frameSidnColor) : 0;
+        uint32_t sidn = (material.flags & BuildingMaterial::F_SIDN) ? std::bit_cast<uint32_t>(material.frameSidnColor) : 0;
         uint32_t sum = s_emissiveAmbient + sidn;
         uint32_t carry = (sum ^ s_emissiveAmbient ^ sidn) & 0x1010100;
         uint32_t saturated = (carry - (carry >> 8)) | (sum - carry);

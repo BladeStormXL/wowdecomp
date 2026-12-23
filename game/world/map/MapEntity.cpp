@@ -688,7 +688,7 @@ bool CMapEntity::UpdateMapObjLiquid() {
 
 // VERIFY: fb6c1e22 manual
 // OFFSET: 0x007A0D60
-bool CMapEntity::QueryInteriorLighting(CMapObjDef* mapObjDef, int32_t groupNum, uint16_t* faceIndex, C3Vector* pos) {
+bool CMapEntity::QueryInteriorLighting(CMapObjDef* mapObjDef, int32_t groupNum, uint32_t* faceIndex, C3Vector* pos) {
     CImVector color;
     *reinterpret_cast<uint32_t*>(&color) = 0;
     uint8_t flag;
