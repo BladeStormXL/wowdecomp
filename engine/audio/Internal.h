@@ -46,6 +46,19 @@ class Queue {
     std::atomic<uint32_t> m_read { 0 };
 };
 
+// What an output channel feeds. None is a channel the engine leaves silent.
+enum class Speaker : uint8_t { None, Mono, FrontLeft, FrontRight, FrontCenter, LowFrequency, BackLeft, BackRight, BackCenter, SideLeft, SideRight };
+
+// The channels of an output, in its own order.
+struct Layout {
+    uint32_t count = 2;
+    std::array<Speaker, MaxChannels> speakers { Speaker::FrontLeft, Speaker::FrontRight };
+
+    bool operator==(const Layout&) const = default;
+    // The usual order of that many speakers; the count is brought into 1 to MaxChannels.
+    static Layout standard(uint32_t count);
+};
+
 enum class Encoding { Unknown, Wav, Mp3, Flac, Vorbis };
 
 struct SoundData {
@@ -166,13 +179,15 @@ class Mixer {
     static constexpr uint32_t MaxBuses = 128;
     static constexpr uint32_t ChunkFrames = 256;
 
-    explicit Mixer(const Config& config);
+    Mixer(const Config& config, const Layout& layout);
+
+    uint32_t channels() const { return m_channels; }
 
     // Game thread.
     bool push(const Command& command) { return m_commands.push(command); }
     bool pop(MixerEvent& event) { return m_events.pop(event); }
 
-    // Mixing thread: applies the waiting commands, then mixes interleaved stereo frames.
+    // Mixing thread: applies the waiting commands, then mixes interleaved frames of channels() samples.
     void mix(float* out, uint32_t frameCount);
     // Applies the waiting commands without mixing: for the manual output, where the game thread is the mixing thread.
     void drain();
@@ -217,11 +232,9 @@ class Mixer {
         float minDistance = 1.0f;
         float maxDistance = 10000.0f;
         uint16_t bus = 0;
-        float left = 0.0f;      // gains in use
-        float right = 0.0f;
+        std::array<float, MaxChannels> gains {};   // in use, one an output channel
+        std::array<float, MaxChannels> targets {}; // to reach by the end of the chunk
         float send = 0.0f;
-        float targetLeft = 0.0f;
-        float targetRight = 0.0f;
         float targetSend = 0.0f;
         float audibility = 0.0f;
         float loudness = 0.0f;
@@ -231,10 +244,29 @@ class Mixer {
     void apply(const Command& command);
     void chunk(float* out, uint32_t frameCount);
     void prepare(Voice& voice);
+    void place(float side, float front, std::array<float, MaxChannels>& gains) const;
     void render(Voice& voice, uint16_t slot, bool audible, uint32_t frameCount);
     bool report(MixerEvent::Kind kind, uint16_t slot);
 
+    // Which channel of a two-channel sound without a place an output channel takes.
+    enum class Feed : uint8_t { Both, Left, Right };
+
+    // A speaker a placed sound can be heard from, by its angle from straight ahead, clockwise.
+    struct RingSpeaker {
+        float angle;
+        uint32_t channel;
+    };
+
     Config m_config;
+    Layout m_layout;
+    uint32_t m_channels;
+    std::array<float, MaxChannels> m_flatGain {}; // of a voice without a place
+    std::array<Feed, MaxChannels> m_feed {};
+    std::array<float, MaxChannels> m_wetGain {};  // of the reverb
+    std::array<RingSpeaker, MaxChannels> m_ring {};
+    uint32_t m_ringCount = 0;
+    std::vector<float> m_wet;                     // the reverb's two channels, when the output has not two
+    std::array<std::vector<float>, 3> m_source;   // a block of a voice: both channels as one, left, right
     Queue<Command, 4096> m_commands;
     Queue<MixerEvent, 2048> m_events;
     std::array<Voice, MaxVoices> m_voices;
@@ -286,8 +318,11 @@ class Device {
     virtual ~Device() = default;
     virtual std::string name() const = 0;
     virtual uint32_t queued() const = 0;
-    virtual void write(const float* stereoFrames, uint32_t frameCount) = 0;
+    // The channels the device takes, as it gave them when it was opened.
+    virtual Layout layout() const = 0;
+    virtual void write(const float* frames, uint32_t frameCount) = 0;
     virtual bool changed() = 0; // true once after the device stopped or moved to another output
+    virtual bool layoutChanged() = 0; // true once after the device took other channels than layout()
     virtual uint64_t starved() const = 0; // frames the device asked for and did not get
 };
 

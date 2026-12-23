@@ -99,10 +99,11 @@ std::vector<int16_t> sine(uint32_t frames, uint32_t rate, double hertz, double a
     return samples;
 }
 
-std::unique_ptr<audio::Engine> makeEngine(uint32_t audible = 32) {
+std::unique_ptr<audio::Engine> makeEngine(uint32_t audible = 32, uint32_t channels = 2) {
     audio::Config config;
     config.output = audio::OutputKind::Manual;
     config.audibleVoices = audible;
+    config.channels = channels;
     return audio::Engine::create(config);
 }
 
@@ -843,6 +844,274 @@ void testDevices() {
     audio::Engine::useStandInDevices(false);
 }
 
+// Frames of any number of channels.
+std::vector<float> renderAll(audio::Engine& engine, uint32_t frames) {
+    std::vector<float> out(static_cast<size_t>(frames) * engine.channels());
+    engine.render(out);
+    engine.update();
+    return out;
+}
+
+std::vector<double> levels(const std::vector<float>& out, uint32_t channels, size_t from, size_t to) {
+    std::vector<double> sums(channels, 0.0);
+    for (size_t i = from; i < to; i++) {
+        for (uint32_t c = 0; c < channels; c++) {
+            const double v = out[i * channels + c];
+            sums[c] += v * v;
+        }
+    }
+    for (double& sum : sums) {
+        sum = std::sqrt(sum / static_cast<double>(std::max<size_t>(to - from, 1)));
+    }
+    return sums;
+}
+
+bool levelsAre(const std::vector<double>& got, const std::vector<double>& wanted, double tolerance) {
+    if (got.size() != wanted.size()) {
+        return false;
+    }
+    for (size_t c = 0; c < got.size(); c++) {
+        if (!near(got[c], wanted[c], tolerance)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+std::string text(const std::vector<double>& values) {
+    std::string out;
+    char number[32];
+    for (double value : values) {
+        std::snprintf(number, sizeof(number), "%s%.3f", out.empty() ? "" : " ", value);
+        out += number;
+    }
+    return out;
+}
+
+void checkLevels(const std::vector<double>& got, const std::vector<double>& wanted, double tolerance, const std::string& what) {
+    const std::string line = what + ": " + text(got) + " (wanted " + text(wanted) + ")";
+    check(levelsAre(got, wanted, tolerance), line.c_str());
+}
+
+// One, two, four, six and eight output channels: where a sound goes, with and without a place.
+void testChannels() {
+    const double amplitude = 0.5;
+    const double unit = amplitude / std::sqrt(2.0); // level of the file
+    const double h = std::sqrt(0.5);
+    const double c675 = std::cos(67.5 * std::numbers::pi / 180.0);
+    const double s675 = std::sin(67.5 * std::numbers::pi / 180.0);
+    struct Case {
+        uint32_t channels;
+        std::vector<double> flat;   // a sound without a place
+        std::vector<double> ahead;  // a placed sound straight ahead
+        std::vector<double> right;  // to the right
+        std::vector<double> behind;
+        std::vector<int> side;      // -1 a left speaker, 1 a right one, 0 neither
+        std::vector<double> wet;    // share of the reverb
+    };
+    const Case cases[] = {
+        { 1, { 0.6 }, { h }, { h }, { h }, { 0 }, { 1 } },
+        { 2, { 0.6, 0.6 }, { h, h }, { 0, 1 }, { h, h }, { -1, 1 }, { 1, 1 } },
+        { 4, { 0.6, 0.6, 0.2, 0.2 }, { h, h, 0, 0 }, { 0, c675, 0, s675 }, { 0, 0, h, h }, { -1, 1, -1, 1 }, { 1, 1, 1, 1 } },
+        { 6, { 0.6, 0.6, 0.001, 0, 0.2, 0.2 }, { h, h, 0, 0, 0, 0 }, { 0, c675, 0, 0, 0, s675 }, { 0, 0, 0, 0, h, h }, { -1, 1, 0, 0, -1, 1 }, { 1, 1, 0, 0, 1, 1 } },
+        { 8, { 0.6, 0.6, 0.001, 0, 0.2, 0.2, 0.001, 0.001 }, { h, h, 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0, 0, 0, 1 }, { 0, 0, 0, 0, h, h, 0, 0 }, { -1, 1, 0, 0, -1, 1, -1, 1 }, { 1, 1, 0, 0, 1, 1, 1, 1 } },
+    };
+    for (const Case& c : cases) {
+        const uint32_t n = c.channels;
+        const std::string name = std::to_string(n) + " channels";
+        auto scaled = [unit](std::vector<double> values) {
+            for (double& value : values) {
+                value *= unit;
+            }
+            return values;
+        };
+        auto engine = makeEngine(32, n);
+        check(engine->channels() == n, (name + ": the engine mixes for them").c_str(), engine->channels(), n);
+        engine->setListener({ 0, 0, 0 }, { 1, 0, 0 }, { 0, 0, 1 }, { 0, 0, 0 });
+        const audio::SoundId tone = load(*engine, makeWav(sine(48000, 48000, 440.0, amplitude), 1, 48000));
+
+        audio::VoiceParams flat;
+        flat.looping = true;
+        flat.reverb = false;
+        audio::VoiceId voice = engine->createVoice(tone, flat);
+        engine->setPaused(voice, false);
+        std::vector<float> out = renderAll(*engine, 9600);
+        checkLevels(levels(out, n, 0, 9600), scaled(c.flat), 0.0005, name + ", without a place");
+        engine->stop(voice);
+        renderAll(*engine, 1024);
+
+        audio::VoiceParams placed = flat;
+        placed.spatial = true;
+        placed.minDistance = 10.0f;
+        placed.maxDistance = 100.0f;
+        placed.position = { 5, 0, 0 };
+        voice = engine->createVoice(tone, placed);
+        engine->setPaused(voice, false);
+        out = renderAll(*engine, 9600);
+        checkLevels(levels(out, n, 0, 9600), scaled(c.ahead), 0.0005, name + ", straight ahead");
+        engine->setPosition(voice, { 0, -5, 0 });
+        renderAll(*engine, 4800);
+        out = renderAll(*engine, 9600);
+        checkLevels(levels(out, n, 0, 9600), scaled(c.right), 0.0005, name + ", to the right");
+        engine->setPosition(voice, { -5, 0, 0 });
+        renderAll(*engine, 4800);
+        out = renderAll(*engine, 9600);
+        checkLevels(levels(out, n, 0, 9600), scaled(c.behind), 0.0005, name + ", behind");
+
+        // All around: the same power from every direction, and no step when the sound passes from a pair of
+        // speakers to the next.
+        double least = 10.0;
+        double most = 0.0;
+        double jump = 0.0;
+        std::vector<float> last(n, 0.0f);
+        for (int step = 0; step <= 720; step++) {
+            const double angle = step * std::numbers::pi / 360.0;
+            engine->setPosition(voice, { static_cast<float>(5.0 * std::cos(angle)), static_cast<float>(5.0 * std::sin(angle)), 0.0f });
+            out = renderAll(*engine, 960);
+            double power = 0.0;
+            for (double level : levels(out, n, 0, 960)) {
+                power += level * level;
+            }
+            if (step > 0) {
+                least = std::min(least, power / (unit * unit));
+                most = std::max(most, power / (unit * unit));
+                for (size_t i = 0; i < out.size(); i++) {
+                    const float before = i < n ? last[i] : out[i - n];
+                    jump = std::max(jump, static_cast<double>(std::abs(out[i] - before)));
+                }
+            }
+            std::copy(out.end() - n, out.end(), last.begin());
+        }
+        const double wantedPower = n == 1 ? 0.5 : 1.0;
+        check(near(least, wantedPower, 0.02) && near(most, wantedPower, 0.02), (name + ", a turn around the listener: least and most power").c_str(), least, most);
+        check(jump < 0.05, (name + ", the same turn: largest step between two frames").c_str(), jump, 0.03);
+        engine->stop(voice);
+        renderAll(*engine, 1024);
+
+        // A sound of two channels without a place keeps its sides: its left on the left speakers only.
+        std::vector<int16_t> leftOnly(96000, 0);
+        const std::vector<int16_t> wave = sine(48000, 48000, 440.0, amplitude);
+        for (size_t i = 0; i < wave.size(); i++) {
+            leftOnly[i * 2] = wave[i];
+        }
+        const audio::SoundId sided = load(*engine, makeWav(leftOnly, 2, 48000));
+        voice = engine->createVoice(sided, flat);
+        engine->setPaused(voice, false);
+        out = renderAll(*engine, 9600);
+        std::vector<double> wanted = scaled(c.flat);
+        for (size_t i = 0; i < wanted.size(); i++) {
+            wanted[i] *= c.side[i] < 0 ? 1.0 : c.side[i] > 0 ? 0.0 : 0.5;
+        }
+        checkLevels(levels(out, n, 0, 9600), wanted, 0.0005, name + ", the left of a two-channel sound");
+        engine->stop(voice);
+        renderAll(*engine, 1024);
+
+        // An effect treats every channel: a low pass far under the tone leaves almost nothing anywhere.
+        const audio::BusId bus = engine->createBus();
+        const audio::EffectId lowPass = engine->addEffect(bus, audio::EffectKind::LowPass);
+        engine->setEffectParameter(lowPass, audio::param::FilterCutoff, 40.0f);
+        audio::VoiceParams filtered = flat;
+        filtered.bus = bus;
+        voice = engine->createVoice(tone, filtered);
+        engine->setPaused(voice, false);
+        renderAll(*engine, 9600);
+        out = renderAll(*engine, 9600);
+        std::vector<double> got = levels(out, n, 0, 9600);
+        bool cut = true;
+        for (size_t i = 0; i < got.size(); i++) {
+            cut = cut && got[i] <= c.flat[i] * unit * 0.02 && (c.flat[i] == 0.0 || got[i] > 0.0);
+        }
+        check(cut, (name + ", a low pass on a group reaches every channel: " + text(got)).c_str());
+        engine->stop(voice);
+        renderAll(*engine, 48000);
+
+        // The limiter holds every channel under full scale by the same gain.
+        audio::VoiceParams loud = flat;
+        loud.volume = 4.0f;
+        voice = engine->createVoice(tone, loud);
+        engine->setPaused(voice, false);
+        renderAll(*engine, 4800);
+        out = renderAll(*engine, 9600);
+        got = levels(out, n, 0, 9600);
+        bool sameGain = peak(out) <= 0.9801;
+        for (size_t i = 0; i < got.size(); i++) {
+            sameGain = sameGain && near(got[i] * c.flat[0], got[0] * c.flat[i], 0.0005);
+        }
+        check(sameGain, (name + ", the limiter: peak " + std::to_string(peak(out)) + ", levels " + text(got)).c_str());
+        engine->stop(voice);
+        renderAll(*engine, 48000);
+
+        // The reverb goes to the left and right speakers, not to the centre or the low channel.
+        audio::ReverbProperties room;
+        room.environment = 0;
+        room.room = -1000;
+        room.roomHF = -100;
+        room.decayTime = 1.49f;
+        engine->setReverb(room);
+        std::vector<int16_t> click(480, 0);
+        std::fill(click.begin(), click.begin() + 24, int16_t { 30000 });
+        const audio::SoundId clickSound = load(*engine, makeWav(click, 1, 48000));
+        audio::VoiceParams echoing;
+        voice = engine->createVoice(clickSound, echoing);
+        engine->setPaused(voice, false);
+        out = renderAll(*engine, 48000);
+        got = levels(out, n, 4800, 48000);
+        bool placedWell = true;
+        for (size_t i = 0; i < got.size(); i++) {
+            placedWell = placedWell && (c.wet[i] > 0.0 ? got[i] > 1e-5 : got[i] == 0.0);
+        }
+        double wetPower = 0.0;
+        for (double level : got) {
+            wetPower += level * level;
+        }
+        check(placedWell, (name + ", the tail of the reverb: " + text(got)).c_str(), std::sqrt(wetPower));
+    }
+}
+
+// A device tells its channels, and when they change.
+void testDeviceChannels() {
+    audio::Config config;
+    config.output = audio::OutputKind::Device;
+    for (uint32_t channels : { 1u, 2u, 4u, 6u, 8u }) {
+        audio::Engine::useStandInDevices(true, { "Speakers|" + std::to_string(channels) });
+        auto engine = audio::Engine::create(config);
+        const audio::SoundId sound = load(*engine, makeWav(sine(4800, 48000, 440.0, 0.25), 1, 48000));
+        const bool ended = endsWithin(*engine, sound, 2.0);
+        check(engine->channels() == channels && engine->deviceName() == "Speakers" && ended, "a device's channels are the ones the engine mixes for, and a sound ends on it", engine->channels(), channels);
+        if (channels == 6) {
+            check(!engine->deviceLayoutChanged(), "its channels did not change yet");
+            audio::Engine::useStandInDevices(true, { "Speakers|8" });
+            check(waitFor(*engine, 3.0, [&] { return engine->deviceLayoutChanged(); }), "a device whose speakers are set up otherwise tells it");
+            check(engine->channels() == 6 && endsWithin(*engine, sound, 2.0), "the engine goes on as it was until it is made again", engine->channels(), 6);
+        }
+    }
+    audio::Engine::useStandInDevices(false);
+
+    // The file output writes as many channels as asked.
+    const char* path = "audio-test-channels.wav";
+    config = {};
+    config.output = audio::OutputKind::File;
+    config.filePath = path;
+    config.channels = 6;
+    {
+        auto engine = audio::Engine::create(config);
+        waitFor(*engine, 0.3, [] { return false; });
+    }
+    unsigned channelsInFile = 0;
+    long bytes = 0;
+    if (std::FILE* file = std::fopen(path, "rb")) {
+        unsigned char header[44] = {};
+        if (std::fread(header, 1, sizeof(header), file) == sizeof(header)) {
+            channelsInFile = header[22] | (static_cast<unsigned>(header[23]) << 8);
+        }
+        std::fseek(file, 0, SEEK_END);
+        bytes = std::ftell(file);
+        std::fclose(file);
+        std::remove(path);
+    }
+    check(channelsInFile == 6 && bytes > 44 && (bytes - 44) % 12 == 0, "a recording of six channels has six", channelsInFile, 6);
+}
+
 int runTests() {
     testOneShot();
     testLoopPoints();
@@ -860,6 +1129,8 @@ int runTests() {
     testStreamSeek();
     testDamaged();
     testDevices();
+    testChannels();
+    testDeviceChannels();
     std::printf("%d checks, %d failed\n", s_checks, s_failures);
     return s_failures ? 1 : 0;
 }
@@ -879,8 +1150,9 @@ std::vector<int16_t> noise(uint32_t samples, uint32_t seed, double tone) {
 int runScene(uint32_t channels) {
     audio::Config config;
     config.output = audio::OutputKind::Manual;
+    config.channels = channels;
     auto engine = audio::Engine::create(config);
-    channels = 2;
+    channels = engine->channels();
     const audio::SoundId mono = load(*engine, makeWav(noise(22050, 12345, 0.05), 1, 22050));
     const audio::SoundId stereo = load(*engine, makeWav(noise(88200, 777, 0.021), 2, 44100));
     const audio::SoundId streamed = load(*engine, makeWav(noise(96000, 4242, 0.013), 2, 48000), audio::LoadKind::Streamed);
@@ -1072,10 +1344,11 @@ int runStarve(uint32_t queueMilliseconds, bool raise, double seconds) {
 }
 
 // Time to mix twenty seconds of looping voices of a 22050 Hz mono sound at varied pitches, as the old engine was timed.
-int runBench() {
+int runBench(uint32_t channels) {
     for (int placed = 0; placed < 2; placed++) {
         for (uint32_t voices : { 32u, 128u }) {
-            auto engine = makeEngine(voices);
+            auto engine = makeEngine(voices, channels);
+            channels = engine->channels();
             std::vector<int16_t> samples(22050);
             uint32_t seed = 12345;
             for (size_t i = 0; i < samples.size(); i++) {
@@ -1094,7 +1367,7 @@ int runBench() {
                 params.maxDistance = 100.0f;
                 engine->setPaused(engine->createVoice(sound, params), false);
             }
-            std::vector<float> block(1024 * 2);
+            std::vector<float> block(static_cast<size_t>(1024) * channels);
             for (int i = 0; i < 20; i++) {
                 engine->render(block);
             }
@@ -1105,7 +1378,7 @@ int runBench() {
             }
             const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
             const double seconds = blocks * 1024.0 / 48000.0;
-            std::printf("%s voices=%u playing=%u rate=48000 seconds_of_audio=%.2f wall_ms=%.2f ms_per_second=%.3f\n", placed ? "3d" : "2d", voices, engine->stats().audible, seconds, ms, ms / seconds);
+            std::printf("channels=%u %s voices=%u playing=%u rate=48000 seconds_of_audio=%.2f wall_ms=%.2f ms_per_second=%.3f\n", channels, placed ? "3d" : "2d", voices, engine->stats().audible, seconds, ms, ms / seconds);
         }
     }
     return 0;
@@ -1204,6 +1477,39 @@ std::vector<double> envelope(const Recording& r, int channel) {
         levels.push_back(10.0 * std::log10(std::max(sum / static_cast<double>(window), 1e-10)));
     }
     return levels;
+}
+
+// levels file.wav [from seconds] [to seconds]: the level and the peak of each channel of a 16-bit recording of any
+// number of channels, as the engine's file output writes them.
+int runLevels(int count, char** arguments) {
+    const std::vector<std::byte> bytes = readFile(arguments[0]);
+    if (bytes.size() < 44) {
+        std::printf("levels: not a recording\n");
+        return 2;
+    }
+    auto byteAt = [&bytes](size_t at) { return std::to_integer<uint32_t>(bytes[at]); };
+    const uint32_t channels = byteAt(22) | (byteAt(23) << 8);
+    const uint32_t rate = byteAt(24) | (byteAt(25) << 8) | (byteAt(26) << 16) | (byteAt(27) << 24);
+    if (channels == 0 || channels > 64 || rate == 0) {
+        std::printf("levels: not a recording\n");
+        return 2;
+    }
+    const size_t frames = (bytes.size() - 44) / (static_cast<size_t>(channels) * 2);
+    const size_t from = std::min(frames, static_cast<size_t>((count > 1 ? std::atof(arguments[1]) : 0.0) * rate));
+    const size_t to = std::min(frames, static_cast<size_t>((count > 2 ? std::atof(arguments[2]) : 1e9) * rate));
+    std::printf("%u channels, %u Hz, %.2f s; from %.2f s to %.2f s:\n", channels, rate, static_cast<double>(frames) / rate, static_cast<double>(from) / rate, static_cast<double>(to) / rate);
+    for (uint32_t c = 0; c < channels; c++) {
+        double sum = 0.0;
+        int most = 0;
+        for (size_t i = from; i < to; i++) {
+            const size_t at = 44 + (i * channels + c) * 2;
+            const int value = static_cast<int16_t>(static_cast<uint16_t>(byteAt(at) | (byteAt(at + 1) << 8)));
+            sum += static_cast<double>(value) * value;
+            most = std::max(most, std::abs(value));
+        }
+        std::printf("  channel %u: level %.5f, peak %.5f\n", c, std::sqrt(sum / static_cast<double>(std::max<size_t>(to - from, 1))) / 32768.0, most / 32768.0);
+    }
+    return 0;
 }
 
 // compare a.wav b.wav [from seconds] [to seconds]: length, peaks, clipping, jumps, then the levels of b against a.
@@ -1317,7 +1623,7 @@ int runCompare(int count, char** arguments) {
 
 int main(int argc, char** argv) {
     if (argc > 1 && std::strcmp(argv[1], "bench") == 0) {
-        return runBench();
+        return runBench(argc > 2 ? static_cast<uint32_t>(std::atoi(argv[2])) : 2);
     }
     if (argc > 1 && std::strcmp(argv[1], "scene") == 0) {
         return runScene(argc > 2 ? static_cast<uint32_t>(std::atoi(argv[2])) : 2);
@@ -1330,6 +1636,9 @@ int main(int argc, char** argv) {
     }
     if (argc > 2 && std::strcmp(argv[1], "decode") == 0) {
         return runDecode(argc - 2, argv + 2);
+    }
+    if (argc > 2 && std::strcmp(argv[1], "levels") == 0) {
+        return runLevels(argc - 2, argv + 2);
     }
     if (argc > 2 && std::strcmp(argv[1], "compare") == 0) {
         return runCompare(argc - 2, argv + 2);

@@ -14,10 +14,10 @@ float levelToGain(int32_t hundredthsOfDecibel) {
     return std::pow(10.0f, static_cast<float>(hundredthsOfDecibel) / 2000.0f);
 }
 
-// Low pass or high pass with a resonance, the same on both channels.
+// Low pass or high pass with a resonance, the same on every channel.
 class Filter final : public Effect {
     public:
-    Filter(bool highPass, uint32_t sampleRate) : m_highPass(highPass), m_sampleRate(static_cast<float>(sampleRate)) {
+    Filter(bool highPass, uint32_t sampleRate, uint32_t channels) : Effect(channels), m_highPass(highPass), m_sampleRate(static_cast<float>(sampleRate)) {
         setParameter(param::FilterCutoff, 5000.0f);
         setParameter(param::FilterResonance, 1.0f);
     }
@@ -43,19 +43,19 @@ class Filter final : public Effect {
             m_a1 = -2.0f * cosW / a0;
             m_a2 = (1.0f - alpha) / a0;
         }
-        for (int channel = 0; channel < 2; channel++) {
-            float z1 = m_z1[static_cast<size_t>(channel)];
-            float z2 = m_z2[static_cast<size_t>(channel)];
+        for (uint32_t channel = 0; channel < m_channels; channel++) {
+            float z1 = m_z1[channel];
+            float z2 = m_z2[channel];
             for (uint32_t i = 0; i < frameCount; i++) {
-                const float x = frames[i * 2 + static_cast<uint32_t>(channel)];
+                const float x = frames[i * m_channels + channel];
                 const float y = m_b0 * x + z1;
                 z1 = m_b1 * x - m_a1 * y + z2;
                 z2 = m_b2 * x - m_a2 * y;
-                frames[i * 2 + static_cast<uint32_t>(channel)] = y;
+                frames[i * m_channels + channel] = y;
             }
             // A state that falls to a denormal number would slow every later block.
-            m_z1[static_cast<size_t>(channel)] = std::abs(z1) < 1e-20f ? 0.0f : z1;
-            m_z2[static_cast<size_t>(channel)] = std::abs(z2) < 1e-20f ? 0.0f : z2;
+            m_z1[channel] = std::abs(z1) < 1e-20f ? 0.0f : z1;
+            m_z2[channel] = std::abs(z2) < 1e-20f ? 0.0f : z2;
         }
     }
 
@@ -65,13 +65,13 @@ class Filter final : public Effect {
     float m_cutoff = 0.0f;
     float m_resonance = 0.0f;
     float m_b0 = 1.0f, m_b1 = 0.0f, m_b2 = 0.0f, m_a1 = 0.0f, m_a2 = 0.0f;
-    std::array<float, 2> m_z1 {};
-    std::array<float, 2> m_z2 {};
+    std::array<float, MaxChannels> m_z1 {};
+    std::array<float, MaxChannels> m_z2 {};
 };
 
 class Echo final : public Effect {
     public:
-    explicit Echo(uint32_t sampleRate) : m_sampleRate(sampleRate), m_buffer(static_cast<size_t>(sampleRate) * 5 * 2, 0.0f) {
+    Echo(uint32_t sampleRate, uint32_t channels) : Effect(channels), m_sampleRate(sampleRate), m_buffer(static_cast<size_t>(sampleRate) * 5 * channels, 0.0f) {
         setParameter(param::EchoDelay, 500.0f);
         setParameter(param::EchoDecayRatio, 0.5f);
         setParameter(param::EchoDryMix, 1.0f);
@@ -81,7 +81,7 @@ class Echo final : public Effect {
     uint32_t tailFrames() const override { return m_sampleRate * 5; }
 
     void process(float* frames, uint32_t frameCount) override {
-        const uint32_t capacity = static_cast<uint32_t>(m_buffer.size() / 2);
+        const uint32_t capacity = static_cast<uint32_t>(m_buffer.size() / m_channels);
         const float delayMs = std::clamp(parameter(param::EchoDelay), 10.0f, 5000.0f);
         const uint32_t delay = std::clamp(static_cast<uint32_t>(delayMs * 0.001f * static_cast<float>(m_sampleRate)), 1u, capacity - 1);
         const float decay = std::clamp(parameter(param::EchoDecayRatio), 0.0f, 0.99f);
@@ -89,11 +89,11 @@ class Echo final : public Effect {
         const float wet = parameter(param::EchoWetMix);
         for (uint32_t i = 0; i < frameCount; i++) {
             const uint32_t read = (m_index + capacity - delay) % capacity;
-            for (uint32_t channel = 0; channel < 2; channel++) {
-                const float x = frames[i * 2 + channel];
-                const float delayed = m_buffer[read * 2 + channel];
-                m_buffer[m_index * 2 + channel] = x + delayed * decay;
-                frames[i * 2 + channel] = x * dry + delayed * wet;
+            for (uint32_t channel = 0; channel < m_channels; channel++) {
+                const float x = frames[i * m_channels + channel];
+                const float delayed = m_buffer[read * m_channels + channel];
+                m_buffer[m_index * m_channels + channel] = x + delayed * decay;
+                frames[i * m_channels + channel] = x * dry + delayed * wet;
             }
             m_index = (m_index + 1) % capacity;
         }
@@ -107,7 +107,7 @@ class Echo final : public Effect {
 
 class Chorus final : public Effect {
     public:
-    explicit Chorus(uint32_t sampleRate) : m_sampleRate(static_cast<float>(sampleRate)), m_buffer(static_cast<size_t>(sampleRate) / 4 * 2, 0.0f) {
+    Chorus(uint32_t sampleRate, uint32_t channels) : Effect(channels), m_sampleRate(static_cast<float>(sampleRate)), m_buffer(static_cast<size_t>(sampleRate) / 4 * channels, 0.0f) {
         setParameter(param::ChorusDryMix, 0.5f);
         setParameter(param::ChorusWetMix1, 0.5f);
         setParameter(param::ChorusWetMix2, 0.5f);
@@ -121,7 +121,7 @@ class Chorus final : public Effect {
     uint32_t tailFrames() const override { return static_cast<uint32_t>(m_sampleRate); }
 
     void process(float* frames, uint32_t frameCount) override {
-        const uint32_t capacity = static_cast<uint32_t>(m_buffer.size() / 2);
+        const uint32_t capacity = static_cast<uint32_t>(m_buffer.size() / m_channels);
         const float dry = parameter(param::ChorusDryMix);
         const std::array<float, 3> wet { parameter(param::ChorusWetMix1), parameter(param::ChorusWetMix2), parameter(param::ChorusWetMix3) };
         const float delay = std::clamp(parameter(param::ChorusDelay), 0.1f, 100.0f) * 0.001f * m_sampleRate;
@@ -130,7 +130,7 @@ class Chorus final : public Effect {
         const float feedback = std::clamp(parameter(param::ChorusFeedback), 0.0f, 0.95f);
         const float phaseStep = rate / m_sampleRate;
         for (uint32_t i = 0; i < frameCount; i++) {
-            std::array<float, 2> sum {};
+            std::array<float, MaxChannels> sum {};
             for (size_t tap = 0; tap < 3; tap++) {
                 const float lfo = std::sin(2.0f * Pi * (m_phase + static_cast<float>(tap) / 3.0f));
                 const float offset = std::clamp(delay * (1.0f + depth * lfo), 1.0f, static_cast<float>(capacity - 2));
@@ -139,16 +139,16 @@ class Chorus final : public Effect {
                 const uint32_t i0 = static_cast<uint32_t>(wrapped) % capacity;
                 const uint32_t i1 = (i0 + 1) % capacity;
                 const float fraction = wrapped - std::floor(wrapped);
-                for (uint32_t channel = 0; channel < 2; channel++) {
-                    const float a = m_buffer[i0 * 2 + channel];
-                    const float b = m_buffer[i1 * 2 + channel];
+                for (uint32_t channel = 0; channel < m_channels; channel++) {
+                    const float a = m_buffer[i0 * m_channels + channel];
+                    const float b = m_buffer[i1 * m_channels + channel];
                     sum[channel] += (a + (b - a) * fraction) * wet[tap];
                 }
             }
-            for (uint32_t channel = 0; channel < 2; channel++) {
-                const float x = frames[i * 2 + channel];
-                m_buffer[m_index * 2 + channel] = x + sum[channel] * feedback;
-                frames[i * 2 + channel] = x * dry + sum[channel];
+            for (uint32_t channel = 0; channel < m_channels; channel++) {
+                const float x = frames[i * m_channels + channel];
+                m_buffer[m_index * m_channels + channel] = x + sum[channel] * feedback;
+                frames[i * m_channels + channel] = x * dry + sum[channel];
             }
             m_index = (m_index + 1) % capacity;
             m_phase += phaseStep;
@@ -168,7 +168,7 @@ class Chorus final : public Effect {
 // Two readers move along a short delay line at the wanted speed and cross-fade into each other.
 class PitchShift final : public Effect {
     public:
-    explicit PitchShift(uint32_t sampleRate) : m_window(static_cast<float>(sampleRate) * 0.04f), m_buffer(Capacity * 2, 0.0f) {
+    PitchShift(uint32_t sampleRate, uint32_t channels) : Effect(channels), m_window(static_cast<float>(sampleRate) * 0.04f), m_buffer(static_cast<size_t>(Capacity) * channels, 0.0f) {
         setParameter(param::PitchShiftPitch, 1.0f);
         setParameter(param::PitchShiftWindow, 1024.0f);
     }
@@ -179,9 +179,10 @@ class PitchShift final : public Effect {
         const float pitch = std::clamp(parameter(param::PitchShiftPitch), 0.5f, 2.0f);
         const float phaseStep = (1.0f - pitch) / m_window;
         for (uint32_t i = 0; i < frameCount; i++) {
-            m_buffer[m_index * 2] = frames[i * 2];
-            m_buffer[m_index * 2 + 1] = frames[i * 2 + 1];
-            std::array<float, 2> out {};
+            for (uint32_t channel = 0; channel < m_channels; channel++) {
+                m_buffer[m_index * m_channels + channel] = frames[i * m_channels + channel];
+            }
+            std::array<float, MaxChannels> out {};
             for (int reader = 0; reader < 2; reader++) {
                 float phase = m_phase + (reader ? 0.5f : 0.0f);
                 if (phase >= 1.0f) {
@@ -195,14 +196,15 @@ class PitchShift final : public Effect {
                 const uint32_t i0 = static_cast<uint32_t>(position) % Capacity;
                 const uint32_t i1 = (i0 + 1) % Capacity;
                 const float fraction = position - std::floor(position);
-                for (uint32_t channel = 0; channel < 2; channel++) {
-                    const float a = m_buffer[i0 * 2 + channel];
-                    const float b = m_buffer[i1 * 2 + channel];
+                for (uint32_t channel = 0; channel < m_channels; channel++) {
+                    const float a = m_buffer[i0 * m_channels + channel];
+                    const float b = m_buffer[i1 * m_channels + channel];
                     out[channel] += (a + (b - a) * fraction) * weight;
                 }
             }
-            frames[i * 2] = out[0];
-            frames[i * 2 + 1] = out[1];
+            for (uint32_t channel = 0; channel < m_channels; channel++) {
+                frames[i * m_channels + channel] = out[channel];
+            }
             m_index = (m_index + 1) % Capacity;
             m_phase += phaseStep;
             if (m_phase >= 1.0f) {
@@ -224,18 +226,19 @@ class PitchShift final : public Effect {
 
 }
 
-std::unique_ptr<Effect> makeEffect(EffectKind kind, uint32_t sampleRate) {
+std::unique_ptr<Effect> makeEffect(EffectKind kind, uint32_t sampleRate, uint32_t channels) {
+    channels = std::clamp(channels, 1u, MaxChannels);
     switch (kind) {
         case EffectKind::PitchShift:
-            return std::make_unique<PitchShift>(sampleRate);
+            return std::make_unique<PitchShift>(sampleRate, channels);
         case EffectKind::HighPass:
-            return std::make_unique<Filter>(true, sampleRate);
+            return std::make_unique<Filter>(true, sampleRate, channels);
         case EffectKind::LowPass:
-            return std::make_unique<Filter>(false, sampleRate);
+            return std::make_unique<Filter>(false, sampleRate, channels);
         case EffectKind::Chorus:
-            return std::make_unique<Chorus>(sampleRate);
+            return std::make_unique<Chorus>(sampleRate, channels);
         case EffectKind::Echo:
-            return std::make_unique<Echo>(sampleRate);
+            return std::make_unique<Echo>(sampleRate, channels);
     }
     return nullptr;
 }

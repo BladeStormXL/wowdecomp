@@ -18,7 +18,7 @@ class Effect {
     static constexpr int ParameterCount = 8;
 
     virtual ~Effect() = default;
-    // Interleaved stereo, in place.
+    // Interleaved frames of the channels the effect was made for, in place. Every channel gets the same treatment.
     virtual void process(float* frames, uint32_t frameCount) = 0;
     // Frames of sound that may still come out after the input stops.
     virtual uint32_t tailFrames() const { return 0; }
@@ -33,12 +33,15 @@ class Effect {
     std::atomic<bool> active { true };
 
     protected:
+    explicit Effect(uint32_t channels) : m_channels(channels) {}
     float parameter(int index) const { return m_parameters[static_cast<size_t>(index)].load(std::memory_order_relaxed); }
+
+    uint32_t m_channels;
 
     std::array<std::atomic<float>, ParameterCount> m_parameters {};
 };
 
-std::unique_ptr<Effect> makeEffect(EffectKind kind, uint32_t sampleRate);
+std::unique_ptr<Effect> makeEffect(EffectKind kind, uint32_t sampleRate, uint32_t channels);
 
 class Reverb {
     public:

@@ -1226,7 +1226,14 @@ int32_t SE2::HeartBeat(const void* data, void* param) {
 
     LogStarvation();
 
-    if (s_engine->devicesChanged()) {
+    const bool layoutChanged = s_engine->deviceLayoutChanged();
+    if (layoutChanged) {
+        // The device has other speakers than the ones mixed for. The sound is started again as for a device that
+        // went away: the handler does that for a device whose name it does not find.
+        WriteLog(" - The output device changed its channels");
+        s_gameOutputDeviceName.clear();
+    }
+    if (s_engine->devicesChanged() || layoutChanged) {
         RefreshOutputDevices();
         SE2::Log_Write(" - The output devices changed: %d now", static_cast<int32_t>(s_outputDevices.size()) - 1);
         if (s_deviceChangeCallback) {
@@ -1323,11 +1330,13 @@ int32_t SE2::Init(int32_t maxChannels, bool (*positionCallback)(uint64_t, C3Vect
     switch (choice) {
         case SoundProbe::OutputChoice::Null:
             config.output = audio::OutputKind::Null;
+            config.channels = SoundProbe::Channels();
             WriteLog(" - Output: none (asked by the environment)");
             break;
         case SoundProbe::OutputChoice::File:
             config.output = audio::OutputKind::File;
             config.filePath = outputPath;
+            config.channels = SoundProbe::Channels();
             SE2::Log_Write(" - Output: file %s (asked by the environment)", outputPath.c_str());
             break;
         case SoundProbe::OutputChoice::StandIn:
@@ -1368,7 +1377,7 @@ int32_t SE2::Init(int32_t maxChannels, bool (*positionCallback)(uint64_t, C3Vect
         WriteLog(" -###########################################################################################");
     } else {
         s_gameOutputDeviceName = s_engine->deviceName();
-        SE2::Log_Write(" - Using [%d] %s for Game Output, %u Hz", *outputDriverIndex, s_gameOutputDeviceName.c_str(), s_engine->sampleRate());
+        SE2::Log_Write(" - Using [%d] %s for Game Output, %u Hz, %u channels", *outputDriverIndex, s_gameOutputDeviceName.c_str(), s_engine->sampleRate(), s_engine->channels());
     }
 
     s_positionCallback = positionCallback;

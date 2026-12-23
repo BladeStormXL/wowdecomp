@@ -327,6 +327,11 @@ OutputChoice Output(std::string& filePath) {
     return OutputChoice::Device;
 }
 
+uint32_t Channels() {
+    const int channels = std::atoi(Env("WOW_SOUND_CHANNELS").c_str());
+    return channels > 0 ? static_cast<uint32_t>(channels) : 0;
+}
+
 void Trace(const char* format, ...) {
     if (!s_traceChecked) {
         s_traceChecked = true;

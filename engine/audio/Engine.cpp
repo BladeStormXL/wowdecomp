@@ -25,23 +25,23 @@ struct FileCloser {
     void operator()(std::FILE* file) const { std::fclose(file); }
 };
 
-// A WAV file of 16-bit stereo frames. The sizes in its header are brought up to date about once a second, so the
+// A WAV file of 16-bit frames. The sizes in its header are brought up to date about once a second, so the
 // file can be read even when the program is ended from outside.
 class WavWriter {
     public:
-    WavWriter(const std::string& path, uint32_t sampleRate) : m_file(std::fopen(path.c_str(), "wb")), m_sampleRate(sampleRate) {
+    WavWriter(const std::string& path, uint32_t sampleRate, uint32_t channels) : m_file(std::fopen(path.c_str(), "wb")), m_sampleRate(sampleRate), m_channels(channels) {
         header();
     }
 
     ~WavWriter() { header(); }
 
-    void write(const float* stereoFrames, uint32_t frameCount) {
+    void write(const float* frames, uint32_t frameCount) {
         if (!m_file) {
             return;
         }
-        m_samples.resize(static_cast<size_t>(frameCount) * 2);
+        m_samples.resize(static_cast<size_t>(frameCount) * m_channels);
         for (size_t i = 0; i < m_samples.size(); i++) {
-            m_samples[i] = static_cast<int16_t>(std::clamp(stereoFrames[i], -1.0f, 1.0f) * 32767.0f);
+            m_samples[i] = static_cast<int16_t>(std::clamp(frames[i], -1.0f, 1.0f) * 32767.0f);
         }
         std::fwrite(m_samples.data(), sizeof(int16_t), m_samples.size(), m_file.get());
         m_frames += frameCount;
@@ -55,7 +55,8 @@ class WavWriter {
         if (!m_file) {
             return;
         }
-        const uint32_t dataBytes = static_cast<uint32_t>(m_frames * 4);
+        const uint32_t frameBytes = m_channels * 2;
+        const uint32_t dataBytes = static_cast<uint32_t>(m_frames * frameBytes);
         std::array<unsigned char, 44> bytes {};
         auto put32 = [&bytes](size_t at, uint32_t value) { std::memcpy(bytes.data() + at, &value, 4); };
         auto put16 = [&bytes](size_t at, uint16_t value) { std::memcpy(bytes.data() + at, &value, 2); };
@@ -64,10 +65,10 @@ class WavWriter {
         std::memcpy(bytes.data() + 8, "WAVEfmt ", 8);
         put32(16, 16);
         put16(20, 1);
-        put16(22, 2);
+        put16(22, static_cast<uint16_t>(m_channels));
         put32(24, m_sampleRate);
-        put32(28, m_sampleRate * 4);
-        put16(32, 4);
+        put32(28, m_sampleRate * frameBytes);
+        put16(32, static_cast<uint16_t>(frameBytes));
         put16(34, 16);
         std::memcpy(bytes.data() + 36, "data", 4);
         put32(40, dataBytes);
@@ -80,6 +81,7 @@ class WavWriter {
 
     std::unique_ptr<std::FILE, FileCloser> m_file;
     uint32_t m_sampleRate;
+    uint32_t m_channels;
     uint64_t m_frames = 0;
     uint64_t m_headerFrames = 0;
     std::vector<int16_t> m_samples;
@@ -121,13 +123,17 @@ class MemorySource final : public FileSource {
 
 class EngineImpl final : public Engine {
     public:
-    explicit EngineImpl(const Config& config) : m_config(normalized(config)), m_mixer(m_config) {
+    // The device is opened first: its channels are the ones the mixer is made for.
+    explicit EngineImpl(const Config& config)
+        : m_config(normalized(config))
+        , m_device(m_config.output == OutputKind::Device ? Device::open(m_config.deviceName, m_config.sampleRate, m_config.periodFrames, m_config.periods, m_wake) : nullptr)
+        , m_layout(m_device ? m_device->layout() : Layout::standard(m_config.channels))
+        , m_mixer(m_config, m_layout) {
         m_output = m_config.output;
         for (uint16_t slot = Mixer::MaxVoices; slot > 0; slot--) {
             m_freeVoices.push_back(static_cast<uint16_t>(slot - 1));
         }
         if (m_output == OutputKind::Device) {
-            m_device = Device::open(m_config.deviceName, m_config.sampleRate, m_config.periodFrames, m_config.periods, m_wake);
             if (!m_device) {
                 m_deviceFailed = true;
                 m_output = OutputKind::Null;
@@ -135,7 +141,7 @@ class EngineImpl final : public Engine {
             m_knownDevices = Device::list();
         }
         if (m_output == OutputKind::File) {
-            m_writer = std::make_unique<WavWriter>(m_config.filePath, m_config.sampleRate);
+            m_writer = std::make_unique<WavWriter>(m_config.filePath, m_config.sampleRate, m_layout.count);
         }
         m_loader = std::jthread([this](std::stop_token stop) { loaderThread(stop); });
         m_streamer = std::jthread([this](std::stop_token stop) { streamThread(stop); });
@@ -157,6 +163,7 @@ class EngineImpl final : public Engine {
     bool deviceFailed() const override { return m_deviceFailed; }
     std::string deviceName() const override { return m_device ? m_device->name() : std::string(); }
     uint32_t sampleRate() const override { return m_config.sampleRate; }
+    uint32_t channels() const override { return m_layout.count; }
     const char* mixingPriority() const override { return m_mixingPriority.load(std::memory_order_acquire); }
 
     void update() override {
@@ -189,6 +196,8 @@ class EngineImpl final : public Engine {
         const bool moved = m_device && m_device->changed();
         return m_listChanged.exchange(false, std::memory_order_acq_rel) || moved;
     }
+
+    bool deviceLayoutChanged() override { return m_device && m_device->layoutChanged(); }
 
     SoundId loadSound(std::unique_ptr<FileSource> source, LoadKind kind, std::string_view name) override {
         auto sound = std::make_shared<SoundData>();
@@ -456,7 +465,7 @@ class EngineImpl final : public Engine {
         for (uint16_t index = 1; index < Mixer::MaxBuses; index++) {
             if (!m_buses[index].bus) {
                 m_buses[index].bus = std::make_unique<Bus>();
-                m_buses[index].bus->buffer.assign(Mixer::ChunkFrames * 2, 0.0f);
+                m_buses[index].bus->buffer.assign(static_cast<size_t>(Mixer::ChunkFrames) * m_layout.count, 0.0f);
                 Command command;
                 command.op = Op::AddBus;
                 command.slot = index;
@@ -512,7 +521,7 @@ class EngineImpl final : public Engine {
         BusRecord& record = m_buses[index];
         for (size_t i = 0; i < record.effects.size(); i++) {
             if (!record.effects[i]) {
-                record.effects[i] = makeEffect(kind, m_config.sampleRate);
+                record.effects[i] = makeEffect(kind, m_config.sampleRate, m_layout.count);
                 record.bus->effects[i].store(record.effects[i].get(), std::memory_order_release);
                 return (static_cast<EffectId>(index) << 8) | static_cast<EffectId>(i + 1);
             }
@@ -574,19 +583,19 @@ class EngineImpl final : public Engine {
         return stats;
     }
 
-    void render(std::span<float> stereoFrames) override {
+    void render(std::span<float> frames) override {
         if (m_output != OutputKind::Manual) {
             return;
         }
         // Streams are decoded here, between blocks, so that a manual render gives the same frames every time.
-        const uint32_t total = static_cast<uint32_t>(stereoFrames.size() / 2);
+        const uint32_t total = static_cast<uint32_t>(frames.size() / m_layout.count);
         for (uint32_t done = 0; done < total;) {
             // Only this thread changes the list, and with this output only this thread fills.
             for (const std::shared_ptr<Stream>& stream : m_streams) {
                 stream->fill();
             }
             const uint32_t count = std::min(total - done, Mixer::ChunkFrames);
-            m_mixer.mix(stereoFrames.data() + static_cast<size_t>(done) * 2, count);
+            m_mixer.mix(frames.data() + static_cast<size_t>(done) * m_layout.count, count);
             done += count;
         }
     }
@@ -650,6 +659,7 @@ class EngineImpl final : public Engine {
         if (config.periods == 0) {
             config.periods = 3;
         }
+        config.channels = config.channels == 0 ? 2 : std::min(config.channels, MaxChannels);
         if (config.queueMilliseconds == 0) {
             config.queueMilliseconds = DefaultQueueMilliseconds;
         }
@@ -946,7 +956,7 @@ class EngineImpl final : public Engine {
     }
 
     void mixingThread(std::stop_token stop) {
-        std::vector<float> block(static_cast<size_t>(Mixer::ChunkFrames) * 2 * 2);
+        std::vector<float> block(static_cast<size_t>(Mixer::ChunkFrames) * 2 * m_layout.count);
         const uint32_t blockFrames = Mixer::ChunkFrames * 2;
         const double rate = static_cast<double>(m_config.sampleRate);
         const uint32_t target = static_cast<uint32_t>(static_cast<uint64_t>(m_config.sampleRate) * m_config.queueMilliseconds / 1000);
@@ -1001,13 +1011,15 @@ class EngineImpl final : public Engine {
     // Measured with every processor busy and the process held to two of them: see the specification.
     static constexpr uint32_t DefaultQueueMilliseconds = 60;
 
+    // In this order: each is made from the ones before it.
     Config m_config;
+    Wake m_wake;
+    std::unique_ptr<Device> m_device;
+    Layout m_layout;
+    Mixer m_mixer;
     std::atomic<const char*> m_mixingPriority { "normal priority" };
     OutputKind m_output = OutputKind::Null;
     bool m_deviceFailed = false;
-    Mixer m_mixer;
-    Wake m_wake;
-    std::unique_ptr<Device> m_device;
     std::unique_ptr<WavWriter> m_writer;
     std::vector<SoundSlot> m_sounds;
     std::vector<uint32_t> m_freeSounds;

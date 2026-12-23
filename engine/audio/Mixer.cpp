@@ -46,9 +46,157 @@ Vec3 normalized(const Vec3& v, const Vec3& fallback) {
 
 }
 
-Mixer::Mixer(const Config& config) : m_config(config), m_reverbInput(ChunkFrames, 0.0f), m_scratch((static_cast<size_t>(MaxStep) * ChunkFrames + 4) * 2, 0), m_reverb(config.sampleRate) {
-    m_main.buffer.assign(ChunkFrames * 2, 0.0f);
+Layout Layout::standard(uint32_t count) {
+    using S = Speaker;
+    Layout layout;
+    layout.count = std::clamp(count, 1u, MaxChannels);
+    switch (layout.count) {
+        case 1:
+            layout.speakers = { S::Mono };
+            break;
+        case 2:
+            layout.speakers = { S::FrontLeft, S::FrontRight };
+            break;
+        case 3:
+            layout.speakers = { S::FrontLeft, S::FrontRight, S::FrontCenter };
+            break;
+        case 4:
+            layout.speakers = { S::FrontLeft, S::FrontRight, S::BackLeft, S::BackRight };
+            break;
+        case 5:
+            layout.speakers = { S::FrontLeft, S::FrontRight, S::FrontCenter, S::BackLeft, S::BackRight };
+            break;
+        case 6:
+            layout.speakers = { S::FrontLeft, S::FrontRight, S::FrontCenter, S::LowFrequency, S::BackLeft, S::BackRight };
+            break;
+        case 7:
+            layout.speakers = { S::FrontLeft, S::FrontRight, S::FrontCenter, S::LowFrequency, S::BackCenter, S::SideLeft, S::SideRight };
+            break;
+        default:
+            layout.speakers = { S::FrontLeft, S::FrontRight, S::FrontCenter, S::LowFrequency, S::BackLeft, S::BackRight, S::SideLeft, S::SideRight };
+            break;
+    }
+    return layout;
+}
+
+Mixer::Mixer(const Config& config, const Layout& layout) : m_config(config), m_layout(layout), m_channels(std::clamp(layout.count, 1u, MaxChannels)), m_wet(ChunkFrames * 2, 0.0f), m_reverbInput(ChunkFrames, 0.0f), m_scratch((static_cast<size_t>(MaxStep) * ChunkFrames + 4) * 2, 0), m_reverb(config.sampleRate) {
+    m_main.buffer.assign(ChunkFrames * m_channels, 0.0f);
+    for (std::vector<float>& source : m_source) {
+        source.assign(ChunkFrames, 0.0f);
+    }
     m_config.audibleVoices = std::clamp(m_config.audibleVoices, 1u, MaxVoices);
+
+    // A voice without a place: the level of each speaker, as the old engine set them (front 0.6, back 0.2, centre and
+    // sides 0.001, nothing in the low frequency channel), kept in proportion when the front level is another.
+    const float front = m_config.twoDimensionalGain;
+    const float back = front * (0.2f / 0.6f);
+    const float trace = front * (0.001f / 0.6f);
+    const float degree = std::numbers::pi_v<float> / 180.0f;
+    const bool sides = std::any_of(m_layout.speakers.begin(), m_layout.speakers.begin() + m_channels, [](Speaker s) { return s == Speaker::SideLeft || s == Speaker::SideRight; });
+    // Where the back pair stands: behind the side pair when there is one, else nearer the sides.
+    const float backAngle = sides ? 150.0f : 110.0f;
+    auto ring = [this, degree](uint32_t channel, float degrees) { m_ring[m_ringCount++] = { degrees * degree, channel }; };
+    for (uint32_t c = 0; c < m_channels; c++) {
+        switch (m_layout.speakers[c]) {
+            case Speaker::Mono:
+                m_flatGain[c] = front;
+                break;
+            case Speaker::FrontLeft:
+                m_flatGain[c] = front;
+                m_feed[c] = Feed::Left;
+                ring(c, -30.0f);
+                break;
+            case Speaker::FrontRight:
+                m_flatGain[c] = front;
+                m_feed[c] = Feed::Right;
+                ring(c, 30.0f);
+                break;
+            case Speaker::FrontCenter:
+                m_flatGain[c] = trace;
+                break;
+            case Speaker::BackLeft:
+                m_flatGain[c] = back;
+                m_feed[c] = Feed::Left;
+                ring(c, -backAngle);
+                break;
+            case Speaker::BackRight:
+                m_flatGain[c] = back;
+                m_feed[c] = Feed::Right;
+                ring(c, backAngle);
+                break;
+            case Speaker::BackCenter:
+                ring(c, 180.0f);
+                break;
+            case Speaker::SideLeft:
+                m_flatGain[c] = trace;
+                m_feed[c] = Feed::Left;
+                ring(c, -90.0f);
+                break;
+            case Speaker::SideRight:
+                m_flatGain[c] = trace;
+                m_feed[c] = Feed::Right;
+                ring(c, 90.0f);
+                break;
+            case Speaker::LowFrequency:
+            case Speaker::None:
+                break;
+        }
+    }
+    if (m_channels == 2) {
+        // Two channels are a left and a right, whatever the device calls them.
+        m_flatGain = { front, front };
+        m_feed = { Feed::Left, Feed::Right };
+    }
+    std::sort(m_ring.begin(), m_ring.begin() + m_ringCount, [](const RingSpeaker& a, const RingSpeaker& b) { return a.angle < b.angle; });
+    // The reverb's left and right go to every left and right speaker, at the same power in all as in two.
+    const auto pairs = static_cast<float>(std::count(m_feed.begin(), m_feed.begin() + m_channels, Feed::Left));
+    for (uint32_t c = 0; c < m_channels; c++) {
+        if (m_layout.speakers[c] == Speaker::Mono) {
+            m_wetGain[c] = 0.5f;
+        } else if (m_feed[c] != Feed::Both && pairs > 0.0f) {
+            m_wetGain[c] = 1.0f / std::sqrt(pairs);
+        }
+    }
+}
+
+// The gain of each speaker for a sound in a direction, given by how far it is to the right and to the front. Two
+// speakers: equal power between them. More: equal power between the two speakers on either side of the direction,
+// all around the listener; the centre speaker is left to sounds without a place.
+void Mixer::place(float side, float front, std::array<float, MaxChannels>& gains) const {
+    const float quarter = std::numbers::pi_v<float> * 0.25f;
+    if (m_channels == 2) {
+        const float angle = (side + 1.0f) * quarter;
+        gains[0] = std::cos(angle);
+        gains[1] = std::sin(angle);
+        return;
+    }
+    if (m_ringCount < 2) {
+        // One speaker: the level a centred sound has in each of two.
+        gains[m_ringCount ? m_ring[0].channel : 0] = std::cos(quarter);
+        return;
+    }
+    const float turn = 2.0f * std::numbers::pi_v<float>;
+    const float angle = std::atan2(side, front);
+    for (uint32_t i = 0; i < m_ringCount; i++) {
+        const RingSpeaker& a = m_ring[i];
+        const RingSpeaker& b = m_ring[(i + 1) % m_ringCount];
+        float to = b.angle;
+        float at = angle;
+        if (i + 1 == m_ringCount) {
+            // The pair across the back, where the angles wrap.
+            to += turn;
+            if (at < a.angle) {
+                at += turn;
+            }
+        }
+        if (at >= a.angle && at <= to) {
+            const float t = (at - a.angle) / std::max(to - a.angle, 1e-6f);
+            gains[a.channel] = std::cos(t * 2.0f * quarter);
+            gains[b.channel] = std::sin(t * 2.0f * quarter);
+            return;
+        }
+    }
+    gains[m_ring[0].channel] = 1.0f;
 }
 
 bool Mixer::report(MixerEvent::Kind kind, uint16_t slot) {
@@ -82,7 +230,8 @@ void Mixer::apply(const Command& command) {
                 voice.state = State::Playing;
             } else if (voice.state == State::Playing && command.values[0] != 0.0f) {
                 voice.state = State::Paused;
-                voice.left = voice.right = voice.send = 0.0f;
+                voice.gains.fill(0.0f);
+                voice.send = 0.0f;
                 voice.fresh = true;
             }
             break;
@@ -165,17 +314,18 @@ void Mixer::apply(const Command& command) {
 void Mixer::prepare(Voice& voice) {
     const VoiceParams& params = voice.data.params;
     float gain = voice.volume;
-    float left = m_config.twoDimensionalGain;
-    float right = m_config.twoDimensionalGain;
+    std::array<float, MaxChannels> level = m_flatGain;
     float doppler = 1.0f;
     if (params.spatial) {
         const Vec3 offset = subtract(voice.place, m_listener);
         const float distance = std::sqrt(dot(offset, offset));
         float attenuation = Engine::distanceGain(voice.minDistance, voice.maxDistance, distance, m_config.rolloffScale);
         float side = 0.0f;
+        float front = 1.0f;
         if (distance > 1e-4f) {
             const Vec3 direction { offset.x / distance, offset.y / distance, offset.z / distance };
             side = std::clamp(dot(direction, m_right), -1.0f, 1.0f);
+            front = dot(direction, m_forward);
             doppler = std::clamp(1.0f + dot(m_velocity, direction) / SpeedOfSound, 0.5f, 2.0f);
             if (dot(params.coneDirection, params.coneDirection) > 0.0f && params.coneInsideAngle < 360.0f) {
                 // Angle between the way the source points and the way to the listener.
@@ -191,24 +341,29 @@ void Mixer::prepare(Voice& voice) {
                 }
             }
         }
-        // Equal power between the two sides.
-        const float angle = (side + 1.0f) * (std::numbers::pi_v<float> * 0.25f);
+        std::array<float, MaxChannels> placed {};
+        place(side, front, placed);
         const float blend = voice.blend;
-        left = left + (std::cos(angle) - left) * blend;
-        right = right + (std::sin(angle) - right) * blend;
+        for (uint32_t c = 0; c < m_channels; c++) {
+            level[c] = level[c] + (placed[c] - level[c]) * blend;
+        }
         gain *= 1.0f + (attenuation - 1.0f) * blend;
     }
     // A value that is not a number must not reach the mix: such a voice is silent and keeps its own pace.
-    if (!std::isfinite(gain) || !std::isfinite(left) || !std::isfinite(right)) {
+    bool finite = std::isfinite(gain);
+    for (uint32_t c = 0; c < m_channels; c++) {
+        finite = finite && std::isfinite(level[c]);
+    }
+    if (!finite) {
         gain = 0.0f;
-        left = 0.0f;
-        right = 0.0f;
+        level.fill(0.0f);
     }
     voice.loudness = gain;
     gain *= voice.limitGain;
     voice.audibility = gain;
-    voice.targetLeft = gain * left;
-    voice.targetRight = gain * right;
+    for (uint32_t c = 0; c < m_channels; c++) {
+        voice.targets[c] = gain * level[c];
+    }
     voice.targetSend = params.reverb && m_reverb.enabled() ? gain : 0.0f;
     const float rate = static_cast<float>(voice.data.sampleRate) / static_cast<float>(m_config.sampleRate);
     float step = rate * voice.pitch * doppler;
@@ -226,19 +381,21 @@ void Mixer::render(Voice& voice, uint16_t slot, bool audible, uint32_t frameCoun
     const uint64_t advance = span >> 32;
     const uint32_t need = static_cast<uint32_t>(advance) + 2;
 
-    float targetLeft = audible ? voice.targetLeft : 0.0f;
-    float targetRight = audible ? voice.targetRight : 0.0f;
-    float targetSend = audible ? voice.targetSend : 0.0f;
-    if (voice.state == State::Stopping) {
-        targetLeft = targetRight = targetSend = 0.0f;
+    std::array<float, MaxChannels> targets {};
+    float targetSend = 0.0f;
+    if (audible && voice.state != State::Stopping) {
+        targets = voice.targets;
+        targetSend = voice.targetSend;
     }
     if (voice.fresh) {
-        voice.left = targetLeft;
-        voice.right = targetRight;
+        voice.gains = targets;
         voice.send = targetSend;
         voice.fresh = false;
     }
-    const bool silent = voice.left == 0.0f && voice.right == 0.0f && voice.send == 0.0f && targetLeft == 0.0f && targetRight == 0.0f && targetSend == 0.0f;
+    bool silent = voice.send == 0.0f && targetSend == 0.0f;
+    for (uint32_t c = 0; c < m_channels; c++) {
+        silent = silent && voice.gains[c] == 0.0f && targets[c] == 0.0f;
+    }
 
     const int16_t* source = nullptr;
     bool ended = false;
@@ -312,18 +469,59 @@ void Mixer::render(Voice& voice, uint16_t slot, bool audible, uint32_t frameCoun
         float* send = m_reverbInput.data();
         const float scale = 1.0f / 32768.0f;
         const float inverse = 1.0f / static_cast<float>(frameCount);
-        float left = voice.left * scale;
-        float right = voice.right * scale;
+        float left = voice.gains[0] * scale;
+        float right = voice.gains[1] * scale;
         float sendGain = voice.send * scale;
-        const float leftStep = (targetLeft - voice.left) * scale * inverse;
-        const float rightStep = (targetRight - voice.right) * scale * inverse;
+        const float leftStep = (targets[0] - voice.gains[0]) * scale * inverse;
+        const float rightStep = (targets[1] - voice.gains[1]) * scale * inverse;
         const float sendStep = (targetSend - voice.send) * scale * inverse;
         // The place between two frames, from the 31 high bits below the frame: a signed conversion is the fast one.
         const float fractionScale = 1.0f / 2147483648.0f;
         const auto fractionOf = [fractionScale](uint64_t at) { return static_cast<float>(static_cast<int32_t>(static_cast<uint32_t>(at) >> 1)) * fractionScale; };
         uint64_t cursor = voice.fraction;
         const bool withSend = voice.send != 0.0f || targetSend != 0.0f;
-        if (channels == 1) {
+        if (m_channels != 2) {
+            // Any number of speakers: the block is read once, then added to each speaker that takes some of it. A
+            // sound of two channels without a place keeps its sides; with a place it is one point.
+            float* both = m_source[0].data();
+            float* leftSource = m_source[1].data();
+            float* rightSource = m_source[2].data();
+            const bool keepSides = channels == 2 && !data.params.spatial;
+            if (channels == 1) {
+                for (uint32_t i = 0; i < frameCount; i++) {
+                    const uint32_t index = static_cast<uint32_t>(cursor >> 32);
+                    const float a = static_cast<float>(source[index]);
+                    both[i] = a + (static_cast<float>(source[index + 1]) - a) * fractionOf(cursor);
+                    cursor += step;
+                }
+            } else {
+                for (uint32_t i = 0; i < frameCount; i++) {
+                    const uint32_t index = static_cast<uint32_t>(cursor >> 32) * 2;
+                    const float t = fractionOf(cursor);
+                    const float a = static_cast<float>(source[index]);
+                    const float b = static_cast<float>(source[index + 1]);
+                    const float l = a + (static_cast<float>(source[index + 2]) - a) * t;
+                    const float r = b + (static_cast<float>(source[index + 3]) - b) * t;
+                    both[i] = l * 0.5f + r * 0.5f;
+                    leftSource[i] = l;
+                    rightSource[i] = r;
+                    cursor += step;
+                }
+            }
+            for (uint32_t c = 0; c < m_channels; c++) {
+                if (voice.gains[c] == 0.0f && targets[c] == 0.0f) {
+                    continue;
+                }
+                const float* from = !keepSides || m_feed[c] == Feed::Both ? both : m_feed[c] == Feed::Left ? leftSource : rightSource;
+                float gain = voice.gains[c] * scale;
+                const float gainStep = (targets[c] - voice.gains[c]) * scale * inverse;
+                float* to = out + c;
+                for (uint32_t i = 0; i < frameCount; i++) {
+                    to[static_cast<size_t>(i) * m_channels] += from[i] * gain;
+                    gain += gainStep;
+                }
+            }
+        } else if (channels == 1) {
             for (uint32_t i = 0; i < frameCount; i++) {
                 const uint32_t index = static_cast<uint32_t>(cursor >> 32);
                 const float a = static_cast<float>(source[index]);
@@ -364,8 +562,7 @@ void Mixer::render(Voice& voice, uint16_t slot, bool audible, uint32_t frameCoun
     }
     shared[slot].mixed.store(true, std::memory_order_relaxed);
     voice.fraction = span & (One - 1);
-    voice.left = targetLeft;
-    voice.right = targetRight;
+    voice.gains = targets;
     voice.send = targetSend;
     if (voice.limitGain != voice.limitTarget) {
         const float change = voice.limitStep * static_cast<float>(frameCount);
@@ -380,11 +577,12 @@ void Mixer::render(Voice& voice, uint16_t slot, bool audible, uint32_t frameCoun
 }
 
 void Mixer::chunk(float* out, uint32_t frameCount) {
-    std::fill_n(m_main.buffer.begin(), frameCount * 2, 0.0f);
+    const uint32_t sampleCount = frameCount * m_channels;
+    std::fill_n(m_main.buffer.begin(), sampleCount, 0.0f);
     std::fill_n(m_reverbInput.begin(), frameCount, 0.0f);
     for (Bus* bus : m_buses) {
         if (bus) {
-            std::fill_n(bus->buffer.begin(), frameCount * 2, 0.0f);
+            std::fill_n(bus->buffer.begin(), sampleCount, 0.0f);
             bus->touched = false;
             bus->voices.store(0, std::memory_order_relaxed);
         }
@@ -468,16 +666,39 @@ void Mixer::chunk(float* out, uint32_t frameCount) {
             }
         }
         const float volume = bus->volume.load(std::memory_order_relaxed);
-        for (uint32_t i = 0; i < frameCount * 2; i++) {
+        for (uint32_t i = 0; i < sampleCount; i++) {
             m_main.buffer[i] += bus->buffer[i] * volume;
         }
     }
 
-    m_reverb.process(m_reverbInput.data(), m_main.buffer.data(), frameCount);
+    if (m_channels == 2) {
+        m_reverb.process(m_reverbInput.data(), m_main.buffer.data(), frameCount);
+    } else if (m_reverb.enabled()) {
+        // The reverb gives a left and a right: each goes to the speakers of its side.
+        std::fill_n(m_wet.begin(), frameCount * 2, 0.0f);
+        m_reverb.process(m_reverbInput.data(), m_wet.data(), frameCount);
+        for (uint32_t c = 0; c < m_channels; c++) {
+            const float gain = m_wetGain[c];
+            if (gain == 0.0f) {
+                continue;
+            }
+            float* to = m_main.buffer.data() + c;
+            if (m_feed[c] == Feed::Both) {
+                for (uint32_t i = 0; i < frameCount; i++) {
+                    to[static_cast<size_t>(i) * m_channels] += (m_wet[i * 2] + m_wet[i * 2 + 1]) * gain;
+                }
+            } else {
+                const float* from = m_wet.data() + (m_feed[c] == Feed::Left ? 0 : 1);
+                for (uint32_t i = 0; i < frameCount; i++) {
+                    to[static_cast<size_t>(i) * m_channels] += from[i * 2] * gain;
+                }
+            }
+        }
+    }
     if (!m_reverb.healthy()) {
         // Its lines feed themselves: one bad value would stay for ever. What it added to this chunk goes with it.
         m_reverb.clear();
-        for (uint32_t i = 0; i < frameCount * 2; i++) {
+        for (uint32_t i = 0; i < sampleCount; i++) {
             if (!std::isfinite(m_main.buffer[i])) {
                 m_main.buffer[i] = 0.0f;
             }
@@ -487,18 +708,23 @@ void Mixer::chunk(float* out, uint32_t frameCount) {
     // Limiter: the gain falls at once when a frame would pass full scale and comes back in about a fifth of a second.
     const float release = 1.0f / (0.2f * static_cast<float>(m_config.sampleRate));
     uint32_t clipped = 0;
+    // One gain for every channel, so that the picture of the sound does not move.
     for (uint32_t i = 0; i < frameCount; i++) {
-        const float l = m_main.buffer[i * 2];
-        const float r = m_main.buffer[i * 2 + 1];
-        const float peak = std::max(std::abs(l), std::abs(r)) * m_limiterGain;
+        const float* frame = m_main.buffer.data() + static_cast<size_t>(i) * m_channels;
+        float loudest = std::abs(frame[0]);
+        for (uint32_t c = 1; c < m_channels; c++) {
+            loudest = std::max(loudest, std::abs(frame[c]));
+        }
+        const float peak = loudest * m_limiterGain;
         if (peak > 0.98f) {
             m_limiterGain *= 0.98f / peak;
             clipped++;
         } else if (m_limiterGain < 1.0f) {
             m_limiterGain = std::min(1.0f, m_limiterGain + release);
         }
-        out[i * 2] = l * m_limiterGain;
-        out[i * 2 + 1] = r * m_limiterGain;
+        for (uint32_t c = 0; c < m_channels; c++) {
+            out[static_cast<size_t>(i) * m_channels + c] = frame[c] * m_limiterGain;
+        }
     }
     if (clipped) {
         clippedFrames.fetch_add(clipped, std::memory_order_relaxed);
@@ -523,7 +749,7 @@ void Mixer::mix(float* out, uint32_t frameCount) {
         }
         const uint32_t count = std::min(frameCount, ChunkFrames);
         chunk(out, count);
-        out += count * 2;
+        out += static_cast<size_t>(count) * m_channels;
         frameCount -= count;
     }
     mixNanoseconds.fetch_add(static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count()), std::memory_order_relaxed);

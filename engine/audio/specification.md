@@ -117,8 +117,21 @@ new level over the fade time (default 0.5 s). So the three nearest of five torch
   it was.
 - No occlusion and no geometry: the game never asks for them.
 - `Sound_EnableSoftwareHRTF` (default 0) asked the old library to muffle what is behind the listener.
-- The speaker layout of the system was used: on more than two speakers a sound without a place went mostly to the
-  front pair (0.6) and a little to the back pair (0.2).
+- **Speakers.** The device is opened with its own number and order of channels, one to eight, and the mix is made
+  for them; a device with more channels, or without a front left and a front right among more than two, is given
+  two and the system fits them. When the device changes its channels while it plays, the game starts its sound again
+  (section 10). The null and file outputs take the number asked, two by default.
+  - Without a place, as the old engine set its speaker levels: front left and right 0.6, back left and right 0.2,
+    centre 0.001, side left and right 0.001, low frequency channel 0, a single speaker 0.6. A file of two channels
+    keeps its sides: its left on the left speakers, its right on the right ones, both halved on a speaker that is
+    neither.
+  - With a place, two speakers: equal power from the side alone, as measured above. More than two: the direction
+    around the listener is taken (front left and right at 30 degrees, sides at 90, back at 110, or at 150 behind a
+    side pair) and the sound shared with equal power between the two speakers on either side of it; the centre
+    speaker and the low frequency channel get nothing. One speaker: 0.707, the level of a centred sound in each of
+    two. This sharing is the engine's own: the old engine's on more than two speakers was not measured.
+  - The reverb's left and right go to every left and right speaker, at the same total power as on two; effects and
+    the limiter treat every channel alike, the limiter with one gain for all.
 
 ## 7. Ducking, music and ambience
 
@@ -164,8 +177,8 @@ These live in the game, not in the engine; the engine only has to follow volumes
 - Per sound: is it playing, is it heard, its position in ms, how loud it is at the listener.
 - For the debug display: for each sound its state (loading, heard, not heard, other), place, distances, volume,
   priority, fades; and counts by state.
-- The list of output devices changed, or the device in use went away: the game then restarts its sound, keeping the
-  device by name when it still exists.
+- The list of output devices changed, the device in use went away, or it changed its channels: the game then restarts
+  its sound, keeping the device by name when it still exists.
 
 ## 11. Devices
 
@@ -234,6 +247,11 @@ a line whenever the output device lacked frames in the last ten seconds.
   same time within 0.2 s; inside the tail the two differ by up to 5 dB, and left and right are less alike than before.
 - Time to mix one second of sound: 1.81 ms for 32 voices and 7.18 ms for 128 without a place; 1.82 ms and 5.84 ms
   with a place.
+- Time to mix one second of sound by number of output channels, least of several runs on a computer that was not
+  idle, 32 and 128 voices without a place, then with one: 1 channel 2.5, 9.7, 2.6, 9.1 ms; 2 channels 2.3, 7.7, 1.9,
+  8.1 ms; 4 channels 4.8, 18.0, 3.4, 12.2 ms; 6 channels 5.3, 21.7, 3.9, 14.0 ms; 8 channels 7.1, 26.7, 3.6,
+  13.7 ms. A voice without a place feeds every speaker, a placed one two. On two channels the output is, sample for
+  sample, what it was before the engine learned of more.
 - The mixing thread against a busy computer: 32 placed voices and a reverb, the program held to two processors, as
   many busy threads as the computer has processors inside it and as many again outside, a stand-in device that takes
   10 ms of sound every 10 ms, 20 s a run. At normal priority the device lacked 5.9 to 8.3 s of sound out of 20,

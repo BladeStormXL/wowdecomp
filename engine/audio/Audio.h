@@ -4,9 +4,9 @@
 // The sound engine as the game sees it. Nothing here names the library that opens the device and decodes the files,
 // so that library can change without the game.
 //
-// Threads: every function is called from one thread, the game's. The mixing runs on the device's thread (or on a
-// thread of ours for the null and file outputs); it takes no lock and allocates nothing. Files are read and decoded
-// by two threads of the engine.
+// Threads: every function is called from one thread, the game's. The mixing runs on a thread of the engine, which
+// takes no lock and allocates nothing; the device's own thread only copies what that one made ready. Files are read
+// and decoded by two more threads of the engine.
 
 #include <cstddef>
 #include <cstdint>
@@ -20,6 +20,9 @@
 
 namespace audio {
 
+// The most output channels the engine mixes for: a 7.1 set of speakers.
+inline constexpr uint32_t MaxChannels = 8;
+
 enum class OutputKind {
     Device, // the sound device
     Null,   // mixed in real time and dropped
@@ -32,6 +35,10 @@ struct Config {
     std::string filePath;         // File
     std::string deviceName;       // Device; empty is the system's default device
     uint32_t sampleRate = 48000;  // of the mix
+    // Output channels for the null, file and manual outputs, 1 to 8, in the usual order of that many speakers
+    // (2: left right; 4: + back left, back right; 6: left right centre low back left back right; 8: + side left,
+    // side right); 0 is 2. A device is opened with its own count and order, whatever this says.
+    uint32_t channels = 0;
     uint32_t audibleVoices = 32;  // voices mixed together; the others advance without being heard
     uint32_t periodFrames = 0;    // 0 lets the engine choose a short period
     uint32_t periods = 0;         // 0 lets the engine choose
@@ -123,7 +130,8 @@ class Engine {
 
     // For tests. While enabled, the computer's devices are replaced by this list of names, the first being the
     // default one; a device opened from it takes frames at the pace of the clock and drops them, and counts as lost
-    // when its name leaves the list. Nothing reaches a real device.
+    // when its name leaves the list. A name may end with "|" and a number of channels, 2 without. Nothing reaches a
+    // real device.
     static void useStandInDevices(bool enabled, std::vector<std::string> names = {});
 
     virtual ~Engine() = default;
@@ -134,6 +142,7 @@ class Engine {
     virtual bool deviceFailed() const = 0;
     virtual std::string deviceName() const = 0;  // name of the device in use, empty when none
     virtual uint32_t sampleRate() const = 0;
+    virtual uint32_t channels() const = 0;       // of the output the engine mixes for
     // The way the mixing thread runs, for the log: "sound class", "high priority" or "normal priority".
     virtual const char* mixingPriority() const = 0;
 
@@ -142,6 +151,9 @@ class Engine {
     virtual std::span<const Event> events() = 0;
     // True once after the list of devices, or the device in use, changed.
     virtual bool devicesChanged() = 0;
+    // True once after the device in use took another number or order of channels than the engine mixes for: an engine
+    // made again will mix for the new ones. Until then the system fits what it is given to its speakers.
+    virtual bool deviceLayoutChanged() = 0;
 
     // Sounds. The source is read by another thread; the sound is Loading until then.
     virtual SoundId loadSound(std::unique_ptr<FileSource> source, LoadKind kind, std::string_view name) = 0;
@@ -193,8 +205,8 @@ class Engine {
 
     virtual Stats stats() const = 0;
 
-    // Manual output only: mixes the next frames, interleaved stereo.
-    virtual void render(std::span<float> stereoFrames) = 0;
+    // Manual output only: mixes the next frames, channels() samples each.
+    virtual void render(std::span<float> frames) = 0;
 
     // The gain of a voice at a distance: 1 up to minDistance, then minDistance / (minDistance + scale * (d -
     // minDistance)), brought down in a straight line to 0 over the last tenth before maxDistance.
