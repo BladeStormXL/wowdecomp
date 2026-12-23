@@ -104,12 +104,12 @@ static void WaveTexCallback(EGxTexCommand command, uint32_t width, uint32_t heig
 }
 
 // INLINED
-PassGlowBase::PassGlowBase(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend, bool unk) : FFX::Pass(inputs, count, output, blend, unk) {
+PassGlowBase::PassGlowBase(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend) : FFX::Pass(inputs, count, output, blend) {
 }
 
 // VERIFY: 8a0b30cf auto
 // OFFSET: 0x008C21E0
-PassGlow::PassGlow(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend, bool unk) : PassGlowBase(inputs, count, output, blend, unk) {
+PassGlow::PassGlow(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend) : PassGlowBase(inputs, count, output, blend) {
     this->m_shaderIndex = FFX::SHADER_TEXCOORD::NORMALIZED_COORDS;
 
     if (FFX::s_useRECT) {
@@ -143,8 +143,8 @@ void PassGlow::Execute() {
     C2Vector tex1[4];
 
     FFX::SetupGx(this->m_output);
-    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[0]->size, this->m_inputs[0]->texSize, FFX::s_gridPos, tex0, this->m_flip);
-    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[1]->size, this->m_inputs[1]->texSize, FFX::s_gridPos, tex1, this->m_flip);
+    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[0]->size, this->m_inputs[0]->texSize, FFX::s_gridPos, tex0);
+    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[1]->size, this->m_inputs[1]->texSize, FFX::s_gridPos, tex1);
 
     g_theGxDevicePtr->RsSet(GxRs_Texture0, TextureGetGxTex(this->m_inputs[0]->texture, 1, nullptr));
     g_theGxDevicePtr->RsSet(GxRs_Texture1, TextureGetGxTex(this->m_inputs[1]->texture, 1, nullptr));
@@ -195,7 +195,7 @@ void PassGlowWave::Execute() {
 
     FFX::SetupGx(this->m_output);
     FFX::SetupIB();
-    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[0]->size, this->m_inputs[0]->texSize, FFX::s_gridPos, tex0, this->m_flip);
+    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[0]->size, this->m_inputs[0]->texSize, FFX::s_gridPos, tex0);
     g_theGxDevicePtr->RsSet(GxRs_Texture0, TextureGetGxTex(this->m_inputs[0]->texture, 1, nullptr));
 
     C44Matrix waveMtx;
@@ -213,9 +213,9 @@ void PassGlowWave::Execute() {
     waveMtx.Scale(scale);
     waveMtx.RotateAroundZ(0.17453294f);
 
-    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[1]->size, this->m_inputs[1]->texSize, FFX::s_gridPos, tex1, this->m_flip);
+    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[1]->size, this->m_inputs[1]->texSize, FFX::s_gridPos, tex1);
     g_theGxDevicePtr->RsSet(GxRs_Texture1, TextureGetGxTex(this->m_inputs[1]->texture, 1, nullptr));
-    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[2]->size, this->m_inputs[2]->texSize, FFX::s_gridPos, tex2, this->m_flip);
+    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[2]->size, this->m_inputs[2]->texSize, FFX::s_gridPos, tex2);
     g_theGxDevicePtr->RsSet(GxRs_Texture2, TextureGetGxTex(this->m_inputs[2]->texture, 1, nullptr));
 
     CGxBuf* buf = g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, sizeof(FFX::VertexPCT3), 4);
@@ -273,7 +273,7 @@ void PassGlowWave::Execute() {
 
 // VERIFY: c26e8e83 auto
 // OFFSET: 0x008C2CE0
-PassGlowWave::PassGlowWave(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend, bool unk) : PassGlowBase(inputs, count, output, blend, unk) {
+PassGlowWave::PassGlowWave(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend) : PassGlowBase(inputs, count, output, blend) {
     if (!s_waveTexRefCount) {
         PassGlowWave::ffxtexWave.texture = nullptr;
         PassGlowWave::ffxtexWave.texSize.x = 128;
@@ -287,9 +287,7 @@ PassGlowWave::PassGlowWave(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, 
 
         s_waveTexFormat = GxTex_Uv88;
 
-        if (g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel] == GxShPS_arbfp1
-            || g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel] == GxShPS_nvfp2
-            || g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel] == GxShPS_ps_1_4
+        if (g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel] == GxShPS_ps_1_4
             || g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel] == GxShPS_ps_2_0
             || g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel] == GxShPS_ps_3_0
             || g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel] == GxShPS_ps_4_0

@@ -28,5 +28,3 @@ foreach (config ${CMAKE_CONFIGURATION_TYPES} ${CMAKE_BUILD_TYPE})
     string(TOUPPER ${config} config)
     set_target_properties(DbcSqlTool PROPERTIES RUNTIME_OUTPUT_DIRECTORY_${config} ${CMAKE_SOURCE_DIR}/bin/Win)
 endforeach ()
-
-wowdecomp_ide_layout()

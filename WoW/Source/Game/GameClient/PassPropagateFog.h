@@ -19,7 +19,7 @@ class PassPropagateFog : public FFX::Pass {
     bool Valid() override;
     void Execute() override;
 
-    PassPropagateFog(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, const C2Vector* params, EGxBlend blend, bool unk);
+    PassPropagateFog(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, const C2Vector* params, EGxBlend blend);
 };
 
 #endif

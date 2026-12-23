@@ -6,7 +6,7 @@
 
 // VERIFY: f0206923 auto
 // OFFSET: 0x008C1B40
-PassGauss4::PassGauss4(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend, bool unk) : FFX::Pass(inputs, count, output, blend, unk) {
+PassGauss4::PassGauss4(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend) : FFX::Pass(inputs, count, output, blend) {
     this->m_shaderIndex = FFX::SHADER_TEXCOORD::NORMALIZED_COORDS;
 
     if (FFX::s_useRECT) {
@@ -55,7 +55,7 @@ void PassGauss4::Execute() {
     vertical[3].y = 2.5f;
 
     FFX::SetupGx(this->m_output);
-    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[0]->size, this->m_inputs[0]->texSize, FFX::s_gridPos, FFX::s_gridTex, this->m_flip);
+    FFX::SetupGeo_Quad(this->m_output->size, this->m_inputs[0]->size, this->m_inputs[0]->texSize, FFX::s_gridPos, FFX::s_gridTex);
     g_theGxDevicePtr->PrimVertexMask(0x3D1);
     FFX::SetupIB();
     g_theGxDevicePtr->RsSet(GxRs_PixelShader, this->m_shaders[this->m_shaderIndex]);

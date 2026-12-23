@@ -21,7 +21,7 @@ class PassFogSeed : public FFX::Pass {
     bool Valid() override;
     void Execute() override;
 
-    PassFogSeed(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend, bool unk);
+    PassFogSeed(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend);
 };
 
 #endif

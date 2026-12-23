@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.21)
 
 if (${CMAKE_SOURCE_DIR} STREQUAL ${CMAKE_BINARY_DIR})
     message(FATAL_ERROR
@@ -17,15 +17,21 @@ if (NOT MINGW OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
     message(FATAL_ERROR "wowdecomp builds with clang for mingw-w64 (llvm-mingw): pass --toolchain cmake/toolchain/llvm-mingw-x86_64.cmake, or use build.sh.")
 endif ()
 
-# -fms-extensions: __try/__except and __declspec. The three others: the code follows the original binary, which reads
-# memory through other types, lets signed integers wrap and tests pointers it has already used.
-add_compile_options(-fms-extensions -fno-strict-aliasing -fwrapv -fno-delete-null-pointer-checks)
+# -fms-extensions: __try/__except and __declspec. -fms-volatile: volatile orders memory between threads, which the locks
+# rely on. The three others: the code follows the original binary, which reads memory through other types, lets signed
+# integers wrap and tests pointers it has already used.
+add_compile_options(-fms-extensions -fms-volatile -fno-strict-aliasing -fwrapv -fno-delete-null-pointer-checks)
 
 # No toolchain DLL next to the executables.
 add_link_options(-static)
 
-# x64 is the target. Win32 stays buildable: it is the configuration whose struct layouts can be
-# checked against Wow.exe 3.3.5a (12340).
+# RelWithDebInfo: a .pdb next to each executable, which the crash logger reads for function names and lines.
+add_compile_options($<$<CONFIG:RelWithDebInfo>:-gcodeview>)
+add_link_options($<$<CONFIG:RelWithDebInfo>:-Wl,--pdb=>)
+
+
+# x64 is the target. The Win32 branches follow the 32-bit original (Wow.exe 3.3.5a, 12340) but have no llvm-mingw
+# toolchain file yet.
 if (CMAKE_SIZEOF_VOID_P EQUAL 8)
     set(WOWDECOMP_ARCH_64 1)
     add_compile_definitions(WOWDECOMP_ARCH_64=1)
@@ -102,11 +108,7 @@ add_custom_target(WaystoneVersion
 )
 include_directories(${CMAKE_BINARY_DIR}/generated)
 
-# Visual Studio: projects go in solution folders after their top-level source directory, and every CMakeLists.txt
-# below ends with wowdecomp_ide_layout() (filters that follow the folders, headers listed in the projects).
-set_property(GLOBAL PROPERTY USE_FOLDERS ON)
-set_property(TARGET WaystoneVersion PROPERTY FOLDER CMakePredefinedTargets)
-include(${CMAKE_SOURCE_DIR}/cmake/IdeLayout.cmake)
+include(${CMAKE_SOURCE_DIR}/cmake/Hlsl.cmake)
 
 # Third-party code is linked, not decompiled, for now.
 if (EXISTS ${CMAKE_SOURCE_DIR}/ThirdParty/CMakeLists.txt)
@@ -164,6 +166,8 @@ if (WOWDECOMP_TOOL_FEATURES)
 endif ()
 if (WIN32)
     add_subdirectory(Tools/WowClient)
+    add_subdirectory(Tools/GxVulkanTest)
+    add_subdirectory(Tools/ShaderTranslatorTest)
 endif ()
 if (WIN32 AND WOWDECOMP_TOOL_FEATURES)
     add_subdirectory(Tools/MySqlClient)
@@ -188,15 +192,3 @@ foreach (target Wow WowClient MapViewer M2Viewer GxTest MpqTest BlpTest DbcTest 
         target_sources(${target} PRIVATE ${CMAKE_SOURCE_DIR}/waystone.rc)
     endif ()
 endforeach ()
-
-# Repository-root headers go with the client executable.
-if (TARGET Wow)
-    target_sources(Wow PRIVATE ${CMAKE_SOURCE_DIR}/GameVersion.h)
-endif ()
-
-# Visual Studio: WowClient is the startup project (F5 builds and launches it), run from its output directory like
-# launching the exe directly.
-if (TARGET WowClient)
-    set_property(DIRECTORY ${CMAKE_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT WowClient)
-    set_property(TARGET WowClient PROPERTY VS_DEBUGGER_WORKING_DIRECTORY $<TARGET_FILE_DIR:WowClient>)
-endif ()

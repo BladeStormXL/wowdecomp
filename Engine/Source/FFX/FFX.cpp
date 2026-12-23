@@ -112,7 +112,7 @@ void FFX::SetEffect(Effect* effect) {
 
 // VERIFY: 800fd8da manual
 // OFFSET: 0x008C0300
-FFX::Pass::Pass(Tex** inputs, uint32_t count, Tex* output, EGxBlend blend, bool unk) {
+FFX::Pass::Pass(Tex** inputs, uint32_t count, Tex* output, EGxBlend blend) {
     memset(this->m_inputs, 0, sizeof(this->m_inputs));
     this->m_output = nullptr;
 
@@ -122,7 +122,6 @@ FFX::Pass::Pass(Tex** inputs, uint32_t count, Tex* output, EGxBlend blend, bool 
 
     this->m_output = output;
     this->m_blend = blend;
-    this->m_flip = unk;
 }
 
 // VERIFY: 2d6c87ac manual
@@ -139,36 +138,11 @@ void FFX::Destroy() {
 
 // VERIFY: a8690e52 manual
 // OFFSET: 0x008C0590
-void FFX::SetupGeo_Quad(const C2iVector& dstSize, const C2iVector& srcSize, const C2iVector& srcTexSize, C3Vector* pos, C2Vector* tex, bool flip) {
-    // STATIC: 0x00B24A74
-    static float s_flipOffset = 1.0f;
-
+void FFX::SetupGeo_Quad(const C2iVector& dstSize, const C2iVector& srcSize, const C2iVector& srcTexSize, C3Vector* pos, C2Vector* tex) {
     float minX = 0.0f;
     float minY = 0.0f;
-    float height = static_cast<float>(dstSize.y);
-    float width = static_cast<float>(dstSize.x);
-    float maxX;
-    float maxY;
-
-    if (g_theGxDevicePtr->DeviceApi() == GxApi_OpenGl) {
-        minY = -0.375f;
-        minX = 0.375f;
-        maxY = height - 0.375f;
-        maxX = width + 0.375f;
-
-        if (flip) {
-            minY = maxY + s_flipOffset;
-            maxY = s_flipOffset - 0.375f;
-        }
-    } else if (g_theGxDevicePtr->DeviceApi() == GxApi_GLL) {
-        minY = -0.375f;
-        minX = 0.375f;
-        maxY = height - 0.375f;
-        maxX = width + 0.375f;
-    } else {
-        maxY = height;
-        maxX = width;
-    }
+    float maxX = static_cast<float>(dstSize.x);
+    float maxY = static_cast<float>(dstSize.y);
 
     pos[0].x = minX;
     pos[0].y = minY;
@@ -202,11 +176,9 @@ void FFX::SetupGeo_Quad(const C2iVector& dstSize, const C2iVector& srcSize, cons
 
 // VERIFY: 98721882 manual
 // OFFSET: 0x008C0740
-void FFX::SetupGeo_Grid(const C2iVector& dstSize, const C2iVector& srcSize, const C2iVector& srcTexSize, C3Vector* pos, C2Vector* tex, int32_t count, bool flip) {
-    // STATIC: 0x00B24A78
-    static float s_flipOffset = 1.0f;
-
+void FFX::SetupGeo_Grid(const C2iVector& dstSize, const C2iVector& srcSize, const C2iVector& srcTexSize, C3Vector* pos, C2Vector* tex, int32_t count) {
     float minX = 0.0f;
+    float minY = 0.0f;
     float height = static_cast<float>(dstSize.y);
     float width = static_cast<float>(dstSize.x);
     float invWidth = 1.0f / fabsf(width);
@@ -214,28 +186,7 @@ void FFX::SetupGeo_Grid(const C2iVector& dstSize, const C2iVector& srcSize, cons
     float scaleX = invWidth * 2.0f;
     float scaleY = 2.0f * invHeight;
     float maxX = width;
-    float minY;
-    float maxY;
-
-    if (g_theGxDevicePtr->DeviceApi() == GxApi_OpenGl) {
-        minY = -0.5f;
-        minX = 0.5f;
-        maxY = height - 0.5f;
-        maxX = width + 0.5f;
-
-        if (flip) {
-            minY = maxY + s_flipOffset;
-            maxY = s_flipOffset - 0.5f;
-        }
-    } else if (g_theGxDevicePtr->DeviceApi() == GxApi_GLL) {
-        minY = -0.375f;
-        minX = 0.375f;
-        maxY = height - 0.375f;
-        maxX = width + 0.375f;
-    } else {
-        minY = 0.0f;
-        maxY = height;
-    }
+    float maxY = height;
 
     float invTexWidth = 1.0f / srcTexSize.x;
     float invTexHeight = 1.0f / srcTexSize.y;

@@ -13,5 +13,3 @@ target_link_libraries(Scrn
     PRIVATE
         freetype
 )
-
-wowdecomp_ide_layout()

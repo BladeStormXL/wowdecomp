@@ -923,10 +923,26 @@ void STORMAPI SErrReportNamedResourceLeak(const char* handlename, const char* re
     }
 }
 
+// The guarded part of ExceptionFilterWin32, in a function of its own: clang's __try only catches faults raised in calls.
+static __declspec(noinline) void ReportExceptionWin32(EXCEPTION_POINTERS* exceptionpointers, char* buffer, uint32_t buffersize, char* message, uint32_t messagesize) {
+    EXCEPTION_RECORD* record = exceptionpointers->ExceptionRecord;
+    char exceptionname[40];
+    exceptionname[0] = 0;
+
+    GetExceptionNameWin32(record->ExceptionCode, exceptionname, sizeof(exceptionname));
+    SStrPrintf(buffer, buffersize, "0x%p (%s) at %04X:%p", reinterpret_cast<void*>(static_cast<uintptr_t>(record->ExceptionCode)), exceptionname, exceptionpointers->ContextRecord->SegCs, record->ExceptionAddress);
+
+    if (record->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && record->NumberParameters == 2) {
+        char format[256];
+        SStrCopy(format, GetErrorString(SERR_STR_ACCESS_VIOLATION), sizeof(format));
+        SStrPrintf(message, messagesize, format, record->ExceptionAddress, reinterpret_cast<void*>(record->ExceptionInformation[1]), GetErrorString(record->ExceptionInformation[0] ? SERR_STR_WRITTEN : SERR_STR_READ));
+    }
+
+    SErrDisplayError(STORM_ERROR_FATAL, buffer, SLOG_EXCEPTION, message, 0, 1, 0x11111111);
+}
+
 // OFFSET: 0x00772760
 static LONG WINAPI ExceptionFilterWin32(EXCEPTION_POINTERS* exceptionpointers) {
-    EXCEPTION_RECORD* record = exceptionpointers->ExceptionRecord;
-
     InternalEnterCriticalSection(&s_exceptioncritsect);
 
     if (!s_exceptionPointers) {
@@ -935,24 +951,13 @@ static LONG WINAPI ExceptionFilterWin32(EXCEPTION_POINTERS* exceptionpointers) {
 
     InternalLeaveCriticalSection(&s_exceptioncritsect);
 
-    char exceptionname[40];
     char buffer[120];
     char message[256];
-    exceptionname[0] = 0;
     buffer[0] = 0;
     message[0] = 0;
 
     __try {
-        GetExceptionNameWin32(record->ExceptionCode, exceptionname, sizeof(exceptionname));
-        SStrPrintf(buffer, sizeof(buffer), "0x%p (%s) at %04X:%p", reinterpret_cast<void*>(static_cast<uintptr_t>(record->ExceptionCode)), exceptionname, exceptionpointers->ContextRecord->SegCs, record->ExceptionAddress);
-
-        if (record->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && record->NumberParameters == 2) {
-            char format[256];
-            SStrCopy(format, GetErrorString(SERR_STR_ACCESS_VIOLATION), sizeof(format));
-            SStrPrintf(message, sizeof(message), format, record->ExceptionAddress, reinterpret_cast<void*>(record->ExceptionInformation[1]), GetErrorString(record->ExceptionInformation[0] ? SERR_STR_WRITTEN : SERR_STR_READ));
-        }
-
-        SErrDisplayError(STORM_ERROR_FATAL, buffer, SLOG_EXCEPTION, message, 0, 1, 0x11111111);
+        ReportExceptionWin32(exceptionpointers, buffer, sizeof(buffer), message, sizeof(message));
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         HANDLE file = CreateFileA("Errors\\exception-failed.txt", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
 

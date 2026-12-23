@@ -1366,16 +1366,10 @@ void CGWorldFrame::SetScreenEffect(int32_t effect) {
         }
 
         case SCREEN_EFFECT_SWIRLING_FOG:
-            if (g_theGxDevicePtr->DeviceApi()) {
-                DayNight::ClearOverrideFog();
-                PassFogSeed::DeviceRestoredCallback();
-                CGWorldFrame::ffxEffectSwirlingFog->SetParameters(3, rec->m_param);
-                FFX::SetEffect(CGWorldFrame::ffxEffectSwirlingFog);
-            } else {
-                DayNight::ClearOverrideFog();
-                FFX::SetEffect(CGWorldFrame::ffxEffectGlow);
-            }
-
+            DayNight::ClearOverrideFog();
+            PassFogSeed::DeviceRestoredCallback();
+            CGWorldFrame::ffxEffectSwirlingFog->SetParameters(3, rec->m_param);
+            FFX::SetEffect(CGWorldFrame::ffxEffectSwirlingFog);
             break;
 
         default:

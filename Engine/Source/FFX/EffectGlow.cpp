@@ -64,26 +64,26 @@ EffectGlow::EffectGlow() {
     FFX::Tex* glowInputs[] = { &FFX::s_full[0], &FFX::s_quart[0] };
     FFX::Tex* waveInputs[] = { &PassGlowWave::ffxtexWave, &FFX::s_full[0], &FFX::s_quart[0] };
 
-    FFX::Pass* pass = new (__FILE__, __LINE__) PassBox4(fullInputs, 1, &FFX::s_quart[0], GxBlend_Opaque, false);
+    FFX::Pass* pass = new (__FILE__, __LINE__) PassBox4(fullInputs, 1, &FFX::s_quart[0], GxBlend_Opaque);
     this->m_passes.New(pass);
 
-    pass = new (__FILE__, __LINE__) PassGauss4(quartInputs, 1, &FFX::s_quart[0], GxBlend_Opaque, false);
+    pass = new (__FILE__, __LINE__) PassGauss4(quartInputs, 1, &FFX::s_quart[0], GxBlend_Opaque);
     this->m_passes.New(pass);
 
-    pass = new (__FILE__, __LINE__) PassGlow(glowInputs, 2, &FFX::s_screen, GxBlend_Opaque, true);
+    pass = new (__FILE__, __LINE__) PassGlow(glowInputs, 2, &FFX::s_screen, GxBlend_Opaque);
     this->m_passes.New(pass);
 
-    pass = new (__FILE__, __LINE__) PassBox4(fullInputs, 1, &FFX::s_quart[0], GxBlend_Opaque, false);
+    pass = new (__FILE__, __LINE__) PassBox4(fullInputs, 1, &FFX::s_quart[0], GxBlend_Opaque);
     *this->m_altPasses.New() = pass;
 
-    pass = new (__FILE__, __LINE__) PassGauss4(quartInputs, 1, &FFX::s_quart[0], GxBlend_Opaque, false);
+    pass = new (__FILE__, __LINE__) PassGauss4(quartInputs, 1, &FFX::s_quart[0], GxBlend_Opaque);
     *this->m_altPasses.New() = pass;
 
     if (FFX::s_useRECT && g_theGxDevicePtr->Caps().m_texNonPow2) {
-        pass = new (__FILE__, __LINE__) PassGlow(glowInputs, 2, &FFX::s_screen, GxBlend_Opaque, true);
+        pass = new (__FILE__, __LINE__) PassGlow(glowInputs, 2, &FFX::s_screen, GxBlend_Opaque);
         *this->m_altPasses.New() = pass;
     } else {
-        pass = new (__FILE__, __LINE__) PassGlowWave(waveInputs, 3, &FFX::s_screen, GxBlend_Opaque, true);
+        pass = new (__FILE__, __LINE__) PassGlowWave(waveInputs, 3, &FFX::s_screen, GxBlend_Opaque);
         *this->m_altPasses.New() = pass;
     }
 

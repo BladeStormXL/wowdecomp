@@ -2519,7 +2519,7 @@ void CM2SceneRender::SetupLighting() {
         plane.z = this->m_curLighting->m_liquidPlane.n.z;
         plane.w = this->m_curLighting->m_liquidPlane.d;
 
-        if (g_theGxDevicePtr->DeviceApi() && CShaderEffect::s_enableShaders) {
+        if (CShaderEffect::s_enableShaders) {
             plane = plane * this->m_matrix;
         }
 

@@ -14,5 +14,3 @@ target_link_libraries(Frame
         DivxDecoder
         freetype
 )
-
-wowdecomp_ide_layout()

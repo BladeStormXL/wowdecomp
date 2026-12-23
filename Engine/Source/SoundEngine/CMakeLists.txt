@@ -115,5 +115,3 @@ target_link_libraries(SoundEngine
     PUBLIC
         fmodex
 )
-
-wowdecomp_ide_layout()

@@ -20,6 +20,10 @@ struct Program {
     std::vector<uint32_t> constants;
     /// The hash of the SPIR-V, the entry and the constants: stable from one run to the next.
     uint64_t hash = 0;
+    /// A vertex program: the input locations it reads, one bit each.
+    uint32_t inputs = 0;
+    /// Those it reads as signed, then as unsigned integers.
+    uint32_t integerInputs[2] = {};
 };
 
 struct VertexAttribute {
@@ -33,13 +37,15 @@ struct VertexAttribute {
 
 /**
  * What a graphics pipeline is made for. Everything else is dynamic: viewport and scissor, cull mode, front face, topology
- * within its class, depth test, write and compare, depth bias, blend constants, and the vertex strides.
+ * within its class, depth test, write and compare, depth bias and its enable, blend constants, and the vertex strides
+ * (vkCmdBindVertexBuffers2). A draw has to set every one of them on its command buffer. There is no stencil test, but a
+ * depth format with stencil is attached as stencil too.
  */
 struct PipelineDesc {
     const Program* vertex = nullptr;
     /// Null: depth only.
     const Program* pixel = nullptr;
-    /// Bindings 0 to 7; a location the program reads and the draw has no data for reads zeros.
+    /// Bindings 0 to 7. A location the program reads and that is not here reads zeros; one it does not read is ignored.
     uint32_t attributeCount = 0;
     VertexAttribute attributes[16] = {};
     VkPrimitiveTopology topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
@@ -88,6 +94,8 @@ class Pipelines {
         using is_avalanching = void;
         uint64_t operator()(uint64_t key) const noexcept { return key; }
     };
+
+    VkPipeline Build(const PipelineDesc& desc);
 
     Context* m_context = nullptr;
     Bindless* m_bindless = nullptr;

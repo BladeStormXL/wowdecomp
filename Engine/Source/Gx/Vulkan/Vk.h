@@ -4,7 +4,16 @@
 #include <cstdint>
 #include <windows.h>
 #include <volk.h>
+
+// Its public part leaves two pointers without a nullability, which clang reports in every file that includes it.
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wnullability-completeness"
+#endif
 #include <vk_mem_alloc.h>
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
 
 namespace GxVk {
 

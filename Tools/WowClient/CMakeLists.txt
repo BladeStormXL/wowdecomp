@@ -40,5 +40,3 @@ target_link_libraries(WowClient
 if (WOWCLIENT_CRASH_LOG)
     target_link_libraries(WowClient PRIVATE CrashLog)
 endif ()
-
-wowdecomp_ide_layout()

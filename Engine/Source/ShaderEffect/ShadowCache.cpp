@@ -220,13 +220,6 @@ int32_t CShadowCache::ValidateShadowMode(EShadowMode mode) {
                 case GxApi_D3d11:
                     return depthFormat;
 
-                case GxApi_GLL:
-                    if ((vertexTarget == GxShVS_arbvp1 || vertexTarget == GxShVS_nvvp3) && (pixelTarget == GxShPS_arbfp1 || pixelTarget == GxShPS_nvfp2)) {
-                        return depthFormat;
-                    }
-
-                    return 0;
-
                 default:
                     return 0;
             }

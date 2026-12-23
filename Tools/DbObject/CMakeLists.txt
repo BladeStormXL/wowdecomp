@@ -12,5 +12,3 @@ target_include_directories(DbObject
 )
 
 target_link_libraries(DbObject PUBLIC MySqlClient)
-
-wowdecomp_ide_layout()
