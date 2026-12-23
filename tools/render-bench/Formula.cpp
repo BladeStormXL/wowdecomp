@@ -39,8 +39,8 @@ static_assert(sizeof(Vertex) == 36);
 struct Mesh {
     CGxBuf* vertices = nullptr;
     CGxBuf* indices = nullptr;
-    uint32_t vertexCount = 0;
-    uint32_t indexCount = 0;
+    std::vector<Vertex> vertexData;
+    std::vector<uint16_t> indexData;
 };
 
 struct LocalLight {
@@ -168,17 +168,24 @@ void UpdateTexture(EGxTexCommand command, uint32_t width, uint32_t height, uint3
     }
 }
 
-CGxBuf* CreateBuffer(EGxPoolTarget target, uint32_t itemSize, uint32_t count, const void* data) {
-    CGxPool* pool = g_theGxDevicePtr->PoolCreate(target, GxPoolUsage_Static, static_cast<int32_t>(itemSize * count), GxPoolHintBit_Unk0, "RenderBench_Formula");
-    CGxBuf* buffer = GxBufCreate(pool, itemSize, count, 0);
-    GxBufData(buffer, data, itemSize * count, 0);
-    return buffer;
+template<typename Item>
+CGxBuf* CreateBuffer(EGxPoolTarget target, const std::vector<Item>& data) {
+    const uint32_t count = static_cast<uint32_t>(data.size());
+    CGxPool* pool = g_theGxDevicePtr->PoolCreate(target, GxPoolUsage_Static, static_cast<int32_t>(sizeof(Item) * count), GxPoolHintBit_Unk0, "RenderBench_Formula");
+    return GxBufCreate(pool, sizeof(Item), count, 0);
+}
+
+/** The first time, and once more after a lost device: what fills a buffer fills it again. */
+template<typename Item>
+void FillBuffer(CGxBuf* buffer, const std::vector<Item>& data) {
+    if (!buffer->m_hasData || !buffer->m_valid) {
+        GxBufData(buffer, data.data(), static_cast<uint32_t>(sizeof(Item) * data.size()), 0);
+    }
 }
 
 /** A ball of radius 1, with a color and an alpha of its own at each vertex. */
 Mesh CreateSphere(uint32_t rings, uint32_t sectors) {
-    std::vector<Vertex> vertices;
-    std::vector<uint16_t> indices;
+    Mesh mesh;
 
     for (uint32_t ring = 0; ring <= rings; ring++) {
         for (uint32_t sector = 0; sector <= sectors; sector++) {
@@ -186,7 +193,7 @@ Mesh CreateSphere(uint32_t rings, uint32_t sectors) {
             const float around = 2.0f * PI * static_cast<float>(sector) / static_cast<float>(sectors);
             const C3Vector normal(sinf(down) * cosf(around), sinf(down) * sinf(around), cosf(down));
             const auto shade = [&](uint32_t factor, uint32_t least) { return static_cast<uint8_t>(least + (ring * factor + sector * 23) % (256 - least)); };
-            vertices.push_back({ normal, normal, CImVector(shade(31, 80), shade(47, 80), shade(13, 80), shade(19, 200)),
+            mesh.vertexData.push_back({ normal, normal, CImVector(shade(31, 80), shade(47, 80), shade(13, 80), shade(19, 200)),
                 C2Vector(3.0f * static_cast<float>(sector) / static_cast<float>(sectors), 1.5f * static_cast<float>(ring) / static_cast<float>(rings)) });
         }
     }
@@ -197,16 +204,13 @@ Mesh CreateSphere(uint32_t rings, uint32_t sectors) {
             const uint32_t below = first + sectors + 1;
 
             for (const uint32_t index : { first, below, first + 1, first + 1, below, below + 1 }) {
-                indices.push_back(static_cast<uint16_t>(index));
+                mesh.indexData.push_back(static_cast<uint16_t>(index));
             }
         }
     }
 
-    Mesh mesh;
-    mesh.vertexCount = static_cast<uint32_t>(vertices.size());
-    mesh.indexCount = static_cast<uint32_t>(indices.size());
-    mesh.vertices = CreateBuffer(GxPoolTarget_Vertex, sizeof(Vertex), mesh.vertexCount, vertices.data());
-    mesh.indices = CreateBuffer(GxPoolTarget_Index, sizeof(uint16_t), mesh.indexCount, indices.data());
+    mesh.vertices = CreateBuffer(GxPoolTarget_Vertex, mesh.vertexData);
+    mesh.indices = CreateBuffer(GxPoolTarget_Index, mesh.indexData);
     return mesh;
 }
 
@@ -228,7 +232,10 @@ bool CreateResources() {
 
 C44Matrix s_view;
 
-void SetCamera() {
+/** Before each drawing of a scene. */
+void Prepare(const Scene& scene) {
+    FillBuffer(scene.mesh->vertices, scene.mesh->vertexData);
+    FillBuffer(scene.mesh->indices, scene.mesh->indexData);
     C44Matrix projection;
     GxuXformCreateLookAtSgCompat(EYE, EYE + C3Vector(10.0f, 0.0f, -0.5f), C3Vector(0.0f, 0.0f, 1.0f), s_view);
     GxuXformCreateProjection_SG(1.2f, 16.0f / 9.0f, 0.5f, 100.0f, projection);
@@ -299,7 +306,7 @@ void DrawWithGame(const Scene& scene) {
 
     GxPrimVertexPtr(scene.mesh->vertices, GxVBF_PNCT);
     g_theGxDevicePtr->PrimIndexPtr(scene.mesh->indices);
-    CGxBatch batch = { GxPrim_Triangles, 0, scene.mesh->indexCount, 0, static_cast<uint16_t>(scene.mesh->vertexCount - 1) };
+    CGxBatch batch = { GxPrim_Triangles, 0, static_cast<uint32_t>(scene.mesh->indexData.size()), 0, static_cast<uint16_t>(scene.mesh->vertexData.size() - 1) };
 
     for (const C44Matrix& object : scene.objects) {
         const C44Matrix worldView = (object * s_view).Transpose();
@@ -399,7 +406,7 @@ void DrawWithOurs(const Scene& scene, MaterialNumber material, bool instanced) {
     draw.pipeline.depthWrite = look.depth;
     draw.vertices = scene.mesh->vertices;
     draw.indices = scene.mesh->indices;
-    draw.indexCount = scene.mesh->indexCount;
+    draw.indexCount = static_cast<uint32_t>(scene.mesh->indexData.size());
     draw.view = AddView(renderer, scene.cameraSpace);
 
     if (instanced) {
@@ -473,10 +480,11 @@ bool ShowsSomething(const Image& image) {
 bool ComparePictures(const Look& look, bool cameraSpace, const std::string& folder) {
     const Scene scene = { look, &s_sphere, PlaceBalls(), cameraSpace };
     WorldRenderer& renderer = *g_theGxDevicePtr->World();
-    SetCamera();
+    Prepare(scene);
     Clear();
     DrawWithGame(scene);
     const Image game = ReadImage();
+    Prepare(scene);
     Clear();
     const MaterialNumber material = CreateMaterial(renderer, look.blend);
     DrawWithOurs(scene, material, true);
@@ -605,7 +613,7 @@ bool TimeScene(const Scene& scene, uint32_t frame) {
     }
 
     s_start = start;
-    SetCamera();
+    Prepare(scene);
     Clear();
     const uint32_t program = frame / TURN_FRAMES % PROGRAMS;
     const double before = ClockRealSeconds();
