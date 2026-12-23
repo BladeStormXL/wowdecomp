@@ -1,0 +1,734 @@
+// Drives the tables of game/extensions/ext_tables.h without the game: the script engine, the Lua and its taint, the
+// network client and the file layer are the client's own, and tables_probe.dll is the extension host. Prints one line
+// a case and ends with RESULT.
+//
+// ExtTablesTest [folder of tables_probe.dll]
+#include <windows.h>
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <new>
+#include <string>
+#include <vector>
+#include "engine/base/CDataStore.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/platform/Time.h"
+#include "engine/ui/script/FrameScript.h"
+#include "game/ecs/Ecs.h"
+#include "game/extensions/Common.h"
+#include "game/network/Types.h"
+#include "game/network/connection/NetClient.h"
+#include "third-party/lua-5.1/src/lstate.h"
+
+static int s_failures;
+static int s_checks;
+
+#define CHECK(condition) do { s_checks++; if (!(condition)) { s_failures++; printf("  FAIL line %d: %s\n", __LINE__, #condition); fflush(stdout); } } while (0)
+
+static std::wstring s_folder;
+static std::vector<std::string> s_log;
+
+static void ClientLog(const char* name, int32_t level, const char* text) {
+    (void)level;
+    s_log.push_back(std::string(name ? name : "client") + " " + text);
+}
+
+// How many lines of the log hold `text`.
+static int Logged(const char* text) {
+    int count = 0;
+
+    for (const std::string& line : s_log) {
+        count += line.find(text) != std::string::npos;
+    }
+
+    return count;
+}
+
+static void PrintLog(const char* text) {
+    for (const std::string& line : s_log) {
+        if (line.find(text) != std::string::npos) {
+            printf("    %s\n", line.c_str());
+        }
+    }
+}
+
+static void Case(const char* name) {
+    printf("%s\n", name);
+    fflush(stdout);
+}
+
+static void Frame() {
+    for (uint32_t phase = 0; phase < Ecs::NUM_PHASES; phase++) {
+        Ecs::RunPhase(static_cast<Ecs::Phase>(phase));
+    }
+}
+
+static bool Load() {
+    ExtensionTables::Publish();
+    return Ecs::ExtensionHostLoadFile((s_folder + L"\\tables_probe.dll").c_str());
+}
+
+// ---- Scripts
+
+static void Run(const char* source, const char* taint = nullptr) {
+    FrameScript_Execute(source, "test", taint);
+}
+
+static double Number(const char* name) {
+    lua_State* L = FrameScript_GetContext();
+    ExtensionTables::Taint found = ExtensionTables::TaintSetAside();
+    lua_getglobal(L, name);
+    double value = lua_type(L, -1) == LUA_TNUMBER ? lua_tonumber(L, -1) : -12345;
+    lua_settop(L, -2);
+    ExtensionTables::TaintSet(found);
+    return value;
+}
+
+static std::string String(const char* name) {
+    lua_State* L = FrameScript_GetContext();
+    ExtensionTables::Taint found = ExtensionTables::TaintSetAside();
+    lua_getglobal(L, name);
+    size_t length = 0;
+    const char* text = lua_type(L, -1) == LUA_TSTRING ? lua_tolstring(L, -1, &length) : nullptr;
+    std::string value = text ? std::string(text, length) : std::string(lua_typename(L, lua_type(L, -1)));
+    lua_settop(L, -2);
+    ExtensionTables::TaintSet(found);
+    return value;
+}
+
+static bool SameTaint(const ExtensionTables::Taint& a, const ExtensionTables::Taint& b) {
+    return a.tainted == b.tainted && a.expected == b.expected && a.closure == b.closure;
+}
+
+static int ClientEcho(lua_State* L) {
+    lua_pushstring(L, "client");
+    return 1;
+}
+
+static int ClientAdd(lua_State* L) {
+    lua_pushnumber(L, lua_tonumber(L, 1) + lua_tonumber(L, 2));
+    return 1;
+}
+
+// A frame of the interface, as little as the script engine needs to hand it an event.
+struct TestFrame : FrameScript_Object {
+    int32_t m_meta = 0;
+
+    const char* GetName() override {
+        return "ProbeFrame";
+    }
+
+    int32_t GetScriptMetaTable() override {
+        return this->m_meta;
+    }
+
+    bool IsA(int32_t) override {
+        return false;
+    }
+};
+
+static void PushUntilFinalizer(void* user) {
+    lua_State* L = static_cast<lua_State*>(user);
+
+    for (int i = 0; i < 200000; i++) {
+        lua_pushfstring(L, "filler %d", i);
+        lua_settop(L, -2);
+        lua_getglobal(L, "GC_RAN");
+        bool ran = lua_type(L, -1) == LUA_TNUMBER;
+        lua_settop(L, -2);
+
+        if (ran) {
+            break;
+        }
+    }
+
+    lua_pushstring(L, "pushed after the finalizer");
+}
+
+static const char* s_tocBytes = "## Probe table of contents\r\nProbe.lua\r\n";
+
+static void WriteFile(const std::string& path, const char* text) {
+    FILE* file = fopen(path.c_str(), "wb");
+
+    if (file) {
+        fwrite(text, 1, strlen(text), file);
+        fclose(file);
+    }
+}
+
+// The network client of the client, never connected: only its dispatch of a message is used.
+struct TestNetClient : NetClient {
+    void HandleAuthChallenge(AuthenticationChallenge*) override {
+    }
+};
+
+// What the client leaves of a message it drops: emptied, nothing read.
+static const uint32_t DROPPED = 0xFFFFFFFF;
+
+static int32_t Message(NetClient* client, uint8_t* bytes, uint32_t size, uint32_t* read) {
+    CDataStore msg(bytes, size);
+    int32_t result = client->ProcessMessage(77, &msg, 0);
+    *read = msg.m_read;
+    return result;
+}
+
+int wmain(int argc, wchar_t** argv) {
+    wchar_t self[MAX_PATH];
+    GetModuleFileNameW(nullptr, self, MAX_PATH);
+    s_folder = self;
+    s_folder.resize(s_folder.find_last_of(L"\\/"));
+
+    if (argc > 1) {
+        s_folder = argv[1];
+    }
+
+    // The test works in a folder of its own: a folder there stands for an archive, and a loose file lies beside it.
+    char temp[MAX_PATH];
+    GetTempPathA(MAX_PATH, temp);
+    std::string work = std::string(temp) + "ext-tables-test-" + std::to_string(GetCurrentProcessId());
+    CreateDirectoryA(work.c_str(), nullptr);
+    SetCurrentDirectoryA(work.c_str());
+    SFile::SetBasePath(work.c_str());
+    CreateDirectoryA("archive.MPQ", nullptr);
+    CreateDirectoryA("archive.MPQ\\Interface", nullptr);
+    CreateDirectoryA("archive.MPQ\\Interface\\GlueXML", nullptr);
+    CreateDirectoryA("archive.MPQ\\Probe", nullptr);
+    CreateDirectoryA("Probe", nullptr);
+    CreateDirectoryA("Interface", nullptr);
+    CreateDirectoryA("Interface\\GlueXML", nullptr);
+    WriteFile("archive.MPQ\\Interface\\GlueXML\\GlueXML.toc", s_tocBytes);
+    WriteFile("Probe\\Loose.lua", "LOOSE = 1");
+    WriteFile("Interface\\GlueXML\\ProbeCode.lua", "LOOSE_CODE = 1");
+
+    OsTimeStartup(OsTimeManager::BestAvailable);
+    Ecs::Initialize();
+    Ecs::Client ecsClient = {};
+    ecsClient.log = ClientLog;
+    Ecs::SetClient(ecsClient);
+
+    // Its table of handlers is empty: the memory is zero before the constructor. It is never destroyed.
+    NetClient* client = new (calloc(1, sizeof(TestNetClient))) TestNetClient();
+    uint32_t read = 0;
+    uint8_t unknown[] = { static_cast<uint8_t>(NUM_MSG_TYPES & 0xFF), static_cast<uint8_t>(NUM_MSG_TYPES >> 8), 10, 20, 30 };
+    uint8_t dropped[] = { static_cast<uint8_t>((NUM_MSG_TYPES + 1) & 0xFF), static_cast<uint8_t>((NUM_MSG_TYPES + 1) >> 8), 9 };
+    uint8_t bare[] = { static_cast<uint8_t>((NUM_MSG_TYPES + 5) & 0xFF), static_cast<uint8_t>((NUM_MSG_TYPES + 5) >> 8) };
+    uint8_t known[] = { 0x10, 0x00, 1, 2, 3 };
+    uint8_t cut[] = { 0xFF };
+
+    Case("no extension host: the client is as before");
+    {
+        ExtensionTables::Publish();
+        CHECK(!ExtensionTables::g_eventNames && !ExtensionTables::g_loadWork && !ExtensionTables::g_characterCreate);
+        CHECK(!NetClient::s_unknownMessageHandler);
+        CHECK(Message(client, unknown, sizeof(unknown), &read) == 0 && read == DROPPED);
+        const char* names[] = { "ONE", "TWO" };
+        const char** asked = names;
+        uint32_t count = 2;
+        ExtensionTables::EventNames(EXT_INTERFACE_GLUE, asked, count);
+        CHECK(asked == names && count == 2);
+        ExtensionTables::InterfaceLoad(EXT_INTERFACE_GLUE, false, "x.toc", nullptr);
+        ExtensionTables::CharacterCreate();
+        CHECK(s_log.empty());
+    }
+
+    Case("start: tables by name, functions registered before any context");
+    {
+        CHECK(Load());
+        CHECK(Logged("FAIL") == 0);
+        CHECK(Logged("ok unknown names and versions answer null") == 1);
+        CHECK(Logged("ok lua size and version") == 1 && Logged("ok interface size and version") == 1 && Logged("ok net size and version") == 1 && Logged("ok files size and version") == 1);
+        CHECK(Logged("start state=0 connected=0 first=1311") == 1);
+        CHECK(Logged("ok register the functions") == 1);
+        CHECK(ExtensionTables::g_eventNames && ExtensionTables::g_loadWork && ExtensionTables::g_characterCreate && NetClient::s_unknownMessageHandler);
+        // No archive is open: nothing is found, and nothing breaks.
+        CHECK(Logged("read toc status=1 exists=0") == 1);
+        PrintLog("read ");
+    }
+
+    Case("lua: calls, results, tables");
+    {
+        FrameScript_Initialize(0);
+        Run("seterrorhandler(function(message) ERR = message; ERRS = (ERRS or 0) + 1 end)");
+        Run("T_TYPES = type(ProbeAdd) .. type(ProbeFail) .. type(ProbeDo)");
+        CHECK(String("T_TYPES") == "functionfunctionfunction");
+        Run("T_ADD = ProbeAdd(2, 3)");
+        CHECK(Number("T_ADD") == 5);
+        Run("local a, b, c, d = ProbeEcho(1, 'a', nil, true); T_ECHO = tostring(a) .. tostring(b) .. tostring(c) .. tostring(d) .. select('#', ProbeEcho(1, 'a', nil, true))");
+        CHECK(String("T_ECHO") == "1aniltrue4");
+        Run("local t = ProbeTable({ 5, 'abc', true, x = 2.5, y = 'de' }); T_TABLE = t.sum .. ' ' .. t.bytes .. ' ' .. t.pairs .. ' ' .. #t.zero .. ' ' .. tostring(t[7]) .. ' ' .. type(t.inner) .. ' ' .. (t.zero == 'a\\0b' and 'same' or 'other')");
+        CHECK(String("T_TABLE") == "1507.5 5 5 3 true table same");
+        Run("T_ISSECURE = issecurevariable('ProbeAdd') and 1 or 0");
+        CHECK(Number("T_ISSECURE") == 1);
+        CHECK(Number("ERRS") == -12345);
+    }
+
+    Case("lua: errors come out as script errors, with the place of the script");
+    {
+        Run("local ok, message = pcall(ProbeFail, 'boom')\nT_FAIL = tostring(ok) .. ' ' .. message");
+        printf("    %s\n", String("T_FAIL").c_str());
+        CHECK(String("T_FAIL") == "false [string \"test\"]:1: boom");
+        Run("local function call()\n  ProbeFail('boom')\nend\nlocal ok, message = pcall(call)\nT_FAIL = tostring(ok) .. ' ' .. message");
+        printf("    %s\n", String("T_FAIL").c_str());
+        CHECK(String("T_FAIL") == "false [string \"test\"]:2: boom");
+        Run("T_NESTED = ProbeNested()");
+        printf("    %s\n", String("T_NESTED").c_str());
+        CHECK(String("T_NESTED") == "[string \"test\"]:1: inner");
+        Run("local function call()\n  return ProbeNested()\nend\nT_NESTED = call()");
+        CHECK(String("T_NESTED") == "[string \"test\"]:2: inner");
+
+        ExtensionTables::Taint before = ExtensionTables::TaintNow();
+        Run("local n = 0\nfor i = 1, 1000 do\n  local ok, message = pcall(ProbeFail, 'e' .. i)\n  if not ok and message == '[string \"test\"]:3: e' .. i then n = n + 1 end\nend\nT_THOUSAND = n");
+        CHECK(Number("T_THOUSAND") == 1000);
+        CHECK(SameTaint(before, ExtensionTables::TaintNow()));
+        Run("local n = 0\nfor i = 1, 1000 do\n  if ProbeAdd(i, 1) == i + 1 then n = n + 1 end\nend\nT_AFTER = n");
+        CHECK(Number("T_AFTER") == 1000);
+
+        // Not caught by the script: it goes to the error handler of the interface.
+        Run("ProbeFail('to the handler')\nT_NOT_REACHED = 1");
+        printf("    %s\n", String("ERR").c_str());
+        CHECK(String("ERR") == "[string \"test\"]:1: to the handler" && Number("ERRS") == 1 && Number("T_NOT_REACHED") == -12345);
+
+        Run("local a, b = pcall(ProbeBad, 1); local c, d = pcall(ProbeBad, 2); local e, f = pcall(ProbeBad, 3); local g, h = pcall(ProbeBad, 4)\nT_BAD = tostring(a) .. '|' .. tostring(b) .. '|' .. tostring(c) .. '|' .. tostring(d) .. '|' .. tostring(e) .. '|' .. tostring(f) .. '|' .. tostring(g) .. '|' .. tostring(h)");
+        printf("    %s\n", String("T_BAD").c_str());
+        CHECK(String("T_BAD") == "false|[string \"test\"]:1: a function of the extension host answered more results than its stack holds|false|error without a value|false|[string \"test\"]:1: a function of the extension host answered more results than its stack holds|false|error without a value");
+
+        Run("local co = coroutine.wrap(function() local ok, message = pcall(ProbeFail, 'in a coroutine'); coroutine.yield(ProbeAdd(20, 1)); return message end)\nT_CO = co() .. ' ' .. co()");
+        CHECK(String("T_CO") == "21 [string \"test\"]:1: in a coroutine");
+        Run("ProbeDo('wrong')");
+        CHECK(Logged("ok protect without a function") == 1 && Logged("ok protect with too many arguments") == 1 && Logged("ok protect with a negative count") == 1 && Logged("ok protect without a state") == 1 && Logged("ok null state") == 1 && Logged("ok wrong uses leave the stack") == 1 && Logged("ok send without a body") == 1);
+        CHECK(Logged("FAIL") == 0);
+    }
+
+    Case("lua: taint");
+    {
+        Run("T_SECURE = ProbeSecure() and 1 or 0");
+        CHECK(Number("T_SECURE") == 1);
+        Run("T_SECURE = ProbeSecure() and 1 or 0", "Addon");
+        CHECK(Number("T_SECURE") == 0);
+
+        // An error under an addon's taint: the three globals are as they were once the script is over.
+        ExtensionTables::Taint before = ExtensionTables::TaintNow();
+        Run("local ok = pcall(ProbeFail, 'tainted'); T_TAINTED_ADD = ProbeAdd(1, 1); T_STILL = issecure() and 1 or 0", "Addon");
+        CHECK(Number("T_TAINTED_ADD") == 2 && Number("T_STILL") == 0);
+        CHECK(SameTaint(before, ExtensionTables::TaintNow()));
+
+        // protect itself: found tainted, left tainted; found clean, left clean, whatever the function did.
+        lua_State* L = FrameScript_GetContext();
+        lua_tainted = "Addon";
+        lua_taintexpected = 1;
+        ExtensionTables::Taint found = ExtensionTables::TaintNow();
+        CHECK(ExtensionTables::g_lua.protect(L, 0, [](void* state, void*) -> int { ExtensionTables::g_lua.error(state, "x"); return 0; }, nullptr) == -1);
+        CHECK(SameTaint(found, ExtensionTables::TaintNow()));
+        lua_settop(L, 0);
+        lua_tainted = nullptr;
+        found = ExtensionTables::TaintNow();
+        CHECK(ExtensionTables::g_lua.protect(L, 0, [](void*, void*) -> int { lua_tainted = "Other"; lua_taintedclosure = 1; return 0; }, nullptr) == 0);
+        CHECK(SameTaint(found, ExtensionTables::TaintNow()));
+        lua_taintexpected = 0;
+
+        // as_own from an addon's code: what it runs and writes is the client's.
+        Run("ProbeOwn(); T_OWN = issecurevariable('PROBE_OWN') and 1 or 0; T_MINE = 1; T_MINE_SECURE = issecurevariable('T_MINE') and 1 or 0", "Addon");
+        CHECK(Number("PROBE_OWN") == 1 && Number("T_OWN") == 1 && Number("T_MINE_SECURE") == 0);
+
+        // A function registered while an addon's code runs is written without taint.
+        Run("ProbeDo('late'); T_LATE = issecurevariable('ProbeLate') and 1 or 0", "Addon");
+        CHECK(Number("T_LATE") == 1);
+        Run("T_LATE_CALL = ProbeLate() and 1 or 0");
+        CHECK(Number("T_LATE_CALL") == 1);
+
+        // A finalizer of an addon that runs during a push. First without as_own, to see that it does taint the
+        // code that runs; then inside as_own, where it cannot.
+        Run("T_PROXY = type(newproxy)");
+
+        if (String("T_PROXY") == "function") {
+            const char* garbage = "local p = newproxy(true); getmetatable(p).__gc = function() GC_RAN = (GC_RAN or 0) + 1 end";
+            Run(garbage, "Addon");
+            lua_tainted = nullptr;
+            lua_taintexpected = 1;
+            PushUntilFinalizer(L);
+            const char* without = lua_tainted;
+            const char* withoutValue = (L->top - 1)->taint;
+            printf("    without as_own: finalizer ran %g, taint of the code %s, of the pushed value %s\n", Number("GC_RAN"), without ? without : "none", withoutValue ? withoutValue : "none");
+            CHECK(Number("GC_RAN") == 1 && without && !strcmp(without, "Addon"));
+            lua_settop(L, 0);
+            lua_tainted = nullptr;
+            lua_taintexpected = 0;
+            Run("GC_RAN = nil");
+
+            Run(garbage, "Addon");
+            lua_tainted = nullptr;
+            lua_taintexpected = 1;
+            found = ExtensionTables::TaintNow();
+            ExtensionTables::g_lua.as_own(PushUntilFinalizer, L);
+            const char* value = (L->top - 1)->taint;
+            printf("    inside as_own: finalizer ran %g, taint of the pushed value %s\n", Number("GC_RAN"), value ? value : "none");
+            CHECK(Number("GC_RAN") == 1 && !value);
+            CHECK(SameTaint(found, ExtensionTables::TaintNow()));
+            lua_settop(L, 0);
+            lua_taintexpected = 0;
+        } else {
+            printf("    newproxy is not there: the finalizer case is NOT RUN\n");
+            s_failures++;
+        }
+
+        CHECK(Logged("FAIL") == 0);
+    }
+
+    Case("interface: replaced, removed, and what a script still holds");
+    {
+        Run("T_HELD = ProbeAdd; ProbeDo('replace'); T_NEW = ProbeAdd(2, 3); local ok, message = pcall(T_HELD, 2, 3); T_OLD = tostring(ok) .. ' ' .. message");
+        printf("    %s\n", String("T_OLD").c_str());
+        CHECK(Number("T_NEW") == 6);
+        CHECK(String("T_OLD") == "false [string \"test\"]:1: the function ProbeAdd of an extension is no longer there");
+        Run("T_HELD = ProbeAdd; ProbeDo('remove'); T_GONE = type(ProbeAdd); local ok, message = pcall(T_HELD, 2, 3); T_OLD = tostring(ok) .. ' ' .. message");
+        CHECK(String("T_GONE") == "nil" && String("T_OLD") == "false [string \"test\"]:1: the function ProbeAdd of an extension is no longer there");
+        CHECK(Logged("ok remove ProbeAdd") == 2 && Logged("ok remove an unknown name answers 0") == 1 && Logged("ok no name answers 0") == 1);
+        // A global a script has since put something else into is left alone by the removal.
+        Run("ProbeEcho = function() return 'script' end; ProbeDo('remove-echo'); T_KEPT = ProbeEcho()");
+        CHECK(String("T_KEPT") == "script");
+        Run("ProbeDo('replace')");
+
+        // A new context gets them all again; a name the client registers after that is the DLL's again at the load.
+        FrameScript_Flush();
+        Run("seterrorhandler(function(message) ERR = message; ERRS = (ERRS or 0) + 1 end)");
+        Run("T_AGAIN = ProbeAdd(4, 5) .. type(ProbeEcho) .. type(ProbeLate)");
+        CHECK(String("T_AGAIN") == "20nilfunction");
+        FrameScript_RegisterFunction("ProbeLog", ClientEcho);
+        Run("T_CLIENT = ProbeLog('x')");
+        CHECK(String("T_CLIENT") == "client");
+        s_log.clear();
+        ExtensionTables::InterfaceLoad(EXT_INTERFACE_GLUE, false, "Interface\\GlueXML\\GlueXML.toc", nullptr);
+        Run("T_CLIENT = select('#', ProbeLog('written again'))");
+        CHECK(Number("T_CLIENT") == 0 && Logged("written again") == 1);
+        CHECK(Logged("FAIL") == 0);
+    }
+
+    Case("interface: load notices");
+    {
+        CHECK(Logged("load where=1 after=0 toc=Interface\\GlueXML\\GlueXML.toc addon=(null) secure=1") == 1);
+        ExtensionTables::InterfaceLoad(EXT_INTERFACE_GLUE, true, "Interface\\GlueXML\\GlueXML.toc", "ignored");
+        CHECK(Logged("load where=1 after=1 toc=Interface\\GlueXML\\GlueXML.toc addon=(null) secure=1") == 1);
+        ExtensionTables::InterfaceLoad(EXT_INTERFACE_GAME, false, "Interface\\FrameXML\\FrameXML.toc", nullptr);
+        ExtensionTables::InterfaceLoad(EXT_INTERFACE_GAME, true, "Interface\\FrameXML\\FrameXML.toc", nullptr);
+        CHECK(Logged("load where=2 after=0") == 1 && Logged("load where=2 after=1") == 1);
+
+        // An addon's files load under its taint: the notice runs as the client's code, and the taint is back after.
+        lua_tainted = "Addon";
+        lua_taintexpected = 1;
+        ExtensionTables::Taint found = ExtensionTables::TaintNow();
+        ExtensionTables::InterfaceLoad(EXT_INTERFACE_ADDON, false, "Interface\\AddOns\\Addon\\Addon.toc", "Addon");
+        CHECK(SameTaint(found, ExtensionTables::TaintNow()));
+        ExtensionTables::InterfaceLoad(EXT_INTERFACE_ADDON, true, "Interface\\AddOns\\Addon\\Addon.toc", "Addon");
+        lua_tainted = nullptr;
+        lua_taintexpected = 0;
+        CHECK(Logged("load where=4 after=0 toc=Interface\\AddOns\\Addon\\Addon.toc addon=Addon secure=1") == 1 && Logged("load where=4 after=1") == 1);
+        Run("T_LOADS = PROBE_LOADS .. (issecurevariable('PROBE_LOADS') and ' secure' or ' tainted')");
+        CHECK(String("T_LOADS") == "3 secure");
+        PrintLog("load where");
+    }
+
+    Case("interface: execute");
+    {
+        Run("ProbeDo('execute'); T_EXECUTED = issecurevariable('PROBE_EXECUTED') and 1 or 0", "Addon");
+        CHECK(Number("PROBE_EXECUTED") == 1 && Number("T_EXECUTED") == 1);
+        printf("    %s\n", String("ERR").c_str());
+        CHECK(Number("ERRS") == 2);
+        CHECK(String("ERR").find("probe-execute-syntax") != std::string::npos);
+    }
+
+    Case("interface: event names and signals");
+    {
+        const char* names[] = { "FIRST_EVENT", nullptr, "THIRD_EVENT" };
+        const char** asked = names;
+        uint32_t count = 3;
+        s_log.clear();
+        ExtensionTables::EventNames(EXT_INTERFACE_GLUE, asked, count);
+        CHECK(count == 6 && asked != names && asked[0] == names[0] && asked[1] == nullptr && asked[2] == names[2]);
+        CHECK(count == 6 && !strcmp(asked[3], "PROBE_EVENT") && asked[4] == nullptr && !strcmp(asked[5], "PROBE_SECOND"));
+        CHECK(Logged("names where=1 count=3 bad=0") == 1);
+        FrameScript_CreateEvents(asked, count);
+        CHECK(FrameScript_GetEventCount() == 6);
+        Run("ProbeDo('index')");
+        CHECK(Logged("index probe_event=3 hinted=3 second=5") == 1);
+
+        lua_State* L = FrameScript_GetContext();
+        {
+            TestFrame frame;
+            lua_newtable(L);
+            frame.m_meta = luaL_ref(L, LUA_REGISTRYINDEX);
+            Run("function T_ONEVENT(self, event, a, b) T_EVENT = event .. ' ' .. tostring(a) .. ' ' .. tostring(b) .. ' ' .. (issecure() and 'secure' or 'tainted'); T_EVENTS = (T_EVENTS or 0) + 1 end");
+            lua_getglobal(L, "T_ONEVENT");
+            frame.m_onEvent.m_luaRef = luaL_ref(L, LUA_REGISTRYINDEX);
+            CHECK(frame.RegisterScriptEvent("PROBE_EVENT") == 1);
+            CHECK(frame.RegisterScriptEvent("PROBE_SECOND") == 1);
+            CHECK(frame.RegisterScriptEvent("") == 0);
+
+            Run("T_INDEX = ProbeSignal('PROBE_EVENT', 12, 'twelve')");
+            printf("    %s\n", String("T_EVENT").c_str());
+            CHECK(Number("T_INDEX") == 3 && String("T_EVENT") == "PROBE_EVENT 12 twelve secure" && Number("T_EVENTS") == 1);
+            Run("T_INDEX = ProbeSignal('probe_second')");
+            CHECK(Number("T_INDEX") == 5 && String("T_EVENT") == "probe_second nil nil secure" && Number("T_EVENTS") == 2);
+            Run("T_INDEX = ProbeSignal('NO_SUCH_EVENT', 1)");
+            CHECK(Number("T_INDEX") == -1 && Number("T_EVENTS") == 2);
+            // The wrong uses of signal_event reach no frame.
+            Run("ProbeDo('wrong')");
+            CHECK(Logged("ok event_index wrong arguments") == 1 && Logged("ok wrong uses leave the stack") == 1);
+            CHECK(Number("T_EVENTS") == 2);
+            frame.UnregisterAllScriptEvents();
+        }
+
+        // Refused answers: the table of the client is created as it is, and a line says why.
+        for (const char* bad : { "names-short", "names-moved", "names-null" }) {
+            Run((std::string("ProbeDo('") + bad + "')").c_str());
+            asked = names;
+            count = 3;
+            s_log.clear();
+            ExtensionTables::EventNames(EXT_INTERFACE_GAME, asked, count);
+            CHECK(asked == names && count == 3);
+            CHECK(Logged("the event names of the extension host are refused") == 1);
+        }
+
+        // The game interface after the glue: its own table, other indexes.
+        FrameScript_Flush();
+        Run("seterrorhandler(function(message) ERR = message; ERRS = (ERRS or 0) + 1 end)");
+        const char* gameNames[] = { "A", "B", "C", "D", "E" };
+        asked = gameNames;
+        count = 5;
+        ExtensionTables::EventNames(EXT_INTERFACE_GAME, asked, count);
+        CHECK(count == 8);
+        FrameScript_CreateEvents(asked, count);
+        s_log.clear();
+        Run("ProbeDo('index')");
+        CHECK(Logged("index probe_event=5 hinted=5 second=7") == 1);
+    }
+
+    Case("net: made-up messages through the dispatch of the client");
+    {
+        s_log.clear();
+        CHECK(Message(client, unknown, sizeof(unknown), &read) == 1 && read == sizeof(unknown));
+        CHECK(Logged("recv opcode=1311 time=77 size=3 first=10 last=30") == 1);
+        CHECK(Message(client, dropped, sizeof(dropped), &read) == 0 && read == DROPPED);
+        CHECK(Logged("recv opcode=1312 time=77 size=1 first=9 last=9") == 1);
+        CHECK(Message(client, bare, sizeof(bare), &read) == 1 && read == 2);
+        CHECK(Logged("recv opcode=1316 time=77 size=0 first=-1 last=-1") >= 1);
+        // A message the client knows, one byte, no byte: never handed over. The cut ones come right after one that was
+        // taken, whose number is what an unset one most likely holds.
+        CHECK(Message(client, known, sizeof(known), &read) == 0);
+        CHECK(Message(client, bare, sizeof(bare), &read) == 1);
+        CHECK(Message(client, cut, sizeof(cut), &read) == 0);
+        CHECK(Message(client, bare, sizeof(bare), &read) == 1);
+        CHECK(Message(client, cut, 0, &read) == 0);
+        CHECK(Logged("recv ") == 5);
+        PrintLog("recv ");
+
+        Run("ProbeDo('net')");
+        CHECK(Logged("net first=1311 connected=0 send=0") == 1);
+        ExtensionTables::CharacterCreate();
+        CHECK(Logged("create 1 sent=0") == 1);
+        Run("ProbeDo('net-off')");
+        CHECK(!NetClient::s_unknownMessageHandler && !ExtensionTables::g_characterCreate);
+        CHECK(Message(client, unknown, sizeof(unknown), &read) == 0 && read == DROPPED);
+        ExtensionTables::CharacterCreate();
+        CHECK(Logged("recv ") == 5 && Logged("create ") == 1);
+        Run("ProbeDo('net-on')");
+        CHECK(Message(client, unknown, sizeof(unknown), &read) == 1);
+    }
+
+    Case("files: a folder opened as an archive, the resolver of names, the code of the interface");
+    {
+        SArchive* archive = nullptr;
+        int32_t opened = SFile::OpenArchive("archive.MPQ", 100, 0, &archive);
+        CHECK(opened && archive);
+        s_log.clear();
+        Run("ProbeDo('files')");
+        PrintLog("read ");
+        PrintLog("bytes ");
+        char expected[160];
+        uint32_t sum = 0;
+
+        for (const char* at = s_tocBytes; *at; at++) {
+            sum = sum * 31 + static_cast<uint8_t>(*at);
+        }
+
+        snprintf(expected, sizeof(expected), "bytes toc size=%u sum=%08x", static_cast<unsigned>(strlen(s_tocBytes)), static_cast<unsigned>(sum));
+        CHECK(Logged(expected) == 1);
+        snprintf(expected, sizeof(expected), "size=%u sum=%08x", static_cast<unsigned>(strlen(s_tocBytes)), static_cast<unsigned>(sum));
+        // The same bytes by its name, raw, by the alias, and by a name resolved from inside the resolver.
+        CHECK(Logged(expected) == 4 && Logged("bytes toc-raw") == 1 && Logged("bytes alias size") == 1 && Logged("bytes again") == 1);
+        CHECK(Logged("read toc status=0 exists=1") == 1 && Logged("read toc-raw status=0 exists=1") == 1);
+        CHECK(Logged("read small status=2 exists=1") == 1 && Logged("bytes small") == 0);
+        CHECK(Logged("read none status=1 exists=0") == 1);
+        CHECK(Logged("read alias status=0 exists=1") == 1);
+        CHECK(Logged("read alias-raw status=1 exists=0") == 1);
+        // The code of the interface: its loose file is not read, by its name or by the name the resolver gave.
+        CHECK(Logged("read code status=1 exists=0") == 1 && Logged("bytes code") == 0);
+        CHECK(Logged("read empty status=1 exists=0") == 1);
+        CHECK(Logged("read again status=0 exists=1") == 1);
+        CHECK(Logged("ok files null arguments") == 1);
+
+        // The file layer itself, as the client calls it.
+        CHECK(SFile::FileExists("Probe\\Alias.txt") && SFile::FileExistsEx("Probe\\Alias.txt", 0) && SFile::FileExistsInArchives("Probe\\Alias.txt"));
+        CHECK(!SFile::FileExists("Interface\\GlueXML\\ProbeCode.lua") && !SFile::FileExistsEx("Interface\\GlueXML\\ProbeCode.lua", 1));
+        void* data = nullptr;
+        uint32_t size = 0;
+        CHECK(SFile::ReadFile(nullptr, "Probe\\Alias.txt", &data, &size, 0, 1, nullptr) && size == strlen(s_tocBytes) && !memcmp(data, s_tocBytes, size));
+
+        if (data) {
+            SFile::Unload(data);
+        }
+
+        CHECK(!SFile::ReadFile(nullptr, "Interface\\GlueXML\\ProbeCode.lua", &data, &size, 0, 1, nullptr));
+        Run("ProbeDo('resolver-off')");
+        CHECK(!SFile::FileExists("Probe\\Alias.txt") && SFile::FileExists("Interface\\GlueXML\\GlueXML.toc"));
+        Run("ProbeDo('resolver-on')");
+        CHECK(SFile::FileExists("Probe\\Alias.txt"));
+
+        // Two threads in the resolver at once, while the main thread takes it away and puts it back.
+        static volatile LONG stop;
+        static volatile LONG found;
+        stop = 0;
+        found = 0;
+        HANDLE threads[2];
+
+        for (HANDLE& thread : threads) {
+            thread = CreateThread(nullptr, 0, [](void*) -> DWORD {
+                while (!stop) {
+                    if (SFile::FileExists("Probe\\Alias.txt")) {
+                        InterlockedIncrement(&found);
+                    }
+                }
+
+                return 0;
+            }, nullptr, 0, nullptr);
+        }
+
+        for (int i = 0; i < 200; i++) {
+            Run("ProbeDo('resolver-off')");
+            Run("ProbeDo('resolver-on')");
+        }
+
+        Sleep(50);
+        stop = 1;
+        WaitForMultipleObjects(2, threads, TRUE, 10000);
+        CloseHandle(threads[0]);
+        CloseHandle(threads[1]);
+        printf("    two threads found the alias %ld times\n", static_cast<long>(found));
+        CHECK(found > 0);
+        CHECK(Logged("FAIL") == 0);
+    }
+
+    Case("every function from another thread does nothing");
+    {
+        s_log.clear();
+        Run("ProbeDo('threads')");
+        PrintLog("threads");
+        CHECK(Logged("ok threads failures=0") == 1);
+        Run("T_THREAD = type(ProbeNothing) .. type(PROBE_NOTHING)");
+        CHECK(String("T_THREAD") == "nilnil");
+        // Nothing was taken away either.
+        CHECK(ExtensionTables::g_eventNames && ExtensionTables::g_loadWork && NetClient::s_unknownMessageHandler && SFile::FileExists("Probe\\Alias.txt"));
+    }
+
+    Case("cost of a call");
+    {
+        FrameScript_RegisterFunction("ClientAdd", ClientAdd);
+
+        for (const char* name : { "ClientAdd", "ProbeAdd", "ProbeSecure" }) {
+            std::string source = std::string("local f = ") + name + "\nfor i = 1, 1000000 do f(i, 1) end";
+            double best = 1e9;
+
+            for (int run = 0; run < 5; run++) {
+                auto start = std::chrono::steady_clock::now();
+                Run(source.c_str());
+                double ns = std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - start).count() / 1e6;
+                best = ns < best ? ns : best;
+            }
+
+            printf("    %-12s %.1f ns a call (best of 5 runs of a million)\n", name, best);
+        }
+
+        CHECK(Number("ERRS") == -12345);
+    }
+
+    Case("the client closes: the last call works, then nothing answers");
+    {
+        s_log.clear();
+        Run("T_HELD = ProbeAdd");
+        Ecs::ExtensionHostStage(EXT_HOST_STAGE_ARCHIVES);
+        Ecs::ExtensionHostStage(EXT_HOST_STAGE_ENGINE);
+        // The client closes from inside the world: the stage comes first, the end of the world after it.
+        Ecs::WorldEnter(1);
+        Frame();
+        Ecs::ExtensionHostStage(EXT_HOST_STAGE_CLOSING);
+        // During the call the tables still served.
+        CHECK(Logged("stage 3") == 1 && Logged("read alias status=0 exists=1") == 2);
+        CHECK(!ExtensionTables::g_eventNames && !ExtensionTables::g_loadWork && !ExtensionTables::g_characterCreate && !NetClient::s_unknownMessageHandler);
+        CHECK(!SFile::FileExists("Probe\\Alias.txt") && SFile::FileExists("Interface\\GlueXML\\GlueXML.toc"));
+        CHECK(Message(client, unknown, sizeof(unknown), &read) == 0);
+        Run("local ok, message = pcall(T_HELD, 2, 3); T_CLOSED = tostring(ok) .. ' ' .. message; local ok2, message2 = pcall(ProbeDo, 'files'); T_CLOSED2 = tostring(ok2) .. ' ' .. message2");
+        printf("    %s\n", String("T_CLOSED").c_str());
+        CHECK(String("T_CLOSED") == "false [string \"test\"]:1: the function ProbeAdd of an extension is no longer there");
+        CHECK(String("T_CLOSED2") == "false [string \"test\"]:1: the function ProbeDo of an extension is no longer there");
+        // A new context no longer gets them.
+        FrameScript_Flush();
+        Run("T_NONE = type(ProbeAdd) .. type(ProbeDo)");
+        CHECK(String("T_NONE") == "nilnil");
+        Frame();
+        Ecs::WorldLeave();
+        PrintLog("after-closing");
+        CHECK(Logged("ok after-closing frame failures=0") == 1 && Logged("ok after-closing world-leave failures=0") == 1);
+        Ecs::ExtensionHostStop();
+        CHECK(Logged("ok after-closing stop failures=0") == 1 && Logged("stopped") == 1);
+        CHECK(Logged("FAIL") == 0);
+    }
+
+    Case("a host that sets everything and refuses to start");
+    {
+        s_log.clear();
+        SetEnvironmentVariableA("EXT_TABLES_PROBE", "refuse");
+        Run("seterrorhandler(function(message) ERR = message; ERRS = (ERRS or 0) + 1 end)");
+        CHECK(!Load());
+        SetEnvironmentVariableA("EXT_TABLES_PROBE", nullptr);
+        CHECK(Logged("refusing to start") == 1 && Logged("did not start") == 1);
+        CHECK(!GetModuleHandleW((s_folder + L"\\tables_probe.dll").c_str()));
+        CHECK(!ExtensionTables::g_eventNames && !ExtensionTables::g_loadWork && !ExtensionTables::g_characterCreate && !NetClient::s_unknownMessageHandler);
+        CHECK(!SFile::FileExists("Probe\\Alias.txt"));
+        // It registered at once into the context in place: the closures are there and reach nothing.
+        Run("local ok, message = pcall(ProbeAdd, 2, 3); T_REFUSED = tostring(ok) .. ' ' .. message");
+        CHECK(String("T_REFUSED") == "false [string \"test\"]:1: the function ProbeAdd of an extension is no longer there");
+        CHECK(Message(client, unknown, sizeof(unknown), &read) == 0);
+    }
+
+    Case("a host stopped without the closing stage, a script still holding its function");
+    {
+        s_log.clear();
+        CHECK(Load());
+        Run("T_AGAIN = ProbeAdd(2, 3)");
+        CHECK(Number("T_AGAIN") == 5);
+        CHECK(Message(client, unknown, sizeof(unknown), &read) == 1);
+        // The world ends before any closing stage: the tables serve in the notice of its end.
+        Ecs::WorldEnter(1);
+        Frame();
+        Ecs::WorldLeave();
+        PrintLog("world-leave");
+        CHECK(Logged("world-leave serving state=1 toc=1") == 1);
+        Ecs::ExtensionHostStop();
+        CHECK(Logged("stopped") == 1 && Logged("after-closing") == 0);
+        CHECK(!GetModuleHandleW((s_folder + L"\\tables_probe.dll").c_str()));
+        Run("local ok, message = pcall(ProbeAdd, 2, 3); T_STOPPED = tostring(ok) .. ' ' .. message");
+        CHECK(String("T_STOPPED") == "false [string \"test\"]:1: the function ProbeAdd of an extension is no longer there");
+        CHECK(Message(client, unknown, sizeof(unknown), &read) == 0);
+        CHECK(!SFile::FileExists("Probe\\Alias.txt"));
+        CHECK(Logged("FAIL") == 0);
+    }
+
+    FrameScript_Destroy();
+    Ecs::Shutdown();
+
+    SetCurrentDirectoryA(temp);
+    std::string remove = "cmd /c rmdir /s /q \"" + work + "\"";
+    system(remove.c_str());
+
+    printf("RESULT %s: %d checks, %d failed\n", s_failures ? "FAIL" : "PASS", s_checks, s_failures);
+    return s_failures ? 1 : 0;
+}

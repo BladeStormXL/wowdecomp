@@ -1,0 +1,682 @@
+/*
+ * The extension host DLL of the tests of ext_tables.h. It uses every function of the four tables, wrong uses
+ * included, and says what it saw through the log of a table of its own, one line each: "ok ...", "FAIL ..." or a
+ * fact the test program reads. Valid in C99 and in C++.
+ *
+ * Script functions it registers: ProbeAdd, ProbeFail, ProbeEcho, ProbeTable, ProbeSecure, ProbeSignal, ProbeNested,
+ * ProbeBad, ProbeLog, ProbeOwn and ProbeDo(what), which runs one of the cases below.
+ *
+ * Environment variables: EXT_TABLES_PROBE "refuse" makes ext_host_start set everything and return 0;
+ * EXT_TABLES_PROBE_DUMP names a file of the client whose bytes are written to probe-dump.bin once the archives are
+ * read; EXT_TABLES_PROBE_QUIT is the frame at which the probe asks the login screen to quit.
+ */
+#include "ext_host_api.h"
+#include "ext_tables.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <windows.h>
+
+static const ext_host_api* s_api;
+static const ext_api* s_table;
+static const ext_lua_api* s_lua;
+static const ext_interface_api* s_interface;
+static const ext_net_api* s_net;
+static const ext_files_api* s_files;
+static unsigned s_frames;
+static unsigned s_creates;
+static int s_closing;
+static unsigned s_quit;
+static int s_badNames; /* how the next answer about event names is wrong: 1 shorter, 2 moved, 3 null */
+static const char** s_names;
+static volatile LONG s_resolves;
+
+static void Say(const char* text) {
+    s_table->log(s_table, EXT_LOG_INFO, text);
+}
+
+static void Check(int ok, const char* what) {
+    char line[200];
+    snprintf(line, sizeof(line), "%s %s", ok ? "ok" : "FAIL", what);
+    Say(line);
+}
+
+/* ---- Script functions. Each real one runs under `protect`, as a host must do. */
+
+static int AddBody(void* state, void* user) {
+    double a = s_lua->to_number(state, 1);
+    double b = s_lua->to_number(state, 2);
+    s_lua->push_number(state, user ? a * b : a + b);
+    return 1;
+}
+
+static int Add(void* state, void* user) {
+    return s_lua->protect(state, s_lua->top(state), AddBody, user);
+}
+
+static int FailBody(void* state, void* user) {
+    (void)user;
+    s_lua->error(state, s_lua->to_lstring(state, 1, NULL));
+    return 0;
+}
+
+static int Fail(void* state, void* user) {
+    return s_lua->protect(state, s_lua->top(state), FailBody, user);
+}
+
+/* Unprotected and harmless: it gives its arguments back. */
+static int Echo(void* state, void* user) {
+    (void)user;
+    return s_lua->top(state);
+}
+
+/* Reads a table argument whole, then answers a table made here. */
+static int TableBody(void* state, void* user) {
+    double sum = 0;
+    size_t bytes = 0;
+    int pairs = 0;
+    (void)user;
+
+    s_lua->push_nil(state);
+
+    while (s_lua->next(state, 1)) {
+        size_t length = 0;
+
+        if (s_lua->type(state, -1) == 3) {
+            sum += s_lua->to_number(state, -1);
+        } else if (s_lua->type(state, -1) == 4 && s_lua->to_lstring(state, -1, &length)) {
+            bytes += length;
+        } else if (s_lua->type(state, -1) == 1 && s_lua->to_boolean(state, -1)) {
+            sum += 1000;
+        }
+
+        pairs++;
+        s_lua->set_top(state, -2);
+    }
+
+    s_lua->raw_geti(state, 1, 1);
+    sum += s_lua->to_number(state, -1) * 100;
+    s_lua->set_top(state, -2);
+
+    if (!s_lua->check_stack(state, 8)) {
+        return -1;
+    }
+
+    s_lua->create_table(state, 0, 4);
+    s_lua->push_number(state, sum);
+    s_lua->set_field(state, -2, "sum");
+    s_lua->push_number(state, (double)bytes);
+    s_lua->set_field(state, -2, "bytes");
+    s_lua->push_number(state, pairs);
+    s_lua->set_field(state, -2, "pairs");
+    s_lua->push_lstring(state, "a\0b", 3);
+    s_lua->set_field(state, -2, "zero");
+    s_lua->push_number(state, 7);
+    s_lua->push_boolean(state, 1);
+    s_lua->raw_set(state, -3);
+    s_lua->create_table(state, 1, 0);
+    s_lua->set_field(state, -2, "inner");
+    return 1;
+}
+
+static int Table(void* state, void* user) {
+    return s_lua->protect(state, s_lua->top(state), TableBody, user);
+}
+
+static int Secure(void* state, void* user) {
+    (void)user;
+    s_lua->push_boolean(state, s_lua->is_secure(state));
+    return 1;
+}
+
+/* ProbeSignal(name, ...): signals the event of that name with the arguments; answers its index. */
+static int Signal(void* state, void* user) {
+    int32_t index = s_interface->event_index(s_lua->to_lstring(state, 1, NULL), -1);
+    (void)user;
+
+    if (index >= 0) {
+        s_interface->signal_event(state, (uint32_t)index, s_lua->top(state));
+    }
+
+    s_lua->push_number(state, index);
+    return 1;
+}
+
+static int NestedInner(void* state, void* user) {
+    (void)user;
+    s_lua->error(state, "inner");
+    return 0;
+}
+
+/* A protected call inside a protected call: the inner error is caught here and answered as a string. */
+static int NestedBody(void* state, void* user) {
+    int results = s_lua->protect(state, 0, NestedInner, user);
+    return results == -1 ? 1 : -1;
+}
+
+static int Nested(void* state, void* user) {
+    return s_lua->protect(state, 0, NestedBody, user);
+}
+
+/* ProbeBad(1): more results than the stack holds. ProbeBad(2): -1 on an empty stack. 3 and 4: the same under protect. */
+static int BadBody(void* state, void* user) {
+    s_lua->set_top(state, 0);
+    return user ? 99 : -1;
+}
+
+static int Bad(void* state, void* user) {
+    int mode = (int)s_lua->to_number(state, 1);
+    (void)user;
+    s_lua->set_top(state, 0);
+
+    switch (mode) {
+    case 1:
+        return 99;
+    case 2:
+        return -1;
+    case 3:
+        return s_lua->protect(state, 0, BadBody, (void*)&s_frames);
+    default:
+        return s_lua->protect(state, 0, BadBody, NULL);
+    }
+}
+
+static int Log(void* state, void* user) {
+    const char* text = s_lua->to_lstring(state, 1, NULL);
+    (void)user;
+    Say(text ? text : "(nil)");
+    return 0;
+}
+
+static void OwnWork(void* user) {
+    (void)user;
+    s_interface->execute("PROBE_OWN = (PROBE_OWN or 0) + 1", "probe-own");
+}
+
+static int Own(void* state, void* user) {
+    (void)state;
+    (void)user;
+    s_lua->as_own(OwnWork, NULL);
+    return 0;
+}
+
+/* ---- The other tables */
+
+static void OnEventNames(uint32_t where, const char* const** names, uint32_t* count) {
+    uint32_t have = *count;
+    char line[120];
+
+    free((void*)s_names);
+    s_names = (const char**)malloc((have + 3) * sizeof(*s_names));
+    memcpy((void*)s_names, *names, have * sizeof(*s_names));
+    s_names[have] = "PROBE_EVENT";
+    s_names[have + 1] = "";
+    s_names[have + 2] = "PROBE_SECOND";
+
+    snprintf(line, sizeof(line), "names where=%u count=%u bad=%d", (unsigned)where, (unsigned)have, s_badNames);
+    Say(line);
+
+    switch (s_badNames) {
+    case 1:
+        *count = have - 1;
+        break;
+    case 2:
+        s_names[0] = "MOVED";
+        *names = s_names;
+        *count = have + 3;
+        break;
+    case 3:
+        *names = NULL;
+        *count = have + 3;
+        break;
+    default:
+        *names = s_names;
+        *count = have + 3;
+        break;
+    }
+
+    s_badNames = 0;
+}
+
+static void OnLoad(uint32_t where, int after, const char* toc, const char* addon) {
+    char line[400];
+    void* state = s_lua->state();
+
+    snprintf(line, sizeof(line), "load where=%u after=%d toc=%s addon=%s secure=%d", (unsigned)where, after, toc ? toc : "(null)", addon ? addon : "(null)", s_lua->is_secure(state));
+    Say(line);
+
+    if (!after) {
+        s_interface->execute("PROBE_LOADS = (PROBE_LOADS or 0) + 1", "probe-load");
+    }
+}
+
+static int OnReceive(uint32_t opcode, uint32_t time, const uint8_t* body, uint32_t size) {
+    char line[160];
+    snprintf(line, sizeof(line), "recv opcode=%u time=%u size=%u first=%d last=%d", (unsigned)opcode, (unsigned)time, (unsigned)size, size ? body[0] : -1, size ? body[size - 1] : -1);
+    Say(line);
+    /* One opcode is left to the client, to see it dropped as without a handler. */
+    return opcode != s_net->first_opcode() + 1;
+}
+
+static void OnCharacterCreate(void) {
+    char line[80];
+    s_creates++;
+    snprintf(line, sizeof(line), "create %u sent=%d", s_creates, s_net->send(s_net->first_opcode() + 14, "x", 1));
+    Say(line);
+}
+
+static void OnBytes(void* user, const void* bytes, uint32_t size) {
+    const uint8_t* at = (const uint8_t*)bytes;
+    uint32_t sum = 0;
+    uint32_t i;
+    char line[120];
+
+    for (i = 0; i < size; i++) {
+        sum = sum * 31 + at[i];
+    }
+
+    snprintf(line, sizeof(line), "bytes %s size=%u sum=%08x", (const char*)user, (unsigned)size, (unsigned)sum);
+    Say(line);
+}
+
+static void Read(const char* tag, const char* name, uint32_t flags, uint32_t max) {
+    char line[400];
+    int status = s_files->read(name, flags, max, OnBytes, (void*)tag);
+    snprintf(line, sizeof(line), "read %s status=%d exists=%d name=%s", tag, status, s_files->exists(name, flags), name);
+    Say(line);
+}
+
+/*
+ * Probe\Alias.txt is another name for the table of contents of the glue. Wrong answers the client must refuse: a file
+ * of the interface code sent to a loose file, and an answer without a name.
+ */
+static int OnResolve(const char* name, char* other, uint32_t size) {
+    InterlockedIncrement(&s_resolves);
+
+    if (!_stricmp(name, "Probe\\Alias.txt")) {
+        snprintf(other, size, "%s", "Interface\\GlueXML\\GlueXML.toc");
+        return 1;
+    }
+
+    if (!_stricmp(name, "Interface\\GlueXML\\ProbeCode.lua")) {
+        snprintf(other, size, "%s", "Probe\\Loose.lua");
+        return 1;
+    }
+
+    if (!_stricmp(name, "Probe\\Empty.txt")) {
+        return 1;
+    }
+
+    if (!_stricmp(name, "Probe\\Again.txt")) {
+        /* Asked from inside the resolver: not resolved again, so the alias is not found. */
+        snprintf(other, size, "%s", s_files->exists("Probe\\Alias.txt", 0) ? "Probe\\Wrong.txt" : "Interface\\GlueXML\\GlueXML.toc");
+        return 1;
+    }
+
+    return 0;
+}
+
+static void Files(const char* when) {
+    char line[120];
+    snprintf(line, sizeof(line), "files %s", when);
+    Say(line);
+    Read("toc", "Interface\\GlueXML\\GlueXML.toc", 0, 1u << 20);
+    Read("toc-raw", "Interface\\GlueXML\\GlueXML.toc", EXT_FILE_RAW, 1u << 20);
+    Read("small", "Interface\\GlueXML\\GlueXML.toc", 0, 4);
+    Read("none", "Probe\\NoSuchFile.txt", 0, 1u << 20);
+    Read("alias", "Probe\\Alias.txt", 0, 1u << 20);
+    Read("alias-raw", "Probe\\Alias.txt", EXT_FILE_RAW, 1u << 20);
+    Read("code", "Interface\\GlueXML\\ProbeCode.lua", 0, 1u << 20);
+    Read("empty", "Probe\\Empty.txt", 0, 1u << 20);
+    Read("again", "Probe\\Again.txt", 0, 1u << 20);
+    Read("loose", "Probe\\Loose.lua", 0, 1u << 20);
+    Check(s_files->read(NULL, 0, 1, OnBytes, NULL) == EXT_FILE_NOT_FOUND && s_files->read("x", 0, 1, NULL, NULL) == EXT_FILE_NOT_FOUND && !s_files->exists(NULL, 0), "files null arguments");
+    snprintf(line, sizeof(line), "resolves %ld", (long)s_resolves);
+    Say(line);
+}
+
+/* ---- Every function where it must do nothing: from a thread that is not the main one, or once the client closes. */
+
+static int Never(void* state, void* user) {
+    (void)state;
+    (void)user;
+    return 0;
+}
+
+static void NeverOwn(void* user) {
+    *(int*)user = 1;
+}
+
+/* `state`: two numbers, the failures counted and whether the functions of "files" still serve. */
+static DWORD WINAPI Nothing(void* state) {
+    int* failures = (int*)state;
+    int serving = failures[1];
+    void* context = state; /* any address: it must not be used */
+    size_t length = 5;
+    int ran = 0;
+
+    *failures = 0;
+    *failures += s_lua->state() != NULL;
+    *failures += s_lua->top(context) != 0;
+    s_lua->set_top(context, 0);
+    *failures += s_lua->check_stack(context, 1) != 0;
+    *failures += s_lua->type(context, 1) != -1;
+    *failures += s_lua->to_boolean(context, 1) != 0;
+    *failures += s_lua->to_number(context, 1) != 0;
+    *failures += s_lua->to_lstring(context, 1, &length) != NULL || length != 0;
+    *failures += s_lua->next(context, 1) != 0;
+    s_lua->raw_geti(context, 1, 1);
+    s_lua->raw_set(context, 1);
+    s_lua->set_field(context, 1, "x");
+    s_lua->push_nil(context);
+    s_lua->push_boolean(context, 1);
+    s_lua->push_number(context, 1);
+    s_lua->push_lstring(context, "x", 1);
+    s_lua->create_table(context, 0, 0);
+    s_lua->error(context, "never");
+    *failures += s_lua->protect(context, 0, Never, NULL) != -1;
+    *failures += s_lua->is_secure(context) != 0;
+    s_lua->as_own(NeverOwn, &ran);
+    *failures += ran;
+    *failures += s_interface->register_function("ProbeNothing", Never, NULL) != 0;
+    s_interface->set_event_names(NULL);
+    *failures += s_interface->event_index("PROBE_EVENT", -1) != -1;
+    s_interface->signal_event(context, 0, 1);
+    s_interface->set_load(NULL);
+    s_interface->execute("PROBE_NOTHING = 1", "probe-nothing");
+    s_net->set_receive(NULL);
+    *failures += s_net->connected() != 0;
+    *failures += s_net->send(s_net->first_opcode(), "x", 1) != 0;
+    s_net->set_character_create(NULL);
+    s_files->set_resolver(NULL);
+    /* These two belong to any thread: they still answer, the file is not there. Closed, they answer the same. */
+    *failures += s_files->exists("Probe\\NoSuchFile.txt", 0) != 0;
+    *failures += s_files->read("Probe\\NoSuchFile.txt", 0, 16, OnBytes, (void*)"nothing") != EXT_FILE_NOT_FOUND;
+
+    if (!serving) {
+        *failures += s_files->exists("Interface\\GlueXML\\GlueXML.toc", 0) != 0;
+        *failures += s_files->read("Interface\\GlueXML\\GlueXML.toc", 0, 1u << 20, OnBytes, (void*)"nothing") != EXT_FILE_NOT_FOUND;
+    }
+
+    return 0;
+}
+
+static int FromAnotherThread(void) {
+    int failures[2] = { -1, 1 };
+    HANDLE thread = CreateThread(NULL, 0, Nothing, failures, 0, NULL);
+
+    if (!thread) {
+        return -1;
+    }
+
+    WaitForSingleObject(thread, 10000);
+    CloseHandle(thread);
+    return failures[0];
+}
+
+static void AfterClosing(const char* when) {
+    int failures[2] = { -1, 0 };
+    char line[80];
+    Nothing(failures);
+    snprintf(line, sizeof(line), "%s after-closing %s failures=%d", failures[0] ? "FAIL" : "ok", when, failures[0]);
+    Say(line);
+}
+
+/*
+ * The world of the game ends. Before the closing stage the tables serve as ever; after it, when the client closes from
+ * inside the world, they answer nothing.
+ */
+static void OnLife(const ext_life* life) {
+    char line[120];
+
+    if (life->event != EXT_LIFE_WORLD_LEAVE) {
+        return;
+    }
+
+    if (s_closing) {
+        AfterClosing("world-leave");
+        return;
+    }
+
+    snprintf(line, sizeof(line), "world-leave serving state=%d toc=%d", s_lua->state() != NULL, s_files->exists("Interface\\GlueXML\\GlueXML.toc", 0));
+    Say(line);
+}
+
+/* ---- ProbeDo(what) */
+
+static int Do(void* state, void* user) {
+    const char* what = s_lua->to_lstring(state, 1, NULL);
+    char line[200];
+    (void)user;
+
+    if (!what) {
+        return 0;
+    }
+
+    if (!strcmp(what, "replace")) {
+        Check(s_interface->register_function("ProbeAdd", Add, (void*)&s_frames) == 1, "replace ProbeAdd");
+    } else if (!strcmp(what, "remove")) {
+        Check(s_interface->register_function("ProbeAdd", NULL, NULL) == 1, "remove ProbeAdd");
+        Check(s_interface->register_function("ProbeAdd", NULL, NULL) == 0, "remove ProbeAdd twice answers 0");
+        Check(s_interface->register_function("ProbeNever", NULL, NULL) == 0, "remove an unknown name answers 0");
+        Check(s_interface->register_function(NULL, Add, NULL) == 0 && s_interface->register_function("", Add, NULL) == 0, "no name answers 0");
+    } else if (!strcmp(what, "remove-echo")) {
+        Check(s_interface->register_function("ProbeEcho", NULL, NULL) == 1, "remove ProbeEcho");
+    } else if (!strcmp(what, "late")) {
+        Check(s_interface->register_function("ProbeLate", Secure, NULL) == 1, "register ProbeLate");
+    } else if (!strcmp(what, "threads")) {
+        int failures = FromAnotherThread();
+        snprintf(line, sizeof(line), "%s threads failures=%d", failures ? "FAIL" : "ok", failures);
+        Say(line);
+    } else if (!strcmp(what, "wrong")) {
+        int top = s_lua->top(state);
+        int32_t index = s_interface->event_index("PROBE_EVENT", -1);
+
+        Check(s_lua->protect(state, 0, NULL, NULL) == -1 && s_lua->top(state) == top + 1 && s_lua->type(state, -1) == 4, "protect without a function");
+        s_lua->set_top(state, top);
+        Check(s_lua->protect(state, top + 5, Never, NULL) == -1 && s_lua->top(state) == top + 1, "protect with too many arguments");
+        s_lua->set_top(state, top);
+        Check(s_lua->protect(state, -1, Never, NULL) == -1, "protect with a negative count");
+        s_lua->set_top(state, top);
+        Check(s_lua->protect(NULL, 0, Never, NULL) == -1, "protect without a state");
+        s_lua->as_own(NULL, NULL);
+        Check(s_lua->is_secure(NULL) == 0 && s_lua->top(NULL) == 0, "null state");
+        s_interface->signal_event(state, 0x7FFFFFFF, 1);
+        s_interface->signal_event(state, index < 0 ? 0 : (uint32_t)index, 0);
+        s_interface->signal_event(state, index < 0 ? 0 : (uint32_t)index, top + 50);
+        s_interface->signal_event(NULL, 0, 1);
+        s_interface->execute(NULL, "probe");
+        Check(s_interface->event_index(NULL, -1) == -1 && s_interface->event_index("NO_SUCH_EVENT", 5) == -1 && s_interface->event_index("PROBE_EVENT", 0x7FFFFFFF) == index, "event_index wrong arguments");
+        Check(s_net->send(s_net->first_opcode(), NULL, 4) == 0, "send without a body");
+        Check(s_lua->top(state) == top, "wrong uses leave the stack");
+    } else if (!strcmp(what, "execute")) {
+        s_interface->execute("PROBE_EXECUTED = (PROBE_EXECUTED or 0) + 1", "probe-execute");
+        s_interface->execute("error('probe execute error')", "probe-execute-error");
+        s_interface->execute("this is not lua", "probe-execute-syntax");
+    } else if (!strcmp(what, "names-short")) {
+        s_badNames = 1;
+    } else if (!strcmp(what, "names-moved")) {
+        s_badNames = 2;
+    } else if (!strcmp(what, "names-null")) {
+        s_badNames = 3;
+    } else if (!strcmp(what, "net")) {
+        snprintf(line, sizeof(line), "net first=%u connected=%d send=%d", (unsigned)s_net->first_opcode(), s_net->connected(), s_net->send(s_net->first_opcode(), "abc", 3));
+        Say(line);
+    } else if (!strcmp(what, "net-off")) {
+        s_net->set_receive(NULL);
+        s_net->set_character_create(NULL);
+    } else if (!strcmp(what, "net-on")) {
+        s_net->set_receive(OnReceive);
+        s_net->set_character_create(OnCharacterCreate);
+    } else if (!strcmp(what, "files")) {
+        Files("asked");
+    } else if (!strcmp(what, "resolver-off")) {
+        s_files->set_resolver(NULL);
+    } else if (!strcmp(what, "resolver-on")) {
+        s_files->set_resolver(OnResolve);
+    } else if (!strcmp(what, "index")) {
+        int32_t first = s_interface->event_index("probe_event", -1);
+        snprintf(line, sizeof(line), "index probe_event=%d hinted=%d second=%d", (int)first, (int)s_interface->event_index("PROBE_EVENT", first), (int)s_interface->event_index("PROBE_SECOND", first));
+        Say(line);
+    }
+
+    return 0;
+}
+
+static void RegisterAll(void) {
+    int ok = 1;
+    ok &= s_interface->register_function("ProbeAdd", Add, NULL);
+    ok &= s_interface->register_function("ProbeFail", Fail, NULL);
+    ok &= s_interface->register_function("ProbeEcho", Echo, NULL);
+    ok &= s_interface->register_function("ProbeTable", Table, NULL);
+    ok &= s_interface->register_function("ProbeSecure", Secure, NULL);
+    ok &= s_interface->register_function("ProbeSignal", Signal, NULL);
+    ok &= s_interface->register_function("ProbeNested", Nested, NULL);
+    ok &= s_interface->register_function("ProbeBad", Bad, NULL);
+    ok &= s_interface->register_function("ProbeLog", Log, NULL);
+    ok &= s_interface->register_function("ProbeOwn", Own, NULL);
+    ok &= s_interface->register_function("ProbeDo", Do, NULL);
+    Check(ok, "register the functions");
+}
+
+/* ---- The host */
+
+static void OnDump(void* user, const void* bytes, uint32_t size) {
+    FILE* file = fopen("probe-dump.bin", "wb");
+    (void)user;
+
+    if (file) {
+        fwrite(bytes, 1, size, file);
+        fclose(file);
+    }
+}
+
+static void OnStage(uint32_t stage) {
+    char line[80];
+    snprintf(line, sizeof(line), "stage %u", (unsigned)stage);
+    Say(line);
+
+    if (stage == EXT_HOST_STAGE_ENGINE) {
+        char name[260] = "";
+
+        if (GetEnvironmentVariableA("EXT_TABLES_PROBE_DUMP", name, sizeof(name))) {
+            Check(s_files->read(name, 0, 1u << 20, OnDump, NULL) == EXT_FILE_OK, "dump");
+        }
+
+        Files("engine");
+    }
+
+    if (stage == EXT_HOST_STAGE_CLOSING) {
+        /* The tables serve for the last time. */
+        Files("closing");
+        s_closing = 1;
+    }
+}
+
+/* In the real client: once the login screen runs, one event of ours with two arguments, signalled as the client would. */
+static void SignalWork(void* user) {
+    void* state = s_lua->state();
+    int32_t index = s_interface->event_index("PROBE_EVENT", -1);
+    char line[120];
+    (void)user;
+
+    snprintf(line, sizeof(line), "frame %u state=%d index=%d", s_frames, state != NULL, (int)index);
+    Say(line);
+
+    if (state && index >= 0) {
+        int top = s_lua->top(state);
+        s_lua->push_lstring(state, "PROBE_EVENT", 11);
+        s_lua->push_number(state, 42);
+        s_lua->push_lstring(state, "from the frame", 14);
+        s_interface->signal_event(state, (uint32_t)index, 3);
+        s_lua->set_top(state, top);
+    }
+}
+
+static void OnFrame(void) {
+    s_frames++;
+
+    if (s_closing == 1) {
+        s_closing = 2;
+        AfterClosing("frame");
+    } else if (s_frames == 120 || s_frames == 240) {
+        s_lua->as_own(SignalWork, NULL);
+    }
+
+    if (s_quit && s_frames == s_quit) {
+        s_interface->execute("QuitGame()", "probe-quit");
+    }
+}
+
+int32_t ext_host_start(const ext_host_api* api) {
+    char mode[32] = "";
+    char line[160];
+
+    if (api->abi != EXT_HOST_ABI || api->struct_size < EXT_HOST_NEEDS(get)) {
+        return 0;
+    }
+
+    s_table = api->open("tables-probe");
+
+    if (!s_table) {
+        return 0;
+    }
+
+    s_api = api;
+    s_frames = 0;
+    s_creates = 0;
+    s_closing = 0;
+    s_resolves = 0;
+    GetEnvironmentVariableA("EXT_TABLES_PROBE", mode, sizeof(mode));
+    s_quit = GetEnvironmentVariableA("EXT_TABLES_PROBE_QUIT", line, sizeof(line)) ? (unsigned)atoi(line) : 0;
+
+    s_lua = (const ext_lua_api*)api->get("lua", EXT_LUA_VERSION);
+    s_interface = (const ext_interface_api*)api->get("interface", EXT_INTERFACE_VERSION);
+    s_net = (const ext_net_api*)api->get("net", EXT_NET_VERSION);
+    s_files = (const ext_files_api*)api->get("files", EXT_FILES_VERSION);
+
+    if (!s_lua || !s_interface || !s_net || !s_files) {
+        Say("FAIL a table is missing");
+        api->close(s_table);
+        return 0;
+    }
+
+    Check(!api->get("lua", 2) && !api->get("interface", 1) && !api->get("files", 1) && !api->get("packets", 1), "unknown names and versions answer null");
+    Check(s_lua->version == EXT_LUA_VERSION && s_lua->struct_size >= EXT_TABLE_NEEDS(ext_lua_api, as_own), "lua size and version");
+    Check(s_interface->version == EXT_INTERFACE_VERSION && s_interface->struct_size >= EXT_TABLE_NEEDS(ext_interface_api, execute), "interface size and version");
+    Check(s_net->version == EXT_NET_VERSION && s_net->struct_size >= EXT_TABLE_NEEDS(ext_net_api, set_character_create), "net size and version");
+    Check(s_files->version == EXT_FILES_VERSION && s_files->struct_size >= EXT_TABLE_NEEDS(ext_files_api, set_resolver), "files size and version");
+
+    snprintf(line, sizeof(line), "start state=%d connected=%d first=%u", s_lua->state() != NULL, s_net->connected(), (unsigned)s_net->first_opcode());
+    Say(line);
+
+    RegisterAll();
+    s_interface->set_event_names(OnEventNames);
+    s_interface->set_load(OnLoad);
+    s_net->set_receive(OnReceive);
+    s_net->set_character_create(OnCharacterCreate);
+    s_files->set_resolver(OnResolve);
+    Files("start");
+    api->set_stage(OnStage);
+    api->set_frame(OnFrame);
+    Check(s_table->on_life(s_table, EXT_KIND_UNIT, OnLife, NULL) == EXT_OK, "on_life");
+
+    if (!strcmp(mode, "refuse")) {
+        Say("refusing to start");
+        api->close(s_table);
+        return 0;
+    }
+
+    return 1;
+}
+
+void ext_host_stop(void) {
+    if (s_closing) {
+        AfterClosing("stop");
+    }
+
+    Say("stopped");
+    s_api->close(s_table);
+    free((void*)s_names);
+    s_names = NULL;
+}
