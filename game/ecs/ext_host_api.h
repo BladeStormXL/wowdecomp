@@ -32,7 +32,8 @@ extern "C" {
  * EXT_HOST_STAGE_CLOSING: the client starts to close. The script system, the graphics device and the archives are
  * still there and go right after: what `get` returned works for the last time during this call. The world of the game
  * and the game interface are there only when the client closes from inside the world; after a normal exit of the game
- * the world was left before. So the state of the world is saved at EXT_LIFE_WORLD_LEAVE, never here.
+ * the world was left before. So the state of the world is saved at
+ * EXT_LIFE_WORLD_LEAVE or here, whichever comes first.
  * After it only the extension tables answer (open, close, is_running and the functions of ext_api.h), until
  * ext_host_stop has returned. When the client closes from inside the world, the LEAVE and WORLD_LEAVE of the tables
  * still open come after this stage: what `get` returned is dead in them.
@@ -74,7 +75,7 @@ typedef struct ext_host_api {
      * of the extension still calls through it is dropped and nothing else.
      */
     void (*close)(const ext_api* table);
-    /* 0 once a callback of the table faulted: it gets no more calls, and it stays allocated until close. */
+    /* 0 once a callback of the table faulted: it gets no more calls and is still to be closed. */
     int32_t (*is_running)(const ext_api* table);
 
     /* Null: the default, which just calls. */
