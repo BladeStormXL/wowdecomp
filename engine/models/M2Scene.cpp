@@ -1056,9 +1056,13 @@ static void SortElements(const CM2Scene* scene, TSGrowableArray<uint32_t>& list,
     s_sortKeys.SetCount(count);
     M2SortKey* keys = s_sortKeys.m_data;
 
-    for (uint32_t i = 0; i < count; i++) {
-        keys[i].m_element = list.m_data[i];
-        makeKey(&scene->m_elements.m_data[list.m_data[i]], i, keys[i]);
+    {
+        PROFILE_ZONE_N("M2 sort keys");
+
+        for (uint32_t i = 0; i < count; i++) {
+            keys[i].m_element = list.m_data[i];
+            makeKey(&scene->m_elements.m_data[list.m_data[i]], i, keys[i]);
+        }
     }
 
     SortKeys(count);
