@@ -1,7 +1,7 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_SORTTABLE_H
+#pragma once
+
 #include "game/world/visibility/CWorldOcclusion.h"
 #include "game/world/terrain/MapLowDetail.h"
-#define WOW_SOURCE_WORLDCLIENT_SORTTABLE_H
 
 #include <cstddef>
 #include <cstdint>
@@ -37,5 +37,3 @@ class CSortTable {
 #endif
     void BuildPlanes(const C3Vector& dir, const C3Vector& origin);
 };
-
-#endif
