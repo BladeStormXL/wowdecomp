@@ -7756,6 +7756,56 @@ void CM2Model::AttachToSceneRecursive(CM2Scene* scene) {
     }
 }
 
+CM2Model::SHADOW_CASTER CM2Model::PrepareShadowCaster() {
+    if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
+        const uint32_t loaded = CM2Shared::SHARED_FLAGS::FLAG_MODEL_LOADED | CM2Shared::SHARED_FLAGS::FLAG_SKIN_LOADED;
+
+        if (!(this->m_creationFlags & INSTANCE_FLAGS::INSTANCE_INITIALIZE_ON_DEMAND) || (this->m_shared->m_flags & loaded) != loaded) {
+            return SHADOW_CASTER_NOT_LOADED;
+        }
+
+        this->InitializeLoaded();
+    }
+
+    if (this->m_attachParent || this->m_attachList || this->m_shared->m_billboardBoneCount) {
+        return SHADOW_CASTER_ANIMATED;
+    }
+
+    M2Data* data = this->m_shared->m_data;
+
+    for (uint32_t i = 0; i < data->bones.count; i++) {
+        if ((data->bones[i].flags | this->m_bones[i].flags) & (M2CompBone::FLAGS::LOCAL_TRANSFORM_MASK | M2CompBone::FLAGS::BILLBOARD_MASK | M2CompBone::FLAGS::PARENT_OVERRIDE_MASK)) {
+            return SHADOW_CASTER_ANIMATED;
+        }
+    }
+
+    for (uint32_t i = 0; i < data->colors.count; i++) {
+        const M2TrackBase& track = data->colors[i].m_alpha;
+
+        if (track.m_sequenceTimes.count > 1 || (track.m_sequenceTimes.count == 1 && track.m_sequenceTimes[0].count > 1)) {
+            return SHADOW_CASTER_ANIMATED;
+        }
+    }
+
+    for (uint32_t i = 0; i < data->textureWeights.count; i++) {
+        const M2TrackBase& track = data->textureWeights[i].m_weight;
+
+        if (track.m_sequenceTimes.count > 1 || (track.m_sequenceTimes.count == 1 && track.m_sequenceTimes[0].count > 1)) {
+            return SHADOW_CASTER_ANIMATED;
+        }
+    }
+
+    if (this->m_frameStamp != this->m_scene->m_frameStamp) {
+        const C44Matrix matrix = this->m_worldTransform * this->m_scene->m_view;
+
+        for (uint32_t i = 0; i < data->bones.count; i++) {
+            this->m_boneMatrices[i] = matrix;
+        }
+    }
+
+    return SHADOW_CASTER_STILL;
+}
+
 // VERIFY: 3596777a manual
 // OFFSET: 0x00834660
 void CM2Model::GatherModelBatchesShadowMap(CModelBatchList& untextured, CModelBatchList& textured) {
