@@ -1,6 +1,10 @@
 #include "tools/render-bench/World.h"
 
+#include <algorithm>
 #include <cmath>
+#include <iterator>
+#include <span>
+#include <vector>
 #include <cstdlib>
 #include <cstring>
 #include "engine/blizzard-core/files/SFile2-Core.h"
@@ -22,12 +26,21 @@
 #include "game/ui/framework/GameUI.h"
 #include "game/ui/framework/WorldFrame.h"
 #include "game/world/Barrier.h"
+#include "engine/math/NTempest.h"
+#include "engine/math/cmath.h"
+#include "engine/math/geometry/C3Ray.h"
+#include "engine/math/geometry/C3Segment.h"
+#include "game/world/buildings/BuildingData.h"
+#include "game/world/buildings/CMapObj.h"
+#include "game/world/buildings/MapObjGroup.h"
+#include "game/world/buildings/MapObjDef.h"
 #include "game/world/lighting/DayNight.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
 #include "game/world/time/FrameTime.h"
 #include "game/world/weather/MapWeather.h"
 #include "game/world/map/Types.h"
 #include "game/world/World.h"
+#include "tools/render-bench/Buildings.h"
 #include "tools/render-bench/Clock.h"
 #include "tools/render-bench/Entities.h"
 
@@ -38,6 +51,8 @@ static CGWorldFrame* s_frame;
 static const MapRec* s_map;
 static int32_t s_timeOfDay;
 static WorldLook s_look;
+static CMapBaseObj* s_building;
+static float s_farClip;
 
 void WorldInitialize() {
     CameraRegisterCVars();
@@ -101,6 +116,7 @@ bool WorldOpen(int32_t mapId, const C3Vector& position, float yaw, float pitch, 
     C3Vector start = position;
     CWorld::LoadMap(map->m_Directory, &start, map->m_ID, 1);
     s_map = map;
+    s_farClip = World::farClip;
     s_timeOfDay = timeOfDay;
     s_look = look;
     CGWorldFrame::SetScreenEffect(look.screenEffect);
@@ -112,12 +128,209 @@ bool WorldOpen(int32_t mapId, const C3Vector& position, float yaw, float pitch, 
     return true;
 }
 
+bool WorldAddBuilding(const char* file, const C3Vector& position, CAaBox& bounds) {
+    if (!s_map || s_building || !SFile::FileExists(file)) {
+        return false;
+    }
+
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    CWorld::SetNoPortalCulling(true);
+#endif
+
+    CMapBaseObj* const object = CWorld::ObjectCreate(file, position, 0.0f, 1, 0, 0, 0, nullptr, nullptr, 0);
+    s_building = object;
+    CMapObjDef* const def = static_cast<CMapObjDef*>(object);
+
+    if (!def->mapObj->isGroupLoaded || !def->mapObj->root) {
+        return false;
+    }
+
+    // A building alone is looked at from as far as it is large: the fog of the map would hide the large ones.
+    g_theGxDevicePtr->MasterEnableSet(GxMasterEnable_Fog, Gx_Disable);
+    bounds = def->bbox;
+    return true;
+}
+
+namespace {
+
+/** From 0 to 1, the same in every run. */
+class QueryRandom {
+    public:
+    float Next() {
+        m_state = m_state * 6364136223846793005ull + 1442695040888963407ull;
+        return static_cast<float>(m_state >> 40) * (1.0f / 0x1000000);
+    }
+
+    private:
+    uint64_t m_state = 0x9E3779B97F4A7C15ull;
+};
+
+} // namespace
+
+bool WorldCheckBuildingLines(uint32_t count, BuildingLines& lines) {
+    // Not asked: the faces that are blended only (WORLD_QUERY_WMO_NON_OPAQUE). The two ways the client walks a
+    // leaf, with and without its cache, do not skip the same faces for that question, in the stock buildings too.
+    static const uint32_t QUERIES[] = {
+        WORLD_QUERY_WMO_COLLISION,
+        WORLD_QUERY_WMO_COLLISION | WORLD_QUERY_WMO_CAMERA,
+        WORLD_QUERY_WMO_RENDER,
+    };
+
+    if (!s_building) {
+        return false;
+    }
+
+    CMapObj* const mapObj = static_cast<CMapObjDef*>(s_building)->mapObj;
+    lines.rootFlags = mapObj->root->flags;
+    memcpy(&lines.rootAmbient, &mapObj->root->ambientColor, sizeof(lines.rootAmbient));
+    const uint32_t groupCount = static_cast<uint32_t>(mapObj->root->groups.size());
+    const uint32_t each = std::max<uint32_t>(count / std::max<uint32_t>(groupCount, 1), 16);
+    QueryRandom random;
+
+    for (uint32_t index = 0; index < groupCount; index++) {
+        CMapObjGroup* const group = mapObj->groups[index];
+
+        if (!group->IsLoaded() && !group->asyncObject) {
+            mapObj->ReadGroup(index);
+        }
+
+        mapObj->WaitLoadGroup(index);
+
+        if (!group->data) {
+            lines.groupsNotRead++;
+            continue;
+        }
+
+        const BuildingGroup& data = *group->data;
+        lines.faces += data.faces.Count();
+        lines.groupsWithColors += !data.colors.empty();
+        lines.groupsWithColors2 += !data.colors2.empty();
+        lines.groupsInside += !(data.flags & BuildingGroup::F_EXTERIOR_CLASSIFICATION_MASK);
+        lines.groupsWithOwnAmbient += data.hasAmbientColor;
+
+        for (const CImVector& color : data.colors) {
+            lines.colorSum += static_cast<uint64_t>(color.r) + color.g + color.b;
+            lines.colorCount += 3;
+        }
+
+        if (data.nodes.empty()) {
+            lines.groupsWithoutTree++;
+            continue;
+        }
+
+        // Every face a leaf of the tree names, once.
+        std::vector<bool> named(data.faces.Count());
+        std::vector<uint32_t> faces;
+
+        for (size_t i = 0; i < data.nodeFaces16.size() + data.nodeFaces32.size(); i++) {
+            const uint32_t face = data.NodeFace(static_cast<uint32_t>(i));
+
+            if (!named[face]) {
+                named[face] = true;
+                faces.push_back(face);
+            }
+        }
+
+        lines.groups++;
+        lines.treeFaces += faces.size();
+        const CAaBox& box = data.bounds;
+        const C3Vector size(box.t.x - box.b.x, box.t.y - box.b.y, box.t.z - box.b.z);
+        const auto point = [&]() {
+            return C3Vector(box.b.x + size.x * (random.Next() * 1.2f - 0.1f), box.b.y + size.y * (random.Next() * 1.2f - 0.1f), box.b.z + size.z * (random.Next() * 1.2f - 0.1f));
+        };
+
+        for (uint32_t i = 0; i < each; i++) {
+            C3Segment line;
+            line.start = point();
+            line.end = point();
+
+            // Every other line is short, or straight down: what a step and a fall ask.
+            if (i % 4 == 1) {
+                line.end = C3Vector(line.start.x + (random.Next() - 0.5f) * 6.0f, line.start.y + (random.Next() - 0.5f) * 6.0f, line.start.z + (random.Next() - 0.5f) * 6.0f);
+            } else if (i % 4 == 3) {
+                line.end = C3Vector(line.start.x, line.start.y, box.b.z - 1.0f);
+            }
+
+            const uint32_t flags = QUERIES[i % std::size(QUERIES)];
+            const uint16_t ignore = static_cast<uint16_t>(CMapObj::CreateWmoIgnoreFlags(flags));
+            float fast = 1.0f;
+            float slow = 1.0f;
+            int32_t face = -1;
+            C3Segment asked = line;
+            const bool fastHit = group->Intersect(asked, &fast, flags, ignore, &face);
+            const bool slowHit = BuildingSlowIntersect(data, faces, mapObj->root->materials.data(), line, ignore | BuildingFace::F_COLLIDE_HIT, slow);
+            lines.lines++;
+            lines.hits += slowHit;
+
+            // Counted apart: the slow answer is nearer, which is a face the walk of the tree passed by.
+            if (fastHit != slowHit || memcmp(&fast, &slow, sizeof(fast))) {
+                (slowHit && (!fastHit || slow < fast) ? lines.grazed : lines.different)++;
+            }
+        }
+    }
+
+    return true;
+}
+
+bool WorldBuildingLiquidPoint(C3Vector& point) {
+    if (!s_building) {
+        return false;
+    }
+
+    CMapObjDef* const def = static_cast<CMapObjDef*>(s_building);
+    CMapObj* const mapObj = def->mapObj;
+
+    for (uint32_t index = 0; index < mapObj->root->groups.size(); index++) {
+        CMapObjGroup* const group = mapObj->groups[index];
+
+        if (!group->IsLoaded() && !group->asyncObject) {
+            mapObj->ReadGroup(index);
+        }
+
+        mapObj->WaitLoadGroup(index);
+
+        if (!group->data || !group->GetLiquidType()) {
+            continue;
+        }
+
+        const BuildingGroup& data = *group->data;
+        const BuildingLiquid& liquid = data.liquid;
+        C3Vector local((data.bounds.b.x + data.bounds.t.x) * 0.5f, (data.bounds.b.y + data.bounds.t.y) * 0.5f, (data.bounds.b.z + data.bounds.t.z) * 0.5f);
+
+        // Under the first tile that has liquid, a yard below the lowest level; the middle of a group that is full.
+        for (uint32_t tile = 0; tile < liquid.tiles.size(); tile++) {
+            if ((liquid.tiles[tile].flags & BuildingLiquidTile::LIQUID_TYPE_MASK) != BuildingLiquidTile::LIQUID_TYPE_NONE) {
+                const C3Vector& corner = liquid.positions[(tile / liquid.tilesX) * liquid.vertsX + tile % liquid.tilesX];
+                local = C3Vector(corner.x + 2.0f, corner.y + 2.0f, liquid.minLevel - 1.0f);
+                break;
+            }
+        }
+
+        point = local * def->mat;
+        printf("liquid: group %u, type %d, %u by %u tiles, levels %.1f to %.1f\n", index, group->GetLiquidType(), liquid.tilesX, liquid.tilesY, liquid.minLevel, liquid.maxLevel);
+        return true;
+    }
+
+    return false;
+}
+
+void WorldSeeAsFarAs(float distance) {
+    World::farClip = std::max(World::farClip, distance);
+}
+
 void WorldClose() {
     if (!s_map) {
         return;
     }
 
     EntitiesDestroy();
+
+    if (s_building) {
+        CWorld::ObjectDestroy(s_building);
+        s_building = nullptr;
+    }
+
+    World::farClip = s_farClip;
     s_map = nullptr;
     World::UnloadMap();
 

@@ -4,13 +4,24 @@
 #include <cctype>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include <map>
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/world/buildings/BuildingChunks.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/NTempest.h"
+#include "engine/math/cmath.h"
+#include "engine/math/geometry/C3Ray.h"
+#include "engine/math/geometry/C3Segment.h"
+#include "game/data/Types.h"
 #include "game/world/buildings/BuildingRead.h"
+#include "game/world/buildings/MapObjGroup.h"
+#include "game/world/queries/AaBsp.h"
+#include "game/world/map/WorldFileNames.h"
 #include "tools/render-bench/Startup.h"
 
 // See Buildings.h.
@@ -40,8 +51,15 @@ bool ReadFile(const std::string& name, File& out) {
     return read;
 }
 
-/** "name_012.wmo" is a group of "name.wmo". */
-bool IsGroup(const std::string& name, std::string& root) {
+/** "name_012.wmo" is a group of "name.wmo", and "name_012_lod1.wmo" the same group with less detail. */
+bool IsGroup(const std::string& file, std::string& root) {
+    std::string name = file;
+    const size_t lod = name.rfind("_lod");
+
+    if (lod != std::string::npos && lod + 9 == name.size() && isdigit(static_cast<unsigned char>(name[lod + 4]))) {
+        name.erase(lod, 5);
+    }
+
     const size_t length = name.size();
 
     if (length < 8 || name[length - 8] != '_' || !isdigit(static_cast<unsigned char>(name[length - 7])) || !isdigit(static_cast<unsigned char>(name[length - 6]))
@@ -272,7 +290,15 @@ bool Use(const BuildingRoot& root) {
         return Fault("no fog or no group");
     }
 
+    if (!root.levels || root.groupFiles.size() % root.groups.size()) {
+        return Fault("levels of detail outside what a group can name");
+    }
+
     for (const BuildingMaterial& material : root.materials) {
+        if (material.textureCount > BuildingMaterial::MAX_TEXTURES) {
+            return Fault("a material with more textures than the client has");
+        }
+
         for (uint32_t i = 0; i < material.textureCount; i++) {
             if (material.textureFiles[i].name != FileRef::NO_NAME && material.textureFiles[i].name >= names) {
                 return Fault("a texture name outside the names");
@@ -305,8 +331,24 @@ bool Use(const BuildingRoot& root) {
     }
 
     for (const BuildingDoodad& doodad : root.doodads) {
-        if (doodad.model.name >= names) {
+        // A doodad of a root that names its files by number may name none: nothing is made for it.
+        if (!doodad.model.id && doodad.model.name >= names && !(root.filesByNumber && doodad.model.name == FileRef::NO_NAME)) {
             return Fault("a doodad name outside the names");
+        }
+    }
+
+    return true;
+}
+
+bool UseBatches(std::span<const BuildingBatch> batches, const BuildingGroup& group, const BuildingRootFacts& root) {
+    for (const BuildingBatch& batch : batches) {
+        if (static_cast<uint64_t>(batch.indexStart) + batch.count > group.faces.CornerCount() || batch.material >= root.materialCount) {
+            return Fault("a batch outside the corners or the materials");
+        }
+
+        // The stock reader takes a batch whose first vertex is after its last one, as the stock client does.
+        if (batch.count && (batch.vertexEnd >= group.positions.size() || (root.filesByNumber && batch.vertexStart > batch.vertexEnd))) {
+            return Fault("a batch outside the vertices");
         }
     }
 
@@ -327,7 +369,11 @@ bool Use(const BuildingGroup& group, const BuildingRootFacts& root) {
     void* const indexStorage = indexBuffer.bytes;
     faces.CopyCorners16({ static_cast<uint16_t*>(indexStorage), faces.CornerCount() });
 
-    if (faces.indices16.size() + faces.indices32.size() != faces.CornerCount() || faces.material.size() != faces.Count()) {
+    if (faces.CornerCount() % 3 || (!faces.indices16.empty() && !faces.indices32.empty())) {
+        return Fault("corners that are not whole faces, or of both widths");
+    }
+
+    if (faces.HasFaceFacts() ? faces.material.size() != faces.Count() || faces.flags.size() != faces.Count() : !group.level || !faces.material.empty()) {
         return Fault("lists of the faces of different lengths");
     }
 
@@ -343,11 +389,31 @@ bool Use(const BuildingGroup& group, const BuildingRootFacts& root) {
         }
     }
 
-    if (group.normals.size() != vertices || group.texCoords[0].size() != vertices || (!group.texCoords[1].empty() && group.texCoords[1].size() != vertices)) {
+    // The type of the ground, as the query for it asks.
+    if (faces.HasFaceFacts()) {
+        uint32_t groundType = 0;
+        uint32_t sum = 0;
+
+        for (uint32_t face = 0; face < faces.Count(); face++) {
+            sum += faces.OwnGroundType(face, groundType) ? groundType : 0;
+        }
+
+        static volatile uint32_t s_sum;
+        s_sum = sum;
+    }
+
+    if (group.normals.size() != vertices || (!root.filesByNumber && group.texCoords[0].size() != vertices)) {
         return Fault("normals or texture coordinates of another length than the vertices");
     }
 
-    if ((!group.colors.empty() && group.colors.size() < vertices) || (!group.colors2.empty() && group.colors2.size() < vertices)) {
+    for (const std::span<const C2Vector>& texCoords : group.texCoords) {
+        if (!texCoords.empty() && texCoords.size() != vertices) {
+            return Fault("texture coordinates of another length than the vertices");
+        }
+    }
+
+    if ((!group.colors.empty() && group.colors.size() < vertices) || (!group.colors2.empty() && group.colors2.size() < vertices)
+        || (!group.layerColors.empty() && group.layerColors.size() < vertices)) {
         return Fault("fewer vertex colours than vertices");
     }
 
@@ -355,14 +421,8 @@ bool Use(const BuildingGroup& group, const BuildingRootFacts& root) {
         return Fault("fewer batches than counted");
     }
 
-    for (const BuildingBatch& batch : group.batches) {
-        if (static_cast<uint64_t>(batch.indexStart) + batch.count > faces.CornerCount() || batch.material >= root.materialCount) {
-            return Fault("a batch outside the corners or the materials");
-        }
-
-        if (batch.count && batch.vertexEnd >= vertices) {
-            return Fault("a batch outside the vertices");
-        }
+    if (!UseBatches(group.batches, group, root) || !UseBatches(group.shadowBatches, group, root) || !UseBatches(group.prepassBatches, group, root)) {
+        return false;
     }
 
     if (group.transBatchCount && group.batches[group.transBatchCount - 1].vertexEnd >= vertices) {
@@ -379,6 +439,12 @@ bool Use(const BuildingGroup& group, const BuildingRootFacts& root) {
         }
     }
 
+    for (const uint16_t light : group.newLights) {
+        if (light >= root.newLightCount) {
+            return Fault("a newer light the root does not have");
+        }
+    }
+
     for (const uint16_t doodad : group.doodads) {
         if (doodad >= root.doodadCount) {
             return Fault("a doodad the root does not have");
@@ -388,6 +454,24 @@ bool Use(const BuildingGroup& group, const BuildingRootFacts& root) {
     for (const uint8_t fog : group.fogs) {
         if (fog && fog >= root.fogCount) {
             return Fault("a fog the root does not have");
+        }
+    }
+
+    for (const uint16_t fog : group.fogVolumes) {
+        if (fog >= root.fogCount) {
+            return Fault("a fog volume the root does not have");
+        }
+    }
+
+    for (const BuildingPointLightSet& set : group.pointLightSets) {
+        if (static_cast<uint64_t>(set.first) + set.count > group.pointLights.size()) {
+            return Fault("a set of point lights outside the point lights");
+        }
+    }
+
+    for (const uint16_t other : { group.splitParentOrFirstChild, group.splitNextChild }) {
+        if (other != BuildingGroup::NO_GROUP && other >= root.groupCount) {
+            return Fault("a split group the root does not have");
         }
     }
 
@@ -451,6 +535,255 @@ bool Use(const BuildingGroup& group, const BuildingRootFacts& root) {
     return true;
 }
 
+/** What was read of one kind of building, stock or newer. */
+struct Counts {
+    uint32_t rootsRead = 0;
+    uint32_t rootsRefused = 0;
+    uint32_t rootsMissing = 0;
+    uint32_t groupsRead = 0;
+    uint32_t lowerRead = 0;
+    uint32_t groupsRefused = 0;
+    uint32_t groupsMissing = 0;
+    uint32_t groupsWithoutRoot = 0;
+    uint32_t groupsTooWide = 0;
+    uint64_t fileBytes = 0;
+    uint64_t heldBytes = 0;
+    double seconds = 0.0;
+};
+
+struct Sample {
+    File file;
+    BuildingRootFacts facts;
+    bool isRoot = false;
+    uint8_t level = 0;
+};
+
+double Seconds() {
+    LARGE_INTEGER now;
+    LARGE_INTEGER frequency;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&frequency);
+    return static_cast<double>(now.QuadPart) / static_cast<double>(frequency.QuadPart);
+}
+
+/** How many of the files a kind of thing names by number have a name, and are in the archives. */
+struct NamedFiles {
+    std::map<uint32_t, bool> present;
+    uint32_t named = 0;
+
+    void Add(uint32_t id, const char* extension) {
+        if (!id || this->present.count(id)) {
+            return;
+        }
+
+        char name[260];
+        const bool named = WorldFileNames::Find(id, extension, name, sizeof(name));
+        this->named += named;
+        this->present[id] = SFile::FileExists(name) != 0;
+    }
+
+    void Print(const char* what) const {
+        size_t present = 0;
+
+        for (const auto& [id, there] : this->present) {
+            present += there;
+        }
+
+        printf("%s named by number: %zu, %u with a name in the tables, %zu in the archives\n", what, this->present.size(), this->named, present);
+    }
+};
+
+} // namespace
+
+// See Buildings.h.
+bool BuildingSlowIntersect(const BuildingGroup& group, std::span<const uint32_t> faces, const BuildingMaterial* materials, const C3Segment& line, uint16_t ignore, float& distance) {
+    C3Ray ray;
+    ray.origin = line.start;
+    ray.dir = C3Vector(line.end.x - line.start.x, line.end.y - line.start.y, line.end.z - line.start.z);
+    const float length = CMath::sqrt_(ray.dir.z * ray.dir.z + ray.dir.y * ray.dir.y + ray.dir.x * ray.dir.x);
+    const float inverse = 1.0f / length;
+    const float whole = distance;
+    float farthest = distance * length;
+    bool found = false;
+    ray.dir.x = ray.dir.x * inverse;
+    ray.dir.y = ray.dir.y * inverse;
+    ray.dir.z = inverse * ray.dir.z;
+
+    for (const uint32_t face : faces) {
+        const uint16_t material = group.faces.material[face];
+        const uint16_t bits = static_cast<uint16_t>((group.faces.flags[face] & 0xFF) | ((material & 0xFF) << 8));
+        const bool opaque = material == BuildingFace::NO_MATERIAL || !materials[material].blendMode;
+        float t = 0.0f;
+
+        if ((ignore & bits) || (ignore & (opaque ? BuildingFace::IGNORE_OPAQUE : BuildingFace::IGNORE_BLENDED))) {
+            continue;
+        }
+
+        const bool hit = group.faces.indices32.empty() ? NTempest::Intersect(ray, group.positions.data(), &group.faces.indices16[3 * face], &t, nullptr, 0.002f)
+                                                       : NTempest::Intersect(ray, group.positions.data(), &group.faces.indices32[3 * face], &t, nullptr, 0.002f);
+
+        if (!hit || t < 0.0f || t > farthest) {
+            continue;
+        }
+
+        farthest = t;
+        found = true;
+        distance = std::min(t * inverse, whole);
+    }
+
+    return found;
+}
+
+namespace {
+
+void Put(std::vector<std::byte>& out, const void* data, size_t size) {
+    const auto* bytes = static_cast<const std::byte*>(data);
+    out.insert(out.end(), bytes, bytes + size);
+}
+
+template <class T>
+void Put(std::vector<std::byte>& out, T value) {
+    Put(out, &value, sizeof(value));
+}
+
+void PutChunk(std::vector<std::byte>& out, const char (&tag)[5], const std::vector<std::byte>& body) {
+    Put(out, ChunkTag(tag));
+    Put(out, static_cast<uint32_t>(body.size()));
+    Put(out, body.data(), body.size());
+}
+
+/**
+ * A group file of the newer kind made here, with more vertices than 16 bits name and corners of 32 bits: a sheet of
+ * 257 by 257 vertices with one cell in five filled, the last rows too, and a tree that is one leaf.
+ */
+std::vector<std::byte> MakeWideGroup() {
+    constexpr uint32_t SIDE = 257;
+    std::vector<std::byte> positions;
+    std::vector<std::byte> normals;
+    std::vector<std::byte> texCoords;
+    std::vector<std::byte> corners;
+    std::vector<std::byte> faces;
+    std::vector<std::byte> leafFaces;
+    uint32_t faceCount = 0;
+
+    for (uint32_t y = 0; y < SIDE; y++) {
+        for (uint32_t x = 0; x < SIDE; x++) {
+            Put(positions, C3Vector(static_cast<float>(x), static_cast<float>(y), static_cast<float>((x * 7 + y * 13) % 11) * 0.25f));
+            Put(normals, C3Vector(0.0f, 0.0f, 1.0f));
+            Put(texCoords, C2Vector(static_cast<float>(x), static_cast<float>(y)));
+        }
+    }
+
+    for (uint32_t y = 0; y + 1 < SIDE; y++) {
+        for (uint32_t x = 0; x + 1 < SIDE; x++) {
+            if ((x + y) % 5) {
+                continue;
+            }
+
+            const uint32_t at = y * SIDE + x;
+
+            for (const uint32_t corner : { at, at + 1, at + SIDE, at + 1, at + SIDE + 1, at + SIDE }) {
+                Put(corners, corner);
+            }
+
+            for (uint32_t i = 0; i < 2; i++) {
+                Put(faces, static_cast<uint8_t>(BuildingFace::F_COLLISION));
+                Put(faces, static_cast<uint8_t>(0xFF));
+                Put(leafFaces, static_cast<uint16_t>(faceCount++));
+            }
+        }
+    }
+
+    CAaBspNode leaf = {};
+    leaf.flags = CAaBspNode::Flag_Leaf;
+    leaf.negChild = CAaBspNode::Flag_NoChild;
+    leaf.posChild = CAaBspNode::Flag_NoChild;
+    leaf.nFaces = static_cast<uint16_t>(faceCount);
+    std::vector<std::byte> nodes;
+    Put(nodes, &leaf, sizeof(leaf));
+
+    std::vector<std::byte> group(68, std::byte(0)); // the header of a group, then its chunks
+    const uint32_t flags = BuildingGroup::F_HAS_BSP_TREE | BuildingGroup::F_EXTERIOR;
+    const CAaBox box(C3Vector(0.0f, 0.0f, 0.0f), C3Vector(static_cast<float>(SIDE - 1), static_cast<float>(SIDE - 1), 2.5f));
+    memcpy(group.data() + 0x08, &flags, sizeof(flags));
+    memcpy(group.data() + 0x0C, &box, sizeof(box));
+    PutChunk(group, "MOPY", faces);
+    PutChunk(group, "MOVX", corners);
+    PutChunk(group, "MOVT", positions);
+    PutChunk(group, "MONR", normals);
+    PutChunk(group, "MOTV", texCoords);
+    PutChunk(group, "MOBA", {});
+    PutChunk(group, "MOBN", nodes);
+    PutChunk(group, "MOBR", leafFaces);
+
+    std::vector<std::byte> version;
+    Put(version, uint32_t(17));
+    std::vector<std::byte> file;
+    PutChunk(file, "MVER", version);
+    PutChunk(file, "MOGP", group);
+    return file;
+}
+
+/** Reads the made group, uses it, and asks it lines by the tree and by the slow way. */
+bool CheckWideGroup() {
+    const std::vector<std::byte> file = MakeWideGroup();
+    BuildingRootFacts facts;
+    facts.filesByNumber = true;
+    facts.groupCount = 1;
+    ReadReport report;
+    const std::unique_ptr<BuildingGroup> group = ReadBuildingGroup(file, facts, report, 0);
+
+    if (!group) {
+        printf("wide group: refused: %s: %s\n", TagText(report.chunk).c_str(), report.reason);
+        return false;
+    }
+
+    if (group->faces.FitsCorners16() || !Use(*group, facts)) {
+        printf("wide group: read with narrow corners, or not safe to use\n");
+        return false;
+    }
+
+    CAaBsp tree;
+    tree.Set(group->nodes.data(), static_cast<uint32_t>(group->nodes.size()), group->nodeFaces16.data(), nullptr, static_cast<uint32_t>(group->nodeFaces16.size()), group->bounds);
+    std::vector<uint32_t> faces(group->nodeFaces16.begin(), group->nodeFaces16.end());
+    Random random;
+    uint32_t hits = 0;
+    uint32_t different = 0;
+    uint32_t highHits = 0;
+    constexpr uint32_t LINES = 20000;
+    const auto along = [&](float size) { return static_cast<float>(random.Below(0x10000)) * (1.0f / 0x10000) * size; };
+
+    for (uint32_t i = 0; i < LINES; i++) {
+        C3Segment line;
+        line.start = C3Vector(along(256.0f), along(256.0f), 6.0f);
+        line.end = i % 2 ? C3Vector(line.start.x, line.start.y, -3.0f) : C3Vector(along(256.0f), along(256.0f), -3.0f);
+        float fast = 1.0f;
+        float slow = 1.0f;
+        bool fastHit;
+        uint32_t face = 0;
+
+        {
+            C3Segment asked = line;
+            BspQuery_Segment query(*group, asked, &fast, 0, nullptr);
+            CAaBsp_Query_Segment<BspQuery_Segment> walk;
+            walk.m_aaBsp = &tree;
+            walk.m_f = &query;
+            walk.GetFaceIndices(0, asked, tree.aaBox);
+            fastHit = !BspQuery::hitFaces.empty();
+            face = fastHit ? BspQuery::hitFaces[0] : 0;
+        }
+
+        const bool slowHit = BuildingSlowIntersect(*group, faces, nullptr, line, BuildingFace::F_COLLIDE_HIT, slow);
+        hits += slowHit;
+        highHits += fastHit && group->faces.Corner(3 * face + 2) > 0xFFFF;
+        different += fastHit != slowHit || memcmp(&fast, &slow, sizeof(fast));
+    }
+
+    printf("wide group: %zu vertices, %u faces, corners of 32 bits; %u lines, %u hits, %u on faces with a vertex past 65,535, %u differ from the slow answer\n", group->positions.size(),
+        group->faces.Count(), LINES, hits, highHits, different);
+    return !different && highHits;
+}
+
 } // namespace
 
 bool BuildingsCheck(uint32_t damagedSeconds) {
@@ -467,108 +800,252 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
 
     std::map<std::string, BuildingRootFacts> facts;
     std::map<std::string, uint32_t> unknown;
-    std::vector<File> samples;
-    std::vector<BuildingRootFacts> sampleFacts;
-    std::vector<bool> sampleIsRoot;
-    uint32_t rootsRead = 0;
-    uint32_t rootsRefused = 0;
-    uint32_t rootsMissing = 0;
-    uint32_t groupsRead = 0;
-    uint32_t groupsRefused = 0;
-    uint32_t groupsMissing = 0;
-    uint32_t groupsWithoutRoot = 0;
-    uint64_t fileBytes = 0;
-    uint64_t heldBytes = 0;
+    std::map<std::string, uint32_t> unread;
+    std::map<std::string, bool> groupFilesSeen;
+    std::vector<Sample> samples;
+    uint64_t sampleBytes = 0;
+    size_t filesTaken = 0;
+    Counts stock;
+    Counts modern;
+    NamedFiles textures;
+    NamedFiles models;
+    uint32_t groupsNamedByTable = 0;
+    uint32_t groupsNamedByRoot = 0;
+    uint32_t liquidsWithoutMaterial = 0;
+    uint32_t lastLevelGroups = 0;
+    uint32_t lastLevelDifferent = 0;
+    uint32_t lastLevelMost = 0;
+    uint32_t unknownMost = 0;
     uint32_t faults = 0;
-    const ULONGLONG start = GetTickCount64();
+    std::string biggestName;
+    uint64_t biggestBytes = 0;
+    uint64_t biggestHeld = 0;
+    uint32_t biggestFiles = 0;
+    double biggestSeconds = 0.0;
 
-    // Every seventh file is kept for the damaged copies: a few hundred megabytes at most.
-    const auto keep = [&](File& file, const BuildingRootFacts& rootFacts, bool isRoot, size_t index) {
-        if (damagedSeconds && index % 7 == 0) {
-            samples.push_back(std::move(file));
-            sampleFacts.push_back(rootFacts);
-            sampleIsRoot.push_back(isRoot);
+    // Every seventh file is kept for the damaged copies, up to a few hundred megabytes.
+    const auto keep = [&](File& file, const BuildingRootFacts& rootFacts, bool isRoot, uint8_t level) {
+        if (damagedSeconds && filesTaken++ % 7 == 0 && sampleBytes + file.size <= 400u * 1024 * 1024) {
+            sampleBytes += file.size;
+            samples.push_back({ std::move(file), rootFacts, isRoot, level });
         }
     };
 
-    for (size_t i = 0; i < roots.size(); i++) {
-        File file;
+    const auto note = [&](const ReadReport& report) {
+        if (report.unknownChunk) {
+            unknown[TagText(report.unknownChunk)]++;
+        }
 
-        if (!ReadFile(roots[i], file)) {
-            rootsMissing++;
+        if (report.unreadChunk) {
+            unread[TagText(report.unreadChunk)]++;
+        }
+    };
+
+    // A group of a building, read and used. False for a file that was read and refused.
+    const auto readGroup = [&](const std::string& name, File& file, const BuildingRootFacts& rootFacts, uint8_t level, Counts& counts, uint64_t& held) {
+        ReadReport report;
+        const std::unique_ptr<BuildingGroup> group = ReadBuildingGroup(file.All(), rootFacts, report, level);
+        note(report);
+
+        if (!group) {
+            counts.groupsRefused++;
+            printf("refused %s: %s: %s\n", name.c_str(), TagText(report.chunk).c_str(), report.reason);
+            return;
+        }
+
+        (level ? counts.lowerRead : counts.groupsRead)++;
+        counts.groupsTooWide += !group->faces.FitsCorners16();
+        faults += !Use(*group, rootFacts);
+        liquidsWithoutMaterial += (group->flags & BuildingGroup::F_HAS_LIQUID) && group->liquid.material == BuildingLiquid::NO_MATERIAL;
+        counts.fileBytes += file.size;
+        counts.heldBytes += group->block.size;
+        held += group->block.size;
+        keep(file, rootFacts, false, level);
+    };
+
+    for (const std::string& name : roots) {
+        File file;
+        const double start = Seconds();
+
+        if (!ReadFile(name, file)) {
+            stock.rootsMissing++;
             continue;
         }
 
         ReadReport report;
         const std::unique_ptr<BuildingRoot> root = ReadBuildingRoot(file.All(), report);
-
-        if (report.unknownChunk) {
-            unknown[TagText(report.unknownChunk)]++;
-        }
+        note(report);
 
         if (!root) {
-            rootsRefused++;
-            printf("refused %s: %s: %s\n", roots[i].c_str(), TagText(report.chunk).c_str(), report.reason);
+            // A refused root is counted with the kind its file says it is.
+            Counts& counts = report.chunk == ChunkTag("MOTX") || !report.chunk ? stock : modern;
+            counts.rootsRefused++;
+            printf("refused %s: %s: %s\n", name.c_str(), TagText(report.chunk).c_str(), report.reason);
             continue;
         }
 
-        rootsRead++;
+        Counts& counts = root->filesByNumber ? modern : stock;
+        counts.rootsRead++;
         faults += !Use(*root);
-        fileBytes += file.size;
-        heldBytes += root->block.size;
-        facts[roots[i]] = BuildingRootFacts(*root);
-        keep(file, BuildingRootFacts(), true, i);
+        counts.fileBytes += file.size;
+        counts.heldBytes += root->block.size;
+        const BuildingRootFacts rootFacts(*root);
+        facts[name] = rootFacts;
+        uint64_t bytes = file.size;
+        uint64_t held = root->block.size;
+        uint32_t files = 1;
+        keep(file, BuildingRootFacts(), true, 0);
+
+        if (!root->filesByNumber) {
+            counts.seconds += Seconds() - start;
+            continue;
+        }
+
+        for (const BuildingMaterial& material : root->materials) {
+            for (uint32_t i = 0; i < material.textureCount; i++) {
+                textures.Add(material.textureFiles[i].id, "blp");
+            }
+        }
+
+        for (const BuildingDoodad& doodad : root->doodads) {
+            models.Add(doodad.model.id, "m2");
+        }
+
+        // A root without second facts leaves all of them at 0.
+        const bool secondFacts = std::any_of(root->groups.begin(), root->groups.end(), [](const BuildingGroupInfo& group) {
+            return group.flags2 || group.lastLevel || group.unknownAfterLastLevel;
+        });
+
+        // The groups of a newer building are the files its root names, for each level of detail.
+        for (uint32_t index = 0; index < root->groups.size(); index++) {
+            // The last level the second facts of the group give, against the files the root names for it.
+            uint32_t lastNamed = 0;
+
+            for (uint32_t level = 0; level < root->levels; level++) {
+                lastNamed = root->GroupFile(index, level).id ? level : lastNamed;
+            }
+
+            lastLevelGroups += secondFacts;
+            lastLevelDifferent += secondFacts && root->groups[index].lastLevel != lastNamed;
+            lastLevelMost = std::max<uint32_t>(lastLevelMost, root->groups[index].lastLevel);
+            unknownMost = std::max<uint32_t>(unknownMost, root->groups[index].unknownAfterLastLevel);
+
+            for (uint8_t level = 0; level < root->levels; level++) {
+                const uint32_t id = root->GroupFile(index, level).id;
+                char groupName[260];
+                File groupFile;
+                bool byTable = id && WorldFileNames::Find(id, "wmo", groupName, sizeof(groupName)) && ReadFile(groupName, groupFile);
+
+                if (!byTable) {
+                    if (level && !id) {
+                        continue;
+                    }
+
+                    BuildingGroupFileName(name.c_str(), index, level, groupName, sizeof(groupName));
+
+                    if (!ReadFile(groupName, groupFile)) {
+                        counts.groupsMissing++;
+                        printf("missing: group %u level %u of %s (file %u)\n", index, level, name.c_str(), id);
+                        continue;
+                    }
+                }
+
+                (byTable ? groupsNamedByTable : groupsNamedByRoot)++;
+                std::string seen(groupName);
+                std::transform(seen.begin(), seen.end(), seen.begin(), [](unsigned char letter) { return static_cast<char>(tolower(letter)); });
+                groupFilesSeen[seen] = true;
+                bytes += groupFile.size;
+                files++;
+                readGroup(groupName, groupFile, rootFacts, level, counts, held);
+            }
+        }
+
+        const double seconds = Seconds() - start;
+        counts.seconds += seconds;
+
+        if (bytes > biggestBytes) {
+            biggestBytes = bytes;
+            biggestHeld = held;
+            biggestFiles = files;
+            biggestSeconds = seconds;
+            biggestName = name;
+        }
     }
 
-    for (size_t i = 0; i < groups.size(); i++) {
-        IsGroup(groups[i], rootName);
+    uint32_t groupFilesNotNamed = 0;
+    uint32_t lowerBesideStock = 0;
+
+    for (const std::string& name : groups) {
+        IsGroup(name, rootName);
         const auto root = facts.find(rootName);
 
         if (root == facts.end()) {
-            groupsWithoutRoot++;
+            stock.groupsWithoutRoot++;
+            continue;
+        }
+
+        if (root->second.filesByNumber) {
+            if (!groupFilesSeen.count(name)) {
+                groupFilesNotNamed++;
+                printf("not named by its root: %s\n", name.c_str());
+            }
+
+            continue;
+        }
+
+        // A stock root names no file of a lower level of detail: one that lies beside it is never opened.
+        if (name.find("_lod") != std::string::npos) {
+            lowerBesideStock++;
             continue;
         }
 
         File file;
+        const double start = Seconds();
 
-        if (!ReadFile(groups[i], file)) {
-            groupsMissing++;
+        if (!ReadFile(name, file)) {
+            stock.groupsMissing++;
             continue;
         }
 
-        ReadReport report;
-        const std::unique_ptr<BuildingGroup> group = ReadBuildingGroup(file.All(), root->second, report);
-
-        if (report.unknownChunk) {
-            unknown[TagText(report.unknownChunk)]++;
-        }
-
-        if (!group) {
-            groupsRefused++;
-            printf("refused %s: %s: %s\n", groups[i].c_str(), TagText(report.chunk).c_str(), report.reason);
-            continue;
-        }
-
-        groupsRead++;
-        faults += !Use(*group, root->second);
-
-        if ((group->flags & BuildingGroup::F_HAS_LIQUID) && group->liquid.material == BuildingLiquid::NO_MATERIAL) {
-            puts(("liquid without a material of its root: " + groups[i]).c_str());
-        }
-
-        fileBytes += file.size;
-        heldBytes += group->block.size;
-        keep(file, root->second, false, i);
+        uint64_t held = 0;
+        readGroup(name, file, root->second, 0, stock, held);
+        stock.seconds += Seconds() - start;
     }
 
-    printf("roots: %u read, %u refused, %u named by a list and not in the archives\n", rootsRead, rootsRefused, rootsMissing);
-    printf("groups: %u read, %u refused, %u not in the archives, %u whose root was not read\n", groupsRead, groupsRefused, groupsMissing, groupsWithoutRoot);
-    printf("bytes: %llu in the files read, %llu held in the structures; %.1f s\n", static_cast<unsigned long long>(fileBytes), static_cast<unsigned long long>(heldBytes),
-        static_cast<double>(GetTickCount64() - start) * 0.001);
+    const auto print = [](const char* kind, const Counts& counts) {
+        printf("%s roots: %u read, %u refused, %u named by a list and not in the archives\n", kind, counts.rootsRead, counts.rootsRefused, counts.rootsMissing);
+        printf("%s groups: %u read and %u of a lower level, %u refused, %u not in the archives, %u whose root was not read, %u with more corners than 16 bits name\n", kind,
+            counts.groupsRead, counts.lowerRead, counts.groupsRefused, counts.groupsMissing, counts.groupsWithoutRoot, counts.groupsTooWide);
+        printf("%s bytes: %llu in the files read, %llu held in the structures; %.2f s\n", kind, static_cast<unsigned long long>(counts.fileBytes),
+            static_cast<unsigned long long>(counts.heldBytes), counts.seconds);
+    };
+
+    print("stock", stock);
+    print("newer", modern);
+
+    if (modern.rootsRead) {
+        printf("newer groups: %u named by the tables, %u by the name of their root; %u group files no root names\n", groupsNamedByTable, groupsNamedByRoot, groupFilesNotNamed);
+        printf("biggest newer building: %s, %u files, %llu bytes, %llu held, %.3f s\n", biggestName.c_str(), biggestFiles, static_cast<unsigned long long>(biggestBytes),
+            static_cast<unsigned long long>(biggestHeld), biggestSeconds);
+        printf("last level in the second facts of a group: %u groups; %u differ from the last file their root names; "
+               "largest %u; largest unknown number after it %u\n",
+            lastLevelGroups, lastLevelDifferent, lastLevelMost, unknownMost);
+        textures.Print("textures");
+        models.Print("models");
+    }
+
+    printf("liquids without a material of their root: %u\n", liquidsWithoutMaterial);
+    printf("files of a lower level beside a stock root, which opens none: %u\n", lowerBesideStock);
 
     for (const auto& [tag, count] : unknown) {
         printf("unknown chunk %s in %u files\n", tag.c_str(), count);
     }
+
+    for (const auto& [tag, count] : unread) {
+        printf("chunk not read yet %s in %u files\n", tag.c_str(), count);
+    }
+
+    printf("chunks: %zu unknown tags, %zu known and not read yet\n", unknown.size(), unread.size());
 
     if (damagedSeconds && !samples.empty()) {
         Random random;
@@ -578,18 +1055,18 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
 
         while (GetTickCount64() < end) {
             for (uint32_t i = 0; i < 64; i++) {
-                const size_t sample = random.Below(samples.size());
-                const std::unique_ptr<GuardedBytes> copy = Damage(samples[sample], random);
+                const Sample& sample = samples[random.Below(samples.size())];
+                const std::unique_ptr<GuardedBytes> copy = Damage(sample.file, random);
                 ReadReport report;
 
-                if (sampleIsRoot[sample]) {
+                if (sample.isRoot) {
                     const std::unique_ptr<BuildingRoot> root = ReadBuildingRoot(copy->All(), report);
                     accepted += root != nullptr;
                     faults += root && !Use(*root);
                 } else {
-                    const std::unique_ptr<BuildingGroup> group = ReadBuildingGroup(copy->All(), sampleFacts[sample], report);
+                    const std::unique_ptr<BuildingGroup> group = ReadBuildingGroup(copy->All(), sample.facts, report, sample.level);
                     accepted += group != nullptr;
-                    faults += group && !Use(*group, sampleFacts[sample]);
+                    faults += group && !Use(*group, sample.facts);
                 }
 
                 copies++;
@@ -600,6 +1077,7 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
             static_cast<unsigned long long>(accepted), static_cast<unsigned long long>(copies - accepted), faults);
     }
 
+    const bool wide = CheckWideGroup();
     fflush(stdout);
-    return !rootsRefused && !groupsRefused && !faults;
+    return wide && !stock.rootsRefused && !stock.groupsRefused && !modern.rootsRefused && !modern.groupsRefused && !modern.groupsMissing && !faults;
 }

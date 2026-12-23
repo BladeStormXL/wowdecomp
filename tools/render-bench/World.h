@@ -10,6 +10,8 @@
  * update and its drawing are replaced here by the part of them that needs no player.
  */
 
+class CAaBox;
+
 /** What a scene shows beside the place and the time. */
 struct WorldLook {
     /// WEATHER_EFFECT_*, at its strongest.
@@ -41,6 +43,57 @@ bool WorldOpen(int32_t mapId, const C3Vector& position, float yaw, float pitch, 
 /** Puts the camera elsewhere, for the next WorldDraw. The angles are those of WorldOpen. */
 void WorldMoveCamera(const C3Vector& position, float yaw, float pitch);
 void WorldClose();
+
+/**
+ * Puts one building in the open map, read at once; its groups are read as they come into view. Every group is drawn
+ * whatever the portals say when the program is built with the debug features; else only what is seen from outside.
+ *
+ * @param bounds    the box around it, in the world
+ * @return          false for a file that is missing or refused
+ */
+bool WorldAddBuilding(const char* file, const C3Vector& position, CAaBox& bounds);
+/** What WorldCheckBuildingLines counted. */
+struct BuildingLines {
+    uint32_t groups = 0;
+    uint32_t groupsWithoutTree = 0;
+    uint32_t groupsNotRead = 0;
+    uint64_t faces = 0;
+    uint64_t treeFaces = 0;
+    uint64_t lines = 0;
+    uint64_t hits = 0;
+    /// The slow answer is nearer: a face the walk of the tree passed by.
+    uint64_t grazed = 0;
+    /// Any other difference: a fault.
+    uint64_t different = 0;
+    /// What the building has to light its groups: the flags and the ambient colour of its root, how many groups
+    /// are lit as inside, how many have vertex colours, a second set, an ambient colour of their own, and the sum
+    /// of the red, green and blue of the first colours with their number.
+    uint32_t rootFlags = 0;
+    uint32_t rootAmbient = 0;
+    uint32_t groupsInside = 0;
+    uint32_t groupsWithColors = 0;
+    uint32_t groupsWithColors2 = 0;
+    uint32_t groupsWithOwnAmbient = 0;
+    uint64_t colorSum = 0;
+    uint64_t colorCount = 0;
+};
+
+/**
+ * Asks every group of the building of WorldAddBuilding where lines hit it, each group read first, and asks the same
+ * of a slow reference that tests every face the tree of the group names.
+ *
+ * @param count    lines for the whole building; 16 a group at least
+ * @return         false without a building
+ */
+bool WorldCheckBuildingLines(uint32_t count, BuildingLines& lines);
+/**
+ * A point in the liquid of the first group of the building that has one, each group read first.
+ *
+ * @return    false for a building without a liquid
+ */
+bool WorldBuildingLiquidPoint(C3Vector& point);
+/** How far the camera sees, at least. */
+void WorldSeeAsFarAs(float distance);
 
 /** Updates and draws the world into the current render target, the world's time moved by elapsedSec. */
 void WorldDraw(float elapsedSec);
