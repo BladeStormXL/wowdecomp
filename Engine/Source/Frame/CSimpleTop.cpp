@@ -956,7 +956,7 @@ void CSimpleTop::OnLayerUpdate(float elapsedSec) {
 // OFFSET: 0x00495410
 void CSimpleTop::OnLayerRender() {
     C2Vector offset;
-    CameraSetupScreenProjection(this->m_rect, offset, 0.0f, 0);
+    CameraSetupScreenProjection(this->m_rect, offset, 0.0f);
 
     for (int32_t strata = 0; strata < FRAME_STRATA_TOOLTIP + 1; strata++) {
         this->m_strata[strata]->BuildBatches(this->m_mouseCapture == nullptr);

@@ -7,7 +7,6 @@
 #include "Engine/Source/Gx/CGxTex.h"
 #include "Engine/Source/Gx/Gx.h"
 #include "Engine/Source/Gx/GxPerf.h"
-#include "Engine/Source/Gx/GxToolStats.h"
 
 // Between two passes every texture is in its read layout, except the current targets. So binding one records nothing.
 //
@@ -551,10 +550,6 @@ CGxDeviceVulkan::Texture* CGxDeviceVulkan::ITexture(CGxTex* texId) {
         return nullptr;
     }
 
-#ifdef WOWDECOMP_TOOL_FEATURES
-    // Tool features: the editor's texture limit (GxToolStats.h).
-    GxToolTexBind(texId);
-#endif
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature: the 0.5.3 performance counters (GxPerf.h; 0.5.3 CGxDevice::ITexBind).
     if (GxPerfTexBind(texId)) {

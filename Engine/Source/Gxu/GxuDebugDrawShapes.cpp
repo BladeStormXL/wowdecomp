@@ -718,8 +718,8 @@ void GxuDebugShapeDrawer::Draw(const TSGrowableArray<GxuDebugShapeObject>& objec
 
 static const uint32_t PRIM_BATCH_VERTICES = 0xC000; // a multiple of 2 and 3
 
-// Port: depth bias for depth-tested lines and triangles, in GxRs_PolygonOffset units (1/65536 of the depth range; the D3D
-// device sends it negated as D3DRS_DEPTHBIAS). Debug prims mostly
+// Port: depth bias for depth-tested lines and triangles, in GxRs_PolygonOffset units (1/65536 of the depth range; the
+// device negates it). Debug prims mostly
 // trace existing surfaces (collision meshes lying on the model they collide for, paths on the ground) and would
 // otherwise z-fight with them. Same order of size as the 3.3.5 shadow bias (2 * 3.0518044e-05 per unit).
 static const float PRIM_DEPTH_BIAS = 2.0f / 65536.0f;

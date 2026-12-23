@@ -120,7 +120,6 @@ class CGxDeviceVulkan : public CGxDevice {
     virtual int32_t DeviceCreate(GxWindowProc windowProc, const CGxFormat& format);
     virtual int32_t DeviceCreate(void* window, const CGxFormat& format);
     virtual void DeviceDestroy();
-    virtual void DeviceEvictResources();
     virtual int32_t DeviceSetFormat(const CGxFormat& format);
     virtual void DeviceSetGamma(float gamma);
     virtual void DeviceSetGamma(const CGxGammaRamp& ramp);
@@ -131,14 +130,6 @@ class CGxDeviceVulkan : public CGxDevice {
     virtual void ShaderDestroy(CGxShader*& shader);
     virtual void IShaderReload(CGxShader* shader, const char* path, const char* name);
     virtual void IShaderCreate(CGxShader* shader);
-    virtual void StereoSetConvergence(float convergence);
-    virtual float StereoGetConvergence();
-    virtual void StereoSetSeparation(float separation);
-    virtual float StereoGetSeparation();
-    virtual bool StereoEnabled();
-    virtual void DeviceUnk81(uint32_t a, uint32_t b);
-    virtual void DeviceUnk82();
-    virtual void DeviceUnk83(uint32_t a, uint32_t b);
     int32_t ICreateDevice(const CGxFormat& format);
     void IDestroyDevice();
     void ISetCaps(const CGxFormat& format);

@@ -447,7 +447,7 @@ void CSimpleModel::RenderModel(void* arg) {
         C2Vector offset;
         offset.x = viewRect.minX;
         offset.y = viewRect.minY;
-        CameraSetupScreenProjection(viewRect, offset, 0.0f, 1);
+        CameraSetupScreenProjection(viewRect, offset, 0.0f);
     }
 
     DDCToNDC(viewRect.minX, viewRect.minY, &viewRect.minX, &viewRect.minY);

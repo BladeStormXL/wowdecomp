@@ -84,7 +84,7 @@ if (WOWDECOMP_ASSERTIONS)
 endif ()
 
 # Off by default: RenderBench (Tools/RenderBench), which draws the game world with no server to compare and measure the
-# graphics devices.
+# renderer.
 option(WOWDECOMP_RENDER_BENCH "Build the RenderBench tool" OFF)
 
 # Game identity (build 12340, version 3.3.5, client name) lives in GameVersion.h at the repository root.

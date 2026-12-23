@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cctype>
 #include <cmath>
 #include <cstdint>
@@ -7,50 +5,9 @@
 #include <cstring>
 #include <vector>
 #include <windows.h>
-#include <d3d9.h>
 #include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
-#include "Engine/Source/Gx/CGxDeviceD3d/CGxDeviceD3d.h"
-#include "Engine/Source/Gx/CGxDeviceD3d9Ex/CGxDeviceD3d9Ex.h"
 #include "Engine/Source/Gx/Vulkan/Context.h"
 #include "Engine/Source/Storm/H/storm.h"
-
-// STATIC: 0x00AD8D28
-static D3DMULTISAMPLE_TYPE s_d3d9ExMultisampleTypes[9] = { D3DMULTISAMPLE_NONE, D3DMULTISAMPLE_2_SAMPLES, D3DMULTISAMPLE_4_SAMPLES, D3DMULTISAMPLE_6_SAMPLES, D3DMULTISAMPLE_8_SAMPLES, D3DMULTISAMPLE_10_SAMPLES, D3DMULTISAMPLE_12_SAMPLES, D3DMULTISAMPLE_14_SAMPLES, D3DMULTISAMPLE_16_SAMPLES };
-
-// STATIC: 0x00AD8D4C
-static D3DFORMAT s_d3d9ExDepthFormats[4] = { D3DFMT_D16, D3DFMT_D24X8, D3DFMT_D24S8, D3DFMT_D32 };
-
-// STATIC: 0x00AD8D5C
-static D3DFORMAT s_d3d9ExAdapterFormats[3] = { D3DFMT_R5G6B5, D3DFMT_X8R8G8B8, D3DFMT_A8R8G8B8 };
-
-// OFFSET: 0x00682B00
-int32_t CGxDevice::AdapterFormats(EGxApi api, TSGrowableArray<CGxFormat>& formats) {
-    STORM_ASSERT(api < GxApis_Last); // 3.0: "api < GxApis_Last"
-
-    formats.SetCount(0);
-    formats.m_chunk = 64;
-    formats.Reserve(256, 0);
-
-    switch (api) {
-        case GxApi_D3d9:
-            CGxDevice::D3dAdapterFormats(formats);
-            break;
-
-        case GxApi_D3d9Ex:
-            CGxDevice::D3d9ExAdapterFormats(formats);
-            break;
-
-        case GxApi_Vulkan:
-            CGxDevice::VulkanAdapterFormats(formats);
-            break;
-
-        default:
-            STORM_ASSERT(0); // 3.0: "0"
-            break;
-    }
-
-    return formats.Count() != 0;
-}
 
 // OFFSET: 0x00684D70
 int32_t CGxDevice::AdjustWindowRectToWorkArea(float aspectRatio, C2iVector* adjust, tagRECT* rect) {
@@ -169,7 +126,7 @@ static uint16_t HToI(const char* h, int32_t count) {
 }
 
 // OFFSET: 0x00689C10
-// (port) Without the identifiers of the display device, the first GPU of Vulkan stands in for Direct3D's.
+// (port) Without the identifiers of the display device, the first GPU Vulkan lists stands in.
 int32_t CGxDevice::DeviceAdapterID(uint16_t& vendorID, uint16_t& deviceID, uint32_t& driverVersionHi, uint32_t& driverVersionLo) {
     int32_t result = 0;
     vendorID = 0xFFFF;
@@ -306,15 +263,18 @@ int32_t CGxDevice::AdapterMonitorModes(TSGrowableArray<CGxMonitorMode>& modes) {
     return modes.Count() != 0;
 }
 
+// OFFSET: 0x00682B00
 /**
  * Lists the formats of a back buffer: the depth formats are the ones every GPU has, and the sample counts those the first
  * GPU has for both colour and depth.
  *
- * As on Direct3D, a format has no size nor refresh rate: AdapterMonitorModes lists these.
+ * A format has no size nor refresh rate: AdapterMonitorModes lists these.
  */
-int32_t CGxDevice::VulkanAdapterFormats(TSGrowableArray<CGxFormat>& formats) {
+int32_t CGxDevice::AdapterFormats(TSGrowableArray<CGxFormat>& formats) {
     static const CGxFormat::Format s_colorFormats[] = { CGxFormat::Fmt_Rgb565, CGxFormat::Fmt_ArgbX888 };
     static const CGxFormat::Format s_depthFormats[] = { CGxFormat::Fmt_Ds160, CGxFormat::Fmt_Ds24X, CGxFormat::Fmt_Ds248 };
+
+    formats.SetCount(0);
 
     std::vector<VkPhysicalDeviceProperties> adapters;
 
@@ -346,133 +306,3 @@ int32_t CGxDevice::VulkanAdapterFormats(TSGrowableArray<CGxFormat>& formats) {
     return formats.Count() != 0;
 }
 
-// OFFSET: 0x0068C250
-int32_t CGxDevice::D3d9ExAdapterFormats(TSGrowableArray<CGxFormat>& formats) {
-    HINSTANCE d3dLib = nullptr;
-    LPDIRECT3D9 d3d = nullptr;
-
-    if (!CGxDeviceD3d9Ex::ILoadD3dLib(d3dLib, d3d)) {
-        return 0;
-    }
-
-    for (uint32_t i = 0; i < 3; i++) {
-        D3DFORMAT adapterFormat = s_d3d9ExAdapterFormats[i];
-        uint32_t modeCount = d3d->GetAdapterModeCount(0, adapterFormat);
-
-        for (uint32_t mode = 0; mode < modeCount; mode++) {
-            D3DDISPLAYMODE displayMode;
-
-            if (d3d->EnumAdapterModes(0, adapterFormat, mode, &displayMode) != D3D_OK) {
-                continue;
-            }
-
-            CGxFormat format;
-            memset(&format, 0, sizeof(format));
-
-            switch (displayMode.Format) {
-                case D3DFMT_A8R8G8B8:
-                    format.colorFormat = CGxFormat::Fmt_Argb8888;
-                    break;
-
-                case D3DFMT_X8R8G8B8:
-                    format.colorFormat = CGxFormat::Fmt_ArgbX888;
-                    break;
-
-                case D3DFMT_R5G6B5:
-                    format.colorFormat = CGxFormat::Fmt_Rgb565;
-                    break;
-
-                default:
-                    continue;
-            }
-
-            for (uint32_t depth = 0; depth < 4; depth++) {
-                if (FAILED(d3d->CheckDeviceFormat(0, D3DDEVTYPE_HAL, displayMode.Format, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_SURFACE, s_d3d9ExDepthFormats[depth]))) {
-                    continue;
-                }
-
-                switch (s_d3d9ExDepthFormats[depth]) {
-                    case D3DFMT_D32:
-                        format.depthFormat = CGxFormat::Fmt_Ds320;
-                        break;
-
-                    case D3DFMT_D24S8:
-                        format.depthFormat = CGxFormat::Fmt_Ds248;
-                        break;
-
-                    case D3DFMT_D24X8:
-                        format.depthFormat = CGxFormat::Fmt_Ds24X;
-                        break;
-
-                    case D3DFMT_D16:
-                        format.depthFormat = CGxFormat::Fmt_Ds160;
-                        break;
-
-                    default:
-                        break;
-                }
-
-                for (uint32_t multisample = 0; multisample < 9; multisample++) {
-                    if (FAILED(d3d->CheckDeviceMultiSampleType(0, D3DDEVTYPE_HAL, displayMode.Format, FALSE, s_d3d9ExMultisampleTypes[multisample], nullptr))) {
-                        continue;
-                    }
-
-                    if (FAILED(d3d->CheckDeviceMultiSampleType(0, D3DDEVTYPE_HAL, s_d3d9ExDepthFormats[depth], FALSE, s_d3d9ExMultisampleTypes[multisample], nullptr))) {
-                        continue;
-                    }
-
-                    switch (s_d3d9ExMultisampleTypes[multisample]) {
-                        case D3DMULTISAMPLE_NONE:
-                            format.multisampleCount = 1;
-                            break;
-
-                        case D3DMULTISAMPLE_2_SAMPLES:
-                            format.multisampleCount = 2;
-                            break;
-
-                        case D3DMULTISAMPLE_4_SAMPLES:
-                            format.multisampleCount = 4;
-                            break;
-
-                        case D3DMULTISAMPLE_6_SAMPLES:
-                            format.multisampleCount = 6;
-                            break;
-
-                        case D3DMULTISAMPLE_8_SAMPLES:
-                            format.multisampleCount = 8;
-                            break;
-
-                        case D3DMULTISAMPLE_10_SAMPLES:
-                            format.multisampleCount = 10;
-                            break;
-
-                        case D3DMULTISAMPLE_12_SAMPLES:
-                            format.multisampleCount = 12;
-                            break;
-
-                        case D3DMULTISAMPLE_14_SAMPLES:
-                            format.multisampleCount = 14;
-                            break;
-
-                        case D3DMULTISAMPLE_16_SAMPLES:
-                            format.multisampleCount = 16;
-                            break;
-
-                        default:
-                            break;
-                    }
-
-                    if (!CGxDevice::FormatExists(formats, format)) {
-                        *formats.New() = format;
-                    }
-                }
-            }
-        }
-    }
-
-    CGxDeviceD3d9Ex::IUnloadD3dLib(d3dLib, d3d);
-
-    return formats.Count() != 0;
-}
-
-#endif

@@ -183,7 +183,6 @@ class CGlueMgr {
     static void ScanDLLStart(const char* versionURL, const char* dllURL);
     static bool ServerAlertURLCallback(void* param, const char* data, uint32_t size, bool done, HTTPError::ErrorCode error);
     static void SetScreen(const char* screen);
-    static void SetUIDepth(float depth);
     static int32_t ShowChangedOptionWarnings();
     static void Suspend();
     static void SurveyDownloadEnd();

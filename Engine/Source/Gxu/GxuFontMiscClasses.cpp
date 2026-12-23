@@ -561,7 +561,7 @@ void CGxStringBatch::RenderBatch() {
         GxRsSet(GxRs_DepthTest, 0);
         GxRsSet(GxRs_DepthWrite, 0);
 
-        vertexShader = g_theGxDevicePtr->StereoEnabled() ? g_fontVertexShader[1] : g_fontVertexShader[0];
+        vertexShader = g_fontVertexShader[0];
 
         if (!projectionSet) {
             BATCHEDRENDERFONTDESC::s_billboarded = 0;

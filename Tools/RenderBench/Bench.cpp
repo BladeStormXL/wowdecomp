@@ -44,7 +44,7 @@
 #include "Tools/RenderBench/World.h"
 
 /**
- * RenderBench: draws scenes of the game world with a chosen graphics device, saves a picture of each and measures its
+ * RenderBench: draws scenes of the game world with no server nor login, saves a picture of each and measures its
  * frames. See USAGE.
  *
  * Each scene goes through these steps, a frame of the screen layer at a time:
@@ -52,16 +52,15 @@
  *   warm-up   a fixed number of frames of 1/60 s, for the fades, the light and the particles to settle: the picture then
  *             shows the same moment in every run
  *   picture   the last frame of the warm-up, read back before its present
- *   measure   the frames timed, the world still moving 1/60 s a frame whatever they take, for all the devices to draw
+ *   measure   the frames timed, the world still moving 1/60 s a frame whatever they take, for every run to draw
  *             the same thing
  */
 
 static const char USAGE[] =
     "RenderBench64 -data <Data folder> [options]\n"
-    "  -api <name>        graphics device, as the gxApi setting: D3D9, D3D9Ex, OpenGL, Vulkan (default D3D9)\n"
     "  -size <W>x<H>      window size, one of the monitor's modes (default 1600x900)\n"
     "  -run <folder>      where the engine writes its WTF and Logs folders (default: the current folder)\n"
-    "  -out <folder>      where the pictures and results-<api>.csv go (default: the run folder)\n"
+    "  -out <folder>      where the pictures and results-Vulkan.csv go (default: the run folder)\n"
     "  -scenes <file>     the scenes, one a line; default: the built-in list\n"
     "  -only <name>       draws only this scene of the list; can be repeated\n"
     "  -frames <count>    frames measured for each scene (default 300)\n"
@@ -76,6 +75,9 @@ static const char USAGE[] =
     "  the difference picture is 8 times brighter than the difference\n"
     "Exit code: 0 done, 1 bad arguments or files, 2 the device or the data does not start, 3 time limit, 4 a scene\n"
     "failed.\n";
+
+/** In the names of the files and in the results, to compare them with those of another renderer. */
+static const char DEVICE_NAME[] = "Vulkan";
 
 static const char* const DEFAULT_SCENES[] = {
     "dalaran        571   5700    620   690    10   -10  18:00", // a capital city: many models and buildings
@@ -106,7 +108,6 @@ struct Scene {
 
 struct Options {
     std::string data;
-    std::string api = "D3D9";
     std::string size = "1600x900";
     std::string run = ".";
     std::string out;
@@ -178,7 +179,7 @@ static DWORD WINAPI WatchDeadline(LPVOID parameter) {
 // ---- Results
 
 static std::string PicturePath(const Scene& scene) {
-    return s_options.out + "\\" + scene.name + "-" + s_options.api + ".bmp";
+    return s_options.out + "\\" + scene.name + "-" + DEVICE_NAME + ".bmp";
 }
 
 static void TakePicture(const Scene& scene) {
@@ -241,7 +242,7 @@ static void WriteResults(const Scene& scene) {
     fflush(stdout);
 
     if (s_results) {
-        fprintf(s_results, "%s,%s,%s,%zu,%.4f,%.4f,%.4f,%.4f,%.4f,%.0f,%.0f,%.2f\n", scene.name.c_str(), s_options.api.c_str(), s_options.size.c_str(),
+        fprintf(s_results, "%s,%s,%s,%zu,%.4f,%.4f,%.4f,%.4f,%.4f,%.0f,%.0f,%.2f\n", scene.name.c_str(), DEVICE_NAME, s_options.size.c_str(),
             totals.size(), total / count, median, slowest, (total - present) / count, present / count, draws / count, primitives / count, s_loadSeconds);
         fflush(s_results);
     }
@@ -409,7 +410,7 @@ static bool WriteConfig() {
         return false;
     }
 
-    fprintf(file, "SET gxApi \"%s\"\nSET gxResolution \"%s\"\n", s_options.api.c_str(), s_options.size.c_str());
+    fprintf(file, "SET gxResolution \"%s\"\n", s_options.size.c_str());
     fputs("SET hwDetect \"0\"\nSET videoOptionsVersion \"3\"\nSET gxWindow \"1\"\nSET gxMaximize \"0\"\nSET gxVSync \"0\"\n"
           "SET gxFixLag \"0\"\nSET gxMultisample \"1\"\nSET maxFPS \"0\"\nSET maxFPSBk \"0\"\nSET Sound_EnableAllSound \"0\"\n"
           "SET farclip \"1277\"\nSET horizonFarclipScale \"4\"\nSET environmentDetail \"1.5\"\nSET groundEffectDensity \"64\"\n"
@@ -498,8 +499,8 @@ static int RunEngine() {
     g_startup_StringsDB.Load(__FILE__, __LINE__);
     ConsoleDeviceInitialize("RenderBench", 1, 1);
 
-    if (!g_theGxDevicePtr || _stricmp(g_gxApiNames[g_theGxDevicePtr->DeviceApi()], s_options.api.c_str())) {
-        printf("the %s device does not start\n", s_options.api.c_str());
+    if (!g_theGxDevicePtr) {
+        printf("the graphics device does not start\n");
         return EXIT_START;
     }
 
@@ -676,8 +677,6 @@ static int Run(int argc, char** argv) {
 
         if (option == "-data") {
             s_options.data = value;
-        } else if (option == "-api") {
-            s_options.api = value;
         } else if (option == "-size") {
             s_options.size = value;
         } else if (option == "-run") {
@@ -721,7 +720,7 @@ static int Run(int argc, char** argv) {
         return EXIT_ARGUMENTS;
     }
 
-    s_results = fopen((s_options.out + "\\results-" + s_options.api + ".csv").c_str(), "w");
+    s_results = fopen((s_options.out + "\\results-" + DEVICE_NAME + ".csv").c_str(), "w");
 
     if (s_results) {
         fputs("scene,api,size,frames,average_ms,median_ms,p99_ms,main_thread_ms,present_ms,draws,primitives,load_s\n", s_results);
