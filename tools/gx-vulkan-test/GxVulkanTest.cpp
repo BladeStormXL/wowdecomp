@@ -147,11 +147,8 @@ void Test::MakeTargets(uint32_t width, uint32_t height) {
     this->readback = this->context.CreateBuffer(static_cast<VkDeviceSize>(width) * height * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, BufferMemory::Readback, "Readback");
 }
 
-/**
- * Clears to blue, then draws the triangle: orange in the lower left half, twice as dark as its registers say.
- */
-void Test::Draw(VkPrimitiveTopology topology, uint32_t draws) {
-    VkCommandBuffer commands = this->frames.Commands();
+VkCommandBuffer Test::BeginPass() {
+    const VkCommandBuffer commands = this->frames.Commands();
     Transition(commands, this->color, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
         VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
     Transition(commands, this->depth, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
@@ -183,13 +180,22 @@ void Test::Draw(VkPrimitiveTopology topology, uint32_t draws) {
     vkCmdSetViewport(commands, 0, 1, &viewport);
     vkCmdSetScissor(commands, 0, 1, &rendering.renderArea);
     vkCmdSetCullMode(commands, VK_CULL_MODE_NONE);
-    vkCmdSetPrimitiveTopology(commands, topology);
+    vkCmdSetPrimitiveTopology(commands, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
     vkCmdSetDepthTestEnable(commands, VK_TRUE);
     vkCmdSetDepthWriteEnable(commands, VK_TRUE);
     vkCmdSetDepthCompareOp(commands, VK_COMPARE_OP_LESS_OR_EQUAL);
     vkCmdSetDepthBiasEnable(commands, VK_FALSE);
     vkCmdSetDepthBias(commands, 0.0f, 0.0f, 0.0f);
     vkCmdSetBlendConstants(commands, blendConstants);
+    return commands;
+}
+
+/**
+ * Clears to blue, then draws the triangle: orange in the lower left half, twice as dark as its registers say.
+ */
+void Test::Draw(VkPrimitiveTopology topology, uint32_t draws) {
+    const VkCommandBuffer commands = this->BeginPass();
+    vkCmdSetPrimitiveTopology(commands, topology);
     this->desc.topology = topology;
     SamplerDesc sampler;
 
@@ -592,6 +598,7 @@ int main() {
         CheckModelFiles();
         CheckPipelines(test);
         CheckWorldTables(test);
+        CheckWorldPipelines(test);
         CheckDrawCost(test);
         LeaveWorldTables(test, tables);
         printf("  %u pipelines made in %.2f ms\n", test.pipelines.m_created, test.pipelines.m_createdMs);

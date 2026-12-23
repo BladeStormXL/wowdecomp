@@ -24,6 +24,8 @@ struct Test {
     bool Create(HWND window, const char* cacheFile);
     void Destroy();
     void MakeTargets(uint32_t width, uint32_t height);
+    /// Opens a pass on the targets, cleared to blue, and sets every dynamic state.
+    VkCommandBuffer BeginPass();
     void Draw(VkPrimitiveTopology topology, uint32_t draws);
     void ReadBack();
     const uint8_t* Pixel(uint32_t x, uint32_t y) const { return this->readback.mapped + (y * this->color.width + x) * 4; }
@@ -41,6 +43,8 @@ namespace GxVk {
 class WorldTables;
 }
 
+/// WorldPipelines.cpp: the pipelines of our world programs, and what these draw.
+void CheckWorldPipelines(Test& test);
 /// WorldTables.cpp: the tables our world programs read.
 void CheckWorldTables(Test& test);
 /// Leaves a material and a texture in the tables, whose device goes away.

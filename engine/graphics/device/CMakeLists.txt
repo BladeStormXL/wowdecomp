@@ -22,3 +22,5 @@ target_compile_features(Gx PRIVATE cxx_std_20)
 
 wowdecomp_add_hlsl(Gx shader-translator/Fixed.hlsl ENTRY FixedVs PROFILE vs_6_6)
 wowdecomp_add_hlsl(Gx shader-translator/Fixed.hlsl ENTRY FixedPs PROFILE ps_6_6)
+wowdecomp_add_hlsl(Gx world-programs/World.hlsl ENTRY WorldVs PROFILE vs_6_6)
+wowdecomp_add_hlsl(Gx world-programs/World.hlsl ENTRY WorldPs PROFILE ps_6_6)

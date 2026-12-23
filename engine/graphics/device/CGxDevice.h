@@ -36,6 +36,7 @@ class CGxQuery;
 class CGxStateBom;
 class CGxTex;
 class CImVector;
+class WorldRenderer;
 
 class ShadowConstants {
     public:
@@ -171,6 +172,8 @@ class CGxDevice {
 
     protected:
     virtual void ITexMarkAsUpdated(CGxTex* texId);
+    /// A texture with a number (CGxTex::m_number) is to be updated.
+    virtual void ITexChanged(CGxTex* texId);
     public:
     virtual void IRsSendToHw(EGxRenderState which) = 0;
     virtual void ICursorCreate(const CGxFormat& format);
@@ -235,6 +238,16 @@ class CGxDevice {
      *                    one for a program that reads one bone without an index
      */
     virtual void DrawBones(CGxBatch* batch, const uint32_t* firstBones, uint32_t instances);
+    /**
+     * What draws the world with our own programs (WorldRenderer.h), in the frames of this device. It is there as long as the
+     * device object. Null when the device has none.
+     */
+    virtual WorldRenderer* World();
+    /**
+     * How the textures of the world are sampled where our own programs draw them: the player's setting, in place of the flags
+     * each texture was made with.
+     */
+    virtual void WorldFilterSet(EGxTexFilter filter, uint32_t maxAnisotropy);
     virtual void PrimBegin(EGxPrim primType);
     virtual void PrimDrawElements();
     virtual void PrimVertex(const C3Vector& v);

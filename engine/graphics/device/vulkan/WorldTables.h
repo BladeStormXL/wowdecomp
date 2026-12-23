@@ -12,7 +12,7 @@
 #include "engine/graphics/device/vulkan/Frames.h"
 #include "engine/graphics/device/vulkan/Table.h"
 #include "engine/graphics/device/world-programs/Records.h"
-#include "engine/math/C4Vector.h"
+#include "engine/math/c4vector.h"
 
 namespace GxVk {
 

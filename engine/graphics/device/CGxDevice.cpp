@@ -134,6 +134,16 @@ void CGxDevice::PlaceBonesEarly(GxBonePlace& place, const C44Matrix* bones, uint
 void CGxDevice::DrawBones(CGxBatch* batch, const uint32_t* firstBones, uint32_t instances) {
 }
 
+WorldRenderer* CGxDevice::World() {
+    return nullptr;
+}
+
+void CGxDevice::WorldFilterSet(EGxTexFilter filter, uint32_t maxAnisotropy) {
+}
+
+void CGxDevice::ITexChanged(CGxTex* texId) {
+}
+
 void CGxDevice::PrimPointSize(float size) {
 }
 
@@ -964,6 +974,10 @@ void CGxDevice::TexMarkForUpdate(CGxTex* texId, const CiRect& updateRect, BOOL i
         texId->m_updateRect = updateRect;
     }
 
+    if (texId->m_number) {
+        this->ITexChanged(texId);
+    }
+
     if (immediate) {
         this->ITexMarkAsUpdated(texId);
     }
@@ -979,6 +993,10 @@ void CGxDevice::TexSetUserData(CGxTex* texId, GxTexUserFunc userFunc, void* user
     texId->m_updateRect.maxY = texId->m_height;
     texId->m_updateRect.maxX = texId->m_width;
     texId->m_needsUpdate = 1;
+
+    if (texId->m_number) {
+        this->ITexChanged(texId);
+    }
 }
 
 // VERIFY: 6017c596 manual

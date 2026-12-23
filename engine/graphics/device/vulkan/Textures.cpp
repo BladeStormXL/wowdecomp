@@ -4,6 +4,7 @@
 #include <vector>
 #include "engine/graphics/device/gpu-resources/Blit.h"
 #include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
+#include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
 #include "engine/graphics/device/gpu-resources/CGxTex.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/graphics/device/GxPerf.h"
@@ -593,28 +594,37 @@ uint32_t CGxDeviceVulkan::ITexStageWord(CGxTex* texId) {
         const CGxTexFlags& flags = texId->m_flags;
         uint32_t filter = flags.m_filter < GxTexFilters_Last ? flags.m_filter : GxTex_Linear;
         bool compare = texId->m_format == GxTex_D24X8;
-        uint32_t anisotropy = filter == GxTex_Anisotropic ? std::max<uint32_t>(flags.m_maxAnisotropy, 1) : 1;
-        uint32_t key = filter | flags.m_wrapU << 3 | flags.m_wrapV << 4 | anisotropy << 5 | static_cast<uint32_t>(compare) << 10;
-        uint16_t& sampler = state.samplers[key];
-
-        if (sampler == SAMPLER_UNKNOWN) {
-            const FilterMode& mode = s_filterModes[filter];
-            GxVk::SamplerDesc desc;
-            desc.mag = mode.linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
-            desc.min = desc.mag;
-            desc.mip = mode.mipLinear ? VK_SAMPLER_MIPMAP_MODE_LINEAR : VK_SAMPLER_MIPMAP_MODE_NEAREST;
-            desc.wrapU = flags.m_wrapU ? VK_SAMPLER_ADDRESS_MODE_REPEAT : VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-            desc.wrapV = flags.m_wrapV ? VK_SAMPLER_ADDRESS_MODE_REPEAT : VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-            desc.anisotropy = anisotropy;
-            desc.mips = mode.mips;
-            desc.compare = compare;
-            sampler = static_cast<uint16_t>(this->m_bindless.Sampler(desc));
-        }
-
-        texture->stageWord = texture->slot | static_cast<uint32_t>(sampler) << GXVK_STAGE_SAMPLER_SHIFT | (compare ? GXVK_STAGE_COMPARE : 0);
+        uint32_t sampler = this->ISampler(static_cast<EGxTexFilter>(filter), flags.m_wrapU, flags.m_wrapV, flags.m_maxAnisotropy, compare);
+        texture->stageWord = texture->slot | sampler << GXVK_STAGE_SAMPLER_SHIFT | (compare ? GXVK_STAGE_COMPARE : 0);
     }
 
     return texture->stageWord;
+}
+
+uint32_t CGxDeviceVulkan::ISampler(EGxTexFilter filter, bool wrapU, bool wrapV, uint32_t maxAnisotropy, bool compare) {
+    const uint32_t anisotropy = filter == GxTex_Anisotropic ? std::max(maxAnisotropy, 1u) : 1;
+    const uint32_t key = filter | static_cast<uint32_t>(wrapU) << 3 | static_cast<uint32_t>(wrapV) << 4 | anisotropy << 5 | static_cast<uint32_t>(compare) << 10;
+    uint16_t& sampler = this->m_textureState->samplers[key];
+
+    if (sampler == SAMPLER_UNKNOWN) {
+        const FilterMode& mode = s_filterModes[filter];
+        GxVk::SamplerDesc desc;
+        desc.mag = mode.linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
+        desc.min = desc.mag;
+        desc.mip = mode.mipLinear ? VK_SAMPLER_MIPMAP_MODE_LINEAR : VK_SAMPLER_MIPMAP_MODE_NEAREST;
+        desc.wrapU = wrapU ? VK_SAMPLER_ADDRESS_MODE_REPEAT : VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+        desc.wrapV = wrapV ? VK_SAMPLER_ADDRESS_MODE_REPEAT : VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+        desc.anisotropy = anisotropy;
+        desc.mips = mode.mips;
+        desc.compare = compare;
+        sampler = static_cast<uint16_t>(this->m_bindless.Sampler(desc));
+    }
+
+    return sampler;
+}
+
+void CGxDeviceVulkan::ITexChanged(CGxTex* texId) {
+    this->m_world->TextureChanged(texId);
 }
 
 void CGxDeviceVulkan::ITexRebind(CGxTex* texId) {
@@ -649,6 +659,10 @@ void CGxDeviceVulkan::ITexRelease(CGxTex* texId) {
 }
 
 void CGxDeviceVulkan::TexDestroy(CGxTex* texId) {
+    if (texId->m_number) {
+        this->m_world->TextureDestroyed(texId);
+    }
+
     this->ITexRelease(texId);
 
     // Direct3D keeps a bound texture alive. Here every stage asks for its texture again at each submission, so a stage

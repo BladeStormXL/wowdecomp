@@ -6,6 +6,7 @@ set(GX_VULKAN ${CMAKE_SOURCE_DIR}/engine/graphics/device/vulkan)
 add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     GxVulkanTest.cpp
     Layouts.cpp
+    WorldPipelines.cpp
     WorldTables.cpp
     ${GX_VULKAN}/Bindless.cpp
     ${GX_VULKAN}/Bones.cpp
@@ -15,7 +16,9 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${GX_VULKAN}/Swapchain.cpp
     ${GX_VULKAN}/Vma.cpp
     ${GX_VULKAN}/WholeFile.cpp
+    ${GX_VULKAN}/WorldPipelines.cpp
     ${GX_VULKAN}/WorldTables.cpp
+    ${CMAKE_SOURCE_DIR}/engine/graphics/device/gpu-resources/Buffer.cpp
     ${CMAKE_SOURCE_DIR}/engine/math/C2Vector.cpp
 )
 
@@ -35,6 +38,8 @@ target_link_libraries(GxVulkanTest
 target_compile_features(GxVulkanTest PRIVATE cxx_std_20)
 
 wowdecomp_add_hlsl(GxVulkanTest ReadTables.hlsl ENTRY ReadTables PROFILE cs_6_6)
+wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world-programs/World.hlsl ENTRY WorldVs PROFILE vs_6_6)
+wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world-programs/World.hlsl ENTRY WorldPs PROFILE ps_6_6)
 wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/shader-translator/Fixed.hlsl ENTRY FixedVs PROFILE vs_6_6)
 wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/shader-translator/Fixed.hlsl ENTRY FixedPs PROFILE ps_6_6)
 

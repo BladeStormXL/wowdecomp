@@ -1,0 +1,76 @@
+// The programs the world is drawn with, from the records of Records.h. A pipeline is made for one formula (Formulas.h) and one
+// vertex format: they are constants, and what the others need is left out.
+
+#include "engine/graphics/device/shader-translator/Interface.h"
+#include "engine/graphics/device/world-programs/Formulas.h"
+#include "engine/graphics/device/world-programs/Records.h"
+
+[[vk::push_constant]] WorldPush g_push;
+
+#include "engine/graphics/device/world-programs/Tables.hlsli"
+#include "engine/graphics/device/world-programs/Light.hlsli"
+
+[[vk::constant_id(GXVK_WORLD_CONSTANT_FORMULA)]] const uint kFormula = 0;
+[[vk::constant_id(GXVK_WORLD_CONSTANT_INPUTS)]] const uint kInputs = 0;
+
+struct VertexInput {
+    [[vk::location(GXVK_INPUT_POSITION)]] float3 position : POSITION;
+    [[vk::location(GXVK_INPUT_NORMAL)]] float3 normal : NORMAL;
+    [[vk::location(GXVK_INPUT_COLOR0)]] float4 color : COLOR0;
+    [[vk::location(GXVK_INPUT_TEXCOORD0)]] float2 texcoord : TEXCOORD0;
+    uint instance : SV_InstanceID;
+};
+
+struct Varyings {
+    // 18: Invariant. The passes over one surface have to give the same depth.
+    [[vk::ext_decorate(18)]] precise float4 position : SV_Position;
+    [[vk::location(0)]] float4 color : COLOR0;
+    [[vk::location(1)]] float2 texcoord : TEXCOORD0;
+    [[vk::location(2)]] float fog : FOG;
+    [[vk::location(3)]] nointerpolation uint light : LIGHT;
+    [[vk::location(4)]] nointerpolation uint material : MATERIAL;
+};
+
+bool HasInput(uint location) {
+    return (kInputs & (1u << location)) != 0;
+}
+
+Varyings WorldVs(VertexInput input) {
+    const InstanceGpu instance = GetInstance(input.instance);
+    const ObjectGpu object = GetObject(instance.object);
+    const ViewGpu view = GetView();
+    const LightGpu light = GetLight(instance.light);
+    const float3 position = mul(object.toWorld, float4(input.position, 1.0));
+    const float4 color = HasInput(GXVK_INPUT_COLOR0) ? input.color : float4(1.0, 1.0, 1.0, 1.0);
+
+    Varyings output;
+    output.position = mul(float4(position, 1.0), view.viewProjection);
+    output.position.y = -output.position.y;
+    output.texcoord = input.texcoord;
+    output.fog = FogFactor(light, dot(view.toView[2], float4(position, 1.0)));
+    output.light = instance.light;
+    output.material = instance.material;
+    output.color = color;
+
+    if (light.rule != GXVK_LIGHT_NONE) {
+        const float3 normal = SafeNormalize(mul((float3x3)object.toWorld, input.normal));
+        const float3 received = LightReceived(light, position, normal);
+        const float3 given = GetParameter(instance.parameters).rgb;
+        output.color.rgb = saturate((light.rule == GXVK_LIGHT_ADDED ? received * (127.0 / 255.0) + color.rgb : received * color.rgb) + given);
+    }
+
+    return output;
+}
+
+float4 WorldPs(Varyings input) : SV_Target {
+    const MaterialGpu material = GetMaterial(input.material);
+    const float4 color = SampleTexture(material.textures[0], input.texcoord) * input.color;
+
+    // As the test of the hardware was: on the 8 bits the target has.
+    if (round(saturate(color.a) * 255.0) < round(material.alphaTest * 255.0)) {
+        discard;
+    }
+
+    const float3 fogColor = GetLight(input.light).fogColor;
+    return float4(lerp(fogColor, color.rgb * 2.0, input.fog), color.a);
+}

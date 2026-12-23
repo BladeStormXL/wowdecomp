@@ -44,7 +44,8 @@ class CGxTex {
     /* 0040 */ TSLink<CGxTex> m_link;
     /* 0048 */ TSLink<CGxTex> m_link2;
     /* 0050 */ uint32_t m_lastUsedFrame;
-    /* 0054 */ uint32_t unused_0054;
+    /// What the records of the world name it by, once one does (WorldRenderer::TextureWord); 0 before.
+    uint32_t m_number;
     /* 0058 */ int8_t m_char58;
     /* 0059 */ int8_t m_char59;
     /* 005A */ int8_t m_needsUpdate;
