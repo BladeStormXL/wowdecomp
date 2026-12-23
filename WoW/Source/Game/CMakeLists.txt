@@ -14,5 +14,3 @@ target_link_libraries(Game
         pcreposix
         freetype
 )
-
-wowdecomp_ide_layout()

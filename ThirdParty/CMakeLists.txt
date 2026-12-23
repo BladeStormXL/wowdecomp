@@ -246,5 +246,3 @@ target_include_directories(unordered_dense
     INTERFACE
         ${CMAKE_CURRENT_SOURCE_DIR}/unordered_dense/include
 )
-
-wowdecomp_ide_layout()

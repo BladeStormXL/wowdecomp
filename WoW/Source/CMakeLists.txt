@@ -104,5 +104,3 @@ target_link_libraries(Wow
         WowClientShared
         WowClientMain
 )
-
-wowdecomp_ide_layout()

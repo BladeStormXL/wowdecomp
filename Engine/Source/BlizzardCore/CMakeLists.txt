@@ -28,5 +28,3 @@ target_include_directories(BlizzardCore
         ${CMAKE_SOURCE_DIR}/Engine/Source/SoundEngine/fmodex/lib/ogg_vorbis/ogg/include
         ${CMAKE_SOURCE_DIR}/Engine/Source/SoundEngine/fmodex/lib/ogg_vorbis/vorbis/include
 )
-
-wowdecomp_ide_layout()

@@ -23,5 +23,3 @@ target_link_libraries(XvidDecoder
     PRIVATE
         xvidcore
 )
-
-wowdecomp_ide_layout()

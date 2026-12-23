@@ -13,5 +13,3 @@ target_link_libraries(Services
     PUBLIC
         freetype
 )
-
-wowdecomp_ide_layout()

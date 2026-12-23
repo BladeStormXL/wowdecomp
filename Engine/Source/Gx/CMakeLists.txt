@@ -25,5 +25,3 @@ target_link_libraries(Gx
 
 # Gx/Vulkan is C++20; the headers the rest of the client includes stay C++17.
 target_compile_features(Gx PRIVATE cxx_std_20)
-
-wowdecomp_ide_layout()

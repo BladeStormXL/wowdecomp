@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
+#include <typeinfo>
 
 // Next to the executable: WowClient_crash.log, this run's log, and WowClient_crash.dmp, a dump of the first fatal
 // error. The previous run's are kept as WowClient_crash.prev.log and .prev.dmp (a crash is often seen only after the
@@ -124,21 +125,28 @@ static void WriteDump(EXCEPTION_POINTERS* info, const char* reason) {
     LogLine(line);
 }
 
-// The type of a thrown C++ object (MSVC's exception 0xE06D7363), from its throw information, decorated (".?AV...").
+// The exception clang's C++ runtime raises for a throw. Its first parameter is the unwinder's header, which ends the
+// runtime's own (libc++abi's __cxa_exception, 64-bit); the thrown object's type_info pointer is 80 bytes before it.
+static const DWORD CPP_EXCEPTION = 0x20474343;
+static const size_t CPP_EXCEPTION_TYPE_OFFSET = 80;
+
+// In a function of its own: a fault is only caught in a function called from the __try block, not in the block itself.
+static __declspec(noinline) void ReadCppExceptionType(const EXCEPTION_RECORD* record, char* out, size_t size) {
+    if (record->NumberParameters < 1) {
+        return;
+    }
+
+    const char* header = reinterpret_cast<const char*>(record->ExceptionInformation[0]);
+    const std::type_info* type = *reinterpret_cast<const std::type_info* const*>(header - CPP_EXCEPTION_TYPE_OFFSET);
+    _snprintf_s(out, size, _TRUNCATE, "%s", type->name());
+}
+
+// The type of a thrown C++ object, mangled.
 static void CppExceptionType(const EXCEPTION_RECORD* record, char* out, size_t size) {
     _snprintf_s(out, size, _TRUNCATE, "?");
 
     __try {
-        if (record->NumberParameters < 4) {
-            return;
-        }
-
-        const char* base = reinterpret_cast<const char*>(record->ExceptionInformation[3]);
-        const int* throwInfo = reinterpret_cast<const int*>(record->ExceptionInformation[2]);
-        const int* catchableTypes = reinterpret_cast<const int*>(base + throwInfo[3]);
-        const int* catchableType = reinterpret_cast<const int*>(base + catchableTypes[1]);
-        const char* typeDescriptor = base + catchableType[1];
-        _snprintf_s(out, size, _TRUNCATE, "%s", typeDescriptor + 2 * sizeof(void*));
+        ReadCppExceptionType(record, out, size);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
 }
@@ -170,7 +178,7 @@ static LONG CALLBACK FirstChanceHandler(EXCEPTION_POINTERS* info) {
     // C++ exceptions, caught or not, with where they were thrown: the first few of a run.
     static volatile LONG s_cppLogged;
 
-    if (code == 0xE06D7363 && InterlockedIncrement(&s_cppLogged) <= 16) {
+    if (code == CPP_EXCEPTION && InterlockedIncrement(&s_cppLogged) <= 16) {
         char type[256];
         CppExceptionType(info->ExceptionRecord, type, sizeof(type));
 
