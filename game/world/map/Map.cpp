@@ -752,11 +752,7 @@ void CMap::Initialize() {
     CMap::mapObjDefHeap = new (__FILE__, __LINE__) uint32_t(ObjectAllocAddHeap(sizeof(CMapObjDef), 64, "WMAPOBJDEF", true));
     CMap::chunkLiquidHeap = new (__FILE__, __LINE__) uint32_t(ObjectAllocAddHeap(sizeof(CChunkLiquid), 64, "WCHUNKLIQUID", true));
 
-    int32_t vendor;
-
-    if (OsGetProcessorFeaturesEx(vendor) & OS_PROCESSOR_FEATURE_SSE) {
-        CMap::s_useSSE = 1;
-    }
+    CMap::s_useSSE = 1;
 }
 
 // INLINED

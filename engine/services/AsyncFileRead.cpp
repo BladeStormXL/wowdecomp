@@ -1,3 +1,4 @@
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include "engine/base/Profile.h"
@@ -73,6 +74,9 @@ static TSGrowableArray<int32_t (*)()> s_asyncStatusHandlers;
 
 // STATIC: 0x00B4A240
 static SCritSect g_queueLock;
+
+/// Raised each time a file that was read, and parsed when it asks for it, is ready for the main thread.
+static Signal s_fileRead;
 
 // VERIFY: 5a8ab5a9 auto
 // OFFSET: 0x004B50A0
@@ -191,8 +195,6 @@ void AsyncFileReadAddStatusHandler(int32_t (*handler)()) {
     s_asyncStatusHandlers.New(handler);
 }
 
-// VERIFY: 75b60811 manual
-// OFFSET: 0x004B9DE0
 void AsyncFileReadDestroyObject(CAsyncObject* object) {
     STORM_ASSERT(object);
 
@@ -203,7 +205,7 @@ void AsyncFileReadDestroyObject(CAsyncObject* object) {
         g_queueLock.Leave();
 
         while (object->isCurrent) {
-            OsSleep(1);
+            s_fileRead.WaitFor(std::chrono::milliseconds(1));
         }
 
         g_queueLock.Enter();
@@ -270,6 +272,7 @@ static int32_t NetQueuePromoteLocalFiles(const void* data, void* param) {
                 if (SFile::FileIsLocal(object->file, 6) == SFILE_LOCAL_YES) {
                     s_asyncQueues[0]->readList.LinkToTail(object);
                     object->queue = s_asyncQueues[0];
+                    s_asyncQueues[0]->m_work.Raise();
                 }
 
                 object = next;
@@ -282,10 +285,17 @@ static int32_t NetQueuePromoteLocalFiles(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: d0d6eee1 manual
-// OFFSET: 0x004BA060
+void AsyncFileReadWaitForRead(uint32_t timeoutMs) {
+    g_queueLock.Enter();
+    const bool readFileWaits = s_asyncFileReadPostList.Head() != nullptr;
+    g_queueLock.Leave();
+
+    if (!readFileWaits) {
+        s_fileRead.WaitFor(std::chrono::milliseconds(timeoutMs));
+    }
+}
+
 void AsyncFileReadWait(CAsyncObject* object) {
-    // STATIC: 0x00B4A26C
     static int32_t s_waiting;
 
     STORM_ASSERT(object);
@@ -336,7 +346,7 @@ void AsyncFileReadWait(CAsyncObject* object) {
             break;
         }
 
-        OsSleep(1);
+        AsyncFileReadWaitForRead(1);
     } while (true);
 
     s_waiting--;
@@ -381,12 +391,12 @@ CAsyncObject* AsyncFileReadAllocObject() {
 CAsyncQueue::~CAsyncQueue() {
 }
 
-// VERIFY: 69785110 manual
-// OFFSET: 0x004BA3D0
 void AsyncFileReadLinkObject(CAsyncObject* object, int32_t urgent) {
     if (!object->queue) {
         return;
     }
+
+    object->queue->m_work.Raise();
 
     STORM_ASSERT(!object->isRead);
     STORM_ASSERT(!object->isCurrent);
@@ -423,8 +433,6 @@ static void AsyncFileReadLinkStaleObject(CAsyncObject* object, int32_t urgent) {
     object->m_char25 = 1;
 }
 
-// VERIFY: 28f905c7 manual
-// OFFSET: 0x004BA680
 static uint32_t STORMAPI AsyncFileReadThread(void* param) {
     CAsyncThread* thread = static_cast<CAsyncThread*>(param);
     CAsyncQueue* queue = thread->queue;
@@ -503,11 +511,13 @@ static uint32_t STORMAPI AsyncFileReadThread(void* param) {
                     object->isCurrent = 0;
                     object->isRead = 1;
                     g_queueLock.Leave();
+                    s_fileRead.Raise();
                 });
             } else {
                 object->isCurrent = 0;
                 object->isRead = 1;
                 g_queueLock.Leave();
+                s_fileRead.Raise();
             }
 
             if (s_threadSleep && ++count == s_threadSleep) {
@@ -517,7 +527,7 @@ static uint32_t STORMAPI AsyncFileReadThread(void* param) {
         }
 
         g_queueLock.Leave();
-        OsSleep(1);
+        queue->m_work.Wait();
     }
 
     return 0;
@@ -580,8 +590,6 @@ void AsyncFileReadInitialize(uint32_t threadSleep, uint32_t handlerTimeout) {
     s_userQueueLock = 0;
 }
 
-// VERIFY: 35423985 auto
-// OFFSET: 0x004BAB50
 void AsyncFileReadObject(CAsyncObject* object, int32_t urgent) {
     STORM_ASSERT(object);
     STORM_ASSERT(!object->isRead);
@@ -620,6 +628,7 @@ void AsyncFileReadObject(CAsyncObject* object, int32_t urgent) {
     }
 
     g_queueLock.Leave();
+    queue->m_work.Raise();
 
     if (SFile::IsStreamingMode()) {
         SFile::SetFilePriority(object->file, 0, 0);
@@ -637,11 +646,10 @@ void AsyncFileReadIncreasePriority(CAsyncObject* object) {
     }
 }
 
-// VERIFY: 3aa538d7 manual
-// OFFSET: 0x004BAC50
 void AsyncFileReadDestroy() {
     for (CAsyncThread* thread = s_asyncThreadList.Head(); !s_asyncThreadList.IsEnd(thread); thread = s_asyncThreadList.RawNext(thread)) {
         AsyncFileRead::s_shutdownEvent.Set();
+        thread->queue->m_work.Raise();
         thread->thread.Wait(0xFFFFFFFF);
     }
 
@@ -710,8 +718,6 @@ bool AsyncFileReadIsReading() {
     return reading;
 }
 
-// VERIFY: 3e612f72 auto
-// OFFSET: 0x004BAE10
 void AsyncFileReadWaitAll() {
     DebugLog("AsyncFileReadWaitAll() Enter\n");
 
@@ -742,7 +748,10 @@ void AsyncFileReadWaitAll() {
             s_asyncProgressCallback(progress, s_asyncProgressCallbackParams);
         }
 
-        OsSleep(1);
+        // The poll above may have handed over the last file: nothing is waited for then.
+        if (AsyncFileReadIsReading()) {
+            AsyncFileReadWaitForRead(1);
+        }
     }
 
     s_asyncProgressCallback = nullptr;

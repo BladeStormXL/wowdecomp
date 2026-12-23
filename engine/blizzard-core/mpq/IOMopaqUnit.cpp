@@ -9,7 +9,7 @@
 #include "engine/blizzard-core/mpq/SComp.h"
 #include "engine/blizzard-core/mpq/SFile.h"
 #include "engine/blizzard-core/files/File.h"
-#include "engine/blizzard-core/system/Hardware.h"
+#include "engine/base/Processor.h"
 #include "engine/blizzard-core/threads/Lock.h"
 #include "engine/blizzard-core/text/String.h"
 extern "C" {
@@ -536,8 +536,7 @@ bool IOMopaqSectorReadUnit::Read(void* buffer, int64_t offset, uint32_t count, u
 
     if (sectors >= 8) {
         workerCount = sectors >> 2;
-        Blizzard::Hardware::GetProcessorFeatures();
-        workerCount = std::min(std::min(workerCount, System_Hardware::s_processorFeatures.m_processorCount), 8u) - 1;
+        workerCount = std::min(std::min(workerCount, Processor::GetBackgroundThreadCount()), 8u) - 1;
     } else {
         workerCount = 0;
     }
@@ -1045,8 +1044,7 @@ bool IOMopaqSectorWriteUnit::Write(const void* buffer, int64_t offset, uint32_t 
 
     if (sectors >= 8) {
         workerCount = sectors >> 2;
-        Blizzard::Hardware::GetProcessorFeatures();
-        workerCount = std::min(std::min(workerCount, System_Hardware::s_processorFeatures.m_processorCount), 8u) - 1;
+        workerCount = std::min(std::min(workerCount, Processor::GetBackgroundThreadCount()), 8u) - 1;
     }
 
     System_MPQGlobals::Worker* workers[7];

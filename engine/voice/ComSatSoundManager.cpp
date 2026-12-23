@@ -193,18 +193,16 @@ ComSat::Sound::Manager::Manager(const ComSat::Initialization& init, ComSat::Allo
     this->m_currentFrame = 0;
     this->m_startTime = init.m_time;
     this->m_currentTime = init.m_time;
-    if (OsGetProcessorFeatures() & OS_PROCESSOR_FEATURE_SSE) {
-        this->m_codec = ComSat::Sound::CODEC::Create(init, allocator);
-        int32_t bytesPerSecond = ComSat::Sound::CODECIPMR6000::s_sampleRate * ComSat::Sound::CODECIPMR6000::s_bitsPerSample / 8;
-        this->m_framesPerSecond = static_cast<float>(bytesPerSecond) / ComSat::Sound::CODECIPMR6000::s_bytesPerFrame;
-        this->m_holdFrames = static_cast<int32_t>(ceil(this->m_framesPerSecond * 500.0f * 0.001f));
-        this->m_frameDuration = ComSat::Sound::CODECIPMR6000::s_samplesPerFrame * 1000.0f / ComSat::Sound::CODECIPMR6000::s_sampleRate;
-        this->m_jitterDelay = static_cast<int32_t>(this->m_framesPerSecond * 0.1f);
-        if (!this->m_jitterDelay) {
-            this->m_jitterDelay = 1;
-        }
-        this->m_sequenceDelay = 2 * this->m_jitterDelay;
+    this->m_codec = ComSat::Sound::CODEC::Create(init, allocator);
+    int32_t bytesPerSecond = ComSat::Sound::CODECIPMR6000::s_sampleRate * ComSat::Sound::CODECIPMR6000::s_bitsPerSample / 8;
+    this->m_framesPerSecond = static_cast<float>(bytesPerSecond) / ComSat::Sound::CODECIPMR6000::s_bytesPerFrame;
+    this->m_holdFrames = static_cast<int32_t>(ceil(this->m_framesPerSecond * 500.0f * 0.001f));
+    this->m_frameDuration = ComSat::Sound::CODECIPMR6000::s_samplesPerFrame * 1000.0f / ComSat::Sound::CODECIPMR6000::s_sampleRate;
+    this->m_jitterDelay = static_cast<int32_t>(this->m_framesPerSecond * 0.1f);
+    if (!this->m_jitterDelay) {
+        this->m_jitterDelay = 1;
     }
+    this->m_sequenceDelay = 2 * this->m_jitterDelay;
 }
 
 // VERIFY: 2e83be4f manual

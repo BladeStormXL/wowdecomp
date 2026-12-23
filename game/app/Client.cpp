@@ -7,6 +7,7 @@
 #include "game/app/Client.h"
 #include "engine/base/Base.h"
 #include "engine/base/CmdLine.h"
+#include "engine/base/Processor.h"
 #include "engine/blizzard-core/util/OggDecompress.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/blizzard-core/mpq/Types.h"
@@ -1693,10 +1694,20 @@ bool InitializeGlobal() {
         affinity->Update();
     }
 
-    uint32_t mask = affinity->m_intValue;
+    // Read from the text: the number kept beside it has 32 bits, and a mask has one bit for each of up to 64 processors.
+    const char* maskText = affinity->m_stringValue.m_str;
+    const uint64_t mask = maskText ? std::strtoull(maskText, nullptr, 10) : 0;
 
     if (mask) {
         SSetCurrentProcessAffinityMask(mask);
+        // The pools are sized from the processors the process has from now on.
+        Processor::RefreshLayout();
+    }
+
+    const CVar* maxWorkers = CVar::Register("maxWorkers", "Most threads the client starts to share the work of a frame, 0 to follow the processor - changes require restart to take effect", CVAR_FLAGS::CVAR_ARCHIVE, "0", nullptr, CATEGORY_DEBUG, false, nullptr, false);
+
+    if (maxWorkers->m_intValue > 0) {
+        Processor::SetWorkerLimit(maxWorkers->m_intValue);
     }
 
     BaseInitializeGlobal();
@@ -2658,14 +2669,12 @@ bool UIFasterCallback(CVar* var, const char* oldValue, const char* value, void* 
     return true;
 }
 
-// VERIFY: 1cb25927 auto
-// OFFSET: 0x004022E0
 bool ProcessAffinityMaskCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
-    uint32_t maxMask = 0xFFFFFFFF >> (32 - OsGetNumberOfProcessors());
-    uint32_t mask = atol(value);
+    const uint64_t maxMask = Processor::GetAffinityMaskLimit(Processor::GetGroupProcessorCount());
+    const uint64_t mask = std::strtoull(value, nullptr, 10);
 
     if (mask > maxMask) {
-        ConsolePrintf("Specified mask %08x is greater than the maximum allowable value of %08x", mask, maxMask);
+        ConsolePrintf("Specified mask %016llx is greater than the maximum allowable value of %016llx", static_cast<unsigned long long>(mask), static_cast<unsigned long long>(maxMask));
         return false;
     }
 

@@ -3,6 +3,7 @@
 #include <windows.h>
 #include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
 #include "engine/platform/Error.h"
+#include "engine/platform/Gui.h"
 #include "GameVersion.h"
 
 static const char* const s_windowClassName = "GxWindowClassVulkan";
@@ -95,7 +96,7 @@ Placement PlaceWindow(CGxFormat& format) {
     }
 
     RECT clientRect = { 0, 0, format.size.x, format.size.y };
-    AdjustWindowRectEx(&clientRect, placement.style, FALSE, 0);
+    OsGuiAdjustWindowRect(clientRect, placement.style, nullptr);
     CGxDevice::s_clientAdjust.x = clientRect.right - format.size.x - clientRect.left;
     CGxDevice::s_clientAdjust.y = clientRect.bottom - format.size.y - clientRect.top;
 

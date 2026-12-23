@@ -1140,7 +1140,7 @@ void CMap::PrepareUpdate(bool addToScene) {
                 World::s_loadProgressCallback(static_cast<float>(local) / static_cast<float>(total) * 0.2f, World::s_loadProgressParam);
             }
 
-            OsSleep(10);
+            AsyncFileReadWaitForRead(10);
         }
     }
 
@@ -1162,7 +1162,7 @@ void CMap::PrepareUpdate(bool addToScene) {
         uint32_t remaining;
 
         do {
-            OsSleep(10);
+            AsyncFileReadWaitForRead(10);
             AsyncFileReadPollHandler(nullptr, nullptr);
             CMap::PreUpdateAreas(addToScene);
             CMap::PrepareMapObjDefs(addToScene);
@@ -1189,7 +1189,7 @@ void CMap::PrepareUpdate(bool addToScene) {
         uint32_t remaining;
 
         do {
-            OsSleep(10);
+            AsyncFileReadWaitForRead(10);
             AsyncFileReadPollHandler(nullptr, nullptr);
             CMap::PreUpdateAreas(addToScene);
             CMap::PrepareMapObjDefs(addToScene);
