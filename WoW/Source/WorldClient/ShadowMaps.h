@@ -22,6 +22,10 @@ class CMapObjDef;
  * several frames, into a spare map that takes the place of the old one once it is complete. The steps go to the map the
  * window leaves first, and they grow when it would leave it before the spare is complete. A jump or another light draws
  * every map at once.
+ *
+ * A map object that starts to move is drawn each frame from then on, but only over the static maps that do not have it:
+ * until one is drawn again without it, its shadow stays there where it was. The near maps take a frame or two, the far
+ * ones as long as their steps.
  */
 class CShadowMaps {
     public:
