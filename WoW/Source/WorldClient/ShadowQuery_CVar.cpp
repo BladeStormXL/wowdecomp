@@ -8,3 +8,5 @@ CVar* g_shadowScissor;
 
 // STATIC: 0x00D25314
 CVar* g_shadowInstancing;
+
+CVar* g_shadowStaticMaps;

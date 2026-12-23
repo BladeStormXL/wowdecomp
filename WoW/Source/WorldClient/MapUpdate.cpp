@@ -71,6 +71,7 @@
 #include "WoW/Source/WorldClient/MapLowDetail.h"
 #include "WoW/Source/WorldClient/CMapObj.h"
 #include "WoW/Source/WorldClient/MapObjDef.h"
+#include "WoW/Source/WorldClient/ShadowMaps.h"
 #include "WoW/Source/WorldClient/MapObjGroup.h"
 #include "WoW/Source/WorldClient/MapRenderChunk.h"
 #include "WoW/Source/WorldClient/Types.h"
@@ -874,6 +875,7 @@ void CMap::PrepareMapObjDefs(bool addToScene) {
 // VERIFY: c20df2dc manual
 // OFFSET: 0x007B64F0
 void CMapObjDef::UpdateMoved(CMapObjDef* mapObjDef) {
+    CShadowMaps::OnMapObjDefMove(mapObjDef);
     mapObjDef->flags = static_cast<MapObjFlag>(mapObjDef->flags | MAPOBJ_FLAG_NO_DEPTH_SORT);
     CMapObj* owner = mapObjDef->mapObj;
 
