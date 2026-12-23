@@ -1,0 +1,192 @@
+# What the game asks of the sound engine
+
+Written from the game's side of the sound (`engine/sound`, `game/sound`, the film player, the loading screen) and from
+what the client does when it runs, before the engine was replaced. It holds facts, not a design. "Measured" means
+measured on the stock data (16 archives, read only) or on a hidden run of the client that wrote its sound to a file.
+
+## 1. The files
+
+Counted from the archives' lists: 21,001 sound files, 48.6 hours.
+
+| Format | Files | Shape |
+| --- | --- | --- |
+| WAV, PCM 16 bits, 22,050 Hz, mono | 18,759 | effects, voices, most ambiences |
+| WAV, PCM 16 bits, 22,050 Hz, stereo | 688 | ambiences |
+| WAV, PCM 16 bits, 44,100 Hz, mono | 324 | |
+| WAV, PCM 16 bits, 44,100 Hz, stereo | 28 | |
+| MP3, 44,100 Hz, stereo | 936 | music, narrations |
+| MP3, 48,000 Hz, stereo | 258 | music |
+
+- No other sample format, no ADPCM, no Ogg Vorbis in the stock data. Eight WAV files hold no frame
+  (`Interface\Exploration\*.wav`): creating a sound from them must fail quietly.
+- No WAV file of the stock data has a loop in a sampler chunk: a looping sound loops over the whole file. For MP3 the
+  loop is the decoded length without the encoder's padding.
+- Longest file: 544 s (`Sound\Music\GlueScreenMusic\WotLK_main_title.mp3`).
+- Data added later brings Ogg Vorbis and more MP3 files. Both must be decoded, sought to a frame and looped exactly.
+  A sampler chunk's first loop, when a WAV file has one, gives the loop points.
+- The film player gives a whole sound file in memory (the film's sound track) and reads back the playing position in
+  milliseconds to pace the pictures; it may also set the position.
+
+## 2. Whole or streamed
+
+- A file is kept whole in memory when it is not an MP3 and its size is at most `Sound_MaxCacheableSizeInBytes`
+  (default 1,048,576, capped at 2,097,152). Otherwise it is streamed.
+- Whole sounds are shared: one copy for a key made of the file name, "has a place" or not, loops or not. A count of
+  users keeps a copy alive. When the sum of the file sizes passes `Sound_MaxCacheSizeInBytes` (default 16,777,216,
+  kept between 4 MB and 128 MB), copies without a user are dropped, oldest first, until the sum is under the limit.
+- Loading never blocks the frame: the file is opened on the game's thread, read and decoded by another. A sound asked
+  to play before its data is ready starts when it is. A sound asked to stop before that never starts.
+- A missing file is not an error worth a log line.
+
+## 3. Sounds, as the game holds them
+
+The game holds a handle. Under it a sound lives until it ended or was stopped and a delay passed (500 ms plus up to
+511 ms, zero on failure). Each sound has a number, unique for the run, by which the game can find it again.
+
+Per sound, set before or while it plays: volume (0 to 1), pitch (a factor on the file's rate), priority, place in the
+world or none, nearest and farthest distance, cone (inside angle, outside angle, outside volume, direction), "feeds
+the reverb" or not, fade in and fade out times, a named group, an effect chain by name, a game object to follow, user
+data released with the sound, two "finished" functions and one "faded out" function.
+
+- **Loop**: decided at creation. A looping sound that is not music starts at a random frame of its first half, unless
+  asked not to.
+- **Fades** run on the game's clock, once a frame: the fade volume moves by elapsed / fade time. A fade in ends at 1.
+  A fade out that reaches 0 calls "faded out", then stops the sound at once.
+- **Stop** with a fade time above 0 starts a fade out; otherwise the sound stops at once. Stopping calls the
+  "finished" functions at once, on the game's thread, inside the call. Dropping the handle of a looping sound fades it
+  out over 0.5 s.
+- **End**: a sound that reaches its end calls the "finished" functions, on the game's thread.
+- **Volume heard** = the sound's volume x its fade volume x the volume and mute of its group and of each parent
+  group x what the game's volume function answers for the sound (ducking, see 7).
+- **Position** in milliseconds can be read and set.
+- **Pitch**: the game uses 0.85 to 1.15 at random for sound kits flagged so, and other values for some effects.
+- **Volume variation**: plus or minus 0.15 at random for sound kits flagged so, on the game's side.
+
+## 4. Channels and priorities
+
+- Up to 512 sounds exist at once. `Sound_NumChannels` (default 32, kept between 12 and 128, a warning above 64) says
+  how many are mixed. The others keep their position moving and are not heard.
+- Who is heard: the lower priority number first (0 to 256, default 128), then the louder at the listener.
+- A sound with the default priority that is heard and does not loop gets priority 127: it is kept over a newcomer.
+- A whole (not streamed) sound that is not heard `Sound_VirtualPlayWindow` (default 400) ms after its start is stopped.
+- Game priorities: 100 zone music and ambience, 110 units, spells and combat, 115 footsteps.
+
+## 5. Groups
+
+**Named volume groups.** `<master>` and, under it, groups made on first use: `SFX`, `MUSIC`, `AMBIENCE`,
+`SCRIPTMUSIC`, `MOVIE`, ... Each has a volume and a mute. One group can be made outside the master (the film's and the
+cinematics' sound). All sounds of a group can be faded out together. Changing a group's volume or mute reaches its
+sounds at the next frame.
+
+**Limits by sound kit.** Each sound kit has two limits of 3 sounds heard together. A sound starts under the first
+(the quietest is stopped to make room) and moves to the second after the 400 ms window. The second limit has one of
+three behaviours, chosen per play: stop the quietest (default), refuse the newcomer, or keep the newcomer silent and
+bring it up when a place frees, with a fade time (default 0.5 s).
+
+**Limits by kind**, kept by the game itself: at most 1 racial cinematic, 1 vocal error, 2 splashes, 1 exertion,
+2 weapon swings, 2 injuries, 1 player injury, 6 footsteps, 4 impacts, ... A play over the limit is refused.
+
+## 6. The world
+
+- Right handed: the listener has a position, a forward and an up vector; right is forward x up. A velocity is given
+  for the Doppler shift (factor 1, speed of sound 340 units a second). Sources have no velocity.
+- **Distance curve**, the game's own: 1 up to the nearest distance `min`; then `min / (min + 4 (d - min))`; over the
+  last tenth before the farthest distance `max` the level also falls in a straight line to 0; 0 beyond.
+- **Without a place**: the same level on the left and on the right, 0.6 of the file's level (measured: 0.600).
+  A stereo file keeps its sides.
+- **With a place**: one point, a stereo file is added to mono. Measured on a stereo output, source at full level:
+  to one side 1.0 on that side and 0 on the other; straight ahead about 0.707 on each.
+- **Cone**: inside the inner angle full level, outside the outer angle the outside volume, a straight line between.
+- **Pan level** between 0 (as without a place) and 1 (fully placed), per sound, changed while it plays.
+- A sound can follow a game object: once a frame its position is asked; when the object is gone the sound stays where
+  it was.
+- No occlusion and no geometry: the game never asks for them.
+- `Sound_EnableSoftwareHRTF` (default 0) asked the old library to muffle what is behind the listener.
+- The speaker layout of the system was used: on more than two speakers a sound without a place went mostly to the
+  front pair (0.6) and a little to the back pair (0.2).
+
+## 7. Ducking, music and ambience
+
+These live in the game, not in the engine; the engine only has to follow volumes smoothly.
+
+- Ducking: a playing sound of an "advanced" sound kit lowers music, ambience or effects by a factor for a time; the
+  factor is part of the game's volume function of section 3.
+- Zone music and ambience each hold two sounds, the one that plays and the one that leaves: a change fades one out
+  while the other fades in. Music does not loop: when it ends the game waits a silence, then plays another file.
+- The login screen plays one music file (streamed, once) and one looping ambience at 0.45, plus random one-shots.
+
+## 8. Reverb
+
+- `Sound_EnableReverb` (default 0). When on, the zone or the water gives a row of `SoundProviderPreferences`: the
+  listener properties of EAX: environment, size, diffusion, room, room HF, room LF, decay time, decay HF and LF ratios,
+  reflections level and delay, reverb level and delay, echo and modulation, HF and LF reference, room rolloff.
+  Diffusion and density are always 100.
+- Off is: environment -1, room -10,000.
+- Every sound feeds the reverb, with or without a place, except a sound without a place created with "no reverb".
+
+## 9. Effect chains
+
+- `SoundFilter` names chains, `SoundFilterElem` gives their elements in order, each a kind and up to nine numbers:
+
+| Kind | Numbers used (index in the row) |
+| --- | --- |
+| pitch shift | 1: pitch; the window is 512 |
+| high pass, low pass | 1: cutoff in Hz, 2: resonance |
+| chorus | 1: dry, 2 to 4: three wet levels, 5: delay in ms, 6: rate in Hz, 7: depth, 8: feedback |
+| echo | 1: delay in ms, 2: decay ratio, 3: dry, 4: wet |
+| volume | 1: volume of the whole chain |
+
+  Number 0 says whether the element is active (0: bypassed).
+- A sound is put in a chain by name when it starts (death knight voices: `Death Knight <race> <sex>`).
+- A chain with no sound for 3 s has its effects switched off until a sound enters it again.
+- `Sound_EnableDSPEffects` (default 1, 0 on one processor) turns all of it off.
+
+## 10. What comes back to the game
+
+- "Finished" for each sound, once (sections 3 and 5: end, stop, or stopped to make room).
+- Per sound: is it playing, is it heard, its position in ms, how loud it is at the listener.
+- For the debug display: for each sound its state (loading, heard, not heard, other), place, distances, volume,
+  priority, fades; and counts by state.
+- The list of output devices changed, or the device in use went away: the game then restarts its sound, keeping the
+  device by name when it still exists.
+
+## 11. Devices
+
+- Lists of output devices by index; index 0 is "System Default" (the interface's text `SYSTEM_DEFAULT`).
+- The device is chosen by `Sound_OutputDriverName`, with `Sound_OutputDriverIndex` as a hint; a name that is not found
+  gives index 0. The index found is written back to the setting.
+- When the device cannot be opened the game goes on without sound and logs it.
+- `Sound_EnableSoundWhenGameIsInBG` (default 0): the game mutes the master when its window loses the focus.
+
+## 12. Settings and Lua, names and defaults that stay
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `Sound_EnableAllSound`, `Sound_EnableSFX`, `Sound_EnableMusic`, `Sound_EnableAmbience` | 1 | mutes of the groups |
+| `Sound_MasterVolume`, `Sound_SFXVolume`, `Sound_MusicVolume`, `Sound_AmbienceVolume` | 1.0, 1.0, 0.4, 0.6 | group volumes |
+| `Sound_EnableErrorSpeech`, `Sound_EnableEmoteSounds`, `Sound_EnablePetSounds`, `Sound_ZoneMusicNoDelay`, `Sound_ListenerAtCharacter`, `Sound_EnableArmorFoleySoundForSelf`, `Sound_EnableArmorFoleySoundForOthers` | 1, 1, 1, 0, 1, 1, 1 | game side |
+| `Sound_EnableSoundWhenGameIsInBG` | 0 | |
+| `Sound_EnableReverb`, `Sound_EnableSoftwareHRTF`, `Sound_EnableDSPEffects` | 0, 0, 1 | |
+| `Sound_NumChannels` | 32 | sounds mixed together |
+| `Sound_OutputQuality` | 1 | 0, 1, 2: only read with mix mode 2 in the old engine |
+| `Sound_OutputDriverIndex`, `Sound_OutputDriverName` | 0, `Primary Sound Driver` | |
+| `Sound_DSPBufferSize` | 0 | 0 automatic, else 4 to 10 blocks of 1,024 frames |
+| `Sound_EnableHardware`, `Sound_EnableMode2`, `Sound_EnableMixMode2` | 0 | hardware mixing and output formats of the old library |
+| `Sound_MaxCacheSizeInBytes`, `Sound_MaxCacheableSizeInBytes` | 16777216, 1048576 | section 2 |
+| `Sound_VoiceChat*`, `EnableVoiceChat`, `EnableMicrophone`, `VoiceChatMode`, ... | | voice chat |
+| `ChatMusicVolume`, `ChatSoundVolume`, `ChatAmbienceVolume` | 0.3, 0.4, 0.3 | levels while someone talks |
+
+Lua: `PlaySound`, `PlayMusic`, `PlaySoundFile`, `StopMusic`, `Sound_GameSystem_GetNumInputDrivers`,
+`Sound_GameSystem_GetInputDriverNameByIndex`, `Sound_GameSystem_GetNumOutputDrivers`,
+`Sound_GameSystem_GetOutputDriverNameByIndex`, `Sound_GameSystem_RestartSoundSystem`, the same four lists for
+`Sound_ChatSystem_`, and the `VoiceChat_` functions.
+
+`Logs\Sound.log` is deleted at start; `Logs\SESound.log` gets the settings report and the engine's lines.
+
+## 13. Measured on the old engine
+
+- Mix: 48,000 Hz, 16 bits, blocks of 1,024 frames, 4 blocks in the output buffer (85 ms).
+- Time to mix one second of sound, voices of a 22,050 Hz mono file at varied pitch: 1.29 ms for 32 voices and 5.16 ms
+  for 128 without a place; 1.36 ms and 5.46 ms with a place.
+- Every one of the 21,001 files decoded in 137 s; 20,993 gave frames.
+- Login screen, 45 s: music and ambience start in the first frame; one-shots at random times of the ambience.
