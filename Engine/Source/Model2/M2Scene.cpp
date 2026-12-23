@@ -1741,7 +1741,7 @@ int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
                 model->AnimateMT(&this->m_view, C3Vector(1.0f, 1.0f, 1.0f), C3Vector(0.0f, 0.0f, 0.0f), 1.0f, 1.0f);
             }
 
-            model->AnimateEmitters();
+            model->AnimateParts();
         }
     });
 

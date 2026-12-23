@@ -492,7 +492,7 @@ class CM2Model {
     void AddToHitList(uint32_t mode, uint32_t group, void* owner); // M2Model.inl
     void AnimateMT(const C44Matrix* view, const C3Vector& diffuse, const C3Vector& emissive, float parentEffectiveAlpha, float parentAlpha);
     void AnimateMTSimple(const C44Matrix* view, const C3Vector& diffuse, const C3Vector& emissive, float parentEffectiveAlpha, float parentAlpha);
-    void AnimateEmitters();
+    void AnimateParts();
     void AnimateParticleEmitter(uint32_t index);
     void AnimateST();
     /** Whether the state of its attachment point keeps an attached model from being animated and drawn. */

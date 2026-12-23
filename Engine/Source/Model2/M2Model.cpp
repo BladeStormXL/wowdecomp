@@ -2471,12 +2471,12 @@ void M2AnimateTrack<M2CompQuat, C4Quaternion>(CM2Model* model, M2ModelBone* bone
 }
 
 /**
- * The second half of the original's AnimateST, for the attached models too: gives the emitters of ribbons and particles
- * their new values and moves them. Runs inside a loop of Jobs, one model with all that is attached to it at a time, after
- * AnimateMT, so it only writes the model and its emitters. The emitters that need the game, a new model or memory are left
- * to AnimateST.
+ * What the original's AnimateST does for a model alone, and for the attached models too: gives the emitters of ribbons and
+ * particles their new values and moves them, and places the cameras. Runs inside a loop of Jobs after AnimateMT, one
+ * model with all that is attached to it at a time, so it only writes the model, its cameras and its emitters. The
+ * emitters that need the game, a new model or memory are left to AnimateST.
  */
-void CM2Model::AnimateEmitters() {
+void CM2Model::AnimateParts() {
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
         return;
     }
@@ -2529,13 +2529,32 @@ void CM2Model::AnimateEmitters() {
         }
     }
 
+    for (uint32_t i = 0; i < data->cameras.count; i++) {
+        M2ModelCamera* camera = &this->m_cameras[i];
+        M2Camera* cameraData = &data->cameras[i];
+
+        C3Vector position;
+        position.x = camera->m_positionTrack.m_currentValue.x + cameraData->m_positionBase.x;
+        position.y = cameraData->m_positionBase.y + camera->m_positionTrack.m_currentValue.y;
+        position.z = cameraData->m_positionBase.z + camera->m_positionTrack.m_currentValue.z;
+        DataMgrSetCoord(reinterpret_cast<HDATAMGR>(camera->m_camera), 7, position * this->m_matrixF4 * this->m_scene->m_viewInv);
+
+        C3Vector target;
+        target.x = cameraData->m_targetPositionBase.x + camera->m_targetTrack.m_currentValue.x;
+        target.y = camera->m_targetTrack.m_currentValue.y + cameraData->m_targetPositionBase.y;
+        target.z = camera->m_targetTrack.m_currentValue.z + cameraData->m_targetPositionBase.z;
+        DataMgrSetCoord(reinterpret_cast<HDATAMGR>(camera->m_camera), 8, target * this->m_matrixF4 * this->m_scene->m_viewInv);
+
+        DataMgrSetFloat(reinterpret_cast<HDATAMGR>(camera->m_camera), 5, camera->m_rollTrack.m_currentValue);
+    }
+
     for (uint32_t i = 0; i < data->particles.count; i++) {
         this->AnimateParticleEmitter(i);
     }
 
     for (CM2Model* child = this->m_attachList; child; child = child->m_attachNext) {
         if (!this->IsAttachmentHidden(child)) {
-            child->AnimateEmitters();
+            child->AnimateParts();
         }
     }
 }
@@ -2587,25 +2606,6 @@ void CM2Model::AnimateST() {
 
         light->m_light.SetVisible(visible);
         light->m_light.m_stamp = this->m_scene->m_frameStamp;
-    }
-
-    for (uint32_t i = 0; i < data->cameras.count; i++) {
-        M2ModelCamera* camera = &this->m_cameras[i];
-        M2Camera* cameraData = &data->cameras[i];
-
-        C3Vector position;
-        position.x = camera->m_positionTrack.m_currentValue.x + cameraData->m_positionBase.x;
-        position.y = cameraData->m_positionBase.y + camera->m_positionTrack.m_currentValue.y;
-        position.z = cameraData->m_positionBase.z + camera->m_positionTrack.m_currentValue.z;
-        DataMgrSetCoord(reinterpret_cast<HDATAMGR>(camera->m_camera), 7, position * this->m_matrixF4 * this->m_scene->m_viewInv);
-
-        C3Vector target;
-        target.x = cameraData->m_targetPositionBase.x + camera->m_targetTrack.m_currentValue.x;
-        target.y = camera->m_targetTrack.m_currentValue.y + cameraData->m_targetPositionBase.y;
-        target.z = camera->m_targetTrack.m_currentValue.z + cameraData->m_targetPositionBase.z;
-        DataMgrSetCoord(reinterpret_cast<HDATAMGR>(camera->m_camera), 8, target * this->m_matrixF4 * this->m_scene->m_viewInv);
-
-        DataMgrSetFloat(reinterpret_cast<HDATAMGR>(camera->m_camera), 5, camera->m_rollTrack.m_currentValue);
     }
 
     for (uint32_t i = 0; i < data->particles.count; i++) {
@@ -5866,7 +5866,7 @@ void CM2Model::UpdateParticles(uint32_t index) {
         CMath::checkfloats(reinterpret_cast<const float*>(&this->m_emissiveColor), 3, "CM2Model::AnimateST: m_currentEmissive", -9.9999996e24f, 9.9999996e24f);
 #endif
         model->AnimateMT(&this->m_scene->m_view, this->m_diffuseColor, this->m_emissiveColor, this->m_effectiveAlpha, this->m_alpha);
-        model->AnimateEmitters();
+        model->AnimateParts();
         model->AnimateST();
         model->m_currentLighting = this->m_currentLighting;
     }
