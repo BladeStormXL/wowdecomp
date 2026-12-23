@@ -5,6 +5,7 @@
 #include <new>
 #include <xmmintrin.h>
 #include "Engine/Source/Model2/M2Scene.h"
+#include "Engine/Source/Base/Jobs.h"
 #include "Engine/Source/Base/ObjectAlloc.h"
 #include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
 #include "Engine/Source/Model2/M2Cache.h"
@@ -242,30 +243,6 @@ CM2Model* CM2ModelHeap::New() {
     model->m_handle = handle;
 
     return model;
-}
-
-// VERIFY: f41c995e auto
-// OFFSET: 0x0081CE70
-void CM2Scene::AnimateThread(void* param) {
-    CM2Scene* scene = static_cast<CM2Scene*>(param);
-
-    for (CM2Model* model = scene->m_animateList; model; model = model->m_animateNext) {
-        model = model->m_animateNext;
-
-        if (!model) {
-            break;
-        }
-
-        if (model->m_attachParent) {
-            continue;
-        }
-
-        if (model->m_runtimeFlags & M2_FLAGS::M2_STATIC_SINGLE_BONE_OPTIMIZED) {
-            model->AnimateMTSimple(&scene->m_view, C3Vector(1.0f, 1.0f, 1.0f), C3Vector(0.0f, 0.0f, 0.0f), 1.0f, 1.0f);
-        } else {
-            model->AnimateMT(&scene->m_view, C3Vector(1.0f, 1.0f, 1.0f), C3Vector(0.0f, 0.0f, 0.0f), 1.0f, 1.0f);
-        }
-    }
 }
 
 // VERIFY: 3ba88f51 manual
@@ -1710,6 +1687,19 @@ M2Element* CM2Scene::AddParticleElement(CParticleEmitter2* emitter, CM2Model* mo
     return element;
 }
 
+// Models of one block of the loops below: some 10 microseconds of animation.
+static const uint32_t ANIMATE_BLOCK = 4;
+
+/** Runs a loop on the threads of Jobs, or on this one when the player turned them off for the models. */
+template <class F>
+void CM2Scene::ForModels(uint32_t count, uint32_t grain, F&& func) {
+    if (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_ANIMATION_THREADS) {
+        Jobs::For(count, grain, func);
+    } else if (count) {
+        func(0, count);
+    }
+}
+
 // VERIFY: d0feeb6c manual
 // OFFSET: 0x00821A20
 int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
@@ -1730,46 +1720,32 @@ int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
     CMath::checkfloats(reinterpret_cast<const float*>(&this->m_viewInv), 16, "CM2Scene::Animate: m_viewInv", -9.9999996e24f, 9.9999996e24f); // 12213
 #endif
 
-    if (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_ANIMATION_THREADS) {
-        this->m_cache->BeginThread(&CM2Scene::AnimateThread, this);
+    // The models that are attached follow their parent.
+    TSGrowableArray<CM2Model*>& roots = this->m_animateRoots;
+    roots.m_count = 0;
 
-        for (CM2Model* model = this->m_animateList; model; ) {
-            if (!model->m_attachParent) {
-                if (model->m_runtimeFlags & M2_FLAGS::M2_STATIC_SINGLE_BONE_OPTIMIZED) {
-                    model->AnimateMTSimple(&this->m_view, C3Vector(1.0f, 1.0f, 1.0f), C3Vector(0.0f, 0.0f, 0.0f), 1.0f, 1.0f);
-                } else {
-                    model->AnimateMT(&this->m_view, C3Vector(1.0f, 1.0f, 1.0f), C3Vector(0.0f, 0.0f, 0.0f), 1.0f, 1.0f);
-                }
-            }
-
-            CM2Model* next = model->m_animateNext;
-
-            if (!next) {
-                break;
-            }
-
-            model = next->m_animateNext;
+    for (CM2Model* model = this->m_animateList; model; model = model->m_animateNext) {
+        if (!model->m_attachParent) {
+            roots.New(model);
         }
+    }
 
-        this->m_cache->WaitThread();
-    } else {
-        for (CM2Model* model = this->m_animateList; model; model = model->m_animateNext) {
-            if (model->m_attachParent) {
-                continue;
-            }
+    this->ForModels(roots.m_count, ANIMATE_BLOCK, [this, &roots](uint32_t begin, uint32_t end) {
+        for (uint32_t i = begin; i < end; i++) {
+            CM2Model* model = roots.m_data[i];
 
             if (model->m_runtimeFlags & M2_FLAGS::M2_STATIC_SINGLE_BONE_OPTIMIZED) {
                 model->AnimateMTSimple(&this->m_view, C3Vector(1.0f, 1.0f, 1.0f), C3Vector(0.0f, 0.0f, 0.0f), 1.0f, 1.0f);
             } else {
                 model->AnimateMT(&this->m_view, C3Vector(1.0f, 1.0f, 1.0f), C3Vector(0.0f, 0.0f, 0.0f), 1.0f, 1.0f);
             }
-        }
-    }
 
-    for (CM2Model* model = this->m_animateList; model; model = model->m_animateNext) {
-        if (!model->m_attachParent) {
-            model->AnimateST();
+            model->AnimateEmitters();
         }
+    });
+
+    for (uint32_t i = 0; i < roots.m_count; i++) {
+        roots.m_data[i]->AnimateST();
     }
 
     while (this->m_animateList) {

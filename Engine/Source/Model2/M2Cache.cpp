@@ -2,8 +2,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <new>
-#include "Engine/Source/Base/Profile.h"
 #include "Engine/Source/Model2/M2Cache.h"
+#include "Engine/Source/Base/Jobs.h"
 #include "Engine/Source/Base/ObjectAlloc.h"
 #include "Engine/Source/BlizzardCore/SFile2-Core.h"
 #include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
@@ -47,43 +47,6 @@ void CM2Cache::ClearSharedHash() {
     }
 }
 
-// VERIFY: de6dcef8 auto
-// OFFSET: 0x0081BFA0
-void CM2Cache::BeginThread(void (*func)(void*), void* param) {
-    this->m_threadFunc = func;
-    this->m_threadParam = param;
-    this->m_threadStart.Set();
-}
-
-// VERIFY: b68bbc6f auto
-// OFFSET: 0x0081BFD0
-void CM2Cache::WaitThread() {
-    this->m_threadDone.Wait(0xFFFFFFFF);
-}
-
-// VERIFY: 7d58516f manual
-// OFFSET: 0x0081BFE0
-uint32_t STORMAPI CM2Cache::ThreadProc(void* param) {
-    CM2Cache* cache = static_cast<CM2Cache*>(param);
-
-    PropSelectContext(cache->m_propContext);
-    cache->m_flags |= CM2Cache::CACHE_FLAGS::CACHE_THREAD_RUNNING;
-    cache->m_threadStart.Wait(0xFFFFFFFF);
-
-    while (!(cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_THREAD_EXIT_REQUESTED)) {
-        {
-            PROFILE_ZONE_N("M2 thread job");
-            cache->m_threadFunc(cache->m_threadParam);
-        }
-        cache->m_threadDone.Set();
-        cache->m_threadStart.Wait(0xFFFFFFFF);
-    }
-
-    cache->m_flags &= ~CM2Cache::CACHE_FLAGS::CACHE_THREAD_RUNNING;
-
-    return 0;
-}
-
 // VERIFY: c0d77014 auto
 // OFFSET: 0x0081C060
 void M2SetGlobalOptFlags(uint32_t flags) {
@@ -123,11 +86,7 @@ int32_t CM2Cache::Initialize(uint32_t flags) {
     }
 
     if (this->m_flags & CM2Cache::CACHE_FLAGS::CACHE_ANIMATION_THREADS) {
-        this->m_flags &= ~CM2Cache::CACHE_FLAGS::CACHE_THREAD_STATE_MASK;
-        this->m_threadStart.Reset();
-        this->m_threadDone.Reset();
-        this->m_propContext = PropGetSelectedContext();
-        SThread::Create(CM2Cache::ThreadProc, this, this->m_thread, const_cast<char*>("Model2"), 0);
+        Jobs::Initialize();
     }
 
     if (flags & CM2Cache::CACHE_FLAGS::CACHE_GPU_SHADERS) {
@@ -203,9 +162,7 @@ void CM2Cache::GarbageCollect(BOOL force) {
 // OFFSET: 0x0081C300
 void CM2Cache::Destroy() {
     if (this->m_flags & CM2Cache::CACHE_FLAGS::CACHE_ANIMATION_THREADS) {
-        this->m_flags |= CM2Cache::CACHE_FLAGS::CACHE_THREAD_EXIT_REQUESTED;
-        this->m_threadStart.Set();
-        this->m_thread.Wait(0xFFFFFFFF);
+        Jobs::Shutdown();
     }
 
     while (this->m_freeList) {
@@ -438,14 +395,12 @@ CM2Cache::~CM2Cache() {
 
 // VERIFY: 902f5653 manual
 // OFFSET: 0x0081C900
-CM2Cache::CM2Cache() : m_threadStart(0, 0), m_threadDone(0, 0) {
+CM2Cache::CM2Cache() {
     this->m_freeList = nullptr;
     this->m_freeTail = &this->m_freeList;
     this->m_initialized = 0;
     this->m_flags = CM2Cache::CACHE_FLAGS::CACHE_NONE;
     memset(this->m_shared, 0, sizeof(this->m_shared));
-    this->m_threadFunc = nullptr;
-    this->m_threadParam = nullptr;
     this->unused_101C[0] = '\0';
     this->unused_105C[0] = '\0';
 }

@@ -176,7 +176,6 @@ class CParticleEmitter2 {
     static uint8_t s_noIndexBuffer;
     static CSortableParticleQueue s_pq;
     static float s_rndTable[CParticleEmitter2::RND_TABLE_SIZE];
-    static float s_viewDist;
 
     static void Destroy();
     static void Init();
@@ -249,6 +248,7 @@ class CParticleEmitter2 {
     /* 0218 */ CAaBox m_worldBounds;
     private:
     /* 0230 */ uint32_t m_worldEmitter; // (inferred) Windows only clears this slot.
+    float m_viewDist = 0.0f; // Distance to the eye at the last update. A static in the original.
 
     protected:
     virtual void Sync();
@@ -284,6 +284,8 @@ class CParticleEmitter2 {
         return this->m_particle.particleType == PT_MODEL;
     }
     BOOL HasLiveParticles();
+    bool IsEmitting() const;
+    bool NeedsSerialUpdate() const;
     void InterpolateAllTracks(const CParticle2& particle, CImVector* color, C2Vector* scale, int32_t* headCell, int32_t* tailCell);
     void InterpolateAllTracksSimple(const CParticle2& particle, CImVector* color, C2Vector* scale, int32_t* headCell, int32_t* tailCell);
     CImVector InterpolateColorTrack(float t);
@@ -357,6 +359,8 @@ class CParticleEmitter2 {
 
     private:
     void EmitNewParticles(float deltaTime, const C44Matrix& transform);
+    uint32_t GetChildAllocation(const CParticleEmitter2* child) const;
+    float GetExpectedParticles() const;
     void SyncAllocation(uint32_t count);
     void SyncReserve(uint32_t arraySize, uint32_t oldSize, uint32_t oldReserve);
 };

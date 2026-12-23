@@ -8,6 +8,7 @@
 #include <typeinfo>
 #include "Engine/Source/Services/ParticleSystem2.h"
 #include "Engine/Source/Base/Handle.h"
+#include "Engine/Source/Base/Jobs.h"
 #include "Engine/Source/Gx/CGxBuf.h"
 #include "Engine/Source/Gx/CGxPool.h"
 #include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
@@ -61,9 +62,6 @@ CGxBuf* CParticleEmitter2::s_indexBuf;
 
 // STATIC: 0x00DCE688
 CGxPool* CParticleEmitter2::s_indexPool;
-
-// STATIC: 0x00DCE68C
-float CParticleEmitter2::s_viewDist;
 
 // STATIC: 0x00DCE690
 float CParticleEmitter2::s_rndTable[CParticleEmitter2::RND_TABLE_SIZE];
@@ -483,6 +481,7 @@ CImVector CParticleEmitter2::InterpolateColorTrack(float t) {
 void CParticleEmitter2::ProjectParticle(CParticle2& particle) {
     float height;
 
+    JOBS_ASSERT_SERIAL();
     auto CB = ParticleSystemManager::sm_projectCallback;
     STORM_ASSERT(CB);
     if (!CB(particle.m_position, height, ParticleSystemManager::sm_projectParam)) {
@@ -579,6 +578,7 @@ void CParticleEmitter2::CreateParticle(CParticle2_Model& particle, float time, c
     }
 
     if (!particle.m_model) {
+        JOBS_ASSERT_SERIAL();
         particle.m_model = this->m_scene->CreateModel(this->m_model->m_shared->m_fileName, 0);
     }
 }
@@ -1877,7 +1877,7 @@ void CParticleEmitter2::EmitNewParticles(float deltaTime, const C44Matrix& trans
     float distanceScale = 1.0f;
 
     if (!(this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::IGNORE_DISTANCE)) {
-        distanceScale = 1.0f - (CParticleEmitter2::s_viewDist - 50.0f) * 0.02f;
+        distanceScale = 1.0f - (this->m_viewDist - 50.0f) * 0.02f;
 
         if (distanceScale < 0.25f) {
             distanceScale = 0.25f;
@@ -1987,6 +1987,7 @@ int32_t CParticleEmitter2::UpdateLiveParticle(float deltaTime, CParticle2* parti
             child->m_parentPosition = position;
         }
 
+        child->m_viewDist = this->m_viewDist;
         child->EmitNewParticles(deltaTime, this->m_xform);
 
         this->m_xform.d0 = d0;
@@ -2004,7 +2005,7 @@ void CParticleEmitter2::StepUpdate(float elapsedTime, int32_t child) {
         return;
     }
 
-    if ((this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::EMISSION_ENABLED_MASK) == CParticleEmitter2::RUNTIME_FLAGS::EMISSION_ENABLED_MASK || ((this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::BURST_PENDING) && (this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::USER_ENABLED))) {
+    if (this->IsEmitting()) {
         this->Sync();
     }
 
@@ -2240,6 +2241,7 @@ void CParticleEmitter2::SyncAllocation(uint32_t count) {
             return;
         }
 
+        JOBS_ASSERT_SERIAL();
         this->SyncReserve(count, oldCount, this->m_particleModels.UnusedCount());
         this->m_particleModels.SetCount(count);
 
@@ -2262,6 +2264,7 @@ void CParticleEmitter2::SyncAllocation(uint32_t count) {
             return;
         }
 
+        JOBS_ASSERT_SERIAL();
         this->SyncReserve(count, oldCount, this->m_particles.UnusedCount());
         this->m_particles.SetCount(count);
 
@@ -2448,7 +2451,7 @@ void CParticleEmitter2::Update(float deltaTime, const C44Matrix& transform, cons
     float dx = transform.d0 - viewPos.x;
     float distanceSq = dx * dx + (dy * dy + dz * dz);
 
-    CParticleEmitter2::s_viewDist = distanceSq <= 0.0f ? 0.0f : CMath::sqrt_(distanceSq);
+    this->m_viewDist = distanceSq <= 0.0f ? 0.0f : CMath::sqrt_(distanceSq);
 
     this->m_parentPosition = C3Vector(this->m_xform.d0, this->m_xform.d1, this->m_xform.d2);
     this->UpdateXform(transform, viewPos, frameOfReference);
@@ -2522,21 +2525,57 @@ void CParticleEmitter2::Update(float deltaTime, const C44Matrix& transform, cons
     }
 }
 
+/** Particles alive at once with the current rate and life, a little more. */
+float CParticleEmitter2::GetExpectedParticles() const {
+    return (this->m_particle.lifeVariation + this->m_particle.life) * (this->m_particle.emissionRateVariation + this->m_particle.emissionRate) * 1.15f;
+}
+
+/** The same for a child of this emitter: each particle of the parent emits. */
+uint32_t CParticleEmitter2::GetChildAllocation(const CParticleEmitter2* child) const {
+    uint32_t count = static_cast<uint32_t>(this->GetExpectedParticles() * child->GetExpectedParticles());
+
+    return count > CParticleEmitter2::MAX_RECURSIVE_PARTICLES ? CParticleEmitter2::MAX_RECURSIVE_PARTICLES : count;
+}
+
+/** Whether the emitter emits, and so sizes its arrays, at each step of its update. */
+bool CParticleEmitter2::IsEmitting() const {
+    return (this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::EMISSION_ENABLED_MASK) == CParticleEmitter2::RUNTIME_FLAGS::EMISSION_ENABLED_MASK || ((this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::BURST_PENDING) && (this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::USER_ENABLED));
+}
+
+/**
+ * Whether the next update must stay on the main thread, in the order of the models: its particles are models, it asks the
+ * game for the height of the ground, or its arrays grow. An array grows once or twice in the life of an emitter: the heap
+ * is not worth a lock that the threads would wait for.
+ */
+bool CParticleEmitter2::NeedsSerialUpdate() const {
+    if (this->IsModelEmitter() || (this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::PROJECT)) {
+        return true;
+    }
+
+    bool emitting = this->IsEmitting();
+
+    if (emitting && static_cast<uint32_t>(this->GetExpectedParticles()) > this->m_particles.Count()) {
+        return true;
+    }
+
+    for (uint32_t i = 0; i < this->m_childEmitterCount; i++) {
+        const CParticleEmitter2* child = this->m_childEmitters[i];
+
+        if (child->NeedsSerialUpdate() || (emitting && this->GetChildAllocation(child) > child->m_particles.Count())) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 // VERIFY: 3d6eeb8b auto
 // OFFSET: 0x0097EDF0
 void CParticleEmitter2::Sync() {
-    float count = (this->m_particle.lifeVariation + this->m_particle.life) * (this->m_particle.emissionRateVariation + this->m_particle.emissionRate) * 1.15f;
-    this->SyncAllocation(static_cast<uint32_t>(count));
+    this->SyncAllocation(static_cast<uint32_t>(this->GetExpectedParticles()));
 
     for (uint32_t i = 0; i < this->m_childEmitterCount; i++) {
-        CParticleEmitter2* child = this->m_childEmitters[i];
-        uint32_t childCount = static_cast<uint32_t>(count * ((child->m_particle.lifeVariation + child->m_particle.life) * (child->m_particle.emissionRateVariation + child->m_particle.emissionRate) * 1.15f));
-
-        if (childCount > CParticleEmitter2::MAX_RECURSIVE_PARTICLES) {
-            childCount = CParticleEmitter2::MAX_RECURSIVE_PARTICLES;
-        }
-
-        child->SyncAllocation(childCount);
+        this->m_childEmitters[i]->SyncAllocation(this->GetChildAllocation(this->m_childEmitters[i]));
     }
 }
 
