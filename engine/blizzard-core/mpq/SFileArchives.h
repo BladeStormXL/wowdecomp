@@ -167,6 +167,8 @@ struct ArchiveBuffers {
     ~ArchiveBuffers();
 };
 
+class DirectPathIndex;
+
 class ARCHIVEREC {
     public:
     static bool WriteArchiveChanges(ARCHIVEREC* archive);
@@ -212,6 +214,8 @@ class ARCHIVEREC {
     /* 0218 */ int64_t dataEnd;
     /* 0220 */ Blizzard::Lock::Atomic internalRefs;
     /* 0224 */ Blizzard::Lock::Atomic externalRefs;
+    // Not in the stock client: the files of the folder opened as this archive.
+    DirectPathIndex* directIndex;
 
     ARCHIVEREC();
     ~ARCHIVEREC();
