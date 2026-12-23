@@ -35,12 +35,10 @@ target_link_libraries(ScriptedWorld
         dbghelp
 )
 
-# The ways out of the computer (Network.cpp). The two functions of the client that fetch or open an address, then the
-# functions of the system that would reach another computer or start a program, by their name and by the name of
+# The ways out of the computer (Network.cpp). The function of the client that opens an address, then the functions
+# of the system that would reach another computer or start a program, by their name and by the name of
 # their import.
 target_link_options(ScriptedWorld PRIVATE
-    "-Wl,--wrap=_Z13OsURLDownloadPKcPFbPvS0_jbN9HTTPError9ErrorCodeEES1_"
-    "-Wl,--wrap=_ZN13OsUrlDownload14DownloadStringEPKcPFbPvS1_jbN9HTTPError9ErrorCodeEES2_i"
     "-Wl,--wrap=_Z11OsLaunchURLPKc"
 )
 set(SCRIPTED_WORLD_WRAPPED_IMPORTS

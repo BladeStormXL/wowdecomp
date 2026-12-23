@@ -5,13 +5,12 @@
 #include <windows.h>
 #include <wininet.h>
 #include <shellapi.h>
-#include "engine/platform/OsURLDownload.h"
 
 // The ways out of the computer, closed.
 //
-// A scene must never reach a real server. The two functions of the client that ask the internet for a page or open
-// one in a browser come here (the linker's --wrap, CMakeLists.txt): the address is written in the log and the answer
-// is "no", as on a computer without a network. They are known and expected, and do not fail a scene.
+// A scene must never reach a real server. The function of the client that opens a page in a browser comes here (the
+// linker's --wrap, CMakeLists.txt): the address is written in the log and the answer is "no", as on a computer without
+// a network. It is known and expected, and does not fail a scene.
 //
 // Below them, the functions of the system that open a connection, look a name up, send without a connection, listen,
 // start a program or open a document are wrapped too, by their own name and by the name of their import. Nothing in
@@ -54,8 +53,6 @@ static void Describe(const sockaddr* address, int length, char* text, size_t siz
 }
 
 extern "C" {
-bool __real__Z13OsURLDownloadPKcPFbPvS0_jbN9HTTPError9ErrorCodeEES1_(const char* url, OsURLDownloadCallback callback, void* param);
-bool __real__ZN13OsUrlDownload14DownloadStringEPKcPFbPvS1_jbN9HTTPError9ErrorCodeEES2_i(const char* url, OsURLDownloadCallback callback, void* param, int32_t timeout);
 int32_t __real__Z11OsLaunchURLPKc(const char* url);
 
 // The imports, as the import library names them.
@@ -76,16 +73,6 @@ extern void* __real___imp_getaddrinfo;
 #endif
 
 // ---- What the client asks for by itself: answered "no", and the scene goes on.
-
-bool __wrap__Z13OsURLDownloadPKcPFbPvS0_jbN9HTTPError9ErrorCodeEES1_(const char* url, OsURLDownloadCallback callback, void* param) {
-    NoteUrl("download", url);
-    return false;
-}
-
-bool __wrap__ZN13OsUrlDownload14DownloadStringEPKcPFbPvS1_jbN9HTTPError9ErrorCodeEES2_i(const char* url, OsURLDownloadCallback callback, void* param, int32_t timeout) {
-    NoteUrl("download", url);
-    return false;
-}
 
 int32_t __wrap__Z11OsLaunchURLPKc(const char* url) {
     NoteUrl("open in a browser", url);
@@ -238,8 +225,6 @@ void* __wrap___imp_getaddrinfo = reinterpret_cast<void*>(__wrap_getaddrinfo);
 // change no longer matches its --wrap: the real one would run again and nobody would see it. With this table the link
 // fails on the name that is not there any more.
 void* const g_networkReal[] = {
-    reinterpret_cast<void*>(__real__Z13OsURLDownloadPKcPFbPvS0_jbN9HTTPError9ErrorCodeEES1_),
-    reinterpret_cast<void*>(__real__ZN13OsUrlDownload14DownloadStringEPKcPFbPvS1_jbN9HTTPError9ErrorCodeEES2_i),
     reinterpret_cast<void*>(__real__Z11OsLaunchURLPKc),
     &__real___imp_connect, &__real___imp_sendto, &__real___imp_bind, &__real___imp_listen, &__real___imp_gethostbyname,
     &__real___imp_WSAAsyncGetHostByName, &__real___imp_InternetOpenA, &__real___imp_InternetConnectA,

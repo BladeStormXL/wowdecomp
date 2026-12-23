@@ -1,6 +1,7 @@
 #include "game/world/terrain/CMapChunk.h"
 #include "engine/math/Color.h"
 #include "game/world/map/MapDefs.h"
+#include "game/world/liquid/KnownLiquidType.h"
 #include "game/world/doodads/DetailDoodad.h"
 #include "game/world/doodads/CDetailDoodadData.h"
 #include "engine/math/crandom.h"
@@ -717,7 +718,7 @@ void CMapChunk::CreateLiquids(bool firstUse) {
             CChunkLiquid* chunkLiquid = CMap::AllocChunkLiquid();
             this->liquidsList.LinkToTail(chunkLiquid);
             chunkLiquid->owner = this;
-            chunkLiquid->type = instance->liquidType;
+            chunkLiquid->type = KnownLiquidType(instance->liquidType);
             chunkLiquid->vertexFormat = instance->vertexFormat;
             chunkLiquid->topLeftCoords = this->topLeftCoords;
             chunkLiquid->m_height = instance->heightRange;

@@ -482,12 +482,6 @@ const char* ClientServices::GetSelectedRealmName() {
     return ClientServices::s_realmNameVar->m_stringValue.m_str;
 }
 
-const char* ClientServices::GetServerAlertURL() {
-    STORM_ASSERT_FATAL(ClientServices::s_ServerAlertVar);
-
-    return ClientServices::s_ServerAlertVar->m_stringValue.m_str;
-}
-
 REALM_INFO* ClientServices::GetSelectedRealm() {
     return ClientServices::m_selectRealmInfoValid ? &ClientServices::m_selectRealmInfo : nullptr;
 }

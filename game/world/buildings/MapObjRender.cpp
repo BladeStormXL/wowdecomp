@@ -1920,7 +1920,8 @@ void CMapObj::RenderThruPortals(uint32_t groupNum, uint32_t fromGroup, CRect& nd
     s_curGroupIsInterior = interior;
 
     if (s_interiorPass && (group->flags & BuildingGroup::F_USE_SKYBOX)) {
-        CWorldScene::s_interiorSkybox = this->root->HasSkybox() ? this->root->Name(this->root->skybox.name) : nullptr;
+        // A skybox named by number is a model of the newer kind, which waits for its reader.
+        CWorldScene::s_interiorSkybox = this->root->HasSkybox() && !this->root->skybox.id ? this->root->Name(this->root->skybox.name) : nullptr;
     }
 
     if (CMapObj::gRenderCallback) {

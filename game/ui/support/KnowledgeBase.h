@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "engine/platform/OsURLDownload.h"
 #include "engine/storm/SLock.h"
 #include "engine/storm/storm.h"
 #include "game/ui/support/CKBIterator.h"
@@ -46,8 +45,6 @@ class CKBPage {
     static CKBPage* s_pLoadingQueue_Head;
 
     protected:
-    static bool _LoadingCallback(void* param, const char* data, uint32_t size, bool done, HTTPError::ErrorCode error);
-
     PAGE_STATE m_eState;
     private:
     SCritSect m_lock;

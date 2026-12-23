@@ -158,7 +158,7 @@ namespace Ecs {
     /** A line of the client about the DLL or its tables, in the log of the client. */
     void ExtensionHostLog(int32_t level, const char* text);
     /**
-     * Loads ExtensionHost.dll from the folder of the executable, by its full path, and starts it. Absent: nothing, not
+     * Loads WarcraftXL.dll from the folder of the executable, by its full path, and starts it. Absent: nothing, not
      * a line. Not loadable, without ext_host_start or refusing to start: one line in the log of the client, and
      * nothing of it stays.
      */

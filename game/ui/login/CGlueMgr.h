@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <windows.h>
 #include "game/entities/objects/WGUID.h"
-#include "engine/platform/OsURLDownload.h"
 #include "engine/storm/stpl.h"
 #include "game/ui/login/Types.h"
 #include "game/network/Types.h"
@@ -45,12 +44,6 @@ class CGlueMgr {
     friend struct CharacterSelectionDisplay; // (inferred) uses m_characterInfo
     public:
     static void HandleScreenshot(int32_t success);
-    struct Agreements {
-        TSGrowableArray<char> m_data;
-        int32_t m_complete;
-    };
-
-    static char m_serverAlert[2048];
     static MipBits* m_cursorMipBits;
     static int32_t m_reload;
     static int32_t m_disconnectPending;
@@ -79,13 +72,10 @@ class CGlueMgr {
     static int32_t m_screenWidth;
     static int32_t m_screenHeight;
     static float m_aspect;
-    static int32_t m_pendingServerAlert;
-    static int32_t m_processServerAlert;
     static uint32_t m_pendingTimerAlert;
     static int32_t m_accountMsgAvailable;
     static uint32_t m_numChangedOptionWarnings;
     static BOOL m_showedDisconnect;
-    static Agreements m_latestAgreements;
     static TSGrowableArray<const char*> m_changedOptionWarnings;
     static uint32_t m_surveyTimer;
     static uint8_t m_executedSurvey;
@@ -100,12 +90,6 @@ class CGlueMgr {
     static uint8_t m_ffxActive;
     static FFX::Effect* m_deathEffect;
     static FFX::Effect* m_glowEffect;
-    static char m_scandllHackName[512];
-    static uint8_t m_scandllOkayToLogIn;
-    static const char* m_scandllResult;
-    static uint8_t m_scandllShouldBlockPlaying;
-    static volatile long m_scandllStatus;
-    static SThread m_scandllThread;
 
     static void AcceptChangedOptionWarnings();
     static void AcceptContest();
@@ -140,7 +124,6 @@ class CGlueMgr {
     static bool DeclineCharacter(WOWGUID guid, const char** names);
     static void DeleteCharacter(WOWGUID guid);
     static void EnterWorld();
-    static bool AgreementsURLCallback(void* param, const char* data, uint32_t size, bool done, HTTPError::ErrorCode error);
     static void DisplayLoginStatus();
     static void FactionChange(WOWGUID guid, const CHARACTER_CREATE_INFO* info);
     static WOWGUID GetActive();
@@ -166,7 +149,6 @@ class CGlueMgr {
     static int32_t OnRealmSplitMsg(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
     static void PatchDownloadIdle();
     static void ProcessAttachment(CM2Model* model, int32_t effectID, uint32_t attachID);
-    static void ProcessAgreements(CGlueMgr::Agreements* agreements);
     static void PatchDownloadStart();
     static void LoginServerLogin(const char* username, char* password);
     static void LoginEnterToken(const char* token);
@@ -177,9 +159,7 @@ class CGlueMgr {
     static void Resume();
     static void Shutdown();
     static void ScanDLLContinueAnyway();
-    static void ScanDLLFinished();
     static void ScanDLLStart(const char* versionURL, const char* dllURL);
-    static bool ServerAlertURLCallback(void* param, const char* data, uint32_t size, bool done, HTTPError::ErrorCode error);
     static void SetScreen(const char* screen);
     static int32_t ShowChangedOptionWarnings();
     static void Suspend();
@@ -211,4 +191,3 @@ extern const uint8_t InterfaceKey[256];
 
 void CancelRealmListQuery();
 CharacterSelectionDisplay* GetCharacterInfo(int32_t index);
-void ProcessAgreement(SFileImpl* file, const char* name, CVar* cvar, bool localized);

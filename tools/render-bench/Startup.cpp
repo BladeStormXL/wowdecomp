@@ -306,6 +306,41 @@ bool StartupOpenData(const char* basePath) {
     return true;
 }
 
+/**
+ * Calls found with each file and folder of a folder of the disk, its name in lower case after the prefix.
+ *
+ * @param folder    with its closing backslash
+ * @param deep      the files of the folders in it too, and then no folder
+ */
+template <typename Found>
+static void ListFolder(const std::string& folder, const std::string& prefix, bool deep, const Found& found) {
+    WIN32_FIND_DATAA entry;
+    const HANDLE find = FindFirstFileA((folder + "*").c_str(), &entry);
+
+    if (find == INVALID_HANDLE_VALUE) {
+        return;
+    }
+
+    do {
+        std::string name = entry.cFileName;
+        const bool isFolder = (entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+
+        if (name == "." || name == "..") {
+            continue;
+        }
+
+        std::transform(name.begin(), name.end(), name.begin(), [](unsigned char letter) { return static_cast<char>(tolower(letter)); });
+
+        if (deep && isFolder) {
+            ListFolder(folder + name + "\\", prefix + name + "\\", true, found);
+        } else {
+            found(prefix + name, isFolder);
+        }
+    } while (FindNextFileA(find, &entry));
+
+    FindClose(find);
+}
+
 void StartupListFiles(const char* extension, std::vector<std::string>& names) {
     const size_t extensionLength = strlen(extension);
 
@@ -334,6 +369,23 @@ void StartupListFiles(const char* extension, std::vector<std::string>& names) {
                 names.push_back(name);
             }
         }
+    }
+
+    // An archive may be a folder of loose files: it has no list, its files are found on the disk.
+    const std::string data = std::string(SFile::m_basePath) + "Data\\";
+
+    for (const std::string& parent : { data, data + s_localeCode + "\\" }) {
+        ListFolder(parent, "", false, [&](const std::string& archive, bool isFolder) {
+            if (!isFolder || archive.size() < 4 || _stricmp(archive.c_str() + archive.size() - 4, ".mpq")) {
+                return;
+            }
+
+            ListFolder(parent + archive + "\\", "", true, [&](const std::string& name, bool) {
+                if (name.size() > extensionLength && !name.compare(name.size() - extensionLength, extensionLength, extension)) {
+                    names.push_back(name);
+                }
+            });
+        });
     }
 
     std::sort(names.begin(), names.end());

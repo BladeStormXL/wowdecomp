@@ -146,7 +146,6 @@ class ClientServices : public LoginResponse {
     static void SendSurveyData(uint16_t size, uint8_t* data);
     static void SendSurveyFailed();
     static int32_t GetSurveyId();
-    static const char* GetServerAlertURL();
     static Login* LoginConnection();
     static void Logon(const char* username, const char* password);
     static void SetAccountName(const char* accountName);

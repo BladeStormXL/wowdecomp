@@ -105,6 +105,11 @@ static const char USAGE[] =
     "RenderBench64 -data <Data folder> -buildings <seconds> [-run <folder>]\n"
     "  reads every building of the archives with the client's readers and prints the counts and the refusals, then\n"
     "  reads damaged copies of them for that many seconds; draws nothing. Exit code 4 when a file was refused\n"
+    "RenderBench64 -data <Data folder> -building <file.wmo> [-building ...] [options]\n"
+    "  draws each building alone, from outside, the camera placed from its bounds, in place of the scenes; a picture\n"
+    "  of each as for a scene. With -queries <count>, that many lines through its groups are compared with a slow\n"
+    "  reference that tests every face. -building-liquid <file.wmo> draws it from inside its first liquid.\n"
+    "  A build with the debug features draws every group, else those seen from outside\n"
     "RenderBench64 -compare <a.bmp> <b.bmp> [<difference.bmp>] [-threshold <0 to 255>]\n"
     "  prints the mean absolute difference (0 to 255) and the share of the pixels over the threshold (default 8);\n"
     "  the difference picture is 8 times brighter than the difference\n"
@@ -171,6 +176,10 @@ struct Scene {
     int32_t timeOfDay;
     std::vector<Creature> creatures;
     WorldLook look;
+    /// A building drawn alone: the place and the angles are then set from its bounds when it is opened.
+    std::string building;
+    /// The camera is put in the first liquid of the building, in place of outside it.
+    bool insideLiquid = false;
 };
 
 struct Options {
@@ -198,6 +207,10 @@ struct Options {
     uint32_t queries = 0;
     /// Reads the buildings in place of drawing; seconds of damaged copies.
     int32_t buildings = -1;
+    /// Buildings drawn alone, in place of the scenes.
+    std::vector<std::string> building;
+    /// Buildings drawn alone from inside their first liquid.
+    std::vector<std::string> buildingLiquid;
     /// Yards a second forward, left and up, degrees a second to the left.
     float move[4] = {};
 };
@@ -243,6 +256,10 @@ static std::vector<Frame> s_frames;
 static HANDLE s_measureEvent;
 
 static const float DEGREE = 3.14159265f / 180.0f;
+/** How far the camera of a building drawn alone is from its middle, in times the half of its diagonal. */
+static const float BUILDING_DISTANCE = 2.0f;
+/** How far from the camera the world still sorts a group of a building to draw it, in yards, with a margin. */
+static const float BUILDING_SORT_REACH = 2100.0f;
 static const float FRAME_SEC = 1.0f / 60.0f;
 /** Frames in a row with no file asked for, after which a scene is loaded. */
 static const uint32_t LOADED_IDLE_FRAMES = 30;
@@ -386,8 +403,45 @@ static void NextScene() {
     }
 }
 
+/** Puts the building of a scene in the map and the camera where all of it is seen. */
+static bool OpenBuilding(Scene& scene) {
+    CAaBox bounds;
+    const C3Vector place(scene.position[0], scene.position[1], scene.position[2]);
+
+    if (!WorldAddBuilding(scene.building.c_str(), place, bounds)) {
+        printf("%s: missing or refused: %s\n", scene.name.c_str(), scene.building.c_str());
+        return false;
+    }
+
+    const C3Vector middle((bounds.b.x + bounds.t.x) * 0.5f, (bounds.b.y + bounds.t.y) * 0.5f, (bounds.b.z + bounds.t.z) * 0.5f);
+    const float radius = 0.5f * sqrtf((bounds.t.x - bounds.b.x) * (bounds.t.x - bounds.b.x) + (bounds.t.y - bounds.b.y) * (bounds.t.y - bounds.b.y)
+        + (bounds.t.z - bounds.b.z) * (bounds.t.z - bounds.b.z));
+    // The world sorts what it draws by distance, up to BUILDING_SORT_REACH: a group farther than that is not drawn.
+    // The camera of a large building comes closer, into its box if it must, to keep every group within reach.
+    const float distance = std::min(std::max(radius, 1.0f) * BUILDING_DISTANCE, std::max(BUILDING_SORT_REACH - radius, 0.0f));
+    const float yaw = scene.yaw * DEGREE;
+    const float pitch = scene.pitch * DEGREE;
+    scene.position[0] = middle.x - cosf(pitch) * cosf(yaw) * distance;
+    scene.position[1] = middle.y - cosf(pitch) * sinf(yaw) * distance;
+    scene.position[2] = middle.z - sinf(pitch) * distance;
+    C3Vector liquid;
+
+    if (scene.insideLiquid && WorldBuildingLiquidPoint(liquid)) {
+        scene.position[0] = liquid.x;
+        scene.position[1] = liquid.y;
+        scene.position[2] = liquid.z;
+    } else if (scene.insideLiquid) {
+        printf("%s: no liquid\n", scene.name.c_str());
+    }
+
+    WorldMoveCamera(C3Vector(scene.position[0], scene.position[1], scene.position[2]), yaw, pitch);
+    WorldSeeAsFarAs(distance + radius + 50.0f);
+    printf("%s: box %.0f by %.0f by %.0f yards\n", scene.name.c_str(), bounds.t.x - bounds.b.x, bounds.t.y - bounds.b.y, bounds.t.z - bounds.b.z);
+    return true;
+}
+
 static void OpenScene() {
-    const Scene& scene = s_scenes[s_scene];
+    Scene& scene = s_scenes[s_scene];
     // The clock must not go back, so each scene has its own moment. It comes from the whole list: a scene drawn alone
     // (-only) is then the same as after the others, but for the clouds, which go on from one scene to the next.
     ClockSet(scene.number * 0x100000);
@@ -399,6 +453,12 @@ static void OpenScene() {
 
     if (mapId < 0 || !WorldOpen(mapId, position, scene.yaw * DEGREE, scene.pitch * DEGREE, scene.timeOfDay, scene.look)) {
         printf("%s: no map %s\n", scene.name.c_str(), scene.map.c_str());
+        s_exitCode = EXIT_SCENE;
+        NextScene();
+        return;
+    }
+
+    if (!scene.building.empty() && !OpenBuilding(scene)) {
         s_exitCode = EXIT_SCENE;
         NextScene();
         return;
@@ -508,7 +568,22 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
         } else if (s_idleFrames >= LOADED_IDLE_FRAMES) {
             s_loadSeconds = ClockRealSeconds() - s_sceneStart;
 
-            if (s_options.queries) {
+            if (s_options.queries && !s_scenes[s_scene].building.empty()) {
+                BuildingLines lines;
+                WorldCheckBuildingLines(s_options.queries, lines);
+                printf("%s: lines: %u groups with a tree, %u without, %u not read, %llu faces, %llu in the trees, %llu lines, %llu hits, %llu where the slow answer is nearer, %llu other differences\n",
+                    s_scenes[s_scene].name.c_str(), lines.groups, lines.groupsWithoutTree, lines.groupsNotRead, static_cast<unsigned long long>(lines.faces),
+                    static_cast<unsigned long long>(lines.treeFaces), static_cast<unsigned long long>(lines.lines), static_cast<unsigned long long>(lines.hits),
+                    static_cast<unsigned long long>(lines.grazed), static_cast<unsigned long long>(lines.different));
+
+                printf("%s: light: root flags %x, ambient %08x, %u groups lit as inside, %u with vertex colours, %u with a second set, %u with an ambient colour of their own, mean of the first colours %.0f of 255\n",
+                    s_scenes[s_scene].name.c_str(), lines.rootFlags, lines.rootAmbient, lines.groupsInside, lines.groupsWithColors, lines.groupsWithColors2, lines.groupsWithOwnAmbient,
+                    lines.colorCount ? static_cast<double>(lines.colorSum) / static_cast<double>(lines.colorCount) : 0.0);
+
+                if (lines.different) {
+                    s_exitCode = EXIT_SCENE;
+                }
+            } else if (s_options.queries) {
                 const Scene& scene = s_scenes[s_scene];
                 const std::string path = s_options.out + "\\" + scene.name + "-queries.txt";
 
@@ -914,8 +989,49 @@ static bool ParseCreature(const char* line, std::vector<Creature>& creatures) {
     return true;
 }
 
+/** A scene for each building of -building, in a corner of a map where there is no land. */
+static void LoadBuildingScenes() {
+    for (const std::string& file : s_options.building) {
+        Scene scene = {};
+        const size_t start = file.find_last_of("\\/") + 1;
+        scene.number = static_cast<uint32_t>(s_scenes.size()) + 1;
+        scene.name = file.substr(start, file.rfind('.') - start);
+        scene.map = "0";
+        scene.position[0] = 16000.0f;
+        scene.position[1] = 16000.0f;
+        scene.position[2] = 200.0f;
+        scene.yaw = 35.0f;
+        scene.pitch = -25.0f;
+        scene.timeOfDay = 12 * 60;
+        scene.building = file;
+        s_scenes.push_back(scene);
+    }
+
+    for (const std::string& file : s_options.buildingLiquid) {
+        Scene scene = {};
+        const size_t start = file.find_last_of("\\/") + 1;
+        scene.number = static_cast<uint32_t>(s_scenes.size()) + 1;
+        scene.name = file.substr(start, file.rfind('.') - start) + "-liquid";
+        scene.map = "0";
+        scene.position[0] = 16000.0f;
+        scene.position[1] = 16000.0f;
+        scene.position[2] = 200.0f;
+        scene.yaw = 35.0f;
+        scene.pitch = -10.0f;
+        scene.timeOfDay = 12 * 60;
+        scene.building = file;
+        scene.insideLiquid = true;
+        s_scenes.push_back(scene);
+    }
+}
+
 static bool LoadScenes() {
     std::vector<std::string> lines;
+
+    if (!s_options.building.empty() || !s_options.buildingLiquid.empty()) {
+        LoadBuildingScenes();
+        return true;
+    }
 
     if (s_options.scenes.empty()) {
         lines.assign(std::begin(DEFAULT_SCENES), std::end(DEFAULT_SCENES));
@@ -1083,6 +1199,10 @@ static int Run(int argc, char** argv) {
             s_options.warmup = static_cast<uint32_t>(std::max(atoi(value), 1));
         } else if (option == "-limit") {
             s_options.limit = static_cast<uint32_t>(std::max(atoi(value), 1));
+        } else if (option == "-building-liquid") {
+            s_options.buildingLiquid.push_back(value);
+        } else if (option == "-building") {
+            s_options.building.push_back(value);
         } else if (option == "-buildings") {
             s_options.buildings = std::max(atoi(value), 0);
         } else if (option == "-queries") {
