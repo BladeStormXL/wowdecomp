@@ -48,6 +48,8 @@ const float SUN_JUMP = 0.01f;
 const uint32_t STEP_CASTERS = 300;
 /// A longer frame looks at more of them, for the maps not to fall behind.
 const uint32_t STEP_MS = 17;
+/// The longest time a step of the far maps makes up for: the maps are not updated inside buildings, nor during a hitch.
+const uint32_t MAX_ELAPSED_MS = 100;
 /// The most a frame looks at for a map the window is about to leave, or that has the old shadow of a map object that moves,
 /// in times what it does otherwise.
 const uint32_t MAX_STEPS = 4;
@@ -1003,7 +1005,7 @@ void UpdateStatic(FrameState& frame) {
     const C3Vector& farthest = frame.positions[CShadowCache::NUM_MAPS - 1];
     const uint32_t time = World::s_m2Scene->m_time;
     frame.time = time;
-    frame.elapsed = std::min(time - s_lastTime, 1000u);
+    frame.elapsed = std::min(time - s_lastTime, MAX_ELAPSED_MS);
     s_lastTime = time;
     bool drawn = false;
 
