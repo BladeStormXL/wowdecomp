@@ -101,6 +101,8 @@ class WorldTables {
     uint32_t AddBoneInstances(std::span<const uint32_t> firstBones);
     /// WorldRenderer::AddParticles.
     bool AddParticles(ParticleRoom& room, uint32_t particles, uint32_t emitters);
+    /// WorldRenderer::IsCurrent.
+    bool IsCurrent(const ParticleRoom& room) const;
     /// Where the commands of the particles are for a draw recorded now, by their numbers.
     VkBuffer ParticleCommands() const { return this->m_frame ? this->m_frame->particleCommands.Memory().handle : VK_NULL_HANDLE; }
     void SetTexture(uint32_t number, uint32_t slot);

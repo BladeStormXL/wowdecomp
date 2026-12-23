@@ -358,6 +358,15 @@ bool WorldTables::AddParticles(ParticleRoom& room, uint32_t particles, uint32_t 
     return room.firstParticle && room.firstEmitter && room.firstCommand;
 }
 
+bool WorldTables::IsCurrent(const ParticleRoom& room) const {
+    if (!this->m_frame || room.emitters.empty()) {
+        return false;
+    }
+
+    const std::span<ParticleEmitterGpu> emitters = MappedRecords<ParticleEmitterGpu>(this->m_frame->emitters.Memory());
+    return room.firstEmitter < emitters.size() && room.emitters.data() == &emitters[room.firstEmitter];
+}
+
 BonePlaces WorldTables::BonesForDraw() {
     if (!this->m_frame) {
         return {};

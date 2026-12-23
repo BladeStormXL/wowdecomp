@@ -241,6 +241,7 @@ enum STEP {
 struct Frame {
     double total; // from the end of the present before to the end of this one's
     double present;
+    double sleep; // of the event loop, which gives no more than a frame a millisecond
     uint32_t draws;
     uint32_t primitives;
     double gpu; // of the frame the GPU ended meanwhile, 0 when the device does not count it
@@ -263,6 +264,9 @@ static bool s_placed;
 static double s_sceneStart;
 static double s_loadSeconds;
 static double s_lastPresentEnd;
+/** Since the end of the last present. */
+static double s_slept;
+static const DWORD s_mainThread = GetCurrentThreadId();
 static bool s_takePicture;
 /** Frames since the camera started to move. */
 static uint32_t s_moveFrames;
@@ -346,6 +350,7 @@ static void WriteResults(const Scene& scene) {
     std::vector<double> totals;
     double total = 0.0;
     double present = 0.0;
+    double sleep = 0.0;
     double draws = 0.0;
     double primitives = 0.0;
     double gpu = 0.0;
@@ -357,6 +362,7 @@ static void WriteResults(const Scene& scene) {
         totals.push_back(frame.total * 1000.0);
         total += frame.total * 1000.0;
         present += frame.present * 1000.0;
+        sleep += frame.sleep * 1000.0;
         draws += frame.draws;
         primitives += frame.primitives;
         gpu += frame.gpu * 1000.0;
@@ -374,8 +380,8 @@ static void WriteResults(const Scene& scene) {
     const double median = totals[totals.size() / 2];
     const double slowest = totals[std::min(totals.size() - 1, static_cast<size_t>(std::ceil(count * 0.99)) - 1)];
 
-    printf("%-14s average %7.3f ms, median %7.3f, 99%% %7.3f; main thread %7.3f, present %7.3f; GPU %7.3f; %5.0f draws, %8.0f primitives; loaded in %.1f s",
-        scene.name.c_str(), total / count, median, slowest, (total - present) / count, present / count, gpu / count, draws / count, primitives / count, s_loadSeconds);
+    printf("%-14s average %7.3f ms, median %7.3f, 99%% %7.3f; main thread %7.3f, present %7.3f, sleep %7.3f; GPU %7.3f; %5.0f draws, %8.0f primitives; loaded in %.1f s",
+        scene.name.c_str(), total / count, median, slowest, (total - present - sleep) / count, present / count, sleep / count, gpu / count, draws / count, primitives / count, s_loadSeconds);
 
     if (!scene.creatures.empty()) {
         printf("; %zu creatures: %.1f drawn, %.1f culled, %.1f not reached", scene.creatures.size(), drawn / count, culled / count, unseen / count);
@@ -385,9 +391,9 @@ static void WriteResults(const Scene& scene) {
     fflush(stdout);
 
     if (s_results) {
-        fprintf(s_results, "%s,%s,%s,%zu,%.4f,%.4f,%.4f,%.4f,%.4f,%.0f,%.0f,%.2f,%zu,%.1f,%.1f,%.4f\n", scene.name.c_str(), DEVICE_NAME, s_options.size.c_str(),
-            totals.size(), total / count, median, slowest, (total - present) / count, present / count, draws / count, primitives / count, s_loadSeconds,
-            scene.creatures.size(), drawn / count, culled / count, gpu / count);
+        fprintf(s_results, "%s,%s,%s,%zu,%.4f,%.4f,%.4f,%.4f,%.4f,%.0f,%.0f,%.2f,%zu,%.1f,%.1f,%.4f,%.4f\n", scene.name.c_str(), DEVICE_NAME, s_options.size.c_str(),
+            totals.size(), total / count, median, slowest, (total - present - sleep) / count, present / count, draws / count, primitives / count, s_loadSeconds,
+            scene.creatures.size(), drawn / count, culled / count, gpu / count, sleep / count);
         fflush(s_results);
     }
 }
@@ -701,7 +707,7 @@ void __wrap__Z14GxScenePresentv() {
         // The first few frames after the picture pay for its read back.
         if (++s_stepFrames > 10) {
             SetEvent(s_measureEvent);
-            Frame frame = { end - s_lastPresentEnd, end - start, 0, 0, 0.0, EntitiesCount() };
+            Frame frame = { end - s_lastPresentEnd, end - start, s_slept, 0, 0, 0.0, EntitiesCount() };
 #ifdef WOWDECOMP_DEBUG_FEATURES
             frame.draws = GxPerfCounter(GxPerf_Batches);
             frame.primitives = GxPerfCounter(GxPerf_Primitives);
@@ -718,6 +724,24 @@ void __wrap__Z14GxScenePresentv() {
     }
 
     s_lastPresentEnd = end;
+    s_slept = 0.0;
+}
+
+uint32_t __real__ZN11SSyncObject4WaitEj(SSyncObject* object, uint32_t timeoutMs);
+
+/**
+ * The linker's --wrap: every wait for an object comes here. On the main thread, one that ends with the time is the event loop's: a
+ * frame of less than a millisecond sleeps until the next, and the shorter the work the longer the sleep.
+ */
+uint32_t __wrap__ZN11SSyncObject4WaitEj(SSyncObject* object, uint32_t timeoutMs) {
+    if (!timeoutMs || timeoutMs == INFINITE || GetCurrentThreadId() != s_mainThread) {
+        return __real__ZN11SSyncObject4WaitEj(object, timeoutMs);
+    }
+
+    const double start = ClockRealSeconds();
+    const uint32_t result = __real__ZN11SSyncObject4WaitEj(object, timeoutMs);
+    s_slept += ClockRealSeconds() - start;
+    return result;
 }
 }
 
@@ -1308,7 +1332,7 @@ static int Run(int argc, char** argv) {
     s_results = fopen((s_options.out + "\\results-" + DEVICE_NAME + ".csv").c_str(), "w");
 
     if (s_results) {
-        fputs("scene,api,size,frames,average_ms,median_ms,p99_ms,main_thread_ms,present_ms,draws,primitives,load_s,creatures,creatures_drawn,creatures_culled,gpu_ms\n", s_results);
+        fputs("scene,api,size,frames,average_ms,median_ms,p99_ms,main_thread_ms,present_ms,draws,primitives,load_s,creatures,creatures_drawn,creatures_culled,gpu_ms,sleep_ms\n", s_results);
         fflush(s_results);
     }
 

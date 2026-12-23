@@ -67,6 +67,10 @@ bool WorldRendererVulkan::AddParticles(ParticleRoom& room, uint32_t particles, u
     return this->m_tables.AddParticles(room, particles, emitters);
 }
 
+bool WorldRendererVulkan::IsCurrent(const ParticleRoom& room) const {
+    return this->m_tables.IsCurrent(room);
+}
+
 uint32_t WorldRendererVulkan::NumberInRecord(uint32_t number) const {
     return this->m_tables.Resolve(number);
 }

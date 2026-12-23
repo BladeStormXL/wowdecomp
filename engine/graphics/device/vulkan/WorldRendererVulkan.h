@@ -40,6 +40,7 @@ class WorldRendererVulkan final : public WorldRenderer {
     uint32_t AddParameters(std::span<const C4Vector> rows) override;
     uint32_t AddInstances(std::span<const GxVk::InstanceGpu> instances) override;
     bool AddParticles(ParticleRoom& room, uint32_t particles, uint32_t emitters) override;
+    bool IsCurrent(const ParticleRoom& room) const override;
     uint32_t NumberInRecord(uint32_t number) const override;
     MaterialNumber CreateMaterial(const GxVk::MaterialGpu& material) override;
     void ReplaceMaterial(MaterialNumber& number, const GxVk::MaterialGpu& material) override;

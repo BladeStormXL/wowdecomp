@@ -24,6 +24,7 @@
 #include "engine/graphics/particles/ParticleSystem2.h"
 #include "engine/graphics/shader-effects/CShaderEffect.h"
 #include "engine/graphics/textures/Texture.h"
+#include "engine/storm/storm.h"
 #include "engine/storm/stpl.h"
 #include "engine/math/C3Vector.h"
 #include "engine/math/C44Matrix.h"
@@ -163,6 +164,8 @@ namespace {
             return;
         }
 
+        // Only Write takes more room, and Find then gives nothing of the pass before.
+        STORM_ASSERT(renderer.IsCurrent(s_room));
         const uint32_t word = renderer.TextureWord(batch.texture);
 
         for (GxVk::ParticleEmitterGpu& emitter : s_room.emitters.subspan(batch.firstEmitter, batch.emitterCount)) {

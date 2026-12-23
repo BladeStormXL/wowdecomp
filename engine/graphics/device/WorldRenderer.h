@@ -38,8 +38,8 @@ struct ParticleCommand {
 
 /**
  * Room for the particles of a frame, in memory of the card: it is written in order and never read. Several threads may fill it at
- * once, each a part of its own. All of it has to be filled before the first draw that names any of it, and before anything is
- * submitted: tables that grow are copied by the card at the next submission.
+ * once, each a part of its own. A record has to be filled before the draw that names it, and while the room is current: a table
+ * that grows is copied by the card at the next submission, and what is written to the old memory after that is lost.
  */
 struct ParticleRoom {
     std::span<GxVk::ParticleGpu> particles;
@@ -146,6 +146,11 @@ class WorldRenderer {
      * @return false when there is no memory for so many, and nothing may be written
      */
     virtual bool AddParticles(ParticleRoom& room, uint32_t particles, uint32_t emitters) = 0;
+    /**
+     * Whether the emitters of a room are still in the memory the draws read. They are until the next AddParticles or the end of
+     * the frame.
+     */
+    virtual bool IsCurrent(const ParticleRoom& room) const = 0;
     /**
      * A number this gave, as a record holds it: for a record that is written in place, as those of ParticleRoom.
      */
