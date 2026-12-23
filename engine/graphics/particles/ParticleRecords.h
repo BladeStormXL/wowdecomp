@@ -15,9 +15,9 @@ namespace ParticleRecords {
  * What the scene knows of an emitter in one frame.
  */
 struct Setting {
-    /// The renderer's numbers, as a record holds them (WorldRenderer::NumberInRecord).
+    /// ParticleStyleNumber.
     uint32_t style = 0;
-    /// In the space of the view.
+    /// In the space of the view, as a record holds it (WorldRenderer::NumberInRecord).
     uint32_t light = 0;
     /// WorldRenderer::TextureWord.
     uint32_t texture = 0;

@@ -18,8 +18,6 @@ struct Varyings {
     [[vk::location(3)]] nointerpolation uint2 texture0 : TEXTURE0;
     /// In w, the alpha a pixel needs, 0 to 255.
     [[vk::location(4)]] nointerpolation float4 fogColorAlphaTest : FOGCOLOR;
-    /// GXVK_PARTICLES_*.
-    [[vk::location(5)]] nointerpolation uint flags : FLAGS;
 };
 
 /// The fog of a blend hides what it covers: of an added colour, nothing is left.
@@ -47,7 +45,6 @@ Varyings ParticleVs(uint vertex : SV_VertexID, uint instance : SV_InstanceID) {
     output.fog = fog != GXVK_PARTICLES_FOG_NONE ? FogFactor(light, corner.position.z) : 1.0;
     output.texture0 = GetTextureSlots(emitter.texture);
     output.fogColorAlphaTest = float4(GetFogColor(fog, light), emitter.alphaTest);
-    output.flags = emitter.flags;
 
     if ((emitter.flags & GXVK_PARTICLES_LIT) != 0) {
         // A quad has no side the light comes from: all are lit as the ground is, by what is above.
@@ -65,6 +62,5 @@ float4 ParticlePs(Varyings input) : SV_Target {
         discard;
     }
 
-    const float4 fogged = float4(lerp(input.fogColorAlphaTest.rgb, color.rgb, input.fog), color.a);
-    return (input.flags & GXVK_PARTICLES_PREMULTIPLIED) != 0 ? fogged * fogged.a : fogged;
+    return float4(lerp(input.fogColorAlphaTest.rgb, color.rgb, input.fog), color.a);
 }

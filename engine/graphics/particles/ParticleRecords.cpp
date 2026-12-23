@@ -172,7 +172,6 @@ static uint32_t GetEmitterFlags(const CParticleMat& material, bool fog) {
     const bool multiplies = material.blendMode == GxBlend_Mod || material.blendMode == GxBlend_Mod2x;
     uint32_t flags = 0;
     flags |= material.flags & CParticleMat::FLAGS::LIT && !multiplies ? GXVK_PARTICLES_LIT : 0;
-    flags |= material.blendMode == GxBlend_Add ? GXVK_PARTICLES_PREMULTIPLIED : 0;
     flags |= (material.flags & CParticleMat::FLAGS::FOGGED && fog ? GetFog(material.blendMode) : GXVK_PARTICLES_FOG_NONE) << GXVK_PARTICLES_FOG_SHIFT;
     return flags;
 }
@@ -219,10 +218,7 @@ WorldPipeline ParticleRecords::MakePipeline(const CParticleMat& material, bool f
     pipeline.culling = 0;
     pipeline.depthWrite = material.flags & CParticleMat::FLAGS::DEPTH_WRITE;
 
-    if (pipeline.blend == GxBlend_Add) {
-        // The program multiplies by the alpha: those that add with theirs and those that add without it can be one draw.
-        pipeline.blend = GxBlend_NoAlphaAdd;
-    } else if (fades && (pipeline.blend == GxBlend_Opaque || pipeline.blend == GxBlend_AlphaKey)) {
+    if (fades && (pipeline.blend == GxBlend_Opaque || pipeline.blend == GxBlend_AlphaKey)) {
         pipeline.blend = GxBlend_Alpha;
     }
 

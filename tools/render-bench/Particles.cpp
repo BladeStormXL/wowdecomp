@@ -9,14 +9,21 @@
 #include <vector>
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
+#include "engine/graphics/device/gpu-resources/CGxTex.h"
 #include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
 #include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
 #include "engine/graphics/particles/GfxSingletonManager.h"
 #include "engine/graphics/particles/ParticleRecords.h"
 #include "engine/graphics/particles/ParticleSystem2.h"
+#include "engine/graphics/shader-effects/CShaderEffect.h"
+#include "engine/graphics/shader-effects/ShaderEffectManager.h"
 #include "engine/graphics/util/Gxu.h"
 #include "engine/math/CImVector.h"
+#include "engine/math/geometry/CRect.h"
+#include "engine/math/geometry/CiRect.h"
 #include "engine/models/M2Data.h"
+#include "engine/models/M2Light.h"
+#include "engine/models/M2LightRecords.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
 #include "game/world/World.h"
@@ -117,13 +124,21 @@ Kind RollKind(Dice& dice) {
     return kind;
 }
 
+/** How large the particles are, how far from the eye, and how much hides what is behind them. */
+struct Extent {
+    float largest = 1.5f;
+    float nearest = 1.0f;
+    float farthest = 40.0f;
+    float leastAlpha = 0.0f;
+};
+
 /** The keys of one emitter, and what the emitter is. It never moves. */
 class TestEmitter {
     public:
     CPlaneParticleEmitter emitter;
     C44Matrix frame;
 
-    TestEmitter(const Kind& kind, const CParticleMat& material, uint32_t particles, const C44Matrix& view, Dice& dice) : m_kind(kind) {
+    TestEmitter(const Kind& kind, const CParticleMat& material, uint32_t particles, const Extent& extent, const C44Matrix& view, Dice& dice) : m_kind(kind), m_extent(extent) {
         CParticleEmitter2& made = this->emitter;
         made.m_viewPos = EYE;
         made.m_flags = 0;
@@ -137,7 +152,7 @@ class TestEmitter {
         made.m_flags |= kind.cells == Kind::CELLS_RANDOM ? RUNTIME_FLAGS::RANDOM_TEXTURE : 0;
         made.m_flags |= kind.sizes == Kind::SIZES_APART ? RUNTIME_FLAGS::SCALE_VARIATION : 0;
         made.SetTextureDimensions(1u << dice.Number(4), 1u << dice.Number(4));
-        made.m_alphaScale = dice.Between(0.3f, 1.0f);
+        made.m_alphaScale = dice.Between(std::max(extent.leastAlpha, 0.3f), 1.0f);
 
         CParticleEmitter2::Params& particle = made.m_particle;
         particle.material = material;
@@ -167,6 +182,7 @@ class TestEmitter {
 
     private:
     Kind m_kind;
+    Extent m_extent;
     Curve<C3Vector> m_colors;
     Curve<fixed16> m_alphas;
     Curve<C2Vector> m_sizes;
@@ -212,14 +228,14 @@ class TestEmitter {
             const float green = dice.Between(0.0f, 255.0f);
             return C3Vector(red, green, dice.Between(0.0f, 255.0f));
         });
-        particle.alphaTrack = SetKeys(this->m_alphas, count(), middle, dice, [&dice] {
+        particle.alphaTrack = SetKeys(this->m_alphas, count(), middle, dice, [&] {
             fixed16 alpha;
-            alpha.m_value = static_cast<int16_t>(dice.Number(KEY_UNIT + 1));
+            alpha.m_value = static_cast<int16_t>(dice.Between(this->m_extent.leastAlpha, 1.0f) * static_cast<float>(KEY_UNIT));
             return alpha;
         });
-        particle.scaleTrack = SetKeys(this->m_sizes, count(), middle, dice, [&dice, shortened] {
-            const float width = dice.Between(0.02f, 1.5f);
-            return C2Vector(width, shortened ? width : dice.Between(0.02f, 1.5f));
+        particle.scaleTrack = SetKeys(this->m_sizes, count(), middle, dice, [&, shortened] {
+            const float width = dice.Between(0.02f, this->m_extent.largest);
+            return C2Vector(width, shortened ? width : dice.Between(0.02f, this->m_extent.largest));
         });
 
         // Without keys the cell is the first, or a random one.
@@ -251,7 +267,7 @@ class TestEmitter {
 
         for (uint32_t i = 0; i < count; i++) {
             CParticle2& particle = this->emitter.m_particles[i];
-            const float depth = dice.Between(1.0f, 40.0f);
+            const float depth = dice.Between(this->m_extent.nearest, this->m_extent.farthest);
             const float across = depth * tanf(FIELD_OF_VIEW * 0.5f);
             particle.m_position = C3Vector(dice.Between(-across, across), dice.Between(-across, across) / ASPECT, depth) * fromView;
             particle.m_velocity = dice.Number(12) ? dice.Vector(4.0f) : C3Vector(0.0f, 0.0f, 0.0f);
@@ -459,7 +475,7 @@ std::vector<std::vector<CornerRow>> OurCorners(std::span<const Asked> asked, con
         emitter.WriteParticles(xform, room.particles.data() + first, records.data());
         styles.push_back(renderer.CreateParticleStyle(ParticleRecords::MakeStyle(emitter)));
         ParticleRecords::Setting setting;
-        setting.style = renderer.NumberInRecord(styles.back().value);
+        setting.style = styles.back().value;
         setting.firstParticle = room.firstParticle + first;
         room.emitters[i] = ParticleRecords::MakeEmitter(emitter, xform, setting);
         first += emitter.GetDrawnParticles();
@@ -510,15 +526,13 @@ bool CheckKinds() {
     static constexpr uint32_t EMITTERS = 6000;
     static constexpr uint32_t PARTICLES = 24;
     const C44Matrix view = TurnedView();
-    // Fills the numbers of the twinkle.
-    ParticleSystemManager::GetInstance();
     Dice dice(1);
     std::vector<std::unique_ptr<TestEmitter>> emitters;
     std::vector<Asked> asked;
 
     for (uint32_t i = 0; i < EMITTERS; i++) {
         const CParticleMat material = { GxBlend_Alpha, CParticleMat::FLAGS::NONE };
-        emitters.push_back(std::make_unique<TestEmitter>(RollKind(dice), material, 1 + dice.Number(PARTICLES), view, dice));
+        emitters.push_back(std::make_unique<TestEmitter>(RollKind(dice), material, 1 + dice.Number(PARTICLES), Extent(), view, dice));
         asked.push_back({ &emitters.back()->emitter, emitters.back()->FrameOfReference() });
     }
 
@@ -575,15 +589,420 @@ bool CheckKinds() {
     return alike;
 }
 
+// ---- The pictures
+
+constexpr uint32_t TEXTURE_SIZE = 128;
+constexpr uint32_t MOST_LIGHTS = 4;
+constexpr uint32_t LARGEST_DIFFERENCE = 1;
+/// The pixels that may be further apart, of a million: with corners some ten thousandths of a pixel from the game's, an edge falls
+/// on the other side of the middle of a pixel here and there.
+constexpr uint32_t MOST_EDGES = 10;
+const CImVector CLEAR_COLOR(70, 40, 30, 90);
+constexpr float LIGHT_COLORS[MOST_LIGHTS][3] = { { 1.0f, 0.6f, 0.2f }, { 0.2f, 0.5f, 1.0f }, { 0.3f, 0.9f, 0.3f }, { 0.8f, 0.1f, 0.7f } };
+
+CGxTex* s_texture;
+
+/** How the emitters of a picture are drawn. */
+struct Look {
+    EGxBlend blend = GxBlend_Alpha;
+    bool lit = false;
+    bool fog = false;
+    /// Point lights of the first light setting; the second has one less.
+    uint32_t lights = 0;
+    /// Of a model that fades.
+    float alpha = 1.0f;
+
+    bool Fades() const { return this->alpha < 1.0f; }
+
+    CParticleMat Material() const {
+        const bool solid = this->blend == GxBlend_Opaque || this->blend == GxBlend_AlphaKey;
+        return { static_cast<uint32_t>(this->blend), (this->lit ? CParticleMat::FLAGS::LIT : 0u) | (this->fog ? CParticleMat::FLAGS::FOGGED : 0u) | (solid ? CParticleMat::FLAGS::DEPTH_WRITE : 0u) };
+    }
+
+    std::string Name() const {
+        static constexpr const char* BLENDS[] = { "opaque", "key", "alpha", "add", "mod", "mod2x" };
+        std::string name = this->blend == GxBlend_NoAlphaAdd ? "no-alpha-add" : BLENDS[this->blend];
+        name += this->lit ? "-lit" : "";
+        name += this->fog ? "-fog" : "";
+        name += this->lights ? "-" + std::to_string(this->lights) + "-lights" : "";
+        return name + (this->Fades() ? "-fading" : "");
+    }
+};
+
+std::vector<Look> MakeLooks() {
+    std::vector<Look> looks;
+
+    for (const EGxBlend blend : { GxBlend_Opaque, GxBlend_AlphaKey, GxBlend_Alpha, GxBlend_Add, GxBlend_NoAlphaAdd, GxBlend_Mod, GxBlend_Mod2x }) {
+        looks.push_back({ .blend = blend });
+        looks.push_back({ .blend = blend, .fog = true });
+        looks.push_back({ .blend = blend, .lit = true });
+        looks.push_back({ .blend = blend, .lit = true, .fog = true, .lights = 1 });
+        looks.push_back({ .blend = blend, .lit = true, .fog = true, .lights = 2 });
+        looks.push_back({ .blend = blend, .lit = true, .lights = 3 });
+        looks.push_back({ .blend = blend, .lit = true, .fog = true, .lights = 4 });
+
+        if (blend == GxBlend_Opaque || blend == GxBlend_AlphaKey) {
+            looks.push_back({ .blend = blend, .fog = true, .alpha = 0.6f });
+            looks.push_back({ .blend = blend, .lit = true, .lights = 2, .alpha = 0.35f });
+        }
+    }
+
+    return looks;
+}
+
+/** A light setting of the game with its point lights. It never moves. */
+class TestLighting {
+    public:
+    CM2Lighting lighting;
+
+    TestLighting(uint32_t count, bool fog, Dice& dice) {
+        this->lighting.m_sunDir = C3Vector(dice.Between(-0.5f, 0.5f), dice.Between(-0.5f, 0.5f), dice.Between(0.3f, 1.0f));
+        this->lighting.m_sunDiffuse = C3Vector(dice.Between(0.2f, 1.2f), dice.Between(0.2f, 0.9f), dice.Between(0.2f, 0.6f));
+        this->lighting.m_sunAmbient = C3Vector(dice.Between(0.1f, 0.4f), dice.Between(0.1f, 0.4f), dice.Between(0.1f, 0.4f));
+        this->lighting.m_lightCount = count;
+
+        for (uint32_t i = 0; i < count; i++) {
+            CM2Light& light = this->m_lights[i];
+            light.m_type = M2LIGHT_POINT;
+            light.m_viewPos = C3Vector(dice.Between(-6.0f, 6.0f), dice.Between(-4.0f, 4.0f), dice.Between(2.0f, 25.0f));
+            light.m_dirColor = C3Vector(LIGHT_COLORS[i][0], LIGHT_COLORS[i][1], LIGHT_COLORS[i][2]);
+            light.m_constantAttenuation = dice.Between(0.0f, 1.0f);
+            light.m_linearAttenuation = dice.Between(0.1f, 0.4f);
+            light.m_quadraticAttenuation = dice.Between(0.0f, 0.05f);
+            this->lighting.m_lights[i] = &light;
+        }
+
+        if (fog) {
+            this->lighting.SetFog(C3Vector(0.6f, dice.Between(0.2f, 0.9f), 0.35f), 4.0f, 45.0f, dice.Between(0.7f, 1.8f));
+        } else {
+            this->lighting.m_fogScale = 0.0f;
+        }
+    }
+
+    private:
+    std::array<CM2Light, MOST_LIGHTS> m_lights;
+};
+
+/** Emitters that are drawn alike but for their light settings, which they have in turns. */
+struct Group {
+    Look look;
+    std::vector<std::unique_ptr<TestLighting>> lightings;
+    std::vector<std::unique_ptr<TestEmitter>> emitters;
+
+    CM2Lighting& Lighting(size_t emitter) const { return this->lightings[emitter % this->lightings.size()]->lighting; }
+};
+
+Group MakeGroup(const Look& look, uint32_t emitters, uint32_t particles, const Extent& extent, Dice& dice) {
+    Group group = { look, {}, {} };
+    group.lightings.push_back(std::make_unique<TestLighting>(look.lights, look.fog, dice));
+    group.lightings.push_back(std::make_unique<TestLighting>(look.lights ? look.lights - 1 : 0, look.fog, dice));
+
+    for (uint32_t i = 0; i < emitters; i++) {
+        group.emitters.push_back(std::make_unique<TestEmitter>(RollKind(dice), look.Material(), particles, extent, TurnedView(), dice));
+    }
+
+    return group;
+}
+
+/** Tiles, and an alpha that changes everywhere, for each blend to have something to show. Each level has colours of its own. */
+void UpdateTexture(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t depth, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
+    static std::vector<CImVector> s_level;
+
+    if (command != GxTex_Latch) {
+        return;
+    }
+
+    s_level.clear();
+
+    for (uint32_t y = 0; y < height; y++) {
+        for (uint32_t x = 0; x < width; x++) {
+            const float u = (static_cast<float>(x) + 0.5f) / static_cast<float>(width);
+            const float v = (static_cast<float>(y) + 0.5f) / static_cast<float>(height);
+            const bool tile = (static_cast<uint32_t>(u * 8.0f) + static_cast<uint32_t>(v * 8.0f)) & 1;
+            const float wave = 127.5f + 127.5f * sinf(u * 25.0f) * cosf(v * 19.0f);
+            s_level.push_back(CImVector(tile ? 200 : 60, static_cast<uint8_t>(40.0f + 180.0f * u), static_cast<uint8_t>(40.0f + 180.0f * v), static_cast<uint8_t>(wave)));
+        }
+    }
+
+    texelStrideInBytes = width * sizeof(CImVector);
+    texels = s_level.data();
+}
+
+void SetCamera() {
+    C44Matrix projection;
+    GxuXformCreateProjection_SG(FIELD_OF_VIEW, ASPECT, NEAR_PLANE, 200.0f, projection);
+    GxXformSetViewport(0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f);
+    GxXformSetProjection(projection);
+    GxXformSetView(TurnedView());
+    GxXformSet(GxXform_World, C44Matrix());
+    CShaderEffect::UpdateProjMatrix();
+}
+
+/** What the scene sets before it draws an emitter: the light and the fog of a blend, then its material. */
+void SetGameLook(const Look& look, CM2Lighting& lighting) {
+    const bool multiplies = look.blend == GxBlend_Mod || look.blend == GxBlend_Mod2x;
+    const bool adds = look.blend == GxBlend_Add || look.blend == GxBlend_NoAlphaAdd;
+    GxRsSet(GxRs_Texture0, s_texture);
+    CShaderEffectManager::GetEffect(look.lit ? "Particle" : "Particle_Unlit")->SetCurrent();
+    CShaderEffect::SetLocalLighting(&lighting, look.lit && !multiplies, nullptr);
+    CShaderEffect::s_shadowValue = 0;
+
+    const auto byte = [](float value) { return static_cast<uint8_t>(value * 255.0f + 0.5f); };
+    const C3Vector& own = lighting.m_fogColor;
+    const CImVector fogColor = adds ? CImVector(0, 0, 0, 0)
+        : look.blend == GxBlend_Mod ? CImVector(255, 255, 255, 0)
+        : look.blend == GxBlend_Mod2x ? CImVector(128, 128, 128, 0)
+        : CImVector(byte(own.z), byte(own.y), byte(own.x), 255);
+
+    if (look.fog) {
+        CShaderEffect::SetFogParams(lighting.m_fogStart, lighting.m_fogEnd, lighting.m_fogDensity, fogColor);
+    }
+
+    CShaderEffect::SetFogEnabled(look.fog);
+
+    const bool solid = look.blend == GxBlend_Opaque || look.blend == GxBlend_AlphaKey;
+    GxRsSet(GxRs_ColorWrite, 15);
+    GxRsSet(GxRs_BlendingMode, solid && look.Fades() ? GxBlend_Alpha : look.blend);
+    CShaderEffect::SetAlphaRef(look.blend == GxBlend_Opaque ? 0.0f : look.blend == GxBlend_AlphaKey ? look.alpha * 0.87843138f : 1.0f / 255.0f);
+    GxRsSet(GxRs_Culling, 0);
+    GxRsSet(GxRs_DepthTest, 1);
+    GxRsSet(GxRs_DepthFunc, GxCmp_LEqual);
+    GxRsSet(GxRs_DepthWrite, solid);
+
+    C4Vector diffuse;
+    diffuse.x = diffuse.y = diffuse.z = 1.0f;
+    diffuse.w = look.alpha;
+    CShaderEffect::SetDiffuse(diffuse);
+    CShaderEffect::SetEmissive(C4Vector(CImVector(0, 0, 0, 0)));
+}
+
+/** With the states there are. */
+void DrawGameEmitter(CParticleEmitter2& emitter, const C44Matrix* frameOfReference) {
+    static std::vector<CSortableParticleRecord> s_records;
+    const C44Matrix view = TurnedView();
+    const EGxVertexBufferFormat format = emitter.m_particle.material.flags & CParticleMat::FLAGS::LIT ? GxVBF_PNCT : GxVBF_PCT;
+    CGxBuf* buffer = g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, GxVertexSize(format), emitter.GetDrawnParticles() * emitter.m_vertsPerParticle);
+    void* memory = g_theGxDevicePtr->BufLock(buffer);
+    s_records.resize(emitter.GetSortRecords() + 1);
+    const uint32_t vertices = emitter.WriteVertices(frameOfReference, view, view.AffineInverse(), memory, s_records.data());
+    g_theGxDevicePtr->BufUnlock(buffer, 0);
+    buffer->m_hasData = 1;
+
+    if (vertices) {
+        CParticleEmitter2::RenderParticleVertices(buffer, format, vertices, vertices / CParticleEmitter2::VERTICES_PER_QUAD * CParticleEmitter2::INDICES_PER_QUAD);
+    }
+}
+
+void DrawWithGame(const Group& group) {
+    for (size_t i = 0; i < group.emitters.size(); i++) {
+        SetGameLook(group.look, group.Lighting(i));
+        DrawGameEmitter(group.emitters[i]->emitter, group.emitters[i]->FrameOfReference());
+    }
+}
+
+/**
+ * All the emitters of a group in one draw.
+ *
+ * @return false when there was no room for them
+ */
+bool DrawWithOurs(const Group& group, std::vector<ParticleStyleNumber>& styles) {
+    static std::vector<CSortableParticleRecord> s_records;
+    WorldRenderer& renderer = *g_theGxDevicePtr->World();
+    const C44Matrix view = TurnedView();
+    uint32_t particles = 0;
+
+    for (const auto& one : group.emitters) {
+        particles += one->emitter.GetDrawnParticles();
+    }
+
+    std::vector<uint32_t> lights;
+
+    for (const auto& one : group.lightings) {
+        const M2LightRecord record = MakeLightRecord(one->lighting);
+        lights.push_back(renderer.AddLight(record.light, record.Locals()));
+    }
+
+    GxVk::ViewGpu viewRecord = {};
+    std::copy_n(&g_theGxDevicePtr->m_projNative.a0, std::size(viewRecord.viewProjection), viewRecord.viewProjection);
+    SetRows(viewRecord.toView, view);
+    ParticleDraw draw;
+    draw.view = renderer.AddView(viewRecord);
+    draw.pipeline = ParticleRecords::MakePipeline(group.look.Material(), group.look.Fades());
+    draw.indices = CParticleEmitter2::s_indexBuf;
+    ParticleRoom room;
+
+    if (!draw.view || !lights[0] || !lights[1] || !renderer.AddParticles(room, particles, static_cast<uint32_t>(group.emitters.size()))) {
+        return false;
+    }
+
+    uint32_t first = 0;
+
+    for (uint32_t i = 0; i < group.emitters.size(); i++) {
+        CParticleEmitter2& emitter = group.emitters[i]->emitter;
+        CParticleEmitter2::ParticleXform xform;
+        emitter.RenderParticlesPrep(group.emitters[i]->FrameOfReference(), view, xform);
+        s_records.resize(emitter.GetSortRecords() + 1);
+        emitter.WriteParticles(xform, room.particles.data() + first, s_records.data());
+        styles.push_back(renderer.CreateParticleStyle(ParticleRecords::MakeStyle(emitter)));
+        ParticleRecords::Setting setting;
+        setting.style = styles.back().value;
+        setting.light = renderer.NumberInRecord(lights[i % lights.size()]);
+        setting.texture = renderer.TextureWord(s_texture);
+        setting.firstParticle = room.firstParticle + first;
+        setting.alpha = group.look.alpha;
+        setting.fog = group.Lighting(i).m_fogScale > 0.0f;
+        room.emitters[i] = ParticleRecords::MakeEmitter(emitter, xform, setting);
+        room.commands[i] = ParticleRecords::MakeCommand(emitter, room.firstEmitter + i);
+        first += emitter.GetDrawnParticles();
+    }
+
+    renderer.DrawParticles(draw, room.firstCommand, static_cast<uint32_t>(group.emitters.size()));
+    return true;
+}
+
+Image ReadImage() {
+    CRect window = { 0.0f, 0.0f, 0.0f, 0.0f };
+    g_theGxDevicePtr->CapsWindowSize(window);
+    CiRect rect;
+    rect.minX = 0;
+    rect.minY = 0;
+    rect.maxX = static_cast<int32_t>(window.maxX - window.minX);
+    rect.maxY = static_cast<int32_t>(window.maxY - window.minY);
+    TSGrowableArray<CImVector> pixels;
+    GxReadPixels(rect, pixels);
+
+    Image image;
+    image.width = static_cast<uint32_t>(rect.maxX);
+    image.height = static_cast<uint32_t>(rect.maxY);
+
+    for (uint32_t i = 0; i < pixels.Count(); i++) {
+        image.pixels.insert(image.pixels.end(), { pixels[i].b, pixels[i].g, pixels[i].r, pixels[i].a });
+    }
+
+    return image;
+}
+
+/** How two pictures differ, the alpha of the target included: what is drawn later may read it. */
+struct PixelDifferences {
+    uint32_t largest = 0;
+    uint32_t pixels = 0;
+    uint32_t over = 0;
+};
+
+PixelDifferences ComparePixels(const Image& a, const Image& b) {
+    PixelDifferences result;
+
+    for (size_t i = 0; i + 4 <= std::min(a.pixels.size(), b.pixels.size()); i += 4) {
+        uint32_t apart = 0;
+
+        for (size_t channel = 0; channel < 4; channel++) {
+            apart = std::max(apart, static_cast<uint32_t>(abs(a.pixels[i + channel] - b.pixels[i + channel])));
+        }
+
+        result.largest = std::max(result.largest, apart);
+        result.pixels += apart != 0;
+        result.over += apart > LARGEST_DIFFERENCE;
+    }
+
+    return result;
+}
+
+/**
+ * One group with both programs, between others that the game draws in the two pictures. In ours, the draw that comes after the
+ * group finds the states as those before it left them, and nothing sets them again.
+ *
+ * @param chunk  the most commands of one call, as on a card that takes fewer; 0 for what this one takes
+ */
+bool ComparePicture(const Look& look, uint32_t seed, uint32_t chunk, const std::string& folder) {
+    Dice dice(seed);
+    const Extent close = { .largest = 0.5f, .nearest = 3.0f, .farthest = 18.0f };
+    const Group behind = MakeGroup({ .blend = GxBlend_Opaque, .fog = true }, 6, 60, { .largest = 1.5f, .nearest = 12.0f, .farthest = 40.0f }, dice);
+    const Group before = MakeGroup({ .blend = GxBlend_Alpha, .lit = true, .lights = 3 }, 1, 20, close, dice);
+    // Under an alpha key only what is nearly whole shows.
+    Extent own = close;
+    own.leastAlpha = look.blend == GxBlend_AlphaKey ? 0.95f : 0.0f;
+    const Group group = MakeGroup(look, 12, 30, own, dice);
+    const Group after = MakeGroup({ .blend = GxBlend_Alpha, .lit = true, .lights = 3 }, 1, 20, close, dice);
+    const auto drawBefore = [&] {
+        SetCamera();
+        GxSceneClear(GxBufferBit_Color | GxBufferBit_Depth, CLEAR_COLOR);
+        DrawWithGame(behind);
+        DrawWithGame(before);
+    };
+    const auto drawAfter = [&] { DrawGameEmitter(after.emitters[0]->emitter, after.emitters[0]->FrameOfReference()); };
+
+    drawBefore();
+    const Image background = ReadImage();
+    drawBefore();
+    DrawWithGame(group);
+    SetGameLook(before.look, before.Lighting(0));
+    drawAfter();
+    const Image game = ReadImage();
+
+    uint32_t& limit = Device().m_vk.m_properties.limits.maxDrawIndirectCount;
+    const uint32_t most = limit;
+    limit = chunk ? chunk : most;
+    std::vector<ParticleStyleNumber> styles;
+    drawBefore();
+    const bool drawn = DrawWithOurs(group, styles);
+    drawAfter();
+    limit = most;
+    const Image ours = ReadImage();
+
+    for (const ParticleStyleNumber style : styles) {
+        g_theGxDevicePtr->World()->DestroyParticleStyle(style);
+    }
+
+    const PixelDifferences result = ComparePixels(game, ours);
+    const PixelDifferences shown = ComparePixels(background, game);
+    const bool alike = drawn && shown.over && result.over <= MOST_EDGES * (game.pixels.size() / 4) / 1000000 && !game.pixels.empty() && game.pixels.size() == ours.pixels.size();
+    printf("%-28s %7u pixels, %6u apart by %u at most, %u by more than %u%s\n", look.Name().c_str(), shown.pixels, result.pixels, result.largest, result.over, LARGEST_DIFFERENCE, alike ? "" : ": TOO DIFFERENT");
+    fflush(stdout);
+
+    if (!alike) {
+        const std::string path = folder + "\\particles-" + look.Name();
+        ImageDifference difference;
+        Image shownDifference;
+        ImageCompare(game, ours, LARGEST_DIFFERENCE, 64, difference, shownDifference);
+        ImageWriteBmp((path + "-game.bmp").c_str(), game);
+        ImageWriteBmp((path + "-ours.bmp").c_str(), ours);
+        ImageWriteBmp((path + "-difference.bmp").c_str(), shownDifference);
+    }
+
+    return alike;
+}
+
 } // namespace
 
 PARTICLES_STATE ParticlesPaint(const std::string& folder) {
-    if (!g_theGxDevicePtr->World()) {
-        puts("the renderer is missing");
-        return PARTICLES_DIFFERENT;
+    static const std::vector<Look> s_looks = MakeLooks();
+    static uint32_t s_picture;
+    static bool s_alike = true;
+
+    if (!s_texture) {
+        // Sampled as the client's settings have the world's textures sampled, which is how the records name theirs.
+        const CGxTexFlags flags(GxTex_Anisotropic, 1, 1, 0, 0, 0, 16);
+
+        if (!g_theGxDevicePtr->World() || !CShaderEffectManager::GetEffect("Particle") || !CShaderEffectManager::GetEffect("Particle_Unlit")
+            || !GxTexCreate(TEXTURE_SIZE, TEXTURE_SIZE, GxTex_Argb8888, flags, nullptr, UpdateTexture, s_texture)) {
+            puts("the programs of the game or the renderer are missing");
+            return PARTICLES_DIFFERENT;
+        }
+
+        // Fills the numbers of the twinkle.
+        ParticleSystemManager::GetInstance();
+        s_alike = CheckKinds();
+        return PARTICLES_RUNNING;
     }
 
-    return CheckKinds() ? PARTICLES_ALIKE : PARTICLES_DIFFERENT;
+    if (s_picture < s_looks.size()) {
+        const uint32_t chunks[] = { 0, 1, 3 };
+        s_alike &= ComparePicture(s_looks[s_picture], s_picture + 1, chunks[s_picture % std::size(chunks)], folder);
+        s_picture++;
+        return PARTICLES_RUNNING;
+    }
+
+    return s_alike ? PARTICLES_ALIKE : PARTICLES_DIFFERENT;
 }
 
 static void AskEmitter(std::vector<Asked>& asked, CParticleEmitter2* emitter, const CM2Model* model) {

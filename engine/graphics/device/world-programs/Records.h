@@ -71,8 +71,7 @@ struct TableOf {
 
 // --- ParticleEmitterGpu::flags.
 #define GXVK_PARTICLES_LIT 0x1u
-#define GXVK_PARTICLES_PREMULTIPLIED 0x2u // the colour is multiplied by its alpha here, and not by the blend
-#define GXVK_PARTICLES_FOG_SHIFT 2
+#define GXVK_PARTICLES_FOG_SHIFT 1
 #define GXVK_PARTICLES_FOG_MASK 0x7u
 #define GXVK_PARTICLES_FOG_NONE 0u
 #define GXVK_PARTICLES_FOG_LIGHT 1u // the colour of the light setting; the others are what the blend makes invisible
