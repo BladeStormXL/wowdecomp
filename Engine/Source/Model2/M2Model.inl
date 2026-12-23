@@ -29,3 +29,11 @@ inline void CM2Model::AddToHitList(uint32_t mode, uint32_t group, void* owner) {
         this->m_hitTestOwner = owner;
     }
 }
+
+inline bool CM2Model::IsAttachmentHidden(const CM2Model* child) const {
+    if (child->m_attachmentIndex == 0xFFFF) {
+        return !(child->m_runtimeFlags & M2_FLAGS::M2_ATTACHED_TO_ROOT);
+    }
+
+    return this->m_attachments[child->m_attachmentIndex].m_currentValue == 0;
+}

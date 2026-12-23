@@ -8,6 +8,7 @@
 #include <typeinfo>
 #include "Engine/Source/Services/ParticleSystem2.h"
 #include "Engine/Source/Base/Handle.h"
+#include "Engine/Source/Base/Jobs.h"
 #include "Engine/Source/Gx/CGxBuf.h"
 #include "Engine/Source/Gx/CGxPool.h"
 #include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
@@ -38,15 +39,6 @@ static int32_t s_particleRenderEnable = 1;
 // STATIC: 0x00B2D534
 static float s_stepRound = 0.5f;
 
-// STATIC: 0x00B2D540
-static C3Vector s_particleNormal(0.0f, 0.0f, 1.0f);
-
-// STATIC: 0x00B2D550
-static C44Matrix s_particleXform(1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f);
-
-// STATIC: 0x00B2D590
-static C33Matrix s_billboardXform(1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f);
-
 // STATIC: 0x00B2D5B4
 static const float s_cornerOffsets[CParticleEmitter2::VERTICES_PER_QUAD][2] = { { -1.0f, 1.0f }, { -1.0f, -1.0f }, { 1.0f, 1.0f }, { 1.0f, -1.0f } };
 
@@ -62,9 +54,6 @@ CGxBuf* CParticleEmitter2::s_indexBuf;
 // STATIC: 0x00DCE688
 CGxPool* CParticleEmitter2::s_indexPool;
 
-// STATIC: 0x00DCE68C
-float CParticleEmitter2::s_viewDist;
-
 // STATIC: 0x00DCE690
 float CParticleEmitter2::s_rndTable[CParticleEmitter2::RND_TABLE_SIZE];
 
@@ -75,6 +64,9 @@ static const uint32_t s_pqParams[2] = { 32, 32 };
 
 // STATIC: 0x00DCE894
 CSortableParticleQueue CParticleEmitter2::s_pq(s_pqParams);
+
+/// Room to sort the particles of the emitter that the main thread draws by itself.
+static TSGrowableArray<CSortableParticleRecord> s_sortRecords;
 
 // STATIC: 0x00DCE8C4
 void* ParticleSystemManager::sm_projectParam;
@@ -232,7 +224,11 @@ static inline void AddVertex(CAaBox& bounds, CParticleEmitter2::ParticleVertex& 
         bounds.t.z = position.z;
     }
 
-    *reinterpret_cast<C3Vector*>(vertex.m_normal) = s_particleNormal;
+    // Without lights the vertex has no normal. The original wrote it to one place in memory, which the threads would share.
+    if (vertex.m_normalStride) {
+        *reinterpret_cast<C3Vector*>(vertex.m_normal) = vertex.m_normalValue;
+    }
+
     *reinterpret_cast<CImVector*>(vertex.m_color) = color;
     *reinterpret_cast<C2Vector*>(vertex.m_texCoord) = texCoord;
 
@@ -483,6 +479,7 @@ CImVector CParticleEmitter2::InterpolateColorTrack(float t) {
 void CParticleEmitter2::ProjectParticle(CParticle2& particle) {
     float height;
 
+    JOBS_ASSERT_SERIAL();
     auto CB = ParticleSystemManager::sm_projectCallback;
     STORM_ASSERT(CB);
     if (!CB(particle.m_position, height, ParticleSystemManager::sm_projectParam)) {
@@ -579,6 +576,7 @@ void CParticleEmitter2::CreateParticle(CParticle2_Model& particle, float time, c
     }
 
     if (!particle.m_model) {
+        JOBS_ASSERT_SERIAL();
         particle.m_model = this->m_scene->CreateModel(this->m_model->m_shared->m_fileName, 0);
     }
 }
@@ -792,8 +790,7 @@ void CParticleEmitter2::FillOutParticleVertex(void* buffer, EGxVertexBufferForma
         vertex->m_normalStride = stride;
         vertex->m_normal = static_cast<uint8_t*>(buffer) + GxVertexAttribOffset(format, GxVA_Normal);
     } else {
-        static C3Vector s_zeroNormal(0.0f, 0.0f, 0.0f);
-        vertex->m_normal = reinterpret_cast<uint8_t*>(&s_zeroNormal);
+        vertex->m_normal = nullptr;
         vertex->m_normalStride = 0;
     }
 
@@ -805,37 +802,37 @@ void CParticleEmitter2::FillOutParticleVertex(void* buffer, EGxVertexBufferForma
 
 // VERIFY: 5ce9bae8 manual
 // OFFSET: 0x0097A390
-void CParticleEmitter2::RenderParticlesPrep(const C44Matrix* frameOfReference, const C44Matrix& view) {
+void CParticleEmitter2::RenderParticlesPrep(const C44Matrix* frameOfReference, const C44Matrix& view, ParticleXform& xform) {
     C44Matrix translate;
     translate.d0 = -this->m_viewPos.x;
     translate.d1 = -this->m_viewPos.y;
     translate.d2 = -this->m_viewPos.z;
 
     if (this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::LOCAL_SPACE) {
-        s_particleXform = this->m_xform * translate * view;
+        xform.m_particle = this->m_xform * translate * view;
     } else if (frameOfReference) {
-        s_particleXform = *frameOfReference * translate * view;
+        xform.m_particle = *frameOfReference * translate * view;
     } else {
-        s_particleXform = translate * view;
+        xform.m_particle = translate * view;
     }
 
-    s_particleNormal.x = view.c0;
-    s_particleNormal.y = view.c1;
-    s_particleNormal.z = view.c2;
+    xform.m_normal.x = view.c0;
+    xform.m_normal.y = view.c1;
+    xform.m_normal.z = view.c2;
 
     if (!(this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::USE_BILLBOARD_AXIS)) {
         return;
     }
 
-    s_billboardXform = C33Matrix(s_particleXform);
+    xform.m_billboard = C33Matrix(xform.m_particle);
 
     if ((this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::LOCAL_SPACE) && fabs(this->m_xformScale) >= 0.00000023841858f) {
-        s_billboardXform.Scale(1.0f / this->m_xformScale);
+        xform.m_billboard.Scale(1.0f / this->m_xformScale);
     }
 
-    this->m_billboardAxis.x = s_billboardXform.c0;
-    this->m_billboardAxis.y = s_billboardXform.c1;
-    this->m_billboardAxis.z = s_billboardXform.c2;
+    this->m_billboardAxis.x = xform.m_billboard.c0;
+    this->m_billboardAxis.y = xform.m_billboard.c1;
+    this->m_billboardAxis.z = xform.m_billboard.c2;
 
     float lengthSq = this->m_billboardAxis.z * this->m_billboardAxis.z + this->m_billboardAxis.y * this->m_billboardAxis.y + this->m_billboardAxis.x * this->m_billboardAxis.x;
 
@@ -883,7 +880,7 @@ int32_t CParticleEmitter2::RenderParticle(CParticle2_Model& particle, const C44M
     uint32_t twinkle = 0;
 
     if (this->m_twinkleOnOff < 1.0f || 0.0f != this->m_twinkleScaleSpan) {
-        twinkle = (static_cast<uint8_t>(CMath::fint_(this->m_twinkleFPS * particle.m_age)) + (reinterpret_cast<uintptr_t>(&particle) >> 5)) & CParticleEmitter2::RND_TABLE_MASK;
+        twinkle = (static_cast<uint8_t>(CMath::fint_(this->m_twinkleFPS * particle.m_age)) + particle.m_randomSeed) & CParticleEmitter2::RND_TABLE_MASK;
     }
 
     if (this->m_twinkleOnOff < 1.0f && this->m_twinkleOnOff < CParticleEmitter2::s_rndTable[twinkle]) {
@@ -1546,11 +1543,11 @@ int32_t CParticleEmitter2::MoveParticle(CParticle2_Model& particle, float elapse
 
 // VERIFY: 30a25656 manual
 // OFFSET: 0x0097BE80
-int32_t CParticleEmitter2::BuildVertex(const CParticle2& particle, ParticleVertex& vertex) {
+int32_t CParticleEmitter2::BuildVertex(const CParticle2& particle, const ParticleXform& xform, ParticleVertex& vertex) {
     uint32_t twinkle = 0;
 
     if (this->m_twinkleOnOff < 1.0f || 0.0f != this->m_twinkleScaleSpan) {
-        twinkle = (static_cast<uint8_t>(CMath::fint_(this->m_twinkleFPS * particle.m_age)) + (reinterpret_cast<uintptr_t>(&particle) >> 5)) & CParticleEmitter2::RND_TABLE_MASK;
+        twinkle = (static_cast<uint8_t>(CMath::fint_(this->m_twinkleFPS * particle.m_age)) + particle.m_randomSeed) & CParticleEmitter2::RND_TABLE_MASK;
     }
 
     if (this->m_twinkleOnOff < 1.0f && this->m_twinkleOnOff < CParticleEmitter2::s_rndTable[twinkle]) {
@@ -1587,7 +1584,7 @@ int32_t CParticleEmitter2::BuildVertex(const CParticle2& particle, ParticleVerte
         scale.y = this->m_xformScale * scale.y;
     }
 
-    C3Vector center = particle.m_position * s_particleXform;
+    C3Vector center = particle.m_position * xform.m_particle;
     uint32_t flags = this->m_flags;
 
     if (flags & CParticleEmitter2::RUNTIME_FLAGS::HEAD) {
@@ -1598,7 +1595,7 @@ int32_t CParticleEmitter2::BuildVertex(const CParticle2& particle, ParticleVerte
 
         if ((flags & CParticleEmitter2::RUNTIME_FLAGS::VELOCITY_ALIGNED_HEAD) && particle.m_velocity.z * particle.m_velocity.z + particle.m_velocity.y * particle.m_velocity.y + particle.m_velocity.x * particle.m_velocity.x > 0.00000023841858f) {
             C3Vector reverse(-particle.m_velocity.x, -particle.m_velocity.y, -particle.m_velocity.z);
-            C3Vector direction = TransformDirection(reverse, s_particleXform);
+            C3Vector direction = TransformDirection(reverse, xform.m_particle);
             C2Vector flat(direction);
 
             float flatSq = flat.y * flat.y + flat.x * flat.x;
@@ -1631,7 +1628,7 @@ int32_t CParticleEmitter2::BuildVertex(const CParticle2& particle, ParticleVerte
                 for (uint32_t i = 0; i < CParticleEmitter2::VERTICES_PER_QUAD; i++) {
                     float offsetX = s_cornerOffsets[i][0] * scale.x;
                     float offsetY = s_cornerOffsets[i][1] * scale.y;
-                    C3Vector position(s_billboardXform.b0 * offsetY + offsetX * s_billboardXform.a0 + center.x, offsetY * s_billboardXform.b1 + offsetX * s_billboardXform.a1 + center.y, offsetY * s_billboardXform.b2 + offsetX * s_billboardXform.a2 + center.z);
+                    C3Vector position(xform.m_billboard.b0 * offsetY + offsetX * xform.m_billboard.a0 + center.x, offsetY * xform.m_billboard.b1 + offsetX * xform.m_billboard.a1 + center.y, offsetY * xform.m_billboard.b2 + offsetX * xform.m_billboard.a2 + center.z);
                     C2Vector texCoord;
                     texCoord.x = s_cornerTexCoords[i][0] * this->m_textureCellWidth + u;
                     texCoord.y = s_cornerTexCoords[i][1] * this->m_textureCellHeight + v;
@@ -1649,7 +1646,7 @@ int32_t CParticleEmitter2::BuildVertex(const CParticle2& particle, ParticleVerte
         } else {
             float angle = particle.m_age * spinRate + spin;
 
-            if ((flags & CParticleEmitter2::RUNTIME_FLAGS::RANDOM_SPIN_DIRECTION) && (reinterpret_cast<uintptr_t>(&particle) & 0x20)) {
+            if ((flags & CParticleEmitter2::RUNTIME_FLAGS::RANDOM_SPIN_DIRECTION) && (particle.m_randomSeed & 1)) {
                 angle = -angle;
             }
 
@@ -1658,9 +1655,9 @@ int32_t CParticleEmitter2::BuildVertex(const CParticle2& particle, ParticleVerte
                     C33Matrix rotation = C33Matrix::Rotation(angle, this->m_billboardAxis, true);
                     float offsetX = s_cornerOffsets[i][0] * scale.x;
                     float offsetY = s_cornerOffsets[i][1] * scale.y;
-                    float billboardX = s_billboardXform.b0 * offsetY + offsetX * s_billboardXform.a0;
-                    float billboardY = offsetY * s_billboardXform.b1 + offsetX * s_billboardXform.a1;
-                    float billboardZ = offsetY * s_billboardXform.b2 + offsetX * s_billboardXform.a2;
+                    float billboardX = xform.m_billboard.b0 * offsetY + offsetX * xform.m_billboard.a0;
+                    float billboardY = offsetY * xform.m_billboard.b1 + offsetX * xform.m_billboard.a1;
+                    float billboardZ = offsetY * xform.m_billboard.b2 + offsetX * xform.m_billboard.a2;
                     C3Vector position(rotation.a2 * billboardZ + rotation.a1 * billboardY + billboardX * rotation.a0 + center.x, rotation.b2 * billboardZ + rotation.b1 * billboardY + rotation.b0 * billboardX + center.y, billboardX * rotation.c0 + billboardY * rotation.c1 + billboardZ * rotation.c2 + center.z);
                     C2Vector texCoord;
                     texCoord.x = s_cornerTexCoords[i][0] * this->m_textureCellWidth + u;
@@ -1715,9 +1712,9 @@ int32_t CParticleEmitter2::BuildVertex(const CParticle2& particle, ParticleVerte
     float reverseZ = -particle.m_velocity.z;
 
     C3Vector tail;
-    tail.x = (reverseY * s_particleXform.b0 + reverseZ * s_particleXform.c0 + reverseX * s_particleXform.a0) * tailLength;
-    tail.y = (reverseY * s_particleXform.b1 + reverseZ * s_particleXform.c1 + reverseX * s_particleXform.a1) * tailLength;
-    tail.z = tailLength * (reverseY * s_particleXform.b2 + reverseZ * s_particleXform.c2 + reverseX * s_particleXform.a2);
+    tail.x = (reverseY * xform.m_particle.b0 + reverseZ * xform.m_particle.c0 + reverseX * xform.m_particle.a0) * tailLength;
+    tail.y = (reverseY * xform.m_particle.b1 + reverseZ * xform.m_particle.c1 + reverseX * xform.m_particle.a1) * tailLength;
+    tail.z = tailLength * (reverseY * xform.m_particle.b2 + reverseZ * xform.m_particle.c2 + reverseX * xform.m_particle.a2);
 
     C2Vector flat(tail);
     float flatSq = flat.y * flat.y + flat.x * flat.x;
@@ -1877,7 +1874,7 @@ void CParticleEmitter2::EmitNewParticles(float deltaTime, const C44Matrix& trans
     float distanceScale = 1.0f;
 
     if (!(this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::IGNORE_DISTANCE)) {
-        distanceScale = 1.0f - (CParticleEmitter2::s_viewDist - 50.0f) * 0.02f;
+        distanceScale = 1.0f - (this->m_viewDist - 50.0f) * 0.02f;
 
         if (distanceScale < 0.25f) {
             distanceScale = 0.25f;
@@ -1987,6 +1984,7 @@ int32_t CParticleEmitter2::UpdateLiveParticle(float deltaTime, CParticle2* parti
             child->m_parentPosition = position;
         }
 
+        child->m_viewDist = this->m_viewDist;
         child->EmitNewParticles(deltaTime, this->m_xform);
 
         this->m_xform.d0 = d0;
@@ -2004,7 +2002,7 @@ void CParticleEmitter2::StepUpdate(float elapsedTime, int32_t child) {
         return;
     }
 
-    if ((this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::EMISSION_ENABLED_MASK) == CParticleEmitter2::RUNTIME_FLAGS::EMISSION_ENABLED_MASK || ((this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::BURST_PENDING) && (this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::USER_ENABLED))) {
+    if (this->IsEmitting()) {
         this->Sync();
     }
 
@@ -2068,21 +2066,21 @@ void CParticleEmitter2::StepUpdate(float elapsedTime, int32_t child) {
     }
 }
 
-// VERIFY: c7e311d7 manual
-// OFFSET: 0x0097E080
-CSortableParticleRecord CSortableParticleQueue::Pop() {
-    CSortableParticleRecord top = (*this)[1];
-    CSortableParticleRecord last = (*this)[this->Used() - 1];
+/**
+ * The original's Pop, on records the caller holds: takes the one of largest depth out of a heap that starts at records[1].
+ *
+ * @param used one more than the records in the heap
+ */
+CSortableParticleRecord CSortableParticleQueue::Pop(CSortableParticleRecord* records, uint32_t used) {
+    CSortableParticleRecord top = records[1];
+    CSortableParticleRecord last = records[used - 1];
+    used--;
 
-    if (this->Used()) {
-        this->Erase(this->Used() - 1, 1);
-    }
-
-    if (this->Used() < 2) {
+    if (used < 2) {
         return top;
     }
 
-    uint32_t limit = this->Used() - 1;
+    uint32_t limit = used - 1;
     uint32_t half = limit >> 1;
     uint32_t index = 1;
 
@@ -2090,15 +2088,15 @@ CSortableParticleRecord CSortableParticleQueue::Pop() {
         while (1) {
             uint32_t child = 2 * index;
 
-            if (child < limit && (*this)[child].dist <= (*this)[child + 1].dist) {
+            if (child < limit && records[child].dist <= records[child + 1].dist) {
                 child++;
             }
 
-            if (last.dist >= (*this)[child].dist) {
+            if (last.dist >= records[child].dist) {
                 break;
             }
 
-            (*this)[index] = (*this)[child];
+            records[index] = records[child];
             index = child;
 
             if (child > half) {
@@ -2107,7 +2105,16 @@ CSortableParticleRecord CSortableParticleQueue::Pop() {
         }
     }
 
-    (*this)[index] = last;
+    records[index] = last;
+
+    return top;
+}
+
+// VERIFY: c7e311d7 manual
+// OFFSET: 0x0097E080
+CSortableParticleRecord CSortableParticleQueue::Pop() {
+    CSortableParticleRecord top = CSortableParticleQueue::Pop(&(*this)[0], this->Used());
+    this->Erase(this->Used() - 1, 1);
 
     return top;
 }
@@ -2240,6 +2247,7 @@ void CParticleEmitter2::SyncAllocation(uint32_t count) {
             return;
         }
 
+        JOBS_ASSERT_SERIAL();
         this->SyncReserve(count, oldCount, this->m_particleModels.UnusedCount());
         this->m_particleModels.SetCount(count);
 
@@ -2262,6 +2270,7 @@ void CParticleEmitter2::SyncAllocation(uint32_t count) {
             return;
         }
 
+        JOBS_ASSERT_SERIAL();
         this->SyncReserve(count, oldCount, this->m_particles.UnusedCount());
         this->m_particles.SetCount(count);
 
@@ -2282,26 +2291,28 @@ void CParticleEmitter2::SyncAllocation(uint32_t count) {
 
 // VERIFY: f3003e82 manual
 // OFFSET: 0x0097E580
-void CParticleEmitter2::BuildParticleVertices(ParticleVertex& vertex, uint32_t count, const C44Matrix& transform) {
+void CParticleEmitter2::BuildParticleVertices(ParticleVertex& vertex, uint32_t count, const ParticleXform& xform, const C44Matrix& transform, CSortableParticleRecord* records) {
     uint32_t i = 0;
 
     if (this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::SORT_PARTICLES) {
+        uint32_t used = 1;
+
         for (; i < this->m_liveList.Count(); i++) {
             uint32_t index = this->m_liveList[i];
             CParticle2* particle = this->m_particle.particleType ? static_cast<CParticle2*>(&this->m_particleModels[index]) : &this->m_particles[index];
-            float depth = s_particleXform.c2 * particle->m_position.z + s_particleXform.b2 * particle->m_position.y + s_particleXform.a2 * particle->m_position.x + s_particleXform.d2;
-            CParticleEmitter2::s_pq.Push(depth, particle);
+            float depth = xform.m_particle.c2 * particle->m_position.z + xform.m_particle.b2 * particle->m_position.y + xform.m_particle.a2 * particle->m_position.x + xform.m_particle.d2;
+            CSortableParticleQueue::Push(records, ++used, depth, particle);
         }
 
         for (uint32_t j = count; j; j--) {
-            CSortableParticleRecord record = CParticleEmitter2::s_pq.Pop();
-            this->BuildVertex(*record.p, vertex);
+            CSortableParticleRecord record = CSortableParticleQueue::Pop(records, used--);
+            this->BuildVertex(*record.p, xform, vertex);
         }
     } else {
         for (; i < count; i++) {
             uint32_t index = this->m_liveList[i];
             CParticle2* particle = this->m_particle.particleType ? static_cast<CParticle2*>(&this->m_particleModels[index]) : &this->m_particles[index];
-            this->BuildVertex(*particle, vertex);
+            this->BuildVertex(*particle, xform, vertex);
         }
     }
 
@@ -2316,6 +2327,40 @@ void CParticleEmitter2::BuildParticleVertices(ParticleVertex& vertex, uint32_t c
     }
 
     this->m_renderedParticles = vertex.m_count / this->m_vertsPerParticle;
+}
+
+/** Particles that one draw of the emitter shows. */
+uint32_t CParticleEmitter2::GetDrawnParticles() const {
+    uint32_t count = CParticleEmitter2::MAX_VERTICES_PER_BATCH / this->m_vertsPerParticle;
+
+    return count >= this->m_liveList.Count() ? this->m_liveList.Count() : count;
+}
+
+/** Records that WriteVertices needs to sort the particles. */
+uint32_t CParticleEmitter2::GetSortRecords() const {
+    return (this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::SORT_PARTICLES) ? this->m_liveList.Count() + 1 : 0;
+}
+
+/**
+ * Writes the vertices of the drawn particles, one after the other. Calls neither the device nor the game: emitters may
+ * write theirs at the same time.
+ *
+ * @param viewInverse inverse of the view, the same for all the emitters
+ * @param buffer room for GetDrawnParticles() particles
+ * @param records room for GetSortRecords() records
+ * @return how many vertices it wrote: the twinkle hides some particles
+ */
+uint32_t CParticleEmitter2::WriteVertices(const C44Matrix* frameOfReference, const C44Matrix& view, const C44Matrix& viewInverse, void* buffer, CSortableParticleRecord* records) {
+    ParticleXform xform;
+    this->RenderParticlesPrep(frameOfReference, view, xform);
+
+    ParticleVertex vertex;
+    vertex.m_count = 0;
+    vertex.m_normalValue = xform.m_normal;
+    this->FillOutParticleVertex(buffer, (this->m_particle.material.flags & CParticleMat::FLAGS::LIT) ? GxVBF_PNCT : GxVBF_PCT, &vertex);
+    this->BuildParticleVertices(vertex, this->GetDrawnParticles(), xform, viewInverse, records);
+
+    return vertex.m_count;
 }
 
 // VERIFY: 722cfea2 manual
@@ -2333,20 +2378,13 @@ void CParticleEmitter2::RenderParticles(const C44Matrix* frameOfReference, void*
     CGxDevice* device = g_theGxDevicePtr;
     view = device->m_xforms[GxXform_View].m_mtx[device->m_xforms[GxXform_View].m_level];
 
-    this->RenderParticlesPrep(frameOfReference, view);
-
     if (!TextureGetGxTex(this->m_texture, 0, nullptr)) {
         this->m_batchFlags &= ~CParticleEmitter2::BATCH_FLAGS::BATCH_FIRST_RENDER;
         this->m_renderedParticles = 0;
         return;
     }
 
-    uint32_t count = CParticleEmitter2::MAX_VERTICES_PER_BATCH / this->m_vertsPerParticle;
-
-    if (count >= this->m_liveList.Count()) {
-        count = this->m_liveList.Count();
-    }
-
+    uint32_t count = this->GetDrawnParticles();
     EGxVertexBufferFormat format = (this->m_particle.material.flags & CParticleMat::FLAGS::LIT) ? GxVBF_PNCT : GxVBF_PCT;
 
     if (!buffer) {
@@ -2354,17 +2392,15 @@ void CParticleEmitter2::RenderParticles(const C44Matrix* frameOfReference, void*
         buffer = g_theGxDevicePtr->BufLock(buf);
     }
 
-    ParticleVertex vertex;
-    vertex.m_count = 0;
-    this->FillOutParticleVertex(buffer, format, &vertex);
-    this->BuildParticleVertices(vertex, count, view.AffineInverse());
+    s_sortRecords.SetCount(this->GetSortRecords());
+    uint32_t vertexCount = this->WriteVertices(frameOfReference, view, view.AffineInverse(), buffer, s_sortRecords.m_data);
 
     if (buf) {
         g_theGxDevicePtr->BufUnlock(buf, 0);
         buf->m_hasData = 1;
 
         if (this->m_renderedParticles) {
-            CParticleEmitter2::RenderParticleVertices(buf, format, vertex.m_count, this->m_renderedParticles * this->m_indicesPerParticle);
+            CParticleEmitter2::RenderParticleVertices(buf, format, vertexCount, this->m_renderedParticles * this->m_indicesPerParticle);
             g_theGxDevicePtr->XformSetView(view);
         }
     }
@@ -2417,9 +2453,12 @@ void CParticleEmitter2::PlaceParticleModels(const C44Matrix* frameOfReference) {
     }
 }
 
-// VERIFY: 75d4c0c2 manual
-// OFFSET: 0x0097EA60
-void CParticleEmitter2::Render(const C44Matrix* frameOfReference, void* buffer, uint32_t first) {
+/**
+ * The start of Render in the original: empties the bounds that the vertices fill.
+ *
+ * @return whether the emitter has something to draw by itself: particles that are models are drawn as such
+ */
+bool CParticleEmitter2::BeginRender(uint32_t first) {
     this->m_worldBounds.b.x = FLT_MAX;
     this->m_worldBounds.b.y = FLT_MAX;
     this->m_worldBounds.t.x = -FLT_MAX;
@@ -2430,12 +2469,18 @@ void CParticleEmitter2::Render(const C44Matrix* frameOfReference, void* buffer, 
     if (!this->m_liveList.Count()) {
         this->m_batchFlags &= ~CParticleEmitter2::BATCH_FLAGS::BATCH_FIRST_RENDER;
         this->m_renderedParticles = 0;
-        return;
+        return false;
     }
 
     this->m_batchFlags ^= (first ^ this->m_batchFlags) & CParticleEmitter2::BATCH_FLAGS::BATCH_FIRST_RENDER;
 
-    if (!this->m_particle.particleType) {
+    return !this->m_particle.particleType;
+}
+
+// VERIFY: 75d4c0c2 manual
+// OFFSET: 0x0097EA60
+void CParticleEmitter2::Render(const C44Matrix* frameOfReference, void* buffer, uint32_t first) {
+    if (this->BeginRender(first)) {
         this->RenderParticles(frameOfReference, buffer);
     }
 }
@@ -2448,7 +2493,7 @@ void CParticleEmitter2::Update(float deltaTime, const C44Matrix& transform, cons
     float dx = transform.d0 - viewPos.x;
     float distanceSq = dx * dx + (dy * dy + dz * dz);
 
-    CParticleEmitter2::s_viewDist = distanceSq <= 0.0f ? 0.0f : CMath::sqrt_(distanceSq);
+    this->m_viewDist = distanceSq <= 0.0f ? 0.0f : CMath::sqrt_(distanceSq);
 
     this->m_parentPosition = C3Vector(this->m_xform.d0, this->m_xform.d1, this->m_xform.d2);
     this->UpdateXform(transform, viewPos, frameOfReference);
@@ -2522,21 +2567,57 @@ void CParticleEmitter2::Update(float deltaTime, const C44Matrix& transform, cons
     }
 }
 
+/** Particles alive at once with the current rate and life, a little more. */
+float CParticleEmitter2::GetExpectedParticles() const {
+    return (this->m_particle.lifeVariation + this->m_particle.life) * (this->m_particle.emissionRateVariation + this->m_particle.emissionRate) * 1.15f;
+}
+
+/** The same for a child of this emitter: each particle of the parent emits. */
+uint32_t CParticleEmitter2::GetChildAllocation(const CParticleEmitter2* child) const {
+    uint32_t count = static_cast<uint32_t>(this->GetExpectedParticles() * child->GetExpectedParticles());
+
+    return count > CParticleEmitter2::MAX_RECURSIVE_PARTICLES ? CParticleEmitter2::MAX_RECURSIVE_PARTICLES : count;
+}
+
+/** Whether the emitter emits, and so sizes its arrays, at each step of its update. */
+bool CParticleEmitter2::IsEmitting() const {
+    return (this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::EMISSION_ENABLED_MASK) == CParticleEmitter2::RUNTIME_FLAGS::EMISSION_ENABLED_MASK || ((this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::BURST_PENDING) && (this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::USER_ENABLED));
+}
+
+/**
+ * Whether the next update must stay on the main thread, in the order of the models: its particles are models, it asks the
+ * game for the height of the ground, or its arrays grow. An array grows once or twice in the life of an emitter: the heap
+ * is not worth a lock that the threads would wait for.
+ */
+bool CParticleEmitter2::NeedsSerialUpdate() const {
+    if (this->IsModelEmitter() || (this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::PROJECT)) {
+        return true;
+    }
+
+    bool emitting = this->IsEmitting();
+
+    if (emitting && static_cast<uint32_t>(this->GetExpectedParticles()) > this->m_particles.Count()) {
+        return true;
+    }
+
+    for (uint32_t i = 0; i < this->m_childEmitterCount; i++) {
+        const CParticleEmitter2* child = this->m_childEmitters[i];
+
+        if (child->NeedsSerialUpdate() || (emitting && this->GetChildAllocation(child) > child->m_particles.Count())) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 // VERIFY: 3d6eeb8b auto
 // OFFSET: 0x0097EDF0
 void CParticleEmitter2::Sync() {
-    float count = (this->m_particle.lifeVariation + this->m_particle.life) * (this->m_particle.emissionRateVariation + this->m_particle.emissionRate) * 1.15f;
-    this->SyncAllocation(static_cast<uint32_t>(count));
+    this->SyncAllocation(static_cast<uint32_t>(this->GetExpectedParticles()));
 
     for (uint32_t i = 0; i < this->m_childEmitterCount; i++) {
-        CParticleEmitter2* child = this->m_childEmitters[i];
-        uint32_t childCount = static_cast<uint32_t>(count * ((child->m_particle.lifeVariation + child->m_particle.life) * (child->m_particle.emissionRateVariation + child->m_particle.emissionRate) * 1.15f));
-
-        if (childCount > CParticleEmitter2::MAX_RECURSIVE_PARTICLES) {
-            childCount = CParticleEmitter2::MAX_RECURSIVE_PARTICLES;
-        }
-
-        child->SyncAllocation(childCount);
+        this->m_childEmitters[i]->SyncAllocation(this->GetChildAllocation(this->m_childEmitters[i]));
     }
 }
 
@@ -2685,28 +2766,34 @@ CParticle2_Model::~CParticle2_Model() {
     }
 }
 
+/**
+ * The original's Push, on records the caller holds.
+ *
+ * @param used one more than the records in the heap, this one included
+ */
+void CSortableParticleQueue::Push(CSortableParticleRecord* records, uint32_t used, float depth, CParticle2* particle) {
+    uint32_t index = used - 1;
+
+    while (index > 1) {
+        uint32_t parent = index >> 1;
+
+        if (depth < records[parent].dist) {
+            break;
+        }
+
+        records[index] = records[parent];
+        index = parent;
+    }
+
+    records[index].dist = depth;
+    records[index].p = particle;
+}
+
 // VERIFY: 4f99cb2d manual
 // OFFSET: 0x007A0F50
 void CSortableParticleQueue::Push(float depth, CParticle2* particle) {
     this->Grow();
-    uint32_t index = this->Used() - 1;
-
-    if (this->Used() != 1 && index != 1) {
-        uint32_t parent;
-
-        do {
-            parent = index >> 1;
-
-            if (depth < (*this)[parent].dist) {
-                break;
-            }
-
-            (*this)[index] = (*this)[parent];
-            index >>= 1;
-        } while (parent > 1);
-    }
-    (*this)[index].dist = depth;
-    (*this)[index].p = particle;
+    CSortableParticleQueue::Push(&(*this)[0], this->Used(), depth, particle);
 }
 
 // VERIFY: 15566d0e auto

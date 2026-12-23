@@ -1,4 +1,5 @@
 #include <cstdint>
+#include "Engine/Source/Base/Jobs.h"
 #include "Engine/Source/Gx/CGxDeviceVulkan/DrawState.h"
 #include "Engine/Source/Gx/GxPerf.h"
 
@@ -10,6 +11,8 @@ using namespace GxVk;
  * @param count  0 for a batch without indices: its vertices are the first m_count of the vertex buffer
  */
 void CGxDeviceVulkan::Draw(CGxBatch* batch, int32_t count) {
+    JOBS_ASSERT_SERIAL();
+
     if (!this->m_context || this->m_intF5C || !this->m_drawState) {
         return;
     }

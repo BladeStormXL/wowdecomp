@@ -3,6 +3,7 @@
 #include <cstring>
 #include <deque>
 #include <vector>
+#include "Engine/Source/Base/Jobs.h"
 #include "Engine/Source/Gx/CGxBuf.h"
 #include "Engine/Source/Gx/CGxDeviceVulkan/CGxDeviceVulkan.h"
 #include "Engine/Source/Gx/CGxPool.h"
@@ -265,6 +266,8 @@ char* CGxDeviceVulkan::IBufLockStream(CGxBuf* buf) {
 }
 
 char* CGxDeviceVulkan::IBufLock(CGxBuf* buf) {
+    JOBS_ASSERT_SERIAL();
+
     CGxPool* pool = buf->m_pool;
     char* memory = nullptr;
 
