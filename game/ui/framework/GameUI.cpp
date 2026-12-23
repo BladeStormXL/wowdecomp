@@ -164,6 +164,7 @@
 #include "engine/ui/frames/CLayoutFrame.h"
 #include "engine/models/M2Scene.h"
 #include "engine/graphics/screen/Scrn.h"
+#include "game/extensions/Tables.h"
 #ifdef WOWDECOMP_DEBUG_FEATURES
 #include "engine/graphics/screen/Perf.h"
 #endif
@@ -1760,7 +1761,10 @@ void CGGameUI::InitializeFrameXML() {
     FrameScript_Destroy();
     FrameScript_Initialize(g_scriptProfileCVar->m_intValue);
     LoadScriptFunctions();
-    FrameScript_CreateEvents(g_scriptEvents, NUM_SCRIPT_EVENTS);
+    const char** eventNames = g_scriptEvents;
+    uint32_t eventCount = NUM_SCRIPT_EVENTS;
+    ExtensionTables::EventNames(EXT_INTERFACE_GAME, eventNames, eventCount);
+    FrameScript_CreateEvents(eventNames, eventCount);
     CGGameUI::RegisterGameCVars();
     CGUIBindings::Initialize();
     CGWorldFrame::RegisterFrames();
@@ -1789,7 +1793,9 @@ void CGGameUI::InitializeFrameXML() {
 
     FrameXML_RegisterLoadProgressCallback(LoadingScreenXMLCallback, nullptr, LoadAddOnFileCount() + numFiles);
     FrameXML_FreeHashNodes();
+    ExtensionTables::InterfaceLoad(EXT_INTERFACE_GAME, false, "Interface\\FrameXML\\FrameXML.toc", nullptr);
     FrameXML_CreateFrames("Interface\\FrameXML\\FrameXML.toc", nullptr, &md5, &status);
+    ExtensionTables::InterfaceLoad(EXT_INTERFACE_GAME, true, "Interface\\FrameXML\\FrameXML.toc", nullptr);
 
     if (SFile::FileExistsEx("Interface\\FrameXML\\Bindings.xml", 1)) {
         CGUIBindings::s_bindings->Load("Interface\\FrameXML\\Bindings.xml", &md5, &status);

@@ -159,6 +159,14 @@ class NetClient : public WowConnectionResponse {
     void HandleResumeComms(WowConnection* connection, CDataStore* msg);
     void HandleSuspendComms(WowConnection* connection, CDataStore* msg);
     int32_t ProcessMessage(uint32_t timeReceived, CDataStore* msg, int32_t unused4);
+
+    /**
+     * Gets the whole messages whose number the table of handlers does not hold, the two bytes of the number read. It
+     * answers nonzero when it took the message. One for all the connections, null by default.
+     */
+    typedef int32_t (*UNKNOWN_MESSAGE_HANDLER)(uint32_t msgId, uint32_t timeReceived, CDataStore* msg);
+    static UNKNOWN_MESSAGE_HANDLER s_unknownMessageHandler;
+
     void PollEventQueue();
     void Disconnect();
     void ResetHandler(NETMESSAGE msgId);

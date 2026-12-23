@@ -14,6 +14,7 @@ namespace Ecs {
         std::string name;
         uint32_t version;
         const void* table;
+        void (*forget)();
     };
 
     static HMODULE s_module;
@@ -120,7 +121,7 @@ namespace Ecs {
 
     // ---- For the client
 
-    void ExtensionHostPublish(const char* name, uint32_t version, const void* table) {
+    void ExtensionHostPublish(const char* name, uint32_t version, const void* table, void (*forget)()) {
         if (!name || !*name) {
             return;
         }
@@ -128,11 +129,32 @@ namespace Ecs {
         for (Subject& subject : s_subjects) {
             if (subject.version == version && subject.name == name) {
                 subject.table = table;
+                subject.forget = forget;
                 return;
             }
         }
 
-        s_subjects.push_back({ name, version, table });
+        s_subjects.push_back({ name, version, table, forget });
+    }
+
+    void ExtensionHostLog(int32_t level, const char* text) {
+        HostLog(level, text);
+    }
+
+    // Why the code of the DLL must stay, as a table said while it forgot; null when none did.
+    static const char* s_keepLoaded;
+
+    void ExtensionHostKeepLoaded(const char* why) {
+        s_keepLoaded = why;
+    }
+
+    // The tables of the client drop what the DLL gave them and answer nothing from here on.
+    static void Forget() {
+        for (const Subject& subject : s_subjects) {
+            if (subject.forget) {
+                subject.forget();
+            }
+        }
     }
 
     // Leaves nothing of the DLL behind: the host calls into it no more, its tables are gone, then its code. A thread
@@ -140,6 +162,10 @@ namespace Ecs {
     // when it does not return in five seconds. False then.
     static bool Release() {
         bool idle = true;
+
+        // While its code is still there.
+        s_keepLoaded = nullptr;
+        Forget();
 
         if (s_host) {
             SetCall(nullptr);
@@ -158,10 +184,13 @@ namespace Ecs {
         s_stage = nullptr;
         s_stop = nullptr;
 
-        if (idle) {
-            FreeLibrary(s_module);
-        } else {
+        if (!idle) {
             HostLog(EXT_LOG_ERROR, "the extension host is still inside its log function on another thread: left loaded");
+        } else if (s_keepLoaded) {
+            HostLog(EXT_LOG_ERROR, s_keepLoaded);
+            idle = false;
+        } else {
+            FreeLibrary(s_module);
         }
 
         s_module = nullptr;
@@ -339,6 +368,11 @@ namespace Ecs {
 
         if (s_stage) {
             s_stage(stage);
+        }
+
+        // What `get` returned has worked for the last time: the interface and the archives go right after.
+        if (stage == EXT_HOST_STAGE_CLOSING && s_module) {
+            Forget();
         }
     }
 
