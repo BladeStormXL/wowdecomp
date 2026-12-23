@@ -70,6 +70,9 @@ static const char USAGE[] =
     "  -creatures <count> creatures in each block of the scenes, in place of the block's own number\n"
     "  -frames <count>    frames measured for each scene (default 300)\n"
     "  -warmup <count>    frames of 1/60 s before the picture (default 240)\n"
+    "  -move <f>,<l>,<u>,<t>  moves the camera from the warm-up on: yards a second forward, left and up of where it looks at\n"
+    "                     first, and degrees a second to the left. It goes for 3 s, comes back, and starts again\n"
+    "  -pictures <count>  that many pictures of each scene, 10 frames apart, the last at the end of the warm-up\n"
     "  -limit <seconds>   gives up when a scene takes longer (default 180)\n"
     "  -restart <W>x<H>   changes the window's size with gxRestart, halfway through the first warm-up: the pictures then\n"
     "                     compare with those of a run that starts at that size\n"
@@ -168,6 +171,9 @@ struct Options {
     uint32_t frames = 300;
     uint32_t warmup = 240;
     uint32_t limit = 180;
+    uint32_t pictures = 1;
+    /// Yards a second forward, left and up, degrees a second to the left.
+    float move[4] = {};
 };
 
 enum STEP {
@@ -204,6 +210,8 @@ static double s_sceneStart;
 static double s_loadSeconds;
 static double s_lastPresentEnd;
 static bool s_takePicture;
+/** Frames since the camera started to move. */
+static uint32_t s_moveFrames;
 static std::vector<Frame> s_frames;
 /** Set while frames are measured, for a profiler outside: "RenderBench.Measure.<process id>". */
 static HANDLE s_measureEvent;
@@ -212,6 +220,10 @@ static const float DEGREE = 3.14159265f / 180.0f;
 static const float FRAME_SEC = 1.0f / 60.0f;
 /** Frames in a row with no file asked for, after which a scene is loaded. */
 static const uint32_t LOADED_IDLE_FRAMES = 30;
+/** Between two pictures of a scene (-pictures). */
+static const uint32_t PICTURE_FRAMES = 10;
+/** The camera goes that long before it comes back (-move). */
+static const float MOVE_SEC = 3.0f;
 
 // ---- Time limit
 
@@ -235,8 +247,10 @@ static DWORD WINAPI WatchDeadline(LPVOID parameter) {
 
 // ---- Results
 
-static std::string PicturePath(const Scene& scene) {
-    return s_options.out + "\\" + scene.name + "-" + DEVICE_NAME + ".bmp";
+/** The last picture of a scene has its name alone, those before it their number too (-pictures). */
+static std::string PicturePath(const Scene& scene, uint32_t left) {
+    const std::string number = left ? "-" + std::to_string(s_options.pictures - left) : "";
+    return s_options.out + "\\" + scene.name + number + "-" + DEVICE_NAME + ".bmp";
 }
 
 static void TakePicture(const Scene& scene) {
@@ -262,7 +276,7 @@ static void TakePicture(const Scene& scene) {
 
     const uint8_t* bytes = reinterpret_cast<const uint8_t*>(pixels.Ptr());
     image.pixels.assign(bytes, bytes + static_cast<size_t>(pixels.Count()) * 4);
-    const std::string path = PicturePath(scene);
+    const std::string path = PicturePath(scene, (s_options.warmup - s_stepFrames) / PICTURE_FRAMES);
 
     if (!ImageWriteBmp(path.c_str(), image)) {
         printf("%s: could not write %s\n", scene.name.c_str(), path.c_str());
@@ -371,7 +385,20 @@ static void OpenScene() {
     }
 
     s_placed = false;
+    s_moveFrames = 0;
     SetStep(STEP_LOAD);
+}
+
+/** Puts the camera where the path of -move has it on this frame. */
+static void MoveCamera() {
+    const Scene& scene = s_scenes[s_scene];
+    const float* move = s_options.move;
+    const float phase = fmodf(static_cast<float>(++s_moveFrames) * FRAME_SEC, 2.0f * MOVE_SEC);
+    const float seconds = phase < MOVE_SEC ? phase : 2.0f * MOVE_SEC - phase;
+    const float yaw = scene.yaw * DEGREE;
+    const C3Vector position(scene.position[0] + (cosf(yaw) * move[0] - sinf(yaw) * move[1]) * seconds,
+        scene.position[1] + (sinf(yaw) * move[0] + cosf(yaw) * move[1]) * seconds, scene.position[2] + move[2] * seconds);
+    WorldMoveCamera(position, yaw + move[3] * DEGREE * seconds, scene.pitch * DEGREE);
 }
 
 /** The screen layer: a frame of the scene. */
@@ -401,7 +428,8 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
 
     if (s_step == STEP_WARM_UP) {
         AsyncFileReadWaitAll();
-        s_takePicture = ++s_stepFrames >= s_options.warmup;
+        const uint32_t left = s_options.warmup - std::min(++s_stepFrames, s_options.warmup);
+        s_takePicture = left % PICTURE_FRAMES == 0 && left / PICTURE_FRAMES < s_options.pictures;
         worldSec = FRAME_SEC;
     } else if (s_step == STEP_MEASURE) {
         worldSec = FRAME_SEC;
@@ -410,6 +438,10 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
     if (worldSec > 0.0f) {
         // 17, 17, 16 ms: 1/60 s.
         ClockAdvance(s_stepFrames % 3 ? 17 : 16);
+
+        if (std::any_of(std::begin(s_options.move), std::end(s_options.move), [](float speed) { return speed != 0.0f; })) {
+            MoveCamera();
+        }
     }
 
     if (s_step != STEP_DONE) {
@@ -433,7 +465,7 @@ void __wrap__Z14GxScenePresentv() {
     __real__Z14GxScenePresentv();
     const double end = ClockRealSeconds();
 
-    if (picture) {
+    if (picture && s_stepFrames >= s_options.warmup) {
         s_frames.clear();
         SetStep(STEP_MEASURE);
     } else if (s_step == STEP_WARM_UP && !s_scene && s_stepFrames == s_options.warmup / 2 && !s_options.restart.empty()) {
@@ -940,6 +972,10 @@ static int Run(int argc, char** argv) {
             s_options.warmup = static_cast<uint32_t>(std::max(atoi(value), 1));
         } else if (option == "-limit") {
             s_options.limit = static_cast<uint32_t>(std::max(atoi(value), 1));
+        } else if (option == "-pictures") {
+            s_options.pictures = static_cast<uint32_t>(std::max(atoi(value), 1));
+        } else if (option == "-move" && sscanf(value, "%f,%f,%f,%f", &s_options.move[0], &s_options.move[1], &s_options.move[2], &s_options.move[3]) == 4) {
+            continue;
         } else if (option == "-cvar" && strchr(value, '=')) {
             s_options.cvars.push_back(value);
         } else {
