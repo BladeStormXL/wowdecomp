@@ -158,7 +158,10 @@ class Layout {
 
 template <class T>
 std::span<T> Place(const BuildingBlock& block, size_t offset, size_t count) {
-    return { reinterpret_cast<T*>(block.bytes.get() + offset), count };
+    // The one place where raw storage of the block becomes a list: its records are then made in place, or copied
+    // in as bytes.
+    void* const storage = block.bytes.get() + offset;
+    return { static_cast<T*>(storage), count };
 }
 
 /** Copies records that have the same bytes in the file and in memory. */

@@ -311,7 +311,7 @@ class CMapObjGroup {
     void CancelLoad();
 
     public:
-    void CopyIndices(uint16_t* out) const;
+    void CopyIndices(void* buffer) const;
     int32_t FaceCount() const;
     int32_t IndexCount() const;
     int32_t VertexCount() const;

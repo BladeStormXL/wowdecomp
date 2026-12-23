@@ -638,7 +638,7 @@ void CMapObjGroup::FillTransparencyVB(CGxBuf* buf) {
 // OFFSET: 0x007C8B90
 void CMapObjGroup::UploadIndexBuffer(CGxBuf* buf) {
     char* data = g_theGxDevicePtr->BufLock(buf);
-    this->CopyIndices(reinterpret_cast<uint16_t*>(data));
+    this->CopyIndices(data);
     g_theGxDevicePtr->BufUnlock(buf, 0);
     buf->m_hasData = 1;
 }
@@ -2238,7 +2238,8 @@ int32_t CMapObjGroup::DoodadRefCount() const {
  * Writes the corners of the faces as the device takes them. Its index buffers are 16 bits wide: a group that needs
  * more is held and queried, and is drawn right only once the device has wider ones.
  */
-void CMapObjGroup::CopyIndices(uint16_t* out) const {
+void CMapObjGroup::CopyIndices(void* buffer) const {
+    uint16_t* out = static_cast<uint16_t*>(buffer);
     const BuildingFaces& faces = this->data->faces;
 
     if (faces.indices32.empty()) {

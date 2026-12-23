@@ -2,6 +2,7 @@
 #include <cstdint>
 #include "engine/base/Profile.h"
 #include "engine/services/AsyncFile.h"
+#include "engine/services/JobThreads.h"
 #include "engine/base/Prop.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/event/Event.h"
@@ -132,7 +133,9 @@ int32_t AsyncFileReadPollHandler(const void* data, void* param) {
 
         CAsyncObject* object = s_asyncFileReadPostList.Head();
 
-        if (!object) {
+        // An object whose bytes a job thread still works on holds back those read after it: the calls come in
+        // the order of the reads.
+        if (!object || object->isCurrent) {
             g_queueLock.Leave();
             break;
         }
@@ -359,6 +362,8 @@ CAsyncObject* AsyncFileReadAllocObject() {
     object->userArg = nullptr;
     object->userPostloadCallback = nullptr;
     object->userPostUnloadCallback = nullptr;
+    object->userParseCallback = nullptr;
+    object->userParseArg = nullptr;
     object->queue = nullptr;
     object->isProcessed = 0;
     object->isRead = 0;
@@ -484,9 +489,26 @@ static uint32_t STORMAPI AsyncFileReadThread(void* param) {
             g_queueLock.Enter();
             s_asyncFileReadPostList.LinkToTail(object);
             thread->currentObject = nullptr;
-            object->isCurrent = 0;
-            object->isRead = 1;
-            g_queueLock.Leave();
+
+            if (object->userParseCallback) {
+                // The object stays current, so that it is neither taken nor freed, until the job has run. What the
+                // job is given was copied here: a cancelled read changes the other fields.
+                const CAsyncObject::POST_CALLBACK parse = object->userParseCallback;
+                void* const parseArg = object->userParseArg;
+                g_queueLock.Leave();
+
+                JobThreads::Run([object, parse, parseArg] {
+                    parse(parseArg);
+                    g_queueLock.Enter();
+                    object->isCurrent = 0;
+                    object->isRead = 1;
+                    g_queueLock.Leave();
+                });
+            } else {
+                object->isCurrent = 0;
+                object->isRead = 1;
+                g_queueLock.Leave();
+            }
 
             if (s_threadSleep && ++count == s_threadSleep) {
                 OsSleep(1);
@@ -622,6 +644,8 @@ void AsyncFileReadDestroy() {
         AsyncFileRead::s_shutdownEvent.Set();
         thread->thread.Wait(0xFFFFFFFF);
     }
+
+    JobThreads::Stop();
 
     AsyncFileReadUnloadPostList();
     AsyncFileRead::s_asyncFileReadFreeList.Clear();

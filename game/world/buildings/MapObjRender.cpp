@@ -1903,7 +1903,7 @@ void CMapObj::RenderMapObjGroupsColor(CMapObjGroup** groups, uint32_t count, C44
         vertexBuf->m_hasData = 1;
         GxPrimVertexPtr(vertexBuf, GxVBF_PNC);
         CGxBuf* indexBuf = g_theGxDevicePtr->BufStream(GxPoolTarget_Index, sizeof(uint16_t), group->IndexCount());
-        group->CopyIndices(reinterpret_cast<uint16_t*>(g_theGxDevicePtr->BufLock(indexBuf)));
+        group->CopyIndices(g_theGxDevicePtr->BufLock(indexBuf));
         g_theGxDevicePtr->BufUnlock(indexBuf, 0);
         indexBuf->m_hasData = 1;
         g_theGxDevicePtr->PrimIndexPtr(indexBuf);
