@@ -16,7 +16,7 @@ namespace System_SFile {
  */
 class DirectPathIndex {
     public:
-    /** `directory` is the absolute path of the folder, with its last separator. */
+    /** `directory` is the absolute path of the folder, in UTF-8 as the engine's paths are, with its last separator. */
     explicit DirectPathIndex(const char* directory);
     ~DirectPathIndex();
 
@@ -25,14 +25,20 @@ class DirectPathIndex {
 
     private:
     std::mutex m_lock;
+    // In the system's code page, as the folder holding it.
     std::string m_directory;
+    std::string m_parent;
     // The hashed names of the files, sorted.
     std::vector<uint64_t> m_files;
-    void* m_change;
+    // Tells a change in the folder's tree; null while the folder cannot be listed.
+    void* m_change = nullptr;
+    // Tells a folder renamed, made or removed next to it: the folder itself may be another one then.
+    void* m_parentChange = nullptr;
     uint64_t m_listedAt = 0;
     bool m_listed = false;
     bool m_changed = false;
 
+    void Open();
     void List();
     bool ListFolder(const std::string& folder, const std::string& prefix);
 };
