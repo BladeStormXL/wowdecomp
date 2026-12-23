@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <cstring>
 #include <malloc.h>
+#include "engine/base/Jobs.h"
 #include "engine/base/Profile.h"
 #include "engine/ui/script/FrameScript.h"
 #include "engine/ui/script/FrameScript_Object.h"
@@ -1448,6 +1449,7 @@ void FrameScript_Destroy() {
 // VERIFY: 8009da99 manual
 // OFFSET: 0x0081AA00
 void FrameScript_SignalEvent(uint32_t index, lua_State* L, int32_t argCount) {
+    JOBS_ASSERT_SERIAL();
     if (!s_scriptEvents.Count()) {
         return;
     }
@@ -1516,6 +1518,7 @@ void FrameScript_Flush() {
 // VERIFY: 34c0cd89 manual
 // OFFSET: 0x0081AC90
 void vFrameScript_SignalEvent(uint32_t index, const char* format, va_list args) {
+    JOBS_ASSERT_SERIAL();
     if (!s_scriptEvents.Count()) {
         return;
     }

@@ -4,9 +4,11 @@
 #include <malloc.h>
 #include <new>
 #include "game/entities/manager/ObjectMgrClient.h"
+#include "game/ecs/Ecs.h"
 #include "game/data/records/MapRec.h"
 #include "engine/base/CDataStore.h"
 #include "engine/base/ObjectAlloc.h"
+#include "engine/base/Jobs.h"
 #include "engine/console/ConsoleCommand.h"
 #include "engine/console/IConsole.h"
 #include "engine/platform/TimeManager.h"
@@ -228,6 +230,8 @@ WOWGUID ClntObjMgrGetActivePlayer() {
 // VERIFY: 60136c4f manual
 // OFFSET: 0x004D4DB0
 CGObject_C* ClntObjMgrObjectPtr(WOWGUID guid, OBJECT_TYPE mask, const char* fileName, int32_t lineNumber) {
+    // Port: s_curMgr belongs to each thread, so a loop of the jobs would find no object, with no error.
+    JOBS_ASSERT_SERIAL();
     ObjectMgr* mgr = s_curMgr;
 
     if (!mgr || !guid) {
@@ -660,6 +664,8 @@ static void InitObject(CGObject_C* object, const CClientObjCreate& create, uint3
 // OFFSET: 0x004D4090
 static void DestroyRemovedObject(CGObject_C* object) {
     int32_t activePlayer = object->m_obj->m_guid == ClntObjMgrGetActivePlayer();
+    // Port: the object is still whole. Extensions that know its entity are told now.
+    Ecs::ObjectDying(object->m_entity);
 
     switch (object->m_obj->m_type) {
         case HEIR_TYPE_OBJECT:
@@ -1003,6 +1009,8 @@ static int32_t FillInPartialObjectData(CGObject_C* obj, WOWGUID guid, CDataStore
     uint32_t typeBase = 0;
     uint32_t numBlocks = GetNumDwordBlocks(obj->m_obj->m_type, guid);
     TSExplicitList<CMirrorHandler, offsetof(CMirrorHandler, link2)> pending;
+    // Port: the words an extension watches on this object; null for nearly every object.
+    const uint8_t* watched = skipMirrorUpdate ? nullptr : Ecs::WatchedFields(obj->m_entity);
 
     for (uint32_t i = 0; i < numBlocks; i++) {
         if (i >= s_objDwordCount[typeId]) {
@@ -1034,6 +1042,10 @@ static int32_t FillInPartialObjectData(CGObject_C* obj, WOWGUID guid, CDataStore
             value = 0;
         } else {
             continue;
+        }
+
+        if (watched && (watched[i >> 3] & (1u << (i & 7)))) {
+            Ecs::NoteField(obj->m_entity, i, reinterpret_cast<const uint32_t*>(obj->m_obj)[i]);
         }
 
         obj->SetBlock(i, value);
@@ -1331,7 +1343,10 @@ void ClntObjMgrDestroy() {
         return;
     }
 
+    // Port: the world of entities was left before, while every object was whole.
+    STORM_ASSERT(!Ecs::WorldPresent());
     DestroyAllObjects();
+    STORM_ASSERT(Ecs::ObjectCount() == 0);
 
     // 12213: "s_curMgr->m_movement == __null"
     STORM_ASSERT(s_curMgr->m_movement == nullptr);
@@ -1364,6 +1379,7 @@ static CGObject_C* GetUpdateObject(WOWGUID guid, int32_t* reenabled) {
     mgr->m_lazyCleanupObjects.Unlink(object);
     object->m_link.Unlink();
     mgr->m_objects.Insert(object, guid.GetLow(), CHashKeyGUID(guid.m_guid));
+    Ecs::ObjectReturned(object->m_entity);
 
     ObjectMgr* current = s_curMgr;
 
@@ -1542,6 +1558,7 @@ static void ObjDelete(CGObject_C* object) {
 
     mgr->m_lazyCleanupObjects.Insert(object, hashval, key);
     s_curMgr->m_lazyCleanupFifo[object->m_typeId - 1].LinkToTail(object);
+    Ecs::ObjectAbsent(object->m_entity);
 }
 
 // SMSG_UPDATE_OBJECT block type. Names follow the 0.5.3 symbols; 3.3.5 adds

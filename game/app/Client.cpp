@@ -70,6 +70,8 @@
 #include "engine/base/CDataStore.h"
 #include "engine/math/C3Vector.h"
 #include "game/network/Types.h"
+#include "game/ecs/Ecs.h"
+#include "game/entities/objects/ObjectEcs.h"
 #include "game/entities/movement/Movement.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
@@ -463,8 +465,10 @@ static void MovementInit() {
 // OFFSET: 0x00401FD0
 static int32_t PollNet(const void* data, void* param) {
     PROFILE_ZONE_N("Net poll");
+    Ecs::RunPhase(Ecs::PHASE_BEGIN_FRAME);
     RealmConnection::PollNet(nullptr, nullptr);
     WardenClient_Process();
+    Ecs::RunPhase(Ecs::PHASE_AFTER_NETWORK);
     return 1;
 }
 
@@ -914,6 +918,8 @@ void StartupReport(bool firstRun) {
 // VERIFY: 2b64aabf manual
 // OFFSET: 0x00403B70
 static int32_t LoadNewWorld(const void* data, void* param) {
+    // Port: every object is still whole here, and this can be the middle of a packet.
+    Ecs::WorldLeave();
     ClientServices::Connection()->CharacterSetInGame(0);
     MovementDestroy();
     EventUnregister(EVENT_ID_IDLE, MovementIdleMoveUnits);
@@ -939,6 +945,7 @@ static int32_t LoadNewWorld(const void* data, void* param) {
     SI2::SetWeatherKitID(-1);
     Spell_C_ClearCooldowns();
     ClntObjMgrInitializeStd(s_zoneID);
+    Ecs::WorldEnter(s_zoneID);
     MovementInit();
     CloseAllLootRolls();
     CGPartyInfo::CheckClearLFGSlot();
@@ -1315,6 +1322,7 @@ void ClientInitializeGame(uint32_t mapId, C3Vector position) {
     AccountDataInitialize(false);
     ClntObjMgrInitializeShared();
     ClntObjMgrInitializeStd(mapId);
+    Ecs::WorldEnter(mapId);
     CGUnit_C::ClientInitialize();
     SI2::InitZoneSoundsHandler();
     SI2::InitZoneIntros();
@@ -1585,6 +1593,8 @@ void ClientDestroyGame(int32_t charSelect, int32_t resumeGlue, int32_t loginErro
         return;
     }
 
+    Ecs::WorldLeave();
+
     s_botCheckEnabled = 0;
     EventUnregister(EVENT_ID_IDLE, ClientIdle);
     ClientServices::ClearMessageHandler(SMSG_NOTIFICATION);
@@ -1841,6 +1851,8 @@ void BeginCloseGame() {
 int32_t CommonMain() {
     StormInitialize();
     SErrCatchUnhandledExceptions();
+    // Port: the world of entities, before anything that may want a table of it. It needs the allocator only.
+    EcsClientInitialize();
     CreateNamedEventA("Blizzard Entertainment World of Warcraft", 0);
 
     int32_t option = 1;
@@ -1870,6 +1882,7 @@ int32_t CommonMain() {
         BeginCloseGame();
     }
 
+    Ecs::Shutdown();
     StormDestroy();
 
     if (SFile::IsTrial()) {
