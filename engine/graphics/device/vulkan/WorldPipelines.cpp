@@ -11,12 +11,14 @@
 
 namespace GxVk {
 
-/// A key: the formula (16 bits), the vertex format and the blend (8 bits each), then the number of the targets.
+/// A key: the formula (16 bits), the vertex format (8 bits), the blend (7 bits), whether there are shadows, then the number of
+/// the targets.
 static constexpr uint32_t KEY_VERTICES_SHIFT = 16;
 static constexpr uint32_t KEY_BLEND_SHIFT = 24;
+static constexpr uint32_t KEY_SHADOW_SHIFT = 31;
 static constexpr uint32_t KEY_TARGETS_SHIFT = 32;
 
-static_assert(GXVK_FORMULAS <= 1 << KEY_VERTICES_SHIFT);
+static_assert(GXVK_FORMULAS <= 1 << KEY_VERTICES_SHIFT && GxBlends_Last <= 1 << (KEY_SHADOW_SHIFT - KEY_BLEND_SHIFT));
 
 bool WorldPipelines::Exists(const WorldPipeline& pipeline) {
     const bool hasVertices = pipeline.vertices < GxVertexBufferFormats_Last;
@@ -24,15 +26,16 @@ bool WorldPipelines::Exists(const WorldPipeline& pipeline) {
 }
 
 uint64_t WorldPipelines::Key(const WorldPipeline& pipeline, uint32_t targets) {
-    return static_cast<uint64_t>(targets) << KEY_TARGETS_SHIFT | static_cast<uint64_t>(pipeline.blend) << KEY_BLEND_SHIFT | static_cast<uint64_t>(pipeline.vertices) << KEY_VERTICES_SHIFT
-        | pipeline.formula;
+    return static_cast<uint64_t>(targets) << KEY_TARGETS_SHIFT | static_cast<uint64_t>(pipeline.shadow) << KEY_SHADOW_SHIFT | static_cast<uint64_t>(pipeline.blend) << KEY_BLEND_SHIFT
+        | static_cast<uint64_t>(pipeline.vertices) << KEY_VERTICES_SHIFT | pipeline.formula;
 }
 
 WorldPipeline WorldPipelines::Pipeline(uint64_t key) {
     WorldPipeline pipeline;
     pipeline.formula = static_cast<uint32_t>(key & 0xFFFF);
     pipeline.vertices = static_cast<EGxVertexBufferFormat>(key >> KEY_VERTICES_SHIFT & 0xFF);
-    pipeline.blend = static_cast<EGxBlend>(key >> KEY_BLEND_SHIFT & 0xFF);
+    pipeline.blend = static_cast<EGxBlend>(key >> KEY_BLEND_SHIFT & 0x7F);
+    pipeline.shadow = key >> KEY_SHADOW_SHIFT & 1;
     return pipeline;
 }
 
@@ -150,6 +153,8 @@ void WorldPipelines::Describe(Entry& entry, uint64_t key) {
         uint32_t constants[GXVK_WORLD_CONSTANTS];
         constants[GXVK_WORLD_CONSTANT_FORMULA] = pipeline.formula;
         constants[GXVK_WORLD_CONSTANT_INPUTS] = inputs;
+        constants[GXVK_WORLD_CONSTANT_SHADOW] = pipeline.shadow;
+        constants[GXVK_WORLD_CONSTANT_ALPHA_TEST] = pipeline.blend != GxBlend_Opaque;
         desc.attributeCount = vertices.attribCount;
         desc.vertex = this->m_pipelines->GetProgram(Shaders::WorldVs, sizeof(Shaders::WorldVs), "WorldVs", constants, GXVK_WORLD_CONSTANTS);
         desc.pixel = this->m_pipelines->GetProgram(Shaders::WorldPs, sizeof(Shaders::WorldPs), "WorldPs", constants, GXVK_WORLD_CONSTANTS);

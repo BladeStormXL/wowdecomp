@@ -6,6 +6,9 @@
 /**
  * The first program of our own beside the program of the game it stands for: the same objects are drawn with both, and the two
  * pictures are compared, then both are timed. The game's program comes from its archives.
+ *
+ * To be run with several samples a pixel too (-cvar gxMultisample=4): only then does it show what a pixel reads on the edge of a
+ * triangle.
  */
 
 enum FORMULA_STATE {

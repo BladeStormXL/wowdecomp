@@ -9,9 +9,12 @@
 
 #include "engine/graphics/device/world-programs/Tables.hlsli"
 #include "engine/graphics/device/world-programs/Light.hlsli"
+#include "engine/graphics/device/world-programs/Shadow.hlsli"
 
 [[vk::constant_id(GXVK_WORLD_CONSTANT_FORMULA)]] const uint kFormula = 0;
 [[vk::constant_id(GXVK_WORLD_CONSTANT_INPUTS)]] const uint kInputs = 0;
+[[vk::constant_id(GXVK_WORLD_CONSTANT_SHADOW)]] const uint kShadow = 0;
+[[vk::constant_id(GXVK_WORLD_CONSTANT_ALPHA_TEST)]] const uint kAlphaTest = 0;
 
 struct VertexInput {
     [[vk::location(GXVK_INPUT_POSITION)]] float3 position : POSITION;
@@ -24,13 +27,18 @@ struct VertexInput {
 struct Varyings {
     // 18: Invariant. The passes over one surface have to give the same depth.
     [[vk::ext_decorate(18)]] precise float4 position : SV_Position;
-    [[vk::location(0)]] float4 color : COLOR0;
+    /// At the centroid, as the game has every color. At the centre of a pixel the triangle only touches, with several samples, it would
+    /// be a light from outside of the triangle, often far too bright.
+    [[vk::location(0)]] centroid float4 color : COLOR0;
     [[vk::location(1)]] float2 texcoord : TEXCOORD0;
     [[vk::location(2)]] float fog : FOG;
-    // What the pixels of a triangle share is read from the tables once a vertex, not once a pixel.
-    [[vk::location(3)]] nointerpolation uint2 texture0 : TEXTURE0;
-    /// In w, the alpha a pixel needs, 0 to 255.
-    [[vk::location(4)]] nointerpolation float4 fogColorAlphaTest : FOGCOLOR;
+    // What the pixels of a triangle share is read from the tables once a vertex, not once a pixel. It is packed: each number that
+    // goes to a pixel costs it more than the work to take it apart.
+    /// The slots of the texture, as those of a stage (Interface.h).
+    [[vk::location(3)]] nointerpolation uint texture0 : TEXTURE0;
+    /// Eight bits each: the fog's color, red in the low ones, and the alpha a pixel needs.
+    [[vk::location(4)]] nointerpolation uint fogColorAlphaTest : FOGCOLOR;
+    ShadowPlace shadow;
 };
 
 bool HasInput(uint location) {
@@ -45,19 +53,25 @@ Varyings WorldVs(VertexInput input) {
     const MaterialGpu material = GetMaterial(instance.material);
     const float3 position = mul(object.toWorld, float4(input.position, 1.0));
     const float4 color = HasInput(GXVK_INPUT_COLOR0) ? input.color : float4(1.0, 1.0, 1.0, 1.0);
+    const float4 tint = UnpackColor(object.color);
+    const float3 normal = SafeNormalize(mul((float3x3)object.toWorld, input.normal));
+    const float distance = dot(view.toView[2], float4(position, 1.0));
 
     Varyings output;
     output.position = mul(float4(position, 1.0), view.viewProjection);
     output.position.y = -output.position.y;
     output.texcoord = input.texcoord;
-    output.fog = FogFactor(light, dot(view.toView[2], float4(position, 1.0)));
+    output.fog = FogFactor(light, distance);
     output.texture0 = GetTextureSlots(material.textures[0]);
-    output.fogColorAlphaTest = float4(light.fogColor, round(material.alphaTest * 255.0));
-    output.color = color;
+    // The game's hardware cuts the limit to 8 bits. One that is a whole number stays one.
+    const float alphaTest = material.alphaTest * (material.flags & GXVK_MATERIAL_CUTOUT ? tint.a : 1.0);
+    output.fogColorAlphaTest = PackColor(float4(light.fogColor, floor(alphaTest * 255.0 + 0.001) / 255.0));
+    output.shadow = FindShadow(kShadow ? light.shadow : 0, position, normal, distance);
+    output.shadow.alphaTest = alphaTest;
+    output.color = color * tint;
 
     if (light.rule != GXVK_LIGHT_NONE) {
-        const float3 normal = SafeNormalize(mul((float3x3)object.toWorld, input.normal));
-        const float3 received = LightReceived(light, position, normal);
+        const float3 received = LightReceived(light, position, normal) * tint.rgb;
         const float3 given = GetParameter(instance.parameters).rgb;
         output.color.rgb = saturate((light.rule == GXVK_LIGHT_ADDED ? received * (127.0 / 255.0) + color.rgb : received * color.rgb) + given);
     }
@@ -66,12 +80,26 @@ Varyings WorldVs(VertexInput input) {
 }
 
 float4 WorldPs(Varyings input) : SV_Target {
-    const float4 color = SampleSlots(input.texture0, input.texcoord) * input.color;
+    float4 color = SampleSlots(input.texture0, input.texcoord) * input.color;
+    const float4 fogColorAlphaTest = UnpackColor(input.fogColorAlphaTest);
 
-    // As the test of the hardware was: on the 8 bits the target has.
-    if (round(saturate(color.a) * 255.0) < input.fogColorAlphaTest.w) {
-        discard;
+    const bool receivesShadow = kShadow && input.shadow.rule != 0;
+
+    // A program that may leave a pixel out has the card write the depth late, whatever it does: so not where nothing is tested.
+    if (kAlphaTest) {
+        // The game leaves the test to the hardware, which makes it on the 8 bits of the target. But where there is a shadow the
+        // program makes it itself, on the whole values.
+        const bool passes = receivesShadow ? color.a >= input.shadow.alphaTest : round(saturate(color.a) * 255.0) >= float(input.fogColorAlphaTest >> 24);
+
+        if (!passes) {
+            discard;
+        }
     }
 
-    return float4(lerp(input.fogColorAlphaTest.rgb, color.rgb * 2.0, input.fog), color.a);
+    // The light the surface gives by itself is darkened too.
+    [branch] if (receivesShadow) {
+        color.rgb *= ShadowLeaves(input.shadow);
+    }
+
+    return float4(lerp(fogColorAlphaTest.rgb, color.rgb * 2.0, input.fog), color.a);
 }

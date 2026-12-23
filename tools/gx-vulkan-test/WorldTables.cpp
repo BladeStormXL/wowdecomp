@@ -81,14 +81,18 @@ static void CheckMembers(Test& test, WorldTables& tables) {
     push.local = 5;
 
     // A texture that has a slot, sampled with a kind of its own.
-    tables.CreateTexture();
+    const uint32_t empty = tables.CreateTexture();
     const uint32_t texture = tables.CreateTexture();
     tables.SetTexture(texture, 77);
     tables.SetSampler(GXVK_SAMPLER_WRAP_U | GXVK_SAMPLER_COMPARE, 88);
+    tables.SetSampler(0, 99);
     push.textureWord = texture | (GXVK_SAMPLER_WRAP_U | GXVK_SAMPLER_COMPARE) << GXVK_TEXTURE_SAMPLER_SHIFT;
     push.boneRow = BoneRow(tables, objects[1].firstBone, 1);
 
     const Reading reading(test, tables, push);
+    ReadPush none = push;
+    none.textureWord ^= texture ^ empty;
+    const Reading emptied(test, tables, none);
     // Submitted in the middle of the frame: what was added stays good.
     test.frames.Submit();
     const Reading again(test, tables, push);
@@ -108,6 +112,8 @@ static void CheckMembers(Test& test, WorldTables& tables) {
         "of an instance");
     Expect(Same(read.material, material), "of a material");
     Expect(read.image == 77 && read.sampler == 88 && Same(read.boneRow, Row(bones[2], 1)), "the slots of a texture word, and the rows of the bones");
+    Expect(read.slots == (77 | 88 << GXVK_STAGE_SAMPLER_SHIFT | GXVK_STAGE_COMPARE), "both slots for a pixel, which compares");
+    Expect(emptied.Results().slots == 99 << GXVK_STAGE_SAMPLER_SHIFT, "a depth texture without an image is a white one: nothing compares");
     Expect(Same(again.Results().view, view) && Same(again.Results().object, objects[1]) && Same(again.Results().material, material), "numbers stay good after a submission");
 }
 

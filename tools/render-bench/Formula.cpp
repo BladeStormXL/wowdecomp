@@ -12,6 +12,7 @@
 #include "engine/graphics/device/gpu-resources/CGxTex.h"
 #include "engine/graphics/device/world-programs/Formulas.h"
 #include "engine/graphics/shader-effects/ShaderEffectManager.h"
+#include "engine/graphics/shader-effects/ShadowCache.h"
 #include "engine/graphics/util/Gxu.h"
 #include "engine/math/C2Vector.h"
 #include "engine/math/CImVector.h"
@@ -73,6 +74,18 @@ struct Look {
     uint32_t factor = 255;
     /// GxRs_PolygonOffset, which a draw of the world does not have.
     float offset = 0.0f;
+    /// GXVK_SHADOW_*, 0 for none.
+    uint32_t shadow = 0;
+    /// Its maps are depth textures the hardware compares, else textures of distances the program compares.
+    bool comparedByHardware = true;
+    /// The near map gives no shadow over some height, as inside a building.
+    bool cutoff = false;
+    /// Ours looks for a shadow, and the light has none.
+    bool looksForShadow = false;
+    /// Each object has a tint, and an opacity where the game's program knows one: it is that of the models then.
+    bool colored = false;
+    /// The alpha a pixel needs follows the opacity.
+    bool cutout = false;
 };
 
 /** Draws of the client with ones of the world between them: how each of them looks. */
@@ -114,6 +127,28 @@ const Look LOOKS[] = {
     { .name = "alpha", .fog = true, .blend = GxBlend_Alpha, .depth = false },
     { .name = "alpha-added-light", .rule = GXVK_LIGHT_ADDED, .localLights = 2, .blend = GxBlend_Alpha, .depth = false },
     { .name = "add", .fog = true, .blend = GxBlend_Add, .depth = false },
+    { .name = "shadow-none", .fog = true, .blend = GxBlend_AlphaKey, .looksForShadow = true },
+    { .name = "shadow-near", .shadow = GXVK_SHADOW_NEAR },
+    { .name = "shadow-near-cutoff", .fog = true, .shadow = GXVK_SHADOW_NEAR, .cutoff = true },
+    { .name = "shadow-bands", .localLights = 2, .fog = true, .shadow = GXVK_SHADOW_BANDS },
+    { .name = "shadow-dynamic", .emissive = true, .shadow = GXVK_SHADOW_DYNAMIC_BANDS },
+    { .name = "shadow-unlit", .rule = GXVK_LIGHT_NONE, .shadow = GXVK_SHADOW_BANDS },
+    { .name = "shadow-added", .rule = GXVK_LIGHT_ADDED, .fog = true, .shadow = GXVK_SHADOW_DYNAMIC_BANDS },
+    { .name = "shadow-alpha-key", .fog = true, .blend = GxBlend_AlphaKey, .shadow = GXVK_SHADOW_BANDS },
+    { .name = "shadow-alpha", .fog = true, .blend = GxBlend_Alpha, .depth = false, .shadow = GXVK_SHADOW_DYNAMIC_BANDS },
+    { .name = "distances-near", .shadow = GXVK_SHADOW_NEAR, .comparedByHardware = false, .cutoff = true },
+    { .name = "distances-bands", .fog = true, .shadow = GXVK_SHADOW_BANDS, .comparedByHardware = false },
+    { .name = "distances-dynamic", .shadow = GXVK_SHADOW_DYNAMIC_BANDS, .comparedByHardware = false },
+    { .name = "tint", .localLights = 2, .fog = true, .emissive = true, .colored = true },
+    { .name = "tint-unlit", .rule = GXVK_LIGHT_NONE, .colored = true },
+    { .name = "tint-added", .rule = GXVK_LIGHT_ADDED, .localLights = 1, .emissive = true, .colored = true },
+    { .name = "tint-shadow", .fog = true, .emissive = true, .shadow = GXVK_SHADOW_BANDS, .colored = true },
+    { .name = "opacity", .fog = true, .blend = GxBlend_Alpha, .depth = false, .colored = true },
+    { .name = "opacity-add", .localLights = 1, .blend = GxBlend_Add, .depth = false, .colored = true },
+    { .name = "opacity-mod", .fog = true, .blend = GxBlend_Mod, .depth = false, .colored = true },
+    { .name = "opacity-key", .blend = GxBlend_AlphaKey, .colored = true },
+    { .name = "opacity-cutout", .fog = true, .blend = GxBlend_Alpha, .colored = true, .cutout = true },
+    { .name = "opacity-cutout-shadow", .blend = GxBlend_Alpha, .shadow = GXVK_SHADOW_DYNAMIC_BANDS, .colored = true, .cutout = true },
 };
 
 /// In each, a state the draw of the world changed under the client would show in the draws after it.
@@ -138,6 +173,37 @@ const C3Vector SUN_DIRECTION(0.6f, 0.48f, -0.64f);
 const C3Vector SUN_COLOR(0.9f, 0.8f, 0.65f);
 const C3Vector AMBIENT(0.25f, 0.3f, 0.4f);
 const C3Vector EMISSIVE(0.12f, 0.05f, 0.2f);
+/// The way the maps are drawn: another one than the sun's, for a program that takes one for the other to show.
+const C3Vector SHADOW_DIRECTION(0.28f, 0.72f, -0.635f);
+/// Inside, the near map stops giving shadows from this height up.
+constexpr float CUTOFF_HEIGHT = 0.3f;
+constexpr uint32_t SHADOW_MAPS = 4;
+constexpr uint32_t SHADOW_MAP_SIZE = 1024;
+/// Of the depth in yards, in a map.
+constexpr float SHADOW_SCALE = 0.00025f;
+constexpr float SHADOW_EYE_DISTANCE = 2000.0f;
+
+/** Where a map is, and what it takes from the depth of a surface so that it does not shade itself. */
+struct MapPlace {
+    C3Vector center;
+    float radius;
+    float bias;
+};
+
+/// Small enough for the balls to be in all of them, on their edges and past the last one. The depths taken away are the game's.
+const MapPlace MAP_PLACES[SHADOW_MAPS] = {
+    { C3Vector(9.0f, 0.0f, 0.0f), 8.0f, 0.1f },
+    { C3Vector(6.0f, 0.0f, 0.0f), 5.0f, 0.4f },
+    { C3Vector(8.0f, 0.0f, 0.0f), 8.0f, 0.8f },
+    { C3Vector(8.0f, 0.0f, 0.0f), 12.0f, 1.6f },
+};
+
+/// The tints and opacities of the objects, in turns: every channel of another strength, for one read for another to show. The
+/// alpha a pixel of a cutout needs falls between two whole numbers with most of the opacities.
+const CImVector OBJECT_COLORS[] = { CImVector(250, 120, 60, 150), CImVector(70, 230, 160, 255), CImVector(140, 90, 255, 203), CImVector(255, 255, 255, 97) };
+/// The alpha a pixel of a cutout needs, in 8 bits.
+constexpr float CUTOUT_ALPHA = 224.0f;
+
 constexpr float FOG_START = 4.0f;
 constexpr float FOG_END = 30.0f;
 constexpr float FOG_DENSITY = 1.3f;
@@ -157,8 +223,18 @@ constexpr uint32_t MOST_STRAYS = 1;
 // ---- Resources
 
 CGxTex* s_texture;
+/// The near map and the three bands: [0] of distances, [1] of depths the hardware compares.
+CGxTex* s_shadowMaps[2][SHADOW_MAPS];
+/// The program the game draws the simplest models with, with twice the light as for a building.
+CShaderEffect* s_modelEffect;
+/// What a target of depth needs beside it.
+CGxTex* s_shadowColor;
 Mesh s_sphere;
+/// With white vertices: the program of the models knows no other.
+Mesh s_whiteSphere;
 Mesh s_smallSphere;
+/// One triangle, larger than the picture.
+Mesh s_wall;
 /// The small one again, behind triangles and vertices that are not to be drawn.
 Mesh s_shiftedSphere;
 
@@ -279,6 +355,25 @@ Mesh Shift(const Mesh& mesh) {
     return shifted;
 }
 
+/** A target is not filled by the client: it is drawn into. */
+void KeepTarget(EGxTexCommand, uint32_t, uint32_t, uint32_t, uint32_t, void*, uint32_t&, const void*&) {
+}
+
+bool CreateTarget(EGxTexFormat format, EGxTexFilter filter, CGxTex*& texture) {
+    const CGxTexFlags flags(filter, 0, 0, 0, 0, 1, 1);
+    return GxTexCreate(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE, format, flags, nullptr, KeepTarget, texture);
+}
+
+bool CreateShadowMaps() {
+    bool created = CreateTarget(GxTex_Argb8888, GxTex_Linear, s_shadowColor);
+
+    for (uint32_t i = 0; i < SHADOW_MAPS; i++) {
+        created = created && CreateTarget(GxTex_R32F, GxTex_Nearest, s_shadowMaps[0][i]) && CreateTarget(GxTex_D24X8, GxTex_Linear, s_shadowMaps[1][i]);
+    }
+
+    return created && CShaderEffectManager::GetEffect("ShadowMapRenderSL");
+}
+
 bool CreateResources() {
     MakeTextureLevels();
     // Sampled as the client's settings have the world's textures sampled, which is how the records name theirs.
@@ -292,12 +387,29 @@ bool CreateResources() {
     s_smallSphere = CreateSphere(6, 8);
     s_shiftedSphere = Shift(s_smallSphere);
 
+    for (const C2Vector& corner : { C2Vector(-1.0f, -1.0f), C2Vector(3.0f, -1.0f), C2Vector(-1.0f, 3.0f) }) {
+        const CImVector color(200, 170, 120, 230);
+        s_wall.vertexData.push_back({ C3Vector(0.0f, 20.0f * corner.x, 20.0f * corner.y), C3Vector(-1.0f, 0.0f, 0.0f), color, C2Vector(6.0f * corner.x, 6.0f * corner.y) });
+    }
+
+    s_wall.indexData = { 0, 1, 2 };
+
+    s_whiteSphere = s_sphere;
+
+    for (Vertex& vertex : s_whiteSphere.vertexData) {
+        vertex.color = CImVector(255, 255, 255, 255);
+    }
+
     CreateBuffers(s_sphere, GxPoolUsage_Static);
+    CreateBuffers(s_whiteSphere, GxPoolUsage_Static);
+    CreateBuffers(s_wall, GxPoolUsage_Static);
     CreateBuffers(s_smallSphere, GxPoolUsage_Static);
     // The device has all the static ones in one buffer of its own, and each pool of this kind in another: a draw that did not
     // bind its own would show.
     CreateBuffers(s_shiftedSphere, GxPoolUsage_Stream);
-    return CShaderEffectManager::GetEffect("MapObjDiffuse") && CShaderEffectManager::GetEffect("MapObjUDiffuse");
+    s_modelEffect = CShaderEffectManager::CreateEffect("RenderBench_Model");
+    s_modelEffect->InitEffect("Diffuse_T1", "Combiners_Mod2x");
+    return CreateShadowMaps() && CShaderEffectManager::GetEffect("MapObjDiffuse") && CShaderEffectManager::GetEffect("MapObjUDiffuse");
 }
 
 // ---- The camera
@@ -306,7 +418,7 @@ C44Matrix s_view;
 
 /** Before each picture. */
 void Prepare() {
-    for (const Mesh* mesh : { &s_sphere, &s_smallSphere, &s_shiftedSphere }) {
+    for (const Mesh* mesh : { &s_sphere, &s_whiteSphere, &s_smallSphere, &s_shiftedSphere, &s_wall }) {
         FillBuffer(mesh->vertices, mesh->vertexData);
         FillBuffer(mesh->indices, mesh->indexData);
     }
@@ -356,6 +468,166 @@ void SetGameLocalLights(uint32_t count) {
     GxShaderConstantsSet(GxSh_Vertex, 17, &lights.m_color[0].x, sizeof(lights) / sizeof(C4Vector));
 }
 
+/** Draws with what is set. */
+void DrawGameBatch(const Mesh& mesh) {
+    CGxBatch batch = { GxPrim_Triangles, 0, mesh.IndexCount(), 0, static_cast<uint16_t>(mesh.vertexData.size() - 1) };
+    GxDraw(&batch, 1);
+}
+
+/** From the world to a map's camera, which looks along the light. */
+C44Matrix MapView(const MapPlace& map) {
+    C44Matrix view;
+    GxuXformCreateLookAtXXX(map.center - SHADOW_DIRECTION * SHADOW_EYE_DISTANCE, map.center, C3Vector(0.0f, 0.0f, 1.0f), view);
+    return view;
+}
+
+C44Matrix MapProjection(const MapPlace& map) {
+    C44Matrix projection;
+    GxuXformCreateOrtho(-map.radius, map.radius, -map.radius, map.radius, 1.0f, 2.0f * SHADOW_EYE_DISTANCE, projection);
+    return projection;
+}
+
+/** From a space to where a surface is in a map and to its depth there, as the client makes the matrix of a shadow. */
+C44Matrix ToMap(const MapPlace& map, const C44Matrix& toWorld, bool comparedByHardware) {
+    const C44Matrix depth = toWorld * MapView(map);
+    C44Matrix matrix = depth * MapProjection(map);
+    matrix.a2 = depth.a2;
+    matrix.b2 = depth.b2;
+    matrix.c2 = depth.c2;
+    matrix.d2 = depth.d2 - (map.bias + (comparedByHardware ? 0.5f : 0.0f));
+
+    C44Matrix scale;
+    scale.Scale(C3Vector(1.0f, -1.0f, SHADOW_SCALE));
+    C44Matrix half;
+    half.Translate(C3Vector(0.5f / SHADOW_MAP_SIZE, 0.5f / SHADOW_MAP_SIZE, 0.0f));
+    return matrix * scale * half;
+}
+
+C44Matrix ViewToWorld() {
+    C44Matrix view = s_view;
+    return view.Inverse(view.Determinant());
+}
+
+/** The plane of the cutoff in the camera's space, or in the world's. */
+C4Vector CutoffPlane(const Look& look, bool cameraSpace) {
+    if (!look.cutoff) {
+        return Extend(C3Vector(0.0f, 0.0f, 0.0f), 0.0f);
+    }
+
+    const C3Vector up(0.0f, 0.0f, 1.0f);
+
+    if (!cameraSpace) {
+        return Extend(up, -CUTOFF_HEIGHT);
+    }
+
+    const C3Vector normal = DirectionInView(up);
+    const C3Vector eye = EYE * s_view;
+    return Extend(normal, EYE.z - CUTOFF_HEIGHT - (normal.x * eye.x + normal.y * eye.y + normal.z * eye.z));
+}
+
+/** Draws the maps with the program of the game that does. Each has the objects at another place: to read one for another shows. */
+void DrawShadowMaps(const Mesh& mesh, std::span<const C44Matrix> objects, bool comparedByHardware) {
+    CGxTex* color;
+    CGxTex* depth;
+    g_theGxDevicePtr->DeviceGetRenderTarget(GxBuffers_Color, color);
+    g_theGxDevicePtr->DeviceGetRenderTarget(GxBuffers_Depth, depth);
+    GxRsSet(GxRs_BlendingMode, GxBlend_Opaque);
+    GxRsSet(GxRs_DepthTest, 1);
+    GxRsSet(GxRs_DepthWrite, 1);
+    GxRsSet(GxRs_DepthFunc, GxCmp_LEqual);
+    GxRsSet(GxRs_PolygonOffset, 0.0f);
+    GxRsSet(GxRs_Culling, 0);
+
+    CShaderEffectManager::GetEffect("ShadowMapRenderSL")->SetCurrent();
+    CShaderEffect::SetShaders(0, 0);
+    CShaderEffect::SetTexMtx_Identity(0);
+    const C4Vector scale = Extend(C3Vector(0.0f, 0.0f, 0.0f), SHADOW_SCALE);
+    GxShaderConstantsSet(GxSh_Pixel, 0, &scale.x, 1);
+    GxPrimVertexPtr(mesh.vertices, GxVBF_PNCT);
+    g_theGxDevicePtr->PrimIndexPtr(mesh.indices);
+
+    for (uint32_t i = 0; i < SHADOW_MAPS; i++) {
+        CGxTex* map = s_shadowMaps[comparedByHardware][i];
+        GxRenderTargetSet(GxBuffers_Color, comparedByHardware ? s_shadowColor : map, 0);
+        GxRenderTargetSet(GxBuffers_Depth, comparedByHardware ? map : nullptr, 0);
+        GxXformSetProjection(MapProjection(MAP_PLACES[i]));
+        CShaderEffect::UpdateProjMatrix();
+        GxSceneClear(GxBufferBit_Color | GxBufferBit_Depth, CImVector(255, 255, 255, 255));
+        const C44Matrix view = MapView(MAP_PLACES[i]);
+
+        for (const C44Matrix& object : objects) {
+            C44Matrix moved = object;
+            moved.d1 += 0.4f * static_cast<float>(i);
+            const C44Matrix worldView = (moved * view).Transpose();
+            GxShaderConstantsSet(GxSh_Vertex, 31, &worldView.a0, 4);
+            DrawGameBatch(mesh);
+        }
+    }
+
+    GxRenderTargetSet(GxBuffers_Color, color, 0);
+    GxRenderTargetSet(GxBuffers_Depth, depth, 0);
+}
+
+/** What the client gives its programs for the shadows of the world. */
+void SetGameShadow(const Look& look) {
+    CShaderEffect::s_shadowValue = look.shadow;
+    CShaderEffect::s_usePcfFiltering = look.shadow && look.comparedByHardware;
+
+    if (!look.shadow) {
+        return;
+    }
+
+    const C44Matrix toWorld = ViewToWorld();
+
+    for (uint32_t i = 0; i < SHADOW_MAPS; i++) {
+        const C44Matrix toMap = ToMap(MAP_PLACES[i], toWorld, look.comparedByHardware).Transpose();
+        GxShaderConstantsSet(GxSh_Vertex, 224 + 3 * i, &toMap.a0, 3);
+        GxRsSet(static_cast<EGxRenderState>(GxRs_Texture4 + i), s_shadowMaps[look.comparedByHardware][i]);
+    }
+
+    const C4Vector cutoff = CutoffPlane(look, true);
+    const C4Vector direction = Extend(DirectionInView(SHADOW_DIRECTION), 0.0f);
+    GxShaderConstantsSet(GxSh_Pixel, 3, &cutoff.x, 1);
+    GxShaderConstantsSet(GxSh_Pixel, 4, &direction.x, 1);
+    CShadowCache::s_shadowSize = SHADOW_MAP_SIZE;
+    CShadowCache::InitPcfOffsets();
+    GxShaderConstantsSet(GxSh_Pixel, 5, &CShadowCache::s_pcfOffsets[0].x, 8);
+}
+
+/** Those of a building have no color of the object. The one that adds the vertex colors has a constant in the place of a tint. */
+bool UsesModelProgram(const Look& look) {
+    return look.colored && look.rule != GXVK_LIGHT_ADDED;
+}
+
+CImVector ObjectColor(const Look& look, size_t object) {
+    CImVector color = look.colored ? OBJECT_COLORS[object % std::size(OBJECT_COLORS)] : CImVector(255, 255, 255, 255);
+
+    if (!UsesModelProgram(look)) {
+        color.a = 255;
+    }
+
+    return color;
+}
+
+void SetGameObjectColor(const Look& look, size_t object) {
+    const CImVector color = ObjectColor(look, object);
+    C4Vector diffuse(color);
+
+    if (UsesModelProgram(look)) {
+        if (look.cutout) {
+            CShaderEffect::SetAlphaRef(diffuse.w * (CUTOUT_ALPHA / 255.0f));
+        }
+
+        // The pixel program takes the alpha twice.
+        diffuse.w *= 0.5f;
+    } else {
+        const float half = 127.0f / 255.0f;
+        diffuse = Extend(C3Vector(diffuse.x * half, diffuse.y * half, diffuse.z * half), 1.0f);
+    }
+
+    CShaderEffect::SetDiffuse(diffuse);
+}
+
 /** Sets all that the game's program needs but the objects. */
 void SetGameLook(const Look& look, const Mesh& mesh) {
     const bool lit = look.rule != GXVK_LIGHT_NONE;
@@ -369,27 +641,25 @@ void SetGameLook(const Look& look, const Mesh& mesh) {
     GxRsSet(GxRs_Culling, static_cast<int32_t>(look.culling));
     GxRsSet(GxRs_Texture0, s_texture);
 
-    CShaderEffectManager::GetEffect(look.rule == GXVK_LIGHT_ADDED ? "MapObjUDiffuse" : "MapObjDiffuse")->SetCurrent();
-    CShaderEffect::SetShaders((lit ? 1 : 0) + 2 * look.localLights, 0);
+    const bool model = UsesModelProgram(look);
+    CShaderEffect* effect = model ? s_modelEffect : CShaderEffectManager::GetEffect(look.rule == GXVK_LIGHT_ADDED ? "MapObjUDiffuse" : "MapObjDiffuse");
+    effect->SetCurrent();
     CShaderEffect::SetAlphaRefDefault();
+    SetGameShadow(look);
+    CShaderEffect::SetShaders((lit ? 1 : 0) + 2 * (look.localLights + 15 * std::min(look.shadow, 2u)), CShaderEffect::SelectShadowShader());
     CShaderEffect::UpdateProjMatrix();
     CShaderEffect::SetTexMtx_Identity(0);
     CShaderEffect::SetFogParams(FOG_START, FOG_END, FOG_DENSITY, FOG_COLOR);
     CShaderEffect::SetFogEnabled(look.fog);
 
-    SetVertexConstants(9, { Extend(AMBIENT, 0.0f), Extend(AMBIENT, 0.0f), Extend(SUN_COLOR, 0.0f), Extend(DirectionInView(SUN_DIRECTION), 0.0f) });
+    // The two programs have the sun and the ambient light in each other's place.
+    SetVertexConstants(9, { Extend(AMBIENT, 0.0f), Extend(model ? SUN_COLOR : AMBIENT, 0.0f), Extend(model ? AMBIENT : SUN_COLOR, 0.0f), Extend(DirectionInView(SUN_DIRECTION), 0.0f) });
     CShaderEffect::SetDiffuse(C4Vector(CImVector(127, 127, 127, 255)));
     CShaderEffect::SetEmissive(Extend(look.emissive ? EMISSIVE : C3Vector(0.0f, 0.0f, 0.0f), 0.0f));
     SetGameLocalLights(look.localLights);
 
     GxPrimVertexPtr(mesh.vertices, GxVBF_PNCT);
     g_theGxDevicePtr->PrimIndexPtr(mesh.indices);
-}
-
-/** Draws with what is set. */
-void DrawGameBatch(const Mesh& mesh) {
-    CGxBatch batch = { GxPrim_Triangles, 0, mesh.IndexCount(), 0, static_cast<uint16_t>(mesh.vertexData.size() - 1) };
-    GxDraw(&batch, 1);
 }
 
 void DrawGameObjects(const Mesh& mesh, std::span<const C44Matrix> objects) {
@@ -402,10 +672,22 @@ void DrawGameObjects(const Mesh& mesh, std::span<const C44Matrix> objects) {
 
 void DrawWithGame(const Scene& scene) {
     SetGameLook(scene.look, *scene.mesh);
-    DrawGameObjects(*scene.mesh, scene.objects);
+
+    if (!scene.look.colored) {
+        DrawGameObjects(*scene.mesh, scene.objects);
+        return;
+    }
+
+    for (size_t i = 0; i < scene.objects.size(); i++) {
+        SetGameObjectColor(scene.look, i);
+        DrawGameObjects(*scene.mesh, std::span(scene.objects).subspan(i, 1));
+    }
 }
 
 // ---- With ours
+
+/// Records had no room: a picture or a time would not be of what it says.
+bool s_refused = false;
 
 void Set(GxVk::float3& target, const C3Vector& value) {
     target[0] = value.x;
@@ -423,8 +705,30 @@ uint32_t AddView(WorldRenderer& renderer, bool cameraSpace) {
     return renderer.AddView(view);
 }
 
+uint32_t AddShadow(WorldRenderer& renderer, const Look& look, bool cameraSpace) {
+    GxVk::ShadowGpu shadow = {};
+    shadow.rule = look.shadow;
+    shadow.texelSize = 1.0f / SHADOW_MAP_SIZE;
+    Set(shadow.mapDirection, cameraSpace ? DirectionInView(SHADOW_DIRECTION) : SHADOW_DIRECTION);
+    const C4Vector cutoff = CutoffPlane(look, cameraSpace);
+    std::copy_n(&cutoff.x, std::size(shadow.cutoff), shadow.cutoff);
+    const C44Matrix toWorld = cameraSpace ? ViewToWorld() : C44Matrix();
+
+    for (uint32_t i = 0; i < SHADOW_MAPS; i++) {
+        const C44Matrix toMap = ToMap(MAP_PLACES[i], toWorld, look.comparedByHardware);
+        GxVk::float3x4 rows;
+        SetRows(rows, toMap);
+        std::copy_n(rows, std::size(rows), shadow.toMap[i]);
+        shadow.maps[i] = renderer.TextureWord(s_shadowMaps[look.comparedByHardware][i]);
+    }
+
+    return renderer.AddShadow(shadow);
+}
+
 uint32_t AddLight(WorldRenderer& renderer, const Look& look, bool cameraSpace) {
     GxVk::LightGpu light = {};
+    light.shadow = look.shadow ? AddShadow(renderer, look, cameraSpace) : 0;
+    s_refused |= look.shadow && !light.shadow;
     light.rule = look.rule;
     Set(light.sunDirection, cameraSpace ? DirectionInView(SUN_DIRECTION) : SUN_DIRECTION);
     Set(light.sunColor, SUN_COLOR);
@@ -453,15 +757,13 @@ uint32_t AddLight(WorldRenderer& renderer, const Look& look, bool cameraSpace) {
     return renderer.AddLight(light, std::span(locals).first(look.localLights));
 }
 
-MaterialNumber CreateMaterial(WorldRenderer& renderer, EGxBlend blend) {
+MaterialNumber CreateMaterial(WorldRenderer& renderer, const Look& look) {
     GxVk::MaterialGpu material = {};
-    material.alphaTest = static_cast<float>(CGxDevice::s_alphaRef[blend]) / 255.0f;
+    material.flags = look.cutout ? GXVK_MATERIAL_CUTOUT : 0;
+    material.alphaTest = (look.cutout ? CUTOUT_ALPHA : static_cast<float>(CGxDevice::s_alphaRef[look.blend])) / 255.0f;
     material.textures[0] = renderer.TextureWord(s_texture);
     return renderer.CreateMaterial(material);
 }
-
-/// Records had no room: a picture or a time would not be of what it says.
-bool s_refused = false;
 
 /** @param instanced  one draw for all the objects, instead of one each */
 void DrawWithOurs(const Scene& scene, MaterialNumber material, bool instanced) {
@@ -478,7 +780,8 @@ void DrawWithOurs(const Scene& scene, MaterialNumber material, bool instanced) {
     for (size_t i = 0; i < scene.objects.size(); i++) {
         SetRows(s_objects[i].toWorld, scene.cameraSpace ? scene.objects[i] * s_view : scene.objects[i]);
         s_objects[i].scale = C3Vector(scene.objects[i].a0, scene.objects[i].a1, scene.objects[i].a2).Mag();
-        s_objects[i].color = 0xFFFFFFFF;
+        const CImVector color = ObjectColor(look, i);
+        s_objects[i].color = color.r | color.g << 8 | color.b << 16 | static_cast<uint32_t>(color.a) << 24;
     }
 
     const uint32_t firstObject = renderer.AddObjects(s_objects);
@@ -501,6 +804,7 @@ void DrawWithOurs(const Scene& scene, MaterialNumber material, bool instanced) {
     draw.pipeline.formula = GXVK_FORMULA_BUILDING_DIFFUSE;
     draw.pipeline.vertices = GxVBF_PNCT;
     draw.pipeline.blend = look.blend;
+    draw.pipeline.shadow = look.shadow || look.looksForShadow;
     draw.pipeline.depthTest = look.depth;
     draw.pipeline.depthWrite = look.depth;
     draw.pipeline.depthFunc = look.depthFunc;
@@ -655,15 +959,21 @@ bool Compare(const char* name, bool cameraSpace, const Image& game, const Image&
 }
 
 bool ComparePictures(const Look& look, bool cameraSpace, const std::string& folder) {
-    const Scene scene = { look, &s_sphere, PlaceBalls(), cameraSpace };
+    const Scene scene = { look, UsesModelProgram(look) ? &s_whiteSphere : &s_sphere, PlaceBalls(), cameraSpace };
     WorldRenderer& renderer = *g_theGxDevicePtr->World();
     Prepare();
+
+    if (look.shadow) {
+        DrawShadowMaps(*scene.mesh, scene.objects, look.comparedByHardware);
+        Prepare();
+    }
+
     Clear();
     DrawWithGame(scene);
     const Image game = ReadImage();
     Prepare();
     Clear();
-    const MaterialNumber material = CreateMaterial(renderer, look.blend);
+    const MaterialNumber material = CreateMaterial(renderer, look);
     DrawWithOurs(scene, material, true);
     const Image ours = ReadImage();
     renderer.DestroyMaterial(material);
@@ -713,7 +1023,7 @@ bool CompareMixed(const Mixed& mixed, const std::string& folder) {
 
     const Image game = ReadImage();
     WorldRenderer& renderer = *g_theGxDevicePtr->World();
-    const MaterialNumber material = CreateMaterial(renderer, mixed.world.blend);
+    const MaterialNumber material = CreateMaterial(renderer, mixed.world);
     world.mesh = &s_shiftedSphere;
     drawBefore();
     DrawWithOurs(world, material, true);
@@ -775,15 +1085,36 @@ Scene MakeDrawsScene(uint32_t draws) {
     return scene;
 }
 
-/** Few objects that each cover the picture: what a pixel costs. */
-Scene MakePixelsScene() {
-    Scene scene = { { .name = "pixels", .fog = true, .blend = GxBlend_Alpha, .depth = false }, &s_sphere, {}, false };
+/**
+ * Few objects that each cover the picture: what a pixel costs.
+ *
+ * @param shadow  GXVK_SHADOW_*, 0 for none
+ */
+Scene MakePixelsScene(const char* name, uint32_t shadow) {
+    Scene scene = { { .name = name, .fog = true, .blend = GxBlend_Alpha, .depth = false, .shadow = shadow }, &s_sphere, {}, false };
 
     for (uint32_t i = 0; i < 48; i++) {
         C44Matrix object;
         object.Translate(C3Vector(12.0f, 0.0f, 0.0f));
         object.RotateAroundZ(static_cast<float>(i));
         object.Scale(11.0f);
+        scene.objects.push_back(object);
+    }
+
+    return scene;
+}
+
+/**
+ * Few triangles that each cover the picture, one behind the other: what a pixel costs, without the vertices.
+ *
+ * @param nearFirst  each hides all that comes after it
+ */
+Scene MakeWallsScene(const char* name, EGxBlend blend, bool nearFirst) {
+    Scene scene = { { .name = name, .fog = true, .blend = blend, .depth = blend == GxBlend_Opaque, .culling = 0 }, &s_wall, {}, false };
+
+    for (uint32_t i = 0; i < 48; i++) {
+        C44Matrix object;
+        object.Translate(C3Vector(10.0f + 0.05f * static_cast<float>(nearFirst ? i : 47 - i), 0.0f, 0.0f));
         scene.objects.push_back(object);
     }
 
@@ -803,7 +1134,13 @@ bool TimeScene(const Scene& scene, uint32_t frame) {
 
     if (frame == 0) {
         s_times = {};
-        s_material = CreateMaterial(*g_theGxDevicePtr->World(), scene.look.blend);
+        s_material = CreateMaterial(*g_theGxDevicePtr->World(), scene.look);
+
+        // Not those of the scene, whose balls the camera is in.
+        if (scene.look.shadow) {
+            Prepare();
+            DrawShadowMaps(s_sphere, PlaceBalls(), scene.look.comparedByHardware);
+        }
     } else if ((frame - 1) % TURN_FRAMES >= DROPPED_FRAMES) {
         Times& times = s_times[(frame - 1) / TURN_FRAMES % PROGRAMS];
         times.frame.push_back(start - s_start);
@@ -814,7 +1151,7 @@ bool TimeScene(const Scene& scene, uint32_t frame) {
 
     if (frame == TURNS * PROGRAMS * TURN_FRAMES) {
         for (uint32_t i = 0; i < PROGRAMS; i++) {
-            printf("%-8s %5zu objects  %-20s recorded in %7.4f ms, frame %7.4f ms, GPU %7.4f ms\n", scene.look.name, scene.objects.size(), PROGRAM_NAMES[i], Median(s_times[i].record) * 1000.0, Median(s_times[i].frame) * 1000.0,
+            printf("%-16s %5zu objects  %-20s recorded in %7.4f ms, frame %7.4f ms, GPU %7.4f ms\n", scene.look.name, scene.objects.size(), PROGRAM_NAMES[i], Median(s_times[i].record) * 1000.0, Median(s_times[i].frame) * 1000.0,
                 Median(s_times[i].gpu) * 1000.0);
         }
 
@@ -858,11 +1195,20 @@ FORMULA_STATE FormulaPaint(uint32_t draws, const std::string& folder) {
             return FORMULA_DIFFERENT;
         }
 
-        s_scenes = { MakeDrawsScene(draws), MakePixelsScene() };
+        s_scenes = { MakeDrawsScene(draws), MakePixelsScene("pixels", 0), MakeWallsScene("walls", GxBlend_Alpha, false),
+            MakeWallsScene("walls-near-first", GxBlend_Opaque, true), MakeWallsScene("walls-far-first", GxBlend_Opaque, false), MakePixelsScene("pixels-near", GXVK_SHADOW_NEAR), MakePixelsScene("pixels-bands", GXVK_SHADOW_BANDS),
+            MakePixelsScene("pixels-dynamic", GXVK_SHADOW_DYNAMIC_BANDS) };
     }
 
     if (s_picture < 2 * std::size(LOOKS)) {
-        s_alike = ComparePictures(LOOKS[s_picture / 2], s_picture % 2 == 0, folder) && s_alike;
+        const bool cameraSpace = s_picture % 2 == 0;
+
+        // Where a pixel has several samples, an edge of the world's space that moves by one of them gives it a mix the game has
+        // nowhere around: only the camera's space says something then.
+        if (cameraSpace || g_theGxDevicePtr->m_format.multisampleCount <= 1) {
+            s_alike = ComparePictures(LOOKS[s_picture / 2], cameraSpace, folder) && s_alike;
+        }
+
         s_picture++;
         return FORMULA_RUNNING;
     }

@@ -61,7 +61,12 @@ struct WorldPipeline {
     uint32_t formula = 0;
     /// None (GxVertexBufferFormats_Last) for GXVK_FORMULA_PARTICLES.
     EGxVertexBufferFormat vertices = GxVertexBufferFormats_Last;
+    /// It says whether the alpha is tested too (MaterialGpu::alphaTest): not with GxBlend_Opaque, for the GPU to refuse early the
+    /// pixels that are hidden.
     EGxBlend blend = GxBlend_Opaque;
+    /// Whether the lights of the instances may have a shadow (LightGpu::shadow): without this none is received. A program that
+    /// looks for one takes longer for a pixel, even where there is none.
+    bool shadow = false;
     /// As GxRs_Culling: 0 for both sides, 1 and 2 for the side culled.
     uint32_t culling = 1;
     bool depthTest = true;
@@ -168,6 +173,9 @@ class WorldRenderer {
      *
      * A texture of a file is safe. One whose image is replaced while a frame is made (one the game writes again) is not: draws
      * already recorded would show what comes after them.
+     *
+     * No draw may name a texture that is a target of the pass it is in, such as a shadow map while it is drawn: Vulkan forbids to
+     * read it, and nothing here looks for it. Another target has to be set first.
      */
     virtual uint32_t TextureWord(CGxTex* texture) = 0;
 

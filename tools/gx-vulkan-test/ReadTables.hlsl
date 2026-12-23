@@ -76,9 +76,13 @@ void PutShadow(ShadowGpu shadow) {
     }
 
     Put(shadow.cutoff);
-    Put(shadow.sunDirection);
-    Put(shadow.texel);
-    Put(shadow.spare);
+    Put(shadow.mapDirection);
+    Put(shadow.texelSize);
+    Put(shadow.rule);
+
+    for (uint i = 0; i < 3; i++) {
+        Put(shadow.spare[i]);
+    }
 }
 
 void PutLight(LightGpu light) {
@@ -204,4 +208,5 @@ void ReadTables() {
     PutStyle(GetParticleStyle(emitter.style));
     Put(GetImageSlot(g_push.textureWord));
     Put(GetSamplerSlot(g_push.textureWord));
+    Put(GetTextureSlots(g_push.textureWord));
 }

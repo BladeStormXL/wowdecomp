@@ -3,6 +3,8 @@
 #include <atomic>
 #include <chrono>
 #include <cstring>
+#include <iterator>
+#include <span>
 #include <thread>
 #include <vector>
 #include "engine/graphics/device/Gx.h"
@@ -71,8 +73,13 @@ static void CheckPreparation(Test& test) {
     other.culling = 0;
     other.depthWrite = false;
     other.depthFunc = GxCmp_Equal;
-    Expect(pipelines.Get(other, targets) == made && pipelines.Get(Building(GxVBF_PNCT, GxBlend_AlphaKey), targets) == made && test.pipelines.m_created == created,
-        "what is dynamic, or draws alike, is the same one");
+    Expect(pipelines.Get(other, targets) == made && test.pipelines.m_created == created, "what is dynamic is the same one");
+    const VkPipeline tests = pipelines.Get(Building(GxVBF_PNCT, GxBlend_AlphaKey), targets);
+    Expect(tests && tests != made, "one that tests the alpha is another");
+    WorldPipeline shadowed = opaque;
+    shadowed.shadow = true;
+    const VkPipeline looks = pipelines.Get(shadowed, targets);
+    Expect(looks && looks != made, "one that looks for shadows is another");
 
     // Two threads ask for all of them while the frames go on and draw some.
     static constexpr uint32_t BLENDS = GxBlends_Last;
@@ -134,6 +141,58 @@ static_assert(sizeof(Vertex) == 36);
 static void SetPlace(ObjectGpu& object, float x) {
     object.toWorld[0] = object.toWorld[5] = object.toWorld[10] = object.scale = 1.0f;
     object.toWorld[3] = x;
+    object.color = UINT32_MAX;
+}
+
+/// The same squares for every check: the colour is (0.4, 0.2, 0.1), with an alpha of 0.8.
+static constexpr uint32_t RED = 102;
+static constexpr uint32_t GREEN = 51;
+static constexpr uint32_t BLUE = 26;
+static constexpr uint32_t ALPHA = 204;
+
+/// Draws a square for each instance, in one draw, and waits for the picture.
+static void DrawSquares(Test& test, WorldTables& tables, WorldPipelines& pipelines, const WorldPipeline& pipeline, std::span<const InstanceGpu> instances) {
+    const TargetFormats targets = { test.desc.colorFormat, test.desc.depthFormat, VK_SAMPLE_COUNT_1_BIT };
+    ViewGpu view = {};
+    view.viewProjection[0] = view.viewProjection[5] = view.viewProjection[10] = view.viewProjection[15] = 1.0f;
+    view.toView[0] = view.toView[5] = view.toView[10] = 1.0f;
+
+    // In memory blue comes first.
+    const Vertex square[4] = {
+        { { 0.0f, 0.0f, 0.5f }, { 0.0f, 0.0f, -3.0f }, { BLUE, GREEN, RED, ALPHA }, { 0.0f, 0.0f } },
+        { { 0.5f, 0.0f, 0.5f }, { 0.0f, 0.0f, -3.0f }, { BLUE, GREEN, RED, ALPHA }, { 1.0f, 0.0f } },
+        { { 0.0f, 1.0f, 0.5f }, { 0.0f, 0.0f, -3.0f }, { BLUE, GREEN, RED, ALPHA }, { 0.0f, 1.0f } },
+        { { 0.5f, 1.0f, 0.5f }, { 0.0f, 0.0f, -3.0f }, { BLUE, GREEN, RED, ALPHA }, { 1.0f, 1.0f } },
+    };
+    const uint16_t order[6] = { 0, 1, 2, 2, 1, 3 };
+    const Slice vertices = test.frames.Upload(sizeof(square), sizeof(Vertex));
+    const Slice indices = test.frames.Upload(sizeof(order), sizeof(uint16_t));
+    memcpy(vertices.data, square, sizeof(square));
+    memcpy(indices.data, order, sizeof(order));
+
+    const uint32_t firstInstance = tables.AddInstances(instances);
+    WorldPush push = {};
+    push.view = tables.Resolve(tables.AddView(view));
+    push.tables.address = tables.Root();
+    const VkPipeline made = pipelines.Get(pipeline, targets);
+    const VkCommandBuffer commands = test.BeginPass();
+    const VkDeviceSize stride = sizeof(Vertex);
+    vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, made);
+    vkCmdBindVertexBuffers2(commands, 0, 1, &vertices.buffer, &vertices.offset, nullptr, &stride);
+    vkCmdBindIndexBuffer(commands, indices.buffer, indices.offset, VK_INDEX_TYPE_UINT16);
+    vkCmdPushConstants(commands, test.bindless.Layout(), Bindless::PUSH_STAGES, 0, offsetof(WorldPush, spare), &push);
+    vkCmdDrawIndexed(commands, 6, static_cast<uint32_t>(instances.size()), 0, 0, tables.Resolve(firstInstance));
+    vkCmdEndRendering(commands);
+    test.ReadBack();
+}
+
+static void SetSamplers(Test& test, WorldTables& tables) {
+    for (uint32_t kind = 0; kind < GXVK_SAMPLER_KINDS; kind++) {
+        SamplerDesc sampler;
+        sampler.compare = kind & GXVK_SAMPLER_COMPARE;
+        sampler.mag = sampler.min = kind & GXVK_SAMPLER_NUMBERS ? VK_FILTER_NEAREST : VK_FILTER_LINEAR;
+        tables.SetSampler(kind, test.bindless.Sampler(sampler));
+    }
 }
 
 static void SetColor(float3& color, float red, float green, float blue) {
@@ -142,14 +201,20 @@ static void SetColor(float3& color, float red, float green, float blue) {
     color[2] = blue;
 }
 
-static bool Shows(const Test& test, uint32_t column, float red, float green, float blue) {
-    const uint8_t* pixel = test.Pixel(test.color.width * (2 * column + 1) / 8, test.color.height / 4);
+static bool IsColor(const uint8_t* pixel, float red, float green, float blue) {
     const float colors[3] = { blue, green, red };
-    bool shows = true;
+    bool is = true;
 
     for (uint32_t i = 0; i < 3; i++) {
-        shows &= abs(static_cast<int32_t>(pixel[i]) - static_cast<int32_t>(std::min(colors[i], 1.0f) * 255.0f + 0.5f)) <= 1;
+        is &= abs(static_cast<int32_t>(pixel[i]) - static_cast<int32_t>(std::min(colors[i], 1.0f) * 255.0f + 0.5f)) <= 1;
     }
+
+    return is;
+}
+
+static bool Shows(const Test& test, uint32_t column, float red, float green, float blue) {
+    const uint8_t* pixel = test.Pixel(test.color.width * (2 * column + 1) / 8, test.color.height / 4);
+    const bool shows = IsColor(pixel, red, green, blue);
 
     if (!shows) {
         printf("  column %u (B, G, R) %u %u %u, not %.0f %.0f %.0f\n", column, pixel[0], pixel[1], pixel[2], blue * 255.0f, green * 255.0f, red * 255.0f);
@@ -162,21 +227,11 @@ static bool Shows(const Test& test, uint32_t column, float red, float green, flo
  * Four squares side by side in the upper half: one draw of four instances, each with a light setting or a material of its own.
  */
 static void CheckPicture(Test& test) {
-    const TargetFormats targets = { test.desc.colorFormat, test.desc.depthFormat, VK_SAMPLE_COUNT_1_BIT };
     WorldTables tables;
     WorldPipelines pipelines;
     tables.Create(test.context, test.frames);
     pipelines.Create(test.pipelines);
-
-    for (uint32_t kind = 0; kind < GXVK_SAMPLER_KINDS; kind++) {
-        SamplerDesc sampler;
-        sampler.compare = kind & GXVK_SAMPLER_COMPARE;
-        tables.SetSampler(kind, test.bindless.Sampler(sampler));
-    }
-
-    ViewGpu view = {};
-    view.viewProjection[0] = view.viewProjection[5] = view.viewProjection[10] = view.viewProjection[15] = 1.0f;
-    view.toView[0] = view.toView[5] = view.toView[10] = 1.0f;
+    SetSamplers(test, tables);
 
     ObjectGpu objects[4] = {};
     InstanceGpu instances[4] = {};
@@ -226,34 +281,8 @@ static void CheckPicture(Test& test) {
         instances[i] = { firstObject + i, lights[i], i == 3 ? hidden : shown, i == 1 ? tables.AddParameters({ &given, 1 }) : 0 };
     }
 
-    const uint32_t firstInstance = tables.AddInstances(instances);
-
-    // The colour is (0.4, 0.2, 0.1), with an alpha of 0.8; in memory blue comes first.
-    const Vertex square[4] = {
-        { { 0.0f, 0.0f, 0.5f }, { 0.0f, 0.0f, -3.0f }, { 26, 51, 102, 204 }, { 0.0f, 0.0f } },
-        { { 0.5f, 0.0f, 0.5f }, { 0.0f, 0.0f, -3.0f }, { 26, 51, 102, 204 }, { 1.0f, 0.0f } },
-        { { 0.0f, 1.0f, 0.5f }, { 0.0f, 0.0f, -3.0f }, { 26, 51, 102, 204 }, { 0.0f, 1.0f } },
-        { { 0.5f, 1.0f, 0.5f }, { 0.0f, 0.0f, -3.0f }, { 26, 51, 102, 204 }, { 1.0f, 1.0f } },
-    };
-    const uint16_t order[6] = { 0, 1, 2, 2, 1, 3 };
-    const Slice vertices = test.frames.Upload(sizeof(square), sizeof(Vertex));
-    const Slice indices = test.frames.Upload(sizeof(order), sizeof(uint16_t));
-    memcpy(vertices.data, square, sizeof(square));
-    memcpy(indices.data, order, sizeof(order));
-
-    WorldPush push = {};
-    push.view = tables.Resolve(tables.AddView(view));
-    push.tables.address = tables.Root();
-    const VkPipeline pipeline = pipelines.Get(Building(GxVBF_PNCT, GxBlend_Opaque), targets);
-    const VkCommandBuffer commands = test.BeginPass();
-    const VkDeviceSize stride = sizeof(Vertex);
-    vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
-    vkCmdBindVertexBuffers2(commands, 0, 1, &vertices.buffer, &vertices.offset, nullptr, &stride);
-    vkCmdBindIndexBuffer(commands, indices.buffer, indices.offset, VK_INDEX_TYPE_UINT16);
-    vkCmdPushConstants(commands, test.bindless.Layout(), Bindless::PUSH_STAGES, 0, offsetof(WorldPush, spare), &push);
-    vkCmdDrawIndexed(commands, 6, 4, 0, 0, tables.Resolve(firstInstance));
-    vkCmdEndRendering(commands);
-    test.ReadBack();
+    // It tests the alpha and does not blend.
+    DrawSquares(test, tables, pipelines, Building(GxVBF_PNCT, GxBlend_AlphaKey), instances);
 
     static constexpr float HALF = 127.0f / 255.0f;
     Expect(Shows(test, 0, 0.8f, 0.4f, 26 * 2 / 255.0f), "a surface without light shows its vertex colour, twice");
@@ -266,7 +295,194 @@ static void CheckPicture(Test& test) {
     tables.Destroy();
 }
 
+/// The maps of CheckInstances: each holds one depth.
+enum MAP {
+    MAP_NONE,
+    /// Compared by the hardware.
+    MAP_NEAREST,
+    MAP_MIDDLE,
+    MAP_FARTHEST,
+    /// Compared by the program.
+    MAP_DISTANCE,
+    /// A depth texture that has no image.
+    MAP_MISSING,
+    MAPS,
+};
+
+static constexpr float MAP_DEPTHS[MAPS] = { 0.0f, 0.25f, 0.5f, 0.75f, 0.35f, 0.0f };
+
+/** A square of CheckInstances, and what it has to look like. */
+struct Square {
+    const char* name;
+    /// GXVK_SHADOW_*.
+    uint32_t rule;
+    MAP maps[4];
+    float depth;
+    /// What is left of the light.
+    float light;
+    uint32_t lightRule = GXVK_LIGHT_NONE;
+    /// Red, green, blue and the opacity.
+    uint8_t tint[4] = { 255, 255, 255, 255 };
+    /// The alpha a pixel needs, in 8 bits.
+    float alphaTest = 0.0f;
+    uint32_t flags = 0;
+    bool drawn = true;
+};
+
+/// To read the map of another square instead of its own changes each of those with a shadow.
+static constexpr Square SQUARES[] = {
+    { "without a shadow", 0, {}, 0.0f, 1.0f },
+    { "in the shadow of its near map", GXVK_SHADOW_NEAR, { MAP_NEAREST }, 0.3f, 0.7f },
+    { "in the light of its near map", GXVK_SHADOW_NEAR, { MAP_FARTHEST }, 0.6f, 1.0f },
+    { "in the shadow of a band", GXVK_SHADOW_BANDS, { MAP_FARTHEST, MAP_MIDDLE, MAP_FARTHEST, MAP_FARTHEST }, 0.6f, 0.7f },
+    { "in the light of its distances", GXVK_SHADOW_NEAR, { MAP_DISTANCE }, 0.3f, 1.0f },
+    { "in the shadow of its distances", GXVK_SHADOW_NEAR, { MAP_DISTANCE }, 0.4f, 0.7f },
+    { "in the light of bands drawn each frame", GXVK_SHADOW_DYNAMIC_BANDS, { MAP_MIDDLE, MAP_FARTHEST, MAP_NEAREST, MAP_NEAREST }, 0.45f, 1.0f },
+    { "whose map has no image", GXVK_SHADOW_NEAR, { MAP_MISSING }, 0.6f, 1.0f },
+    { "with a little less alpha than its limit, which is cut to 8 bits", 0, {}, 0.0f, 1.0f, .alphaTest = ALPHA + 0.3f },
+    { "with the same alpha where there is a shadow", GXVK_SHADOW_NEAR, { MAP_FARTHEST }, 0.6f, 1.0f, .alphaTest = ALPHA + 0.3f, .drawn = false },
+    { "with a tint", 0, {}, 0.0f, 1.0f, .tint = { 200, 100, 150, 255 } },
+    { "with a tint, in some light and a shadow", GXVK_SHADOW_NEAR, { MAP_NEAREST }, 0.3f, 0.7f * 0.75f, .lightRule = GXVK_LIGHT_TINTED, .tint = { 90, 180, 240, 255 } },
+    { "faded under its limit", 0, {}, 0.0f, 1.0f, .tint = { 255, 255, 255, 100 }, .alphaTest = 90.0f, .drawn = false },
+    { "faded with its limit", 0, {}, 0.0f, 1.0f, .tint = { 255, 255, 255, 100 }, .alphaTest = 90.0f, .flags = GXVK_MATERIAL_CUTOUT },
+};
+
+/**
+ * Many small squares, in one draw, each with a shadow, a tint and a limit that its neighbours have not. They are so small that
+ * the GPU works on several at once: what is not said to differ among its pixels shows.
+ */
+static void CheckInstances(Test& test) {
+    static constexpr uint32_t COLUMNS = 80;
+    static constexpr uint32_t ROWS = 60;
+    static constexpr uint32_t KINDS = std::size(SQUARES);
+    test.MakeTargets(480, 360);
+    WorldTables tables;
+    WorldPipelines pipelines;
+    tables.Create(test.context, test.frames);
+    pipelines.Create(test.pipelines);
+    SetSamplers(test, tables);
+
+    Image images[MAPS];
+    uint32_t slots[MAPS] = {};
+    uint32_t words[MAPS] = {};
+    const VkCommandBuffer commands = test.frames.Commands();
+
+    for (uint32_t i = MAP_NEAREST; i < MAPS; i++) {
+        const uint32_t number = tables.CreateTexture();
+        words[i] = number | (i == MAP_DISTANCE ? GXVK_SAMPLER_NUMBERS : GXVK_SAMPLER_COMPARE) << GXVK_TEXTURE_SAMPLER_SHIFT;
+
+        if (i == MAP_MISSING) {
+            continue;
+        }
+
+        ImageDesc desc;
+        desc.width = desc.height = 4;
+        desc.format = i == MAP_DISTANCE ? VK_FORMAT_R32_SFLOAT : test.context.m_depthFormat;
+        desc.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        desc.name = "Shadow map";
+        Image& image = images[i];
+        image = test.context.CreateImage(desc);
+        const VkImageSubresourceRange range = { image.aspect, 0, 1, 0, 1 };
+        Transition(commands, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+
+        if (i == MAP_DISTANCE) {
+            const VkClearColorValue value = { { MAP_DEPTHS[i] } };
+            vkCmdClearColorImage(commands, image.handle, image.layout, &value, 1, &range);
+        } else {
+            const VkClearDepthStencilValue value = { MAP_DEPTHS[i], 0 };
+            vkCmdClearDepthStencilImage(commands, image.handle, image.layout, &value, 1, &range);
+        }
+
+        Transition(commands, image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        slots[i] = test.bindless.AddImage(image.view);
+        tables.SetTexture(number, slots[i]);
+    }
+
+    uint32_t lights[KINDS];
+    uint32_t materials[KINDS];
+
+    for (uint32_t kind = 0; kind < KINDS; kind++) {
+        const Square& square = SQUARES[kind];
+        ShadowGpu shadow = {};
+        shadow.rule = square.rule;
+        shadow.mapDirection[2] = 1.0f;
+        shadow.texelSize = 0.25f;
+
+        for (uint32_t i = 0; i < 4; i++) {
+            // In the middle of each map.
+            shadow.toMap[i][11] = square.depth;
+            shadow.maps[i] = words[square.maps[i]];
+        }
+
+        LightGpu light = {};
+        light.rule = square.lightRule;
+        light.ambient[0][0] = light.ambient[0][1] = light.ambient[0][2] = 0.75f;
+        light.fogOffset = 1.0f;
+        light.fogDensity = 1.0f;
+        light.shadow = square.rule ? tables.AddShadow(shadow) : 0;
+        lights[kind] = tables.AddLight(light, {});
+        MaterialGpu material = {};
+        material.alphaTest = square.alphaTest / 255.0f;
+        material.flags = square.flags;
+        materials[kind] = tables.CreateMaterial(material);
+    }
+
+    std::vector<ObjectGpu> objects(COLUMNS * ROWS);
+    std::vector<InstanceGpu> instances(COLUMNS * ROWS);
+    // Not a divisor of a row: those above and below are others too.
+    const auto kindOf = [](uint32_t number) { return (number + number / COLUMNS * 5) % KINDS; };
+
+    for (uint32_t i = 0; i < objects.size(); i++) {
+        ObjectGpu& object = objects[i];
+        const uint8_t (&tint)[4] = SQUARES[kindOf(i)].tint;
+        object.toWorld[0] = 4.0f / COLUMNS;
+        object.toWorld[5] = 2.0f / ROWS;
+        object.toWorld[10] = object.scale = 1.0f;
+        object.toWorld[3] = -1.0f + 2.0f * static_cast<float>(i % COLUMNS) / COLUMNS;
+        object.toWorld[7] = 1.0f - 2.0f * static_cast<float>(i / COLUMNS + 1) / ROWS;
+        object.color = tint[0] | tint[1] << 8 | tint[2] << 16 | static_cast<uint32_t>(tint[3]) << 24;
+    }
+
+    const uint32_t firstObject = tables.AddObjects(objects);
+
+    for (uint32_t i = 0; i < instances.size(); i++) {
+        instances[i] = { firstObject + i, lights[kindOf(i)], materials[kindOf(i)], 0 };
+    }
+
+    // It looks for shadows and tests the alpha, and does not blend.
+    WorldPipeline pipeline = Building(GxVBF_PNCT, GxBlend_AlphaKey);
+    pipeline.shadow = true;
+    DrawSquares(test, tables, pipelines, pipeline, instances);
+    uint32_t wrong[KINDS] = {};
+
+    for (uint32_t i = 0; i < instances.size(); i++) {
+        const Square& square = SQUARES[kindOf(i)];
+        const auto channel = [&](uint32_t vertex, uint32_t tint) { return static_cast<float>(vertex * square.tint[tint]) / (255.0f * 255.0f) * 2.0f * square.light; };
+        const uint8_t* pixel = test.Pixel(test.color.width * (2 * (i % COLUMNS) + 1) / (2 * COLUMNS), test.color.height * (2 * (i / COLUMNS) + 1) / (2 * ROWS));
+        wrong[kindOf(i)] += !(square.drawn ? IsColor(pixel, channel(RED, 0), channel(GREEN, 1), channel(BLUE, 2)) : IsColor(pixel, 0.0f, 0.0f, 1.0f));
+    }
+
+    for (uint32_t kind = 0; kind < KINDS; kind++) {
+        if (wrong[kind]) {
+            printf("  %u squares are wrong of those %s\n", wrong[kind], SQUARES[kind].name);
+        }
+    }
+
+    Expect(std::count(std::begin(wrong), std::end(wrong), 0u) == KINDS, "in one draw each square has its own shadow, tint and limit");
+
+    for (uint32_t i = 0; i < MAPS; i++) {
+        if (slots[i]) {
+            test.bindless.RemoveImage(slots[i]);
+            test.frames.Retire(images[i]);
+        }
+    }
+
+    pipelines.Destroy();
+    tables.Destroy();
+}
+
 void CheckWorldPipelines(Test& test) {
     CheckPreparation(test);
     CheckPicture(test);
+    CheckInstances(test);
 }

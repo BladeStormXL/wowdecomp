@@ -67,6 +67,7 @@ struct TableOf {
 #define GXVK_SAMPLER_WRAP_U 0x1u
 #define GXVK_SAMPLER_WRAP_V 0x2u
 #define GXVK_SAMPLER_COMPARE 0x4u // a depth texture, read through a comparison
+#define GXVK_SAMPLER_NUMBERS 0x8u // texels that are not colours: the nearest one, never a mix
 #define GXVK_SAMPLER_KINDS 16
 
 // --- ParticleEmitterGpu::flags.
@@ -109,14 +110,19 @@ struct ViewGpu {
 
 /// What a surface looks its shadow up in: the map of what moves, then the three bands of what does not.
 struct ShadowGpu {
+    /// To -1 to 1 across the map, y down, and to the depth the map holds, less by what keeps a surface from shading itself.
     float3x4 toMap[4];
-    /// Texture words.
+    /// Texture words: depth textures, or ones whose red holds the depth.
     uint maps[4];
+    /// A plane, its normal up: from its height to one unit over it, the near map stops giving a shadow. All zero for none.
     float4 cutoff;
-    float3 sunDirection;
-    /// The size of a texel: the filter's offsets are made from it.
-    float texel;
-    float4 spare;
+    /// The one the maps were drawn along, of length 1. Not that of the light: the game keeps the shadows from getting too long.
+    float3 mapDirection;
+    /// Of a texel, a map being 1 wide: the offsets of the filter are made from it.
+    float texelSize;
+    /// GXVK_SHADOW_*: which maps are read, and how.
+    uint rule;
+    uint spare[3];
 };
 
 /// A light setting: a frame has many.
@@ -125,12 +131,14 @@ struct LightGpu {
     /// How the light is computed.
     uint rule;
     float3 sunColor;
-    /// The number of a ShadowGpu.
+    /// The number of a ShadowGpu: 0 for a surface that receives no shadow. AddShadow gives 0 too when it has no room, and nothing
+    /// can tell the two apart here: the caller checks what it got.
     uint shadow;
     /// From the sky, the horizon and the ground; three times the same where the rule knows one.
     float4 ambient[3];
     /// The colour, and the power in w.
     float4 specular;
+    /// Of 8 bits for each channel in the end, as the target.
     float3 fogColor;
     float fogDensity;
     /// The fog's factor is distance * fogScale + fogOffset: -1 / (end - start) and end / (end - start).
@@ -160,7 +168,8 @@ struct ObjectGpu {
     float3x4 toWorld;
     /// Of the placement, the same on every axis: normals are divided by it.
     float scale;
-    /// A tint and the opacity, 8 bits each, red in the low ones.
+    /// A tint and the opacity, 8 bits each, red in the low ones. All ones change nothing; 0, what a record left empty has, is black
+    /// and transparent.
     uint color;
     /// From CGxDevice::PlaceBones: good until the end of the frame, as every number here. A matrix is GXVK_BONE_ROWS rows.
     uint firstBone;
@@ -178,6 +187,7 @@ struct InstanceGpu {
 
 struct MaterialGpu {
     uint flags;
+    /// The alpha a pixel needs, from 0 to 1. GxBlend_Opaque does not test it.
     float alphaTest;
     uint spare;
     /// Texture words.

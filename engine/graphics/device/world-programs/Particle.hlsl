@@ -16,7 +16,7 @@ struct Varyings {
     [[vk::location(1)]] float2 texcoord : TEXCOORD0;
     [[vk::location(2)]] float fog : FOG;
     // The same for all of an emitter.
-    [[vk::location(3)]] nointerpolation uint2 texture0 : TEXTURE0;
+    [[vk::location(3)]] nointerpolation uint texture0 : TEXTURE0;
     /// In w, the alpha a pixel needs, 0 to 255.
     [[vk::location(4)]] nointerpolation float4 fogColorAlphaTest : FOGCOLOR;
 };

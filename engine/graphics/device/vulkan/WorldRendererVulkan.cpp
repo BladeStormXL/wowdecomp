@@ -93,11 +93,15 @@ void WorldRendererVulkan::DestroyParticleStyle(ParticleStyleNumber number) {
 }
 
 uint32_t WorldRendererVulkan::TextureWord(CGxTex* texture) {
-    const uint32_t kind = !texture ? 0
-        : (texture->m_flags.m_wrapU ? GXVK_SAMPLER_WRAP_U : 0) | (texture->m_flags.m_wrapV ? GXVK_SAMPLER_WRAP_V : 0) | (texture->m_format == GxTex_D24X8 ? GXVK_SAMPLER_COMPARE : 0);
+    uint32_t kind = 0;
     uint32_t number = 0;
 
     if (texture) {
+        kind |= texture->m_flags.m_wrapU ? GXVK_SAMPLER_WRAP_U : 0;
+        kind |= texture->m_flags.m_wrapV ? GXVK_SAMPLER_WRAP_V : 0;
+        kind |= texture->m_format == GxTex_D24X8 ? GXVK_SAMPLER_COMPARE : 0;
+        kind |= texture->m_format == GxTex_R32F ? GXVK_SAMPLER_NUMBERS : 0;
+
         const std::lock_guard lock(this->m_textureMutex);
 
         if (!texture->m_number) {
@@ -182,8 +186,9 @@ void WorldRendererVulkan::SetSamplers() {
 
     for (uint32_t kind = 0; kind < GXVK_SAMPLER_KINDS; kind++) {
         const bool compare = kind & GXVK_SAMPLER_COMPARE;
-        // A shadow map has no mips, and its filter is the comparison's.
-        this->m_tables.SetSampler(kind, this->m_device.ISampler(compare ? GxTex_Linear : this->m_filter, kind & GXVK_SAMPLER_WRAP_U, kind & GXVK_SAMPLER_WRAP_V, this->m_anisotropy, compare));
+        // A shadow map has no mips. What is mixed is the comparisons, never the depths.
+        const EGxTexFilter filter = compare ? GxTex_Linear : kind & GXVK_SAMPLER_NUMBERS ? GxTex_Nearest : this->m_filter;
+        this->m_tables.SetSampler(kind, this->m_device.ISampler(filter, kind & GXVK_SAMPLER_WRAP_U, kind & GXVK_SAMPLER_WRAP_V, this->m_anisotropy, compare));
     }
 }
 

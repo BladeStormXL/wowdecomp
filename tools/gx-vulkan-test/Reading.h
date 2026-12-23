@@ -48,6 +48,7 @@ struct ReadResults {
     ParticleStyleGpu style;
     uint32_t image = 0;
     uint32_t sampler = 0;
+    uint32_t slots = 0;
 };
 
 /**
