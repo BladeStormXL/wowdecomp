@@ -437,6 +437,10 @@ bool Context::Create() {
     this->m_features = selection.features;
     this->m_queueFamily = selection.queueFamily;
     vkGetPhysicalDeviceMemoryProperties(this->m_physicalDevice, &this->m_memory);
+    VkPhysicalDeviceVulkan13Properties v13 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_PROPERTIES };
+    VkPhysicalDeviceProperties2 properties = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &v13 };
+    vkGetPhysicalDeviceProperties2(this->m_physicalDevice, &properties);
+    this->m_maxBufferBytes = v13.maxBufferSize;
 
     const float priority = 1.0f;
     VkDeviceQueueCreateInfo queue = { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO };
@@ -542,7 +546,8 @@ Buffer Context::CreateBuffer(VkDeviceSize size, VkBufferUsageFlags usage, Buffer
     Buffer buffer;
     VmaAllocationInfo allocated = {};
 
-    if (!Check(vmaCreateBufferWithAlignment(this->m_allocator, &info, &allocation, BUFFER_ALIGNMENT, &buffer.handle, &buffer.allocation, &allocated), "vmaCreateBuffer")) {
+    if (info.size > this->m_maxBufferBytes
+        || !Check(vmaCreateBufferWithAlignment(this->m_allocator, &info, &allocation, BUFFER_ALIGNMENT, &buffer.handle, &buffer.allocation, &allocated), "vmaCreateBuffer")) {
         CGxDevice::Log("Vulkan: no buffer of %llu bytes (%s)", static_cast<unsigned long long>(size), name ? name : "?");
         return Buffer();
     }

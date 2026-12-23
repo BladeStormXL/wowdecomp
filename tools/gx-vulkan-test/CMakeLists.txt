@@ -6,6 +6,7 @@ set(GX_VULKAN ${CMAKE_SOURCE_DIR}/engine/graphics/device/vulkan)
 add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     GxVulkanTest.cpp
     Layouts.cpp
+    WorldTables.cpp
     ${GX_VULKAN}/Bindless.cpp
     ${GX_VULKAN}/Bones.cpp
     ${GX_VULKAN}/Context.cpp
@@ -14,6 +15,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${GX_VULKAN}/Swapchain.cpp
     ${GX_VULKAN}/Vma.cpp
     ${GX_VULKAN}/WholeFile.cpp
+    ${GX_VULKAN}/WorldTables.cpp
     ${CMAKE_SOURCE_DIR}/engine/math/C2Vector.cpp
 )
 

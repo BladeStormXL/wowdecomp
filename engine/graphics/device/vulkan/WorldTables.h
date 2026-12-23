@@ -1,0 +1,155 @@
+#ifndef ENGINE_SOURCE_GX_VULKAN_WORLDTABLES_H
+#define ENGINE_SOURCE_GX_VULKAN_WORLDTABLES_H
+
+#include <atomic>
+#include <cstdint>
+#include <deque>
+#include <memory>
+#include <mutex>
+#include <span>
+#include <thread>
+#include <vector>
+#include "engine/graphics/device/vulkan/Frames.h"
+#include "engine/graphics/device/vulkan/Table.h"
+#include "engine/graphics/device/world-programs/Records.h"
+#include "engine/math/C4Vector.h"
+
+namespace GxVk {
+
+/**
+ * Numbers given out and taken back. One comes back once the GPU has run the last submission of the frame it was let go in: the
+ * records of that frame may still name it.
+ */
+class Numbers {
+    public:
+    /// 0 when all are taken.
+    uint32_t Take(uint32_t limit);
+    void Free(uint32_t number);
+    /// @param submission  the last one that read the tables of the frame
+    void EndFrame(uint64_t submission);
+    void Collect(Frames& frames);
+    /// All the numbers ever given are below this one.
+    uint32_t End() const { return this->m_end; }
+
+    private:
+    struct Leaving {
+        uint64_t submission = 0;
+        std::vector<uint32_t> numbers;
+    };
+
+    uint32_t m_end = 1;
+    std::vector<uint32_t> m_free;
+    /// Let go in the frame being made.
+    std::vector<uint32_t> m_left;
+    std::deque<Leaving> m_leaving;
+};
+
+/**
+ * The tables our world programs read (Records.h), and the root that says where they are.
+ *
+ * What a frame adds has a set of tables of its own, used from one present to the next. A set is used again once the GPU has run
+ * the last submission that read it, and another one is made when none is free. Materials and the numbers of the textures live
+ * longer: the CPU keeps a copy, so that they come back after a lost device.
+ */
+class WorldTables {
+    public:
+    bool Create(Context& context, Frames& frames);
+    /**
+     * Destroys what is on the GPU, which no longer reads it. Materials and numbers stay, for the next Create.
+     */
+    void Destroy();
+
+    // From any thread.
+    uint32_t AddView(const ViewGpu& view);
+    uint32_t AddShadow(const ShadowGpu& shadow);
+    uint32_t AddLight(LightGpu light, std::span<const LocalLightGpu> locals);
+    uint32_t AddObjects(std::span<const ObjectGpu> objects);
+    uint32_t AddParameters(std::span<const C4Vector> rows);
+    uint32_t AddInstances(std::span<const InstanceGpu> instances);
+    uint32_t CreateMaterial(const MaterialGpu& material);
+    void DestroyMaterial(uint32_t number);
+    /// A texture's number. Its slot is that of the white texture until SetTexture gives it another.
+    uint32_t CreateTexture();
+    void DestroyTexture(uint32_t number);
+
+    // On the main thread.
+    void SetTexture(uint32_t number, uint32_t slot);
+    /// @param kind  GXVK_SAMPLER_*, or'ed
+    void SetSampler(uint32_t kind, uint32_t slot);
+    /**
+     * The address of the root for a draw recorded now, with everything that was added so far in its place.
+     *
+     * @return 0 when there is no memory for it: there is nothing to draw with
+     */
+    VkDeviceAddress Root(VkDeviceAddress boneRows);
+    /**
+     * Ends a frame: what it added is forgotten once the GPU has read it.
+     */
+    void EndFrame();
+
+    /**
+     * The number of a record as the programs know it. In builds with assertions the number that was given says its frame too, and
+     * one of another frame stops the client.
+     */
+    uint32_t Resolve(uint32_t number) const;
+
+    private:
+    struct Frame {
+        Table<ViewGpu> views { 64, GXVK_TABLE_RECORDS };
+        Table<ShadowGpu> shadows { 64, GXVK_TABLE_RECORDS };
+        Table<LightGpu> lights { 1024, GXVK_TABLE_RECORDS };
+        Table<LocalLightGpu> locals { 1024, GXVK_TABLE_RECORDS };
+        Table<ObjectGpu> objects { 8192, GXVK_TABLE_RECORDS };
+        Table<InstanceGpu> instances { 16384, GXVK_TABLE_RECORDS };
+        Table<C4Vector> parameters { 16384, GXVK_TABLE_ROWS };
+        /// The slots by number, and the numbers whose slot is not yet written there.
+        Buffer textures;
+        std::vector<uint32_t> changedTextures;
+        /// A root has named the tables in this frame.
+        bool named = false;
+        /// A texture that draws of this frame may have read has another image now.
+        bool textureReplaced = false;
+        /// The last submission that reads the set.
+        uint64_t lastUse = 0;
+    };
+
+    template<typename Record>
+    uint32_t Add(Table<Record> Frame::*table, std::span<const Record> records);
+    uint32_t Tagged(uint32_t number) const;
+    void Begin(Frame& frame, const Frame* before);
+    void DestroyFrame(Frame& frame);
+    bool SyncMaterials();
+    bool SyncTextures(Frame& frame);
+    bool WriteRoot(Frame& frame, VkDeviceAddress boneRows);
+
+    Context* m_context = nullptr;
+    Frames* m_frames = nullptr;
+    /// Where tables may grow.
+    std::thread::id m_mainThread;
+    std::vector<std::unique_ptr<Frame>> m_sets;
+    Frame* m_frame = nullptr;
+    uint32_t m_frameNumber = 0;
+
+    /// Over what follows, up to the root.
+    std::mutex m_mutex;
+    std::vector<MaterialGpu> m_materials { MaterialGpu() };
+    Numbers m_materialNumbers;
+    /// Those that are not yet on the GPU.
+    std::vector<uint32_t> m_newMaterials;
+    std::vector<uint32_t> m_textures { 0 };
+    Numbers m_textureNumbers;
+
+    Buffer m_materialBuffer;
+    uint32_t m_materialCapacity = 0;
+    /// A material or a texture changed since the last root: without it a draw takes no lock.
+    std::atomic<bool> m_changed = true;
+
+    TablesGpu m_tables = {};
+    VkDeviceAddress m_root = 0;
+    /// The submission whose memory holds the root; 0 when a new one is needed.
+    uint64_t m_rootSubmission = 0;
+};
+
+} // namespace GxVk
+
+#endif

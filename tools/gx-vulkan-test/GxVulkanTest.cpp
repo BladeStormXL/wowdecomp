@@ -16,7 +16,9 @@
 #include "engine/graphics/device/GxPerf.h"
 #include "engine/graphics/device/vulkan/Bones.h"
 #include "engine/graphics/device/shader-translator/Interface.h"
+#include "engine/graphics/device/vulkan/WorldTables.h"
 #include "engine/models/M2BoneError.h"
+#include "engine/storm/storm.h"
 #include "tools/gx-vulkan-test/Test.h"
 #include "tools/gx-vulkan-test/TriangleSpirv.h"
 
@@ -25,6 +27,7 @@ using namespace GxVk;
 static uint32_t s_failures = 0;
 static uint32_t s_validation = 0;
 static std::atomic<uint64_t> s_allocations = 0;
+uint32_t s_assertions = 0;
 
 void* operator new(size_t size) {
     s_allocations++;
@@ -58,6 +61,14 @@ void CGxDevice::Log(const char* format, ...) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
 /// The layer adds the GPU's time to the counters of the client, which the test has not.
 void GxPerfAdd(EGxPerfCounter, uint32_t) {
+}
+#endif
+
+#ifdef WOWDECOMP_ASSERTIONS
+/// An assertion that does not hold ends the client; the checks make one fail on purpose.
+int32_t STORMAPI SErrDisplayError(uint32_t, const char*, int32_t, const char*, int32_t, uint32_t, uint32_t) {
+    s_assertions++;
+    return 0;
 }
 #endif
 
@@ -561,6 +572,7 @@ int main() {
     Expect(Context::EnumerateAdapters(adapters), "the adapters are listed without a device");
     CheckLayouts();
     HWND window = MakeWindow(320, 240);
+    WorldTables tables;
 
     {
         Test test;
@@ -579,7 +591,9 @@ int main() {
         CheckBones(test);
         CheckModelFiles();
         CheckPipelines(test);
+        CheckWorldTables(test);
         CheckDrawCost(test);
+        LeaveWorldTables(test, tables);
         printf("  %u pipelines made in %.2f ms\n", test.pipelines.m_created, test.pipelines.m_createdMs);
         test.Destroy();
     }
@@ -609,6 +623,11 @@ int main() {
         test.swapchain.Present(test.color, false);
         test.ReadBack();
         Expect(TrianglePixels(test), "a device made again draws the triangle");
+
+        if (run == 0) {
+            CheckRestoredTables(test, tables);
+        }
+
         printf("  %u pipelines made in %.2f ms\n", test.pipelines.m_created, test.pipelines.m_createdMs);
         test.Destroy();
     }

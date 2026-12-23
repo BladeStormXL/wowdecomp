@@ -47,6 +47,8 @@ class Context {
     VkQueue m_queue = VK_NULL_HANDLE;
     VmaAllocator m_allocator = VK_NULL_HANDLE;
     Features m_features;
+    /// The largest buffer the GPU takes: CreateBuffer has none above it. A test lowers it to be without memory.
+    VkDeviceSize m_maxBufferBytes = 0;
     /// D24_UNORM_S8_UINT, or D32_SFLOAT_S8_UINT on a GPU without it.
     VkFormat m_depthFormat = VK_FORMAT_UNDEFINED;
 

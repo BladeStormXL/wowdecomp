@@ -37,4 +37,15 @@ void Expect(bool condition, const char* what);
 /// Layouts.cpp: the records and the blocks both languages read.
 void CheckLayouts();
 
+namespace GxVk {
+class WorldTables;
+}
+
+/// WorldTables.cpp: the tables our world programs read.
+void CheckWorldTables(Test& test);
+/// Leaves a material and a texture in the tables, whose device goes away.
+void LeaveWorldTables(Test& test, GxVk::WorldTables& tables);
+/// Finds them again with another device.
+void CheckRestoredTables(Test& test, GxVk::WorldTables& tables);
+
 #endif
