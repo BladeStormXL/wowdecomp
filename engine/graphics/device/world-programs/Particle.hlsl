@@ -1,6 +1,7 @@
 // The programs the particles are drawn with (GXVK_FORMULA_PARTICLES): a draw has no vertex, and each of its instances is an
 // emitter.
 
+#include "engine/graphics/device/world-programs/Formulas.h"
 #include "engine/graphics/device/world-programs/Records.h"
 
 [[vk::push_constant]] WorldPush g_push;
@@ -9,16 +10,18 @@
 #include "engine/graphics/device/world-programs/Light.hlsli"
 #include "engine/graphics/device/world-programs/Particle.hlsli"
 
+[[vk::constant_id(GXVK_WORLD_CONSTANT_ALPHA_TEST)]] const uint kAlphaTest = 0;
+
 struct Varyings {
     float4 position : SV_Position;
     /// At the centroid, as the game's: at the middle of a pixel that a quad only touches, the light would be one from outside of it.
     [[vk::location(0)]] centroid float4 color : COLOR0;
     [[vk::location(1)]] float2 texcoord : TEXCOORD0;
     [[vk::location(2)]] float fog : FOG;
-    // The same for all of an emitter.
+    // The same for all of an emitter, and packed: each number that goes to a pixel costs it more than the work to take it apart.
     [[vk::location(3)]] nointerpolation uint texture0 : TEXTURE0;
-    /// In w, the alpha a pixel needs, 0 to 255.
-    [[vk::location(4)]] nointerpolation float4 fogColorAlphaTest : FOGCOLOR;
+    /// Eight bits each: the fog's color, red in the low ones, and the alpha a pixel needs.
+    [[vk::location(4)]] nointerpolation uint fogColorAlphaTest : FOGCOLOR;
 };
 
 /// The fog of a blend hides what it covers: of an added colour, nothing is left.
@@ -45,7 +48,7 @@ Varyings ParticleVs(uint vertex : SV_VertexID, uint instance : SV_InstanceID) {
     output.texcoord = corner.texcoord;
     output.fog = fog != GXVK_PARTICLES_FOG_NONE ? FogFactor(light, corner.position.z) : 1.0;
     output.texture0 = GetTextureSlots(emitter.texture);
-    output.fogColorAlphaTest = float4(GetFogColor(fog, light), emitter.alphaTest);
+    output.fogColorAlphaTest = PackColor(float4(GetFogColor(fog, light), 0.0)) | emitter.alphaTest << 24;
 
     if ((emitter.flags & GXVK_PARTICLES_LIT) != 0) {
         // A quad has no side the light comes from: all are lit as the ground is, by what is above.
@@ -59,9 +62,9 @@ float4 ParticlePs(Varyings input) : SV_Target {
     const float4 color = SampleSlots(input.texture0, input.texcoord) * input.color;
 
     // As the test of the hardware was: on the 8 bits the target has.
-    if (round(saturate(color.a) * 255.0) < input.fogColorAlphaTest.w) {
+    if (kAlphaTest && round(saturate(color.a) * 255.0) < float(input.fogColorAlphaTest >> 24)) {
         discard;
     }
 
-    return float4(lerp(input.fogColorAlphaTest.rgb, color.rgb, input.fog), color.a);
+    return float4(lerp(UnpackColor(input.fogColorAlphaTest).rgb, color.rgb, input.fog), color.a);
 }

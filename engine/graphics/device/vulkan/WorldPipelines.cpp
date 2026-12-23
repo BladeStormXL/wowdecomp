@@ -136,9 +136,14 @@ void WorldPipelines::Describe(Entry& entry, uint64_t key) {
     const TargetFormats& targets = this->m_targets[static_cast<size_t>(key >> KEY_TARGETS_SHIFT)];
     PipelineDesc& desc = entry.desc;
 
+    uint32_t constants[GXVK_WORLD_CONSTANTS] = {};
+    constants[GXVK_WORLD_CONSTANT_FORMULA] = pipeline.formula;
+    constants[GXVK_WORLD_CONSTANT_SHADOW] = pipeline.shadow;
+    constants[GXVK_WORLD_CONSTANT_ALPHA_TEST] = pipeline.blend != GxBlend_Opaque;
+
     if (pipeline.formula == GXVK_FORMULA_PARTICLES) {
-        desc.vertex = this->m_pipelines->GetProgram(Shaders::ParticleVs, sizeof(Shaders::ParticleVs), "ParticleVs", nullptr, 0);
-        desc.pixel = this->m_pipelines->GetProgram(Shaders::ParticlePs, sizeof(Shaders::ParticlePs), "ParticlePs", nullptr, 0);
+        desc.vertex = this->m_pipelines->GetProgram(Shaders::ParticleVs, sizeof(Shaders::ParticleVs), "ParticleVs", constants, GXVK_WORLD_CONSTANTS);
+        desc.pixel = this->m_pipelines->GetProgram(Shaders::ParticlePs, sizeof(Shaders::ParticlePs), "ParticlePs", constants, GXVK_WORLD_CONSTANTS);
     } else {
         const VertexBufDesc& vertices = ::Buffer::s_vertexBufDesc[pipeline.vertices];
         uint32_t inputs = 0;
@@ -150,11 +155,7 @@ void WorldPipelines::Describe(Entry& entry, uint64_t key) {
             inputs |= 1u << location;
         }
 
-        uint32_t constants[GXVK_WORLD_CONSTANTS];
-        constants[GXVK_WORLD_CONSTANT_FORMULA] = pipeline.formula;
         constants[GXVK_WORLD_CONSTANT_INPUTS] = inputs;
-        constants[GXVK_WORLD_CONSTANT_SHADOW] = pipeline.shadow;
-        constants[GXVK_WORLD_CONSTANT_ALPHA_TEST] = pipeline.blend != GxBlend_Opaque;
         desc.attributeCount = vertices.attribCount;
         desc.vertex = this->m_pipelines->GetProgram(Shaders::WorldVs, sizeof(Shaders::WorldVs), "WorldVs", constants, GXVK_WORLD_CONSTANTS);
         desc.pixel = this->m_pipelines->GetProgram(Shaders::WorldPs, sizeof(Shaders::WorldPs), "WorldPs", constants, GXVK_WORLD_CONSTANTS);
