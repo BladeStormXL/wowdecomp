@@ -12,6 +12,7 @@
 #include "Engine/Source/Gx/CGxDevice/Types.h"
 #include "Engine/Source/Gx/CGxFormat.h"
 #include "Engine/Source/Gx/Gx.h"
+#include "Engine/Source/Gx/Vulkan/ShaderSetup.h"
 #include "Engine/Source/Os/Gui.h"
 #include "Engine/Source/Os/Input.h"
 #include "Engine/Source/Os/System.h"
@@ -164,6 +165,7 @@ void ConsoleDeviceDestroy() {
     s_cvVideoOptionsVersion->Update();
     GxDevDestroy(s_device);
     s_device = nullptr;
+    GxVk::SaveShaders();
     GxLogClose();
 }
 
@@ -371,6 +373,8 @@ void ConsoleDeviceInitialize(const char* title, bool unused2, bool unused3) {
 
     s_requestedFormat.window = window;
     s_desktopFormat.window = window;
+
+    GxVk::PrepareShaders(CVar::Lookup("locale")->m_stringValue.m_str);
 
     bool desktopTried = false;
     CGxFormat format = s_requestedFormat;

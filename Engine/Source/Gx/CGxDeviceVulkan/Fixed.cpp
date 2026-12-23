@@ -103,7 +103,7 @@ static const Program* FindProgram(CGxDeviceVulkan& device, bool pixel, const uin
 }
 
 /**
- * Takes the matrices, lights and clip planes that changed. A texture stage's matrix is made here with the texture shader
+ * Takes the matrices and lights that changed. A texture stage's matrix is made here with the texture shader
  * of this moment: a texture shader that changes later without its matrix is not seen, as on Direct3D 9.
  */
 void CGxDeviceVulkan::ISyncFixedTransforms() {
@@ -121,11 +121,6 @@ void CGxDeviceVulkan::ISyncFixedTransforms() {
             this->m_lights[i].m_flags = 0;
             state.dirty |= DrawState::DIRTY_FIXED_KEY | DrawState::DIRTY_FIXED_VERTEX;
         }
-    }
-
-    if (this->m_clipPlaneMask) {
-        this->m_clipPlaneMask = 0;
-        state.dirty |= DrawState::DIRTY_FIXED_VERTEX;
     }
 
     const uint32_t stages = this->m_caps.m_numTmus < 8 ? static_cast<uint32_t>(this->m_caps.m_numTmus) : 8;
