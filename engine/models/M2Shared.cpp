@@ -244,8 +244,6 @@ static void ConvertTextureComboEntry(TextureComboList* list, int32_t adjust, uin
     list->m_data[index + 1] = second;
 }
 
-// VERIFY: 59c9e83f manual
-// OFFSET: 0x008360A0
 int32_t CM2Shared::SetIndices() {
     if (!this->m_indexPool) {
         this->m_indexPool = g_theGxDevicePtr->PoolCreate(GxPoolTarget_Index, GxPoolUsage_Dynamic, sizeof(uint16_t) * this->m_skinData->indices.count, GxPoolHintBit_Unk1, this->m_fileNameWithoutPath);
@@ -290,8 +288,6 @@ int32_t CM2Shared::SetIndices() {
     return 1;
 }
 
-// VERIFY: fe5131e0 manual
-// OFFSET: 0x008362B0
 int32_t CM2Shared::SetVertices(uint32_t texCoordIndex) {
     if (!this->m_vertexPool) {
         this->m_vertexPool = g_theGxDevicePtr->PoolCreate(GxPoolTarget_Vertex, GxPoolUsage_Static, sizeof(M2Vertex) * this->m_skinData->vertices.count, GxPoolHintBit_Unk1, this->m_fileNameWithoutPath);
@@ -1026,6 +1022,22 @@ void CM2Shared::SubstituteSpecializedShaders() {
             }
         }
     }
+}
+
+bool CM2Shared::DrawsInGroups() const {
+    const M2SkinProfile* skin = this->m_skinData;
+
+    if (skin->indices.count * 2 > 0x10000) {
+        return false;
+    }
+
+    for (uint32_t i = 0; i < skin->skinSections.count; i++) {
+        if (skin->skinSections[i].boneCount * 2u > skin->boneCountMax) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 // VERIFY: 6736c39f manual

@@ -331,13 +331,10 @@ BOOL CM2Model::HasLiveParticles() {
     return 0;
 }
 
-// VERIFY: b133747e auto
-// OFFSET: 0x00824320
 uint32_t CM2Model::GetInstanceCountMax() {
     this->EnsureInitialized();
 
-    // The bones of a group no longer have to fit in the registers.
-    return 0xFFFFFFFF;
+    return this->m_shared->DrawsInGroups() ? 0xFFFFFFFF : 1;
 }
 
 // VERIFY: 1593de47 auto
@@ -7637,7 +7634,7 @@ int32_t CM2Model::InitializeLoaded() {
 
     uint32_t optimize = 0;
 
-    if (!this->m_model30 || (this->m_model30->m_runtimeFlags & M2_FLAGS::M2_UNKNOWN_10)) {
+    if (this->m_shared->DrawsInGroups() && (!this->m_model30 || (this->m_model30->m_runtimeFlags & M2_FLAGS::M2_UNKNOWN_10))) {
         optimize = 1;
     }
 

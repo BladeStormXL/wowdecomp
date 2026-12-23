@@ -2942,8 +2942,6 @@ void CM2SceneRender::DrawBatchProj() {
     GxXformSet(GxXform_World, s_identity);
 }
 
-// VERIFY: 2ff5e9df manual
-// OFFSET: 0x00820AE0
 void CM2SceneRender::DrawBatchDoodad(M2Element* elements, uint32_t* indices) {
     DebugLog("BatchDoodad: model=%s index=%d", this->m_curModel->m_shared->m_fileNameWithoutPath, this->m_curElement->index);
 

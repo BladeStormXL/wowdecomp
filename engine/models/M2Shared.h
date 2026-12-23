@@ -104,6 +104,12 @@ class CM2Shared {
     int32_t FinishLoadingLowPrioritySequence(uint32_t sequenceIndex, CAsyncObject* object);
     int32_t FinishLoadingSkinProfile(uint32_t size);
     uint32_t GetSkinProfileIndex(uint32_t maxBones);
+    /**
+     * Whether models of this file can be drawn as a group. The groups are drawn after the single models, so this decides the
+     * order of surfaces at the same depth: it is the original's rule, two models in one draw of 16 bit indices and in the
+     * registers for bones, though neither limits a draw of instances.
+     */
+    bool DrawsInGroups() const;
     CShaderEffect* GetEffect(M2Batch* batch);
     CShaderEffect* GetEffect(uint32_t textureCount, uint16_t shader, uint16_t textureCoordComboIndex);
     int32_t Initialize();
