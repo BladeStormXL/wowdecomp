@@ -4,11 +4,15 @@ set(CMAKE_SYSTEM_PROCESSOR AMD64)
 set(LLVM_MINGW_ROOT "$ENV{LLVM_MINGW_ROOT}" CACHE PATH "Root of an llvm-mingw install (its bin/ holds x86_64-w64-mingw32-clang++)")
 list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES LLVM_MINGW_ROOT)
 
-set(_hints "$ENV{LOCALAPPDATA}/Programs/llvm-mingw/bin" "$ENV{HOME}/.local/opt/llvm-mingw/bin")
+set(_hints "")
 if (LLVM_MINGW_ROOT)
-    list(PREPEND _hints "${LLVM_MINGW_ROOT}/bin")
+    set(_hints "${LLVM_MINGW_ROOT}/bin")
 endif ()
-find_program(LLVM_MINGW_CC NAMES x86_64-w64-mingw32-clang HINTS ${_hints} REQUIRED)
+# HINTS come before the PATH, PATHS after it.
+find_program(LLVM_MINGW_CC NAMES x86_64-w64-mingw32-clang
+    HINTS ${_hints}
+    PATHS "$ENV{LOCALAPPDATA}/Programs/llvm-mingw/bin" "$ENV{HOME}/.local/opt/llvm-mingw/bin"
+    REQUIRED)
 get_filename_component(_bin "${LLVM_MINGW_CC}" DIRECTORY)
 
 set(CMAKE_C_COMPILER "${LLVM_MINGW_CC}")

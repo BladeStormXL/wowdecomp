@@ -152,8 +152,7 @@ static void CppExceptionType(const EXCEPTION_RECORD* record, char* out, size_t s
 }
 
 // Abort (std::terminate, an exception thrown out of a destructor or a DLL's unloading, a failed CRT check): what led
-// to it, then a dump. A library can put its own handler in place of this one (the MySQL client's ends in a breakpoint,
-// which FirstChanceHandler takes).
+// to it, then a dump. A library can put its own handler in place of this one.
 static void OnAbort(int signal) {
     LogLine("ABORT\n");
 
