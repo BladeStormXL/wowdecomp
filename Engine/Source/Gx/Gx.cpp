@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include "Engine/Source/Gx/Buffer.h"
 #include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
+#include "Engine/Source/Gx/CGxDeviceVulkan/CGxDeviceVulkan.h"
 #include "Engine/Source/Gx/CGxPool.h"
 #include "Engine/Source/Gx/Gx.h"
 #include "Engine/Source/Tempest/cmath.h"
@@ -126,6 +127,7 @@ int32_t GxApiSupported(EGxApi api) {
         case GxApi_OpenGl:
         case GxApi_D3d9:
         case GxApi_D3d9Ex:
+        case GxApi_Vulkan:
             return 1;
 
         default:
@@ -195,6 +197,11 @@ CGxDevice* CreateGxDevice(EGxApi api, GxWindowProc windowProc, const CGxFormat& 
 
         case GxApi_D3d9Ex:
             device = CreateCGxDeviceD3d9Ex();
+            g_theGxDevicePtr = device;
+            break;
+
+        case GxApi_Vulkan:
+            device = CreateCGxDeviceVulkan();
             g_theGxDevicePtr = device;
             break;
 
