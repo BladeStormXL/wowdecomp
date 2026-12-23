@@ -1005,14 +1005,26 @@ void UpdateStatic(FrameState& frame) {
     UpdateFar(frame, worked);
 }
 
-/// Has the maps a still doodad is in look at their casters on the next frame.
-void SetUrgent(const CMapDoodadDef* doodad) {
-    if ((doodad->sphere.c - s_lastView).SquaredMag() > CWorldScene::s_fadeDistMinSqr[doodad->fadeLevel]) {
-        return;
+/**
+ * Has the maps a box is in look at their casters on the next frame. One that is being drawn does it once it is complete:
+ * the box may be where the gathering has already been.
+ */
+void SetUrgent(const CAaBox& box) {
+    for (ShadowMap& map : s_maps) {
+        map.urgent |= map.extents.Intersects(box);
     }
 
-    for (ShadowMap& map : s_maps) {
-        map.urgent |= map.extents.Intersects(doodad->bbox);
+    for (const Gathering& walk : s_far) {
+        if (walk.active && walk.map.extents.Intersects(box)) {
+            s_maps[walk.index].urgent = true;
+        }
+    }
+}
+
+/// The same for a still doodad, unless it is too far to be drawn.
+void SetUrgent(const CMapDoodadDef* doodad) {
+    if ((doodad->sphere.c - s_lastView).SquaredMag() <= CWorldScene::s_fadeDistMinSqr[doodad->fadeLevel]) {
+        SetUrgent(doodad->bbox);
     }
 }
 
@@ -1182,9 +1194,7 @@ void CShadowMaps::OnDoodadDefFree(CMapDoodadDef* doodadDef) {
 }
 
 void CShadowMaps::OnMapObjDefPlace(CMapObjDef* mapObjDef) {
-    for (ShadowMap& map : s_maps) {
-        map.urgent |= map.extents.Intersects(mapObjDef->bbox);
-    }
+    SetUrgent(mapObjDef->bbox);
 }
 
 void CShadowMaps::OnMapObjDefFree(CMapObjDef* mapObjDef) {
