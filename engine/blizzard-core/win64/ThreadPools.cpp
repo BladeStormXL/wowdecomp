@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <windows.h>
-#include "engine/blizzard-core/system/Hardware.h"
+#include "engine/base/Processor.h"
 #include "engine/blizzard-core/threads/Lock.h"
 #include "engine/blizzard-core/threads/Thread.h"
 #include "engine/blizzard-core/threads/ThreadLocalStorage.h"
@@ -42,9 +42,7 @@ uint32_t System_Thread::ThreadWorker::Executive(void* param) {
             if (affinity > 0) {
                 SetThreadAffinityMask(worker->m_thread->m_handle, affinity);
             } else {
-                Blizzard::Hardware::GetProcessorFeatures();
-
-                if (affinity <= static_cast<int32_t>(System_Hardware::s_processorFeatures.m_processorCount)) {
+                if (affinity <= static_cast<int32_t>(Processor::GetProcessorCount())) {
                     SetThreadAffinityMask(worker->m_thread->m_handle, affinity);
                 }
             }

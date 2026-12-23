@@ -1438,191 +1438,29 @@ void CCharacterComponent::UpdateSections() {
     }
 }
 
-// VERIFY: 58d8dc90 manual
-// OFFSET: 0x004E95B0
-static void CompressBlock(const uint8_t* src, uint32_t stride, uint8_t* out) {
-    float colors[16][3];
-
-    for (int32_t y = 0; y < 4; y++) {
-        for (int32_t x = 0; x < 4; x++) {
-            const uint8_t* pixel = src + y * stride + 4 * x;
-            float* color = colors[y * 4 + x];
-            color[0] = pixel[0] * ONE_OVER_255;
-            color[1] = pixel[1] * ONE_OVER_255;
-            color[2] = pixel[2] * ONE_OVER_255;
-        }
-    }
-
-    float mean[3] = { 0.0f, 0.0f, 0.0f };
-
-    for (int32_t i = 0; i < 16; i++) {
-        mean[0] = mean[0] + colors[i][0] * 0.0625f;
-        mean[1] = mean[1] + colors[i][1] * 0.0625f;
-        mean[2] = mean[2] + colors[i][2] * 0.0625f;
-    }
-
-    float c00 = 0.0f;
-    float c01 = 0.0f;
-    float c02 = 0.0f;
-    float c11 = 0.0f;
-    float c12 = 0.0f;
-    float c22 = 0.0f;
-
-    for (int32_t i = 0; i < 16; i++) {
-        float d0 = colors[i][0] - mean[0];
-        float d1 = colors[i][1] - mean[1];
-        float d2 = colors[i][2] - mean[2];
-        c00 = c00 + d0 * d0;
-        c02 = c02 + d0 * d2;
-        c11 = d1 * d1 + c11;
-        c01 = c01 + d1 * d0;
-        c12 = c12 + d1 * d2;
-        c22 = d2 * d2 + c22;
-    }
-
-    float axis[3] = { 1.0f, 1.0f, 1.0f };
-
-    for (int32_t i = 0; i < 8; i++) {
-        float x = c00 * axis[0] + axis[2] * c02 + axis[1] * c01;
-        float y = axis[2] * c12 + axis[1] * c11 + axis[0] * c01;
-        float z = axis[2] * c22 + axis[1] * c12 + axis[0] * c02;
-        float largest = x <= y ? y : x;
-
-        if (largest <= z) {
-            largest = z;
-        }
-
-        float inv = 0.0f == largest ? 0.0f : 1.0f / largest;
-        axis[1] = y * inv;
-        axis[0] = x * inv;
-        axis[2] = z * inv;
-    }
-
-    float length = axis[2] * axis[2] + axis[1] * axis[1] + axis[0] * axis[0];
-
-    if (0.0f != length) {
-        float inv = 1.0f / CMath::sqrt_(length);
-        axis[0] = axis[0] * inv;
-        axis[1] = axis[1] * inv;
-        axis[2] = axis[2] * inv;
-    }
-
-    float minProj = 1.0f;
-    float maxProj = -1.0f;
-
-    for (int32_t i = 0; i < 16; i++) {
-        float proj = (colors[i][0] - mean[0]) * axis[0] + (colors[i][1] - mean[1]) * axis[1] + (colors[i][2] - mean[2]) * axis[2];
-
-        if (proj < minProj) {
-            minProj = proj;
-        }
-
-        if (maxProj < proj) {
-            maxProj = proj;
-        }
-    }
-
-    uint8_t low[4];
-    uint8_t high[3];
-
-    for (int32_t i = 0; i < 3; i++) {
-        int32_t value = static_cast<int32_t>((minProj * axis[i] + mean[i]) * 255.0f + 0.5f);
-        low[i] = value < 0 ? 0 : (value > 255 ? 0xFF : value);
-        value = static_cast<int32_t>((maxProj * axis[i] + mean[i]) * 255.0f + 0.5f);
-        high[i] = value < 0 ? 0 : (value > 255 ? 0xFF : value);
-    }
-
-    uint32_t color0 = (((((high[2] & ~7) << 5) | high[1]) & ~3) << 3) | (high[0] >> 3);
-    uint32_t color1 = (((((low[2] & ~7) << 5) | low[1]) & ~3) << 3) | (low[0] >> 3);
-    int32_t map[4] = { 1, 3, 2, 0 };
-
-    if (color0 < color1) {
-        uint32_t swap = color0;
-        color0 = color1;
-        color1 = swap;
-        map[0] = 0;
-        map[1] = 2;
-        map[2] = 3;
-        map[3] = 1;
-    }
-
-    out[0] = color0;
-    out[1] = color0 >> 8;
-    out[2] = color1;
-    out[3] = color1 >> 8;
-
-    if (color0 == color1) {
-        out[6] = 0;
-        out[5] = 0;
-        out[4] = 0;
-        out[7] = 0;
-        return;
-    }
-
-    float indexScale = 3.0f / (maxProj - minProj);
-    uint32_t indices = 0;
-
-    for (uint32_t i = 0; i < 16; i++) {
-        float proj = (colors[i][0] - mean[0]) * axis[0] + (colors[i][1] - mean[1]) * axis[1] + (colors[i][2] - mean[2]) * axis[2];
-        const uint32_t section = static_cast<uint32_t>((proj - minProj) * indexScale + 0.5f);
-        STORM_ASSERT(section <= 3); // 12213: "section >= 0 && section <= 3"
-        indices |= map[section] << (2 * i);
-    }
-
-    out[4] = indices;
-    out[7] = indices >> 24;
-    out[5] = indices >> 8;
-    out[6] = indices >> 16;
-}
-
-// VERIFY: b6708f12 manual
-// OFFSET: 0x004E9BA0
+/** Packs each level of a character texture in DXT1 blocks; a level smaller than a block takes the block of the 4x4 one. */
 static void ComputeMipLevels(MipBits* src, MipBits* dst) {
     int32_t size = s_textureSize;
 
-    if ((OsGetProcessorFeatures() & (OS_PROCESSOR_FEATURE_SSE | OS_PROCESSOR_FEATURE_SSE2)) == (OS_PROCESSOR_FEATURE_SSE | OS_PROCESSOR_FEATURE_SSE2)) {
-        for (uint32_t level = 0; level < CCharacterComponent::s_mipLevels; level++, size >>= 1) {
-            if (size < 4) {
-                CompressBlockSSE(reinterpret_cast<const uint8_t*>(src->mip[CCharacterComponent::s_mipLevels - 2]), 16, reinterpret_cast<uint32_t*>(dst->mip[level]));
-                continue;
-            }
-
-            int32_t blocks = size / 4;
-            uint32_t stride = 4 * size;
-            const uint8_t* in = reinterpret_cast<const uint8_t*>(src->mip[level]);
-            uint32_t* out = reinterpret_cast<uint32_t*>(dst->mip[level]);
-
-            for (int32_t by = 0; by < blocks; by++) {
-                for (int32_t bx = 0; bx < blocks; bx++) {
-                    CompressBlockSSE(in, stride, out);
-                    out += 2;
-                    in += 16;
-                }
-
-                in += 3 * stride;
-            }
+    for (uint32_t level = 0; level < CCharacterComponent::s_mipLevels; level++, size >>= 1) {
+        if (size < 4) {
+            CompressBlockSSE(reinterpret_cast<const uint8_t*>(src->mip[CCharacterComponent::s_mipLevels - 2]), 16, reinterpret_cast<uint32_t*>(dst->mip[level]));
+            continue;
         }
-    } else {
-        for (uint32_t level = 0; level < CCharacterComponent::s_mipLevels; level++, size >>= 1) {
-            if (size < 4) {
-                CompressBlock(reinterpret_cast<const uint8_t*>(src->mip[CCharacterComponent::s_mipLevels - 2]), 16, reinterpret_cast<uint8_t*>(dst->mip[level]));
-                continue;
+
+        const int32_t blocks = size / 4;
+        const uint32_t stride = 4 * size;
+        const uint8_t* in = reinterpret_cast<const uint8_t*>(src->mip[level]);
+        uint32_t* out = reinterpret_cast<uint32_t*>(dst->mip[level]);
+
+        for (int32_t by = 0; by < blocks; by++) {
+            for (int32_t bx = 0; bx < blocks; bx++) {
+                CompressBlockSSE(in, stride, out);
+                out += 2;
+                in += 16;
             }
 
-            int32_t blocks = size / 4;
-            uint32_t stride = 4 * size;
-            const uint8_t* in = reinterpret_cast<const uint8_t*>(src->mip[level]);
-            uint8_t* out = reinterpret_cast<uint8_t*>(dst->mip[level]);
-
-            for (int32_t by = 0; by < blocks; by++) {
-                for (int32_t bx = 0; bx < blocks; bx++) {
-                    CompressBlock(in, stride, out);
-                    out += 8;
-                    in += 16;
-                }
-
-                in += 3 * stride;
-            }
+            in += 3 * stride;
         }
     }
 }

@@ -3732,16 +3732,6 @@ void SE2::InitCapture(int32_t* outputDriverIndex, const char* outputDriverName, 
         return;
     }
 
-    if (!(OsGetProcessorFeatures() & 4)) {
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -# ERROR! SSE support is required for voice chat!");
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -# Voice Chat DISABLED.");
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-        SE_LOG_CHAT_INIT_FAILED();
-        s_pChatSystem->setOutput(FMOD_OUTPUTTYPE_NOSOUND);
-        goto failed;
-    }
-
     {
         FMOD_RESULT result;
 

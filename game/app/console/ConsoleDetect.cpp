@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include "game/app/console/ConsoleDetect.h"
 #include "game/app/console/HardwareChoice.h"
+#include "engine/base/Processor.h"
 #include "engine/graphics/device/CGxFormat.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/platform/Gui.h"
@@ -213,4 +214,5 @@ void ConsoleDetectDetectHardware(Hardware& hardware, bool& changed) {
     GxLog(line);
     SStrPrintf(line, sizeof(line), "\tmemIdx: %d", hardware.memIdx);
     GxLog(line);
+    GxLog("Processor: %s", Processor::Describe().c_str());
 }

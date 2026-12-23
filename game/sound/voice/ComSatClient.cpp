@@ -1707,15 +1707,6 @@ void ComSatClient_Init() {
     s_cvarPushToTalkButton = CVar::Lookup("PushToTalkButton");
     s_cvarComSatSleepTime = nullptr;
 
-    if (!(OsGetProcessorFeatures() & OS_PROCESSOR_FEATURE_SSE)) {
-        s_comsatDisabledByClient = 1;
-        SE2::Log_Write(" -###########################################################################################");
-        SE2::Log_Write(" -# ERROR! SSE support is required for voice chat!");
-        SE2::Log_Write(" -# Voice Chat DISABLED.");
-        SE2::Log_Write(" -###########################################################################################");
-        return;
-    }
-
     if (!AcquireSingleInstanceMutex()) {
         s_comsatDisabledByClient = 1;
         SE2::Log_Write(" -###########################################################################################");
