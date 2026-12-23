@@ -147,8 +147,6 @@ class CGxDeviceVulkan : public CGxDevice {
      */
     uint32_t ITexStageWord(CGxTex* texId);
     void IReleaseTextures();
-    /// Raised when a texture is destroyed or given another image or sampler: draws ask for their stages' words again.
-    uint32_t m_textureVersion = 0;
 
     // Targets.cpp
     virtual void DeviceSetRenderTarget(EGxBuffer buffer, CGxTex* gxTex, uint32_t plane);

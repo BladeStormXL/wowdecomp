@@ -5,8 +5,6 @@
 #include <string>
 #include "Engine/Source/Gx/Buffer.h"
 #include "Engine/Source/Gx/CGxDeviceVulkan/DrawState.h"
-#include "Engine/Source/Gx/GxPerf.h"
-#include "Engine/Source/Gx/GxToolStats.h"
 
 using namespace GxVk;
 
@@ -597,37 +595,26 @@ void CGxDeviceVulkan::ISyncTextures() {
     DrawState& state = *this->m_drawState;
     const uint32_t samplers = state.pixelShader ? state.samplers : state.fixedSamplers;
 
-    // A second time when filling one of them gave another its image or its slot.
-    for (uint32_t pass = 0; pass < 2; pass++) {
-        if (state.textureVersion != this->m_textureVersion) {
-            state.textureVersion = this->m_textureVersion;
-            state.dirtyTextures = 0xFFFF;
+    uint32_t stages = state.dirtyTextures & samplers;
+    state.dirtyTextures &= ~stages;
+
+    while (stages) {
+        const uint32_t stage = static_cast<uint32_t>(std::countr_zero(stages));
+        stages &= stages - 1;
+        CGxTex* texId = static_cast<CGxTex*>(this->m_appRenderStates[GxRs_Texture0 + stage].mValue.m_data.p);
+        const uint32_t word = this->ITexStageWord(texId);
+
+        if (state.push.stages[stage] == word) {
+            continue;
         }
 
-        uint32_t stages = state.dirtyTextures & samplers;
-        state.dirtyTextures &= ~stages;
+        state.Push(state.push.stages[stage], word);
 
-        while (stages) {
-            const uint32_t stage = static_cast<uint32_t>(std::countr_zero(stages));
-            stages &= stages - 1;
-            CGxTex* texId = static_cast<CGxTex*>(this->m_appRenderStates[GxRs_Texture0 + stage].mValue.m_data.p);
-
-            if (texId) {
-#ifdef WOWDECOMP_TOOL_FEATURES
-                GxToolTexBind(texId);
-#endif
-#ifdef WOWDECOMP_DEBUG_FEATURES
-                if (GxPerfTexBind(texId)) {
-                    GxPerfAdd(GxPerf_TexBindBytes, this->ITexBitsSize(texId, 0xFFFFFFFF, 0xFFFFFFFF));
-                }
-#endif
+        // Filling the texture may have given it another image: every stage it is bound to follows.
+        for (uint32_t other = 0; texId && other < 16; other++) {
+            if (this->m_appRenderStates[GxRs_Texture0 + other].mValue.m_data.p == texId) {
+                state.Push(state.push.stages[other], word);
             }
-
-            state.Push(state.push.stages[stage], this->ITexStageWord(texId));
-        }
-
-        if (state.textureVersion == this->m_textureVersion) {
-            break;
         }
     }
 }
@@ -995,9 +982,8 @@ bool CGxDeviceVulkan::IStateSync(EGxPrim primType, bool indexed) {
 
     this->IPassBegin();
 
-    if (!state.bound.descriptors) {
-        this->m_bindless.Bind(commands);
-        state.bound.descriptors = true;
+    if (!this->m_inPass) {
+        return false;
     }
 
     if (state.bound.pipeline != state.pipelineHandle) {

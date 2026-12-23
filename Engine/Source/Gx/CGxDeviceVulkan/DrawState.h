@@ -46,7 +46,8 @@ struct CGxDeviceVulkan::DrawState {
     static constexpr uint32_t MAX_BINDINGS = MAX_STREAMS + 1;
     /// Keys past this many (an animated alpha reference makes many) are drawn with the general program.
     static constexpr size_t MAX_FIXED_PROGRAMS = 256;
-    static constexpr VkShaderStageFlags PUSH_STAGES = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+    /// Those of the pipeline layout: vkCmdPushConstants has to name them all.
+    static constexpr VkShaderStageFlags PUSH_STAGES = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT | VK_SHADER_STAGE_COMPUTE_BIT;
 
     /**
      * A program of the game (CGxShader::apiSpecific).
@@ -98,7 +99,6 @@ struct CGxDeviceVulkan::DrawState {
      */
     struct Bound {
         VkPipeline pipeline = VK_NULL_HANDLE;
-        bool descriptors = false;
         /// The dynamic states below have been set.
         bool dynamic = false;
         VkViewport viewport = {};
@@ -121,8 +121,6 @@ struct CGxDeviceVulkan::DrawState {
     uint32_t dirty = DIRTY_ALL;
     /// The stages whose word in the push constants has to be asked for again, a bit each.
     uint32_t dirtyTextures = 0xFFFF;
-    /// CGxDeviceVulkan::m_textureVersion when the words were last asked for.
-    uint32_t textureVersion = 0;
 
     // Programs. A null shader is a fixed function stage.
     std::vector<std::unique_ptr<Shader>> shaders;
