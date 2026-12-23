@@ -155,11 +155,8 @@ static void PushUntilFinalizer(void* user) {
     for (int i = 0; i < 200000; i++) {
         lua_pushfstring(L, "filler %d", i);
         lua_settop(L, -2);
-        lua_getglobal(L, "GC_RAN");
-        bool ran = lua_type(L, -1) == LUA_TNUMBER;
-        lua_settop(L, -2);
-
-        if (ran) {
+        // Read with the taint set aside: the global carries the taint of the finalizer that wrote it.
+        if (Number("GC_RAN") != -12345) {
             break;
         }
     }
@@ -473,8 +470,8 @@ int wmain(int argc, wchar_t** argv) {
         Run("T_LATE_CALL = ProbeLate() and 1 or 0");
         CHECK(Number("T_LATE_CALL") == 1);
 
-        // A finalizer of an addon that runs during a push. First without as_own, to see that it does taint the
-        // code that runs; then inside as_own, where it cannot.
+        // A finalizer of an addon that runs during a push leaves the code that runs as it was. Inside as_own none
+        // runs.
         Run("T_PROXY = type(newproxy)");
 
         if (String("T_PROXY") == "function") {
@@ -486,7 +483,7 @@ int wmain(int argc, wchar_t** argv) {
             const char* without = lua_tainted;
             const char* withoutValue = (L->top - 1)->taint;
             printf("    without as_own: finalizer ran %g, taint of the code %s, of the pushed value %s\n", Number("GC_RAN"), without ? without : "none", withoutValue ? withoutValue : "none");
-            CHECK(Number("GC_RAN") == 1 && without && !strcmp(without, "Addon"));
+            CHECK(Number("GC_RAN") == 1 && !without && !withoutValue);
             lua_settop(L, 0);
             lua_tainted = nullptr;
             lua_taintexpected = 0;

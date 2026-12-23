@@ -561,6 +561,23 @@ static void checkSizes (lua_State *L) {
 }
 
 
+static void callGCTM (lua_State *L, void *ud) {
+  luaD_call(L, cast(StkId, ud), 0);
+}
+
+
+/*
+** The taint a GC tag method starts with: the first there is among the
+** value in the metatable, the function, the userdata and its metatable.
+*/
+static const char *taintGCTM (const TValue *tm, const Udata *udata) {
+  if (tm->taint) return tm->taint;
+  if (iscollectable(tm) && gcvalue(tm)->gch.taint) return gcvalue(tm)->gch.taint;
+  if (udata->uv.taint) return udata->uv.taint;
+  return udata->uv.metatable->taint;
+}
+
+
 // VERIFY: 3785e316 manual
 // OFFSET: 0x0085B300
 static void GCTM (lua_State *L) {
@@ -580,12 +597,27 @@ static void GCTM (lua_State *L) {
   if (tm != NULL) {
     lu_byte oldah = L->allowhook;
     lu_mem oldt = g->GCthreshold;
+    /* the tag method runs with the taint of its function and its object,
+       counted as any call is, and the taint found here is put back, error
+       or not */
+    const char *oldtaint = lua_tainted;
+    int oldexpected = lua_taintexpected;
+    int oldclosure = lua_taintedclosure;
+    int status;
     L->allowhook = 0;  /* stop debug hooks during GC tag method */
     g->GCthreshold = 2*g->totalbytes;  /* avoid GC steps */
+    lua_tainted = taintGCTM(tm, udata);
+    lua_taintexpected = 1;
+    lua_taintedclosure = 0;
     setobj2s(L, L->top, tm);
     setuvalue(L, L->top+1, udata);
     L->top += 2;
-    luaD_call(L, L->top - 2, 0);
+    status = luaD_rawrunprotected(L, callGCTM, L->top - 2);
+    lua_tainted = oldtaint;
+    lua_taintexpected = oldexpected;
+    lua_taintedclosure = oldclosure;
+    if (status != 0)
+      luaD_throw(L, status);  /* the error goes on to where it went before */
     L->allowhook = oldah;  /* restore hooks */
     g->GCthreshold = oldt;  /* restore threshold */
   }
