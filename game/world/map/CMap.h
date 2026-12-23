@@ -102,19 +102,7 @@ struct SMMapObjDef {
     /* 003E */ uint16_t scale;
 };
 
-// WMO MODD entry.
-struct SMODoodadDef {
-    enum FLAGS : uint32_t {
-        NAME_INDEX_MASK = 0x00FFFFFF, // Offset into the MODN doodad name list.
-        F_ACCEPT_PROJ_TEX = 0x01000000, // Placed with MAPOBJ_FLAG_PROJ_TEX.
-    };
-
-    /* 0000 */ uint32_t flags; // FLAGS
-    /* 0004 */ C3Vector pos;
-    /* 0010 */ C4Quaternion rot;
-    /* 0020 */ float scale;
-    /* 0024 */ CImVector color;
-};
+struct BuildingDoodad;
 
 struct CGxVertexPT0T1 {
     public:
@@ -164,8 +152,8 @@ struct MapObjIntersectData {
     /* 0000 */ CMapObjDef* mapObjDef;
     /* 0004 */ CMapObjDefGroup* group;
     /* 0008 */ float t;
-    /* 000C */ int16_t faceIndex;
-    /* 000E */ int16_t interior;
+    /* 000C */ int32_t faceIndex;
+    /* 0010 */ int16_t interior;
 };
 
 class CDestructibleProxy {
@@ -196,7 +184,6 @@ class CMap {
     static uint32_t version;
     static int32_t bPreload;
     static BOOL s_isStreamingMode;
-    static bool s_enableTriangleStrips;
     static bool enableSpecular;
     static bool enableVertexShaders;
     static TSList<CMapBaseObjLink, TSGetExplicitLink<CMapBaseObjLink> > mapObjDefLinkList;
@@ -355,7 +342,7 @@ class CMap {
     static CMapDoodadDef* CreateDoodadDef(const char* fileName, SMDoodadDef* doodadDef, C3Vector* center);
     static CMapDoodadDef* CreateDoodadDef(const char* fileName, const C3Vector* position, float facing, BOOL waitForLoad);
     static CMapLight* CreateLight(uint8_t dynamic, uint8_t excludeFromMapObjLighting);
-    static CMapDoodadDef* CreateDoodadDef(uint32_t doodadRef, SMODoodadDef* doodadDef, char* name, uint32_t key, C44Matrix* mat, uint16_t doodadSet);
+    static CMapDoodadDef* CreateDoodadDef(uint32_t doodadRef, const BuildingDoodad* doodadDef, const char* name, uint32_t key, C44Matrix* mat, uint16_t doodadSet);
     static void FreeBaseObjLinksInBounds(CAaBox* box);
     static void FreeBaseObjLink(CMapBaseObjLink* link);
     static void LinkDoodadDefToMapObjDefs(CMapDoodadDef* doodadDef, CMapObjDef* skip);
@@ -411,7 +398,7 @@ class CMap {
     static void UpdateLight(CMapLight* light);
     static void UpdateLightBounds(CMapLight* light);
     static bool Intersect(C3Vector* start, C3Vector* end, C3Vector* hitPoint, float* dist, uint32_t flags, World::HitTestDebug* hitInfo);
-    static bool VectorIntersect(C3Vector* start, C3Vector* end, uint32_t flags, uint32_t defIgnoreFlags, float* distance, uint16_t* hitIndex, CMapObj** outMapObj, CMapObjDef** outMapObjDef, CMapObjDefGroup** outMapObjDefGroup);
+    static bool VectorIntersect(C3Vector* start, C3Vector* end, uint32_t flags, uint32_t defIgnoreFlags, float* distance, CMapObj** outMapObj, CMapObjDef** outMapObjDef, CMapObjDefGroup** outMapObjDefGroup);
     static bool VectorIntersectTerrain(C3Vector* start, C3Vector* end, float* t, uint32_t queryFlags, CMapChunk** chunk);
     static void VectorIntersectDoodadDefs(TSList<CMapBaseObjLink, TSGetExplicitLink<CMapBaseObjLink> >* list, uint32_t flags);
     static void VectorIntersectEntitys(TSList<CMapBaseObjLink, TSGetExplicitLink<CMapBaseObjLink> >* list, uint32_t flags);

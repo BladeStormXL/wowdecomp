@@ -15,7 +15,6 @@ add_library(WoWCommon STATIC
     spells/Lightning.cpp
     world/lighting/DayNight.cpp
     world/lighting/LightsAndFog.cpp
-    world/queries/AaBsp.cpp
     world/time/WowTime.cpp
 )
 
@@ -455,6 +454,7 @@ add_library(WorldClient STATIC
     world/liquid/LiquidWaveManager.cpp
     world/liquid/MapChunkLiquid.cpp
     world/liquid/MapWater.cpp
+    world/queries/AaBsp.cpp
     world/queries/BspQuery_SegmentLink.cpp
     world/queries/CWorldMath.cpp
     world/queries/MapChunkIntersect.cpp
@@ -474,6 +474,9 @@ target_include_directories(WorldClient
     PUBLIC
         ${CMAKE_SOURCE_DIR}
 )
+
+# The buildings' own structures use std::span.
+target_compile_features(WorldClient PRIVATE cxx_std_20)
 
 # ---- WowServices
 

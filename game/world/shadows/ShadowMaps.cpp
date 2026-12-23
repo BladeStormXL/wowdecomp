@@ -1,3 +1,4 @@
+#include "game/world/buildings/BuildingData.h"
 #include "game/world/shadows/ShadowMaps.h"
 
 #include <algorithm>
@@ -382,7 +383,7 @@ uint64_t GatherDoodad(CMapDoodadDef* doodad, Gathering& gathering) {
 }
 
 uint64_t GroupSignature(const CMapObjDef* def, CMapObjGroup* group) {
-    uint64_t hash = Mix(reinterpret_cast<uintptr_t>(group), group->batchListCount);
+    uint64_t hash = Mix(reinterpret_cast<uintptr_t>(group), group->BatchCount());
     hash = Mix(hash, def->mat);
 
     if (group->runtimeFlags & CMapObjGroup::RUNTIME_FLAGS::ALL_BATCHES_OPAQUE) {
@@ -391,9 +392,9 @@ uint64_t GroupSignature(const CMapObjDef* def, CMapObjGroup* group) {
 
     uint32_t loaded = 0;
 
-    for (int32_t i = 0; i < group->batchListCount; i++) {
-        SMOMaterial& material = group->parent->materialList[group->batchList[i].texture];
-        loaded += TextureGetGxTex(material.Textures()[SMOMaterial::MAPID_DIFFUSE], 0, nullptr) != nullptr;
+    for (int32_t i = 0; i < group->BatchCount(); i++) {
+        BuildingMaterial& material = group->parent->root->materials[group->data->batches[i].material];
+        loaded += TextureGetGxTex(material.textures[BuildingMaterial::MAPID_DIFFUSE], 0, nullptr) != nullptr;
     }
 
     return Mix(hash, loaded);
@@ -437,7 +438,7 @@ bool GatherMapObjDefs(Gathering& gathering, uint32_t& casters, uint32_t limit) {
             CMapObjGroup* group = def->mapObj->GetGroup(i, 0);
             casters++;
 
-            if (!group || !(group->flags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR_CLASSIFICATION_MASK) || !extents.Intersects(defGroup->aaBox) || !frustum.Cull(defGroup->aaBox)) {
+            if (!group || !(group->flags & BuildingGroup::F_EXTERIOR_CLASSIFICATION_MASK) || !extents.Intersects(defGroup->aaBox) || !frustum.Cull(defGroup->aaBox)) {
                 continue;
             }
 

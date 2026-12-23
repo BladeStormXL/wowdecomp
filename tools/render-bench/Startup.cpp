@@ -1,5 +1,8 @@
 #include "tools/render-bench/Startup.h"
 
+#include <algorithm>
+#include <cctype>
+#include <cstring>
 #include "engine/base/Base.h"
 #include "engine/base/Sort.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
@@ -301,6 +304,40 @@ bool StartupOpenData(const char* basePath) {
 
     s_expansionLevel = EXPANSION_LICH_KING;
     return true;
+}
+
+void StartupListFiles(const char* extension, std::vector<std::string>& names) {
+    const size_t extensionLength = strlen(extension);
+
+    for (uint32_t i = 0; i < s_archives.Count(); i++) {
+        SFileImpl* file = nullptr;
+
+        if (!SFile::OpenEx(s_archives[i], "(listfile)", 0, &file)) {
+            continue;
+        }
+
+        std::string text(SFileGetFileSize(file, nullptr), 0);
+
+        if (!text.empty() && !SFileReadFile(file, text.data(), static_cast<uint32_t>(text.size()), nullptr, nullptr, 0)) {
+            text.clear();
+        }
+
+        SFileCloseFile(file);
+
+        for (size_t start = 0; start < text.size();) {
+            const size_t end = std::min(text.find_first_of("\r\n;", start), text.size());
+            std::string name = text.substr(start, end - start);
+            start = end + 1;
+            std::transform(name.begin(), name.end(), name.begin(), [](unsigned char letter) { return static_cast<char>(tolower(letter)); });
+
+            if (name.size() > extensionLength && !name.compare(name.size() - extensionLength, extensionLength, extension)) {
+                names.push_back(name);
+            }
+        }
+    }
+
+    std::sort(names.begin(), names.end());
+    names.erase(std::unique(names.begin(), names.end()), names.end());
 }
 
 void StartupCloseData() {
