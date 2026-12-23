@@ -25,6 +25,14 @@ add_compile_options(-fms-extensions -fms-volatile -fno-strict-aliasing -fwrapv -
 # No toolchain DLL next to the executables.
 add_link_options(-static)
 
+# ThinLTO: a function can be inlined into the ones of another file or library. The cache keeps the machine code of the
+# files a change does not reach from one link to the next.
+option(WOWDECOMP_THIN_LTO "Optimize the Release build across files (ThinLTO)" ON)
+if (WOWDECOMP_THIN_LTO)
+    add_compile_options($<$<CONFIG:Release>:-flto=thin>)
+    add_link_options($<$<CONFIG:Release>:-flto=thin> "$<$<CONFIG:Release>:-Wl,--thinlto-cache-dir=${CMAKE_BINARY_DIR}/lto-cache>")
+endif ()
+
 # RelWithDebInfo: a .pdb next to each executable, which the crash logger reads for function names and lines.
 add_compile_options($<$<CONFIG:RelWithDebInfo>:-gcodeview>)
 add_link_options($<$<CONFIG:RelWithDebInfo>:-Wl,--pdb=>)

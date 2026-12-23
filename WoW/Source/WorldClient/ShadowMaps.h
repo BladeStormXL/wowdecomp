@@ -1,0 +1,37 @@
+#ifndef WOW_SOURCE_WORLDCLIENT_SHADOWMAPS_H
+#define WOW_SOURCE_WORLDCLIENT_SHADOWMAPS_H
+
+#include <cstdint>
+#include <windows.h>
+
+class C3Vector;
+class CAaBox;
+class CMapDoodadDef;
+class CMapObjDef;
+
+/**
+ * The shadow maps of the highest quality, drawn in two parts.
+ *
+ * What does not move (buildings, still doodads) is kept in a static map for each shadow map, larger than it by a margin.
+ * Each frame, the shadow map is a window of the static map, copied when the window moves, and what moves is drawn over it.
+ * The window moves by whole texels, so the shadows of what stands still do not crawl with the camera.
+ *
+ * A static map is drawn again when the window leaves it, when the light has turned, and when its casters are no longer
+ * the ones it was drawn with: they are gathered again several times a second, each map at its turn, and at once when one
+ * of them moves.
+ */
+class CShadowMaps {
+    public:
+    /// ShadowUpdateCallback.
+    static void Update(const C3Vector& pos, BOOL useCullFrustum);
+
+    /// A caster drawn each frame was gathered: what its shadow covers has to be restored on the next one.
+    static void OnMovingCaster(int32_t band, const CAaBox& box);
+    /// Called before the object is freed: the lists of casters hold pointers.
+    static void OnDoodadDefFree(CMapDoodadDef* doodadDef);
+    static void OnMapObjDefFree(CMapObjDef* mapObjDef);
+    /// Called before a map object is placed elsewhere.
+    static void OnMapObjDefMove(CMapObjDef* mapObjDef);
+};
+
+#endif

@@ -1,4 +1,6 @@
 #include <cstdint>
+#include <xmmintrin.h>
+#include <emmintrin.h>
 #include "Engine/Source/Tempest/C44Matrix.h"
 #include "Engine/Source/Tempest/CAaBox.h"
 #include "Engine/Source/Tempest/CAaSphere.h"
@@ -12,21 +14,43 @@ void CFrustum::Extents(CAaBox& box) {
 
 // VERIFY: 835d8937 auto
 // OFFSET: 0x009839E0
+// The original takes a plane at a time. Four at a time here, with the same operations in the same order: the results are
+// the same to the bit.
 WorldCullStatus CFrustum::Cull(const CAaBox& box) {
-    const C3Vector* extremes[2] = { &box.t, &box.b };
+    const __m128 limit = _mm_set1_ps(-0.019444443f);
 
-    for (uint32_t i = 0; i < NUM_PLANES; i++) {
-        const C4Plane& plane = this->planes[i];
-        const C3Vector* x = extremes[*reinterpret_cast<const uint32_t*>(&plane.n.x) >> 31];
-        const C3Vector* y = extremes[*reinterpret_cast<const uint32_t*>(&plane.n.y) >> 31];
-        const C3Vector* z = extremes[*reinterpret_cast<const uint32_t*>(&plane.n.z) >> 31];
+    // Whether the box's corner that is the furthest along a plane's normal is behind it, for four planes.
+    auto outside = [&box, limit](__m128 x, __m128 y, __m128 z, __m128 d) {
+        auto furthest = [](__m128 normal, float positive, float negative) {
+            const __m128 sign = _mm_castsi128_ps(_mm_srai_epi32(_mm_castps_si128(normal), 31));
+            return _mm_mul_ps(_mm_or_ps(_mm_andnot_ps(sign, _mm_set1_ps(positive)), _mm_and_ps(sign, _mm_set1_ps(negative))), normal);
+        };
 
-        if (z->z * plane.n.z + y->y * plane.n.y + x->x * plane.n.x + plane.d < -0.019444443f) {
-            return WorldCull_outside;
-        }
+        const __m128 zy = _mm_add_ps(furthest(z, box.t.z, box.b.z), furthest(y, box.t.y, box.b.y));
+        const __m128 distance = _mm_add_ps(_mm_add_ps(zy, furthest(x, box.t.x, box.b.x)), d);
+        return _mm_movemask_ps(_mm_cmplt_ps(distance, limit));
+    };
+
+    static_assert(NUM_PLANES == 6 && sizeof(C4Plane) == sizeof(__m128));
+
+    __m128 x = _mm_loadu_ps(&this->planes[0].n.x);
+    __m128 y = _mm_loadu_ps(&this->planes[1].n.x);
+    __m128 z = _mm_loadu_ps(&this->planes[2].n.x);
+    __m128 d = _mm_loadu_ps(&this->planes[3].n.x);
+    _MM_TRANSPOSE4_PS(x, y, z, d);
+
+    if (outside(x, y, z, d)) {
+        return WorldCull_outside;
     }
 
-    return WorldCull_notOutside;
+    // The two last ones, twice.
+    x = _mm_loadu_ps(&this->planes[4].n.x);
+    y = _mm_loadu_ps(&this->planes[5].n.x);
+    z = x;
+    d = y;
+    _MM_TRANSPOSE4_PS(x, y, z, d);
+
+    return outside(x, y, z, d) ? WorldCull_outside : WorldCull_notOutside;
 }
 
 // VERIFY: 93cc8ec1 auto

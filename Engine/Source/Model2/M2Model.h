@@ -389,6 +389,19 @@ class CM2Model {
     void AttachToScene(CM2Scene* scene);
     void AttachToSceneRecursive(CM2Scene* scene);
     void GatherModelBatchesShadowMap(CModelBatchList& untextured, CModelBatchList& textured);
+
+    /// How the shadow of a model changes by itself.
+    enum SHADOW_CASTER : uint32_t {
+        SHADOW_CASTER_NOT_LOADED = 0,
+        SHADOW_CASTER_STILL = 1, // The same until the model is moved, faded or destroyed.
+        SHADOW_CASTER_ANIMATED = 2,
+    };
+
+    /**
+     * Initializes a loaded model as GatherModelBatchesShadowMap does, and tells whether its shadow can be kept. For a
+     * still one, sets every bone matrix, that the frame may not have animated.
+     */
+    SHADOW_CASTER PrepareShadowCaster();
     uint32_t GetBillboardBoneCount() const;
     void CallCallbacks();
     void CallSequenceCallback(M2ModelCallback* entry);

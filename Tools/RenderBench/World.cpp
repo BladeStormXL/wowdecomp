@@ -72,6 +72,13 @@ int32_t WorldFindMap(const char* name) {
     return -1;
 }
 
+void WorldMoveCamera(const C3Vector& position, float yaw, float pitch) {
+    const float level = cosf(pitch);
+    CGCamera* camera = s_frame->m_camera;
+    camera->m_position = position;
+    camera->SetFacing(C3Vector(level * cosf(yaw), level * sinf(yaw), sinf(pitch)), C3Vector(0.0f, 0.0f, 1.0f));
+}
+
 bool WorldOpen(int32_t mapId, const C3Vector& position, float yaw, float pitch, int32_t timeOfDay, const WorldLook& look) {
     WorldClose();
     const MapRec* map = g_mapDB.GetRecord(mapId);
@@ -87,10 +94,7 @@ bool WorldOpen(int32_t mapId, const C3Vector& position, float yaw, float pitch, 
         return false;
     }
 
-    const float level = cosf(pitch);
-    CGCamera* camera = s_frame->m_camera;
-    camera->m_position = position;
-    camera->SetFacing(C3Vector(level * cosf(yaw), level * sinf(yaw), sinf(pitch)), C3Vector(0.0f, 0.0f, 1.0f));
+    WorldMoveCamera(position, yaw, pitch);
 
     // As ClientInitializeGame.
     g_theGxDevicePtr->MasterEnableSet(GxMasterEnable_Fog, Gx_Enable);

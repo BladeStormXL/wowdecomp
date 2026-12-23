@@ -18,5 +18,6 @@ if(WIN32)
             dinput8
             dxguid
             version
+            winmm
     )
 endif()

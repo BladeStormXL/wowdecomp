@@ -101,6 +101,16 @@ CShadowBand CShadowCache::s_extShadowBands[3];
 // STATIC: 0x00D43348
 C4Vector CShadowCache::s_shadowMatrices[12];
 
+HTEXTURE CShadowCache::s_staticShadows[CShadowCache::NUM_MAPS];
+
+uint32_t CShadowCache::s_staticMargin;
+
+BOOL CShadowCache::s_useStaticShadows = 1;
+
+ShadowUpdateCallback CShadowCache::s_updateCallback;
+
+uint32_t CShadowCache::s_generation;
+
 static void ShadowCacheTextureCallback(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t depth, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
 }
 
@@ -142,6 +152,17 @@ void CShadowCache::SetFrustumCallback(ShadowFrustumCallback callback) {
 // OFFSET: 0x00873FC0
 void CShadowCache::SetQueryCallback(ShadowQueryCallback callback) {
     CShadowCache::s_queryCallback = callback;
+}
+
+void CShadowCache::SetUpdateCallback(ShadowUpdateCallback callback) {
+    CShadowCache::s_updateCallback = callback;
+}
+
+void CShadowCache::SetUseStaticShadows(BOOL use) {
+    if (CShadowCache::s_useStaticShadows != use) {
+        CShadowCache::s_useStaticShadows = use;
+        CShadowCache::s_recreateTextures = 1;
+    }
 }
 
 // VERIFY: f4783dcb auto
@@ -187,6 +208,7 @@ CShadowBand::CShadowBand() {
     this->m_dir = C3Vector(1.0f, 0.0f, 0.0f);
     this->m_updateCount = 0;
     this->m_current = 0;
+    this->m_sunDir = C3Vector(0.0f, 0.0f, 0.0f);
 }
 
 // VERIFY: e21b5039 auto
@@ -268,6 +290,13 @@ void CShadowCache::Destroy() {
         if (band.m_textures[1]) {
             HandleClose(reinterpret_cast<HOBJECT>(band.m_textures[1]));
             band.m_textures[1] = nullptr;
+        }
+    }
+
+    for (HTEXTURE& texture : CShadowCache::s_staticShadows) {
+        if (texture) {
+            HandleClose(reinterpret_cast<HOBJECT>(texture));
+            texture = nullptr;
         }
     }
 
@@ -634,7 +663,10 @@ void CShadowCache::PostUpdate() {
     offset.z = 0.0f;
     translate.Translate(offset);
 
+    // The matrices are made with the light each map was drawn with.
+    const C3Vector sunDir = CShadowCache::s_sunDir;
     C44Matrix matrix;
+    CShadowCache::s_sunDir = CShadowCache::s_extDynShadow.m_sunDir;
     CShadowCache::s_matrixCallback(CShadowCache::s_extDynShadow.m_lastPos, CShadowCache::s_extDynShadow.m_radius, matrix, CShadowCache::s_extDynShadow.m_dir, -1);
     matrix = matrix * scale * translate;
 
@@ -654,6 +686,7 @@ void CShadowCache::PostUpdate() {
     for (int32_t i = 0; i < 3; i++) {
         CShadowBand& band = CShadowCache::s_extShadowBands[i];
 
+        CShadowCache::s_sunDir = band.m_sunDir;
         CShadowCache::s_matrixCallback(band.m_lastPos, band.m_radius, matrix, band.m_dir, i);
         matrix = matrix * scale * translate;
 
@@ -670,6 +703,8 @@ void CShadowCache::PostUpdate() {
         CShadowCache::s_shadowMatrices[5 + 3 * i].z = matrix.c2;
         CShadowCache::s_shadowMatrices[5 + 3 * i].w = matrix.d2;
     }
+
+    CShadowCache::s_sunDir = sunDir;
 }
 
 // VERIFY: 6227ff43 manual
@@ -705,6 +740,8 @@ CShadowCacheQueryData::CShadowCacheQueryData() {
 // VERIFY: e0449636 manual
 // OFFSET: 0x00875760
 void CShadowCache::ClearBandTextures() {
+    CShadowCache::s_generation++;
+
     if (CShadowCache::s_shadowMode <= SHADOW_MEDIUM) {
         CShadowCache::s_needsRebuild = 0;
         return;
@@ -868,7 +905,17 @@ void CShadowCache::Init() {
 
     if (CShadowCache::s_shadowMode) {
         if (CShaderEffect::s_usePcfFiltering) {
-            CShadowCache::s_extDynShadow.m_textures[0] = TextureCreate(GxTex_2d, size, size, 0, GxTex_Argb8888, GxTex_Argb8888, flags, nullptr, ShadowCacheTextureCallback, "ShadowCache", 0);
+            // The static maps are only kept for the mode that draws every caster each frame: the others spread theirs.
+            const bool staticShadows = CShadowCache::s_shadowMode >= SHADOW_VERY_HIGH && CShadowCache::s_useStaticShadows && CShadowCache::s_updateCallback;
+            CShadowCache::s_staticMargin = staticShadows ? size / 8 : 0;
+            const uint32_t staticSize = size + 2 * CShadowCache::s_staticMargin;
+
+            for (uint32_t i = 0; staticShadows && i < CShadowCache::NUM_MAPS; i++) {
+                CShadowCache::s_staticShadows[i] = TextureCreate(GxTex_NonPow2, staticSize, staticSize, 0, format, format, flags, nullptr, ShadowCacheTextureCallback, "ShadowCache", 0);
+            }
+
+            // The colour target of every map: nothing is written to it, and it has to be as large as the largest of them.
+            CShadowCache::s_extDynShadow.m_textures[0] = TextureCreate(staticShadows ? GxTex_NonPow2 : GxTex_2d, staticSize, staticSize, 0, GxTex_Argb8888, GxTex_Argb8888, flags, nullptr, ShadowCacheTextureCallback, "ShadowCache", 0);
             CShadowCache::s_extDynShadow.m_textures[1] = TextureCreate(GxTex_2d, size, size, 0, format, format, flags, nullptr, ShadowCacheTextureCallback, "ShadowCache", 0);
         } else {
             CShadowCache::s_extDynShadow.m_textures[0] = TextureCreate(GxTex_2d, size, size, 0, format, format, flags, nullptr, ShadowCacheTextureCallback, "ShadowCache", 0);
@@ -932,6 +979,27 @@ int32_t CShadowCache::Update(const C3Vector& pos, BOOL useCullFrustum) {
 
     if (mode < SHADOW_LOW) {
         return 1;
+    }
+
+    if (CShadowCache::s_staticShadows[0]) {
+        CGxTex* oldDepth = nullptr;
+        GxRsSet(GxRs_ColorWrite, GxColorWrite_None);
+        g_theGxDevicePtr->DeviceGetRenderTarget(GxBuffers_Depth, oldDepth);
+
+        if (CShadowCache::s_needsRebuild) {
+            CShadowCache::ClearBandTextures();
+        }
+
+        CShadowCache::s_updateCallback(pos, useCullFrustum);
+        GxRsSet(GxRs_ColorWrite, GxColorWrite_All);
+        GxRenderTargetSet(GxBuffers_Depth, oldDepth, 0);
+        return 1;
+    }
+
+    CShadowCache::s_extDynShadow.m_sunDir = CShadowCache::s_sunDir;
+
+    for (CShadowBand& band : CShadowCache::s_extShadowBands) {
+        band.m_sunDir = CShadowCache::s_sunDir;
     }
 
     CShadowCacheQueryData data;

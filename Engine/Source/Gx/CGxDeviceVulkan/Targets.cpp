@@ -42,6 +42,7 @@ bool CGxDeviceVulkan::ICreateBackBuffer(const CGxFormat& format) {
     GxVk::ImageDesc color = desc;
     color.format = BACK_BUFFER_FORMAT;
     color.usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    color.linearResolve = desc.samples != VK_SAMPLE_COUNT_1_BIT;
     color.name = "Back buffer";
     this->m_color = this->m_vk.CreateImage(color);
 
@@ -424,6 +425,34 @@ void CGxDeviceVulkan::SceneClear(uint32_t mask, CImVector color) {
     vkCmdClearAttachments(this->m_frames.Commands(), count, attachments, 1, &clear);
 }
 
+/**
+ * Averages the samples of an image into another as light: half of white over black gives 188, not 128. NVIDIA's Direct3D 9
+ * driver did it, and an edge looks smoother so. Only the views carry the sRGB format, which the copy of a resolve does not
+ * take, hence a pass that draws nothing.
+ */
+static void ResolveLight(VkCommandBuffer commands, GxVk::Image& source, GxVk::Image& dest) {
+    constexpr VkPipelineStageFlags2 STAGE = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+    GxVk::Transition(commands, source, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, STAGE, VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
+    GxVk::Transition(commands, dest, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, STAGE, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
+
+    VkRenderingAttachmentInfo color = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
+    color.imageView = source.srgbView;
+    color.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    color.resolveMode = VK_RESOLVE_MODE_AVERAGE_BIT;
+    color.resolveImageView = dest.srgbView;
+    color.resolveImageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    color.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+    color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+
+    VkRenderingInfo info = { VK_STRUCTURE_TYPE_RENDERING_INFO };
+    info.renderArea.extent = { source.width, source.height };
+    info.layerCount = 1;
+    info.colorAttachmentCount = 1;
+    info.pColorAttachments = &color;
+    vkCmdBeginRendering(commands, &info);
+    vkCmdEndRendering(commands);
+}
+
 GxVk::Image& CGxDeviceVulkan::IBackBufferSource() {
     this->IPassEnd();
 
@@ -433,6 +462,11 @@ GxVk::Image& CGxDeviceVulkan::IBackBufferSource() {
         }
 
         return this->m_color;
+    }
+
+    if (!this->m_targetState->resolved && this->m_color.srgbView && this->m_resolved.srgbView) {
+        ResolveLight(this->m_frames.Commands(), this->m_color, this->m_resolved);
+        this->m_targetState->resolved = true;
     }
 
     if (!this->m_targetState->resolved) {
@@ -575,6 +609,41 @@ void CGxDeviceVulkan::DeviceCopyTex(CGxTex* source, uint32_t sourcePlane, CGxTex
         from->lastUse = this->m_frames.Current();
         GxVk::Transition(this->m_frames.Commands(), from->image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
     }
+}
+
+void CGxDeviceVulkan::DeviceCopyDepth(CGxTex* source, CGxTex* dest, const DepthCopy* copies, uint32_t count) {
+    static const uint32_t MAX_COPIES = 128;
+
+    if (!this->m_context || !this->m_targetState || !count || count > MAX_COPIES) {
+        return;
+    }
+
+    Texture* from = this->ITexReady(source);
+    Texture* to = this->ITexReady(dest);
+
+    if (!from || !to || !(from->image.aspect & to->image.aspect & VK_IMAGE_ASPECT_DEPTH_BIT) || from->image.format != to->image.format || this->ITargetIsCurrent(from->image) || this->ITargetIsCurrent(to->image)) {
+        return;
+    }
+
+    VkImageCopy regions[MAX_COPIES];
+
+    for (uint32_t i = 0; i < count; i++) {
+        VkImageCopy& region = regions[i];
+        region.srcSubresource = { VK_IMAGE_ASPECT_DEPTH_BIT, 0, 0, 1 };
+        region.srcOffset = { copies[i].sourceX, copies[i].sourceY, 0 };
+        region.dstSubresource = region.srcSubresource;
+        region.dstOffset = { copies[i].destX, copies[i].destY, 0 };
+        region.extent = { copies[i].width, copies[i].height, 1 };
+    }
+
+    this->IPassEnd();
+    VkCommandBuffer commands = this->m_frames.Commands();
+    GxVk::Transition(commands, from->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
+    GxVk::Transition(commands, to->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    vkCmdCopyImage(commands, from->image.handle, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to->image.handle, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, count, regions);
+    from->lastUse = this->m_frames.Current();
+    to->lastUse = this->m_frames.Current();
+    this->ITexFinish(commands, *to);
 }
 
 void CGxDeviceVulkan::DeviceReadPixels(CiRect& rect, TSGrowableArray<CImVector>& pixels) {

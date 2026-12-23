@@ -7053,48 +7053,80 @@ bool SModelBatchLessThan::operator()(const CModelBatch& a, const CModelBatch& b)
     return batchA < batchB;
 }
 
-// VERIFY: dda4a700 manual
-// OFFSET: 0x00824C60
-static bool CanCombineBatches(const CModelBatch& a, const CModelBatch& b) {
-    CM2Model* modelA = a.m_model;
-    CM2Model* modelB = b.m_model;
+/**
+ * A batch with what SModelBatchLessThan reads through its model, for the sort not to follow the pointers again.
+ */
+struct ModelBatchKey {
+    uint64_t m_influencesAndGeo; // The bones of a vertex, then the address of the optimized geometry (47 bits).
+    uintptr_t m_shared;
+    CModelBatch m_batch;
 
-    if (modelA->m_shared != modelB->m_shared || a.m_batchIndex != b.m_batchIndex || modelA->m_optGeo != modelB->m_optGeo) {
-        return false;
+    // OFFSET: 0x00824C60
+    // CanCombineBatches() of the original.
+    bool Matches(const ModelBatchKey& other) const {
+        return this->m_influencesAndGeo == other.m_influencesAndGeo && this->m_shared == other.m_shared && this->m_batch.m_batchIndex == other.m_batch.m_batchIndex;
     }
 
-    M2SkinSection* sectionA;
-    M2SkinSection* sectionB;
+    bool operator<(const ModelBatchKey& other) const {
+        if (this->m_influencesAndGeo != other.m_influencesAndGeo) {
+            return this->m_influencesAndGeo < other.m_influencesAndGeo;
+        }
 
-    if (modelA->m_optGeo) {
-        sectionA = &modelA->m_optGeo->m_skinSections[modelA->m_optGeo->m_batches[a.m_batchIndex].m_skinSectionIndex];
-        sectionB = &modelB->m_optGeo->m_skinSections[modelB->m_optGeo->m_batches[b.m_batchIndex].m_skinSectionIndex];
-    } else {
-        sectionA = &modelA->m_shared->m_skinSections[modelA->m_shared->m_skinData->batches[a.m_batchIndex].m_skinSectionIndex];
-        sectionB = &modelB->m_shared->m_skinSections[modelB->m_shared->m_skinData->batches[b.m_batchIndex].m_skinSectionIndex];
+        if (this->m_shared != other.m_shared) {
+            return this->m_shared < other.m_shared;
+        }
+
+        return this->m_batch.m_batchIndex < other.m_batch.m_batchIndex;
     }
+};
 
-    return sectionA->boneInfluences == sectionB->boneInfluences;
-}
+static TSGrowableArray<ModelBatchKey> s_batchKeys;
 
 // VERIFY: 01820d35 manual
 // OFFSET: 0x00832DD0
 void CModelBatchList::Optimize() {
-    std::sort(this->m_batches, this->m_batches + this->m_count, SModelBatchLessThan());
+    s_batchKeys.SetCount(this->m_count);
+    ModelBatchKey* keys = s_batchKeys.m_data;
 
-    for (uint32_t i = 0; i < this->m_count; i += this->m_batches[i].m_count) {
-        CModelBatch* batch = &this->m_batches[i];
+    for (uint32_t i = 0; i < this->m_count; i++) {
+        const CModelBatch& batch = this->m_batches[i];
+        const CM2Model* model = batch.m_model;
+        const M2ModelOptGeo* optGeo = model->m_optGeo;
+        const M2SkinSection* section;
+
+        if (optGeo) {
+            section = &optGeo->m_skinSections[optGeo->m_batches[batch.m_batchIndex].m_skinSectionIndex];
+        } else {
+            section = &model->m_shared->m_skinSections[model->m_shared->m_skinData->batches[batch.m_batchIndex].m_skinSectionIndex];
+        }
+
+        keys[i].m_influencesAndGeo = static_cast<uint64_t>(section->boneInfluences) << 48 | reinterpret_cast<uintptr_t>(optGeo);
+        keys[i].m_shared = reinterpret_cast<uintptr_t>(model->m_shared);
+        keys[i].m_batch = batch;
+    }
+
+#if defined(WOWDECOMP_ASSERTIONS)
+    std::sort(this->m_batches, this->m_batches + this->m_count, SModelBatchLessThan());
+#endif
+
+    std::sort(keys, keys + this->m_count);
+
+    for (uint32_t i = 0; i < this->m_count;) {
         uint32_t j = i + 1;
 
-        if (!batch->m_model->m_optGeo) {
-            for (; j < this->m_count; j++) {
-                if (!CanCombineBatches(*batch, this->m_batches[j])) {
-                    break;
-                }
+        if (!keys[i].m_batch.m_model->m_optGeo) {
+            while (j < this->m_count && keys[i].Matches(keys[j])) {
+                j++;
             }
         }
 
-        batch->m_count = j - i;
+        keys[i].m_batch.m_count = j - i;
+        i = j;
+    }
+
+    for (uint32_t i = 0; i < this->m_count; i++) {
+        STORM_ASSERT(this->m_batches[i].m_model == keys[i].m_batch.m_model && this->m_batches[i].m_batchIndex == keys[i].m_batch.m_batchIndex);
+        this->m_batches[i] = keys[i].m_batch;
     }
 }
 
@@ -7796,6 +7828,56 @@ void CM2Model::AttachToSceneRecursive(CM2Scene* scene) {
     for (CM2Model* child = this->m_attachList; child; child = child->m_attachNext) {
         child->AttachToSceneRecursive(scene);
     }
+}
+
+CM2Model::SHADOW_CASTER CM2Model::PrepareShadowCaster() {
+    if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
+        const uint32_t loaded = CM2Shared::SHARED_FLAGS::FLAG_MODEL_LOADED | CM2Shared::SHARED_FLAGS::FLAG_SKIN_LOADED;
+
+        if (!(this->m_creationFlags & INSTANCE_FLAGS::INSTANCE_INITIALIZE_ON_DEMAND) || (this->m_shared->m_flags & loaded) != loaded) {
+            return SHADOW_CASTER_NOT_LOADED;
+        }
+
+        this->InitializeLoaded();
+    }
+
+    if (this->m_attachParent || this->m_attachList || this->m_shared->m_billboardBoneCount) {
+        return SHADOW_CASTER_ANIMATED;
+    }
+
+    M2Data* data = this->m_shared->m_data;
+
+    for (uint32_t i = 0; i < data->bones.count; i++) {
+        if ((data->bones[i].flags | this->m_bones[i].flags) & (M2CompBone::FLAGS::LOCAL_TRANSFORM_MASK | M2CompBone::FLAGS::BILLBOARD_MASK | M2CompBone::FLAGS::PARENT_OVERRIDE_MASK)) {
+            return SHADOW_CASTER_ANIMATED;
+        }
+    }
+
+    for (uint32_t i = 0; i < data->colors.count; i++) {
+        const M2TrackBase& track = data->colors[i].m_alpha;
+
+        if (track.m_sequenceTimes.count > 1 || (track.m_sequenceTimes.count == 1 && track.m_sequenceTimes[0].count > 1)) {
+            return SHADOW_CASTER_ANIMATED;
+        }
+    }
+
+    for (uint32_t i = 0; i < data->textureWeights.count; i++) {
+        const M2TrackBase& track = data->textureWeights[i].m_weight;
+
+        if (track.m_sequenceTimes.count > 1 || (track.m_sequenceTimes.count == 1 && track.m_sequenceTimes[0].count > 1)) {
+            return SHADOW_CASTER_ANIMATED;
+        }
+    }
+
+    if (this->m_frameStamp != this->m_scene->m_frameStamp) {
+        const C44Matrix matrix = this->m_worldTransform * this->m_scene->m_view;
+
+        for (uint32_t i = 0; i < data->bones.count; i++) {
+            this->m_boneMatrices[i] = matrix;
+        }
+    }
+
+    return SHADOW_CASTER_STILL;
 }
 
 // VERIFY: 3596777a manual
