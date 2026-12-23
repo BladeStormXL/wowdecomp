@@ -509,7 +509,6 @@ class CGChat {
     };
 
     static void InformTargetIcon(WOWGUID setter, WOWGUID target, int32_t index);
-    static void JoiningParty(bool raid, int32_t pvp);
     static void SaveChatSettings();
     static void ZoneUpdate();
     static void ProcessPendingChatQueue();
@@ -538,7 +537,6 @@ class CGChat {
 
     static int32_t m_guildRecruitmentMode; // GUILD_RECRUITMENT_MODE
     static int32_t m_areaID;
-    static int32_t m_voiceChatSystemStatus;
     static ChatRecord m_chatHistory[60];
     static uint32_t m_currentChatIndex;
     static WOWGUID m_whisperDstHistory[128];
@@ -585,14 +583,9 @@ class CGChat {
     static void LogXPGain(CGUnit_C* unit, int32_t amount, int32_t type /* XP_GAIN_TYPE */, int32_t bonus, float groupMult, bool referAFriend);
     static int32_t OnDurabilityDamageDeath(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
     static int32_t OnChannelMemberCount(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
-    static int32_t OnComsatReconnectAttempt(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
-    static int32_t OnComsatDisconnect(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
-    static int32_t OnComsatConnectFail(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
-    static int32_t OnVoiceStatusChanged(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
     static int32_t OnUserListAdded(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
     static int32_t OnUserListRemove(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
     static int32_t OnUserListUpdate(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
-    static int32_t OnVoicesessionFull(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
     static int32_t OnServerFirstAchievement(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
     static int32_t GetChannelID(const char* name);
     static ChatChannel* GetChannelByChatChannelID(uint32_t id);
@@ -619,26 +612,21 @@ class CGChat {
     static BOOL IsChannelThrottled(const char* channel, uint32_t time);
     static void AddChannelThrottled(const char* channel, uint32_t time);
     static void AddThrottledChat(int32_t type, uint32_t language, const char* target, const char* text);
-    static int32_t GetActiveVoiceSession();
     static void SetGuildRecruitmentMode(int32_t mode, bool fromJoin);
-    static BOOL IsVoiceChatEnabled();
     static bool CanComplain(WOWGUID guid);
-    static void VoiceSessionUpdate(const char* name, int32_t type);
-    static void NewVoiceSession(const char* name, int32_t type);
     static void SilencePartyMember(bool silence, const char* name);
-    static void UpdateRosterMember(WOWGUID guid);
     static void LogHonorGain(CGUnit_C* unit, const WOWGUID& victim, int32_t rank, int32_t honor);
     static void DisplayParentControlsNotice(UIErrors error);
     static void LogOpenLock(const WOWGUID& guid, const SpellRec* spell, const ItemStats_C* stats);
     static void LogOpenLock(const WOWGUID& guid, const SpellRec* spell, const GameObjectStats_C* stats);
     static const char* GetChannelStringForDisplay(int32_t session, int32_t* type);
     static BOOL IsPaused();
-    static BOOL IsVoiceChatAllowed();
     static void ProcessThrottledChat();
     static void LeaveWorld();
     static void Pause();
     static void Resume();
-    static int32_t SetActiveVoiceSession(const char* channel, int32_t type, int32_t index);
+    // What leaving the active voice channel tells the interface.
+    static void ClearActiveVoiceChannel();
     static void UpdateGuildStatus();
 
     private:
@@ -675,7 +663,6 @@ extern uint32_t s_numDisplayChannels;
 
 extern int32_t s_activeDisplayChannelType;
 
-extern uint32_t s_activeVoiceChannel;
 
 extern uint32_t s_numSavedInstances;
 

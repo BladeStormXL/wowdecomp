@@ -10,7 +10,6 @@
 #include "engine/base/CDataStore.h"
 #include "engine/ui/script/FrameScript.h"
 #include "game/data/cache/DBCacheInstances.h"
-#include "game/sound/voice/ComSatClient.h"
 #include "game/data/names/NameCache.h"
 #include "game/ui/calendar/Calendar.h"
 #include "game/ui/chat/CGAutoCompleteName.h"
@@ -262,8 +261,6 @@ void FriendList::ReadPacket(CDataStore* msg) {
                 }
             }
 
-            VoiceSessionSetTalkerMuted(ignoreGuid, 0);
-
             if (!g_nameDBCache.GetRecord(guid.m_guid, guid, FriendListIgnoreNameCallback, reinterpret_cast<void*>(ERR_MAX_VALUE), false)) {
                 this->m_pendingIgnoreNames++;
             }
@@ -279,8 +276,6 @@ void FriendList::ReadPacket(CDataStore* msg) {
                     break;
                 }
             }
-
-            VoiceSessionSetTalkerMuted(guid, 0);
 
             if (!g_nameDBCache.GetRecord(guid.m_guid, guid, FriendListMuteNameCallback, reinterpret_cast<void*>(ERR_MAX_VALUE), false)) {
                 this->m_pendingMuteNames++;
@@ -1319,10 +1314,6 @@ void FriendList::IgnoreRemoved(WOWGUID guid) {
             break;
         }
     }
-
-    if (!this->IsMuted(guid)) {
-        VoiceSessionSetTalkerMuted(guid, 1);
-    }
 }
 
 // VERIFY: 130812de manual
@@ -1356,8 +1347,6 @@ void FriendList::MuteRemoved(WOWGUID guid) {
             }
         }
     }
-
-    VoiceSessionSetTalkerMuted(guid, 1);
 }
 
 // VERIFY: a1b41c36 auto
@@ -1535,8 +1524,6 @@ void FriendList::IgnoreAdded(WOWGUID guid, int32_t lookupName) {
             break;
         }
     }
-
-    VoiceSessionSetTalkerMuted(guid, 0);
 }
 
 // VERIFY: 0e14c72a manual
@@ -1560,8 +1547,6 @@ void FriendList::MuteAdded(WOWGUID guid, int32_t lookupName) {
             break;
         }
     }
-
-    VoiceSessionSetTalkerMuted(guid, 0);
 }
 
 // VERIFY: 730b124b manual

@@ -68,21 +68,6 @@ struct SEChannelInfo {
     float m_panLevel;
 };
 
-// Voice chat is not carried by this engine. These two interfaces stay for the code that still names them.
-class SECaptureCallbacks {
-    public:
-    virtual ~SECaptureCallbacks();
-    virtual void ProcessData(int16_t* data, uint32_t samples) = 0;
-};
-
-class SEStreamCallbacks {
-    public:
-    virtual ~SEStreamCallbacks();
-    virtual bool GetSamples(uint32_t position, uint32_t count, float* buffer) = 0;
-    virtual void DiscardSamples(uint32_t position, uint32_t count);
-    virtual void Delete();
-};
-
 class SESound {
     private:
     friend class SE2;
@@ -101,7 +86,6 @@ class SESound {
     void CompleteNonBlockingLoad();
     int32_t Create2D(const char* pszFilename, int32_t looping, SESoundGroup loadSoundGroup, SESoundGroup soundGroup, bool randomStart, bool streaming, int32_t reverb, int32_t priority, uint32_t decodeBufferSize);
     int32_t Create3D(const char* pszFilename, int32_t looping, SESoundGroup loadSoundGroup, SESoundGroup soundGroup, bool randomStart, bool streaming, int32_t priority, int32_t software, float coneInsideAngle, float coneOutsideAngle, float coneOutsideVolume, const C3Vector* coneOrientation);
-    void CreateChatSound(SEStreamCallbacks* callbacks, int32_t chatSystem);
     void Detach();
     void FadeInNow();
     void FadeOutNow();
@@ -162,8 +146,6 @@ class SE2 {
     static int32_t GetChannelInfo(SEChannelInfo* info, int32_t maxCount, int32_t playing, int32_t isVirtual, int32_t loading, int32_t other, uint32_t* hardwareCount, uint32_t* softwareCount, uint32_t* virtualCount, uint32_t* loadingCount, uint32_t* otherCount);
     static SESound* GetSoundFromID(uint32_t id, int32_t* created);
 
-    static char* GetCurrentChatInputDeviceName();
-    static char* GetCurrentChatOutputDeviceName();
     static char* GetCurrentGameOutputDeviceName();
     static bool GetInputDriverName(int32_t index, char* name, int32_t nameLength, int32_t chatSystem);
     static bool GetInputDriverName_Cached(int32_t index, char* name, int32_t nameLength, int32_t chatSystem);
@@ -188,23 +170,6 @@ class SE2 {
     static void LockSoundList();
     static void UnlockSoundList();
     static void Log_Write(const char* format, ...) __attribute__((format(printf, 1, 2)));
-
-    // Voice chat: nothing is captured and no chat sound plays.
-    static void ActivateAlternateCaptureCallback();
-    static void ActivatePrimaryCaptureCallback();
-    static bool AlternateCaptureCallbackIsActive();
-    static void AttachMonitorDSP(SESound* sound);
-    static void CaptureWork();
-    static void DestroyChatSystem();
-    static void InitCapture(int32_t* outputDriverIndex, const char* outputDriverName, int32_t* inputDriverIndex, const char* inputDriverName, float sampleRate);
-    static bool IsCapturing();
-    static int32_t IsChatSoundInitialized();
-    static void SetAlternateCaptureCallback(SECaptureCallbacks* callbacks);
-    static void SetPrimaryCaptureCallback(SECaptureCallbacks* callbacks);
-    static void SetUserMonitorDSPCallback(void (*callback)(float*, uint32_t));
-    static void ShutDownCapture();
-    static void StartCapture();
-    static void StopCapture();
 };
 
 #endif

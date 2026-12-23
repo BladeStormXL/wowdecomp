@@ -48,7 +48,7 @@
 #include "game/data/records/MapRec.h"
 #include "game/data/records/SpellItemEnchantmentRec.h"
 #include "game/data/records/VehicleSeatRec.h"
-#include "game/sound/voice/ComSatClient.h"
+#include "game/sound/voice/VoiceChat.h"
 #include "game/ui/world-overlay/PlayerName.h"
 #include "game/ui/login/CGlueMgr.h"
 #include "game/ui/login/CWOWClientStatus.h"
@@ -138,7 +138,6 @@
 #include "game/ui/support/Tutorial.h"
 #include "game/ui/framework/Types.h"
 #include "game/ui/input/UIBindings.h"
-#include "game/ui/lcd/LCD.h"
 #include "game/ui/macros/UIMacros.h"
 #include "game/ui/framework/VideoOptions.h"
 #include "game/ui/framework/WorldFrame.h"
@@ -1988,7 +1987,7 @@ void CGGameUI::InitializeGame() {
 
     CGGameUI::InitializeFrameXML();
 
-    if (CGInputControl::GetActive()->WowMouseEnabled() && !CGInputControl::GetActive()->WowMouseConnected()) {
+    if (CGInputControl::WowMouseEnabled()) {
         FrameScript_SignalEvent(SCRIPT_EVENT_WOW_MOUSE_NOT_FOUND, nullptr);
     }
 }
@@ -2093,7 +2092,6 @@ int32_t CGGameUI::Idle(const void* data, void* param) {
             }
         } else if (!ClientServices::Connection()->CharacterLoggingOut()) {
             CGChat::AddChatMessage(FrameScript_GetText("IDLE_MESSAGE", -1, GENDER_NOT_APPLICABLE), CHAT_MSG_SYSTEM, 0, 0, 0, 0, nullptr, WOWGUID(), 0, WOWGUID(), 0, 0, 0);
-            CGLCD::IdleDisconnectWarning();
             ClientServices::Connection()->CharacterLogout(false, false);
         }
     }
@@ -3516,11 +3514,7 @@ void OnItemPushResult(WOWGUID guid, uint8_t bag, uint32_t slot, uint32_t itemId,
             }
         }
 
-#if defined(WOWDECOMP_ARCH_64)
         uint32_t slots = stats->m_inventoryType < INVTYPE_COUNT ? s_inventoryTypeSlots[stats->m_inventoryType] : 0;
-#else
-        uint32_t slots = s_inventoryTypeSlots[stats->m_inventoryType];
-#endif
 
         for (uint32_t i = 0; i < NUM_INVENTORY_SLOTS; i++) {
             if (((1 << i) & slots) && IsTutorialFlagged(TUTORIAL::TUTORIAL_PLAYER_STATUS)) {
@@ -3712,7 +3706,6 @@ void CGGameUI::EnterWorld() {
     if (CGGameUI::m_loggingIn) {
         CGGameUI::m_loggingIn = 0;
         FrameScript_SignalEvent(SCRIPT_EVENT_PLAYER_LOGIN, nullptr);
-        CGLCD::Login();
     }
 
     FrameScript_SignalEvent(SCRIPT_EVENT_PLAYER_ENTERING_WORLD, nullptr);
@@ -3743,7 +3736,6 @@ void CGGameUI::EnterWorld() {
     CGRaidInfo::EnterWorld();
     CGItemSocketInfo::EnterWorld();
     CGPetitionVendorInfo::EnterWorld();
-    CGLCD::EnterWorld();
     CGLookingForGroup::EnterWorld();
     CGArenaTeamInfo::EnterWorld();
     g_capturePointUIManager.m_nextWarningTime = OsGetAsyncTimeMs();
@@ -3798,15 +3790,7 @@ void CGGameUI::EnterWorld() {
         player->HandleRepopRequest(true);
     }
 
-    int32_t voiceChat = s_cvarEnableVoiceChat ? s_cvarEnableVoiceChat->m_intValue : 0;
-    int32_t microphone = s_cvarEnableMicrophone ? s_cvarEnableMicrophone->m_intValue : 0;
-
-    CDataStore msg;
-    msg.Put(static_cast<uint32_t>(CMSG_VOICE_SESSION_ENABLE));
-    msg.Put(static_cast<uint8_t>(voiceChat != 0));
-    msg.Put(static_cast<uint8_t>(microphone != 0));
-    msg.Finalize();
-    ClientServices::Send2(&msg);
+    VoiceChat::SendSessionEnable();
 }
 
 // VERIFY: 719a57ef auto
@@ -7487,7 +7471,6 @@ void CGGameUI::Shutdown() {
         CGGameUI::LeaveWorld();
     }
 
-    CGLCD::Logout();
     FrameScript_SignalEvent(SCRIPT_EVENT_PLAYER_LOGOUT, nullptr);
     ClearUniqueSignals();
     CGGameUI::m_initialized = 0;
@@ -8152,7 +8135,6 @@ void CGGameUI::LeaveWorld() {
     CGRaidInfo::LeaveWorld();
     CGItemSocketInfo::LeaveWorld();
     PetitionVendorClose();
-    CGLCD::LeaveWorld();
     CKBSystem::LeaveWorld();
     CGLookingForGroup::LeaveLFGSearch();
     g_capturePointUIManager.m_nodes.Clear();
@@ -10686,11 +10668,7 @@ static int32_t Script_GetItemInfo(lua_State* L) {
     }
 
     lua_pushnumber(L, stats->m_stackable);
-#if defined(WOWDECOMP_ARCH_64)
     lua_pushstring(L, s_inventoryTypeTokens[stats->m_inventoryType < INVTYPE_COUNT ? stats->m_inventoryType : INVTYPE_NON_EQUIP]);
-#else
-    lua_pushstring(L, s_inventoryTypeTokens[stats->m_inventoryType]);
-#endif
     char texture[260];
     CGItem_C::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
     lua_pushstring(L, texture);
@@ -14619,7 +14597,7 @@ void LoadScriptFunctions() {
     PetitionVendorRegisterScriptFunctions();
     ArenaTeamInfoRegisterScriptFunctions();
     LookingForGroupRegisterScriptFunctions();
-    VoiceRegisterScriptFunctions();
+    VoiceChat::RegisterScriptFunctions();
     CalendarRegisterScriptFunctions();
     CGCommentator::RegisterScriptFunctions();
     CGBarberShop::RegisterScriptFunctions();
@@ -14701,7 +14679,7 @@ void UnloadScriptFunctions() {
     PetitionVendorUnregisterScriptFunctions();
     ArenaTeamInfoUnregisterScriptFunctions();
     LookingForGroupUnregisterScriptFunctions();
-    VoiceUnregisterScriptFunctions();
+    VoiceChat::UnregisterScriptFunctions();
     CalendarUnregisterScriptFunctions();
     CGCommentator::UnregisterScriptFunctions();
     CGBarberShop::UnregisterScriptFunctions();

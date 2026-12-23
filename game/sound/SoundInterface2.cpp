@@ -20,7 +20,6 @@
 #include "game/data/db/DBClient.h"
 #include "game/data/records/ResistancesRec.h"
 #include "game/data/records/SpellRec.h"
-#include "game/sound/voice/ComSatClient.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/units/Unit_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
@@ -89,10 +88,8 @@ int32_t SI2::s_channelGroupNumSounds[SI2_SOUND_GROUP_COUNT];
 TSGrowableArray<uint32_t> SI2::s_suppressors;
 
 // STATIC: 0x00B4A3A0
-static const char* s_savedVoiceSession;
 
 // STATIC: 0x00AC3860
-static int32_t s_savedVoiceSessionType = COMSATDATA::SESSION_TYPE::NONE;
 
 // STATIC: 0x00B4A3E4
 static float s_chaosRestartTimer;
@@ -357,7 +354,6 @@ void SI2ZoneSoundPair::SetFinishedCallback(void (*callback)(SESound*, void*), vo
 int32_t SI2::OnFocusChanged(const void* data, void* param) {
     static CVar* s_enableSoundWhenGameIsInBG = CVar::Lookup("Sound_EnableSoundWhenGameIsInBG");
 
-    CVar* enableVoiceChat = CVar::Lookup("EnableVoiceChat");
     const int32_t* focus = static_cast<const int32_t*>(data);
 
     if (!focus) {
@@ -367,23 +363,12 @@ int32_t SI2::OnFocusChanged(const void* data, void* param) {
     if (*focus) {
         SE2::MuteAllSound(false);
         SE2::MuteChannelGroup("CINEMATIC", false);
-
-        if (CGGameUI::m_initialized && enableVoiceChat && enableVoiceChat->m_intValue && s_savedVoiceSession) {
-            CGChat::SetActiveVoiceSession(s_savedVoiceSession, s_savedVoiceSessionType, -1);
-            s_savedVoiceSession = nullptr;
-            s_savedVoiceSessionType = COMSATDATA::SESSION_TYPE::NONE;
-        }
     } else if (s_enableSoundWhenGameIsInBG->m_intValue) {
         SE2::MuteAllSound(false);
         SE2::MuteChannelGroup("CINEMATIC", false);
     } else {
         SE2::MuteAllSound(true);
         SE2::MuteChannelGroup("CINEMATIC", true);
-
-        if (CGGameUI::m_initialized && !s_savedVoiceSession) {
-            s_savedVoiceSession = CGChat::GetChannelStringForDisplay(CGChat::GetActiveVoiceSession(), &s_savedVoiceSessionType);
-            CGChat::SetActiveVoiceSession(nullptr, COMSATDATA::SESSION_TYPE::NONE, -1);
-        }
     }
 
     return 1;
@@ -406,58 +391,6 @@ static C3Vector RandomListenerOffset() {
     SE2::GetListenerPosition(&listener);
 
     return C3Vector(x + listener.x, y + listener.y, z + listener.z);
-}
-
-// VERIFY: ecf8304e manual
-// OFFSET: 0x004C5FB0
-void SI2::ValidateVoiceChatOutputDriver() {
-    char name[256];
-    char current[256];
-
-    int32_t count = SE2::GetNumOutputDrivers_Cached(1);
-    int32_t missing = 1;
-
-    for (int32_t i = 0; i < count; i++) {
-        SE2::GetOutputDriverName_Cached(i, current, sizeof(current), 1);
-
-        if (!strcmp(SE2::GetCurrentChatOutputDeviceName(), current)) {
-            missing = 0;
-            break;
-        }
-    }
-
-    static CVar* s_outputDriverIndex = CVar::Lookup("Sound_VoiceChatOutputDriverIndex");
-
-    if (missing || (!s_outputDriverIndex->m_intValue && (SE2::GetOutputDriverName_Cached(1, name, sizeof(name), 1), strcmp(SE2::GetCurrentChatOutputDeviceName(), name)))) {
-        s_outputDriverIndex->Set("0", true, false, false, true);
-        ComSatClient_SetOutputDevice(0);
-    }
-}
-
-// VERIFY: ded1a63e manual
-// OFFSET: 0x004C60F0
-void SI2::ValidateVoiceChatInputDriver() {
-    char name[256];
-    char current[256];
-
-    int32_t count = SE2::GetNumInputDrivers_Cached(1);
-    int32_t missing = 1;
-
-    for (int32_t i = 0; i < count; i++) {
-        SE2::GetInputDriverName_Cached(i, current, sizeof(current), 1);
-
-        if (!strcmp(SE2::GetCurrentChatInputDeviceName(), current)) {
-            missing = 0;
-            break;
-        }
-    }
-
-    static CVar* s_inputDriverIndex = CVar::Lookup("Sound_VoiceChatInputDriverIndex");
-
-    if (missing || (!s_inputDriverIndex->m_intValue && (SE2::GetInputDriverName_Cached(1, name, sizeof(name), 1), strcmp(SE2::GetCurrentChatInputDeviceName(), name)))) {
-        s_inputDriverIndex->Set("0", true, false, false, true);
-        ComSatClient_SetCaptureDevice(0);
-    }
 }
 
 // VERIFY: 26e5585d manual
@@ -1499,8 +1432,6 @@ int32_t SI2::HandleSoundDeviceChange(const void* data, void* param) {
     EventUnregister(EVENT_ID_POLL, SI2::HandleSoundDeviceChange);
     CSimpleMovieFrame::AudioDeviceChanged_ShutDown();
     SI2::ValidateOutputDriver();
-    SI2::ValidateVoiceChatOutputDriver();
-    SI2::ValidateVoiceChatInputDriver();
 
     if (CGGameUI::m_initialized) {
         FrameScript_SignalEvent(SCRIPT_EVENT_SOUND_DEVICE_UPDATE, nullptr);

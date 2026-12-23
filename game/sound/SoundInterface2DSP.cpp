@@ -23,7 +23,6 @@
 #include "engine/math/CRange.h"
 #include "game/data/records/ResistancesRec.h"
 #include "game/data/records/SpellRec.h"
-#include "game/sound/voice/ComSatClient.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/units/Unit_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"

@@ -799,23 +799,6 @@ SESoundUserData::~SESoundUserData() = default;
 void SESoundUserData::Release() {
 }
 
-SECaptureCallbacks::~SECaptureCallbacks() = default;
-
-SEStreamCallbacks::~SEStreamCallbacks() = default;
-
-void SEStreamCallbacks::Delete() {
-}
-
-void SEStreamCallbacks::DiscardSamples(uint32_t position, uint32_t count) {
-    float buffer[1024];
-    while (count > 0) {
-        const uint32_t samples = std::min<uint32_t>(count, 1024);
-        this->GetSamples(position, samples, buffer);
-        position += samples;
-        count -= samples;
-    }
-}
-
 SESound::SESound() : m_pMySESound(nullptr) {
 }
 
@@ -1082,11 +1065,6 @@ void SESound::PlaySoundFromMemory(const char* data, uint32_t length, int32_t cha
     sound->m_loadCompleted = true;
     sound->AttachHandle(*this);
     SoundProbe::Trace("create\t%u\t<memory %u bytes>\t2d\tonce\tstream", sound->m_id, length);
-}
-
-void SESound::CreateChatSound(SEStreamCallbacks* callbacks, int32_t chatSystem) {
-    static_cast<void>(callbacks);
-    static_cast<void>(chatSystem);
 }
 
 SESound* SE2::GetSoundFromID(uint32_t id, int32_t* created) {
@@ -1568,14 +1546,6 @@ char* SE2::GetCurrentGameOutputDeviceName() {
     return s_gameOutputDeviceName.data();
 }
 
-char* SE2::GetCurrentChatOutputDeviceName() {
-    return s_noDeviceName;
-}
-
-char* SE2::GetCurrentChatInputDeviceName() {
-    return s_noDeviceName;
-}
-
 int32_t SE2::GetNumOutputDrivers(int32_t chatSystem) {
     if (chatSystem) {
         return 0;
@@ -1642,65 +1612,4 @@ void SE2::SetListenerAttributes(const C3Vector* position, const C3Vector* forwar
     if (s_initialized) {
         s_engine->setListener(ToVec3(*position), ToVec3(*forward), ToVec3(*up), velocity ? ToVec3(*velocity) : audio::Vec3 {});
     }
-}
-
-void SE2::ActivateAlternateCaptureCallback() {
-}
-
-void SE2::ActivatePrimaryCaptureCallback() {
-}
-
-bool SE2::AlternateCaptureCallbackIsActive() {
-    return false;
-}
-
-void SE2::AttachMonitorDSP(SESound* sound) {
-    static_cast<void>(sound);
-}
-
-void SE2::CaptureWork() {
-}
-
-void SE2::DestroyChatSystem() {
-}
-
-void SE2::InitCapture(int32_t* outputDriverIndex, const char* outputDriverName, int32_t* inputDriverIndex, const char* inputDriverName, float sampleRate) {
-    static_cast<void>(outputDriverName);
-    static_cast<void>(inputDriverName);
-    static_cast<void>(sampleRate);
-    if (outputDriverIndex) {
-        *outputDriverIndex = 0;
-    }
-    if (inputDriverIndex) {
-        *inputDriverIndex = 0;
-    }
-}
-
-bool SE2::IsCapturing() {
-    return false;
-}
-
-int32_t SE2::IsChatSoundInitialized() {
-    return 0;
-}
-
-void SE2::SetAlternateCaptureCallback(SECaptureCallbacks* callbacks) {
-    static_cast<void>(callbacks);
-}
-
-void SE2::SetPrimaryCaptureCallback(SECaptureCallbacks* callbacks) {
-    static_cast<void>(callbacks);
-}
-
-void SE2::SetUserMonitorDSPCallback(void (*callback)(float*, uint32_t)) {
-    static_cast<void>(callback);
-}
-
-void SE2::ShutDownCapture() {
-}
-
-void SE2::StartCapture() {
-}
-
-void SE2::StopCapture() {
 }
