@@ -1,4 +1,5 @@
 #include "game/world/buildings/BuildingData.h"
+#include "game/world/buildings/BuildingDraw.h"
 #include "game/world/buildings/CMapObj.h"
 #include "engine/math/Color.h"
 #include "game/world/map/MapDefs.h"
@@ -2076,6 +2077,10 @@ void CMapObj::RenderThruPortals(uint32_t groupNum, uint32_t fromGroup, CRect& nd
 }
 
 void CMapObj::ExteriorRender(CMapObjGroup* group, uint32_t index) {
+    if (BuildingDraw::AddGroup(*group, index)) {
+        return;
+    }
+
     if (group->parent->root->flags & BuildingRoot::UNIFIED_RENDER) {
         this->UnifiedRender(group, index);
         return;
@@ -2195,6 +2200,10 @@ void CMapObj::ExteriorRender(CMapObjGroup* group, uint32_t index) {
 }
 
 void CMapObj::InteriorRender(CMapObjGroup* group, uint32_t index) {
+    if (BuildingDraw::AddGroup(*group, index)) {
+        return;
+    }
+
     if (group->parent->root->flags & BuildingRoot::UNIFIED_RENDER) {
         this->UnifiedRender(group, index);
         return;

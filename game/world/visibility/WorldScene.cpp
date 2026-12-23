@@ -81,6 +81,7 @@
 #include "game/ui/framework/WorldFrame.h"
 #include "game/world/liquid/CChunkLiquid.h"
 #include "game/world/map/CMapBaseObjLink.h"
+#include "game/world/buildings/BuildingDraw.h"
 #include "game/world/buildings/CPortalView.h"
 #include "game/world/queries/CWorldMath.h"
 #include "game/world/buildings/ClipInfo.h"
@@ -1904,6 +1905,7 @@ void CWorldScene::RenderMapObjDefGroups() {
     CWorldScene::frustumIndex++;
     CWorldScene::frustumStack[CWorldScene::frustumIndex] = CWorldScene::frustumStack[CWorldScene::frustumIndex - 1];
     CShadowCache::SetShadowMapGenericGlobal();
+    BuildingDraw::Begin();
 
     CMapObjDefGroup* group = CWorldScene::sortTable.visMapObjDefGroupList.Head();
 
@@ -1937,11 +1939,14 @@ void CWorldScene::RenderMapObjDefGroups() {
             DayNight::DNInfo* info = DayNight::GetInfo();
             CWorldScene::SetupLighting(&lighting, &CWorldScene::s_activeWorldView);
 
-            if (mapObjDef->objectGuid.GetLow() && mapObjDef->objectGuid == s_highlightedObjectGuid) {
+            const bool highlighted = mapObjDef->objectGuid.GetLow() && mapObjDef->objectGuid == s_highlightedObjectGuid;
+
+            if (highlighted) {
                 CMapObj::SetEmissiveAmbient(info->light1.ambient);
             }
 
             s_curGroupIsInterior = interior;
+            BuildingDraw::SetGroup(*mapObjDef, *group, lighting, highlighted);
             mapObj->RenderGroup(group->groupNum, mapObjDef->invMat, &group->frustumList);
         }
 
@@ -1957,6 +1962,7 @@ void CWorldScene::RenderMapObjDefGroups() {
         group = next;
     }
 
+    BuildingDraw::End();
     STORM_ASSERT(frustumIndex > 0);
 
     CWorldScene::frustumIndex--;

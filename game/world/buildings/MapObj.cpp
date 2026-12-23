@@ -1,4 +1,5 @@
 #include "game/world/buildings/BuildingData.h"
+#include "game/world/buildings/BuildingDraw.h"
 #include "game/world/buildings/CMapObj.h"
 #include "engine/math/Color.h"
 #include "game/world/map/MapDefs.h"
@@ -144,6 +145,7 @@ void CMapObj::Init() {
 
 void CMapObj::Clear() {
     this->CancelLoad();
+    this->drawData.reset();
 
     for (BuildingMaterial& material : this->root->materials) {
         for (HTEXTURE& texture : material.textures) {

@@ -1,0 +1,76 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <vector>
+#include "engine/graphics/device/WorldRenderer.h"
+#include "game/world/buildings/BuildingData.h"
+
+class CM2Lighting;
+class CMapObj;
+class CMapObjDef;
+class CMapObjDefGroup;
+class CMapObjGroup;
+
+/** What the drawing keeps of a newer building from one frame to the next. The building owns it. */
+struct BuildingDrawData {
+    struct Material {
+        MaterialNumber number;
+        WorldPipeline pipeline;
+        /// The textures of its record: one that comes back under another number needs another record.
+        std::array<uint32_t, BuildingMaterial::MAX_TEXTURES> words = {};
+        /// The frame the rest was found for.
+        uint32_t frame = 0;
+        /// All its textures are there.
+        bool ready = false;
+        /// Rows of parameters: the light it gives by itself, without and with the highlight of the building. 0 while there is none.
+        std::array<uint32_t, 2> glow = {};
+    };
+
+    BuildingDrawData() = default;
+    /// The frames under way may still read the materials: the renderer waits for them.
+    ~BuildingDrawData();
+    BuildingDrawData(const BuildingDrawData&) = delete;
+    BuildingDrawData& operator=(const BuildingDrawData&) = delete;
+
+    /// One for each of the root.
+    std::vector<Material> materials;
+};
+
+/**
+ * Draws the newer buildings with the programs of the world (WorldRenderer.h). The stock ones keep the client's own.
+ *
+ * The visible groups are gathered between Begin and End, which draws them all: the solid surfaces in the order the groups came in, from
+ * near to far, then the ones that are seen through, from far to near and without writing the depth. Inside a group the order of the file is kept,
+ * since some surfaces lie on others.
+ *
+ * What has no room or no memory is left out of the frame and asked again in the next one. On the main thread.
+ */
+namespace BuildingDraw {
+
+/** Before the visible groups, once the shadow maps are drawn and the view is set. */
+void Begin();
+
+/**
+ * The placed group the next calls of AddGroup are for. All three have to live until then.
+ *
+ * @param lighting     the lights that reach it
+ * @param highlighted  whether the building is one the player points at
+ */
+void SetGroup(const CMapObjDef& def, const CMapObjDefGroup& group, const CM2Lighting& lighting, bool highlighted);
+
+/**
+ * Adds what the current frustum sees of the group and was not added yet.
+ *
+ * @param index  0 for the first frustum of the group in this frame
+ * @return       false when the group is not for these programs: the caller draws it
+ */
+bool AddGroup(CMapObjGroup& group, uint32_t index);
+
+/** Draws what was added. */
+void End();
+
+/** For the tools: false has the client's own programs draw the newer buildings too, as far as they can. */
+void SetEnabled(bool enabled);
+
+} // namespace BuildingDraw
