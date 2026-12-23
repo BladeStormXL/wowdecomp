@@ -64,7 +64,7 @@ static void WriteCpuLog(int32_t vendor, uint32_t features) {
     HSLOG log;
     SLogCreate("Logs\\cpu.log", 0, &log);
 
-    const Processor::Layout& layout = Processor::GetLayout();
+    const Processor::Layout layout = Processor::GetLayout();
 
     SLogWrite(log, "vendor: %d", vendor);
     SLogWrite(log, "features: %08X", features & ~OS_PROCESSOR_FEATURE_VALID);

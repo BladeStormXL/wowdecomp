@@ -3,12 +3,14 @@
 #include <windows.h>
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cpuid.h>
 #include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <immintrin.h>
+#include <mutex>
 
 namespace {
     using Processor::Core;
@@ -491,13 +493,64 @@ const std::string& Processor::GetBrand() {
     return GetIdentity().brand;
 }
 
-const Layout& Processor::GetLayout() {
-    static const Layout s_layout = ReadLayout(ReadSystemInformation(), ReadAllowedProcessors(), ReadProcessorBudget());
-    return s_layout;
+namespace {
+    struct CurrentLayout {
+        std::mutex mutex;
+        Layout layout;
+        bool read = false;
+        // What every pool asks about, kept apart for the question to cost nothing.
+        std::atomic<uint32_t> processors = 0;
+        std::atomic<uint32_t> workers = 0;
+        std::atomic<uint32_t> workerLimit = UINT32_MAX;
+    };
+
+    CurrentLayout& GetCurrentLayout(bool readAgain) {
+        static CurrentLayout s_current;
+        std::lock_guard lock(s_current.mutex);
+
+        if (!s_current.read || readAgain) {
+            s_current.layout = Processor::ReadLayout(ReadSystemInformation(), ReadAllowedProcessors(), ReadProcessorBudget());
+            s_current.processors = s_current.layout.processors;
+            s_current.workers = s_current.layout.workers;
+            s_current.read = true;
+        }
+
+        return s_current;
+    }
+}
+
+Layout Processor::GetLayout() {
+    CurrentLayout& current = GetCurrentLayout(false);
+    std::lock_guard lock(current.mutex);
+    return current.layout;
+}
+
+void Processor::RefreshLayout() {
+    GetCurrentLayout(true);
 }
 
 uint32_t Processor::GetProcessorCount() {
-    return GetLayout().processors;
+    return GetCurrentLayout(false).processors;
+}
+
+uint32_t Processor::GetWorkerCount() {
+    const CurrentLayout& current = GetCurrentLayout(false);
+    uint32_t workers = current.workers;
+    static const std::string s_asked = ReadEnvironment("WOW_JOB_WORKERS");
+
+    if (!s_asked.empty()) {
+        workers = static_cast<uint32_t>(strtoul(s_asked.c_str(), nullptr, 10));
+    }
+
+    return std::min(workers, current.workerLimit.load());
+}
+
+void Processor::SetWorkerLimit(uint32_t limit) {
+    GetCurrentLayout(false).workerLimit = limit;
+}
+
+uint32_t Processor::GetBackgroundThreadCount() {
+    return std::max((GetWorkerCount() + 1) / 2, 1u);
 }
 
 uint32_t Processor::GetSystemProcessorCount() {
@@ -505,7 +558,7 @@ uint32_t Processor::GetSystemProcessorCount() {
 }
 
 std::string Processor::Describe() {
-    const Layout& layout = GetLayout();
+    const Layout layout = GetLayout();
     std::string text = std::string("level ") + GetLevelName(GetLevel());
 
     if (GetLevel() != GetOwnLevel()) {
@@ -514,6 +567,11 @@ std::string Processor::Describe() {
 
     text += ", " + std::to_string(layout.processors) + " of " + std::to_string(GetSystemProcessorCount()) + " processors allowed";
     text += ", " + std::to_string(layout.cores.size()) + " cores, " + std::to_string(layout.fastCores) + " fast under " + std::to_string(layout.fastCaches) + " caches";
-    text += ", " + std::to_string(layout.workers) + " workers at most";
+    text += ", " + std::to_string(GetWorkerCount()) + " workers";
+
+    if (GetWorkerCount() != layout.workers) {
+        text += " (" + std::to_string(layout.workers) + " by the layout)";
+    }
+
     return text;
 }

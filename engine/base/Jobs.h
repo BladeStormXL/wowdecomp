@@ -21,9 +21,10 @@ namespace Jobs {
     typedef void (*RangeFunc)(void* context, uint32_t begin, uint32_t end);
 
     /**
-     * Starts the threads: one less than the processor has cores, seven at most, or the number the environment variable
-     * WOW_JOB_WORKERS gives (0: every loop runs on its caller). They have the property context of the caller.
-     * Without it, or once stopped, the loops still run, on their caller.
+     * Starts the threads: as many as Processor::GetWorkerCount() says, which follows the layout of the cores this process
+     * may use, the setting that caps it, and the environment variable WOW_JOB_WORKERS (0: every loop runs on its
+     * caller). They have the property context of the caller. Without it, or once stopped, the loops still run, on their
+     * caller.
      */
     void Initialize();
 
@@ -36,6 +37,9 @@ namespace Jobs {
      * Calls func(context, begin, end) on blocks of up to `grain` elements that cover 0 to count, and returns when all are
      * done. Allocates nothing. A loop of one block, or started while another one runs (from inside it, or from another
      * thread), runs on its caller.
+     *
+     * The blocks are the same whatever the number of threads, and a loop wakes only the threads its last run paid for:
+     * one for each 20 microseconds of work. What a loop computes must not depend on either.
      *
      * @param grain elements in a block: enough for some microseconds of work, few enough to share it evenly
      */

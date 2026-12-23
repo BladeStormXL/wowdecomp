@@ -7,6 +7,7 @@
 #include "game/app/Client.h"
 #include "engine/base/Base.h"
 #include "engine/base/CmdLine.h"
+#include "engine/base/Processor.h"
 #include "engine/blizzard-core/util/OggDecompress.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/blizzard-core/mpq/Types.h"
@@ -1682,6 +1683,14 @@ bool InitializeGlobal() {
 
     if (mask) {
         SSetCurrentProcessAffinityMask(mask);
+        // The pools are sized from the processors the process has from now on.
+        Processor::RefreshLayout();
+    }
+
+    const CVar* maxWorkers = CVar::Register("maxWorkers", "Most threads the client starts to share the work of a frame, 0 to follow the processor - changes require restart to take effect", CVAR_FLAGS::CVAR_ARCHIVE, "0", nullptr, CATEGORY_DEBUG, false, nullptr, false);
+
+    if (maxWorkers->m_intValue > 0) {
+        Processor::SetWorkerLimit(maxWorkers->m_intValue);
     }
 
     BaseInitializeGlobal();

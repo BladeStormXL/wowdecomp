@@ -114,11 +114,26 @@ namespace Processor {
 
     /**
      * The layout of the processors this process may use: its affinity, the affinity and the processor time of a job it is
-     * in, its CPU sets and the processor groups it spans all count.
+     * in, its CPU sets and the processor groups it spans all count. Read at the first question.
      */
-    const Layout& GetLayout();
+    Layout GetLayout();
+    /** Reads the layout again; for the process to call once it has changed its own affinity. */
+    void RefreshLayout();
     /** Logical processors this process may use. */
     uint32_t GetProcessorCount();
+
+    /**
+     * The threads a pool starts beside the thread that gives it work: the workers of the layout, or the number the
+     * environment variable WOW_JOB_WORKERS gives, and no more than the limit.
+     */
+    uint32_t GetWorkerCount();
+    /** Caps GetWorkerCount for the pools started from now on; UINT32_MAX takes the cap away. */
+    void SetWorkerLimit(uint32_t limit);
+    /**
+     * The threads, the caller included, for work that goes on beside the frame, such as unpacking a file: half of what
+     * the frame gets, so that both can run at once.
+     */
+    uint32_t GetBackgroundThreadCount();
     /** Logical processors of the computer, in every processor group. */
     uint32_t GetSystemProcessorCount();
 

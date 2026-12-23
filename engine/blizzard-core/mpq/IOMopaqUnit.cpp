@@ -536,7 +536,7 @@ bool IOMopaqSectorReadUnit::Read(void* buffer, int64_t offset, uint32_t count, u
 
     if (sectors >= 8) {
         workerCount = sectors >> 2;
-        workerCount = std::min(std::min(workerCount, Processor::GetProcessorCount()), 8u) - 1;
+        workerCount = std::min(std::min(workerCount, Processor::GetBackgroundThreadCount()), 8u) - 1;
     } else {
         workerCount = 0;
     }
@@ -1044,7 +1044,7 @@ bool IOMopaqSectorWriteUnit::Write(const void* buffer, int64_t offset, uint32_t 
 
     if (sectors >= 8) {
         workerCount = sectors >> 2;
-        workerCount = std::min(std::min(workerCount, Processor::GetProcessorCount()), 8u) - 1;
+        workerCount = std::min(std::min(workerCount, Processor::GetBackgroundThreadCount()), 8u) - 1;
     }
 
     System_MPQGlobals::Worker* workers[7];
