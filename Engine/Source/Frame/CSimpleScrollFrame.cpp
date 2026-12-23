@@ -318,7 +318,7 @@ void CSimpleScrollFrame::RenderScrollChild(void* param) {
     C2Vector offset;
     offset.x = 0.0f;
     offset.y = 0.0f;
-    CameraSetupScreenProjection(viewRect, offset, 0.0f, 0);
+    CameraSetupScreenProjection(viewRect, offset, 0.0f);
 
     DDCToNDC(viewRect.minX, viewRect.minY, &viewRect.minX, &viewRect.minY);
     DDCToNDC(viewRect.maxX, viewRect.maxY, &viewRect.maxX, &viewRect.maxY);

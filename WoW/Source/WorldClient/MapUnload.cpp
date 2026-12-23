@@ -76,9 +76,6 @@
 #include "WoW/Source/WorldClient/Types.h"
 #include "WoW/Source/WorldClient/WaterRipple.h"
 #include "WoW/Source/WorldClient/World.h"
-#ifdef WOWDECOMP_TOOL_FEATURES
-#include "WoW/Source/WorldClient/WorldEditHooks.h"
-#endif
 #include "WoW/Source/WorldClient/WorldView.h"
 #include "WoW/Source/DB/Rec/GroundEffectTextureRec.h"
 #include "WoW/Source/WorldClient/WorldParam.h"
@@ -144,7 +141,6 @@ void CMap::Unload() {
     CMapRenderChunk::Destroy();
     CMapObj::DestroyPools();
     TextureGxCacheFlush();
-    g_theGxDevicePtr->DeviceEvictResources();
     DayNight::UnloadMap();
     CMap::DestroyLight(CMap::s_mapLight);
     CMap::FreeAllChunkLiquids();

@@ -14,7 +14,7 @@
 #include "Engine/Source/Storm/H/storm.h"
 #include "Engine/Source/Tempest/C2Vector.h"
 
-// Tool features: Gxu debug texture and text drawers (4.1 Engine/Source/Gxu/GxuDebugDrawTexture.cpp, plus the text
+// Debug features: Gxu debug texture and text drawers (4.1 Engine/Source/Gxu/GxuDebugDrawTexture.cpp, plus the text
 // drawers of which 4.1 kept only the shutdown functions; see GxuDebugDraw.h). 4.1 addresses are the 13850 Mac
 // build's.
 //

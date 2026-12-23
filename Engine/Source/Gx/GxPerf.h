@@ -11,13 +11,13 @@
 //   FrameRate          CGxDevice::ScenePresent (UpdateFrameRate: frames per second over the last 8)
 //   FrameNum           CGxDevice::ScenePresent; not cleared by the latch
 //   Vertices           PrimLockAndProcessVertexPtrs and BufLock; port: the vertices each draw spans
-//   Primitives         PrimDrawElements and BufRender; port: each draw (CGxDeviceD3d::Draw)
+//   Primitives         PrimDrawElements and BufRender; port: each draw (CGxDeviceVulkan::Draw)
 //   Batches            the same, one per batch drawn
 //   Textures           TexCreate (+1) and TexDestroy (-1): the textures alive; not cleared by the latch
 //   TextureBytes       the same, their bytes (ITexComputeByteSize; port: ITexBitsSize)
 //   TexUploads         ITexMarkAsUpdated: textures uploaded
 //   TexUploadBytes     the same, the bytes of their update rects
-//   TexBinds           ITexBind: textures used in the frame, each once (CGxTex::m_frameTag; port: ISetTexture)
+//   TexBinds           ITexBind: textures used in the frame, each once (CGxTex::m_frameTag; port: ITexture)
 //   TexBindBytes       the same, their bytes
 //   VertexBytes        CGxDeviceD3d::BufLock: vertex bytes written; port: IBufLock, vertex pools
 //   IndexBytes         the same, index bytes

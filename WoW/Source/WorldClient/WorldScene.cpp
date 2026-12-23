@@ -120,7 +120,6 @@
 #include <cstring>
 #include "WoW/Source/Object/ObjectClient/Object_C.h"
 #include "WoW/Source/Game/GameClient/ProjectTex.h"
-#include "WoW/Source/WorldClient/WorldEditHooks.h"
 #include "CWorldSceneRender.h"
 #include "WoW/Source/UIUtil/Cursor.h"
 #include "WoW/Source/WorldClient/DayNight.h"
@@ -135,169 +134,6 @@
 #include "Engine/Source/Services/ParticleSystem2.h"
 #include "Engine/Source/ShaderEffect/Types.h"
 #include "WorldView.h"
-
-#ifdef WOWDECOMP_TOOL_FEATURES
-// Tool features: the editor sets how far the sort buckets reach (WorldEditHooks.h); the game's constant otherwise.
-#define CBDIVISOR WorldEditSortDivisor()
-
-#include <bitset>
-#include <unordered_set>
-#include <vector>
-#include "WoW/Common/MapDefs.h"
-
-// Tool features: the editor's texture limit (WorldEditView::m_terrainChunkBudget), worked out once a frame by
-// EditorComputeTerrainBudget for CullChunks. The doodads, WMOs and water go with the terrain they stand on: none past
-// the terrain the limit leaves out.
-static uint32_t s_editorRenderChunkLimit;
-// The render chunks drawn this frame.
-static std::unordered_set<const CMapRenderChunk*> s_editorDrawn;
-// The limit stopped a chunk this frame: what the sort buckets hold from here on is left out.
-static bool s_editorLimitReached;
-// With whole terrain tiles past the limit: the tiles that draw. A tile drawn in the last frame stays while it fits, a
-// new one needs this much room to spare, so that the farthest tiles do not come and go from frame to frame.
-static bool s_editorTilesLimited;
-static std::bitset<MAP_AREA_COUNT> s_editorTiles;
-static const uint32_t EDITOR_NEW_TILE_ROOM = 128;
-
-static uint32_t EditorTileOf(const CMapChunk* chunk) {
-    const uint32_t x = static_cast<uint32_t>(chunk->cOffset.x) / MAP_CHUNKS_PER_AREA_AXIS;
-    const uint32_t y = static_cast<uint32_t>(chunk->cOffset.y) / MAP_CHUNKS_PER_AREA_AXIS;
-    return (x & MAP_AREA_INDEX_MASK) * MAP_AREAS_PER_AXIS + (y & MAP_AREA_INDEX_MASK);
-}
-
-// The tile under a world position: the chunks' x runs down the world's y, their y down its x (CMap::AllocArea).
-static uint32_t EditorTileAt(const C3Vector& position) {
-    const int32_t x = static_cast<int32_t>((HALF_WORLD_SIZE - position.y) / MD_AREA_POLY_SIZE);
-    const int32_t y = static_cast<int32_t>((HALF_WORLD_SIZE - position.x) / MD_AREA_POLY_SIZE);
-    return (x & MAP_AREA_INDEX_MASK) * MAP_AREAS_PER_AXIS + (y & MAP_AREA_INDEX_MASK);
-}
-
-// From CullSortTable, once the frustum is set. With whole terrain tiles, the tiles in the order of their nearest
-// chunk in view, each with its render chunks in view (a chunk, or a pair of chunks sharing one, and its blend
-// texture), taken whole while they fit. The sort buckets are no use for this: they run along the horizontal view
-// direction, so from above they would fill whole rows across the view first.
-static void EditorComputeTerrainBudget() {
-    const bool wasLimited = s_editorTilesLimited;
-    s_editorTilesLimited = false;
-    s_editorLimitReached = false;
-    s_editorDrawn.clear();
-    s_editorRenderChunkLimit = 0;
-
-    const WorldEditView* view = WorldEditGetView();
-
-    if (!view || !view->m_terrainChunkBudget || !(CWorld::enables & Enables::Enable_Chunks)) {
-        return;
-    }
-
-    const uint32_t limit = view->m_terrainChunkBudget;
-    s_editorRenderChunkLimit = limit;
-
-    if (!view->m_useTerrainTiles) {
-        return;
-    }
-
-    struct Entry {
-        float distanceSq;
-        const CMapRenderChunk* renderChunk;
-        uint32_t tile;
-    };
-
-    static std::vector<Entry> entries;
-    entries.clear();
-
-    const C3Vector& eye = CWorldScene::s_activeWorldView;
-    CWFrustum& frustum = CWorldScene::frustumStack[CWorldScene::frustumIndex];
-
-    for (uint32_t i = 0; i < 64; i++) {
-        CSortEntry& entry = CWorldScene::sortTable.table[i];
-
-        for (CMapChunk* chunk = entry.chunkList.Head(); chunk; chunk = entry.chunkList.Next(chunk)) {
-            if (chunk->header->holes == 0xFFFF || !frustum.Cull(chunk->bbox2)) {
-                continue;
-            }
-
-            const C3Vector d = chunk->sphere.c - eye;
-            entries.push_back({ d.x * d.x + d.y * d.y + d.z * d.z, chunk->m_renderChunk, EditorTileOf(chunk) });
-        }
-    }
-
-    // No more chunks than the limit: no more render chunks either.
-    if (entries.size() <= limit) {
-        return;
-    }
-
-    std::sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) { return a.distanceSq < b.distanceSq; });
-
-    // A chunk not batched yet gets a render chunk of its own when it draws; a pair is within one tile.
-    static std::unordered_set<const CMapRenderChunk*> counted;
-    static uint32_t tileCounts[MAP_AREA_COUNT];
-    static std::bitset<MAP_AREA_COUNT> tileSeen;
-    static std::vector<uint32_t> tileOrder;
-    counted.clear();
-    tileSeen.reset();
-    tileOrder.clear();
-
-    for (const Entry& entry : entries) {
-        if (entry.renderChunk && !counted.insert(entry.renderChunk).second) {
-            continue;
-        }
-
-        if (!tileSeen.test(entry.tile)) {
-            tileSeen.set(entry.tile);
-            tileOrder.push_back(entry.tile);
-            tileCounts[entry.tile] = 0;
-        }
-
-        tileCounts[entry.tile]++;
-    }
-
-    const std::bitset<MAP_AREA_COUNT> lastTiles = s_editorTiles;
-    s_editorTiles.reset();
-    uint32_t count = 0;
-
-    for (uint32_t tile : tileOrder) {
-        const uint32_t room = wasLimited && !lastTiles.test(tile) ? EDITOR_NEW_TILE_ROOM : 0;
-
-        if (count + tileCounts[tile] + room > limit) {
-            break;
-        }
-
-        count += tileCounts[tile];
-        s_editorTiles.set(tile);
-    }
-
-    s_editorTilesLimited = true;
-}
-
-static bool EditorTileLeftOut(const CMapChunk* chunk) {
-    return s_editorTilesLimited && chunk && !s_editorTiles.test(EditorTileOf(chunk));
-}
-
-// The limit itself, in the sort buckets' order: past the tiles' when the camera turns faster than they follow, and
-// all of it without whole terrain tiles.
-static bool EditorAtTextureLimit(const CMapChunk* chunk) {
-    if (!s_editorRenderChunkLimit || s_editorDrawn.size() < s_editorRenderChunkLimit) {
-        return false;
-    }
-
-    // The other chunk of a pair already drawn.
-    return !(chunk->m_renderChunk && s_editorDrawn.count(chunk->m_renderChunk));
-}
-
-// A chunk's water: not with its chunk left out, nor past the limit unless its chunk drew.
-static bool EditorLiquidLeftOut(const CMapChunk* owner) {
-    if (!owner) {
-        return false;
-    }
-
-    return EditorTileLeftOut(owner) || (s_editorLimitReached && !(owner->m_renderChunk && s_editorDrawn.count(owner->m_renderChunk)));
-}
-
-// A WMO group: by the tile under its middle, and none in the sort buckets past the limit.
-static bool EditorMapObjGroupLeftOut(const CMapObjDefGroup* group) {
-    return s_editorLimitReached || (s_editorTilesLimited && !s_editorTiles.test(EditorTileAt(group->sphere.c)));
-}
-#endif
 
 // STATIC: 0x00ADF350
 float CWorldScene::s_fadeSizeDefault[5] = { 1.0f, 4.0f, 15.0f, 100.0f, 100000.0f };
@@ -436,11 +272,7 @@ void CSortTable::BuildPlanes(const C3Vector& dir, const C3Vector& origin) {
         this->bucketPlanes[i].y = dir.y;
         this->bucketPlanes[i].z = dir.z;
         this->bucketPlanes[i].w = -(point.x * dir.x + point.z * dir.z + point.y * dir.y);
-#ifdef WOWDECOMP_TOOL_FEATURES
-        dist += 1.0f / CBDIVISOR;
-#else
         dist += 33.333332f;
-#endif
     }
 }
 
@@ -610,19 +442,9 @@ int32_t CWorldScene::FrustumCull(const C3Vector& center, float radius) {
 // VERIFY: e94a022f auto
 // OFFSET: 0x00791170
 void CWorldScene::BuildHorizonProjection(C44Matrix* projection) {
-#ifdef WOWDECOMP_TOOL_FEATURES
-    CSimpleCamera* camera = World::GetViewCamera();
-#else
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
-#endif
     float farZ = camera->m_clipRange.h;
     float fov = camera->FOV();
-#ifdef WOWDECOMP_TOOL_FEATURES
-    if (const WorldEditView* editorView = WorldEditGetView(); editorView && editorView->OverridesGame()) {
-        GxuXformCreateProjection_Exact(fov * 0.6f, camera->m_aspect, editorView->m_horizonNearClip, editorView->m_horizonFarClip, *projection);
-        return;
-    }
-#endif
     GxuXformCreateProjection_Exact(fov * 0.6f, camera->m_aspect, farZ - 50.0f, World::s_horizonFarClipScale * World::farClip, *projection);
 }
 
@@ -1122,16 +944,10 @@ void CWorldScene::AddMapObjDefGroup(CMapObjDef* mapObjDef, CMapObjDefGroup* mapO
     STORM_ASSERT(mapObjDef);
     STORM_ASSERT(mapObjDefGroup);
 
-#if defined(WOWDECOMP_DEBUG_FEATURES) || defined(WOWDECOMP_TOOL_FEATURES)
-    // Debug and tool features: portal culling off (CWorld::NoPortalCulling): the interior groups are sorted with the
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    // Debug features: portal culling off (CWorld::NoPortalCulling): the interior groups are sorted with the
     // exterior ones.
     if (CWorld::NoPortalCulling()) {
-#ifdef WOWDECOMP_TOOL_FEATURES
-        // Tool features: the editor's See-Through WMOs also leave out the shells around them (WorldEditHooks.h).
-        if (WorldEditHidesMapObjGroup(mapObjDef->mapObj, mapObjDefGroup->groupNum)) {
-            return;
-        }
-#endif
     } else
 #endif
     if (!(mapObjDef->mapObj->GetGroupFlags(mapObjDefGroup->groupNum) & (CMapObjGroup::MOGP_FLAGS::F_ALWAYS_DRAW | CMapObjGroup::MOGP_FLAGS::F_EXTERIOR))) {
@@ -1500,14 +1316,6 @@ void CWorldScene::CullLiquid(CSortEntry* entry) {
             CAaBox box;
             liquid->GetAaBox(box);
 
-#ifdef WOWDECOMP_TOOL_FEATURES
-            // Tool features: the editor's texture limit: no water past the terrain it leaves out.
-            if (EditorLiquidLeftOut(liquid->owner)) {
-                liquid = next;
-                continue;
-            }
-#endif
-
             if (CWorldScene::frustumStack[CWorldScene::frustumIndex].Cull(box) && !CWorldOcclusion::QueryBuffer(&box, CWorldOcclusion::QUERY_FLAG_NONE) && !CWorldOcclusion::QueryVolumes(liquid->GetSphere())) {
                 liquid->RenderPrep();
 
@@ -1652,10 +1460,6 @@ void CWorldScene::RenderChunksSolid() {
                 renderChunk->RenderSolid();
             }
         }
-
-#ifdef WOWDECOMP_TOOL_FEATURES
-        WorldEditCollectTerrainChunk(renderChunk);
-#endif
 
         renderChunk->m_renderChunkLink.Unlink();
         CMap::mapRenderChunkUpdateList.LinkToTail(renderChunk);
@@ -1959,8 +1763,8 @@ void CWorldScene::LocateViewer3() {
         return;
     }
 
-#if defined(WOWDECOMP_DEBUG_FEATURES) || defined(WOWDECOMP_TOOL_FEATURES)
-    // Debug and tool features: with portal culling off (CWorld::NoPortalCulling) the camera is always outside.
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    // Debug features: with portal culling off (CWorld::NoPortalCulling) the camera is always outside.
     if (CWorld::NoPortalCulling()) {
         return;
     }
@@ -2841,10 +2645,6 @@ void CWorldScene::RenderChunksSinglePass() {
                     }
                 }
 
-#ifdef WOWDECOMP_TOOL_FEATURES
-                WorldEditCollectTerrainChunk(renderChunk);
-#endif
-
                 renderChunk->m_renderChunkLink.Unlink();
 
                 if (CWorld::enables & Enables::Enable_ShowNormals) {
@@ -2882,9 +2682,6 @@ void CWorldScene::RenderChunksSinglePass() {
 // VERIFY: 981a5585 manual
 // OFFSET: 0x00798DA0
 void CWorldScene::RenderChunks() {
-#ifdef WOWDECOMP_TOOL_FEATURES
-    WorldEditClearTerrainChunks();
-#endif
     g_theGxDevicePtr->RsPush();
     CMapRenderChunk::s_fogColor = *reinterpret_cast<CImVector*>(&g_theGxDevicePtr->m_appRenderStates[GxRs_FogColor].mValue.m_data.i[0]);
 
@@ -2901,12 +2698,7 @@ void CWorldScene::RenderChunks() {
         GxRsSet(GxRs_FogEnd, info->fog.end);
         GxRsSet(GxRs_MatDiffuse, static_cast<int32_t>(0xFF7F7F7F));
 
-#ifdef WOWDECOMP_TOOL_FEATURES
-        // Tool features: the world editor's Specular view toggle (WorldEditHooks.h).
-        if (WorldEditUseTerrainSpecular(CMap::enableSpecularTerrain)) {
-#else
         if (CMap::enableSpecularTerrain) {
-#endif
             GxRsSet(GxRs_MatSpecular, static_cast<int32_t>(0xFFFFFFFF));
             GxRsSet(GxRs_MatSpecularExp, TERRAIN_SPEC_EXP);
         }
@@ -2946,11 +2738,6 @@ void CWorldScene::RenderChunks() {
     CWorldScene::RenderChunksSinglePass();
     CWorldScene::RenderChunksSolid();
     CWorldScene::RenderChunksZoneDebug();
-
-#ifdef WOWDECOMP_TOOL_FEATURES
-    // Tool features: the world editor's terrain pass (WorldEditHooks.h), over every chunk the passes above drew.
-    WorldEditRenderTerrainPass();
-#endif
 
     for (int32_t i = 0; i < 5; i++) {
         g_theGxDevicePtr->m_xforms[i].Identity();
@@ -3222,11 +3009,6 @@ void CWorldScene::CullChunks(CSortEntry* sortEntry, uint32_t index) {
 
     C3Vector corner(0.0f, 0.0f, 0.0f);
     int32_t occlude = (CWorld::enables & Enables::Enable_Culling) && index < 63;
-#ifdef WOWDECOMP_TOOL_FEATURES
-    if (const WorldEditView* editorView = WorldEditGetView(); editorView && editorView->OverridesGame()) {
-        occlude = occlude && editorView->m_useTerrainOcclusion;
-    }
-#endif
 
     CMapChunk* chunk = sortEntry->chunkList.Head();
 
@@ -3235,35 +3017,14 @@ void CWorldScene::CullChunks(CSortEntry* sortEntry, uint32_t index) {
         chunk->sortListLink.Unlink();
 
         if (CWorldScene::frustumStack[CWorldScene::frustumIndex].Cull(chunk->bbox) && !CWorldOcclusion::QueryVolumes(&chunk->sphere) && !CWorldOcclusion::QueryBuffer(&chunk->bbox, CWorldOcclusion::QUERY_FLAG_NONE)) {
-#ifdef WOWDECOMP_TOOL_FEATURES
-            // Tool features: the editor's texture limit (EditorComputeTerrainBudget): the chunk and its doodads.
-            const bool tileLeftOut = EditorTileLeftOut(chunk);
-            const bool atLimit = !tileLeftOut && EditorAtTextureLimit(chunk);
-            s_editorLimitReached = s_editorLimitReached || atLimit;
-
-            if (!tileLeftOut && !atLimit)
-#endif
             CWorldScene::CullDoodadsExterior(&chunk->doodadDefLinkList, CWorldView::GetFadeLevelForDistance(chunk->distToCamera));
 
             if (CWorldScene::frustumStack[CWorldScene::frustumIndex].Cull(chunk->bbox2) && !CWorldOcclusion::QueryBuffer(&chunk->bbox2, CWorldOcclusion::QUERY_FLAG_NONE)) {
-#ifdef WOWDECOMP_TOOL_FEATURES
-                if (chunk->header->holes != 0xFFFF && tileLeftOut) {
-                    g_worldEditTerrainStats.chunksInTilesLeftOut++;
-                } else if (chunk->header->holes != 0xFFFF && atLimit) {
-                    g_worldEditTerrainStats.chunksAtLimit++;
-                } else
-#endif
                 if (chunk->header->holes != 0xFFFF) {
                     CWorldScene::s_chunksRendered++;
                     chunk->RenderPrep();
 
                     CMapRenderChunk* renderChunk = chunk->m_renderChunk;
-
-#ifdef WOWDECOMP_TOOL_FEATURES
-                    if (renderChunk && s_editorDrawn.insert(renderChunk).second) {
-                        g_worldEditTerrainStats.renderChunksDrawn++;
-                    }
-#endif
 
                     if (renderChunk) {
                         uint32_t layerCount = (renderChunk->m_batchFlags & CMapRenderChunk::BATCH_FLAGS::BATCH_LAYER_TEXTURES_LOADED) ? renderChunk->m_nLayers : 0;
@@ -3365,16 +3126,8 @@ void CWorldScene::CullMapObjDefGroups(CSortEntry* sortEntry, CRect* rect, uint32
 
         CMapObjDef* mapObjDef = static_cast<CMapObjDef*>(group->m_parentLinkList.Head()->ref);
 
-#ifdef WOWDECOMP_TOOL_FEATURES
-        // Tool features: the editor's texture limit: no WMO past the terrain it leaves out.
-        if (EditorMapObjGroupLeftOut(group)) {
-            group = next;
-            continue;
-        }
-#endif
-
-#if defined(WOWDECOMP_DEBUG_FEATURES) || defined(WOWDECOMP_TOOL_FEATURES)
-        // Debug and tool features: with portal culling off (CWorld::NoPortalCulling) the interior groups are sorted
+#ifdef WOWDECOMP_DEBUG_FEATURES
+        // Debug features: with portal culling off (CWorld::NoPortalCulling) the interior groups are sorted
         // here too. Neither occlusion hides them (a dungeon under the terrain is what it shows), and their doodads are
         // culled to the group's frustums as the game culls an interior group's (CullMapObjDefGroup).
         if (CWorld::NoPortalCulling() && !(mapObjDef->mapObj->GetGroupFlags(group->groupNum) & (CMapObjGroup::MOGP_FLAGS::F_ALWAYS_DRAW | CMapObjGroup::MOGP_FLAGS::F_EXTERIOR))) {
@@ -3449,10 +3202,6 @@ void CWorldScene::CullSortTable(CRect* rect) {
     CWorldScene::frustumStack[CWorldScene::frustumIndex] = CWorldScene::frustumStack[CWorldScene::frustumIndex - 1];
     CWorldScene::FrustumSet(rect);
 
-#ifdef WOWDECOMP_TOOL_FEATURES
-    EditorComputeTerrainBudget();
-#endif
-
     CSortEntry* entry = CWorldScene::sortTable.table;
 
     for (uint32_t i = 0; i < 64; i++) {
@@ -3460,12 +3209,7 @@ void CWorldScene::CullSortTable(CRect* rect) {
         CWorldScene::CullMapObjDefGroups(entry, rect, i);
         CWorldScene::CullLiquid(entry);
         CWorldScene::CullEntitys(entry);
-#ifdef WOWDECOMP_TOOL_FEATURES
-        // Tool features: the bucket's own depth (the editor's buckets can be deeper than the game's 33.3 yards).
-        CWorldScene::CullDoodads(entry, CWorldView::GetFadeLevelForDistance(i / CBDIVISOR));
-#else
         CWorldScene::CullDoodads(entry, CWorldView::GetFadeLevelForDistance(i * 33.333332f));
-#endif
         CWorldScene::UpdateOcclusion(entry);
         entry++;
     }
@@ -3478,9 +3222,6 @@ void CWorldScene::CullSortTable(CRect* rect) {
 // VERIFY: cd492c82 manual
 // OFFSET: 0x0079A870
 void CWorldScene::Render(const C3Vector& cameraPos, float time
-#ifdef WOWDECOMP_TOOL_FEATURES
-    , CSimpleCamera* toolCamera
-#endif
 ) {
     if (!CWorldScene::s_viewerMapObjDef) {
         CWorldScene::ComputeExteriorSortDistances();
@@ -3498,11 +3239,7 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
     CWorldScene::s_occlusionFarDepth = World::farClip - 33.333332f;
     CWorldScene::s_hasPendingExteriorGroups = CWorldScene::sortTable.moveableMapObjDefGroupList.Head() != nullptr;
 
-#ifdef WOWDECOMP_TOOL_FEATURES
-    CSimpleCamera* camera = toolCamera ? toolCamera : World::GetViewCamera();
-#else
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
-#endif
     CWorldScene::s_fogFovPadding = CWorld::farFog / cosf(camera->FOV() * 0.5f) - CWorld::farFog;
 
     World::UpdateObjectFadeouts();
@@ -3602,10 +3339,6 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
         clearColor.g = 0x00;
         clearColor.r = 0x00;
         clearColor.a = 0x00;
-#ifdef WOWDECOMP_TOOL_FEATURES
-        // Tool features: the world editor's background color, seen when it hides the sky (WorldEditHooks.h).
-        WorldEditGetBackgroundColor(clearColor);
-#endif
     }
 
     GxSceneClear(GxBufferBit_Color | GxBufferBit_Depth, clearColor);
@@ -3651,26 +3384,7 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
         }
 
         if (!s_liquidTypeId) {
-#ifdef WOWDECOMP_TOOL_FEATURES
-            const bool useSkyProjection = toolCamera && camera->m_clipRange.l > World::s_nearClip;
-            C44Matrix worldProjection;
-            if (useSkyProjection) {
-                // The sky meshes are camera-relative and only a few yards across.
-                worldProjection = g_theGxDevicePtr->m_projection;
-                C44Matrix skyProjection;
-                GxuXformCreateProjection_Exact(camera->FOV() * 0.6f, camera->m_aspect, World::s_nearClip,
-                                               camera->m_clipRange.h, skyProjection);
-                GxXformSetProjection(skyProjection);
-                CShaderEffect::UpdateProjMatrix();
-            }
-#endif
             DayNight::RenderSky(&CWorldScene::s_worldPortalView);
-#ifdef WOWDECOMP_TOOL_FEATURES
-            if (useSkyProjection) {
-                GxXformSetProjection(worldProjection);
-                CShaderEffect::UpdateProjMatrix();
-            }
-#endif
         }
     }
 

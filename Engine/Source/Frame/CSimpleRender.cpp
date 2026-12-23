@@ -692,7 +692,7 @@ void CSimpleRender::DrawBatch(CRenderBatch* batch) {
 
         g_theGxDevicePtr->RsPush();
 
-        CGxShader* vertexShader = g_theGxDevicePtr->StereoEnabled() ? CSimpleRender::s_vertexShader[1] : CSimpleRender::s_vertexShader[0];
+        CGxShader* vertexShader = CSimpleRender::s_vertexShader[0];
 
         if (vertexShader && vertexShader->Valid()) {
             C44Matrix viewProj;

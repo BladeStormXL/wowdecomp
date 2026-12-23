@@ -99,10 +99,7 @@ class CGxDevice {
     /* 0160 */ uint32_t m_primMask;
     /* 0164 */ CRect m_defWindowRect;
     /* 0174 */ CRect m_curWindowRect;
-    /* 0184 */ TSGrowableArray<GxDeviceCallback> m_deviceRestoredCallbacks;
     /* 0194 */ TSGrowableArray<GxDeviceCallback> m_textureRecreationCallbacks;
-    /* 01A4 */ TSGrowableArray<GxDeviceCallback> m_stereoChangedCallbacks;
-    /* 01B4 */ EGxApi m_api;
     /* 01B8 */ uint32_t m_cpuFeatures;
     /* 01BC */ CGxFormat m_format;
     /* 0214 */ CGxCaps m_caps;
@@ -169,14 +166,11 @@ class CGxDevice {
     virtual void ICursorCreate(const CGxFormat& format);
     virtual void ICursorDestroy();
     virtual void ICursorDraw();
-    virtual void NotifyOnDeviceRestored();
     virtual void NotifyOnTextureRecreation();
-    virtual void NotifyOnStereoChanged();
     virtual ~CGxDevice();
     virtual int32_t DeviceCreate(GxWindowProc windowProc, const CGxFormat& format);
     virtual int32_t DeviceCreate(void* window, const CGxFormat& format);
     virtual void DeviceDestroy();
-    virtual void DeviceEvictResources();
     virtual int32_t DeviceSetFormat(const CGxFormat& format);
     virtual void DeviceSetBaseMipLevel(uint32_t baseMipLevel);
     virtual void DeviceSetGamma(float gamma);
@@ -193,12 +187,8 @@ class CGxDevice {
     virtual void DeviceResolveDepthBuffer(CGxTex* texture);
     virtual void DeviceCopyTex(CGxTex* source, uint32_t sourcePlane, CGxTex* dest, uint32_t destPlane);
     virtual void DeviceOverride(EGxOverride override, uint32_t value);
-    virtual void AddDeviceRestoredCallback(GxDeviceCallback callback);
-    virtual void RemoveDeviceRestoredCallback(GxDeviceCallback callback);
     virtual void AddTextureRecreationCallback(GxDeviceCallback callback);
     virtual void RemoveTextureRecreationCallback(GxDeviceCallback callback);
-    virtual void AddStereoChangedCallback(GxDeviceCallback callback);
-    virtual void RemoveStereoChangedCallback(GxDeviceCallback callback);
     virtual void CapsWindowSize(CRect& dst) = 0;
     virtual void CapsWindowSizeInScreenCoords(CRect& dst) = 0;
     virtual void LogCrashInfo(char* buffer, uint32_t size);
@@ -240,26 +230,11 @@ class CGxDevice {
     virtual void CursorSetVisible(BOOL visible);
     virtual uint32_t* CursorLock();
     virtual void CursorUnlock(uint32_t x, uint32_t y);
-    virtual void StereoSetConvergence(float convergence) = 0;
-    virtual float StereoGetConvergence() = 0;
-    virtual void StereoSetSeparation(float separation) = 0;
-    virtual float StereoGetSeparation() = 0;
-    virtual bool StereoEnabled() = 0;
-    virtual void DeviceUnk81(uint32_t a, uint32_t b) = 0;
-    virtual void DeviceUnk82() = 0;
-    virtual void DeviceUnk83(uint32_t a, uint32_t b) = 0;
 
     static C2iVector s_clientAdjust;
-#ifdef WOWDECOMP_TOOL_FEATURES
-    // Tool features (port): the tool window the device window is created in as a child (GxSetHostWindow).
-    static HWND s_hostWindow;
-    static HWND CreateHostedWindow(const char* windowClass, CGxFormat& format, void* param);
-#endif
     static const char* s_pixelShaderTargetNames[GxShPS_Last];
     static const char* s_vertexShaderTargetNames[GxShVS_Last];
     static C3Vector s_pointScaleAttenuation;
-    static CGxShader* s_uiPixelShader;
-    static CGxShader* s_uiVertexShader[2];
     static ShadowConstants s_shadowConstants[2];
     static uint32_t s_alphaRef[12];
     static const uint32_t s_texFormatBlockSize[GxTexFormats_Last];
@@ -267,15 +242,11 @@ class CGxDevice {
     static uint32_t m_logBytes;
 
     static int32_t AdapterDesktopMode(CGxMonitorMode& mode);
-    static int32_t AdapterFormats(EGxApi api, TSGrowableArray<CGxFormat>& formats);
+    static int32_t AdapterFormats(TSGrowableArray<CGxFormat>& formats);
     static int32_t AdapterMonitorModes(TSGrowableArray<CGxMonitorMode>& modes);
     static int32_t AdjustWindowRectToWorkArea(float aspectRatio, C2iVector* adjust, tagRECT* rect);
-    static int32_t D3d9ExAdapterFormats(TSGrowableArray<CGxFormat>& formats);
-    static int32_t D3dAdapterFormats(TSGrowableArray<CGxFormat>& formats);
     static int32_t DeviceAdapterID(uint16_t& vendorID, uint16_t& deviceID, uint32_t& driverVersionHi, uint32_t& driverVersionLo);
     static int32_t DeviceAdapterInfer(uint16_t& deviceID);
-    static int32_t FormatExists(TSGrowableArray<CGxFormat>& formats, const CGxFormat& format);
-    static int32_t VulkanAdapterFormats(TSGrowableArray<CGxFormat>& formats);
     static void ClampRectBottom(CiRect& windowRect);
     static void ClampRectBottomByAspect(CiRect& windowRect);
     static void ClampRectLeftByAspect(CiRect& windowRect);
@@ -318,7 +289,6 @@ class CGxDevice {
     void TexSetWrap(CGxTex* texId, EGxTexWrapMode wrapU, EGxTexWrapMode wrapV);
     void ClipPlaneSet(uint32_t index, const C4Plane& plane);
     void CursorSetDepth(float depth);
-    EGxApi DeviceApi();
     uint32_t DeviceBaseMipLevel();
     void DeviceClearScreenShot();
     void DeviceGamma(CGxGammaRamp& ramp);

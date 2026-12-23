@@ -26,9 +26,6 @@
 #include "WoW/Source/WorldClient/MapLight.h"
 #include "WoW/Source/WorldClient/Types.h"
 #include "WoW/Source/WorldClient/World.h"
-#ifdef WOWDECOMP_TOOL_FEATURES
-#include "WoW/Source/WorldClient/WorldEditHooks.h"
-#endif
 #include <malloc.h>
 
 // STATIC: 0x00AEEBF8
@@ -613,11 +610,6 @@ void CMapRenderChunk::UpdatePools() {
 
     int32_t radius = 1 - static_cast<int32_t>(World::farClip * -OO_COORD_TO_CHUNK);
     uint32_t count = (2 * radius * radius + 1) & ~1u;
-#ifdef WOWDECOMP_TOOL_FEATURES
-    if (const WorldEditView* editorView = WorldEditGetView()) {
-        count = editorView->m_terrainBufferCount;
-    }
-#endif
 
     CMapRenderChunk::s_pnEstimateVertex = TERRAIN_CHUNK_VERTEX_COUNT * count;
     CMapRenderChunk::s_pnEstimateIndex = TERRAIN_INDEX_COUNT_PER_CHUNK * count;
@@ -1811,7 +1803,7 @@ void CMapRenderChunk::RenderZoneDebug() {
     }
 
     GxRsSet(GxRs_Lighting, 1);
-    // The terrain vertices may carry a color (GxVBF_PNC). With the default GxRs_ColorMaterial 0, the D3D device takes
+    // The terrain vertices may carry a color (GxVBF_PNC). With the default GxRs_ColorMaterial 0, the device takes
     // the ambient and diffuse colors from it instead of the material, and the chunk comes out black. Any value other
     // than 0, 1 (specular from the vertex) and 2 (emissive from the vertex) leaves every color to the material.
     GxRsSet(GxRs_ColorMaterial, 3);

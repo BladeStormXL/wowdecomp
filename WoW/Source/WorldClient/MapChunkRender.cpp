@@ -45,9 +45,6 @@ static const uint16_t s_bitMask[8] = { 0x1, 0x2, 0x4, 0x8, 0x10, 0x20, 0x40, 0x8
 static const uint32_t s_bitShift[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 
 
-#ifdef WOWDECOMP_TOOL_FEATURES
-#include "WoW/Source/WorldClient/WorldEditHooks.h"
-#endif
 #include <malloc.h>
 #include "CMapChunk.h"
 #include "WoW/Source/WorldClient/DetailDoodad.h"
@@ -206,12 +203,7 @@ void CMapRenderChunk::InitializeVertexShaderConstants(const C44Matrix& world, co
 void CMapRenderChunk::SetVertexShader(CMapRenderChunk* renderChunk, int32_t nTextures, BOOL chunkSpecular) {
     STORM_ASSERT(nTextures <= 5);
     SVertexShaderConstants& consts = CMapRenderChunk::s_vertexShaderConsts;
-#ifdef WOWDECOMP_TOOL_FEATURES
-    // Tool features: the world editor's Specular view toggle (WorldEditHooks.h).
-    int32_t specular = WorldEditUseTerrainSpecular(CMap::enableSpecularTerrain);
-#else
     int32_t specular = CMap::enableSpecularTerrain;
-#endif
     int32_t vertexColor = CMapRenderChunk::s_gxBufVertexFormat == GxVBF_PNC;
 
     CM2Lighting lighting(renderChunk->m_sphere);

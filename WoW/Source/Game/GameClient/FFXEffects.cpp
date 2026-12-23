@@ -456,8 +456,10 @@ void PassNetherBlur::Execute() {
     constants[3] = 0.0f;
     g_theGxDevicePtr->ShaderConstantsSet(GxSh_Vertex, 1, constants, 1);
 
-    float convergence = g_theGxDevicePtr->StereoGetConvergence();
-    g_theGxDevicePtr->ShaderConstantsSet(GxSh_Vertex, 2, &convergence, 1);
+    // The convergence of stereoscopic rendering, which the device does not have: its default.
+    constants[0] = 1.0f;
+    constants[1] = 0.0f;
+    g_theGxDevicePtr->ShaderConstantsSet(GxSh_Vertex, 2, constants, 1);
 
     CGxTex* target = TextureGetGxTex(FFX::s_quart[1].texture, 1, nullptr);
     GxRsSet(GxRs_ScissorTest, 0);

@@ -7,7 +7,7 @@
 #include "Engine/Source/Gx/CGxPool.h"
 #include "Engine/Source/Storm/H/storm.h"
 
-// Tool features: GxuBufferCache (4.1 Engine/Source/Gxu/GxuBufferCache.cpp, 13850 Mac 0x00AE5810..0x00AE6970).
+// Debug features: GxuBufferCache (4.1 Engine/Source/Gxu/GxuBufferCache.cpp, 13850 Mac 0x00AE5810..0x00AE6970).
 // Shared vertex/index buffers addressed by small handles; the debug shape factories keep one handle each. Every entry
 // owns one CGxPool sized for exactly one CGxBuf. Buffers survive until ReleaseCache, except that a device reset
 // invalidates them: Exists notices (the buffer lost m_hasData or m_valid), frees the pair, and the owner recreates it

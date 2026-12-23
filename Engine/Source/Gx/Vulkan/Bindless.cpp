@@ -9,6 +9,20 @@ namespace GxVk {
 static constexpr uint32_t IMAGE_BINDING = 0;
 static constexpr uint32_t SAMPLER_BINDING = 1;
 static constexpr VkPipelineStageFlags2 SHADER_STAGES = VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+static constexpr uint32_t VENDOR_NVIDIA = 0x10DE;
+
+/**
+ * The LOD bias of an anisotropic sampler. NVIDIA's Direct3D 9 driver takes a slightly finer mip as soon as anisotropy is on,
+ * its Vulkan driver does not: without this, floors, ground and cut-out leaves come out softer than with Direct3D 9. The values
+ * are measured, in the 1/256 steps of the hardware; 8x and 16x share theirs. Other vendors were not measured and get none.
+ */
+static float AnisotropyBias(uint32_t vendor, float anisotropy) {
+    if (vendor != VENDOR_NVIDIA || anisotropy < 2.0f) {
+        return 0.0f;
+    }
+
+    return anisotropy < 4.0f ? -42.0f / 256.0f : anisotropy < 8.0f ? -54.0f / 256.0f : -64.0f / 256.0f;
+}
 
 bool Bindless::Create(Context& context, Frames& frames) {
     this->m_context = &context;
@@ -197,6 +211,7 @@ uint32_t Bindless::Sampler(const SamplerDesc& desc) {
     info.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     info.anisotropyEnable = anisotropy > 1.0f;
     info.maxAnisotropy = std::max(anisotropy, 1.0f);
+    info.mipLodBias = AnisotropyBias(this->m_context->m_properties.vendorID, anisotropy);
     info.compareEnable = desc.compare;
     info.compareOp = desc.compare ? VK_COMPARE_OP_LESS_OR_EQUAL : VK_COMPARE_OP_NEVER;
     // 0.25 and not 0: at 0 every sample counts as magnified, and the minification filter is never used.

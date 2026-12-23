@@ -27,7 +27,6 @@ struct CGxFormat {
     };
 
     /* 0000 */ uint32_t apiSpecificModeID;
-    /* 0004 */ bool hwTnL;
     /* 0005 */ bool hwCursor;
     /* 0006 */ int8_t fixLag;
     /* 0007 */ int8_t window;
@@ -42,13 +41,11 @@ struct CGxFormat {
     /* 0028 */ CGxFormat::Format colorFormat;
     /* 002C */ uint32_t refreshRate;
     /* 0030 */ uint32_t vsync;
-    /* 0034 */ bool stereoEnabled;
-    /* 0035 */ uint8_t unused_0035[3];
     /* 0038 */ int32_t fixedFunction [6];
     /* 0050 */ C2iVector pos;
 
     CGxFormat();
-    CGxFormat(bool window, const C2iVector& size, CGxFormat::Format colorFormat, CGxFormat::Format depthFormat, uint32_t refreshRate, uint32_t vsync, bool hwTnL, bool fixLag, bool hwCursor, bool aspect, int32_t maximize);
+    CGxFormat(bool window, const C2iVector& size, CGxFormat::Format colorFormat, CGxFormat::Format depthFormat, uint32_t refreshRate, uint32_t vsync, bool fixLag, bool hwCursor, bool aspect, int32_t maximize);
 };
 
 #endif

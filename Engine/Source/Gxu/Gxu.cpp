@@ -122,25 +122,14 @@ void GxuXformCreateOrthoDepth(float minX, float maxX, float minY, float maxY, fl
     dst.c1 = 0.0f;
     dst.d1 = -((maxY + minY) / (maxY - minY));
 
-    bool stereo = g_theGxDevicePtr->StereoEnabled();
     dst.a2 = 0.0f;
     dst.b2 = 0.0f;
-
-    if (stereo) {
-        dst.c2 = 1.00008f;
-        dst.d2 = -0.400016f;
-        dst.a3 = 0.0f;
-        dst.b3 = 0.0f;
-        dst.c3 = 1.0f;
-        dst.d3 = 0.0f;
-    } else {
-        dst.c2 = 2.0f / (maxZ - minZ);
-        dst.d2 = -((maxZ + minZ) / (maxZ - minZ));
-        dst.a3 = 0.0f;
-        dst.b3 = 0.0f;
-        dst.c3 = 0.0f;
-        dst.d3 = 1.0f;
-    }
+    dst.c2 = 2.0f / (maxZ - minZ);
+    dst.d2 = -((maxZ + minZ) / (maxZ - minZ));
+    dst.a3 = 0.0f;
+    dst.b3 = 0.0f;
+    dst.c3 = 0.0f;
+    dst.d3 = 1.0f;
 }
 
 // VERIFY: 659431cb auto

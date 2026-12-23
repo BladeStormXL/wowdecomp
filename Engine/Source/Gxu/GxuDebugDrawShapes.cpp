@@ -9,7 +9,7 @@
 #include "Engine/Source/Gx/CGxDevice/Types.h"
 #include "Engine/Source/Gx/Gx.h"
 
-// Tool features: Gxu debug shapes (4.1 Engine/Source/Gxu/GxuDebugDrawShapes.cpp, see GxuDebugDraw.h).
+// Debug features: Gxu debug shapes (4.1 Engine/Source/Gxu/GxuDebugDrawShapes.cpp, see GxuDebugDraw.h).
 // 4.1 addresses are the 13850 Mac build's. Geometry, LOD tables and render states are 4.1's; the draw loop is this
 // port's (4.1 retail kept no caller of the factories).
 
@@ -385,7 +385,7 @@ float GxuDirectionalSphereShapeFactory::GetRadius() const {
 //
 // A unit-radius band around the z axis: 32 vertex pairs at angle k * pi/16, (cos, sin, 2) and (cos, sin, -2). Each
 // quad between neighbouring pairs is written with both windings, so the band shows from inside and outside under
-// culling. The band is 4 units tall; the editor flattens it into a ring on the ground around an object, showing its z
+// culling. The band is 4 units tall; Blizzard's editor flattens it into a ring on the ground around an object, showing its z
 // orientation, with its transform's z scale.
 //
 // 4.1 writes 384 indices (32 quads x 12) but GetNumIndices returns 192, which as an index count covers only the first
@@ -718,8 +718,8 @@ void GxuDebugShapeDrawer::Draw(const TSGrowableArray<GxuDebugShapeObject>& objec
 
 static const uint32_t PRIM_BATCH_VERTICES = 0xC000; // a multiple of 2 and 3
 
-// Port: depth bias for depth-tested lines and triangles, in GxRs_PolygonOffset units (1/65536 of the depth range; the D3D
-// device sends it negated as D3DRS_DEPTHBIAS). Debug prims mostly
+// Port: depth bias for depth-tested lines and triangles, in GxRs_PolygonOffset units (1/65536 of the depth range; the
+// device negates it). Debug prims mostly
 // trace existing surfaces (collision meshes lying on the model they collide for, paths on the ground) and would
 // otherwise z-fight with them. Same order of size as the 3.3.5 shadow bias (2 * 3.0518044e-05 per unit).
 static const float PRIM_DEPTH_BIAS = 2.0f / 65536.0f;

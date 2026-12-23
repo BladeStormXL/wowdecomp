@@ -16,16 +16,6 @@ enum GX_PCI_VENDOR : uint16_t {
     GX_PCI_VENDOR_INTEL = 0x8086,
 };
 
-// 0 and 5 are the two OpenGL devices of the original client, not supported here.
-enum EGxApi {
-    GxApi_D3d9 = 1,
-    GxApi_D3d9Ex = 2,
-    GxApi_D3d10 = 3,
-    GxApi_D3d11 = 4,
-    GxApi_Vulkan = 6,
-    GxApis_Last = 7,
-};
-
 enum EGxEnable : int32_t {
     Gx_Disable = 0,
     Gx_Enable = 1,
@@ -254,7 +244,6 @@ class CGxCaps {
     /* 010C */ int32_t m_pointSprite;
     /* 0110 */ uint32_t m_blendFactor;
     /* 0114 */ uint32_t unused_0114 [5];
-    /* 012C */ int32_t m_stereoAvailable;
     /* 0130 */ int32_t m_shaderAlphaRef;
     /* 0134 */ int32_t unk_0134;
     /* 0138 */ int32_t unk_0138;
@@ -288,8 +277,7 @@ enum EGxPoolUsage {
     GxPoolUsages_Last = 3,
 };
 
-// GxRs_ColorWrite channel mask; the D3D devices pass it straight to
-// D3DRS_COLORWRITEENABLE, so the bits follow that layout (inferred names).
+// GxRs_ColorWrite channel mask. The original hands it to Direct3D 9 as it is, so the bits have that layout (inferred names).
 enum EGxColorWrite : int32_t {
     GxColorWrite_None = 0x0,
     GxColorWrite_Red = 0x1,

@@ -1,5 +1,5 @@
 # RenderBench64: draws the game world with no server nor login, saves pictures and measures the frame times, to compare
-# the graphics devices. It links the engine and the client libraries as the client does, and defines itself
+# one state of the renderer with another. It links the engine and the client libraries as the client does, and defines itself
 # what the client's executable defines for them (Startup.cpp).
 file(GLOB PRIVATE_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
 

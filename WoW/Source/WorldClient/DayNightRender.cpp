@@ -48,9 +48,6 @@ static C3Vector s_glareVertices[4] = { C3Vector(0.0f, -0.5f, 0.5f), C3Vector(0.0
 // STATIC: 0x00AF4CE0
 static C2Vector s_glareTexCoords[4] = { C2Vector(0.0f, 0.0f), C2Vector(1.0f, 0.0f), C2Vector(0.0f, 1.0f), C2Vector(1.0f, 1.0f) };
 
-#ifdef WOWDECOMP_TOOL_FEATURES
-#include "WoW/Source/WorldClient/WorldEditHooks.h"
-#endif
 #include "WoW/Source/DebugFeatures.h"
 #include <cstdint>
 #include "Engine/Source/Tempest/Color.h"
@@ -158,12 +155,6 @@ float DayNight::DNGlare::GetPointOcclusion() {
         return 0.0f;
     }
 
-#ifdef WOWDECOMP_TOOL_FEATURES
-    // The standalone editor's scene models have already been tested by World::Intersect.
-    if (WorldEditGetView()) {
-        return 1.0f;
-    }
-#endif
     return !CGWorldFrame::GetActive()->HitTestModelList(start, end);
 }
 

@@ -1,10 +1,13 @@
 #include <bit>
+#include <cfloat>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <string>
 #include "Engine/Source/Gx/Buffer.h"
 #include "Engine/Source/Gx/CGxDeviceVulkan/DrawState.h"
+#include "Engine/Source/Gx/CGxDeviceVulkan/ViewportRect.h"
+#include "Engine/Source/Gx/Vulkan/ShaderPack.h"
 
 using namespace GxVk;
 
@@ -54,64 +57,67 @@ static void SetPipeline(CGxDeviceVulkan::DrawState& state, T& field, T value) {
 }
 
 /**
- * Translates a program of the game, and keeps it for good when it is refused too, so that it is said once.
+ * The variant of a program of the game for a draw, translated the first time. A refused one is remembered, so that it is
+ * said once.
+ *
+ * @return null when it is refused
  */
-static CGxDeviceVulkan::DrawState::Shader* TranslateShader(CGxDeviceVulkan& device, CGxShader* gxShader, bool pixel) {
-    CGxDeviceVulkan::DrawState& state = *device.m_drawState;
-    auto owned = std::make_unique<CGxDeviceVulkan::DrawState::Shader>();
-    CGxDeviceVulkan::DrawState::Shader* shader = owned.get();
+static const Program* ShaderVariant(CGxDeviceVulkan& device, CGxShader* gxShader, CGxDeviceVulkan::DrawState::Shader* shader, uint32_t variant) {
+    if (shader->asked & (1u << variant)) {
+        return shader->variants[variant];
+    }
+
+    const bool first = !shader->asked;
+    const bool pixel = gxShader->target == GxSh_Pixel;
+    shader->asked |= 1u << variant;
+
+    TranslateOptions options;
+    options.alphaTest = pixel && variant;
+    options.clipPlanes = pixel ? 0 : static_cast<uint8_t>(variant);
+    Translation translation;
     std::string error;
 
     if (!gxShader->code.Count()) {
         error = "no code";
-    } else if (Translate(gxShader->code.m_data, gxShader->code.Count(), pixel, shader->translation, &error)) {
-        const std::vector<uint32_t>& spirv = shader->translation.spirv;
-        shader->program = device.m_pipelines.GetProgram(spirv.data(), spirv.size() * sizeof(uint32_t), "main", nullptr, 0);
+    } else if (GetShaderPack().Translate(gxShader->code.m_data, gxShader->code.Count(), options, translation, &error)) {
+        const std::vector<uint32_t>& spirv = translation.spirv;
+        shader->variants[variant] = device.m_pipelines.GetProgram(spirv.data(), spirv.size() * sizeof(uint32_t), "main", nullptr, 0);
 
-        if (!shader->program) {
+        if (!shader->variants[variant]) {
             error = "refused by the driver";
         }
     }
 
-    if (!shader->program) {
-        CGxDevice::Log("CGxDeviceVulkan: %s shader %s cannot be drawn: %s", pixel ? "pixel" : "vertex", gxShader->m_key.m_str ? gxShader->m_key.m_str : "?", error.c_str());
+    if (!shader->variants[variant]) {
+        CGxDevice::Log("CGxDeviceVulkan: %s shader %s (variant %u) cannot be drawn: %s", pixel ? "pixel" : "vertex", gxShader->m_key.m_str ? gxShader->m_key.m_str : "?", variant, error.c_str());
     }
 
-    std::vector<uint32_t>().swap(shader->translation.spirv);
-    gxShader->apiSpecific = shader;
-    state.shaders.push_back(std::move(owned));
-    return shader;
+    // What a program reads is the same in all its variants.
+    if (first) {
+        std::vector<uint32_t>().swap(translation.spirv);
+        shader->translation = std::move(translation);
+    }
+
+    return shader->variants[variant];
 }
 
 /**
- * The program of a pixel shader for a draw without the alpha test, or the one with it when there is no other.
+ * What the draws keep of a program of the game, made the first time.
+ *
+ * @param variant  the variant to translate with it, for what the program reads
  */
-static const Program* NoAlphaTestProgram(CGxDeviceVulkan& device, CGxShader* gxShader, CGxDeviceVulkan::DrawState::Shader* shader) {
-    if (!shader->noAlphaTestMade) {
-        shader->noAlphaTestMade = true;
-        Translation translation;
-
-        if (Translate(gxShader->code.m_data, gxShader->code.Count(), false, translation, nullptr)) {
-            shader->noAlphaTest = device.m_pipelines.GetProgram(translation.spirv.data(), translation.spirv.size() * sizeof(uint32_t), "main", nullptr, 0);
-        }
+static CGxDeviceVulkan::DrawState::Shader* FindShader(CGxDeviceVulkan& device, CGxShader* gxShader, uint32_t variant) {
+    if (!gxShader->apiSpecific) {
+        device.m_drawState->shaders.push_back(std::make_unique<CGxDeviceVulkan::DrawState::Shader>());
+        gxShader->apiSpecific = device.m_drawState->shaders.back().get();
+        ShaderVariant(device, gxShader, static_cast<CGxDeviceVulkan::DrawState::Shader*>(gxShader->apiSpecific), variant);
     }
 
-    return shader->noAlphaTest ? shader->noAlphaTest : shader->program;
+    return static_cast<CGxDeviceVulkan::DrawState::Shader*>(gxShader->apiSpecific);
 }
 
 bool CGxDeviceVulkan::ICreateDrawState() {
     this->m_drawState = new DrawState();
-    DrawState& state = *this->m_drawState;
-
-    // One attribute of four floats, read with a stride of 0.
-    state.zeros = this->m_vk.CreateBuffer(sizeof(float) * 4, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, BufferMemory::Upload, "missing vertex inputs");
-
-    if (!state.zeros.handle || !state.zeros.mapped) {
-        this->IDestroyDrawState();
-        return false;
-    }
-
-    memset(state.zeros.mapped, 0, sizeof(float) * 4);
 
     if (!this->m_vk.m_features.scaledVertexFormats) {
         CGxDevice::Log("CGxDeviceVulkan: the GPU has no scaled vertex formats, skinned models will not draw right");
@@ -133,7 +139,6 @@ void CGxDeviceVulkan::IDestroyDrawState() {
     }
 
     this->IReleaseShaders();
-    this->m_vk.DestroyBuffer(this->m_drawState->zeros);
     delete this->m_drawState;
     this->m_drawState = nullptr;
 }
@@ -325,7 +330,7 @@ void CGxDeviceVulkan::IRsSendToHw(EGxRenderState which) {
             break;
 
         case GxRs_AlphaRef:
-            state.dirty |= DrawState::DIRTY_ALPHA_TEST | DrawState::DIRTY_FIXED_KEY;
+            state.dirty |= DrawState::DIRTY_VARIANTS | DrawState::DIRTY_FIXED_KEY;
             break;
 
         case GxRs_FogStart:
@@ -374,6 +379,11 @@ void CGxDeviceVulkan::IRsSendToHw(EGxRenderState which) {
             state.dirty |= DrawState::DIRTY_FIXED_KEY | DrawState::DIRTY_FIXED_VERTEX;
             break;
 
+        case GxRs_ClipPlaneMask:
+            state.registers[0].clipPlanes = false;
+            state.dirty |= DrawState::DIRTY_VARIANTS | DrawState::DIRTY_FIXED_KEY;
+            break;
+
         case GxRs_PointScaleMin:
         case GxRs_PointScaleMax:
             state.dirty |= DrawState::DIRTY_FIXED_VERTEX;
@@ -386,7 +396,6 @@ void CGxDeviceVulkan::IRsSendToHw(EGxRenderState which) {
         case GxRs_NormalizeNormals:
         case GxRs_Lighting:
         case GxRs_Fog:
-        case GxRs_ClipPlaneMask:
         case GxRs_PointSprite:
         case GxRs_ColorMaterial:
             state.dirty |= DrawState::DIRTY_FIXED_KEY;
@@ -425,6 +434,8 @@ void CGxDeviceVulkan::ISyncPrograms() {
     DrawState& state = *this->m_drawState;
     CGxShader* vertexShader = static_cast<CGxShader*>(this->m_appRenderStates[GxRs_VertexShader].mValue.m_data.p);
     CGxShader* pixelShader = static_cast<CGxShader*>(this->m_appRenderStates[GxRs_PixelShader].mValue.m_data.p);
+    const int32_t alphaRef = this->m_appRenderStates[GxRs_AlphaRef].mValue.m_data.i[0];
+    const uint32_t clipPlanes = std::bit_width(this->m_appRenderStates[GxRs_ClipPlaneMask].mValue.m_data.u[0] & ((1u << GXVK_CLIP_PLANES) - 1));
 
     if (state.dirty & DrawState::DIRTY_PROGRAMS) {
         const bool fixedVertex = !state.vertexShader;
@@ -432,17 +443,13 @@ void CGxDeviceVulkan::ISyncPrograms() {
         const uint32_t inputs = fixedVertex ? s_fixedInputs : state.vertexShader->translation.inputs;
         state.vertexShader = nullptr;
         state.pixelShader = nullptr;
-        state.refused = false;
 
         if (vertexShader) {
             if (!vertexShader->loaded) {
                 this->IShaderCreate(vertexShader);
             }
 
-            DrawState::Shader* shader = static_cast<DrawState::Shader*>(vertexShader->apiSpecific);
-            state.vertexShader = shader ? shader : TranslateShader(*this, vertexShader, false);
-            state.refused |= !state.vertexShader->program;
-            SetPipeline(state, state.pipeline.vertex, state.vertexShader->program);
+            state.vertexShader = FindShader(*this, vertexShader, clipPlanes);
         }
 
         if (pixelShader) {
@@ -450,9 +457,7 @@ void CGxDeviceVulkan::ISyncPrograms() {
                 this->IShaderCreate(pixelShader);
             }
 
-            DrawState::Shader* shader = static_cast<DrawState::Shader*>(pixelShader->apiSpecific);
-            state.pixelShader = shader ? shader : TranslateShader(*this, pixelShader, true);
-            state.refused |= !state.pixelShader->program;
+            state.pixelShader = FindShader(*this, pixelShader, alphaRef > 0);
             state.samplers = state.pixelShader->translation.samplers;
         }
 
@@ -464,23 +469,29 @@ void CGxDeviceVulkan::ISyncPrograms() {
         if (!state.vertexShader || !state.pixelShader || fixedVertex || fixedPixel) {
             state.dirty |= DrawState::DIRTY_FIXED_KEY;
         }
-
-        state.dirty |= DrawState::DIRTY_ALPHA_TEST;
     }
 
-    if (state.pixelShader && !state.refused) {
-        const int32_t alphaRef = this->m_appRenderStates[GxRs_AlphaRef].mValue.m_data.i[0];
+    state.refused = false;
 
+    if (state.vertexShader) {
+        const Program* program = ShaderVariant(*this, vertexShader, state.vertexShader, clipPlanes);
+        SetPipeline(state, state.pipeline.vertex, program);
+        state.clipPlanes = clipPlanes;
+        state.refused |= !program;
+    }
+
+    if (state.pixelShader) {
         if (alphaRef > 0) {
             const uint32_t word = GXVK_FIXED_ALPHA_TEST | (GXVK_COMPARE_GREATER_EQUAL << GXVK_FIXED_ALPHA_FUNC_SHIFT) | ((alphaRef > 255 ? 255u : static_cast<uint32_t>(alphaRef)) << GXVK_FIXED_ALPHA_REF_SHIFT);
             state.Push(state.push.fixedState[GXVK_FIXED_WORD_PIXEL], word);
-            SetPipeline(state, state.pipeline.pixel, state.pixelShader->program);
-        } else {
-            SetPipeline(state, state.pipeline.pixel, NoAlphaTestProgram(*this, pixelShader, state.pixelShader));
         }
+
+        const Program* program = ShaderVariant(*this, pixelShader, state.pixelShader, alphaRef > 0);
+        SetPipeline(state, state.pipeline.pixel, program);
+        state.refused |= !program;
     }
 
-    state.dirty &= ~(DrawState::DIRTY_PROGRAMS | DrawState::DIRTY_ALPHA_TEST);
+    state.dirty &= ~(DrawState::DIRTY_PROGRAMS | DrawState::DIRTY_VARIANTS);
 }
 
 /**
@@ -550,18 +561,14 @@ void CGxDeviceVulkan::ISyncLayout() {
     PipelineDesc& pipeline = state.pipeline;
     uint32_t count = 0;
     bool changed = false;
-    state.zeroStream = (inputs & ~bound) != 0;
 
     for (uint32_t location = 0; location < GXVK_INPUTS; location++) {
-        if (!(inputs & (1u << location))) {
+        // An input without data is left out: the pipeline has it read zeros.
+        if (!(inputs & bound & (1u << location))) {
             continue;
         }
 
-        VertexAttribute attribute = byLocation[location];
-
-        if (!(bound & (1u << location))) {
-            attribute = { static_cast<uint8_t>(location), static_cast<uint8_t>(state.streamCount), 0, VK_FORMAT_R32G32B32A32_SFLOAT };
-        }
+        const VertexAttribute& attribute = byLocation[location];
 
         if (!(pipeline.attributes[count] == attribute)) {
             pipeline.attributes[count] = attribute;
@@ -623,6 +630,9 @@ void CGxDeviceVulkan::ISyncTextures() {
  * Gives a translated program its registers: the shadow constants it reads, copied again when one of them changed or
  * when the program reads more of them than the last copy holds.
  *
+ * A vertex program that clips has its planes after its registers: they change with the model, like the registers, and
+ * the push constants have no room for them beside a fixed function pixel stage's key.
+ *
  * @param stage  0 for the vertex program, 1 for the pixel program
  */
 bool CGxDeviceVulkan::ISyncRegisters(uint32_t stage, uint32_t rows) {
@@ -635,17 +645,47 @@ bool CGxDeviceVulkan::ISyncRegisters(uint32_t stage, uint32_t rows) {
         shadow.dirtyMax = 0;
     }
 
-    if (rows > registers.rows) {
+    const bool clip = !stage && this->m_drawState->clipPlanes;
+
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    // Debug feature: a register nobody ever set holds FLT_MAX.
+    DrawState::Shader& shader = stage ? *this->m_drawState->pixelShader : *this->m_drawState->vertexShader;
+
+    for (uint32_t i = 0; i < rows && !shader.unsetReported; i++) {
+        if ((shader.translation.floatReads[i / 64] >> (i % 64) & 1) && shadow.constants[i * 4] == FLT_MAX) {
+            const CGxShader* gxShader = static_cast<const CGxShader*>(this->m_appRenderStates[stage ? GxRs_PixelShader : GxRs_VertexShader].mValue.m_data.p);
+            CGxDevice::Log("CGxDeviceVulkan: %s shader %s reads c%u, which nobody set", stage ? "pixel" : "vertex", gxShader->m_key.m_str ? gxShader->m_key.m_str : "?", i);
+            shader.unsetReported = true;
+        }
+    }
+#endif
+
+    if (rows > registers.rows || (clip && !registers.clipPlanes)) {
         const uint32_t bytes = rows * 4 * sizeof(float);
-        const Slice slice = this->m_frames.Upload(bytes, 16);
+        const Slice slice = this->m_frames.Upload(clip ? GXVK_CLIPPED_REGISTER_BYTES : bytes, 16);
 
         if (!slice.data) {
             return false;
         }
 
         memcpy(slice.data, shadow.constants, bytes);
+
+        if (clip) {
+            C4Plane* planes = reinterpret_cast<C4Plane*>(slice.data + GXVK_REGISTER_BYTES);
+            const uint32_t mask = this->m_appRenderStates[GxRs_ClipPlaneMask].mValue.m_data.u[0];
+
+            for (uint32_t i = 0; i < GXVK_CLIP_PLANES; i++) {
+                if (mask & (1u << i)) {
+                    memcpy(&planes[i], &this->m_clipPlane[i], sizeof(C4Plane));
+                } else {
+                    memset(&planes[i], 0, sizeof(C4Plane));
+                }
+            }
+        }
+
         registers.address = slice.address;
         registers.rows = rows;
+        registers.clipPlanes = clip;
     }
 
     GxVk::Push& push = this->m_drawState->push;
@@ -660,10 +700,10 @@ bool CGxDeviceVulkan::ISyncRegisters(uint32_t stage, uint32_t rows) {
 bool CGxDeviceVulkan::ISyncVertexBuffers(VkCommandBuffer commands) {
     DrawState& state = *this->m_drawState;
     DrawState::Bound& bound = state.bound;
-    VkBuffer buffers[DrawState::MAX_BINDINGS];
-    VkDeviceSize offsets[DrawState::MAX_BINDINGS];
-    VkDeviceSize strides[DrawState::MAX_BINDINGS];
-    uint32_t count = state.streamCount;
+    VkBuffer buffers[DrawState::MAX_STREAMS];
+    VkDeviceSize offsets[DrawState::MAX_STREAMS];
+    VkDeviceSize strides[DrawState::MAX_STREAMS];
+    const uint32_t count = state.streamCount;
 
     if (this->m_primVertexFormat < GxVertexBufferFormats_Last) {
         state.streams[0] = this->m_primVertexBuf;
@@ -688,13 +728,6 @@ bool CGxDeviceVulkan::ISyncVertexBuffers(VkCommandBuffer commands) {
         offsets[0] %= strides[0];
     }
 
-    if (state.zeroStream) {
-        buffers[count] = state.zeros.handle;
-        offsets[count] = 0;
-        strides[count] = 0;
-        count++;
-    }
-
     if (count && (memcmp(bound.vertexBuffers, buffers, count * sizeof(VkBuffer)) || memcmp(bound.vertexOffsets, offsets, count * sizeof(VkDeviceSize)) || memcmp(bound.vertexStrides, strides, count * sizeof(VkDeviceSize)))) {
         vkCmdBindVertexBuffers2(commands, 0, count, buffers, offsets, nullptr, strides);
         memcpy(bound.vertexBuffers, buffers, count * sizeof(VkBuffer));
@@ -710,26 +743,8 @@ bool CGxDeviceVulkan::ISyncVertexBuffers(VkCommandBuffer commands) {
  * centres those of Direct3D 9.
  */
 VkViewport CGxDeviceVulkan::IViewport() {
-    const float width = static_cast<float>(this->m_targets.width);
-    const float height = static_cast<float>(this->m_targets.height);
-    const float x = floorf(this->m_viewport.x.l * width + 0.5f);
-    float y = floorf((1.0f - this->m_viewport.y.h) * height + 0.5f);
-
-    VkViewport viewport;
-    viewport.width = floorf(this->m_viewport.x.h * width - x + 0.5f);
-    // The height is taken before the origin is turned.
-    viewport.height = floorf((1.0f - this->m_viewport.y.l) * height - y + 0.5f);
-
-    if (!this->m_targets.backBuffer) {
-        y = floorf(this->m_viewport.y.l * height);
-    }
-
-    viewport.x = x + 0.5f;
-    viewport.y = y + 0.5f;
-    viewport.width = viewport.width < 1.0f ? 1.0f : viewport.width;
-    viewport.height = viewport.height < 1.0f ? 1.0f : viewport.height;
-    viewport.minDepth = this->m_viewport.z.l;
-    viewport.maxDepth = this->m_viewport.z.h;
+    const ViewportRect rect(this->m_viewport, this->m_targets.width, this->m_targets.height, this->m_targets.backBuffer);
+    const VkViewport viewport = { rect.x + 0.5f, rect.y + 0.5f, rect.width, rect.height, this->m_viewport.z.l, this->m_viewport.z.h };
     return viewport;
 }
 
@@ -892,7 +907,13 @@ bool CGxDeviceVulkan::IStateSync(EGxPrim primType, bool indexed) {
         state.dirty |= DrawState::DIRTY_SCISSOR;
     }
 
-    if (state.dirty & (DrawState::DIRTY_PROGRAMS | DrawState::DIRTY_ALPHA_TEST)) {
+    if (this->m_clipPlaneMask) {
+        this->m_clipPlaneMask = 0;
+        state.registers[0].clipPlanes = false;
+        state.dirty |= DrawState::DIRTY_FIXED_VERTEX;
+    }
+
+    if (state.dirty & (DrawState::DIRTY_PROGRAMS | DrawState::DIRTY_VARIANTS)) {
         this->ISyncPrograms();
     }
 

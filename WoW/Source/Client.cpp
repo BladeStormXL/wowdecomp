@@ -66,7 +66,6 @@
 #include "WoW/Source/Hardware.h"
 #include "WoW/Source/WowSysMessageOutput.h"
 #include "WoW/Source/DebugFeatures.h"
-#include "WoW/Source/Ui/WorldFrame_DebugDrawTest.h"
 #include "Engine/Source/Base/CDataStore.h"
 #include "Engine/Source/Tempest/C3Vector.h"
 #include "WoW/Source/Net/Types.h"
@@ -251,33 +250,6 @@ CRndSeed g_rndSeed(0);
 
 // STATIC: 0x00B2FA38
 static TSGrowableArray<SArchive*> s_archiveHandles;
-#ifdef WOWDECOMP_TOOL_FEATURES
-// Keep baseline line numbers for the client's file/line diagnostics after each tool-only block.
-static SArchive* s_projectAssetArchive;
-
-static void OpenProjectAssetArchive() {
-    char exePath[260];
-    OsGetExePath(exePath, sizeof(exePath));
-
-    char iniPath[260];
-    if (snprintf(iniPath, sizeof(iniPath), "%sWowEdit.ini", exePath) >= sizeof(iniPath) || !OsFileExists(iniPath)) {
-        return;
-    }
-
-    char setting[260];
-    GetPrivateProfileStringA("WowEdit", "ProjectPath", "data", setting, sizeof(setting), iniPath);
-    const char* path = *setting ? setting : "data";
-    const bool absolute = path[1] == ':' || (path[0] == '\\' && path[1] == '\\');
-    char joined[520];
-    snprintf(joined, sizeof(joined), "%s%s", absolute ? "" : exePath, path);
-
-    char project[260];
-    const DWORD length = GetFullPathNameA(joined, sizeof(project), project, nullptr);
-    if (length && length < sizeof(project)) {
-        SFile::OpenDirectoryArchive(project, INT32_MAX, &s_projectAssetArchive);
-    }
-}
-#endif
 #line 253
 
 // STATIC: 0x00B2FE48
@@ -1197,12 +1169,6 @@ static bool OpenArchiveWithRetry(const char* name, int32_t priority, uint32_t sl
 // VERIFY: 47b56ac0 manual
 // OFFSET: 0x00404AD0
 static void CloseAllArchives() {
-#ifdef WOWDECOMP_TOOL_FEATURES
-    if (s_projectAssetArchive) {
-        SFile::CloseArchive(s_projectAssetArchive);
-        s_projectAssetArchive = nullptr;
-    }
-#endif
 #line 1174
     for (uint32_t i = s_archiveHandles.Count(); i; i--) {
         if (s_archiveHandles[i - 1]) {
@@ -1790,9 +1756,6 @@ bool InitializeGlobal() {
     SFile::SetDataPathAlternate(dataPath);
     SFile::RebuildHash();
     OpenArchives();
-#ifdef WOWDECOMP_TOOL_FEATURES
-    OpenProjectAssetArchive();
-#endif
 #line 1760
 
     CVar* affinity = CVar::Register("processAffinityMask", "Sets which core(s) WoW may execute on - changes require restart to take effect", CVAR_FLAGS::CVAR_LATCH, "0", ProcessAffinityMaskCallback, CATEGORY_DEBUG, false, nullptr, false);
@@ -2923,9 +2886,6 @@ void ClientRegisterConsoleCommands() {
     g_readEULAVar = CVar::Register("readEULA", "Status of the EULA", CVAR_FLAGS::CVAR_NONE, "0", nullptr, CATEGORY_GAME, false, nullptr, false);
 #ifdef WOWDECOMP_DEBUG_FEATURES
     ClientDebugRegisterConsoleCommands();
-#endif
-#ifdef WOWDECOMP_TOOL_FEATURES
-    GxuDebugDrawTestRegister();
 #endif
     g_readTerminationWithoutNoticeVar = CVar::Register("readTerminationWithoutNotice", "Status of the Termination without Notice notice", CVAR_FLAGS::CVAR_NONE, "0", nullptr, CATEGORY_GAME, false, nullptr, false);
     g_readScanningVar = CVar::Register("readScanning", "Status of the Scanning notice", CVAR_FLAGS::CVAR_NONE, "0", nullptr, CATEGORY_GAME, false, nullptr, false);

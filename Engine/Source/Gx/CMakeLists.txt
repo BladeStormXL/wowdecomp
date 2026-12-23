@@ -1,9 +1,5 @@
 file(GLOB_RECURSE PRIVATE_SOURCES CONFIGURE_DEPENDS "*.cpp")
 
-if (NOT WIN32)
-    list(FILTER PRIVATE_SOURCES EXCLUDE REGEX "/CGxDevice(D3d|D3d9Ex)/")
-endif ()
-
 add_library(Gx STATIC
     ${PRIVATE_SOURCES}
 )
@@ -15,7 +11,6 @@ target_include_directories(Gx
 
 target_link_libraries(Gx
     PRIVATE
-        d3d9
         volk
         vulkan-memory-allocator
         spirv-headers
