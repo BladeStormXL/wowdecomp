@@ -68,6 +68,31 @@ Open the console with the `~` key (`²` on AZERTY keyboards).
 0.5.3 compiled some of these handlers without registering them (`showTerrain` and the commands after it in
 `World_Debug.cpp`). Their command names were made up from the handler names.
 
+## Entity callbacks (`WoW/Source/WorldClient/EntityFrameTrace_Debug.cpp`, port)
+
+The original ran the callback of each entity (game logic: `CGWorldFrame::ObjectEnumProc` and the others registered with
+`World::ObjectCreate`) in the middle of the cull that accepted it. The port's cull only fills a set, and the callbacks run
+over it afterwards, in the same order. Neither exists in any client; the names are the port's.
+
+| Command | Status | Notes |
+|---|---|---|
+| `entityLogicDeferred` (CVar) | untested | `1` (default): the callbacks run after the cull. `0`: the original route, each callback in the middle of the cull, to compare by eye. Read once a frame. Only debug-feature builds have the original route. |
+| `entityFrameTrace start` | untested | Starts a run of the equivalence check. While it runs with `entityLogicDeferred 1`, the cull records every entity test with what the test read (sphere, flags, cull state, model, parent groups), and each of them is read again at the point where the original would have run the test: just before the callback that follows it. A difference means a callback changed what a later test reads, so the original would have decided otherwise. Frames with `entityLogicDeferred 0` only have the order of the callbacks checked. |
+| `entityFrameTrace dump` | untested | Writes the counters of the run so far to `Logs\EntityFrameTrace.log` and goes on. |
+| `entityFrameTrace stop` | untested | Ends the run and writes it to `Logs\EntityFrameTrace.log` (appended, one block per run). |
+
+A block of the log gives, for the run: the frames checked, the entity tests and the callback turns, then three
+counts and the first 32 lines of each.
+
+- **Mismatches**: an entity changed between its test and the place of that test in the original (both values and the
+  last callback that ran are given), or a callback ran out of the cull's order. Expected: 0.
+- **Tripwire hits**: during the callbacks, something read the cull state of an entity (`World::QueryObjectVisible`, or
+  a `WORLD_QUERY_VISIBLE_OPAQUE` intersection). It now sees the whole cull instead of the part done so far. One line
+  per caller, as offsets in the executable to look up in the linker map; each has to be read by hand.
+- **Accepted differences**: an entity freed by a callback before its own turn (its callback runs on neither route),
+  and an entity created by a callback, which waits for the next frame where the original could accept it in the same
+  frame.
+
 ## Sky (`WoW/Source/WorldClient/DayNight_Debug.cpp`, DEBUG)
 
 | Command | Status |

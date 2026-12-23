@@ -1,4 +1,7 @@
 #include "MapMem.h"
+#ifdef WOWDECOMP_DEBUG_FEATURES
+#include "WoW/Source/DebugFeatures.h"
+#endif
 #include "WoW/Source/WorldClient/CMapArea.h"
 #include "CMap.h"
 #include "WoW/Source/Object/ObjectClient/Types.h"
@@ -287,6 +290,9 @@ CMapEntity* CMap::AllocEntity(int32_t linkToHead) {
     if (ObjectAlloc(*CMap::entityHeap, &memHandle, &object, false)) {
         entity = new (object) CMapEntity();
         entity->memHandle = memHandle;
+#ifdef WOWDECOMP_DEBUG_FEATURES
+        EntityFrameTraceCreated(entity);
+#endif
     } else {
         entity = nullptr;
     }

@@ -65,10 +65,15 @@ bool ZoneDebugIsInCurrentZone(float x, float y);
 // WorldClient/EntityFrameTrace_Debug.cpp
 void EntityFrameTraceRegisterConsoleCommands();
 void EntityFrameTraceBeginFrame();
+bool EntityFrameTraceInline();
+void EntityFrameTraceTest(CMapEntity* entity);
 void EntityFrameTraceAccepted(CMapEntity* entity, uint32_t set, uint32_t slot, uint32_t callFlags);
+void EntityFrameTraceBeginLogic();
 void EntityFrameTraceCall(CMapEntity* entity);
 void EntityFrameTraceEndLogic();
 void EntityFrameTraceFreed(CMapEntity* entity);
+void EntityFrameTraceCreated(CMapEntity* entity);
+void EntityFrameTraceTripwire(const char* reader);
 
 // WorldClient/DayNight_Debug.cpp
 void DayNightDebugRegisterConsoleCommands();

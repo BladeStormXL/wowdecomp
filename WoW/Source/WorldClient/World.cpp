@@ -2098,6 +2098,9 @@ int32_t World::QueryObjectVisible(CMapEntity* entity) {
     }
 
     STORM_ASSERT(entity->GetType() & CMapBaseObj::Type_Entity);
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    EntityFrameTraceTripwire("World::QueryObjectVisible");
+#endif
     return entity->culled == CMapStaticEntity::CULL_VISIBLE;
 }
 

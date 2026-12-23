@@ -1124,14 +1124,56 @@ void CWorldScene::ResetEntitySets() {
     CWorldScene::s_visibleSet.Reset();
 }
 
-// The cull accepted an entity.
+// The cull accepted an entity: its model animates this frame, and its callback waits for RunEntityLogic. The model
+// joins the animate list here, where the cull met it, because that list is in the order of the cull.
 void CWorldScene::AddVisibleEntity(CMapEntity* entity) {
+    if (entity->model) {
+        entity->model->SetAnimating(1);
+    }
+
     uint32_t slot = CWorldScene::s_visibleSet.Add(entity, MAP_OBJECT_FUNC_VISIBLE | MAP_OBJECT_FUNC_IN_SCENE);
 #ifdef WOWDECOMP_DEBUG_FEATURES
     EntityFrameTraceAccepted(entity, 0, slot, MAP_OBJECT_FUNC_VISIBLE | MAP_OBJECT_FUNC_IN_SCENE);
+
+    // The original route, kept to compare by eye: the callback runs in the middle of the cull.
+    if (EntityFrameTraceInline()) {
+        CWorldScene::RunVisibleEntity(slot);
+    }
 #else
     (void)slot;
 #endif
+}
+
+// The turn of one entity of the visible set. An entity freed since the cull has left its slot, and a callback may
+// free its own entity whatever it returns: the slot is read again before the entity is used.
+void CWorldScene::RunVisibleEntity(uint32_t slot) {
+    CMapEntity* entity = CWorldScene::s_visibleSet.m_entity[slot];
+
+    if (!entity) {
+        return;
+    }
+
+    if (CWorldScene::RunEntityCallback(entity, CWorldScene::s_visibleSet.m_callFlags[slot]) && CWorldScene::s_visibleSet.m_entity[slot]) {
+        CWorldScene::sortTable.visEntityList.LinkToTail(entity);
+    }
+}
+
+// The callbacks of the entities the cull accepted, in the order it accepted them.
+void CWorldScene::RunEntityLogic() {
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    if (EntityFrameTraceInline()) {
+        return;
+    }
+
+    EntityFrameTraceBeginLogic();
+#endif
+    s_entityCanLink = 0;
+
+    for (uint32_t slot = 0; slot < CWorldScene::s_visibleSet.m_count; slot++) {
+        CWorldScene::RunVisibleEntity(slot);
+    }
+
+    s_entityCanLink = 1;
 }
 
 // The part CullEntitys and CullEntitysInterior share for an entity they accept: its model's draw flags, then its
@@ -1182,6 +1224,9 @@ void CWorldScene::CullEntitys(CSortEntry* sortEntry) {
 
     while (entity) {
         CMapEntity* next = static_cast<CMapEntity*>(sortEntry->entityList.Next(entity));
+#ifdef WOWDECOMP_DEBUG_FEATURES
+        EntityFrameTraceTest(entity);
+#endif
         entity->sortEntryLink.Unlink();
         entity->culled = CMapStaticEntity::CULL_CULLED;
 
@@ -1195,10 +1240,6 @@ void CWorldScene::CullEntitys(CSortEntry* sortEntry) {
 
         entity->culled = CMapStaticEntity::CULL_VISIBLE;
         CWorldScene::AddVisibleEntity(entity);
-
-        if (CWorldScene::RunEntityCallback(entity, MAP_OBJECT_FUNC_VISIBLE | MAP_OBJECT_FUNC_IN_SCENE)) {
-            CWorldScene::sortTable.visEntityList.LinkToTail(entity);
-        }
 
         entity = next;
     }
@@ -1217,6 +1258,9 @@ void CWorldScene::CullEntitysInterior(TSList<CMapBaseObjLink, TSGetExplicitLink<
         CMapEntity* entity = static_cast<CMapEntity*>(link->owner);
         CMapBaseObjLink* next = linkList->Next(link);
         uint32_t entityFlags = entity->staticFlags;
+#ifdef WOWDECOMP_DEBUG_FEATURES
+        EntityFrameTraceTest(entity);
+#endif
 
         if (!(force | (entityFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_INSIDE)) || entity->culled == CMapStaticEntity::CULL_VISIBLE || (entityFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_HIDDEN)) {
             link = next;
@@ -1240,10 +1284,6 @@ void CWorldScene::CullEntitysInterior(TSList<CMapBaseObjLink, TSGetExplicitLink<
             }
 
             CWorldScene::AddVisibleEntity(entity);
-
-            if (CWorldScene::RunEntityCallback(entity, MAP_OBJECT_FUNC_VISIBLE | MAP_OBJECT_FUNC_IN_SCENE)) {
-                CWorldScene::sortTable.visEntityList.LinkToTail(entity);
-            }
 
             break;
         }
@@ -3318,10 +3358,11 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
     }
 
     CWorldScene::CullMapObjDefGroup();
-    CWorldScene::UpdateSortedModels();
+    CWorldScene::RunEntityLogic();
 #ifdef WOWDECOMP_DEBUG_FEATURES
     EntityFrameTraceEndLogic();
 #endif
+    CWorldScene::UpdateSortedModels();
 
 #if defined(WOWDECOMP_ASSERTIONS)
     for (uint32_t i = 0; i < 64; i++) {

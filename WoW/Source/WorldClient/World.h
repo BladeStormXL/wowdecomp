@@ -289,6 +289,8 @@ class CWorldScene {
 
     static void BuildViewMatrices(const C3Vector& position);
     static void AddVisibleEntity(CMapEntity* entity);
+    static void RunVisibleEntity(uint32_t slot);
+    static void RunEntityLogic();
     static void ForgetEntity(CMapEntity* entity);
     static void ResetEntitySets();
     static void UpdateSortedModels();

@@ -268,16 +268,36 @@ int32_t ConsoleCommand_EntityFrameTrace(const char* command, const char* argumen
 
 void EntityFrameTraceRegisterConsoleCommands() {
     ConsoleCommandRegister("entityFrameTrace", ConsoleCommand_EntityFrameTrace, CATEGORY_DEBUG, "start | stop | dump: checks the deferred entity callbacks against the original order, into Logs\\EntityFrameTrace.log");
+    s_cvDeferred = CVar::Register("entityLogicDeferred", "1: the entity callbacks run after the cull. 0: in the middle of it, as in the original", CVAR_FLAGS::CVAR_NONE, "1", nullptr, CATEGORY_DEBUG, false, nullptr, false);
 }
 
 void EntityFrameTraceBeginFrame() {
-    s_frameInline = true;
+    s_frameInline = s_cvDeferred && !s_cvDeferred->m_intValue;
     s_frameOn = s_active;
     s_inLogic = false;
     s_lines.clear();
     s_cursor = 0;
     s_lastGuid = 0;
     s_lastFunc = nullptr;
+}
+
+// The route of this frame: read once a frame, so that a frame never mixes both.
+bool EntityFrameTraceInline() {
+    return s_frameInline;
+}
+
+// One line per entity test of the cull, before the test writes anything.
+void EntityFrameTraceTest(CMapEntity* entity) {
+    if (!s_frameOn) {
+        return;
+    }
+
+    TraceLine line = {};
+    line.m_entity = entity;
+    line.m_guid = entity->funcParam64;
+    CaptureInputs(line.m_inputs, entity, entity->culled);
+    s_lines.push_back(line);
+    s_run.m_tests++;
 }
 
 void EntityFrameTraceAccepted(CMapEntity* entity, uint32_t set, uint32_t slot, uint32_t callFlags) {
@@ -300,6 +320,21 @@ void EntityFrameTraceAccepted(CMapEntity* entity, uint32_t set, uint32_t slot, u
     line.m_accepted = 1;
     line.m_callFlags = static_cast<uint8_t>(callFlags);
     s_run.m_accepted[set]++;
+}
+
+// The cull is over and the callbacks start: the cull state every line must still have at its turn.
+void EntityFrameTraceBeginLogic() {
+    if (!s_frameOn) {
+        return;
+    }
+
+    for (TraceLine& line : s_lines) {
+        if (!line.m_gone) {
+            line.m_culledAtLogic = line.m_entity->culled;
+        }
+    }
+
+    s_inLogic = true;
 }
 
 void EntityFrameTraceCall(CMapEntity* entity) {
@@ -370,6 +405,38 @@ void EntityFrameTraceFreed(CMapEntity* entity) {
             line.m_gone = 1;
         }
     }
+}
+
+// A callback made an entity. The original could accept it in the same frame, when it landed in a group culled later.
+void EntityFrameTraceCreated(CMapEntity* entity) {
+    if (!s_inLogic) {
+        return;
+    }
+
+    s_run.m_created++;
+    AddDetail(s_acceptedDetails, "frame %u: entity %p was created during the callbacks and waits for the next frame. Last callback: %s, GUID %016llX, image offset %llX.", Frame(), entity, CallbackName(s_lastFunc), static_cast<unsigned long long>(s_lastGuid), static_cast<unsigned long long>(ImageOffset(s_lastFunc)));
+}
+
+// A reader of the cull state. During the callbacks it sees the whole cull, where the original showed it the part
+// done so far.
+void EntityFrameTraceTripwire(const char* reader) {
+    if (!s_inLogic) {
+        return;
+    }
+
+    s_run.m_tripwire++;
+    void* stack[6] = {};
+    CaptureStackBackTrace(2, 6, stack, nullptr);
+
+    for (void* caller : s_tripwireCallers) {
+        if (caller == stack[0]) {
+            return;
+        }
+    }
+
+    s_tripwireCallers.push_back(stack[0]);
+    AddDetail(s_tripwireDetails, "frame %u: %s, during the callback of GUID %016llX (%s). Callers, image offsets: %llX %llX %llX %llX %llX %llX.", Frame(), reader, static_cast<unsigned long long>(s_lastGuid), CallbackName(s_lastFunc),
+        static_cast<unsigned long long>(ImageOffset(stack[0])), static_cast<unsigned long long>(ImageOffset(stack[1])), static_cast<unsigned long long>(ImageOffset(stack[2])), static_cast<unsigned long long>(ImageOffset(stack[3])), static_cast<unsigned long long>(ImageOffset(stack[4])), static_cast<unsigned long long>(ImageOffset(stack[5])));
 }
 
 #endif

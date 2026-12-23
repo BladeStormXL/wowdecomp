@@ -1,4 +1,7 @@
 #include "CMap.h"
+#ifdef WOWDECOMP_DEBUG_FEATURES
+#include "WoW/Source/DebugFeatures.h"
+#endif
 #include "WoW/Source/Object/ObjectClient/Types.h"
 #include "WoW/Source/WorldClient/WorldLightingConstants.h"
 #include "WoW/Common/MapDefs.h"
@@ -299,6 +302,11 @@ static void AddHitDebugModel(World::HitTestDebug* hitInfo, int32_t depth, CM2Mod
 // VERIFY: 0869a654 manual
 // OFFSET: 0x007A2760
 void CMap::VectorIntersectDoodadDefs(TSList<CMapBaseObjLink, TSGetExplicitLink<CMapBaseObjLink> >* list, uint32_t flags) {
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    if (flags & WORLD_QUERY_VISIBLE_OPAQUE) {
+        EntityFrameTraceTripwire("CMap::VectorIntersectDoodadDefs, WORLD_QUERY_VISIBLE_OPAQUE");
+    }
+#endif
     for (CMapBaseObjLink* link = list->Head(); link; link = list->Next(link)) {
         CMapDoodadDef* doodadDef = static_cast<CMapDoodadDef*>(link->owner);
 
@@ -345,6 +353,11 @@ void CMap::VectorIntersectDoodadDefs(TSList<CMapBaseObjLink, TSGetExplicitLink<C
 // VERIFY: 690f8e3c manual
 // OFFSET: 0x007A2960
 void CMap::VectorIntersectEntitys(TSList<CMapBaseObjLink, TSGetExplicitLink<CMapBaseObjLink> >* list, uint32_t flags) {
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    if (flags & WORLD_QUERY_VISIBLE_OPAQUE) {
+        EntityFrameTraceTripwire("CMap::VectorIntersectEntitys, WORLD_QUERY_VISIBLE_OPAQUE");
+    }
+#endif
     if (!World::s_objectCollisionCallback) {
         return;
     }
