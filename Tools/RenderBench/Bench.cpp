@@ -94,6 +94,8 @@ enum EXIT_CODE {
 };
 
 struct Scene {
+    /// Its place in the whole list, from 1.
+    uint32_t number;
     std::string name;
     std::string map;
     float position[3];
@@ -265,9 +267,9 @@ static void NextScene() {
 
 static void OpenScene() {
     const Scene& scene = s_scenes[s_scene];
-    // The same moment for each scene of a run, whatever the ones before it: they all start from the same clock, except
-    // that it must not go back.
-    ClockSet((static_cast<uint32_t>(s_scene) + 1) * 0x100000);
+    // The clock must not go back, so each scene has its own moment. It comes from the whole list: a scene drawn alone
+    // (-only) is then the same as after the others.
+    ClockSet(scene.number * 0x100000);
     g_rndSeed.SetSeed(1);
     s_sceneStart = ClockRealSeconds();
 
@@ -568,6 +570,8 @@ static bool LoadScenes() {
         fclose(file);
     }
 
+    uint32_t number = 0;
+
     for (std::string& line : lines) {
         line = line.substr(0, line.find('#'));
 
@@ -581,6 +585,8 @@ static bool LoadScenes() {
             printf("not a scene: %s\n", line.c_str());
             return false;
         }
+
+        scene.number = ++number;
 
         if (s_options.only.empty() || std::find(s_options.only.begin(), s_options.only.end(), scene.name) != s_options.only.end()) {
             s_scenes.push_back(scene);
