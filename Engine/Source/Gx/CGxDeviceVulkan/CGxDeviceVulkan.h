@@ -247,11 +247,6 @@ class CGxDeviceVulkan : public CGxDevice {
     void IShaderRelease(CGxShader* shader);
     void IReleaseShaders();
     /**
-     * Frees what a shader has on the GPU: before it is destroyed, and when its code changed. The next draw that uses it
-     * translates it again.
-     */
-    void IShaderRelease(CGxShader* shader);
-    /**
      * Records everything the next draw needs. False when it cannot be drawn (a refused program or pipeline).
      */
     bool IStateSync(EGxPrim primType, bool indexed);

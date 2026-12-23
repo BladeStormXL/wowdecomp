@@ -28,4 +28,3 @@ target_link_libraries(GxVulkanTest
 
 target_compile_features(GxVulkanTest PRIVATE cxx_std_20)
 
-wowdecomp_ide_layout()
