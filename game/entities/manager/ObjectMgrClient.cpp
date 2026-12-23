@@ -236,12 +236,17 @@ static FieldObserverTarget ObserverTarget(CGObject_C* object, WOWGUID guid, uint
     target.numBlocks = numBlocks;
     target.object = &object->m_observers;
 
+    // The type comes from the server. A set of bits that is not one of the known types has no blocks: nothing is saved
+    // and nothing is called for it, and it may have more bits than there are places here.
+    if (!numBlocks) {
+        return target;
+    }
+
     // The type ids go up from the base type to the object's own.
     uint32_t count = 0;
 
-    for (uint32_t typeId = 0; typeId < NUM_CLIENT_OBJECT_TYPES; typeId++) {
+    for (uint32_t typeId = 0; typeId < NUM_CLIENT_OBJECT_TYPES && count < FieldObserverTarget::MAX_TYPES; typeId++) {
         if (object->m_obj->m_type & (1u << typeId)) {
-            STORM_ASSERT(count < FieldObserverTarget::MAX_TYPES);
             target.types[count++] = &s_typeObservers[typeId];
         }
     }
