@@ -11,13 +11,17 @@
 #include <new>
 #include <string>
 #include <thread>
+#include <vector>
 #include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/GxPerf.h"
 #include "engine/graphics/device/vulkan/Bindless.h"
+#include "engine/graphics/device/vulkan/Bones.h"
 #include "engine/graphics/device/vulkan/Context.h"
 #include "engine/graphics/device/vulkan/Frames.h"
 #include "engine/graphics/device/vulkan/Pipelines.h"
 #include "engine/graphics/device/vulkan/Swapchain.h"
 #include "engine/graphics/device/shader-translator/Interface.h"
+#include "engine/models/M2BoneError.h"
 #include "tools/gx-vulkan-test/TriangleSpirv.h"
 
 using namespace GxVk;
@@ -54,6 +58,12 @@ void CGxDevice::Log(const char* format, ...) {
     printf("  %s\n", line);
     s_validation += strncmp(line, "Vulkan validation", 17) == 0;
 }
+
+#ifdef WOWDECOMP_DEBUG_FEATURES
+/// The layer adds the GPU's time to the counters of the client, which the test has not.
+void GxPerfAdd(EGxPerfCounter, uint32_t) {
+}
+#endif
 
 static void Expect(bool condition, const char* what) {
     printf("%s: %s\n", condition ? "ok" : "FAILED", what);
@@ -380,6 +390,119 @@ static void CheckBindless(Test& test) {
     Expect(wrapped == test.bindless.Sampler(sampler), "a description keeps its sampler");
 }
 
+static void CheckBones(Test& test) {
+    // Zeros are matrices enough: no program reads them here.
+    const std::vector<float> zeros(40000 * 16);
+    const C44Matrix* matrices = reinterpret_cast<const C44Matrix*>(zeros.data());
+    Bones bones;
+    bones.Create(test.context, test.frames);
+    GxBonePlace first;
+    GxBonePlace second;
+    Expect(bones.Place(first, matrices, 100) && bones.Place(second, matrices, 50) && first.first == 0 && second.first == 100 && first.generation == second.generation,
+        "the bones of two models are one after the other");
+    GxBonePlace again = first;
+    Expect(bones.Place(again, matrices, 100) && again.first == first.first, "a place that is good stays");
+    again.generation = 0;
+    Expect(bones.Place(again, matrices, 100) && again.first == 150, "bones that changed go to another place: the draws before read the first");
+
+    uint32_t record = 0;
+    const uint32_t firstBones[3] = { 0, 100, 150 };
+    Expect(bones.AddInstances(firstBones, 3, record) && record == 0 && bones.AddInstances(firstBones, 2, record) && record == 3, "the instances of two draws follow each other");
+
+    const uint64_t rows = bones.Places().rows;
+    GxBonePlace large;
+    Expect(bones.Place(large, matrices, 40000) && bones.Places().rows != rows && large.generation != first.generation, "a full buffer is replaced, and the places in it end");
+    Expect(bones.Place(first, matrices, 100) && first.generation == large.generation && first.first == 40000, "a model of the old buffer is written in the new one");
+
+    // There is room for twice the 40250 bones asked for at the last growth, and 40100 are used.
+    GxBonePlace early;
+    GxBonePlace last;
+    GxBonePlace none;
+    bones.PlaceEarly(early, matrices, 100);
+    bones.PlaceEarly(last, matrices, 40000);
+    bones.PlaceEarly(none, matrices, 1000);
+    Expect(early.generation == first.generation && early.first == 40100 && last.generation == first.generation && last.first == 40200 && none.generation == 0,
+        "a job places the bones there is room for, and no others");
+    Expect(bones.Place(none, matrices, 1000) && none.first == 0 && none.generation != early.generation, "the draw makes the room that a job did not find");
+
+    test.frames.Submit();
+    bones.Begin();
+    Expect(bones.Place(second, matrices, 50) && second.first == 0 && second.generation != first.generation, "another submission starts over");
+    test.frames.Finish();
+    bones.Destroy();
+    Bones other;
+    other.Create(test.context, test.frames);
+    again = second;
+    Expect(other.Place(again, matrices, 50) && again.generation != second.generation, "no place outlives its device");
+    test.frames.Finish();
+    other.Destroy();
+}
+
+/**
+ * A model file of one triangle, as it is in memory once loaded.
+ */
+struct ModelFile {
+    M2Data data = {};
+    M2SkinProfile skin = {};
+    M2Vertex vertices[3] = {};
+    uint16_t combos[2] = { 0, 1 };
+    uint16_t skinVertices[3] = { 0, 1, 2 };
+    ubyte4 skinBones[3] = {};
+    M2SkinSection section = {};
+    uint32_t number = 0;
+
+    explicit ModelFile(uint32_t bones) {
+        this->data.bones.count = bones;
+        this->data.vertices.count = 3;
+        this->data.vertices.Set(this->vertices);
+        this->data.boneCombos.count = 2;
+        this->data.boneCombos.Set(this->combos);
+        this->skin.vertices.count = 3;
+        this->skin.vertices.Set(this->skinVertices);
+        this->skin.bones.count = 3;
+        this->skin.bones.Set(this->skinBones);
+        this->skin.skinSections.count = 1;
+        this->skin.skinSections.Set(&this->section);
+        this->section.vertexCount = 3;
+        this->section.boneCount = 2;
+        this->section.boneInfluences = 1;
+
+        // Each vertex has all its weight on the second bone of the palette.
+        for (uint32_t i = 0; i < 3; i++) {
+            this->vertices[i].m_weights.b[0] = 255;
+            this->skinBones[i].b[0] = 1;
+        }
+    }
+
+    bool Refused() {
+        this->number = 0;
+        return M2FindBoneError(this->data, this->skin, this->number) != nullptr;
+    }
+};
+
+static void CheckModelFiles() {
+    Expect(!ModelFile(2).Refused(), "a model file is taken");
+    ModelFile large(300);
+    large.combos[1] = 255;
+    Expect(!large.Refused(), "so is one of more than 256 bones whose vertices name the first 256");
+    large.combos[1] = 256;
+    Expect(large.Refused() && large.number == 256, "one whose vertices name a bone past them is refused");
+    large.vertices[0].m_weights = large.vertices[1].m_weights = large.vertices[2].m_weights = {};
+    Expect(!large.Refused(), "unless they have no weight on it");
+    large.skinVertices[1] = 3;
+    Expect(large.Refused(), "one that names a vertex past the end is refused");
+
+    ModelFile still(2);
+    still.section.boneInfluences = 0;
+    still.section.boneComboIndex = 1;
+    Expect(!still.Refused(), "a section can follow one bone");
+    still.combos[1] = 2;
+    Expect(still.Refused(), "but not one the model does not have");
+    still.combos[1] = 0;
+    still.section.boneComboIndex = 2;
+    Expect(still.Refused(), "nor one past the end of the palettes");
+}
+
 static void CheckPipelines(Test& test) {
     PipelineDesc desc = test.desc;
     desc.blend = false;
@@ -475,6 +598,8 @@ int main() {
         CheckWindow(test, window);
         CheckUploads(test);
         CheckBindless(test);
+        CheckBones(test);
+        CheckModelFiles();
         CheckPipelines(test);
         CheckDrawCost(test);
         printf("  %u pipelines made in %.2f ms\n", test.pipelines.m_created, test.pipelines.m_createdMs);

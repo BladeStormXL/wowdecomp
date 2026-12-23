@@ -167,7 +167,7 @@ struct ext_api {
     void* (*edit)(const ext_api* api, ext_entity entity, ext_component component);
     int32_t (*unset)(const ext_api* api, ext_entity entity, ext_component component);
 
-    /* Any time you are called. */
+    /* Any time you are called. `log` alone may also be called from any thread of yours. */
     void (*log)(const ext_api* api, int32_t level, const char* text);
     const char* (*last_error)(const ext_api* api);
     const void* (*find_table)(const ext_api* api, const char* name, uint32_t version);

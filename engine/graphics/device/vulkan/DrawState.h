@@ -23,7 +23,7 @@ struct CGxDeviceVulkan::DrawState {
         /// The attributes' formats and offsets; not the buffers, which every draw asks for.
         DIRTY_LAYOUT = 0x2,
         DIRTY_BLEND = 0x4,
-        /// The variants of the programs: the alpha test and the clip planes.
+        /// The variants of the programs: the alpha test, the clip planes and the bone buffer.
         DIRTY_VARIANTS = 0x8,
         DIRTY_DEPTH = 0x10,
         DIRTY_CULL = 0x20,
@@ -57,11 +57,18 @@ struct CGxDeviceVulkan::DrawState {
     struct Shader {
         /// Without its SPIR-V, which the pipelines keep.
         GxVk::Translation translation;
-        /// Its modules, each made the first time a draw needs it: a vertex program's by the number of its clip planes, a
-        /// pixel program's without and with the alpha test.
-        const GxVk::Program* variants[GXVK_CLIP_PLANES + 1] = {};
+        /// Its modules, each made the first time a draw needs it: a vertex program's by the number of its clip planes, first
+        /// those that read their bones in the register file, then those that read them in the bone buffer; a pixel program's
+        /// without and with the alpha test.
+        const GxVk::Program* variants[2 * (GXVK_CLIP_PLANES + 1)] = {};
         /// The variants asked for, made or refused, a bit each.
         uint32_t asked = 0;
+        /// A variant was made, and what the program reads is known from it.
+        bool known = false;
+        /// With its bones in the register file, it reads c0 to c(floatRows - 1): known once such a variant was made.
+        uint32_t floatRows = 0;
+        /// The end of what it reads above the bones, the shadow matrices; 0 when it reads nothing there.
+        uint32_t aboveBones = 0;
         /// Its registers were looked at once for one nobody set (debug feature).
         bool unsetChecked = false;
     };
@@ -74,6 +81,19 @@ struct CGxDeviceVulkan::DrawState {
         /// c0 to c(rows - 1) of the slice hold the shadow constants' values.
         uint32_t rows = 0;
         /// The slice holds the clip planes too.
+        bool clipPlanes = false;
+    };
+
+    /**
+     * The register file of a vertex program that reads its bones in the bone buffer: only what is below and above them. It is
+     * apart from the other one so that a model does not have it all copied again for the next draw that is not one.
+     */
+    struct BoneRegisters {
+        /// 0 when what is below the bones changed since.
+        VkDeviceAddress address = 0;
+        GxVk::BonePlaces places = {};
+        /// The slice has the registers from GXVK_BONE_REGISTERS_END to this one.
+        uint32_t aboveBones = 0;
         bool clipPlanes = false;
     };
 
@@ -139,6 +159,8 @@ struct CGxDeviceVulkan::DrawState {
     bool refused = false;
     /// The stages the pixel program samples, a bit each.
     uint32_t samplers = 0;
+    /// The draw's instances are models: its vertex program reads their bones in the bone buffer.
+    bool bones = false;
     /// The clip planes of a translated vertex program: up to the last one the client enables.
     uint32_t clipPlanes = 0;
     GxVk::PipelineDesc pipeline;
@@ -154,6 +176,7 @@ struct CGxDeviceVulkan::DrawState {
 
     // Constants.
     Registers registers[2];
+    BoneRegisters boneRegisters;
     GxVk::Push push = {};
     /// The bytes of push that differ from what was last recorded, [pushMin, pushMax).
     uint32_t pushMin = 0;
@@ -190,6 +213,22 @@ struct CGxDeviceVulkan::DrawState {
             this->pushMin = this->pushMin < offset ? this->pushMin : offset;
             this->pushMax = this->pushMax > offset + sizeof(T) ? this->pushMax : static_cast<uint32_t>(offset + sizeof(T));
         }
+    }
+
+    /**
+     * Says whether the vertex program of the next draw reads its bones in the bone buffer.
+     */
+    void SetBones(bool value) {
+        if (this->bones != value) {
+            this->bones = value;
+            this->dirty |= DIRTY_VARIANTS;
+        }
+    }
+
+    /// The clip planes changed: they are written after the registers again.
+    void ClipPlanesChanged() {
+        this->registers[0].clipPlanes = false;
+        this->boneRegisters.clipPlanes = false;
     }
 
     /**

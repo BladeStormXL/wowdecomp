@@ -1,11 +1,16 @@
 #include "game/ecs/Host.h"
 #include <algorithm>
+#include <atomic>
 #include <cstring>
+#include <windows.h>
 
 // The functions of the table (ext_api.h), and what a table registered: components, systems, events.
 
 namespace Ecs {
     static thread_local uint32_t t_hostDepth;
+    // Calls of the loader's log function in progress: on all threads, and on this one.
+    static std::atomic<uint32_t> s_logCalls;
+    static thread_local uint32_t t_logCalls;
 
     static const uint32_t ALL_KINDS = 0xFEu;
     static const char* const s_phaseNames[NUM_PHASES] = { "BeginFrame", "AfterNetwork", "AfterMove", "BeforeCamera", "Update", "AfterEntities", "AfterAnimate" };
@@ -202,6 +207,7 @@ namespace Ecs {
 
     void RebuildWatches() {
         Host* host = s_host;
+        host->watchBuilds++;
         memset(host->watchBits, 0, sizeof(host->watchBits));
         memset(host->typeWatched, 0, sizeof(host->typeWatched));
         g_fieldWatches = 0;
@@ -334,21 +340,39 @@ namespace Ecs {
         table->setupWaits = false;
     }
 
+    // Takes a closed table off the list and keeps it, emptied, until the end of the world: its address is never given
+    // to another table, and a thread that still calls its log reads a function that is there. Under the lock.
+    static void Retire(Table* table) {
+        Host* host = s_host;
+        host->tables.erase(std::find(host->tables.begin(), host->tables.end(), table));
+        std::vector<Component>().swap(table->components);
+        std::vector<System*>().swap(table->systems);
+        std::vector<LifeWatch>().swap(table->lifeWatches);
+        std::vector<FieldWatch>().swap(table->fieldWatches);
+        std::vector<Pending>().swap(table->pending);
+        table->closing = true;
+        host->retired.push_back(table);
+    }
+
     void TablesBeginFrame() {
         Host* host = s_host;
+        // The watch bits change with a table that goes; one that starts what it registered rebuilds them itself.
+        bool rebuild = false;
 
         for (size_t i = 0; i < host->tables.size();) {
             Table* table = host->tables[i];
 
             if (table->closing) {
                 Remove(table);
-                host->tables.erase(host->tables.begin() + static_cast<ptrdiff_t>(i));
-                delete table;
+                rebuild = true;
+                std::unique_lock<std::shared_mutex> lock(g_tablesLock);
+                Retire(table);
                 continue;
             }
 
             if (table->faulted && !table->removed) {
                 Remove(table);
+                rebuild = true;
             } else if (table->setupWaits) {
                 Activate(table);
             }
@@ -356,7 +380,10 @@ namespace Ecs {
             i++;
         }
 
-        RebuildWatches();
+        if (rebuild) {
+            RebuildWatches();
+        }
+
         RefreshWork();
     }
 
@@ -369,6 +396,12 @@ namespace Ecs {
         }
 
         host->tables.clear();
+
+        for (Table* table : host->retired) {
+            delete table;
+        }
+
+        host->retired.clear();
     }
 
     // ---- The functions of the table
@@ -958,17 +991,49 @@ namespace Ecs {
         return EXT_OK;
     }
 
+    // From any thread: an extension may log from its own. The table is looked for by its address alone, under the lock
+    // that every change of the list takes, so one that closes at the same moment is either still there or not found.
+    // What the lock keeps whole for another thread: the list while a table comes or goes, the world while it ends, and
+    // the function of the loader while it changes.
     static void ApiLog(const ext_api* api, int32_t level, const char* text) {
         HostCode mark;
-        Table* table = TableOf(api);
+        char name[32];
+        LogFunc log = nullptr;
 
-        if (!table) {
-            return;
-        }
+        {
+            std::shared_lock<std::shared_mutex> lock(g_tablesLock);
+            Host* host = s_host;
+            Table* table = nullptr;
 
-        if (!text) {
-            table->lastError = "log needs a text";
-            return;
+            if (host && api) {
+                for (Table* each : host->tables) {
+                    if (&each->api == api && !each->closing) {
+                        table = each;
+                        break;
+                    }
+                }
+            }
+
+            if (!table) {
+                return;
+            }
+
+            if (!text) {
+                // The last error belongs to the main thread.
+                if (GetCurrentThreadId() == host->thread) {
+                    table->lastError = "log needs a text";
+                }
+
+                return;
+            }
+
+            memcpy(name, table->name, sizeof(name));
+            log = host->log;
+
+            // Counted under the lock that read it: once the function is replaced, nobody else enters the old one.
+            if (log) {
+                s_logCalls++;
+            }
         }
 
         // One line, copied.
@@ -981,10 +1046,14 @@ namespace Ecs {
 
         line[length] = 0;
 
-        if (s_host->log) {
-            s_host->log(api, table->name, level, line);
-        } else if (s_host->client.log) {
-            s_host->client.log(table->name, level, line);
+        // Outside the lock: the function of the loader may close a table.
+        if (log) {
+            t_logCalls++;
+            log(api, name, level, line);
+            t_logCalls--;
+            s_logCalls--;
+        } else {
+            ClientLog(name, level, line);
         }
     }
 
@@ -1057,7 +1126,11 @@ namespace Ecs {
         api.last_error = ApiLastError;
         api.find_table = ApiFindTable;
 
-        host->tables.push_back(table);
+        {
+            std::unique_lock<std::shared_mutex> lock(g_tablesLock);
+            host->tables.push_back(table);
+        }
+
         RefreshWork();
         return &table->api;
     }
@@ -1071,15 +1144,23 @@ namespace Ecs {
         }
 
         if (host->busy) {
-            table->closing = true;
+            {
+                std::unique_lock<std::shared_mutex> lock(g_tablesLock);
+                table->closing = true;
+            }
+
             RebuildWatches();
             g_phaseWork[PHASE_BEGIN_FRAME]++;
             return;
         }
 
         Remove(table);
-        host->tables.erase(std::find(host->tables.begin(), host->tables.end(), table));
-        delete table;
+
+        {
+            std::unique_lock<std::shared_mutex> lock(g_tablesLock);
+            Retire(table);
+        }
+
         RebuildWatches();
         RefreshWork();
     }
@@ -1096,7 +1177,23 @@ namespace Ecs {
 
     void SetLog(LogFunc log) {
         Initialize();
+        std::unique_lock<std::shared_mutex> lock(g_tablesLock);
         s_host->log = log;
+    }
+
+    bool LogCallsEnd(uint32_t milliseconds) {
+        ULONGLONG end = GetTickCount64() + milliseconds;
+
+        // A call of this very thread, when the log function is what led here, is not waited for.
+        while (s_logCalls.load() > t_logCalls) {
+            if (GetTickCount64() >= end) {
+                return false;
+            }
+
+            Sleep(1);
+        }
+
+        return true;
     }
 
     void SetFrame(FrameFunc frame) {
