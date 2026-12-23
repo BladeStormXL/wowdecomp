@@ -1,3 +1,4 @@
+#include "Engine/Source/Base/Profile.h"
 #include "WoW/Source/Object/Movement.h"
 #include "WoW/Source/Object/Types.h"
 #include <cfloat>
@@ -391,9 +392,12 @@ void CMovement_C::OnWaterWalk(BOOL enable) {
     this->WalkOnWater(enable);
 }
 
+PROFILE_COUNTER(s_profileMovers)
+
 // VERIFY: a4045d99 manual
 // OFFSET: 0x006F1490
 int32_t MovementIdleMoveUnits(const void* data, void* param) {
+    PROFILE_ZONE_N("Movement");
     uint32_t now = OsGetAsyncTimeMs();
     CMovementGlobals* globals = MovementGetGlobals();
     STORM_ASSERT(globals);
@@ -402,12 +406,19 @@ int32_t MovementIdleMoveUnits(const void* data, void* param) {
     int32_t elapsed = now - globals->GetLastUpdateTime();
 
     if (elapsed > 0) {
-        MovementMoveTransports(now, elapsed);
-
-        if (globals->movers.Head()) {
-            CMovement_C::MoveUnits(now, globals->GetLastUpdateTime());
+        {
+            PROFILE_ZONE_N("Move transports");
+            MovementMoveTransports(now, elapsed);
         }
 
+        if (globals->movers.Head()) {
+            {
+                PROFILE_ZONE_N("Move units");
+                CMovement_C::MoveUnits(now, globals->GetLastUpdateTime());
+            }
+        }
+
+        PROFILE_PLOT_COUNTER("Movers", s_profileMovers);
         CGUnit_C* mover = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGUnit_C::s_activeMover, TYPE_UNIT, __FILE__, __LINE__));
 
         if (mover) {
@@ -2794,6 +2805,7 @@ void CMovement_C::MoveUnits(uint32_t time, uint32_t lastUpdateTime) {
 
     while (mover) {
         CMovement_C* next = globals->movers.Next(mover);
+        PROFILE_COUNT(s_profileMovers);
 
         if (mover->m_flags & MOVEMENTFLAG_SPLINE_ENABLED) {
             mover->SkipTime(time - lastUpdateTime);

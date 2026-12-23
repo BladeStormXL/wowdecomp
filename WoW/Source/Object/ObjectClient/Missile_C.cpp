@@ -1,3 +1,4 @@
+#include "Engine/Source/Base/Profile.h"
 #include "Missile_C.h"
 #include <cfloat>
 #include <cmath>
@@ -2171,8 +2172,10 @@ void CMissile::FireMissiles(const C3Vector* position) {
 // VERIFY: fbab6522 auto
 // OFFSET: 0x00703B00
 void CMissile::UpdateStaticLists() {
+    PROFILE_COUNTER(missiles)
     for (CMissile* missile = CMissile::s_inFlightMissileList; missile; ) {
         CMissile* next = missile->m_next;
+        PROFILE_COUNT(missiles);
         missile->CalcPosition(CGWorldFrame::GetActive()->m_elapsedSec > 0.0f);
 
         if (missile->m_flags & MISSILE_FLAGS::MISSILE_FLAG_MISS_FLY_BY) {
@@ -2181,6 +2184,8 @@ void CMissile::UpdateStaticLists() {
 
         missile = next;
     }
+
+    PROFILE_PLOT_COUNTER("Missiles", missiles);
 
     for (CMissile* missile = CMissile::s_missileDestroyList; missile; ) {
         CMissile* next = missile->m_next;

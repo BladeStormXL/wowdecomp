@@ -1,5 +1,6 @@
 #include <cstddef>
 #include <cstdint>
+#include "Engine/Source/Base/Profile.h"
 #include "Engine/Source/Services/AsyncFile.h"
 #include "Engine/Source/Base/Prop.h"
 #include "Engine/Source/BlizzardCore/SFile2-Core.h"
@@ -123,6 +124,7 @@ static void AsyncFileReadUnloadPostList() {
 // VERIFY: acd49bbd manual
 // OFFSET: 0x004B9B20
 int32_t AsyncFileReadPollHandler(const void* data, void* param) {
+    PROFILE_ZONE_N("Async file callbacks");
     uint32_t start = OsGetAsyncTimeMs();
 
     while (true) {
@@ -144,7 +146,10 @@ int32_t AsyncFileReadPollHandler(const void* data, void* param) {
         object->isProcessed = 1;
         g_queueLock.Leave();
         STORM_ASSERT(object->userPostloadCallback);
-        object->userPostloadCallback(object->userArg);
+        {
+            PROFILE_ZONE_N("Async file postload");
+            object->userPostloadCallback(object->userArg);
+        }
         s_progressCount--;
 
         if (OsGetAsyncTimeMs() - start > s_handlerTimeout) {

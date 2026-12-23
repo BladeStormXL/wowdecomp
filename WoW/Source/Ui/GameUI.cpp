@@ -1,3 +1,4 @@
+#include "Engine/Source/Base/Profile.h"
 #include "GameUI.h"
 #include "Engine/Source/Tempest/Color.h"
 #include "WoW/Common/Types.h"
@@ -2021,6 +2022,8 @@ void CGGameUI::InitializeGame() {
 // VERIFY: fa2430a7 manual
 // OFFSET: 0x0052AF40
 int32_t CGGameUI::Idle(const void* data, void* param) {
+    PROFILE_ZONE_N("Game UI idle");
+
     lua_State* L = FrameScript_GetContext();
     lua_taintexpected = 0;
 

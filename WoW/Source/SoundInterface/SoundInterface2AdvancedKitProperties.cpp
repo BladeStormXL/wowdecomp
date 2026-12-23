@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <new>
+#include "Engine/Source/Base/Profile.h"
 #include "WoW/Source/SoundInterface/SoundInterface2AdvancedKitProperties.h"
 #include "Engine/Source/SoundEngine/SoundEngine.h"
 #include "Engine/Source/Storm/H/storm.h"
@@ -310,6 +311,7 @@ void SI2::UpdateDucking(int32_t elapsed) {
 // VERIFY: 2e8555db manual
 // OFFSET: 0x004CA7B0
 int32_t SI2::UpdateAdvancedSounds(const void* data, void* param) {
+    PROFILE_ZONE_N("Sound advanced kits");
     int32_t now = static_cast<int32_t>(g_clientGameTime.GameTimeGetDayProgression() * 86400000.0f);
     int32_t elapsed = now - s_lastDayTime;
     s_dayTime = now;
