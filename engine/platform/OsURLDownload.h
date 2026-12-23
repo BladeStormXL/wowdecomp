@@ -47,4 +47,10 @@ class OsUrlDownload {
 
 bool OsURLDownload(const char* url, OsURLDownloadCallback callback, void* param);
 
+/**
+ * Ends the downloads under way: each callback is told the end soon after, with an error, as when its server does not
+ * answer. For the end of the client, which must not leave before these callbacks.
+ */
+void OsURLDownloadCancelAll();
+
 #endif

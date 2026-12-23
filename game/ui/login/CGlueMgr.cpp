@@ -1697,6 +1697,9 @@ void CGlueMgr::Suspend() {
 // VERIFY: 39c0975e manual
 // OFFSET: 0x004DBBC0
 void CGlueMgr::Shutdown() {
+    // The callbacks of the downloads write here: they are ended, not waited for until their server gives up.
+    OsURLDownloadCancelAll();
+
     while (CGlueMgr::m_pendingServerAlert || CGlueMgr::m_latestAgreements.m_data.Count()) {
         if (CGlueMgr::m_latestAgreements.m_data.Count()) {
             CGlueMgr::m_latestAgreements.m_data.Clear();

@@ -4,10 +4,43 @@
 #include <cstring>
 #include <windows.h>
 #include <wininet.h>
+#include <algorithm>
+#include <mutex>
+#include <vector>
 #include "engine/platform/OsURLDownload.h"
 #include "engine/storm/storm.h"
 
-// OFFSET: 0x0086F960
+namespace {
+    // The downloads whose last callback is still to come.
+    std::mutex s_activeMutex;
+    std::vector<OsUrlDownload*> s_active;
+
+    void AddActive(OsUrlDownload* download) {
+        std::lock_guard lock(s_activeMutex);
+        s_active.push_back(download);
+    }
+
+    void RemoveActive(OsUrlDownload* download) {
+        std::lock_guard lock(s_activeMutex);
+        s_active.erase(std::remove(s_active.begin(), s_active.end(), download), s_active.end());
+    }
+}
+
+void OsURLDownloadCancelAll() {
+    std::lock_guard lock(s_activeMutex);
+
+    for (OsUrlDownload* download : s_active) {
+        // The request ends with an error, which takes the usual way to the last callback. A thread that reads the answer
+        // is told not to wait for more of it.
+        download->m_done = true;
+        SetEvent(download->m_dataEvent);
+
+        if (download->m_request) {
+            InternetCloseHandle(download->m_request);
+        }
+    }
+}
+
 static uint32_t STORMAPI OsUrlDownloadCallback(void* param) {
     OsUrlDownload* download = static_cast<OsUrlDownload*>(param);
 
@@ -109,6 +142,7 @@ static void CALLBACK fnInternetCallback(HINTERNET internet, DWORD_PTR context, D
                 SetEvent(download->m_dataEvent);
                 SetEvent(download->m_completeEvent);
 
+                RemoveActive(download);
                 delete download;
 
                 if (callback) {
@@ -202,8 +236,15 @@ bool OsUrlDownload::DownloadString(const char* url, OsURLDownloadCallback callba
                     WaitForSingleObject(download->m_requestEvent, INFINITE);
                 }
 
-                if (download->m_request && (HttpSendRequestA(download->m_request, nullptr, 0, nullptr, 0) || GetLastError() == ERROR_IO_PENDING)) {
-                    return true;
+                if (download->m_request) {
+                    // Before the request leaves: its end may come on another thread at once.
+                    AddActive(download);
+
+                    if (HttpSendRequestA(download->m_request, nullptr, 0, nullptr, 0) || GetLastError() == ERROR_IO_PENDING) {
+                        return true;
+                    }
+
+                    RemoveActive(download);
                 }
             }
         }
