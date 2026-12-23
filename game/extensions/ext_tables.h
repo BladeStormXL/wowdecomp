@@ -43,11 +43,12 @@ extern "C" {
  * Which functions of this table may raise a script error, a jump that must only start under `protect`:
  *   never: state, top, set_top, type, to_boolean, to_number, raw_geti, push_nil, push_boolean, push_number, is_secure;
  *   when the memory runs out only: check_stack, which answers 0 for a stack it will not grow to;
- *   raw_set, when the key is nil or not a number (NaN), or when the memory runs out;
+ *   raw_set, when the key is nil or NaN, or when the memory runs out;
  *   `next`, when the key on top is not one of the table;
  *   push_lstring, create_table, and to_lstring on a number, which it turns into a string in place: each may run a
  *   step of the collector, and so the finalizer of a script, which may raise anything; push_lstring and
- *   create_table also raise for a size no block of the client can hold (16 MB of bytes, of slots of a table);
+ *   create_table, and raw_set and set_field when they make a table grow, also raise for a size no block of the client
+ *   can hold (16 MB of bytes, of slots of a table);
  *   set_field, when the value at `index` is not a table, when the memory runs out, and whatever the metatable of
  *   the table raises when it has one;
  *   error, always.
@@ -257,7 +258,8 @@ typedef struct ext_files_api {
      * EXT_FILE_RAW it is the copy the client itself would open, the resolver of names asked. Any thread.
      *
      * `write` must not block: when the client closes it waits for a `read` still running on another thread before
-     * its archives close, five seconds at most; after that it goes on, the read may fail, and the DLL is left loaded.
+     * its archives close, five seconds at most, and again when the host stops. A read that lasts longer uses archives that
+     * are closed, which may crash; a DLL still inside one at the stop is left loaded.
      */
     int (*read)(const char* name, uint32_t flags, uint32_t max_size, void (*write)(void* user, const void* bytes, uint32_t size), void* user);
 
