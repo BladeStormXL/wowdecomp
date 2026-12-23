@@ -16,6 +16,13 @@
 static int s_failures;
 static int s_checks;
 
+// The address check keeps freed memory aside: the process grows whatever the host does.
+#if defined(__has_feature) && __has_feature(address_sanitizer)
+static const bool s_memoryChecks = false;
+#else
+static const bool s_memoryChecks = true;
+#endif
+
 #define CHECK(condition) do { s_checks++; if (!(condition)) { s_failures++; printf("  FAIL line %d: %s\n", __LINE__, #condition); fflush(stdout); } } while (0)
 
 // ---- A fake client
@@ -571,7 +578,7 @@ int main(int argc, char** argv) {
 
         size_t after = PrivateBytes();
         printf("  private bytes after 2000 unpainted frames: %zu, after 20000: %zu (delta %lld)\n", before, after, static_cast<long long>(after) - static_cast<long long>(before));
-        CHECK(after < before + 1024 * 1024);
+        CHECK(!s_memoryChecks || after < before + 1024 * 1024);
         CHECK(probe->system_runs[5] == updates && probe->system_runs[3] > moves);
         Sleep(120);
         Frame();
@@ -671,7 +678,7 @@ int main(int argc, char** argv) {
 
         size_t end = PrivateBytes();
         printf("  private bytes after cycle 20: %zu, after cycle 200: %zu (delta %lld); %u guarded calls\n", mark, end, static_cast<long long>(end) - static_cast<long long>(mark), s_guardCalls - guards);
-        CHECK(end < mark + 2 * 1024 * 1024);
+        CHECK(!s_memoryChecks || end < mark + 2 * 1024 * 1024);
         CHECK(LogLines("sample 2 ") == 0);
         ProbeOk(probe, "beside the sample");
 
