@@ -61,6 +61,11 @@ class Context {
      */
     bool Create();
     void Destroy();
+    /**
+     * Whether Create would find a GPU; the graphics log says what each one lacks. To be called before the device exists:
+     * it takes volk's pointers for an instance of its own.
+     */
+    static bool Supported();
 
     Buffer CreateBuffer(VkDeviceSize size, VkBufferUsageFlags usage, BufferMemory memory, const char* name);
     void DestroyBuffer(Buffer& buffer);
@@ -82,6 +87,9 @@ class Context {
     static bool EnumerateAdapters(std::vector<VkPhysicalDeviceProperties>& adapters);
 
     private:
+    bool CreateInstance();
+    bool ChooseGpu(Selection& selection);
+
     VkDebugUtilsMessengerEXT m_messenger = VK_NULL_HANDLE;
 };
 

@@ -333,7 +333,7 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
     return true;
 }
 
-bool Context::Create() {
+bool Context::CreateInstance() {
     if (!LoadLoader()) {
         return false;
     }
@@ -384,8 +384,10 @@ bool Context::Create() {
         Check(vkCreateDebugUtilsMessengerEXT(this->m_instance, &messenger, nullptr, &this->m_messenger), "vkCreateDebugUtilsMessengerEXT");
     }
 
-    Selection selection;
+    return true;
+}
 
+bool Context::ChooseGpu(Selection& selection) {
     for (const Candidate& candidate : Candidates(this->m_instance, vkEnumeratePhysicalDevices, vkGetPhysicalDeviceProperties, vkGetPhysicalDeviceMemoryProperties)) {
         const char* missing = nullptr;
         selection = Selection();
@@ -401,6 +403,24 @@ bool Context::Create() {
 
     if (!this->m_physicalDevice) {
         CGxDevice::Log("Vulkan: no GPU has what the client requires");
+        return false;
+    }
+
+    return true;
+}
+
+bool Context::Supported() {
+    Context context;
+    Selection selection;
+    const bool supported = context.CreateInstance() && context.ChooseGpu(selection);
+    context.Destroy();
+    return supported;
+}
+
+bool Context::Create() {
+    Selection selection;
+
+    if (!this->CreateInstance() || !this->ChooseGpu(selection)) {
         this->Destroy();
         return false;
     }
