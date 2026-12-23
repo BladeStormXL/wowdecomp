@@ -71,6 +71,7 @@
 #include "game/sound/SoundInterface2.h"
 #include "game/ui/character/AchievementInfo.h"
 #include "game/ui/action-bars/ActionBarFrame.h"
+#include "game/ui/addons/AddOns.h"
 #include "game/ui/framework/AddOns.h"
 #include "game/ui/pvp/ArenaTeamInfo.h"
 #include "game/ui/support/BugReport.h"
@@ -1770,6 +1771,9 @@ void CGGameUI::InitializeFrameXML() {
     OsCreateDirectory("Logs", 0);
 
     CWOWClientStatus status("Logs\\FrameXML.log");
+
+    // As for the login interface: the folders of the interface found on the disk are set aside, also those made since the login screen.
+    DeleteInterfaceFiles();
 
     LoadAddOnEnableState(ClientServices::GetCharacterName());
 
