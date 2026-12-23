@@ -118,8 +118,7 @@ if (WOWDECOMP_PROFILING)
     link_libraries(TracyClient)
 endif ()
 
-# These four are added after link_libraries, like the engine and game libraries, and not in third-party/CMakeLists.txt.
-add_subdirectory(third-party/fmodex)
+# These three are added after link_libraries, like the engine and game libraries, and not in third-party/CMakeLists.txt.
 add_subdirectory(third-party/jpeg)
 add_subdirectory(third-party/lua-5.1)
 add_subdirectory(third-party/pcre-posix)
