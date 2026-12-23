@@ -462,17 +462,20 @@ Table EveryKind(bool wdc5, size_t sections, bool idList) {
             Field{ Store::Common, 32, 1, false, false, 7 },
             Field{ Store::Plain, 64, 1 },
             Field{ Store::Plain, 8, 2 },
+            Field{ Store::Bits, 7, 1, false, true },
         };
         table.sections.resize(sections);
         uint32_t id = 10;
         for (size_t s = 0; s < sections; ++s) {
             table.sections[s].key = s == 1 ? 0x0123456789ABCDEFull : 0;
+            // The two fields with a sign hold values on both sides of their sign bit: a reader that forgets the sign,
+            // or gives one to a field without, reads another number.
             for (uint32_t r = 0; r < 9; ++r, id += 3) {
                 Row row;
                 row.id = id;
                 row.hasParent = r % 2 == 0;
                 row.parent = 1000 + id;
-                row.values = { { id }, {}, { id, id + 1, id + 2 }, { id % 32 }, { id, id * 3, id * 5, id * 7 }, { id % 512 }, { id % 4 * 1000 }, { id % 3, 2, id % 5 }, { r % 3 == 0 ? 7u : id }, { id, ~id }, { id % 256, r } };
+                row.values = { { id }, {}, { id, id + 1, id + 2 }, { id % 32 }, { id, id * 3, id * 5, id * 7 }, { id * 37 % 512 }, { id % 4 * 1000 }, { id % 3, 2, id % 5 }, { r % 3 == 0 ? 7u : id }, { id, ~id }, { id % 256, r }, { id * 11 % 128 } };
                 for (uint32_t& value : row.values[4]) {
                     value %= 1u << 13;
                 }

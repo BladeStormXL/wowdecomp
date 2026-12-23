@@ -33,6 +33,36 @@ int s_failures = 0;
         }                                                                                 \
     } while (0)
 
+#if defined(__SANITIZE_ADDRESS__)
+#define FORMATS_TEST_ADDRESS_CHECKER 1
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define FORMATS_TEST_ADDRESS_CHECKER 1
+#endif
+#endif
+
+double CommittedMb();
+
+/// Whether the memory of the program grew by less than `megabytes` since `before`. The address checker keeps freed
+/// memory aside and adds its own to each block, so under it the question has no answer, and the check is left out.
+bool GrewLessThan(double before, double megabytes) {
+#ifdef FORMATS_TEST_ADDRESS_CHECKER
+    (void)before;
+    (void)megabytes;
+    return true;
+#else
+    return CommittedMb() - before < megabytes;
+#endif
+}
+
+/// How long a step that must be quick may take. The address checker makes every read of a byte several times slower.
+constexpr std::chrono::seconds QUICK =
+#ifdef FORMATS_TEST_ADDRESS_CHECKER
+    std::chrono::seconds(20);
+#else
+    std::chrono::seconds(2);
+#endif
+
 double CommittedMb() {
     PROCESS_MEMORY_COUNTERS memory{};
     memory.cb = sizeof(memory);
@@ -178,7 +208,7 @@ void VerifyBothWays(const Built::Table& spec) {
     const auto moved = std::make_unique<PackedTable>(std::move(table));
     Verify(spec, *moved, true);
     CHECK(moved->Column("field0") == 0);
-    CHECK(moved->ColumnAt(0).name == "field0");
+    CHECK(moved->Columns() != 0 && moved->ColumnAt(0).name == "field0");
 }
 
 void TestDecoding() {
@@ -204,8 +234,8 @@ void TestDecoding() {
     Built::Set32(file, places.records[0], 0xDEADBEEF);
     PackedTable table;
     CHECK(Opens(table, file));
-    CHECK(table.Raw(0, 0, 0) == 0xDEADBEEF);
-    CHECK(table.Raw(1, 0, 0) == spec.sections[0].rows[1].values[0][0]);
+    CHECK(table.Rows() > 1 && table.Raw(0, 0, 0) == 0xDEADBEEF);
+    CHECK(table.Rows() > 1 && table.Raw(1, 0, 0) == spec.sections[0].rows[1].values[0][0]);
 }
 
 Built::Table OneCommonField(std::vector<uint32_t> ids) {
@@ -234,7 +264,8 @@ void TestCopies() {
         const uint32_t row = table.Find(id);
         CHECK(row != IdIndex::NONE && table.Raw(row, 0, 0) == 500 && table.Raw(row, 1, 0) == 35);
     }
-    CHECK(table.Raw(table.Find(6), 1, 0) == 42);
+    const uint32_t six = table.Find(6);
+    CHECK(six != IdIndex::NONE && table.Raw(six, 1, 0) == 42);
 
     // A copy of a row that is nowhere: damaged, unless a section was skipped and may hold it.
     spec.sections[0].copies = { { 10, 999 } };
@@ -246,11 +277,14 @@ void TestCopies() {
     PackedTable partly;
     CHECK(Opens(partly, Built::Make(spec)));
     CHECK(partly.Rows() == 3 && partly.CopiesLeftOut() == 2 && partly.Skipped().size() == 1);
-    CHECK(partly.Raw(partly.Find(10), 1, 0) == 35);
+    const uint32_t ten = partly.Find(10);
+    CHECK(ten != IdIndex::NONE && partly.Raw(ten, 1, 0) == 35);
     for (uint32_t row = 0; row < partly.Rows(); ++row) {
         CHECK(partly.Raw(row, 1, 0) != 0); // every row reads, the last ones too
     }
 }
+
+std::vector<std::byte> SharedNames(uint32_t rows, size_t length, uint32_t step);
 
 void TestHostileTables() {
     const Built::Table spec = Built::EveryKind(true, 3, true);
@@ -276,7 +310,7 @@ void TestHostileTables() {
         }
         const auto started = std::chrono::steady_clock::now();
         CHECK(Refuses(file, "lie on the bytes of"));
-        CHECK(std::chrono::steady_clock::now() - started < std::chrono::seconds(2));
+        CHECK(std::chrono::steady_clock::now() - started < QUICK);
     }
     // A count the file cannot hold, in each number of the header and of the first section.
     Built::Make(spec, &places);
@@ -288,7 +322,7 @@ void TestHostileTables() {
             PackedTable table;
             ReadReport report;
             const bool opened = Opens(table, std::move(file), {}, &report);
-            CHECK(CommittedMb() - before < 16);
+            CHECK(GrewLessThan(before, 16));
             CHECK(opened || report.Refused());
         }
     }
@@ -318,7 +352,7 @@ void TestHostileTables() {
         }
         const auto started = std::chrono::steady_clock::now();
         CHECK(Refuses(file, "starts on the bits of"));
-        CHECK(std::chrono::steady_clock::now() - started < std::chrono::seconds(2));
+        CHECK(std::chrono::steady_clock::now() - started < QUICK);
     }
     // A value of a pallet that the pallet does not have: the fault names the field, the row and the place.
     {
@@ -372,6 +406,88 @@ void TestHostileTables() {
         CHECK(table.Rows() == 12 && table.Read(0, 0) == table.Read(1, 0) && table.Id(0) != table.Id(1));
         Built::Set32(file, places.offsetMap[0] + 6, first + 1);
         CHECK(Refuses(file, "share a part of their bytes", columns.list));
+    }
+    // Many fields of one bit each on bits of their own, one row, and a quarter of a million copies of it. A copy reads
+    // the bytes of its source, so the checks of the values cost the rows of the file, not the rows of the table.
+    {
+        Built::Table wide;
+        wide.fields.assign(60000, Built::Field{ Built::Store::Pallet, 1, 1 });
+        wide.sections.resize(1);
+        Built::Row row;
+        row.id = 1;
+        row.values.assign(60000, { 5 });
+        wide.sections[0].rows.push_back(row);
+        for (uint32_t copy = 0; copy < 250000; ++copy) {
+            wide.sections[0].copies.emplace_back(copy + 2, 1);
+        }
+        std::vector<std::byte> file = Built::Make(wide);
+        const size_t size = file.size();
+        const auto started = std::chrono::steady_clock::now();
+        PackedTable table;
+        CHECK(Opens(table, std::move(file)));
+        CHECK(std::chrono::steady_clock::now() - started < QUICK);
+        CHECK(size > 3000000 && table.Rows() == 250001 && table.Raw(250000, 59999, 0) == 5 && table.Id(250000) == 250001);
+    }
+    // Rows that each name the text one letter further in a long one: opening and reading cost the rows, not the rows
+    // times the length of the text.
+    {
+        std::vector<std::byte> file = SharedNames(250000, 2000000, 1);
+        static const TableColumn COLUMNS[] = { { "id", 0, 1, ColumnKind::U32 }, { "path", 1, 1, ColumnKind::Text } };
+        const auto started = std::chrono::steady_clock::now();
+        PackedTable table;
+        CHECK(Opens(table, std::move(file), COLUMNS));
+        size_t letters = 0;
+        for (uint32_t row = 0; row < table.Rows(); ++row) {
+            letters += table.ReadText(row, 1).size();
+        }
+        CHECK(std::chrono::steady_clock::now() - started < QUICK);
+        CHECK(table.Rows() == 250000 && table.ReadText(1000, 1).size() == 1999000 && letters == 250000ull * 2000000 - 250000ull * 249999 / 2);
+    }
+    // Rows with their texts inside, and far more copies than rows: a copy uses the places of its source, and the table
+    // is healthy however many it has. The same holds for the ids of the offset map that name one row.
+    {
+        Built::Table inside = Built::TextsInside(true);
+        for (uint32_t copy = 0; copy < 60000; ++copy) {
+            inside.sections[0].copies.emplace_back(100000 + copy, inside.sections[0].rows[copy % 6].id);
+        }
+        const Columns columns(inside);
+        Built::Places where;
+        std::vector<std::byte> file = Built::Make(inside, &where);
+        const auto started = std::chrono::steady_clock::now();
+        PackedTable table;
+        CHECK(Opens(table, file, columns.list));
+        CHECK(std::chrono::steady_clock::now() - started < QUICK);
+        CHECK(table.Rows() == 60012);
+        Verify(inside, table, true);
+    }
+    // An array of texts inside a row: each text of it is found, and the field after it.
+    {
+        Built::Table inside;
+        inside.offsetMap = true;
+        inside.fields = { Built::Field{ Built::Store::Plain, 32, 1 }, Built::Field{ Built::Store::Plain, 32, 3, true }, Built::Field{ Built::Store::Plain, 8, 1 } };
+        inside.sections.resize(1);
+        for (const uint32_t id : { 4u, 9u }) {
+            Built::Row row;
+            row.id = id;
+            row.values = { { id * 7 }, {}, { id + 1 } };
+            // (the writer puts a zero after the text: with the two inside it, these are three texts)
+            row.texts = { "", id == 4 ? std::string("one\0\0three", 10) : std::string("\0b\0", 3) };
+            inside.sections[0].rows.push_back(row);
+        }
+        inside.sections[0].copies = { { 20, 4 } };
+        static const TableColumn COLUMNS[] = { { "number", 0, 1, ColumnKind::U32 }, { "texts", 1, 3, ColumnKind::Text }, { "byte", 2, 1, ColumnKind::U32 } };
+        PackedTable table;
+        CHECK(Opens(table, Built::Make(inside), COLUMNS));
+        for (const uint32_t id : { 4u, 20u }) {
+            const uint32_t row = table.Find(id);
+            CHECK(row != IdIndex::NONE && table.Read(row, 0) == 28 && table.Read(row, 2) == 5);
+            CHECK(row != IdIndex::NONE && table.ReadText(row, 1, 0) == "one" && table.ReadText(row, 1, 1).empty() && table.ReadText(row, 1, 2) == "three");
+        }
+        const uint32_t other = table.Find(9);
+        CHECK(other != IdIndex::NONE && table.ReadText(other, 1, 0).empty() && table.ReadText(other, 1, 1) == "b" && table.ReadText(other, 1, 2).empty() && table.Read(other, 2) == 10);
+        // A row too short for its fields is refused before any place is kept.
+        static const TableColumn NUMBERS[] = { { "number", 0, 1, ColumnKind::U32 }, { "three", 1, 3, ColumnKind::U32 }, { "byte", 2, 1, ColumnKind::U32 } };
+        CHECK(Refuses(Built::Make(inside), "and its fields take", NUMBERS));
     }
     // Every file cut short: refused or read, never past its end (the address checker sees the rest).
     for (const auto& [name, file] : Built::Samples()) {
@@ -522,7 +638,7 @@ void TestSharedTexts() {
         const std::vector<std::byte> file = SharedNames(50000, 1000, 0);
         const double before = CommittedMb();
         CHECK(table.Load({ file }, refused));
-        CHECK(CommittedMb() - before < 32);
+        CHECK(GrewLessThan(before, 32));
         CHECK(table.Rows().size() == 50000 && table.Rows()[0].path == table.Rows()[49999].path && std::string_view(table.Rows()[7].path).size() == 1000);
     }
     {
@@ -532,7 +648,7 @@ void TestSharedTexts() {
         const std::vector<std::byte> file = SharedNames(50000, 40000, 1);
         const double before = CommittedMb();
         CHECK(table.Load({ file }, refused));
-        CHECK(CommittedMb() - before < 32);
+        CHECK(GrewLessThan(before, 32));
         CHECK(table.Rows()[100].path == table.Rows()[0].path + 100 && std::string_view(table.Rows()[39000].path).size() == 1000);
     }
     {
@@ -540,7 +656,7 @@ void TestSharedTexts() {
         ReadReport report;
         const double before = CommittedMb();
         CHECK(names.Add(SharedNames(50000, 1000, 0), "ModelFilePath", report));
-        CHECK(CommittedMb() - before < 32);
+        CHECK(GrewLessThan(before, 32));
         CHECK(names.Count() == 50000 && names.Find(1).data() == names.Find(50000).data() && names.Find(3).size() == 1000);
         // A text longer than a path can be is no name.
         FileNames longOnes;
@@ -574,6 +690,27 @@ void TestNames() {
     CHECK(!names.Add(Built::Make(Built::ManyFields()), "ModelFilePath", report = ReadReport()));
     CHECK(report.Refused() && names.Count() == 6);
     CHECK(FileNames::Candidates("ModelFilePath", "Azeroth")[1] == "World\\Maps\\Azeroth\\DBFilesClient\\ModelFilePath.db2");
+
+    // The tables of two maps added in turn, sixty times: each visit changes every name back to one the names already
+    // keep, and costs no memory. A name read before is still where it was.
+    std::vector<std::pair<uint32_t, std::string>> here, there;
+    for (uint32_t id = 1; id <= 20000; ++id) {
+        here.emplace_back(id, "World\\Here\\" + std::to_string(id) + ".m2");
+        there.emplace_back(id, "World\\There\\" + std::to_string(id) + ".m2");
+    }
+    const std::vector<std::byte> hereFile = Built::MakeNames(here);
+    const std::vector<std::byte> thereFile = Built::MakeNames(there, true);
+    FileNames visits;
+    CHECK(visits.Add(hereFile, "ModelFilePath", report = ReadReport()) && visits.Add(thereFile, "ModelFilePath", report));
+    const std::string_view early = visits.Find(77);
+    const double before = CommittedMb();
+    for (uint32_t visit = 0; visit < 60; ++visit) {
+        CHECK(visits.Add(visit % 2 == 0 ? hereFile : thereFile, "ModelFilePath", report = ReadReport()));
+        visits.Add(30000 + visit % 3, "One\\" + std::to_string(visit % 2));
+        CHECK(visits.Find(20000) == (visit % 2 == 0 ? "World\\Here\\20000.m2" : "World\\There\\20000.m2"));
+    }
+    CHECK(GrewLessThan(before, 8));
+    CHECK(early == "World\\There\\77.m2" && visits.Count() == 20003 && visits.Find(30001) == "One\\0");
 }
 
 std::vector<std::byte> Number(uint32_t value) {
@@ -643,6 +780,16 @@ void TestFirstReading() {
         CHECK(Surveys(FileKind::MapFogs, Built::MakeChunks({ { "MVER", Number(version) } })) == (version == 1 || version == 2));
     }
     CHECK(!Surveys(FileKind::MapFogs, Built::MakeChunks({ { "MHDR", std::vector<std::byte>(64) } })));
+
+    // A chunk no file has shown has no proved size, and any length of it goes through the walk: its reader checks the
+    // length before it reads. A version of two bytes is refused, a file id of one byte is no file id.
+    std::string why;
+    CHECK(!Surveys(FileKind::TileLod, Built::MakeChunks({ { "MVER", std::vector<std::byte>(2) } }), &why));
+    CHECK(why.find("a version of 2 bytes") != std::string::npos);
+    CHECK(!Surveys(FileKind::MapPreload, Built::MakeChunks({ { "MVER", {} } })));
+    for (const size_t size : { 0u, 1u, 3u, 4u, 5u }) {
+        CHECK(Surveys(FileKind::BuildingRoot, Built::MakeChunks({ { "MVER", Number(17) }, { "MOHD", std::vector<std::byte>(64) }, { "MOSI", std::vector<std::byte>(size) } })));
+    }
 
     // The water of a tile: 256 headers, then the layers. Cells that all name the same thousand layers are refused
     // before a layer is read.
