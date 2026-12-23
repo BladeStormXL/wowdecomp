@@ -18,7 +18,6 @@
 #include "engine/blizzard-core/threads/Thread.h"
 #include "engine/blizzard-core/util/Hash.h"
 #include "engine/storm/storm.h"
-#include "engine/storm/crypto/MD5.h"
 
 // STATIC: 0x00B32038
 static SFileStreamingStatus s_streamingStatus;
@@ -336,51 +335,6 @@ void STORMAPI SFile::SetFilePriority(SFileImpl* file, int32_t urgent, int32_t un
 // OFFSET: 0x00422500
 void STORMAPI SFile::SetReadFatal(bool fatal) {
     static_cast<System_SFile2::SFileFatalInfo&>(System_SFile2::s_fatalInfo).m_fatal = fatal;
-}
-
-// VERIFY: 2e630486 auto
-// OFFSET: 0x00422160
-void SFileClearAllFileFlags() {
-    System_SFile::ClearAllFileFlags();
-}
-
-// VERIFY: 3a32b432 auto
-// OFFSET: 0x00422170
-int32_t STORMAPI SFileSetFileBlockEntryMD5(const char* name, const MD5& md5) {
-    Blizzard::Util::Digest<16> digest;
-    md5.ToArray(reinterpret_cast<uint8_t*>(&digest));
-    return Blizzard::Mopaq::SetFileSignature(name, digest) != 0;
-}
-
-// VERIFY: ddd0a117 auto
-// OFFSET: 0x004223C0
-static bool VerifyArchiveSignature(void* context, const uint8_t* md5) {
-    IOMopaqUnit* unit = static_cast<IOMopaqUnit*>(context);
-
-    if (!unit) {
-        return false;
-    }
-
-    bool result = true;
-
-    if (*unit->GetMd5() != *reinterpret_cast<const Blizzard::Util::Digest<16>*>(md5)) {
-        SErrDisplayError(0x85100083, unit->GetName(), -4, nullptr, 0, 1, 0x11111111);
-        result = false;
-    }
-
-    unit->DisableMd5Check();
-
-    return result;
-}
-
-// VERIFY: f2ff971e auto
-// OFFSET: 0x00422420
-void STORMAPI SFileSetSignatureCallbacks(int32_t enable) {
-    Blizzard::Mopaq::SetMd5Mode(enable);
-
-    if (enable) {
-        Blizzard::Mopaq::SetMd5Callback(VerifyArchiveSignature);
-    }
 }
 
 // VERIFY: be859ae3 auto
@@ -943,13 +897,20 @@ void System_SFile2::BuildFileSystemHash() {
 // VERIFY: f3281a6b manual
 // OFFSET: 0x00424780
 bool System_SFile2::FindFile(const char* name, char* path, uint32_t size, uint32_t flags, SFILE_TYPE* type, System_SFile::ARCHIVEREC** archive) {
-    flags |= s_directAccess;
+    // The code of the interface is not taken loose from the disk, by any of the ways below: only the archives are asked.
+    bool archivesOnly = System_SFile::IsInterfaceCodeName(name);
+
+    if (archivesOnly) {
+        flags &= ~3u;
+    } else {
+        flags |= s_directAccess;
+    }
 
     if (archive) {
         *archive = nullptr;
     }
 
-    if (s_useOldFindFile || (name[0] == '\\' && name[1] == '\\') || name[1] == ':') {
+    if (!archivesOnly && (s_useOldFindFile || (name[0] == '\\' && name[1] == '\\') || name[1] == ':')) {
         return OldFindFile(name, path, size, flags, type);
     }
 

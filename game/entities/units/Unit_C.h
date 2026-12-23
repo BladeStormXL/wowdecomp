@@ -325,7 +325,6 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     static void MountAnimEndCallback(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param);
     static void AnimEventCallback(CM2Model* model, uint32_t boneId, uint32_t eventId, uint32_t data, const C3Vector* position, uint32_t time, uint64_t param);
 
-    /* 00DC */ TSList<void> m_unitMirrorLists [142];
     /* 0784 */ float m_swimDepth;
     /* 0788 */ CMovement_C m_movementData;
     /* 08D0 */ float m_smoothFacing;

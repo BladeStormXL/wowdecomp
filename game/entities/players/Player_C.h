@@ -322,8 +322,6 @@ class CGPlayer_C : public CGUnit_C, public CGPlayer {
     static bool UnitIsTrivial(const CGUnit_C* unit);
     static void __stdcall UnSilencePlayer(WOWGUID guid, bool silence);
 
-    /* 1010 */ TSList<void> m_playerMirrorLists [176];
-    /* 1850 */ TSList<void>* m_playerLocalMirrorLists;
     /* 1854 */ int32_t unknown_1854;
     /* 1858 */ uint32_t m_combatModeFlags;
     /* 185C */ TSHashTable<TRADESKILLLINE, HASHKEY_NONE> m_tradeSkillLines;

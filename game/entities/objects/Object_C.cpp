@@ -1,4 +1,5 @@
 #include "game/entities/objects/Object_C.h"
+#include "game/ecs/Ecs.h"
 #include "game/entities/items/Container.h"
 #include "game/entities/objects/DynamicObject.h"
 #include "game/entities/game-objects/GameObject.h"
@@ -530,6 +531,7 @@ void CGObject_C::LoopEffectHandler(CM2Model* model, uint32_t boneId, uint32_t se
 // VERIFY: d408d6ed manual
 // OFFSET: 0x004D5E00
 CGObject_C::CGObject_C() {
+    this->m_entity = 0;
 }
 
 // VERIFY: 7adf9979 auto
@@ -1342,6 +1344,8 @@ void CGObject_C::ClearEffectList(int32_t all) {
 // VERIFY: 82510f34 manual
 // OFFSET: [0x004D6010, 0x00745F90]
 CGObject_C::~CGObject_C() {
+    STORM_ASSERT(this->m_observers == nullptr);
+
     if (this->m_worldObject) {
         World::ObjectDestroy(this->m_worldObject);
         this->m_worldObject = nullptr;
@@ -1355,6 +1359,10 @@ CGObject_C::~CGObject_C() {
         delete this->m_effectManager;
         this->m_effectManager = nullptr;
     }
+
+    // Port: the derived destructors are done.
+    Ecs::ObjectDead(this->m_entity);
+    this->m_entity = 0;
 }
 
 // VERIFY: a5bf1653 auto
@@ -1420,8 +1428,11 @@ CGObject_C::CGObject_C(uint32_t time, const CClientObjCreate& create) {
     this->m_fadeEndAlpha = 0;
     this->m_alphaScale = 0xFF;
     this->m_effectManager = nullptr;
+    this->m_observers = nullptr;
 
     ClntObjMgrLinkInNewObject(this);
+    // Port: the entity is born here, the first constructor of the chain, when kind, GUID and fields are there.
+    this->m_entity = Ecs::ObjectBorn(this, this->m_obj->m_guid.m_guid, this->m_typeId, this->m_obj->m_guid == ClntObjMgrGetActivePlayer());
     this->m_scale = this->m_obj->m_scale;
 }
 

@@ -1,4 +1,5 @@
 #include "engine/base/Profile.h"
+#include "game/ecs/Ecs.h"
 #include "game/ui/framework/WorldFrame.h"
 #include "engine/storm/storm.h"
 #include "game/entities/objects/Types.h"
@@ -1786,6 +1787,8 @@ void CGWorldFrame::OnWorldRender() {
         this->m_namePlateFlags &= ~CGWorldFrame::NAME_PLATE_FLAGS::NAME_PLATE_REPOSITION_PENDING;
     }
 
+    Ecs::RunPhase(Ecs::PHASE_AFTER_ANIMATE);
+
     CM2Scene* scene = World::s_m2Scene;
 
     if (!scene) {
@@ -2093,6 +2096,8 @@ void CGWorldFrame::OnWorldUpdate() {
         CWorldScene::SetCameraTarget(target->m_worldObject, WOWGUID{ target->GetTransportGUID() });
     }
 
+    Ecs::RunPhase(Ecs::PHASE_BEFORE_CAMERA);
+
     {
         PROFILE_ZONE_N("Vehicles");
         CVehiclePassenger_C::UpdateAll(FrameTime::s_curTimeMs);
@@ -2204,6 +2209,7 @@ void CGWorldFrame::OnWorldUpdate() {
     }
 
     CGUnit_C::UpdateAllSmoothFacing();
+    Ecs::RunPhase(Ecs::PHASE_UPDATE);
     CheckEventWorldStateUITimerUpdate();
 }
 

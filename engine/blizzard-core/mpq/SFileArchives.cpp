@@ -10,6 +10,7 @@
 #include "engine/blizzard-core/files/IOChecksumUnit.h"
 #include "engine/blizzard-core/files/IOFileUnit.h"
 #include "engine/blizzard-core/files/IOUnitContainer.h"
+#include "engine/blizzard-core/mpq/DirectPathIndex.h"
 #include "engine/blizzard-core/mpq/IOMopaqUnit.h"
 #include "engine/blizzard-core/mpq/MPQEncrypt.h"
 #include "engine/blizzard-core/mpq/MPQGlobals.h"
@@ -17,7 +18,6 @@
 #include "engine/blizzard-core/mpq/SComp.h"
 #include "engine/blizzard-core/mpq/SFile.h"
 #include "engine/blizzard-core/mpq/SFileArchives.h"
-#include "engine/blizzard-core/mpq/SFileSignatures.h"
 #include "engine/blizzard-core/streaming/Streaming.h"
 #include "engine/blizzard-core/util/Hash.h"
 #include "engine/blizzard-core/util/SBig.h"
@@ -397,6 +397,7 @@ System_SFile::ArchiveBuffers::~ArchiveBuffers() {
 System_SFile::ARCHIVEREC::~ARCHIVEREC() {
     delete this->blockEntryTable;
     delete this->hashEntryTable;
+    delete this->directIndex;
 
     if (this->file) {
         this->file->Release();
@@ -409,6 +410,7 @@ System_SFile::ARCHIVEREC::~ARCHIVEREC() {
 System_SFile::ARCHIVEREC::ARCHIVEREC() {
     this->blockEntryTable = nullptr;
     this->hashEntryTable = nullptr;
+    this->directIndex = nullptr;
 }
 
 // VERIFY: ce2acc62 manual
@@ -482,6 +484,19 @@ bool System_SFile::OpenDirectPathAsArchive(const char* path, int32_t priority, u
     }
 
     archive->directPath = directory;
+
+    if (directory[0]) {
+        char absolute[260];
+
+        if (Blizzard::File::GetRootChars(directory)) {
+            Blizzard::String::Copy(absolute, directory, sizeof(absolute));
+        } else {
+            ConvertRelativePathName(directory, absolute);
+        }
+
+        archive->directIndex = new DirectPathIndex(absolute);
+    }
+
     *result = archive;
 
     return true;
@@ -1407,6 +1422,78 @@ uint32_t System_SFile::SearchHashTable(ARCHIVEREC* archive, const char* name, bo
     return found;
 }
 
+// True for a name that leads into Interface\FrameXML or Interface\GlueXML, under any root. Either slash, any case, doubled
+// slashes, "." and ".." parts, and the dots and spaces Windows drops at the end of a part are read as the file system
+// reads them. These folders hold the code of the interface, which runs with full rights: it is only ever taken from an
+// archive (a folder opened as an archive is one), never from a loose file of the disk. An addon may name a folder of its own
+// so: what is under Interface\AddOns is the addon's, and runs with the addon's rights.
+bool System_SFile::IsInterfaceCodeName(const char* name) {
+    struct Part {
+        const char* m_text;
+        uint32_t m_length;
+    };
+
+    Part parts[130];
+    uint32_t count = 0;
+    const char* p = name;
+
+    while (*p) {
+        const char* start = p;
+
+        while (*p && *p != '\\' && *p != '/' && *p != ':') {
+            p++;
+        }
+
+        uint32_t length = static_cast<uint32_t>(p - start);
+
+        if (*p) {
+            p++;
+        }
+
+        if (length == 2 && start[0] == '.' && start[1] == '.') {
+            if (count) {
+                count--;
+            }
+
+            continue;
+        }
+
+        while (length && (start[length - 1] == '.' || start[length - 1] == ' ')) {
+            length--;
+        }
+
+        if (!length) {
+            continue;
+        }
+
+        if (count == sizeof(parts) / sizeof(parts[0])) {
+            return true;
+        }
+
+        parts[count].m_text = start;
+        parts[count].m_length = length;
+        count++;
+    }
+
+    for (uint32_t i = 0; i + 1 < count; i++) {
+        if (parts[i].m_length != 9 || !Blizzard::String::EqualI(parts[i].m_text, "Interface", 9)) {
+            continue;
+        }
+
+        const Part& next = parts[i + 1];
+
+        if (next.m_length == 6 && Blizzard::String::EqualI(next.m_text, "AddOns", 6)) {
+            return false;
+        }
+
+        if ((next.m_length == 8 && Blizzard::String::EqualI(next.m_text, "FrameXML", 8)) || (next.m_length == 7 && Blizzard::String::EqualI(next.m_text, "GlueXML", 7))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 // VERIFY: a62931d4 manual
 // OFFSET: 0x00454120
 bool System_SFile::CheckFileExistsOnDisk(const char* name, uint32_t flags, char* result) {
@@ -1597,6 +1684,7 @@ int32_t FindFileInOneArchive(System_SFile::ARCHIVEREC* archive, const char* name
         char path[260];
         uint32_t prefix;
         bool prefixed = false;
+        const char* fileName = name;
 
         if (archive->directPath.empty()) {
             prefix = 0;
@@ -1608,6 +1696,16 @@ int32_t FindFileInOneArchive(System_SFile::ARCHIVEREC* archive, const char* name
         }
 
         if (!archive->file) {
+            // A folder that is known not to have the file is not asked of the disk.
+            if (prefix && archive->directIndex && !archive->directIndex->MayHaveFile(fileName)) {
+                return 0;
+            }
+
+            // Without a folder of its own, the archive stands for the loose files of the disk.
+            if (!prefix && System_SFile::IsInterfaceCodeName(name)) {
+                return 0;
+            }
+
             if (!lookup->m_checkedDisk || prefix) {
                 if (System_SFile::CheckFileExistsOnDisk(name, 1, lookup->m_path)) {
                     lookup->m_archive = archive;
@@ -1697,6 +1795,11 @@ int32_t GetFileBlockEntry(System_SFile::ARCHIVEREC* handle, const char* name, co
     lookup.m_checkedDisk = false;
     lookup.m_archive = nullptr;
     lookup.m_path = path;
+
+    // The code of the interface is not taken loose from the disk: only the archives are asked.
+    if ((flags & 3) && name && System_SFile::IsInterfaceCodeName(name)) {
+        flags &= ~3u;
+    }
 
     if (flags & 3) {
         lookup.m_checkedDisk = true;
@@ -2062,42 +2165,6 @@ bool Blizzard::Mopaq::SFileOpenArchiveView(System_SFile::ARCHIVEREC* handle, con
     return true;
 }
 
-// VERIFY: 3b0579b7 manual
-// OFFSET: 0x0045C920
-void System_SFile::ClearAllFileFlags() {
-    Blizzard::Lock::ScopedMutex lock(System_MPQGlobals::GetArchiveLock()->m_mutex);
-    System_MPQGlobals::ArchiveList* list = System_MPQGlobals::GetArchiveList();
-
-    for (System_MPQGlobals::ArchiveList::iterator it = list->begin(); it != list->end(); ++it) {
-        ARCHIVEREC* archive = *it;
-
-        if (archive->parent) {
-            continue;
-        }
-
-        Blizzard::Lock::MutexEnter(archive->mutex.m_mutex);
-        archive->InitializeTables();
-
-        for (uint32_t i = 0; i < archive->header.m_blockTableSize; i++) {
-            archive->SetMD5Check(i, false);
-        }
-
-        Blizzard::Lock::MutexLeave(archive->mutex.m_mutex);
-    }
-}
-
-// VERIFY: 7a6180d9 auto
-// OFFSET: 0x004541B0
-void Blizzard::Mopaq::SetMd5Mode(uint32_t mode) {
-    System_MPQGlobals::GetMopaqGlobals()->m_md5Mode = mode;
-}
-
-// VERIFY: d84644e2 auto
-// OFFSET: 0x004541D0
-void Blizzard::Mopaq::SetMd5Callback(bool (*callback)(void* context, const uint8_t* md5)) {
-    System_MPQGlobals::GetMopaqGlobals()->m_md5Callback = callback;
-}
-
 // VERIFY: 2cf3f624 manual
 // OFFSET: 0x004610D0
 bool Blizzard::Mopaq::SFileMakeFileLocal(const char* name, int32_t priority, bool wait) {
@@ -2127,42 +2194,6 @@ bool Blizzard::Mopaq::SFileMakeFileLocal(const char* name, int32_t priority, boo
     }
 
     return Blizzard::Streaming::MakeLocalAsync(stream, offset, size, priority, name);
-}
-
-// VERIFY: 7b6e108c manual
-// OFFSET: 0x00461180
-bool Blizzard::Mopaq::SetFileSignature(const char* name, const Blizzard::Util::Digest<16>& md5) {
-    Blizzard::Util::Digest<16> empty = System_SFile::s_emptyMd5;
-    System_SFile::ARCHIVEREC* record = nullptr;
-    uint32_t blockIndex;
-
-    if (GetFileBlockEntry(nullptr, name, empty, 0, nullptr, &record, &blockIndex, nullptr, nullptr) != 1) {
-        if (record) {
-            record->RemoveInternalArchiveRef();
-        }
-
-        return false;
-    }
-
-    System_SFile::ArchivePtr archive(System_SFile::GetArchivePtr(record, true));
-
-    if (archive.archive) {
-        Blizzard::Lock::MutexEnter(archive.archive->mutex.m_mutex);
-    }
-
-    archive.locked = true;
-
-    bool result = System_SFile::s_signatures.SetSignature(name, md5);
-
-    if (result) {
-        archive.archive->SetMD5Check(blockIndex, true);
-    }
-
-    if (record) {
-        record->RemoveInternalArchiveRef();
-    }
-
-    return result;
 }
 
 struct BlockHash {

@@ -167,6 +167,8 @@ struct ArchiveBuffers {
     ~ArchiveBuffers();
 };
 
+class DirectPathIndex;
+
 class ARCHIVEREC {
     public:
     static bool WriteArchiveChanges(ARCHIVEREC* archive);
@@ -212,6 +214,8 @@ class ARCHIVEREC {
     /* 0218 */ int64_t dataEnd;
     /* 0220 */ Blizzard::Lock::Atomic internalRefs;
     /* 0224 */ Blizzard::Lock::Atomic externalRefs;
+    // Not in the stock client: the files of the folder opened as this archive.
+    DirectPathIndex* directIndex;
 
     ARCHIVEREC();
     ~ARCHIVEREC();
@@ -270,7 +274,7 @@ extern uint32_t s_lastError;
 
 char* BackslashPath(const char* path, char* buffer, uint32_t size);
 bool CheckFileExistsOnDisk(const char* name, uint32_t flags, char* result);
-void ClearAllFileFlags();
+bool IsInterfaceCodeName(const char* name);
 void ConvertRelativePathName(const char* path, char* result);
 bool CreateArchiveView(IOUnit* file, const char* name, int32_t priority, uint32_t userDataSize, ARCHIVEREC** result, const Blizzard::Mopaq::ArchiveOptions* options);
 uint32_t FindBlockEntry(ARCHIVEREC* archive, const Blizzard::Util::Digest<16>& md5, bool* deleted);
@@ -315,9 +319,6 @@ bool SFileOpenArchive(const char* path, int32_t priority, uint32_t flags, System
 bool SFileOpenArchive(IOUnit* file, const char* name, int32_t priority, uint32_t flags, System_SFile::ARCHIVEREC** result);
 bool SFileOpenArchiveView(System_SFile::ARCHIVEREC* handle, const char* name, int32_t priority, System_SFile::ARCHIVEREC** result);
 bool SFileSetBasePath(const char* path);
-bool SetFileSignature(const char* name, const Blizzard::Util::Digest<16>& md5);
-void SetMd5Callback(bool (*callback)(void* context, const uint8_t* md5));
-void SetMd5Mode(uint32_t mode);
 
 }
 }

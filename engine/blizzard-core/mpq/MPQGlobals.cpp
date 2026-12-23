@@ -30,7 +30,6 @@ System_MPQGlobals::Globals::Globals() {
 
     this->m_mopaq.m_openCallback = nullptr;
     this->m_mopaq.m_openCallbackParam = nullptr;
-    this->m_mopaq.m_md5Mode = 0;
 }
 
 // VERIFY: e5b01062 manual
