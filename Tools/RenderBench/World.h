@@ -5,7 +5,7 @@
 #include "Engine/Source/Tempest/C3Vector.h"
 
 /**
- * The world drawn around a fixed camera, with no player, no object and no game interface.
+ * The world drawn around a fixed camera, with no player, no game object and no game interface.
  *
  * The client's world code asks the active world frame for its camera, so there is one (CGWorldFrame), hidden: its
  * update and its drawing are replaced here by the part of them that needs no player.
