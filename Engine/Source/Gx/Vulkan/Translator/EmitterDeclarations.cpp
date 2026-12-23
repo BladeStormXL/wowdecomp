@@ -358,6 +358,8 @@ bool Emitter::DeclareInterface() {
 
         const Id positionOut = this->m_w.GlobalVariable(ptrOutVec4, spv::StorageClass::Output);
         this->m_w.Decorate(positionOut, spv::Decoration::BuiltIn, { static_cast<uint32_t>(spv::BuiltIn::Position) });
+        // The passes of one model draw the same depth, whatever the driver does with each of their programs.
+        this->m_w.Decorate(positionOut, spv::Decoration::Invariant);
         this->m_interface.push_back(positionOut);
         const Id value = this->m_w.Op(OpLoad, this->m_vec4, { position });
         this->ClipDistances(value);
