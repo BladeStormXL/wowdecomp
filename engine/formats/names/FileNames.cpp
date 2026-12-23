@@ -14,57 +14,98 @@ std::array<std::string, 2> FileNames::Candidates(std::string_view table, std::st
     return { folder + "DB2FilesClient\\" + file, folder + "DBFilesClient\\" + file };
 }
 
-bool FileNames::Add(std::vector<std::byte> file, std::string_view table, std::string& fault) {
+bool FileNames::Add(std::vector<std::byte> file, std::string_view table, ReadReport& report) {
     static constexpr TableColumn COLUMNS[] = { { "id", COLUMN_ID, 1, ColumnKind::U32 }, { "path", 1, 1, ColumnKind::Text } };
     PackedTable packed;
-    if (!packed.Open(std::move(file), { table, FilePathRow::LAYOUT.hash, COLUMNS }, fault)) {
+    // The three tables are checked by their shape, an id and a path: their layout number differs from one set of data
+    // to another.
+    if (!packed.Open(std::move(file), { table, {}, COLUMNS }, report)) {
         return false;
     }
     if (packed.Fields() != 2) {
-        fault = std::string(table) + ": a table of names has an id and a path, and this file has " + std::to_string(packed.Fields()) + " fields";
-        return false;
-    }
-    auto block = std::make_unique<std::string>();
-    std::vector<std::pair<uint32_t, std::pair<size_t, size_t>>> places;
-    for (uint32_t row = 0; row < packed.Rows(); ++row) {
-        const std::string_view path = packed.ReadText(row, 1);
-        places.push_back({ packed.Id(row), { block->size(), path.size() } });
-        block->append(path);
-        block->push_back('\0');
+        return report.Refuse(std::string(table) + ": a table of names has an id and a path, and this file has " + std::to_string(packed.Fields()) + " fields");
     }
     std::vector<Entry> added;
-    added.reserve(places.size());
-    for (const auto& [id, place] : places) {
-        added.push_back({ id, static_cast<uint32_t>(place.second), block->data() + place.first });
+    added.reserve(packed.Rows());
+    size_t leftOut = 0;
+    for (uint32_t row = 0; row < packed.Rows(); ++row) {
+        const std::string_view path = packed.ReadText(row, 1);
+        if (path.empty() || path.size() > LONGEST_PATH) {
+            leftOut += 1;
+            continue;
+        }
+        added.push_back({ packed.Id(row), static_cast<uint32_t>(path.size()), path.data() });
     }
+    // The texts stay where they are in memory when the file changes hands.
+    std::vector<std::byte> kept = packed.Release();
     const std::unique_lock lock(this->m_lock);
-    this->m_text.push_back(std::move(block));
-    this->Merge(added);
+    this->m_leftOut += leftOut;
+    if (this->Merge(added) != 0) {
+        this->m_tables.push_back(std::move(kept));
+    }
     return true;
 }
 
+const char* FileNames::Keep(std::string_view text) {
+    static constexpr size_t PAGE = 64 * 1024;
+    if (this->m_pages.empty() || this->m_pages.back().size() - this->m_pageUsed < text.size() + 1) {
+        this->m_pages.emplace_back(std::max(PAGE, text.size() + 1));
+        this->m_pageUsed = 0;
+    }
+    char* place = this->m_pages.back().data() + this->m_pageUsed;
+    std::copy(text.begin(), text.end(), place);
+    place[text.size()] = '\0';
+    this->m_pageUsed += text.size() + 1;
+    return place;
+}
+
 void FileNames::Add(uint32_t id, std::string_view path) {
-    auto block = std::make_unique<std::string>(path);
-    std::vector<Entry> added = { { id, static_cast<uint32_t>(path.size()), block->c_str() } };
+    const std::pair<uint32_t, std::string_view> one[] = { { id, path } };
+    this->Add(one);
+}
+
+void FileNames::Add(std::span<const std::pair<uint32_t, std::string_view>> names) {
     const std::unique_lock lock(this->m_lock);
-    this->m_text.push_back(std::move(block));
+    std::vector<Entry> added;
+    for (const auto& [id, path] : names) {
+        if (path.empty() || path.size() > LONGEST_PATH) {
+            this->m_leftOut += 1;
+            continue;
+        }
+        // A name the id already has is not copied. The list is searched as it was before this call.
+        const auto found = std::lower_bound(this->m_entries.begin(), this->m_entries.end(), id, [](const Entry& entry, uint32_t value) { return entry.id < value; });
+        if (found != this->m_entries.end() && found->id == id && std::string_view(found->text, found->length) == path) {
+            continue;
+        }
+        added.push_back({ id, static_cast<uint32_t>(path.size()), this->Keep(path) });
+    }
     this->Merge(added);
 }
 
-void FileNames::Merge(std::vector<Entry>& added) {
-    // A stable sort, and the new rows after the old ones: of the rows of one id, the last is the latest. It is kept.
-    const size_t before = this->m_entries.size();
-    this->m_entries.insert(this->m_entries.end(), added.begin(), added.end());
-    std::stable_sort(this->m_entries.begin() + static_cast<ptrdiff_t>(before), this->m_entries.end(), [](const Entry& a, const Entry& b) { return a.id < b.id; });
-    std::inplace_merge(this->m_entries.begin(), this->m_entries.begin() + static_cast<ptrdiff_t>(before), this->m_entries.end(), [](const Entry& a, const Entry& b) { return a.id < b.id; });
-    size_t kept = 0;
-    for (size_t i = 0; i < this->m_entries.size(); ++i) {
-        if (i + 1 < this->m_entries.size() && this->m_entries[i + 1].id == this->m_entries[i].id) {
+size_t FileNames::Merge(std::vector<Entry>& added) {
+    const auto byId = [](const Entry& a, const Entry& b) { return a.id < b.id; };
+    // A stable sort: of the rows of one id, the last is the latest, and it is the one that counts.
+    std::stable_sort(added.begin(), added.end(), byId);
+    size_t changed = 0;
+    std::vector<Entry> fresh;
+    for (size_t i = 0; i < added.size(); ++i) {
+        if (i + 1 < added.size() && added[i + 1].id == added[i].id) {
             continue;
         }
-        this->m_entries[kept++] = this->m_entries[i];
+        const auto found = std::lower_bound(this->m_entries.begin(), this->m_entries.end(), added[i], byId);
+        if (found == this->m_entries.end() || found->id != added[i].id) {
+            fresh.push_back(added[i]);
+        } else if (std::string_view(found->text, found->length) != std::string_view(added[i].text, added[i].length)) {
+            *found = added[i]; // a new name for a known id takes its place where it is
+            changed += 1;
+        }
     }
-    this->m_entries.resize(kept);
+    if (!fresh.empty()) {
+        const size_t before = this->m_entries.size();
+        this->m_entries.insert(this->m_entries.end(), fresh.begin(), fresh.end());
+        std::inplace_merge(this->m_entries.begin(), this->m_entries.begin() + static_cast<ptrdiff_t>(before), this->m_entries.end(), byId);
+    }
+    return changed + fresh.size();
 }
 
 std::string_view FileNames::Find(uint32_t id) const {
@@ -88,6 +129,11 @@ std::string FileNames::Fallback(uint32_t id, std::string_view extension) {
 size_t FileNames::Count() const {
     const std::shared_lock lock(this->m_lock);
     return this->m_entries.size();
+}
+
+size_t FileNames::LeftOut() const {
+    const std::shared_lock lock(this->m_lock);
+    return this->m_leftOut;
 }
 
 } // namespace Formats

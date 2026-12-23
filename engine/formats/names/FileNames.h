@@ -31,21 +31,28 @@ struct FilePathRow {
 /**
  * The name of a file by its FileDataID. The names come from the tables ModelFilePath, TextureFilePath and
  * SoundFilePath of the data, then from those of a map's own folder; a later table wins, and a name once given stays
- * valid for the session. Find is safe from several threads, also while a table is added.
+ * valid for the session: the texts are kept until the names themselves go. Find is safe from several threads, also
+ * while names are added.
  */
 class FileNames {
     public:
     /// The tables of names, without folder or extension.
     static constexpr std::array<const char*, 3> TABLES = { "ModelFilePath", "TextureFilePath", "SoundFilePath" };
+    /// A path longer than this is no path of the game: its row is left out, and counted.
+    static constexpr size_t LONGEST_PATH = 1024;
 
     /// Where a table of names is looked for, in order; the first file that exists is the one to add. An empty map: the
     /// tables of the data as a whole. Else the tables of that map, to add after them.
     static std::array<std::string, 2> Candidates(std::string_view table, std::string_view map = {});
 
-    /// Adds the rows of one table. False when the file is refused: nothing is added then.
-    bool Add(std::vector<std::byte> file, std::string_view table, std::string& fault);
-    /// Adds one name, as a table would.
+    /// Adds the rows of one table. False when the file is refused: nothing is added then. The file is kept as it is
+    /// and the names point into it, so a table costs its own size whatever its rows say; a table that changes no name
+    /// is freed at once.
+    bool Add(std::vector<std::byte> file, std::string_view table, ReadReport& report);
+    /// Adds one name, as a table would. A name that is already the one of the id costs nothing.
     void Add(uint32_t id, std::string_view path);
+    /// Adds many names at once: one pass over the list instead of one for each name.
+    void Add(std::span<const std::pair<uint32_t, std::string_view>> names);
 
     /// The name, or an empty text when no table names the file.
     std::string_view Find(uint32_t id) const;
@@ -54,6 +61,8 @@ class FileNames {
     static std::string Fallback(uint32_t id, std::string_view extension);
 
     size_t Count() const;
+    /// Rows left out because their path was empty or longer than LONGEST_PATH.
+    size_t LeftOut() const;
 
     private:
     struct Entry {
@@ -62,11 +71,16 @@ class FileNames {
         const char* text;
     };
 
-    void Merge(std::vector<Entry>& added);
+    /// Drops from `added` the names the list already has, merges the rest, and says how many there were.
+    size_t Merge(std::vector<Entry>& added);
+    const char* Keep(std::string_view text);
 
     mutable std::shared_mutex m_lock;
-    std::vector<Entry> m_entries;                     // sorted by id
-    std::vector<std::unique_ptr<std::string>> m_text; // one block a table, never freed: a name given stays valid
+    std::vector<Entry> m_entries;                 // sorted by id
+    std::vector<std::vector<std::byte>> m_tables; // the files of the tables that gave a name
+    std::vector<std::vector<char>> m_pages;       // the names added one by one, page by page
+    size_t m_pageUsed = 0;
+    size_t m_leftOut = 0;
 };
 
 } // namespace Formats

@@ -3,7 +3,9 @@
 
 #include "engine/formats/tables/PackedTable.h"
 
+#include <algorithm>
 #include <cstring>
+#include <functional>
 #include <span>
 #include <string>
 #include <vector>
@@ -17,13 +19,74 @@ struct TableLayout {
 };
 
 /// One member of a row type: where it is in the row, and the column of the file it takes. A number of 32 bits or a
-/// float for each element; `const char*` for each element of a text.
+/// float for each element; `const char*` for each element of a text. `bits` as in TableColumn.
 struct RowColumn {
     size_t offset;
     int32_t field;
     uint16_t elements;
     ColumnKind kind;
+    uint8_t bits = 0;
 };
+
+/// A text a row points to: where it is in the file, and where its pointer is in the rows.
+struct TextUse {
+    const char* at;
+    size_t length;
+    size_t pointerAt;
+};
+
+/**
+ * Copies the texts the rows of one file use into one block, and points the rows at the copies. Bytes of the file that
+ * several texts share are copied once, whether the texts are the same or one is the end of another, so the block is
+ * never larger than the file: a file whose every row names one long text costs the text once.
+ */
+inline void KeepTexts(std::vector<TextUse>& uses, std::span<std::byte> rows, std::vector<std::vector<char>>& blocks) {
+    static const char EMPTY[1] = { '\0' };
+    std::sort(uses.begin(), uses.end(), [](const TextUse& a, const TextUse& b) { return std::less<const char*>()(a.at, b.at); });
+    // Each text with the zero that ends it; the runs of bytes they cover, counted then copied.
+    size_t total = 0;
+    const char* end = nullptr;
+    for (const TextUse& use : uses) {
+        if (use.length == 0) {
+            continue;
+        }
+        const char* stop = use.at + use.length + 1;
+        if (end == nullptr || std::less<const char*>()(end, use.at)) {
+            total += use.length + 1;
+            end = stop;
+        } else if (std::less<const char*>()(end, stop)) {
+            total += static_cast<size_t>(stop - end);
+            end = stop;
+        }
+    }
+    std::vector<char> block(total);
+    size_t written = 0;
+    const char* runStart = nullptr;
+    size_t runAt = 0;
+    end = nullptr;
+    for (const TextUse& use : uses) {
+        const char* text = EMPTY;
+        if (use.length != 0) {
+            const char* stop = use.at + use.length + 1;
+            if (end == nullptr || std::less<const char*>()(end, use.at)) {
+                runStart = use.at;
+                runAt = written;
+                std::memcpy(block.data() + written, use.at, use.length + 1);
+                written += use.length + 1;
+                end = stop;
+            } else if (std::less<const char*>()(end, stop)) {
+                std::memcpy(block.data() + written, end, static_cast<size_t>(stop - end));
+                written += static_cast<size_t>(stop - end);
+                end = stop;
+            }
+            text = block.data() + runAt + (use.at - runStart);
+        }
+        std::memcpy(rows.subspan(use.pointerAt, sizeof(text)).data(), &text, sizeof(text));
+    }
+    if (!block.empty()) {
+        blocks.push_back(std::move(block)); // the bytes stay where they are: the pointers hold
+    }
+}
 
 /**
  * A table as rows of the client's own type. The row type states its table and its layout:
@@ -41,8 +104,8 @@ struct RowColumn {
  *         }
  *     };
  *
- * A file with another layout is refused: the fault names the table and both numbers. Rows and texts are copied, so the
- * file is freed; the address of a row holds as long as the table. A loaded table is read from any thread.
+ * Rows and the texts they use are copied, so the files are freed. The table is moved, never copied: its rows point
+ * into its texts, and both stay where they are in memory when it moves. A loaded table is read from any thread.
  *
  * The sources come in order and the first row of an id wins: a later source adds the ids the table lacks. The stock
  * .dbc source and the rows a server sends have their place here and no reader yet.
@@ -50,23 +113,41 @@ struct RowColumn {
 template <class Row>
 class Table {
     public:
-    bool Load(std::vector<std::vector<std::byte>> sources, std::string& fault) {
-        this->m_rows.clear();
-        this->m_text.clear();
+    Table() = default;
+    Table(const Table&) = delete;
+    Table& operator=(const Table&) = delete;
+    Table(Table&&) noexcept = default;
+    Table& operator=(Table&&) noexcept = default;
+
+    /**
+     * Reads the sources. A refused source is left out, with its report added to `refused` (its `file` is the number of
+     * the source), and the others are read: a damaged patch does not take the stock rows away. A file with another
+     * layout is refused so, and its report names the table and both numbers. True when a source was read; when none
+     * was, the table keeps what it held.
+     */
+    bool Load(std::vector<std::vector<std::byte>> sources, std::vector<ReadReport>& refused) {
         const std::span<const RowColumn> members = Row::Columns();
         std::vector<TableColumn> columns;
         for (const RowColumn& member : members) {
-            columns.push_back({ "", member.field, member.elements, member.kind });
+            columns.push_back({ "", member.field, member.elements, member.kind, member.bits });
         }
+        std::vector<Row> rows;
+        std::vector<std::vector<char>> texts;
         std::vector<uint32_t> ids;
-        std::vector<std::pair<size_t, size_t>> texts; // where the pointer is in m_rows, where the text is in m_text
-        for (std::vector<std::byte>& source : sources) {
+        bool any = false;
+        for (size_t number = 0; number < sources.size(); ++number) {
             PackedTable packed;
-            if (!packed.Open(std::move(source), { Row::LAYOUT.name, Row::LAYOUT.hash, columns }, fault)) {
-                return false;
+            ReadReport report;
+            report.file = "source " + std::to_string(number);
+            if (!packed.Open(std::move(sources[number]), { Row::LAYOUT.name, Row::LAYOUT.hash, columns }, report)) {
+                refused.push_back(std::move(report));
+                continue;
             }
+            any = true;
             IdIndex known;
             known.Build(ids);
+            const size_t firstRow = rows.size();
+            std::vector<TextUse> uses;
             for (uint32_t rowIndex = 0; rowIndex < packed.Rows(); ++rowIndex) {
                 if (known.Find(packed.Id(rowIndex)) != IdIndex::NONE) {
                     continue;
@@ -79,24 +160,22 @@ class Table {
                     for (uint32_t element = 0; element < member.elements; ++element) {
                         if (member.kind == ColumnKind::Text) {
                             const std::string_view text = packed.ReadText(rowIndex, static_cast<int32_t>(column), element);
-                            texts.emplace_back(this->m_rows.size() * sizeof(Row) + member.offset + element * sizeof(const char*), this->m_text.size());
-                            this->m_text.append(text);
-                            this->m_text.push_back('\0');
+                            uses.push_back({ text.data(), text.size(), (rows.size() - firstRow) * sizeof(Row) + member.offset + element * sizeof(const char*) });
                         } else {
                             const uint32_t value = packed.Read(rowIndex, static_cast<int32_t>(column), element);
                             std::memcpy(target.subspan(member.offset + element * sizeof(uint32_t), sizeof(value)).data(), &value, sizeof(value));
                         }
                     }
                 }
-                this->m_rows.push_back(row);
+                rows.push_back(row);
             }
+            KeepTexts(uses, std::as_writable_bytes(std::span<Row>(rows).subspan(firstRow)), texts);
         }
-        // The text block is whole: its addresses no longer move.
-        const std::span<std::byte> rows = std::as_writable_bytes(std::span<Row>(this->m_rows));
-        for (const auto& [pointerAt, textAt] : texts) {
-            const char* text = this->m_text.data() + textAt;
-            std::memcpy(rows.subspan(pointerAt, sizeof(text)).data(), &text, sizeof(text));
+        if (!any) {
+            return false;
         }
+        this->m_rows = std::move(rows);
+        this->m_texts = std::move(texts);
         this->m_index.Build(ids);
         return true;
     }
@@ -111,7 +190,7 @@ class Table {
     private:
     std::vector<Row> m_rows;
     IdIndex m_index;
-    std::string m_text;
+    std::vector<std::vector<char>> m_texts; // one block for each source that has texts
 };
 
 } // namespace Formats
