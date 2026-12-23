@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <xmmintrin.h>
 #include "Engine/Source/Storm/H/storm.h"
 
 static const float PI = 3.1415927f;
@@ -120,7 +121,9 @@ inline float CMath::cos_(float x) {
 
 // INLINED
 inline int32_t CMath::fint_(float f) {
-    return static_cast<int32_t>(lrintf(f));
+    // lrintf() without the call: the same value for every float an int32_t can hold. A NaN and what is out of range give
+    // 0x80000000, as the original's fistp does, where the C runtime gives 0.
+    return _mm_cvtss_si32(_mm_set_ss(f));
 }
 
 // INLINED: asserted at cmath.h:169/170 in 12213; callers scale to 0..255 first. 4.1 inlines it in

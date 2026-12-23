@@ -1579,6 +1579,162 @@ CM2Model* CM2Scene::DuplicateModel(CM2Model* source, uint32_t flags) {
     return model;
 }
 
+/**
+ * What SortOpaque(), SortTransparent() or SortAdditiveParticles() read first, copied from the element, its model and its
+ * shaders: comparing the words from the first to the last answers as they do. When all are equal, the comparison itself
+ * is asked for the rest.
+ */
+struct M2SortKey {
+    uint64_t m_words[4];
+    uint32_t m_element; // Index in CM2Scene::m_elements.
+};
+
+static TSGrowableArray<M2SortKey> s_sortKeys;
+static TSGrowableArray<uint32_t> s_sortOrder;
+static TSGrowableArray<uint64_t> s_doodadKeys;
+
+/**
+ * @return a number in the order of the floats, NaN excepted; the two zeros give the same
+ */
+static uint32_t FloatSortBits(float value) {
+    value += 0.0f;
+
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof(bits));
+    return (bits & 0x80000000) ? ~bits : bits | 0x80000000;
+}
+
+/**
+ * @return 0 when the order of the elements is not one of keys: a batch without an effect is not compared by its shaders
+ */
+static int32_t MakeOpaqueKey(const M2Element* element, M2SortKey& key) {
+    key.m_words[0] = static_cast<uint64_t>(element->m_type) << 61;
+    key.m_words[1] = 0;
+    key.m_words[2] = 0;
+    key.m_words[3] = 0;
+
+    if (element->m_type != M2_ELEMENT_BATCH) {
+        return 1;
+    }
+
+    if (!element->m_effect) {
+        return 0;
+    }
+
+    // The addresses of a process have 47 bits, and the two last ones of an object's are zero.
+    const uint64_t vertexShader = reinterpret_cast<uintptr_t>(element->m_effect->GetVertexShader(element->m_vertexPermute));
+    key.m_words[0] |= static_cast<uint64_t>(element->m_batch->m_materialLayer) << 45 | vertexShader >> 2;
+    key.m_words[1] = reinterpret_cast<uintptr_t>(element->m_effect->GetPixelShader(element->m_pixelPermute));
+    key.m_words[2] = reinterpret_cast<uintptr_t>(element->m_model->m_shared);
+    key.m_words[3] = static_cast<uint64_t>((element->m_flags & M2Element::FLAGS::OPTIMIZED) != 0) << 63 | reinterpret_cast<uintptr_t>(element->m_model);
+    return 1;
+}
+
+/**
+ * @return 0 when the order of the elements is not one of keys: a depth is not a number
+ */
+static int32_t MakeTransparentKey(const M2Element* element, M2SortKey& key) {
+    // From far to near, and the copies that only write the depth before the others.
+    const uint32_t notDepthOnly = !(element->m_flags & M2Element::FLAGS::DEPTH_ONLY);
+    key.m_words[0] = static_cast<uint64_t>(~FloatSortBits(element->m_sortDepth)) << 32 | notDepthOnly;
+    key.m_words[1] = static_cast<uint64_t>(static_cast<uint32_t>(element->m_priorityPlane) ^ 0x80000000) << 32 | ~FloatSortBits(element->m_depth);
+    key.m_words[2] = 0;
+    key.m_words[3] = 0;
+    return element->m_sortDepth == element->m_sortDepth && element->m_depth == element->m_depth;
+}
+
+/**
+ * The runs of additive elements, and every other element alone, have a number each.
+ */
+static int32_t MakeAdditiveKey(const M2Element* element, M2SortKey& key) {
+    key.m_words[0] = element->m_sortKey;
+    key.m_words[1] = 0;
+    key.m_words[2] = 0;
+    key.m_words[3] = 0;
+    return 1;
+}
+
+/**
+ * M2HeapSort() of a list of elements with one of the comparisons, and the same order at the end.
+ */
+static void SortElements(const CM2Scene* scene, TSGrowableArray<uint32_t>& list, int32_t (*makeKey)(const M2Element*, M2SortKey&), int32_t (*compare)(uint32_t, uint32_t, const void*)) {
+    const uint32_t count = list.m_count;
+
+    if (count <= 1) {
+        return;
+    }
+
+#if defined(WOWDECOMP_ASSERTIONS)
+    TSGrowableArray<uint32_t> expected;
+    expected.SetCount(count);
+    memcpy(expected.m_data, list.m_data, count * sizeof(uint32_t));
+    M2HeapSort(compare, expected.m_data, count, scene);
+#endif
+
+    s_sortKeys.SetCount(count);
+    s_sortOrder.SetCount(count);
+    M2SortKey* keys = s_sortKeys.m_data;
+    uint32_t* order = s_sortOrder.m_data;
+
+    for (uint32_t i = 0; i < count; i++) {
+        keys[i].m_element = list.m_data[i];
+        order[i] = i;
+
+        if (!makeKey(&scene->m_elements.m_data[list.m_data[i]], keys[i])) {
+            M2HeapSort(compare, list.m_data, count, scene);
+            return;
+        }
+    }
+
+    M2HeapSortItems(order, count, [scene, keys, compare](uint32_t a, uint32_t b) {
+        const M2SortKey& keyA = keys[a];
+        const M2SortKey& keyB = keys[b];
+
+        for (uint32_t i = 0; i < 4; i++) {
+            if (keyA.m_words[i] != keyB.m_words[i]) {
+                return keyA.m_words[i] > keyB.m_words[i];
+            }
+        }
+
+        return compare(keyA.m_element, keyB.m_element, scene) > 0;
+    });
+
+    for (uint32_t i = 0; i < count; i++) {
+        list.m_data[i] = keys[order[i]].m_element;
+    }
+
+    STORM_ASSERT(!memcmp(expected.m_data, list.m_data, count * sizeof(uint32_t)));
+}
+
+/**
+ * M2HeapSort() with SortDoodadProxy(), and the same order at the end.
+ */
+static void SortDoodads(const CM2Scene* scene, TSGrowableArray<uint32_t>& list) {
+    const uint32_t count = list.m_count;
+
+#if defined(WOWDECOMP_ASSERTIONS)
+    TSGrowableArray<uint32_t> expected;
+    expected.SetCount(count);
+    memcpy(expected.m_data, list.m_data, count * sizeof(uint32_t));
+    M2HeapSort(&CM2Scene::SortDoodadProxy, expected.m_data, count, scene);
+#endif
+
+    s_doodadKeys.SetCount(count);
+    uint64_t* keys = s_doodadKeys.m_data;
+
+    for (uint32_t i = 0; i < count; i++) {
+        keys[i] = static_cast<uint64_t>(scene->m_elements.m_data[list.m_data[i]].m_doodadKey) << 32 | list.m_data[i];
+    }
+
+    M2HeapSortItems(keys, count, [](uint64_t a, uint64_t b) { return a >> 32 > b >> 32; });
+
+    for (uint32_t i = 0; i < count; i++) {
+        list.m_data[i] = static_cast<uint32_t>(keys[i]);
+    }
+
+    STORM_ASSERT(!memcmp(expected.m_data, list.m_data, count * sizeof(uint32_t)));
+}
+
 // VERIFY: 4c9b1c1c manual
 // OFFSET: 0x0081F9E0
 void CM2Scene::SortAdditiveParticleElements(uint32_t pass) {
@@ -1621,7 +1777,7 @@ void CM2Scene::SortAdditiveParticleElements(uint32_t pass) {
         element->m_sortKey = group;
     }
 
-    M2HeapSort(&CM2Scene::SortAdditiveParticles, list.m_data, list.m_count, this);
+    SortElements(this, list, MakeAdditiveKey, &CM2Scene::SortAdditiveParticles);
 }
 
 // VERIFY: 3e6be15c manual
@@ -2188,7 +2344,7 @@ int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
         }
     }
 
-    M2HeapSort(&CM2Scene::SortDoodadProxy, this->m_doodadElements.m_data, doodadCount, this);
+    SortDoodads(this, this->m_doodadElements);
 
     uint32_t out = 0;
 
@@ -2227,9 +2383,9 @@ int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
 
     this->m_doodadElements.SetCount(out);
 
-    M2HeapSort(&CM2Scene::SortOpaque, this->m_passElements[0].m_data, this->m_passElements[0].m_count, this);
-    M2HeapSort(&CM2Scene::SortTransparent, this->m_passElements[1].m_data, this->m_passElements[1].m_count, this);
-    M2HeapSort(&CM2Scene::SortTransparent, this->m_passElements[2].m_data, this->m_passElements[2].m_count, this);
+    SortElements(this, this->m_passElements[0], MakeOpaqueKey, &CM2Scene::SortOpaque);
+    SortElements(this, this->m_passElements[1], MakeTransparentKey, &CM2Scene::SortTransparent);
+    SortElements(this, this->m_passElements[2], MakeTransparentKey, &CM2Scene::SortTransparent);
 
     if ((this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_BATCH_PARTICLES) && additiveCount > 1) {
         this->SortAdditiveParticleElements(1);

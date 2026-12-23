@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cfloat>
 #include <cstdarg>
 #include <cstdio>
@@ -16,6 +17,7 @@
 #include "Engine/Source/Gx/GxPerf.h"
 #include "Engine/Source/Os/Input.h"
 #include "Engine/Source/Os/OsFile.h"
+#include "Engine/Source/Os/PreciseSleep.h"
 #include "Engine/Source/Os/Processor.h"
 #include "Engine/Source/Os/TimeManager.h"
 #include "Engine/Source/ShaderEffect/Types.h"
@@ -96,7 +98,7 @@ static float kWinAspect;
 C2iVector CGxDevice::s_clientAdjust;
 
 // STATIC: 0x00C60308
-static uint32_t s_nextFrameTime;
+static uint64_t s_nextFrameTime; // OsGetTimeNs()
 
 void CGxDevice::DeviceSaveDepthSurface() {
 }
@@ -1784,15 +1786,18 @@ void CGxDevice::WaitForFPSCap() {
         return;
     }
 
-    uint32_t frameMs = 1000 / maxFps;
-    uint32_t now = OsGetAsyncTimeMs();
+    // The original counts in whole milliseconds, 6 for 144 frames a second, which gives more than 150. Here the moments
+    // follow one another a period apart, whatever each wait was late by; they start again from a frame longer than its
+    // period.
+    const uint64_t period = 1000000000 / maxFps;
 
-    if (s_nextFrameTime - now < 1000) {
-        OsSleep(s_nextFrameTime - now);
-        now = OsGetAsyncTimeMs();
+    if (s_nextFrameTime > OsGetTimeNs() + period) {
+        // The cap was lower until now.
+        s_nextFrameTime = 0;
     }
 
-    s_nextFrameTime = now + frameMs;
+    OsSleepUntilNs(s_nextFrameTime);
+    s_nextFrameTime = std::max(s_nextFrameTime, OsGetTimeNs() - period) + period;
 }
 
 // VERIFY: c1bc4801 manual

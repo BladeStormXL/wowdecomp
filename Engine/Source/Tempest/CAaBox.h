@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <xmmintrin.h>
 #include "Engine/Source/Tempest/C3Vector.h"
 
 class C44Matrix;
@@ -35,5 +36,20 @@ class CAaBox {
 };
 
 CAaBox operator|(const CAaBox& l, const CAaBox& r);
+
+// OFFSET: 0x0078F370
+// The six comparisons at once: which one fails cannot be guessed.
+inline bool CAaBox::Intersects(const CAaBox& box) const {
+    static_assert(offsetof(CAaBox, t) == 3 * sizeof(float));
+
+    // b.x b.y b.z t.x, then t.x t.y t.z from the four last floats.
+    const __m128 bottom = _mm_loadu_ps(&this->b.x);
+    const __m128 otherBottom = _mm_loadu_ps(&box.b.x);
+    __m128 top = _mm_loadu_ps(&this->b.z);
+    __m128 otherTop = _mm_loadu_ps(&box.b.z);
+    top = _mm_shuffle_ps(top, top, _MM_SHUFFLE(3, 3, 2, 1));
+    otherTop = _mm_shuffle_ps(otherTop, otherTop, _MM_SHUFFLE(3, 3, 2, 1));
+    return (_mm_movemask_ps(_mm_and_ps(_mm_cmpge_ps(top, otherBottom), _mm_cmple_ps(bottom, otherTop))) & 7) == 7;
+}
 
 #endif
