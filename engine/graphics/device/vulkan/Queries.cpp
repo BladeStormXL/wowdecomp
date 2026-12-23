@@ -2,12 +2,12 @@
 #include <vector>
 #include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
 
-/// Parts of queries begun and not read yet, over all queries.
-static constexpr uint32_t QUERY_SLOTS = 256;
+/// The slots of a pool: parts of queries begun and not read yet, over all queries. More of them take another pool.
+static constexpr uint32_t POOL_SLOTS = 256;
 
 /// What a CGxQuery has on the GPU (CGxQuery::m_apiSpecific).
 struct OcclusionQuery {
-    /// One slot of the pool for each stretch of rendering between the begin and the end.
+    /// One slot for each stretch of rendering between the begin and the end.
     std::vector<uint32_t> slots;
     /// The last submission one of them was recorded in.
     uint64_t submission = 0;
@@ -23,18 +23,54 @@ struct CGxDeviceVulkan::QueryState {
         uint64_t submission = 0;
     };
 
-    VkQueryPool pool = VK_NULL_HANDLE;
-    /// A ring, the slot freed first at firstFree.
-    FreeSlot free[QUERY_SLOTS];
+    /// The slots of the first pool come first: slot n is in pool n / POOL_SLOTS.
+    std::vector<VkQueryPool> pools;
+    /// A ring with a place for every slot, the one freed first at firstFree.
+    std::vector<FreeSlot> free;
     uint32_t firstFree = 0;
     uint32_t freeCount = 0;
     /// The query under way: Vulkan has one at a time.
     OcclusionQuery* open = nullptr;
     /// A slot of the query under way is counting.
     bool counting = false;
+    /// The GPU gave no pool the last time: it is not asked again for each part of a query.
+    bool full = false;
 
     void Free(uint32_t slot, uint64_t submission) {
-        this->free[(this->firstFree + this->freeCount++) % QUERY_SLOTS] = { slot, submission };
+        this->free[(this->firstFree + this->freeCount++) % this->free.size()] = { slot, submission };
+    }
+
+    /**
+     * Adds a pool. Its slots are used before those that wait for the GPU.
+     */
+    bool Grow(const GxVk::Context& context) {
+        VkQueryPoolCreateInfo info = { VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO };
+        info.queryType = VK_QUERY_TYPE_OCCLUSION;
+        info.queryCount = POOL_SLOTS;
+        VkQueryPool pool = VK_NULL_HANDLE;
+
+        if (!GxVk::Check(vkCreateQueryPool(context.m_device, &info, nullptr, &pool), "vkCreateQueryPool")) {
+            this->full = true;
+            return false;
+        }
+
+        context.Name(VK_OBJECT_TYPE_QUERY_POOL, reinterpret_cast<uint64_t>(pool), "Occlusion queries");
+        const uint32_t first = static_cast<uint32_t>(this->pools.size()) * POOL_SLOTS;
+        this->pools.push_back(pool);
+        std::vector<FreeSlot> grown(this->pools.size() * POOL_SLOTS);
+
+        for (uint32_t i = 0; i < POOL_SLOTS; i++) {
+            grown[i].slot = first + i;
+        }
+
+        for (uint32_t i = 0; i < this->freeCount; i++) {
+            grown[POOL_SLOTS + i] = this->free[(this->firstFree + i) % this->free.size()];
+        }
+
+        this->free.swap(grown);
+        this->firstFree = 0;
+        this->freeCount += POOL_SLOTS;
+        return true;
     }
 
     void FreeSlots(OcclusionQuery& query) {
@@ -48,29 +84,21 @@ struct CGxDeviceVulkan::QueryState {
 
 bool CGxDeviceVulkan::ICreateQueryState() {
     this->m_queryState = new QueryState();
-    QueryState& state = *this->m_queryState;
 
-    VkQueryPoolCreateInfo info = { VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO };
-    info.queryType = VK_QUERY_TYPE_OCCLUSION;
-    info.queryCount = QUERY_SLOTS;
-
-    if (!GxVk::Check(vkCreateQueryPool(this->m_vk.m_device, &info, nullptr, &state.pool), "vkCreateQueryPool")) {
+    if (!this->m_queryState->Grow(this->m_vk)) {
         delete this->m_queryState;
         this->m_queryState = nullptr;
         return false;
-    }
-
-    this->m_vk.Name(VK_OBJECT_TYPE_QUERY_POOL, reinterpret_cast<uint64_t>(state.pool), "Occlusion queries");
-
-    for (uint32_t i = 0; i < QUERY_SLOTS; i++) {
-        state.Free(i, 0);
     }
 
     return true;
 }
 
 void CGxDeviceVulkan::IDestroyQueryState() {
-    vkDestroyQueryPool(this->m_vk.m_device, this->m_queryState->pool, nullptr);
+    for (VkQueryPool pool : this->m_queryState->pools) {
+        vkDestroyQueryPool(this->m_vk.m_device, pool, nullptr);
+    }
+
     delete this->m_queryState;
     this->m_queryState = nullptr;
 }
@@ -156,27 +184,35 @@ void CGxDeviceVulkan::IQueryPassBegin() {
         return;
     }
 
-    const QueryState::FreeSlot slot = state->free[state->firstFree];
+    // Every slot is waiting for the GPU, or for the game to read it. A part of a query that is not counted would be taken for
+    // something hidden, and its flare would go out for a moment.
+    if (!state->freeCount || !this->m_frames.Done(state->free[state->firstFree].submission)) {
+        if (state->pools.size() == 1 && !state->full) {
+            CGxDevice::Log("Vulkan: more than %u occlusion queries under way, their pool grows", POOL_SLOTS);
+        }
 
-    // Every slot is waiting for the GPU: this part of the query is not counted.
-    if (!state->freeCount || !this->m_frames.Done(slot.submission)) {
-        return;
+        if (state->full || !state->Grow(this->m_vk)) {
+            return;
+        }
     }
 
-    state->firstFree = (state->firstFree + 1) % QUERY_SLOTS;
+    const QueryState::FreeSlot slot = state->free[state->firstFree];
+    state->firstFree = (state->firstFree + 1) % static_cast<uint32_t>(state->free.size());
     state->freeCount--;
     state->open->slots.push_back(slot.slot);
     state->open->submission = this->m_frames.Current();
     state->counting = true;
-    vkResetQueryPool(this->m_vk.m_device, state->pool, slot.slot, 1);
-    vkCmdBeginQuery(this->m_frames.Commands(), state->pool, slot.slot, VK_QUERY_CONTROL_PRECISE_BIT);
+    const VkQueryPool pool = state->pools[slot.slot / POOL_SLOTS];
+    vkResetQueryPool(this->m_vk.m_device, pool, slot.slot % POOL_SLOTS, 1);
+    vkCmdBeginQuery(this->m_frames.Commands(), pool, slot.slot % POOL_SLOTS, VK_QUERY_CONTROL_PRECISE_BIT);
 }
 
 void CGxDeviceVulkan::IQueryPassEnd() {
     QueryState* state = this->m_queryState;
 
     if (state && state->counting) {
-        vkCmdEndQuery(this->m_frames.Commands(), state->pool, state->open->slots.back());
+        const uint32_t slot = state->open->slots.back();
+        vkCmdEndQuery(this->m_frames.Commands(), state->pools[slot / POOL_SLOTS], slot % POOL_SLOTS);
         state->counting = false;
     }
 }
@@ -228,7 +264,7 @@ bool CGxDeviceVulkan::QueryGetData(CGxQuery* query, uint32_t& data) {
         for (uint32_t slot : occlusion->slots) {
             uint64_t count = 0;
 
-            if (vkGetQueryPoolResults(this->m_vk.m_device, this->m_queryState->pool, slot, 1, sizeof(count), &count, sizeof(count), VK_QUERY_RESULT_64_BIT) == VK_SUCCESS) {
+            if (vkGetQueryPoolResults(this->m_vk.m_device, this->m_queryState->pools[slot / POOL_SLOTS], slot % POOL_SLOTS, 1, sizeof(count), &count, sizeof(count), VK_QUERY_RESULT_64_BIT) == VK_SUCCESS) {
                 total += count;
             }
         }
