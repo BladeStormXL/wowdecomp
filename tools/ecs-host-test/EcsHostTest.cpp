@@ -11,6 +11,7 @@
 #include <unordered_map>
 #include <vector>
 #include "game/ecs/Ecs.h"
+#include "game/ecs/Host.h"
 #include "tools/ecs-host-test/probe.h"
 
 static int s_failures;
@@ -896,6 +897,63 @@ int main(int argc, char** argv) {
         }
 
         Unload(&sample);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("a frame function: the field watch bits are worked out again only when a table changes them");
+    {
+        Ecs::SetFrame([] { s_frameCalls++; });
+        CHECK(Load("probe.dll", &s_probe));
+        probe = ProbeState(s_probe);
+        Frame();
+        uint32_t builds = Ecs::s_host->watchBuilds;
+        uint32_t watches = Ecs::g_fieldWatches;
+        uint32_t records = probe->field_records;
+        CHECK(watches > 0);
+
+        for (uint32_t i = 0; i < 10; i++) {
+            Frame([i] { SetField(s_objects[0x4100], 24, 50 + i); });
+        }
+
+        CHECK(Ecs::s_host->watchBuilds == builds);
+        CHECK(probe->field_records == records + 10);
+
+        // A table that comes and one that goes change them at once.
+        Extension sample;
+        CHECK(Load("sample.dll", &sample));
+        CHECK(Ecs::s_host->watchBuilds > builds && Ecs::g_fieldWatches == watches + 1);
+        builds = Ecs::s_host->watchBuilds;
+        Frame();
+        Frame();
+        CHECK(Ecs::s_host->watchBuilds == builds);
+        Unload(&sample);
+        CHECK(Ecs::s_host->watchBuilds > builds && Ecs::g_fieldWatches == watches);
+        builds = Ecs::s_host->watchBuilds;
+        Frame([] { SetField(s_objects[0x4100], 24, 100); });
+        CHECK(Ecs::s_host->watchBuilds == builds && probe->field_records == records + 11);
+
+        if (s_faults) {
+            // One that faults loses its watches at the next BeginFrame.
+            probe->command = PROBE_FAULT_FIELD;
+            s_faultExpected = true;
+            Frame([] { SetField(s_objects[0x4100], 24, 5); });
+            probe->command = PROBE_NONE;
+            s_faultExpected = false;
+            CHECK(s_faultsCaught == 1 && !Ecs::IsRunning(s_probe.table));
+            s_faultsCaught = 0;
+            Frame([] { SetField(s_objects[0x4100], 24, 100); });
+            CHECK(Ecs::s_host->watchBuilds == builds + 1 && Ecs::g_fieldWatches == 0);
+            CHECK(Ecs::WatchedFields(s_objects[0x4100]->entity) == nullptr);
+            Frame();
+            CHECK(Ecs::s_host->watchBuilds == builds + 1);
+            Unload(&s_probe, false);
+        } else {
+            Unload(&s_probe);
+        }
+
+        CHECK(Ecs::g_fieldWatches == 0);
+        Frame();
+        Ecs::SetFrame(nullptr);
     }
 
     // ---------------------------------------------------------------------------------------------------------------

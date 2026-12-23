@@ -143,6 +143,7 @@ namespace Ecs {
         std::vector<FieldNote> notes;
         uint8_t watchBits[NUM_TYPES][WATCH_BYTES];
         bool typeWatched[NUM_TYPES];
+        uint32_t watchBuilds; // times the two above were worked out again
 
         std::vector<Table*> tables;
         std::vector<System*> phaseSystems[NUM_PHASES];

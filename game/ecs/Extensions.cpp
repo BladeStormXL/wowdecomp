@@ -202,6 +202,7 @@ namespace Ecs {
 
     void RebuildWatches() {
         Host* host = s_host;
+        host->watchBuilds++;
         memset(host->watchBits, 0, sizeof(host->watchBits));
         memset(host->typeWatched, 0, sizeof(host->typeWatched));
         g_fieldWatches = 0;
@@ -336,12 +337,15 @@ namespace Ecs {
 
     void TablesBeginFrame() {
         Host* host = s_host;
+        // The watch bits change with a table that goes; one that starts what it registered rebuilds them itself.
+        bool rebuild = false;
 
         for (size_t i = 0; i < host->tables.size();) {
             Table* table = host->tables[i];
 
             if (table->closing) {
                 Remove(table);
+                rebuild = true;
                 host->tables.erase(host->tables.begin() + static_cast<ptrdiff_t>(i));
                 delete table;
                 continue;
@@ -349,6 +353,7 @@ namespace Ecs {
 
             if (table->faulted && !table->removed) {
                 Remove(table);
+                rebuild = true;
             } else if (table->setupWaits) {
                 Activate(table);
             }
@@ -356,7 +361,10 @@ namespace Ecs {
             i++;
         }
 
-        RebuildWatches();
+        if (rebuild) {
+            RebuildWatches();
+        }
+
         RefreshWork();
     }
 
