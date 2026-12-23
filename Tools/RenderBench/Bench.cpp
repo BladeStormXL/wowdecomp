@@ -33,12 +33,14 @@
 #include "WoW/Source/ConsoleDevice/ConsoleDevice.h"
 #include "WoW/Source/DB/DBClient/DBClient.h"
 #include "WoW/Source/DB/Rec/Startup_StringsRec.h"
+#include "WoW/Source/Object/ObjectClient/Types.h"
 #include "WoW/Source/SoundInterface/SoundInterface2.h"
 #include "WoW/Source/WorldClient/World.h"
 #include "WoW/Source/WorldClient/WorldParam.h"
 #include "WoW/Source/WorldClient/shadow.h"
 #include "WoW/Source/WowSysMessageOutput.h"
 #include "Tools/RenderBench/Clock.h"
+#include "Tools/RenderBench/Entities.h"
 #include "Tools/RenderBench/Image.h"
 #include "Tools/RenderBench/Startup.h"
 #include "Tools/RenderBench/World.h"
@@ -49,6 +51,7 @@
  *
  * Each scene goes through these steps, a frame of the screen layer at a time:
  *   load      the world's time stands still, and the frames go on until no file is asked for any more
+ *   place     the creatures are put on the ground, and what they ask for is loaded too
  *   warm-up   a fixed number of frames of 1/60 s, for the fades, the light and the particles to settle: the picture then
  *             shows the same moment in every run
  *   picture   the last frame of the warm-up, read back before its present
@@ -63,6 +66,7 @@ static const char USAGE[] =
     "  -out <folder>      where the pictures and results-Vulkan.csv go (default: the run folder)\n"
     "  -scenes <file>     the scenes, one a line; default: the built-in list\n"
     "  -only <name>       draws only this scene of the list; can be repeated\n"
+    "  -creatures <count> creatures in each block of the scenes, in place of the block's own number\n"
     "  -frames <count>    frames measured for each scene (default 300)\n"
     "  -warmup <count>    frames of 1/60 s before the picture (default 240)\n"
     "  -limit <seconds>   gives up when a scene takes longer (default 180)\n"
@@ -70,6 +74,13 @@ static const char USAGE[] =
     "  A scene: name map x y z yaw pitch time\n"
     "    map: its ID or its folder's name; yaw: degrees from north to west; pitch: degrees up; time: HH:MM\n"
     "    # starts a comment\n"
+    "  The creatures of a scene, on the lines after it:\n"
+    "    + display x y z facing scale animation phase [weapon]\n"
+    "      one creature. display: CreatureDisplayInfo.dbc; z: about the ground, found within 2.5 yards; facing: as yaw;\n"
+    "      animation: AnimationData.dbc; phase: milliseconds into it; weapon: ItemDisplayInfo.dbc\n"
+    "    * count x y z facing spacing columns scale display[:weapon] ...\n"
+    "      a block of them. x y z: the middle of its first row, the next ones behind it; the displays, then four\n"
+    "      animations (stand, run, walk, ready) and the phases, take turns\n"
     "RenderBench64 -compare <a.bmp> <b.bmp> [<difference.bmp>] [-threshold <0 to 255>]\n"
     "  prints the mean absolute difference (0 to 255) and the share of the pixels over the threshold (default 8);\n"
     "  the difference picture is 8 times brighter than the difference\n"
@@ -85,6 +96,30 @@ static const char* const DEFAULT_SCENES[] = {
     "ironforge      0    -4960   -930   510   -45    -5  12:00", // inside a building
     "stormpeaks     571   6130  -1060   440    60    -8  12:00", // snow
     "zangarmarsh    530    300   6200    60     0   -10  15:00", // liquids and glowing plants
+    "crowd          1    -2350   -500     5     0   -12  12:00", // creatures on open land: behind the camera, a building and a hill too
+    "  * 51 -2325 -500 -9 180 5 10 1 175:679 26 188 415:782 165 1070 525 387 1126 158:862 707 1130 915 322 336 10811 179",
+    "  * 12 -2240 -500 -9 170 9 6 1.5 1126 415:782 179 387 1070 158:862",
+    "  * 6 -2362 -500 -9 0 4 3 1 175:679 1070 707 26 165 525",
+    "  * 6 -2300 -452 -9 180 4 3 1 415:782 1070 158:862",
+    "  * 8 -2060 -610 40 180 5 4 1 175:679 1070 707 1130",
+    "crowd-inside   0    -9468     28  59.5   -90    -5  12:00", // seen from inside: in the room, behind a doorway, behind the camera, upstairs, outside
+    "  * 6 -9468.5 21.5 56 90 1.8 3 0.7 26 188 10811 175:679 158:862 165",
+    "  + 1070 -9466.5 15 57.5 90 0.6 0 300",
+    "  + 387 -9464.5 14 57.5 60 0.8 5 900",
+    "  + 158 -9467 4 57.5 90 0.9 25 500 862",
+    "  + 1130 -9467.5 0 57.5 90 0.5 0 1500",
+    "  * 2 -9468 33 57 -90 2 2 0.8 175:679 158:862",
+    "  * 3 -9460 42 57.5 90 2 1 0.8 415:782 1070 158:862",
+    "  * 3 -9463 22 64.5 -90 2 3 0.8 26 188 10811",
+    "  * 4 -9455 60 57 -90 3 2 1 175:679 1070 165 158:862",
+    "crowd-door     0    -9458     54  59.5   -98    -3  12:00", // seen from outside: in front, behind the door, further inside, upstairs, behind the camera
+    "  * 3 -9460 42 57.5 90 2 1 0.8 175:679 1070 158:862",
+    "  * 6 -9468.5 21.5 56 90 1.8 3 0.7 26 188 10811 175:679 158:862 165",
+    "  * 3 -9463 22 64.5 -90 2 3 0.8 26 188 10811",
+    "  * 4 -9464 48 57 90 2 4 1 188 175:679 1070 165",
+    "  * 2 -9458 60 57 -90 3 2 1 707 26",
+    "fight          1    -2350   -500    12     0   -18  12:00", // the cost of a creature, with -creatures
+    "  * 100 -2310 -500 -9 180 3 20 1 175:679 26 188 415:782 165 1070 525 387 1126 158:862 707 1130 915 322 336 10811 179",
 };
 
 enum EXIT_CODE {
@@ -104,6 +139,7 @@ struct Scene {
     float yaw;
     float pitch;
     int32_t timeOfDay;
+    std::vector<Creature> creatures;
 };
 
 struct Options {
@@ -114,6 +150,8 @@ struct Options {
     std::string scenes;
     std::vector<std::string> only;
     std::vector<std::string> cvars;
+    /// 0: the number of each block.
+    uint32_t creatures = 0;
     uint32_t frames = 300;
     uint32_t warmup = 240;
     uint32_t limit = 180;
@@ -133,6 +171,7 @@ struct Frame {
     uint32_t draws;
     uint32_t primitives;
     double gpu; // of the frame the GPU ended meanwhile, 0 when the device does not count it
+    EntityCounts entities;
 };
 
 static Options s_options;
@@ -147,6 +186,7 @@ static STEP s_step;
 static size_t s_scene;
 static uint32_t s_stepFrames;
 static uint32_t s_idleFrames;
+static bool s_placed;
 static double s_sceneStart;
 static double s_loadSeconds;
 static double s_lastPresentEnd;
@@ -155,6 +195,7 @@ static std::vector<Frame> s_frames;
 /** Set while frames are measured, for a profiler outside: "RenderBench.Measure.<process id>". */
 static HANDLE s_measureEvent;
 
+static const float DEGREE = 3.14159265f / 180.0f;
 static const float FRAME_SEC = 1.0f / 60.0f;
 /** Frames in a row with no file asked for, after which a scene is loaded. */
 static const uint32_t LOADED_IDLE_FRAMES = 30;
@@ -223,6 +264,9 @@ static void WriteResults(const Scene& scene) {
     double draws = 0.0;
     double primitives = 0.0;
     double gpu = 0.0;
+    double drawn = 0.0;
+    double culled = 0.0;
+    double unseen = 0.0;
 
     for (const Frame& frame : s_frames) {
         totals.push_back(frame.total * 1000.0);
@@ -231,6 +275,9 @@ static void WriteResults(const Scene& scene) {
         draws += frame.draws;
         primitives += frame.primitives;
         gpu += frame.gpu * 1000.0;
+        drawn += frame.entities.drawn;
+        culled += frame.entities.culled;
+        unseen += frame.entities.unseen;
     }
 
     if (totals.empty()) {
@@ -242,13 +289,20 @@ static void WriteResults(const Scene& scene) {
     const double median = totals[totals.size() / 2];
     const double slowest = totals[std::min(totals.size() - 1, static_cast<size_t>(std::ceil(count * 0.99)) - 1)];
 
-    printf("%-14s average %7.3f ms, median %7.3f, 99%% %7.3f; main thread %7.3f, present %7.3f; GPU %7.3f; %5.0f draws, %8.0f primitives; loaded in %.1f s\n",
+    printf("%-14s average %7.3f ms, median %7.3f, 99%% %7.3f; main thread %7.3f, present %7.3f; GPU %7.3f; %5.0f draws, %8.0f primitives; loaded in %.1f s",
         scene.name.c_str(), total / count, median, slowest, (total - present) / count, present / count, gpu / count, draws / count, primitives / count, s_loadSeconds);
+
+    if (!scene.creatures.empty()) {
+        printf("; %zu creatures: %.1f drawn, %.1f culled, %.1f not reached", scene.creatures.size(), drawn / count, culled / count, unseen / count);
+    }
+
+    putchar('\n');
     fflush(stdout);
 
     if (s_results) {
-        fprintf(s_results, "%s,%s,%s,%zu,%.4f,%.4f,%.4f,%.4f,%.4f,%.0f,%.0f,%.2f,%.4f\n", scene.name.c_str(), DEVICE_NAME, s_options.size.c_str(),
-            totals.size(), total / count, median, slowest, (total - present) / count, present / count, draws / count, primitives / count, s_loadSeconds, gpu / count);
+        fprintf(s_results, "%s,%s,%s,%zu,%.4f,%.4f,%.4f,%.4f,%.4f,%.0f,%.0f,%.2f,%zu,%.1f,%.1f,%.4f\n", scene.name.c_str(), DEVICE_NAME, s_options.size.c_str(),
+            totals.size(), total / count, median, slowest, (total - present) / count, present / count, draws / count, primitives / count, s_loadSeconds,
+            scene.creatures.size(), drawn / count, culled / count, gpu / count);
         fflush(s_results);
     }
 }
@@ -274,22 +328,28 @@ static void NextScene() {
 static void OpenScene() {
     const Scene& scene = s_scenes[s_scene];
     // The clock must not go back, so each scene has its own moment. It comes from the whole list: a scene drawn alone
-    // (-only) is then the same as after the others.
+    // (-only) is then the same as after the others, but for the clouds, which go on from one scene to the next.
     ClockSet(scene.number * 0x100000);
     g_rndSeed.SetSeed(1);
     s_sceneStart = ClockRealSeconds();
 
     const int32_t mapId = WorldFindMap(scene.map.c_str());
     const C3Vector position(scene.position[0], scene.position[1], scene.position[2]);
-    const float degree = 3.14159265f / 180.0f;
 
-    if (mapId < 0 || !WorldOpen(mapId, position, scene.yaw * degree, scene.pitch * degree, scene.timeOfDay)) {
+    if (mapId < 0 || !WorldOpen(mapId, position, scene.yaw * DEGREE, scene.pitch * DEGREE, scene.timeOfDay)) {
         printf("%s: no map %s\n", scene.name.c_str(), scene.map.c_str());
         s_exitCode = EXIT_SCENE;
         NextScene();
         return;
     }
 
+    if (!EntitiesCreate(scene.creatures)) {
+        s_exitCode = EXIT_SCENE;
+        NextScene();
+        return;
+    }
+
+    s_placed = false;
     SetStep(STEP_LOAD);
 }
 
@@ -307,7 +367,11 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
         s_idleFrames = AsyncFileReadIsReading() ? 0 : s_idleFrames + 1;
         AsyncFileReadWaitAll();
 
-        if (s_idleFrames >= LOADED_IDLE_FRAMES) {
+        if (s_idleFrames >= LOADED_IDLE_FRAMES && !s_placed) {
+            EntitiesPlace();
+            s_placed = true;
+            s_idleFrames = 0;
+        } else if (s_idleFrames >= LOADED_IDLE_FRAMES) {
             s_loadSeconds = ClockRealSeconds() - s_sceneStart;
             g_rndSeed.SetSeed(1);
             SetStep(STEP_WARM_UP);
@@ -355,7 +419,7 @@ void __wrap__Z14GxScenePresentv() {
         // The first few frames after the picture pay for its read back.
         if (++s_stepFrames > 10) {
             SetEvent(s_measureEvent);
-            Frame frame = { end - s_lastPresentEnd, end - start, 0, 0, 0.0 };
+            Frame frame = { end - s_lastPresentEnd, end - start, 0, 0, 0.0, EntitiesCount() };
 #ifdef WOWDECOMP_DEBUG_FEATURES
             frame.draws = GxPerfCounter(GxPerf_Batches);
             frame.primitives = GxPerfCounter(GxPerf_Primitives);
@@ -586,6 +650,78 @@ static bool ParseScene(const char* line, Scene& scene) {
     return true;
 }
 
+/** A block of creatures (see USAGE). */
+static bool ParseBlock(const char* line, std::vector<Creature>& creatures) {
+    static const uint32_t ANIMATIONS[] = { ANIM_STAND, ANIM_RUN, ANIM_WALK, ANIM_READY_UNARMED };
+    int count;
+    C3Vector front(0.0f, 0.0f, 0.0f);
+    float facing;
+    float spacing;
+    int columns;
+    float scale;
+    int read = 0;
+
+    if (sscanf(line, "%d %f %f %f %f %f %d %f%n", &count, &front.x, &front.y, &front.z, &facing, &spacing, &columns, &scale, &read) != 8 || count < 1 || columns < 1) {
+        return false;
+    }
+
+    std::vector<std::pair<int, int>> displays;
+    int display;
+    int length;
+
+    for (line += read; sscanf(line, "%d%n", &display, &length) == 1; line += length) {
+        int weapon = 0;
+        int weaponLength = 0;
+
+        if (sscanf(line + length, ":%d%n", &weapon, &weaponLength) == 1) {
+            length += weaponLength;
+        }
+
+        displays.emplace_back(display, weapon);
+    }
+
+    if (displays.empty() || line[strspn(line, " \t\r\n")]) {
+        return false;
+    }
+
+    if (s_options.creatures) {
+        count = static_cast<int>(s_options.creatures);
+    }
+
+    facing *= DEGREE;
+
+    for (int i = 0; i < count; i++) {
+        const float side = (static_cast<float>(i % columns) - static_cast<float>(columns - 1) * 0.5f) * spacing;
+        const float back = static_cast<float>(i / columns) * spacing;
+        const size_t turn = static_cast<size_t>(i) / displays.size() + static_cast<size_t>(i);
+        Creature creature;
+        creature.display = displays[static_cast<size_t>(i) % displays.size()].first;
+        creature.weapon = displays[static_cast<size_t>(i) % displays.size()].second;
+        creature.position = C3Vector(front.x - cosf(facing) * back - sinf(facing) * side, front.y - sinf(facing) * back + cosf(facing) * side, front.z);
+        creature.facing = facing;
+        creature.scale = scale;
+        creature.animation = ANIMATIONS[turn % std::size(ANIMATIONS)];
+        creature.phase = static_cast<uint32_t>(i) * 377 % 5000;
+        creatures.push_back(creature);
+    }
+
+    return true;
+}
+
+static bool ParseCreature(const char* line, std::vector<Creature>& creatures) {
+    Creature creature;
+    creature.position = C3Vector(0.0f, 0.0f, 0.0f);
+    creature.weapon = 0;
+
+    if (sscanf(line, "%d %f %f %f %f %f %u %u %d", &creature.display, &creature.position.x, &creature.position.y, &creature.position.z, &creature.facing, &creature.scale, &creature.animation, &creature.phase, &creature.weapon) < 8) {
+        return false;
+    }
+
+    creature.facing *= DEGREE;
+    creatures.push_back(creature);
+    return true;
+}
+
 static bool LoadScenes() {
     std::vector<std::string> lines;
 
@@ -593,7 +729,7 @@ static bool LoadScenes() {
         lines.assign(std::begin(DEFAULT_SCENES), std::end(DEFAULT_SCENES));
     } else {
         FILE* file = fopen(s_options.scenes.c_str(), "r");
-        char line[512];
+        char line[1024];
 
         if (!file) {
             printf("could not read %s\n", s_options.scenes.c_str());
@@ -608,25 +744,47 @@ static bool LoadScenes() {
     }
 
     uint32_t number = 0;
+    // The scene the creatures are for; none when it is left out (-only).
+    Scene* scene = nullptr;
 
     for (std::string& line : lines) {
         line = line.substr(0, line.find('#'));
 
-        if (line.find_first_not_of(" \t\r\n") == std::string::npos) {
+        const size_t first = line.find_first_not_of(" \t\r\n");
+
+        if (first == std::string::npos) {
             continue;
         }
 
-        Scene scene;
+        if (line[first] == '+' || line[first] == '*') {
+            std::vector<Creature> creatures;
+            const char* text = line.c_str() + first + 1;
 
-        if (!ParseScene(line.c_str(), scene)) {
+            if (!number || !(line[first] == '+' ? ParseCreature(text, creatures) : ParseBlock(text, creatures))) {
+                printf("not a creature: %s\n", line.c_str());
+                return false;
+            }
+
+            if (scene) {
+                scene->creatures.insert(scene->creatures.end(), creatures.begin(), creatures.end());
+            }
+
+            continue;
+        }
+
+        Scene next;
+
+        if (!ParseScene(line.c_str(), next)) {
             printf("not a scene: %s\n", line.c_str());
             return false;
         }
 
-        scene.number = ++number;
+        next.number = ++number;
+        scene = nullptr;
 
-        if (s_options.only.empty() || std::find(s_options.only.begin(), s_options.only.end(), scene.name) != s_options.only.end()) {
-            s_scenes.push_back(scene);
+        if (s_options.only.empty() || std::find(s_options.only.begin(), s_options.only.end(), next.name) != s_options.only.end()) {
+            s_scenes.push_back(next);
+            scene = &s_scenes.back();
         }
     }
 
@@ -723,6 +881,8 @@ static int Run(int argc, char** argv) {
             s_options.scenes = value;
         } else if (option == "-only") {
             s_options.only.push_back(value);
+        } else if (option == "-creatures") {
+            s_options.creatures = static_cast<uint32_t>(std::max(atoi(value), 1));
         } else if (option == "-frames") {
             s_options.frames = static_cast<uint32_t>(std::max(atoi(value), 1));
         } else if (option == "-warmup") {
@@ -759,7 +919,7 @@ static int Run(int argc, char** argv) {
     s_results = fopen((s_options.out + "\\results-" + DEVICE_NAME + ".csv").c_str(), "w");
 
     if (s_results) {
-        fputs("scene,api,size,frames,average_ms,median_ms,p99_ms,main_thread_ms,present_ms,draws,primitives,load_s,gpu_ms\n", s_results);
+        fputs("scene,api,size,frames,average_ms,median_ms,p99_ms,main_thread_ms,present_ms,draws,primitives,load_s,creatures,creatures_drawn,creatures_culled,gpu_ms\n", s_results);
         fflush(s_results);
     }
 
