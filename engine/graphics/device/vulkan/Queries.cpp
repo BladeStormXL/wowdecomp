@@ -1,3 +1,4 @@
+#include <bit>
 #include <cstdint>
 #include <vector>
 #include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
@@ -54,7 +55,7 @@ struct CGxDeviceVulkan::QueryState {
             return false;
         }
 
-        context.Name(VK_OBJECT_TYPE_QUERY_POOL, reinterpret_cast<uint64_t>(pool), "Occlusion queries");
+        context.Name(VK_OBJECT_TYPE_QUERY_POOL, std::bit_cast<uint64_t>(pool), "Occlusion queries");
         const uint32_t first = static_cast<uint32_t>(this->pools.size()) * POOL_SLOTS;
         this->pools.push_back(pool);
         std::vector<FreeSlot> grown(this->pools.size() * POOL_SLOTS);

@@ -445,8 +445,8 @@ M2HitRec* CM2Scene::IntersectHitTestTriangles(const uint16_t* indices, const uin
     return best;
 }
 
-// VERIFY: 5ae1f294 manual
-// OFFSET: 0x0081D680
+// VERIFY: 28c512ee manual
+// OFFSET: 0x0081D830
 void CM2Scene::TransformHitTestVerticesBlend(const CM2Model* model, const M2SkinProfile* skinData, const M2SkinSection* section, int32_t normals, const C3Vector& dir, float d) {
     M2Data* data = model->m_shared->m_data;
     C3Vector* out = this->m_hitVerts;
