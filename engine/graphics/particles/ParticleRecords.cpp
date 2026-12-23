@@ -179,6 +179,7 @@ static uint32_t GetEmitterFlags(const CParticleMat& material, bool fog) {
     uint32_t flags = 0;
     flags |= material.flags & CParticleMat::FLAGS::LIT && !multiplies ? GXVK_PARTICLES_LIT : 0;
     flags |= (material.flags & CParticleMat::FLAGS::FOGGED && fog ? GetFog(material.blendMode) : GXVK_PARTICLES_FOG_NONE) << GXVK_PARTICLES_FOG_SHIFT;
+    flags |= material.blendMode == GxBlend_Add ? GXVK_PARTICLES_ADDS : 0;
     return flags;
 }
 
@@ -229,4 +230,27 @@ WorldPipeline ParticleRecords::MakePipeline(const CParticleMat& material, bool f
     }
 
     return pipeline;
+}
+
+bool ParticleRecords::JoinPipelines(WorldPipeline& pipeline, const WorldPipeline& other, bool joins) {
+    // Without a change when it cannot be joined.
+    const auto join = [](WorldPipeline pipeline) {
+        if (pipeline.blend == GxBlend_Alpha || pipeline.blend == GxBlend_Add) {
+            pipeline.formula = GXVK_FORMULA_PARTICLES_JOINED;
+            pipeline.blend = GxBlend_Alpha;
+        }
+
+        return pipeline;
+    };
+
+    if (pipeline == other) {
+        return true;
+    }
+
+    if (!joins || join(pipeline) != join(other)) {
+        return false;
+    }
+
+    pipeline = join(pipeline);
+    return true;
 }

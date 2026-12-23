@@ -50,6 +50,7 @@ class WorldRendererVulkan final : public WorldRenderer {
     bool PreparePipeline(const WorldPipeline& pipeline) override;
     void DrawWorld(const WorldDraw& draw, uint32_t firstInstance, uint32_t count) override;
     void DrawParticles(const ParticleDraw& draw, uint32_t firstCommand, uint32_t count) override;
+    bool JoinsParticles() const override;
 
     private:
     /**

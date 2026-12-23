@@ -551,6 +551,7 @@ int main() {
         CheckPipelines(test);
         CheckWorldTables(test);
         CheckParticles(test);
+        CheckBlends(test);
         CheckWorldPipelines(test);
         CheckDrawCost(test);
         LeaveWorldTables(test, tables);

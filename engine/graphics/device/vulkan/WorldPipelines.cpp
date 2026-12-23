@@ -4,6 +4,7 @@
 #include "engine/graphics/device/gpu-resources/Buffer.h"
 #include "engine/graphics/device/vulkan/StateTables.h"
 #include "engine/graphics/device/world-programs/Formulas.h"
+#include "Shaders/ParticleJoinedPs.h"
 #include "Shaders/ParticlePs.h"
 #include "Shaders/ParticleVs.h"
 #include "Shaders/WorldPs.h"
@@ -20,9 +21,14 @@ static constexpr uint32_t KEY_TARGETS_SHIFT = 32;
 
 static_assert(GXVK_FORMULAS <= 1 << KEY_VERTICES_SHIFT && GxBlends_Last <= 1 << (KEY_SHADOW_SHIFT - KEY_BLEND_SHIFT));
 
+static bool IsOfParticles(uint32_t formula) {
+    return formula == GXVK_FORMULA_PARTICLES || formula == GXVK_FORMULA_PARTICLES_JOINED;
+}
+
 bool WorldPipelines::Exists(const WorldPipeline& pipeline) {
     const bool hasVertices = pipeline.vertices < GxVertexBufferFormats_Last;
-    return pipeline.formula < GXVK_FORMULAS && pipeline.blend < GxBlends_Last && hasVertices == (pipeline.formula != GXVK_FORMULA_PARTICLES);
+    return pipeline.formula < GXVK_FORMULAS && pipeline.blend < GxBlends_Last && hasVertices != IsOfParticles(pipeline.formula)
+        && (pipeline.formula != GXVK_FORMULA_PARTICLES_JOINED || pipeline.blend == GxBlend_Alpha);
 }
 
 uint64_t WorldPipelines::Key(const WorldPipeline& pipeline, uint32_t targets) {
@@ -135,15 +141,21 @@ void WorldPipelines::Describe(Entry& entry, uint64_t key) {
     const WorldPipeline pipeline = Pipeline(key);
     const TargetFormats& targets = this->m_targets[static_cast<size_t>(key >> KEY_TARGETS_SHIFT)];
     PipelineDesc& desc = entry.desc;
+    const bool joined = pipeline.formula == GXVK_FORMULA_PARTICLES_JOINED;
 
     uint32_t constants[GXVK_WORLD_CONSTANTS] = {};
     constants[GXVK_WORLD_CONSTANT_FORMULA] = pipeline.formula;
     constants[GXVK_WORLD_CONSTANT_SHADOW] = pipeline.shadow;
     constants[GXVK_WORLD_CONSTANT_ALPHA_TEST] = pipeline.blend != GxBlend_Opaque;
 
-    if (pipeline.formula == GXVK_FORMULA_PARTICLES) {
+    if (IsOfParticles(pipeline.formula)) {
         desc.vertex = this->m_pipelines->GetProgram(Shaders::ParticleVs, sizeof(Shaders::ParticleVs), "ParticleVs", constants, GXVK_WORLD_CONSTANTS);
-        desc.pixel = this->m_pipelines->GetProgram(Shaders::ParticlePs, sizeof(Shaders::ParticlePs), "ParticlePs", constants, GXVK_WORLD_CONSTANTS);
+
+        if (!joined) {
+            desc.pixel = this->m_pipelines->GetProgram(Shaders::ParticlePs, sizeof(Shaders::ParticlePs), "ParticlePs", constants, GXVK_WORLD_CONSTANTS);
+        } else if (this->m_pipelines->HasDualSourceBlend()) {
+            desc.pixel = this->m_pipelines->GetProgram(Shaders::ParticleJoinedPs, sizeof(Shaders::ParticleJoinedPs), "ParticleJoinedPs", constants, GXVK_WORLD_CONSTANTS);
+        }
     } else {
         const VertexBufDesc& vertices = ::Buffer::s_vertexBufDesc[pipeline.vertices];
         uint32_t inputs = 0;
@@ -166,7 +178,7 @@ void WorldPipelines::Describe(Entry& entry, uint64_t key) {
     desc.samples = targets.samples;
     desc.blend = Blends(pipeline.blend);
     desc.source = desc.blend ? SOURCE_BLENDS[pipeline.blend] : VK_BLEND_FACTOR_ONE;
-    desc.destination = desc.blend ? DESTINATION_BLENDS[pipeline.blend] : VK_BLEND_FACTOR_ZERO;
+    desc.destination = joined ? VK_BLEND_FACTOR_ONE_MINUS_SRC1_COLOR : desc.blend ? DESTINATION_BLENDS[pipeline.blend] : VK_BLEND_FACTOR_ZERO;
 
     if (!desc.vertex || !desc.pixel) {
         entry.stage = Stage::Ready;

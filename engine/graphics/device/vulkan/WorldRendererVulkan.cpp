@@ -312,6 +312,10 @@ void WorldRendererVulkan::DrawWorld(const WorldDraw& draw, uint32_t firstInstanc
 #endif
 }
 
+bool WorldRendererVulkan::JoinsParticles() const {
+    return this->m_device.m_vk.m_features.dualSourceBlend;
+}
+
 void WorldRendererVulkan::DrawParticles(const ParticleDraw& draw, uint32_t firstCommand, uint32_t count) {
     JOBS_ASSERT_SERIAL();
     CGxDeviceVulkan& device = this->m_device;
@@ -319,7 +323,7 @@ void WorldRendererVulkan::DrawParticles(const ParticleDraw& draw, uint32_t first
     push.view = this->m_tables.Resolve(draw.view);
     const uint32_t command = this->m_tables.Resolve(firstCommand);
 
-    if (!command || !count || !draw.indices || draw.pipeline.formula != GXVK_FORMULA_PARTICLES) {
+    if (!command || !count || !draw.indices || draw.pipeline.vertices != GxVertexBufferFormats_Last) {
         return;
     }
 

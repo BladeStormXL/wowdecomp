@@ -389,19 +389,38 @@ const CM2ParticleBatches::Batch* CM2ParticleBatches::Find(uint32_t pass, uint32_
     return batch->index == index && !batch->refused && (!batch->buf || batch->buf->m_apiSpecific) ? batch : nullptr;
 }
 
-void CM2ParticleBatches::Draw(const Batch& batch, M2PASS pass) {
+std::span<const CM2ParticleBatches::Batch> CM2ParticleBatches::Draw(const Batch& batch, M2PASS pass) {
+    WorldRenderer& renderer = *g_theGxDevicePtr->World();
     CGxBuf* indices = CParticleEmitter2::s_indexBuf;
 
     if (!indices->m_hasData || !indices->m_valid) {
         CParticleEmitter2::RenderIndices(indices);
     }
 
+    const auto pipelineOf = [pass](const Batch& batch) { return ParticleRecords::MakePipeline(s_recorded[batch.firstEmitter].emitter->m_particle.material, pass != M2PASS_0); };
+    const std::span<const Batch> following(&batch, s_batches.m_data + s_batches.m_count);
+    const bool joins = renderer.JoinsParticles();
     ParticleDraw draw;
-    draw.pipeline = ParticleRecords::MakePipeline(s_recorded[batch.firstEmitter].emitter->m_particle.material, pass != M2PASS_0);
+    draw.pipeline = pipelineOf(batch);
+    uint32_t emitters = batch.emitterCount;
+    size_t drawn = 1;
+
+    for (const Batch& next : following.subspan(1)) {
+        if (next.buf || next.refused || next.index != batch.index + emitters || !ParticleRecords::JoinPipelines(draw.pipeline, pipelineOf(next), joins)) {
+            break;
+        }
+
+        draw.triangles += next.vertices / 2;
+        emitters += next.emitterCount;
+        drawn++;
+    }
+
     draw.indices = indices;
     draw.view = s_view;
-    draw.triangles = batch.vertices / 2;
-    g_theGxDevicePtr->World()->DrawParticles(draw, s_room.firstCommand + batch.firstEmitter, batch.emitterCount);
+    draw.triangles += batch.vertices / 2;
+    renderer.DrawParticles(draw, s_room.firstCommand + batch.firstEmitter, emitters);
+
+    return following.first(drawn);
 }
 
 void CM2ParticleBatches::Destroy() {

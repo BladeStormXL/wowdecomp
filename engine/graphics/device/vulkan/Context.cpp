@@ -323,7 +323,7 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
     std::vector<VkExtensionProperties> extensions(count);
     vkEnumerateDeviceExtensionProperties(candidate.handle, nullptr, &count, extensions.data());
     extensions.resize(count);
-    // Debug feature: the names of the extensions the GPU is to be without, whatever stands between them.
+    // Debug feature: the names of the extensions the GPU is to be without, or DualSourceBlend, whatever stands between them.
     const std::string without = Forced("WOW_VK_WITHOUT");
     std::erase_if(extensions, [&without](const VkExtensionProperties& extension) { return without.find(extension.extensionName) != std::string::npos; });
 
@@ -381,6 +381,8 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
     Features& features = selection.features;
     enabled.core.features.depthClamp = offered.core.features.depthClamp;
     enabled.core.features.fillModeNonSolid = offered.core.features.fillModeNonSolid;
+    features.dualSourceBlend = offered.core.features.dualSrcBlend && candidate.properties.limits.maxFragmentDualSrcAttachments && without.find("DualSourceBlend") == std::string::npos;
+    enabled.core.features.dualSrcBlend = features.dualSourceBlend;
     enabled.v12.drawIndirectCount = offered.v12.drawIndirectCount;
     features.fillModeNonSolid = offered.core.features.fillModeNonSolid;
     features.drawIndirectCount = offered.v12.drawIndirectCount;
@@ -605,10 +607,10 @@ bool Context::Create() {
     CGxDevice::Log("Vulkan: %s, API %u.%u.%u, driver %08x, %llu MB of video memory", this->m_properties.deviceName, VK_API_VERSION_MAJOR(this->m_properties.apiVersion),
         VK_API_VERSION_MINOR(this->m_properties.apiVersion), VK_API_VERSION_PATCH(this->m_properties.apiVersion), this->m_properties.driverVersion,
         static_cast<unsigned long long>(VideoMemory(this->m_memory) >> 20));
-    CGxDevice::Log("Vulkan: dynamic blend %d, dynamic vertex input %d, mapped video memory %d, mesh shader %d, indirect count %d, depth of %d bits, filtered %d, exact depth bias %d",
+    CGxDevice::Log("Vulkan: dynamic blend %d, dynamic vertex input %d, mapped video memory %d, mesh shader %d, indirect count %d, depth of %d bits, filtered %d, exact depth bias %d, dual source blend %d",
         this->m_features.dynamicBlend, this->m_features.dynamicVertexInput, this->m_features.mappedVideoMemory, this->m_features.meshShader,
         this->m_features.drawIndirectCount, this->m_depthFormat == VK_FORMAT_D24_UNORM_S8_UINT ? 24 : this->m_depthFormat == VK_FORMAT_D32_SFLOAT_S8_UINT ? 32 : 16, this->m_depthFiltered,
-        this->m_features.exactDepthBias);
+        this->m_features.exactDepthBias, this->m_features.dualSourceBlend);
     return true;
 }
 

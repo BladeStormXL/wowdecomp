@@ -104,6 +104,9 @@ class Pipelines {
 
     VkPipeline GetCompute(const Program* program);
 
+    /// Whether a description may take VK_BLEND_FACTOR_SRC1_COLOR and those like it.
+    bool HasDualSourceBlend() const { return this->m_context->m_features.dualSourceBlend; }
+
     /// Pipelines made since the start, and the milliseconds they took.
     uint32_t m_created = 0;
     double m_createdMs = 0.0;

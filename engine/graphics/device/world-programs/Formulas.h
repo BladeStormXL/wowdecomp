@@ -19,7 +19,10 @@
 //   colour = texture * what the style says at the age of the particle, * light if they are lit, in their fog.
 //   alpha  = texture * what the style says; below ParticleEmitterGpu::alphaTest nothing is drawn.
 #define GXVK_FORMULA_PARTICLES 1
-#define GXVK_FORMULAS 2
+// The same, for a draw that has both emitters under GxBlend_Alpha and under GxBlend_Add (GXVK_PARTICLES_ADDS). Its blend is
+// GxBlend_Alpha, and the card has to take two sources in it.
+#define GXVK_FORMULA_PARTICLES_JOINED 2
+#define GXVK_FORMULAS 3
 
 // MaterialGpu::flags: alphaTest follows the opacity of the object, so that the outline of a leaf stays the same while it fades.
 // With an opacity of 0 every pixel passes, and one that writes the depth hides what is behind: the caller leaves such an object out.

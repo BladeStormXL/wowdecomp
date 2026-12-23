@@ -22,6 +22,8 @@ struct Varyings {
     [[vk::location(3)]] nointerpolation uint texture0 : TEXTURE0;
     /// Eight bits each: the fog's color, red in the low ones, and the alpha a pixel needs.
     [[vk::location(4)]] nointerpolation uint fogColorAlphaTest : FOGCOLOR;
+    /// How much of its alpha hides what is below: all or nothing. Only the joined program looks at it.
+    [[vk::location(5)]] nointerpolation float hides : HIDES;
 };
 
 /// The fog of a blend hides what it covers: of an added colour, nothing is left.
@@ -49,6 +51,7 @@ Varyings ParticleVs(uint vertex : SV_VertexID, uint instance : SV_InstanceID) {
     output.fog = fog != GXVK_PARTICLES_FOG_NONE ? FogFactor(light, corner.position.z) : 1.0;
     output.texture0 = GetTextureSlots(emitter.texture);
     output.fogColorAlphaTest = PackColor(float4(GetFogColor(fog, light), 0.0)) | emitter.alphaTest << 24;
+    output.hides = (emitter.flags & GXVK_PARTICLES_ADDS) != 0 ? 0.0 : 1.0;
 
     if ((emitter.flags & GXVK_PARTICLES_LIT) != 0) {
         // A quad has no side the light comes from: all are lit as the ground is, by what is above.
@@ -58,7 +61,7 @@ Varyings ParticleVs(uint vertex : SV_VertexID, uint instance : SV_InstanceID) {
     return output;
 }
 
-float4 ParticlePs(Varyings input) : SV_Target {
+float4 GetPixel(Varyings input) {
     const float4 color = SampleSlots(input.texture0, input.texcoord) * input.color;
 
     // As the test of the hardware was: on the 8 bits the target has.
@@ -67,4 +70,24 @@ float4 ParticlePs(Varyings input) : SV_Target {
     }
 
     return float4(lerp(UnpackColor(input.fogColorAlphaTest).rgb, color.rgb, input.fog), color.a);
+}
+
+float4 ParticlePs(Varyings input) : SV_Target {
+    return GetPixel(input);
+}
+
+struct Sources {
+    [[vk::location(0), vk::index(0)]] float4 color : SV_Target0;
+    /// What the blend takes from what is below. The colour is not multiplied by its alpha here instead: the card would then round
+    /// the product before it adds it, and many layers would drift from what they are in two draws.
+    [[vk::location(0), vk::index(1)]] float4 hidden : SV_Target1;
+};
+
+/// GXVK_FORMULA_PARTICLES_JOINED.
+Sources ParticleJoinedPs(Varyings input) {
+    Sources output;
+    output.color = GetPixel(input);
+    const float hidden = output.color.a * input.hides;
+    output.hidden = float4(hidden, hidden, hidden, hidden);
+    return output;
 }

@@ -79,6 +79,7 @@ struct TableOf {
 #define GXVK_PARTICLES_FOG_BLACK 2u
 #define GXVK_PARTICLES_FOG_WHITE 3u
 #define GXVK_PARTICLES_FOG_GRAY 4u
+#define GXVK_PARTICLES_ADDS 0x10u // it hides nothing of what is below: read by GXVK_FORMULA_PARTICLES_JOINED alone
 
 // --- ParticleStyleGpu::flags. A particle has a head, a tail or both: a quad each, the head first.
 #define GXVK_STYLE_HEAD 0x1u

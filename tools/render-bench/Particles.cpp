@@ -694,6 +694,14 @@ struct Look {
     /// Small particles with strong lights among them: their light is another one from corner to corner, and with several samples a
     /// pixel shows where it is taken.
     bool closeLights = false;
+    /// Every other emitter adds, whatever the blend is.
+    bool joined = false;
+
+    Look Of(size_t emitter) const {
+        Look look = *this;
+        look.blend = this->joined && emitter % 2 ? GxBlend_Add : this->blend;
+        return look;
+    }
 
     bool Fades() const { return this->alpha < 1.0f; }
 
@@ -709,6 +717,7 @@ struct Look {
         name += this->fog ? "-fog" : "";
         name += this->lights ? "-" + std::to_string(this->lights) + "-lights" : "";
         name += this->closeLights ? "-close" : "";
+        name += this->joined ? "-joined" : "";
         return name + (this->Fades() ? "-fading" : "");
     }
 };
@@ -733,6 +742,12 @@ std::vector<Look> MakeLooks() {
 
     looks.push_back({ .blend = GxBlend_Alpha, .lit = true, .lights = 4, .closeLights = true });
     looks.push_back({ .blend = GxBlend_Add, .lit = true, .lights = 4, .closeLights = true });
+
+    if (g_theGxDevicePtr->World()->JoinsParticles()) {
+        looks.push_back({ .joined = true });
+        looks.push_back({ .lit = true, .fog = true, .lights = 3, .joined = true });
+    }
+
     return looks;
 }
 
@@ -795,7 +810,7 @@ Group MakeGroup(const Look& look, uint32_t emitters, uint32_t particles, const E
         Kind kind = RollKind(dice);
         // The game has no right picture of the others.
         kind.tracks = Kind::TRACKS_WHOLE;
-        group.emitters.push_back(std::make_unique<TestEmitter>(kind, look.Material(), particles, extent, TurnedView(), dice));
+        group.emitters.push_back(std::make_unique<TestEmitter>(kind, look.Of(i).Material(), particles, extent, TurnedView(), dice));
     }
 
     return group;
@@ -892,7 +907,7 @@ void DrawGameEmitter(CParticleEmitter2& emitter, const C44Matrix* frameOfReferen
 
 void DrawWithGame(const Group& group) {
     for (size_t i = 0; i < group.emitters.size(); i++) {
-        SetGameLook(group.look, group.Lighting(i));
+        SetGameLook(group.look.Of(i), group.Lighting(i));
         DrawGameEmitter(group.emitters[i]->emitter, group.emitters[i]->FrameOfReference());
     }
 }
@@ -925,6 +940,11 @@ bool DrawWithOurs(const Group& group, std::vector<ParticleStyleNumber>& styles) 
     ParticleDraw draw;
     draw.view = renderer.AddView(viewRecord);
     draw.pipeline = ParticleRecords::MakePipeline(group.look.Material(), group.look.Fades());
+
+    if (group.look.joined && !ParticleRecords::JoinPipelines(draw.pipeline, ParticleRecords::MakePipeline(group.look.Of(1).Material(), false), true)) {
+        return false;
+    }
+
     draw.indices = CParticleEmitter2::s_indexBuf;
     ParticleRoom room;
 
@@ -1019,7 +1039,7 @@ bool ComparePicture(const Look& look, uint32_t seed, uint32_t chunk, const std::
     // Under an alpha key only what is nearly whole shows.
     Extent own = close;
     own.leastAlpha = look.blend == GxBlend_AlphaKey ? 0.95f : 0.0f;
-    const Group group = look.closeLights ? MakeGroup(look, 12, 400, { .largest = 0.4f, .nearest = 22.0f, .farthest = 30.0f }, dice) : MakeGroup(look, 12, 30, own, dice);
+    const Group group = look.closeLights ? MakeGroup(look, 12, 400, { .largest = 0.4f, .nearest = 22.0f, .farthest = 30.0f }, dice) : MakeGroup(look, look.joined ? 60 : 12, 30, own, dice);
     const Group after = MakeGroup({ .blend = GxBlend_Alpha, .lit = true, .lights = 3 }, 1, 20, close, dice);
     const auto drawBefore = [&] {
         SetCamera();

@@ -59,7 +59,7 @@ struct ParticleRoom {
 struct WorldPipeline {
     /// GXVK_FORMULA_*: what the program computes.
     uint32_t formula = 0;
-    /// None (GxVertexBufferFormats_Last) for GXVK_FORMULA_PARTICLES.
+    /// None (GxVertexBufferFormats_Last) for GXVK_FORMULA_PARTICLES and the joined one.
     EGxVertexBufferFormat vertices = GxVertexBufferFormats_Last;
     /// It says whether the alpha is tested too (MaterialGpu::alphaTest): not with GxBlend_Opaque, for the GPU to refuse early the
     /// pixels that are hidden.
@@ -200,6 +200,9 @@ class WorldRenderer {
      * @param count  of emitters
      */
     virtual void DrawParticles(const ParticleDraw& draw, uint32_t firstCommand, uint32_t count) = 0;
+
+    /// Whether GXVK_FORMULA_PARTICLES_JOINED can be drawn with.
+    virtual bool JoinsParticles() const = 0;
 
     protected:
     ~WorldRenderer() = default;

@@ -47,4 +47,12 @@ ParticleCommand MakeCommand(const CParticleEmitter2& emitter, uint32_t emitterNu
  */
 WorldPipeline MakePipeline(const CParticleMat& material, bool fades);
 
+/**
+ * Makes a pipeline one that can also draw what another is for, in the same draw.
+ *
+ * @param joins  WorldRenderer::JoinsParticles
+ * @return false, and nothing changes, when there is none for both
+ */
+bool JoinPipelines(WorldPipeline& pipeline, const WorldPipeline& other, bool joins);
+
 } // namespace ParticleRecords

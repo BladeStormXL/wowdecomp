@@ -48,6 +48,8 @@ void CheckWorldPipelines(Test& test);
 void CheckWorldTables(Test& test);
 /// Particles.cpp: the styles of the particles, their room in a frame, and quads drawn from them.
 void CheckParticles(Test& test);
+/// Blends.cpp: two blends in one pipeline.
+void CheckBlends(Test& test);
 /// Leaves a material, a style and a texture in the tables, whose device goes away.
 void LeaveWorldTables(Test& test, GxVk::WorldTables& tables);
 /// Finds them again with another device.

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include "engine/models/Types.h"
 
 class CM2Scene;
@@ -45,8 +46,13 @@ namespace CM2ParticleBatches {
      */
     const Batch* Find(uint32_t pass, uint32_t index);
 
-    /** Draws a batch without a buffer. It leaves the states of the client's own draws as they are. */
-    void Draw(const Batch& batch, M2PASS pass);
+    /**
+     * Draws a batch without a buffer, and in the same draw those that follow it in the pass without anything between them, as
+     * long as one pipeline can show them. It leaves the states of the client's own draws as they are.
+     *
+     * @return the batches it drew: they follow each other in memory too
+     */
+    std::span<const Batch> Draw(const Batch& batch, M2PASS pass);
 
     /** Gives the buffers back to the device. */
     void Destroy();
