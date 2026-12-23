@@ -11,7 +11,6 @@ class CAccountMsgBody : public CKBPage {
     ~CAccountMsgBody() override;
     void _SendSuccessEvent() override;
     void _SendFailureEvent() override;
-    int32_t LoadBody(int32_t messageId);
 };
 
 extern CAccountMsgBody g_accountMsgBody;

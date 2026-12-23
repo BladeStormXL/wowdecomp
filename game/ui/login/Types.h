@@ -125,5 +125,4 @@ enum GLUE_IDLE_STATE {
     IDLE_WORLD_LOGIN = 11,
     IDLE_12 = 12,
     IDLE_13 = 13,
-    IDLE_14 = 14,
 };

@@ -540,8 +540,6 @@ void StepsEnterWorld(Script& script) {
             realm->Set("Scripted", true, false, false, true);
         }
 
-        // The scan of the client's memory is a matter of the login server.
-        CGlueMgr::m_scandllOkayToLogIn = 1;
         CGlueMgr::m_acceptedTOS = 1;
         CGlueMgr::m_acceptedEULA = 1;
         RunLua("DefaultServerLogin('SCRIPT', 'x')");

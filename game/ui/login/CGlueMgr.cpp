@@ -29,7 +29,6 @@
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
 #include "engine/platform/OsFile.h"
-#include "engine/platform/OsURLDownload.h"
 #include "engine/platform/Time.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/graphics/camera/Camera.h"
@@ -110,10 +109,6 @@ int32_t CGlueMgr::m_lastLoginResult = -1;
 
 int32_t CGlueMgr::m_lastLoginState = -1;
 
-static const char* s_serverAlertTag = "SERVERALERT:";
-
-static const char* s_serverAlertTagBOM = "\xEF\xBB\xBFSERVERALERT:";
-
 int32_t CGlueMgr::s_displayedCharacterIndex = -1;
 
 static TSExplicitList<ConsoleString, offsetof(ConsoleString, m_link)> s_connectionStatus;
@@ -125,8 +120,6 @@ FFX::Effect* CGlueMgr::m_deathEffect;
 FFX::Effect* CGlueMgr::m_glowEffect;
 
 static HSLOG s_connectionLog;
-
-char CGlueMgr::m_serverAlert[2048];
 
 uint32_t CGlueMgr::m_queueTime[8];
 
@@ -192,10 +185,6 @@ int32_t CGlueMgr::m_screenHeight;
 
 float CGlueMgr::m_aspect;
 
-int32_t CGlueMgr::m_pendingServerAlert;
-
-int32_t CGlueMgr::m_processServerAlert;
-
 uint32_t CGlueMgr::m_pendingTimerAlert;
 
 int32_t CGlueMgr::m_accountMsgAvailable;
@@ -209,8 +198,6 @@ int32_t CGlueMgr::m_showedDisconnect;
 static CVar* s_curGameTip;
 
 static CVar* s_showGameTips;
-
-CGlueMgr::Agreements CGlueMgr::m_latestAgreements;
 
 TSGrowableArray<const char*> CGlueMgr::m_changedOptionWarnings;
 
@@ -268,7 +255,7 @@ static int32_t CheckTrialAccountConversion() {
 }
 
 void CGlueMgr::LoginServerLogin(const char* username, char* password) {
-    if (!CGlueMgr::m_scandllOkayToLogIn || !CGlueMgr::m_acceptedTOS || !CGlueMgr::m_acceptedEULA || CGlueMgr::m_idleState != IDLE_NONE) {
+    if (!CGlueMgr::m_acceptedTOS || !CGlueMgr::m_acceptedEULA || CGlueMgr::m_idleState != IDLE_NONE) {
         return;
     }
 
@@ -455,37 +442,8 @@ void CGlueMgr::AcceptChangedOptionWarnings() {
     CGlueMgr::m_numChangedOptionWarnings = 0;
 }
 
-static void RequestLatestAgreements() {
-    CGlueMgr::m_latestAgreements.m_data.Clear();
-    CGlueMgr::m_latestAgreements.m_complete = 0;
-
-    if (!OsURLDownload(FrameScript_GetText("LATEST_AGREEMENTS_URL", -1, GENDER_NOT_APPLICABLE), CGlueMgr::AgreementsURLCallback, &CGlueMgr::m_latestAgreements)) {
-        CGlueMgr::m_latestAgreements.m_complete = 1;
-    }
-}
-
 bool CGlueMgr::AreScriptFunctionsLoaded() {
     return CGlueMgr::s_scriptFunctionsLoaded;
-}
-
-bool CGlueMgr::ServerAlertURLCallback(void* param, const char* data, uint32_t size, bool done, HTTPError::ErrorCode error) {
-    if (size) {
-        char buffer[2048];
-        SStrCopy(buffer, data, size >= sizeof(buffer) ? sizeof(buffer) : size);
-        SStrPack(CGlueMgr::m_serverAlert, buffer, sizeof(CGlueMgr::m_serverAlert));
-    }
-
-    if (done) {
-        if (CGlueMgr::m_serverAlert[0]) {
-            if (!SStrCmpI(CGlueMgr::m_serverAlert, s_serverAlertTag, SStrLen(s_serverAlertTag)) || !SStrCmpI(CGlueMgr::m_serverAlert, s_serverAlertTagBOM, SStrLen(s_serverAlertTagBOM))) {
-                CGlueMgr::m_processServerAlert = 1;
-            }
-        }
-
-        CGlueMgr::m_pendingServerAlert = 0;
-    }
-
-    return true;
 }
 
 void CGlueMgr::InitializeFFX() {
@@ -497,69 +455,6 @@ void CGlueMgr::InitializeFFX() {
     FFX::Init();
     CGlueMgr::m_glowEffect = new (SMemAlloc(sizeof(EffectGlow), __FILE__, __LINE__, 0)) EffectGlow();
     CGlueMgr::m_deathEffect = new (SMemAlloc(sizeof(EffectDeath), __FILE__, __LINE__, 0)) EffectDeath();
-}
-
-void CGlueMgr::ProcessAgreements(CGlueMgr::Agreements* agreements) {
-    STORM_ASSERT(agreements);
-
-    if (!agreements) {
-        return;
-    }
-
-    bool localized = CheckDataFilesExist();
-
-    char path[260];
-    SStrCopy(path, "data", STORM_MAX_STR);
-    SStrPack(path, "\\", STORM_MAX_STR);
-
-    if (localized) {
-        SStrPack(path, s_localeCode, STORM_MAX_STR);
-        SStrPack(path, "\\", STORM_MAX_STR);
-    }
-
-    SStrPack(path, "agreements.mpq", STORM_MAX_STR);
-
-    HOSFILE file = OsCreateFile(path, OS_GENERIC_WRITE, 0, OS_CREATE_ALWAYS, OS_FILE_ATTRIBUTE_NORMAL, OS_FILE_TYPE_ANY);
-
-    if (file == HOSFILE_INVALID) {
-        return;
-    }
-
-    uint32_t written = 0;
-
-    if (!OsWriteFile(file, agreements->m_data.m_data, agreements->m_data.m_count, &written) || agreements->m_data.m_count != written) {
-        OsCloseFile(file);
-        return;
-    }
-
-    OsCloseFile(file);
-
-    SArchive* archive;
-
-    if (!SFile::OpenArchive(path, 0, System_SFile::ARCHIVE_FLAG_INITIALIZE_TABLES_ON_OPEN, &archive)) {
-        OsDeleteFile(path);
-        return;
-    }
-
-    SFileImpl* agreement;
-
-    if (SFile::OpenEx(archive, "tos.html", 0, &agreement)) {
-        ProcessAgreement(agreement, "tos.html", g_readTOSVar, localized);
-        SFileCloseFile(agreement);
-    }
-
-    if (SFile::OpenEx(archive, "eula.html", 0, &agreement)) {
-        ProcessAgreement(agreement, "eula.html", g_readEULAVar, localized);
-        SFileCloseFile(agreement);
-    }
-
-    if (SFile::OpenEx(archive, "termination.html", 0, &agreement)) {
-        ProcessAgreement(agreement, "termination.html", g_readTerminationWithoutNoticeVar, localized);
-        SFileCloseFile(agreement);
-    }
-
-    SFile::CloseArchive(archive);
-    OsDeleteFile(path);
 }
 
 void CGlueMgr::HandleDisplaySizeChanged(const CSizeEvent& event) {
@@ -674,14 +569,6 @@ void CGlueMgr::Resume() {
     ClientServices::SetMessageHandler(SMSG_REALM_SPLIT, CGlueMgr::OnRealmSplitMsg, nullptr);
     ClientServices::SetMessageHandler(SMSG_KICK_REASON, CGlueMgr::OnKickReasonMsg, nullptr);
     ClientServices::SetMessageHandler(SMSG_CHAR_FACTION_CHANGE_RESULT, CGlueMgr::OnCharFactionChangeResult, nullptr);
-
-    CGlueMgr::m_pendingServerAlert = 1;
-    CGlueMgr::m_processServerAlert = 0;
-    CGlueMgr::m_serverAlert[0] = '\0';
-
-    if (!OsURLDownload(FrameScript_GetText(ClientServices::GetServerAlertURL(), -1, GENDER_NOT_APPLICABLE), CGlueMgr::ServerAlertURLCallback, nullptr)) {
-        CGlueMgr::m_pendingServerAlert = 0;
-    }
 }
 
 int32_t CGlueMgr::OnRealmSplitMsg(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
@@ -776,126 +663,6 @@ void CGlueMgr::AddChangedOptionWarning(const char* warning) {
     CGlueMgr::m_changedOptionWarnings[CGlueMgr::m_numChangedOptionWarnings++] = text;
 }
 
-bool CGlueMgr::AgreementsURLCallback(void* param, const char* data, uint32_t size, bool done, HTTPError::ErrorCode error) {
-    CGlueMgr::Agreements* agreements = static_cast<CGlueMgr::Agreements*>(param);
-
-    if (!agreements) {
-        return true;
-    }
-
-    if (size) {
-        agreements->m_data.Add(size, data);
-    }
-
-    if (done) {
-        agreements->m_complete = 1;
-
-        if (agreements->m_data.Count()) {
-            CGlueMgr::ProcessAgreements(agreements);
-            agreements->m_data.Clear();
-        }
-    }
-
-    return true;
-}
-
-void ProcessAgreement(SFileImpl* file, const char* name, CVar* cvar, bool localized) {
-    char path[264];
-    SStrCopy(path, "data", STORM_MAX_STR);
-    SStrPack(path, "\\", STORM_MAX_STR);
-
-    if (localized) {
-        SStrPack(path, s_localeCode, STORM_MAX_STR);
-        SStrPack(path, "\\", STORM_MAX_STR);
-    }
-
-    SStrPack(path, name, STORM_MAX_STR);
-
-    void* existing = nullptr;
-    uint32_t existingSize = 0;
-
-    if (OsFileExists(path)) {
-        HOSFILE input = OsCreateFile(path, OS_GENERIC_READ, 3, OS_OPEN_EXISTING, OS_FILE_ATTRIBUTE_NORMAL, OS_FILE_TYPE_ANY);
-
-        if (input != HOSFILE_INVALID) {
-            uint32_t size = static_cast<uint32_t>(OsGetFileSize(input));
-            existing = SMemAlloc(size, __FILE__, __LINE__, 0);
-
-            if (existing) {
-                OsReadFile(input, existing, size, &existingSize);
-            }
-
-            OsCloseFile(input);
-        }
-    }
-
-    uint32_t size = SFileGetFileSize(file, nullptr);
-    void* data = SMemAlloc(size, __FILE__, __LINE__, 0);
-
-    if (!data) {
-        if (existing) {
-            SMemFree(existing, __FILE__, __LINE__, 0);
-        }
-
-        return;
-    }
-
-    uint32_t read = 0;
-
-    if (!SFileReadFile(file, data, size, &read, nullptr, 0)) {
-        SMemFree(data, __FILE__, __LINE__, 0);
-
-        if (existing) {
-            SMemFree(existing, __FILE__, __LINE__, 0);
-        }
-
-        return;
-    }
-
-    if (existingSize == read && !memcmp(existing, data, existingSize)) {
-        SMemFree(data, __FILE__, __LINE__, 0);
-
-        if (existing) {
-            SMemFree(existing, __FILE__, __LINE__, 0);
-        }
-
-        return;
-    }
-
-    if (existing) {
-        SMemFree(existing, __FILE__, __LINE__, 0);
-    }
-
-    if (OsFileExists(path) && !OsDeleteFile(path)) {
-        SMemFree(data, __FILE__, __LINE__, 0);
-        return;
-    }
-
-    HOSFILE output = OsCreateFile(path, OS_GENERIC_WRITE, 0, OS_CREATE_ALWAYS, OS_FILE_ATTRIBUTE_NORMAL, OS_FILE_TYPE_ANY);
-
-    if (output == HOSFILE_INVALID) {
-        SMemFree(data, __FILE__, __LINE__, 0);
-        return;
-    }
-
-    uint32_t written = 0;
-
-    if (!OsWriteFile(output, data, read, &written) || read != written) {
-        SMemFree(data, __FILE__, __LINE__, 0);
-        OsCloseFile(output);
-        return;
-    }
-
-    SMemFree(data, __FILE__, __LINE__, 0);
-    OsCloseFile(output);
-
-    if (cvar->m_intValue >= 1) {
-        cvar->Set("-1", true, false, false, true);
-    } else {
-        cvar->Set("-2", true, false, false, true);
-    }
-}
-
 void CGlueMgr::Initialize() {
     CGlueMgr::m_initialized = 1;
 
@@ -953,7 +720,6 @@ void CGlueMgr::Initialize() {
     CGlueMgr::m_numChangedOptionWarnings = 0;
     CGlueMgr::m_changedOptionWarnings.SetCount(16);
 
-    RequestLatestAgreements();
     AccountDataInitializeBasicSystem();
 }
 
@@ -962,11 +728,6 @@ int32_t CGlueMgr::Idle(const void* data, void* param) {
 
     if (ClientServices::LoginConnection()) {
         ClientServices::LoginConnection()->Update();
-    }
-
-    if (CGlueMgr::m_processServerAlert) {
-        FrameScript_SignalEvent(GLUE_EVENT_SHOW_SERVER_ALERT, "%s", &CGlueMgr::m_serverAlert[SStrLen(s_serverAlertTag) + (CGlueMgr::m_serverAlert[0] == '\xEF' ? 3 : 0)]);
-        CGlueMgr::m_processServerAlert = 0;
     }
 
     if (CGlueMgr::m_pendingTimerAlert) {
@@ -981,7 +742,6 @@ int32_t CGlueMgr::Idle(const void* data, void* param) {
             if (!CGlueMgr::m_suspended) {
                 CGlueMgr::Suspend();
                 CGlueMgr::Resume();
-                RequestLatestAgreements();
                 CGlueMgr::SetScreen(CGlueMgr::m_currentScreen);
             }
 
@@ -1494,10 +1254,6 @@ int32_t CGlueMgr::Idle(const void* data, void* param) {
         return 1;
     }
 
-    if (idleState == IDLE_14 && (CGlueMgr::m_scandllStatus == 3 || CGlueMgr::m_scandllStatus == 2)) {
-        CGlueMgr::ScanDLLFinished();
-    }
-
     return 1;
 }
 
@@ -1570,17 +1326,6 @@ void CGlueMgr::Suspend() {
 }
 
 void CGlueMgr::Shutdown() {
-    // The callbacks of the downloads write here: they are ended, not waited for until their server gives up.
-    OsURLDownloadCancelAll();
-
-    while (CGlueMgr::m_pendingServerAlert || CGlueMgr::m_latestAgreements.m_data.Count()) {
-        if (CGlueMgr::m_latestAgreements.m_data.Count()) {
-            CGlueMgr::m_latestAgreements.m_data.Clear();
-        }
-
-        OsSleep(1);
-    }
-
     AccountDataShutdownBasicSystem();
     CKBPage::Shutdown();
     CKBSystem::Shutdown();

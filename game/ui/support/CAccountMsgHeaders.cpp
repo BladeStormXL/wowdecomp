@@ -1,23 +1,15 @@
 #include "game/ui/support/CAccountMsgHeaders.h"
-#include "engine/base/DynamicString.h"
-#include "engine/blizzard-core/util/SHA1.h"
 #include "engine/ui/script/FrameScript.h"
 #include "engine/ui/xml/XMLTree.h"
 #include "game/ui/login/CGlueMgr.h"
 #include "game/ui/login/Types.h"
-#include "game/network/client-services/ClientServices.h"
 #include <cstdint>
 #include "engine/ui/script/FrameScript_Object.h"
 #include "third-party/lua-5.1/src/lua.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "game/ui/support/CAccountMsgBody.h"
-#include "game/ui/support/CAccountMsgBody.h"
 
 CAccountMsgHeaders g_accountMsgHeaders;
-
-static bool AccountMsgReadCallback(void* param, const char* data, uint32_t size, bool done, HTTPError::ErrorCode error) {
-    return false;
-}
 
 void CAccountMsgHeaders::_SendFailureEvent() {
     this->m_iterator.m_node = nullptr;
@@ -104,87 +96,7 @@ int32_t CAccountMsgHeaders::GetIndexNextUnreadMsg(int32_t index) {
     return -1;
 }
 
-int32_t CAccountMsgHeaders::SetMsgRead(int32_t index) {
-    int32_t messageId = this->GetMessageId(index);
-
-    char accountName[1280];
-    accountName[0] = '\0';
-    SStrCopy(accountName, ClientServices::GetAccountName(), sizeof(accountName));
-
-    uint8_t* sessionKey = ClientServices::Connection()->GetSessionKey();
-    SHA1_CONTEXT context;
-    uint8_t digest[20];
-    SHA1_Init(&context);
-    SHA1_Update(&context, sessionKey, 40);
-    SHA1_Update(&context, reinterpret_cast<const uint8_t*>("\x0Bz"), 2);
-    SHA1_Final(digest, &context);
-
-    CDynamicString url;
-    url.SetCapacity(1024);
-    url = FrameScript_GetText("ACCOUNT_MESSAGE_READ_URL", -1, GENDER_NOT_APPLICABLE);
-    url += "?accountName=";
-    url += accountName;
-    url += "&sessionKeyHash=";
-
-    for (int32_t i = 0; i < 20; i++) {
-        url += static_cast<int32_t>(digest[i]);
-    }
-
-    url += "&messageId=";
-    url += messageId;
-
-    if (!OsURLDownload(url.m_buffer, &AccountMsgReadCallback, nullptr)) {
-        return 0;
-    }
-
-    if (index >= 0 && index < this->m_count) {
-        this->m_opened.m_data[index] = 1;
-    }
-
-    return 1;
-}
-
 CAccountMsgHeaders::~CAccountMsgHeaders() = default;
-
-int32_t CAccountMsgHeaders::LoadHeaders() {
-    if (this->m_eState == CKBPage::KBState_LoadInProgress || this->m_inQueue) {
-        return 0;
-    }
-
-    char accountName[1280];
-    accountName[0] = '\0';
-    SStrCopy(accountName, ClientServices::GetAccountName(), sizeof(accountName));
-
-    uint8_t* sessionKey = ClientServices::Connection()->GetSessionKey();
-    SHA1_CONTEXT context;
-    uint8_t digest[20];
-    SHA1_Init(&context);
-    SHA1_Update(&context, sessionKey, 40);
-    SHA1_Update(&context, reinterpret_cast<const uint8_t*>("\x0Bz"), 2);
-    SHA1_Final(digest, &context);
-
-    CDynamicString url;
-    url.SetCapacity(1024);
-    url = FrameScript_GetText("ACCOUNT_MESSAGE_HEADERS_URL", -1, GENDER_NOT_APPLICABLE);
-    url += "?accountName=";
-    url += accountName;
-    url += "&sessionKeyHash=";
-
-    for (int32_t i = 0; i < 20; i++) {
-        url += static_cast<int32_t>(digest[i]);
-    }
-
-    if (!OsURLDownload(url.m_buffer, &CKBPage::_LoadingCallback, this)) {
-        this->m_eState = CKBPage::PAGE_STATE::DOWNLOAD_START_FAILED;
-        return 0;
-    }
-
-    this->m_iterator.m_node = nullptr;
-    this->m_count = 0;
-    this->m_opened.Clear();
-    this->_BeginLoading();
-    return 1;
-}
 
 void CAccountMsgHeaders::_SendSuccessEvent() {
     if (!this->m_iterator.m_node) {
@@ -288,11 +200,6 @@ static int32_t Script_AccountMsg_LoadBody(lua_State* L) {
         return 0;
     }
 
-    if (!g_accountMsgBody.LoadBody(g_accountMsgHeaders.GetMessageId(static_cast<int32_t>(index)))) {
-        luaL_error(L, "AccountMsg_LoadHeaders() failed");
-        return 0;
-    }
-
     return 0;
 }
 
@@ -386,20 +293,11 @@ static int32_t Script_AccountMsg_SetMsgRead(lua_State* L) {
         return 0;
     }
 
-    if (!g_accountMsgHeaders.SetMsgRead(index)) {
-        luaL_error(L, "Usage: AccountMsg_SetMsgRead(number) failed due to an URL error");
-        return 0;
-    }
-
     return 0;
 }
 
-static int32_t Script_AccountMsg_LoadHeaders(lua_State* L) {
-    if (!g_accountMsgHeaders.LoadHeaders()) {
-        luaL_error(L, "AccountMsg_LoadHeaders() failed");
-        return 0;
-    }
-
+// The account message pages are not asked for: the list of messages stays empty and never counts as loaded.
+static int32_t Script_AccountMsg_LoadHeaders(lua_State*) {
     return 0;
 }
 
@@ -432,47 +330,6 @@ void AccountMsg_UnregisterScriptFunctions() {
 CAccountMsgBody g_accountMsgBody;
 
 CAccountMsgBody::~CAccountMsgBody() = default;
-
-int32_t CAccountMsgBody::LoadBody(int32_t messageId) {
-    if (this->m_eState == CKBPage::KBState_LoadInProgress || this->m_inQueue) {
-        return 0;
-    }
-
-    char accountName[1280];
-    accountName[0] = '\0';
-    SStrCopy(accountName, ClientServices::GetAccountName(), sizeof(accountName));
-
-    uint8_t* sessionKey = ClientServices::Connection()->GetSessionKey();
-    SHA1_CONTEXT context;
-    uint8_t digest[20];
-    SHA1_Init(&context);
-    SHA1_Update(&context, sessionKey, 40);
-    SHA1_Update(&context, reinterpret_cast<const uint8_t*>("\x0Bz"), 2);
-    SHA1_Final(digest, &context);
-
-    CDynamicString url;
-    url.SetCapacity(1024);
-    url = FrameScript_GetText("ACCOUNT_MESSAGE_BODY_NO_READ_URL", -1, GENDER_NOT_APPLICABLE);
-    url += "?accountName=";
-    url += accountName;
-    url += "&sessionKeyHash=";
-
-    for (int32_t i = 0; i < 20; i++) {
-        url += static_cast<int32_t>(digest[i]);
-    }
-
-    url += "&messageId=";
-    url += messageId;
-
-    if (!OsURLDownload(url.m_buffer, &CKBPage::_LoadingCallback, this)) {
-        this->m_eState = CKBPage::PAGE_STATE::DOWNLOAD_START_FAILED;
-        return 0;
-    }
-
-    this->m_iterator.m_node = nullptr;
-    this->_BeginLoading();
-    return 1;
-}
 
 void CAccountMsgBody::_SendSuccessEvent() {
     if (CGlueMgr::AreScriptFunctionsLoaded()) {
