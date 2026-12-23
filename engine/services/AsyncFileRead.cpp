@@ -723,7 +723,10 @@ void AsyncFileReadWaitAll() {
             s_asyncProgressCallback(progress, s_asyncProgressCallbackParams);
         }
 
-        AsyncFileReadWaitForRead(1);
+        // The poll above may have handed over the last file: nothing is waited for then.
+        if (AsyncFileReadIsReading()) {
+            AsyncFileReadWaitForRead(1);
+        }
     }
 
     s_asyncProgressCallback = nullptr;
