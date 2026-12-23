@@ -151,7 +151,7 @@ struct ext_api {
     int32_t (*on_life)(const ext_api* api, uint32_t kinds, ext_life_fn fn, void* user);
     int32_t (*on_field)(const ext_api* api, uint32_t kinds, uint32_t first, uint32_t count, ext_field_fn fn, void* user);
 
-    /* Reading: in every callback. */
+    /* Reading: in every callback, and outside them on the main thread. */
     ext_entity (*self)(const ext_api* api);
     ext_entity (*entity_of)(const ext_api* api, uint64_t guid);
     uint64_t (*guid_of)(const ext_api* api, ext_entity entity);
