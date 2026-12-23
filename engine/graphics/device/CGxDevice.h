@@ -212,6 +212,23 @@ class CGxDevice {
     virtual void XformSetProjection(const C44Matrix& matrix);
     virtual void XformSetView(const C44Matrix& matrix);
     virtual void Draw(CGxBatch* batch, int32_t count);
+    /**
+     * Copies a model's bones for the GPU, unless their place is still good, and gives their place. A place is good until the
+     * bones change, which the model says, and at most until the GPU is given the commands recorded.
+     *
+     * One draw only takes places of one generation. Finding room for a model can end the generation of those before.
+     *
+     * @return false when there is no memory for them
+     */
+    virtual bool PlaceBones(GxBonePlace& place, const C44Matrix* bones, uint32_t count);
+    /**
+     * Draws an indexed batch once for each of several models, in their order. The vertex program finds the bones of each
+     * where they were placed, instead of in c31 and above; a vertex names a bone by its number in the model.
+     *
+     * @param firstBones  for each model, the number of the bone the program takes for bone 0: GxBonePlace::first, or a later
+     *                    one for a program that reads one bone without an index
+     */
+    virtual void DrawBones(CGxBatch* batch, const uint32_t* firstBones, uint32_t instances);
     virtual void PrimBegin(EGxPrim primType);
     virtual void PrimDrawElements();
     virtual void PrimVertex(const C3Vector& v);

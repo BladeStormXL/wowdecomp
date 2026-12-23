@@ -124,6 +124,13 @@ void CGxDevice::SceneClear(uint32_t mask, CImVector color) {
 void CGxDevice::Draw(CGxBatch* batch, int32_t count) {
 }
 
+bool CGxDevice::PlaceBones(GxBonePlace& place, const C44Matrix* bones, uint32_t count) {
+    return false;
+}
+
+void CGxDevice::DrawBones(CGxBatch* batch, const uint32_t* firstBones, uint32_t instances) {
+}
+
 void CGxDevice::PrimPointSize(float size) {
 }
 

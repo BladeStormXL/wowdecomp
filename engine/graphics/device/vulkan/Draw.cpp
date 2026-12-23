@@ -17,11 +17,13 @@ void CGxDeviceVulkan::Draw(CGxBatch* batch, int32_t count) {
         return;
     }
 
+    DrawState& state = *this->m_drawState;
+    state.SetBones(false);
+
     if (!this->IStateSync(batch->m_primType, count != 0)) {
         return;
     }
 
-    DrawState& state = *this->m_drawState;
     const VkCommandBuffer commands = this->m_frames.Commands();
     // An index buffer's own fan stays one: its indices are the GPU's.
     const bool fanList = batch->m_primType == GxPrim_TriangleFan && !count;
@@ -54,5 +56,39 @@ void CGxDeviceVulkan::Draw(CGxBatch* batch, int32_t count) {
     GxPerfAdd(GxPerf_Batches, 1);
     GxPerfAdd(GxPerf_Primitives, this->PrimCalcCount(batch->m_primType, batch->m_count));
     GxPerfAdd(GxPerf_Vertices, count ? batch->m_maxIndex - batch->m_minIndex + 1 : batch->m_count);
+#endif
+}
+
+bool CGxDeviceVulkan::PlaceBones(GxBonePlace& place, const C44Matrix* bones, uint32_t count) {
+    return this->m_context && this->m_bones.Place(place, bones, count);
+}
+
+void CGxDeviceVulkan::DrawBones(CGxBatch* batch, const uint32_t* firstBones, uint32_t instances) {
+    JOBS_ASSERT_SERIAL();
+
+    if (!this->m_context || this->m_intF5C || !this->m_drawState) {
+        return;
+    }
+
+    DrawState& state = *this->m_drawState;
+    uint32_t record;
+
+    // First: the registers name the table, which may have been replaced.
+    if (!this->m_bones.AddInstances(firstBones, instances, record)) {
+        return;
+    }
+
+    state.SetBones(true);
+
+    if (!this->IStateSync(batch->m_primType, true)) {
+        return;
+    }
+
+    vkCmdDrawIndexed(this->m_frames.Commands(), batch->m_count, instances, state.firstIndex + batch->m_start, state.vertexOffset, record);
+
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    GxPerfAdd(GxPerf_Batches, 1);
+    GxPerfAdd(GxPerf_Primitives, instances * this->PrimCalcCount(batch->m_primType, batch->m_count));
+    GxPerfAdd(GxPerf_Vertices, instances * (batch->m_maxIndex - batch->m_minIndex + 1));
 #endif
 }

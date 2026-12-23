@@ -6,6 +6,7 @@ set(GX_VULKAN ${CMAKE_SOURCE_DIR}/engine/graphics/device/vulkan)
 add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     GxVulkanTest.cpp
     ${GX_VULKAN}/Bindless.cpp
+    ${GX_VULKAN}/Bones.cpp
     ${GX_VULKAN}/Context.cpp
     ${GX_VULKAN}/Frames.cpp
     ${GX_VULKAN}/Pipelines.cpp

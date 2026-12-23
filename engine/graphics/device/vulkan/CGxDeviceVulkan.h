@@ -5,6 +5,7 @@
 #include <vector>
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/vulkan/Bindless.h"
+#include "engine/graphics/device/vulkan/Bones.h"
 #include "engine/graphics/device/vulkan/Context.h"
 #include "engine/graphics/device/vulkan/Frames.h"
 #include "engine/graphics/device/vulkan/Pipelines.h"
@@ -82,6 +83,7 @@ class CGxDeviceVulkan : public CGxDevice {
         CreateStage_Context,
         CreateStage_Frames,
         CreateStage_Bindless,
+        CreateStage_Bones,
         CreateStage_Pipelines,
         CreateStage_Swapchain,
         CreateStage_BackBuffer,
@@ -105,6 +107,7 @@ class CGxDeviceVulkan : public CGxDevice {
     GxVk::Context m_vk;
     GxVk::Frames m_frames;
     GxVk::Bindless m_bindless;
+    GxVk::Bones m_bones;
     GxVk::Pipelines m_pipelines;
     GxVk::Swapchain m_swapchain;
 
@@ -338,6 +341,7 @@ class CGxDeviceVulkan : public CGxDevice {
     void ISyncLayout();
     void ISyncTextures();
     bool ISyncRegisters(uint32_t stage, uint32_t rows);
+    bool ISyncBoneRegisters();
     bool ISyncVertexBuffers(VkCommandBuffer commands);
     void ISyncDynamicStates(VkCommandBuffer commands, VkPrimitiveTopology topology);
     VkViewport IViewport();
@@ -354,6 +358,8 @@ class CGxDeviceVulkan : public CGxDevice {
 
     // Draw.cpp
     virtual void Draw(CGxBatch* batch, int32_t count);
+    virtual bool PlaceBones(GxBonePlace& place, const C44Matrix* bones, uint32_t count);
+    virtual void DrawBones(CGxBatch* batch, const uint32_t* firstBones, uint32_t instances);
 
     /// The state of each subject's file, private to it.
     struct WindowState;

@@ -11,9 +11,11 @@
 #include <new>
 #include <string>
 #include <thread>
+#include <vector>
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/GxPerf.h"
 #include "engine/graphics/device/vulkan/Bindless.h"
+#include "engine/graphics/device/vulkan/Bones.h"
 #include "engine/graphics/device/vulkan/Context.h"
 #include "engine/graphics/device/vulkan/Frames.h"
 #include "engine/graphics/device/vulkan/Pipelines.h"
@@ -387,6 +389,43 @@ static void CheckBindless(Test& test) {
     Expect(wrapped == test.bindless.Sampler(sampler), "a description keeps its sampler");
 }
 
+static void CheckBones(Test& test) {
+    // Zeros are matrices enough: no program reads them here.
+    const std::vector<float> zeros(40000 * 16);
+    const C44Matrix* matrices = reinterpret_cast<const C44Matrix*>(zeros.data());
+    Bones bones;
+    bones.Create(test.context, test.frames);
+    GxBonePlace first;
+    GxBonePlace second;
+    Expect(bones.Place(first, matrices, 100) && bones.Place(second, matrices, 50) && first.first == 0 && second.first == 100 && first.generation == second.generation,
+        "the bones of two models are one after the other");
+    GxBonePlace again = first;
+    Expect(bones.Place(again, matrices, 100) && again.first == first.first, "a place that is good stays");
+    again.generation = 0;
+    Expect(bones.Place(again, matrices, 100) && again.first == 150, "bones that changed go to another place: the draws before read the first");
+
+    uint32_t record = 0;
+    const uint32_t firstBones[3] = { 0, 100, 150 };
+    Expect(bones.AddInstances(firstBones, 3, record) && record == 0 && bones.AddInstances(firstBones, 2, record) && record == 3, "the instances of two draws follow each other");
+
+    const uint64_t rows = bones.Places().rows;
+    GxBonePlace large;
+    Expect(bones.Place(large, matrices, 40000) && bones.Places().rows != rows && large.generation != first.generation, "a full buffer is replaced, and the places in it end");
+    Expect(bones.Place(first, matrices, 100) && first.generation == large.generation && first.first == 40000, "a model of the old buffer is written in the new one");
+
+    test.frames.Submit();
+    bones.Begin();
+    Expect(bones.Place(second, matrices, 50) && second.first == 0 && second.generation != first.generation, "another submission starts over");
+    test.frames.Finish();
+    bones.Destroy();
+    Bones other;
+    other.Create(test.context, test.frames);
+    again = second;
+    Expect(other.Place(again, matrices, 50) && again.generation != second.generation, "no place outlives its device");
+    test.frames.Finish();
+    other.Destroy();
+}
+
 static void CheckPipelines(Test& test) {
     PipelineDesc desc = test.desc;
     desc.blend = false;
@@ -482,6 +521,7 @@ int main() {
         CheckWindow(test, window);
         CheckUploads(test);
         CheckBindless(test);
+        CheckBones(test);
         CheckPipelines(test);
         CheckDrawCost(test);
         printf("  %u pipelines made in %.2f ms\n", test.pipelines.m_created, test.pipelines.m_createdMs);
