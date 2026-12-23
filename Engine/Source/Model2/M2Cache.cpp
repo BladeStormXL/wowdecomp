@@ -8,6 +8,7 @@
 #include "Engine/Source/BlizzardCore/SFile2-Core.h"
 #include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
 #include "Engine/Source/Model2/M2Model.h"
+#include "Engine/Source/Model2/M2ParticleBatches.h"
 #include "Engine/Source/Model2/M2Scene.h"
 #include "Engine/Source/Os/Processor.h"
 #include "Engine/Source/Os/System.h"
@@ -185,6 +186,7 @@ void CM2Cache::Destroy() {
 
     STORM_ASSERT(m_freeTail == &m_freeList);
     this->ClearSharedHash();
+    CM2ParticleBatches::Destroy();
     CParticleEmitter2::Destroy();
     this->m_initialized = 0;
 }

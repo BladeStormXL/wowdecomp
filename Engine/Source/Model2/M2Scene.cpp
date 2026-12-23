@@ -11,6 +11,7 @@
 #include "Engine/Source/Model2/M2Cache.h"
 #include "Engine/Source/Model2/M2Light.h"
 #include "Engine/Source/Model2/M2Model.h"
+#include "Engine/Source/Model2/M2ParticleBatches.h"
 #include "Engine/Source/Model2/M2Shared.h"
 #include "Engine/Source/Model2/CM2SceneRender.h"
 #include "Engine/Source/Os/Processor.h"
@@ -2950,11 +2951,14 @@ void CM2SceneRender::RenderBatchedParticle(CParticleEmitter2* emitter, CGxBuf* b
     CParticleEmitter2::RenderParticleVertices(buf, format, vertexCount, indexCount);
 }
 
-// VERIFY: 1504273d manual
-// OFFSET: 0x00821100
-uint32_t CM2SceneRender::DrawBatchedParticle(uint32_t index, M2Element* elements, uint32_t* indices, uint32_t count) {
-    uint32_t* first = &indices[index];
-    M2Element* element = &elements[*first];
+/**
+ * The start of DrawBatchedParticle in the original: counts the particle elements from one on that one draw can show.
+ *
+ * @param numVertices most vertices they can have
+ * @return 0 when they have nothing to draw
+ */
+uint32_t CM2SceneRender::GetParticleBatch(uint32_t index, M2Element* elements, const uint32_t* indices, uint32_t count, uint32_t& numVertices) {
+    M2Element* element = &elements[indices[index]];
     CParticleEmitter2* emitter = element->emitter;
     STORM_ASSERT(!emitter->IsModelEmitter());
     EGxVertexBufferFormat format = (emitter->m_particle.material.flags & CParticleMat::FLAGS::LIT) ? GxVBF_PNCT : GxVBF_PCT;
@@ -2971,7 +2975,7 @@ uint32_t CM2SceneRender::DrawBatchedParticle(uint32_t index, M2Element* elements
         particles = live;
     }
 
-    uint32_t numVertices = particles * emitter->m_vertsPerParticle;
+    numVertices = particles * emitter->m_vertsPerParticle;
 
     if (0x4000 / emitter->m_vertsPerParticle < live) {
         live = 0x4000 / emitter->m_vertsPerParticle;
@@ -3034,6 +3038,43 @@ uint32_t CM2SceneRender::DrawBatchedParticle(uint32_t index, M2Element* elements
         return 0;
     }
 
+    return batched;
+}
+
+// VERIFY: 1504273d manual
+// OFFSET: 0x00821100
+uint32_t CM2SceneRender::DrawBatchedParticle(uint32_t index, M2Element* elements, uint32_t* indices, uint32_t count) {
+    const CM2ParticleBatches::Batch* written = CM2ParticleBatches::Find(this->m_particlePass, index);
+
+    if (written) {
+        DebugLog("ParticleBatch");
+
+        if (written->vertices) {
+            CParticleEmitter2* emitter = this->m_curElement->emitter;
+            CGxMatrixStack& viewStack = g_theGxDevicePtr->m_xforms[GxXform_View];
+            C44Matrix view = viewStack.m_mtx[viewStack.m_level];
+            EGxVertexBufferFormat format = (emitter->m_particle.material.flags & CParticleMat::FLAGS::LIT) ? GxVBF_PNCT : GxVBF_PCT;
+
+            this->SetupBillboardView(*reinterpret_cast<const C3Vector*>(&this->m_scene->m_viewInv.d0));
+            this->RenderBatchedParticle(emitter, written->buf, format, written->vertices, written->vertices / CParticleEmitter2::VERTICES_PER_QUAD * CParticleEmitter2::INDICES_PER_QUAD);
+            g_theGxDevicePtr->XformSetView(view);
+        }
+
+        return written->emitterCount - 1;
+    }
+
+    uint32_t* first = &indices[index];
+    uint32_t numVertices;
+    uint32_t batched = CM2SceneRender::GetParticleBatch(index, elements, indices, count, numVertices);
+
+    if (!batched) {
+        return 0;
+    }
+
+    CParticleEmitter2* emitter = this->m_curElement->emitter;
+    EGxVertexBufferFormat format = (emitter->m_particle.material.flags & CParticleMat::FLAGS::LIT) ? GxVBF_PNCT : GxVBF_PCT;
+    uint32_t vertexSize = GxVertexSize(format);
+
     DebugLog("ParticleBatch");
 
     CGxMatrixStack& viewStack = g_theGxDevicePtr->m_xforms[GxXform_View];
@@ -3058,7 +3099,6 @@ uint32_t CM2SceneRender::DrawBatchedParticle(uint32_t index, M2Element* elements
 
     if (actualVertices && actualIndices) {
         STORM_ASSERT(actualVertices <= numVertices);
-        STORM_ASSERT(actualIndices <= numIndices);
         this->RenderBatchedParticle(emitter, buf, format, actualVertices, actualIndices);
     }
 
@@ -3179,6 +3219,11 @@ void CM2SceneRender::Draw(M2PASS pass, M2Element* elements, uint32_t* indices, u
     }
 
     this->m_pass = pass;
+    this->m_particlePass = 0;
+
+    if (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_BATCH_PARTICLES) {
+        this->m_particlePass = CM2ParticleBatches::Write(this->m_scene, elements, indices, count);
+    }
 
     for (uint32_t i = 0; i < count; i++) {
         M2Element* element = &elements[indices[i]];
