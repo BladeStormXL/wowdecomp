@@ -55,6 +55,7 @@ uint32_t JobThreads::Count() {
 
 void JobThreads::Run(std::function<void()> job) {
     Pool& pool = ThePool();
+    bool noThread = false;
 
     {
         std::lock_guard<std::mutex> held(pool.lock);
@@ -66,9 +67,24 @@ void JobThreads::Run(std::function<void()> job) {
 
             for (uint32_t i = 0; i < count; i++) {
                 pool.threads.push_back(std::make_unique<SThread>());
-                SThread::Create(ThreadProc, &pool, *pool.threads.back(), const_cast<char*>("JobThread"), 0);
+
+                if (!SThread::Create(ThreadProc, &pool, *pool.threads.back(), const_cast<char*>("JobThread"), 0)) {
+                    pool.threads.pop_back();
+                }
+            }
+
+            // Without a thread the list holds this job alone: the caller runs it.
+            if (pool.threads.empty()) {
+                job = std::move(pool.jobs.back());
+                pool.jobs.pop_back();
+                noThread = true;
             }
         }
+    }
+
+    if (noThread) {
+        job();
+        return;
     }
 
     pool.wake.notify_one();
