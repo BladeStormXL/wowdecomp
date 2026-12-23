@@ -32,6 +32,9 @@
 #define GXVK_INT_OFFSET 4096
 #define GXVK_BOOL_OFFSET 4352
 #define GXVK_REGISTER_BYTES 4416
+// After the vertex stage's file, for a program translated to clip: its planes in clip space, y up.
+#define GXVK_CLIP_PLANES 6
+#define GXVK_CLIPPED_REGISTER_BYTES (GXVK_REGISTER_BYTES + 16 * GXVK_CLIP_PLANES)
 
 #define GXVK_STAGES 16
 

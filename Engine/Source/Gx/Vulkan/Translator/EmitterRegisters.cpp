@@ -61,6 +61,7 @@ Emitter::Id Emitter::FloatRegister(uint32_t number, const Source* relative) {
         }
 
         this->m_out.floatRows = std::max(this->m_out.floatRows, number + 1);
+        this->m_out.floatReads[number / 64] |= 1ull << (number % 64);
         const Id element = this->m_w.Op(OpAccessChain, this->m_ptrFileVec4, { this->RegisterFile(), this->m_w.ConstInt(0), this->m_w.ConstInt(static_cast<int32_t>(number)) });
         return this->m_w.Op(OpLoad, this->m_vec4, { element, ALIGNED, 16 });
     }

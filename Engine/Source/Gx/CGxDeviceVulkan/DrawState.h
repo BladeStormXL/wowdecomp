@@ -23,7 +23,8 @@ struct CGxDeviceVulkan::DrawState {
         /// The attributes' formats and offsets; not the buffers, which every draw asks for.
         DIRTY_LAYOUT = 0x2,
         DIRTY_BLEND = 0x4,
-        DIRTY_ALPHA_TEST = 0x8,
+        /// The variants of the programs: the alpha test and the clip planes.
+        DIRTY_VARIANTS = 0x8,
         DIRTY_DEPTH = 0x10,
         DIRTY_CULL = 0x20,
         DIRTY_BIAS = 0x40,
@@ -41,9 +42,8 @@ struct CGxDeviceVulkan::DrawState {
         DIRTY_ALL = 0x3FFF,
     };
 
-    /// Vertex buffers of a draw: the last binding is the buffer of zeros.
+    /// Vertex buffers of a draw.
     static constexpr uint32_t MAX_STREAMS = 7;
-    static constexpr uint32_t MAX_BINDINGS = MAX_STREAMS + 1;
     /// Keys past this many (an animated alpha reference makes many) are drawn with the general program.
     static constexpr size_t MAX_FIXED_PROGRAMS = 256;
     /// Those of the pipeline layout: vkCmdPushConstants has to name them all.
@@ -55,11 +55,13 @@ struct CGxDeviceVulkan::DrawState {
     struct Shader {
         /// Without its SPIR-V, which the pipelines keep.
         GxVk::Translation translation;
-        /// A pixel program with the alpha test at its end; a vertex program.
-        const GxVk::Program* program = nullptr;
-        /// A pixel program without the alpha test, made the first time a draw has it off.
-        const GxVk::Program* noAlphaTest = nullptr;
-        bool noAlphaTestMade = false;
+        /// Its modules, each made the first time a draw needs it: a vertex program's by the number of its clip planes, a
+        /// pixel program's without and with the alpha test.
+        const GxVk::Program* variants[GXVK_CLIP_PLANES + 1] = {};
+        /// The variants asked for, made or refused, a bit each.
+        uint32_t asked = 0;
+        /// It was said once that it reads a register nobody set (debug feature).
+        bool unsetReported = false;
     };
 
     /**
@@ -69,6 +71,8 @@ struct CGxDeviceVulkan::DrawState {
         VkDeviceAddress address = 0;
         /// c0 to c(rows - 1) of the slice hold the shadow constants' values.
         uint32_t rows = 0;
+        /// The slice holds the clip planes too.
+        bool clipPlanes = false;
     };
 
     struct FixedProgram {
@@ -111,9 +115,9 @@ struct CGxDeviceVulkan::DrawState {
         VkCompareOp depthCompare = VK_COMPARE_OP_ALWAYS;
         float depthBias = 0.0f;
         float blendFactor = 0.0f;
-        VkBuffer vertexBuffers[MAX_BINDINGS] = {};
-        VkDeviceSize vertexOffsets[MAX_BINDINGS] = {};
-        VkDeviceSize vertexStrides[MAX_BINDINGS] = {};
+        VkBuffer vertexBuffers[MAX_STREAMS] = {};
+        VkDeviceSize vertexOffsets[MAX_STREAMS] = {};
+        VkDeviceSize vertexStrides[MAX_STREAMS] = {};
         VkBuffer indexBuffer = VK_NULL_HANDLE;
         VkDeviceSize indexOffset = 0;
     };
@@ -130,6 +134,8 @@ struct CGxDeviceVulkan::DrawState {
     bool refused = false;
     /// The stages the pixel program samples, a bit each.
     uint32_t samplers = 0;
+    /// The clip planes of a translated vertex program: up to the last one the client enables.
+    uint32_t clipPlanes = 0;
     GxVk::PipelineDesc pipeline;
     VkPipeline pipelineHandle = VK_NULL_HANDLE;
 
@@ -138,11 +144,8 @@ struct CGxDeviceVulkan::DrawState {
     CGxBuf* streams[MAX_STREAMS] = {};
     uint32_t streamStrides[MAX_STREAMS] = {};
     uint32_t streamCount = 0;
-    /// The vertex program reads an input the draw has no data for.
-    bool zeroStream = false;
     /// The components of each texture coordinate set of the layout, 0 when it has none.
     uint8_t texcoordComponents[8] = {};
-    GxVk::Buffer zeros;
 
     // Constants.
     Registers registers[2];
