@@ -68,7 +68,8 @@ class PackedTable {
     public:
     /// False when the file is refused: the reason then starts with the name of the table, and the place is a byte of
     /// the file. A file names at most what it holds: the rows, fields and texts of an open table take a small multiple
-    /// of the size of the file, whatever its header says. A refused file leaves the table empty: no row, no field.
+    /// of the size of the file, whatever its header says. A refused file leaves the table empty: no row, no field. The
+    /// table is cleared first, so the names of the columns in `how` must not be texts of this same table.
     bool Open(std::vector<std::byte> file, const TableOpen& how, ReadReport& fault);
 
     /// Takes the file back, for a caller that keeps the texts it read and nothing else. The table is then empty.
