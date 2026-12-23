@@ -17,8 +17,8 @@ void DrawModelGroup(CGxBatch& batch, const M2SkinSection* section, uint32_t coun
     constexpr uint32_t MODELS = 256;
     uint32_t firstBones[MODELS];
 
-    for (uint32_t done = 0; done < count; done += MODELS) {
-        const uint32_t models = count - done < MODELS ? count - done : MODELS;
+    for (uint32_t done = 0; done < count;) {
+        uint32_t models = count - done < MODELS ? count - done : MODELS;
         uint64_t generation = 0;
         uint32_t placed = 0;
 
@@ -29,8 +29,10 @@ void DrawModelGroup(CGxBatch& batch, const M2SkinSection* section, uint32_t coun
                 return;
             }
 
-            // The buffer was full and this model is in a new one: those before it have to follow.
+            // The buffer was full and this model is in a new one: those before it have to follow. They go without this one,
+            // since a new buffer has room for all of them only while there is memory.
             if (placed && current->m_bonePlace.generation != generation) {
+                models = placed;
                 placed = 0;
                 continue;
             }
@@ -40,6 +42,7 @@ void DrawModelGroup(CGxBatch& batch, const M2SkinSection* section, uint32_t coun
         }
 
         g_theGxDevicePtr->DrawBones(&batch, firstBones, models);
+        done += models;
     }
 }
 

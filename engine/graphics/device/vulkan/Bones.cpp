@@ -37,14 +37,41 @@ void Bones::Begin() {
     this->m_slot = static_cast<uint32_t>(this->m_frames->Current() % FRAMES_IN_FLIGHT);
     this->m_boneCount = 0;
     this->m_instanceCount = 0;
+    this->m_outOfMemory = false;
     const Slot& slot = this->m_slots[this->m_slot];
     this->m_places = { slot.bones.address, slot.instances.address };
 }
 
 /**
+ * Makes a buffer of as many elements as asked for, or of fewer when there is no memory for it: an empty buffer is of use
+ * whatever its size, since those it replaces stay until the GPU has read them.
+ *
+ * @param capacity  the elements asked for; receives those there is room for
+ * @param least     fewer are of no use
+ * @param extra     elements added to those, which nobody fills
+ */
+Buffer Bones::CreateBuffer(uint32_t& capacity, uint32_t least, uint32_t extra, uint32_t elementBytes, const char* name) {
+    Buffer buffer;
+
+    // Once a submission, or each model would try again.
+    while (!this->m_outOfMemory) {
+        buffer = this->m_context->CreateBuffer(static_cast<VkDeviceSize>(capacity + extra) * elementBytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, BufferMemory::Upload, name);
+
+        if (buffer.handle) {
+            break;
+        }
+
+        this->m_outOfMemory = capacity <= least;
+        capacity = std::max(capacity / 2, least);
+    }
+
+    return buffer;
+}
+
+/**
  * Gives the submission another buffer of bones, empty.
  */
-bool Bones::ReserveBones(uint32_t capacity) {
+bool Bones::ReserveBones(uint32_t capacity, uint32_t least) {
     Slot& slot = this->m_slots[this->m_slot];
 
     // As much as the other frames have: they are alike.
@@ -53,7 +80,7 @@ bool Bones::ReserveBones(uint32_t capacity) {
     }
 
     capacity = std::max(capacity, FIRST_BONES);
-    Buffer buffer = this->m_context->CreateBuffer(static_cast<VkDeviceSize>(capacity + GXVK_BONES) * BONE_BYTES, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, BufferMemory::Upload, "Bones");
+    Buffer buffer = this->CreateBuffer(capacity, least, GXVK_BONES, BONE_BYTES, "Bones");
 
     if (!buffer.handle) {
         return false;
@@ -68,7 +95,7 @@ bool Bones::ReserveBones(uint32_t capacity) {
     return true;
 }
 
-bool Bones::ReserveInstances(uint32_t capacity) {
+bool Bones::ReserveInstances(uint32_t capacity, uint32_t least) {
     Slot& slot = this->m_slots[this->m_slot];
 
     for (const Slot& other : this->m_slots) {
@@ -76,7 +103,7 @@ bool Bones::ReserveInstances(uint32_t capacity) {
     }
 
     capacity = std::max(capacity, FIRST_INSTANCES);
-    Buffer buffer = this->m_context->CreateBuffer(static_cast<VkDeviceSize>(capacity) * sizeof(uint32_t), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, BufferMemory::Upload, "Bone instances");
+    Buffer buffer = this->CreateBuffer(capacity, least, 0, sizeof(uint32_t), "Bone instances");
 
     if (!buffer.handle) {
         return false;
@@ -120,7 +147,7 @@ bool Bones::Place(GxBonePlace& place, const C44Matrix* bones, uint32_t count) {
 
     place.generation = 0;
 
-    if (this->m_boneCount + count > this->m_slots[this->m_slot].boneCapacity && !this->ReserveBones((this->m_boneCount + count) * 2)) {
+    if (this->m_boneCount + count > this->m_slots[this->m_slot].boneCapacity && !this->ReserveBones((this->m_boneCount + count) * 2, count)) {
         return false;
     }
 
@@ -140,7 +167,7 @@ void Bones::PlaceEarly(GxBonePlace& place, const C44Matrix* bones, uint32_t coun
 }
 
 bool Bones::AddInstances(const uint32_t* firstBones, uint32_t count, uint32_t& record) {
-    if (this->m_instanceCount + count > this->m_slots[this->m_slot].instanceCapacity && !this->ReserveInstances((this->m_instanceCount + count) * 2)) {
+    if (this->m_instanceCount + count > this->m_slots[this->m_slot].instanceCapacity && !this->ReserveInstances((this->m_instanceCount + count) * 2, count)) {
         return false;
     }
 

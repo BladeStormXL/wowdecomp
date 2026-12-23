@@ -57,8 +57,9 @@ class Bones {
     };
 
     void Write(GxBonePlace& place, uint32_t first, const C44Matrix* bones, uint32_t count);
-    bool ReserveBones(uint32_t capacity);
-    bool ReserveInstances(uint32_t capacity);
+    Buffer CreateBuffer(uint32_t& capacity, uint32_t least, uint32_t extra, uint32_t elementBytes, const char* name);
+    bool ReserveBones(uint32_t capacity, uint32_t least);
+    bool ReserveInstances(uint32_t capacity, uint32_t least);
 
     /// The number of the content of the bones' buffer, in all the devices of the process: a place of another number is no
     /// longer good. 0 is no place.
@@ -71,6 +72,8 @@ class Bones {
     /// The bones asked for so far: more than there is room for when PlaceEarly found none. Several jobs add to it at once.
     uint32_t m_boneCount = 0;
     uint32_t m_instanceCount = 0;
+    /// No buffer could be made, however small: the models left without a place are not drawn in this submission.
+    bool m_outOfMemory = false;
     BonePlaces m_places = {};
 };
 
