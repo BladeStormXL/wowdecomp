@@ -68,7 +68,6 @@ static const Program* ShaderVariant(CGxDeviceVulkan& device, CGxShader* gxShader
         return shader->variants[variant];
     }
 
-    const bool first = !shader->asked;
     const bool pixel = gxShader->target == GxSh_Pixel;
     shader->asked |= 1u << variant;
 
@@ -92,6 +91,7 @@ static const Program* ShaderVariant(CGxDeviceVulkan& device, CGxShader* gxShader
 
     if (!shader->variants[variant]) {
         CGxDevice::Log("CGxDeviceVulkan: %s shader %s (variant %u) cannot be drawn: %s", pixel ? "pixel" : "vertex", gxShader->m_key.m_str ? gxShader->m_key.m_str : "?", variant, error.c_str());
+        return nullptr;
     }
 
     if (!options.bones) {
@@ -99,7 +99,8 @@ static const Program* ShaderVariant(CGxDeviceVulkan& device, CGxShader* gxShader
     }
 
     // What else a program reads is the same in all its variants.
-    if (first) {
+    if (!shader->known) {
+        shader->known = true;
         const uint32_t end = 192 + static_cast<uint32_t>(std::bit_width(translation.floatReads[3]));
         shader->aboveBones = end > GXVK_BONE_REGISTERS_END ? end : 0;
         std::vector<uint32_t>().swap(translation.spirv);
@@ -446,11 +447,11 @@ void CGxDeviceVulkan::ISyncPrograms() {
     const int32_t alphaRef = this->m_appRenderStates[GxRs_AlphaRef].mValue.m_data.i[0];
     const uint32_t clipPlanes = std::bit_width(this->m_appRenderStates[GxRs_ClipPlaneMask].mValue.m_data.u[0] & ((1u << GXVK_CLIP_PLANES) - 1));
     const uint32_t vertexVariant = clipPlanes + (state.bones ? GXVK_CLIP_PLANES + 1 : 0);
+    const uint32_t inputs = state.vertexShader ? state.vertexShader->translation.inputs : s_fixedInputs;
 
     if (state.dirty & DrawState::DIRTY_PROGRAMS) {
         const bool fixedVertex = !state.vertexShader;
         const bool fixedPixel = !state.pixelShader;
-        const uint32_t inputs = fixedVertex ? s_fixedInputs : state.vertexShader->translation.inputs;
         state.vertexShader = nullptr;
         state.pixelShader = nullptr;
 
@@ -468,11 +469,6 @@ void CGxDeviceVulkan::ISyncPrograms() {
             }
 
             state.pixelShader = FindShader(*this, pixelShader, alphaRef > 0);
-            state.samplers = state.pixelShader->translation.samplers;
-        }
-
-        if (inputs != (state.vertexShader ? state.vertexShader->translation.inputs : s_fixedInputs)) {
-            state.dirty |= DrawState::DIRTY_LAYOUT;
         }
 
         // A stage that becomes fixed has its key to find, and the key of one depends on the other being fixed.
@@ -498,7 +494,13 @@ void CGxDeviceVulkan::ISyncPrograms() {
 
         const Program* program = ShaderVariant(*this, pixelShader, state.pixelShader, alphaRef > 0);
         SetPipeline(state, state.pipeline.pixel, program);
+        state.samplers = state.pixelShader->translation.samplers;
         state.refused |= !program;
+    }
+
+    // After the variants: what a program reads is only known once one of them was made.
+    if (inputs != (state.vertexShader ? state.vertexShader->translation.inputs : s_fixedInputs)) {
+        state.dirty |= DrawState::DIRTY_LAYOUT;
     }
 
     state.dirty &= ~(DrawState::DIRTY_PROGRAMS | DrawState::DIRTY_VARIANTS);

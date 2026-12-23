@@ -63,6 +63,8 @@ struct CGxDeviceVulkan::DrawState {
         const GxVk::Program* variants[2 * (GXVK_CLIP_PLANES + 1)] = {};
         /// The variants asked for, made or refused, a bit each.
         uint32_t asked = 0;
+        /// A variant was made, and what the program reads is known from it.
+        bool known = false;
         /// With its bones in the register file, it reads c0 to c(floatRows - 1): known once such a variant was made.
         uint32_t floatRows = 0;
         /// The end of what it reads above the bones, the shadow matrices; 0 when it reads nothing there.
