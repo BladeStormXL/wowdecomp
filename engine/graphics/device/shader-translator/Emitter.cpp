@@ -126,6 +126,10 @@ void Emitter::BeginMain() {
     // The file's address is loaded once, in the first block, so that it dominates every read.
     const Id field = this->m_w.Op(OpAccessChain, this->m_ptrPushPointer, { this->m_push, this->m_w.ConstInt(this->m_pixel ? 1 : 0) });
     this->m_registerFile = this->m_w.Op(OpLoad, this->m_pushRegisterType, { field });
+
+    if (!this->m_pixel && this->m_options.bones) {
+        this->FindBones();
+    }
 }
 
 void Emitter::EndMain() {

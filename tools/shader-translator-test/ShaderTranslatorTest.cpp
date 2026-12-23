@@ -1,6 +1,6 @@
 // Translates every program of the game's .bls files to SPIR-V, with each of its options (the alpha test of a pixel program,
-// one or all the clip planes of a vertex program), and validates each module for Vulkan 1.3. Before them come a few programs
-// written here for what the game's own do not show: the malformed ones, that must be refused, and the defaults.
+// one or all the clip planes of a vertex program, the bone buffer), and validates each module for Vulkan 1.3. Before them come
+// a few programs written here for what the game's own do not show: the malformed ones, that must be refused, and the defaults.
 //
 //   ShaderTranslatorTest [--dump <folder>] [--spirv-tools <SPIRV-Tools-shared.dll>] <.bls files or folders>
 //
@@ -262,6 +262,32 @@ uint32_t CheckCases(const Validator& validator) {
     return failures;
 }
 
+/**
+ * Compares what a program reads of its file with its bones in the bone buffer, and without: the same below c31 and above
+ * c223, nothing between but the addresses.
+ *
+ * @return what is wrong, or null
+ */
+const char* WrongBones(const GxVk::Translation& plain, const GxVk::Translation& bones) {
+    for (uint32_t i = 0; i < GXVK_FLOAT_REGISTERS; i++) {
+        const bool expected = (i < GXVK_BONE_REGISTER || i >= GXVK_BONE_REGISTERS_END) && (plain.floatReads[i / 64] >> (i % 64) & 1);
+
+        if ((bones.floatReads[i / 64] >> (i % 64) & 1) != expected) {
+            return "reads other registers of the file";
+        }
+    }
+
+    if (bones.floatRows != GXVK_BONE_REGISTER + 1) {
+        return "reads the file past the addresses";
+    }
+
+    if (bones.inputs != plain.inputs) {
+        return "reads other inputs";
+    }
+
+    return Has(bones.spirv, spv::Op::OpTypeRuntimeArray) ? nullptr : "does not read the bone buffer";
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -357,7 +383,12 @@ int main(int argc, char** argv) {
         } else {
             variants.push_back({ .clipPlanes = 1 });
             variants.push_back({ .clipPlanes = GXVK_CLIP_PLANES });
+            variants.push_back({ .bones = true });
+            variants.push_back({ .clipPlanes = GXVK_CLIP_PLANES, .bones = true });
         }
+
+        // The first variant: what the program reads without an option.
+        GxVk::Translation plain;
 
         for (const GxVk::TranslateOptions& options : variants) {
             GxVk::Translation translation;
@@ -373,6 +404,15 @@ int main(int argc, char** argv) {
 
                 count.refused++;
                 break;
+            }
+
+            if (const char* wrong = options.bones ? WrongBones(plain, translation) : nullptr) {
+                printf("wrong: %s, options %u: %s\n", program.name.c_str(), options.Key(), wrong);
+                failures++;
+            }
+
+            if (options == GxVk::TranslateOptions()) {
+                plain = translation;
             }
 
             count.modules++;
