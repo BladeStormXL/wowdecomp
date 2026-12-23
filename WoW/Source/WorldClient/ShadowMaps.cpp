@@ -18,6 +18,7 @@
 #include "Engine/Source/Tempest/C3Vector.h"
 #include "Engine/Source/Tempest/CAaBox.h"
 #include "Engine/Source/Tempest/CFrustum.h"
+#include "Engine/Source/Tempest/CRect.h"
 #include "Engine/Source/Tempest/CiRect.h"
 #include "WoW/Common/MapDefs.h"
 #include "WoW/Source/WorldClient/CMap.h"
@@ -37,7 +38,7 @@
 
 namespace {
 
-/// The shadow map is cut in TILES x TILES squares, to restore only those a moving caster was drawn over.
+/// The shadow map is cut in TILES x TILES squares, to restore only those a moving caster was drawn over, where it is seen.
 const uint32_t TILES = 16;
 /// Turning by this much moves the shadow of the top of a high tree by less than a texel of the finest map.
 const float SUN_STEP = 0.0003f;
@@ -90,8 +91,6 @@ struct StaticMap {
 struct ShadowMap : StaticMap {
     /// The static map holds what the members say.
     bool valid = false;
-    /// The shadow map holds the window x, y of it, but for the tiles of m_moving.
-    bool copied = false;
     /// A caster of the static map has started to move: it has to be drawn again without it.
     bool stale = false;
     /// A still caster was placed in it or freed: its casters have to be looked at now, and drawn if they have changed.
@@ -104,8 +103,8 @@ struct ShadowMap : StaticMap {
     /// When the casters were last gathered, and when they were found to be others.
     uint32_t checked = 0;
     uint32_t changed = 0;
-    /// The tiles moving casters were drawn over, a bit each.
-    uint16_t moving[TILES] = {};
+    /// The tiles of the shadow map that hold those of the window and nothing else, a bit each.
+    uint16_t clean[TILES] = {};
 };
 
 /**
@@ -221,7 +220,11 @@ Window FindWindow(const StaticMap& map, const C3Vector& pos) {
 /// Puts the window of a map around a point. @return its distance to the middle of the static map, in texels
 float PlaceWindow(ShadowMap& map, const C3Vector& pos) {
     const Window window = FindWindow(map, pos);
-    map.copied &= map.x == window.x && map.y == window.y;
+
+    if (map.x != window.x || map.y != window.y) {
+        memset(map.clean, 0, sizeof(map.clean));
+    }
+
     map.x = window.x;
     map.y = window.y;
     map.center = window.center;
@@ -601,7 +604,7 @@ void TakeStatic(Gathering& gathering, const C3Vector& pos) {
     std::swap(static_cast<StaticMap&>(map), gathering.map);
     PlaceWindow(map, pos);
     map.valid = true;
-    map.copied = false;
+    memset(map.clean, 0, sizeof(map.clean));
     map.checked = World::s_m2Scene->m_time;
     map.changed = map.checked;
 }
@@ -654,12 +657,26 @@ bool EndCheck(Gathering& gathering) {
     // The camera does not add or remove a map object: nothing to wait for.
     gathering.urgent |= map.groups != gathering.map.groups;
     // A model may reach out of its box, where nothing restores the map.
-    map.copied = false;
+    memset(map.clean, 0, sizeof(map.clean));
     return changed;
 }
 
-/// Copies the window of the static map to the shadow map: all of it, or the tiles with what moved on the last frame.
-void RestoreWindow(uint32_t index) {
+/// The tiles from one side of the shadow map to the other, a bit each. The sides go from -1 to 1.
+uint16_t TileRange(float first, float last) {
+    // The filter reads a few texels around.
+    const float around = 0.01f;
+    const int32_t limit = static_cast<int32_t>(TILES) - 1;
+    const int32_t from = std::clamp(static_cast<int32_t>((first - around + 1.0f) * 0.5f * TILES), 0, limit);
+    const int32_t to = std::clamp(static_cast<int32_t>((last + around + 1.0f) * 0.5f * TILES), 0, limit);
+    return static_cast<uint16_t>((2u << to) - (1u << from));
+}
+
+/**
+ * Copies the window of the static map to the shadow map, where it is not there already.
+ *
+ * @param seen  the part of the shadow map the camera sees something in: nothing is drawn out of it either
+ */
+void RestoreWindow(uint32_t index, const CRect& seen) {
     ShadowMap& map = s_maps[index];
     const uint32_t size = CShadowCache::s_shadowSize;
     const uint32_t tile = size / TILES;
@@ -668,37 +685,40 @@ void RestoreWindow(uint32_t index) {
     CGxDevice::DepthCopy copies[TILES * TILES / 2];
     uint32_t count = 0;
 
-    if (!map.copied) {
-        copies[count++] = { left, top, 0, 0, size, size };
-    } else {
-        for (uint32_t row = 0; row < TILES;) {
-            const uint16_t tiles = map.moving[row];
-            const uint32_t first = row++;
+    const uint16_t rows = TileRange(seen.minY, seen.maxY);
+    const uint16_t cols = TileRange(seen.minX, seen.maxX);
+    uint16_t missing[TILES];
 
-            while (row < TILES && map.moving[row] == tiles) {
-                row++;
-            }
-
-            for (uint32_t col = 0; col < TILES;) {
-                if (!(tiles >> col & 1)) {
-                    col++;
-                    continue;
-                }
-
-                const uint32_t start = col;
-
-                while (col < TILES && tiles >> col & 1) {
-                    col++;
-                }
-
-                const int32_t x = static_cast<int32_t>(start * tile);
-                const int32_t y = static_cast<int32_t>(first * tile);
-                copies[count++] = { left + x, top + y, x, y, (col - start) * tile, (row - first) * tile };
-            }
-        }
+    for (uint32_t row = 0; row < TILES; row++) {
+        missing[row] = rows >> row & 1 ? static_cast<uint16_t>(cols & ~map.clean[row]) : 0;
+        map.clean[row] |= missing[row];
     }
 
-    memset(map.moving, 0, sizeof(map.moving));
+    for (uint32_t row = 0; row < TILES;) {
+        const uint16_t tiles = missing[row];
+        const uint32_t first = row++;
+
+        while (row < TILES && missing[row] == tiles) {
+            row++;
+        }
+
+        for (uint32_t col = 0; col < TILES;) {
+            if (!(tiles >> col & 1)) {
+                col++;
+                continue;
+            }
+
+            const uint32_t start = col;
+
+            while (col < TILES && tiles >> col & 1) {
+                col++;
+            }
+
+            const int32_t x = static_cast<int32_t>(start * tile);
+            const int32_t y = static_cast<int32_t>(first * tile);
+            copies[count++] = { left + x, top + y, x, y, (col - start) * tile, (row - first) * tile };
+        }
+    }
 
     if (!count) {
         return;
@@ -709,7 +729,6 @@ void RestoreWindow(uint32_t index) {
     // The last map drawn is still the target.
     GxRenderTargetSet(GxBuffers_Depth, nullptr, 0);
     g_theGxDevicePtr->DeviceCopyDepth(TextureGetGxTex(CShadowCache::s_staticShadows[index], 1, nullptr), depth, copies, count);
-    map.copied = true;
 }
 
 /// Draws what moves over the windows of some maps, the first of which is `first`.
@@ -722,7 +741,7 @@ void DrawMoving(CShadowCacheQueryData& data, uint32_t first) {
 
     // The tiles of the last frame are restored before those of this one are known.
     for (int32_t band = 0; band <= data.m_lastBand; band++) {
-        RestoreWindow(first + band);
+        RestoreWindow(first + band, data.m_cullRects[band]);
     }
 
     {
@@ -1017,7 +1036,7 @@ void CShadowMaps::OnMovingCaster(int32_t band, const CAaBox& box) {
 
     // Too large, infinite or not a number: it may be drawn anywhere.
     if (!(fabsf(x) + fabsf(y) + width + height < 1000000.0f)) {
-        memset(map.moving, 0xFF, sizeof(map.moving));
+        memset(map.clean, 0, sizeof(map.clean));
         return;
     }
 
@@ -1029,7 +1048,7 @@ void CShadowMaps::OnMovingCaster(int32_t band, const CAaBox& box) {
     const uint16_t tiles = static_cast<uint16_t>((2u << right) - (1u << left));
 
     for (int32_t row = top; row <= bottom; row++) {
-        map.moving[row] |= tiles;
+        map.clean[row] &= ~tiles;
     }
 }
 

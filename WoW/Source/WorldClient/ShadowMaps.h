@@ -18,8 +18,9 @@ class CMapObjDef;
  *
  * A static map is drawn again when the window leaves it, when the light has turned, and when its casters are no longer
  * the ones it was drawn with: they are gathered again several times a second, each map at its turn, and at once when one
- * of them is placed, moved or freed. The two far maps have thousands of casters: both are done in small steps over several frames, into a spare
- * map that takes the place of the old one once it is complete. A jump or another light draws every map at once.
+ * of them is placed, moved or freed. The two far maps have thousands of casters: both are done in small steps over
+ * several frames, into a spare map that takes the place of the old one once it is complete. A jump or another light draws
+ * every map at once.
  */
 class CShadowMaps {
     public:
@@ -28,6 +29,7 @@ class CShadowMaps {
 
     /// A caster drawn each frame was gathered: what its shadow covers has to be restored on the next one.
     static void OnMovingCaster(int32_t band, const CAaBox& box);
+    /// Another map takes the place of the one before: nothing drawn is of use.
     static void OnMapLoad();
     /// Called when the object is where it stays, its box known: its shadow is drawn from the next frame on.
     static void OnDoodadDefPlace(CMapDoodadDef* doodadDef);
