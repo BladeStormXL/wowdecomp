@@ -285,6 +285,14 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
     selection.memoryBudget = Has(extensions, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
     selection.extensions = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
 
+    if (Has(extensions, VK_EXT_SAMPLE_LOCATIONS_EXTENSION_NAME)) {
+        VkPhysicalDeviceSampleLocationsPropertiesEXT locations = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SAMPLE_LOCATIONS_PROPERTIES_EXT };
+        VkPhysicalDeviceProperties2 properties = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &locations };
+        vkGetPhysicalDeviceProperties2(candidate.handle, &properties);
+        features.movableSamples = locations.sampleLocationSampleCounts;
+        selection.extensions.push_back(VK_EXT_SAMPLE_LOCATIONS_EXTENSION_NAME);
+    }
+
     if (features.dynamicBlend) {
         enabled.dynamic3.extendedDynamicState3ColorBlendEnable = VK_TRUE;
         enabled.dynamic3.extendedDynamicState3ColorBlendEquation = VK_TRUE;
@@ -568,6 +576,12 @@ Image Context::CreateImage(const ImageDesc& desc) {
 
     VkImageCreateInfo info = { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO };
     info.flags = desc.cube ? VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT : 0;
+
+    // Asked of the depth a pipeline with moved samples is used with (PipelineDesc::wholePixels).
+    if (desc.samples != VK_SAMPLE_COUNT_1_BIT && (desc.usage & VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT) && (this->m_features.movableSamples & desc.samples)) {
+        info.flags |= VK_IMAGE_CREATE_SAMPLE_LOCATIONS_COMPATIBLE_DEPTH_BIT_EXT;
+    }
+
     info.imageType = VK_IMAGE_TYPE_2D;
     info.format = desc.format;
     info.extent = { desc.width, desc.height, 1 };

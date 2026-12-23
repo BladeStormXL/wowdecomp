@@ -51,6 +51,8 @@ struct PipelineDesc {
     VkPrimitiveTopology topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
     VkPolygonMode polygonMode = VK_POLYGON_MODE_FILL;
     VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
+    /// With several samples, a triangle covers all of a pixel's or none: the edges are not smoothed.
+    bool wholePixels = false;
     /// VK_FORMAT_UNDEFINED: no such target.
     VkFormat colorFormat = VK_FORMAT_UNDEFINED;
     VkFormat depthFormat = VK_FORMAT_UNDEFINED;

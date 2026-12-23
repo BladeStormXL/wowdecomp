@@ -325,6 +325,10 @@ void CGxDeviceVulkan::IRsSendToHw(EGxRenderState which) {
             state.dirty |= DrawState::DIRTY_FIXED_KEY | DrawState::DIRTY_FIXED_VERTEX;
             break;
 
+        case GxRs_Multisample:
+            SetPipeline(state, state.pipeline.wholePixels, value.m_data.i[0] == 0);
+            break;
+
         case GxRs_BlendingMode:
         case GxRs_ColorWrite:
             state.dirty |= DrawState::DIRTY_BLEND;
