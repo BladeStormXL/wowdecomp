@@ -1,6 +1,7 @@
 #include "game/extensions/Common.h"
 #include "engine/ui/script/FrameScript.h"
 #include "game/ecs/Ecs.h"
+#include "third-party/lua-5.1/src/ldebug.h"
 #include "third-party/lua-5.1/src/ldo.h"
 #include "third-party/lua-5.1/src/lstate.h"
 #include <atomic>
@@ -150,12 +151,32 @@ namespace ExtensionTables {
             return;
         }
 
+        // The error handler of a script is called where an error is raised, before the jump. While the taint is set
+        // aside none is in place: the one of the script is called below, once all is as found.
+        lua_State* coroutine = s_coroutine && s_coroutine != L ? s_coroutine : nullptr;
+        ptrdiff_t handler = L->errfunc;
+        ptrdiff_t coroutineHandler = coroutine ? coroutine->errfunc : 0;
+        L->errfunc = 0;
+
+        if (coroutine) {
+            coroutine->errfunc = 0;
+        }
+
         AsideCall call = { fn, user };
         lua_State* raised = nullptr;
-        int status = Catch(L, s_coroutine, AsideBody, &call, &raised);
+        int status = Catch(L, coroutine, AsideBody, &call, &raised);
+        L->errfunc = handler;
+
+        if (coroutine) {
+            coroutine->errfunc = coroutineHandler;
+        }
+
         AsideEnd(aside);
 
-        if (status) {
+        if (status == LUA_ERRRUN) {
+            // Calls the handler of the script, when there is one, with the error value on top; then jumps.
+            luaG_errormsg(raised);
+        } else if (status) {
             luaD_throw(raised, status);
         }
     }
