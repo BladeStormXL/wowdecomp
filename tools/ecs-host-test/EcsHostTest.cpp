@@ -3,6 +3,7 @@
 //
 // EcsHostTest [folder of probe.dll and sample.dll] [--no-fault]
 #include <windows.h>
+#include <atomic>
 #include <psapi.h>
 #include <cstdio>
 #include <cstring>
@@ -597,7 +598,8 @@ int main(int argc, char** argv) {
         ext_component found = 1;
         const char* error = nullptr;
 
-        // From another thread every function refuses and nothing of the table is touched, its last error included.
+        // From another thread every function but the log refuses and nothing of the table is touched, its last error
+        // included.
         CHECK(table->phase(table, "no such phase") == 0);
         const char* mine = table->last_error(table);
         bool running = true;
@@ -613,7 +615,8 @@ int main(int argc, char** argv) {
             Ecs::Close(table);
         }).join();
         CHECK(found == 0 && error && strstr(error, "thread"));
-        CHECK(LogLines("from a thread") == 0);
+        // But for the log: a line may come from a thread of the extension.
+        CHECK(LogLines("from a thread") == 1);
         CHECK(!running && Ecs::IsRunning(table));
         CHECK(table->last_error(table) == mine && strstr(mine, "phase"));
 
@@ -954,6 +957,74 @@ int main(int argc, char** argv) {
         CHECK(Ecs::g_fieldWatches == 0);
         Frame();
         Ecs::SetFrame(nullptr);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("the log of a table from several threads, while its table closes and others open");
+    {
+        static std::atomic<const ext_api*> shared;
+        static std::atomic<uint32_t> finished, toLoader, badLoader;
+        const ext_api* table = Ecs::Open("noisy-0");
+        CHECK(table != nullptr);
+        // A thread keeps the function and an address that may be stale: the host never reads through it.
+        static void (*log)(const ext_api* api, int32_t level, const char* text);
+        log = table->log;
+        shared = table;
+        finished = 0;
+        toLoader = 0;
+        badLoader = 0;
+        s_log.clear();
+        std::vector<std::thread> threads;
+
+        for (int i = 0; i < 4; i++) {
+            threads.emplace_back([] {
+                for (int line = 0; line < 20000; line++) {
+                    log(shared.load(), EXT_LOG_INFO, "noise");
+                    CHECK(Ecs::InHostCode() == false);
+                }
+
+                finished++;
+            });
+        }
+
+        Ecs::LogFunc loader = [](const ext_api*, const char* name, int32_t level, const char* text) {
+            toLoader++;
+            badLoader += strncmp(name, "noisy-", 6) || level != EXT_LOG_INFO || strcmp(text, "noise") || !Ecs::InHostCode();
+        };
+        uint32_t rounds = 0;
+
+        while (finished.load() < 4 || rounds < 200) {
+            char name[16];
+            snprintf(name, sizeof(name), "noisy-%u", ++rounds % 7);
+            // The lines go to the client's log, then to the loader's function, in turn.
+            Ecs::SetLog(rounds % 2 ? loader : nullptr);
+            Ecs::Close(table);
+            log(table, EXT_LOG_INFO, "noise"); // closed: nothing, on the main thread too
+            Frame();
+            table = Ecs::Open(name);
+            CHECK(table != nullptr);
+            shared = table;
+        }
+
+        for (std::thread& thread : threads) {
+            thread.join();
+        }
+
+        Ecs::SetLog(nullptr);
+        Ecs::Close(table);
+        uint32_t toClient = 0;
+        uint32_t badClient = 0;
+
+        for (const std::string& line : s_log) {
+            toClient++;
+            badClient += line.compare(0, 6, "noisy-") != 0 || line.find(" 0 noise") == std::string::npos;
+        }
+
+        printf("  %u rounds, %u lines to the client, %u to the loader\n", rounds, toClient, toLoader.load());
+        CHECK(toClient > 0 && toLoader.load() > 0 && toClient + toLoader.load() <= 80000 + rounds);
+        CHECK(badClient == 0 && badLoader.load() == 0);
+        s_log.clear();
+        Frame();
     }
 
     // ---------------------------------------------------------------------------------------------------------------

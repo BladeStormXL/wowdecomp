@@ -4,6 +4,8 @@
 // Inner header of the Ecs library: the only place, with its sources, that sees flecs.
 
 #include <cstdint>
+#include <mutex>
+#include <shared_mutex>
 #include <vector>
 #include "flecs.h"
 #include "game/ecs/Ecs.h"
@@ -161,12 +163,16 @@ namespace Ecs {
     };
 
     extern Host* s_host;
+    // Taken whole by the main thread around every change of Host::tables, Table::closing, Host::log and s_host, and
+    // shared by the log of a table, the one function another thread may call.
+    extern std::shared_mutex g_tablesLock;
 
     // World.cpp
     bool OnMainThread();
     Life* LifeOf(ecs_entity_t entity);
     uint32_t KindOf(ecs_entity_t entity);
     void HostLog(int32_t level, const char* text);
+    void ClientLog(const char* name, int32_t level, const char* text);
     void RefreshWork();
 
     // Extensions.cpp
