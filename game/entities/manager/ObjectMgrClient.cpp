@@ -960,11 +960,10 @@ static void CallMirrorFunctions(TSExplicitList<CMirrorHandler, offsetof(CMirrorH
 static void CopyMirrorFields(TSList<CMirrorHandler, TSGetLink<CMirrorHandler> >* list, CGObject_C* obj) {
     STORM_ASSERT(obj);
 
-    int32_t local = obj->m_obj->m_guid == ClntObjMgrGetActivePlayer();
-
     for (CMirrorHandler* handler = list->Head(); handler; handler = handler->m_link.Next()) {
-        uint32_t mirrorOffset = ObjDescriptorToMirrorOffset(obj->m_typeId, local, handler->fieldByteOffset, handler->fieldByteSize);
-        memcpy(static_cast<uint8_t*>(obj->m_objMirror) + mirrorOffset, reinterpret_cast<uint8_t*>(obj->m_obj) + handler->fieldByteOffset, handler->fieldByteSize);
+        // The offset was found when the handler was added: a search for each handler at each update is most of the cost of one.
+        STORM_ASSERT(handler->mirrorByteOffset == ObjDescriptorToMirrorOffset(obj->m_typeId, obj->m_obj->m_guid == ClntObjMgrGetActivePlayer(), handler->fieldByteOffset, handler->fieldByteSize));
+        memcpy(static_cast<uint8_t*>(obj->m_objMirror) + handler->mirrorByteOffset, reinterpret_cast<uint8_t*>(obj->m_obj) + handler->fieldByteOffset, handler->fieldByteSize);
     }
 }
 
