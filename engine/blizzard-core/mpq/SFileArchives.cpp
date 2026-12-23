@@ -1425,7 +1425,8 @@ uint32_t System_SFile::SearchHashTable(ARCHIVEREC* archive, const char* name, bo
 // True for a name that leads into Interface\FrameXML or Interface\GlueXML, under any root. Either slash, any case, doubled
 // slashes, "." and ".." parts, and the dots and spaces Windows drops at the end of a part are read as the file system
 // reads them. These folders hold the code of the interface, which runs with full rights: it is only ever taken from an
-// archive (a folder opened as an archive is one), never from a loose file of the disk.
+// archive (a folder opened as an archive is one), never from a loose file of the disk. An addon may name a folder of its own
+// so: what is under Interface\AddOns is the addon's, and runs with the addon's rights.
 bool System_SFile::IsInterfaceCodeName(const char* name) {
     struct Part {
         const char* m_text;
@@ -1480,6 +1481,10 @@ bool System_SFile::IsInterfaceCodeName(const char* name) {
         }
 
         const Part& next = parts[i + 1];
+
+        if (next.m_length == 6 && Blizzard::String::EqualI(next.m_text, "AddOns", 6)) {
+            return false;
+        }
 
         if ((next.m_length == 8 && Blizzard::String::EqualI(next.m_text, "FrameXML", 8)) || (next.m_length == 7 && Blizzard::String::EqualI(next.m_text, "GlueXML", 7))) {
             return true;
