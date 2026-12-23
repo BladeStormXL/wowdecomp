@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_CMATH_H
-#define ENGINE_SOURCE_TEMPEST_CMATH_H
+#pragma once
 
 #include <cfloat>
 #include <cmath>
@@ -175,5 +174,3 @@ inline float CMath::sqrtinv_(float x) {
 }
 
 float OrganicSmooth(float from, float to, float progress);
-
-#endif

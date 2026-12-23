@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_TYPES_H
-#define ENGINE_SOURCE_BASE_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -74,5 +73,3 @@ struct HPROPCONTEXT__ {
 };
 
 typedef HPROPCONTEXT__* HPROPCONTEXT;
-
-#endif

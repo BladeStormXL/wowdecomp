@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_SHADOWQUERY_H
-#define WOW_SOURCE_WORLDCLIENT_SHADOWQUERY_H
+#pragma once
 
 #include <cstdint>
 #include "engine/graphics/shader-effects/ShadowCache.h"
@@ -57,5 +56,3 @@ class CShadowQuery {
     static void RenderCasters(CShadowCacheQueryData& data, int32_t band, CGxTex* target, CGxTex* colorTarget, C3Vector& direction, bool clear);
     static int32_t RenderCallback(CShadowCacheQueryData& data, int32_t band, CGxTex* target, CGxTex* colorTarget, C3Vector& direction);
 };
-
-#endif

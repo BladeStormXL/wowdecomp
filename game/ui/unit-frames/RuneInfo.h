@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_RUNEINFO_H
-#define WOW_SOURCE_UI_RUNEINFO_H
+#pragma once
 
 #include <cstdint>
 
@@ -52,5 +51,3 @@ class CGRuneInfo {
     static int32_t CountPredictedRunesOfType(int32_t type);
     static void SetRuneRechargeTime(int32_t rune, uint32_t time); // (inferred)
 };
-
-#endif

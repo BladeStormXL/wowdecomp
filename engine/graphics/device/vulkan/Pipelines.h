@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_VULKAN_PIPELINES_H
-#define ENGINE_SOURCE_GX_VULKAN_PIPELINES_H
+#pragma once
 
 #include <string>
 #include <vector>
@@ -130,5 +129,3 @@ class Pipelines {
 };
 
 } // namespace GxVk
-
-#endif

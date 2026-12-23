@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CHATFRAME_H
-#define WOW_SOURCE_UI_CHATFRAME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -687,5 +686,3 @@ extern uint32_t s_activeDisplayChannelFlags;
 extern uint32_t s_joinedZoneChannels;
 
 extern TSGrowableArray<RaidInstanceInfo> s_savedInstances;
-
-#endif

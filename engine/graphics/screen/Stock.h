@@ -1,7 +1,4 @@
-#ifndef ENGINE_SOURCE_SCRN_STOCK_H
-#define ENGINE_SOURCE_SCRN_STOCK_H
+#pragma once
 
 void IStockDestroy();
 void IStockInitialize();
-
-#endif

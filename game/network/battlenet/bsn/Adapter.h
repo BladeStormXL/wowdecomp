@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_BATTLENET_BSN_ADAPTER_H
-#define WOW_SOURCE_BATTLENET_BSN_ADAPTER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -170,5 +169,3 @@ void* BSN::Adapter::Optional::SetExists(void* data, bool exists) {
 
     return static_cast<uint8_t*>(data) + OFFSET;
 }
-
-#endif

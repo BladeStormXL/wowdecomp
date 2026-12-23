@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_STREAMING_MANIFESTS_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_STREAMING_MANIFESTS_H
+#pragma once
 
 #include <cstdint>
 #include <map>
@@ -274,5 +273,3 @@ class HttpCallback : public Blizzard::URL::DownloadCallback {
 };
 
 }
-
-#endif

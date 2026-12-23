@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_STORM_SOURCE_RSA_H
-#define ENGINE_SOURCE_STORM_SOURCE_RSA_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/crypto/BigNum.h"
@@ -14,5 +13,3 @@ class RSA {
     void Process(uint8_t* data, uint32_t length);
 };
 }
-
-#endif

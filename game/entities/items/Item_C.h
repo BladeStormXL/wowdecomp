@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_ITEM_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_ITEM_C_H
+#pragma once
 
 #include "game/entities/appearance/Types.h"
 
@@ -157,5 +156,3 @@ class CGItem_C : public CGObject_C, public CGItem {
     static WOWGUID s_bindOnUseTarget;
     static WOWGUID s_bindOnUseItem;
 };
-
-#endif

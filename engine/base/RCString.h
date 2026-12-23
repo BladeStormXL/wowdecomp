@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_RCSTRING_H
-#define ENGINE_SOURCE_BASE_RCSTRING_H
+#pragma once
 
 #include <cstdint>
 #include "engine/base/RefCount.h"
@@ -41,5 +40,3 @@ class CStringManager {
     static CStringManager* s_stringManager;
     static CStringManager* Get();
 };
-
-#endif

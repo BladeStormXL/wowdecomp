@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_VULKAN_CONTEXT_H
-#define ENGINE_SOURCE_GX_VULKAN_CONTEXT_H
+#pragma once
 
 #include <vector>
 #include "engine/graphics/device/vulkan/Vk.h"
@@ -134,5 +133,3 @@ class Context {
 bool Check(VkResult result, const char* call);
 
 } // namespace GxVk
-
-#endif

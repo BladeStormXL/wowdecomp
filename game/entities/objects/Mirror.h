@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECTMGRCLIENT_MIRROR_H
-#define WOW_SOURCE_OBJECTMGRCLIENT_MIRROR_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -79,5 +78,3 @@ extern CGFieldDescriptor s_dynamicObjectDescriptors[(sizeof(CGObjectData) + size
 extern CGFieldDescriptor s_corpseDescriptors[(sizeof(CGObjectData) + sizeof(CGCorpseData)) / sizeof(uint32_t)];
 
 void CopyAndExpandDescriptors(const CGFieldDescriptor* descriptors, CGFieldDescriptor* expanded, uint32_t count);
-
-#endif

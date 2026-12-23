@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_LOOTFRAME_H
-#define WOW_SOURCE_UI_LOOTFRAME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -90,5 +89,3 @@ void GetCurrencyTextureString(int32_t amount, char* buffer, uint32_t size, int32
 void GetCurrencyText(int32_t amount, char* buffer, uint32_t size, const char* separator);
 void GetCurrencyShortText(int32_t amount, char* buffer, uint32_t size, const char* separator);
 void GetCurrencyIcon(int32_t amount, char* buffer, uint32_t size);
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_COMMON_COMPONENTCORE_COMPONENTUTILS_H
-#define WOW_COMMON_COMPONENTCORE_COMPONENTUTILS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -23,5 +22,3 @@ bool ComponentValidateSkin(const st_race* lookup, int32_t raceID, int32_t sexID,
 int32_t CountFacialFeatures(uint32_t count, uint32_t** facialFeatures);
 COMPONENT_CONTEXT GetContextFromSelection(COMPONENT_SELECTION selection);
 COMPONENT_SELECTION GetSelectionFromContext(COMPONENT_CONTEXT context, int32_t classID);
-
-#endif

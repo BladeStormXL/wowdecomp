@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_ITEMBAGFAMILYREC_H
-#define WOW_SOURCE_DB_REC_ITEMBAGFAMILYREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -37,5 +36,3 @@ class ItemBagFamilyRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

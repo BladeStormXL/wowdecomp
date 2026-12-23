@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FFX_PASSBOX4_H
-#define ENGINE_SOURCE_FFX_PASSBOX4_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -18,5 +17,3 @@ class PassBox4 : public FFX::Pass {
 
     PassBox4(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend);
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_GAMEOBJECT_H
-#define WOW_SOURCE_OBJECT_GAMEOBJECT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -112,5 +111,3 @@ class CGGameObjectData {
 inline uint32_t CGGameObject::GetDataSize() {
     return sizeof(CGObjectData) + sizeof(CGGameObjectData);
 }
-
-#endif

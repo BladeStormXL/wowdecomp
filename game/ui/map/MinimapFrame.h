@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_MINIMAPFRAME_H
-#define WOW_SOURCE_UI_MINIMAPFRAME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -274,5 +273,3 @@ extern HTEXTURE s_objectBlipTexture;
 extern HTEXTURE s_iconTexture;
 
 void MinimapSetZoom(uint32_t zoom);
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSERVICES_WDATASTORE_H
-#define WOW_SOURCE_WOWSERVICES_WDATASTORE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -37,5 +36,3 @@ class WDataStore : public CDataStore {
 
     WDataStore();
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SPELLVISUALREC_H
-#define WOW_SOURCE_DB_REC_SPELLVISUALREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -105,5 +104,3 @@ class SpellVisualRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

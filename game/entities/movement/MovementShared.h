@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_MOVEMENTSHARED_H
-#define WOW_SOURCE_OBJECT_MOVEMENTSHARED_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -191,5 +190,3 @@ class CMovementShared : public CPassenger {
 int32_t AckMessageNeedsIndex(uint32_t msgId);
 BOOL IsAckMessage(uint32_t msgId);
 BOOL IsMessageAllowedWhileOnSpline(uint32_t msgId);
-
-#endif

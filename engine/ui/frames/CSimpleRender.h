@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLERENDER_H
-#define ENGINE_SOURCE_FRAME_CSIMPLERENDER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -142,5 +141,3 @@ class CSimpleFontString : public CSimpleRegion, public CSimpleFontable {
 
 int32_t GetDeclinedWord(const char* word, int32_t declension, char* buffer, uint32_t bufferSize);
 const char* LanguageProcess(const char* text);
-
-#endif

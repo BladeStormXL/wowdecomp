@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_CLIENT_H
-#define WOW_SOURCE_CLIENT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -228,5 +227,3 @@ void SendBotDetected2(uint32_t msgId, uint32_t code);
 void ClientUpdateTaxiBenchmarkMode();
 void ClientKillTimer(uint32_t id, EVENTHANDLERFUNC handler, const char* name);
 void ListInterfaceArchive(const char* prefix, int32_t (*callback)(const char* fileName, void* param), void* param);
-
-#endif

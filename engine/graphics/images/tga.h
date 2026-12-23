@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_IMAGES_TGA_H
-#define ENGINE_SOURCE_IMAGES_TGA_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -99,5 +98,3 @@ class CTgaFile {
     int32_t RLEDecompressImage(uint8_t* rleData, uint8_t* data);
     int32_t ValidateColorDepth();
 };
-
-#endif

@@ -1,4 +1,1 @@
-#ifndef WOW_SOURCE_UI_TSGROWABLEARRAY_H
-#define WOW_SOURCE_UI_TSGROWABLEARRAY_H
-
-#endif
+#pragma once

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SFILE2_CORE_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SFILE2_CORE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -228,5 +227,3 @@ template <class T>
 int32_t SFileReadTyped(SFileImpl* file, T* value) {
     return SFileReadFile(file, value, sizeof(T), nullptr, nullptr, 0);
 }
-
-#endif

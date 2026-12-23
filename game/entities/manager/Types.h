@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECTMGRCLIENT_TYPES_H
-#define WOW_SOURCE_OBJECTMGRCLIENT_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -37,5 +36,3 @@ struct WowTlsBlock {
     uint32_t unknown_000C;
     WOWGUID m_loginCharacterGuid;
 };
-
-#endif

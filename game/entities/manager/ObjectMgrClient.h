@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECTMGRCLIENT_OBJECTMGRCLIENT_H
-#define WOW_SOURCE_OBJECTMGRCLIENT_OBJECTMGRCLIENT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -110,5 +109,3 @@ void ClntObjMgrForEachVisible(T func) {
         }
     }
 }
-
-#endif

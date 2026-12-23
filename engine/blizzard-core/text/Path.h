@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_STRING_PATH_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_STRING_PATH_H
+#pragma once
 
 #include <cstdint>
 
@@ -25,5 +24,3 @@ void MakeUnivPath(const char* src, char* dst, int32_t count);
 
 }
 }
-
-#endif

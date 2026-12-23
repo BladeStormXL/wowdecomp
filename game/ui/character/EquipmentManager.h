@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_EQUIPMENTMANAGER_H
-#define WOW_SOURCE_UI_EQUIPMENTMANAGER_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -71,5 +70,3 @@ class CGEquipmentManager {
 
 void EquipmentManagerRegisterScriptFunctions();
 void EquipmentManagerUnregisterScriptFunctions();
-
-#endif

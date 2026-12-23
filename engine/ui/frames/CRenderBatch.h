@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CRENDERBATCH_H
-#define ENGINE_SOURCE_FRAME_CRENDERBATCH_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -39,5 +38,3 @@ class CRenderBatch {
     void QueueFontString(CSimpleFontString* string);
     void QueueTexture(CSimpleTexture* texture);
 };
-
-#endif

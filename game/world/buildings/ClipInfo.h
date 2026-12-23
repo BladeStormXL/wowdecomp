@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_CLIPINFO_H
-#define WOW_SOURCE_WORLDCLIENT_CLIPINFO_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -20,5 +19,3 @@ struct ClipFrame {
     ClipInfo** info;
     uint32_t count;
 };
-
-#endif

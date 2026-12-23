@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAMEXML_FRAMEXML_H
-#define ENGINE_SOURCE_FRAMEXML_FRAMEXML_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -58,5 +57,3 @@ void FrameXML_RegisterLoadProgressCallback(void (*callback)(float progress, void
 void FrameXML_ReleaseHashNode(const char* name);
 void FrameXML_SetDebugLevel(int32_t level);
 void FrameXML_StoreHashNode(XMLNode* node, const char* name, const char* taint, CStatus* status);
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SPELLMISSILEREC_H
-#define WOW_SOURCE_DB_REC_SPELLMISSILEREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -70,5 +69,3 @@ class SpellMissileRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_BATTLENET_BSN_PROTOCOL_H
-#define WOW_SOURCE_BATTLENET_BSN_PROTOCOL_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -223,5 +222,3 @@ void WriteInt(uint64_t value, uint32_t size, void* data);
 
 extern const Utf8Sequence s_utf8Sequences[9];
 }
-
-#endif

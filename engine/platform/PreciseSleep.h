@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_OS_PRECISESLEEP_H
-#define ENGINE_SOURCE_OS_PRECISESLEEP_H
+#pragma once
 
 #include <cstdint>
 
@@ -15,5 +14,3 @@ uint64_t OsGetTimeNs();
  * @param deadline  returns at once when it is past
  */
 void OsSleepUntilNs(uint64_t deadline);
-
-#endif

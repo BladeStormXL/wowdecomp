@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_PETPERSONALITYREC_H
-#define WOW_SOURCE_DB_REC_PETPERSONALITYREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -44,5 +43,3 @@ class PetPersonalityRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

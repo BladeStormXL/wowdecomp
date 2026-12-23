@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_DNINFO_H
-#define WOW_SOURCE_GAME_GAMECLIENT_DNINFO_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -62,5 +61,3 @@ struct DNInfo {
     uint8_t unused_01E8[24];
     uint32_t unused_0200;
 };
-
-#endif

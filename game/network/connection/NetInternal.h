@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_NET_NETINTERNAL_H
-#define WOW_SOURCE_NET_NETINTERNAL_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -25,5 +24,3 @@ class NetEventQueue {
     uint32_t unused_0030;
     TSList<void> unused_0034;
 };
-
-#endif

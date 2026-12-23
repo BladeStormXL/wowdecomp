@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_BATTLENET_TUMOR_CREEPTENDRIL_H
-#define WOW_SOURCE_BATTLENET_TUMOR_CREEPTENDRIL_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -118,5 +117,3 @@ int32_t Battlenet::CreepTendril::Instance::ProcessEventData(const Event::Header&
 
     return 0;
 }
-
-#endif

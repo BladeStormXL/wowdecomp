@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_IOMPQUNIT_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_IOMPQUNIT_H
+#pragma once
 
 #include <cstdint>
 #include <vector>
@@ -181,5 +180,3 @@ class IOMopaqSectorWriteUnit : public IOUnitWithIdentifier<'mpqW'> {
     IOMopaqSectorWriteUnit(const std::vector<Blizzard::Mopaq::CompressionAlgorithm>& compression, uint32_t fileSize, uint32_t sectorCount, uint32_t sectorSize, Callback callback, IOMopaqSectorWriteUnit** self, bool ownsMemory, IOUnit* next);
     IOMopaqSectorWriteUnit(const std::vector<Blizzard::Mopaq::CompressionAlgorithm>& compression, uint32_t fileSize, Callback callback, IOMopaqSectorWriteUnit** self, bool ownsMemory, IOUnit* next);
 };
-
-#endif

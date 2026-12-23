@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_MOVEMENT_H
-#define WOW_SOURCE_OBJECT_MOVEMENT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -334,6 +333,4 @@ class CMovement_C : public CMovementShared {
 #define CMOVEMENT_ASSERT(x) ((x) ? (void)0 : (void)this->DisplayAssertion(#x, __FILE__, __LINE__))
 #else
 #define CMOVEMENT_ASSERT(x) ((void)0)
-#endif
-
 #endif

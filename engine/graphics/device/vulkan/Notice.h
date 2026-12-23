@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_VULKAN_NOTICE_H
-#define ENGINE_SOURCE_GX_VULKAN_NOTICE_H
+#pragma once
 
 namespace GxVk {
 
@@ -17,5 +16,3 @@ bool CheckGpu(const char* locale);
 void ReportDeviceLost();
 
 } // namespace GxVk
-
-#endif

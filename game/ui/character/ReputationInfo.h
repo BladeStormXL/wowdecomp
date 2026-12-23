@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_REPUTATIONINFO_H
-#define WOW_SOURCE_UI_REPUTATIONINFO_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -124,5 +123,3 @@ void ReputationInfoRegisterScriptFunctions();
 void ReputationInfoUnregisterScriptFunctions();
 
 int32_t GetRepListRepValue(int32_t faction);
-
-#endif

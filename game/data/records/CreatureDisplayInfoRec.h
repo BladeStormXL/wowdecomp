@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_CREATUREDISPLAYINFOREC_H
-#define WOW_SOURCE_DB_REC_CREATUREDISPLAYINFOREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -52,5 +51,3 @@ class CreatureDisplayInfoRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

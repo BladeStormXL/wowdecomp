@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_CDETAILDOODADINSTBATCH_H
-#define WOW_SOURCE_WORLDCLIENT_CDETAILDOODADINSTBATCH_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -12,5 +11,3 @@ class CDetailDoodadInstBatch {
     uint32_t unused_000C;
     uint32_t unused_0010;
 };
-
-#endif

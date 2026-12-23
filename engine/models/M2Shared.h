@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_MODEL2_M2SHARED_H
-#define ENGINE_SOURCE_MODEL2_M2SHARED_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -179,5 +178,3 @@ void M2HeapSortItems(T* array, uint32_t count, const Greater& greater) {
         sink(0, i, value);
     }
 }
-
-#endif

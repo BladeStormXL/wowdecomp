@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_FVBBLIST_H
-#define WOW_SOURCE_WORLDCLIENT_FVBBLIST_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -29,5 +28,3 @@ class FVBBList {
     void AcquireBlock(Block** owner);
     Block* AllocBlock(Block** owner);
 };
-
-#endif

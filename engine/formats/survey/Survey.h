@@ -1,5 +1,4 @@
-#ifndef ENGINE_FORMATS_SURVEY_SURVEY_H
-#define ENGINE_FORMATS_SURVEY_SURVEY_H
+#pragma once
 
 #include "engine/formats/Chunks.h"
 
@@ -120,5 +119,3 @@ bool SurveyTerrain(FileKind kind, Bytes file, ChunkCensus& census, Survey& surve
 bool SurveyModel(FileKind kind, Bytes file, ChunkCensus& census, Survey& survey, ReadReport& report);
 
 } // namespace Formats
-
-#endif

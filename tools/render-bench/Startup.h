@@ -1,5 +1,4 @@
-#ifndef TOOLS_RENDERBENCH_STARTUP_H
-#define TOOLS_RENDERBENCH_STARTUP_H
+#pragma once
 
 #include <string>
 #include <vector>
@@ -24,5 +23,3 @@ void StartupListFiles(const char* extension, std::vector<std::string>& names);
 /** The textures, the models and the screen, once the device exists, in the interactive event context. */
 void StartupInitializeServices();
 void StartupDestroyServices();
-
-#endif

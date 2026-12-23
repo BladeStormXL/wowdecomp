@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UIUTIL_CGITEMSTATS_C_H
-#define WOW_SOURCE_UIUTIL_CGITEMSTATS_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -18,5 +17,3 @@ class CGItemStats_C {
     uint32_t unused_0124;
     uint32_t unused_0128;
 };
-
-#endif

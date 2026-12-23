@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_CMEMBLOCK_H
-#define ENGINE_SOURCE_TEMPEST_CMEMBLOCK_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -41,5 +40,3 @@ class CMemBlockT : public CMemBlock {
         : CMemBlock(size, offset, name, line) {
     }
 };
-
-#endif

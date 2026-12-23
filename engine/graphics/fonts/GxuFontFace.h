@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GXU_GXUFONTFACE_H
-#define ENGINE_SOURCE_GXU_GXUFONTFACE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -12,5 +11,3 @@ void FontFaceCloseHandle(HFACE handle);
 FT_Face FontFaceGetFace(HFACE handle);
 const char* FontFaceGetFontName(HFACE handle);
 HFACE FontFaceGetHandle(const char* fileName, FT_Library library);
-
-#endif

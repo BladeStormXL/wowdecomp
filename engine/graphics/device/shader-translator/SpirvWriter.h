@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_VULKAN_TRANSLATOR_SPIRVWRITER_H
-#define ENGINE_SOURCE_GX_VULKAN_TRANSLATOR_SPIRVWRITER_H
+#pragma once
 
 #include <array>
 #include <cstdint>
@@ -133,5 +132,3 @@ class SpirvWriter {
 };
 
 } // namespace GxVk
-
-#endif

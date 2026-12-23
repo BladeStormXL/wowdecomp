@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_JOBS_H
-#define ENGINE_SOURCE_BASE_JOBS_H
+#pragma once
 
 #include <cstdint>
 #include <type_traits>
@@ -66,6 +65,4 @@ namespace Jobs {
 #define JOBS_ASSERT_SERIAL() Jobs::AssertSerial(__FILE__, __LINE__)
 #else
 #define JOBS_ASSERT_SERIAL() ((void)0)
-#endif
-
 #endif

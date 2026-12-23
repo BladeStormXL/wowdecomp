@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECTMGRCLIENT_CCLIENTOBJCREATE_H
-#define WOW_SOURCE_OBJECTMGRCLIENT_CCLIENTOBJCREATE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -43,5 +42,3 @@ struct CClientObjCreate {
     CClientObjCreate();
     int32_t Get(CDataStore* msg);
 };
-
-#endif

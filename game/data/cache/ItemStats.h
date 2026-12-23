@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_ITEMSTATS_H
-#define WOW_SOURCE_OBJECT_ITEMSTATS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -130,5 +129,3 @@ class ItemStats_C : public ItemStats {
     void Unpack(CDataStore* msg);
     const char* GetName(int32_t index) const;
 };
-
-#endif

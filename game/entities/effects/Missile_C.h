@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_MISSILE_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_MISSILE_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -248,5 +247,3 @@ class CMissile {
     void CalcPosition(int32_t advance);
     void DeleteSelf();
 };
-
-#endif

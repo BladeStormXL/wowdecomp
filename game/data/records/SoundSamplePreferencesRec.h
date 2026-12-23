@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SOUNDSAMPLEPREFERENCESREC_H
-#define WOW_SOURCE_DB_REC_SOUNDSAMPLEPREFERENCESREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -52,5 +51,3 @@ class SoundSamplePreferencesRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

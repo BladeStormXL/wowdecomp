@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_MAPOBJDEF_H
-#define WOW_SOURCE_WORLDCLIENT_MAPOBJDEF_H
+#pragma once
 
 #include "engine/models/M2Model.h"
 #include <cstddef>
@@ -104,5 +103,3 @@ class CMapObjDef : public CMapBaseObj, public TSHashObject<CMapObjDef, HASHKEY_N
     void CullMapObjDefGroupFromExterior(CMapObjDefGroup* mapObjDefGroup, CRect* rect, uint32_t skipOcclusion);
     void SetSequence(uint32_t sequence, int32_t unknown3, uint16_t doodadSet);
 };
-
-#endif

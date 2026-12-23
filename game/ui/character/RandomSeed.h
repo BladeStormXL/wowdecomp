@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_RANDOMSEED_H
-#define WOW_SOURCE_GAME_GAMECLIENT_RANDOMSEED_H
+#pragma once
 
 #include <cstdint>
 
@@ -13,5 +12,3 @@ struct _RandomSeed {
 
 void InitializeRandomSeed(_RandomSeed* seed, uint32_t value);
 uint32_t GetRandomValue(uint32_t max, _RandomSeed* seed);
-
-#endif

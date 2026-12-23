@@ -1,4 +1,1 @@
-#ifndef WOW_SOURCE_OBJECT_CGUNITDATA_H
-#define WOW_SOURCE_OBJECT_CGUNITDATA_H
-
-#endif
+#pragma once

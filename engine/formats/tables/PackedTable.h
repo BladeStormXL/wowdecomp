@@ -1,5 +1,4 @@
-#ifndef ENGINE_FORMATS_TABLES_PACKEDTABLE_H
-#define ENGINE_FORMATS_TABLES_PACKEDTABLE_H
+#pragma once
 
 #include "engine/formats/Bytes.h"
 #include "engine/formats/tables/IdIndex.h"
@@ -210,5 +209,3 @@ class PackedTable {
 };
 
 } // namespace Formats
-
-#endif

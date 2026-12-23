@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_CONSOLE_CONSOLECLIENT_H
-#define WOW_SOURCE_CONSOLE_CONSOLECLIENT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -60,5 +59,3 @@ const char* GetConsoleMessage();
 void SetConsoleMessage(const char* message);
 
 void SetConsoleKey(KEY key);
-
-#endif

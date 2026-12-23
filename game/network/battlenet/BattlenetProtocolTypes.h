@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_BATTLENET_BATTLENETPROTOCOLTYPES_H
-#define WOW_SOURCE_BATTLENET_BATTLENETPROTOCOLTYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -776,5 +775,3 @@ struct Data {
     BSN::Optional<BSN::FixedBlob<40>> m_resultsCacheHandle;
 };
 }}}
-
-#endif

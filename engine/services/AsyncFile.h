@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SERVICES_ASYNCFILE_H
-#define ENGINE_SOURCE_SERVICES_ASYNCFILE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -53,5 +52,3 @@ void AsyncFileReadWait(CAsyncObject* object);
  */
 void AsyncFileReadWaitForRead(uint32_t timeoutMs);
 void AsyncFileReadWaitAll();
-
-#endif

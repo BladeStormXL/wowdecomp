@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_CGGAMEOBJECT_C_TYPE_SPELLFOCUS_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_CGGAMEOBJECT_C_TYPE_SPELLFOCUS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -12,5 +11,3 @@ class CGGameObject_C_Type_SpellFocus : public CGGameObject_C_TypeAnimated {
 
     CGGameObject_C_Type_SpellFocus(CGGameObject_C* owner);
 };
-
-#endif

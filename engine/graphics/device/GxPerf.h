@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_GXPERF_H
-#define ENGINE_SOURCE_GX_GXPERF_H
+#pragma once
 
 // Debug feature (restoration): the device's performance counters of the 0.5.3 client (GX.CPP GxPerfCounter,
 // CGxDevice::PerfCounter, CGxDevice::PerfCountersLatch; also in 0.9.1), read by the performance display (ScrnPerf,
@@ -59,7 +58,5 @@ void GxPerfSubtract(EGxPerfCounter counter, uint32_t count);
 bool GxPerfTexBind(CGxTex* texId);
 // CGxDevice::ScenePresent: the frame rate, the frame number, then PerfCountersLatch.
 void GxPerfScenePresent();
-
-#endif
 
 #endif

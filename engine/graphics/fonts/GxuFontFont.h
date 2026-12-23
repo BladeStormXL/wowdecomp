@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GXU_GXUFONTFONT_H
-#define ENGINE_SOURCE_GXU_GXUFONTFONT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -79,5 +78,3 @@ struct CGxFont : public TSLinkedNode<CGxFont> {
     void RegisterEvictNotice(uint32_t pageNumber);
     int32_t UpdateDimensions();
 };
-
-#endif

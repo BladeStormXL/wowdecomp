@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_CGXMATRIXSTACK_H
-#define ENGINE_SOURCE_GX_CGXMATRIXSTACK_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <cstddef>
@@ -27,5 +26,3 @@ class CGxMatrixStack {
 #endif
     void Identity();
 };
-
-#endif

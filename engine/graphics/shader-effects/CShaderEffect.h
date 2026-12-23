@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SHADEREFFECT_CSHADEREFFECT_H
-#define ENGINE_SOURCE_SHADEREFFECT_CSHADEREFFECT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -89,5 +88,3 @@ class CShaderEffect : public TSHashObject<CShaderEffect, HASHKEY_STRI> {
     CGxShader* m_vertexShaders[VTX_SHADER_PERM_CNT];
     CGxShader* m_pixelShaders[PIX_SHADER_PERM_CNT];
 };
-
-#endif

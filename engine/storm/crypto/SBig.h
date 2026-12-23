@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_STORM_SOURCE_SBIG_H
-#define ENGINE_SOURCE_STORM_SOURCE_SBIG_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/storm.h"
@@ -124,5 +123,3 @@ inline const BigBuffer& BigData::Primary() const {
 inline BigStack& BigData::Stack() const {
     return this->m_stack;
 }
-
-#endif

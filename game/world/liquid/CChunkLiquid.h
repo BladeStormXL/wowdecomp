@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_CCHUNKLIQUID_H
-#define WOW_SOURCE_WORLDCLIENT_CCHUNKLIQUID_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -82,5 +81,3 @@ class CChunkLiquid {
     bool GetTris(World::TriData* triData, const CFrustum& frustum, const CiRect& rect) const;
     void UpdateResourcePurging();
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_MODEL2_M2MODELLIGHT_H
-#define ENGINE_SOURCE_MODEL2_M2MODELLIGHT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -23,5 +22,3 @@ class M2ModelLight {
 
     M2ModelLight();
 };
-
-#endif

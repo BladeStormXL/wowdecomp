@@ -1,5 +1,4 @@
-#ifndef GAME_WORLD_BUILDINGS_BUILDINGREAD_H
-#define GAME_WORLD_BUILDINGS_BUILDINGREAD_H
+#pragma once
 
 #include <memory>
 #include "game/world/buildings/BuildingData.h"
@@ -50,5 +49,3 @@ std::unique_ptr<BuildingRoot> ReadBuildingRoot(Bytes file, ReadReport& report);
 
 /** Reads a group file of a building in the stock format. */
 std::unique_ptr<BuildingGroup> ReadBuildingGroup(Bytes file, const BuildingRootFacts& root, ReadReport& report);
-
-#endif

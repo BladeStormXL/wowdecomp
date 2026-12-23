@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEHYPERLINKEDFRAME_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEHYPERLINKEDFRAME_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -58,5 +57,3 @@ class CSimpleHyperlinkButton : public CSimpleButton {
     CSimpleHyperlinkButton(CSimpleHyperlinkedFrame* parent);
     void SetHyperlink(CSimpleFontString* string, const GXUFONTHYPERLINKINFO* hyperlink);
 };
-
-#endif

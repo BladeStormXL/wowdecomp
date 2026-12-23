@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_SIMPLESCRIPT_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_SIMPLESCRIPT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -65,5 +64,3 @@ class CSimpleScriptManager {
     uint32_t FindFunction(int32_t id) const;
     uint32_t CreateFunction(int32_t id, const SimpleScriptFunctionDesc& desc);
 };
-
-#endif

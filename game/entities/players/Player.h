@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_PLAYER_H
-#define WOW_SOURCE_OBJECT_PLAYER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -572,5 +571,3 @@ inline uint32_t CGPlayer::GetGlyphFieldIndex(uint32_t offset) {
 inline uint32_t CGPlayer::GetDataSize() {
     return sizeof(CGObjectData) + sizeof(CGUnitData) + sizeof(CGPlayerLocalData);
 }
-
-#endif

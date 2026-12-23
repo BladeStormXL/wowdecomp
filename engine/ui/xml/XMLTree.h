@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAMEXML_XMLTREE_H
-#define ENGINE_SOURCE_FRAMEXML_XMLTREE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -65,5 +64,3 @@ void XMLTree_Cleanup();
 void XMLTree_Free(XMLTree* tree);
 XMLNode* XMLTree_GetRoot(XMLTree* tree);
 XMLTree* XMLTree_Load(const char* data, uint32_t size);
-
-#endif

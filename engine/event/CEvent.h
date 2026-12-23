@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_EVENT_CEVENT_H
-#define ENGINE_SOURCE_EVENT_CEVENT_H
+#pragma once
 
 #include <cstdint>
 #include "engine/base/RefCount.h"
@@ -16,5 +15,3 @@ class CEvent : public TRefCnt {
 
     CEvent();
 };
-
-#endif

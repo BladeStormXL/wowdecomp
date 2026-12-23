@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_INCLUDE_BLIZZARD_UTIL_HASHMAP_H
-#define ENGINE_SOURCE_BLIZZARDCORE_INCLUDE_BLIZZARD_UTIL_HASHMAP_H
+#pragma once
 
 #include <algorithm>
 #include <cstdint>
@@ -140,5 +139,3 @@ void Blizzard::Util::HashMap<K, V>::Resize(uint32_t capacity) {
 
     SMemFree(old, __FILE__, __LINE__, 0);
 }
-
-#endif

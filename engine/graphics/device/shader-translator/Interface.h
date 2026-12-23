@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_VULKAN_TRANSLATOR_INTERFACE_H
-#define ENGINE_SOURCE_GX_VULKAN_TRANSLATOR_INTERFACE_H
+#pragma once
 
 // What a translated program, the fixed function programs and a draw agree on. Read by C++ and by HLSL.
 //
@@ -82,6 +81,4 @@ struct BonePlaces {
 static_assert(sizeof(BonePlaces) == 16);
 
 } // namespace GxVk
-#endif
-
 #endif

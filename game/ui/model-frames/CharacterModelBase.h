@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CHARACTERMODELBASE_H
-#define WOW_SOURCE_UI_CHARACTERMODELBASE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -56,5 +55,3 @@ class CGCharacterModelBase : public CSimpleModel {
     protected:
     void ConfigureCamera();
 };
-
-#endif

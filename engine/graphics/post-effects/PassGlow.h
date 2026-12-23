@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FFX_PASSGLOW_H
-#define ENGINE_SOURCE_FFX_PASSGLOW_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -25,5 +24,3 @@ class PassGlow : public PassGlowBase {
 
     PassGlow(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend);
 };
-
-#endif

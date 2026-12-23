@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_THREAD_THREADLOCALSTORAGE_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_THREAD_THREADLOCALSTORAGE_H
+#pragma once
 
 #include <cstdint>
 
@@ -55,5 +54,3 @@ template <class T>
 Blizzard::Thread::LocalObject<T>::operator T&() {
     return *static_cast<T*>(RegisterLocalStorage(&this->m_slot, New, nullptr, Delete));
 }
-
-#endif

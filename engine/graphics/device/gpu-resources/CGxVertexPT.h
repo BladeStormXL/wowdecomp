@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_CGXVERTEXPT_H
-#define ENGINE_SOURCE_GX_CGXVERTEXPT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -11,5 +10,3 @@ class CGxVertexPT {
     C3Vector p;
     C2Vector tc;
 };
-
-#endif

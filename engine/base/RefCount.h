@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_REFCOUNT_H
-#define ENGINE_SOURCE_BASE_REFCOUNT_H
+#pragma once
 
 #include <cstdint>
 
@@ -11,5 +10,3 @@ class TRefCnt {
     virtual void DeleteSelf();
     virtual ~TRefCnt();
 };
-
-#endif

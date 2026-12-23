@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEBUTTON_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEBUTTON_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -166,5 +165,3 @@ class CSimpleButton : public CSimpleFrame {
 
 const char* GetMouseButtonName(uint32_t button);
 uint64_t MouseButtonStringToBitmask(const char* string);
-
-#endif

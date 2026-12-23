@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLETEXTURE_H
-#define ENGINE_SOURCE_FRAME_CSIMPLETEXTURE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -100,5 +99,3 @@ class CSimpleTexture : public CSimpleRegion {
     int32_t SetTexture(const CImVector& color);
     int32_t SetTexture(const char* fileName, int32_t wrapU, int32_t wrapV, EGxTexFilter filter, TextureImageMode mode);
 };
-
-#endif

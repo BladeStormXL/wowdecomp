@@ -1,5 +1,4 @@
-#ifndef ENGINE_FORMATS_TABLES_IDINDEX_H
-#define ENGINE_FORMATS_TABLES_IDINDEX_H
+#pragma once
 
 #include <algorithm>
 #include <cstdint>
@@ -58,5 +57,3 @@ class IdIndex {
 };
 
 } // namespace Formats
-
-#endif

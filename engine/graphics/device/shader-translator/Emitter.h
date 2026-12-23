@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_VULKAN_TRANSLATOR_EMITTER_H
-#define ENGINE_SOURCE_GX_VULKAN_TRANSLATOR_EMITTER_H
+#pragma once
 
 #include <array>
 #include <map>
@@ -244,5 +243,3 @@ inline uint32_t RegisterKey(const Register& reg) {
 }
 
 } // namespace GxVk::ShaderModel
-
-#endif

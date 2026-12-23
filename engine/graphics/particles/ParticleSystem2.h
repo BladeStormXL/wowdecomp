@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SERVICES_PARTICLESYSTEM2_H
-#define ENGINE_SOURCE_SERVICES_PARTICLESYSTEM2_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -446,5 +445,3 @@ class CSplineParticleEmitter : public CParticleEmitter2 {
     void SetEmissionRate(float particlesPerSecond) override;
     void SetSpline(const C3Vector* points, uint32_t numPoints);
 };
-
-#endif

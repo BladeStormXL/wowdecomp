@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CFRAMEPOINT_H
-#define ENGINE_SOURCE_FRAME_CFRAMEPOINT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -50,5 +49,3 @@ class CFramePoint {
 
     int32_t GetRelativeRect(CRect& rect);
 };
-
-#endif

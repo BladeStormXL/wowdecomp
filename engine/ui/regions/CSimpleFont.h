@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEFONT_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEFONT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -71,5 +70,3 @@ int32_t CSimpleFont_SetShadowColor(const char* name, CSimpleFont* font, lua_Stat
 int32_t CSimpleFont_SetShadowOffset(const char* name, CSimpleFont* font, lua_State* L);
 int32_t CSimpleFont_SetSpacing(const char* name, CSimpleFont* font, lua_State* L);
 int32_t CSimpleFont_SetTextColor(const char* name, CSimpleFont* font, lua_State* L);
-
-#endif

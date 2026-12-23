@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_CGXSHADERPERMUTE_H
-#define ENGINE_SOURCE_GX_CGXSHADERPERMUTE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -10,5 +9,3 @@ class CGxShaderPermute {
     uint32_t unused_002C;
     uint32_t unused_0030;
 };
-
-#endif

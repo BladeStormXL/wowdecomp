@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_CGGAMEOBJECT_C_TYPE_CHAIR_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_CGGAMEOBJECT_C_TYPE_CHAIR_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -20,5 +19,3 @@ class CGGameObject_C_Type_Chair : public CGGameObject_C_TypeBase {
 
     CGGameObject_C_Type_Chair(CGGameObject_C* owner);
 };
-
-#endif

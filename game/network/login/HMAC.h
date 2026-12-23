@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSERVICES_HMAC_H
-#define WOW_SOURCE_WOWSERVICES_HMAC_H
+#pragma once
 
 #include <cstdint>
 #include <cstring>
@@ -51,5 +50,3 @@ template <class T>
 void HMAC<T>::Process(const void* data, uint32_t length) {
     this->m_hash.Process(data, length);
 }
-
-#endif

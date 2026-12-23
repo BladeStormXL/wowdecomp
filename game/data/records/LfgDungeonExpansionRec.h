@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_LFGDUNGEONEXPANSIONREC_H
-#define WOW_SOURCE_DB_REC_LFGDUNGEONEXPANSIONREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -43,5 +42,3 @@ class LfgDungeonExpansionRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

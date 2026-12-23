@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SPELLITEMENCHANTMENTREC_H
-#define WOW_SOURCE_DB_REC_SPELLITEMENCHANTMENTREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -75,5 +74,3 @@ class SpellItemEnchantmentRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

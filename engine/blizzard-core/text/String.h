@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_STRING_STRING_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_STRING_STRING_H
+#pragma once
 
 #include <cstdarg>
 #include <cstdint>
@@ -56,5 +55,3 @@ Blizzard::String::QuickFormat<N>::QuickFormat(const char* format, ...) {
         this->m_buffer[0] = '\0';
     }
 }
-
-#endif

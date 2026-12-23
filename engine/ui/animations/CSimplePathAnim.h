@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEPATHANIM_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEPATHANIM_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -48,5 +47,3 @@ class CSimplePathAnim : public CSimpleAnim {
     int32_t RegisterSplineControlPoint(CSimpleControlPoint* point);
     void UpdateControlPointPositions();
 };
-
-#endif

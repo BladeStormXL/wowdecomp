@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_HARDWARE_H
-#define WOW_SOURCE_HARDWARE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -22,5 +21,3 @@ struct SoundHardware {
 };
 
 extern WowClientDB<VideoHardwareRec> g_videoHardwareDB;
-
-#endif

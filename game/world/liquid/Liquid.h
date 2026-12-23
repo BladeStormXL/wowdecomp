@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_LIQUIDSYSTEM_LIQUID_H
-#define WOW_SOURCE_LIQUIDSYSTEM_LIQUID_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -358,5 +357,3 @@ namespace Liquid {
 
 inline Liquid::IVertexData::~IVertexData() {
 }
-
-#endif

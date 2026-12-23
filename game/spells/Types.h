@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_MAGIC_TYPES_H
-#define WOW_SOURCE_MAGIC_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -197,5 +196,3 @@ enum SpellCastResult {
 
 // Reference name for the current spell failure domain.
 using SPELL_FAILED_REASON = SpellCastResult;
-
-#endif

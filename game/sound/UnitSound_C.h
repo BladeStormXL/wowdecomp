@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_UNITSOUND_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_UNITSOUND_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -18,5 +17,3 @@ void UnitSoundInitialize();
 void UnitSoundShutdown();
 int32_t GetSoundID(const CreatureSoundDataRec* soundData, UNITSOUNDTYPE soundType);
 int32_t CheckUnitSoundTimer(UNITSOUNDTYPE soundType);
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_UIBINDINGS_H
-#define WOW_SOURCE_UI_UIBINDINGS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -133,5 +132,3 @@ MOUSEBUTTON StringToMouseButton(const char* string);
 
 void UIBindingsRegisterScriptFunctions();
 void UIBindingsUnegisterScriptFunctions();
-
-#endif

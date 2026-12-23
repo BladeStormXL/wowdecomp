@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_CGGAMEOBJECT_C_TYPE_CAPTUREPOINT_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_CGGAMEOBJECT_C_TYPE_CAPTUREPOINT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -15,5 +14,3 @@ class CGGameObject_C_Type_CapturePoint : public CGGameObject_C_TypeAnimated {
 
     CGGameObject_C_Type_CapturePoint(CGGameObject_C* owner);
 };
-
-#endif

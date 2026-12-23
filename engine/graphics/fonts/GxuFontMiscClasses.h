@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GXU_GXUFONTMISCCLASSES_H
-#define ENGINE_SOURCE_GXU_GXUFONTMISCCLASSES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -142,5 +141,3 @@ struct TEXTURECACHE {
     void PasteGlyphOutlinedMonochrome(const GLYPHBITMAPDATA& data, uint16_t* dest);
     void PasteGlyph(const GLYPHBITMAPDATA& bitmapData, uint16_t* dest);
 };
-
-#endif

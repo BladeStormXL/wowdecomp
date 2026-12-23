@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_DECLINEDWORDS_H
-#define WOW_SOURCE_GAME_DECLINEDWORDS_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/stpl.h"
@@ -11,5 +10,3 @@ struct DECLINEDWORD : public TSHashObject<DECLINEDWORD, HASHKEY_CONSTSTR> {
 
 void DeclinedWordsDestroy();
 void DeclinedWordsInitialize();
-
-#endif

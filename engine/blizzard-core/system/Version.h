@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_VERSION_VERSION_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_VERSION_VERSION_H
+#pragma once
 
 #include <cstdint>
 
@@ -17,5 +16,3 @@ bool GetFileVersion(const char* path, FileVersion& version);
 
 }
 }
-
-#endif

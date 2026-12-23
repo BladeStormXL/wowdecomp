@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CGWORLDSTATEINFO_H
-#define WOW_SOURCE_UI_CGWORLDSTATEINFO_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -50,5 +49,3 @@ void WorldStateInfoRegisterScriptFunctions();
 void WorldStateInfoUnregisterScriptFunctions();
 
 void CheckEventWorldStateUITimerUpdate();
-
-#endif

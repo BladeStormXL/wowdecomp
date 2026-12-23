@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_KNOWLEDGEBASE_H
-#define WOW_SOURCE_UI_KNOWLEDGEBASE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -92,5 +91,3 @@ class CKBPage {
 
 void KnowledgeBase_RegisterScriptFunctions();
 void KnowledgeBase_UnregisterScriptFunctions();
-
-#endif

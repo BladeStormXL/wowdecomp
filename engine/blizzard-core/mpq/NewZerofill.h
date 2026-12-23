@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_NEWZEROFILL_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_NEWZEROFILL_H
+#pragma once
 
 #include <new>
 #include "engine/storm/storm.h"
@@ -14,5 +13,3 @@ T* NewZerofill() {
 
     return new (memory) T();
 }
-
-#endif

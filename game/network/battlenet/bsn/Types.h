@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_BATTLENET_BSN_TYPES_H
-#define WOW_SOURCE_BATTLENET_BSN_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -305,5 +304,3 @@ T* BSN::Choice::Set() {
     this->tag = t;
     return new (this + 1) T();
 }
-
-#endif

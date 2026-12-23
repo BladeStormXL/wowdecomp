@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSVCS_WOWSVCSCLIENT_TYPES_H
-#define WOW_SOURCE_WOWSVCS_WOWSVCSCLIENT_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -124,5 +123,3 @@ enum WOWCS_OPS {
     COP_GET_REALMS = 9,
     COP_WAIT_QUEUE = 10,
 };
-
-#endif

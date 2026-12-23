@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_CDRAWBOWSTRING_H
-#define WOW_SOURCE_GAME_GAMECLIENT_CDRAWBOWSTRING_H
+#pragma once
 
 #include <cstdint>
 #include "game/entities/objects/WGUID.h"
@@ -16,5 +15,3 @@ class CDrawBowString {
 };
 
 bool GuildGetGuildTabard(WOWGUID guid, int32_t guildID, void (*callback)(int32_t guildID, const WOWGUID& guid, void* param, bool success), void* param, int32_t& emblemStyle, int32_t& emblemColor, int32_t& borderStyle, int32_t& borderColor, int32_t& background);
-
-#endif

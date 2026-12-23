@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_CPLAYERMOVEEVENT_H
-#define WOW_SOURCE_OBJECT_CPLAYERMOVEEVENT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -36,5 +35,3 @@ struct CPlayerMoveEvent {
 
     void FromMoveStatus(const CMovementStatus& status);
 };
-
-#endif

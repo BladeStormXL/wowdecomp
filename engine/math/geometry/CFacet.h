@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_CFACET_H
-#define ENGINE_SOURCE_TEMPEST_CFACET_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -15,5 +14,3 @@ struct CFacet {
     CFacet(const C3Vector& v0, const C3Vector& v1, const C3Vector& v2);
     void Set(float value);
 };
-
-#endif

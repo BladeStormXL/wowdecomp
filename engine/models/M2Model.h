@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_MODEL2_M2MODEL_H
-#define ENGINE_SOURCE_MODEL2_M2MODEL_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -720,5 +719,3 @@ M2ModelTrack<T>::M2ModelTrack() {
 
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Model.inl"
-
-#endif

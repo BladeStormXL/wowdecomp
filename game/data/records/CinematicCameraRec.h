@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_CINEMATICCAMERAREC_H
-#define WOW_SOURCE_DB_REC_CINEMATICCAMERAREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -40,5 +39,3 @@ class CinematicCameraRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

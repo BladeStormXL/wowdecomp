@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SERVICES_DATAMGRINT_H
-#define ENGINE_SOURCE_SERVICES_DATAMGRINT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -128,5 +127,3 @@ inline void TManaged<T>::Validate(float time) {
 
     this->m_flags &= ~CBaseManaged::REQUIRESUPDATE;
 }
-
-#endif

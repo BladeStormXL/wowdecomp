@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_MAGIC_MAGICCLIENT_SPELL_C_H
-#define WOW_SOURCE_MAGIC_MAGICCLIENT_SPELL_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -353,5 +352,3 @@ bool Spell_C_GetSpellCooldown(int32_t spellId, int32_t petSpell, uint32_t* durat
 bool Spell_C_IsActiveSpell(const SpellRec* spell, const CGUnit_C* unit);
 uint32_t Spell_C_GetPowerDisplayMod(POWER_TYPE powerType);
 const char* GetPowerString(POWER_TYPE powerType);
-
-#endif

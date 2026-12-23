@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_TALENTINFO_H
-#define WOW_SOURCE_UI_TALENTINFO_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -139,5 +138,3 @@ class CGTalentInfo_Inspect {
     static void SetInspectTarget(const WOWGUID& guid);
     static void UpdateTalentData(CDataStore* msg);
 };
-
-#endif

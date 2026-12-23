@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_BATTLENET_TUMOR_TUMORMANAGER_H
-#define WOW_SOURCE_BATTLENET_TUMOR_TUMORMANAGER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -81,5 +80,3 @@ void Battlenet::TumorManager::SendEvent(const BSN::FourCC& eventId, const T& dat
     object.IncRef();
     this->SendEvent(Event::EVENT_TYPE_CREEP, eventId, &object);
 }
-
-#endif

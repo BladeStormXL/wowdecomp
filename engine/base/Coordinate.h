@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_COORDINATE_H
-#define ENGINE_SOURCE_BASE_COORDINATE_H
+#pragma once
 
 float CoordinateGetAspectCompensation();
 float CoordinateGetAspectRatio();
@@ -10,5 +9,3 @@ float DDCToNDCWidth(float ddcx);
 void NDCToDDC(float ndcx, float ndcy, float* ddcx, float* ddcy);
 float NDCToDDCHeight(float ndcy);
 float NDCToDDCWidth(float ndcx);
-
-#endif

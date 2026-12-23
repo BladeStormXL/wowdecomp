@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_ACHIEVEMENTREC_H
-#define WOW_SOURCE_DB_REC_ACHIEVEMENTREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -68,5 +67,3 @@ class AchievementRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

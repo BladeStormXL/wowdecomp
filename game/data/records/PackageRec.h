@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_PACKAGEREC_H
-#define WOW_SOURCE_DB_REC_PACKAGEREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -39,5 +38,3 @@ class PackageRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_C2VECTOR_H
-#define ENGINE_SOURCE_TEMPEST_C2VECTOR_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -17,5 +16,3 @@ class C2Vector {
     void Normalize();
     void NormalizeSafe();
 };
-
-#endif

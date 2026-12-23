@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_LOCKREC_H
-#define WOW_SOURCE_DB_REC_LOCKREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -63,5 +62,3 @@ class LockRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

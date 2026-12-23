@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_CGXPOOL_H
-#define ENGINE_SOURCE_GX_CGXPOOL_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -28,5 +27,3 @@ struct CGxPool : public TSLinkedNode<CGxPool> {
     void Invalidate();
     void UnlinkBuf(CGxBuf* buf);
 };
-
-#endif

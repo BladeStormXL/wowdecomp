@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GXU_GXULIGHT_H
-#define ENGINE_SOURCE_GXU_GXULIGHT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -60,5 +59,3 @@ extern void (*GxuLightSetMaxLights)(uint32_t maxLights);
 extern float (*GxuLightGetGridSize)();
 extern void (*GxuLightSetGridSize)(float gridSize);
 extern void (*GxuLightInvalidate)();
-
-#endif

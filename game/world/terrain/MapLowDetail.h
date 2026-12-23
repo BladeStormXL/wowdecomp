@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_MAPLOWDETAIL_H
-#define WOW_SOURCE_WORLDCLIENT_MAPLOWDETAIL_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -65,5 +64,3 @@ class CMapLowDetail {
     void Purge();
     void Unload();
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_MEMORY_MEMORYSTORM_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_MEMORY_MEMORYSTORM_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -29,5 +28,3 @@ void ShutdownProc();
 
 void* operator new(size_t bytes, uint32_t flags, const char* fileName, int32_t lineNumber);
 void operator delete(void* ptr, uint32_t flags, const char* fileName, int32_t lineNumber);
-
-#endif

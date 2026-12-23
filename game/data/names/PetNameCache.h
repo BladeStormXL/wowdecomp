@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_PETNAMECACHE_H
-#define WOW_SOURCE_GAME_GAMECLIENT_PETNAMECACHE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -26,5 +25,3 @@ class PetNameCache {
     void Pack(CDataStore* msg);
     void Unpack(CDataStore* msg);
 };
-
-#endif

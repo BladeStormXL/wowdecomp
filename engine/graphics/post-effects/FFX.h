@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FFX_FFX_H
-#define ENGINE_SOURCE_FFX_FFX_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -112,5 +111,3 @@ namespace FFX {
     void SetupVB_PCT4(const C3Vector* pos, CImVector color, const C2Vector* tex, const C2Vector* offsets, const C2Vector& scale);
     void Start();
 }
-
-#endif

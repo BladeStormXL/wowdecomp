@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_PROCESS_PROCESS_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_PROCESS_PROCESS_H
+#pragma once
 
 #include <cstdint>
 
@@ -13,5 +12,3 @@ void Sleep(uint32_t milliseconds);
 
 }
 }
-
-#endif

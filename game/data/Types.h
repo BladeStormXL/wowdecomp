@@ -1,5 +1,4 @@
-#ifndef WOW_COMMON_TYPES_H
-#define WOW_COMMON_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -65,5 +64,3 @@ class CAaBspNode {
     uint32_t faceStart;
     float planeDist;
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_PARTICULATE_H
-#define WOW_SOURCE_WORLDCLIENT_PARTICULATE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -47,5 +46,3 @@ class Particulate {
     uint32_t liquidType;
     Movement movement;
 };
-
-#endif

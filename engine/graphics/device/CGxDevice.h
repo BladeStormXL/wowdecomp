@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_CGXDEVICE_CGXDEVICE_H
-#define ENGINE_SOURCE_GX_CGXDEVICE_CGXDEVICE_H
+#pragma once
 
 #include <cstdarg>
 #include <cstddef>
@@ -402,5 +401,3 @@ inline void GxXformProjNative(C44Matrix& matrix) {
     matrix = g_theGxDevicePtr->m_projNative;
 }
 extern const char* s_formatToInt[CGxFormat::Formats_Last];
-
-#endif

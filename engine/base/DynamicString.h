@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_DYNAMICSTRING_H
-#define ENGINE_SOURCE_BASE_DYNAMICSTRING_H
+#pragma once
 
 #include <cstdint>
 
@@ -20,5 +19,3 @@ class CDynamicString {
     void operator+=(char c);
     void operator+=(int32_t value);
 };
-
-#endif

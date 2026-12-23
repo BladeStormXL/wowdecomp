@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEALPHAANIM_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEALPHAANIM_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -34,5 +33,3 @@ class CSimpleAlphaAnim : public CSimpleAnim {
     CSimpleAlphaAnim(CSimpleAnimGroup* group);
     void SetChange(float change);
 };
-
-#endif

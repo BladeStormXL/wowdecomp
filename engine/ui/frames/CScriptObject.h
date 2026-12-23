@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSCRIPTOBJECT_H
-#define ENGINE_SOURCE_FRAME_CSCRIPTOBJECT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -30,5 +29,3 @@ class CScriptObject : public FrameScript_Object {
 };
 
 CScriptObject* FrameScript_GetObjectThis(lua_State* L, int32_t type);
-
-#endif

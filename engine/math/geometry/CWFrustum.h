@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_CWFRUSTUM_H
-#define ENGINE_SOURCE_TEMPEST_CWFRUSTUM_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -23,5 +22,3 @@ inline CWFrustum::CWFrustum(const C3Vector* corners) : CFrustum(corners) {
 
 inline CWFrustum::CWFrustum(const CFrustum& frustum) : CFrustum(frustum) {
 }
-
-#endif

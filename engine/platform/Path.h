@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_OS_PATH_H
-#define ENGINE_SOURCE_OS_PATH_H
+#pragma once
 
 #include <cstdint>
 
@@ -19,5 +18,3 @@ void OsGetExePath(char* path, uint32_t size);
 char* OsPathFindExtensionWithoutDot(char* path);
 uint32_t OsPathGetRootChars(const char* path);
 void OsPathStripFilename(char* path);
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_COMMON_WOWTIME_H
-#define WOW_COMMON_WOWTIME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -76,5 +75,3 @@ class WowTime {
 };
 
 CDataStore& operator>>(CDataStore& msg, WowTime& time);
-
-#endif

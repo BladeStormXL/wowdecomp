@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_WARDENCLIENT_H
-#define WOW_SOURCE_GAME_GAMECLIENT_WARDENCLIENT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -74,5 +73,3 @@ typedef WardenModule* (__fastcall* WARDENMODULEEXPORT)(WardenClient::Library* li
 void WardenClient_Destroy();
 bool WardenClient_Initialize();
 void WardenClient_Process();
-
-#endif

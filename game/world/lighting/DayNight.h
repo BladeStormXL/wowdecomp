@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_DAYNIGHT_H
-#define WOW_SOURCE_WORLDCLIENT_DAYNIGHT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -425,5 +424,3 @@ inline CImVector InterpColor(const CImVector& a, const CImVector& b, float t) {
 // Sky depth range, shared by DayNight.cpp and DayNightRender.cpp (inferred).
 extern float s_skyMinZ;
 extern float s_skyMaxZ;
-
-#endif

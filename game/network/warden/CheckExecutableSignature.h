@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSVCS_WOWSVCSCLIENT_CHECKEXECUTABLESIGNATURE_H
-#define WOW_SOURCE_WOWSVCS_WOWSVCSCLIENT_CHECKEXECUTABLESIGNATURE_H
+#pragma once
 
 #include <cstdint>
 
@@ -20,5 +19,3 @@ constexpr uint32_t VERSION_STRING_LENGTH = 23;
 
 bool GetDllVersionString(const char* fileName, char* buffer, uint32_t versionLength);
 bool ScanFileForHack(const char* fileName, uint8_t* hackFound, uint8_t* shouldBlockPlaying, const char** result, char* hackName, uint32_t hackNameSize);
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_TERRAINTYPEREC_H
-#define WOW_SOURCE_DB_REC_TERRAINTYPEREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -49,5 +48,3 @@ class TerrainTypeRec {
         this->m_generatedID = id;
     }
 };
-
-#endif

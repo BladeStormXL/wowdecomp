@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_WORLDCHUNKSOUNDSREC_H
-#define WOW_SOURCE_DB_REC_WORLDCHUNKSOUNDSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -45,5 +44,3 @@ class WorldChunkSoundsRec {
         this->m_generatedID = id;
     }
 };
-
-#endif

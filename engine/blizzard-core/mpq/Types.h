@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_TYPES_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_TYPES_H
+#pragma once
 
 #include <cstdint>
 
@@ -49,5 +48,3 @@ enum ARCHIVE_FLAGS : uint32_t {
 };
 
 }
-
-#endif

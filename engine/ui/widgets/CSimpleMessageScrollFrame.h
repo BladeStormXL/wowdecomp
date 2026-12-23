@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEMESSAGESCROLLFRAME_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEMESSAGESCROLLFRAME_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -137,5 +136,3 @@ class CSimpleMessageScrollFrame : public CSimpleHyperlinkedFrame, public CSimple
     void ScrollMessages(int32_t scroll);
     void UpdateNode(CSimpleMessageScrollFrameDisplayNode* node, CSimpleMessageScrollFrameLine* line, int32_t resetTimers);
 };
-
-#endif

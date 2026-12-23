@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_CLIENTCOMMANDS_H
-#define WOW_SOURCE_CLIENTCOMMANDS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -66,5 +65,3 @@ int32_t CCommand_ToggleCloak(const char* command, const char* arguments);
 int32_t CCommand_ToggleHelm(const char* command, const char* arguments);
 int32_t CCommand_TogglePlayer(const char* command, const char* arguments);
 int32_t CCommand_WorldTeleport(const char* command, const char* arguments);
-
-#endif

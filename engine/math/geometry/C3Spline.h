@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_C3SPLINE_H
-#define ENGINE_SOURCE_TEMPEST_C3SPLINE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -75,5 +74,3 @@ class C3Spline {
     float ILength(uint32_t segCount);
     float SegLength(uint32_t seg, const C44Matrix& basis);
 };
-
-#endif

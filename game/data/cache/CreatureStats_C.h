@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_DBCLIENT_CREATURESTATS_C_H
-#define WOW_SOURCE_DB_DBCLIENT_CREATURESTATS_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -11,5 +10,3 @@ class CreatureStats_C : public CreatureStats {
 
     virtual ~CreatureStats_C();
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_MODIFIEDCLICK_H
-#define WOW_SOURCE_UI_MODIFIEDCLICK_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -30,5 +29,3 @@ struct MODIFIEDCLICK : public TSHashObject<MODIFIEDCLICK, HASHKEY_STRI> {
     BOOL IsActive(BINDING_SET set);
     int32_t SetBinding(BINDING_SET set, const char* binding);
 };
-
-#endif

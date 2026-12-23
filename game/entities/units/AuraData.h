@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_AURADATA_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_AURADATA_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -45,5 +44,3 @@ struct SortedAuraInfo {
     int32_t m_spellId;
 };
 #pragma pack(pop)
-
-#endif

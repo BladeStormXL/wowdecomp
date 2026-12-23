@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEMODEL_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEMODEL_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -96,5 +95,3 @@ class CSimpleModel : public CSimpleFrame {
     void SetSequence(uint32_t index);
     int32_t SetSequenceTime(uint32_t index, int32_t timeOffset);
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_SOUNDINTERFACE_SOUNDINTERFACE2DSP_H
-#define WOW_SOURCE_SOUNDINTERFACE_SOUNDINTERFACE2DSP_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -27,5 +26,3 @@ class SI2DspChainHead {
 struct DSP_CHAIN_HEAD_LOOKUP : public TSHashObject<DSP_CHAIN_HEAD_LOOKUP, HASHKEY_STRI> {
     SI2DspChainHead m_chain;
 };
-
-#endif

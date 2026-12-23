@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_OBJECTEFFECT_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_OBJECTEFFECT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -197,5 +196,3 @@ OBJECT_EFFECT_STATE FindObjectEffectStateFromAnimID(int32_t animId, int32_t alte
 void InitObjectEffectStateMap();
 void ObjectEffectSystem_ShutDown();
 void ObjectEffectSystem_Initialize();
-
-#endif

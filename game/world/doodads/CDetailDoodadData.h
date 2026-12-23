@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_CDETAILDOODADDATA_H
-#define WOW_SOURCE_WORLDCLIENT_CDETAILDOODADDATA_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -28,5 +27,3 @@ class CDetailDoodadData {
     void CheckGeometry();
     static void ModelLoadedCallback(CM2Model* model, void* arg);
 };
-
-#endif

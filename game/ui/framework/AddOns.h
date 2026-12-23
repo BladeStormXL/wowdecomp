@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_ADDONS_H
-#define WOW_SOURCE_UI_ADDONS_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -39,5 +38,3 @@ bool IsAddonVersionCheckEnabled();
 void SetAddonVersionCheck(BOOL enable);
 const char* GetAddOnURL(const char* name);
 bool IsAddOnUpdateAvailable(const char* name);
-
-#endif

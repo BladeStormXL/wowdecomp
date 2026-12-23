@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_GMSURVEYSURVEYSREC_H
-#define WOW_SOURCE_DB_REC_GMSURVEYSURVEYSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -40,5 +39,3 @@ class GMSurveySurveysRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

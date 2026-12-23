@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_LFGLISTPARTY_H
-#define WOW_SOURCE_UI_LFGLISTPARTY_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -72,5 +71,3 @@ struct LFGListParty : public TSHashObject<LFGListParty, CHashKeyGUID> {
     uint32_t GetNumMembers() const;
     LFGListPlayer* GetLeader() const { return this->playerList.Count() ? this->playerList.m_data[0] : nullptr; } // (inferred)
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_SFILE_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_SFILE_H
+#pragma once
 
 #include <cstdint>
 #include "engine/blizzard-core/util/Digest.h"
@@ -67,5 +66,3 @@ bool SFileWriteFile(IOMopaqUnit* file, const void* data, uint32_t size);
 
 }
 }
-
-#endif

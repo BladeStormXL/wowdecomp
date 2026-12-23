@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_PAGETEXTCACHE_H
-#define WOW_SOURCE_OBJECT_PAGETEXTCACHE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -22,5 +21,3 @@ class PageTextCache_C : public PageTextCache {
 
     void Unpack(CDataStore* msg);
 };
-
-#endif

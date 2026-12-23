@@ -1,5 +1,4 @@
-#ifndef TOOLS_GX_VULKAN_TEST_TEST_H
-#define TOOLS_GX_VULKAN_TEST_TEST_H
+#pragma once
 
 #include "engine/graphics/device/vulkan/Bindless.h"
 #include "engine/graphics/device/vulkan/Context.h"
@@ -51,5 +50,3 @@ void CheckWorldTables(Test& test);
 void LeaveWorldTables(Test& test, GxVk::WorldTables& tables);
 /// Finds them again with another device.
 void CheckRestoredTables(Test& test, GxVk::WorldTables& tables);
-
-#endif

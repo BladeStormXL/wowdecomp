@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_BATTLENET_TUMOR_TUMOR_H
-#define WOW_SOURCE_BATTLENET_TUMOR_TUMOR_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -122,5 +121,3 @@ class Tumor : public SystemClient {
     void SendEvent(const Event::Header& header, const BSN::EncodedObject* data);
 };
 }
-
-#endif

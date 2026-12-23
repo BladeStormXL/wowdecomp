@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_SFILEARCHIVES_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_SFILEARCHIVES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -333,5 +332,3 @@ template <class T>
 System_SFile::HeapArray<T>::~HeapArray() {
     delete[] this->m_data;
 }
-
-#endif

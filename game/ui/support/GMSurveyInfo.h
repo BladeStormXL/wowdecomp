@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_GMSURVEYINFO_H
-#define WOW_SOURCE_UI_GMSURVEYINFO_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -19,5 +18,3 @@ class CGGMSurveyInfo {
     static int32_t GetNumAnswers(uint32_t index);
     static void Submit();
 };
-
-#endif

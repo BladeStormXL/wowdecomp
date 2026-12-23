@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_DEBUG_DEBUG_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_DEBUG_DEBUG_H
+#pragma once
 
 #include <cstdint>
 #include "engine/blizzard-core/system/Using.h"
@@ -34,5 +33,3 @@ extern char* s_CanonTail;
 void ShutdownProc();
 
 }
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_SOUNDINTERFACE_SOUNDINTERFACE2COMBAT_H
-#define WOW_SOURCE_SOUNDINTERFACE_SOUNDINTERFACE2COMBAT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -15,5 +14,3 @@ struct IMPACTSOUND {
 struct IMPACTSOUNDARRAY {
     IMPACTSOUND m_sounds[10][NUM_WEAPONMATERIALS];
 };
-
-#endif

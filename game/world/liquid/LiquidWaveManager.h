@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_LIQUIDWAVEMANAGER_H
-#define WOW_SOURCE_WORLDCLIENT_LIQUIDWAVEMANAGER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -50,5 +49,3 @@ namespace Liquid {
 
     void ClearWaveManagers();
 }
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_MATERIALREC_H
-#define WOW_SOURCE_DB_REC_MATERIALREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -48,5 +47,3 @@ class MaterialRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

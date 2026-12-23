@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SCRN_TYPES_H
-#define ENGINE_SOURCE_SCRN_TYPES_H
+#pragma once
 
 #include <cstdint>
 
@@ -21,5 +20,3 @@ struct HLAYER__ {
 };
 
 typedef HLAYER__* HLAYER;
-
-#endif

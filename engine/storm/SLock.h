@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_STORM_SOURCE_SLOCK_H
-#define ENGINE_SOURCE_STORM_SOURCE_SLOCK_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -131,5 +130,3 @@ class CSRWLock {
     void Enter(int32_t forwriting);
     void Leave(int32_t fromwriting);
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_COMBAT_H
-#define WOW_SOURCE_OBJECT_COMBAT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -23,5 +22,3 @@ class CCombatClient : public CCombat {
     void SetAttackSent(WOWGUID guid);
 };
 #pragma pack(pop)
-
-#endif

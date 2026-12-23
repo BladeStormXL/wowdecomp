@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_ZONES_H
-#define WOW_SOURCE_WORLDCLIENT_ZONES_H
+#pragma once
 
 #include <cstdint>
 #include "engine/math/geometry/CAaRect.h"
@@ -24,5 +23,3 @@ struct Zone {
     int32_t m_lightID;
     ZonePath m_zonePath;
 };
-
-#endif

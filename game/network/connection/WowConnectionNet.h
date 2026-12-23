@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSERVICES_WOWCONNECTIONNET_H
-#define WOW_SOURCE_WOWSERVICES_WOWCONNECTIONNET_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -81,5 +80,3 @@ class WowConnectionNet {
     void Service(WowConnection* connection, uint32_t flags);
     void SignalWorker(WowConnection* conn, uint32_t flags);
 };
-
-#endif

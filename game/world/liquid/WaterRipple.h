@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_WATERRIPPLE_H
-#define WOW_SOURCE_WORLDCLIENT_WATERRIPPLE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -48,5 +47,3 @@ class WaterRipple {
     static uint32_t s_nextPlayerRipple;
     static uint32_t s_nextUnitRipple;
 };
-
-#endif

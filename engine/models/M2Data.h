@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_MODEL2_M2DATA_H
-#define ENGINE_SOURCE_MODEL2_M2DATA_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -509,5 +508,3 @@ template <class T>
 inline void M2Array<T>::Set(const T* data) {
     this->offset = data ? static_cast<uint32_t>(reinterpret_cast<uintptr_t>(data) - reinterpret_cast<uintptr_t>(this)) : 0;
 }
-
-#endif

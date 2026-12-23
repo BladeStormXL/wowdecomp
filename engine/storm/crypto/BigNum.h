@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_STORM_SOURCE_BIGNUM_H
-#define ENGINE_SOURCE_STORM_SOURCE_BIGNUM_H
+#pragma once
 
 #include <cstdint>
 #include <cstring>
@@ -43,5 +42,3 @@ inline void* BigNum::ToBinaryBuffer(void* data, uint32_t bytes) const {
 
     return data;
 }
-
-#endif

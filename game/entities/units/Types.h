@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_TYPES_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -1078,5 +1077,3 @@ enum ENVIRONMENTAL_DAMAGE_TYPE : uint32_t {
     ENVIRONMENTAL_DAMAGE_FIRE = 5,
     NUM_ENVIRONMENTAL_DAMAGE_TYPES = 6,
 };
-
-#endif

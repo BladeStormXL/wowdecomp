@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_SPELLBOOKFRAME_H
-#define WOW_SOURCE_UI_SPELLBOOKFRAME_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -163,5 +162,3 @@ int32_t GetSpellIdByName(const char* name, int32_t* petSpell);
 bool GetSlotFromLua(lua_State* L, uint32_t* slot, int32_t* petSpell, int32_t* nextArg, BOOL allowName);
 bool HasPetSpell(int32_t spellId);
 extern TSGrowableArray<int32_t> s_openLockSpells;
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_LFGROLES_H
-#define WOW_SOURCE_UI_LFGROLES_H
+#pragma once
 
 #include <cstdint>
 
@@ -20,5 +19,3 @@ enum ROLE_FLAGS_8 : uint8_t {
     ROLE8_DAMAGER = ROLE_FLAGS::DAMAGER,
     ROLE8_COMBAT_ROLES = ROLE_FLAGS::COMBAT_ROLES,
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GLUE_SCANDLLGLUE_H
-#define WOW_SOURCE_GLUE_SCANDLLGLUE_H
+#pragma once
 
 #include <cstdint>
 
@@ -12,5 +11,3 @@ struct ScanDLLThreadParams {
     uint8_t* m_okayToLogIn;
     uint8_t* m_shouldBlockPlaying;
 };
-
-#endif

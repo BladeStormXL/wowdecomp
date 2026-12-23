@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SPELLCHAINEFFECTSREC_H
-#define WOW_SOURCE_DB_REC_SPELLCHAINEFFECTSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -97,5 +96,3 @@ class SpellChainEffectsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_FORMATS_NAMES_FILENAMES_H
-#define ENGINE_FORMATS_NAMES_FILENAMES_H
+#pragma once
 
 #include "engine/formats/tables/Table.h"
 
@@ -87,5 +86,3 @@ class FileNames {
 };
 
 } // namespace Formats
-
-#endif

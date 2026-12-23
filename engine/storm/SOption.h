@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_STORM_SOURCE_SOPTION_H
-#define ENGINE_SOURCE_STORM_SOURCE_SOPTION_H
+#pragma once
 
 #include <cstdint>
 
@@ -18,5 +17,3 @@ struct _STORMOPTIONS {
 };
 
 extern _STORMOPTIONS g_opt;
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SERVICES_CAMERA_H
-#define ENGINE_SOURCE_SERVICES_CAMERA_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -26,5 +25,3 @@ void DataMgrSetFloat(HDATAMGR mgr, uint32_t fieldId, float value);
 void CameraSetupScreenProjection(const CRect& rect, const C2Vector& offset, float depth);
 void CameraSetupWorldProjection(HCAMERA camera, const CRect& rect, uint32_t flags);
 void DataMgrGetCoord(HDATAMGR mgr, uint32_t fieldId, C3Vector* value);
-
-#endif

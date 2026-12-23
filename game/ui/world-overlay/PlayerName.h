@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_PLAYERNAME_H
-#define WOW_SOURCE_GAME_GAMECLIENT_PLAYERNAME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -73,5 +72,3 @@ void PlayerNameUpdateWorldText();
 
 bool ObjectNameShowCallback(CVar* var, const char* oldValue, const char* value, void* arg);
 void PlayerNameRegisterCVars();
-
-#endif

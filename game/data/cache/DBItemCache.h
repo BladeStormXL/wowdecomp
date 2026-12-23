@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_DBITEMCACHE_H
-#define WOW_SOURCE_UI_DBITEMCACHE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,5 +8,3 @@ class DBItemCache {
     uint8_t unused_0000[500];
     uint32_t unused_01F4;
 };
-
-#endif

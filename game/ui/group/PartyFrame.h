@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_PARTYFRAME_H
-#define WOW_SOURCE_UI_PARTYFRAME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -271,5 +270,3 @@ inline CGPartyMemberState* CGPartyInfo::GetMemberState(uint32_t index) {
 
     return nullptr;
 }
-
-#endif

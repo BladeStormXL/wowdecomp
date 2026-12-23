@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_MAPDOODADDEF_H
-#define WOW_SOURCE_WORLDCLIENT_MAPDOODADDEF_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -42,5 +41,3 @@ class CMapDoodadDef : public CMapStaticEntity, public TSHashObject<CMapDoodadDef
     void ExtendChunkBounds();
     void Update(const C44Matrix& newMat);
 };
-
-#endif

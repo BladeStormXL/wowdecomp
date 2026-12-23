@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_THREAD_THREAD_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_THREAD_THREAD_H
+#pragma once
 
 #include <cstdint>
 #include <functional>
@@ -140,5 +139,3 @@ void ShutdownThreadSystem();
 uint32_t __stdcall ThreadStarter(void* param);
 
 }
-
-#endif

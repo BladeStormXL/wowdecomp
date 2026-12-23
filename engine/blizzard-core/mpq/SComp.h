@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_SCOMP_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_SCOMP_H
+#pragma once
 
 #include <cstdint>
 #include "engine/blizzard-core/mpq/Types.h"
@@ -63,5 +62,3 @@ int zlib_compress(uint8_t* dest, uint32_t* destLen, const uint8_t* source, uint3
 int zlib_decompress(uint8_t* dest, uint32_t* destLen, const uint8_t* source, uint32_t sourceLen);
 
 }
-
-#endif

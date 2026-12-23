@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_MEMORY_TEMPBUFFER_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_MEMORY_TEMPBUFFER_H
+#pragma once
 
 #include <cstdint>
 
@@ -64,5 +63,3 @@ void Blizzard::Memory::TempBuffer<T, N>::Resize(uint32_t count) {
 
     this->m_count = count;
 }
-
-#endif

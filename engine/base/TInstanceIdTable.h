@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_TINSTANCEIDTABLE_H
-#define ENGINE_SOURCE_BASE_TINSTANCEIDTABLE_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/stpl.h"
@@ -123,5 +122,3 @@ INSTANCEID TInstanceIdTable<T, slotCount>::NextId() {
 
     return id;
 }
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_FILE_FILE_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_FILE_FILE_H
+#pragma once
 
 #include "engine/blizzard-core/system/Using.h"
 #include <cstdint>
@@ -199,5 +198,3 @@ bool null_writep(Blizzard::File::Filesystem* fs, FileParms* parms);
 
 }
 }
-
-#endif

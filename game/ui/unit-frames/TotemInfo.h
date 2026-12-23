@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_TOTEMINFO_H
-#define WOW_SOURCE_UI_TOTEMINFO_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -28,5 +27,3 @@ class TotemInfo {
 
     uint32_t GetSpawnTimeLeft();
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SERVICES_PARTICLESYSTEM_H
-#define ENGINE_SOURCE_SERVICES_PARTICLESYSTEM_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -24,5 +23,3 @@ class CParticleEmitter {
     ~CParticleEmitter();
     void DecRef();
 };
-
-#endif

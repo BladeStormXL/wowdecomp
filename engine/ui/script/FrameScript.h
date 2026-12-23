@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAMESCRIPT_FRAMESCRIPT_H
-#define ENGINE_SOURCE_FRAMESCRIPT_FRAMESCRIPT_H
+#pragma once
 
 #include <cstdarg>
 #include <cstddef>
@@ -91,5 +90,3 @@ uint32_t FrameScript_GetEventCount();
 int32_t FrameScript_GetEventIndex(const char* name, int32_t hint);
 void SetDecimalConversion(int32_t convert);
 void vFrameScript_SignalEvent(uint32_t index, const char* format, va_list args);
-
-#endif

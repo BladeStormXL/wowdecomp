@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_MAPBASEOBJ_H
-#define WOW_SOURCE_WORLDCLIENT_MAPBASEOBJ_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -57,5 +56,3 @@ class CMapBaseObj : public TObjectAllocMemHandle {
     protected:
     void AddType(uint16_t type) { this->type |= type; } // (inferred)
 };
-
-#endif

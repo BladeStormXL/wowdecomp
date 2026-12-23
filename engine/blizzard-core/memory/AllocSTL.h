@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_MEMORY_ALLOCSTL_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_MEMORY_ALLOCSTL_H
+#pragma once
 
 #include <cstddef>
 
@@ -55,5 +54,3 @@ template <class T, class U>
 bool Blizzard::Memory::operator!=(const AllocSTL_raw<T>& a, const AllocSTL_raw<U>& b) {
     return false;
 }
-
-#endif

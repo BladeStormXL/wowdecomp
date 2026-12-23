@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_MACROCONDITION_H
-#define WOW_SOURCE_UI_MACROCONDITION_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -57,5 +56,3 @@ inline MacroCondition::MacroCondition() {
     this->m_type = EMPTY_NAME;
     this->m_negate = 0;
 }
-
-#endif

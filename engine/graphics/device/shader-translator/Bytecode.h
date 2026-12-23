@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_VULKAN_TRANSLATOR_BYTECODE_H
-#define ENGINE_SOURCE_GX_VULKAN_TRANSLATOR_BYTECODE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -192,5 +191,3 @@ bool DecodeBytecode(const uint8_t* code, size_t size, Bytecode& program, std::st
 const char* OpcodeName(uint16_t opcode);
 
 } // namespace GxVk::ShaderModel
-
-#endif

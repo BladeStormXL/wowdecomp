@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_TIME_TIME_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_TIME_TIME_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -41,5 +40,3 @@ int64_t Milliseconds();
 
 }
 }
-
-#endif

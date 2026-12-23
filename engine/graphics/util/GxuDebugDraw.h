@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GXU_GXUDEBUGDRAW_H
-#define ENGINE_SOURCE_GXU_GXUDEBUGDRAW_H
+#pragma once
 
 // Debug features: the Gxu debug-draw module, back-ported from 4.x.
 //
@@ -399,7 +398,5 @@ void GxuShutdownDebugShapeDrawer();
 void GxuShutdownDebugTextDrawer();
 void GxuShutdownDebugText3DDrawer();
 void GxuShutdownDebugTextureDrawer();
-
-#endif
 
 #endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_UNITCOMBATLOG_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_UNITCOMBATLOG_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -417,5 +416,3 @@ extern WOWGUID s_combatTextActiveUnit;
 extern CombatLogEntry* s_currentEntry;
 extern CombatLogEntry* s_pendingCombatLogEntry;
 extern const char* g_spellMissStrings[MISS_REASON::MISS_NUMMISSTYPES];
-
-#endif

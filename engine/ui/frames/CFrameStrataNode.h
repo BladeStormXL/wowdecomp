@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CFRAMESTRATANODE_H
-#define ENGINE_SOURCE_FRAME_CFRAMESTRATANODE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -28,5 +27,3 @@ class CFrameStrataNode {
     void OnLayerUpdate(float elapsedSec);
     int32_t RemoveFrame(CSimpleFrame* frame);
 };
-
-#endif

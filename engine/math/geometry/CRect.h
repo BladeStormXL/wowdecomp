@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_CRECT_H
-#define ENGINE_SOURCE_TEMPEST_CRECT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -23,5 +22,3 @@ CRect operator&(const CRect& l, const CRect& r);
 CRect operator+(const CRect& l, const CRect& r);
 CRect operator/(const CRect& l, const CRect& r);
 CRect operator|(const CRect& l, const CRect& r);
-
-#endif

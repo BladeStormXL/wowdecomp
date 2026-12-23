@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_GAMETIPSREC_H
-#define WOW_SOURCE_DB_REC_GAMETIPSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -37,5 +36,3 @@ class GameTipsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

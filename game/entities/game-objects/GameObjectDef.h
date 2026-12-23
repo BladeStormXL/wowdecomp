@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_GAMEOBJECTDEF_H
-#define WOW_SOURCE_OBJECT_GAMEOBJECTDEF_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -283,5 +282,3 @@ class CGameObjectDef {
 
     static int32_t GetPropNum(int32_t typeId, int32_t propId);
 };
-
-#endif

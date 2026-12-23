@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_VIDEOHARDWAREREC_H
-#define WOW_SOURCE_DB_REC_VIDEOHARDWAREREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -58,5 +57,3 @@ class VideoHardwareRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

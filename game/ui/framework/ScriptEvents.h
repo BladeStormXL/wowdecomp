@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_SCRIPTEVENTS_H
-#define WOW_SOURCE_UI_SCRIPTEVENTS_H
+#pragma once
 
 #include <cstdint>
 #include "game/entities/objects/WGUID.h"
@@ -59,5 +58,3 @@ void ClearUniqueSignals();
 extern const int32_t s_unitSexValues[3];
 
 extern const char* s_vehicleSkinNames[2];
-
-#endif

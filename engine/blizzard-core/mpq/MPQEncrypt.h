@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_MPQENCRYPT_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_MPQENCRYPT_H
+#pragma once
 
 #include <cstdint>
 
@@ -13,5 +12,3 @@ void Encrypt(uint32_t* data, uint32_t size, uint32_t key);
 uint32_t Hash(const char* str, uint32_t type);
 
 }
-
-#endif

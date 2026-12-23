@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSERVICES_WOWCONNECTION_H
-#define WOW_SOURCE_WOWSERVICES_WOWCONNECTION_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -215,5 +214,3 @@ class WoWConnection {
     uint8_t unused_00EC[24];
     uint32_t unused_0104;
 };
-
-#endif

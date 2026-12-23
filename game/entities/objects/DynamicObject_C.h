@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_DYNAMICOBJECT_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_DYNAMICOBJECT_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -58,5 +57,3 @@ class CGDynamicObject_C : public CGObject_C, public CGDynamicObject {
     void UpdateDisplay(uint32_t now);
     SpellVisualEffectNameRec* GetVisualEffectNameRec(const SpellRec* spell) const;
 };
-
-#endif

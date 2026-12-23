@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SPELLRANGEREC_H
-#define WOW_SOURCE_DB_REC_SPELLRANGEREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -46,5 +45,3 @@ class SpellRangeRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

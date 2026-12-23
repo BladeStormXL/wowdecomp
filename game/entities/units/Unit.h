@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_UNIT_H
-#define WOW_SOURCE_OBJECT_UNIT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -270,5 +269,3 @@ inline bool CGUnit::IsStunned() const {
 inline uint32_t CGUnit::GetMaxHealth() const {
     return this->m_unit->unitFieldMaxhealth;
 }
-
-#endif

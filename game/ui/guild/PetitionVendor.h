@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_PETITIONVENDOR_H
-#define WOW_SOURCE_UI_PETITIONVENDOR_H
+#pragma once
 
 #include <cstdint>
 #include "game/entities/objects/WGUID.h"
@@ -32,5 +31,3 @@ class CGPetitionVendorInfo {
 
     static void EnterWorld();
 };
-
-#endif

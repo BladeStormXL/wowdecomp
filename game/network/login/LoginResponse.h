@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSERVICES_LOGINRESPONSE_H
-#define WOW_SOURCE_WOWSERVICES_LOGINRESPONSE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -32,5 +31,3 @@ class LoginResponse {
     void HandleRealmData(uint32_t result, CDataStore* msg);
     void UpdateLoginStatus(LOGIN_STATE state, LOGIN_RESULT result, const char* addressString, uint16_t flags);
 };
-
-#endif

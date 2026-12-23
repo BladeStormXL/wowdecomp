@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_TYPES_H
-#define WOW_SOURCE_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -53,5 +52,3 @@ struct Hardware {
     const CpuHardware* cpuHw;
     const SoundHardware* soundHw;
 };
-
-#endif

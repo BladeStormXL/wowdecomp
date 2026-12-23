@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SERVICES_MODELBLOB_H
-#define ENGINE_SOURCE_SERVICES_MODELBLOB_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -54,5 +53,3 @@ class CModelBlob {
 void ModelBlobDestroy();
 int32_t ModelBlobLoad(const char* fileName);
 int32_t ModelBlobQuery(const char* modelName, C3Vector& min, C3Vector& max);
-
-#endif

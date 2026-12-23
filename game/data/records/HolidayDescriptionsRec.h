@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_HOLIDAYDESCRIPTIONSREC_H
-#define WOW_SOURCE_DB_REC_HOLIDAYDESCRIPTIONSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -37,5 +36,3 @@ class HolidayDescriptionsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

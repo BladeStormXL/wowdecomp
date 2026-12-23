@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_OS_BLLLOADER_H
-#define ENGINE_SOURCE_OS_BLLLOADER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -15,5 +14,3 @@ class BLLLoader {
     bool Load(const void* data, uint32_t size);
     void Unload();
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_STORM_SOURCE_SEVT_H
-#define ENGINE_SOURCE_STORM_SOURCE_SEVT_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/storm.h"
@@ -25,5 +24,3 @@ struct _TYPEHASHENTRY {
     _IDHASHTABLE* idhashtable;
     _TYPEHASHENTRY* next;
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_CAMERASHAKESREC_H
-#define WOW_SOURCE_DB_REC_CAMERASHAKESREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -45,5 +44,3 @@ class CameraShakesRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_VEHICLE_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_VEHICLE_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -121,5 +120,3 @@ class CVehicle_C {
     void RemoveAllPassengersLocally();
     void Destroy(int32_t removePassengers);
 };
-
-#endif

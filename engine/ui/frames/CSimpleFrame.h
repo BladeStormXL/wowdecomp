@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEFRAME_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEFRAME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -289,5 +288,3 @@ inline void CSimpleFrame::RunOnCharScript(const char* text) {
         this->RunScript(this->m_onChar, 1, nullptr);
     }
 }
-
-#endif

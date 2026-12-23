@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_GEMPROPERTIESREC_H
-#define WOW_SOURCE_DB_REC_GEMPROPERTIESREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -51,5 +50,3 @@ class GemPropertiesRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_LIQUIDGEOMFACTORIES_H
-#define WOW_SOURCE_WORLDCLIENT_LIQUIDGEOMFACTORIES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -70,5 +69,3 @@ namespace Liquid {
 
     void ClearGeomFactories();
 }
-
-#endif

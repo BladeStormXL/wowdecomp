@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UIUTIL_ADDONS_H
-#define WOW_SOURCE_UIUTIL_ADDONS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -74,5 +73,3 @@ struct ADDONSTATELIST : public TSLinkedNode<ADDONSTATELIST> {
 void DeleteInterfaceFiles();
 void GetAddOnInfoRequest(CDataStore* msg);
 void SetAddOnInfoRequest(CDataStore* msg);
-
-#endif

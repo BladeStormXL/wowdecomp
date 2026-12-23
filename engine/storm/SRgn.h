@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_STORM_SOURCE_SRGN_H
-#define ENGINE_SOURCE_STORM_SOURCE_SRGN_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/stpl.h"
@@ -33,5 +32,3 @@ struct RGN : TSHashObject<RGN, HASHKEY_NONE> {
 
     ~RGN();
 };
-
-#endif

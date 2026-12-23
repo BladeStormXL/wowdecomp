@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_SHADOWMAPS_H
-#define WOW_SOURCE_WORLDCLIENT_SHADOWMAPS_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -46,5 +45,3 @@ class CShadowMaps {
     /// Called before a map object is placed elsewhere.
     static void OnMapObjDefMove(CMapObjDef* mapObjDef);
 };
-
-#endif

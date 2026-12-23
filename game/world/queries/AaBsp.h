@@ -1,5 +1,4 @@
-#ifndef WOW_COMMON_AABSP_H
-#define WOW_COMMON_AABSP_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -86,5 +85,3 @@ class CAaBspDigestCache {
 };
 
 extern CAaBspDigestCache* g_BspDigestCache;
-
-#endif

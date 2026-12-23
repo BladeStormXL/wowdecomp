@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_OS_TIMEMANAGER_H
-#define ENGINE_SOURCE_OS_TIMEMANAGER_H
+#pragma once
 
 #include <cstdint>
 
@@ -55,5 +54,3 @@ int64_t OsGetAsyncClocksPerSecond();
 void OsTimeManagerCreate(OsTimeManager::TimingMethod method);
 void OsTimeManagerDestroy();
 void OsSleep(uint32_t milliseconds);
-
-#endif

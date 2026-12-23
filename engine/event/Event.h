@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_EVENT_EVENT_H
-#define ENGINE_SOURCE_EVENT_EVENT_H
+#pragma once
 
 #include <cstdint>
 #include "engine/event/Types.h"
@@ -33,5 +32,3 @@ uint32_t EventSetTimer(uint32_t delay, EVENTHANDLERFUNC handler, void* param);
 uint32_t EventSetTimer(uint32_t delay, EVENTHANDLERGUIDFUNC handler, uint64_t guid, void* param);
 void EventUnregister(EVENTID id, EVENTHANDLERFUNC handler);
 void EventUnregisterEx(EVENTID id, EVENTHANDLERFUNC handler, void* param, uint32_t flags);
-
-#endif

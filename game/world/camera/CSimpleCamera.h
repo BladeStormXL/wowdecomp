@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UIUTIL_CSIMPLECAMERA_H
-#define WOW_SOURCE_UIUTIL_CSIMPLECAMERA_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -33,5 +32,3 @@ class CSimpleCamera {
     void SetScreenAspect(const CRect& rect);
     void SetGxProjectionAndView(const CRect& projectionRect);
 };
-
-#endif

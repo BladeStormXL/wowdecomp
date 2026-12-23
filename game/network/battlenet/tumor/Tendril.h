@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_BATTLENET_TUMOR_TENDRIL_H
-#define WOW_SOURCE_BATTLENET_TUMOR_TENDRIL_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -35,5 +34,3 @@ class Tendril : public Service::Interface, public SystemClient {
     Tendril(BSN::FourCC eventId, TumorManager& manager);
 };
 }
-
-#endif

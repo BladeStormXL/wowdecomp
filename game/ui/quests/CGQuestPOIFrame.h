@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CGQUESTPOIFRAME_H
-#define WOW_SOURCE_UI_CGQUESTPOIFRAME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -89,5 +88,3 @@ class CGQuestPOIFrame : public CSimpleFrame {
     void SetBorderTexture(const char* fileName);
     void SetFillTexture(const char* fileName);
 };
-
-#endif

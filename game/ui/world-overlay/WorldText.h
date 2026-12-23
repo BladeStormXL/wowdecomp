@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_WORLDTEXT_H
-#define WOW_SOURCE_GAME_GAMECLIENT_WORLDTEXT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -74,5 +73,3 @@ float WorldTextGetAscendDistance(uint32_t type);
 uint32_t WorldTextGetType(WORLDTEXTSTRING* text);
 void WorldTextRenderBatch();
 bool WorldTextUpdate(WORLDTEXTSTRING* text, uint32_t time);
-
-#endif

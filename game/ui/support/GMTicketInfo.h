@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_GMTICKETINFO_H
-#define WOW_SOURCE_UI_GMTICKETINFO_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -61,5 +60,3 @@ void SendGetTicketOpcode();
 void SendGMTicketUpdateText(const char* text);
 void SendGMTicketDeleteTicket();
 void SendGMResponseResolve();
-
-#endif

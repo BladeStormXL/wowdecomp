@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_BATTLENET_BSN_BSNENCODEINTERFACE_H
-#define WOW_SOURCE_BATTLENET_BSN_BSNENCODEINTERFACE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -268,5 +267,3 @@ void BSN::BSNEncodedObjectPtr<T, P, ONSTACK>::Destroy() const {
 
     delete this;
 }
-
-#endif

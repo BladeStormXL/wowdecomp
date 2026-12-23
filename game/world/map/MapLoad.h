@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_MAPLOAD_H
-#define WOW_SOURCE_WORLDCLIENT_MAPLOAD_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -180,5 +179,3 @@ class CMapStaticEntity : public CMapBaseObj {
 
     bool GetMapObjAndGroup(CMapObjDef*& mapObjDef, CMapObj*& mapObj, CMapObjDefGroup*& mapObjDefGroup, CMapObjGroup*& mapObjGroup, int32_t skipHidden);
 };
-
-#endif

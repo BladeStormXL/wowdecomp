@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_WORLDRENDERER_H
-#define ENGINE_SOURCE_GX_WORLDRENDERER_H
+#pragma once
 
 #include <cstdint>
 #include <span>
@@ -131,5 +130,3 @@ inline void SetRows(GxVk::float3x4& rows, const C44Matrix& matrix) {
         rows[i] = values[i];
     }
 }
-
-#endif

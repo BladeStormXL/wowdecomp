@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_ANIMATIONDATAREC_H
-#define WOW_SOURCE_DB_REC_ANIMATIONDATAREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -80,5 +79,3 @@ class AnimationDataRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

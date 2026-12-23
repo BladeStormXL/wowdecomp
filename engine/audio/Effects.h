@@ -1,5 +1,4 @@
-#ifndef ENGINE_AUDIO_EFFECTS_H
-#define ENGINE_AUDIO_EFFECTS_H
+#pragma once
 
 // Effects of a bus and the reverb. Each object gets all its memory when it is made, on the game's thread; process()
 // runs on the mixing thread and only reads parameters through atomics.
@@ -94,5 +93,3 @@ class Reverb {
 };
 
 }
-
-#endif

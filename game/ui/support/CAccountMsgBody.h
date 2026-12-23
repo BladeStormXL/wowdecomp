@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CACCOUNTMSGBODY_H
-#define WOW_SOURCE_UI_CACCOUNTMSGBODY_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -16,5 +15,3 @@ class CAccountMsgBody : public CKBPage {
 };
 
 extern CAccountMsgBody g_accountMsgBody;
-
-#endif

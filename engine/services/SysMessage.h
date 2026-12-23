@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SERVICES_SYSMESSAGE_H
-#define ENGINE_SOURCE_SERVICES_SYSMESSAGE_H
+#pragma once
 
 #include <cstdarg>
 #include <cstdint>
@@ -46,5 +45,3 @@ int32_t SysMsgGetMinDisplayLevel();
 void SysMsgSetFilter(uint32_t filter);
 void SysMsgSetMaxDisplayLevel(int32_t level);
 void SysMsgSetMinDisplayLevel(int32_t level);
-
-#endif

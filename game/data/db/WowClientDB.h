@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_WOWCLIENTDB_H
-#define WOW_SOURCE_DB_WOWCLIENTDB_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -454,5 +453,3 @@ T* WowClientDB<T>::GetRecordByIndex(int32_t index) const {
 
     return &this->m_records[index];
 }
-
-#endif

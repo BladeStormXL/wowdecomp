@@ -1,6 +1,3 @@
-#ifndef WOW_SOURCE_UI_BUGREPORT_H
-#define WOW_SOURCE_UI_BUGREPORT_H
+#pragma once
 
 void BugReportRegister();
-
-#endif

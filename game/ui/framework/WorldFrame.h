@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_WORLDFRAME_H
-#define WOW_SOURCE_UI_WORLDFRAME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -276,5 +275,3 @@ struct CWorldClickEvent {
     C3Segment segment; // Picking segment carried into world-click handling.
     MOUSEBUTTON button;
 };
-
-#endif

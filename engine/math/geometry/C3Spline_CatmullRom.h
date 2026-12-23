@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_C3SPLINE_CATMULLROM_H
-#define ENGINE_SOURCE_TEMPEST_C3SPLINE_CATMULLROM_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -32,5 +31,3 @@ class C3Spline_CatmullRom : public C3Spline {
     void ParametricSegT(float t, uint32_t& seg, float& segT);
     float SegLength(uint32_t seg);
 };
-
-#endif

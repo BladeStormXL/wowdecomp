@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_LOCK_LOCK_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_LOCK_LOCK_H
+#pragma once
 
 #include <cstdint>
 #include <new>
@@ -90,5 +89,3 @@ T* Blizzard::Lock::ConstructOnce<T>::Get() {
 
     return reinterpret_cast<T*>(this->m_storage);
 }
-
-#endif

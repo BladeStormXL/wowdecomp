@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_RAIDINFO_H
-#define WOW_SOURCE_UI_RAIDINFO_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -109,5 +108,3 @@ inline CGPartyMemberState* CGRaidInfo::GetMemberState(uint32_t index) {
     CGRaidMember* member = CGRaidInfo::m_members[index];
     return member->m_guid ? &member->m_stats : nullptr;
 }
-
-#endif

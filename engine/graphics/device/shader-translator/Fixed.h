@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_VULKAN_TRANSLATOR_FIXED_H
-#define ENGINE_SOURCE_GX_VULKAN_TRANSLATOR_FIXED_H
+#pragma once
 
 // The fixed function pipeline: the twelve words of Push::fixedState (the key) and the two blocks of numbers a fixed stage
 // reads by device address. Read by C++ and by Fixed.hlsl.
@@ -341,7 +340,5 @@ std::span<const uint32_t> FixedVertexProgram();
 std::span<const uint32_t> FixedPixelProgram();
 
 } // namespace GxVk
-
-#endif
 
 #endif

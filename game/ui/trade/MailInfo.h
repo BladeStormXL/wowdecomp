@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_MAILINFO_H
-#define WOW_SOURCE_UI_MAILINFO_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -254,5 +253,3 @@ int32_t GetNumAttachments(const MailboxMessageInfo* message);
 const char* GetSenderName(int32_t entry, int32_t type, WOWGUID guid, int32_t stationery);
 void SendItemQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success);
 void InboxItemQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success);
-
-#endif

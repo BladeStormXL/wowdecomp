@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSERVICES_LOGIN_H
-#define WOW_SOURCE_WOWSERVICES_LOGIN_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -103,5 +102,3 @@ class Login : public Grunt::ClientResponse {
     void SetLogonCreds(const char* accountName, const char* password);
     void SetRawAccountName(const char* accountName);
 };
-
-#endif

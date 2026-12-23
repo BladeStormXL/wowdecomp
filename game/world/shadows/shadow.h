@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_SHADOW_H
-#define WOW_SOURCE_WORLDCLIENT_SHADOW_H
+#pragma once
 
 #include <cstdint>
 
@@ -13,5 +12,3 @@ bool ShadowLODCallback(CVar* var, const char* oldValue, const char* value, void*
 void ShadowDestroy();
 void ShadowInit();
 void ShadowSetLOD(int32_t lod);
-
-#endif

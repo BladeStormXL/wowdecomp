@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_HANDLE_H
-#define ENGINE_SOURCE_BASE_HANDLE_H
+#pragma once
 
 #include <cstdint>
 #include "engine/base/Types.h"
@@ -31,5 +30,3 @@ CHandleObject* HandleDereference(HOBJECT handle);
 void HandleDestroy();
 HOBJECT HandleDuplicate(HOBJECT handle);
 void HandleInitialize();
-
-#endif

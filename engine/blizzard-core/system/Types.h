@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_TIME_TYPES_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_TIME_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -23,5 +22,3 @@ struct TimeRec {
 
 }
 }
-
-#endif

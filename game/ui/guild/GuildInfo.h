@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_GUILDINFO_H
-#define WOW_SOURCE_UI_GUILDINFO_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -214,5 +213,3 @@ void UpdateGuildRoster(BOOL canRequestUpdate);
 int32_t Script_GuildRoster(lua_State* L);
 void GuildInfoRegisterScriptFunctions();
 void GuildInfoUnregisterScriptFunctions();
-
-#endif

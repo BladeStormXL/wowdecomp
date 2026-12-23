@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEEDITBOX_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEEDITBOX_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -249,5 +248,3 @@ class CSimpleEditBox : public CSimpleFrame, public CSimpleFontedFrame {
     void UpdateVisibleText();
     static CSimpleEditBox* s_currentFocus;
 };
-
-#endif

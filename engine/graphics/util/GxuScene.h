@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GXU_GXUSCENE_H
-#define ENGINE_SOURCE_GXU_GXUSCENE_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/stpl.h"
@@ -23,5 +22,3 @@ class GxuScene {
     void Clear();
     void Update(uint32_t time);
 };
-
-#endif

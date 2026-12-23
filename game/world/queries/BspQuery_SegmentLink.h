@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_BSPQUERY_SEGMENTLINK_H
-#define WOW_SOURCE_WORLDCLIENT_BSPQUERY_SEGMENTLINK_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -27,5 +26,3 @@ struct BspQuery_SegmentLink : public BspQuery {
     bool GetFaceIndicesUsingCache(const CAaBsp& aaBsp, const CAaBspNode* node);
     bool GetHits(float* interiorT, int32_t* interiorFace, float* groundT, int32_t* groundFace);
 };
-
-#endif

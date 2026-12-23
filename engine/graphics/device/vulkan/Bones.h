@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_VULKAN_BONES_H
-#define ENGINE_SOURCE_GX_VULKAN_BONES_H
+#pragma once
 
 #include <cstdint>
 #include "engine/graphics/device/Types.h"
@@ -78,5 +77,3 @@ class Bones {
 };
 
 } // namespace GxVk
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEBATCHEDMESH_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEBATCHEDMESH_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -29,5 +28,3 @@ struct CSimpleBatchedMesh {
     float m_atlasScale;
     C2Vector m_atlasOffset;
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef GAME_WORLD_BUILDINGS_BUILDINGCHUNKS_H
-#define GAME_WORLD_BUILDINGS_BUILDINGCHUNKS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -46,5 +45,3 @@ bool WalkChunks(std::span<const std::byte> bytes, Visit&& visit) {
 
     return true;
 }
-
-#endif

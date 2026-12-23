@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_DECLINEDWORDCASESREC_H
-#define WOW_SOURCE_DB_REC_DECLINEDWORDCASESREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -39,5 +38,3 @@ class DeclinedWordCasesRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

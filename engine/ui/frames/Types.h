@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_TYPES_H
-#define ENGINE_SOURCE_FRAME_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -132,5 +131,3 @@ enum CSimpleEventType {
 struct SIMPLEFRAMENODE : public TSLinkedNode<SIMPLEFRAMENODE> {
     CSimpleFrame* frame;
 };
-
-#endif

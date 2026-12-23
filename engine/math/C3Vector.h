@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_C3VECTOR_H
-#define ENGINE_SOURCE_TEMPEST_C3VECTOR_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -67,5 +66,3 @@ inline C3Vector::C3Vector(float x, float y, float z) {
     this->y = y;
     this->z = z;
 }
-
-#endif

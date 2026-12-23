@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_EVENT_CSBASEPRIORITYQUEUE_H
-#define ENGINE_SOURCE_EVENT_CSBASEPRIORITYQUEUE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -108,5 +107,3 @@ void TSTimerPriority<T>::SetVal(const T& val) {
         queue->Enqueue(ptr);
     }
 }
-
-#endif

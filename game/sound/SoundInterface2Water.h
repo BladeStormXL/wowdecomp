@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_SOUNDINTERFACE_SOUNDINTERFACE2WATER_H
-#define WOW_SOURCE_SOUNDINTERFACE_SOUNDINTERFACE2WATER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -15,5 +14,3 @@ struct SI2WaterSound {
     BOOL m_valid;
     int32_t m_moved;
 };
-
-#endif

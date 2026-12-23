@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_BATTLEFIELDINFO_H
-#define WOW_SOURCE_UI_BATTLEFIELDINFO_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -248,5 +247,3 @@ int32_t Script_CanHearthAndResurrectFromArea(lua_State* L);
 int32_t Script_RequestBattlegroundInstanceInfo(lua_State* L);
 void BattlefieldInfoRegisterScriptFunctions();
 void BattlefieldInfoUnregisterScriptFunctions();
-
-#endif

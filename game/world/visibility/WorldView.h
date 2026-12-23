@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_WORLDVIEW_H
-#define WOW_SOURCE_WORLDCLIENT_WORLDVIEW_H
+#pragma once
 
 #include <cstdint>
 
@@ -13,5 +12,3 @@ class CWorldView {
     static void AddOccluder(const C3Vector& a, const C3Vector& b);
     static int16_t GetFadeLevelForDistance(float distance);
 };
-
-#endif

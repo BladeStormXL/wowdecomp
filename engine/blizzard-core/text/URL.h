@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_URL_URL_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_URL_URL_H
+#pragma once
 
 #include <cstdint>
 
@@ -84,5 +83,3 @@ bool DownloadURL(const char* url, DownloadCallback* callback);
 
 }
 }
-
-#endif

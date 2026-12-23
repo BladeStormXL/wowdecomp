@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMETIME_H
-#define WOW_SOURCE_GAME_GAMETIME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -58,5 +57,3 @@ extern CGameTime g_clientGameTime;
 void ClientDestroyGameTime();
 int32_t ClientGameTimeTickHandler(const void* data, void* param);
 void ClientInitializeGameTime();
-
-#endif

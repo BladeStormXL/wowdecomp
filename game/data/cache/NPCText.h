@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_NPCTEXT_H
-#define WOW_SOURCE_OBJECT_NPCTEXT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -25,5 +24,3 @@ class NPCText {
     void Pack(CDataStore* msg);
     void Unpack(CDataStore* msg);
 };
-
-#endif

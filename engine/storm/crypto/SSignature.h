@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_STORM_SOURCE_SSIGNATURE_H
-#define ENGINE_SOURCE_STORM_SOURCE_SSIGNATURE_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/crypto/Sha1.h"
@@ -12,5 +11,3 @@ struct SSignatureData {
     uint8_t* magicBuffer;
     Sha1 sha;
 };
-
-#endif

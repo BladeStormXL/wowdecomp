@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_RLECOMPRESS_H
-#define ENGINE_SOURCE_BASE_RLECOMPRESS_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/storm.h"
@@ -87,5 +86,3 @@ inline uint32_t CompressRow(const uint8_t* src, uint32_t size, uint8_t* dst) {
 
     return count;
 }
-
-#endif

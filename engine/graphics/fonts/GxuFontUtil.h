@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GXU_GXUFONTUTIL_H
-#define ENGINE_SOURCE_GXU_GXUFONTUTIL_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -19,5 +18,3 @@ float PixelToScreenHeight(int32_t height);
 float ScreenToPixelHeight(int32_t unscaled, float height);
 float ScreenToPixelWidth(int32_t unscaled, float width);
 bool SetProjection();
-
-#endif

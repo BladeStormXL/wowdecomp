@@ -1,5 +1,4 @@
-#ifndef TOOLS_RENDERBENCH_FORMULA_H
-#define TOOLS_RENDERBENCH_FORMULA_H
+#pragma once
 
 #include <cstdint>
 #include <string>
@@ -24,5 +23,3 @@ enum FORMULA_STATE {
  * @return FORMULA_RUNNING until the last frame
  */
 FORMULA_STATE FormulaPaint(uint32_t draws, const std::string& folder);
-
-#endif

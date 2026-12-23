@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_PETINFO_H
-#define WOW_SOURCE_UI_PETINFO_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -171,5 +170,3 @@ int32_t Packet_SMSG_PET_UPDATE_COMBO_POINTS(void* param, NETMESSAGE msgId, uint3
 int32_t Packet_SMSG_PET_GUIDS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
 
 extern TSGrowableArray<WOWGUID> s_pets;
-
-#endif

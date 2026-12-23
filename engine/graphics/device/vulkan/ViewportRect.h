@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_CGXDEVICEVULKAN_VIEWPORTRECT_H
-#define ENGINE_SOURCE_GX_CGXDEVICEVULKAN_VIEWPORTRECT_H
+#pragma once
 
 #include <algorithm>
 #include <cmath>
@@ -47,5 +46,3 @@ struct ViewportRect {
         return { { left, top }, { static_cast<uint32_t>(right - left), static_cast<uint32_t>(bottom - top) } };
     }
 };
-
-#endif

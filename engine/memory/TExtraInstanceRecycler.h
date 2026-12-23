@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_TEXTRAINSTANCERECYCLER_H
-#define ENGINE_SOURCE_BASE_TEXTRAINSTANCERECYCLER_H
+#pragma once
 
 #include <cstdint>
 #include <new>
@@ -58,5 +57,3 @@ void TExtraInstanceRecycler<T>::Delete(T* ptr) {
         this->PutData(ptr, bytes, typeid(T).name(), SLOG_OBJECT);
     }
 }
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_CGXDEVICE_EMERGENCYMEM_H
-#define ENGINE_SOURCE_GX_CGXDEVICE_EMERGENCYMEM_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -15,5 +14,3 @@ class EmergencyMem {
     void* Lock(uint32_t size);
     void Unlock();
 };
-
-#endif

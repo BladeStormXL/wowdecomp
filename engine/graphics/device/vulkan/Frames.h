@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_VULKAN_FRAMES_H
-#define ENGINE_SOURCE_GX_VULKAN_FRAMES_H
+#pragma once
 
 #include <deque>
 #include <vector>
@@ -137,5 +136,3 @@ class Frames {
 void Transition(VkCommandBuffer commands, Image& image, VkImageLayout layout, VkPipelineStageFlags2 stages, VkAccessFlags2 access);
 
 } // namespace GxVk
-
-#endif

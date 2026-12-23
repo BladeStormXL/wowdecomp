@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_GLYPHSLOTREC_H
-#define WOW_SOURCE_DB_REC_GLYPHSLOTREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -38,5 +37,3 @@ class GlyphSlotRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

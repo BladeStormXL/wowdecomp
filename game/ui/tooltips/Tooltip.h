@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UIUTIL_TOOLTIP_H
-#define WOW_SOURCE_UIUTIL_TOOLTIP_H
+#pragma once
 
 #include "game/entities/appearance/Types.h"
 
@@ -389,5 +388,3 @@ int32_t SetTooltipUnitAura(CGTooltip* tooltip, ScriptAuraInfo* info);
 
 extern const char* s_socketColorNames[5];
 extern const char* s_itemModTokens[NUM_ITEM_MOD_TYPES];
-
-#endif

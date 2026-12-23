@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_CGXLIGHT_H
-#define ENGINE_SOURCE_GX_CGXLIGHT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -58,5 +57,3 @@ class CGxApiLight {
     CGxApiLight();
     CGxApiLight& operator=(const CGxLight& light);
 };
-
-#endif

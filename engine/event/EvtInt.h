@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_EVENT_EVTINT_H
-#define ENGINE_SOURCE_EVENT_EVTINT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -280,5 +279,3 @@ void EvtIdTable<T>::Free(uint32_t id) {
     STORM_ASSERT(id < m_allocArray.Count());
     this->m_freeArray.New(id);
 }
-
-#endif

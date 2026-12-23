@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_EVENT_EVTSCHED_H
-#define ENGINE_SOURCE_EVENT_EVTSCHED_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -34,5 +33,3 @@ int32_t SynthesizeInitialize(EvtContext* context);
 void SynthesizePaint(EvtContext* context);
 void SynthesizePoll(EvtContext* context);
 uint32_t STORMAPI WaitPumpingNetwork(void* param);
-
-#endif

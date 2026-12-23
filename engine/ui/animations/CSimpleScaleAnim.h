@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLESCALEANIM_H
-#define ENGINE_SOURCE_FRAME_CSIMPLESCALEANIM_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -39,5 +38,3 @@ class CSimpleScaleAnim : public CSimpleAnim {
     void GetScale(C2Vector& scale);
     void SetScale(const C2Vector& s);
 };
-
-#endif

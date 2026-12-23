@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECTALLOC_OBJECTALLOC_H
-#define WOW_SOURCE_OBJECTALLOC_OBJECTALLOC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -46,5 +45,3 @@ OBJALLOCGLOBALS* GetObjAllocGlobals();
 void ObjectAllocDestroy();
 void* ObjectPtr(uint32_t heapId, uint32_t memHandle);
 void ReleaseObjAllocGlobals();
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_CONTAINER_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_CONTAINER_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -22,5 +21,3 @@ class CGContainer_C : public CGItem_C, public CGContainer {
     int32_t GetFreeSlots() const;
     void SetStorage(uint32_t* storage, uint32_t* saved);
 };
-
-#endif

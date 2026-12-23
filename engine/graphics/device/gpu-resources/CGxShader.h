@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_CGXDEVICE_CGXSHADER_H
-#define ENGINE_SOURCE_GX_CGXDEVICE_CGXSHADER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -29,5 +28,3 @@ class CGxShader : public TSHashObject<CGxShader, HASHKEY_STRI> {
     int32_t Valid();
     ~CGxShader();
 };
-
-#endif

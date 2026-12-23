@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_CMAP_H
-#define WOW_SOURCE_WORLDCLIENT_CMAP_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -473,5 +472,3 @@ class WMOAreaTableRec;
 WMOAreaTableRec* GetWMOAreaRec(int32_t wmoId, int32_t nameSet, int32_t groupId);
 
 CGxTex* ProjectTex2dGetModFadeTex();
-
-#endif

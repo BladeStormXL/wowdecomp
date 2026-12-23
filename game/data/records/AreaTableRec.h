@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_AREATABLEREC_H
-#define WOW_SOURCE_DB_REC_AREATABLEREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -87,5 +86,3 @@ class AreaTableRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

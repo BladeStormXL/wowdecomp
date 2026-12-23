@@ -1,5 +1,4 @@
-#ifndef WOW_COMMON_LIGHTNING_H
-#define WOW_COMMON_LIGHTNING_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -110,5 +109,3 @@ class CLightningManager {
     public:
     void SetCoordUpdate(uint32_t boltId, void (*coordUpdate)(void*, uint32_t, C3Vector*, C3Vector*), void* param); // (inferred)
 };
-
-#endif

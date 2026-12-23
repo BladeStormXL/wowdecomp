@@ -1,5 +1,4 @@
-#ifndef ENGINE_AUDIO_TYPES_H
-#define ENGINE_AUDIO_TYPES_H
+#pragma once
 
 // The plain values of the sound engine, for code that names them without driving the engine.
 
@@ -91,5 +90,3 @@ struct DecodedSound {
 bool decode(const std::byte* file, size_t size, std::string_view name, DecodedSound& into);
 
 }
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_NAMEPLATEFRAME_H
-#define WOW_SOURCE_UI_NAMEPLATEFRAME_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -68,5 +67,3 @@ class CGNamePlateFrame : public TSLinkedNode<CGNamePlateFrame>, public CSimpleFr
     void UpdateNameDisplay(const CGUnit_C* unit);
     void UpdateRaidTargetDisplay(uint32_t raidTarget);
 };
-
-#endif

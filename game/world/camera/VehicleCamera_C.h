@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_VEHICLECAMERA_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_VEHICLECAMERA_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -112,5 +111,3 @@ class CVehicleCamera_C {
     void MaybeChangeTarget(CGUnit_C* vehicle, VehicleSeatRec* seat, int32_t exiting, WOWGUID& relativeTo);
     void OnPassengerTransitionMotionBegin(uint32_t time, uint32_t duration);
 };
-
-#endif

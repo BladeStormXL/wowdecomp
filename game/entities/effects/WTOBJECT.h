@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_WTOBJECT_H
-#define WOW_SOURCE_GAME_GAMECLIENT_WTOBJECT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -39,5 +38,3 @@ void WeaponTrailSetDrawTrail(WTOBJECT* trail, const uint32_t* color, uint32_t du
 
 void WorldTextInitialize();
 void WorldTextShutdown();
-
-#endif

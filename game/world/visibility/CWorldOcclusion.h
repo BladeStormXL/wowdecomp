@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_CWORLDOCCLUSION_H
-#define WOW_SOURCE_WORLDCLIENT_CWORLDOCCLUSION_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -68,5 +67,3 @@ class CWorldOcclusion {
     static void UpdateBufferChunk(const C3Vector* verts, const float* heights, const uint32_t* indices, int32_t count, const C3Vector* offset, int32_t holes);
     static void AddVolume(const C3Vector* eye, const C3Vector* verts, int32_t count, int32_t clipToView);
 };
-
-#endif

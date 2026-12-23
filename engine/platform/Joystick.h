@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_OS_JOYSTICK_H
-#define ENGINE_SOURCE_OS_JOYSTICK_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -17,5 +16,3 @@ void OsJoystickMapStick(OsJoystickID index, int32_t stick, int32_t xAxis, int32_
 OsJoystickID OsJoystickOpen(OsJoystickID index);
 void OsJoystickSetMouseMode(OsJoystickID index, BOOL enable);
 void OsPollJoysticks(BOOL active);
-
-#endif

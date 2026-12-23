@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_WORLD_H
-#define WOW_SOURCE_WORLDCLIENT_WORLD_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -732,5 +731,3 @@ extern float s_viewerLiquidDepth;
 extern uint32_t s_liquidTypeId;
 
 extern int32_t s_disableAreaAmbient;
-
-#endif

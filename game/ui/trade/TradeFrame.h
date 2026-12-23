@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_TRADEFRAME_H
-#define WOW_SOURCE_UI_TRADEFRAME_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -131,5 +130,3 @@ void TradeInfoRegisterScriptFunctions();
 void TradeInfoUnregisterScriptFunctions();
 
 void TradeItemStatsCallback(int32_t id, const WOWGUID& guid, void* param, bool success);
-
-#endif

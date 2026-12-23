@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_OS_OSVERSIONHASH_H
-#define ENGINE_SOURCE_OS_OSVERSIONHASH_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/stpl.h"
@@ -63,5 +62,3 @@ template <class T>
 void IOsVersionHashCallback2<T>::Process(const void* data, uint32_t size) {
     this->m_object->Process(data, size);
 }
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLESLIDER_H
-#define ENGINE_SOURCE_FRAME_CSIMPLESLIDER_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -74,5 +73,3 @@ class CSimpleSlider : public CSimpleFrame {
     void SetValueStep(float step);
     float SnapValueToStep(float value);
 };
-
-#endif

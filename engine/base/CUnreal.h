@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_CUNREAL_H
-#define ENGINE_SOURCE_BASE_CUNREAL_H
+#pragma once
 
 #include <cstdint>
 
@@ -21,5 +20,3 @@ class CUnreal {
 
 CUnreal operator*(const CUnreal& l, const CUnreal& r);
 CUnreal operator+(const CUnreal& l, const CUnreal& r);
-
-#endif

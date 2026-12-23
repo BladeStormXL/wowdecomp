@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_STORM_H_STPL_H
-#define ENGINE_SOURCE_STORM_H_STPL_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -1547,5 +1546,3 @@ void TSStackArray<T>::SetCount(uint32_t count) {
 
     this->m_count = count;
 }
-
-#endif

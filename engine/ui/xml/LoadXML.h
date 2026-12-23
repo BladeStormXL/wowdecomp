@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAMEXML_LOADXML_H
-#define ENGINE_SOURCE_FRAMEXML_LOADXML_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -72,5 +71,3 @@ int32_t StringToJustify(const char* string, uint32_t& justify);
 int32_t StringToLoopType(const char* string, SimpleAnimLoopType& loop);
 int32_t StringToOrientation(const char* string, ORIENTATION& orientation);
 int32_t StringToSmoothWeights(const char* string, float& in, float& out);
-
-#endif

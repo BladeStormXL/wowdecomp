@@ -1,5 +1,4 @@
-#ifndef ENGINE_FORMATS_TABLES_TABLE_H
-#define ENGINE_FORMATS_TABLES_TABLE_H
+#pragma once
 
 #include "engine/formats/tables/PackedTable.h"
 
@@ -197,5 +196,3 @@ class Table {
 };
 
 } // namespace Formats
-
-#endif

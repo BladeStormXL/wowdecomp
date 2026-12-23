@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_MACROSUBSTRING_H
-#define WOW_SOURCE_UI_MACROSUBSTRING_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -14,5 +13,3 @@ class MacroSubstring {
     void GetText(char* buffer, uint32_t size);
     int32_t ToNumber();
 };
-
-#endif

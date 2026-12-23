@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_DBCLIENT_DBCACHEINSTANCES_H
-#define WOW_SOURCE_DB_DBCLIENT_DBCACHEINSTANCES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -65,5 +64,3 @@ void DBCache_Idle();
 void DBCache_Initialize();
 void DBCache_RegisterHandlers();
 void SetClientCacheVersion(uint32_t version);
-
-#endif

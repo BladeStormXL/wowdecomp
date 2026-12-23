@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_AREATRIGGERREC_H
-#define WOW_SOURCE_DB_REC_AREATRIGGERREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -43,5 +42,3 @@ class AreaTriggerRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

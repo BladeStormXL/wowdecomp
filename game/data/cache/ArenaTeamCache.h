@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_ARENATEAMCACHE_H
-#define WOW_SOURCE_OBJECT_ARENATEAMCACHE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -22,5 +21,3 @@ class ArenaTeamCache {
     void Pack(CDataStore* msg);
     void Unpack(CDataStore* msg);
 };
-
-#endif

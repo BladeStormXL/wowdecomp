@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEMOVIEFRAME_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEMOVIEFRAME_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -137,5 +136,3 @@ class CSimpleMovieFrame : public CSimpleFrame {
     void StopMovie();
     bool UpdateTiming();
 };
-
-#endif

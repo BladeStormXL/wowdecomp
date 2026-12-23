@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_WORLDMAPTRANSFORMSREC_H
-#define WOW_SOURCE_DB_REC_WORLDMAPTRANSFORMSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -42,5 +41,3 @@ class WorldMapTransformsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

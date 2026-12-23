@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_POWERDISPLAYREC_H
-#define WOW_SOURCE_DB_REC_POWERDISPLAYREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -41,5 +40,3 @@ class PowerDisplayRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

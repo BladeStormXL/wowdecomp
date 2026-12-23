@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_MINIGAME_MINIGAME_C_H
-#define WOW_SOURCE_MINIGAME_MINIGAME_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -59,5 +58,3 @@ class CMinigameTicTacToe_C : public CMinigame_C, CMinigameTicTacToe {
     virtual bool ValidateMoveClient(uint8_t moveType, int32_t param);
     virtual int32_t PushStateToLua(lua_State* L);
 };
-
-#endif

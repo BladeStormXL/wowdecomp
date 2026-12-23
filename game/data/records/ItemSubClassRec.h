@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_ITEMSUBCLASSREC_H
-#define WOW_SOURCE_DB_REC_ITEMSUBCLASSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -64,5 +63,3 @@ class ItemSubClassRec {
         this->m_generatedID = id;
     }
 };
-
-#endif

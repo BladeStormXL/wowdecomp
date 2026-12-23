@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SCRN_SCRN_H
-#define ENGINE_SOURCE_SCRN_SCRN_H
+#pragma once
 
 #include <cstdint>
 #include "engine/graphics/screen/Types.h"
@@ -21,5 +20,3 @@ void ScrnSetStockFont(SCRNSTOCK stockID, const char* fontTexturePath);
 void ScrnSetScreenshotFormat(const char* format);
 void ScrnScreenshot(void (*callback)(int32_t success), uint8_t* data, uint32_t size);
 void ScrnSetScreenshotQuality(uint32_t quality);
-
-#endif

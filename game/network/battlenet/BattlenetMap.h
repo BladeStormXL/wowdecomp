@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_BATTLENET_BATTLENETMAP_H
-#define WOW_SOURCE_BATTLENET_BATTLENETMAP_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -245,5 +244,3 @@ V& Battlenet::Map<V>::operator[](const MapKey& key) {
 
     return this->m_entries[index].m_value;
 }
-
-#endif

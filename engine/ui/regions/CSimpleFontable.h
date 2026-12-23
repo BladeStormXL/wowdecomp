@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEFONTABLE_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEFONTABLE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -20,5 +19,3 @@ class CSimpleFontable {
     CSimpleFontable();
     void SetFontObject(CSimpleFont* font);
 };
-
-#endif

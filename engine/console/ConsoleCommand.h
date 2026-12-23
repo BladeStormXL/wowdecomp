@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_CONSOLEBASE_CONSOLECOMMAND_H
-#define ENGINE_SOURCE_CONSOLEBASE_CONSOLECOMMAND_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -46,5 +45,3 @@ void ConsoleCommandUnregister(const char* command);
 void ConsoleCommandWriteHelp(const char* command);
 void ConsoleInitializeClientCommand();
 CONSOLECOMMAND* ParseCommand(const char* commandLine, const char** command, char* arguments, uint32_t argsbytes);
-
-#endif

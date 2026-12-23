@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_ITEM_H
-#define WOW_SOURCE_OBJECT_ITEM_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -162,5 +161,3 @@ inline int32_t CGItem::GetSpellCharges(int32_t slot) const {
 inline uint32_t CGItem::GetDataSize() {
     return sizeof(CGObjectData) + sizeof(CGItemData);
 }
-
-#endif

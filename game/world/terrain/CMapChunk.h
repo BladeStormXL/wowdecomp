@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_CMAPCHUNK_H
-#define WOW_SOURCE_WORLDCLIENT_CMAPCHUNK_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -250,5 +249,3 @@ struct SMLiquidChunk {
     uint32_t m_nFlowvs;
     SWFlowv m_flowvs [2];
 };
-
-#endif

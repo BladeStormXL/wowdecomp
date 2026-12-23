@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSERVICES_BITFIELD_H
-#define WOW_SOURCE_WOWSERVICES_BITFIELD_H
+#pragma once
 
 #include <cstdint>
 #include <cstring>
@@ -67,5 +66,3 @@ void TSBitField<T>::Load(const void* data, uint32_t byteCount, int32_t bitCount)
         memcpy(this->m_array.m_data, data, byteCount);
     }
 }
-
-#endif

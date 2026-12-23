@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_CGXFORMAT_H
-#define ENGINE_SOURCE_GX_CGXFORMAT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -47,5 +46,3 @@ struct CGxFormat {
     CGxFormat();
     CGxFormat(bool window, const C2iVector& size, CGxFormat::Format colorFormat, CGxFormat::Format depthFormat, uint32_t refreshRate, uint32_t vsync, bool fixLag, bool hwCursor, bool aspect, int32_t maximize);
 };
-
-#endif

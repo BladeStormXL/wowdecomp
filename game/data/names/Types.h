@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_TYPES_H
-#define WOW_SOURCE_GAME_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -48,5 +47,3 @@ struct LoadedWardenModule {
     uint32_t m_imageSize;
     uint32_t m_dllsLoaded;
 };
-
-#endif

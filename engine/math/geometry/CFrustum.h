@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_CFRUSTUM_H
-#define ENGINE_SOURCE_TEMPEST_CFRUSTUM_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -70,5 +69,3 @@ class CFrustum {
     void Translate(const C3Vector& v);
     CFrustum& operator=(const CFrustum& source);
 };
-
-#endif

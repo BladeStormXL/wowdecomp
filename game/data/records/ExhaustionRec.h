@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_EXHAUSTIONREC_H
-#define WOW_SOURCE_DB_REC_EXHAUSTIONREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -54,5 +53,3 @@ class ExhaustionRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

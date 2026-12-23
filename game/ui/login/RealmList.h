@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GLUE_REALMLIST_H
-#define WOW_SOURCE_GLUE_REALMLIST_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/stpl.h"
@@ -49,5 +48,3 @@ float GetRealmPopulation(REALM_INFO* realm);
 int32_t QSortCategory(const void* a, const void* b);
 void RealmListRegisterScriptFunctions();
 void RealmListUnregisterScriptFunctions();
-
-#endif

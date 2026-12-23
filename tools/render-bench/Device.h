@@ -1,5 +1,4 @@
-#ifndef TOOLS_RENDERBENCH_DEVICE_H
-#define TOOLS_RENDERBENCH_DEVICE_H
+#pragma once
 
 /**
  * What a card decides for the client, asked in small drawings with one right answer: how far a depth bias moves a surface, and
@@ -18,5 +17,3 @@ enum DEVICE_STATE {
  * @return DEVICE_RUNNING until the last frame
  */
 DEVICE_STATE DevicePaint();
-
-#endif

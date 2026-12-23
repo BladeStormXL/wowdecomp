@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_CGXGAMMARAMP_H
-#define ENGINE_SOURCE_GX_CGXGAMMARAMP_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -11,5 +10,3 @@ struct CGxGammaRamp {
 
     void Set(float gamma);
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_STORM_SOURCE_SHA1_H
-#define ENGINE_SOURCE_STORM_SOURCE_SHA1_H
+#pragma once
 
 #include <cstdint>
 
@@ -16,5 +15,3 @@ class Sha1 {
     void Append(const void* data, uint32_t size);
     void Finalize(uint8_t* const hash);
 };
-
-#endif

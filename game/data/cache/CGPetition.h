@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_CGPETITION_H
-#define WOW_SOURCE_OBJECT_CGPETITION_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -45,5 +44,3 @@ class CGPetition {
     void Pack(CDataStore* msg);
     void Unpack(CDataStore* msg);
 };
-
-#endif

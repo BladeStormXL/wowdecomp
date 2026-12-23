@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLESCROLLFRAME_H
-#define ENGINE_SOURCE_FRAME_CSIMPLESCROLLFRAME_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -68,5 +67,3 @@ class CSimpleScrollFrame : public CSimpleFrame {
     void UpdateScrollChild();
     void UpdateScrollChildRect(float w, float h);
 };
-
-#endif

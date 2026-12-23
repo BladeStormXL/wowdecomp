@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_VULKAN_SHADERSETUP_H
-#define ENGINE_SOURCE_GX_VULKAN_SHADERSETUP_H
+#pragma once
 
 namespace GxVk {
 
@@ -19,5 +18,3 @@ void PrepareShaders(const char* locale);
 void SaveShaders();
 
 } // namespace GxVk
-
-#endif

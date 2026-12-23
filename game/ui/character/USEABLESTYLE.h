@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_USEABLESTYLE_H
-#define WOW_SOURCE_UI_USEABLESTYLE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -18,5 +17,3 @@ struct USEABLESTYLE : public TSHashObject<USEABLESTYLE, HASHKEY_NONE> {
 
     ~USEABLESTYLE();
 };
-
-#endif

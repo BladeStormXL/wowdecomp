@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLETITLEREGION_H
-#define ENGINE_SOURCE_FRAME_CSIMPLETITLEREGION_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -15,5 +14,3 @@ class CSimpleTitleRegion : public CScriptRegion {
 
     virtual int32_t GetScriptMetaTable();
 };
-
-#endif

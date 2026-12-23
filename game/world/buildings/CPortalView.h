@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_CPORTALVIEW_H
-#define WOW_SOURCE_WORLDCLIENT_CPORTALVIEW_H
+#pragma once
 
 #include <cfloat>
 #include <cstddef>
@@ -29,5 +28,3 @@ inline CPortalView::CPortalView() {
     this->m_rect.maxY = -FLT_MAX;
     this->m_maxViewDepth = -1.0f;
 }
-
-#endif

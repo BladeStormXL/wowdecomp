@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_MODEL2_TYPES_H
-#define ENGINE_SOURCE_MODEL2_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -331,5 +330,3 @@ class CM2ModelCall {
 
     CM2ModelCall();
 };
-
-#endif

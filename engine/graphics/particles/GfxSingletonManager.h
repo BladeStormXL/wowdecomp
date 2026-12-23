@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SERVICES_GFXSINGLETONMANAGER_H
-#define ENGINE_SOURCE_SERVICES_GFXSINGLETONMANAGER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -50,5 +49,3 @@ class RibbonManager {
     ~RibbonManager();
     void Flush();
 };
-
-#endif

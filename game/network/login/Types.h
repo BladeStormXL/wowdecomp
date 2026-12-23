@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSERVICES_TYPES_H
-#define WOW_SOURCE_WOWSERVICES_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -217,5 +216,3 @@ struct REALM_INFO {
     uint16_t versionBuild;
     uint8_t unused_0146[2];
 };
-
-#endif

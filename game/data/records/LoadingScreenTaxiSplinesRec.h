@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_LOADINGSCREENTAXISPLINESREC_H
-#define WOW_SOURCE_DB_REC_LOADINGSCREENTAXISPLINESREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -40,5 +39,3 @@ class LoadingScreenTaxiSplinesRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

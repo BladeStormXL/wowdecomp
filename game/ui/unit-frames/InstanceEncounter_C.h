@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_INSTANCEENCOUNTER_C_H
-#define WOW_SOURCE_UI_INSTANCEENCOUNTER_C_H
+#pragma once
 
 #include <cstdint>
 #include "game/network/Types.h"
@@ -58,5 +57,3 @@ class CGInstanceEncounter_C {
 };
 
 int32_t Packet_SMSG_UPDATE_INSTANCE_ENCOUNTER_UNIT(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
-
-#endif

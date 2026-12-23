@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_LFGLIST_H
-#define WOW_SOURCE_UI_LFGLIST_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -54,5 +53,3 @@ class LFGLIST {
 };
 
 void LFGNameCacheCallback(int32_t id, const WOWGUID& guid, void* param, bool success);
-
-#endif

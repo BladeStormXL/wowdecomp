@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_DRESSUPMODELFRAME_H
-#define WOW_SOURCE_UI_DRESSUPMODELFRAME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -48,5 +47,3 @@ class CGDressUpModelFrame : public CGCharacterModelBase {
     void TryOnWithVisual(int32_t itemId, int32_t visual, int32_t suggestedWeaponSlot);
     void TryOnItem(CGItem_C* item, int32_t hand);
 };
-
-#endif

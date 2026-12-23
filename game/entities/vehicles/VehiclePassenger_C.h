@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_VEHICLEPASSENGER_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_VEHICLEPASSENGER_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -201,5 +200,3 @@ class CVehiclePassenger_C {
     void ExecuteAllDeferredVehicleTransitionAnimSplines();
     static void OnSetActiveMover(CGUnit_C* unit);
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_C4QUATERNION_H
-#define ENGINE_SOURCE_TEMPEST_C4QUATERNION_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -44,5 +43,3 @@ class C4Quaternion {
 };
 
 C4Quaternion operator*(const C4Quaternion& l, const C4Quaternion& r);
-
-#endif

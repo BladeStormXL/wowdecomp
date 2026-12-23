@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_GTCHANCETOMELEECRITBASEREC_H
-#define WOW_SOURCE_DB_REC_GTCHANCETOMELEECRITBASEREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -37,5 +36,3 @@ class gtChanceToMeleeCritBaseRec {
         this->m_generatedID = id;
     }
 };
-
-#endif

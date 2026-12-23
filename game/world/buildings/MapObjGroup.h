@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_MAPOBJGROUP_H
-#define WOW_SOURCE_WORLDCLIENT_MAPOBJGROUP_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -550,5 +549,3 @@ void CAaBsp_Query_AaBox<T>::GetFaceIndices(uint32_t nodeIndex, const CAaBox& que
         this->GetFaceIndices(node->negChild, part, negBounds);
     }
 }
-
-#endif

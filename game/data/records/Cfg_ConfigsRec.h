@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_CFG_CONFIGSREC_H
-#define WOW_SOURCE_DB_REC_CFG_CONFIGSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -40,5 +39,3 @@ class Cfg_ConfigsRec {
         this->m_generatedID = id;
     }
 };
-
-#endif

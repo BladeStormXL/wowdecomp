@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_VULKAN_SHADERPACK_H
-#define ENGINE_SOURCE_GX_VULKAN_SHADERPACK_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -115,5 +114,3 @@ class ShaderPack {
 ShaderPack& GetShaderPack();
 
 } // namespace GxVk
-
-#endif

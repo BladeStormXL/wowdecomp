@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_CGXTEX_H
-#define ENGINE_SOURCE_GX_CGXTEX_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -59,5 +58,3 @@ class CGxTex {
     CGxTex(EGxTexTarget target, uint32_t width, uint32_t height, uint32_t depth, EGxTexFormat format, EGxTexFormat dataFormat, CGxTexFlags flags, void* userArg, GxTexUserFunc userFunc, const char* name);
     ~CGxTex();
 };
-
-#endif

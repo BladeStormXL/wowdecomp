@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GLUE_COMPONENTDATA_H
-#define WOW_SOURCE_GLUE_COMPONENTDATA_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -77,5 +76,3 @@ inline void ComponentData::SetPreferences(const CharacterPreferences* preference
     this->preferences.m_facialHairId = preferences->m_facialHairId;
     this->preferences.m_hairStyleId = preferences->m_hairStyleId;
 }
-
-#endif

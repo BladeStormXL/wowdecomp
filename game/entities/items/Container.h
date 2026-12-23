@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_CONTAINER_H
-#define WOW_SOURCE_OBJECT_CONTAINER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -51,5 +50,3 @@ class CGContainerData {
 inline uint32_t CGContainer::GetDataSize() {
     return sizeof(CGObjectData) + sizeof(CGItemData) + sizeof(CGContainerData);
 }
-
-#endif

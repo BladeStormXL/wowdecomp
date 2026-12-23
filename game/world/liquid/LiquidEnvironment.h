@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_LIQUIDENVIRONMENT_H
-#define WOW_SOURCE_WORLDCLIENT_LIQUIDENVIRONMENT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -25,5 +24,3 @@ namespace Liquid {
 
     void ClearClientEnvironments();
 }
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_C2IVECTOR_H
-#define ENGINE_SOURCE_TEMPEST_C2IVECTOR_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -13,5 +12,3 @@ class C2iVector {
 };
 
 bool operator<(const C2iVector& l, const C2iVector& r);
-
-#endif

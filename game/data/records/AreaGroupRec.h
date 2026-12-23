@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_AREAGROUPREC_H
-#define WOW_SOURCE_DB_REC_AREAGROUPREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -41,5 +40,3 @@ class AreaGroupRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

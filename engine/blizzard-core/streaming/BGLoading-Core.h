@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_BGLOADING_CORE_H
-#define ENGINE_SOURCE_BLIZZARDCORE_BGLOADING_CORE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -18,5 +17,3 @@ class CacheManager {
     uint8_t unused_0009[2];
 };
 }
-
-#endif

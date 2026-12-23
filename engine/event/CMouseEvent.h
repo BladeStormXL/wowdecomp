@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_EVENT_CMOUSEEVENT_H
-#define ENGINE_SOURCE_EVENT_CMOUSEEVENT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -21,5 +20,3 @@ class CMouseEvent : public CEvent, public EVENT_DATA_MOUSE {
     CMouseEvent();
     CMouseEvent& operator=(const EVENT_DATA_MOUSE& data);
 };
-
-#endif

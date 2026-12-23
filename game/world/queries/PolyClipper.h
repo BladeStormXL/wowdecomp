@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_POLYCLIPPER_H
-#define WOW_SOURCE_WORLDCLIENT_POLYCLIPPER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -75,5 +74,3 @@ class PCResultsIterator {
     bool HasFinished() const;
     void Next();
 };
-
-#endif

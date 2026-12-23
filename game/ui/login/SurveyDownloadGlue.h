@@ -1,9 +1,6 @@
-#ifndef WOW_SOURCE_GLUE_SURVEYDOWNLOADGLUE_H
-#define WOW_SOURCE_GLUE_SURVEYDOWNLOADGLUE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
 
 class CGlueMgr;
-
-#endif

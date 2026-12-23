@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_SAND_H
-#define WOW_SOURCE_WORLDCLIENT_SAND_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -54,5 +53,3 @@ class Sand {
     void InitGrain(SandGrainParticle* grain, float time);
     void UpdatePacket(Packet<SandGrainParticleBuffer>* packet, float count);
 };
-
-#endif

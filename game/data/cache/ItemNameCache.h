@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_ITEMNAMECACHE_H
-#define WOW_SOURCE_OBJECT_ITEMNAMECACHE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -17,5 +16,3 @@ class ItemNameCache_C {
     void Pack(CDataStore* msg);
     void Unpack(CDataStore* msg);
 };
-
-#endif

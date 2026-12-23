@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSYSMESSAGEOUTPUT_H
-#define WOW_SOURCE_WOWSYSMESSAGEOUTPUT_H
+#pragma once
 
 #include <cstdint>
 #include "engine/base/Types.h"
@@ -26,5 +25,3 @@ class WowSysMessageOutput {
     static void Show();
     static void Shutdown();
 };
-
-#endif

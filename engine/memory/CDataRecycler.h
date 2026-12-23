@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_CDATARECYCLER_H
-#define ENGINE_SOURCE_BASE_CDATARECYCLER_H
+#pragma once
 
 #include <cstdint>
 
@@ -44,5 +43,3 @@ class CDataRecycler {
     void Link(Node** list, NodeBlock* nodeBlock);
     void* Unlink(void** list);
 };
-
-#endif

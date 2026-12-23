@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_MAPCHUNKLIQUID_H
-#define WOW_SOURCE_WORLDCLIENT_MAPCHUNKLIQUID_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -62,5 +61,3 @@ class CMapChunkLiquid {
     CMapChunkLiquid();
     ~CMapChunkLiquid();
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_VEHICLESEATREC_H
-#define WOW_SOURCE_DB_REC_VEHICLESEATREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -174,5 +173,3 @@ class VehicleSeatRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

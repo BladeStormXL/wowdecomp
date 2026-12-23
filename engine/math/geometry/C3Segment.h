@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_C3SEGMENT_H
-#define ENGINE_SOURCE_TEMPEST_C3SEGMENT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -11,5 +10,3 @@ struct C3Segment {
 
     C3Vector Lerp(float t) const;
 };
-
-#endif

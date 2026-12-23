@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SCREENEFFECTREC_H
-#define WOW_SOURCE_DB_REC_SCREENEFFECTREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -57,5 +56,3 @@ class ScreenEffectRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

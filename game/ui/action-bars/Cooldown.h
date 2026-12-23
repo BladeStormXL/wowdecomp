@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_COOLDOWN_H
-#define WOW_SOURCE_UI_COOLDOWN_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -94,5 +93,3 @@ class CGCooldown : public CSimpleFrame {
     void SetCooldown(uint32_t start, uint32_t duration);
     void UpdateColors();
 };
-
-#endif

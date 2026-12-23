@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_IOUNIT_IOFILEUNIT_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_IOUNIT_IOFILEUNIT_H
+#pragma once
 
 #include <cstdint>
 #include "engine/blizzard-core/files/IOUnit.h"
@@ -44,5 +43,3 @@ namespace System_Mopaq {
 IOUnbufferedFileUnit* OpenDiskFile(IOUnitContainer* container, const char* path, int32_t flags);
 
 }
-
-#endif

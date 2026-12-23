@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_CDATASTORE_H
-#define ENGINE_SOURCE_BASE_CDATASTORE_H
+#pragma once
 
 #include <cstdint>
 #include <cstring>
@@ -294,5 +293,3 @@ void CDataStoreCache<size>::DetachBuffer(void** data, uint32_t* size_, uint32_t*
         *size_ = detachedSize;
     }
 }
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_BLIT_H
-#define ENGINE_SOURCE_GX_BLIT_H
+#pragma once
 
 #include <cstdint>
 #include "engine/graphics/device/Types.h"
@@ -145,5 +144,3 @@ void DxtDecodeBlock(const Dxt1Block* block, CImVector** rows, const DxtRect& rec
 
 uint32_t CalcRowStride(BlitFormat format, uint32_t width, uint32_t height);
 int32_t Blit(const C2iVector& size, BlitAlpha alpha, const void* src, uint32_t srcStride, BlitFormat srcFmt, void* dst, uint32_t dstStride, BlitFormat dstFmt);
-
-#endif

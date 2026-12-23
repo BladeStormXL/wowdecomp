@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_UTIL_SHA1_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_UTIL_SHA1_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -34,5 +33,3 @@ void SHA1_Init(SHA1_CONTEXT* context);
 uint8_t* SHA1_InterleaveHash(uint8_t* out, const uint8_t* in, uint32_t len);
 void SHA1_Transform(uint32_t* state, uint8_t* buffer);
 void SHA1_Update(SHA1_CONTEXT* context, const uint8_t* data, uint32_t len);
-
-#endif

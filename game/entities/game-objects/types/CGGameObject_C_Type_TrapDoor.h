@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_CGGAMEOBJECT_C_TYPE_TRAPDOOR_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_CGGAMEOBJECT_C_TYPE_TRAPDOOR_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -14,5 +13,3 @@ class CGGameObject_C_Type_TrapDoor : public CGGameObject_C_Type_TransportBase {
 
     CGGameObject_C_Type_TrapDoor(CGGameObject_C* owner);
 };
-
-#endif

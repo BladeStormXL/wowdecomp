@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_OVERRIDESPELLDATAREC_H
-#define WOW_SOURCE_DB_REC_OVERRIDESPELLDATAREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -49,5 +48,3 @@ class OverrideSpellDataRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

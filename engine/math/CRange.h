@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_CRANGE_H
-#define ENGINE_SOURCE_TEMPEST_CRANGE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -19,5 +18,3 @@ class CiRange {
     int32_t l;
     int32_t h;
 };
-
-#endif

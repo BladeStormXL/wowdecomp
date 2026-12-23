@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_SOUNDINTERFACE_SOUNDINTERFACE2_H
-#define WOW_SOURCE_SOUNDINTERFACE_SOUNDINTERFACE2_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -306,5 +305,3 @@ class SI2 {
 
 class CGItem_C;
 SI2_RESULT SndInterfacePlayItemSound(ITEMSOUNDTYPE type, CGItem_C* item);
-
-#endif

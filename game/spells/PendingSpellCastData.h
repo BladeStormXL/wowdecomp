@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_MAGIC_MAGICCLIENT_PENDINGSPELLCASTDATA_H
-#define WOW_SOURCE_MAGIC_MAGICCLIENT_PENDINGSPELLCASTDATA_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -71,5 +70,3 @@ class PendingSpellCastData {
 class CDataStore;
 
 void SpellGetCastTargets(PendingSpellCastData* data, CDataStore* msg);
-
-#endif

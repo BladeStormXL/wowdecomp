@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SHADEREFFECT_SHADEREFFECTPARSER_H
-#define ENGINE_SOURCE_SHADEREFFECT_SHADEREFFECTPARSER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -35,5 +34,3 @@ class CShaderEffectParser {
     static void ParseFixedFunc(char* data, uint32_t size, uint32_t& pos, char (*args)[64], uint32_t argCount, ParsedEffect* effect);
     static void ParseShader(char* data, uint32_t size, uint32_t& pos, char (*args)[64], uint32_t argCount, ParsedEffect* effect);
 };
-
-#endif

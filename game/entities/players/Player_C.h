@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_PLAYER_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_PLAYER_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -734,5 +733,3 @@ enum AURA_CHANGE_MODEL_FLAGS : uint32_t {
 
 uint32_t GetVisibleAuraEffectDisplay();
 uint32_t GetVisibleAuraEffectFlags();
-
-#endif

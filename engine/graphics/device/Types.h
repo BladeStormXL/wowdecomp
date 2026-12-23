@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_TYPES_H
-#define ENGINE_SOURCE_GX_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -445,5 +444,3 @@ enum EGxuDrawListSorting {
     GxuSort_VtxStream = 1,
     GxuSorts_Last = 2,
 };
-
-#endif

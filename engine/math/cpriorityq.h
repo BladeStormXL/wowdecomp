@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_CPRIORITYQ_H
-#define ENGINE_SOURCE_TEMPEST_CPRIORITYQ_H
+#pragma once
 
 #include <typeinfo>
 #include "engine/math/cdyntable.h"
@@ -25,5 +24,3 @@ class CPriorityQ : public CDynTable<T> {
         (void)grew;
     }
 };
-
-#endif

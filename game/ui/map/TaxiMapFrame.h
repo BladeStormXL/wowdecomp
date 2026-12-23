@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_TAXIMAPFRAME_H
-#define WOW_SOURCE_UI_TAXIMAPFRAME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -84,6 +83,3 @@ class CGTaxiMap {
 
 bool TaxiRouteExists(uint32_t from, uint32_t to);
 int32_t TaxiNodeCost(uint32_t index);
-
-
-#endif

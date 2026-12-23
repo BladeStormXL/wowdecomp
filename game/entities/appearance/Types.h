@@ -1,5 +1,4 @@
-#ifndef WOW_COMMON_COMPONENTCORE_TYPES_H
-#define WOW_COMMON_COMPONENTCORE_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -306,5 +305,3 @@ inline CharVariationList::CharVariationList() {
     this->variationCount = 0;
     this->variationArray = nullptr;
 }
-
-#endif

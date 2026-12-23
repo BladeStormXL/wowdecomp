@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_CONSOLEBASE_ICONSOLE_H
-#define ENGINE_SOURCE_CONSOLEBASE_ICONSOLE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -10,5 +9,3 @@ void ConsolePostClose();
 void ConsolePrintf(const char* format, ...);
 void ConsoleWrite(const char* str, COLOR_T color);
 void ConsoleWriteA(const char* format, COLOR_T color, ...);
-
-#endif

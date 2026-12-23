@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_MAPLIGHT_H
-#define WOW_SOURCE_WORLDCLIENT_MAPLIGHT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -32,5 +31,3 @@ class CMapCacheLight {
     public:
     uint8_t unused_0000[132];
 };
-
-#endif

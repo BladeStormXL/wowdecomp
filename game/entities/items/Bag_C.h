@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_BAG_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_BAG_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -171,5 +170,3 @@ int32_t FindItemIDCallback(const CGItem_C* item, void* param);
 int32_t FindItemClassCallback(const CGItem_C* item, void* param);
 int32_t GetItemLimitCategoryCallback(const CGItem_C* item, void* param);
 int32_t GetDisplayErrorByInventoryError(int32_t error);
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_MERCHANTFRAME_H
-#define WOW_SOURCE_UI_MERCHANTFRAME_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -55,5 +54,3 @@ class CGMerchantInfo {
 
 void MerchantRegisterScriptFunctions();
 void MerchantUnregisterScriptFunctions();
-
-#endif

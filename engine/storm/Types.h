@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_STORM_H_TYPES_H
-#define ENGINE_SOURCE_STORM_H_TYPES_H
+#pragma once
 
 #include <cstdint>
 
@@ -75,5 +74,3 @@ struct _CMDERROR {
     const char* itemstr;
     const char* errorstr;
 };
-
-#endif

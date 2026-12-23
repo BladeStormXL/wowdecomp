@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_OS_OSURLDOWNLOAD_H
-#define ENGINE_SOURCE_OS_OSURLDOWNLOAD_H
+#pragma once
 
 #include <cstdint>
 
@@ -52,5 +51,3 @@ bool OsURLDownload(const char* url, OsURLDownloadCallback callback, void* param)
  * answer. For the end of the client, which must not leave before these callbacks.
  */
 void OsURLDownloadCancelAll();
-
-#endif

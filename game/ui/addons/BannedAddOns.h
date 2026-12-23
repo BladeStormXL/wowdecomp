@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UIUTIL_BANNEDADDONS_H
-#define WOW_SOURCE_UIUTIL_BANNEDADDONS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -33,5 +32,3 @@ bool IsBannedAddOn(const char* name, const char* version);
 int32_t LoadBannedAddOns();
 BannedAddOnCache* RegisterBannedAddOn(int32_t id, const int32_t* lastModified, int32_t* updated);
 int32_t SaveBannedAddOns();
-
-#endif

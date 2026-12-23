@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_DETAILDOODAD_H
-#define WOW_SOURCE_WORLDCLIENT_DETAILDOODAD_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -166,5 +165,3 @@ inline CDetailDoodadInstBatch::~CDetailDoodadInstBatch() {
     STORM_ASSERT(m_vertexBuf == nullptr);
     STORM_ASSERT(m_indexBuf == nullptr);
 }
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_MATHSTATE_H
-#define WOW_SOURCE_UI_MATHSTATE_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <cstddef>
@@ -250,5 +249,3 @@ class CFormula {
     bool IsValid() const { return this->m_status == STATUS_OK; } // (inferred)
     float Evaluate(const SpellRec* spell, int32_t spellLevel, int32_t scale, int32_t parseUnit, int32_t parsePet, int32_t noModifiers);
 };
-
-#endif

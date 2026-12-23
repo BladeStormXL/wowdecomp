@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_OBJECTALLOC_H
-#define ENGINE_SOURCE_BASE_OBJECTALLOC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -14,5 +13,3 @@ void* ObjectPtr(uint32_t heapId, uint32_t memHandle);
 struct TObjectAllocMemHandle {
     uint32_t memHandle;
 };
-
-#endif

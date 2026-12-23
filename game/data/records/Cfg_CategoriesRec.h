@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_CFG_CATEGORIESREC_H
-#define WOW_SOURCE_DB_REC_CFG_CATEGORIESREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -47,5 +46,3 @@ class Cfg_CategoriesRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

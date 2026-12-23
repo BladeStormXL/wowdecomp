@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_IOUNIT_IOUNIT_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_IOUNIT_IOUNIT_H
+#pragma once
 
 #include <cstdint>
 #include "engine/blizzard-core/threads/Lock.h"
@@ -75,5 +74,3 @@ class IOLockUnit : public IOUnitWithIdentifier<'lock'> {
 
     IOLockUnit(IOUnit* next, bool ownsMemory);
 };
-
-#endif

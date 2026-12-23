@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_STREAMING_REPAIRCACHE_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_STREAMING_REPAIRCACHE_H
+#pragma once
 
 #include <cstdint>
 #include <map>
@@ -49,5 +48,3 @@ extern RepairCache s_repairCache;
 
 }
 }
-
-#endif

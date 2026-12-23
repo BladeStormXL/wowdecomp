@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_VULKAN_WORLDRENDERERVULKAN_H
-#define ENGINE_SOURCE_GX_VULKAN_WORLDRENDERERVULKAN_H
+#pragma once
 
 #include <atomic>
 #include <deque>
@@ -64,5 +63,3 @@ class WorldRendererVulkan final : public WorldRenderer {
     EGxTexFilter m_filter = GxTex_LinearMipLinear;
     uint32_t m_anisotropy = 1;
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_CGXVERTEXPC_H
-#define ENGINE_SOURCE_GX_CGXVERTEXPC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -10,5 +9,3 @@ struct CGxVertexPC {
     C3Vector p;
     CImVector c;
 };
-
-#endif

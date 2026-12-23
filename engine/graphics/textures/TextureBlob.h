@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SERVICES_TEXTUREBLOB_H
-#define ENGINE_SOURCE_SERVICES_TEXTUREBLOB_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -80,5 +79,3 @@ class CTextureBlob {
     void HashTextures();
     void RemoveTextures();
 };
-
-#endif

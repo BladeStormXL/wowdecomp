@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_CGGAMEOBJECT_C_TYPE_DUNGEONDIFFICULTY_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_CGGAMEOBJECT_C_TYPE_DUNGEONDIFFICULTY_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -19,5 +18,3 @@ class CGGameObject_C_Type_DungeonDifficulty : public CGGameObject_C_TypeBase {
     int32_t GetMapID() const;
     int32_t GetDifficulty() const;
 };
-
-#endif

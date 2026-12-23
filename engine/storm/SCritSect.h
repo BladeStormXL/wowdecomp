@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_STORM_H_SCRITSECT_H
-#define ENGINE_SOURCE_STORM_H_SCRITSECT_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -15,5 +14,3 @@ class CCritSect {
     void Leave();
     void Leave(int32_t fromwriting);
 };
-
-#endif

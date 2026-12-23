@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_BUFFER_H
-#define ENGINE_SOURCE_GX_BUFFER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -17,5 +16,3 @@ class VertexBufDesc {
 namespace Buffer {
     extern const VertexBufDesc s_vertexBufDesc[GxVertexBufferFormats_Last];
 }
-
-#endif

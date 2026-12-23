@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLPFILE_TYPES_H
-#define ENGINE_SOURCE_BLPFILE_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -75,5 +74,3 @@ enum MipMapAlgorithm {
     MMA_KAISER = 3,
     MMA_LINEARLIGHTKAISER = 4,
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_ITEMEXTENDEDCOSTREC_H
-#define WOW_SOURCE_DB_REC_ITEMEXTENDEDCOSTREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -46,5 +45,3 @@ class ItemExtendedCostRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

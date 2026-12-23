@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_SOUNDINTERFACE_SOUNDINTERFACE2EMOTES_H
-#define WOW_SOURCE_SOUNDINTERFACE_SOUNDINTERFACE2EMOTES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -11,5 +10,3 @@ struct TEXTEMOTELOOKUP {
 
     TEXTEMOTELOOKUP();
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_BATTLENET_BATTLENET_H
-#define WOW_SOURCE_BATTLENET_BATTLENET_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -186,5 +185,3 @@ void Battlenet::Delete(T* object) {
         allocator->Free(object);
     }
 }
-
-#endif

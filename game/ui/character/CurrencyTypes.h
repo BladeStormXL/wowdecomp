@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CURRENCYTYPES_H
-#define WOW_SOURCE_UI_CURRENCYTYPES_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -53,5 +52,3 @@ class CGCurrencyTypes {
 int32_t Script_GetCurrencyListInfo(lua_State* L);
 void CurrencyTypesRegisterScriptFunctions();
 void CurrencyTypesUnregisterScriptFunctions();
-
-#endif

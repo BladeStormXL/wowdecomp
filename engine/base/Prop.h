@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_PROP_H
-#define ENGINE_SOURCE_BASE_PROP_H
+#pragma once
 
 #include "engine/base/Types.h"
 
@@ -11,5 +10,3 @@ HPROPCONTEXT PropGetSelectedContext();
 void PropInitialize();
 void PropSelectContext(HPROPCONTEXT context);
 void PropSet(PROPERTY id, void* value);
-
-#endif

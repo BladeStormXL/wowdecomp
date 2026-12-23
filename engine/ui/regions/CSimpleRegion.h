@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEREGION_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEREGION_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -64,5 +63,3 @@ void ApplyRotationAnim(C3Vector* positions, FRAMEPOINT origin, const C2Vector& o
 void ApplyScaleAnim(C3Vector* positions, FRAMEPOINT origin, const C2Vector& offset, const C2Vector& scale);
 void ApplyTranslationAnim(C3Vector* positions, const C2Vector& translation);
 C3Vector& ApplyTranslationAnim(C3Vector& position, const C2Vector& translation);
-
-#endif

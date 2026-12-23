@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEANIM_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEANIM_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -140,5 +139,3 @@ class CSimpleAnim : public CScriptObject {
 };
 
 void ReadOrigin(lua_State* L, int32_t index, FRAMEPOINT& point, C2Vector& offset);
-
-#endif

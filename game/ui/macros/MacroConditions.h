@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_MACROCONDITIONS_H
-#define WOW_SOURCE_UI_MACROCONDITIONS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -48,5 +47,3 @@ int32_t EvaluateSpec(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>*
 int32_t EvaluateVehicleUI(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args);
 int32_t EvaluateUnitHasVehicleUI(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args);
 int32_t EvaluateCursor(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args);
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_FILE_FILESTACK_STREAMING_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_FILE_FILESTACK_STREAMING_H
+#pragma once
 
 #include <cstdint>
 #include <map>
@@ -57,5 +56,3 @@ bool stream_shutdown(Blizzard::File::Filesystem* fs, FileParms* parms);
 
 }
 }
-
-#endif

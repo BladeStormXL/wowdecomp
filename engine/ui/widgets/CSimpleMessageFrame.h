@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEMESSAGEFRAME_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEMESSAGEFRAME_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -102,5 +101,3 @@ class CSimpleMessageFrame : public CSimpleFrame, public CSimpleFontedFrame {
     void ScrollMessages(uint32_t start);
     void ShowLineNode(CSimpleMessageFrameLineNode* node, float timeVisible, float fadeDuration);
 };
-
-#endif

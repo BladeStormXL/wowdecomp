@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_LIQUIDSYSTEM_TYPES_H
-#define WOW_SOURCE_LIQUIDSYSTEM_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -29,5 +28,3 @@ struct SMLiquidInstance {
     uint32_t offsetExistsBitmap;
     uint32_t vtxOffset;
 };
-
-#endif

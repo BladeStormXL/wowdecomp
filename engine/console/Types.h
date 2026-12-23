@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_CONSOLEBASE_TYPES_H
-#define ENGINE_SOURCE_CONSOLEBASE_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -29,5 +28,3 @@ enum COLOR_T {
     BACKGROUND_COLOR = 8,
     NUM_COLORTYPES = 9,
 };
-
-#endif

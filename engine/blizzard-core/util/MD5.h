@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_INCLUDE_BLIZZARD_UTIL_MD5_H
-#define ENGINE_SOURCE_BLIZZARDCORE_INCLUDE_BLIZZARD_UTIL_MD5_H
+#pragma once
 
 #include <cstdint>
 
@@ -22,5 +21,3 @@ void HashString(uint8_t* digest, const char* str);
 
 }
 }
-
-#endif

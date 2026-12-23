@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GLUE_CHARACTERSELECTIONDISPLAY_H
-#define WOW_SOURCE_GLUE_CHARACTERSELECTIONDISPLAY_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -23,5 +22,3 @@ struct CharacterSelectionDisplay {
     CharacterSelectionDisplay();
     ~CharacterSelectionDisplay();
 };
-
-#endif

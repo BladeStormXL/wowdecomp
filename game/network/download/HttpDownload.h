@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSVCS_WOWSVCSCLIENT_HTTPDOWNLOAD_H
-#define WOW_SOURCE_WOWSVCS_WOWSVCSCLIENT_HTTPDOWNLOAD_H
+#pragma once
 
 #include <cstdint>
 #include <string>
@@ -46,5 +45,3 @@ class HttpDownload {
     int64_t Size();
     const char* TargetName();
 };
-
-#endif

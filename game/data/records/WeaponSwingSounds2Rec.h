@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_WEAPONSWINGSOUNDS2REC_H
-#define WOW_SOURCE_DB_REC_WEAPONSWINGSOUNDS2REC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -41,5 +40,3 @@ class WeaponSwingSounds2Rec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

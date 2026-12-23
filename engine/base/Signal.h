@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_SIGNAL_H
-#define ENGINE_SOURCE_BASE_SIGNAL_H
+#pragma once
 
 #include <chrono>
 #include <condition_variable>
@@ -40,5 +39,3 @@ class Signal {
     std::condition_variable m_changed;
     bool m_raised = false;
 };
-
-#endif

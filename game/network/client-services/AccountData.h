@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSVCS_WOWSVCSCLIENT_ACCOUNTDATA_H
-#define WOW_SOURCE_WOWSVCS_WOWSVCSCLIENT_ACCOUNTDATA_H
+#pragma once
 
 #include <cstdint>
 #include "engine/platform/OsFile.h"
@@ -58,5 +57,3 @@ void UploadAccountData();
 void DownloadAccountData();
 
 void AccountDataDestroy(bool global);
-
-#endif

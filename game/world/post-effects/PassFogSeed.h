@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_PASSFOGSEED_H
-#define WOW_SOURCE_GAME_GAMECLIENT_PASSFOGSEED_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -23,5 +22,3 @@ class PassFogSeed : public FFX::Pass {
 
     PassFogSeed(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend);
 };
-
-#endif

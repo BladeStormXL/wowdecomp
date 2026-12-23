@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_LOG_LOG_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_LOG_LOG_H
+#pragma once
 
 #include <cstdarg>
 #include <cstdint>
@@ -79,5 +78,3 @@ bool Reopen(int32_t logClass, const char* name, FILE*& file, int32_t& index, boo
 void ShutdownProc();
 
 }
-
-#endif

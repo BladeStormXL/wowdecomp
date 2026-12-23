@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_MISTS_H
-#define WOW_SOURCE_WORLDCLIENT_MISTS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -45,5 +44,3 @@ class Mists {
     void CreateMist(Mist* mist, uint32_t startTick);
     void Render();
 };
-
-#endif

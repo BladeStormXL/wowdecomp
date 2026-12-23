@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_MIRRORCHECK_H
-#define WOW_SOURCE_OBJECT_MIRRORCHECK_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/storm.h"
@@ -36,6 +35,4 @@ inline void MirrorCheckSavedRange(const uint32_t* fields, uint32_t numFields, ui
         }
     }
 }
-#endif
-
 #endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_MODEL2_M2MODELGROUP_H
-#define ENGINE_SOURCE_MODEL2_M2MODELGROUP_H
+#pragma once
 
 #include <cstdint>
 #include "engine/graphics/device/CGxDevice.h"
@@ -45,5 +44,3 @@ void DrawModelGroup(CGxBatch& batch, const M2SkinSection* section, uint32_t coun
         done += models;
     }
 }
-
-#endif

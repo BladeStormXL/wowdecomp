@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SERVICES_CAMERAINT_H
-#define ENGINE_SOURCE_SERVICES_CAMERAINT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -36,5 +35,3 @@ class CCamera : public CDataMgr {
     virtual ~CCamera();
     void SetupWorldProjection(const CRect& projectionRect, uint32_t flags);
 };
-
-#endif

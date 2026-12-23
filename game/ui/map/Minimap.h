@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_MINIMAP_H
-#define WOW_SOURCE_GAME_GAMECLIENT_MINIMAP_H
+#pragma once
 
 #include <cstdint>
 
@@ -17,5 +16,3 @@ static const uint32_t MAX_MINIMAP_TILES = 256;
 void MinimapGetPartyMembers(MEMBERINFO* members);
 void MinimapGetRaidMembers(MEMBERINFO* members);
 int32_t MinimapBuildPOIDirectionData(TSGrowableArray<POIDIRECTIONDATA>* directionData);
-
-#endif

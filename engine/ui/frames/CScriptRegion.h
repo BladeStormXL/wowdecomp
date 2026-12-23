@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSCRIPTREGION_H
-#define ENGINE_SOURCE_FRAME_CSCRIPTREGION_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -58,5 +57,3 @@ class CScriptRegion : public CScriptObject, public CLayoutFrame {
     bool ProtectedFunctionsAllowed();
     void RegisterAnimGroup(CSimpleAnimGroup* group);
 };
-
-#endif

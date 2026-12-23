@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_OS_GUI_H
-#define ENGINE_SOURCE_OS_GUI_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -242,6 +241,3 @@ void OsGuiSetWindowTitle(OsGuiHandle window, const char* title);
  * that is scaled: it is the one of the screen the window is on, or of the main screen while there is no window.
  */
 void OsGuiAdjustWindowRect(RECT& rect, uint32_t style, OsGuiHandle window);
-
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_CMOVEMENTSTATUS_H
-#define WOW_SOURCE_OBJECT_CMOVEMENTSTATUS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -38,5 +37,3 @@ struct CMovementStatus {
 
 CDataStore& operator>>(CDataStore& msg, CMovementStatus& status);
 CDataStore& operator<<(CDataStore& msg, const CMovementStatus& status);
-
-#endif

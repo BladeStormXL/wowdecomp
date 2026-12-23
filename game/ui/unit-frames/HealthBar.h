@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_HEALTHBAR_H
-#define WOW_SOURCE_UI_HEALTHBAR_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -37,5 +36,3 @@ class CGSimpleHealthBar : public CSimpleStatusBar {
     void InstallMirrorHandlers();
     void RemoveMirrorHandlers();
 };
-
-#endif

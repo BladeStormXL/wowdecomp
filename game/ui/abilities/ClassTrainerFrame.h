@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CLASSTRAINERFRAME_H
-#define WOW_SOURCE_UI_CLASSTRAINERFRAME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -98,5 +97,3 @@ void TrainerItemCallback(int32_t id, const WOWGUID& guid, void* param, bool succ
 
 void ClassTrainerRegisterScriptFunctions();
 void ClassTrainerUnregisterScriptFunctions();
-
-#endif

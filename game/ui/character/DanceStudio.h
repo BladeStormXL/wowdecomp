@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_DANCESTUDIO_H
-#define WOW_SOURCE_UI_DANCESTUDIO_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -60,5 +59,3 @@ class CGDanceStudio {
 };
 
 void PlayDance(const char* name);
-
-#endif

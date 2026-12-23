@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSERVICES_BATTLENETLOGIN_H
-#define WOW_SOURCE_WOWSERVICES_BATTLENETLOGIN_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -237,5 +236,3 @@ class BattlenetApplication : public Battlenet::Application, public WowConnection
 
     BattlenetApplication();
 };
-
-#endif

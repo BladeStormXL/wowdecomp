@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_IOUNIT_IOCHECKSUMUNIT_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_IOUNIT_IOCHECKSUMUNIT_H
+#pragma once
 
 #include <cstdint>
 #include "engine/blizzard-core/util/MD5.h"
@@ -66,5 +65,3 @@ class IOMd5Unit : public IOChecksumUnit {
 
     IOMd5Unit(int64_t size, Callback callback, bool readToEnd, IOChecksumUnit** self, bool ownsMemory, IOUnit* next);
 };
-
-#endif

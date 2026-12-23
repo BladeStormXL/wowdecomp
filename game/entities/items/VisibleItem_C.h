@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_VISIBLEITEM_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_VISIBLEITEM_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -19,5 +18,3 @@ class VisibleItem_C {
     uint32_t GetSoundOverrideSubclassID();
     int32_t GetItemEnchantmentVisualID();
 };
-
-#endif

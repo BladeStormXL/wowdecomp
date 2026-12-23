@@ -1,5 +1,4 @@
-#ifndef ENGINE_AUDIO_AUDIO_H
-#define ENGINE_AUDIO_AUDIO_H
+#pragma once
 
 // The sound engine as the game sees it. Nothing here names the library that opens the device and decodes the files,
 // so that library can change without the game.
@@ -223,5 +222,3 @@ inline bool decode(std::span<const std::byte> file, std::string_view name, Decod
 }
 
 }
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SPELLITEMENCHANTMENTCONDITIONREC_H
-#define WOW_SOURCE_DB_REC_SPELLITEMENCHANTMENTCONDITIONREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -56,5 +55,3 @@ class SpellItemEnchantmentConditionRec {
         OPERATOR_GREATER_OR_EQUAL = 5,
     };
 };
-
-#endif

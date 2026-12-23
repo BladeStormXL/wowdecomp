@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SERVICES_HASHTABLE_H
-#define ENGINE_SOURCE_SERVICES_HASHTABLE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -11,5 +10,3 @@ class HashTable {
     uint8_t unused_0020[4];
     uint32_t unused_0024;
 };
-
-#endif

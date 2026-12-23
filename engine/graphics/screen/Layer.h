@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SCRN_LAYER_H
-#define ENGINE_SOURCE_SCRN_LAYER_H
+#pragma once
 
 #include <cstdint>
 #include "engine/base/Handle.h"
@@ -21,5 +20,3 @@ class CILayer : public CHandleObject {
 
 void ILayerDestroy();
 void ILayerInitialize();
-
-#endif

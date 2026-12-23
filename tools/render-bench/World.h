@@ -1,5 +1,4 @@
-#ifndef TOOLS_RENDERBENCH_WORLD_H
-#define TOOLS_RENDERBENCH_WORLD_H
+#pragma once
 
 #include <cstdint>
 #include "engine/math/C3Vector.h"
@@ -45,5 +44,3 @@ void WorldClose();
 
 /** Updates and draws the world into the current render target, the world's time moved by elapsedSec. */
 void WorldDraw(float elapsedSec);
-
-#endif

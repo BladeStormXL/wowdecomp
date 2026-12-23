@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_CAARECT_H
-#define ENGINE_SOURCE_TEMPEST_CAARECT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -11,5 +10,3 @@ class CAaRect {
     float maxX;
     float maxY;
 };
-
-#endif

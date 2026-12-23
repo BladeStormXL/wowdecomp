@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_HARDWARE_HARDWARE_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_HARDWARE_HARDWARE_H
+#pragma once
 
 #include <cstdint>
 #include "engine/blizzard-core/threads/Lock.h"
@@ -61,5 +60,3 @@ void InitProcessorFeatures();
 bool ReadCPUID(CPUIDInfo* info);
 
 }
-
-#endif

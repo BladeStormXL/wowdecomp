@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_CORPSE_H
-#define WOW_SOURCE_OBJECT_CORPSE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -82,5 +81,3 @@ class CGCorpseData {
 inline uint32_t CGCorpse::GetDataSize() {
     return sizeof(CGObjectData) + sizeof(CGCorpseData);
 }
-
-#endif

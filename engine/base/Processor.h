@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_PROCESSOR_H
-#define ENGINE_SOURCE_BASE_PROCESSOR_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -146,5 +145,3 @@ namespace Processor {
     /** One line for the logs: level, processors allowed, cores and workers. */
     std::string Describe();
 }
-
-#endif

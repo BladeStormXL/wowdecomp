@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GLUE_CGLUEMGR_H
-#define WOW_SOURCE_GLUE_CGLUEMGR_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -213,5 +212,3 @@ extern const uint8_t InterfaceKey[256];
 void CancelRealmListQuery();
 CharacterSelectionDisplay* GetCharacterInfo(int32_t index);
 void ProcessAgreement(SFileImpl* file, const char* name, CVar* cvar, bool localized);
-
-#endif

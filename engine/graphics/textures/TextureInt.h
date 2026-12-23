@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SERVICES_TEXTUREINT_H
-#define ENGINE_SOURCE_SERVICES_TEXTUREINT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -14,5 +13,3 @@ class CMipBitsCache {
     CMipBitsCache();
     ~CMipBitsCache();
 };
-
-#endif

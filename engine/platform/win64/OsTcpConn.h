@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_OS_WIN64_OSTCPCONN_H
-#define ENGINE_SOURCE_OS_WIN64_OSTCPCONN_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -280,5 +279,3 @@ struct TCPNET {
     static int32_t s_pumpShutdown;
 };
 }
-
-#endif

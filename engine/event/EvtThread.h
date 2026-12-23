@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_EVENT_EVTTHREAD_H
-#define ENGINE_SOURCE_EVENT_EVTTHREAD_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -24,5 +23,3 @@ struct EvtThread : public TSLinkedNode<EvtThread> {
 
 inline EvtThread::EvtThread() : m_wakeEvent(0, 0) {
 }
-
-#endif

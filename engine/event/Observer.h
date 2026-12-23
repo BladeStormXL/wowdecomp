@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_EVENT_OBSERVER_H
-#define ENGINE_SOURCE_EVENT_OBSERVER_H
+#pragma once
 
 #include <cstdint>
 #include "engine/memory/CDataAllocator.h"
@@ -34,5 +33,3 @@ void ObserverInitialize();
 
 inline LockedDataAllocator::LockedDataAllocator(uint32_t bytesPerData, uint32_t dataPerBlock) : m_allocator(bytesPerData, dataPerBlock) {
 }
-
-#endif

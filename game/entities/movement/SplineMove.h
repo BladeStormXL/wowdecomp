@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_SPLINEMOVE_H
-#define WOW_SOURCE_OBJECT_SPLINEMOVE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -174,5 +173,3 @@ inline CMoveSpline& CMoveSpline::CopyFrom(const CMoveSpline& source) {
     this->effectStartTime = source.effectStartTime;
     return *this;
 }
-
-#endif

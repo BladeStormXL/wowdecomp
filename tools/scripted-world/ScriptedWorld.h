@@ -1,5 +1,4 @@
-#ifndef TOOLS_SCRIPTEDWORLD_SCRIPTEDWORLD_H
-#define TOOLS_SCRIPTEDWORLD_SCRIPTEDWORLD_H
+#pragma once
 
 #include <cstdint>
 #include <cstring>
@@ -397,5 +396,3 @@ uint32_t MapOfManager();
 void StepsEnterWorld(Script& script);
 void StepsLogout(Script& script);
 void StepsQuit(Script& script);
-
-#endif

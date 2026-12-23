@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CALENDAR_H
-#define WOW_SOURCE_UI_CALENDAR_H
+#pragma once
 
 #include <cstdint>
 #include "game/network/Types.h"
@@ -329,5 +328,3 @@ extern const char* s_weekdayNames[7];
 extern CalendarEventData s_eventClipboard;
 extern TSHashTable<DYNAMICHOLIDAYHASH, HASHKEY_NONE> s_dynamicHolidays;
 extern TSFixedArray<int32_t> s_eventTextures[2];
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_PETITIONINFO_H
-#define WOW_SOURCE_UI_PETITIONINFO_H
+#pragma once
 
 #include <cstdint>
 #include "game/network/Types.h"
@@ -47,5 +46,3 @@ class CDataStore;
 int32_t Packet_SMSG_OFFER_PETITION_ERROR(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
 void SignatureNameQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success);
 void PetitionQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success);
-
-#endif

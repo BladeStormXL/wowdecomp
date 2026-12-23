@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_NET_NETCLIENT_NETCLIENT_H
-#define WOW_SOURCE_NET_NETCLIENT_NETCLIENT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -208,5 +207,3 @@ class CNetClient {
 struct NETCLIENTNODE : public TSLinkedNode<NETCLIENTNODE> {
     NetClient* client;
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_UIMACROS_H
-#define WOW_SOURCE_UI_UIMACROS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -112,5 +111,3 @@ extern const char* s_macroIconPath;
 extern TSGrowableArray<char*> s_macroIcons;
 extern TSGrowableArray<char*> s_macroItemIcons;
 uint32_t GetNumMacroIcons();
-
-#endif

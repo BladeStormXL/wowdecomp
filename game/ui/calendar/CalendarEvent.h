@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CALENDAREVENT_H
-#define WOW_SOURCE_UI_CALENDAREVENT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -178,5 +177,3 @@ class CGCalendarEvent {
 };
 
 const char* GetEventStatusString(uint32_t status);
-
-#endif

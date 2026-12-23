@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_PASSENGER_H
-#define WOW_SOURCE_OBJECT_PASSENGER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -72,5 +71,3 @@ class CPassenger {
     float RemoveFromTransport(C44Matrix* matrix);
 };
 #pragma pack(pop)
-
-#endif

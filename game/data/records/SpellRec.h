@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SPELLREC_H
-#define WOW_SOURCE_DB_REC_SPELLREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -246,5 +245,3 @@ class SpellRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

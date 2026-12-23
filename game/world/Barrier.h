@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_BARRIER_H
-#define WOW_SOURCE_WORLDCLIENT_BARRIER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -57,5 +56,3 @@ class CBarrier {
     void AddBarrierMapObjDefGroup(CMapObjDefGroup* mapObjDefGroup, float radius);
     void Render(const C3Vector& viewerPos, float elapsedSec);
 };
-
-#endif

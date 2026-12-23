@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_TYPES_H
-#define WOW_SOURCE_WORLDCLIENT_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -254,5 +253,3 @@ struct SMLayer {
 };
 
 typedef float DepthCoordTable[256];
-
-#endif

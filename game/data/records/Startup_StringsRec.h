@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_STARTUP_STRINGSREC_H
-#define WOW_SOURCE_DB_REC_STARTUP_STRINGSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -51,5 +50,3 @@ class Startup_StringsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

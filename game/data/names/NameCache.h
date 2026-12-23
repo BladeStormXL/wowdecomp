@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_NAMECACHE_H
-#define WOW_SOURCE_GAME_GAMECLIENT_NAMECACHE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -43,5 +42,3 @@ class NameCache {
     void Unpack(CDataStore* msg);
     char* FullName(char* buffer, uint32_t size);
 };
-
-#endif

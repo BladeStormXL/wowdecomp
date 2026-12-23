@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CKBSYSTEM_H
-#define WOW_SOURCE_UI_CKBSYSTEM_H
+#pragma once
 
 #include "engine/base/DynamicString.h"
 #include "game/network/Types.h"
@@ -20,5 +19,3 @@ class CKBSystem {
     private:
     static int32_t _OnEvent(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* pMsg);
 };
-
-#endif

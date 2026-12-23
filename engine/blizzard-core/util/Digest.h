@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_INCLUDE_BLIZZARD_UTIL_DIGEST_H
-#define ENGINE_SOURCE_BLIZZARDCORE_INCLUDE_BLIZZARD_UTIL_DIGEST_H
+#pragma once
 
 #include <cstdint>
 #include <cstring>
@@ -57,5 +56,3 @@ template <int N>
 bool Blizzard::Util::Digest<N>::operator!=(const Digest& other) const {
     return memcmp(this->m_data, other.m_data, N) != 0;
 }
-
-#endif

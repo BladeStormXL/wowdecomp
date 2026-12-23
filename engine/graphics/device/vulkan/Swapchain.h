@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_VULKAN_SWAPCHAIN_H
-#define ENGINE_SOURCE_GX_VULKAN_SWAPCHAIN_H
+#pragma once
 
 #include <vector>
 #include "engine/graphics/device/vulkan/Frames.h"
@@ -54,5 +53,3 @@ class Swapchain {
 };
 
 } // namespace GxVk
-
-#endif

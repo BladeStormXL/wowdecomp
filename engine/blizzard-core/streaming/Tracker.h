@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_STREAMING_TRACKER_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_STREAMING_TRACKER_H
+#pragma once
 
 #include <cstdint>
 #include <string>
@@ -43,5 +42,3 @@ void SetLocale(const char* locale);
 void StartupReportFrameCallback();
 void StartupReportSendTelemetry(bool start, bool unique);
 void StartupReportSetSpeedTest(int32_t speedTest);
-
-#endif

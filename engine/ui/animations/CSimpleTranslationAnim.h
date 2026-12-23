@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLETRANSLATIONANIM_H
-#define ENGINE_SOURCE_FRAME_CSIMPLETRANSLATIONANIM_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -35,5 +34,3 @@ class CSimpleTranslationAnim : public CSimpleAnim {
     CSimpleTranslationAnim(CSimpleAnimGroup* group);
     void SetOffset(const C2Vector& offset);
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_CREATURESOUNDDATAREC_H
-#define WOW_SOURCE_DB_REC_CREATURESOUNDDATAREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -72,5 +71,3 @@ class CreatureSoundDataRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

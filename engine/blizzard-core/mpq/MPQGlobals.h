@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_MPQGLOBALS_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_MOPAQ_MPQGLOBALS_H
+#pragma once
 
 #include <cstdint>
 #include <functional>
@@ -81,5 +80,3 @@ Blizzard::Lock::RMutex* GetMopaqGlobalsLock();
 WorkerPool* GetWorkerPool();
 
 }
-
-#endif

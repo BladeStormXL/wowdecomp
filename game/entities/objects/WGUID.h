@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_WGUID_H
-#define WOW_SOURCE_OBJECT_WGUID_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -105,5 +104,3 @@ struct SmartGUID : public WOWGUID {
 
 CDataStore& operator>>(CDataStore& msg, SmartGUID& guid);
 CDataStore& operator<<(CDataStore& msg, const SmartGUID& guid);
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_VULKAN_WORLDPIPELINES_H
-#define ENGINE_SOURCE_GX_VULKAN_WORLDPIPELINES_H
+#pragma once
 
 #include <condition_variable>
 #include <cstdint>
@@ -118,5 +117,3 @@ class WorldPipelines {
 };
 
 } // namespace GxVk
-
-#endif

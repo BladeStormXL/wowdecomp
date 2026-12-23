@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_MAGIC_SPELLCAST_H
-#define WOW_SOURCE_MAGIC_SPELLCAST_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -15,5 +14,3 @@ class SpellCast {
     uint32_t unused_0140;
     uint32_t unused_0144;
 };
-
-#endif

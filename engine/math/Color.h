@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_COLOR_H
-#define ENGINE_SOURCE_TEMPEST_COLOR_H
+#pragma once
 
 #include <cstdint>
 
@@ -27,5 +26,3 @@ constexpr uint32_t COLOR_BLACK_ALPHA_192_ARGB = 0xC0000000;
 #define COLOR_GRAY_128_BGRA 0x80, 0x80, 0x80, 0xFF
 #define COLOR_WHITE_ALPHA_128_BGRA 0xFF, 0xFF, 0xFF, 0x80
 #define COLOR_BLACK_ALPHA_192_BGRA 0x00, 0x00, 0x00, 0xC0
-
-#endif

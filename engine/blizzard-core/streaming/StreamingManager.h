@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_STREAMING_STREAMINGMANAGER_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_STREAMING_STREAMINGMANAGER_H
+#pragma once
 
 #include <cstdint>
 #include <map>
@@ -92,5 +91,3 @@ int32_t GetManifestRace(int32_t index);
 bool OpenDataArchive(const char* name, System_SFile::ARCHIVEREC** archive);
 std::string RaceIdToName(int32_t race);
 uint32_t StreamingThreadProc(void* param);
-
-#endif

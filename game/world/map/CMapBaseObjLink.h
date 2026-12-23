@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_CMAPBASEOBJLINK_H
-#define WOW_SOURCE_WORLDCLIENT_CMAPBASEOBJLINK_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -16,5 +15,3 @@ class CMapBaseObjLink {
     TSLink<CMapBaseObjLink> refLink;
     TSLink<CMapBaseObjLink> ownerLink;
 };
-
-#endif

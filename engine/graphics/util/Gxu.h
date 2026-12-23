@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GXU_GXU_H
-#define ENGINE_SOURCE_GXU_GXU_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -16,5 +15,3 @@ void GxuXformCreateOrtho(float minX, float maxX, float minY, float maxY, float m
 void GxuXformCreateOrthoDepth(float minX, float maxX, float minY, float maxY, float minZ, float maxZ, C44Matrix& dst);
 void GxuXformCreateProjection_Exact(float fovyInRadians, float aspect, float minZ, float maxZ, C44Matrix& dst);
 void GxuXformCreateProjection_SG(float fovyInRadians, float aspect, float minZ, float maxZ, C44Matrix& dst);
-
-#endif

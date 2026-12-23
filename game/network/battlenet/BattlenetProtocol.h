@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_BATTLENET_BATTLENETPROTOCOL_H
-#define WOW_SOURCE_BATTLENET_BATTLENETPROTOCOL_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -464,5 +463,3 @@ struct ProtocolHard::TypeInfoOf<Battlenet::Authentication::Settings> {
     static int32_t Encode(const Battlenet::Authentication::Settings& value, BSN::Hard::Encoder& encoder);
     static int32_t Encode(const Battlenet::Authentication::Settings& value, BSN::Hard::SizeEncoder& encoder);
 };
-
-#endif

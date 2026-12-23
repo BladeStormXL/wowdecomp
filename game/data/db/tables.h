@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_TABLES_H
-#define WOW_SOURCE_GAME_GAMECLIENT_TABLES_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/storm.h"
@@ -63,5 +62,3 @@ float ClientGameTable<T>::EvaluateTable(uint32_t rowIndex, uint32_t columnIndex)
     STORM_ASSERT(rec);
     return rec->m_data;
 }
-
-#endif

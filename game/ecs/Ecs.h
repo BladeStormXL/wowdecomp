@@ -1,5 +1,4 @@
-#ifndef GAME_ECS_ECS_H
-#define GAME_ECS_ECS_H
+#pragma once
 
 #include <cstdint>
 #include "game/ecs/ext_api.h"
@@ -171,5 +170,3 @@ namespace Ecs {
     /** Before Shutdown: lets the DLL stop, closes what it left open and unloads it. */
     void ExtensionHostStop();
 }
-
-#endif

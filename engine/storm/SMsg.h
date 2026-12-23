@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_STORM_SOURCE_SMSG_H
-#define ENGINE_SOURCE_STORM_SOURCE_SMSG_H
+#pragma once
 
 #include <windows.h>
 #include "engine/storm/stpl.h"
@@ -7,5 +6,3 @@
 struct WNDREC : TSLinkedNode<WNDREC> {
     HWND window;
 };
-
-#endif

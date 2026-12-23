@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_NAMEGEN_H
-#define WOW_SOURCE_GAME_NAMEGEN_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -21,5 +20,3 @@ class CNameGen {
     void GenerateName(char* buffer, uint32_t size);
     void LoadNames(int32_t raceID, int32_t sexID);
 };
-
-#endif

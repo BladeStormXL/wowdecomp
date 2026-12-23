@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_QUESTLOG_H
-#define WOW_SOURCE_UI_QUESTLOG_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -179,5 +178,3 @@ int32_t UpdateQuestPOIHandler(const char* command, const char* arguments);
 
 
 int32_t GetQuestItemRewards(const char* type, int32_t index);
-
-#endif

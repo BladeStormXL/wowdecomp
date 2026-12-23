@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UIUTIL_CAMERA_H
-#define WOW_SOURCE_UIUTIL_CAMERA_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -544,5 +543,3 @@ void CameraRegisterScriptFunctions();
 void CameraUnregisterScriptFunctions();
 
 float CameraEaseInOut(float t);
-
-#endif

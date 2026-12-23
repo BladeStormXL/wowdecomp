@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GLUE_CHARACTERCREATION_H
-#define WOW_SOURCE_GLUE_CHARACTERCREATION_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/stpl.h"
@@ -57,5 +56,3 @@ class CCharacterCreation {
 bool IsRaceClassValid(int32_t raceID, int32_t classID);
 void CharacterCreateRegisterScriptFunctions();
 void CharacterCreateUnregisterScriptFunctions();
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_CGXDEVICEVULKAN_CGXDEVICEVULKAN_H
-#define ENGINE_SOURCE_GX_CGXDEVICEVULKAN_CGXDEVICEVULKAN_H
+#pragma once
 
 #include <cstdint>
 #include <memory>
@@ -409,5 +408,3 @@ class CGxDeviceVulkan : public CGxDevice {
 };
 
 CGxDevice* CreateCGxDeviceVulkan();
-
-#endif

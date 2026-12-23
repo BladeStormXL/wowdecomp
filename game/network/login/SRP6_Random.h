@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSERVICES_SRP6_RANDOM_H
-#define WOW_SOURCE_WOWSERVICES_SRP6_RANDOM_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -14,5 +13,3 @@ class SRP6_Random {
     SRP6_Random(const void* seed, uint32_t seedLength);
     void GenerateRandomBytes(uint8_t* data, uint32_t size);
 };
-
-#endif

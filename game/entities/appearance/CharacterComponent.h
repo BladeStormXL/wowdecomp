@@ -1,5 +1,4 @@
-#ifndef WOW_COMMON_COMPONENTCORE_CHARACTERCOMPONENT_H
-#define WOW_COMMON_COMPONENTCORE_CHARACTERCOMPONENT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -344,5 +343,3 @@ class CCharacterComponent {
 bool ComponentVarHandler(CVar* var, const char* oldValue, const char* value, void* arg);
 
 HTEXTURE CreateTexture(const char* fileName, CStatus* status);
-
-#endif

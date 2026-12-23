@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_PASSNETHERBLUR_H
-#define WOW_SOURCE_GAME_GAMECLIENT_PASSNETHERBLUR_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -45,5 +44,3 @@ class PassNetherCombine : public FFX::Pass {
 
     PassNetherCombine(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend);
 };
-
-#endif

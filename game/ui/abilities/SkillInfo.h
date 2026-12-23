@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_SKILLINFO_H
-#define WOW_SOURCE_UI_SKILLINFO_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -48,5 +47,3 @@ class CGSkillInfo {
 
 void SkillInfoRegisterScriptFunctions();
 void SkillInfoUnregisterScriptFunctions();
-
-#endif

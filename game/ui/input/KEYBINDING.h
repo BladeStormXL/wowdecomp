@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_KEYBINDING_H
-#define WOW_SOURCE_UI_KEYBINDING_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -28,5 +27,3 @@ struct KEYBINDING : public TSHashObject<KEYBINDING, HASHKEY_STRI> {
     KEYBINDING();
     KEYBINDING& operator=(const KEYBINDING& source);
 };
-
-#endif

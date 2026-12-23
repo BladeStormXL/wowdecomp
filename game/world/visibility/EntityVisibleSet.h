@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_ENTITYVISIBLESET_H
-#define WOW_SOURCE_WORLDCLIENT_ENTITYVISIBLESET_H
+#pragma once
 
 #include <cstdint>
 
@@ -20,5 +19,3 @@ class CEntityVisibleSet {
     uint32_t m_count = 0;
     uint32_t m_capacity = 0;
 };
-
-#endif

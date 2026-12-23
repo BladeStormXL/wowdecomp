@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_UNITCOMBAT_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_UNITCOMBAT_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -105,5 +104,3 @@ int32_t Packet_Group_29(void* param, NETMESSAGE msgId, uint32_t time, CDataStore
 
 void UnitCombatClientInitialize();
 void UnitCombatClientShutdown();
-
-#endif

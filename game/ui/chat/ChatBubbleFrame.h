@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CHATBUBBLEFRAME_H
-#define WOW_SOURCE_UI_CHATBUBBLEFRAME_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -64,5 +63,3 @@ class CGChatBubbleFrame : public TSLinkedNode<CGChatBubbleFrame>, public CSimple
     void Render(CGWorldFrame* worldFrame);
     bool Update(CGUnit_C* player, CGUnit_C* unit);
 };
-
-#endif

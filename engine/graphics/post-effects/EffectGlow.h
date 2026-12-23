@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FFX_EFFECTGLOW_H
-#define ENGINE_SOURCE_FFX_EFFECTGLOW_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -33,5 +32,3 @@ class EffectGlow : public FFX::Effect {
 
     EffectGlow();
 };
-
-#endif

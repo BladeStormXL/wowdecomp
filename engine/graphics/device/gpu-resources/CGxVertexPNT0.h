@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_CGXVERTEXPNT0_H
-#define ENGINE_SOURCE_GX_CGXVERTEXPNT0_H
+#pragma once
 
 #include "engine/math/C2Vector.h"
 #include "engine/math/C3Vector.h"
@@ -11,5 +10,3 @@ struct CGxVertexPNT0 {
     C3Vector n;
     C2Vector tc[1];
 };
-
-#endif

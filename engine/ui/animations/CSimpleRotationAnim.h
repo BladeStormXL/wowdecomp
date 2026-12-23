@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEROTATIONANIM_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEROTATIONANIM_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -37,5 +36,3 @@ class CSimpleRotationAnim : public CSimpleAnim {
 
     CSimpleRotationAnim(CSimpleAnimGroup* group);
 };
-
-#endif

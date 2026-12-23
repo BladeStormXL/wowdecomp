@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_MOVEMENT_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_MOVEMENT_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -37,5 +36,3 @@ void MovementDelSpline(CMoveSpline* spline);
 CMoveSpline* MovementNewSpline();
 void MovementUpdateWorld(WOWGUID guid, const C3Vector& position, int32_t preload);
 void MovementInitialize(const char* logFile);
-
-#endif

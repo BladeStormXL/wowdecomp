@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_DBCLIENT_DBCACHE_H
-#define WOW_SOURCE_DB_DBCLIENT_DBCACHE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -716,5 +715,3 @@ void DBCache<T, TKey, THashKey>::Idle() {
         }
     }
 }
-
-#endif

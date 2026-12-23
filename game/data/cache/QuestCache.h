@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_QUESTCACHE_H
-#define WOW_SOURCE_OBJECT_QUESTCACHE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -98,5 +97,3 @@ class QuestCache {
     void Pack(CDataStore* msg);
     void Unpack(CDataStore* msg);
 };
-
-#endif

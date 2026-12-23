@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_EVENT_CIMEEVENT_H
-#define ENGINE_SOURCE_EVENT_CIMEEVENT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -9,5 +8,3 @@
 // Bases from the 0.5.3 types and the 12213 RTTI; the event data sits at 0x10.
 class CImeEvent : public CEvent, public EVENT_DATA_IME {
 };
-
-#endif

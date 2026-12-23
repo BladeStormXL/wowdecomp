@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_SCALINGSTATVALUESREC_H
-#define WOW_SOURCE_DB_REC_SCALINGSTATVALUESREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -59,5 +58,3 @@ class ScalingStatValuesRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

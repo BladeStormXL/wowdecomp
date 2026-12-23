@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_USING_USING_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_USING_USING_H
+#pragma once
 
 #include <cstdint>
 
@@ -92,5 +91,3 @@ class UsingGlobalUse : public Blizzard::Using::Use {
 };
 
 }
-
-#endif

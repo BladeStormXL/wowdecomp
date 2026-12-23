@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_CREATURESTATS_H
-#define WOW_SOURCE_OBJECT_CREATURESTATS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -112,5 +111,3 @@ inline CreatureStats::~CreatureStats() {
         SMemFree(this->m_iconName, __FILE__, __LINE__, 0);
     }
 }
-
-#endif

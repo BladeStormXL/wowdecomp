@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GLUE_TYPES_H
-#define WOW_SOURCE_GLUE_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -128,5 +127,3 @@ enum GLUE_IDLE_STATE {
     IDLE_13 = 13,
     IDLE_14 = 14,
 };
-
-#endif

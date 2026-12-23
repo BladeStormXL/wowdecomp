@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_ACHIEVEMENTINFO_H
-#define WOW_SOURCE_UI_ACHIEVEMENTINFO_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -96,5 +95,3 @@ extern TSList<CLIENT_ACHIEVEMENTS, TSGetLink<CLIENT_ACHIEVEMENTS>> s_trackedAchi
 extern TSList<CLIENT_ACHIEVEMENTS, TSGetLink<CLIENT_ACHIEVEMENTS>> s_inspectAchievements;
 extern TSList<COMPLETED_QUESTS, TSGetLink<COMPLETED_QUESTS>> s_completedQuests;
 extern TSHashTable<ACHIEVEMENT, HASHKEY_NONE> s_achievements;
-
-#endif

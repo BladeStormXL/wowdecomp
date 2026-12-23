@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_COMMENTATORFRAME_H
-#define WOW_SOURCE_UI_COMMENTATORFRAME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -144,6 +143,3 @@ class Commentator {
     uint8_t unused_0018[40];
     uint32_t unused_0040;
 };
-
-
-#endif

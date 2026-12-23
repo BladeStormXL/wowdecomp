@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_C33MATRIX_H
-#define ENGINE_SOURCE_TEMPEST_C33MATRIX_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -42,5 +41,3 @@ class C33Matrix {
 C33Matrix operator*(const C33Matrix& l, const C33Matrix& r);
 C3Vector operator*(const C3Vector& v, const C33Matrix& m);
 C3Vector operator*=(C3Vector& v, const C33Matrix& m);
-
-#endif

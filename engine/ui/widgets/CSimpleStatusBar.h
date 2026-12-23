@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLESTATUSBAR_H
-#define ENGINE_SOURCE_FRAME_CSIMPLESTATUSBAR_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -80,5 +79,3 @@ class CSimpleStatusBar : public CSimpleFrame {
     public:
     static void RegisterScriptMethods(lua_State* L);
 };
-
-#endif

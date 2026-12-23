@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_ARENATEAMINFO_H
-#define WOW_SOURCE_UI_ARENATEAMINFO_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -142,5 +141,3 @@ void ArenaTeamInfoRegisterScriptFunctions();
 void ArenaTeamInfoUnregisterScriptFunctions();
 int32_t Packet_SMSG_ARENA_TEAM_STATS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
 int32_t Packet_SMSG_ARENA_TEAM_ROSTER(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
-
-#endif

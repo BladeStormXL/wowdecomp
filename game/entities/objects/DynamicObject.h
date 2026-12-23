@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_DYNAMICOBJECT_H
-#define WOW_SOURCE_OBJECT_DYNAMICOBJECT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -51,5 +50,3 @@ class CGDynamicObjectData {
 inline uint32_t CGDynamicObject::GetDataSize() {
     return sizeof(CGObjectData) + sizeof(CGDynamicObjectData);
 }
-
-#endif

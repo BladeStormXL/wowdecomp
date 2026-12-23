@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SERVICES_TYPES_H
-#define ENGINE_SOURCE_SERVICES_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -120,5 +119,3 @@ enum PIXEL_FORMAT {
     PIXEL_BC5 = 11,
     NUM_PIXEL_FORMATS = 12,
 };
-
-#endif

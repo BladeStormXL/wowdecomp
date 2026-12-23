@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_BATTLENETUI_H
-#define WOW_SOURCE_UI_BATTLENETUI_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -158,5 +157,3 @@ void BattlenetUI_EnterRealm();
 void BattlenetUI_LeaveRealm();
 void BattlenetUI_RegisterScriptFunctions();
 void BattlenetUI_UnregisterScriptFunctions();
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_CGXDEVICE_TYPES_H
-#define ENGINE_SOURCE_GX_CGXDEVICE_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -99,5 +98,3 @@ enum EGxTexTarget {
     GxTex_NonPow2 = 3,
     GxTexTargets_Last = 4,
 };
-
-#endif

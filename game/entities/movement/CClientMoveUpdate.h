@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_CCLIENTMOVEUPDATE_H
-#define WOW_SOURCE_OBJECT_CCLIENTMOVEUPDATE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -24,5 +23,3 @@ struct CClientMoveUpdate {
 };
 
 CDataStore& operator>>(CDataStore& msg, CClientMoveUpdate& update);
-
-#endif

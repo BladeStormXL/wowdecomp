@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_C3RAY_H
-#define ENGINE_SOURCE_TEMPEST_C3RAY_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -12,5 +11,3 @@ class C3Ray {
     C3Vector origin;
     C3Vector dir;
 };
-
-#endif

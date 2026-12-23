@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSERVICES_SRP6_CLIENT_H
-#define WOW_SOURCE_WOWSERVICES_SRP6_CLIENT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -20,5 +19,3 @@ class SRP6_Client {
     int32_t CalculateProof(const uint8_t* largeSafePrime, uint32_t largeSafePrimeLength, const uint8_t* generator, uint32_t generatorLength, const uint8_t* salt, uint32_t saltLength, const uint8_t* serverPublicKey, uint32_t serverPublicKeyLength, SRP6_Random& random);
     int32_t VerifyServerProof(const uint8_t* serverProof, uint32_t serverProofLength);
 };
-
-#endif

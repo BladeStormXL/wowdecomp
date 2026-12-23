@@ -1,5 +1,4 @@
-#ifndef ENGINE_SERVICES_JOBTHREADS_H
-#define ENGINE_SERVICES_JOBTHREADS_H
+#pragma once
 
 #include <cstdint>
 #include <functional>
@@ -19,5 +18,3 @@ namespace JobThreads {
 
     uint32_t Count();
 }
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GXU_TYPES_H
-#define ENGINE_SOURCE_GXU_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -80,5 +79,3 @@ struct HFACE__ {
 };
 
 typedef HFACE__* HFACE;
-
-#endif

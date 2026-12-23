@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEFONTSTRINGATTRIBUTES_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEFONTSTRINGATTRIBUTES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -49,5 +48,3 @@ class CSimpleFontStringAttributes {
     void Update(CSimpleFontString* string, int32_t flags);
     void Update(CSimpleFontStringAttributes& attributes, int32_t flags);
 };
-
-#endif

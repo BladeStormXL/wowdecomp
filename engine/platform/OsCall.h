@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_OS_OSCALL_H
-#define ENGINE_SOURCE_OS_OSCALL_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/stpl.h"
@@ -39,5 +38,3 @@ void OsCallInitialize(const char* name);
 void* OsCallInitializeContext(const char* name);
 void OsCallResetContext(void* context);
 void OsCallSetContext(void* context);
-
-#endif

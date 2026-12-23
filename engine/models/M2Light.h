@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_MODEL2_M2LIGHT_H
-#define ENGINE_SOURCE_MODEL2_M2LIGHT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -94,5 +93,3 @@ class CM2Lighting {
     void SetupGxLights(const C3Vector* origin);
     void SetupSunlight();
 };
-
-#endif

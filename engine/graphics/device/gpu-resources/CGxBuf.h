@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_CGXBUF_H
-#define ENGINE_SOURCE_GX_CGXBUF_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/stpl.h"
@@ -21,5 +20,3 @@ struct CGxBuf : public TSLinkedNode<CGxBuf> {
 
     CGxBuf(CGxPool* pool, uint32_t itemSize, uint32_t itemCount, uint32_t index);
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_CGGAMEOBJECT_C_TYPE_BARBERCHAIR_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_CGGAMEOBJECT_C_TYPE_BARBERCHAIR_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -13,5 +12,3 @@ class CGGameObject_C_Type_BarberChair : public CGGameObject_C_Type_Chair {
 
     CGGameObject_C_Type_BarberChair(CGGameObject_C* owner);
 };
-
-#endif

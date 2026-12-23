@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_MAGIC_MAGICCLIENT_SPELLVISUALS_H
-#define WOW_SOURCE_MAGIC_MAGICCLIENT_SPELLVISUALS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -178,5 +177,3 @@ MountTransitionObject* SpellVisualsStartMountTransition(CGUnit_C* unit);
 void SpellVisualsCancelMountTransition(MountTransitionObject* transition);
 void SpellVisualsCreateChainLightning(CGUnit_C* caster, CEffect* effect, uint32_t chainEffectsId, bool persist, bool reverse, uint32_t spellId, const WOWGUID* targets, uint32_t count, LightningObject** lightning, uint32_t maxLightning, const C3Vector* location, int32_t attachment);
 void SpellVisualsHandleEclipse(const CImVector& color, float fadeRatio, const SpellRec* spell);
-
-#endif

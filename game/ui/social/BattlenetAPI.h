@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_BATTLENETAPI_H
-#define WOW_SOURCE_UI_BATTLENETAPI_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -66,5 +65,3 @@ void SetSetting(const char* name, GeneralFunction::Arg value, bool notify);
 bool UnregisterEvent(uint32_t handle);
 bool UnregisterPresenceUpdateCallback(uint32_t handle);
 }
-
-#endif

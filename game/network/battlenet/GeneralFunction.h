@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_BATTLENET_GENERALFUNCTION_H
-#define WOW_SOURCE_BATTLENET_GENERALFUNCTION_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -80,5 +79,3 @@ class SimpleCallback : public Callback {
 
 typedef Arg (*Function)(void* param, int32_t argc, const Arg* args);
 }
-
-#endif

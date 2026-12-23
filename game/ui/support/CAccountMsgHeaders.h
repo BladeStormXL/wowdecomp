@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CACCOUNTMSGHEADERS_H
-#define WOW_SOURCE_UI_CACCOUNTMSGHEADERS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -29,5 +28,3 @@ extern CAccountMsgHeaders g_accountMsgHeaders;
 
 void AccountMsg_RegisterScriptFunctions();
 void AccountMsg_UnregisterScriptFunctions();
-
-#endif

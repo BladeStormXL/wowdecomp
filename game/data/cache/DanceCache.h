@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_DANCECACHE_H
-#define WOW_SOURCE_OBJECT_DANCECACHE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -41,5 +40,3 @@ class DanceCache {
     void Pack(CDataStore* msg);
     void Unpack(CDataStore* msg);
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_PASSFOGCOMBINE_H
-#define WOW_SOURCE_GAME_GAMECLIENT_PASSFOGCOMBINE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -30,5 +29,3 @@ class PassFogCombine : public FFX::Pass {
     void BuildIndices();
     void BuildVertices(const C2iVector& size, FFX::Tex* tex0, FFX::Tex* tex1);
 };
-
-#endif

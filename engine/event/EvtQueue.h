@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_EVENT_EVTQUEUE_H
-#define ENGINE_SOURCE_EVENT_EVTQUEUE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -16,5 +15,3 @@ void IEvtQueueDispatchAll(EvtContext* context);
 void IEvtQueuePost(EvtContext* context, EVENTID id, const void* data, uint32_t bytes);
 void IEvtQueueRegister(EvtContext* context, EVENTID id, EVENTHANDLERFUNC handler, void* param, float priority);
 void IEvtQueueUnregister(EvtContext* context, EVENTID id, EVENTHANDLERFUNC handler, void* param, uint32_t flags);
-
-#endif

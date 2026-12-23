@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSERVICES_REALMCONNECTION_H
-#define WOW_SOURCE_WOWSERVICES_REALMCONNECTION_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -169,5 +168,3 @@ class RealmResponse {
     virtual void HandleCharacterLoginFailed(RealmConnection* connection, uint8_t result);
     virtual void HandleReceivingObjects(RealmConnection* connection);
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_WORLDMAP_H
-#define WOW_SOURCE_UI_WORLDMAP_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -131,5 +130,3 @@ inline WorldMapContinentInfo::WorldMapContinentInfo() {
 }
 
 int32_t PlayerExploredZonesUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param);
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CBACKDROPGENERATOR_H
-#define ENGINE_SOURCE_FRAME_CBACKDROPGENERATOR_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -63,5 +62,3 @@ class CBackdropGenerator {
     void SetOutput(CSimpleFrame* output);
     void SetVertexColor(const CImVector& color);
 };
-
-#endif

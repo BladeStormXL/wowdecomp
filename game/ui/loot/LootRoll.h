@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_LOOTROLL_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_LOOTROLL_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -73,5 +72,3 @@ int32_t LootRollRolled(CDataStore* msg);
 int32_t LootRollStart(CDataStore* msg);
 int32_t LootRollAllPassed(CDataStore* msg);
 int32_t LootRollWon(CDataStore* msg);
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_PROJECTTEX_H
-#define WOW_SOURCE_GAME_GAMECLIENT_PROJECTTEX_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -24,5 +23,3 @@ namespace ProjectTex {
 CGxTex* ProjectTex2dGetAddFadeTex();
 void ProjectTex2dDrawShaderEffect(const CAaBox& box, const CImVector& color, uint32_t queryFlags, uint32_t renderFlags, float polygonOffset);
 void ProjectTex2dMakeMatrices(C44Matrix& texMatrix, C44Matrix& fadeMatrix, const CAaBox& box, const C44Matrix* basis, float fadeOffset, int32_t inWorldSpace);
-
-#endif

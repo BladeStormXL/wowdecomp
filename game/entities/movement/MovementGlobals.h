@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_MOVEMENTGLOBALS_H
-#define WOW_SOURCE_OBJECT_MOVEMENTGLOBALS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -77,5 +76,3 @@ class CMovementGlobals {
     CMovementGlobals();
     ~CMovementGlobals();
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CGBANKINFO_H
-#define WOW_SOURCE_UI_CGBANKINFO_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -17,5 +16,3 @@ class CGBankInfo {
 
 void BankRegisterScriptFunctions();
 void BankUnregisterScriptFunctions();
-
-#endif

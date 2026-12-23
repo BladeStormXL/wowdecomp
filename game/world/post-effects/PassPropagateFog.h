@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_PASSPROPAGATEFOG_H
-#define WOW_SOURCE_GAME_GAMECLIENT_PASSPROPAGATEFOG_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -21,5 +20,3 @@ class PassPropagateFog : public FFX::Pass {
 
     PassPropagateFog(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, const C2Vector* params, EGxBlend blend);
 };
-
-#endif

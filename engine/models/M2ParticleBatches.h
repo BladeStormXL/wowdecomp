@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_MODEL2_M2PARTICLEBATCHES_H
-#define ENGINE_SOURCE_MODEL2_M2PARTICLEBATCHES_H
+#pragma once
 
 #include <cstdint>
 
@@ -42,5 +41,3 @@ namespace CM2ParticleBatches {
     /** Gives the buffers back to the device. */
     void Destroy();
 }
-
-#endif

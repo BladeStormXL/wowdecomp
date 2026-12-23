@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_CGGAMEOBJECT_C_TYPE_TRANSPORT_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_CGGAMEOBJECT_C_TYPE_TRANSPORT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -51,5 +50,3 @@ class CGGameObject_C_Type_Transport : public CGGameObject_C_Type_TransportBase {
     protected:
     C3Vector GetMovement(uint32_t time);
 };
-
-#endif

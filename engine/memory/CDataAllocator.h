@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_CDATAALLOCATOR_H
-#define ENGINE_SOURCE_BASE_CDATAALLOCATOR_H
+#pragma once
 
 #include <cstdint>
 #include <new>
@@ -50,5 +49,3 @@ void CDataAllocator::Delete(T* object) {
     object->~T();
     this->PutData(object, nullptr, 0);
 }
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_BATTLENET_BSN_ENCODER_H
-#define WOW_SOURCE_BATTLENET_BSN_ENCODER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -61,5 +60,3 @@ class SizeEncoder : public BSN::SizeEncoder {
 };
 }
 }
-
-#endif

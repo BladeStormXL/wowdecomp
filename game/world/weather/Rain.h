@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_RAIN_H
-#define WOW_SOURCE_WORLDCLIENT_RAIN_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -211,5 +210,3 @@ class Rain {
     void UpdatePacket(Packet<RainParticleBuffer>* packet, Packet<RainPatterParticleBuffer>* patter, float count);
     void UpdatePackets();
 };
-
-#endif

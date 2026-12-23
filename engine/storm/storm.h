@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_STORM_H_STORM_H
-#define ENGINE_SOURCE_STORM_H_STORM_H
+#pragma once
 
 #include <cstdarg>
 #include <cstddef>
@@ -371,5 +370,3 @@ inline void* operator new[](size_t bytes, const char* filename, int32_t linenumb
 inline void operator delete[](void* ptr, const char* filename, int32_t linenumber) {
     SMemFree(ptr, filename, linenumber, 0);
 }
-
-#endif

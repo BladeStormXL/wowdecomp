@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_CMAPAREA_H
-#define WOW_SOURCE_WORLDCLIENT_CMAPAREA_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -150,5 +149,3 @@ class CMapAreaMed : public CMapBaseObj {
     public:
     uint8_t unused_0024[33368];
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_NET_TYPES_H
-#define WOW_SOURCE_NET_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -1318,5 +1317,3 @@ enum NETMESSAGE {
     SMSG_MULTIPLE_MOVES = 0x51E,
     NUM_MSG_TYPES = 0x51F,
 };
-
-#endif

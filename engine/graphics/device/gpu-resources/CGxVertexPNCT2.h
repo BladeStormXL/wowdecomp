@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_CGXVERTEXPNCT2_H
-#define ENGINE_SOURCE_GX_CGXVERTEXPNCT2_H
+#pragma once
 
 #include "engine/math/C2Vector.h"
 #include "engine/math/C3Vector.h"
@@ -13,5 +12,3 @@ class CGxVertexPNCT2 {
     CImVector c;
     C2Vector tc[2];
 };
-
-#endif

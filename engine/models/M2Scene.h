@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_MODEL2_M2SCENE_H
-#define ENGINE_SOURCE_MODEL2_M2SCENE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -160,5 +159,3 @@ extern const uint32_t s_localLighting[M2BLEND_COUNT];
 uint32_t ParticleBlendToM2Blend(uint32_t blend);
 uint32_t ParticleFlagsToM2Flags(uint32_t flags);
 void M2BlendBoneMatrices(const C44Matrix* bones, ubyte4 weights, ubyte4 indices, C44Matrix* result);
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSERVICES_GRUNTLOGIN_H
-#define WOW_SOURCE_WOWSERVICES_GRUNTLOGIN_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -92,5 +91,3 @@ class GruntLogin : public Login {
     GruntLogin();
     void EncodePinDigits(uint32_t seed);
 };
-
-#endif

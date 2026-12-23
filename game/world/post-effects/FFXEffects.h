@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_GAMECLIENT_FFXEFFECTS_H
-#define WOW_SOURCE_GAME_GAMECLIENT_FFXEFFECTS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -44,5 +43,3 @@ class EffectSwirlingFog : public FFX::Effect {
     EffectSwirlingFog();
     void Reset();
 };
-
-#endif

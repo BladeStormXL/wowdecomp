@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_CGGAMEOBJECT_C_TYPE_MAILBOX_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_CGGAMEOBJECT_C_TYPE_MAILBOX_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -13,5 +12,3 @@ class CGGameObject_C_Type_Mailbox : public CGGameObject_C_TypeAnimated {
 
     CGGameObject_C_Type_Mailbox(CGGameObject_C* owner);
 };
-
-#endif

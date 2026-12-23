@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_CIRECT_H
-#define ENGINE_SOURCE_TEMPEST_CIRECT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -31,5 +30,3 @@ inline CiRect::CiRect(int32_t minY, int32_t minX, int32_t maxY, int32_t maxX) {
     this->maxY = maxY;
     this->maxX = maxX;
 }
-
-#endif

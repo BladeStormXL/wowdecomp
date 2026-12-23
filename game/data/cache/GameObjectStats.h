@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_GAMEOBJECTSTATS_H
-#define WOW_SOURCE_OBJECT_GAMEOBJECTSTATS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -27,5 +26,3 @@ class GameObjectStats {
     const char* GetName(int32_t index);
     void Pack(CDataStore* msg);
 };
-
-#endif

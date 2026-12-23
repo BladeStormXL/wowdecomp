@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_BITARRAY_H
-#define ENGINE_SOURCE_BASE_BITARRAY_H
+#pragma once
 
 #include <cstdint>
 
@@ -15,5 +14,3 @@ class CBitArray {
     void Set(uint32_t bitIdx, bool value);
     void SetRawData(char* data, uint32_t size, bool owned);
 };
-
-#endif

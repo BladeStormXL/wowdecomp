@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_C3SPLINE_BEZIER3_H
-#define ENGINE_SOURCE_TEMPEST_C3SPLINE_BEZIER3_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -21,5 +20,3 @@ class C3Spline_Bezier3 : public C3Spline {
     void EvaluateDer1(uint32_t seg, float t, C3Vector& vel);
     void ParametricSegT(float t, uint32_t& seg, float& segT);
 };
-
-#endif

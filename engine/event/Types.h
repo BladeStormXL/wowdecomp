@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_EVENT_TYPES_H
-#define ENGINE_SOURCE_EVENT_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -306,5 +305,3 @@ struct EVENT_DATA_SIZE {
     int32_t w;
     int32_t h;
 };
-
-#endif

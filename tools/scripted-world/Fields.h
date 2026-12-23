@@ -1,5 +1,4 @@
-#ifndef TOOLS_SCRIPTEDWORLD_FIELDS_H
-#define TOOLS_SCRIPTEDWORLD_FIELDS_H
+#pragma once
 
 #include "game/entities/game-objects/GameObject.h"
 #include "game/entities/items/Container.h"
@@ -81,5 +80,3 @@ enum : uint16_t {
     F_GAMEOBJECT_LEVEL = F_GAMEOBJECT + CGGameObjectData::GAMEOBJECT_LEVEL,
     F_GAMEOBJECT_BYTES_1 = F_GAMEOBJECT + CGGameObjectData::GAMEOBJECT_BYTES_1,
 };
-
-#endif

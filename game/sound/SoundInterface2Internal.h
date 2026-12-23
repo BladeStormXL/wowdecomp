@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_SOUNDINTERFACE_SOUNDINTERFACE2INTERNAL_H
-#define WOW_SOURCE_SOUNDINTERFACE_SOUNDINTERFACE2INTERNAL_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -58,5 +57,3 @@ class WorldStateZoneSoundOverride {
     int32_t m_soundAmbienceId;
     int32_t m_soundProviderPreferencesId;
 };
-
-#endif

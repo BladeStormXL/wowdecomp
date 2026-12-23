@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_C34MATRIX_H
-#define ENGINE_SOURCE_TEMPEST_C34MATRIX_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -23,5 +22,3 @@ class C34Matrix {
 };
 
 C34Matrix operator*(const C34Matrix& l, const C34Matrix& r);
-
-#endif

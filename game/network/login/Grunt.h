@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSERVICES_GRUNT_H
-#define WOW_SOURCE_WOWSERVICES_GRUNT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -410,5 +409,3 @@ bool Grunt::Command<T>::Process(CDataStore& msg, Grunt::Command<T>* commands, ui
 
     return true;
 }
-
-#endif

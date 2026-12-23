@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_VIOLENCELEVELS_H
-#define WOW_SOURCE_GAME_VIOLENCELEVELS_H
+#pragma once
 
 #include <cstdint>
 
@@ -17,5 +16,3 @@ extern VIOLENCELEVELS s_violenceLevel;
 bool ViolenceLevelChanged(CVar* var, const char* oldValue, const char* value, void* arg);
 void ViolenceLevelsRegisterCVars();
 VIOLENCELEVELS ViolenceGetLevel();
-
-#endif

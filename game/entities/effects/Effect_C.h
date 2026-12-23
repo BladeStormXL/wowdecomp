@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_EFFECT_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_EFFECT_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -166,5 +165,3 @@ class CEffect {
 
 const SpellVisualEffectNameRec* GetSpecialSpellVisualEffectNameRec(int32_t effect);
 int32_t SpecialUnitEffectsInitialize();
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GX_GX_H
-#define ENGINE_SOURCE_GX_GX_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -191,5 +190,3 @@ void GxXformViewProjNativeTranspose(C44Matrix& matrix);
 uint32_t GxCalcTexelStrideInBytes(EGxTexFormat format, uint32_t width);
 uint32_t GxVertexAttribOffset(EGxVertexBufferFormat format, EGxVertexAttrib attrib);
 uint32_t GxVertexSize(EGxVertexBufferFormat format);
-
-#endif

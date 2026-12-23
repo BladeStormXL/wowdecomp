@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_MAPRENDERCHUNK_H
-#define WOW_SOURCE_WORLDCLIENT_MAPRENDERCHUNK_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -249,5 +248,3 @@ struct CMapRenderChunk::SLayerAlpha {
     uint32_t m_flags;
     uint8_t* m_alpha;
 };
-
-#endif

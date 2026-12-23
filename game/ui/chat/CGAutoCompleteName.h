@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CGAUTOCOMPLETENAME_H
-#define WOW_SOURCE_UI_CGAUTOCOMPLETENAME_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/stpl.h"
@@ -52,5 +51,3 @@ class CGAutoCompleteName {
 
 void AutoCompleteRegisterScriptFunctions();
 void AutoCompleteUnregisterScriptFunctions();
-
-#endif

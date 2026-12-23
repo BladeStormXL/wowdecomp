@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_CRANDOM_H
-#define ENGINE_SOURCE_TEMPEST_CRANDOM_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -64,5 +63,3 @@ inline uint32_t CRandom::dice_(uint32_t sides, uint32_t rolls, CRndSeed& seed) {
 
     return total;
 }
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_ITEMSOCKETINFO_H
-#define WOW_SOURCE_UI_ITEMSOCKETINFO_H
+#pragma once
 
 #include <cstdint>
 #include "game/entities/items/ItemTypes.h"
@@ -34,5 +33,3 @@ class CGItemSocketInfo {
 };
 
 void EnchantItemCacheCallback(int32_t id, const WOWGUID& guid, void* param, bool success);
-
-#endif

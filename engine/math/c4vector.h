@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_C4VECTOR_H
-#define ENGINE_SOURCE_TEMPEST_C4VECTOR_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -17,5 +16,3 @@ class C4Vector {
     C4Vector(const CImVector& color);
     void NormalizeSafe();
 };
-
-#endif

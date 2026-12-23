@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_LOADINGSCREEN_H
-#define WOW_SOURCE_LOADINGSCREEN_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -174,5 +173,3 @@ int32_t CLoadingScreenShipInfo<T>::FindLeg(WowClientDB<T>* nodeDB, uint32_t path
 
     return -1;
 }
-
-#endif

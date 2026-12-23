@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_CIMVECTOR_H
-#define ENGINE_SOURCE_TEMPEST_CIMVECTOR_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -34,5 +33,3 @@ inline CImVector::CImVector(uint8_t b, uint8_t g, uint8_t r, uint8_t a) {
     this->r = r;
     this->a = a;
 }
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_TALENTREC_H
-#define WOW_SOURCE_DB_REC_TALENTREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -56,5 +55,3 @@ class TalentRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

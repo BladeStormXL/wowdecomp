@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_MAPWEATHER_H
-#define WOW_SOURCE_WORLDCLIENT_MAPWEATHER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -213,5 +212,3 @@ class MapWeather {
     uint8_t unused_0194;
     uint8_t unused_0195[3];
 };
-
-#endif

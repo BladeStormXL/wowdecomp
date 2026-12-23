@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_GUILDSTATS_H
-#define WOW_SOURCE_OBJECT_GUILDSTATS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -31,5 +30,3 @@ class GuildStats_C {
 inline const char* GuildRankName(const GuildStats_C* stats, uint32_t rank) {
     return rank < MAX_GUILD_RANKS ? stats->m_rankNames[rank] : "";
 }
-
-#endif

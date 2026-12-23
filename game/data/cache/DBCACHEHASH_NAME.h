@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_DBCACHEHASH_NAME_H
-#define WOW_SOURCE_UI_DBCACHEHASH_NAME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -17,5 +16,3 @@ struct DBCACHETRAILER_GUID {
     TSLink<void> m_pendingLink;
     uint32_t m_pad24;
 };
-
-#endif

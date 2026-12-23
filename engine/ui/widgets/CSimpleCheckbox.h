@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLECHECKBOX_H
-#define ENGINE_SOURCE_FRAME_CSIMPLECHECKBOX_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -54,5 +53,3 @@ class CSimpleCheckbox : public CSimpleButton {
     int32_t SetDisabledCheckedTexture(const char* texFile);
     void SetDisabledCheckedTexture(CSimpleTexture* texture);
 };
-
-#endif

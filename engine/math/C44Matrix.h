@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_TEMPEST_C44MATRIX_H
-#define ENGINE_SOURCE_TEMPEST_C44MATRIX_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -82,5 +81,3 @@ inline C3Vector operator*(const C3Vector& v, const C44Matrix& m) {
     const __m128 sum = _mm_add_ps(_mm_add_ps(_mm_add_ps(c, b), a), _mm_loadu_ps(&m.d0));
     return C3Vector(_mm_cvtss_f32(sum), _mm_cvtss_f32(_mm_shuffle_ps(sum, sum, 1)), _mm_cvtss_f32(_mm_movehl_ps(sum, sum)));
 }
-
-#endif

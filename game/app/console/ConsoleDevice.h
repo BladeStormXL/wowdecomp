@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_CONSOLEDEVICE_CONSOLEDEVICE_H
-#define WOW_SOURCE_CONSOLEDEVICE_CONSOLEDEVICE_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -54,5 +53,3 @@ void RemoveConsoleDeviceDefaultCallback(void (*callback)(OPTION_PAGE page));
 bool SetGxCVars(const CGxFormat& format);
 bool UpdateGxCVars();
 void ValidateFormatMonitor(CGxFormat& fmt);
-
-#endif

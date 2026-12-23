@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_DAYNIGHT__DNINFO_H
-#define WOW_SOURCE_WORLDCLIENT_DAYNIGHT__DNINFO_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -94,5 +93,3 @@ inline DNLightInfo::DNLightInfo() {
     this->desaturatedAmbient.z = 0.0f;
     this->desaturatedAmbient.w = 0.0f;
 }
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_ITEMDISPLAYINFOREC_H
-#define WOW_SOURCE_DB_REC_ITEMDISPLAYINFOREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -64,5 +63,3 @@ class ItemDisplayInfoRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

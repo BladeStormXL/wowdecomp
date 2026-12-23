@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_DEBUG_ERRORSTACK_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_SYSTEM_DEBUG_ERRORSTACK_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -27,5 +26,3 @@ void FreeErrorStack(ErrorStackRecord* stack);
 
 }
 }
-
-#endif

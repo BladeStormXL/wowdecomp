@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_DBCLIENT_GAMEOBJECTSTATS_C_H
-#define WOW_SOURCE_DB_DBCLIENT_GAMEOBJECTSTATS_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -13,5 +12,3 @@ class GameObjectStats_C : public GameObjectStats {
 
     void Unpack(CDataStore* msg);
 };
-
-#endif

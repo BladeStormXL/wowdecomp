@@ -1,5 +1,4 @@
-#ifndef ENGINE_FORMATS_LAYOUTS_BUILDINGCHUNKS_H
-#define ENGINE_FORMATS_LAYOUTS_BUILDINGCHUNKS_H
+#pragma once
 
 #include "engine/formats/Chunks.h"
 
@@ -136,5 +135,3 @@ inline constexpr ChunkCatalog GROUP_TOP{ "building group", TagOrder::Reversed, G
 inline constexpr ChunkCatalog GROUP{ "building group, inside", TagOrder::Reversed, GROUP_RULES };
 
 } // namespace Formats::Buildings
-
-#endif

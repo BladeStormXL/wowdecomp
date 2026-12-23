@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEANIMGROUP_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEANIMGROUP_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -115,5 +114,3 @@ class CSimpleAnimGroup : public CScriptObject {
     private:
     void RunOnUpdateScript(float elapsedSec);
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLPFILE_BLP_H
-#define ENGINE_SOURCE_BLPFILE_BLP_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -77,5 +76,3 @@ class CBLPFile {
     static uint8_t s_eightBitAlphaLookup[16];
     static uint8_t s_oneBitAlphaLookup[2];
 };
-
-#endif

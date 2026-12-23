@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SHADEREFFECT_SHADOWCACHE_H
-#define ENGINE_SOURCE_SHADEREFFECT_SHADOWCACHE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -142,5 +141,3 @@ class CShadowCache {
     static int32_t Update(const C3Vector& pos, BOOL useCullFrustum);
     static int32_t ValidateShadowMode(EShadowMode mode);
 };
-
-#endif

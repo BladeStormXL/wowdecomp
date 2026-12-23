@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAMESCRIPT_FRAMESCRIPT_OBJECT_H
-#define ENGINE_SOURCE_FRAMESCRIPT_FRAMESCRIPT_OBJECT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -52,5 +51,3 @@ class FrameScript_Object {
     void UnregisterScriptEvent(const char* string2);
     void UnregisterScriptObject(const char* name);
 };
-
-#endif

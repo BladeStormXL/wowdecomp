@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_ACHIEVEMENT_CRITERIAREC_H
-#define WOW_SOURCE_DB_REC_ACHIEVEMENT_CRITERIAREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -62,5 +61,3 @@ class Achievement_CriteriaRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

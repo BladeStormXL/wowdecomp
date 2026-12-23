@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_SERVICES_RIBBONEMITTER_H
-#define ENGINE_SOURCE_SERVICES_RIBBONEMITTER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -118,5 +117,3 @@ class CRibbonEmitter {
     void InitInterpDeltas();
     void InterpEdge(float age, float t, uint32_t advance);
 };
-
-#endif

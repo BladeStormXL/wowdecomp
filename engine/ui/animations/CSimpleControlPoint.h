@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLECONTROLPOINT_H
-#define ENGINE_SOURCE_FRAME_CSIMPLECONTROLPOINT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -41,5 +40,3 @@ class CSimpleControlPoint : public CScriptObject {
     void SetOffset(const C2Vector& offset);
     void SetOrder(int32_t order, bool notify, bool wrap);
 };
-
-#endif

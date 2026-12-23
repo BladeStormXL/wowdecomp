@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEFONTEDFRAME_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEFONTEDFRAME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -20,5 +19,3 @@ class CSimpleFontedFrameFont : public CSimpleFont {
 
     CSimpleFontedFrameFont(CSimpleFontedFrame* frame);
 };
-
-#endif

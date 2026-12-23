@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_OS_OSFILE_H
-#define ENGINE_SOURCE_OS_OSFILE_H
+#pragma once
 
 #include <cstdint>
 #include "engine/blizzard-core/files/Types.h"
@@ -52,5 +51,3 @@ int32_t OsRemoveDirectoryRecurse(const char* pathName, uint32_t flags);
 bool OsSetCurrentDirectory(const char* path);
 int32_t OsSetFileAttributes(const char* fileName, uint32_t attributes);
 int32_t OsWriteFile(HOSFILE file, const void* buffer, uint32_t bytesToWrite, uint32_t* bytesWritten);
-
-#endif

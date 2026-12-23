@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_IOUNIT_IOALIGNUNIT_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_IOUNIT_IOALIGNUNIT_H
+#pragma once
 
 #include <cstdint>
 #include "engine/blizzard-core/files/IOUnit.h"
@@ -49,5 +48,3 @@ class IOAlignUnit : public IOUnitWithIdentifier<'alig'> {
     uint8_t* GetCachedBlock(int64_t offset, bool dirty);
     void MoveToBack(uint32_t index);
 };
-
-#endif

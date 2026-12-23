@@ -1,9 +1,6 @@
-#ifndef WOW_SOURCE_UIUTIL_CAMERAMANAGER_H
-#define WOW_SOURCE_UIUTIL_CAMERAMANAGER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
 
 class CCameraManager;
-
-#endif

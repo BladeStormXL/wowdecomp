@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_STREAMING_STREAMING_H
-#define ENGINE_SOURCE_BLIZZARDCORE_SOURCE_PACKAGES_STREAMING_STREAMING_H
+#pragma once
 
 #include <cstdint>
 #include <map>
@@ -240,5 +239,3 @@ void SetActiveDataSource(bool restore);
 void StartDataPreloadThread();
 void StreamingSetEnabled(bool enabled);
 float StreamingGetLoadFraction(int32_t raceID);
-
-#endif

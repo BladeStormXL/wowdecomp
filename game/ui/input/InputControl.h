@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UIUTIL_INPUTCONTROL_H
-#define WOW_SOURCE_UIUTIL_INPUTCONTROL_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -126,5 +125,3 @@ XMLTree* LoadJoystickConfig(XMLNode*& config);
 
 void InputControlRegisterScriptFunctions();
 void InputControlUnregisterScriptFunctions();
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_TERRAINTYPESOUNDSREC_H
-#define WOW_SOURCE_DB_REC_TERRAINTYPESOUNDSREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -36,5 +35,3 @@ class TerrainTypeSoundsRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_AUCTIONHOUSE_H
-#define WOW_SOURCE_UI_AUCTIONHOUSE_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -271,5 +270,3 @@ void AuctionSellItemQueryCallback(int32_t id, const WOWGUID& guid, void* param, 
 int32_t FindItemForAuction(WOWGUID item, uint32_t count);
 int32_t FindSellableItems(int32_t itemId);
 uint32_t CalculateAuctionDeposit(uint32_t depositRate, uint32_t sellPrice, uint32_t runTime);
-
-#endif

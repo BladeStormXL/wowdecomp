@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GXU_GXUFONT_H
-#define ENGINE_SOURCE_GXU_GXUFONT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -59,5 +58,3 @@ const char* GxuFontStripEscapeCodes(const char* text, uint32_t textLength, uint3
 void GxuFontUpdate();
 void GxuFontWindowSizeChanged();
 uint32_t GxuFontWrapText(CGxFont* font, const char* text, uint32_t textLength, float fontHeight, float blockWidth, uint32_t* outputListElements, uint32_t maxLines, float shadowWidth, float scale, float unused, uint32_t flags);
-
-#endif

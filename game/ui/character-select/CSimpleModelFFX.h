@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GLUE_CSIMPLEMODELFFX_H
-#define WOW_SOURCE_GLUE_CSIMPLEMODELFFX_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -64,5 +63,3 @@ class CSimpleModelFFX : public CSimpleModel {
 
     CSimpleModelFFX(CSimpleFrame* parent);
 };
-
-#endif

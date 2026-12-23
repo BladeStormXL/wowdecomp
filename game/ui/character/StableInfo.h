@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_STABLEINFO_H
-#define WOW_SOURCE_UI_STABLEINFO_H
+#pragma once
 
 #include <cstdint>
 #include "game/network/Types.h"
@@ -58,5 +57,3 @@ class CDataStore;
 
 int32_t Packet_MSG_LIST_STABLED_PETS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
 int32_t Packet_SMSG_STABLE_RESULT(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
-
-#endif

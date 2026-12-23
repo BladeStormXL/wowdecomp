@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLECOLORSELECT_H
-#define ENGINE_SOURCE_FRAME_CSIMPLECOLORSELECT_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -72,5 +71,3 @@ class CSimpleColorSelect : public CSimpleFrame {
     void UpdateColor();
     void UpdateValueTexture();
 };
-
-#endif

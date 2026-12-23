@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_LFGINFO_H
-#define WOW_SOURCE_UI_LFGINFO_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -302,5 +301,3 @@ void LookingForGroupUnregisterScriptFunctions();
 void DungeonEncounterCountMatchingRows(int32_t mapId, int32_t difficulty, uint32_t completedMask, uint32_t* total, uint32_t* completed);
 int32_t PushDungeonEncounterInfo(lua_State* L, int32_t mapId, int32_t difficulty, int32_t index, uint32_t completedMask);
 ROLE_FLAGS FilterRolesByClass(ROLE_FLAGS_8 roles);
-
-#endif

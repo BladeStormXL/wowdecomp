@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_TRADESKILLFRAME_H
-#define WOW_SOURCE_UI_TRADESKILLFRAME_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -110,5 +109,3 @@ bool Profession_FilterSpell(int32_t spellId, int32_t minLevel, int32_t maxLevel,
 void TradeSkillRegisterScriptFunctions();
 void TradeSkillUnregisterScriptFunctions();
 void UpdateTradeSkillRecast(int32_t spellId);
-
-#endif

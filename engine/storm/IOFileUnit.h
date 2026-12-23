@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_STORM_SOURCE_IOUNIT_IOFILEUNIT_H
-#define ENGINE_SOURCE_STORM_SOURCE_IOUNIT_IOFILEUNIT_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -85,5 +84,3 @@ class IOFileUnit {
 };
 
 }
-
-#endif

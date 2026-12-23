@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_CONSOLEBASE_CONSOLEVAR_H
-#define ENGINE_SOURCE_CONSOLEBASE_CONSOLEVAR_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -146,5 +145,3 @@ inline CVarArrayWrapper::CVarArrayWrapper(CVar* cvar) {
         this->UpdateFromVersion(version);
     }
 }
-
-#endif

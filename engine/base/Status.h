@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_BASE_STATUS_H
-#define ENGINE_SOURCE_BASE_STATUS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -35,5 +34,3 @@ class CStatus {
 };
 
 CStatus& GetGlobalStatusObj();
-
-#endif

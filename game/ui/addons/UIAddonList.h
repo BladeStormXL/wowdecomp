@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UIUTIL_UIADDONLIST_H
-#define WOW_SOURCE_UIUTIL_UIADDONLIST_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -17,5 +16,3 @@ class UIAddonList {
     uint32_t unused_0020;
     uint32_t unused_0024;
 };
-
-#endif

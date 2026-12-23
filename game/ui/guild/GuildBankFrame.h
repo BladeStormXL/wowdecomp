@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_GUILDBANKFRAME_H
-#define WOW_SOURCE_UI_GUILDBANKFRAME_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -113,5 +112,3 @@ class CGGuildBankInfo {
 
 void GuildBankRegisterScriptFunctions();
 void GuildBankUnregisterScriptFunctions();
-
-#endif

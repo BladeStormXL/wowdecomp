@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_MODEL2_M2CACHE_H
-#define ENGINE_SOURCE_MODEL2_M2CACHE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -65,5 +64,3 @@ uint32_t M2GetCacheFlags();
 void M2Initialize(uint32_t flags, uint32_t modelCount);
 void M2SetCacheFlags(uint32_t flags);
 void M2SetGlobalOptFlags(uint32_t flags);
-
-#endif

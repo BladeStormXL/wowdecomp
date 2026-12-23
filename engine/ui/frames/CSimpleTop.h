@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLETOP_H
-#define ENGINE_SOURCE_FRAME_CSIMPLETOP_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -203,5 +202,3 @@ void CSimpleSortedArray<T>::Remove(uint32_t index) {
         this->m_array.SetCount(this->m_maxcount);
     }
 }
-
-#endif

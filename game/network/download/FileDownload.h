@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSVCS_WOWSVCSCLIENT_FILEDOWNLOAD_H
-#define WOW_SOURCE_WOWSVCS_WOWSVCSCLIENT_FILEDOWNLOAD_H
+#pragma once
 
 #include <cstdint>
 #include "engine/storm/Types.h"
@@ -113,5 +112,3 @@ class BattlenetFileDownload : public FileDownload {
 
     BattlenetFileDownload();
 };
-
-#endif

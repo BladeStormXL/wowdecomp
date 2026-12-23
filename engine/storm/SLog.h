@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_STORM_SOURCE_SLOG_H
-#define ENGINE_SOURCE_STORM_SOURCE_SLOG_H
+#pragma once
 
 #include <cstdint>
 #include <windows.h>
@@ -23,5 +22,3 @@ struct _LOG {
     int32_t timeStamp;
     char buffer[65536];
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_GXU_GXUFONTSTRING_H
-#define ENGINE_SOURCE_GXU_GXUFONTSTRING_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -114,5 +113,3 @@ struct VERT {
     C3Vector vc;
     C2Vector tc;
 };
-
-#endif

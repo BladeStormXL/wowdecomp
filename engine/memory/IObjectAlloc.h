@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECTALLOC_IOBJECTALLOC_H
-#define WOW_SOURCE_OBJECTALLOC_IOBJECTALLOC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -27,5 +26,3 @@ class CObjectHeap {
 
     void Free(); // (inferred)
 };
-
-#endif

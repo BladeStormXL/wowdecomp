@@ -1,4 +1,1 @@
-#ifndef WOW_SOURCE_UIUTIL_CGCURSOR_C_H
-#define WOW_SOURCE_UIUTIL_CGCURSOR_C_H
-
-#endif
+#pragma once

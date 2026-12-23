@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_QUESTLOGLEADERBOARDPARAMS_H
-#define WOW_SOURCE_UI_QUESTLOGLEADERBOARDPARAMS_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -24,5 +23,3 @@ class QuestLogLeaderBoardParams {
     char m_type[64];
     int32_t m_complete;
 };
-
-#endif

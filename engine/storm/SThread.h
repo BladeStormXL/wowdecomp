@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_STORM_SOURCE_STHREAD_H
-#define ENGINE_SOURCE_STORM_SOURCE_STHREAD_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -41,5 +40,3 @@ namespace S_Thread {
 
     uint32_t STORMAPI s_SLaunchThread(void* threadParam);
 }
-
-#endif

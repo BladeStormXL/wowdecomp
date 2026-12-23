@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_CKBITERATOR_H
-#define WOW_SOURCE_UI_CKBITERATOR_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -17,5 +16,3 @@ class CKBIterator {
     void GoToFirstChild();
     void GoToChild(const char* name);
 };
-
-#endif

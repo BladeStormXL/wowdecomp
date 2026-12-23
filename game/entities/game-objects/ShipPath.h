@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_GAME_SHIPPATH_H
-#define WOW_SOURCE_GAME_SHIPPATH_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -91,5 +90,3 @@ class ShipPath {
     void GetRollAndPitch(uint32_t time, float speed, float turn, C3Vector* position, float* roll, float* pitch);
     void ComputeRollAndPitch(float speed, float facing, float distance, uint32_t leg, float turn, uint32_t time, C3Vector* position, float* roll, float* pitch);
 };
-
-#endif

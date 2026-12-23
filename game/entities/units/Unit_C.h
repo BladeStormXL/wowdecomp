@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_OBJECT_OBJECTCLIENT_UNIT_C_H
-#define WOW_SOURCE_OBJECT_OBJECTCLIENT_UNIT_C_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -1275,5 +1274,3 @@ float CreatureSoundDataGetFidgetDelayMin(const CreatureSoundDataRec* rec);
 float CreatureSoundDataGetFidgetDelayMax(const CreatureSoundDataRec* rec);
 
 int32_t MissileTrajectoryObjectCallback(void* param, uint32_t flags, uint64_t param64, uintptr_t param32);
-
-#endif

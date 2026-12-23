@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSERVICES_PATCHFILES_H
-#define WOW_SOURCE_WOWSERVICES_PATCHFILES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -32,5 +31,3 @@ class PatchFiles {
     PatchFiles(const char* locale, bool flag);
     ~PatchFiles();
 };
-
-#endif

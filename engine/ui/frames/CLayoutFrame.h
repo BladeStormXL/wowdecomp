@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CLAYOUTFRAME_H
-#define ENGINE_SOURCE_FRAME_CLAYOUTFRAME_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -151,5 +150,3 @@ class CLayoutFrame {
 };
 
 void GetRectFramePoints(const CRect& rect, C2Vector* points);
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WORLDCLIENT_MAPENTITY_H
-#define WOW_SOURCE_WORLDCLIENT_MAPENTITY_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -65,5 +64,3 @@ struct CMapEntity : public CMapStaticEntity {
 
 // Cleared by CWorldScene while it walks the entity lists; CMap::UpdateEntity asserts it (inferred).
 extern int32_t s_entityCanLink;
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_COMMON_TEXTURECACHE_H
-#define WOW_COMMON_TEXTURECACHE_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -21,5 +20,3 @@ void* TextureCacheGetMip(HTEXTURECACHE handle, uint32_t mipLevel);
 BlpPalPixel* TextureCacheGetPal(HTEXTURECACHE handle);
 int32_t TextureCacheHasMips(HTEXTURECACHE handle);
 void TextureCacheResetLoadCount();
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_CREATUREFAMILYREC_H
-#define WOW_SOURCE_DB_REC_CREATUREFAMILYREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -49,5 +48,3 @@ class CreatureFamilyRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

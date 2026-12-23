@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_WOWSVCS_WOWSVCSCLIENT_CLIENTSERVICES_H
-#define WOW_SOURCE_WOWSVCS_WOWSVCSCLIENT_CLIENTSERVICES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -177,5 +176,3 @@ extern ClientConnection* g_clientConnection;
 int32_t ConsoleCommand_Logout(const char* command, const char* arguments);
 
 int32_t SendBugOpcode(uint32_t suggestion, const char* text);
-
-#endif

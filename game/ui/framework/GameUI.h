@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UI_GAMEUI_H
-#define WOW_SOURCE_UI_GAMEUI_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -612,5 +611,3 @@ extern float s_inspectDistSq;
 extern float s_followDistSq;
 
 void OnGxRestartClearWorld();
-
-#endif

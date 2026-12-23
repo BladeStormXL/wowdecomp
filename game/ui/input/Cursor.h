@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_UIUTIL_CURSOR_H
-#define WOW_SOURCE_UIUTIL_CURSOR_H
+#pragma once
 
 #include <cstdint>
 #include "game/ui/input/Types.h"
@@ -24,5 +23,3 @@ void UpdateCursor();
 void CursorGrabMoney(uint32_t amount);
 void CursorGrabSpell(const char* texture);
 void CursorGrabVirtualItem(int32_t displayId);
-
-#endif

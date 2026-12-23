@@ -1,5 +1,4 @@
-#ifndef WOW_SOURCE_DB_REC_GLYPHPROPERTIESREC_H
-#define WOW_SOURCE_DB_REC_GLYPHPROPERTIESREC_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -39,5 +38,3 @@ class GlyphPropertiesRec {
         STORM_ASSERT(0);
     }
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_FRAME_CSIMPLEHTML_H
-#define ENGINE_SOURCE_FRAME_CSIMPLEHTML_H
+#pragma once
 
 #include "engine/storm/storm.h"
 #include <typeinfo>
@@ -77,5 +76,3 @@ class CSimpleHTML : public CSimpleHyperlinkedFrame, public CSimpleFontedFrame {
     void ParseIMG(XMLNode* node, CStatus* status);
     void ParseP(XMLNode* node, HTML_TEXT_TYPE type, CStatus* status);
 };
-
-#endif

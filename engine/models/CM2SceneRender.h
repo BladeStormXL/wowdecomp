@@ -1,5 +1,4 @@
-#ifndef ENGINE_SOURCE_MODEL2_CM2SCENERENDER_H
-#define ENGINE_SOURCE_MODEL2_CM2SCENERENDER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -86,5 +85,3 @@ class CM2SceneRender {
     void SetupMaterial();
     void SetupTextures();
 };
-
-#endif
