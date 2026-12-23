@@ -5,6 +5,7 @@
 #include <string>
 #include "Engine/Source/Gx/Buffer.h"
 #include "Engine/Source/Gx/CGxDeviceVulkan/DrawState.h"
+#include "Engine/Source/Gx/Vulkan/ShaderPack.h"
 
 using namespace GxVk;
 
@@ -64,7 +65,7 @@ static CGxDeviceVulkan::DrawState::Shader* TranslateShader(CGxDeviceVulkan& devi
 
     if (!gxShader->code.Count()) {
         error = "no code";
-    } else if (Translate(gxShader->code.m_data, gxShader->code.Count(), pixel, shader->translation, &error)) {
+    } else if (GetShaderPack().Translate(gxShader->code.m_data, gxShader->code.Count(), pixel, shader->translation, &error)) {
         const std::vector<uint32_t>& spirv = shader->translation.spirv;
         shader->program = device.m_pipelines.GetProgram(spirv.data(), spirv.size() * sizeof(uint32_t), "main", nullptr, 0);
 
@@ -91,7 +92,7 @@ static const Program* NoAlphaTestProgram(CGxDeviceVulkan& device, CGxShader* gxS
         shader->noAlphaTestMade = true;
         Translation translation;
 
-        if (Translate(gxShader->code.m_data, gxShader->code.Count(), false, translation, nullptr)) {
+        if (GetShaderPack().Translate(gxShader->code.m_data, gxShader->code.Count(), false, translation, nullptr)) {
             shader->noAlphaTest = device.m_pipelines.GetProgram(translation.spirv.data(), translation.spirv.size() * sizeof(uint32_t), "main", nullptr, 0);
         }
     }
