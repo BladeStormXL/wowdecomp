@@ -7,6 +7,7 @@
 #include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/graphics/device/vulkan/Notice.h"
+#include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
 #include "engine/platform/OsFile.h"
 #include "engine/storm/storm.h"
 
@@ -20,7 +21,7 @@ CGxDevice* CreateCGxDeviceVulkan() {
     return new (mem) CGxDeviceVulkan();
 }
 
-CGxDeviceVulkan::CGxDeviceVulkan() {
+CGxDeviceVulkan::CGxDeviceVulkan() : m_world(std::make_unique<WorldRendererVulkan>(*this)) {
     this->m_caps.m_colorFormat = GxCF_argb;
     this->m_caps.m_buffering = 1;
     this->DeviceCreatePools();
@@ -261,6 +262,12 @@ int32_t CGxDeviceVulkan::ICreateDevice(const CGxFormat& format) {
 
     this->m_createStage = CreateStage_DrawState;
 
+    if (!this->m_world->Create()) {
+        return 0;
+    }
+
+    this->m_createStage = CreateStage_World;
+
     this->ISetCaps(format);
     this->Log(this->m_caps);
 
@@ -291,6 +298,10 @@ void CGxDeviceVulkan::IDestroyDevice() {
 
     if (stage >= CreateStage_Frames) {
         this->m_frames.Finish();
+    }
+
+    if (stage >= CreateStage_World) {
+        this->m_world->Destroy();
     }
 
     if (stage >= CreateStage_DrawState) {
@@ -558,7 +569,19 @@ void CGxDeviceVulkan::ScenePresent() {
         this->m_swapchain.Present(this->IBackBufferSource(), this->m_format.vsync != 0);
     }
 
+    if (this->m_createStage == CreateStage_Done) {
+        this->m_world->EndFrame();
+    }
+
     this->ISceneBegin();
+}
+
+WorldRenderer* CGxDeviceVulkan::World() {
+    return this->m_world.get();
+}
+
+void CGxDeviceVulkan::WorldFilterSet(EGxTexFilter filter, uint32_t maxAnisotropy) {
+    this->m_world->SetTextureFilter(filter, maxAnisotropy);
 }
 
 void CGxDeviceVulkan::ShaderCreate(CGxShader** shaders, EGxShTarget target, const char* path, const char* name, uint32_t permutations) {

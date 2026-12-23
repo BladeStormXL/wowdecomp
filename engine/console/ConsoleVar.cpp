@@ -596,6 +596,12 @@ bool CVarArrayWrapper::RawSetValue(uint32_t index, bool value) {
 CVar::CVar() {
 }
 
+// Its console command is keyed by this variable's own name, which goes with the variable: the command goes first.
+// Inlined in TSHashTable<CVar, HASHKEY_STRI>::InternalDelete (0x00767A00), which calls ConsoleCommandUnregister.
+CVar::~CVar() {
+    ConsoleCommandUnregister(this->m_key.m_str);
+}
+
 // VERIFY: 5c888a55 manual
 // OFFSET: 0x00766F00
 void CVarIntListWrapper::UpdateFromVersion(int32_t version) {

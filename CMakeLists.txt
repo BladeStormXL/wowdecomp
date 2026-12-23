@@ -84,6 +84,10 @@ endif ()
 # renderer.
 option(WOWDECOMP_RENDER_BENCH "Build the RenderBench tool" OFF)
 
+# Off by default: ScriptedWorld (tools/scripted-world), the client with a scripted server in place of its connection, to
+# prove it in a world with no server and no person.
+option(WOWDECOMP_SCRIPTED_WORLD "Build the ScriptedWorld tool" OFF)
+
 # Off by default: frame profiling with Tracy. ON compiles the Tracy client in and turns the PROFILE_* macros of
 # engine/base/Profile.h into zones; OFF, the macros expand to nothing and Tracy is not built.
 option(WOWDECOMP_PROFILING "Build the client with Tracy profiling zones" OFF)
@@ -125,6 +129,7 @@ add_subdirectory(engine/base)
 add_subdirectory(engine/blizzard-core)
 add_subdirectory(engine/console)
 add_subdirectory(engine/event)
+add_subdirectory(engine/formats)
 add_subdirectory(engine/graphics/device)
 add_subdirectory(engine/graphics/images)
 add_subdirectory(engine/graphics/post-effects)
@@ -151,11 +156,17 @@ if (WIN32)
     add_subdirectory(tools/ext-host-test)
     add_subdirectory(tools/ext-tables-test)
     add_subdirectory(tools/field-observer-test)
+    add_subdirectory(tools/format-check)
+    add_subdirectory(tools/formats-test)
+    add_subdirectory(tools/hidden-run)
     add_subdirectory(tools/audio-test)
 endif ()
 add_subdirectory(tools/xvid-decoder)
 if (WIN32 AND WOWDECOMP_RENDER_BENCH)
     add_subdirectory(tools/render-bench)
+endif ()
+if (WIN32 AND WOWDECOMP_ARCH_64 AND WOWDECOMP_SCRIPTED_WORLD)
+    add_subdirectory(tools/scripted-world)
 endif ()
 
 add_dependencies(Glue ClientVersion)

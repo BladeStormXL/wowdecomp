@@ -113,7 +113,7 @@ float4 Operate(uint word, StageInputs inputs) {
 }
 
 // Stage s: fetch what its arguments read, then its colour and alpha operations, into CURRENT or TEMP.
-void RunStage(uint s, FixedPsInput input, bool sprite, uint64_t block, inout StageInputs inputs) {
+void RunStage(uint s, FixedPsInput input, bool sprite, inout StageInputs inputs) {
     const uint colorWord = StageColorWord(s);
     const uint alphaWord = StageAlphaWord(s);
     const bool alphaOn = (alphaWord & GXVK_FIXED_OP_MASK) > GXVK_OP_DISABLE;
@@ -123,11 +123,11 @@ void RunStage(uint s, FixedPsInput input, bool sprite, uint64_t block, inout Sta
     }
 
     if (StageReadsFactor(colorWord) || (alphaOn && StageReadsFactor(alphaWord))) {
-        inputs.factor = Load4(block, GXVK_FP_TFACTOR);
+        inputs.factor = g_push.pixelRegisters.Get().textureFactor;
     }
 
     if (OperationReads(colorWord, GXVK_ARG_CONSTANT) || (alphaOn && OperationReads(alphaWord, GXVK_ARG_CONSTANT))) {
-        inputs.constant = Load4(block, GXVK_FP_CONSTANT + 16 * s);
+        inputs.constant = g_push.pixelRegisters.Get().constants[s];
     }
 
     float4 result = Operate(colorWord, inputs);
@@ -158,7 +158,6 @@ bool AlphaPasses(uint pixelWord, float alpha) {
 
 float4 FixedPs(FixedPsInput input) : SV_Target0 {
     const uint pixelWord = KeyWord(GXVK_FIXED_WORD_PIXEL);
-    const uint64_t block = g_push.pixelRegisters;
 
     StageInputs inputs;
     inputs.diffuse = input.color0;
@@ -176,7 +175,7 @@ float4 FixedPs(FixedPsInput input) : SV_Target0 {
             break;
         }
 
-        RunStage(s, input, Has(pixelWord, GXVK_FIXED_POINT_SPRITE), block, inputs);
+        RunStage(s, input, Has(pixelWord, GXVK_FIXED_POINT_SPRITE), inputs);
     }
 
     float4 color = inputs.current;
@@ -186,7 +185,7 @@ float4 FixedPs(FixedPsInput input) : SV_Target0 {
     }
 
     if (Has(pixelWord, GXVK_FIXED_FOG)) {
-        color.rgb = lerp(Load4(block, GXVK_FP_FOG_COLOR).rgb, color.rgb, saturate(input.fog.x));
+        color.rgb = lerp(g_push.pixelRegisters.Get().fogColor.rgb, color.rgb, saturate(input.fog.x));
     }
 
     if (Has(pixelWord, GXVK_FIXED_ALPHA_TEST) && !AlphaPasses(pixelWord, color.a)) {

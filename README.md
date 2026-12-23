@@ -41,7 +41,7 @@ sound library of the original client is not here: the sound engine is our own, s
 - [llvm-mingw](https://github.com/mstorsjo/llvm-mingw/releases) (clang for mingw-w64, UCRT, x86_64), in
   `%LOCALAPPDATA%\Programs\llvm-mingw`, or anywhere with `LLVM_MINGW_ROOT` naming its folder
 - [Ninja](https://ninja-build.org/) on `PATH` or in `%LOCALAPPDATA%\Programs\ninja`, and CMake 3.21 or newer
-- The [Vulkan SDK](https://vulkan.lunarg.com/), whose DXC compiles the client's own shaders
+- The [Vulkan SDK](https://vulkan.lunarg.com/), whose DXC (1.9.2602 or later) compiles the client's own shaders
 - Git for Windows, whose bash runs `build.sh`
 - A World of Warcraft **3.3.5a (12340)** client. No game data is included in this repository.
 

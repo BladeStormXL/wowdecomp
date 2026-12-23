@@ -253,35 +253,6 @@ struct SMLayer {
     /* 000C */ uint32_t effectId; // GroundEffectTexture ID; remains 32-bit in 3.3.5.
 };
 
-struct SMOPoly {
-    enum FLAGS : uint8_t {
-        F_TRANSITION = 0x01,
-        F_NOCAMCOLLIDE = 0x02,
-        F_DETAIL = 0x04,
-        F_COLLISION = 0x08,
-        F_HINT = 0x10, // 0.5.3 name; no 3.3.5 reader found.
-        F_RENDER = 0x20,
-        UNKNOWN_0x40 = 0x40,
-        F_COLLIDE_HIT = 0x80, // Temporary BSP-query mark, cleared after the query.
-    };
-
-    // Face ignore bits above the flag byte, tested against the face material by the segment BSP queries.
-    enum IGNORE_FLAGS : uint16_t {
-        IGNORE_BLENDED = 0x100,
-        IGNORE_OPAQUE = 0x200,
-    };
-
-    /* 0000 */ uint8_t flags;
-    /* 0001 */ uint8_t materialId;
-};
-
-struct SMOPortalRef {
-    /* 0000 */ uint16_t portalIndex;
-    /* 0002 */ uint16_t groupIndex;
-    /* 0004 */ int16_t side;
-    /* 0006 */ uint16_t filler;
-};
-
 typedef float DepthCoordTable[256];
 
 #endif

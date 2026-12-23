@@ -9,6 +9,9 @@ add_executable(RenderBench
     ${CMAKE_SOURCE_DIR}/game/app/WowSysMessageOutput.cpp
 )
 
+# The interface of the world's renderer (Formula.cpp) is in C++20.
+target_compile_features(RenderBench PRIVATE cxx_std_20)
+
 set_target_properties(RenderBench PROPERTIES
     OUTPUT_NAME RenderBench64
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/bin/Win
@@ -26,6 +29,9 @@ target_link_options(RenderBench PRIVATE
 
 # The libraries of WowClientMain (game/CMakeLists.txt), without the client's own objects.
 get_target_property(CLIENT_LIBRARIES WowClientMain INTERFACE_LINK_LIBRARIES)
+
+# It reads the buildings with the client's readers, whose structures use std::span.
+target_compile_features(RenderBench PRIVATE cxx_std_20)
 
 target_link_libraries(RenderBench
     PRIVATE

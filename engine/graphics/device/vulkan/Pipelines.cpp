@@ -355,11 +355,7 @@ const Program* Pipelines::GetProgram(const uint32_t* spirv, size_t bytes, const 
     return program;
 }
 
-VkPipeline Pipelines::Get(const PipelineDesc& desc) {
-    if (this->m_last.vertex && Same(desc, this->m_last)) {
-        return this->m_lastPipeline;
-    }
-
+uint64_t Pipelines::Key(const PipelineDesc& desc) const {
     PipelineKey key;
     key.vertex = desc.vertex->id;
     key.pixel = desc.pixel ? desc.pixel->id : 0;
@@ -383,23 +379,45 @@ VkPipeline Pipelines::Get(const PipelineDesc& desc) {
         }
     }
 
-    const uint64_t hash = Hash(&key, key.Bytes());
-    const auto found = this->m_pipelines.find(hash);
-    VkPipeline pipeline;
+    return Hash(&key, key.Bytes());
+}
 
-    if (found != this->m_pipelines.end()) {
-        pipeline = found->second;
-    } else {
-        pipeline = this->Build(desc);
-        this->m_pipelines.emplace(hash, pipeline);
+VkPipeline Pipelines::Get(const PipelineDesc& desc) {
+    if (this->m_last.vertex && Same(desc, this->m_last)) {
+        return this->m_lastPipeline;
+    }
+
+    auto found = this->m_pipelines.find(this->Key(desc));
+
+    if (found == this->m_pipelines.end()) {
+        this->Add(desc, this->Make(desc));
+        found = this->m_pipelines.find(this->Key(desc));
     }
 
     this->m_last = desc;
-    this->m_lastPipeline = pipeline;
-    return pipeline;
+    this->m_lastPipeline = found->second;
+    return this->m_lastPipeline;
 }
 
-VkPipeline Pipelines::Build(const PipelineDesc& desc) {
+bool Pipelines::Has(const PipelineDesc& desc) const {
+    return this->m_pipelines.contains(this->Key(desc));
+}
+
+void Pipelines::Add(const PipelineDesc& desc, const Made& made) {
+    this->m_createdMs += made.milliseconds;
+
+    // A refused one is remembered too.
+    if (!this->m_pipelines.emplace(this->Key(desc), made.pipeline).second) {
+        vkDestroyPipeline(this->m_context->m_device, made.pipeline, nullptr);
+    } else if (Check(made.result, "vkCreateGraphicsPipelines")) {
+        this->m_created++;
+    } else {
+        CGxDevice::Log("Vulkan: no pipeline for programs %016llx and %016llx: their draws are skipped", static_cast<unsigned long long>(desc.vertex->hash),
+            static_cast<unsigned long long>(desc.pixel ? desc.pixel->hash : 0));
+    }
+}
+
+Pipelines::Made Pipelines::Make(const PipelineDesc& desc) const {
     const Features& features = this->m_context->m_features;
     const bool hasColor = desc.colorFormat != VK_FORMAT_UNDEFINED;
     VkPipelineShaderStageCreateInfo stages[2];
@@ -540,19 +558,11 @@ VkPipeline Pipelines::Build(const PipelineDesc& desc) {
     info.pDynamicState = &dynamic;
     info.layout = this->m_bindless->Layout();
 
+    Made made;
     const auto start = std::chrono::steady_clock::now();
-    VkPipeline pipeline = VK_NULL_HANDLE;
-    const VkResult result = vkCreateGraphicsPipelines(this->m_context->m_device, this->m_cache, 1, &info, nullptr, &pipeline);
-    this->m_createdMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-
-    if (!Check(result, "vkCreateGraphicsPipelines")) {
-        CGxDevice::Log("Vulkan: no pipeline for programs %016llx and %016llx: their draws are skipped", static_cast<unsigned long long>(desc.vertex->hash),
-            static_cast<unsigned long long>(desc.pixel ? desc.pixel->hash : 0));
-        return VK_NULL_HANDLE;
-    }
-
-    this->m_created++;
-    return pipeline;
+    made.result = vkCreateGraphicsPipelines(this->m_context->m_device, this->m_cache, 1, &info, nullptr, &made.pipeline);
+    made.milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    return made;
 }
 
 VkPipeline Pipelines::GetCompute(const Program* program) {

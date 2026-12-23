@@ -1,3 +1,4 @@
+#include "game/world/buildings/BuildingData.h"
 #include "game/world/map/FVBBList.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/gpu-resources/CGxBuf.h"
@@ -221,7 +222,7 @@ bool CMap::LocateViewerMapObjs(C3Vector& start, C3Vector& end, float dist, CMapO
             CMapObjDefGroup* defGroup = static_cast<CMapObjDefGroup*>(link->owner);
             CMapObjGroup* group = mapObj->GetGroup(defGroup->groupNum, 0);
 
-            if (!group || (group->flags & (CMapObjGroup::MOGP_FLAGS::F_ALWAYS_DRAW | CMapObjGroup::MOGP_FLAGS::F_UNKNOWN_0x400000 | CMapObjGroup::MOGP_FLAGS::F_UNREACHABLE)) || !mapObj->TestGroupBounds(localStart, localEnd, defGroup->groupNum)) {
+            if (!group || (group->flags & (BuildingGroup::F_ALWAYS_DRAW | BuildingGroup::F_UNKNOWN_0x400000 | BuildingGroup::F_UNREACHABLE)) || !mapObj->TestGroupBounds(localStart, localEnd, defGroup->groupNum)) {
                 continue;
             }
 
@@ -233,7 +234,7 @@ bool CMap::LocateViewerMapObjs(C3Vector& start, C3Vector& end, float dist, CMapO
             World::TriData triData;
 
             if (group->GetTris(seg, &dists[slot], 0, 0, &triData, mapObjDef)) {
-                exterior = (group->flags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR) >> 3;
+                exterior = (group->flags & BuildingGroup::F_EXTERIOR) >> 3;
                 outDefs[slot] = mapObjDef;
                 outGroups[2 * slot] = defGroup->groupNum;
                 outGroups[2 * slot + 1] = 0xFFFF;
@@ -247,12 +248,12 @@ bool CMap::LocateViewerMapObjs(C3Vector& start, C3Vector& end, float dist, CMapO
         uint32_t portalGroups[2];
 
         if (mapObj->VectorIntersectPortal(seg, &portalT, portalGroups, 0) && portalT - dists[slot] < 0.0001f) {
-            exterior = (mapObj->GetGroupInfo(portalGroups[0])->flags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR) >> 3;
+            exterior = (mapObj->GetGroupInfo(portalGroups[0])->flags & BuildingGroup::F_EXTERIOR) >> 3;
             dists[slot] = portalT;
             outDefs[slot] = mapObjDef;
             outGroups[2 * slot] = portalGroups[0];
 
-            if (mapObj->GetGroupInfo(portalGroups[1])->flags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR) {
+            if (mapObj->GetGroupInfo(portalGroups[1])->flags & BuildingGroup::F_EXTERIOR) {
                 outGroups[2 * slot + 1] = 0xFFFF;
             } else {
                 outGroups[2 * slot + 1] = portalGroups[1];

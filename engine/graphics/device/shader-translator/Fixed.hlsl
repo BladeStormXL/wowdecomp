@@ -27,8 +27,8 @@
 
 // Push of Interface.h.
 struct PushConstants {
-    uint64_t vertexRegisters;
-    uint64_t pixelRegisters;
+    vk::BufferPointer<FixedVertex, 16> vertexRegisters;
+    vk::BufferPointer<FixedPixel, 16> pixelRegisters;
     uint stages[GXVK_STAGES];
     uint fixedState[GXVK_FIXED_WORDS];
 };
@@ -80,16 +80,6 @@ uint StageColorWord(uint s) {
 
 uint StageAlphaWord(uint s) {
     return KeyWord(GXVK_FIXED_WORD_STAGE0 + 2 * s + 1);
-}
-
-// --- The blocks, read by device address
-
-float4 Load4(uint64_t base, uint offset) {
-    return vk::RawBufferLoad<float4>(base + offset, 16);
-}
-
-float4x4 LoadMatrix(uint64_t base, uint offset) {
-    return float4x4(Load4(base, offset), Load4(base, offset + 16), Load4(base, offset + 32), Load4(base, offset + 48));
 }
 
 #include "engine/graphics/device/shader-translator/FixedVertex.hlsli"

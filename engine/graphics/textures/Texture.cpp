@@ -967,21 +967,21 @@ void TextureSetFilterMode(EGxTexFilter filter) {
     } else {
         s_filterMode = filter;
     }
+
+    g_theGxDevicePtr->WorldFilterSet(s_filterMode, s_maxAnisotropy);
 }
 
 // VERIFY: dadff56b auto
 // OFFSET: 0x004B6230
 void TextureSetMaxAnisotropy(uint32_t maxAnisotropy) {
     if (s_filterMode != GxTex_Anisotropic) {
-        s_maxAnisotropy = 1;
-        return;
-    }
-
-    if (maxAnisotropy > g_theGxDevicePtr->Caps().m_maxTexAnisotropy) {
+        maxAnisotropy = 1;
+    } else if (maxAnisotropy > g_theGxDevicePtr->Caps().m_maxTexAnisotropy) {
         maxAnisotropy = g_theGxDevicePtr->Caps().m_maxTexAnisotropy;
     }
 
     s_maxAnisotropy = maxAnisotropy;
+    g_theGxDevicePtr->WorldFilterSet(s_filterMode, s_maxAnisotropy);
 }
 
 // VERIFY: 930620f8 auto

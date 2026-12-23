@@ -2,6 +2,7 @@
 #define ENGINE_SOURCE_GX_CGXDEVICEVULKAN_CGXDEVICEVULKAN_H
 
 #include <cstdint>
+#include <memory>
 #include <vector>
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/vulkan/Bindless.h"
@@ -12,6 +13,8 @@
 #include "engine/graphics/device/vulkan/Swapchain.h"
 #include "engine/graphics/device/shader-translator/Interface.h"
 
+class WorldRendererVulkan;
+
 /**
  * The client's graphics device on Vulkan 1.3.
  *
@@ -20,7 +23,7 @@
  *
  * Its code is split by subject: CGxDeviceVulkan.cpp (life cycle, caps, shaders, presentation), Window.cpp, Buffers.cpp,
  * Textures.cpp, Targets.cpp (render targets, passes, copies, read back), Queries.cpp, State.cpp (render states),
- * Fixed.cpp (fixed function) and Draw.cpp.
+ * Fixed.cpp (fixed function), Draw.cpp and WorldRendererVulkan.cpp (the draws of our own programs).
  */
 class CGxDeviceVulkan : public CGxDevice {
     public:
@@ -91,6 +94,7 @@ class CGxDeviceVulkan : public CGxDevice {
         CreateStage_TextureState,
         CreateStage_QueryState,
         CreateStage_DrawState,
+        CreateStage_World,
         CreateStage_Done,
     };
 
@@ -223,6 +227,7 @@ class CGxDeviceVulkan : public CGxDevice {
 
     // Textures.cpp
     virtual void ITexMarkAsUpdated(CGxTex* texId);
+    virtual void ITexChanged(CGxTex* texId);
     virtual void DeviceSetBaseMipLevel(uint32_t baseMipLevel);
     virtual void TexDestroy(CGxTex* texId);
     virtual void TexSetCacheSize(uint32_t size);
@@ -235,6 +240,8 @@ class CGxDeviceVulkan : public CGxDevice {
      * nothing to sample.
      */
     uint32_t ITexStageWord(CGxTex* texId);
+    /// The slot of the sampler of a filter of the game, made the first time.
+    uint32_t ISampler(EGxTexFilter filter, bool wrapU, bool wrapV, uint32_t maxAnisotropy, bool compare);
     void IReleaseTextures();
     void ITexCreate(CGxTex* texId);
     /**
@@ -337,6 +344,8 @@ class CGxDeviceVulkan : public CGxDevice {
     bool IStateSync(EGxPrim primType, bool indexed);
     void ISetTexGen(uint32_t tmu, int32_t texGen);
     void ISyncTargets();
+    void ISyncArea();
+    void ISyncViewport(VkCommandBuffer commands);
     void ISyncPrograms();
     void ISyncLayout();
     void ISyncTextures();
@@ -361,6 +370,8 @@ class CGxDeviceVulkan : public CGxDevice {
     virtual bool PlaceBones(GxBonePlace& place, const C44Matrix* bones, uint32_t count);
     virtual void PlaceBonesEarly(GxBonePlace& place, const C44Matrix* bones, uint32_t count);
     virtual void DrawBones(CGxBatch* batch, const uint32_t* firstBones, uint32_t instances);
+    virtual WorldRenderer* World();
+    virtual void WorldFilterSet(EGxTexFilter filter, uint32_t maxAnisotropy);
 
     /// The state of each subject's file, private to it.
     struct WindowState;
@@ -376,6 +387,8 @@ class CGxDeviceVulkan : public CGxDevice {
     TargetState* m_targetState = nullptr;
     QueryState* m_queryState = nullptr;
     DrawState* m_drawState = nullptr;
+    /// It outlives the GPU's device.
+    std::unique_ptr<WorldRendererVulkan> m_world;
 
     // Each subject's state is made after the device exists and destroyed before it goes, GPU idle.
     bool ICreateBufferState();
