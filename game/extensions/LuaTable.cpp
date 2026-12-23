@@ -281,6 +281,8 @@ namespace ExtensionTables {
     void Publish() {
         s_mainThread = GetCurrentThreadId();
         s_serving.store(true);
+        InterfacePublish();
         Ecs::ExtensionHostPublish("lua", EXT_LUA_VERSION, &g_lua, StopServing);
+        Ecs::ExtensionHostPublish("interface", EXT_INTERFACE_VERSION, &g_interface, InterfaceForget);
     }
 }

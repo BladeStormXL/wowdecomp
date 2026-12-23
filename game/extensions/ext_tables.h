@@ -9,8 +9,8 @@ extern "C" {
 #endif
 
 /*
- * The tables the client gives to its extension host DLL behind get(name, version) of ext_host_api.h. The first is
- * "lua", with the version its section names. This header stands alone.
+ * The tables the client gives to its extension host DLL behind get(name, version) of ext_host_api.h: "lua" and
+ * "interface", each with the version its section names. This header stands alone.
  *
  * Every function is called on the main thread, the one that calls ext_host_start; from another thread it does nothing
  * and answers 0, null or -1. The few exceptions say so.
@@ -27,6 +27,7 @@ extern "C" {
 
 /* The version to ask `get` for, and the one each table carries. */
 #define EXT_LUA_VERSION 1u
+#define EXT_INTERFACE_VERSION 2u
 
 /* ---- "lua", version 1: the Lua of the client as it is, and the things a DLL cannot do by itself. */
 
@@ -86,11 +87,68 @@ typedef struct ext_lua_api {
     void (*as_own)(void (*fn)(void* user), void* user);
 } ext_lua_api;
 
+/* ---- "interface", version 2: functions, events and loads. */
+
+#define EXT_INTERFACE_GLUE 1u  /* login and character screens */
+#define EXT_INTERFACE_GAME 2u  /* game interface, each reload included */
+#define EXT_INTERFACE_ADDON 4u /* the files of one addon */
+
+typedef struct ext_interface_api {
+    uint32_t struct_size;
+    uint32_t version;
+
+    /*
+     * A global function, written without taint into every new context when it is made, written again over the
+     * functions of the client just before the first file of the glue and of the game interface, and at once into the
+     * context in place. The name is copied. The client pushes a C function of its own that calls `fn`; when `fn`
+     * answers -1, it raises the value on top as the script error. `fn` runs unprotected: call `protect` of "lua" first
+     * thing in it. Again with the same name: replaces it, and a script that kept the old function gets a script error
+     * when it calls it. Null: removes it. 1, or 0 (no name, or nothing to remove).
+     */
+    int (*register_function)(const char* name, ext_lua_fn fn, void* user);
+
+    /*
+     * `fn` is called each time the event table of the glue or of the game interface is about to be created, with the
+     * names of the client; it may put another array and another count in place, longer, the names of the client first
+     * and unmoved (the same pointers). The client copies the added names: the array and its names are yours and are
+     * read during the call only. A null or empty added name makes an index without an event. An array that does not
+     * follow this is refused whole, with a line in the log of the client.
+     */
+    void (*set_event_names)(void (*fn)(uint32_t where, const char* const** names, uint32_t* count));
+
+    /*
+     * The index of an event in the table in place, by name without case; -1 when it is not there. `hint`: the last
+     * answer, looked at first; -1 for none. It changes between the glue and the game interface.
+     */
+    int32_t (*event_index)(const char* name, int32_t hint);
+
+    /*
+     * Signals an event to the frames that registered it. `state` is the context in place (`state` of "lua"); on its
+     * stack the name of the event then its arguments, `count` counting both; they stay there. Nothing is done for
+     * another state, an index out of the table or a count the stack does not hold.
+     */
+    void (*signal_event)(void* state, uint32_t index, int count);
+
+    /*
+     * Called before the first file of a load (`after` 0) and after the last one (1), registered functions in place,
+     * as the code of the client: the taint of an addon is set aside during the call. `addon` is null when `where` is
+     * not EXT_INTERFACE_ADDON.
+     */
+    void (*set_load)(void (*fn)(uint32_t where, int after, const char* toc, const char* addon));
+
+    /*
+     * Runs a script without taint; `name` is its chunk name. An error goes where a script error of the interface
+     * goes. Nothing is done without a context.
+     */
+    void (*execute)(const char* source, const char* name);
+} ext_interface_api;
+
 /* ---- Sizes, x64. A packing option of your compiler that changes one of them stops the build here. */
 
 #define EXT_TABLE_SIZE_IS(type, size) typedef char type##_size_is_##size[sizeof(type) == (size) ? 1 : -1]
 
 EXT_TABLE_SIZE_IS(ext_lua_api, 176);
+EXT_TABLE_SIZE_IS(ext_interface_api, 56);
 
 /* The size of a table whose last used function is `member`: test it against struct_size. */
 #define EXT_TABLE_NEEDS(type, member) ((uint32_t)(offsetof(type, member) + sizeof(((type*)0)->member)))

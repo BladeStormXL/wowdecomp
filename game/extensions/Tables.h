@@ -11,6 +11,27 @@
 namespace ExtensionTables {
     /** Gives the tables to the extension host; before the DLL is loaded, on the main thread. */
     void Publish();
+
+    // ---- "interface"
+
+    extern bool g_eventNames;
+    void EventNamesWork(uint32_t where, const char**& names, uint32_t& count);
+    /** Before the event table of the glue or of the game interface is created: the DLL may add names at its end. */
+    inline void EventNames(uint32_t where, const char**& names, uint32_t& count) {
+        if (g_eventNames) {
+            EventNamesWork(where, names, count);
+        }
+    }
+
+    extern bool g_loadWork;
+    void InterfaceLoadWork(uint32_t where, bool after, const char* toc, const char* addon);
+    /** Around the files of one table of contents: before the first (`after` false) and after the last. */
+    inline void InterfaceLoad(uint32_t where, bool after, const char* toc, const char* addon) {
+        if (g_loadWork) {
+            InterfaceLoadWork(where, after, toc, addon);
+        }
+    }
+
 }
 
 #endif
