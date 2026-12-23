@@ -3,7 +3,7 @@
 
 namespace GxVk {
 
-bool Translate(const uint8_t* code, size_t size, bool alphaTest, Translation& translation, std::string* error) {
+bool Translate(const uint8_t* code, size_t size, const TranslateOptions& options, Translation& translation, std::string* error) {
     ShaderModel::Bytecode program;
 
     if (!ShaderModel::DecodeBytecode(code, size, program, error)) {
@@ -11,7 +11,7 @@ bool Translate(const uint8_t* code, size_t size, bool alphaTest, Translation& tr
         return false;
     }
 
-    return ShaderModel::Emitter(program, translation, alphaTest).Run(error);
+    return ShaderModel::Emitter(program, translation, options).Run(error);
 }
 
 } // namespace GxVk

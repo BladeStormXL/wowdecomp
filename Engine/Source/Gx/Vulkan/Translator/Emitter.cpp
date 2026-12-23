@@ -4,7 +4,7 @@ namespace GxVk::ShaderModel {
 
 using enum spv::Op;
 
-Emitter::Emitter(const Bytecode& program, Translation& translation, bool alphaTest) : m_program(program), m_out(translation), m_alphaTest(alphaTest), m_pixel(program.pixel), m_pixelModel1(program.pixel && program.major == 1), m_typedOutputs(!program.pixel && program.major < 3) {
+Emitter::Emitter(const Bytecode& program, Translation& translation, const TranslateOptions& options) : m_program(program), m_out(translation), m_options(options), m_pixel(program.pixel), m_pixelModel1(program.pixel && program.major == 1), m_typedOutputs(!program.pixel && program.major < 3) {
 }
 
 bool Emitter::Refuse(const std::string& why) {
@@ -95,11 +95,14 @@ void Emitter::DeclareTypes() {
     this->m_w.Decorate(floats, spv::Decoration::ArrayStride, { 16 });
     this->m_w.Decorate(ints, spv::Decoration::ArrayStride, { 16 });
     this->m_w.Decorate(bools, spv::Decoration::ArrayStride, { 4 });
-    const Id file = this->m_w.TypeStruct({ floats, ints, bools });
+    const Id planes = this->m_w.TypeArray(this->m_vec4, GXVK_CLIP_PLANES);
+    this->m_w.Decorate(planes, spv::Decoration::ArrayStride, { 16 });
+    const Id file = this->m_w.TypeStruct({ floats, ints, bools, planes });
     this->m_w.Decorate(file, spv::Decoration::Block);
     this->m_w.MemberDecorate(file, 0, spv::Decoration::Offset, { 0 });
     this->m_w.MemberDecorate(file, 1, spv::Decoration::Offset, { GXVK_INT_OFFSET });
     this->m_w.MemberDecorate(file, 2, spv::Decoration::Offset, { GXVK_BOOL_OFFSET });
+    this->m_w.MemberDecorate(file, 3, spv::Decoration::Offset, { GXVK_REGISTER_BYTES });
     this->m_w.Name(file, "Registers");
     this->m_pushRegisterType = this->m_w.TypePointer(spv::StorageClass::PhysicalStorageBuffer, file);
     this->m_ptrFileVec4 = this->m_w.TypePointer(spv::StorageClass::PhysicalStorageBuffer, this->m_vec4);

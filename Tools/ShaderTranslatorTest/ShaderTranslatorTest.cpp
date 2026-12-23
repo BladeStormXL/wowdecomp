@@ -1,5 +1,5 @@
-// Translates every program of the game's .bls files to SPIR-V, with and without the alpha test, and validates each module
-// for Vulkan 1.3.
+// Translates every program of the game's .bls files to SPIR-V, with each of its options (the alpha test of a pixel program,
+// one or all the clip planes of a vertex program), and validates each module for Vulkan 1.3.
 //
 //   ShaderTranslatorTest [--dump <folder>] [--spirv-tools <SPIRV-Tools-shared.dll>] <.bls files or folders>
 //
@@ -17,6 +17,7 @@
 #include <vector>
 #include <windows.h>
 #include "Engine/Source/Gx/Vulkan/Translator/Fixed.h"
+#include "Engine/Source/Gx/Vulkan/Translator/Interface.h"
 #include "Engine/Source/Gx/Vulkan/Translator/Translator.h"
 
 namespace {
@@ -224,11 +225,20 @@ int main(int argc, char** argv) {
 
         count.unique++;
 
-        for (const bool alphaTest : { true, false }) {
+        std::vector<GxVk::TranslateOptions> variants(1);
+
+        if (profile[0] == 'p') {
+            variants.push_back({ .alphaTest = true });
+        } else {
+            variants.push_back({ .clipPlanes = 1 });
+            variants.push_back({ .clipPlanes = GXVK_CLIP_PLANES });
+        }
+
+        for (const GxVk::TranslateOptions& options : variants) {
             GxVk::Translation translation;
             std::string error;
             const auto start = std::chrono::steady_clock::now();
-            const bool translated = GxVk::Translate(program.code.data(), program.code.size(), alphaTest, translation, &error);
+            const bool translated = GxVk::Translate(program.code.data(), program.code.size(), options, translation, &error);
             const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count();
 
             if (!translated) {
@@ -246,12 +256,12 @@ int main(int argc, char** argv) {
             std::string message;
 
             if (!validator.Validate(translation.spirv.data(), translation.spirv.size(), message)) {
-                printf("invalid: %s, alpha test %d: %s\n", program.name.c_str(), alphaTest, message.c_str());
+                printf("invalid: %s, options %u: %s\n", program.name.c_str(), options.Key(), message.c_str());
                 count.invalid++;
             }
 
             if (!dump.empty()) {
-                std::string name = program.name + (alphaTest ? ".a" : ".n") + ".spv";
+                std::string name = program.name + "." + std::to_string(options.Key()) + ".spv";
                 std::replace(name.begin(), name.end(), '/', '_');
                 std::ofstream(fs::path(dump) / name, std::ios::binary).write(reinterpret_cast<const char*>(translation.spirv.data()), translation.spirv.size() * 4);
             }

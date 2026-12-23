@@ -473,11 +473,9 @@ void CGxDeviceVulkan::LogCrashInfo(char* buffer, uint32_t size) {
 }
 
 void CGxDeviceVulkan::ISceneBegin() {
-    if (!this->m_context && (this->m_createStage != CreateStage_Done || !this->IUpdateBackBuffer())) {
-        return;
+    if (!this->m_context && this->m_createStage == CreateStage_Done) {
+        this->IUpdateBackBuffer();
     }
-
-    this->ShaderConstantsClear();
 }
 
 void CGxDeviceVulkan::ScenePresent() {

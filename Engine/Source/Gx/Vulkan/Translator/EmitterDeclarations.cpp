@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "Engine/Source/Gx/Vulkan/Translator/Emitter.h"
 
 namespace GxVk::ShaderModel {
@@ -302,6 +303,28 @@ void Emitter::AlphaTest(Id color) {
     this->m_w.Label(merge);
 }
 
+void Emitter::ClipDistances(Id position) {
+    constexpr uint32_t ALIGNED = static_cast<uint32_t>(spv::MemoryAccessMask::Aligned);
+    const uint32_t count = std::min<uint32_t>(this->m_options.clipPlanes, GXVK_CLIP_PLANES);
+
+    if (!count) {
+        return;
+    }
+
+    this->m_w.Capability(spv::Capability::ClipDistance);
+    const Id distances = this->m_w.GlobalVariable(this->m_w.TypePointer(spv::StorageClass::Output, this->m_w.TypeArray(this->m_float, count)), spv::StorageClass::Output);
+    this->m_w.Decorate(distances, spv::Decoration::BuiltIn, { static_cast<uint32_t>(spv::BuiltIn::ClipDistance) });
+    this->m_interface.push_back(distances);
+    const Id ptrOutFloat = this->m_w.TypePointer(spv::StorageClass::Output, this->m_float);
+
+    for (uint32_t i = 0; i < count; i++) {
+        const Id index = this->m_w.ConstInt(static_cast<int32_t>(i));
+        const Id element = this->m_w.Op(OpAccessChain, this->m_ptrFileVec4, { this->RegisterFile(), this->m_w.ConstInt(3), index });
+        const Id plane = this->m_w.Op(OpLoad, this->m_vec4, { element, ALIGNED, 16 });
+        this->m_w.OpVoid(OpStore, { this->m_w.Op(OpAccessChain, ptrOutFloat, { distances, index }), this->m_w.Op(OpDot, this->m_float, { position, plane }) });
+    }
+}
+
 bool Emitter::DeclareInterface() {
     if (!this->m_pixel) {
         // Position (y turned to Vulkan's), point size, then every varying.
@@ -328,6 +351,7 @@ bool Emitter::DeclareInterface() {
         this->m_w.Decorate(positionOut, spv::Decoration::BuiltIn, { static_cast<uint32_t>(spv::BuiltIn::Position) });
         this->m_interface.push_back(positionOut);
         const Id value = this->m_w.Op(OpLoad, this->m_vec4, { position });
+        this->ClipDistances(value);
         const Id flipped = this->m_w.Op(OpFNegate, this->m_float, { this->Component(value, 1) });
         this->m_w.OpVoid(OpStore, { positionOut, this->m_w.Op(OpCompositeInsert, this->m_vec4, { flipped, value, 1 }) });
 
@@ -349,7 +373,7 @@ bool Emitter::DeclareInterface() {
         return true;
     }
 
-    if (const auto color = this->m_outputs.find(0); color != this->m_outputs.end() && this->m_alphaTest) {
+    if (const auto color = this->m_outputs.find(0); color != this->m_outputs.end() && this->m_options.alphaTest) {
         this->AlphaTest(color->second.variable);
     }
 

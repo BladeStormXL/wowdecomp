@@ -42,7 +42,7 @@ class Emitter {
     public:
     using Id = SpirvWriter::Id;
 
-    Emitter(const Bytecode& program, Translation& translation, bool alphaTest);
+    Emitter(const Bytecode& program, Translation& translation, const TranslateOptions& options);
 
     bool Run(std::string* error);
 
@@ -101,6 +101,8 @@ class Emitter {
     /// Before vs_3_0: the variable of an output register, made at its first write.
     Id TypedOutput(const Register& reg);
     void AlphaTest(Id color);
+    /// Writes the distance to each clip plane, from the position before its y is turned.
+    void ClipDistances(Id position);
     bool DeclareInterface();
 
     // EmitterRegisters.cpp
@@ -150,7 +152,7 @@ class Emitter {
     Translation& m_out;
     SpirvWriter m_w;
     std::string m_error;
-    bool m_alphaTest;
+    TranslateOptions m_options;
     bool m_pixel;
     /// ps_1_1 to ps_1_4.
     bool m_pixelModel1;

@@ -517,7 +517,8 @@ struct Refusal {
 };
 
 /**
- * Translates all programs, a pixel program with and without the alpha test, on every hardware thread but one.
+ * Translates all programs, a pixel program with and without the alpha test, on every hardware thread but one. The few vertex
+ * programs drawn with a clip plane are translated at their first draw.
  *
  * @return the number of threads
  */
@@ -532,7 +533,7 @@ static uint32_t TranslateShaders(const std::vector<ShaderProgram>& programs, Sha
             const ShaderProgram& program = programs[i];
             std::string error;
 
-            if (!pack.Add(program.code, program.size, program.pixel, &error) || (program.pixel && !pack.Add(program.code, program.size, false, &error))) {
+            if (!pack.Add(program.code, program.size, { .alphaTest = program.pixel }, &error) || (program.pixel && !pack.Add(program.code, program.size, {}, &error))) {
                 std::lock_guard<std::mutex> lock(refusalLock);
                 refusals.push_back({ &program, error });
             }

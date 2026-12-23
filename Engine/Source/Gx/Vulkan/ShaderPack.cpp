@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -13,7 +14,7 @@ using BytesHash = ankerl::unordered_dense::hash<std::string_view>;
 static const char s_magic[8] = { 'G', 'X', 'V', 'K', 'P', 'A', 'C', 'K' };
 
 /// Raise it when the layout of the file changes.
-static const uint32_t s_formatVersion = 1;
+static const uint32_t s_formatVersion = 2;
 
 struct ShaderPack::Header {
     char magic[8];
@@ -30,11 +31,10 @@ struct ShaderPack::Header {
 
 struct ShaderPack::Record {
     enum Flags : uint32_t {
-        FLAG_ALPHA_TEST = 1,
-        FLAG_PIXEL = 2,
-        FLAG_KILLS = 4,
+        FLAG_PIXEL = 1,
+        FLAG_KILLS = 2,
         /// The words are the reason, as text.
-        FLAG_REFUSED = 8,
+        FLAG_REFUSED = 4,
     };
 
     uint64_t hash;
@@ -48,7 +48,9 @@ struct ShaderPack::Record {
     /// The place of the words after the records, in words of 4 bytes, and their size in bytes.
     uint32_t offset;
     uint32_t bytes;
-    uint32_t reserved;
+    /// TranslateOptions::Key.
+    uint32_t options;
+    uint64_t floatReads[4];
     uint64_t wordsHash;
 };
 
@@ -69,14 +71,23 @@ ShaderPack::~ShaderPack() {
     this->Unmap();
 }
 
-ShaderPack::Key ShaderPack::MakeKey(const uint8_t* code, size_t size, bool alphaTest) {
-    // The first word of a vertex program is 0xFFFE and its version: it has no alpha test, whatever the caller says.
+ShaderPack::Key ShaderPack::MakeKey(const uint8_t* code, size_t size, const TranslateOptions& options) {
+    // The first word of a vertex program is 0xFFFE and its version. An option of the other stage changes nothing: it must not
+    // make a second copy.
     const bool vertex = size >= 4 && code[2] == 0xFE && code[3] == 0xFF;
-    return { HashBytes(code, size), static_cast<uint32_t>(size), alphaTest && !vertex ? 1u : 0u };
+    TranslateOptions used = options;
+
+    if (vertex) {
+        used.alphaTest = false;
+    } else {
+        used.clipPlanes = 0;
+    }
+
+    return { HashBytes(code, size), static_cast<uint32_t>(size), used.Key() };
 }
 
 ShaderPack::Key ShaderPack::KeyOf(const Record& record) {
-    return { record.hash, record.size, record.flags & Record::FLAG_ALPHA_TEST };
+    return { record.hash, record.size, record.options };
 }
 
 ShaderPack::Record ShaderPack::MakeRecord(const Key& key, const Added& added) {
@@ -87,12 +98,14 @@ ShaderPack::Record ShaderPack::MakeRecord(const Key& key, const Added& added) {
     Record record = {};
     record.hash = key.hash;
     record.size = key.size;
-    record.flags = (key.alphaTest ? Record::FLAG_ALPHA_TEST : 0) | (translation.pixel ? Record::FLAG_PIXEL : 0) | (translation.kills ? Record::FLAG_KILLS : 0) | (refused ? Record::FLAG_REFUSED : 0);
+    record.flags = (translation.pixel ? Record::FLAG_PIXEL : 0) | (translation.kills ? Record::FLAG_KILLS : 0) | (refused ? Record::FLAG_REFUSED : 0);
     record.inputs = translation.inputs;
     record.samplers = translation.samplers;
     record.cubeSamplers = translation.cubeSamplers;
     record.volumeSamplers = translation.volumeSamplers;
     record.floatRows = translation.floatRows;
+    record.options = key.options;
+    std::copy(translation.floatReads.begin(), translation.floatReads.end(), record.floatReads);
     record.bytes = static_cast<uint32_t>(refused ? added.error.size() : translation.spirv.size() * sizeof(uint32_t));
     record.wordsHash = HashBytes(words, record.bytes);
     return record;
@@ -211,13 +224,14 @@ bool ShaderPack::Find(const Key& key, Translation& translation, std::string* err
         translation.cubeSamplers = record->cubeSamplers;
         translation.volumeSamplers = record->volumeSamplers;
         translation.floatRows = record->floatRows;
+        std::copy(std::begin(record->floatReads), std::end(record->floatReads), translation.floatReads.begin());
         translation.kills = (record->flags & Record::FLAG_KILLS) != 0;
     }
 
     return true;
 }
 
-const ShaderPack::Added& ShaderPack::Keep(const Key& key, const uint8_t* code, size_t size, bool alphaTest) {
+const ShaderPack::Added& ShaderPack::Keep(const Key& key, const uint8_t* code, size_t size, const TranslateOptions& options) {
     {
         std::lock_guard<std::mutex> lock(this->m_addedLock);
         const auto found = this->m_added.find(key);
@@ -229,7 +243,7 @@ const ShaderPack::Added& ShaderPack::Keep(const Key& key, const uint8_t* code, s
 
     auto added = std::make_unique<Added>();
 
-    if (!GxVk::Translate(code, size, alphaTest, added->translation, &added->error)) {
+    if (!GxVk::Translate(code, size, options, added->translation, &added->error)) {
         added->translation = Translation();
     }
 
@@ -240,19 +254,19 @@ const ShaderPack::Added& ShaderPack::Keep(const Key& key, const uint8_t* code, s
     return *this->m_added.try_emplace(key, std::move(added)).first->second;
 }
 
-bool ShaderPack::Translate(const uint8_t* code, size_t size, bool alphaTest, Translation& translation, std::string* error) {
+bool ShaderPack::Translate(const uint8_t* code, size_t size, const TranslateOptions& options, Translation& translation, std::string* error) {
     if (this->m_fileName.empty()) {
-        return GxVk::Translate(code, size, alphaTest, translation, error);
+        return GxVk::Translate(code, size, options, translation, error);
     }
 
-    const Key key = MakeKey(code, size, alphaTest);
+    const Key key = MakeKey(code, size, options);
     bool translated;
 
     if (this->Find(key, translation, error, translated)) {
         return translated;
     }
 
-    const Added& added = this->Keep(key, code, size, alphaTest);
+    const Added& added = this->Keep(key, code, size, options);
     translation = added.translation;
 
     if (error) {
@@ -262,8 +276,8 @@ bool ShaderPack::Translate(const uint8_t* code, size_t size, bool alphaTest, Tra
     return !translation.spirv.empty();
 }
 
-bool ShaderPack::Add(const uint8_t* code, size_t size, bool alphaTest, std::string* error) {
-    const Added& added = this->Keep(MakeKey(code, size, alphaTest), code, size, alphaTest);
+bool ShaderPack::Add(const uint8_t* code, size_t size, const TranslateOptions& options, std::string* error) {
+    const Added& added = this->Keep(MakeKey(code, size, options), code, size, options);
 
     if (error) {
         *error = added.error;

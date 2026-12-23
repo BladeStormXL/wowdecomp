@@ -15,7 +15,7 @@ namespace GxVk {
  * The translated programs of the game, kept in one file so that each is translated once.
  *
  * They come from the player's own archives: the file is made on the player's machine (ShaderSetup.h) and never shipped. A
- * program is known by the hash and the size of its bytecode and by its variant, with or without the alpha test. A refused
+ * program is known by the hash and the size of its bytecode and by its options (TranslateOptions). A refused
  * program is kept too, with its reason, so that it is not tried again at each start.
  *
  * The file is mapped: opening it reads its index only, and a module comes from the disk when it is asked for, with a hash of
@@ -46,14 +46,14 @@ class ShaderPack {
      * What GxVk::Translate gives for the same arguments, from the pack when it has it, else translated now and kept for the
      * next Save. Thread-safe.
      */
-    bool Translate(const uint8_t* code, size_t size, bool alphaTest, Translation& translation, std::string* error);
+    bool Translate(const uint8_t* code, size_t size, const TranslateOptions& options, Translation& translation, std::string* error);
 
     /**
      * Translates a program and keeps it for the next Save, without looking for it in the file. Thread-safe.
      *
      * @return false for a program that cannot be translated, with the reason in @p error
      */
-    bool Add(const uint8_t* code, size_t size, bool alphaTest, std::string* error);
+    bool Add(const uint8_t* code, size_t size, const TranslateOptions& options, std::string* error);
 
     /**
      * Writes the file again when programs were added since it was opened. Not while another thread uses the pack.
@@ -75,14 +75,15 @@ class ShaderPack {
     struct Key {
         uint64_t hash;
         uint32_t size;
-        uint32_t alphaTest;
+        /// TranslateOptions::Key.
+        uint32_t options;
 
         auto operator<=>(const Key&) const = default;
     };
 
     struct KeyHash {
         using is_avalanching = void;
-        uint64_t operator()(const Key& key) const noexcept { return key.alphaTest ? ~key.hash : key.hash; }
+        uint64_t operator()(const Key& key) const noexcept { return key.hash ^ key.options * 0x9E3779B97F4A7C15ull; }
     };
 
     struct Added {
@@ -90,11 +91,11 @@ class ShaderPack {
         std::string error;
     };
 
-    static Key MakeKey(const uint8_t* code, size_t size, bool alphaTest);
+    static Key MakeKey(const uint8_t* code, size_t size, const TranslateOptions& options);
     static Key KeyOf(const Record& record);
     static Record MakeRecord(const Key& key, const Added& added);
 
-    const Added& Keep(const Key& key, const uint8_t* code, size_t size, bool alphaTest);
+    const Added& Keep(const Key& key, const uint8_t* code, size_t size, const TranslateOptions& options);
     bool Find(const Key& key, Translation& translation, std::string* error, bool& translated) const;
     const uint8_t* WordsOf(const Record& record) const;
     State Map();
