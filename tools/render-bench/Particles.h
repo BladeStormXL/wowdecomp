@@ -23,6 +23,12 @@ enum PARTICLES_STATE {
 PARTICLES_STATE ParticlesPaint(const std::string& folder);
 
 /**
+ * Gives a plain colour to each n-th emitter of the world in place of its texture. The records have no name for such a texture, so
+ * these are drawn from vertices, among the others.
+ */
+void ParticlesMakePlain(uint32_t every);
+
+/**
  * Compares the corners of all the emitters that have particles in the world now, between two frames.
  *
  * @return whether they are alike

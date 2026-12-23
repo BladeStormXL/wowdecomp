@@ -6,6 +6,7 @@
 
 class CM2Scene;
 struct CGxBuf;
+class CGxTex;
 struct M2Element;
 
 /**
@@ -27,6 +28,9 @@ namespace CM2ParticleBatches {
         uint32_t emitterCount;
         // Null for a batch whose quads a program makes: Draw shows it.
         CGxBuf* buf;
+        // Of a batch without a buffer, and how it repeated when its records were written.
+        CGxTex* texture;
+        uint32_t wraps;
         // Up to the last particle that shows; a hidden one before it leaves triangles of no size.
         uint32_t vertices;
         // Something it needs found no memory: it is as if it was not here.

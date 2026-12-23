@@ -53,8 +53,10 @@ void CheckBlends(Test& test) {
 
     const std::vector<uint8_t> two = DrawLayers(test, over, add);
     const std::vector<uint8_t> one = DrawLayers(test, joined, joined);
+    const VkPipeline pipelines[] = { over, add, joined };
     int32_t most = 0;
     size_t apart = 0;
+    size_t covered = 0;
 
     for (size_t i = 0; i < two.size(); i++) {
         const int32_t difference = abs(two[i] - one[i]);
@@ -62,6 +64,14 @@ void CheckBlends(Test& test) {
         apart += difference != 0;
     }
 
+    // Blue, green, red and alpha: BeginPass clears it to blue.
+    for (size_t i = 0; i < two.size(); i += 4) {
+        covered += two[i] != 255 || two[i + 1] || two[i + 2] || two[i + 3] != 255;
+    }
+
     printf("  %u layers: %zu of %zu channels apart, by %d at most\n", LAYERS, apart, two.size(), most);
+    Expect(std::ranges::find(pipelines, VkPipeline(VK_NULL_HANDLE)) == std::end(pipelines) && covered > two.size() / 4 * 99 / 100, "the layers are drawn, one over the other");
+    // It was 0 on the card this was written with. Vulkan leaves the rounding of a blend to the card, and another one may do it differently
+    // for a second source.
     Expect(most <= 1, "one pipeline of two sources gives the picture of two blends");
 }

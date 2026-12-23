@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <iterator>
 #include <span>
@@ -8,6 +9,7 @@
 #include "engine/base/Profile.h"
 #include "engine/graphics/device/gpu-resources/Buffer.h"
 #include "engine/graphics/device/gpu-resources/CGxBuf.h"
+#include "engine/graphics/device/gpu-resources/CGxTex.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/gpu-resources/CGxPool.h"
 #include "engine/graphics/device/Gx.h"
@@ -20,6 +22,7 @@
 #include "engine/models/M2Scene.h"
 #include "engine/graphics/particles/ParticleRecords.h"
 #include "engine/graphics/particles/ParticleSystem2.h"
+#include "engine/graphics/shader-effects/CShaderEffect.h"
 #include "engine/graphics/textures/Texture.h"
 #include "engine/storm/stpl.h"
 #include "engine/math/C3Vector.h"
@@ -74,11 +77,25 @@ namespace {
     uint32_t s_view;
     /// Room for the emitters that sort their particles.
     TSGrowableArray<CSortableParticleRecord> s_records;
-    /// One for each batch of a pass, kept from one pass to the next.
+    /// One for each batch of a pass that has vertices, kept from one pass to the next.
     TSGrowableArray<CGxBuf*> s_bufs;
     uint32_t s_pass;
     /// The first batch that Find has not gone past.
     uint32_t s_cursor;
+
+    /**
+     * Debug feature: refuses each n-th of what is counted, where an environment variable says n. These ways out are otherwise taken
+     * only for some textures, or when the memory of the card is full.
+     */
+    bool IsRefused([[maybe_unused]] const char* variable, [[maybe_unused]] uint32_t number) {
+#ifdef WOWDECOMP_DEBUG_FEATURES
+        const char* value = getenv(variable);
+        const uint32_t every = value ? strtoul(value, nullptr, 10) : 0;
+        return every && number % every == every - 1;
+#else
+        return false;
+#endif
+    }
 
     /** Takes a new piece of the stream for a batch, or gives nullptr. */
     uint8_t* LockStream(CGxBuf*& buf, uint32_t vertexSize, uint32_t vertices) {
@@ -131,6 +148,26 @@ namespace {
      */
     bool IsFromFile(HTEXTURE texture, const CGxTex* gxTex) {
         return gxTex->m_userArg == texture;
+    }
+
+    uint32_t WrapsOf(const CGxTex& texture) {
+        return texture.m_flags.m_wrapU | texture.m_flags.m_wrapV << 1;
+    }
+
+    /**
+     * Has the records of a batch sample its texture as its own flags say now. A model or a ribbon drawn earlier in the pass sets
+     * them for its own use, and what comes after it is drawn with them.
+     */
+    void SyncWraps(WorldRenderer& renderer, const CM2ParticleBatches::Batch& batch) {
+        if (WrapsOf(*batch.texture) == batch.wraps) {
+            return;
+        }
+
+        const uint32_t word = renderer.TextureWord(batch.texture);
+
+        for (GxVk::ParticleEmitterGpu& emitter : s_room.emitters.subspan(batch.firstEmitter, batch.emitterCount)) {
+            emitter.texture = word;
+        }
     }
 
     /**
@@ -223,11 +260,15 @@ namespace {
         bool missing = false;
 
         // Again those that found no room, now that the table may grow.
-        for (RecordedLight& light : s_lights) {
+        for (uint32_t i = 0; i < s_lights.size(); i++) {
+            RecordedLight& light = s_lights[i];
+
             if (!light.number) {
                 light.number = AddLight(renderer, *light.lighting);
-                missing |= !light.number;
             }
+
+            light.number = IsRefused("WOW_PARTICLES_NO_LIGHT", i) ? 0 : light.number;
+            missing |= !light.number;
         }
 
         for (uint32_t i = 0; missing && i < s_batches.m_count; i++) {
@@ -252,9 +293,12 @@ uint32_t CM2ParticleBatches::Write(CM2Scene* scene, M2Element* elements, const u
     s_cursor = 0;
     s_pass++;
 
-    WorldRenderer* renderer = scene->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GPU_PARTICLES ? g_theGxDevicePtr->World() : nullptr;
+    // The records stand in for the programs of the game: where these are not wanted, neither is ours.
+    const bool wanted = scene->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GPU_PARTICLES && CShaderEffect::s_enableShaders;
+    WorldRenderer* renderer = wanted ? g_theGxDevicePtr->World() : nullptr;
     uint32_t records = 0;
     uint32_t particles = 0;
+    uint32_t buffers = 0;
 
     // The same steps as CM2SceneRender::Draw.
     for (uint32_t i = 0; i < count; i++) {
@@ -284,22 +328,23 @@ uint32_t CM2ParticleBatches::Write(CM2Scene* scene, M2Element* elements, const u
 
         uint32_t recordedVertices = 0;
 
-        if (renderer && Record(*renderer, elements, indices + i, batched, texture, particles, recordedVertices, records)) {
-            s_batches.New({ i, firstRecorded, batched, nullptr, recordedVertices, false });
+        if (renderer && !IsRefused("WOW_PARTICLES_NO_RECORD", s_batches.m_count) && Record(*renderer, elements, indices + i, batched, texture, particles, recordedVertices, records)) {
+            s_batches.New({ i, firstRecorded, batched, nullptr, texture, WrapsOf(*texture), recordedVertices, false });
             i += batched - 1;
             continue;
         }
 
-        if (s_batches.m_count == s_bufs.m_count) {
+        if (buffers == s_bufs.m_count) {
             s_bufs.New(nullptr);
         }
 
         uint32_t vertexSize = GxVertexSize((element->emitter->m_particle.material.flags & CParticleMat::FLAGS::LIT) ? GxVBF_PNCT : GxVBF_PCT);
-        CGxBuf*& buf = s_bufs.m_data[s_batches.m_count];
+        CGxBuf*& buf = s_bufs.m_data[buffers];
         uint8_t* data = LockStream(buf, vertexSize, vertices);
 
         if (data) {
-            s_batches.New({ i, s_emitters.m_count, batched, buf, 0, false });
+            buffers++;
+            s_batches.New({ i, s_emitters.m_count, batched, buf, nullptr, 0, 0, false });
 
             for (uint32_t j = 0; j < batched; j++) {
                 CParticleEmitter2* emitter = elements[indices[i + j]].emitter;
@@ -328,7 +373,7 @@ uint32_t CM2ParticleBatches::Write(CM2Scene* scene, M2Element* elements, const u
     if (!s_recorded.empty()) {
         s_view = AddView(*renderer, view);
 
-        if (s_view && renderer->AddParticles(s_room, particles, static_cast<uint32_t>(s_recorded.size()))) {
+        if (s_view && !IsRefused("WOW_PARTICLES_NO_ROOM", s_pass) && renderer->AddParticles(s_room, particles, static_cast<uint32_t>(s_recorded.size()))) {
             WriteLights(*renderer);
             Jobs::For(static_cast<uint32_t>(s_recorded.size()), RECORDED_BLOCK, [&view](uint32_t begin, uint32_t end) {
                 for (uint32_t i = begin; i < end; i++) {
@@ -402,6 +447,7 @@ std::span<const CM2ParticleBatches::Batch> CM2ParticleBatches::Draw(const Batch&
     const bool joins = renderer.JoinsParticles();
     ParticleDraw draw;
     draw.pipeline = pipelineOf(batch);
+    SyncWraps(renderer, batch);
     uint32_t emitters = batch.emitterCount;
     size_t drawn = 1;
 
@@ -410,6 +456,7 @@ std::span<const CM2ParticleBatches::Batch> CM2ParticleBatches::Draw(const Batch&
             break;
         }
 
+        SyncWraps(renderer, next);
         draw.triangles += next.vertices / 2;
         emitters += next.emitterCount;
         drawn++;
@@ -434,4 +481,7 @@ void CM2ParticleBatches::Destroy() {
     s_batches.SetCount(0);
     s_emitters.SetCount(0);
     s_records.SetCount(0);
+    s_recorded.clear();
+    s_lights.clear();
+    s_room = {};
 }

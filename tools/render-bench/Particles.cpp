@@ -15,6 +15,7 @@
 #include "engine/graphics/particles/GfxSingletonManager.h"
 #include "engine/graphics/particles/ParticleRecords.h"
 #include "engine/graphics/particles/ParticleSystem2.h"
+#include "engine/graphics/textures/Texture.h"
 #include "engine/graphics/shader-effects/CShaderEffect.h"
 #include "engine/graphics/shader-effects/ShaderEffectManager.h"
 #include "engine/graphics/util/Gxu.h"
@@ -1135,6 +1136,32 @@ static void AskEmitter(std::vector<Asked>& asked, CParticleEmitter2* emitter, co
     for (uint32_t i = 0; i < emitter->GetChildEmitterCount(); i++) {
         AskEmitter(asked, emitter->GetChildEmitter(i), model);
     }
+}
+
+static void ListEmitters(std::vector<CParticleEmitter2*>& emitters, CParticleEmitter2* emitter) {
+    emitters.push_back(emitter);
+
+    for (uint32_t i = 0; i < emitter->GetChildEmitterCount(); i++) {
+        ListEmitters(emitters, emitter->GetChildEmitter(i));
+    }
+}
+
+void ParticlesMakePlain(uint32_t every) {
+    std::vector<CParticleEmitter2*> emitters;
+
+    for (const CM2Model* model = World::s_m2Scene->m_modelList; model; model = model->m_sceneNext) {
+        for (uint32_t i = 0; model->m_particleEmitters && i < model->m_shared->m_data->particles.count; i++) {
+            ListEmitters(emitters, model->m_particleEmitters[i]);
+        }
+    }
+
+    const HTEXTURE plain = TextureCreateSolid(CImVector(200, 120, 60, 160));
+
+    for (size_t i = 0; i < emitters.size(); i += every) {
+        emitters[i]->SetTexture(plain);
+    }
+
+    printf("%zu emitters, each %u. in one colour\n", emitters.size(), every);
 }
 
 bool ParticlesCheckScene(const char* scene) {

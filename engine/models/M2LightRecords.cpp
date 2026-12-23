@@ -10,8 +10,9 @@ static void Set(GxVk::float3& target, const C3Vector& value) {
 }
 
 /// The fog's colour reaches the programs of the game on 8 bits.
+/// What is not a number is 0.
 static float RoundToByte(float value) {
-    return static_cast<float>(static_cast<uint8_t>(std::clamp(value, 0.0f, 1.0f) * 255.0f + 0.5f)) / 255.0f;
+    return value > 0.0f ? static_cast<float>(static_cast<uint8_t>(std::min(value, 1.0f) * 255.0f + 0.5f)) / 255.0f : 0.0f;
 }
 
 M2LightRecord MakeLightRecord(const CM2Lighting& lighting) {
