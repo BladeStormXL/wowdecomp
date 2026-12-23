@@ -1,0 +1,132 @@
+#ifndef GAME_ECS_ECS_H
+#define GAME_ECS_ECS_H
+
+#include <cstdint>
+#include "game/ecs/ext_api.h"
+
+/**
+ * The world of entities of the client, and the host of the extension tables (ext_api.h).
+ *
+ * Each object of the object manager has one entity, from its constructor to its destructor. The frame stays the
+ * client's: it names seven points, and the systems of a point run there. The library behind is not visible from here,
+ * and this library knows nothing of the game classes: the client gives it a few functions to read an object.
+ *
+ * Everything here belongs to the main thread, the one that made the world.
+ */
+namespace Ecs {
+    enum Phase : uint32_t {
+        PHASE_BEGIN_FRAME,    // start of the network poll: tables are removed, what they registered starts
+        PHASE_AFTER_NETWORK,  // end of the network poll: lives and field changes are given out, then systems
+        PHASE_AFTER_MOVE,     // units and transports moved
+        PHASE_BEFORE_CAMERA,  // world update, before passengers and camera
+        PHASE_UPDATE,         // end of the world update
+        PHASE_AFTER_ENTITIES, // the visible set is decided
+        PHASE_AFTER_ANIMATE,  // bones and name plates are final
+        NUM_PHASES
+    };
+
+    /** What the host asks the client about an object; `object` is the pointer given to ObjectBorn. */
+    struct Client {
+        /** Complete: its fields and its place can be read, and it may be announced. */
+        bool (*ready)(void* object);
+        uint32_t (*fieldCount)(void* object);
+        const uint32_t* (*fields)(void* object);
+        void (*transform)(void* object, ext_transform* out);
+        /** The entity of a present object, 0 if the client does not know the GUID. */
+        uint64_t (*find)(uint64_t guid);
+        /** A line of the host or of an extension; `name` is null for the host. */
+        void (*log)(const char* name, int32_t level, const char* text);
+    };
+
+    /**
+     * Makes the world and the client.* components. Needs nothing but the allocator; Open does it by itself when it comes
+     * first.
+     */
+    void Initialize();
+    void SetClient(const Client& client);
+    /** Removes every table, then the world. */
+    void Shutdown();
+
+    // ---- Objects. An entity is 0 when there is no world.
+
+    /** Called by the constructor of an object, when its kind, GUID and fields are there. `typeId`: 0 to 7. */
+    uint64_t ObjectBorn(void* object, uint64_t guid, uint32_t typeId, bool self);
+    /** Out of range: the object waits, whole, and may return. */
+    void ObjectAbsent(uint64_t entity);
+    void ObjectReturned(uint64_t entity);
+    /** Before the destructor, the object still whole: extensions that know it are told at once. */
+    void ObjectDying(uint64_t entity);
+    /** End of the destructor. */
+    void ObjectDead(uint64_t entity);
+    uint32_t ObjectCount();
+
+    // ---- The world of the game: from the object manager of a map to its end.
+
+    void WorldEnter(uint32_t mapId);
+    /** Before the objects are destroyed: every announced entity leaves, then the world, at once. */
+    void WorldLeave();
+    bool WorldPresent();
+
+    // ---- Fields changed by packets.
+
+    extern uint32_t g_fieldWatches;
+    const uint8_t* WatchedFieldsOf(uint64_t entity);
+    /** One bit for each field somebody watches on this entity, or null: the usual case, one test. */
+    inline const uint8_t* WatchedFields(uint64_t entity) {
+        return g_fieldWatches ? WatchedFieldsOf(entity) : nullptr;
+    }
+    /** A packet is about to replace the word `field`, which holds `before`. */
+    void NoteField(uint64_t entity, uint32_t field, uint32_t before);
+
+    // ---- The frame.
+
+    extern uint32_t g_phaseWork[NUM_PHASES];
+    void RunPhaseWork(Phase phase);
+    /** One test when the phase has nothing to do. */
+    inline void RunPhase(Phase phase) {
+        if (g_phaseWork[phase]) {
+            RunPhaseWork(phase);
+        }
+    }
+
+    // ---- Extension tables, for the part of the client that loads extensions.
+
+    /**
+     * One table for an extension. `name`: [a-z0-9_-], 1 to 31 characters, not open yet; null otherwise. The table lives
+     * until Close.
+     */
+    const ext_api* Open(const char* name);
+    /**
+     * Removes all the table registered (systems, events, components) and frees it: at once outside a phase, else at the
+     * next BeginFrame. No callback is made. The table must not be used after the call.
+     */
+    void Close(const ext_api* table);
+    /** False once a callback of the table faulted: it gets no more calls and all it registered is removed. */
+    bool IsRunning(const ext_api* table);
+
+    /**
+     * Every call into an extension goes through this function: one call for one batch. It calls thunk(data) and returns
+     * false when the extension faulted. Null: the default, which just calls.
+     */
+    typedef bool (*CallFunc)(const ext_api* table, void (*thunk)(void* data), void* data);
+    void SetCall(CallFunc call);
+
+    /** Where the `log` of the tables goes. Null: the default, the log of the client (Client::log). */
+    typedef void (*LogFunc)(const ext_api* table, const char* name, int32_t level, const char* text);
+    void SetLog(LogFunc log);
+
+    /**
+     * Called once in every frame at BeginFrame, after the removals, in the world or not (login screen included), for the
+     * loader's own work of a frame. Null: none.
+     */
+    typedef void (*FrameFunc)();
+    void SetFrame(FrameFunc frame);
+
+    /**
+     * True while a function of a table runs for the calling thread: a fault then lies in the host and not in the
+     * extension, and the function given to SetCall must let it through.
+     */
+    bool InHostCode();
+}
+
+#endif
