@@ -38,3 +38,6 @@ target_link_libraries(RenderBench
         ${CLIENT_LIBRARIES}
         dbghelp
 )
+
+# The check of the device (Device.cpp) reads what the device found out about the card.
+target_link_libraries(RenderBench PRIVATE volk vulkan-memory-allocator unordered_dense)

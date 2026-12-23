@@ -1,8 +1,10 @@
 #include <cstdio>
+#include <cstdlib>
 #include <iterator>
 #include <string>
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
+#include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
 #include "engine/graphics/util/Gxu.h"
 #include "engine/math/C2Vector.h"
 #include "engine/math/CImVector.h"
@@ -68,6 +70,9 @@ constexpr float GAPS[] = { 0.0f, 0.9f, 1.1f, 2.1f };
 constexpr float CELL = 32.0f;
 
 void CheckDepthBias() {
+    const GxVk::Context& context = static_cast<CGxDeviceVulkan*>(g_theGxDevicePtr)->m_vk;
+    const bool exact = context.m_features.exactDepthBias;
+    const bool floats = context.m_depthFormat == VK_FORMAT_D32_SFLOAT_S8_UINT;
     CiRect rect = OpenPicture();
 
     for (uint32_t row = 0; row < std::size(GAPS); row++) {
@@ -99,12 +104,12 @@ void CheckDepthBias() {
             const bool should = GAPS[row] < 1.0f;
             char text[96];
             snprintf(text, sizeof(text), "at depth %.2f, a surface %.1f biases behind %s", DEPTHS[column], GAPS[row], shows ? "shows" : "is hidden");
-            // What Vulkan allows without VK_EXT_depth_bias_control: steps that get shorter under 0.5 in a depth buffer of
-            // floats, and are up to twice as long in the others.
-            const bool shorter = DEPTHS[column] < 0.5f && should && !shows && GAPS[row] > 0.0f;
-            const bool longer = !should && shows && GAPS[row] < 2.0f;
+            // What Vulkan allows without VK_EXT_depth_bias_control, and only then: steps that get shorter under 0.5 in a depth
+            // buffer of floats, and are up to twice as long in the others.
+            const bool shorter = floats && DEPTHS[column] < 0.5f && should && !shows && GAPS[row] > 0.0f;
+            const bool longer = !floats && !should && shows && GAPS[row] < 2.0f;
 
-            if (shorter || longer) {
+            if (!exact && (shorter || longer)) {
                 printf("inexact: %s\n", text);
             } else {
                 Expect(shows == should, text);
@@ -155,6 +160,7 @@ bool QueriesAreDone() {
 void ReadQueries() {
     uint32_t wrong = 0;
     uint32_t none = 0;
+    uint32_t unread = 0;
 
     for (uint32_t i = 0; i < QUERIES; i++) {
         uint32_t pixels = 0;
@@ -163,12 +169,17 @@ void ReadQueries() {
         if (GxQueryGetData(s_queries[i], &pixels)) {
             wrong += pixels != QueryWidth(i) * 4;
             none += !pixels;
+        } else {
+            unread++;
         }
 
         GxQueryDestroy(s_queries[i]);
     }
 
-    Expect(!wrong, std::to_string(QUERIES) + " queries in a frame count their pixels: " + std::to_string(wrong) + " do not, " + std::to_string(none) + " have none");
+    // Only a device lost on purpose may take results with it.
+    const bool loses = getenv("WOW_VK_LOSE_DEVICE") != nullptr;
+    Expect(!wrong && (!unread || loses), std::to_string(QUERIES) + " queries in a frame count their pixels: " + std::to_string(wrong) + " do not, " + std::to_string(none) + " have none, "
+        + std::to_string(unread) + " give no result");
 }
 
 } // namespace
