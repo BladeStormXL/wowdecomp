@@ -11,89 +11,27 @@
 // STATIC: 0x00D4159C
 static OsTimeManager* s_OsTimeMgr;
 
-// OFFSET: 0x0086AB30
 OsTimeManager::TimingMethod OsTimeManager::Calibrate() {
-    if (!QueryPerformanceFrequency(reinterpret_cast<LARGE_INTEGER*>(&this->performanceFrequency))) {
+    // The counter of the system is steady and the same on every processor on all the systems the client runs on, so
+    // it is taken as soon as it exists; nothing is timed and no thread is moved to find out.
+    LARGE_INTEGER frequency = {};
+
+    if (!QueryPerformanceFrequency(&frequency)) {
+        this->performanceFrequency = 0;
         this->timingTestError = TimingTestError_NoPerformanceCounter;
         return SystemMethod1;
     }
+
+    this->performanceFrequency = frequency.QuadPart;
 
     if (!this->performanceFrequency) {
         this->timingTestError = TimingTestError_ZeroFrequency;
         return SystemMethod1;
     }
 
-    HANDLE process = GetCurrentProcess();
-    HANDLE thread = GetCurrentThread();
-    DWORD priorityClass = GetPriorityClass(process);
-    int32_t threadPriority = GetThreadPriority(thread);
-    SetPriorityClass(process, HIGH_PRIORITY_CLASS);
-    SetThreadPriority(thread, THREAD_PRIORITY_TIME_CRITICAL);
-    OsSleep(0);
-
     this->timingTestError = TimingTestError_None;
 
-    DWORD tick = GetTickCount();
-    DWORD startTick;
-    do {
-        startTick = GetTickCount();
-    } while (tick == startTick);
-
-    LARGE_INTEGER startCount;
-    QueryPerformanceCounter(&startCount);
-
-    uint32_t processors = OsGetNumberOfProcessors();
-    if (processors > 1) {
-        int64_t lastCount = startCount.QuadPart;
-
-        DWORD_PTR processAffinity;
-        DWORD_PTR systemAffinity;
-        GetProcessAffinityMask(process, &processAffinity, &systemAffinity);
-
-        for (uint32_t i = 0; i < 512; i++) {
-            SetThreadAffinityMask(thread, 1 << (i % processors));
-            OsSleep(0);
-
-            LARGE_INTEGER count;
-            QueryPerformanceCounter(&count);
-
-            if (count.QuadPart <= lastCount) {
-                this->timingTestError = TimingTestError_NotMonotonic;
-                break;
-            }
-
-            lastCount = count.QuadPart;
-        }
-
-        SetThreadAffinityMask(thread, processAffinity);
-        OsSleep(0);
-    }
-
-    if (!this->timingTestError) {
-        DWORD now;
-        do {
-            now = GetTickCount();
-        } while (now - startTick < 250);
-
-        DWORD endTick;
-        do {
-            endTick = GetTickCount();
-        } while (now == endTick);
-
-        LARGE_INTEGER endCount;
-        QueryPerformanceCounter(&endCount);
-
-        int64_t elapsed = static_cast<int64_t>(static_cast<double>(endCount.QuadPart - startCount.QuadPart) / static_cast<double>(this->performanceFrequency) * 1000.0);
-        if (abs(static_cast<int32_t>(endTick - static_cast<uint32_t>(elapsed) - startTick)) >= 5) {
-            this->timingTestError = TimingTestError_TickDrift;
-        }
-    }
-
-    SetPriorityClass(process, priorityClass);
-    SetThreadPriority(thread, threadPriority);
-    OsSleep(0);
-
-    return this->timingTestError ? SystemMethod1 : SystemMethod2;
+    return SystemMethod2;
 }
 
 // OFFSET: 0x0086AD50

@@ -137,6 +137,11 @@ namespace Processor {
     /** Logical processors of the computer, in every processor group. */
     uint32_t GetSystemProcessorCount();
 
+    /** Logical processors of the processor group this process runs in: those an affinity mask can name. */
+    uint32_t GetGroupProcessorCount();
+    /** The affinity mask with every processor of a group of that many; a group never has more than 64. */
+    uint64_t GetAffinityMaskLimit(uint32_t processors);
+
     /** One line for the logs: level, processors allowed, cores and workers. */
     std::string Describe();
 }

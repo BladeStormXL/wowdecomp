@@ -341,6 +341,18 @@ static void TestFeatures() {
 }
 
 /** Prints the computer it runs on as TestLayout writes one. */
+static void TestAffinityMask() {
+    CHECK(Processor::GetAffinityMaskLimit(1) == 0x1);
+    CHECK(Processor::GetAffinityMaskLimit(2) == 0x3);
+    CHECK(Processor::GetAffinityMaskLimit(31) == 0x7FFFFFFF);
+    CHECK(Processor::GetAffinityMaskLimit(32) == 0xFFFFFFFF);
+    CHECK(Processor::GetAffinityMaskLimit(33) == 0x1FFFFFFFF);
+    CHECK(Processor::GetAffinityMaskLimit(48) == 0xFFFFFFFFFFFF);
+    CHECK(Processor::GetAffinityMaskLimit(63) == 0x7FFFFFFFFFFFFFFF);
+    CHECK(Processor::GetAffinityMaskLimit(64) == UINT64_MAX);
+    CHECK(Processor::GetAffinityMaskLimit(128) == UINT64_MAX);
+}
+
 static int PrintLayout() {
     DWORD size = 0;
     GetLogicalProcessorInformationEx(RelationAll, nullptr, &size);
@@ -376,6 +388,7 @@ int main(int argc, char** argv) {
     TestProcessorClass();
     TestLayout();
     TestFeatures();
+    TestAffinityMask();
 
     printf(s_failed ? "%d checks failed\n" : "all checks passed\n", s_failed);
     return s_failed;

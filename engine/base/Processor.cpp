@@ -557,6 +557,21 @@ uint32_t Processor::GetSystemProcessorCount() {
     return std::max<DWORD>(GetActiveProcessorCount(ALL_PROCESSOR_GROUPS), 1);
 }
 
+uint32_t Processor::GetGroupProcessorCount() {
+    USHORT groupCount = 1;
+    USHORT group = 0;
+
+    if (!GetProcessGroupAffinity(GetCurrentProcess(), &groupCount, &group)) {
+        group = 0;
+    }
+
+    return std::max<DWORD>(GetActiveProcessorCount(group), 1);
+}
+
+uint64_t Processor::GetAffinityMaskLimit(uint32_t processors) {
+    return processors >= 64 ? UINT64_MAX : (uint64_t{1} << processors) - 1;
+}
+
 std::string Processor::Describe() {
     const Layout layout = GetLayout();
     std::string text = std::string("level ") + GetLevelName(GetLevel());

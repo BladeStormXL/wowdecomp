@@ -1679,7 +1679,9 @@ bool InitializeGlobal() {
         affinity->Update();
     }
 
-    uint32_t mask = affinity->m_intValue;
+    // Read from the text: the number kept beside it has 32 bits, and a mask has one bit for each of up to 64 processors.
+    const char* maskText = affinity->m_stringValue.m_str;
+    const uint64_t mask = maskText ? std::strtoull(maskText, nullptr, 10) : 0;
 
     if (mask) {
         SSetCurrentProcessAffinityMask(mask);
@@ -2642,14 +2644,12 @@ bool UIFasterCallback(CVar* var, const char* oldValue, const char* value, void* 
     return true;
 }
 
-// VERIFY: 1cb25927 auto
-// OFFSET: 0x004022E0
 bool ProcessAffinityMaskCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
-    uint32_t maxMask = 0xFFFFFFFF >> (32 - OsGetNumberOfProcessors());
-    uint32_t mask = atol(value);
+    const uint64_t maxMask = Processor::GetAffinityMaskLimit(Processor::GetGroupProcessorCount());
+    const uint64_t mask = std::strtoull(value, nullptr, 10);
 
     if (mask > maxMask) {
-        ConsolePrintf("Specified mask %08x is greater than the maximum allowable value of %08x", mask, maxMask);
+        ConsolePrintf("Specified mask %016llx is greater than the maximum allowable value of %016llx", static_cast<unsigned long long>(mask), static_cast<unsigned long long>(maxMask));
         return false;
     }
 
