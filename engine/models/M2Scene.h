@@ -16,6 +16,7 @@ class CM2Cache;
 class CM2Light;
 class CM2Lighting;
 class CM2Model;
+class M2ElementWriter;
 class CParticleEmitter2;
 class CShaderEffect;
 
@@ -25,6 +26,8 @@ class M2HitRec {
     CRange m_interval; // Near/far distances along the query ray, clamped to its length.
     uint32_t m_priority;
 };
+
+struct M2SortItem;
 
 struct M2Element {
     public:
@@ -46,7 +49,7 @@ struct M2Element {
         CParticleEmitter2* emitter;
     };
     uint32_t m_count;
-    uint32_t m_doodadKey; // The first element seen of its group.
+    uint32_t m_doodadKey; // The group it is in. Before the groups are made, where what it has in common with them is kept.
     int32_t m_priorityPlane;
     M2Batch* m_batch;
     M2SkinSection* m_skinSection;
@@ -54,7 +57,6 @@ struct M2Element {
     uint32_t m_vertexPermute;
     uint32_t m_pixelPermute;
     uint32_t m_shadowValue;
-    uint32_t m_sortKey; // The run of additive elements it is in. For the first of a doodad group, the least model number of the group.
 };
 
 class CM2Scene {
@@ -108,7 +110,7 @@ class CM2Scene {
 
     CM2Scene(CM2Cache* cache);
     ~CM2Scene();
-    M2Element* AddParticleElement(CParticleEmitter2* emitter, CM2Model* model, float depth, float alpha, int32_t split, uint32_t& index, uint32_t& additiveCount);
+    void AddParticleElement(CParticleEmitter2* emitter, CM2Model* model, float depth, float alpha, int32_t split, M2ElementWriter& writer);
     void AdvanceTime(uint32_t delta);
     void AllocateSpaceForHitList();
 
@@ -134,12 +136,15 @@ class CM2Scene {
     void GroupDoodads();
     M2HitRec* IntersectHitTestTriangles(const uint16_t* indices, const uint16_t* end, uint32_t vertexStart, const C3Vector& start, uint32_t pass, M2HitRec* rec, float& t, M2HitRec* best);
     /**
-     * Makes the elements of the frame and puts them in the lists of their pass.
+     * Makes the elements of the frame, with what they are sorted by, on the threads of Jobs.
      *
      * @param additiveCount one more for each additive particle element
-     * @return 0 without memory for them
      */
-    int32_t MakeElements(uint32_t& additiveCount);
+    void MakeElements(uint32_t& additiveCount);
+    /** Makes the elements of a model but those of its particles. For any thread. */
+    void MakeModelElements(CM2Model* model, M2ElementWriter& writer);
+    /** Makes the elements of the particles of a model. For any thread. */
+    void MakeParticleElements(CM2Model* model, M2ElementWriter& writer);
     void PurgeModelCache();
     void Release();
     void SelectLights(CM2Lighting* lighting);
@@ -147,7 +152,7 @@ class CM2Scene {
     void SetProjectPositionCallback(int32_t (*callback)(const C3Vector&, float&, void*), void* param);
     void SetProjectTextureCallback(void (*callback)(const CAaBox&, const CImVector&, int32_t, void*, int32_t), void* param);
     void SetTime(uint32_t time);
-    void SortAdditiveParticleElements(uint32_t pass);
+    void SetList(TSGrowableArray<uint32_t>& list, const TSGrowableArray<M2SortItem>& items);
     void SortPasses(uint32_t additiveCount);
     uint32_t SphereTestModels(const C3Vector& start, const C3Vector& dir, float length, int32_t frameCheck);
     void TransformHitTestVertices(const CM2Model* model, const M2SkinProfile* skinData, const M2SkinSection* section, int32_t normals, const C3Vector& dir, float d);
