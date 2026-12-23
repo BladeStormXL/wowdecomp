@@ -93,6 +93,16 @@ bool WorldCheckBuildingLines(uint32_t count, BuildingLines& lines);
  * @return    false for a building without a liquid
  */
 bool WorldBuildingLiquidPoint(C3Vector& point);
+/**
+ * A place to stand in the building and the way to look from there: over the middle of a floor, towards the most distant wall.
+ *
+ * @param group    the place is in this one; -1 for the largest of those lit as inside, or the largest of all without any
+ * @param yaw      as for WorldOpen
+ * @return         false when no floor is found
+ */
+bool WorldBuildingInsidePoint(int32_t group, C3Vector& point, float& yaw);
+/** Prints what the program holds in memory and on the card, with name. After the files are read and the frames in flight are done. */
+void WorldPrintMemory(const char* name);
 /** How far the camera sees, at least. */
 void WorldSeeAsFarAs(float distance);
 

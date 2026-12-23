@@ -37,6 +37,7 @@
 #include "game/entities/units/Types.h"
 #include "game/sound/SoundInterface2.h"
 #include "game/world/World.h"
+#include "game/world/buildings/BuildingDraw.h"
 #include "game/world/WorldParam.h"
 #include "game/world/shadows/shadow.h"
 #include "game/app/WowSysMessageOutput.h"
@@ -114,6 +115,12 @@ static const char USAGE[] =
     "  of each as for a scene. With -queries <count>, that many lines through its groups are compared with a slow\n"
     "  reference that tests every face. -building-liquid <file.wmo> draws it from inside its first liquid.\n"
     "  A build with the debug features draws every group, else those seen from outside\n"
+    "  After the file, with no space: ,inside puts the camera in the largest group lit as inside, ,group=<n> in that one;\n"
+    "  ,time=<HH:MM>, ,yaw=<degrees> and ,pitch=<degrees> as for a scene; ,near=<times> the usual distance;\n"
+    "  ,at=<map>:<x>:<y>:<z> puts the building there, with the fog of the place; ,name=<name> of its picture\n"
+    "  -building-list <file>: more of them, one a line\n"
+    "  -old-buildings 1: the newer buildings are drawn with the client's own programs, to compare\n"
+    "  -memory 1: prints the memory in use before each building is opened, and once the last is closed\n"
     "RenderBench64 -compare <a.bmp> <b.bmp> [<difference.bmp>] [-threshold <0 to 255>]\n"
     "  prints the mean absolute difference (0 to 255) and the share of the pixels over the threshold (default 8);\n"
     "  the difference picture is 8 times brighter than the difference\n"
@@ -169,6 +176,8 @@ enum EXIT_CODE {
     EXIT_SCENE = 4,
 };
 
+static const int32_t NOT_INSIDE = -2;
+
 struct Scene {
     /// Its place in the whole list, from 1.
     uint32_t number;
@@ -184,6 +193,14 @@ struct Scene {
     std::string building;
     /// The camera is put in the first liquid of the building, in place of outside it.
     bool insideLiquid = false;
+    /// The camera is put in this group of the building; -1: in the largest inside, NOT_INSIDE: outside it.
+    int32_t insideGroup = NOT_INSIDE;
+    /// The yaw is given, so that it is not the one of the place inside.
+    bool yawGiven = false;
+    /// The building is part of the map around it.
+    bool withFog = false;
+    /// Times the usual distance from a building.
+    float distance = 1.0f;
 };
 
 struct Options {
@@ -217,6 +234,8 @@ struct Options {
     std::vector<std::string> building;
     /// Buildings drawn alone from inside their first liquid.
     std::vector<std::string> buildingLiquid;
+    int32_t oldBuildings = 0;
+    int32_t memory = 0;
     /// Yards a second forward, left and up, degrees a second to the left.
     float move[4] = {};
 };
@@ -409,6 +428,11 @@ static void NextScene() {
             s_exitCode = EXIT_SCENE;
         }
 
+        if (s_options.memory) {
+            WorldClose();
+            WorldPrintMemory("the end");
+        }
+
         EventPostCloseEx(s_context);
     }
 }
@@ -428,7 +452,7 @@ static bool OpenBuilding(Scene& scene) {
         + (bounds.t.z - bounds.b.z) * (bounds.t.z - bounds.b.z));
     // The world sorts what it draws by distance, up to BUILDING_SORT_REACH: a group farther than that is not drawn.
     // The camera of a large building comes closer, into its box if it must, to keep every group within reach.
-    const float distance = std::min(std::max(radius, 1.0f) * BUILDING_DISTANCE, std::max(BUILDING_SORT_REACH - radius, 0.0f));
+    const float distance = std::min(std::max(radius, 1.0f) * BUILDING_DISTANCE, std::max(BUILDING_SORT_REACH - radius, 0.0f)) * scene.distance;
     const float yaw = scene.yaw * DEGREE;
     const float pitch = scene.pitch * DEGREE;
     scene.position[0] = middle.x - cosf(pitch) * cosf(yaw) * distance;
@@ -444,7 +468,23 @@ static bool OpenBuilding(Scene& scene) {
         printf("%s: no liquid\n", scene.name.c_str());
     }
 
-    WorldMoveCamera(C3Vector(scene.position[0], scene.position[1], scene.position[2]), yaw, pitch);
+    C3Vector inside;
+    float yawInside = 0.0f;
+
+    if (scene.insideGroup != NOT_INSIDE && WorldBuildingInsidePoint(scene.insideGroup, inside, yawInside)) {
+        scene.position[0] = inside.x;
+        scene.position[1] = inside.y;
+        scene.position[2] = inside.z;
+        scene.yaw = scene.yawGiven ? scene.yaw : yawInside / DEGREE;
+    } else if (scene.insideGroup != NOT_INSIDE) {
+        printf("%s: no place inside\n", scene.name.c_str());
+    }
+
+    if (scene.withFog) {
+        g_theGxDevicePtr->MasterEnableSet(GxMasterEnable_Fog, Gx_Enable);
+    }
+
+    WorldMoveCamera(C3Vector(scene.position[0], scene.position[1], scene.position[2]), scene.yaw * DEGREE, pitch);
     WorldSeeAsFarAs(distance + radius + 50.0f);
     printf("%s: box %.0f by %.0f by %.0f yards\n", scene.name.c_str(), bounds.t.x - bounds.b.x, bounds.t.y - bounds.b.y, bounds.t.z - bounds.b.z);
     return true;
@@ -458,6 +498,12 @@ static void OpenScene() {
     g_rndSeed.SetSeed(1);
     s_sceneStart = ClockRealSeconds();
 
+    if (s_options.memory) {
+        WorldClose();
+        WorldPrintMemory(scene.name.c_str());
+    }
+
+    BuildingDraw::SetEnabled(!s_options.oldBuildings);
     const int32_t mapId = WorldFindMap(scene.map.c_str());
     const C3Vector position(scene.position[0], scene.position[1], scene.position[2]);
 
@@ -1006,9 +1052,52 @@ static bool ParseCreature(const char* line, std::vector<Creature>& creatures) {
     return true;
 }
 
+/** What follows the name of a building: see USAGE. */
+static bool ParseBuildingWord(const std::string& word, Scene& scene) {
+    const char* const text = word.c_str();
+    char map[64];
+    int hours = 0;
+    int minutes = 0;
+
+    if (word == "inside") {
+        scene.insideGroup = -1;
+        scene.pitch = 0.0f;
+        return true;
+    }
+
+    if (sscanf(text, "group=%d", &scene.insideGroup) == 1) {
+        scene.pitch = 0.0f;
+        return scene.insideGroup >= 0;
+    }
+
+    if (sscanf(text, "time=%d:%d", &hours, &minutes) == 2) {
+        scene.timeOfDay = hours * 60 + minutes;
+        return scene.timeOfDay >= 0 && scene.timeOfDay < 24 * 60;
+    }
+
+    if (sscanf(text, "yaw=%f", &scene.yaw) == 1) {
+        scene.yawGiven = true;
+        return true;
+    }
+
+    if (sscanf(text, "at=%63[^:]:%f:%f:%f", map, &scene.position[0], &scene.position[1], &scene.position[2]) == 4) {
+        scene.map = map;
+        scene.withFog = true;
+        return true;
+    }
+
+    if (!word.compare(0, 5, "name=")) {
+        scene.name = word.substr(5);
+        return !scene.name.empty();
+    }
+
+    return sscanf(text, "pitch=%f", &scene.pitch) == 1 || (sscanf(text, "near=%f", &scene.distance) == 1 && scene.distance > 0.0f);
+}
+
 /** A scene for each building of -building, in a corner of a map where there is no land. */
-static void LoadBuildingScenes() {
-    for (const std::string& file : s_options.building) {
+static bool LoadBuildingScenes() {
+    for (const std::string& building : s_options.building) {
+        const std::string file = building.substr(0, building.find(','));
         Scene scene = {};
         const size_t start = file.find_last_of("\\/") + 1;
         scene.number = static_cast<uint32_t>(s_scenes.size()) + 1;
@@ -1021,6 +1110,18 @@ static void LoadBuildingScenes() {
         scene.pitch = -25.0f;
         scene.timeOfDay = 12 * 60;
         scene.building = file;
+
+        for (size_t comma = building.find(','); comma != std::string::npos;) {
+            const size_t next = building.find(',', comma + 1);
+
+            if (!ParseBuildingWord(building.substr(comma + 1, next == std::string::npos ? next : next - comma - 1), scene)) {
+                printf("not a building: %s\n", building.c_str());
+                return false;
+            }
+
+            comma = next;
+        }
+
         s_scenes.push_back(scene);
     }
 
@@ -1040,14 +1141,37 @@ static void LoadBuildingScenes() {
         scene.insideLiquid = true;
         s_scenes.push_back(scene);
     }
+
+    return true;
+}
+
+/** The buildings of a file, one a line, as after -building. */
+static bool ReadBuildingList(const char* path) {
+    FILE* const file = fopen(path, "r");
+    char line[1024];
+
+    if (!file) {
+        printf("could not read %s\n", path);
+        return false;
+    }
+
+    while (fgets(line, sizeof(line), file)) {
+        line[strcspn(line, "\t\r\n")] = '\0';
+
+        if (*line && *line != '#') {
+            s_options.building.push_back(line);
+        }
+    }
+
+    fclose(file);
+    return true;
 }
 
 static bool LoadScenes() {
     std::vector<std::string> lines;
 
     if (!s_options.building.empty() || !s_options.buildingLiquid.empty()) {
-        LoadBuildingScenes();
-        return true;
+        return LoadBuildingScenes();
     }
 
     if (s_options.scenes.empty()) {
@@ -1220,6 +1344,14 @@ static int Run(int argc, char** argv) {
             s_options.buildingLiquid.push_back(value);
         } else if (option == "-building") {
             s_options.building.push_back(value);
+        } else if (option == "-building-list") {
+            if (!ReadBuildingList(value)) {
+                return EXIT_ARGUMENTS;
+            }
+        } else if (option == "-old-buildings") {
+            s_options.oldBuildings = atoi(value);
+        } else if (option == "-memory") {
+            s_options.memory = atoi(value);
         } else if (option == "-buildings") {
             s_options.buildings = std::max(atoi(value), 0);
         } else if (option == "-queries") {

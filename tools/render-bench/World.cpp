@@ -1,5 +1,7 @@
 #include "tools/render-bench/World.h"
 
+#include <windows.h>
+#include <psapi.h>
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -14,6 +16,7 @@
 #include "engine/ui/frames/CSimpleTop.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
+#include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
 #include "engine/models/M2Scene.h"
 #include "engine/graphics/shader-effects/CShaderEffect.h"
 #include "engine/storm/storm.h"
@@ -312,6 +315,124 @@ bool WorldBuildingLiquidPoint(C3Vector& point) {
     }
 
     return false;
+}
+
+bool WorldBuildingInsidePoint(int32_t wanted, C3Vector& point, float& yaw) {
+    static const uint32_t STEPS = 9;
+    static const uint32_t DIRECTIONS = 24;
+    static const float EYES = 1.8f;
+    static const float FAR_ENOUGH = 60.0f;
+    /// What a way out counts for: better than a wall at the nose, less than a hall.
+    static const float OPEN = 8.0f;
+
+    if (!s_building) {
+        return false;
+    }
+
+    CMapObjDef* const def = static_cast<CMapObjDef*>(s_building);
+    CMapObj* const mapObj = def->mapObj;
+    CMapObjGroup* chosen = nullptr;
+    uint32_t chosenIndex = 0;
+    uint32_t most = 0;
+
+    for (uint32_t index = 0; index < mapObj->root->groups.size(); index++) {
+        CMapObjGroup* const group = mapObj->groups[index];
+
+        if (wanted >= 0 && index != static_cast<uint32_t>(wanted)) {
+            continue;
+        }
+
+        if (!group->IsLoaded() && !group->asyncObject) {
+            mapObj->ReadGroup(index);
+        }
+
+        mapObj->WaitLoadGroup(index);
+
+        if (group->data && !group->data->nodes.empty()) {
+            const bool inside = !(group->data->flags & BuildingGroup::F_EXTERIOR_CLASSIFICATION_MASK);
+            const uint32_t size = group->data->faces.Count() + (inside ? 0x80000000u : 0);
+
+            if (size > most) {
+                most = size;
+                chosen = group;
+                chosenIndex = index;
+            }
+        }
+    }
+
+    if (!chosen) {
+        return false;
+    }
+
+    const uint16_t ignore = static_cast<uint16_t>(CMapObj::CreateWmoIgnoreFlags(WORLD_QUERY_WMO_RENDER));
+    const auto distance = [&](const C3Vector& start, const C3Vector& direction, float length) {
+        C3Segment line;
+        line.start = start;
+        line.end = start + direction * length;
+        float t = 1.0f;
+        int32_t face = -1;
+        return chosen->Intersect(line, &t, WORLD_QUERY_WMO_RENDER, ignore, &face) ? t * length : -1.0f;
+    };
+
+    const CAaBox& box = chosen->data->bounds;
+    const C3Vector size = box.t - box.b;
+    float best = 0.0f;
+    C3Vector local;
+    C3Vector ahead;
+
+    for (uint32_t i = 0; i < STEPS * STEPS * STEPS; i++) {
+        const auto part = [](uint32_t step) { return (static_cast<float>(step) + 0.5f) / static_cast<float>(STEPS); };
+        C3Vector eyes(box.b.x + size.x * part(i % STEPS), box.b.y + size.y * part(i / STEPS % STEPS), box.b.z + size.z * part(i / STEPS / STEPS));
+        const float floor = distance(eyes, C3Vector(0.0f, 0.0f, -1.0f), size.z);
+        const float ceiling = distance(eyes, C3Vector(0.0f, 0.0f, 1.0f), size.z);
+
+        if (floor < 0.0f || floor + std::max(ceiling, 0.0f) < EYES + 0.3f) {
+            continue;
+        }
+
+        eyes.z += EYES - floor;
+        float sum = ceiling < 0.0f ? 0.0f : OPEN;
+        float farthest = 0.0f;
+        C3Vector way(1.0f, 0.0f, 0.0f);
+
+        for (uint32_t k = 0; k < DIRECTIONS; k++) {
+            const float angle = static_cast<float>(k) * (2.0f * 3.14159265f / static_cast<float>(DIRECTIONS));
+            const C3Vector direction(cosf(angle), sinf(angle), 0.0f);
+            const float wall = distance(eyes, direction, FAR_ENOUGH);
+            sum += wall < 0.0f ? OPEN : wall;
+
+            if (wall > farthest) {
+                farthest = wall;
+                way = direction;
+            }
+        }
+
+        if (sum > best) {
+            best = sum;
+            local = eyes;
+            ahead = eyes + way;
+        }
+    }
+
+    if (best <= 0.0f) {
+        return false;
+    }
+
+    point = local * def->mat;
+    const C3Vector to = ahead * def->mat;
+    yaw = atan2f(to.y - point.y, to.x - point.x);
+    printf("inside: group %u, %u faces\n", chosenIndex, chosen->data->faces.Count());
+    return true;
+}
+
+void WorldPrintMemory(const char* name) {
+    PROCESS_MEMORY_COUNTERS_EX process = {};
+    process.cb = sizeof(process);
+    K32GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&process), sizeof(process));
+    VmaTotalStatistics card = {};
+    vmaCalculateStatistics(static_cast<CGxDeviceVulkan*>(g_theGxDevicePtr)->m_vk.m_allocator, &card);
+    printf("memory: %s: %.1f MB in the program, %.1f MB on the card in %u pieces\n", name, static_cast<double>(process.PrivateUsage) / 1048576.0,
+        static_cast<double>(card.total.statistics.allocationBytes) / 1048576.0, card.total.statistics.allocationCount);
 }
 
 void WorldSeeAsFarAs(float distance) {
