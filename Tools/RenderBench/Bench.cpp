@@ -67,8 +67,10 @@ static const char USAGE[] =
     "  -warmup <count>    frames of 1/60 s before the picture (default 240)\n"
     "  -limit <seconds>   gives up when a scene takes longer (default 180)\n"
     "  -cvar <name=value> any setting of the client; can be repeated\n"
-    "  A scene: name map x y z yaw pitch time\n"
+    "  A scene: name map x y z yaw pitch time [weather=rain|snow|sand] [effect=<ID of ScreenEffect.dbc>]\n"
+    "           [view=<left>,<right>,<bottom>,<top>]\n"
     "    map: its ID or its folder's name; yaw: degrees from north to west; pitch: degrees up; time: HH:MM\n"
+    "    view: the part of the window the world is drawn in, 0 to 1; without it, all of it\n"
     "    # starts a comment\n"
     "RenderBench64 -compare <a.bmp> <b.bmp> [<difference.bmp>] [-threshold <0 to 255>]\n"
     "  prints the mean absolute difference (0 to 255) and the share of the pixels over the threshold (default 8);\n"
@@ -85,6 +87,12 @@ static const char* const DEFAULT_SCENES[] = {
     "ironforge      0    -4960   -930   510   -45    -5  12:00", // inside a building
     "stormpeaks     571   6130  -1060   440    60    -8  12:00", // snow
     "zangarmarsh    530    300   6200    60     0   -10  15:00", // liquids and glowing plants
+    "snowstorm      571   6130  -1060   440    60    -8  12:00 weather=snow",
+    "sandstorm      1    -7600  -2900    20    30    -5  12:00 weather=sand", // points smaller than a pixel
+    "rainstorm      0    -9440    -60    85  -110   -12  09:00 weather=rain",
+    "death          0    -9440    -60    85  -110   -12  09:00 effect=1", // the full screen passes other than the glow
+    "invisible      0    -9440    -60    85  -110   -12  09:00 effect=81",
+    "view           0    -9440    -60    85  -110   -12  09:00 weather=snow view=0.2003,0.7001,0.2503,0.8001", // clipping
 };
 
 enum EXIT_CODE {
@@ -104,6 +112,7 @@ struct Scene {
     float yaw;
     float pitch;
     int32_t timeOfDay;
+    WorldLook look;
 };
 
 struct Options {
@@ -278,7 +287,7 @@ static void OpenScene() {
     const C3Vector position(scene.position[0], scene.position[1], scene.position[2]);
     const float degree = 3.14159265f / 180.0f;
 
-    if (mapId < 0 || !WorldOpen(mapId, position, scene.yaw * degree, scene.pitch * degree, scene.timeOfDay)) {
+    if (mapId < 0 || !WorldOpen(mapId, position, scene.yaw * degree, scene.pitch * degree, scene.timeOfDay, scene.look)) {
         printf("%s: no map %s\n", scene.name.c_str(), scene.map.c_str());
         s_exitCode = EXIT_SCENE;
         NextScene();
@@ -533,14 +542,40 @@ static int RunEngine() {
 
 // ---- Command line
 
+/** The words after the time: see USAGE. */
+static bool ParseLook(const char* text, WorldLook& look) {
+    static const char* const s_weathers[] = { "", "rain", "snow", "sand" }; // WEATHER_EFFECT_*
+    char word[64];
+    int length = 0;
+
+    for (; sscanf(text, "%63s%n", word, &length) == 1; text += length) {
+        if (!strncmp(word, "weather=", 8)) {
+            const auto weather = std::find_if(std::begin(s_weathers) + 1, std::end(s_weathers), [&](const char* name) { return !strcmp(name, word + 8); });
+
+            if (weather == std::end(s_weathers)) {
+                return false;
+            }
+
+            look.weather = static_cast<uint32_t>(weather - std::begin(s_weathers));
+        } else if (!strncmp(word, "effect=", 7)) {
+            look.screenEffect = atoi(word + 7);
+        } else if (sscanf(word, "view=%f,%f,%f,%f", &look.left, &look.right, &look.bottom, &look.top) != 4) {
+            return false;
+        }
+    }
+
+    return look.left < look.right && look.bottom < look.top;
+}
+
 static bool ParseScene(const char* line, Scene& scene) {
     char name[64];
     char map[64];
     int hours;
     int minutes;
-    const int count = sscanf(line, "%63s %63s %f %f %f %f %f %d:%d", name, map, &scene.position[0], &scene.position[1], &scene.position[2], &scene.yaw, &scene.pitch, &hours, &minutes);
+    int length = 0;
+    const int count = sscanf(line, "%63s %63s %f %f %f %f %f %d:%d%n", name, map, &scene.position[0], &scene.position[1], &scene.position[2], &scene.yaw, &scene.pitch, &hours, &minutes, &length);
 
-    if (count != 9 || strpbrk(name, "\\/:*?\"<>|,") || hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+    if (count != 9 || strpbrk(name, "\\/:*?\"<>|,") || hours < 0 || hours > 23 || minutes < 0 || minutes > 59 || !ParseLook(line + length, scene.look)) {
         return false;
     }
 
