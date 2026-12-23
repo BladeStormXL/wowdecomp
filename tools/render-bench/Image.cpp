@@ -1,8 +1,11 @@
 #include "tools/render-bench/Image.h"
 
 #include <windows.h>
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/Gx.h"
 
 // See Image.h.
 
@@ -116,4 +119,66 @@ bool ImageCompare(const Image& a, const Image& b, uint32_t threshold, uint32_t a
     result.mean = static_cast<double>(total) / (static_cast<double>(count) * 3.0);
     result.share = static_cast<double>(over) / static_cast<double>(count);
     return true;
+}
+
+uint32_t ImageStrays(const Image& a, const Image& b, uint32_t apart) {
+    const int32_t width = static_cast<int32_t>(a.width);
+    const int32_t height = static_cast<int32_t>(a.height);
+    const int32_t most = static_cast<int32_t>(apart);
+    const auto color = [&](const Image& image, int32_t x, int32_t y, int32_t channel) { return static_cast<int32_t>(image.pixels[static_cast<size_t>(y * width + x) * 4 + static_cast<size_t>(channel)]); };
+    uint32_t strays = 0;
+
+    for (int32_t y = 0; y < height; y++) {
+        for (int32_t x = 0; x < width; x++) {
+            bool differs = false;
+            bool found = true;
+
+            for (int32_t channel = 0; channel < 3; channel++) {
+                differs |= abs(color(a, x, y, channel) - color(b, x, y, channel)) > most;
+            }
+
+            for (int32_t channel = 0; differs && channel < 3; channel++) {
+                int32_t darkest = 255;
+                int32_t brightest = 0;
+
+                for (int32_t row = std::max(y - 1, 0); row <= std::min(y + 1, height - 1); row++) {
+                    for (int32_t column = std::max(x - 1, 0); column <= std::min(x + 1, width - 1); column++) {
+                        darkest = std::min(darkest, color(a, column, row, channel));
+                        brightest = std::max(brightest, color(a, column, row, channel));
+                    }
+                }
+
+                const int32_t value = color(b, x, y, channel);
+                found &= value >= darkest - most && value <= brightest + most;
+            }
+
+            strays += differs && !found;
+        }
+    }
+
+    return strays;
+}
+
+Image ImageReadScreen() {
+    CRect window = { 0.0f, 0.0f, 0.0f, 0.0f };
+    g_theGxDevicePtr->CapsWindowSize(window);
+    CiRect rect;
+    rect.minX = 0;
+    rect.minY = 0;
+    rect.maxX = static_cast<int32_t>(window.maxX - window.minX);
+    rect.maxY = static_cast<int32_t>(window.maxY - window.minY);
+    TSGrowableArray<CImVector> pixels;
+    GxReadPixels(rect, pixels);
+
+    Image image;
+    image.width = static_cast<uint32_t>(rect.maxX);
+    image.height = static_cast<uint32_t>(rect.maxY);
+    image.pixels.reserve(static_cast<size_t>(image.width) * image.height * 4);
+
+    for (uint32_t i = 0; i < pixels.Count(); i++) {
+        const CImVector& pixel = pixels[i];
+        image.pixels.insert(image.pixels.end(), { pixel.b, pixel.g, pixel.r, pixel.a });
+    }
+
+    return image;
 }

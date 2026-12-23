@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include "engine/math/C3Vector.h"
 
 /**
@@ -95,5 +96,9 @@ bool WorldBuildingLiquidPoint(C3Vector& point);
 /** How far the camera sees, at least. */
 void WorldSeeAsFarAs(float distance);
 
-/** Updates and draws the world into the current render target, the world's time moved by elapsedSec. */
-void WorldDraw(float elapsedSec);
+/**
+ * Updates and draws the world into the current render target, the world's time moved by elapsedSec.
+ *
+ * @param after  called once it is drawn, its view and its projection still set
+ */
+void WorldDraw(float elapsedSec, const std::function<void()>& after = {});

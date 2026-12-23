@@ -1185,30 +1185,6 @@ void Clear() {
     GxSceneClear(GxBufferBit_Color | GxBufferBit_Depth, CLEAR_COLOR);
 }
 
-Image ReadImage() {
-    CRect window = { 0.0f, 0.0f, 0.0f, 0.0f };
-    g_theGxDevicePtr->CapsWindowSize(window);
-    CiRect rect;
-    rect.minX = 0;
-    rect.minY = 0;
-    rect.maxX = static_cast<int32_t>(window.maxX - window.minX);
-    rect.maxY = static_cast<int32_t>(window.maxY - window.minY);
-    TSGrowableArray<CImVector> pixels;
-    GxReadPixels(rect, pixels);
-
-    Image image;
-    image.width = static_cast<uint32_t>(rect.maxX);
-    image.height = static_cast<uint32_t>(rect.maxY);
-    image.pixels.reserve(static_cast<size_t>(image.width) * image.height * 4);
-
-    for (uint32_t i = 0; i < pixels.Count(); i++) {
-        const CImVector& pixel = pixels[i];
-        image.pixels.insert(image.pixels.end(), { pixel.b, pixel.g, pixel.r, pixel.a });
-    }
-
-    return image;
-}
-
 /** @return whether something else than the background is on the picture */
 bool ShowsSomething(const Image& image) {
     for (size_t i = 0; i + 4 <= image.pixels.size(); i += 4) {
@@ -1220,54 +1196,12 @@ bool ShowsSomething(const Image& image) {
     return false;
 }
 
-/**
- * Counts the pixels that are not on an edge that moved: further apart than they may be, and of a color the game's picture has
- * nowhere among the 9 pixels around.
- */
-uint32_t CountStrays(const Image& game, const Image& ours) {
-    const int32_t width = static_cast<int32_t>(game.width);
-    const int32_t height = static_cast<int32_t>(game.height);
-    const int32_t apart = LARGEST_DIFFERENCE;
-    const auto color = [&](const Image& image, int32_t x, int32_t y, int32_t channel) { return static_cast<int32_t>(image.pixels[static_cast<size_t>(y * width + x) * 4 + static_cast<size_t>(channel)]); };
-    uint32_t strays = 0;
-
-    for (int32_t y = 0; y < height; y++) {
-        for (int32_t x = 0; x < width; x++) {
-            bool differs = false;
-            bool found = true;
-
-            for (int32_t channel = 0; channel < 3; channel++) {
-                differs |= abs(color(game, x, y, channel) - color(ours, x, y, channel)) > apart;
-            }
-
-            for (int32_t channel = 0; differs && channel < 3; channel++) {
-                int32_t least = 255;
-                int32_t most = 0;
-
-                for (int32_t row = std::max(y - 1, 0); row <= std::min(y + 1, height - 1); row++) {
-                    for (int32_t column = std::max(x - 1, 0); column <= std::min(x + 1, width - 1); column++) {
-                        least = std::min(least, color(game, column, row, channel));
-                        most = std::max(most, color(game, column, row, channel));
-                    }
-                }
-
-                const int32_t value = color(ours, x, y, channel);
-                found &= value >= least - apart && value <= most + apart;
-            }
-
-            strays += differs && !found;
-        }
-    }
-
-    return strays;
-}
-
 /** Prints how far our picture is from the game's, and writes both when that is too far. */
 bool Compare(const char* name, bool cameraSpace, const Image& game, const Image& ours, const std::string& folder) {
     ImageDifference result;
     Image difference;
     const bool drawn = !s_refused && ShowsSomething(game) && ImageCompare(game, ours, LARGEST_DIFFERENCE, 64, result, difference);
-    const uint32_t strays = drawn && !cameraSpace ? CountStrays(game, ours) : 0;
+    const uint32_t strays = drawn && !cameraSpace ? ImageStrays(game, ours, LARGEST_DIFFERENCE) : 0;
     const bool alike = drawn && (cameraSpace ? result.largest <= LARGEST_DIFFERENCE : result.share <= LARGEST_EDGE_SHARE && strays <= MOST_STRAYS);
 
     if (!drawn) {
@@ -1308,7 +1242,7 @@ bool ComparePictures(const Look& look, bool cameraSpace, const std::string& fold
 
     Clear();
     DrawWithGame(scene);
-    const Image game = ReadImage();
+    const Image game = ImageReadScreen();
     Prepare();
     Clear();
 
@@ -1318,7 +1252,7 @@ bool ComparePictures(const Look& look, bool cameraSpace, const std::string& fold
 
     const MaterialNumber material = CreateMaterial(renderer, seen);
     DrawWithOurs(scene, material, true);
-    const Image ours = ReadImage();
+    const Image ours = ImageReadScreen();
     renderer.DestroyMaterial(material);
     return Compare(look.name, cameraSpace, game, ours, folder);
 }
@@ -1330,7 +1264,7 @@ Image DrawOurs(const Scene& scene) {
     Clear();
     const MaterialNumber material = CreateMaterial(renderer, scene.look);
     DrawWithOurs(scene, material, true);
-    const Image image = ReadImage();
+    const Image image = ImageReadScreen();
     renderer.DestroyMaterial(material);
     return image;
 }
@@ -1476,14 +1410,14 @@ bool CompareMixed(const Mixed& mixed, const std::string& folder) {
         drawAfter();
     }
 
-    const Image game = ReadImage();
+    const Image game = ImageReadScreen();
     WorldRenderer& renderer = *g_theGxDevicePtr->World();
     const MaterialNumber material = CreateMaterial(renderer, mixed.world);
     world.mesh = &s_shiftedSphere;
     drawBefore();
     DrawWithOurs(world, material, true);
     drawAfter();
-    const Image ours = ReadImage();
+    const Image ours = ImageReadScreen();
     renderer.DestroyMaterial(material);
     // For what the client draws next.
     SetGameLook({}, s_sphere);
