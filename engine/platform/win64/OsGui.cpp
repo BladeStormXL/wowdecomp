@@ -111,6 +111,32 @@ BOOL COsTreeView::IsCharacterAllowed(char inChar) {
     return 1;
 }
 
+void OsGuiAdjustWindowRect(RECT& rect, uint32_t style, OsGuiHandle window) {
+    // Windows 10 of 2016 and later; before it every screen has the frame of the main one.
+    using AdjustForDpiFunction = BOOL (WINAPI*)(RECT*, DWORD, BOOL, DWORD, UINT);
+    using DpiForWindowFunction = UINT (WINAPI*)(HWND);
+    using DpiForSystemFunction = UINT (WINAPI*)();
+
+    const HMODULE user = GetModuleHandleA("user32.dll");
+    const auto adjustForDpi = reinterpret_cast<AdjustForDpiFunction>(reinterpret_cast<void*>(GetProcAddress(user, "AdjustWindowRectExForDpi")));
+    const auto dpiForWindow = reinterpret_cast<DpiForWindowFunction>(reinterpret_cast<void*>(GetProcAddress(user, "GetDpiForWindow")));
+    const auto dpiForSystem = reinterpret_cast<DpiForSystemFunction>(reinterpret_cast<void*>(GetProcAddress(user, "GetDpiForSystem")));
+
+    if (adjustForDpi && dpiForWindow && dpiForSystem) {
+        UINT dpi = window ? dpiForWindow(static_cast<HWND>(window)) : 0;
+
+        if (!dpi) {
+            dpi = dpiForSystem();
+        }
+
+        if (adjustForDpi(&rect, style, FALSE, 0, dpi)) {
+            return;
+        }
+    }
+
+    AdjustWindowRectEx(&rect, style, FALSE, 0);
+}
+
 // OFFSET: 0x0086C650
 void OsGuiSetWindowTitle(OsGuiHandle window, const char* title) {
     uint32_t length = SUniConvertUTF8to16Len(title, STORM_MAX_STR, nullptr);

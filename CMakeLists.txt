@@ -22,6 +22,10 @@ endif ()
 # integers wrap and tests pointers it has already used.
 add_compile_options(-fms-extensions -fms-volatile -fno-strict-aliasing -fwrapv -fno-delete-null-pointer-checks)
 
+# A product and a sum stay two operations, each rounded: a function built for processors that can merge them gives the
+# same bits as the plain one. Positions, collisions and what goes to the server must not depend on the processor.
+add_compile_options(-ffp-contract=off)
+
 # No toolchain DLL next to the executables.
 add_link_options(-static)
 
@@ -152,6 +156,7 @@ if (WIN32)
     add_subdirectory(tools/wow-client)
     add_subdirectory(tools/gx-vulkan-test)
     add_subdirectory(tools/shader-translator-test)
+    add_subdirectory(tools/hardware-test)
     add_subdirectory(tools/ecs-host-test)
     add_subdirectory(tools/ext-host-test)
     add_subdirectory(tools/ext-tables-test)
