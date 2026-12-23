@@ -8,10 +8,11 @@ struct CVar;
 
 namespace VoiceChat {
 
-// Called once at start, after the console variables are loaded.
+// Called once at start, after the console variables are loaded and the client services are up.
 void Initialize();
 
-// The message a client sends when it enters the world; it carries the two settings as saved.
+// The message a client sends when it enters the world: the two settings, or two zeros when voice was never on in this
+// run.
 void SendSessionEnable();
 
 void RegisterScriptFunctions();

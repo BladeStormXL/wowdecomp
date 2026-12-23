@@ -87,10 +87,6 @@ int32_t SI2::s_channelGroupNumSounds[SI2_SOUND_GROUP_COUNT];
 // STATIC: 0x00B4A390
 TSGrowableArray<uint32_t> SI2::s_suppressors;
 
-// STATIC: 0x00B4A3A0
-
-// STATIC: 0x00AC3860
-
 // STATIC: 0x00B4A3E4
 static float s_chaosRestartTimer;
 

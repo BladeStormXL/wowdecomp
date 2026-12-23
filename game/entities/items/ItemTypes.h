@@ -117,9 +117,6 @@ enum ITEM_BAG_FAMILY_MASK : uint32_t {
     ITEM_BAG_FAMILY_MASK_QUEST_ITEMS = 0x4000,
 };
 
-// Item ID the LCD "SOUL_SHARD" readout counts and displays.
-static const int32_t ITEM_ID_SOUL_SHARD = 6265;
-
 // Item quality; names follow the ITEM_QUALITY<n>_DESC strings.
 enum ITEM_QUALITY : uint32_t {
     ITEM_QUALITY_POOR = 0,

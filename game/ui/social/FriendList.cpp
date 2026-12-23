@@ -24,6 +24,7 @@
 #include "game/data/records/MapRec.h"
 #include "game/entities/players/Player_C.h"
 #include "game/ui/framework/GameUI.h"
+#include "game/ui/framework/ScriptEvents.h"
 #include "game/ui/group/RaidInfo.h"
 #include <cstdio>
 #include <cwctype>
@@ -157,6 +158,13 @@ FriendInfo* FriendList::ClearRecruitAFriend(WOWGUID guid) {
     }
 
     return nullptr;
+}
+
+// The raid frames refresh their mute icon on this event alone.
+static void SignalMuteStatus() {
+    if (CGGameUI::m_initialized) {
+        Script_SendUniqueSignal(SCRIPT_EVENT_VOICE_STATUS_UPDATE);
+    }
 }
 
 // VERIFY: e2abf0bf manual
@@ -294,6 +302,10 @@ void FriendList::ReadPacket(CDataStore* msg) {
 
     if ((flags & CONTACT_LIST_MUTE) && !this->m_pendingMuteNames) {
         this->SortMuteList();
+    }
+
+    if (flags & (CONTACT_LIST_IGNORE | CONTACT_LIST_MUTE)) {
+        SignalMuteStatus();
     }
 
     if (!msg->IsRead()) {
@@ -1314,6 +1326,10 @@ void FriendList::IgnoreRemoved(WOWGUID guid) {
             break;
         }
     }
+
+    if (!this->IsMuted(guid)) {
+        SignalMuteStatus();
+    }
 }
 
 // VERIFY: 130812de manual
@@ -1347,6 +1363,8 @@ void FriendList::MuteRemoved(WOWGUID guid) {
             }
         }
     }
+
+    SignalMuteStatus();
 }
 
 // VERIFY: a1b41c36 auto
@@ -1524,6 +1542,8 @@ void FriendList::IgnoreAdded(WOWGUID guid, int32_t lookupName) {
             break;
         }
     }
+
+    SignalMuteStatus();
 }
 
 // VERIFY: 0e14c72a manual
@@ -1547,6 +1567,8 @@ void FriendList::MuteAdded(WOWGUID guid, int32_t lookupName) {
             break;
         }
     }
+
+    SignalMuteStatus();
 }
 
 // VERIFY: 730b124b manual

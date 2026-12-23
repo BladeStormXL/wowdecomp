@@ -165,7 +165,7 @@ add_subdirectory(tools/xvid-decoder)
 if (WIN32 AND WOWDECOMP_RENDER_BENCH)
     add_subdirectory(tools/render-bench)
 endif ()
-if (WIN32 AND WOWDECOMP_ARCH_64 AND WOWDECOMP_SCRIPTED_WORLD)
+if (WIN32 AND WOWDECOMP_SCRIPTED_WORLD)
     add_subdirectory(tools/scripted-world)
 endif ()
 

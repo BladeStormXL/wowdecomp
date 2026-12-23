@@ -15,9 +15,12 @@
 
 namespace {
 
+// The saved settings call their handlers while the client starts, before it has a connection: nothing is sent then.
+bool s_initialized;
+
 // True once voice has been on in this run: from then on the two settings are sent to the server as they are, and before
 // that as two zeros.
-bool s_settingsSent;
+bool s_voiceWasOn;
 
 int32_t CVarInt(const char* name) {
     const CVar* var = CVar::Lookup(name);
@@ -123,11 +126,12 @@ const NETMESSAGE s_droppedMessages[] = {
 } // namespace
 
 void VoiceChat::Initialize() {
-    s_settingsSent = CVarInt("EnableVoiceChat") != 0;
+    s_voiceWasOn = CVarInt("EnableVoiceChat") != 0;
+    s_initialized = true;
 }
 
 void VoiceChat::SendSessionEnable() {
-    SendSettings(s_settingsSent && CVarInt("EnableVoiceChat"), s_settingsSent && CVarInt("EnableMicrophone"));
+    SendSettings(s_voiceWasOn && CVarInt("EnableVoiceChat"), s_voiceWasOn && CVarInt("EnableMicrophone"));
 }
 
 void VoiceChat::RegisterScriptFunctions() {
@@ -156,9 +160,9 @@ void VoiceChat::ClearMessageHandlers() {
 
 bool VoiceChat::EnableVoiceChatHandler(CVar*, const char*, const char* value, void*) {
     const bool enabled = SStrToInt(value) != 0;
-    s_settingsSent = s_settingsSent || enabled;
+    s_voiceWasOn = s_voiceWasOn || enabled;
 
-    if (s_settingsSent) {
+    if (s_initialized && s_voiceWasOn) {
         SendSettings(enabled, CVarInt("EnableMicrophone") != 0);
     }
 
@@ -170,7 +174,7 @@ bool VoiceChat::EnableVoiceChatHandler(CVar*, const char*, const char* value, vo
 }
 
 bool VoiceChat::EnableMicrophoneHandler(CVar*, const char*, const char* value, void*) {
-    if (s_settingsSent) {
+    if (s_initialized && s_voiceWasOn) {
         SendSettings(CVarInt("EnableVoiceChat") != 0, SStrToInt(value) != 0);
     }
 

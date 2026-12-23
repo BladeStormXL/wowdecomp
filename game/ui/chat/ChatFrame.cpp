@@ -62,8 +62,6 @@
 // STATIC: 0x00BCEFEC
 int32_t CGChat::m_afk;
 
-// STATIC: 0x00BCF004
-
 // STATIC: 0x00B4AE40
 int32_t CGChat::m_paused;
 
