@@ -81,7 +81,7 @@ enum class Fact : uint16_t {
 };
 
 /// A largest value over all files.
-enum class Peak : uint8_t { BonesInModel, BonesInSkeleton, VerticesInModel, VerticesInSkin, IndicesInSkin, BonesInSection, FacesInGroup, VerticesInGroup, LayersInCell, TexturesInBatch, Count };
+enum class Peak : uint8_t { BonesInModel, BonesInSkeleton, VerticesInModel, VerticesInSkin, IndicesInSkin, BonesInSection, FacesInGroup, VerticesInGroup, LayersInCell, TexturesInBatch, WaterLayersInCell, Count };
 
 const char* FactName(Fact fact);
 const char* PeakName(Peak peak);

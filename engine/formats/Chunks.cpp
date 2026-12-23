@@ -32,12 +32,13 @@ bool ChunkWalk::Next(Chunk& chunk) {
     chunk.tag = tag;
     chunk.data = this->m_block.subspan(this->m_at + HEADER_SIZE, size);
     chunk.offset = this->m_at;
+    chunk.place = this->m_place + this->m_at + HEADER_SIZE;
     this->m_at += HEADER_SIZE + size;
     return true;
 }
 
 void ChunkWalk::Fail(const char* reason) {
-    this->m_fault = std::string(reason) + ", at byte " + std::to_string(this->m_at);
+    this->m_fault = reason;
 }
 
 const ChunkRule* ChunkCatalog::Find(uint32_t tag) const {
@@ -76,6 +77,15 @@ void ChunkCensus::Merge(const ChunkCensus& other) {
             sum.bytes += count.bytes;
         }
     }
+}
+
+ChunkCount ChunkCensus::Of(const ChunkCatalog& catalog, uint32_t tag) const {
+    const std::map<uint32_t, ChunkCount>* tags = this->Of(catalog);
+    if (!tags) {
+        return {};
+    }
+    const auto found = tags->find(tag);
+    return found == tags->end() ? ChunkCount{} : found->second;
 }
 
 const std::map<uint32_t, ChunkCount>* ChunkCensus::Of(const ChunkCatalog& catalog) const {

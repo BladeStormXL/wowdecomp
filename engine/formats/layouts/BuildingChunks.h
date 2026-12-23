@@ -7,6 +7,8 @@
 
 /// Every chunk of a building file (.wmo, version 17) with the size of its records, and what the client does with it.
 /// A chunk is marked held once a reader keeps what it holds; until then it waits for its reader.
+/// The layouts were first written for the public headers of an extension kit by the same author (GPL-3.0-or-later).
+/// A size that no file read so far has shown is not checked: a file is not refused on a size nobody has proved.
 namespace Formats::Buildings {
 
 inline constexpr uint32_t FILE_VERSION = 17;
@@ -49,14 +51,14 @@ constexpr ChunkRule Row(const char (&tag)[5], uint32_t recordSize, uint32_t fixe
 }
 
 inline constexpr std::array ROOT_RULES{
-    Row("MVER", 0, 4, "Version", ChunkMark::Held, ""),
-    Row("MOHD", 0, 64, "Header", ChunkMark::Held, ""),
+    Row("MVER", 0, 4, "Version", ChunkMark::Checked, ""),
+    Row("MOHD", 0, 64, "Header", ChunkMark::Checked, ""),
     Row("MOTX", 0, 0, "TextureNames", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MOMT", 64, 0, "Materials", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MOGN", 0, 0, "GroupNames", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MOGI", 32, 0, "GroupInfo", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MOSB", 0, 0, "SkyboxName", ChunkMark::NotReadYet, "the reader of buildings"),
-    Row("MOSI", 0, 4, "SkyboxFileDataId", ChunkMark::Held, ""),
+    Row("MOSI", 0, 0, "SkyboxFileDataId", ChunkMark::Checked, "no file read so far has one: its size is not proved, and not checked"),
     Row("MOPV", 12, 0, "PortalVertices", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MOPT", 20, 0, "Portals", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MOPR", 8, 0, "PortalRefs", ChunkMark::NotReadYet, "the reader of buildings"),
@@ -65,31 +67,31 @@ inline constexpr std::array ROOT_RULES{
     Row("MOLT", 48, 0, "Lights", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MODS", 32, 0, "DoodadSets", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MODN", 0, 0, "DoodadNames", ChunkMark::NotReadYet, "the reader of buildings"),
-    Row("MODI", 4, 0, "DoodadFileDataIds", ChunkMark::Held, ""),
+    Row("MODI", 4, 0, "DoodadFileDataIds", ChunkMark::Checked, ""),
     Row("MODD", 40, 0, "DoodadDefs", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MFOG", 48, 0, "Fogs", ChunkMark::NotReadYet, "the reader of buildings"),
-    Row("MCVP", 16, 0, "ConvexVolumePlanes", ChunkMark::NotReadYet, "the reader of buildings"),
-    Row("GFID", 4, 0, "GroupFileDataIds", ChunkMark::Held, ""),
+    Row("MCVP", 0, 0, "ConvexVolumePlanes", ChunkMark::NotReadYet, "the reader of buildings; no file read so far has one: its size is not proved, and not checked"),
+    Row("GFID", 4, 0, "GroupFileDataIds", ChunkMark::Checked, ""),
     Row("MDDI", 4, 0, "DoodadColorScales", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MAVG", 48, 0, "GlobalAmbientVolumes", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MAVD", 48, 0, "AmbientVolumes", ChunkMark::NotReadYet, "the reader of buildings"),
-    Row("MBVD", 128, 0, "AmbientBoxVolumes", ChunkMark::NotReadYet, "the reader of buildings"),
-    Row("MPVD", 4272, 0, "ParticulateVolumes", ChunkMark::NotReadYet, "the reader of buildings"),
+    Row("MBVD", 0, 0, "AmbientBoxVolumes", ChunkMark::NotReadYet, "the reader of buildings; no file read so far has one: its size is not proved, and not checked"),
+    Row("MPVD", 0, 0, "ParticulateVolumes", ChunkMark::NotReadYet, "the reader of buildings; no file read so far has one: its size is not proved, and not checked"),
     Row("MFED", 16, 0, "FogExtras", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MGI2", 8, 0, "GroupInfoLods", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MNLD", 184, 0, "NewLights", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MDDL", 0, 0, "DetailDoodadLayers", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MOMX", 16, 0, "MaterialExtras", ChunkMark::NotReadYet, "the reader of buildings"),
-    Row("MOUV", 16, 0, "UvAnimations", ChunkMark::NotReadYet, "the reader of buildings"),
-    Row("MOLV", 100, 0, "LightExtras", ChunkMark::NotReadYet, "the reader of buildings"),
+    Row("MOUV", 0, 0, "UvAnimations", ChunkMark::NotReadYet, "the reader of buildings; no file read so far has one: its size is not proved, and not checked"),
+    Row("MOLV", 0, 0, "LightExtras", ChunkMark::NotReadYet, "the reader of buildings; no file read so far has one: its size is not proved, and not checked"),
     Row("MOPE", 16, 0, "PortalExtras", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MFOB", 0, 0, "FogObjects", ChunkMark::NotReadYet, "the reader of buildings"),
 };
 
 /// The top of a group file: its version and the one chunk that holds all the others.
 inline constexpr std::array GROUP_TOP_RULES{
-    Row("MVER", 0, 4, "Version", ChunkMark::Held, ""),
-    Row("MOGP", 0, 0, "GroupHeader", ChunkMark::Held, ""),
+    Row("MVER", 0, 4, "Version", ChunkMark::Checked, ""),
+    Row("MOGP", 0, 0, "GroupHeader", ChunkMark::Checked, ""),
 };
 
 /// Inside a group, after its header.
@@ -97,14 +99,14 @@ inline constexpr std::array GROUP_RULES{
     Row("MOPY", 2, 0, "Polys", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MPY2", 4, 0, "WidePolys", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MOGX", 0, 256, "QueryFaceStarts", ChunkMark::NotReadYet, "the reader of buildings"),
-    Row("MOQG", 4, 0, "QueryFaceGroundTypes", ChunkMark::NotReadYet, "the reader of buildings"),
+    Row("MOQG", 0, 0, "QueryFaceGroundTypes", ChunkMark::NotReadYet, "the reader of buildings; no file read so far has one: its size is not proved, and not checked"),
     Row("MOVI", 2, 0, "Indices", ChunkMark::NotReadYet, "the reader of buildings"),
-    Row("MOVX", 4, 0, "WideIndices", ChunkMark::NotReadYet, "the reader of buildings"),
+    Row("MOVX", 0, 0, "WideIndices", ChunkMark::NotReadYet, "the reader of buildings; no file read so far has one: its size is not proved, and not checked"),
     Row("MOVT", 12, 0, "Vertices", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MONR", 12, 0, "Normals", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MOTV", 8, 0, "TexCoords", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MOBA", 24, 0, "Batches", ChunkMark::NotReadYet, "the reader of buildings"),
-    Row("MOLR", 2, 0, "LightRefs", ChunkMark::NotReadYet, "the reader of buildings"),
+    Row("MOLR", 0, 0, "LightRefs", ChunkMark::NotReadYet, "the reader of buildings; no file read so far has one: its size is not proved, and not checked"),
     Row("MODR", 2, 0, "DoodadRefs", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MOBN", 16, 0, "BspNodes", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MOBR", 2, 0, "BspFaces", ChunkMark::NotReadYet, "the reader of buildings"),
@@ -116,17 +118,17 @@ inline constexpr std::array GROUP_RULES{
     Row("MDAL", 0, 4, "AmbientColor", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MNLR", 2, 0, "NewLightRefs", ChunkMark::NotReadYet, "the reader of buildings"),
     Row("MOLP", 44, 0, "PointLights", ChunkMark::NotReadYet, "the reader of buildings"),
-    Row("MOP2", 96, 0, "PointLights2", ChunkMark::NotReadYet, "the reader of buildings"),
-    Row("MOLS", 56, 0, "SpotLights", ChunkMark::NotReadYet, "the reader of buildings"),
+    Row("MOP2", 0, 0, "PointLights2", ChunkMark::NotReadYet, "the reader of buildings; no file read so far has one: its size is not proved, and not checked"),
+    Row("MOLS", 0, 0, "SpotLights", ChunkMark::NotReadYet, "the reader of buildings; no file read so far has one: its size is not proved, and not checked"),
     Row("MLSP", 8, 0, "PointLightSets", ChunkMark::NotReadYet, "the reader of buildings"),
-    Row("MLSS", 8, 0, "SpotLightSets", ChunkMark::NotReadYet, "the reader of buildings"),
-    Row("MLSK", 40, 0, "LightSetKeys", ChunkMark::NotReadYet, "the reader of buildings"),
-    Row("MOPL", 16, 0, "TerrainCuttingPlanes", ChunkMark::NotReadYet, "the reader of buildings"),
+    Row("MLSS", 0, 0, "SpotLightSets", ChunkMark::NotReadYet, "the reader of buildings; no file read so far has one: its size is not proved, and not checked"),
+    Row("MLSK", 0, 0, "LightSetKeys", ChunkMark::NotReadYet, "the reader of buildings; no file read so far has one: its size is not proved, and not checked"),
+    Row("MOPL", 0, 0, "TerrainCuttingPlanes", ChunkMark::NotReadYet, "the reader of buildings; no file read so far has one: its size is not proved, and not checked"),
     Row("MOTA", 2, 0, "Tangents", ChunkMark::NotReadYet, "the reader of buildings"),
-    Row("MAVR", 2, 0, "AmbientVolumeRefs", ChunkMark::NotReadYet, "the reader of buildings"),
-    Row("MBVR", 2, 0, "BoxVolumeRefs", ChunkMark::NotReadYet, "the reader of buildings"),
+    Row("MAVR", 0, 0, "AmbientVolumeRefs", ChunkMark::NotReadYet, "the reader of buildings; no file read so far has one: its size is not proved, and not checked"),
+    Row("MBVR", 0, 0, "BoxVolumeRefs", ChunkMark::NotReadYet, "the reader of buildings; no file read so far has one: its size is not proved, and not checked"),
     Row("MFVR", 2, 0, "FogVolumeRefs", ChunkMark::NotReadYet, "the reader of buildings"),
-    Row("MPVR", 2, 0, "ParticulateVolumeRefs", ChunkMark::NotReadYet, "the reader of buildings"),
+    Row("MPVR", 0, 0, "ParticulateVolumeRefs", ChunkMark::NotReadYet, "the reader of buildings; no file read so far has one: its size is not proved, and not checked"),
 };
 
 inline constexpr ChunkCatalog ROOT{ "building root", TagOrder::Reversed, ROOT_RULES };

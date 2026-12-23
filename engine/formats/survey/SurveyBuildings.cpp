@@ -8,15 +8,13 @@ namespace {
 using namespace Buildings;
 
 bool Refuse(ReadReport& report, uint32_t chunk, std::string reason) {
-    report.chunk = chunk;
-    report.reason = std::move(reason);
-    return false;
+    return report.Refuse(std::move(reason), ReadReport::NOWHERE, chunk);
 }
 
 bool SurveyRoot(Bytes file, ChunkCensus& census, Survey& survey, ReadReport& report) {
     Bytes header, materials, textureNames, groupInfo, groupIds, doodadIds, doodadDefs, doodadSets, portals, lights, newLights, skybox;
     bool hasVersion = false, hasAmbientVolumes = false;
-    const bool walked = WalkCatalog(file, 0, ROOT, census, report, [&](const Chunk& chunk) {
+    const bool walked = WalkCatalog(file, 0, ROOT, &census, report, [&](const Chunk& chunk) {
         switch (chunk.tag) {
             case Tag("MVER"):
                 hasVersion = true;
@@ -88,7 +86,7 @@ bool SurveyRoot(Bytes file, ChunkCensus& census, Survey& survey, ReadReport& rep
     for (size_t i = 0; i < doodadFiles.size(); ++i) {
         survey.Use(doodadFiles[i], UseKind::BuildingModel);
     }
-    if (!skybox.empty()) {
+    if (skybox.size() >= 4) {
         survey.Use(Load<uint32_t>(skybox), UseKind::BuildingModel);
     }
     survey[Fact::Lights] += lights.size() / 48;
@@ -100,8 +98,9 @@ bool SurveyRoot(Bytes file, ChunkCensus& census, Survey& survey, ReadReport& rep
 
 bool SurveyGroup(bool lowLevel, Bytes file, ChunkCensus& census, Survey& survey, ReadReport& report) {
     Bytes group;
+    uint64_t groupPlace = 0;
     bool hasVersion = false;
-    if (!WalkCatalog(file, 0, GROUP_TOP, census, report, [&](const Chunk& chunk) {
+    if (!WalkCatalog(file, 0, GROUP_TOP, &census, report, [&](const Chunk& chunk) {
             if (chunk.tag == Tag("MVER")) {
                 hasVersion = true;
                 if (Load<uint32_t>(chunk.data) != FILE_VERSION) {
@@ -109,6 +108,7 @@ bool SurveyGroup(bool lowLevel, Bytes file, ChunkCensus& census, Survey& survey,
                 }
             } else if (chunk.tag == Tag("MOGP")) {
                 group = chunk.data;
+                groupPlace = chunk.place;
             }
             return true;
         })) {
@@ -120,7 +120,7 @@ bool SurveyGroup(bool lowLevel, Bytes file, ChunkCensus& census, Survey& survey,
 
     uint64_t batches = 0, wideBatches = 0, coordinateSets = 0, colourSets = 0, faces = 0, vertices = 0;
     bool layerColours = false, wideIndices = false, wideFaces = false, pointLights = false;
-    if (!WalkCatalog(group, GROUP_HEADER_SIZE, GROUP, census, report, [&](const Chunk& chunk) {
+    if (!WalkCatalog(group, GROUP_HEADER_SIZE, GROUP, &census, report, [&](const Chunk& chunk) {
             switch (chunk.tag) {
                 case Tag("MOBA"):
                     batches += chunk.data.size() / 24;
@@ -142,7 +142,7 @@ bool SurveyGroup(bool lowLevel, Bytes file, ChunkCensus& census, Survey& survey,
                 default: break;
             }
             return true;
-        })) {
+        }, groupPlace)) {
         return false;
     }
 

@@ -24,16 +24,19 @@ constexpr uint32_t Tag(const char (&text)[5], TagOrder order = TagOrder::Reverse
 /// The four letters of a tag as the format pages spell them; a byte that is no letter shows as '?'.
 std::string TagText(uint32_t tag, TagOrder order = TagOrder::Reversed);
 
-/// One chunk: its tag, its data, and where its header starts in the block walked.
+/// One chunk: its tag, its data, where its header starts in the block walked, and where its data starts in the file.
 struct Chunk {
     uint32_t tag = 0;
     Bytes data;
     size_t offset = 0;
+    uint64_t place = 0;
 };
 
 /**
  * Walks the chunks of a block in order. A chunk that does not fit ends the walk with a fault, and the file is then
- * refused whole: Next returns false, and Fault says why, in words, with the offset of the header.
+ * refused whole: Next returns false, Fault says why in words, and FaultPlace is the byte of the file where the walk
+ * stopped. A block that is a part of a file is walked with `place`, the byte of the file where the block starts (for
+ * the inside of a chunk: its `place`).
  *
  *     ChunkWalk walk(bytes);
  *     for (Chunk chunk; walk.Next(chunk);) { ... }
@@ -43,7 +46,7 @@ class ChunkWalk {
     public:
     static constexpr size_t HEADER_SIZE = 8;
 
-    explicit ChunkWalk(Bytes block, size_t start = 0) : m_block(block), m_at(start) {
+    explicit ChunkWalk(Bytes block, size_t start = 0, uint64_t place = 0) : m_block(block), m_at(start), m_place(place) {
         if (start > block.size()) {
             this->Fail("the chunks start past the end of the block");
         }
@@ -53,18 +56,21 @@ class ChunkWalk {
 
     bool Failed() const { return !this->m_fault.empty(); }
     const std::string& Fault() const { return this->m_fault; }
+    uint64_t FaultPlace() const { return this->m_place + this->m_at; }
 
     private:
     void Fail(const char* reason);
 
     Bytes m_block;
     size_t m_at = 0;
+    uint64_t m_place = 0;
     std::string m_fault;
 };
 
 /// What the client does with a chunk it knows.
 enum class ChunkMark : uint8_t {
     Held,       ///< read, and kept in the client's own structures
+    Checked,    ///< read and checked by the first reading of the files, which keeps nothing: its reader will hold it
     NotNeeded,  ///< known, and left out for the reason its row gives
     NotReadYet, ///< known, and waiting for its reader: a file that has one says so in the log
 };
@@ -104,6 +110,8 @@ class ChunkCensus {
     void Count(const ChunkCatalog& catalog, uint32_t tag, size_t size, bool firstInFile);
     void Merge(const ChunkCensus& other);
 
+    /// What was met of one chunk of a catalog; nothing counted is all zeros.
+    ChunkCount Of(const ChunkCatalog& catalog, uint32_t tag) const;
     /// The counts of a catalog by tag: the known ones and the unknown ones alike.
     const std::map<uint32_t, ChunkCount>* Of(const ChunkCatalog& catalog) const;
     const std::map<const ChunkCatalog*, std::map<uint32_t, ChunkCount>>& All() const { return this->m_counts; }
@@ -113,13 +121,14 @@ class ChunkCensus {
 };
 
 /**
- * Walks one block against a catalog: every chunk is counted, its size is checked against its row, and `each` is
- * called for it. False when the block is damaged: `report` then names the chunk and the reason. An unknown chunk is
- * counted and does not refuse the file.
+ * Walks one block against a catalog: the size of every chunk is checked against its row, and `each` is called for
+ * it. False when the block is damaged: `report` then names the chunk, the reason and the byte of the file. An unknown
+ * chunk does not refuse the file. `census` counts what is met, for a tool that reports on the data; a reader of the
+ * client passes none. `place` is the byte of the file where the block starts.
  */
 template <class Each>
-bool WalkCatalog(Bytes block, size_t start, const ChunkCatalog& catalog, ChunkCensus& census, ReadReport& report, Each&& each) {
-    ChunkWalk walk(block, start);
+bool WalkCatalog(Bytes block, size_t start, const ChunkCatalog& catalog, ChunkCensus* census, ReadReport& report, Each&& each, uint64_t place = 0) {
+    ChunkWalk walk(block, start, place);
     std::array<uint32_t, 96> seen{};
     size_t seenCount = 0;
     for (Chunk chunk; walk.Next(chunk);) {
@@ -130,24 +139,28 @@ bool WalkCatalog(Bytes block, size_t start, const ChunkCatalog& catalog, ChunkCe
         if (first && seenCount < seen.size()) {
             seen[seenCount++] = chunk.tag;
         }
-        census.Count(catalog, chunk.tag, chunk.data.size(), first);
+        if (census) {
+            census->Count(catalog, chunk.tag, chunk.data.size(), first);
+        }
         if (const ChunkRule* rule = catalog.Find(chunk.tag)) {
             if (const char* fault = ChunkCatalog::SizeFault(*rule, chunk.data.size())) {
-                report.chunk = chunk.tag;
-                report.reason = std::string(catalog.format) + ": " + TagText(chunk.tag, catalog.order) + " of " + std::to_string(chunk.data.size()) + " bytes: " + fault;
-                return false;
+                return report.Refuse(std::string(catalog.format) + ": " + TagText(chunk.tag, catalog.order) + " of " + std::to_string(chunk.data.size()) + " bytes: " + fault,
+                                     chunk.place - ChunkWalk::HEADER_SIZE, chunk.tag);
             }
         }
         if (!each(chunk)) {
+            // The reader of the chunk gave the reason; the chunk and its place are added when it gave none.
             if (report.chunk == 0) {
                 report.chunk = chunk.tag;
+            }
+            if (report.place == ReadReport::NOWHERE) {
+                report.place = chunk.place - ChunkWalk::HEADER_SIZE;
             }
             return false;
         }
     }
     if (walk.Failed()) {
-        report.reason = std::string(catalog.format) + ": " + walk.Fault();
-        return false;
+        return report.Refuse(std::string(catalog.format) + ": " + walk.Fault(), walk.FaultPlace());
     }
     return true;
 }

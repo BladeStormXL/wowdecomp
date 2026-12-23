@@ -41,7 +41,7 @@ constexpr const char* FACT_NAMES[] = {
 static_assert(sizeof(FACT_NAMES) / sizeof(FACT_NAMES[0]) == static_cast<size_t>(Fact::Count));
 
 constexpr const char* PEAK_NAMES[] = { "most bones in a model", "most bones in a skeleton file", "most vertices in a model", "most vertices in a skin", "most indices in a skin", "most bones in a section",
-                                       "most faces in a group", "most vertices in a group", "most layers in a cell", "most textures in a batch" };
+                                       "most faces in a group", "most vertices in a group", "most layers in a cell", "most textures in a batch", "most layers of water in a cell" };
 static_assert(sizeof(PEAK_NAMES) / sizeof(PEAK_NAMES[0]) == static_cast<size_t>(Peak::Count));
 
 bool EndsWith(std::string_view name, std::string_view suffix) {
@@ -158,13 +158,13 @@ bool SurveyFile(FileKind kind, Bytes file, ChunkCensus& census, Survey& survey, 
             read = SurveyModel(kind, file, census, own, report);
             break;
         default:
-            report.reason = std::string(FileKindName(kind)) + ": this kind of file has no reader";
+            report.Refuse(std::string(FileKindName(kind)) + ": this kind of file has no reader");
             break;
     }
     if (read) {
         survey.Merge(own);
-    } else if (report.reason.empty()) {
-        report.reason = "refused without a reason";
+    } else {
+        report.Refuse("refused without a reason");
     }
     return read;
 }

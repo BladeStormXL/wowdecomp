@@ -29,11 +29,33 @@ enum class AssetState : uint8_t { Empty, Reading, Parsing, Waiting, Ready, Refus
  * reason in words. A refused file is refused whole: nothing of it is kept.
  */
 struct ReadReport {
+    static constexpr uint64_t NOWHERE = ~uint64_t{ 0 };
+
     std::string file;
     uint32_t chunk = 0;
+    uint64_t place = NOWHERE; ///< the byte of the file where the fault is, when the reader knows it
     std::string reason;
 
     bool Refused() const { return !this->reason.empty(); }
+
+    /// Refuses the file, and returns false for the reader to return. The first fault stays: a later one is its echo.
+    bool Refuse(std::string why, uint64_t at = NOWHERE, uint32_t inChunk = 0) {
+        if (this->reason.empty()) {
+            this->reason = std::move(why);
+            this->place = at;
+            this->chunk = inChunk;
+        }
+        return false;
+    }
+
+    /// The fault in one line, the same for every kind of file: the file, the reason, the place.
+    std::string Text() const {
+        std::string text = this->file.empty() ? this->reason : this->file + ": " + this->reason;
+        if (this->place != NOWHERE) {
+            text += " (at byte " + std::to_string(this->place) + " of the file)";
+        }
+        return text;
+    }
 };
 
 /// Whether `size` bytes at `at` lie inside a block of `total` bytes, without overflow.
@@ -48,6 +70,11 @@ T Load(Bytes bytes, size_t at = 0) {
     T value;
     std::memcpy(&value, bytes.data() + at, sizeof(T));
     return value;
+}
+
+/// Where a part of a file starts in the file. The part is a span cut from the whole.
+inline uint64_t PlaceIn(Bytes whole, Bytes part) {
+    return static_cast<uint64_t>(part.data() - whole.data());
 }
 
 /// The bytes of a file seen as characters. The language has no typed way from a byte to a character, so this is the

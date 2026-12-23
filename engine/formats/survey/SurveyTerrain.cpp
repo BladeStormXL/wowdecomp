@@ -42,9 +42,7 @@ constexpr uint32_t WATER_FIRST_OBJECT = 42;
 constexpr size_t MAP_TILE_IDS = 8;
 
 bool Refuse(ReadReport& report, uint32_t chunk, std::string reason) {
-    report.chunk = chunk;
-    report.reason = std::move(reason);
-    return false;
+    return report.Refuse(std::move(reason), ReadReport::NOWHERE, chunk);
 }
 
 struct Version {
@@ -74,14 +72,24 @@ bool SurveyWater(const Chunk& chunk, Survey& survey, ReadReport& report) {
     if (data.size() < CELLS_PER_TILE * WATER_HEADER_SIZE) {
         return Refuse(report, chunk.tag, "tile root: the water has fewer than 256 headers");
     }
+    // The layers of all cells, counted first: cells that name the same layers again and again would make a small
+    // chunk cost any amount of reading, so the layers a chunk names are at most those it has bytes for.
+    uint64_t allLayers = 0;
+    for (size_t cell = 0; cell < CELLS_PER_TILE; ++cell) {
+        allLayers += Load<uint32_t>(data, cell * WATER_HEADER_SIZE + 4);
+    }
+    if (allLayers * WATER_INSTANCE_SIZE > data.size()) {
+        return report.Refuse("tile root: the water names " + std::to_string(allLayers) + " layers, more than its chunk holds", chunk.place, chunk.tag);
+    }
     for (size_t cell = 0; cell < CELLS_PER_TILE; ++cell) {
         const uint32_t instancesAt = Load<uint32_t>(data, cell * WATER_HEADER_SIZE);
         const uint32_t layers = Load<uint32_t>(data, cell * WATER_HEADER_SIZE + 4);
         if (layers == 0) {
             continue;
         }
+        survey.Raise(Peak::WaterLayersInCell, layers);
         if (!Fits(data.size(), instancesAt, static_cast<uint64_t>(layers) * WATER_INSTANCE_SIZE)) {
-            return Refuse(report, chunk.tag, "tile root: the water of cell " + std::to_string(cell) + " runs past the end of its chunk");
+            return report.Refuse("tile root: the water of cell " + std::to_string(cell) + " runs past the end of its chunk", chunk.place + cell * WATER_HEADER_SIZE, chunk.tag);
         }
         for (uint32_t layer = 0; layer < layers; ++layer) {
             const size_t at = instancesAt + layer * WATER_INSTANCE_SIZE;
@@ -99,7 +107,7 @@ bool SurveyRoot(Bytes file, ChunkCensus& census, Survey& survey, ReadReport& rep
     Version version;
     uint64_t cells = 0;
     bool blendMeshes = false;
-    if (!WalkCatalog(file, 0, ROOT, census, report, [&](const Chunk& chunk) {
+    if (!WalkCatalog(file, 0, ROOT, &census, report, [&](const Chunk& chunk) {
             if (!version.Check(chunk, ROOT, report)) {
                 return false;
             }
@@ -114,10 +122,10 @@ bool SurveyRoot(Bytes file, ChunkCensus& census, Survey& survey, ReadReport& rep
                     survey[Fact::CellsWithFineHolesFlag] += fine ? 1 : 0;
                     survey[Fact::CellsWithFineHoles] += fine && Load<uint64_t>(chunk.data, CELL_FINE_HOLES) != 0 ? 1 : 0;
                     survey[Fact::CellsWithCoarseHoles] += !fine && Load<uint16_t>(chunk.data, CELL_COARSE_HOLES) != 0 ? 1 : 0;
-                    return WalkCatalog(chunk.data, ROOT_CELL_HEADER_SIZE, ROOT_CELL, census, report, [&](const Chunk& inner) {
+                    return WalkCatalog(chunk.data, ROOT_CELL_HEADER_SIZE, ROOT_CELL, &census, report, [&](const Chunk& inner) {
                         survey[Fact::BlendMeshBatches] += inner.tag == Tag("MCBB") ? inner.data.size() / 20 : 0;
                         return true;
-                    });
+                    }, chunk.place);
                 }
                 case Tag("MH2O"): return SurveyWater(chunk, survey, report);
                 case Tag("MBMH"):
@@ -145,21 +153,21 @@ bool SurveyTextures(Bytes file, ChunkCensus& census, Survey& survey, ReadReport&
     Version version;
     uint64_t cells = 0;
     bool height = false;
-    if (!WalkCatalog(file, 0, TEXTURES, census, report, [&](const Chunk& chunk) {
+    if (!WalkCatalog(file, 0, TEXTURES, &census, report, [&](const Chunk& chunk) {
             if (!version.Check(chunk, TEXTURES, report)) {
                 return false;
             }
             switch (chunk.tag) {
                 case Tag("MCNK"):
                     cells += 1;
-                    return WalkCatalog(chunk.data, 0, TEXTURES_CELL, census, report, [&](const Chunk& inner) {
+                    return WalkCatalog(chunk.data, 0, TEXTURES_CELL, &census, report, [&](const Chunk& inner) {
                         if (inner.tag == Tag("MCLY")) {
                             const uint64_t layers = inner.data.size() / 16;
                             survey[Fact::CellsOverFourLayers] += layers > 4 ? 1 : 0;
                             survey.Raise(Peak::LayersInCell, layers);
                         }
                         return true;
-                    });
+                    }, chunk.place);
                 case Tag("MDID"):
                 case Tag("MHID"): {
                     const Records<uint32_t> ids(chunk.data);
@@ -208,14 +216,14 @@ bool SurveyObjects(bool far, Bytes file, ChunkCensus& census, Survey& survey, Re
     const ChunkCatalog& catalog = far ? FAR_OBJECTS : OBJECTS;
     Version version;
     uint64_t cells = 0;
-    if (!WalkCatalog(file, 0, catalog, census, report, [&](const Chunk& chunk) {
+    if (!WalkCatalog(file, 0, catalog, &census, report, [&](const Chunk& chunk) {
             if (!version.Check(chunk, catalog, report)) {
                 return false;
             }
             switch (chunk.tag) {
                 case Tag("MCNK"):
                     cells += 1;
-                    return far ? true : WalkCatalog(chunk.data, 0, OBJECTS_CELL, census, report, [](const Chunk&) { return true; });
+                    return far ? true : WalkCatalog(chunk.data, 0, OBJECTS_CELL, &census, report, [](const Chunk&) { return true; }, chunk.place);
                 case Tag("MDDF"): SurveyDoodads(chunk.data, false, survey); break;
                 case Tag("MLDD"): SurveyDoodads(chunk.data, true, survey); break;
                 case Tag("MODF"):
@@ -253,7 +261,7 @@ bool SurveyObjects(bool far, Bytes file, ChunkCensus& census, Survey& survey, Re
 
 bool SurveyMap(Bytes file, ChunkCensus& census, Survey& survey, ReadReport& report) {
     Version version;
-    if (!WalkCatalog(file, 0, MAP, census, report, [&](const Chunk& chunk) {
+    if (!WalkCatalog(file, 0, MAP, &census, report, [&](const Chunk& chunk) {
             if (!version.Check(chunk, MAP, report)) {
                 return false;
             }
@@ -277,7 +285,7 @@ bool SurveyMap(Bytes file, ChunkCensus& census, Survey& survey, ReadReport& repo
 }
 
 bool SurveyPlain(const ChunkCatalog& catalog, Version version, Bytes file, ChunkCensus& census, ReadReport& report) {
-    if (!WalkCatalog(file, 0, catalog, census, report, [&](const Chunk& chunk) { return version.Check(chunk, catalog, report); })) {
+    if (!WalkCatalog(file, 0, catalog, &census, report, [&](const Chunk& chunk) { return version.Check(chunk, catalog, report); })) {
         return false;
     }
     return version.seen ? true : Refuse(report, version.tag, std::string(catalog.format) + ": no version");
@@ -305,8 +313,8 @@ bool SurveyTerrain(FileKind kind, Bytes file, ChunkCensus& census, Survey& surve
         case FileKind::MapOcclusion: return SurveyPlain(MAP_OCCLUSION, {}, file, census, report);
         // The lights of a map: version 18 is a file with its version alone, 20 the one with lights.
         case FileKind::MapLights: return SurveyPlain(MAP_LIGHTS, { Tag("MVER"), 18, 20 }, file, census, report);
-        case FileKind::MapFogs: return SurveyPlain(MAP_FOGS, { Tag("MVER"), 2, 2 }, file, census, report);
-        case FileKind::MapParticulates: return SurveyPlain(MAP_PARTICULATES, { Tag("MVER"), 3, 3 }, file, census, report);
+        case FileKind::MapFogs: return SurveyPlain(MAP_FOGS, { Tag("MVER"), 1, 2 }, file, census, report);
+        case FileKind::MapParticulates: return SurveyPlain(MAP_PARTICULATES, { Tag("MVER"), 3, 4 }, file, census, report);
         case FileKind::MapPreload: return SurveyPlain(MAP_PRELOAD, { Tag("MVER"), 1, 1 }, file, census, report);
         case FileKind::MapTextures: return SurveyPlain(MAP_TEXTURES, { Tag("TXVR"), 0, 1 }, file, census, report);
         default: return Refuse(report, 0, "not a terrain file");

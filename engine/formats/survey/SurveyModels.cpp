@@ -22,9 +22,7 @@ constexpr size_t BATCH_TEXTURE_COUNT = 0x0E;
 constexpr size_t SKELETON_PARENT_ID = 0x08;
 
 bool Refuse(ReadReport& report, uint32_t chunk, std::string reason) {
-    report.chunk = chunk;
-    report.reason = std::move(reason);
-    return false;
+    return report.Refuse(std::move(reason), ReadReport::NOWHERE, chunk);
 }
 
 /// The count of an array of a block, after checking that its records lie inside the block.
@@ -118,7 +116,7 @@ bool SurveyModelFile(Bytes file, ChunkCensus& census, Survey& survey, ReadReport
     }
     Bytes block, textureIds;
     bool skeleton = false;
-    if (!WalkCatalog(file, 0, MODEL, census, report, [&](const Chunk& chunk) {
+    if (!WalkCatalog(file, 0, MODEL, &census, report, [&](const Chunk& chunk) {
             switch (chunk.tag) {
                 case TAG_MD21: block = chunk.data; break;
                 case Tag("TXID", TagOrder::AsRead):
@@ -206,7 +204,7 @@ bool SurveySkin(Bytes file, Survey& survey, ReadReport& report) {
 }
 
 bool SurveySkeleton(Bytes file, ChunkCensus& census, Survey& survey, ReadReport& report) {
-    if (!WalkCatalog(file, 0, SKELETON, census, report, [&](const Chunk& chunk) {
+    if (!WalkCatalog(file, 0, SKELETON, &census, report, [&](const Chunk& chunk) {
             switch (chunk.tag) {
                 case Tag("SKB1", TagOrder::AsRead): {
                     uint32_t count = 0, offset = 0;
@@ -237,7 +235,7 @@ bool SurveyAnimation(Bytes file, ChunkCensus& census, Survey& survey, ReadReport
         survey[Fact::AnimationsWithoutChunks] += 1;
         return true;
     }
-    if (!WalkCatalog(file, 0, ANIMATION, census, report, [](const Chunk&) { return true; })) {
+    if (!WalkCatalog(file, 0, ANIMATION, &census, report, [](const Chunk&) { return true; })) {
         return false;
     }
     survey[Fact::Animations] += 1;
@@ -248,7 +246,7 @@ bool SurveyBoneSet(Bytes file, ChunkCensus& census, Survey& survey, ReadReport& 
     if (file.size() < BONE_FILE_HEADER_SIZE || Load<uint32_t>(file) != 1) {
         return Refuse(report, 0, "bone set: the file does not start with version 1");
     }
-    if (!WalkCatalog(file, BONE_FILE_HEADER_SIZE, BONE_SET, census, report, [](const Chunk&) { return true; })) {
+    if (!WalkCatalog(file, BONE_FILE_HEADER_SIZE, BONE_SET, &census, report, [](const Chunk&) { return true; })) {
         return false;
     }
     survey[Fact::BoneSets] += 1;

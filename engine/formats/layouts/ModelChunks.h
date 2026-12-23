@@ -7,6 +7,8 @@
 
 /// Every chunk of the files of a model (.m2 with its chunks around the model block, .skin, .skel, .anim, .bone) with
 /// the size of its records, the arrays of the model block and of a skin, and what the client does with each.
+/// The layouts were first written for the public headers of an extension kit by the same author (GPL-3.0-or-later).
+/// A size that no file read so far has shown is not checked: a file is not refused on a size nobody has proved.
 namespace Formats::Models {
 
 /// The model block starts with this magic and a version: 264 in the stock files, 272 to 274 in the modern ones.
@@ -94,16 +96,16 @@ constexpr ChunkRule Row(const char (&tag)[5], uint32_t recordSize, uint32_t fixe
 /// The chunks of a model. A size of records of 0 on a list: its records are padded, or follow a count and an offset.
 inline constexpr std::array MODEL_RULES{
     Row("MD21", 0, 0, "ModelData", ChunkMark::NotReadYet, "the reader of models"),
-    Row("SFID", 4, 0, "SkinFileIds", ChunkMark::Held, ""),
-    Row("TXID", 4, 0, "TextureFileIds", ChunkMark::Held, ""),
-    Row("AFID", 8, 0, "AnimFileIds", ChunkMark::Held, ""),
-    Row("SKID", 0, 4, "SkeletonFileId", ChunkMark::Held, ""),
-    Row("GPID", 4, 0, "ParticleGeometryModelIds", ChunkMark::Held, ""),
-    Row("RPID", 4, 0, "ParticleRecursionModelIds", ChunkMark::Held, ""),
+    Row("SFID", 4, 0, "SkinFileIds", ChunkMark::Checked, ""),
+    Row("TXID", 4, 0, "TextureFileIds", ChunkMark::Checked, ""),
+    Row("AFID", 8, 0, "AnimFileIds", ChunkMark::Checked, ""),
+    Row("SKID", 0, 4, "SkeletonFileId", ChunkMark::Checked, ""),
+    Row("GPID", 4, 0, "ParticleGeometryModelIds", ChunkMark::Checked, ""),
+    Row("RPID", 0, 0, "ParticleRecursionModelIds", ChunkMark::Checked, "no file read so far has one: its size is not proved, and not checked"),
     Row("EXPT", 12, 0, "ParticleExtrasV1", ChunkMark::NotReadYet, "the reader of models"),
     Row("EXP2", 0, 0, "ParticleExtras", ChunkMark::NotReadYet, "the reader of models"),
-    Row("BFID", 4, 0, "BoneFileIds", ChunkMark::Held, ""),
-    Row("PFID", 0, 4, "PhysicsFileId", ChunkMark::Held, ""),
+    Row("BFID", 4, 0, "BoneFileIds", ChunkMark::Checked, ""),
+    Row("PFID", 0, 4, "PhysicsFileId", ChunkMark::Checked, ""),
     Row("PFDC", 0, 0, "InlinePhysics", ChunkMark::NotReadYet, "the reader of models"),
     Row("LDV1", 0, 16, "LodData", ChunkMark::NotReadYet, "the reader of models"),
     Row("TXAC", 2, 0, "MaterialExtras", ChunkMark::NotReadYet, "the reader of models"),
@@ -113,15 +115,15 @@ inline constexpr std::array MODEL_RULES{
     Row("PSBC", 0, 0, "ParentSequenceBounds", ChunkMark::NotReadYet, "the reader of models"),
     Row("PEDC", 0, 0, "ParentEventTracks", ChunkMark::NotReadYet, "the reader of models"),
     Row("EDGF", 0, 0, "EdgeFade", ChunkMark::NotReadYet, "the reader of models"),
-    Row("NERF", 0, 16, "AlphaByDistance", ChunkMark::NotReadYet, "the reader of models"),
+    Row("NERF", 0, 0, "AlphaByDistance", ChunkMark::NotReadYet, "the reader of models; no file read so far has one: its size is not proved, and not checked"),
     Row("DETL", 0, 0, "LightDetails", ChunkMark::NotReadYet, "the reader of models"),
     Row("TEXL", 16, 0, "TexturedLights", ChunkMark::NotReadYet, "the reader of models"),
     Row("DBOC", 16, 0, "Dboc", ChunkMark::NotReadYet, "the reader of models"),
-    Row("AFRA", 16, 0, "Afra", ChunkMark::NotReadYet, "the reader of models"),
+    Row("AFRA", 0, 0, "Afra", ChunkMark::NotReadYet, "the reader of models; no file read so far has one: its size is not proved, and not checked"),
     Row("DPIV", 32, 0, "Dpiv", ChunkMark::NotReadYet, "the reader of models"),
     Row("PCOL", 0, 0, "HousingCollision", ChunkMark::NotReadYet, "the reader of models"),
-    Row("WFV1", 0, 16, "WaterfallV1", ChunkMark::NotReadYet, "the reader of models"),
-    Row("WFV2", 0, 64, "WaterfallV2", ChunkMark::NotReadYet, "the reader of models"),
+    Row("WFV1", 0, 0, "WaterfallV1", ChunkMark::NotReadYet, "the reader of models; no file read so far has one: its size is not proved, and not checked"),
+    Row("WFV2", 0, 0, "WaterfallV2", ChunkMark::NotReadYet, "the reader of models; no file read so far has one: its size is not proved, and not checked"),
     Row("WFV3", 0, 0, "WaterfallV3", ChunkMark::NotReadYet, "the reader of models"),
 };
 
@@ -138,8 +140,8 @@ inline constexpr std::array SKELETON_RULES{
     Row("SKB1", 0, 0, "SkeletonBones", ChunkMark::NotReadYet, "the reader of models"),
     Row("SKS1", 0, 0, "SkeletonSequences", ChunkMark::NotReadYet, "the reader of models"),
     Row("SKPD", 0, 16, "SkeletonParent", ChunkMark::NotReadYet, "the reader of models"),
-    Row("AFID", 8, 0, "SkeletonAnimFileIds", ChunkMark::Held, ""),
-    Row("BFID", 4, 0, "SkeletonBoneFileIds", ChunkMark::Held, ""),
+    Row("AFID", 8, 0, "SkeletonAnimFileIds", ChunkMark::Checked, ""),
+    Row("BFID", 4, 0, "SkeletonBoneFileIds", ChunkMark::Checked, ""),
 };
 
 inline constexpr std::array BONE_SET_RULES{
