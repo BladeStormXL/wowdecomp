@@ -19,12 +19,7 @@ bool Swapchain::Create(Context& context, Frames& frames, HWND window) {
     this->m_frames = &frames;
     this->m_window = window;
 
-    VkWin32SurfaceCreateInfoKHR surface = { VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR };
-    surface.hinstance = reinterpret_cast<HINSTANCE>(GetWindowLongPtrA(window, GWLP_HINSTANCE));
-    surface.hwnd = window;
-
-    if (!Check(vkCreateWin32SurfaceKHR(context.m_instance, &surface, nullptr, &this->m_surface), "vkCreateWin32SurfaceKHR")) {
-        this->m_surface = VK_NULL_HANDLE;
+    if (!this->CreateSurface()) {
         this->Destroy();
         return false;
     }
@@ -59,6 +54,48 @@ bool Swapchain::Create(Context& context, Frames& frames, HWND window) {
     return true;
 }
 
+bool Swapchain::CreateSurface() {
+    VkWin32SurfaceCreateInfoKHR info = { VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR };
+    info.hinstance = reinterpret_cast<HINSTANCE>(GetWindowLongPtrA(this->m_window, GWLP_HINSTANCE));
+    info.hwnd = this->m_window;
+
+    if (!Check(vkCreateWin32SurfaceKHR(this->m_context->m_instance, &info, nullptr, &this->m_surface), "vkCreateWin32SurfaceKHR")) {
+        this->m_surface = VK_NULL_HANDLE;
+        return false;
+    }
+
+    return true;
+}
+
+void Swapchain::DestroyImages() {
+    const VkDevice device = this->m_context->m_device;
+
+    if (this->m_swapchain) {
+        vkDestroySwapchainKHR(device, this->m_swapchain, nullptr);
+        this->m_swapchain = VK_NULL_HANDLE;
+    }
+
+    for (VkSemaphore semaphore : this->m_rendered) {
+        vkDestroySemaphore(device, semaphore, nullptr);
+    }
+
+    this->m_rendered.clear();
+    this->m_images.clear();
+}
+
+void Swapchain::CheckSurface(VkResult result) {
+    if (result != VK_ERROR_SURFACE_LOST_KHR) {
+        return;
+    }
+
+    // A swapchain goes before its surface.
+    vkDeviceWaitIdle(this->m_context->m_device);
+    this->DestroyImages();
+    vkDestroySurfaceKHR(this->m_context->m_instance, this->m_surface, nullptr);
+    this->CreateSurface();
+    this->m_stale = true;
+}
+
 void Swapchain::Destroy() {
     if (!this->m_context) {
         return;
@@ -67,14 +104,10 @@ void Swapchain::Destroy() {
     const VkDevice device = this->m_context->m_device;
     vkDeviceWaitIdle(device);
 
-    for (const std::vector<VkSemaphore>* semaphores : { &this->m_rendered, &this->m_acquired }) {
-        for (VkSemaphore semaphore : *semaphores) {
-            vkDestroySemaphore(device, semaphore, nullptr);
-        }
-    }
+    this->DestroyImages();
 
-    if (this->m_swapchain) {
-        vkDestroySwapchainKHR(device, this->m_swapchain, nullptr);
+    for (VkSemaphore semaphore : this->m_acquired) {
+        vkDestroySemaphore(device, semaphore, nullptr);
     }
 
     if (this->m_surface) {
@@ -85,11 +118,18 @@ void Swapchain::Destroy() {
 }
 
 bool Swapchain::Recreate(bool vsync) {
+    // It could not be made again when it was lost.
+    if (!this->m_surface && !this->CreateSurface()) {
+        return false;
+    }
+
     const Context& context = *this->m_context;
     VkSurfaceCapabilitiesKHR caps;
     const SIZE client = ClientSize(this->m_window);
+    VkResult result = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(context.m_physicalDevice, this->m_surface, &caps);
 
-    if (!Check(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(context.m_physicalDevice, this->m_surface, &caps), "vkGetPhysicalDeviceSurfaceCapabilitiesKHR")) {
+    if (!Check(result, "vkGetPhysicalDeviceSurfaceCapabilitiesKHR")) {
+        this->CheckSurface(result);
         return false;
     }
 
@@ -136,24 +176,17 @@ bool Swapchain::Recreate(bool vsync) {
     // The presentations under way still use the old images and their semaphores.
     vkQueueWaitIdle(context.m_queue);
     VkSwapchainKHR swapchain = VK_NULL_HANDLE;
-    const bool created = Check(vkCreateSwapchainKHR(context.m_device, &info, nullptr, &swapchain), "vkCreateSwapchainKHR");
+    result = vkCreateSwapchainKHR(context.m_device, &info, nullptr, &swapchain);
 
     // Made or not, the call retired the old one.
-    if (this->m_swapchain) {
-        vkDestroySwapchainKHR(context.m_device, this->m_swapchain, nullptr);
-    }
+    this->DestroyImages();
 
-    for (VkSemaphore semaphore : this->m_rendered) {
-        vkDestroySemaphore(context.m_device, semaphore, nullptr);
-    }
-
-    this->m_rendered.clear();
-    this->m_images.clear();
-    this->m_swapchain = created ? swapchain : VK_NULL_HANDLE;
-
-    if (!created) {
+    if (!Check(result, "vkCreateSwapchainKHR")) {
+        this->CheckSurface(result);
         return false;
     }
+
+    this->m_swapchain = swapchain;
 
     uint32_t count = 0;
     vkGetSwapchainImagesKHR(context.m_device, swapchain, &count, nullptr);
@@ -228,6 +261,7 @@ bool Swapchain::Present(Image& source, bool vsync) {
 
             if (acquired != VK_ERROR_OUT_OF_DATE_KHR) {
                 Check(acquired, "vkAcquireNextImageKHR");
+                this->CheckSurface(acquired);
                 break;
             }
         }
@@ -284,6 +318,8 @@ bool Swapchain::Present(Image& source, bool vsync) {
         this->m_stale = this->m_optimal;
     } else if (Check(presented, "vkQueuePresentKHR")) {
         this->m_optimal = true;
+    } else {
+        this->CheckSurface(presented);
     }
 
     return presented >= VK_SUCCESS;
