@@ -13,6 +13,7 @@ static uint32_t GetBitDepth(uint32_t format) {
         case PIXEL_DXT3:
         case PIXEL_A8:
         case PIXEL_DXT5:
+        case PIXEL_BC5:
             return 8;
 
         case PIXEL_ARGB8888:
@@ -35,7 +36,7 @@ uint32_t CalcLevelSize(uint32_t level, uint32_t width, uint32_t height, uint32_t
     uint32_t levelWidth = width >> level ? width >> level : 1;
     uint32_t levelHeight = height >> level ? height >> level : 1;
 
-    if (fourCC == PIXEL_DXT1 || fourCC == PIXEL_DXT3 || fourCC == PIXEL_DXT5) {
+    if (fourCC == PIXEL_DXT1 || fourCC == PIXEL_DXT3 || fourCC == PIXEL_DXT5 || fourCC == PIXEL_BC5) {
         if (levelWidth == 6 * levelHeight) {
             levelHeight = levelHeight > 4 ? levelHeight : 4;
             levelWidth = 6 * levelHeight;

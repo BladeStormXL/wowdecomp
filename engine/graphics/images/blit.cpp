@@ -240,12 +240,12 @@ uint32_t CalcRowStride(BlitFormat format, uint32_t width, uint32_t height) {
     STORM_ASSERT(format > BlitFormat_Unknown && format < BlitFormats_Last);
 
     // STATIC: 0x00AD9038
-    static const uint32_t BYTES_PER_BLOCK[BlitFormats_Last] = { 0, 4, 4, 2, 2, 2, 8, 16, 16, 2, 4, 4, 4 };
+    static const uint32_t BYTES_PER_BLOCK[BlitFormats_Last] = { 0, 4, 4, 2, 2, 2, 8, 16, 16, 2, 4, 4, 4, 16 };
 
     // STATIC: 0x00AD906C
-    static const uint32_t PIXELS_PER_BLOCK_SHIFT[BlitFormats_Last] = { 0, 0, 0, 0, 0, 0, 2, 2, 2, 0, 0, 0, 0 };
+    static const uint32_t PIXELS_PER_BLOCK_SHIFT[BlitFormats_Last] = { 0, 0, 0, 0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 2 };
 
-    if (format >= BlitFormat_Dxt1 && format <= BlitFormat_Dxt5) {
+    if ((format >= BlitFormat_Dxt1 && format <= BlitFormat_Dxt5) || format == BlitFormat_Bc5) {
         if (width == 6 * height) {
             width = 6 * (height > 4 ? height : 4);
         } else if (width <= 4) {

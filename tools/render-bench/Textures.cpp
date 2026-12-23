@@ -34,6 +34,7 @@ namespace {
 enum class Kind {
     Raw,
     Dxt5,
+    Bc5,
     Palette,
 };
 
@@ -63,6 +64,7 @@ struct File {
 const File FILES[] = {
     { "large-raw", Kind::Raw, 2048 },
     { "large-dxt5", Kind::Dxt5, 4096 },
+    { "large-bc5", Kind::Bc5, 4096 },
     { "large-palette", Kind::Palette, 2048 },
     { "large-one-level", Kind::Raw, 1024, false },
     { "short", Kind::Raw, 64, true, Damage::Short },
@@ -87,8 +89,18 @@ uint32_t Quarter(uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
     return (x * 2 >= width ? 1 : 0) + (y * 2 >= height ? 2 : 0);
 }
 
+/** What a quarter of a file looks like. */
+Color Seen(const File& file, uint32_t quarter) {
+    if (file.damage != Damage::None) {
+        return REFUSED;
+    }
+
+    const Color& color = QUARTERS[quarter];
+    return file.kind == Kind::Bc5 ? Color{ 255, color[1], color[2], 255 } : color;
+}
+
 void AppendLevel(std::vector<uint8_t>& bytes, Kind kind, uint32_t side) {
-    if (kind == Kind::Dxt5) {
+    if (kind == Kind::Dxt5 || kind == Kind::Bc5) {
         const uint32_t blocks = std::max(side / 4, 1u);
 
         for (uint32_t y = 0; y < blocks; y++) {
@@ -97,6 +109,12 @@ void AppendLevel(std::vector<uint8_t>& bytes, Kind kind, uint32_t side) {
                 const uint16_t value = static_cast<uint16_t>((color[2] >> 3) << 11 | (color[1] >> 2) << 5 | color[0] >> 3);
                 const uint8_t low = static_cast<uint8_t>(value);
                 const uint8_t high = static_cast<uint8_t>(value >> 8);
+
+                if (kind == Kind::Bc5) {
+                    bytes.insert(bytes.end(), { color[2], color[2], 0, 0, 0, 0, 0, 0, color[1], color[1], 0, 0, 0, 0, 0, 0 });
+                    continue;
+                }
+
                 bytes.insert(bytes.end(), { 255, 255, 0, 0, 0, 0, 0, 0, low, high, low, high, 0, 0, 0, 0 });
             }
         }
@@ -127,7 +145,7 @@ bool WriteBlp(const File& file, const std::string& path) {
     header.formatVersion = 1;
     header.colorEncoding = file.kind == Kind::Raw ? COLOR_RAW : file.kind == Kind::Palette ? COLOR_PAL : COLOR_DXT;
     header.alphaSize = ALPHA_8;
-    header.preferredFormat = static_cast<uint8_t>(file.kind == Kind::Dxt5 ? PIXEL_DXT5 : PIXEL_ARGB8888);
+    header.preferredFormat = static_cast<uint8_t>(file.kind == Kind::Dxt5 ? PIXEL_DXT5 : file.kind == Kind::Bc5 ? PIXEL_BC5 : PIXEL_ARGB8888);
     header.hasMips = file.levels;
     header.width = file.side;
     header.height = file.side;
@@ -259,7 +277,7 @@ bool AllLoaded() {
 // ---- What is seen
 
 /// Pixels of a square of the picture, and of the drawing in it: the first shows the large levels, the second the small ones.
-constexpr int32_t CELL = 160;
+constexpr int32_t CELL = 150;
 constexpr int32_t SIDES[2] = { 128, 16 };
 
 void DrawSquare(CGxTex* texture, int32_t left, int32_t top, int32_t side) {
@@ -324,7 +342,7 @@ void Look(const char* when) {
                 const int32_t x = static_cast<int32_t>(i) * CELL + SIDES[size] / 4 + (quarter & 1) * SIDES[size] / 2;
                 const int32_t y = size * CELL + SIDES[size] / 4 + (quarter >> 1) * SIDES[size] / 2;
                 const CImVector& pixel = pixels[static_cast<uint32_t>(y * rect.maxX + x)];
-                const Color& expected = FILES[i].damage == Damage::None ? QUARTERS[quarter] : REFUSED;
+                const Color expected = Seen(FILES[i], static_cast<uint32_t>(quarter));
                 right = right && abs(pixel.b - expected[0]) <= 2 && abs(pixel.g - expected[1]) <= 2 && abs(pixel.r - expected[2]) <= 2;
                 char text[16];
                 snprintf(text, sizeof(text), " %02x%02x%02x", pixel.r, pixel.g, pixel.b);

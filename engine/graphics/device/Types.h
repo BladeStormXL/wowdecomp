@@ -59,8 +59,17 @@ enum EGxTexFormat {
     GxTex_Gr1616F = 10,
     GxTex_R32F = 11,
     GxTex_D24X8 = 12,
-    GxTexFormats_Last = 13,
+    /// Two channels in blocks of 4x4, red and green. Blue and alpha read as 1.
+    GxTex_Bc5 = 13,
+    GxTexFormats_Last = 14,
 };
+
+/**
+ * Whether a format stores its texels in blocks of 4x4.
+ */
+constexpr bool GxTexIsCompressed(EGxTexFormat format) {
+    return (format >= GxTex_Dxt1 && format <= GxTex_Dxt5) || format == GxTex_Bc5;
+}
 
 enum EGxVertexBufferFormat {
     GxVBF_P = 0,
@@ -196,7 +205,8 @@ enum BlitFormat {
     BlitFormat_Gr1616F = 10,
     BlitFormat_R32F = 11,
     BlitFormat_D24X8 = 12,
-    BlitFormats_Last = 13,
+    BlitFormat_Bc5 = 13,
+    BlitFormats_Last = 14,
 };
 
 struct CGxBatch {
@@ -215,38 +225,38 @@ enum EGxColorFormat {
 
 class CGxCaps {
     public:
-    /* 0000 */ int32_t m_numTmus;
-    /* 0004 */ int32_t m_pixelCenterOnEdge;
-    /* 0008 */ int32_t m_texelCenterOnEdge;
-    /* 000C */ int32_t m_numStreams;
-    /* 0010 */ int32_t m_streamOffset;
-    /* 0014 */ EGxColorFormat m_colorFormat;
-    /* 0018 */ int32_t m_buffering; // GetVideoCaps "buffering" (FrameXML VideoOptionsPanels.lua)
-    /* 001C */ uint32_t m_maxIndex;
-    /* 0020 */ int32_t m_generateMipMaps;
-    /* 0024 */ int32_t m_texFmt [13];
-    /* 0058 */ int32_t m_texTarget [4];
-    /* 0068 */ uint32_t m_texNonPow2;
-    /* 006C */ uint32_t m_texMaxSize [4];
-    /* 007C */ int32_t m_rttFormat [13];
-    /* 00B4 */ int32_t m_shaderTargets [6];
-    /* 00CC */ uint32_t m_shaderConstants [6];
-    /* 00E4 */ int32_t m_texFilterTrilinear;
-    /* 00E8 */ int32_t m_texFilterAnisotropic;
-    /* 00EC */ uint32_t m_maxTexAnisotropy;
-    /* 00F0 */ int32_t m_depthBias;
-    /* 00F4 */ int32_t m_colorWrite;
-    /* 00F8 */ int32_t m_maxClipPlanes;
-    /* 00FC */ int32_t m_hwCursor;
-    /* 0100 */ int32_t m_occlusionQuery;
-    /* 0104 */ int32_t m_pointParameters;
-    /* 0108 */ float m_pointScaleMax;
-    /* 010C */ int32_t m_pointSprite;
-    /* 0110 */ uint32_t m_blendFactor;
-    /* 0114 */ uint32_t unused_0114 [5];
-    /* 0130 */ int32_t m_shaderAlphaRef;
-    /* 0134 */ int32_t unk_0134;
-    /* 0138 */ int32_t unk_0138;
+    int32_t m_numTmus;
+    int32_t m_pixelCenterOnEdge;
+    int32_t m_texelCenterOnEdge;
+    int32_t m_numStreams;
+    int32_t m_streamOffset;
+    EGxColorFormat m_colorFormat;
+    int32_t m_buffering; // GetVideoCaps "buffering" (FrameXML VideoOptionsPanels.lua)
+    uint32_t m_maxIndex;
+    int32_t m_generateMipMaps;
+    int32_t m_texFmt [GxTexFormats_Last];
+    int32_t m_texTarget [4];
+    uint32_t m_texNonPow2;
+    uint32_t m_texMaxSize [4];
+    int32_t m_rttFormat [GxTexFormats_Last];
+    int32_t m_shaderTargets [6];
+    uint32_t m_shaderConstants [6];
+    int32_t m_texFilterTrilinear;
+    int32_t m_texFilterAnisotropic;
+    uint32_t m_maxTexAnisotropy;
+    int32_t m_depthBias;
+    int32_t m_colorWrite;
+    int32_t m_maxClipPlanes;
+    int32_t m_hwCursor;
+    int32_t m_occlusionQuery;
+    int32_t m_pointParameters;
+    float m_pointScaleMax;
+    int32_t m_pointSprite;
+    uint32_t m_blendFactor;
+    uint32_t unused_0114 [5];
+    int32_t m_shaderAlphaRef;
+    int32_t unk_0134;
+    int32_t unk_0138;
 };
 
 class CGxQuery {

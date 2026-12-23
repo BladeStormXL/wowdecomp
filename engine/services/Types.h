@@ -116,7 +116,9 @@ enum PIXEL_FORMAT {
     PIXEL_DXT5 = 7,
     PIXEL_UNSPECIFIED = 8,
     PIXEL_ARGB2565 = 9,
-    NUM_PIXEL_FORMATS = 10,
+    // 10 is not a format. A file says 11 for the red and green of a normal map.
+    PIXEL_BC5 = 11,
+    NUM_PIXEL_FORMATS = 12,
 };
 
 #endif

@@ -23,25 +23,25 @@
 #include "engine/math/C2Vector.h"
 
 // STATIC: 0x009F1028
-static const uint16_t s_pixelFormatBytesPerBlock[NUM_PIXEL_FORMATS] = { 8, 16, 0, 0, 0, 0, 0, 16, 0, 0 };
+static const uint16_t s_pixelFormatBytesPerBlock[NUM_PIXEL_FORMATS] = { 8, 16, 0, 0, 0, 0, 0, 16, 0, 0, 0, 16 };
 
 // STATIC: 0x009F103C
-static const uint16_t s_texFormatBitDepth[GxTexFormats_Last] = { 0, 32, 32, 16, 16, 16, 4, 8, 8, 16, 32, 32, 32 };
+static const uint16_t s_texFormatBitDepth[GxTexFormats_Last] = { 0, 32, 32, 16, 16, 16, 4, 8, 8, 16, 32, 32, 32, 8 };
 
 // STATIC: 0x009F1058
-static const uint16_t s_texFormatBytesPerBlock[GxTexFormats_Last] = { 0, 0, 0, 0, 0, 0, 8, 16, 16, 0, 0, 0, 0 };
+static const uint16_t s_texFormatBytesPerBlock[GxTexFormats_Last] = { 0, 0, 0, 0, 0, 0, 8, 16, 16, 0, 0, 0, 0, 16 };
 
 // STATIC: 0x009F1074
-static const int32_t s_pixelFormatToMipBitsCache[NUM_PIXEL_FORMATS] = { -1, -1, -1, 0, 0, 0, -1, -1, -1, 1 };
+static const int32_t s_pixelFormatToMipBitsCache[NUM_PIXEL_FORMATS] = { -1, -1, -1, 0, 0, 0, -1, -1, -1, 1, -1, -1 };
 
 // STATIC: 0x009F1120
-static const uint32_t s_texFormatBytesPerTexel[GxTexFormats_Last] = { 0, 4, 4, 2, 2, 2, 8, 16, 16, 2, 4, 4, 4 };
+static const uint32_t s_texFormatBytesPerTexel[GxTexFormats_Last] = { 0, 4, 4, 2, 2, 2, 8, 16, 16, 2, 4, 4, 4, 16 };
 
 // STATIC: 0x009F1154
-static const uint32_t s_texFormatTexelsPerBlock[GxTexFormats_Last] = { 1, 1, 1, 1, 1, 1, 4, 4, 4, 1, 1, 1, 1 };
+static const uint32_t s_texFormatTexelsPerBlock[GxTexFormats_Last] = { 1, 1, 1, 1, 1, 1, 4, 4, 4, 1, 1, 1, 1, 4 };
 
 // STATIC: 0x00AC3234
-static EGxTexFormat s_pixelFormatToGxTexFormat[NUM_PIXEL_FORMATS] = { GxTex_Dxt1, GxTex_Dxt3, GxTex_Argb8888, GxTex_Argb1555, GxTex_Argb4444, GxTex_Rgb565, GxTex_Unknown, GxTex_Dxt5, GxTex_Unknown, GxTex_Unknown };
+static EGxTexFormat s_pixelFormatToGxTexFormat[NUM_PIXEL_FORMATS] = { GxTex_Dxt1, GxTex_Dxt3, GxTex_Argb8888, GxTex_Argb1555, GxTex_Argb4444, GxTex_Rgb565, GxTex_Unknown, GxTex_Dxt5, GxTex_Unknown, GxTex_Unknown, GxTex_Unknown, GxTex_Bc5 };
 
 // STATIC: 0x00AC3298
 static EGxTexFilter s_filterMode = GxTex_LinearMipNearest;
@@ -634,7 +634,7 @@ void ResolveMipLevel(EGxTexCommand command, uint32_t width, uint32_t height, uin
 
         case GxTex_Latch:
             if (s_pumping) {
-                if (atlas->m_format < GxTex_Dxt1 || atlas->m_format > GxTex_Dxt5) {
+                if (!GxTexIsCompressed(atlas->m_format)) {
                     texelStrideInBytes = (s_texFormatBitDepth[texture->dataFormat] * atlas->m_width) >> 3;
                 } else {
                     texelStrideInBytes = (atlas->m_width >> 2) * s_texFormatBytesPerBlock[atlas->m_dataFormat];
@@ -784,6 +784,8 @@ int32_t TextureLoadBlpMips(char* fileName, char* extension, int32_t flags, MipBi
                 format = GxTex_Argb4444;
                 pixels = PIXEL_ARGB4444;
             }
+        } else if (pixels == PIXEL_BC5) {
+            format = GxTex_Bc5;
         }
     }
 
@@ -865,7 +867,7 @@ void UpdateBlpTextureAsync(EGxTexCommand command, uint32_t width, uint32_t h, ui
             break;
 
         case GxTex_Latch: {
-            if (texture->gxTexFormat < GxTex_Dxt1 || texture->gxTexFormat > GxTex_Dxt5) {
+            if (!GxTexIsCompressed(texture->gxTexFormat)) {
                 texelStrideInBytes = (width * s_texFormatBitDepth[texture->dataFormat]) >> 3;
             } else {
                 texelStrideInBytes = (width >> 2) * s_texFormatBytesPerBlock[texture->dataFormat];
@@ -994,8 +996,15 @@ void TextureGetTextureFormats(PIXEL_FORMAT& pixelFormat, EGxTexFormat& gxTexForm
 
             break;
 
+        case PIXEL_BC5:
+            gxTexFormat = GxTex_Bc5;
+            pixelFormat = PIXEL_BC5;
+            break;
+
         default:
-            STORM_ASSERT(0);  // 12213: "1"
+            // A palette and plain texels are decoded whatever the file prefers; blocks of an unknown kind are refused there.
+            gxTexFormat = GxTex_Argb8888;
+            pixelFormat = PIXEL_ARGB8888;
             break;
     }
 }

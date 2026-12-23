@@ -596,6 +596,7 @@ static VkComponentMapping SampledChannels(VkFormat format) {
             [[fallthrough]];
         case VK_FORMAT_R8G8_SNORM:
         case VK_FORMAT_R16G16_SFLOAT:
+        case VK_FORMAT_BC5_UNORM_BLOCK:
             channels.b = VK_COMPONENT_SWIZZLE_ONE;
             break;
         default:

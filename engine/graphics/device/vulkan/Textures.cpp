@@ -40,6 +40,7 @@ static constexpr TexelFormat s_texelFormats[GxTexFormats_Last] = {
     { VK_FORMAT_R16G16_SFLOAT, 4, false, false },
     { VK_FORMAT_R32_SFLOAT, 4, false, false },
     { VK_FORMAT_UNDEFINED, 0, false, false },
+    { VK_FORMAT_BC5_UNORM_BLOCK, 16, true, false },
 };
 
 /// How each filter of the game samples: linear within a mip, whether mips are read, linear between mips.
@@ -355,7 +356,7 @@ bool CGxDeviceVulkan::ITexUpload(CGxTex* texId) {
     this->ITexWHDStartEnd(texId, width, height, baseMip, mipCount);
 
     bool readOnly = !texId->m_flags.m_renderTarget && format.format != VK_FORMAT_UNDEFINED;
-    bool compressedData = texId->m_dataFormat >= GxTex_Dxt1 && texId->m_dataFormat <= GxTex_Dxt5;
+    bool compressedData = GxTexIsCompressed(texId->m_dataFormat);
     // A new image has no texels: what the game does not give is zero, as in a new Direct3D texture.
     bool empty = texture.image.layout == VK_IMAGE_LAYOUT_UNDEFINED;
     bool whole = true;

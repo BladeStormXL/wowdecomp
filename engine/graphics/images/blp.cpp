@@ -48,6 +48,8 @@ static BlitFormat GetBlitFormat(PIXEL_FORMAT pixelFormat) {
         BlitFormat_Dxt5,
         BlitFormat_Unknown,
         BlitFormat_Unknown,
+        BlitFormat_Unknown,
+        BlitFormat_Bc5,
     };
 
     STORM_ASSERT(pixelFormat < NUM_PIXEL_FORMATS);
@@ -805,6 +807,7 @@ int32_t CBLPFile::Lock(PIXEL_FORMAT format, uint32_t mipLevel, uint8_t*& data, u
                 case PIXEL_DXT1:
                 case PIXEL_DXT3:
                 case PIXEL_DXT5:
+                case PIXEL_BC5:
                     data = image;
                     return 1;
 
@@ -939,6 +942,7 @@ int32_t CBLPFile::Lock2(const char* fileName, PIXEL_FORMAT format, uint32_t mipL
                 case PIXEL_DXT1:
                 case PIXEL_DXT3:
                 case PIXEL_DXT5:
+                case PIXEL_BC5:
                     memcpy(data, image, imageSize);
                     return 1;
 
