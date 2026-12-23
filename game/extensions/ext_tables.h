@@ -42,14 +42,21 @@ extern "C" {
  *
  * Which functions of this table may raise a script error, a jump that must only start under `protect`:
  *   never: state, top, set_top, type, to_boolean, to_number, raw_geti, push_nil, push_boolean, push_number, is_secure;
- *   when the memory runs out only: check_stack, raw_set;
+ *   when the memory runs out only: check_stack, which answers 0 for a stack it will not grow to;
+ *   raw_set, when the key is nil or not a number (NaN), or when the memory runs out;
  *   `next`, when the key on top is not one of the table;
  *   push_lstring, create_table, and to_lstring on a number, which it turns into a string in place: each may run a
- *   step of the collector, and so the finalizer of a script, which may raise anything;
- *   set_field, which also runs the metatable of the table when it has one;
+ *   step of the collector, and so the finalizer of a script, which may raise anything; push_lstring and
+ *   create_table also raise for a size no block of the client can hold (16 MB of bytes, of slots of a table);
+ *   set_field, when the value at `index` is not a table, when the memory runs out, and whatever the metatable of
+ *   the table raises when it has one;
  *   error, always.
- * Inside `as_own` no finalizer runs: there push_lstring, create_table and to_lstring only raise when the memory runs
- * out.
+ * Inside `as_own` no finalizer runs: there the collector raises nothing, the other causes stay.
+ *
+ * next and raw_set want a table at `index`, raw_geti too: nothing checks it.
+ *
+ * Raise an error only on the state your function was given, or on the one `state` answers: the client follows an
+ * error on these two and on no other, a coroutine kept from an earlier call included.
  */
 typedef int (*ext_lua_fn)(void* state, void* user);
 
@@ -89,7 +96,8 @@ typedef struct ext_lua_api {
      * Calls fn(state, user) under lua_pcall, through a C function of the client. The top `args` values are its
      * arguments and are removed. Answers the number of results, now on top; or -1 with the error value on top, also
      * when `fn` answers -1 or more results than its stack holds. A wrong use (no function, `args` below 0 or above the
-     * top) answers -1 with a message on top and calls nothing. `fn` gets the state given here. Leaves the taint as it
+     * top) answers -1 with a message on top and calls nothing; a null state, or a stack that cannot grow by three
+     * more values, answers -1 with nothing pushed. `fn` gets the state given here. Leaves the taint as it
      * found it, also when the error came out of an `as_own` inside `fn`. Nests.
      */
     int (*protect)(void* state, int args, ext_lua_fn fn, void* user);
@@ -247,6 +255,9 @@ typedef struct ext_files_api {
     /*
      * The whole file, its bytes as they are stored, in one call of `write` (none for an empty file). Without
      * EXT_FILE_RAW it is the copy the client itself would open, the resolver of names asked. Any thread.
+     *
+     * `write` must not block: when the client closes it waits for a `read` still running on another thread before
+     * its archives close, five seconds at most; after that it goes on, the read may fail, and the DLL is left loaded.
      */
     int (*read)(const char* name, uint32_t flags, uint32_t max_size, void (*write)(void* user, const void* bytes, uint32_t size), void* user);
 
@@ -257,6 +268,7 @@ typedef struct ext_files_api {
      * One resolver for every name the client opens or looks for without naming an archive. A name of the code of the
      * interface (Interface\FrameXML, Interface\GlueXML) is only ever changed into another such name, and so never
      * into a loose file. Main thread; it returns once no thread is inside the old resolver. Never from a resolver.
+     * The resolver must not block: every file the client opens waits for it, and so does this function.
      */
     void (*set_resolver)(ext_file_resolver fn);
 } ext_files_api;
