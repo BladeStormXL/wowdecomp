@@ -35,8 +35,8 @@ SOUNDKITDEF::~SOUNDKITDEF() {
         }
     }
 
-    STORM_ASSERT(this->m_pInitialSoundGroup == NULL);
-    STORM_ASSERT(this->m_pSoundGroup == NULL);
+    STORM_ASSERT(this->m_pInitialSoundGroup == 0);
+    STORM_ASSERT(this->m_pSoundGroup == 0);
 }
 
 // VERIFY: cca97730 auto
@@ -240,12 +240,12 @@ void SI2::ReleaseSoundGroups() {
         if (def) {
             if (def->m_pInitialSoundGroup) {
                 SE2::ReleaseSoundGroup(def->m_pInitialSoundGroup);
-                def->m_pInitialSoundGroup = nullptr;
+                def->m_pInitialSoundGroup = 0;
             }
 
             if (def->m_pSoundGroup) {
                 SE2::ReleaseSoundGroup(def->m_pSoundGroup);
-                def->m_pSoundGroup = nullptr;
+                def->m_pSoundGroup = 0;
             }
         }
     }

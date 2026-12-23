@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <windows.h>
-#include "engine/blizzard-core/system/Hardware.h"
 #include "engine/blizzard-core/threads/Lock.h"
 #include "engine/blizzard-core/threads/Thread.h"
 #include "engine/blizzard-core/threads/ThreadLocalStorage.h"
@@ -37,16 +36,13 @@ uint32_t System_Thread::ThreadWorker::Executive(void* param) {
         }
 
         if (worker->m_thread) {
-            int32_t affinity = worker->m_affinity;
+            // A task may have tied the thread to some processors: the next one starts with all those of the process.
+            // A process that spans processor groups has no single mask, and its threads are left where they are.
+            DWORD_PTR processMask = 0;
+            DWORD_PTR systemMask = 0;
 
-            if (affinity > 0) {
-                SetThreadAffinityMask(worker->m_thread->m_handle, affinity);
-            } else {
-                Blizzard::Hardware::GetProcessorFeatures();
-
-                if (affinity <= static_cast<int32_t>(System_Hardware::s_processorFeatures.m_processorCount)) {
-                    SetThreadAffinityMask(worker->m_thread->m_handle, affinity);
-                }
+            if (GetProcessAffinityMask(GetCurrentProcess(), &processMask, &systemMask) && processMask) {
+                SetThreadAffinityMask(worker->m_thread->m_handle, processMask);
             }
         }
 
@@ -78,13 +74,6 @@ bool System_Thread::ThreadWorker::Start(Blizzard::Thread::ThreadPoolRecord* pool
 
     if (this->m_thread) {
         GetPriorityLevel(this->m_thread, &this->m_priority);
-    }
-
-    if (this->m_thread) {
-        DWORD_PTR processMask;
-        DWORD_PTR systemMask;
-        GetProcessAffinityMask(this->m_thread->m_handle, &processMask, &systemMask);
-        this->m_affinity = static_cast<int32_t>(systemMask);
     }
 
     this->m_pool = pool;

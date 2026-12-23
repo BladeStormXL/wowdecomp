@@ -1,1921 +1,835 @@
+#include "engine/sound/SoundEngine.h"
+#include "engine/audio/Audio.h"
+#include <algorithm>
+#include <cctype>
+#include <cmath>
 #include <cstdarg>
-#include <cstddef>
-#include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
 #include "engine/base/Profile.h"
-#include "engine/sound/SoundEngine.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/console/ConsoleVar.h"
 #include "engine/event/Event.h"
-#include "engine/ui/script/FrameScript.h"
-#include "engine/platform/OsFile.h"
-#include "engine/platform/Processor.h"
-#include "engine/platform/TimeManager.h"
-#include "engine/sound/SoundCache.h"
-#include "third-party/fmodex/src/fmod_errors.h"
-#include "engine/storm/storm.h"
-#include "engine/storm/SLock.h"
-#include "engine/math/cmath.h"
 #include "engine/math/crandom.h"
+#include "engine/platform/OsFile.h"
+#include "engine/platform/TimeManager.h"
+#include "engine/sound/SoundProbe.h"
+#include "engine/storm/storm.h"
+#include "engine/ui/script/FrameScript.h"
 #include "GameVersion.h"
 
-// STATIC: 0x00D4383C
-int32_t SE2::sm_bCaptureInitialized;
-
-// STATIC: 0x00D43460
-static FMOD_CREATESOUNDEXINFO s_captureExInfo;
-
-// STATIC: 0x00D434CC
-static HASHKEY_NONE s_lookupKey;
-
-// STATIC: 0x00D434D0
-static char s_chatInputDeviceName[256];
-
-// STATIC: 0x00D435D0
-static char s_chatOutputDeviceName[256];
-
-// STATIC: 0x00D436D0
-static char s_gameOutputDeviceName[256];
-
-// STATIC: 0x00D437D0
-static HSLOG s_log;
-
-// STATIC: 0x00D437D4
-static uint32_t s_logFlags;
-
-// STATIC: 0x00D437D8
-static int32_t s_nSoundCacheSizeInBytes;
-
-// STATIC: 0x00D437DC
-static int32_t s_cacheBytesPeak;
-
-// STATIC: 0x00D437E0
-static int32_t s_nNumCachedSounds;
-
-// STATIC: 0x00D437E4
-static int32_t s_cacheCountPeak;
-
-// STATIC: 0x00D437E8
-static uint32_t s_unused_unknownStat;
-
-// STATIC: 0x00D437EC
-static uint32_t s_cacheHitsLoaded;
-
-// STATIC: 0x00D437F0
-static uint32_t s_cacheHitsLoading;
-
-// STATIC: 0x00D437F4
-static uint32_t s_soundsCreated;
-
-// STATIC: 0x00D437F8
-static uint32_t s_streamsCreated;
-
-// STATIC: 0x00D43800
-static FMOD::System* s_pGameSystem;
-
-// STATIC: 0x00D43804
-static FMOD::System* s_enumSystem;
-
-// STATIC: 0x00D43808
-static FMOD::System* s_pChatSystem;
-
-// STATIC: 0x00D4380C
-static bool (*s_positionCallback)(uint64_t, C3Vector*);
-
-// STATIC: 0x00D43810
-static float (*s_volumeCallback)(SESoundUserData*);
-
-// STATIC: 0x00D43814
-static int32_t s_initialized;
-
-// STATIC: 0x00D43818
-static uint32_t s_captureLength;
-
-// STATIC: 0x00D4381C
-static uint32_t s_captureChannels;
-
-// STATIC: 0x00D43820
-static uint32_t s_captureLastPosition;
-
-// STATIC: 0x00D43824
-static int32_t s_bCaptureWorkEnabled;
-
-// STATIC: 0x00D43828
-static int32_t s_reverbEnabled;
-
-// STATIC: 0x00D4382C
-static FMOD::Sound* s_pCaptureSound;
-
-// STATIC: 0x00D43830
-static SECaptureCallbacks* s_primaryCaptureCallbacks;
-
-// STATIC: 0x00D43834
-static SECaptureCallbacks* s_alternateCaptureCallbacks;
-
-// STATIC: 0x00D43838
-static SECaptureCallbacks* s_captureCallbacks;
-
-// STATIC: 0x00D43840
-static FMOD::DSP* s_monitorDSP;
-
-// STATIC: 0x00D43844
-static void (*s_userMonitorDSPCallback)(float*, uint32_t);
-
-// STATIC: 0x00D43848
-static void (*s_deviceChangeCallback)();
-
-// STATIC: 0x00D4384C
-static TSGrowableArray<SEDriverInfo> s_outputDrivers;
-
-// STATIC: 0x00D4385C
-static TSGrowableArray<SEDriverInfo> s_chatInputDrivers;
-
-// STATIC: 0x00D4386C
-static TSGrowableArray<SEDriverInfo> s_chatOutputDrivers;
-
-// STATIC: 0x00D4387C
-static SCritSect s_soundListCritSect;
-
-// STATIC: 0x00D438A4
-static SCritSect s_createCritSect;
-
-// STATIC: 0x00D438CC
-static TSHashTable<SOUND_INTERNAL_LOOKUP, HASHKEY_NONE> s_soundLookup;
-
-// STATIC: 0x00D438F4
-static TSGrowableArray<SEChannelGroup> s_aChannelGroups;
-
-// STATIC: 0x00D43904
-static SCritSect s_heartBeatCritSect;
-
-// STATIC: 0x00D4392C
-static int32_t s_errorCount;
-
-// STATIC: 0x00D4394C
-static float s_speakerMixLFE;
-
-// STATIC: 0x00B1D690
-static uint32_t s_nextSoundID = 1;
-
-// STATIC: 0x00B1D694
-static float s_invalid = std::numeric_limits<float>::quiet_NaN();
-
-// STATIC: 0x00B1D698
-static TSList<SEWaveDataNode, TSGetLink<SEWaveDataNode> > s_waveDataList;
-
-// STATIC: 0x00B1D6A4
-static TSList<SESoundInternal, TSGetLink<SESoundInternal> > s_soundList;
-
-// STATIC: 0x00B1D6B0
-static TSExplicitList<SESoundInternal, offsetof(SESoundInternal, m_deleteLink)> s_deleteList;
-
-// STATIC: 0x00B1D6BC
-static TSExplicitList<SESoundInternal, offsetof(SESoundInternal, m_objectLink)> s_objectList;
-
-// STATIC: 0x00B1D6C8
-static TSExplicitList<SESoundInternal, offsetof(SEFileSound, m_goLink)> s_goList;
-
-// STATIC: 0x00B1D798
-static float s_speakerMixFront = 0.6f;
-
-// STATIC: 0x00B1D79C
-static float s_speakerMixCenter = 0.001f;
-
-// STATIC: 0x00B1D7A0
-static float s_speakerMixBack = 0.2f;
-
-// STATIC: 0x00B1D7A4
-static float s_speakerMixSide = 0.001f;
-
-// VERIFY: c1b1c1a2 auto
-// OFFSET: 0x00877E10
-void SE2::Log_Write(uint32_t line, const char* file, FMOD_RESULT result, const char* format, ...) {
-    char buffer[512] = "";
-    char text[512];
-
-    if (s_errorCount < 200) {
-        if (SStrLen(format)) {
-            va_list args;
-            va_start(args, format);
-            SStrVPrintf(buffer, sizeof(buffer), format, args);
-            va_end(args);
-        }
-
-        if (result != FMOD_OK) {
-            SStrPrintf(text, sizeof(text), " -######## FMOD ERROR! (err %d) %s", result, FMOD_ErrorString(result));
-
-            if (result != FMOD_ERR_FILE_NOTFOUND) {
-                SLogWrite(s_log, text);
-            }
-
-            DebugLog("%s\n", text);
-
-            if (SStrLen(format)) {
-                if (result != FMOD_ERR_FILE_NOTFOUND) {
-                    SLogWrite(s_log, buffer);
-                }
-
-                DebugLog("%s\n", buffer);
-            }
-
-            SStrPrintf(text, sizeof(text), "%s(%d)", file, line);
-
-            if (result != FMOD_ERR_FILE_NOTFOUND) {
-                SLogWrite(s_log, text);
-            }
-
-            DebugLog("%s\n", text);
-
-            if (result != FMOD_ERR_FILE_NOTFOUND) {
-                SLogFlush(s_log);
-                s_errorCount++;
-            }
-        } else {
-            SLogWrite(s_log, buffer);
-            DebugLog("%s\n", buffer);
-            SLogFlush(s_log);
-        }
+namespace {
+
+// A sound without a place in the world plays at this level on each side.
+constexpr float TwoDimensionalGain = 0.6f;
+constexpr float NoValue = std::numeric_limits<float>::quiet_NaN();
+constexpr int32_t MaxLoggedErrors = 200;
+
+struct ChannelGroup {
+    uint32_t hash = 0;
+    int32_t parent = -1;
+    float volume = 1.0f;
+    float muteVolume = 1.0f;
+    bool dirty = false;
+};
+
+// The decoded data of one file, shared by the sounds that play it.
+struct CacheEntry {
+    std::string key;
+    audio::SoundId sound = 0;
+    int32_t references = 0;
+    // What the entry counts for in the cache: the file's size while it loads, then the size of its decoded sound.
+    int64_t size = 0;
+    bool measured = false;
+};
+
+enum class SoundKind {
+    File,
+    Memory,
+};
+
+class ArchiveFile final : public audio::FileSource {
+    public:
+    explicit ArchiveFile(SFileImpl* file) : m_file(file) {}
+    ArchiveFile(const ArchiveFile&) = delete;
+    ArchiveFile& operator=(const ArchiveFile&) = delete;
+
+    ~ArchiveFile() override { SFileCloseFile(m_file); }
+
+    size_t size() override { return SFileGetFileSize(m_file, nullptr); }
+
+    size_t read(std::span<std::byte> into) override {
+        uint32_t read = 0;
+        SFile::SetReadFatal(false);
+        SFileReadFile(m_file, into.data(), static_cast<uint32_t>(into.size()), &read, nullptr, 0);
+        SFile::SetReadFatal(true);
+        return read;
     }
 
-    if (s_errorCount == 200) {
-        SStrPrintf(text, sizeof(text), " -######## TOO MANY ERRORS. NO FURTHER ERRORS WILL BE LOGGED.");
-        SLogWrite(s_log, text);
-        DebugLog("%s\n", text);
-        SLogFlush(s_log);
+    private:
+    SFileImpl* m_file;
+};
+
+std::unique_ptr<audio::Engine> s_engine;
+bool s_initialized;
+bool s_reverbEnabled;
+HSLOG s_log;
+uint32_t s_logFlags;
+int32_t s_errorCount;
+bool (*s_positionCallback)(uint64_t, C3Vector*);
+float (*s_volumeCallback)(SESoundUserData*);
+void (*s_deviceChangeCallback)();
+std::vector<ChannelGroup> s_channelGroups; // the first one is the master
+std::vector<std::unique_ptr<SESoundInternal>> s_sounds; // in the order of their ids
+std::vector<std::unique_ptr<CacheEntry>> s_cache; // oldest first
+int64_t s_cacheBytes;
+std::vector<std::string> s_outputDevices; // the first one is the system's default
+std::string s_gameOutputDeviceName;
+char s_noDeviceName[1];
+uint32_t s_nextSoundId = 1;
+uint32_t s_lastDeleteTime;
+uint32_t s_lastFadeTime;
+uint64_t s_starvedLogged;
+uint32_t s_starvedLogTime;
+std::vector<uint8_t> s_dirtyGroups;
+
+void WriteLog(const char* text) {
+    SLogWrite(s_log, "%s", text);
+    DebugLog("%s\n", text);
+    SLogFlush(s_log);
+}
+
+void LogError(const char* format, ...) __attribute__((format(printf, 1, 2)));
+
+void LogError(const char* format, ...) {
+    if (s_errorCount > MaxLoggedErrors) {
+        return;
+    }
+    if (s_errorCount == MaxLoggedErrors) {
+        WriteLog(" -######## TOO MANY ERRORS. NO FURTHER ERRORS WILL BE LOGGED.");
         s_errorCount++;
-    }
-}
-
-// VERIFY: c34ee9ff manual
-// OFFSET: 0x00878010
-void SE2::Log_Write(const char* format, ...) {
-    char buffer[512] = "";
-
-    if (SStrLen(format)) {
-        va_list args;
-        va_start(args, format);
-        SStrVPrintf(buffer, sizeof(buffer), format, args);
-        va_end(args);
-    }
-
-    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, buffer);
-}
-
-// VERIFY: 989f34e0 auto
-// OFFSET: 0x00878080
-void SE2::ErrCheck(uint32_t line, const char* file, FMOD_RESULT result) {
-    if (result != FMOD_OK && result != FMOD_ERR_CHANNEL_STOLEN && result != FMOD_ERR_INVALID_HANDLE && result != FMOD_ERR_OUTPUT_DRIVERCALL) {
-        SE2::Log_Write(line, file, result, "");
-    }
-}
-
-// VERIFY: 8f001a74 auto
-// OFFSET: 0x008780B0
-static void* F_CALLBACK FSoundAllocCallback(unsigned int size, FMOD_MEMORY_TYPE type) {
-    return SMemAlloc(size, "FMod", 0, SMEM_FLAG_ZEROMEMORY);
-}
-
-// VERIFY: 49d4c190 auto
-// OFFSET: 0x008780D0
-static void* F_CALLBACK FSoundReallocCallback(void* ptr, unsigned int size, FMOD_MEMORY_TYPE type) {
-    return SMemReAlloc(ptr, size, "FMod", 0, 0);
-}
-
-// VERIFY: b13ef644 auto
-// OFFSET: 0x008780F0
-static void F_CALLBACK FSoundFreeCallback(void* ptr, FMOD_MEMORY_TYPE type) {
-    SMemFree(ptr, "FMod", 0, 0);
-}
-
-// VERIFY: 8b89c458 manual
-// OFFSET: 0x00887370
-SEStreamCallbacks::~SEStreamCallbacks() {
-}
-
-// VERIFY: d276738b auto
-// OFFSET: 0x005EEB70
-void SEStreamCallbacks::Delete() {
-}
-
-// VERIFY: 762ff4ed manual
-// OFFSET: 0x00878110
-void SEStreamCallbacks::DiscardSamples(uint32_t position, uint32_t count) {
-    float buffer[1024];
-
-    while (count > 0) {
-        uint32_t samples = count;
-
-        if (samples >= 1024) {
-            samples = 1024;
-        }
-
-        this->GetSamples(position, samples, buffer);
-        position += samples;
-        count -= samples;
-    }
-}
-
-// VERIFY: acfed1e3 auto
-// OFFSET: 0x0087B300
-static FMOD_RESULT F_CALLBACK SEOpenCallback(const char* name, int unicode, unsigned int* filesize, void** handle, void** userdata) {
-    uint32_t id = atol(name);
-
-    s_soundListCritSect.Enter();
-
-    SOUND_INTERNAL_LOOKUP* lookup = s_soundLookup.Ptr(id, s_lookupKey);
-
-    if (!lookup) {
-        s_soundListCritSect.Leave();
-        return FMOD_ERR_FILE_NOTFOUND;
-    }
-
-    SEFileSound* pSEDiskSound = static_cast<SEFileSound*>(lookup->m_sound);
-    STORM_ASSERT(pSEDiskSound->m_file != NULL);
-    *filesize = SFileGetFileSize(pSEDiskSound->m_file, nullptr);
-    *handle = pSEDiskSound->m_file;
-    *userdata = nullptr;
-    pSEDiskSound->m_file = nullptr;
-
-    s_soundListCritSect.Leave();
-
-    return FMOD_OK;
-}
-
-// VERIFY: 50552f3b auto
-// OFFSET: 0x00878170
-static FMOD_RESULT F_CALLBACK SECloseCallback(void* handle, void* userdata) {
-    return SFileCloseFile(static_cast<SFileImpl*>(handle)) ? FMOD_OK : FMOD_ERR_INVALID_HANDLE;
-}
-
-// VERIFY: d7ddbcdc auto
-// OFFSET: 0x00878190
-static FMOD_RESULT F_CALLBACK SEReadCallback(void* handle, void* buffer, unsigned int sizebytes, unsigned int* bytesread, void* userdata) {
-    uint32_t read = 0;
-
-    SFile::SetReadFatal(false);
-    int32_t success = SFileReadFile(static_cast<SFileImpl*>(handle), buffer, sizebytes, &read, nullptr, 0);
-    SFile::SetReadFatal(true);
-
-    *bytesread = read;
-
-    if (success) {
-        return FMOD_OK;
-    }
-
-    return SErrGetLastError() == 38 ? FMOD_ERR_FILE_EOF : FMOD_ERR_INTERNAL;
-}
-
-// VERIFY: e534e8af auto
-// OFFSET: 0x00878200
-static FMOD_RESULT F_CALLBACK SESeekCallback(void* handle, unsigned int pos, void* userdata) {
-    SFile::SetFilePointer(static_cast<SFileImpl*>(handle), pos, nullptr, 0);
-    return FMOD_OK;
-}
-
-// VERIFY: ee2176eb manual
-// OFFSET: 0x0087B180
-static FMOD_RESULT F_CALLBACK SENonBlockCallback(FMOD_SOUND* fmodSound, FMOD_RESULT result) {
-    void* uHashKey = nullptr;
-    FMOD_RESULT r = reinterpret_cast<FMOD::Sound*>(fmodSound)->getUserData(&uHashKey);
-
-    SE_ERRCHECK(r);
-    STORM_ASSERT(uHashKey);
-
-    if (r != FMOD_OK) {
-        STORM_ASSERT(0);
-        return r;
-    }
-
-    s_soundListCritSect.Enter();
-
-    SOUND_INTERNAL_LOOKUP* lookup = s_soundLookup.Ptr(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(uHashKey)), s_lookupKey);
-
-    if (!lookup) {
-        s_soundListCritSect.Leave();
-        return FMOD_OK;
-    }
-
-    SEFileSound* self = static_cast<SEFileSound*>(lookup->m_sound);
-
-    if (result != FMOD_OK) {
-        self->m_deleteDelay = 0;
-        STORM_ASSERT(self->m_pFMODChannel == NULL);
-        s_deleteList.LinkToTail(self);
-
-        for (SESoundInternal* other = s_soundList.Head(); other; other = s_soundList.Next(other)) {
-            if (other->m_type == SESOUNDTYPE_FILE && static_cast<SEFileSound*>(other)->m_pFMODSound == reinterpret_cast<FMOD::Sound*>(fmodSound) && !other->m_pFMODChannel) {
-                s_deleteList.LinkToTail(other);
-            }
-        }
-
-        s_soundListCritSect.Leave();
-        return result;
-    }
-
-    for (SESoundInternal* other = s_soundList.Head(); other; other = s_soundList.Next(other)) {
-        if (other->m_type == SESOUNDTYPE_FILE && static_cast<SEFileSound*>(other)->m_pFMODSound == reinterpret_cast<FMOD::Sound*>(fmodSound) && !other->m_pFMODChannel) {
-            s_goList.LinkToTail(other);
-        }
-    }
-
-    s_soundListCritSect.Leave();
-
-    s_createCritSect.Enter();
-
-    if (self->m_cached) {
-        STORM_ASSERT(self->m_pSoundCacheNode);
-        self->m_pSoundCacheNode->loaded = 1;
-    }
-
-    s_createCritSect.Leave();
-
-    return FMOD_OK;
-}
-
-// VERIFY: 3179309f manual
-// OFFSET: 0x0087B390
-static FMOD_RESULT F_CALLBACK SoundEndedCallback(FMOD_CHANNEL* channel, FMOD_CHANNEL_CALLBACKTYPE type, int command, unsigned int commanddata1, unsigned int commanddata2) {
-    if (type != FMOD_CHANNEL_CALLBACKTYPE_END) {
-        return FMOD_OK;
-    }
-
-    void* uHashKey = nullptr;
-    FMOD_RESULT r = reinterpret_cast<FMOD::Channel*>(channel)->getUserData(&uHashKey);
-    SE_ERRCHECK(r);
-    STORM_ASSERT(uHashKey);
-
-    s_soundListCritSect.Enter();
-
-    SOUND_INTERNAL_LOOKUP* lookup = s_soundLookup.Ptr(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(uHashKey)), s_lookupKey);
-
-    if (!lookup) {
-        s_soundListCritSect.Leave();
-        return FMOD_OK;
-    }
-
-    SESoundInternal* sound = lookup->m_sound;
-
-    {
-        SESound handle;
-
-        if (!sound->m_handle) {
-            sound->AttachHandle(handle);
-        }
-
-        if (sound->m_finishedCallback) {
-            sound->m_finishedCallback(sound->m_handle, sound->m_finishedParam);
-        }
-
-        if (sound->m_finishedCallback2) {
-            sound->m_finishedCallback2(sound->m_handle, sound->m_finishedParam2);
-        }
-
-        sound->m_pFMODChannel = nullptr;
-        s_deleteList.LinkToTail(sound);
-    }
-
-    s_soundListCritSect.Leave();
-
-    return FMOD_OK;
-}
-
-// VERIFY: c125944a auto
-// OFFSET: 0x00878220
-FMOD_RESULT F_CALLBACK SEChatSound::DSPSeekCallback(FMOD_DSP_STATE* dspState, unsigned int position) {
-    void* userdata;
-    FMOD_RESULT result = reinterpret_cast<FMOD::DSP*>(dspState->instance)->getUserData(&userdata);
-
-    if (result != FMOD_OK) {
-        return result;
-    }
-
-    SEChatSound* sound = static_cast<SEChatSound*>(userdata);
-    int32_t count = position - sound->m_position;
-
-    if (count > 0) {
-        sound->m_callbacks->DiscardSamples(sound->m_position, count);
-        sound->m_position = position;
-    }
-
-    return FMOD_OK;
-}
-
-// VERIFY: 1190c055 manual
-// OFFSET: 0x00879650
-FMOD_RESULT F_CALLBACK SEChatSound::DSPReadCallback(FMOD_DSP_STATE* dspState, float* inBuffer, float* outBuffer, unsigned int length, int inChannels, int outChannels) {
-    void* userdata;
-    FMOD_RESULT result = reinterpret_cast<FMOD::DSP*>(dspState->instance)->getUserData(&userdata);
-
-    if (result != FMOD_OK) {
-        return result;
-    }
-
-    SEChatSound* sound = static_cast<SEChatSound*>(userdata);
-
-    if (!sound || !sound->m_callbacks) {
-        STORM_ASSERT(!"sound has been nuked already");
-        return FMOD_OK;
-    }
-
-    if (sound->GetScaledVolume() < 0.01f) {
-        sound->m_callbacks->DiscardSamples(sound->m_position, length);
-    } else if (sound->m_callbacks->GetSamples(sound->m_position, length, outBuffer)) {
-        sound->m_position += length;
-        return FMOD_OK;
-    }
-
-    memset(outBuffer, 0, length * outChannels * sizeof(float));
-    sound->m_position += length;
-
-    return FMOD_OK;
-}
-
-// VERIFY: 08c7d138 auto
-// OFFSET: 0x008782B0
-static float ComputeRolloff(float minDistance, float maxDistance, float distance) {
-    if (distance >= maxDistance) {
-        return 0.0f;
-    }
-
-    if (minDistance < distance) {
-        float rolloff = minDistance / ((distance - minDistance) * 4.0f + minDistance);
-
-        if (maxDistance * 0.9f < distance) {
-            return (1.0f - (distance - maxDistance * 0.9f) / (maxDistance - maxDistance * 0.9f)) * rolloff;
-        }
-
-        return rolloff;
-    }
-
-    return 1.0f;
-}
-
-// VERIFY: 3af3f828 auto
-// OFFSET: 0x00878320
-static float F_CALLBACK RolloffCallback(FMOD_CHANNEL* channel, float distance) {
-    float minDistance;
-    float maxDistance;
-
-    reinterpret_cast<FMOD::Channel*>(channel)->get3DMinMaxDistance(&minDistance, &maxDistance);
-
-    return ComputeRolloff(minDistance, maxDistance, distance);
-}
-
-// VERIFY: 917e3eb9 auto
-// OFFSET: 0x00878360
-int32_t SE2::GetNumInputDrivers(int32_t chatSystem) {
-    FMOD::System* system;
-
-    if (chatSystem) {
-        system = s_pChatSystem;
-
-        if (!system) {
-            system = s_enumSystem;
-        }
-    } else {
-        system = s_pGameSystem;
-    }
-
-    int32_t numDrivers = 0;
-
-    if (!system) {
-        return 0;
-    }
-
-    FMOD_OUTPUTTYPE output;
-    system->getOutput(&output);
-    system->getRecordNumDrivers(&numDrivers);
-
-    return numDrivers + 1;
-}
-
-// VERIFY: 64a21a91 manual
-// OFFSET: 0x008783B0
-bool SE2::GetInputDriverName(int32_t index, char* name, int32_t nameLength, int32_t chatSystem) {
-    FMOD::System* system;
-
-    if (chatSystem) {
-        system = s_pChatSystem;
-
-        if (!system) {
-            system = s_enumSystem;
-        }
-    } else {
-        system = s_pGameSystem;
-    }
-
-    if (!system) {
-        return false;
-    }
-
-    if (index) {
-        system->getRecordDriverName(index - 1, name, nameLength);
-        return true;
-    }
-
-    char text[64];
-    SStrCopy(text, FrameScript_GetText("SYSTEM_DEFAULT", -1, GENDER_NOT_APPLICABLE), sizeof(text));
-
-    if (text[0]) {
-        SStrCopy(name, text, nameLength);
-    } else {
-        SStrCopy(name, "System Default", nameLength);
-    }
-
-    return true;
-}
-
-// VERIFY: c3da1418 auto
-// OFFSET: 0x00878450
-int32_t SE2::GetNumOutputDrivers(int32_t chatSystem) {
-    FMOD::System* system;
-
-    if (chatSystem) {
-        system = s_pChatSystem;
-
-        if (!system) {
-            system = s_enumSystem;
-        }
-    } else {
-        system = s_pGameSystem;
-    }
-
-    int32_t numDrivers = 0;
-
-    if (!system) {
-        return 0;
-    }
-
-    FMOD_OUTPUTTYPE output;
-    system->getOutput(&output);
-    system->getNumDrivers(&numDrivers);
-
-    return numDrivers + 1;
-}
-
-// VERIFY: 3dfdd81c manual
-// OFFSET: 0x008784A0
-bool SE2::GetOutputDriverName(int32_t index, char* name, int32_t nameLength, int32_t chatSystem) {
-    FMOD::System* system;
-
-    if (chatSystem) {
-        system = s_pChatSystem;
-
-        if (!system) {
-            system = s_enumSystem;
-        }
-    } else {
-        system = s_pGameSystem;
-    }
-
-    if (!system) {
-        return false;
-    }
-
-    if (index) {
-        system->getDriverName(index - 1, name, nameLength);
-        return true;
-    }
-
-    char text[64];
-    SStrCopy(text, FrameScript_GetText("SYSTEM_DEFAULT", -1, GENDER_NOT_APPLICABLE), sizeof(text));
-
-    if (text[0]) {
-        SStrCopy(name, text, nameLength);
-    } else {
-        SStrCopy(name, "System Default", nameLength);
-    }
-
-    return true;
-}
-
-// VERIFY: 4d61055b auto
-// OFFSET: 0x00879060
-static bool DriverNameMatches(int32_t index, const char* name, int32_t output, int32_t chatSystem) {
-    char driverName[512];
-    driverName[0] = '\0';
-
-    if (output) {
-        SE2::GetOutputDriverName(index, driverName, sizeof(driverName), chatSystem);
-    } else {
-        SE2::GetInputDriverName(index, driverName, sizeof(driverName), chatSystem);
-    }
-
-    return SStrCmp(driverName, name, STORM_MAX_STR) == 0;
-}
-
-// VERIFY: a48aeeed auto
-// OFFSET: 0x008790C0
-static int32_t FindDriverIndex(const char* name, int32_t index, int32_t output, int32_t chatSystem) {
-    int32_t count = output ? SE2::GetNumOutputDrivers(chatSystem) : SE2::GetNumInputDrivers(chatSystem);
-
-    if (index >= 0 && index < count && DriverNameMatches(index, name, output, chatSystem)) {
-        return index;
-    }
-
-    for (int32_t i = 0; i < count; i++) {
-        if (i == index) {
-            continue;
-        }
-
-        char driverName[512];
-        driverName[0] = '\0';
-
-        if (output) {
-            SE2::GetOutputDriverName(i, driverName, sizeof(driverName), chatSystem);
-        } else {
-            SE2::GetInputDriverName(i, driverName, sizeof(driverName), chatSystem);
-        }
-
-        if (!SStrCmp(driverName, name, STORM_MAX_STR)) {
-            return i;
-        }
-    }
-
-    return 0;
-}
-
-// VERIFY: 1f6c3f5f manual
-// OFFSET: 0x00879180
-static void LogUsingDriver(int32_t index, const char* use, int32_t output, int32_t chatSystem) {
-    char driverName[512];
-    driverName[0] = '\0';
-
-    if (output) {
-        SE2::GetOutputDriverName(index, driverName, sizeof(driverName), chatSystem);
-    } else {
-        SE2::GetInputDriverName(index, driverName, sizeof(driverName), chatSystem);
-    }
-
-    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " - Using [%d] %s for %s", index, driverName, use);
-}
-
-// VERIFY: 7d6e3b25 manual
-// OFFSET: 0x008791F0
-int32_t SE2::GetNumInputDrivers_Cached(int32_t chatSystem) {
-    if (chatSystem) {
-        return s_chatInputDrivers.Count();
-    }
-
-    return SE2::GetNumInputDrivers(0);
-}
-
-// VERIFY: 1ea70c0e manual
-// OFFSET: 0x00879210
-bool SE2::GetInputDriverName_Cached(int32_t index, char* name, int32_t nameLength, int32_t chatSystem) {
-    FMOD::System* system;
-
-    if (chatSystem) {
-        system = s_pChatSystem;
-
-        if (!system) {
-            system = s_enumSystem;
-        }
-    } else {
-        system = s_pGameSystem;
-    }
-
-    if (!system) {
-        return false;
-    }
-
-    if (!chatSystem) {
-        return SE2::GetInputDriverName(index, name, nameLength, 0);
-    }
-
-    const char* text = index ? s_chatInputDrivers[index].m_name : FrameScript_GetText("SYSTEM_DEFAULT", -1, GENDER_NOT_APPLICABLE);
-    SStrCopy(name, text, nameLength);
-
-    return true;
-}
-
-// VERIFY: 0e97b194 auto
-// OFFSET: 0x00879290
-int32_t SE2::GetNumOutputDrivers_Cached(int32_t chatSystem) {
-    if (chatSystem) {
-        return s_chatOutputDrivers.Count();
-    }
-
-    return s_outputDrivers.Count();
-}
-
-// VERIFY: eb0105e4 manual
-// OFFSET: 0x008792B0
-bool SE2::GetOutputDriverName_Cached(int32_t index, char* name, int32_t nameLength, int32_t chatSystem) {
-    FMOD::System* system;
-
-    if (chatSystem) {
-        system = s_pChatSystem;
-
-        if (!system) {
-            system = s_enumSystem;
-        }
-    } else {
-        system = s_pGameSystem;
-    }
-
-    if (!system) {
-        return false;
-    }
-
-    const char* text;
-
-    if (chatSystem) {
-        text = index ? s_chatOutputDrivers[index].m_name : FrameScript_GetText("SYSTEM_DEFAULT", -1, GENDER_NOT_APPLICABLE);
-    } else {
-        text = index ? s_outputDrivers[index].m_name : FrameScript_GetText("SYSTEM_DEFAULT", -1, GENDER_NOT_APPLICABLE);
-    }
-
-    SStrCopy(name, text, nameLength);
-
-    return true;
-}
-
-// VERIFY: b06917d3 auto
-// OFFSET: 0x00878CD0
-char* SE2::GetCurrentGameOutputDeviceName() {
-    return s_gameOutputDeviceName;
-}
-
-// VERIFY: 9a526f4f auto
-// OFFSET: 0x00878CE0
-char* SE2::GetCurrentChatOutputDeviceName() {
-    return s_chatOutputDeviceName;
-}
-
-// VERIFY: e4bb0f9f auto
-// OFFSET: 0x00878CF0
-char* SE2::GetCurrentChatInputDeviceName() {
-    return s_chatInputDeviceName;
-}
-
-// VERIFY: 2c6d5005 manual
-// OFFSET: 0x0087A9B0
-static FMOD_RESULT F_CALLBACK SystemCallback(FMOD_SYSTEM* system, FMOD_SYSTEM_CALLBACKTYPE type, void* commanddata1, void* commanddata2) {
-    if (type != FMOD_SYSTEM_CALLBACKTYPE_DEVICELISTCHANGED || !s_deviceChangeCallback) {
-        return FMOD_OK;
-    }
-
-    int32_t count = SE2::GetNumOutputDrivers(0);
-    s_outputDrivers.SetCount(count);
-
-    for (int32_t i = 0; i < count; i++) {
-        SE2::GetOutputDriverName(i, s_outputDrivers[i].m_name, sizeof(SEDriverInfo), 0);
-    }
-
-    count = SE2::GetNumOutputDrivers(1);
-    s_chatOutputDrivers.SetCount(count);
-
-    for (int32_t i = 0; i < count; i++) {
-        SE2::GetOutputDriverName(i, s_chatOutputDrivers[i].m_name, sizeof(SEDriverInfo), 1);
-    }
-
-    count = SE2::GetNumInputDrivers(1);
-    s_chatInputDrivers.SetCount(count);
-
-    for (int32_t i = 0; i < count; i++) {
-        SE2::GetInputDriverName(i, s_chatInputDrivers[i].m_name, sizeof(SEDriverInfo), 1);
-    }
-
-    s_deviceChangeCallback();
-
-    return FMOD_OK;
-}
-
-// VERIFY: 76e44746 auto
-// OFFSET: 0x0087ACC0
-FMOD_RESULT SE2::SetDeviceChangeCallback(void (*callback)()) {
-    s_deviceChangeCallback = callback;
-    return s_pGameSystem->setCallback(FMOD_SYSTEM_CALLBACKTYPE_DEVICELISTCHANGED, SystemCallback);
-}
-
-// VERIFY: a64b076d auto
-// OFFSET: 0x00878290
-void SE2::EnableReverb(BOOL enable) {
-    s_reverbEnabled = enable;
-}
-
-// VERIFY: 9f66d261 auto
-// OFFSET: 0x008782A0
-BOOL SE2::IsReverbEnabled() {
-    return s_reverbEnabled;
-}
-
-// VERIFY: a400a356 auto
-// OFFSET: 0x00878540
-void SE2::LockSoundList() {
-    s_soundListCritSect.Enter();
-}
-
-// VERIFY: 05fd4347 auto
-// OFFSET: 0x00878550
-void SE2::UnlockSoundList() {
-    s_soundListCritSect.Leave();
-}
-
-// VERIFY: d2076f78 auto
-// OFFSET: 0x00878CB0
-BOOL SE2::IsInitialized() {
-    return s_initialized;
-}
-
-// VERIFY: f294f661 auto
-// OFFSET: 0x00878CC0
-BOOL SE2::IsChatSoundInitialized() {
-    return SE2::sm_bCaptureInitialized;
-}
-
-// VERIFY: 6032fe76 auto
-// OFFSET: 0x00878D00
-FMOD_RESULT SE2::CreateDSPByType(FMOD_DSP_TYPE type, FMOD::DSP** dsp) {
-    return s_pGameSystem->createDSPByType(type, dsp);
-}
-
-// VERIFY: 8707a03f auto
-// OFFSET: 0x00878D20
-FMOD_RESULT SE2::SetDspParam(FMOD::DSP* dsp, int32_t index, float value) {
-    return dsp->setParameter(index, value);
-}
-
-// VERIFY: 9d59e5ff auto
-// OFFSET: 0x00878D40
-FMOD_RESULT SE2::BypassDsp(FMOD::DSP* dsp, bool bypass) {
-    return dsp->setBypass(bypass);
-}
-
-// VERIFY: 56a810d4 auto
-// OFFSET: 0x00878D60
-FMOD_RESULT SE2::EnableDSP(FMOD::DSP* dsp, bool active) {
-    return dsp->setActive(active);
-}
-
-// VERIFY: 2dcee2b9 auto
-// OFFSET: 0x00878D80
-FMOD_RESULT SE2::DspDestroy(FMOD::DSP* dsp) {
-    dsp->remove();
-    dsp->release();
-    return FMOD_OK;
-}
-
-// VERIFY: 11691829 auto
-// OFFSET: 0x00878DA0
-FMOD_RESULT SE2::ConnectDspToChannelGroup(FMOD::DSP* dsp, FMOD::ChannelGroup* channelGroup) {
-    FMOD::DSP* head;
-    FMOD::DSP* output;
-
-    channelGroup->getDSPHead(&head);
-    head->getOutput(0, &output);
-    head->disconnectAll(false, true);
-    output->addInput(dsp);
-    dsp->addInput(head);
-
-    return FMOD_OK;
-}
-
-// VERIFY: abe7e5f3 auto
-// OFFSET: 0x00878DF0
-int32_t SE2::GetChannelGroupNumChannels(FMOD::ChannelGroup* pChannelGroup) {
-    STORM_ASSERT(pChannelGroup);
-    int32_t numChannels = 0;
-    pChannelGroup->getNumChannels(&numChannels);
-    return numChannels;
-}
-
-// VERIFY: c41e4fce auto
-// OFFSET: 0x00878E10
-FMOD::ChannelGroup* SE2::CreateChannelGroup(const char* name) {
-    FMOD::ChannelGroup* channelGroup = nullptr;
-    s_pGameSystem->createChannelGroup(name, &channelGroup);
-    return channelGroup;
-}
-
-// VERIFY: 7d73280f auto
-// OFFSET: 0x00878E40
-FMOD_RESULT SE2::DestroyChannelGroup(FMOD::ChannelGroup* channelGroup) {
-    return channelGroup->release();
-}
-
-// VERIFY: a4d562bb auto
-// OFFSET: 0x00878E50
-FMOD_RESULT SE2::AddChannelToChannelGroup(FMOD::Channel* channel, FMOD::ChannelGroup* channelGroup) {
-    return channel->setChannelGroup(channelGroup);
-}
-
-// VERIFY: 91f37a92 auto
-// OFFSET: 0x00878E70
-FMOD_RESULT SE2::SetFMODChannelGroupVolume(FMOD::ChannelGroup* channelGroup, float volume) {
-    return channelGroup->setVolume(volume);
-}
-
-// VERIFY: b9738bd4 auto
-// OFFSET: 0x00879320
-void SE2::SetListenerAttributes(const C3Vector* position, const C3Vector* forward, const C3Vector* up, const C3Vector* velocity) {
-    if (!s_initialized) {
         return;
     }
-
-    s_pGameSystem->set3DListenerAttributes(0, reinterpret_cast<const FMOD_VECTOR*>(position), reinterpret_cast<const FMOD_VECTOR*>(velocity), reinterpret_cast<const FMOD_VECTOR*>(forward), reinterpret_cast<const FMOD_VECTOR*>(up));
+    char text[512];
+    va_list args;
+    va_start(args, format);
+    SStrVPrintf(text, sizeof(text), format, args);
+    va_end(args);
+    WriteLog(text);
+    s_errorCount++;
 }
 
-// VERIFY: 78a13624 manual
-// OFFSET: 0x00879350
-bool SE2::GetListenerPosition(C3Vector* position) {
-    return s_initialized && position && s_pGameSystem->get3DListenerAttributes(0, reinterpret_cast<FMOD_VECTOR*>(position), nullptr, nullptr, nullptr) == FMOD_OK;
+void LogInitFailed(const char* reason) {
+    WriteLog(" -###########################################################################################");
+    SE2::Log_Write(" -######## ERROR INITIALIZING (%s). ALL GAME SOUND DISABLED.", reason);
+    WriteLog(" -###########################################################################################");
 }
 
-// VERIFY: 908e27b2 auto
-// OFFSET: 0x00879460
-void SE2::SetMasterVolume(float volume) {
-    if (s_initialized && volume >= 0.0f && volume <= 1.0f) {
-        s_aChannelGroups[0].m_volume = volume;
-        s_aChannelGroups[0].m_dirty = 1;
+audio::Vec3 ToVec3(const C3Vector& v) {
+    return { v.x, v.y, v.z };
+}
+
+int32_t SettingValue(const char* name, int32_t fallback) {
+    const CVar* setting = CVar::Lookup(name);
+    return setting ? setting->m_intValue : fallback;
+}
+
+bool EndsWith(std::string_view text, std::string_view ending) {
+    if (text.size() < ending.size()) {
+        return false;
     }
-}
-
-// VERIFY: c5ed9679 auto
-// OFFSET: 0x008794A0
-void SE2::MuteAllSound(bool mute) {
-    if (s_initialized) {
-        s_aChannelGroups[0].m_muteVolume = mute ? 0.0f : 1.0f;
-        s_aChannelGroups[0].m_dirty = 1;
+    for (size_t i = 0; i < ending.size(); i++) {
+        if (std::tolower(static_cast<unsigned char>(text[text.size() - ending.size() + i])) != ending[i]) {
+            return false;
+        }
     }
+    return true;
 }
 
-// VERIFY: d860b528 auto
-// OFFSET: 0x008794E0
-void SE2::SetReverb(const FMOD_REVERB_PROPERTIES* properties) {
-    if (!s_initialized) {
-        return;
+std::string CacheKey(std::string_view filename) {
+    std::string key(filename);
+    for (char& c : key) {
+        c = c == '/' ? '\\' : static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     }
-
-    s_pGameSystem->setReverbProperties(properties);
+    return key;
 }
 
-// VERIFY: d9256c5e manual
-// OFFSET: 0x0087A6F0
-static SEChannelGroup* FindOrCreateChannelGroup(const char* name, bool create, bool childOfMaster) {
+ChannelGroup* FindChannelGroup(const char* name, bool create, bool childOfMaster) {
     if (!s_initialized) {
         return nullptr;
     }
-
-    uint32_t hash = SStrHashHT(name);
-
-    for (uint32_t i = 1; i < s_aChannelGroups.Count(); i++) {
-        if (hash == s_aChannelGroups[i].m_hash) {
-            return &s_aChannelGroups[i];
+    const uint32_t hash = SStrHashHT(name);
+    for (size_t i = 1; i < s_channelGroups.size(); i++) {
+        if (s_channelGroups[i].hash == hash) {
+            return &s_channelGroups[i];
         }
     }
-
     if (!create) {
         return nullptr;
     }
-
-    SEChannelGroup* group = s_aChannelGroups.New();
-    group->m_volume = 1.0f;
-    group->m_hash = hash;
-    group->m_muteVolume = 1.0f;
-    group->m_dirty = 1;
-    group->m_parent = childOfMaster ? 0 : -1;
-
-    return group;
+    ChannelGroup group;
+    group.hash = hash;
+    group.parent = childOfMaster ? 0 : -1;
+    group.dirty = true;
+    s_channelGroups.push_back(group);
+    return &s_channelGroups.back();
 }
 
-// VERIFY: 84a7ffbf auto
-// OFFSET: 0x0087A850
-void SE2::SetChannelGroupVolume(const char* name, float volume) {
-    if (s_initialized && volume >= 0.0f && volume <= 1.0f && name) {
-        SEChannelGroup* pSEGroup = FindOrCreateChannelGroup(name, true, true);
-        STORM_ASSERT(pSEGroup != nullptr); // 12213: "pSEGroup != __null"
-        pSEGroup->m_volume = volume;
-        pSEGroup->m_dirty = 1;
+void RefreshOutputDevices() {
+    s_outputDevices.clear();
+    s_outputDevices.emplace_back();
+    for (std::string& name : audio::Engine::outputDevices()) {
+        s_outputDevices.push_back(std::move(name));
     }
 }
 
-// VERIFY: f2659f25 auto
-// OFFSET: 0x0087A8A0
-float SE2::GetChannelGroupVolume(const char* name) {
-    if (!s_initialized) {
-        return 0.0f;
+// The name the interface shows for a device; the first one is the system's default.
+std::string OutputDeviceLabel(int32_t index) {
+    if (index == 0) {
+        const char* text = FrameScript_GetText("SYSTEM_DEFAULT", -1, GENDER_NOT_APPLICABLE);
+        return text && *text ? text : "System Default";
     }
+    return s_outputDevices[static_cast<size_t>(index)];
+}
 
-    if (name) {
-        SEChannelGroup* group = FindOrCreateChannelGroup(name, false, false);
-
-        if (group) {
-            return group->m_muteVolume * group->m_volume;
+int32_t FindOutputDevice(const char* name, int32_t index) {
+    const int32_t count = static_cast<int32_t>(s_outputDevices.size());
+    if (!name) {
+        return 0;
+    }
+    if (index >= 0 && index < count && OutputDeviceLabel(index) == name) {
+        return index;
+    }
+    for (int32_t i = 0; i < count; i++) {
+        if (OutputDeviceLabel(i) == name) {
+            return i;
         }
     }
-
-    return 1.0f;
+    return 0;
 }
 
-// VERIFY: 9f67fc4f auto
-// OFFSET: 0x0087A8E0
-void SE2::MuteChannelGroup(const char* name, bool mute) {
-    if (s_initialized && name) {
-        SEChannelGroup* group = FindOrCreateChannelGroup(name, false, false);
+}
 
-        if (group) {
-            group->m_dirty = 1;
-            group->m_muteVolume = mute ? 0.0f : 1.0f;
+class SESoundInternal {
+    public:
+    uint32_t m_id = 0;
+    SoundKind m_kind = SoundKind::File;
+    SESound* m_handle = nullptr;
+    SESoundUserData* m_userData = nullptr;
+    audio::SoundId m_sound = 0;
+    audio::VoiceId m_voice = 0;
+    CacheEntry* m_cacheEntry = nullptr;
+    std::string m_name;
+
+    float m_volume = 1.0f;
+    float m_level = 1.0f; // multiplies what is sent to the mixer
+    float m_sentVolume = 0.0f;
+    float m_fadeVolume = 0.0f;
+    float m_fadeInTime = 0.0f;
+    float m_fadeOutTime = 0.0f;
+    bool m_fadingIn = false;
+    bool m_fadingOut = false;
+    float m_pitch = 1.0f;
+    float m_panLevel = 1.0f;
+    int32_t m_priority = SE2_PRIORITY_UNSET;
+    int32_t m_channelGroup = 0;
+
+    bool m_spatial = false;
+    bool m_looping = false;
+    bool m_reverb = true;
+    bool m_streaming = false; // asked by the caller: never dropped for being inaudible
+    bool m_randomStart = false;
+    bool m_software = false;
+    bool m_play = false;      // Play() was called
+    bool m_started = false;   // the voice runs
+    bool m_ended = false;     // the voice reached its end or was stopped: no longer playing, whatever was asked
+    bool m_stop = false;
+    bool m_loadCompleted = false;
+    bool m_attachedToObject = false;
+    bool m_deleting = false;
+    int32_t m_deleteDelay = 500;
+    uint32_t m_playTime = 0;
+
+    C3Vector m_position { NoValue, NoValue, NoValue };
+    CRange m_distanceRange { NoValue, NoValue };
+    float m_coneInsideAngle = 360.0f;
+    float m_coneOutsideAngle = 360.0f;
+    float m_coneOutsideVolume = 1.0f;
+    C3Vector m_coneOrientation { 0.0f, 0.0f, 0.0f };
+    uint64_t m_objectGUID = 0;
+
+    SESoundGroup m_loadSoundGroup = 0;
+    SESoundGroup m_soundGroup = 0;
+
+    SESound::FinishedCallback m_finishedCallback = nullptr;
+    void* m_finishedParam = nullptr;
+    SESound::FinishedCallback m_finishedCallback2 = nullptr;
+    void* m_finishedParam2 = nullptr;
+    SESound::EffectChainCallback m_effectChainCallback = nullptr;
+    std::string m_effectChainName;
+
+    static SESoundInternal* Create(SoundKind kind);
+    ~SESoundInternal();
+
+    void AttachHandle(SESound& handle) {
+        this->m_handle = &handle;
+        handle.m_pMySESound = this;
+    }
+
+    float GetScaledVolume() const;
+    void UpdateVolume();
+    void ScheduleDelete(int32_t delay);
+    void Ended();
+    void StopVoice();
+    void CompleteLoad();
+    void Play();
+};
+
+namespace {
+
+SESoundInternal* FindSound(uint32_t id) {
+    auto it = std::lower_bound(s_sounds.begin(), s_sounds.end(), id, [](const std::unique_ptr<SESoundInternal>& sound, uint32_t value) { return sound->m_id < value; });
+    return it != s_sounds.end() && (*it)->m_id == id ? it->get() : nullptr;
+}
+
+void ReleaseCacheEntry(CacheEntry* entry) {
+    entry->references--;
+    if (entry->references > 0 || !s_engine || s_engine->soundState(entry->sound) != audio::SoundState::Failed) {
+        return;
+    }
+    // A file that could not be read is asked again next time.
+    s_engine->releaseSound(entry->sound);
+    s_cacheBytes -= entry->size;
+    std::erase_if(s_cache, [entry](const std::unique_ptr<CacheEntry>& other) { return other.get() == entry; });
+}
+
+// A compressed file decodes to many times its size: the cache counts what it holds, not what was read. For the
+// uncompressed files, nearly all of them, the two are the same.
+void MeasureCache() {
+    for (const std::unique_ptr<CacheEntry>& entry : s_cache) {
+        if (entry->measured) {
+            continue;
+        }
+        const audio::SoundState state = s_engine->soundState(entry->sound);
+        if (state == audio::SoundState::Loading) {
+            continue;
+        }
+        entry->measured = true;
+        if (state == audio::SoundState::Ready) {
+            const audio::SoundInfo info = s_engine->soundInfo(entry->sound);
+            const int64_t held = static_cast<int64_t>(info.frames) * info.channels * static_cast<int64_t>(sizeof(int16_t));
+            s_cacheBytes += held - entry->size;
+            entry->size = held;
         }
     }
 }
 
-// VERIFY: 9432539d manual
-// OFFSET: 0x0087A920
-void SE2::StopAllSounds(const char* channelGroup, float fadeOutTime) {
-    if (!s_initialized) {
+void PurgeCache(bool all) {
+    if (s_engine) {
+        MeasureCache();
+    }
+    int64_t maxBytes = std::clamp(SettingValue("Sound_MaxCacheSizeInBytes", 0x1000000), 0x400000, 0x8000000);
+    if (all) {
+        maxBytes = -1;
+    }
+    if (s_cacheBytes <= maxBytes) {
         return;
     }
-
-    SEChannelGroup* group = FindOrCreateChannelGroup(channelGroup, false, false);
-
-    if (!group) {
-        return;
-    }
-
-    int32_t index = group - s_aChannelGroups.Ptr();
-
-    s_soundListCritSect.Enter();
-
-    for (SESoundInternal* sound = s_soundList.Head(); sound; sound = s_soundList.Next(sound)) {
-        if (sound->m_channelGroup == index) {
-            sound->m_fadeOutTime = fadeOutTime;
-            sound->m_bFadingIn = 0;
-            sound->m_bFadingOut = 1;
+    std::erase_if(s_cache, [maxBytes](const std::unique_ptr<CacheEntry>& entry) {
+        if (entry->references > 0 || s_cacheBytes <= maxBytes) {
+            return false;
         }
-    }
-
-    s_soundListCritSect.Leave();
-}
-
-// VERIFY: ad3ee713 manual
-// OFFSET: 0x00878AD0
-FMOD::SoundGroup* SE2::CreateSoundGroup(const char* name, int32_t maxAudible) {
-    FMOD::SoundGroup* soundGroup = nullptr;
-
-    FMOD_RESULT result = s_pGameSystem->createSoundGroup(name, &soundGroup);
-    SE_ERRCHECK(result);
-
-    result = soundGroup->setMaxAudible(maxAudible);
-    SE_ERRCHECK(result);
-
-    return soundGroup;
-}
-
-// VERIFY: d9c047a9 manual
-// OFFSET: 0x00878B60
-void SE2::SetSoundGroupMaxAudibleBehavior(FMOD::SoundGroup* soundGroup, SE2_MAX_AUDIBLE_BEHAVIOR behavior, float muteFadeSpeed) {
-    if (!soundGroup) {
-        return;
-    }
-
-    FMOD_RESULT result;
-
-    switch (behavior) {
-        case SE2_MAX_AUDIBLE_MUTE:
-            result = soundGroup->setMaxAudibleBehavior(FMOD_SOUNDGROUP_BEHAVIOR_MUTE);
-            SE_ERRCHECK(result);
-            result = soundGroup->setMuteFadeSpeed(muteFadeSpeed);
-            SE_ERRCHECK(result);
-            break;
-
-        case SE2_MAX_AUDIBLE_STEAL_LOWEST:
-            result = soundGroup->setMaxAudibleBehavior(FMOD_SOUNDGROUP_BEHAVIOR_STEALLOWEST);
-            SE_ERRCHECK(result);
-            break;
-
-        case SE2_MAX_AUDIBLE_FAIL:
-            result = soundGroup->setMaxAudibleBehavior(FMOD_SOUNDGROUP_BEHAVIOR_FAIL);
-            SE_ERRCHECK(result);
-            break;
-    }
-}
-
-// VERIFY: e1f2bd0a auto
-// OFFSET: 0x00878C90
-FMOD_RESULT SE2::ReleaseSoundGroup(FMOD::SoundGroup* soundGroup) {
-    if (soundGroup) {
-        return soundGroup->release();
-    }
-
-    return FMOD_OK;
-}
-
-// VERIFY: 3a3e49bd auto
-// OFFSET: 0x00878930
-void SE2::SetUserMonitorDSPCallback(void (*callback)(float*, uint32_t)) {
-    s_userMonitorDSPCallback = callback;
-}
-
-// VERIFY: 73c92b66 auto
-// OFFSET: 0x00878940
-FMOD_RESULT SE2::AttachMonitorDSP(SESound* sound) {
-    return sound->m_pMySESound->m_pFMODChannel->addDSP(s_monitorDSP);
-}
-
-// VERIFY: 82b7c600 auto
-// OFFSET: 0x00878960
-static FMOD_RESULT F_CALLBACK MonitorDSPCallback(FMOD_DSP_STATE* dspState, float* inBuffer, float* outBuffer, unsigned int length, int inChannels, int outChannels) {
-    memcpy(outBuffer, inBuffer, length * sizeof(float));
-
-    if (s_userMonitorDSPCallback) {
-        s_userMonitorDSPCallback(inBuffer, length);
-    }
-
-    return FMOD_OK;
-}
-
-// VERIFY: da7f71ea manual
-// OFFSET: 0x008789A0
-static FMOD::DSP* CreateMonitorDSP() {
-    FMOD_DSP_DESCRIPTION description;
-    memset(&description, 0, sizeof(description));
-
-    SStrCopy(description.name, "Monitor DSP", sizeof(description.name));
-    description.channels = 0;
-    description.read = MonitorDSPCallback;
-    description.userdata = reinterpret_cast<void*>(0x12345);
-
-    s_pChatSystem->createDSP(&description, &s_monitorDSP);
-
-    return s_monitorDSP;
-}
-
-// VERIFY: b952975e auto
-// OFFSET: 0x00878A20
-void SE2::SetPrimaryCaptureCallback(SECaptureCallbacks* callbacks) {
-    s_primaryCaptureCallbacks = callbacks;
-}
-
-// VERIFY: 2b6f05ba auto
-// OFFSET: 0x00878A30
-void SE2::SetAlternateCaptureCallback(SECaptureCallbacks* callbacks) {
-    s_alternateCaptureCallbacks = callbacks;
-}
-
-// VERIFY: 2d10e8bd auto
-// OFFSET: 0x00878A40
-void SE2::ActivateAlternateCaptureCallback() {
-    s_heartBeatCritSect.Enter();
-    s_captureCallbacks = s_alternateCaptureCallbacks;
-    s_heartBeatCritSect.Leave();
-}
-
-// VERIFY: 94f19c43 auto
-// OFFSET: 0x00878A60
-bool SE2::AlternateCaptureCallbackIsActive() {
-    return s_captureCallbacks == s_alternateCaptureCallbacks;
-}
-
-// VERIFY: af0e40be auto
-// OFFSET: 0x00878A80
-void SE2::ActivatePrimaryCaptureCallback() {
-    s_heartBeatCritSect.Enter();
-    s_captureCallbacks = s_primaryCaptureCallbacks;
-    s_heartBeatCritSect.Leave();
-}
-
-// VERIFY: c9d66fe5 manual
-// OFFSET: 0x00878AA0
-bool SE2::IsCapturing() {
-    bool recording = false;
-
-    if (!s_pChatSystem) {
-        return false;
-    }
-
-    s_pChatSystem->isRecording(&recording);
-
-    return recording;
-}
-
-// VERIFY: 114728bb manual
-// OFFSET: 0x008787E0
-void SE2::CaptureWork() {
-    if (!s_bCaptureWorkEnabled) {
-        return;
-    }
-
-    s_heartBeatCritSect.Enter();
-
-    uint32_t position = 0;
-    FMOD_RESULT result = s_pChatSystem->getRecordPosition(&position);
-    SE_ERRCHECK(result);
-
-    if (position != s_captureLastPosition) {
-        int32_t samples = position - s_captureLastPosition;
-
-        if (samples < 0) {
-            samples += s_captureLength;
+        if (s_engine) {
+            s_engine->releaseSound(entry->sound);
         }
-
-        if (s_captureCallbacks) {
-            void* ptr1;
-            void* ptr2;
-            uint32_t len1;
-            uint32_t len2;
-
-            result = s_pCaptureSound->lock(s_captureLastPosition * s_captureChannels * sizeof(int16_t), samples * s_captureChannels * sizeof(int16_t), &ptr1, &ptr2, &len1, &len2);
-
-            if (ptr1 && len1) {
-                s_captureCallbacks->ProcessData(static_cast<int16_t*>(ptr1), len1 / sizeof(int16_t));
-            } else {
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, "*** SoundEngine_CaptureWork : Lock failed! (%d, %d) %s", ptr1, len1, FMOD_ErrorString(result));
-            }
-
-            if (ptr2 && len2) {
-                s_captureCallbacks->ProcessData(static_cast<int16_t*>(ptr2), len2 / sizeof(int16_t));
-            }
-
-            s_pCaptureSound->unlock(ptr1, ptr2, len1, len2);
-        }
-    }
-
-    s_captureLastPosition = position;
-
-    s_heartBeatCritSect.Leave();
+        s_cacheBytes -= entry->size;
+        return true;
+    });
 }
 
-// VERIFY: 07f8cfc0 manual
-// OFFSET: 0x00879500
-void SE2::StartCapture() {
-    if (!s_pChatSystem) {
-        return;
-    }
-
-    s_bCaptureWorkEnabled = 1;
-
-    if (!SE2::sm_bCaptureInitialized) {
-        return;
-    }
-
-    bool recording = false;
-    s_pChatSystem->isRecording(&recording);
-
-    if (!recording) {
-        FMOD_RESULT result = s_pChatSystem->recordStart(s_pCaptureSound, true);
-        SE_ERRCHECK(result);
-    }
 }
 
-// VERIFY: a900c6d0 manual
-// OFFSET: 0x00879580
-void SE2::StopCapture() {
-    if (!s_pChatSystem || !SE2::sm_bCaptureInitialized) {
-        return;
+SESoundInternal* SESoundInternal::Create(SoundKind kind) {
+    static CRndSeed s_seed(0xFEAFDADA);
+
+    auto sound = std::make_unique<SESoundInternal>();
+    sound->m_id = s_nextSoundId++;
+    sound->m_kind = kind;
+    if (kind == SoundKind::File) {
+        // Sounds that end together do not all go in the same frame.
+        sound->m_deleteDelay += static_cast<int32_t>(CRandom::uint32_(s_seed) & 0x1FF);
     }
-
-    bool recording = false;
-    s_pChatSystem->isRecording(&recording);
-
-    if (recording) {
-        FMOD_RESULT result = s_pChatSystem->recordStop();
-        SE_ERRCHECK(result);
-    }
+    s_sounds.push_back(std::move(sound));
+    return s_sounds.back().get();
 }
 
-// VERIFY: cb40798f auto
-// OFFSET: 0x0087C540
-void SE2::ShutDownCapture() {
-    s_bCaptureWorkEnabled = 0;
-
-    bool recording = false;
-
-    if (s_pChatSystem) {
-        s_pChatSystem->isRecording(&recording);
-
-        if (recording) {
-            SE2::StopCapture();
-        }
-    }
-
-    SE2::HeartBeat(nullptr, nullptr);
-}
-
-// VERIFY: be2a4fb0 manual
-// OFFSET: 0x0087AD40
-SEWaveDataNode::SEWaveDataNode() {
-    this->pSound = nullptr;
-    this->hash = 0;
-    this->nRefCount = 0;
-    this->loaded = 0;
-    s_waveDataList.LinkToTail(this);
-}
-
-// VERIFY: 8989fc79 manual
-// OFFSET: 0x0087ACE0
-SEWaveDataNode::~SEWaveDataNode() {
-    this->pSound = nullptr;
-    this->hash = 0;
-    this->nRefCount = 0;
-}
-
-// VERIFY: f5aa5a13 manual
-// OFFSET: 0x0087AD70
-SESoundInternal::SESoundInternal() {
-    this->m_position.x = s_invalid;
-    this->m_position.y = s_invalid;
-    this->m_position.z = s_invalid;
-    this->m_distanceRange.l = s_invalid;
-    this->m_distanceRange.h = s_invalid;
-    this->m_channelGroup = 0;
-    this->m_mode = 0;
-    this->m_frequency = 0.0f;
-    this->m_play = 0;
-    this->m_stop = 0;
-    this->m_pitch = 1.0f;
-    this->m_randomStart = 0;
-    this->m_software = 0;
-    this->m_priority = SE2_PRIORITY_UNSET;
-    this->m_coneOrientation.x = 0.0f;
-    this->m_coneOrientation.y = 0.0f;
-    this->m_coneOrientation.z = 0.0f;
-    this->m_volume = 1.0f;
-    this->m_userData = nullptr;
-    this->m_bFadingIn = 0;
-    this->m_fadeVolume = 0.0f;
-    this->m_bFadingOut = 0;
-    this->m_fadeInTime = 0.0f;
-    this->m_playTime = 0;
-    this->m_fadeOutTime = 0.0f;
-    this->m_cached = 0;
-    this->m_finishedCallback = nullptr;
-    this->m_coneInsideAngle = 360.0f;
-    this->m_finishedCallback2 = nullptr;
-    this->m_coneOutsideAngle = 360.0f;
-    this->m_fadeOutCallback = nullptr;
-    this->m_finishedParam = nullptr;
-    this->m_coneOutsideVolume = 1.0f;
-    this->m_finishedParam2 = nullptr;
-    this->m_dspChainCallback = nullptr;
-    this->m_pszCustomDSPChainName = nullptr;
-    this->m_objectGUID = 0;
-    this->m_pFMODChannel = nullptr;
-    this->m_handle = nullptr;
-    this->m_type = SESOUNDTYPE_NONE;
-    this->m_reverb = 0;
-    this->m_loaded = 0;
-    this->m_id = s_nextSoundID;
-    this->m_deleteDelay = 500;
-    s_nextSoundID++;
-}
-
-// VERIFY: 86527066 manual
-// OFFSET: 0x0087BC80
 SESoundInternal::~SESoundInternal() {
-    s_soundListCritSect.Enter();
-
-    SOUND_INTERNAL_LOOKUP* lookup = s_soundLookup.Ptr(this->m_id, s_lookupKey);
-
-    if (lookup) {
-        s_soundLookup.Delete(lookup);
-    } else {
-        SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
-    }
-
-    s_soundListCritSect.Leave();
-
     if (this->m_handle) {
         this->m_handle->Detach();
     }
-
-    if (this->m_pFMODChannel) {
-        this->m_pFMODChannel->setCallback(FMOD_CHANNEL_CALLBACKTYPE_END, nullptr, 0);
-        this->m_pFMODChannel->stop();
-        this->m_pFMODChannel = nullptr;
+    if (this->m_voice && s_engine) {
+        s_engine->stop(this->m_voice);
     }
-
+    if (this->m_cacheEntry) {
+        ReleaseCacheEntry(this->m_cacheEntry);
+    } else if (this->m_sound && s_engine) {
+        s_engine->releaseSound(this->m_sound);
+    }
     if (this->m_userData) {
         this->m_userData->Release();
-        this->m_userData = nullptr;
-    }
-
-    if (this->m_pszCustomDSPChainName) {
-        delete[] this->m_pszCustomDSPChainName;
-        this->m_pszCustomDSPChainName = nullptr;
     }
 }
 
-// VERIFY: 7abdae88 auto
-// OFFSET: 0x008C8DE0
-BOOL SESoundInternal::IsReadyForRelease() {
-    return 1;
-}
-
-// VERIFY: 3135d777 auto
-// OFFSET: 0x008785A0
-int32_t SESoundInternal::Set3DMinMaxDistance(float minDistance, float maxDistance) {
-    this->m_distanceRange.l = minDistance;
-    this->m_distanceRange.h = maxDistance;
-
-    FMOD_RESULT result = FMOD_ERR_INTERNAL;
-
-    if (this->m_pFMODChannel) {
-        result = this->m_pFMODChannel->set3DMinMaxDistance(minDistance, maxDistance);
-    }
-
-    return result == FMOD_OK;
-}
-
-// VERIFY: d9ee1080 auto
-// OFFSET: 0x00878FD0
-float SESoundInternal::GetScaledVolume() {
-    if (!s_initialized) {
+float SESoundInternal::GetScaledVolume() const {
+    if (!s_initialized || s_channelGroups.empty()) {
         return 0.0f;
     }
-
-    STORM_ASSERT(!(m_bFadingIn && m_bFadingOut));
-
     float volume = this->m_volume;
-
-    if (this->m_bFadingIn || this->m_bFadingOut) {
+    if (this->m_fadingIn || this->m_fadingOut) {
         volume *= this->m_fadeVolume;
     }
-
-    if (s_aChannelGroups.Count()) {
-        for (int32_t group = this->m_channelGroup; group != -1; group = s_aChannelGroups[group].m_parent) {
-            volume = volume * s_aChannelGroups[group].m_volume * s_aChannelGroups[group].m_muteVolume;
-        }
-    } else {
-        volume = 0.0f;
+    for (int32_t group = this->m_channelGroup; group != -1; group = s_channelGroups[static_cast<size_t>(group)].parent) {
+        volume *= s_channelGroups[static_cast<size_t>(group)].volume * s_channelGroups[static_cast<size_t>(group)].muteVolume;
     }
-
-    if (this->m_type != SESOUNDTYPE_CHAT && s_volumeCallback) {
-        return s_volumeCallback(this->m_userData) * volume;
+    if (s_volumeCallback) {
+        volume *= s_volumeCallback(this->m_userData);
     }
-
     return volume;
 }
 
-// VERIFY: fe1b36c1 auto
-// OFFSET: 0x008796F0
 void SESoundInternal::UpdateVolume() {
-    if (this->m_pFMODChannel) {
-        this->m_pFMODChannel->setVolume(this->GetScaledVolume());
+    if (this->m_voice) {
+        this->m_sentVolume = this->GetScaledVolume();
+        s_engine->setVolume(this->m_voice, this->m_sentVolume * this->m_level);
     }
 }
 
-// VERIFY: a6a3b94a manual
-// OFFSET: 0x00879760
-void SESoundInternal::Play() {
-    STORM_ASSERT(m_pFMODChannel);
-
-    FMOD_MODE mode;
-
-    if (this->m_type == SESOUNDTYPE_FILE && this->m_randomStart && this->m_pFMODChannel->getMode(&mode) == FMOD_OK && (mode & FMOD_LOOP_NORMAL)) {
-        uint32_t length = 0;
-        FMOD_RESULT result = static_cast<SEFileSound*>(this)->m_pFMODSound->getLength(&length, FMOD_TIMEUNIT_PCMBYTES);
-        STORM_ASSERT(result == FMOD_OK);
-        result = this->m_pFMODChannel->setPosition(CRandom::dice_(length >> 1, g_rndSeed) & ~7u, FMOD_TIMEUNIT_PCMBYTES);
-        STORM_ASSERT(result == FMOD_OK);
+void SESoundInternal::ScheduleDelete(int32_t delay) {
+    if (delay >= 0) {
+        this->m_deleteDelay = delay;
     }
-
-    if (this->m_fadeInTime > 0.0f) {
-        this->m_bFadingOut = 0;
-        this->m_bFadingIn = 1;
-    } else {
-        this->m_fadeVolume = 1.0f;
-    }
-
-    this->UpdateVolume();
-
-    STORM_ASSERT(m_pFMODChannel != NULL);
-    FMOD_RESULT result = this->m_pFMODChannel->setPaused(false);
-    SE_ERRCHECK(result);
+    this->m_deleting = true;
 }
 
-// VERIFY: 75888758 manual
-// OFFSET: 0x0087EBC0
-SEFileSound::SEFileSound() {
-    this->m_file = nullptr;
-    this->unused_00E4 = 0;
-    this->unused_00E8 = 0;
-    this->m_pFMODSound = nullptr;
-    this->m_loadSoundGroup = nullptr;
-    this->m_soundGroup = nullptr;
-    this->m_loadCompleted = 0;
-    this->m_pSoundCacheNode = nullptr;
+// The voice is over: tells who asked, then the sound waits to be deleted.
+void SESoundInternal::Ended() {
+    SoundProbe::Trace("end\t%u", this->m_id);
+    this->m_voice = 0;
+    this->m_started = false;
+    // Before the callbacks: they ask whether the sound still plays, and the film player waits for "no".
+    this->m_ended = true;
 
-    s_soundListCritSect.Enter();
-    s_soundList.LinkToTail(this);
-    s_soundLookup.New(this->m_id, s_lookupKey, 0, 0)->m_sound = this;
-    s_soundListCritSect.Leave();
-
-    // STATIC: 0x00D43978
-    static CRndSeed s_seed(0xFEAFDADA);
-    this->m_deleteDelay += CRandom::uint32_(s_seed) & 0x1FF;
-}
-
-// VERIFY: 2bfa301f auto
-// OFFSET: [0x0087BDF0, 0x0087C400]
-SEFileSound::~SEFileSound() {
-    if (this->m_pSoundCacheNode) {
-        this->m_pSoundCacheNode->nRefCount--;
+    SESound handle;
+    if (!this->m_handle) {
+        this->AttachHandle(handle);
     }
-
-    if (!this->m_pSoundCacheNode && this->m_pFMODSound) {
-        this->m_pFMODSound->release();
-        this->m_pFMODSound = nullptr;
+    if (this->m_finishedCallback) {
+        this->m_finishedCallback(this->m_handle, this->m_finishedParam);
+    }
+    if (this->m_finishedCallback2) {
+        this->m_finishedCallback2(this->m_handle, this->m_finishedParam2);
+    }
+    this->ScheduleDelete(-1);
+    if (this->m_handle == &handle) {
+        handle.Detach();
     }
 }
 
-// VERIFY: c201109e auto
-// OFFSET: 0x0087BE80
-BOOL SEFileSound::IsReadyForRelease() {
-    bool ready;
-
-    if (!this->m_pFMODSound) {
-        return 1;
+void SESoundInternal::StopVoice() {
+    if (this->m_voice) {
+        s_engine->stop(this->m_voice);
+        this->Ended();
     }
-
-    this->m_pFMODSound->readyForRelease(&ready);
-
-    return ready;
 }
 
-// VERIFY: 3a718434 manual
-// OFFSET: 0x0087A070
-void SEFileSound::AbortNonBlockingLoad(FMOD_RESULT result) {
-    if (this->m_pFMODSound) {
-        if (result != FMOD_ERR_MAXAUDIBLE) {
-            char name[256];
-            this->m_pFMODSound->getName(name, sizeof(name));
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, "##### ERROR In CompleteNonBlockingLoad()! Aborting this sound! %s", name);
-        }
-
-        if (this->m_pFMODChannel) {
-            this->m_pFMODChannel->setCallback(FMOD_CHANNEL_CALLBACKTYPE_END, nullptr, 0);
-            this->m_pFMODChannel->stop();
-            this->m_pFMODChannel = nullptr;
-        }
-    }
-
-    s_soundListCritSect.Enter();
-
-    if (this->m_pSoundCacheNode) {
-        for (SESoundInternal* sound = s_soundList.Head(); sound; sound = s_soundList.Next(sound)) {
-            if (sound->m_type == SESOUNDTYPE_FILE && static_cast<SEFileSound*>(sound)->m_pFMODSound == this->m_pFMODSound && !sound->m_pFMODChannel) {
-                sound->m_deleteDelay = 0;
-                s_deleteList.LinkToTail(sound);
-            }
-        }
-    } else {
-        s_deleteList.LinkToTail(this);
-    }
-
-    s_soundListCritSect.Leave();
-}
-
-// VERIFY: 6efd50e7 manual
-// OFFSET: 0x0087B5F0
-void SEFileSound::CompleteNonBlockingLoad() {
-    this->m_loadCompleted = 1;
+// The data is ready: makes the voice, paused, and starts it when Play() was already called.
+void SESoundInternal::CompleteLoad() {
+    this->m_loadCompleted = true;
 
     if (this->m_stop) {
-        this->AbortNonBlockingLoad(FMOD_ERR_MAXAUDIBLE);
+        this->ScheduleDelete(0);
         return;
     }
 
-    if (!this->m_pFMODSound) {
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_ERR_INTERNAL, "##### ERROR! INVALID m_pFMODSound");
-        this->AbortNonBlockingLoad(FMOD_OK);
-        return;
+    audio::VoiceParams params;
+    params.spatial = this->m_spatial;
+    params.looping = this->m_looping;
+    params.reverb = this->m_reverb;
+    params.pitch = this->m_pitch;
+    if (this->m_priority != SE2_PRIORITY_DEFAULT && this->m_priority >= 0 && this->m_priority <= SE2_PRIORITY_MAX) {
+        params.priority = this->m_priority;
     }
+    if (!std::isnan(this->m_position.x)) {
+        params.position = ToVec3(this->m_position);
+    }
+    if (!std::isnan(this->m_distanceRange.l) && !std::isnan(this->m_distanceRange.h)) {
+        params.minDistance = this->m_distanceRange.l;
+        params.maxDistance = this->m_distanceRange.h;
+    }
+    if (this->m_software && (this->m_coneOrientation.x != 0.0f || this->m_coneOrientation.y != 0.0f || this->m_coneOrientation.z != 0.0f)) {
+        params.coneInsideAngle = this->m_coneInsideAngle;
+        params.coneOutsideAngle = this->m_coneOutsideAngle;
+        params.coneOutsideVolume = this->m_coneOutsideVolume;
+        params.coneDirection = ToVec3(this->m_coneOrientation);
+    }
+    // Until it has played for a moment a sound counts against the limit of the sounds that start, so that a burst
+    // of the same sound does not cut the ones already heard.
+    params.limit = this->m_loadSoundGroup ? this->m_loadSoundGroup : this->m_soundGroup;
+    params.volume = 0.0f;
 
-    FMOD_RESULT result = this->m_system->playSound(FMOD_CHANNEL_FREE, this->m_pFMODSound, true, &this->m_pFMODChannel);
-
-    if (result != FMOD_OK) {
-        if (result != FMOD_ERR_MAXAUDIBLE) {
-            SE2::Log_Write(__LINE__, __FILE__, result, "CNBL: playSound Failed");
+    this->m_voice = s_engine->createVoice(this->m_sound, params);
+    if (!this->m_voice) {
+        // No data, or the limit of its kind refused it.
+        if (s_engine->soundState(this->m_sound) != audio::SoundState::Ready) {
+            LogError("##### ERROR starting a sound! Aborting this sound! %s", this->m_name.c_str());
         }
-
-        this->AbortNonBlockingLoad(result);
+        this->ScheduleDelete(0);
         return;
     }
 
-    result = this->m_pFMODChannel->setUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(this->m_id)));
-
-    if (result != FMOD_OK) {
-        SE2::Log_Write(__LINE__, __FILE__, result, "CNBL: setUserData Failed");
-        this->AbortNonBlockingLoad(result);
-        return;
+    if (this->m_panLevel != 1.0f) {
+        s_engine->setSpatialBlend(this->m_voice, this->m_panLevel);
     }
-
-    result = this->m_pFMODChannel->setCallback(FMOD_CHANNEL_CALLBACKTYPE_END, SoundEndedCallback, 0);
-
-    if (result != FMOD_OK) {
-        SE2::Log_Write(__LINE__, __FILE__, result, "CNBL: setCallback Failed");
-        this->AbortNonBlockingLoad(result);
-        return;
-    }
-
-    FMOD_MODE mode;
-    result = this->m_pFMODChannel->getMode(&mode);
-
-    if (result != FMOD_OK) {
-        SE2::Log_Write(__LINE__, __FILE__, result, "CNBL: getMode Failed");
-        this->AbortNonBlockingLoad(result);
-        return;
-    }
-
-    FMOD_REVERB_CHANNELPROPERTIES properties = { 0, 0, 0, 0, 0, 0.0f, 0, 0.25f, 1.5f, 1.0f, 0, 1.0f, 0, 0.0f, 0.0f, 0.0f, 1.0f, FMOD_REVERB_CHANNELFLAGS_DEFAULT };
-    this->m_pFMODChannel->setReverbProperties(&properties);
-
-    if (mode & FMOD_2D) {
-        if (mode & FMOD_SOFTWARE) {
-            result = this->m_pFMODChannel->setSpeakerMix(s_speakerMixFront, s_speakerMixFront, s_speakerMixCenter, s_speakerMixLFE, s_speakerMixBack, s_speakerMixBack, s_speakerMixSide, s_speakerMixSide);
-
-            if (result != FMOD_OK) {
-                SE2::Log_Write(__LINE__, __FILE__, result, "");
-                this->AbortNonBlockingLoad(result);
-                return;
-            }
-        }
-
-        if (!this->m_reverb) {
-            this->m_pFMODChannel->getReverbProperties(&properties);
-            properties.Room = -10000;
-            this->m_pFMODChannel->setReverbProperties(&properties);
-        }
-    } else if (mode & FMOD_SOFTWARE) {
-        if (this->m_software) {
-            result = this->m_pFMODChannel->setSpeakerMix(s_speakerMixFront, s_speakerMixFront, s_speakerMixCenter, s_speakerMixLFE, s_speakerMixBack, s_speakerMixBack, s_speakerMixSide, s_speakerMixSide);
-
-            if (result != FMOD_OK) {
-                SE2::Log_Write(__LINE__, __FILE__, result, "");
-                this->AbortNonBlockingLoad(result);
-                return;
-            }
-        } else {
-            result = this->m_pFMODChannel->setSpeakerMix(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
-
-            if (result != FMOD_OK) {
-                SE2::Log_Write(__LINE__, __FILE__, result, "");
-                this->AbortNonBlockingLoad(result);
-                return;
-            }
-        }
-    }
-
-    if (!IsNaN(this->m_position.x)) {
-        result = this->m_pFMODChannel->set3DAttributes(reinterpret_cast<FMOD_VECTOR*>(&this->m_position), nullptr);
-
-        if (result != FMOD_OK) {
-            SE2::Log_Write(__LINE__, __FILE__, result, "");
-            this->AbortNonBlockingLoad(result);
-            return;
-        }
-    }
-
-    if (!IsNaN(this->m_distanceRange.l) && !IsNaN(this->m_distanceRange.h) && !this->Set3DMinMaxDistance(this->m_distanceRange.l, this->m_distanceRange.h)) {
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_ERR_INTERNAL, "");
-        this->AbortNonBlockingLoad(result);
-        return;
-    }
-
     this->UpdateVolume();
 
-    if (this->m_pitch != 1.0f) {
-        FMOD_RESULT frequencyResult = this->m_pFMODChannel->getFrequency(&this->m_frequency);
-
-        if (frequencyResult != FMOD_OK) {
-            SE2::Log_Write(__LINE__, __FILE__, frequencyResult, "");
-            this->AbortNonBlockingLoad(frequencyResult);
-            return;
+    if (this->m_effectChainCallback) {
+        SESound handle;
+        const bool temporary = !this->m_handle;
+        if (temporary) {
+            this->AttachHandle(handle);
         }
-
-        result = this->m_pFMODChannel->setFrequency(this->m_pitch * this->m_frequency);
-
-        if (result != FMOD_OK) {
-            SE2::Log_Write(__LINE__, __FILE__, result, "");
-            this->AbortNonBlockingLoad(result);
-            return;
+        this->m_effectChainCallback(this->m_handle, this->m_effectChainName.c_str());
+        if (temporary && this->m_handle == &handle) {
+            handle.Detach();
         }
     }
-
-    if (static_cast<uint32_t>(this->m_priority) != SE2_PRIORITY_DEFAULT && static_cast<uint32_t>(this->m_priority) <= SE2_PRIORITY_MAX && this->m_pFMODChannel) {
-        result = this->m_pFMODChannel->setPriority(this->m_priority);
-
-        if (result != FMOD_OK) {
-            SE2::Log_Write(__LINE__, __FILE__, result, "");
-            this->AbortNonBlockingLoad(result);
-            return;
-        }
-    }
-
-    if (this->m_software && (this->m_coneOrientation.x != 0.0f || this->m_coneOrientation.y != 0.0f || this->m_coneOrientation.z != 0.0f)) {
-        FMOD_RESULT coneResult = this->m_pFMODChannel->set3DConeSettings(this->m_coneInsideAngle, this->m_coneOutsideAngle, this->m_coneOutsideVolume);
-
-        if (coneResult != FMOD_OK) {
-            SE2::Log_Write(__LINE__, __FILE__, coneResult, "");
-            this->AbortNonBlockingLoad(coneResult);
-            return;
-        }
-
-        if (CMath::sqrt_(this->m_coneOrientation.SquaredMag()) < 0.0001f) {
-            this->m_coneOrientation.x = 0.0f;
-            this->m_coneOrientation.y = 0.0f;
-            this->m_coneOrientation.z = 1.0f;
-        } else {
-            this->m_coneOrientation.Normalize();
-        }
-
-        FMOD_VECTOR orientation;
-        orientation.x = this->m_coneOrientation.x;
-        orientation.y = this->m_coneOrientation.y;
-        orientation.z = -this->m_coneOrientation.z;
-
-        result = this->m_pFMODChannel->set3DConeOrientation(&orientation);
-
-        if (result != FMOD_OK) {
-            SE2::Log_Write(__LINE__, __FILE__, result, "");
-            this->AbortNonBlockingLoad(result);
-            return;
-        }
-    }
-
-    if (this->m_dspChainCallback) {
-        this->m_dspChainCallback(this->m_pFMODChannel, this->m_pszCustomDSPChainName);
-    }
-
-    this->m_playTime = OsGetAsyncTimeMs();
 
     if (this->m_play) {
         this->Play();
     }
 }
 
-// VERIFY: 34ec1267 manual
-// OFFSET: 0x0087ECF0
-SEMemorySound::SEMemorySound() {
-    this->m_sound = nullptr;
+void SESoundInternal::Play() {
+    if (this->m_kind == SoundKind::File && this->m_randomStart && this->m_looping) {
+        // A looping sound starts somewhere in its first half, so that two of them do not beat together.
+        const uint64_t half = s_engine->voiceSoundInfo(this->m_voice).frames / 2;
+        if (half > 0 && half <= std::numeric_limits<uint32_t>::max()) {
+            s_engine->seek(this->m_voice, CRandom::dice_(static_cast<uint32_t>(half), g_rndSeed));
+        }
+    }
 
-    s_soundListCritSect.Enter();
-    s_soundList.LinkToTail(this);
-    s_soundLookup.New(this->m_id, s_lookupKey, 0, 0)->m_sound = this;
-    s_soundListCritSect.Leave();
+    if (this->m_fadeInTime > 0.0f) {
+        this->m_fadingOut = false;
+        this->m_fadingIn = true;
+    } else {
+        this->m_fadeVolume = 1.0f;
+    }
+
+    this->UpdateVolume();
+    s_engine->setPaused(this->m_voice, false);
+    if (!this->m_started) {
+        this->m_playTime = OsGetAsyncTimeMs();
+    }
+    this->m_started = true;
 }
 
-// VERIFY: d8ebd52a manual
-// OFFSET: 0x0087C430
-SEMemorySound::~SEMemorySound() {
-    if (this->m_sound) {
-        this->m_sound->release();
-        this->m_sound = nullptr;
+namespace {
+
+void ProcessDeleteList(bool force) {
+    const uint32_t now = OsGetAsyncTimeMs();
+    const int32_t elapsed = static_cast<int32_t>(now - s_lastDeleteTime);
+    s_lastDeleteTime = now;
+
+    // A sound's user data may ask for other sounds while it goes: take them out of the list first.
+    std::vector<std::unique_ptr<SESoundInternal>> gone;
+    for (std::unique_ptr<SESoundInternal>& sound : s_sounds) {
+        if (!sound->m_deleting && !force) {
+            continue;
+        }
+        sound->m_deleteDelay -= elapsed;
+        if (force || sound->m_deleteDelay <= 0) {
+            gone.push_back(std::move(sound));
+        }
+    }
+    if (!gone.empty()) {
+        std::erase(s_sounds, nullptr);
     }
 }
 
-// VERIFY: cc1e3079 manual
-// OFFSET: 0x0087EDA0
-SEChatSound::SEChatSound() {
-    this->m_callbacks = nullptr;
-    this->m_position = 0;
-    this->m_dsp = nullptr;
+void ProcessFades() {
+    const uint32_t now = OsGetAsyncTimeMs();
+    const int32_t elapsed = static_cast<int32_t>(now - s_lastFadeTime);
+    s_lastFadeTime = now;
+    if (elapsed < 0) {
+        return;
+    }
+    const float seconds = static_cast<float>(elapsed) * 0.001f;
 
-    s_soundListCritSect.Enter();
-    s_soundList.LinkToTail(this);
-    s_soundLookup.New(this->m_id, s_lookupKey, 0, 0)->m_sound = this;
-    s_soundListCritSect.Leave();
-}
-
-// VERIFY: 8dda86da auto
-// OFFSET: [0x0087BEB0, 0x0087C480]
-SEChatSound::~SEChatSound() {
-    if (s_pChatSystem && this->m_dsp) {
-        this->m_dsp->release();
-        this->m_dsp = nullptr;
+    // A group whose volume changed, and every group under it.
+    s_dirtyGroups.assign(s_channelGroups.size(), 0);
+    for (size_t i = 0; i < s_channelGroups.size(); i++) {
+        if (s_channelGroups[i].dirty) {
+            s_channelGroups[i].dirty = false;
+            s_dirtyGroups[i] = 1;
+        }
+    }
+    for (bool changed = true; changed;) {
+        changed = false;
+        for (size_t i = 0; i < s_channelGroups.size(); i++) {
+            const int32_t parent = s_channelGroups[i].parent;
+            if (!s_dirtyGroups[i] && parent >= 0 && s_dirtyGroups[static_cast<size_t>(parent)]) {
+                s_dirtyGroups[i] = 1;
+                changed = true;
+            }
+        }
     }
 
-    if (this->m_callbacks) {
-        this->m_callbacks->Delete();
-        this->m_callbacks = nullptr;
+    for (size_t i = 0; i < s_sounds.size(); i++) {
+        SESoundInternal* sound = s_sounds[i].get();
+        sound->UpdateVolume();
+
+        if (sound->m_fadingOut) {
+            if (sound->m_fadeOutTime <= 0.0f || (sound->m_fadeVolume -= seconds / sound->m_fadeOutTime) < 0.0f) {
+                sound->m_fadeVolume = 0.0f;
+            }
+            if (sound->m_fadeVolume == 0.0f) {
+                sound->m_fadingOut = false;
+                SESound handle;
+                if (!sound->m_handle) {
+                    sound->AttachHandle(handle);
+                }
+                sound->m_handle->Stop(1, -1.0f);
+            }
+        } else if (sound->m_fadingIn) {
+            sound->m_fadeVolume = std::min(sound->m_fadeVolume + seconds / sound->m_fadeInTime, 1.0f);
+            sound->UpdateVolume();
+            if (sound->m_fadeVolume == 1.0f) {
+                sound->m_fadingIn = false;
+            }
+        } else if (static_cast<size_t>(sound->m_channelGroup) < s_dirtyGroups.size() && s_dirtyGroups[static_cast<size_t>(sound->m_channelGroup)]) {
+            sound->UpdateVolume();
+        }
     }
 }
 
-// INLINED
-SESound::SESound() {
-    this->m_pMySESound = nullptr;
+void UpdateObjectPositions() {
+    if (!s_positionCallback) {
+        return;
+    }
+    for (size_t i = 0; i < s_sounds.size(); i++) {
+        SESoundInternal* sound = s_sounds[i].get();
+        if (!sound->m_attachedToObject) {
+            continue;
+        }
+        C3Vector position;
+        if (s_positionCallback(sound->m_objectGUID, &position)) {
+            sound->m_position = position;
+            if (sound->m_voice) {
+                s_engine->setPosition(sound->m_voice, ToVec3(position));
+            }
+        } else {
+            sound->m_attachedToObject = false;
+        }
+    }
 }
 
-// VERIFY: 117baaa5 manual
-// OFFSET: 0x008799E0
+// Starts the sounds whose data arrived, drops those whose data could not be read.
+void ProcessLoads() {
+    for (size_t i = 0; i < s_sounds.size(); i++) {
+        SESoundInternal* sound = s_sounds[i].get();
+        if (sound->m_loadCompleted || sound->m_deleting || sound->m_kind != SoundKind::File) {
+            continue;
+        }
+        switch (s_engine->soundState(sound->m_sound)) {
+            case audio::SoundState::Ready:
+                sound->CompleteLoad();
+                break;
+            case audio::SoundState::Failed:
+                sound->m_loadCompleted = true;
+                LogError("##### ERROR reading a sound! Aborting this sound! %s", sound->m_name.c_str());
+                sound->ScheduleDelete(0);
+                break;
+            case audio::SoundState::Loading:
+                break;
+        }
+    }
+}
+
+void ProcessEndedVoices() {
+    s_engine->update();
+    // Copied: a callback may start sounds, which may ask the engine again.
+    const std::span<const audio::Event> events = s_engine->events();
+    const std::vector<audio::Event> ended(events.begin(), events.end());
+    for (const audio::Event& event : ended) {
+        if (event.kind != audio::EventKind::VoiceEnded) {
+            continue;
+        }
+        for (size_t i = 0; i < s_sounds.size(); i++) {
+            if (s_sounds[i]->m_voice == event.voice) {
+                s_sounds[i]->Ended();
+                break;
+            }
+        }
+    }
+}
+
+// A short sound nobody can hear is not worth a voice: once its first moments are over it is dropped.
+void DropInaudibleSounds() {
+    const uint32_t now = OsGetAsyncTimeMs();
+    const uint32_t window = static_cast<uint32_t>(SettingValue("Sound_VirtualPlayWindow", 400));
+
+    for (size_t i = 0; i < s_sounds.size(); i++) {
+        SESoundInternal* sound = s_sounds[i].get();
+        if (sound->m_kind != SoundKind::File || !sound->m_loadCompleted || !sound->m_voice) {
+            continue;
+        }
+        const audio::VoiceStatus status = s_engine->status(sound->m_voice);
+        // Not heard yet is not unheard: the mixer must have taken the voice once.
+        const bool inaudible = sound->m_started && status.mixed && !status.audible;
+
+        if ((sound->m_priority == SE2_PRIORITY_DEFAULT || sound->m_priority == SE2_PRIORITY_UNSET) && sound->m_started && status.audible && !sound->m_looping) {
+            // What is heard now is kept before what starts.
+            sound->m_priority = SE2_PRIORITY_PLAYING;
+            s_engine->setPriority(sound->m_voice, SE2_PRIORITY_PLAYING);
+        }
+
+        // The window runs from the start of the voice, not from the arrival of its data.
+        if (!sound->m_streaming && sound->m_started && now - sound->m_playTime > window) {
+            if (sound->m_loadSoundGroup) {
+                s_engine->setLimit(sound->m_voice, sound->m_soundGroup);
+                sound->m_loadSoundGroup = 0;
+            }
+            if (inaudible) {
+                sound->StopVoice();
+            }
+        }
+    }
+}
+
+int32_t CreateFileSound(SESound* handle, const char* filename, bool spatial, bool looping, SESoundGroup loadSoundGroup, SESoundGroup soundGroup, bool randomStart, int32_t priority, bool reverb, bool streaming, bool software, float coneInsideAngle, float coneOutsideAngle, float coneOutsideVolume, const C3Vector* coneOrientation) {
+    if (!handle || !filename || !*filename) {
+        return 0;
+    }
+
+    handle->Stop(1, -1.0f);
+
+    SESoundInternal* sound = SESoundInternal::Create(SoundKind::File);
+    sound->m_name = filename;
+    sound->m_spatial = spatial;
+    sound->m_looping = looping;
+    sound->m_reverb = reverb;
+    sound->m_streaming = streaming;
+    sound->m_randomStart = randomStart;
+    sound->m_software = software;
+    sound->m_priority = priority;
+    sound->m_coneInsideAngle = coneInsideAngle;
+    sound->m_coneOutsideAngle = coneOutsideAngle;
+    sound->m_coneOutsideVolume = coneOutsideVolume;
+    if (coneOrientation) {
+        sound->m_coneOrientation = *coneOrientation;
+    }
+    sound->m_soundGroup = soundGroup;
+    sound->m_loadSoundGroup = streaming ? 0 : loadSoundGroup;
+    sound->AttachHandle(*handle);
+
+    // MP3 files are music: always decoded while they play.
+    bool whole = !EndsWith(filename, ".mp3");
+    const std::string key = CacheKey(filename);
+
+    if (whole) {
+        for (const std::unique_ptr<CacheEntry>& entry : s_cache) {
+            if (entry->key == key) {
+                entry->references++;
+                sound->m_cacheEntry = entry.get();
+                sound->m_sound = entry->sound;
+                SoundProbe::Trace("create\t%u\t%s\t%s\t%s\tsample", sound->m_id, filename, spatial ? "3d" : "2d", looping ? "loop" : "once");
+                return 1;
+            }
+        }
+    }
+
+    SFileImpl* file = nullptr;
+    if (!SFile::OpenEx(nullptr, filename, 1, &file)) {
+        DebugLog("Sound file not found: %s\n", filename);
+        sound->ScheduleDelete(0);
+        return 0;
+    }
+
+    const uint32_t fileSize = SFileGetFileSize(file, nullptr);
+    const uint32_t maxWholeSize = static_cast<uint32_t>(std::clamp(SettingValue("Sound_MaxCacheableSizeInBytes", 0x100000), 0, 0x200000));
+    if (fileSize > maxWholeSize) {
+        whole = false;
+    }
+
+    sound->m_sound = s_engine->loadSound(std::make_unique<ArchiveFile>(file), whole ? audio::LoadKind::Decoded : audio::LoadKind::Streamed, filename);
+
+    if (whole) {
+        auto entry = std::make_unique<CacheEntry>();
+        entry->key = key;
+        entry->sound = sound->m_sound;
+        entry->references = 1;
+        entry->size = fileSize;
+        s_cacheBytes += entry->size;
+        sound->m_cacheEntry = entry.get();
+        s_cache.push_back(std::move(entry));
+    }
+
+    SoundProbe::Trace("create\t%u\t%s\t%s\t%s\t%s", sound->m_id, filename, spatial ? "3d" : "2d", looping ? "loop" : "once", whole ? "sample" : "stream");
+    return 1;
+}
+
+}
+
+void SE2::Log_Write(const char* format, ...) {
+    char text[512] = "";
+    va_list args;
+    va_start(args, format);
+    SStrVPrintf(text, sizeof(text), format, args);
+    va_end(args);
+    WriteLog(text);
+}
+
+SESoundUserData::~SESoundUserData() = default;
+
+void SESoundUserData::Release() {
+}
+
+SECaptureCallbacks::~SECaptureCallbacks() = default;
+
+SEStreamCallbacks::~SEStreamCallbacks() = default;
+
+void SEStreamCallbacks::Delete() {
+}
+
+void SEStreamCallbacks::DiscardSamples(uint32_t position, uint32_t count) {
+    float buffer[1024];
+    while (count > 0) {
+        const uint32_t samples = std::min<uint32_t>(count, 1024);
+        this->GetSamples(position, samples, buffer);
+        position += samples;
+        count -= samples;
+    }
+}
+
+SESound::SESound() : m_pMySESound(nullptr) {
+}
+
 SESound::~SESound() {
     if (this->m_pMySESound) {
         this->m_pMySESound->m_handle = nullptr;
-
+        // A loop nobody holds any more would play for ever.
         if (this->IsLooping()) {
             this->Stop(0, 0.5f);
         }
     }
-
     this->m_pMySESound = nullptr;
 }
 
-// VERIFY: 9aa39190 auto
-// OFFSET: 0x00878270
 void SESound::Detach() {
     if (this->m_pMySESound) {
         this->m_pMySESound->m_handle = nullptr;
@@ -1923,367 +837,278 @@ void SESound::Detach() {
     }
 }
 
-// VERIFY: 4d2a7376 auto
-// OFFSET: 0x00878560
 void SESound::SetUserData(SESoundUserData* pUserData) {
-    STORM_ASSERT(pUserData);
-
     if (this->m_pMySESound) {
         this->m_pMySESound->m_userData = pUserData;
     }
 }
 
-// VERIFY: 0fc7828e auto
-// OFFSET: 0x00878580
 SESoundUserData* SESound::GetUserData() {
-    if (this->m_pMySESound) {
-        return this->m_pMySESound->m_userData;
-    }
-
-    return nullptr;
+    return this->m_pMySESound ? this->m_pMySESound->m_userData : nullptr;
 }
 
-// VERIFY: 8be60cb2 auto
-// OFFSET: 0x00878590
 uint32_t SESound::GetID() {
-    if (this->m_pMySESound) {
-        return this->m_pMySESound->m_id;
-    }
-
-    return 0;
+    return this->m_pMySESound ? this->m_pMySESound->m_id : 0;
 }
 
-// VERIFY: eeac044f auto
-// OFFSET: 0x008785F0
 void SESound::SetFadeInTime(float seconds) {
     if (this->m_pMySESound) {
         this->m_pMySESound->m_fadeInTime = seconds;
     }
 }
 
-// VERIFY: 5c2eeb49 auto
-// OFFSET: 0x00878610
 void SESound::SetFadeOutTime(float seconds) {
     if (this->m_pMySESound) {
         this->m_pMySESound->m_fadeOutTime = seconds;
     }
 }
 
-// VERIFY: 0db996e0 auto
-// OFFSET: 0x00878630
+// In milliseconds.
 uint32_t SESound::GetPosition() {
-    if (!this->m_pMySESound) {
+    if (!this->m_pMySESound || !this->m_pMySESound->m_voice) {
         return 0;
     }
-
-    uint32_t position = 0;
-
-    if (this->m_pMySESound->m_pFMODChannel) {
-        this->m_pMySESound->m_pFMODChannel->getPosition(&position, FMOD_TIMEUNIT_MS);
-    }
-
-    return position;
+    const uint32_t rate = s_engine->voiceSoundInfo(this->m_pMySESound->m_voice).sampleRate;
+    return rate ? static_cast<uint32_t>(s_engine->status(this->m_pMySESound->m_voice).frame * 1000 / rate) : 0;
 }
 
-// VERIFY: 6d3ec9fa auto
-// OFFSET: 0x00878660
 void SESound::SetPosition(uint32_t position) {
-    if (this->m_pMySESound && this->m_pMySESound->m_pFMODChannel) {
-        this->m_pMySESound->m_pFMODChannel->setPosition(position, FMOD_TIMEUNIT_MS);
+    if (this->m_pMySESound && this->m_pMySESound->m_voice) {
+        const uint64_t rate = s_engine->voiceSoundInfo(this->m_pMySESound->m_voice).sampleRate;
+        s_engine->seek(this->m_pMySESound->m_voice, position * rate / 1000);
     }
 }
 
-// VERIFY: 50de3d0d auto
-// OFFSET: 0x00878680
-void SESound::SetFinishedCallback(void (*callback)(SESound*, void*), void* param) {
+void SESound::SetFinishedCallback(FinishedCallback callback, void* param) {
     if (this->m_pMySESound) {
         this->m_pMySESound->m_finishedCallback = callback;
         this->m_pMySESound->m_finishedParam = param;
     }
 }
 
-// VERIFY: b0b93c11 auto
-// OFFSET: 0x008786B0
-void SESound::SetFinishedCallback2(void (*callback)(SESound*, void*), void* param) {
+void SESound::SetFinishedCallback2(FinishedCallback callback, void* param) {
     if (this->m_pMySESound) {
         this->m_pMySESound->m_finishedCallback2 = callback;
         this->m_pMySESound->m_finishedParam2 = param;
     }
 }
 
-// VERIFY: a553fb84 manual
-// OFFSET: 0x008786E0
-void SESound::SetAttachCustomDSPChainCallback(void (*fpCallback)(FMOD::Channel*, char*), const char* pszCustomDSPChainName) {
-    STORM_ASSERT(fpCallback);
-    STORM_ASSERT(pszCustomDSPChainName);
-
+void SESound::SetAttachCustomDSPChainCallback(EffectChainCallback fpCallback, const char* pszCustomDSPChainName) {
     if (this->m_pMySESound) {
-        this->m_pMySESound->m_dspChainCallback = fpCallback;
-        STORM_ASSERT(m_pMySESound->m_pszCustomDSPChainName == NULL);
-        this->m_pMySESound->m_pszCustomDSPChainName = static_cast<char*>(SMemAlloc(128, __FILE__, __LINE__, SMEM_FLAG_ZEROMEMORY));
-        SStrCopy(this->m_pMySESound->m_pszCustomDSPChainName, pszCustomDSPChainName, 128);
+        this->m_pMySESound->m_effectChainCallback = fpCallback;
+        this->m_pMySESound->m_effectChainName = pszCustomDSPChainName ? pszCustomDSPChainName : "";
     }
 }
 
-// VERIFY: f5c21050 manual
-// OFFSET: 0x00878730
 bool SESound::IsPlaying() {
-    bool isPlaying = false;
-
     if (!this->m_pMySESound) {
         return false;
     }
-
-    isPlaying = this->m_pMySESound->m_play;
-
-    if (this->m_pMySESound->m_pFMODChannel) {
-        this->m_pMySESound->m_pFMODChannel->isPlaying(&isPlaying);
-    }
-
-    return isPlaying;
+    // Asked to play and not over: also true while the data loads. False from the moment the voice ended, inside
+    // the "finished" functions too.
+    return !this->m_pMySESound->m_ended && (this->m_pMySESound->m_voice || this->m_pMySESound->m_play);
 }
 
-// VERIFY: 3ce55de5 auto
-// OFFSET: 0x00878760
 void SESound::SetPitch(float pitch) {
     if (!this->m_pMySESound) {
         return;
     }
-
     this->m_pMySESound->m_pitch = pitch;
-
-    if (this->m_pMySESound->m_pFMODChannel) {
-        if (this->m_pMySESound->m_frequency == 0.0f) {
-            this->m_pMySESound->m_pFMODChannel->getFrequency(&this->m_pMySESound->m_frequency);
-        }
-
-        this->m_pMySESound->m_pFMODChannel->setFrequency(this->m_pMySESound->m_frequency * pitch);
+    if (this->m_pMySESound->m_voice) {
+        s_engine->setPitch(this->m_pMySESound->m_voice, pitch);
     }
 }
 
-// VERIFY: 0cdbb285 auto
-// OFFSET: 0x008787B0
 void SESound::Set3DPanLevel(float level) {
-    if (this->m_pMySESound && this->m_pMySESound->m_pFMODChannel) {
-        this->m_pMySESound->m_pFMODChannel->set3DPanLevel(level);
+    if (this->m_pMySESound && this->m_pMySESound->m_voice) {
+        this->m_pMySESound->m_panLevel = level;
+        s_engine->setSpatialBlend(this->m_pMySESound->m_voice, level);
     }
 }
 
-// VERIFY: 7dcd0c8f auto
-// OFFSET: 0x00879390
 void SESound::Set3DMinMaxDistance(float minDistance, float maxDistance) {
-    if (this->m_pMySESound) {
-        this->m_pMySESound->Set3DMinMaxDistance(minDistance, maxDistance);
+    if (!this->m_pMySESound) {
+        return;
+    }
+    this->m_pMySESound->m_distanceRange.l = minDistance;
+    this->m_pMySESound->m_distanceRange.h = maxDistance;
+    if (this->m_pMySESound->m_voice) {
+        s_engine->setDistances(this->m_pMySESound->m_voice, minDistance, maxDistance);
     }
 }
 
-// VERIFY: 5d840bfb auto
-// OFFSET: 0x008793C0
 void SESound::Set3DPosition(const C3Vector& position) {
-    if (this->m_pMySESound) {
-        this->m_pMySESound->m_position = position;
-
-        if (this->m_pMySESound->m_pFMODChannel) {
-            this->m_pMySESound->m_pFMODChannel->set3DAttributes(reinterpret_cast<const FMOD_VECTOR*>(&position), nullptr);
-        }
+    if (!this->m_pMySESound) {
+        return;
+    }
+    this->m_pMySESound->m_position = position;
+    if (this->m_pMySESound->m_voice) {
+        s_engine->setPosition(this->m_pMySESound->m_voice, ToVec3(position));
     }
 }
 
-// VERIFY: 131148dd auto
-// OFFSET: 0x00879400
 void SESound::FadeInNow() {
     if (this->m_pMySESound) {
-        this->m_pMySESound->m_bFadingOut = 0;
-        this->m_pMySESound->m_bFadingIn = 1;
+        this->m_pMySESound->m_fadingOut = false;
+        this->m_pMySESound->m_fadingIn = true;
     }
 }
 
-// VERIFY: 9978edc1 auto
-// OFFSET: 0x00879410
 void SESound::FadeOutNow() {
     if (this->m_pMySESound) {
-        this->m_pMySESound->m_bFadingIn = 0;
-        this->m_pMySESound->m_bFadingOut = 1;
+        this->m_pMySESound->m_fadingIn = false;
+        this->m_pMySESound->m_fadingOut = true;
     }
 }
 
-// VERIFY: 9ecc861e manual
-// OFFSET: 0x00879420
 bool SESound::Is3D() {
-    return this->m_pMySESound && (this->m_pMySESound->m_mode & FMOD_3D);
+    return this->m_pMySESound && this->m_pMySESound->m_spatial;
 }
 
-// VERIFY: 3738544c manual
-// OFFSET: 0x00879440
 bool SESound::IsLooping() {
-    return this->m_pMySESound && (this->m_pMySESound->m_mode & FMOD_LOOP_NORMAL);
+    return this->m_pMySESound && this->m_pMySESound->m_looping;
 }
 
-// VERIFY: 34a01b76 auto
-// OFFSET: 0x00879710
 void SESound::SetVolume(float volume) {
-    if (!this->m_pMySESound) {
-        return;
-    }
-
-    float clamped = 0.0f;
-
-    if (volume >= 0.0f) {
-        clamped = volume;
-
-        if (volume > 1.0f) {
-            clamped = 1.0f;
-        }
-    }
-
-    this->m_pMySESound->m_volume = clamped;
-    this->m_pMySESound->UpdateVolume();
-}
-
-// VERIFY: 048d9e21 manual
-// OFFSET: 0x00879840
-void SESound::Stop(BOOL immediate, float fadeOutTime) {
-    if (!this->m_pMySESound) {
-        return;
-    }
-
-    if (fadeOutTime >= 0.0f) {
-        this->m_pMySESound->m_fadeOutTime = fadeOutTime;
-    }
-
-    if (immediate || !(this->m_pMySESound->m_fadeOutTime > 0.0f)) {
-        this->m_pMySESound->m_stop = 1;
-
-        if (this->m_pMySESound->m_pFMODChannel) {
-            this->m_pMySESound->m_pFMODChannel->stop();
-            this->m_pMySESound->m_pFMODChannel = nullptr;
-        }
-    } else {
-        this->FadeOutNow();
-    }
-
-    this->Detach();
-}
-
-// VERIFY: e48bd7ae auto
-// OFFSET: 0x00879A60
-void SESound::Play() {
-    if (!this->m_pMySESound) {
-        return;
-    }
-
-    this->m_pMySESound->UpdateVolume();
-    this->m_pMySESound->m_play = 1;
-
-    if (this->m_pMySESound->m_pFMODChannel) {
-        this->m_pMySESound->Play();
-    }
-}
-
-// VERIFY: 6a068ae9 auto
-// OFFSET: 0x00879AA0
-void SESound::AttachToObject(uint64_t guid) {
-    this->m_pMySESound->m_objectGUID = guid;
-
-    s_soundListCritSect.Enter();
-    s_objectList.LinkToTail(this->m_pMySESound);
-    s_soundListCritSect.Leave();
-}
-
-// VERIFY: e4e47b40 auto
-// OFFSET: 0x0087A7E0
-void SESound::SetChannelGroup(const char* name, bool childOfMaster) {
-    if (s_initialized && this->m_pMySESound && name) {
-        SEChannelGroup* pSEGroup = FindOrCreateChannelGroup(name, true, childOfMaster);
-        STORM_ASSERT(pSEGroup != nullptr); // 12213: "pSEGroup != __null"
-        this->m_pMySESound->m_channelGroup = pSEGroup - s_aChannelGroups.Ptr();
+    if (this->m_pMySESound) {
+        this->m_pMySESound->m_volume = std::clamp(volume, 0.0f, 1.0f);
         this->m_pMySESound->UpdateVolume();
     }
 }
 
-// VERIFY: 977f6a36 auto
-// OFFSET: 0x0087BF00
+// Stops at once, or with the fade out when there is one and immediate is not asked. A negative fadeOutTime keeps
+// the one set before. The handle no longer names the sound afterwards.
+void SESound::Stop(int32_t immediate, float fadeOutTime) {
+    SESoundInternal* sound = this->m_pMySESound;
+    if (!sound) {
+        return;
+    }
+    if (fadeOutTime >= 0.0f) {
+        sound->m_fadeOutTime = fadeOutTime;
+    }
+    SoundProbe::Trace("stop\t%u\t%d\t%.3f", sound->m_id, immediate, sound->m_fadeOutTime);
+
+    if (immediate || !(sound->m_fadeOutTime > 0.0f)) {
+        sound->m_stop = true;
+        sound->StopVoice();
+    } else {
+        this->FadeOutNow();
+    }
+    this->Detach();
+}
+
+void SESound::Play() {
+    SESoundInternal* sound = this->m_pMySESound;
+    if (!sound) {
+        return;
+    }
+    SoundProbe::Trace("play\t%u\t%.3f", sound->m_id, sound->m_volume);
+    sound->UpdateVolume();
+    sound->m_play = true;
+    if (sound->m_voice) {
+        sound->Play();
+    }
+}
+
+void SESound::AttachToObject(uint64_t guid) {
+    if (this->m_pMySESound) {
+        this->m_pMySESound->m_objectGUID = guid;
+        this->m_pMySESound->m_attachedToObject = true;
+    }
+}
+
+void SESound::SetChannelGroup(const char* name, bool childOfMaster) {
+    if (s_initialized && this->m_pMySESound && name) {
+        const ChannelGroup* group = FindChannelGroup(name, true, childOfMaster);
+        this->m_pMySESound->m_channelGroup = static_cast<int32_t>(group - s_channelGroups.data());
+        this->m_pMySESound->UpdateVolume();
+    }
+}
+
+// Starts the sound now when its data is already there, without waiting for the next frame.
 void SESound::CompleteNonBlockingLoad() {
-    if (this->m_pMySESound && this->m_pMySESound->m_type == SESOUNDTYPE_FILE && this->m_pMySESound->m_loaded) {
-        static_cast<SEFileSound*>(this->m_pMySESound)->CompleteNonBlockingLoad();
+    SESoundInternal* sound = this->m_pMySESound;
+    if (sound && sound->m_kind == SoundKind::File && !sound->m_loadCompleted && !sound->m_deleting && s_engine->soundState(sound->m_sound) == audio::SoundState::Ready) {
+        sound->CompleteLoad();
     }
 }
 
-#if defined(WOWDECOMP_ASSERTIONS)
-static bool ValidateSoundFilename(const char* pszFilename) {
-    return pszFilename[strcspn(pszFilename, "%:")] == '\0';
-}
-#endif
-
-// VERIFY: 81b27631 manual
-// OFFSET: 0x0087F7A0
-int32_t SESound::Create2D(const char* pszFilename, int32_t looping, FMOD::SoundGroup* loadSoundGroup, FMOD::SoundGroup* soundGroup, bool randomStart, bool streaming, int32_t reverb, int32_t priority, uint32_t decodeBufferSize) {
+int32_t SESound::Create2D(const char* pszFilename, int32_t looping, SESoundGroup loadSoundGroup, SESoundGroup soundGroup, bool randomStart, bool streaming, int32_t reverb, int32_t priority, uint32_t decodeBufferSize) {
+    static_cast<void>(decodeBufferSize);
     if (!s_initialized) {
         return 0;
     }
-
-    STORM_ASSERT(ValidateSoundFilename(pszFilename));
-
-    return SE2::CreateWaveData(s_pGameSystem, pszFilename, (looping ? FMOD_LOOP_NORMAL : FMOD_LOOP_OFF) | FMOD_2D | FMOD_SOFTWARE, this, loadSoundGroup, soundGroup, randomStart, priority, reverb, streaming, decodeBufferSize, 0, 360.0f, 360.0f, 1.0f, nullptr);
+    return CreateFileSound(this, pszFilename, false, looping != 0, loadSoundGroup, soundGroup, randomStart, priority, reverb != 0, streaming, false, 360.0f, 360.0f, 1.0f, nullptr);
 }
 
-// VERIFY: ea443bba manual
-// OFFSET: 0x0087F810
-int32_t SESound::Create3D(const char* pszFilename, int32_t looping, FMOD::SoundGroup* loadSoundGroup, FMOD::SoundGroup* soundGroup, bool randomStart, bool streaming, int32_t priority, int32_t software, float coneInsideAngle, float coneOutsideAngle, float coneOutsideVolume, const C3Vector* coneOrientation) {
+int32_t SESound::Create3D(const char* pszFilename, int32_t looping, SESoundGroup loadSoundGroup, SESoundGroup soundGroup, bool randomStart, bool streaming, int32_t priority, int32_t software, float coneInsideAngle, float coneOutsideAngle, float coneOutsideVolume, const C3Vector* coneOrientation) {
     if (!s_initialized) {
         return 0;
     }
-
-    STORM_ASSERT(ValidateSoundFilename(pszFilename));
-
-    return SE2::CreateWaveData(s_pGameSystem, pszFilename, (looping ? FMOD_LOOP_NORMAL : FMOD_LOOP_OFF) | (software ? FMOD_SOFTWARE : FMOD_HARDWARE) | FMOD_3D, this, loadSoundGroup, soundGroup, randomStart, priority, 0, streaming, 0, software, coneInsideAngle, coneOutsideAngle, coneOutsideVolume, coneOrientation);
+    return CreateFileSound(this, pszFilename, true, looping != 0, loadSoundGroup, soundGroup, randomStart, priority, true, streaming, software != 0, coneInsideAngle, coneOutsideAngle, coneOutsideVolume, coneOrientation);
 }
 
-// VERIFY: cc377922 auto
-// OFFSET: 0x0087F890
+// The sound of a film: the bytes of its sound track, played at full level. The voice exists at once, paused, so
+// that the caller can place it before it starts.
 void SESound::PlaySoundFromMemory(const char* data, uint32_t length, int32_t chatSystem) {
-    if (s_initialized) {
-        SE2::PlaySoundFromMemory(chatSystem ? s_pChatSystem : s_pGameSystem, data, length, FMOD_LOOP_OFF | FMOD_2D | FMOD_SOFTWARE | FMOD_OPENMEMORY, this);
+    if (!s_initialized || chatSystem || !data || !length) {
+        return;
     }
+    this->Stop(1, -1.0f);
+
+    std::vector<std::byte> bytes(length);
+    std::memcpy(bytes.data(), data, length);
+    const audio::SoundId loaded = s_engine->loadSound(std::move(bytes), audio::LoadKind::Streamed, "");
+    // The caller wants a sound it can start now: this waits for the file's header to be read, and for a format that
+    // does not tell its length, for the whole of it to be counted.
+    s_engine->waitForSound(loaded);
+
+    audio::VoiceParams params;
+    params.volume = 0.0f;
+    // As films always played: in the front left and right speakers only, also when the device has others.
+    params.frontOnly = true;
+    const audio::VoiceId voice = s_engine->createVoice(loaded, params);
+    if (!voice) {
+        LogError("##### ERROR reading a sound from memory (%u bytes)", length);
+        s_engine->releaseSound(loaded);
+        return;
+    }
+
+    SESoundInternal* sound = SESoundInternal::Create(SoundKind::Memory);
+    sound->m_name = "<memory>";
+    sound->m_sound = loaded;
+    sound->m_voice = voice;
+    sound->m_level = 1.0f / TwoDimensionalGain;
+    sound->m_loadCompleted = true;
+    sound->AttachHandle(*this);
+    SoundProbe::Trace("create\t%u\t<memory %u bytes>\t2d\tonce\tstream", sound->m_id, length);
 }
 
-// VERIFY: 32afecb8 auto
-// OFFSET: 0x0087F8D0
 void SESound::CreateChatSound(SEStreamCallbacks* callbacks, int32_t chatSystem) {
-    if (SE2::IsChatSoundInitialized()) {
-        SE2::CreateChatSound(chatSystem ? s_pChatSystem : s_pGameSystem, callbacks, FMOD_LOOP_OFF | FMOD_2D | FMOD_SOFTWARE, this);
-    }
+    static_cast<void>(callbacks);
+    static_cast<void>(chatSystem);
 }
 
-// VERIFY: 6b45523f manual
-// OFFSET: 0x0087B580
 SESound* SE2::GetSoundFromID(uint32_t id, int32_t* created) {
     *created = 0;
-
-    SOUND_INTERNAL_LOOKUP* lookup = s_soundLookup.Ptr(id, s_lookupKey);
-
-    if (!lookup) {
+    SESoundInternal* sound = FindSound(id);
+    if (!sound) {
         return nullptr;
     }
-
-    if (!lookup->m_sound->m_handle) {
+    if (!sound->m_handle) {
+        // The caller owns this handle and deletes it.
         SESound* handle = new (SMemAlloc(sizeof(SESound), __FILE__, __LINE__, 0)) SESound();
-        lookup->m_sound->m_handle = handle;
-        handle->m_pMySESound = lookup->m_sound;
+        sound->AttachHandle(*handle);
         *created = 1;
     }
-
-    return lookup->m_sound->m_handle;
+    return sound->m_handle;
 }
 
-// VERIFY: 13fd5be3 manual
-// OFFSET: 0x00879AE0
-int32_t SE2::GetChannelInfo(bool fadingOnly, SEChannelInfo* info, int32_t maxCount, int32_t playing, BOOL isVirtual, int32_t loading, int32_t other, uint32_t* hardwareCount, uint32_t* softwareCount, uint32_t* virtualCount, uint32_t* loadingCount, uint32_t* otherCount) {
+int32_t SE2::GetChannelInfo(bool fadingOnly, SEChannelInfo* info, int32_t maxCount, int32_t playing, int32_t isVirtual, int32_t loading, int32_t other, uint32_t* hardwareCount, uint32_t* softwareCount, uint32_t* virtualCount, uint32_t* loadingCount, uint32_t* otherCount) {
+    static_cast<void>(other);
     if (!info || maxCount <= 0) {
         return 0;
     }
-
-    C3Vector listener(0.0f, 0.0f, 0.0f);
 
     *hardwareCount = 0;
     *softwareCount = 0;
@@ -2291,89 +1116,49 @@ int32_t SE2::GetChannelInfo(bool fadingOnly, SEChannelInfo* info, int32_t maxCou
     *loadingCount = 0;
     *otherCount = 0;
 
+    const audio::Vec3 listener = s_initialized ? s_engine->listenerPosition() : audio::Vec3 {};
     int32_t count = 0;
 
-    if (s_initialized) {
-        s_pGameSystem->get3DListenerAttributes(0, reinterpret_cast<FMOD_VECTOR*>(&listener), nullptr, nullptr, nullptr);
-    }
-
-    s_soundListCritSect.Enter();
-
-    for (SESoundInternal* sound = s_soundList.Head(); sound; sound = s_soundList.Next(sound)) {
-        memset(info, 0, sizeof(SEChannelInfo));
-
-        info->m_looping = (sound->m_mode & FMOD_LOOP_NORMAL) != 0;
+    for (const std::unique_ptr<SESoundInternal>& sound : s_sounds) {
+        *info = SEChannelInfo {};
+        info->m_looping = sound->m_looping;
         info->m_userData = sound->m_userData;
-        info->m_fadingIn = sound->m_bFadingIn;
-        info->m_fadingOut = sound->m_bFadingOut;
+        info->m_fadingIn = sound->m_fadingIn;
+        info->m_fadingOut = sound->m_fadingOut;
         info->m_fadeVolume = sound->m_fadeVolume;
-        info->m_is3D = (sound->m_mode & FMOD_3D) != 0;
+        info->m_is3D = sound->m_spatial;
 
         int32_t include;
-
-        if (sound->m_pFMODChannel) {
-            bool isPlaying;
-            FMOD_RESULT result = sound->m_pFMODChannel->isPlaying(&isPlaying);
-            SE_ERRCHECK(result);
-
-            result = sound->m_pFMODChannel->getAudibility(&info->m_audibility);
-            SE_ERRCHECK(result);
-
-            result = sound->m_pFMODChannel->getFadeVolume(&info->m_channelFadeVolume);
-            SE_ERRCHECK(result);
-
-            if (info->m_is3D) {
-                result = sound->m_pFMODChannel->get3DPanLevel(&info->m_panLevel);
-                SE_ERRCHECK(result);
-            }
-
-            if (isPlaying && info->m_is3D) {
-                result = sound->m_pFMODChannel->get3DAttributes(reinterpret_cast<FMOD_VECTOR*>(&info->m_position), nullptr);
-                SE_ERRCHECK(result);
-
-                float dz = listener.z - info->m_position.z;
-                float dy = listener.y - info->m_position.y;
-                float dx = listener.x - info->m_position.x;
+        if (sound->m_voice && s_engine) {
+            const audio::VoiceStatus status = s_engine->status(sound->m_voice);
+            info->m_audibility = status.audibility;
+            info->m_channelFadeVolume = 1.0f;
+            if (sound->m_spatial) {
+                info->m_panLevel = sound->m_panLevel;
+                if (!std::isnan(sound->m_position.x)) {
+                    info->m_position = sound->m_position;
+                }
+                const float dx = listener.x - info->m_position.x;
+                const float dy = listener.y - info->m_position.y;
+                const float dz = listener.z - info->m_position.z;
                 info->m_distanceSquared = dx * dx + dy * dy + dz * dz;
-
-                result = sound->m_pFMODChannel->get3DMinMaxDistance(&info->m_distanceRange.l, &info->m_distanceRange.h);
-                SE_ERRCHECK(result);
-            } else {
-                info->m_distanceSquared = 0.0f;
-                info->m_distanceRange.l = 0.0f;
-                info->m_distanceRange.h = 0.0f;
+                if (!std::isnan(sound->m_distanceRange.l) && !std::isnan(sound->m_distanceRange.h)) {
+                    info->m_distanceRange = sound->m_distanceRange;
+                } else {
+                    info->m_distanceRange.l = 1.0f;
+                    info->m_distanceRange.h = 10000.0f;
+                }
             }
+            info->m_volume = sound->m_sentVolume;
+            info->m_priority = sound->m_priority == SE2_PRIORITY_UNSET ? SE2_PRIORITY_DEFAULT : sound->m_priority;
+            info->m_cached = sound->m_cacheEntry != nullptr;
 
-            bool virt;
-            result = sound->m_pFMODChannel->isVirtual(&virt);
-            SE_ERRCHECK(result);
-
-            result = sound->m_pFMODChannel->getVolume(&info->m_volume);
-            SE_ERRCHECK(result);
-
-            result = sound->m_pFMODChannel->getPriority(&info->m_priority);
-            SE_ERRCHECK(result);
-
-            FMOD_MODE mode;
-
-            if (sound->m_pFMODChannel->getMode(&mode) == FMOD_OK) {
-                info->m_hardware = (mode & FMOD_HARDWARE) != 0;
-            } else {
-                info->m_hardware = 0;
-            }
-
-            info->m_cached = sound->m_cached;
-
-            if (!isPlaying) {
-                (*otherCount)++;
-                info->m_state = SECHANNELSTATE_OTHER;
-                include = other;
-            } else if (virt) {
+            if (sound->m_started && !status.audible) {
                 (*virtualCount)++;
                 info->m_state = SECHANNELSTATE_VIRTUAL;
                 include = isVirtual;
             } else {
-                (*(info->m_hardware ? hardwareCount : softwareCount))++;
+                (*softwareCount)++;
                 info->m_state = SECHANNELSTATE_PLAYING;
                 include = playing;
             }
@@ -2386,1636 +1171,536 @@ int32_t SE2::GetChannelInfo(bool fadingOnly, SEChannelInfo* info, int32_t maxCou
         if (!include) {
             continue;
         }
-
-        if (sound->m_pFMODChannel && fadingOnly && !info->m_fadingIn && !info->m_fadingOut) {
+        if (sound->m_voice && fadingOnly && !info->m_fadingIn && !info->m_fadingOut) {
             continue;
         }
 
         count++;
         info++;
-
         if (count == maxCount) {
             break;
         }
     }
 
-    s_soundListCritSect.Leave();
-
     return count;
 }
 
-// VERIFY: 3893736c auto
-// OFFSET: 0x00879F30
-int32_t SE2::GetChannelInfo(SEChannelInfo* info, int32_t maxCount, int32_t playing, BOOL isVirtual, int32_t loading, int32_t other, uint32_t* hardwareCount, uint32_t* softwareCount, uint32_t* virtualCount, uint32_t* loadingCount, uint32_t* otherCount) {
+int32_t SE2::GetChannelInfo(SEChannelInfo* info, int32_t maxCount, int32_t playing, int32_t isVirtual, int32_t loading, int32_t other, uint32_t* hardwareCount, uint32_t* softwareCount, uint32_t* virtualCount, uint32_t* loadingCount, uint32_t* otherCount) {
     return SE2::GetChannelInfo(false, info, maxCount, playing, isVirtual, loading, other, hardwareCount, softwareCount, virtualCount, loadingCount, otherCount);
 }
 
-// VERIFY: 6bb8b6bc manual
-// OFFSET: 0x00879F70
-static void UpdateObjectPositions() {
-    s_soundListCritSect.Enter();
+namespace {
 
-    for (SESoundInternal* sound = s_objectList.Head(); sound; sound = s_objectList.Next(sound)) {
-        C3Vector position;
-
-        if (!s_positionCallback) {
-            continue;
-        }
-
-        if (s_positionCallback(sound->m_objectGUID, &position)) {
-            sound->m_position = position;
-
-            if (sound->m_pFMODChannel) {
-                sound->m_pFMODChannel->set3DAttributes(reinterpret_cast<FMOD_VECTOR*>(&position), nullptr);
-            }
-        } else {
-            sound->m_objectLink.Unlink();
-        }
-    }
-
-    s_soundListCritSect.Leave();
-}
-
-// VERIFY: c0cea4f0 manual
-// OFFSET: 0x0087A170
-static void StopChatSounds() {
-    s_soundListCritSect.Enter();
-
-    for (SESoundInternal* sound = s_deleteList.Head(); sound; sound = s_deleteList.Next(sound)) {
-        if (sound->m_type == SESOUNDTYPE_CHAT) {
-            static_cast<SEChatSound*>(sound)->m_dsp = nullptr;
-            sound->m_deleteDelay = 0;
-            sound->m_stop = 1;
-            s_deleteList.LinkToTail(sound);
-        }
-    }
-
-    s_soundListCritSect.Leave();
-}
-
-// VERIFY: aff3b6de auto
-// OFFSET: 0x0087A210
-static void ProcessDeleteList(BOOL force) {
-    // STATIC: 0x00D43930
-    static uint32_t s_lastTime = OsGetAsyncTimeMs();
-
-    uint32_t now = OsGetAsyncTimeMs();
-    int32_t elapsed = now - s_lastTime;
-
-    s_soundListCritSect.Enter();
-
-    SESoundInternal* sound = s_deleteList.Head();
-
-    while (sound) {
-        SESoundInternal* next = s_deleteList.Next(sound);
-
-        sound->m_deleteDelay -= elapsed;
-
-        if (force || (sound->m_deleteDelay <= 0 && sound->IsReadyForRelease())) {
-            if (sound->m_pFMODChannel) {
-                bool isPlaying = false;
-                sound->m_pFMODChannel->isPlaying(&isPlaying);
-
-                if (isPlaying) {
-                    sound->m_pFMODChannel->stop();
-                }
-            }
-
-            sound->m_pFMODChannel = nullptr;
-            sound->~SESoundInternal();
-            SMemFree(sound, typeid(SESoundInternal).name(), SLOG_OBJECT, 0);
-        }
-
-        sound = next;
-    }
-
-    s_soundListCritSect.Leave();
-
-    s_lastTime = now;
-}
-
-// VERIFY: 74b11876 manual
-// OFFSET: 0x0087A2F0
-static void ProcessFadeList() {
-    if (!s_initialized) {
+// A gap in what the device was given is heard as a crackle. Said in the log when it happens, at most every ten
+// seconds, with the way the mixing thread runs.
+void LogStarvation() {
+    const uint32_t now = OsGetAsyncTimeMs();
+    if (now - s_starvedLogTime < 10000) {
         return;
     }
-
-    // STATIC: 0x00D43938
-    static uint32_t s_lastTime = OsGetAsyncTimeMs();
-
-    uint32_t now = OsGetAsyncTimeMs();
-    int32_t elapsed = now - s_lastTime;
-    float seconds = elapsed * 0.001f;
-
-    if (elapsed < 0) {
-        s_lastTime = now;
-        return;
-    }
-
-    STORM_ASSERT(s_aChannelGroups.Count() < 8192);
-    uint32_t groupCount = s_aChannelGroups.Count();
-    uint8_t* dirty = static_cast<uint8_t*>(alloca(groupCount));
-    memset(dirty, 0, groupCount);
-
-    for (uint32_t i = 0; i < s_aChannelGroups.Count(); i++) {
-        if (s_aChannelGroups[i].m_dirty) {
-            s_aChannelGroups[i].m_dirty = 0;
-            dirty[i] = 1;
-        }
-    }
-
-    bool changed;
-
-    do {
-        changed = false;
-
-        for (uint32_t i = 0; i < s_aChannelGroups.Count(); i++) {
-            if (!dirty[i] && dirty[s_aChannelGroups[i].m_parent]) {
-                dirty[i] = 1;
-                changed = true;
-            }
-        }
-    } while (changed);
-
-    s_soundListCritSect.Enter();
-
-    SESoundInternal* sound = s_soundList.Head();
-
-    while (sound) {
-        SESoundInternal* next = s_soundList.Next(sound);
-
-        sound->UpdateVolume();
-
-        if (sound->m_bFadingOut) {
-            if (sound->m_fadeOutTime <= 0.0f || (sound->m_fadeVolume -= seconds / sound->m_fadeOutTime) < 0.0f) {
-                sound->m_fadeVolume = 0.0f;
-            }
-
-            if (sound->m_fadeVolume == 0.0f) {
-                SESound handle;
-
-                if (!sound->m_handle) {
-                    sound->AttachHandle(handle);
-                }
-
-                sound->m_bFadingOut = 0;
-
-                if (sound->m_fadeOutCallback) {
-                    sound->m_fadeOutCallback(sound->m_handle);
-                }
-
-                if (sound->m_handle) {
-                    sound->m_handle->Stop(1, -1.0f);
-                }
-            }
-        } else if (sound->m_bFadingIn) {
-            sound->m_fadeVolume += seconds / sound->m_fadeInTime;
-
-            if (sound->m_fadeVolume > 1.0f) {
-                sound->m_fadeVolume = 1.0f;
-            }
-
-            sound->UpdateVolume();
-
-            if (sound->m_fadeVolume == 1.0f) {
-                sound->m_bFadingIn = 0;
-            }
-        } else if (dirty[sound->m_channelGroup]) {
-            sound->UpdateVolume();
-        }
-
-        sound = next;
-    }
-
-    s_soundListCritSect.Leave();
-
-    s_lastTime = now;
-}
-
-// VERIFY: f1ebb685 manual
-// OFFSET: 0x0087A580
-static void KillVirtualSounds() {
-    uint32_t now = OsGetAsyncTimeMs();
-
-    s_soundListCritSect.Enter();
-
-    SESoundInternal* sound = s_soundList.Head();
-
-    while (sound) {
-        SESoundInternal* next = s_soundList.Next(sound);
-
-        if (sound->m_type == SESOUNDTYPE_FILE) {
-            SEFileSound* fileSound = static_cast<SEFileSound*>(sound);
-
-            if (fileSound->m_loadCompleted && fileSound->m_pFMODChannel) {
-                bool isVirtual = false;
-                fileSound->m_pFMODChannel->isVirtual(&isVirtual);
-
-                if (fileSound->m_priority == SE2_PRIORITY_DEFAULT || fileSound->m_priority == SE2_PRIORITY_UNSET) {
-                    bool isPlaying = false;
-                    fileSound->m_pFMODChannel->isPlaying(&isPlaying);
-
-                    if (isPlaying && !isVirtual) {
-                        FMOD_MODE mode;
-                        fileSound->m_pFMODChannel->getMode(&mode);
-
-                        if (!(mode & FMOD_LOOP_NORMAL)) {
-                            fileSound->m_priority = SE2_PRIORITY_PLAYING;
-                            fileSound->m_pFMODChannel->setPriority(SE2_PRIORITY_PLAYING);
-                        }
-                    }
-                }
-
-                // STATIC: 0x00D43940
-                static CVar* s_virtualPlayWindow = CVar::Lookup("Sound_VirtualPlayWindow");
-
-                if (!fileSound->m_streaming) {
-                    uint32_t window = s_virtualPlayWindow ? s_virtualPlayWindow->m_intValue : 400;
-
-                    if (now - fileSound->m_playTime > window) {
-                        if (fileSound->m_loadSoundGroup && fileSound->m_pFMODSound) {
-                            fileSound->m_pFMODSound->setSoundGroup(fileSound->m_soundGroup);
-                            fileSound->m_loadSoundGroup = nullptr;
-                        }
-
-                        if (isVirtual) {
-                            fileSound->m_pFMODChannel->stop();
-                            fileSound->m_pFMODChannel = nullptr;
-                        }
-                    }
-                }
-            }
-        }
-
-        sound = next;
-    }
-
-    s_soundListCritSect.Leave();
-}
-
-// VERIFY: bd8b4ce2 manual
-// OFFSET: 0x0087B010
-static void ProcessWaveDataDeleteList(BOOL force) {
-    // STATIC: 0x00D43948
-    static CVar* s_maxCacheSize;
-
-    int32_t maxCacheSize = 0x1000000;
-
-    if (s_maxCacheSize || (s_maxCacheSize = CVar::Lookup("Sound_MaxCacheSizeInBytes")) != nullptr) {
-        maxCacheSize = s_maxCacheSize->m_intValue;
-
-        if (maxCacheSize < 0x400000) {
-            maxCacheSize = 0x400000;
-        } else if (maxCacheSize > 100 * 1024 * 1024) {
-            maxCacheSize = 0x8000000;
-        }
-    }
-
-    if (s_nSoundCacheSizeInBytes <= maxCacheSize && !force) {
-        return;
-    }
-
-    SEWaveDataNode* pSoundCacheNode = s_waveDataList.Head();
-
-    while (pSoundCacheNode) {
-        SEWaveDataNode* next = s_waveDataList.Next(pSoundCacheNode);
-
-        STORM_ASSERT(pSoundCacheNode->pSound);
-        STORM_ASSERT(pSoundCacheNode->nRefCount >= 0);
-
-        if (!pSoundCacheNode->nRefCount) {
-            if (s_nSoundCacheSizeInBytes <= maxCacheSize && !force) {
-                return;
-            }
-
-            pSoundCacheNode->pSound->release();
-            s_nNumCachedSounds--;
-            STORM_ASSERT(s_nNumCachedSounds >= 0);
-            s_nSoundCacheSizeInBytes -= pSoundCacheNode->size;
-            STORM_ASSERT(s_nSoundCacheSizeInBytes >= 0);
-            pSoundCacheNode->pSound = reinterpret_cast<FMOD::Sound*>(0xBEEFEE);
-            delete pSoundCacheNode;
-        } else if (force) {
-            STORM_ASSERT(0);
-        }
-
-        pSoundCacheNode = next;
+    s_starvedLogTime = now;
+    const uint64_t starved = s_engine->stats().starvedFrames;
+    if (starved != s_starvedLogged) {
+        const uint64_t recent = starved - s_starvedLogged;
+        s_starvedLogged = starved;
+        SE2::Log_Write(" - The output device lacked %u frames (%u ms) in the last ten seconds, %u since the start; mixing thread: %s", static_cast<uint32_t>(recent), static_cast<uint32_t>(recent * 1000 / s_engine->sampleRate()), static_cast<uint32_t>(starved), s_engine->mixingPriority());
     }
 }
 
-// VERIFY: ddc4fdc8 manual
-// OFFSET: 0x0087BF20
-static void ProcessGoGoGoList() {
-    do {
-        s_soundListCritSect.Enter();
-
-        SESoundInternal* sound = s_goList.Head();
-
-        if (sound) {
-            s_goList.UnlinkNode(sound);
-        }
-
-        s_soundListCritSect.Leave();
-
-        if (sound) {
-            static_cast<SEFileSound*>(sound)->CompleteNonBlockingLoad();
-        }
-    } while (s_goList.Head());
 }
 
-// VERIFY: 1311c084 auto
-// OFFSET: 0x0087C4B0
 int32_t SE2::HeartBeat(const void* data, void* param) {
     PROFILE_ZONE_N("Sound heartbeat");
+    static_cast<void>(data);
+    static_cast<void>(param);
+
     if (!s_initialized) {
-        s_pGameSystem->update();
         return 1;
     }
 
-    s_heartBeatCritSect.Enter();
-
-    ProcessDeleteList(0);
-    ProcessWaveDataDeleteList(0);
-    ProcessFadeList();
+    ProcessDeleteList(false);
+    PurgeCache(false);
+    ProcessFades();
     UpdateObjectPositions();
-    ProcessGoGoGoList();
-    g_soundCache.Update();
+    ProcessLoads();
+    ProcessEndedVoices();
+    DropInaudibleSounds();
 
-    s_pGameSystem->update();
+    LogStarvation();
 
-    if (SE2::sm_bCaptureInitialized && s_pChatSystem != s_pGameSystem) {
-        s_pChatSystem->update();
+    const bool layoutChanged = s_engine->deviceLayoutChanged();
+    if (layoutChanged) {
+        // The device has other speakers than the ones mixed for. The sound is started again as for a device that
+        // went away: the handler does that for a device whose name it does not find.
+        WriteLog(" - The output device changed its channels");
+        s_gameOutputDeviceName.clear();
+    }
+    if (s_engine->devicesChanged() || layoutChanged) {
+        RefreshOutputDevices();
+        SE2::Log_Write(" - The output devices changed: %d now", static_cast<int32_t>(s_outputDevices.size()) - 1);
+        if (s_deviceChangeCallback) {
+            // May shut the sound down and start it again before it returns.
+            s_deviceChangeCallback();
+        }
+        if (!s_initialized) {
+            return 1;
+        }
     }
 
-    KillVirtualSounds();
-
-    s_heartBeatCritSect.Leave();
-
+    SoundProbe::Poll();
     return 1;
 }
 
-// VERIFY: 72a25361 auto
-// OFFSET: 0x0087E010
 void SE2::UnregisterHeartBeat() {
     EventUnregister(EVENT_ID_POLL, SE2::HeartBeat);
 }
 
-// VERIFY: 1035981c manual
-// OFFSET: 0x0087DED0
+void SE2::LockSoundList() {
+}
+
+void SE2::UnlockSoundList() {
+}
+
 void SE2::StopAllSounds(int32_t restart) {
-    int32_t tries = 0;
-
-    while (true) {
-        s_soundListCritSect.Enter();
-
-        for (SESoundInternal* sound = s_soundList.Head(); sound; sound = s_soundList.Next(sound)) {
-            if (sound->m_type != SESOUNDTYPE_CHAT) {
-                sound->m_stop = 1;
-
-                if (sound->m_pFMODChannel) {
-                    sound->m_pFMODChannel->stop();
-                }
-            }
-        }
-
-        s_soundListCritSect.Leave();
-
-        SE2::HeartBeat(nullptr, nullptr);
-        ProcessDeleteList(1);
-
-        int32_t remaining = 0;
-
-        s_soundListCritSect.Enter();
-
-        for (SESoundInternal* sound = s_soundList.Head(); sound; sound = s_soundList.Next(sound)) {
-            if (sound->m_type != SESOUNDTYPE_CHAT) {
-                remaining = 1;
-                break;
-            }
-        }
-
-        s_soundListCritSect.Leave();
-
-        OsSleep(100);
-        tries++;
-
-        if (!remaining) {
-            break;
-        }
-
-        if (tries >= 20) {
-            TSGrowableArray<FMOD::Sound*> pendingRelease;
-
-            s_soundListCritSect.Enter();
-
-            SESoundInternal* sound = s_soundList.Head();
-
-            while (sound) {
-                if (sound->m_type == SESOUNDTYPE_CHAT) {
-                    sound = s_soundList.Next(sound);
-                } else {
-                    SESoundInternal* next = s_soundList.Next(sound);
-
-                    if (sound->m_type == SESOUNDTYPE_FILE) {
-                        SEFileSound* fileSound = static_cast<SEFileSound*>(sound);
-
-                        if (!fileSound->m_pSoundCacheNode && fileSound->m_pFMODSound) {
-                            *pendingRelease.New() = fileSound->m_pFMODSound;
-                            fileSound->m_pFMODSound = nullptr;
-                        }
-                    } else if (sound->m_type == SESOUNDTYPE_MEMORY) {
-                        SEMemorySound* memorySound = static_cast<SEMemorySound*>(sound);
-
-                        if (memorySound->m_sound) {
-                            *pendingRelease.New() = memorySound->m_sound;
-                            memorySound->m_sound = nullptr;
-                        }
-                    }
-
-                    sound->~SESoundInternal();
-                    SMemFree(sound, typeid(SESoundInternal).name(), SLOG_OBJECT, 0);
-                    sound = next;
-                }
-            }
-
-            s_soundListCritSect.Leave();
-
-            for (uint32_t i = 0; i < pendingRelease.Count(); i++) {
-                pendingRelease[i]->release();
-            }
-
-            break;
-        }
+    static_cast<void>(restart);
+    if (!s_engine) {
+        return;
     }
-
+    for (size_t i = 0; i < s_sounds.size(); i++) {
+        s_sounds[i]->m_stop = true;
+        s_sounds[i]->StopVoice();
+    }
+    ProcessDeleteList(true);
     SE2::HeartBeat(nullptr, nullptr);
 }
 
-// VERIFY: 675bfdff manual
-// OFFSET: 0x0087EE60
-int32_t SE2::CreateWaveData(FMOD::System* pSystem, const char* filename, FMOD_MODE mode, SESound* pSoundHandle, FMOD::SoundGroup* loadSoundGroup, FMOD::SoundGroup* soundGroup, bool randomStart, int32_t priority, int32_t reverb, bool streaming, uint32_t decodeBufferSize, int32_t software, float coneInsideAngle, float coneOutsideAngle, float coneOutsideVolume, const C3Vector* coneOrientation) {
-    s_createCritSect.Enter();
-
-    STORM_ASSERT(pSoundHandle);
-    STORM_ASSERT(pSystem);
-
-    SEWaveDataNode* waveData = nullptr;
-
-    if (!pSoundHandle || !pSystem || !filename || !*filename) {
-        s_createCritSect.Leave();
-        return 0;
+void SE2::StopAllSounds(const char* channelGroup, float fadeOutTime) {
+    if (!s_initialized || !channelGroup) {
+        return;
     }
-
-    pSoundHandle->Stop(1, -1.0f);
-
-    SEFileSound* pNewSESound = new (SMemAlloc(sizeof(SEFileSound), __FILE__, __LINE__, 0)) SEFileSound();
-
-    pNewSESound->m_coneInsideAngle = coneInsideAngle;
-    pNewSESound->m_coneOutsideAngle = coneOutsideAngle;
-    pNewSESound->m_priority = priority;
-    pNewSESound->m_coneOutsideVolume = coneOutsideVolume;
-    pNewSESound->m_system = pSystem;
-    pNewSESound->m_mode = mode;
-    pNewSESound->m_type = SESOUNDTYPE_FILE;
-    pNewSESound->m_reverb = reverb;
-    pNewSESound->m_streaming = streaming;
-    pNewSESound->m_cached = 0;
-    pNewSESound->m_pFMODChannel = nullptr;
-
-    if (coneOrientation) {
-        pNewSESound->m_coneOrientation = *coneOrientation;
+    const ChannelGroup* group = FindChannelGroup(channelGroup, false, false);
+    if (!group) {
+        return;
     }
-
-    pNewSESound->m_handle = pSoundHandle;
-    pSoundHandle->m_pMySESound = pNewSESound;
-
-    FMOD_CREATESOUNDEXINFO exinfo;
-    exinfo.cbsize = sizeof(exinfo);
-    exinfo.length = 0;
-    exinfo.fileoffset = 0;
-    exinfo.numchannels = 0;
-    exinfo.defaultfrequency = 0;
-    exinfo.format = FMOD_SOUND_FORMAT_NONE;
-    exinfo.decodebuffersize = decodeBufferSize;
-    exinfo.initialsubsound = 0;
-    exinfo.numsubsounds = 0;
-    exinfo.inclusionlist = nullptr;
-    exinfo.inclusionlistnum = 0;
-    exinfo.pcmreadcallback = nullptr;
-    exinfo.pcmsetposcallback = nullptr;
-    exinfo.nonblockcallback = SENonBlockCallback;
-    exinfo.dlsname = nullptr;
-    exinfo.encryptionkey = nullptr;
-    exinfo.maxpolyphony = 0;
-    exinfo.userdata = reinterpret_cast<void*>(static_cast<uintptr_t>(pNewSESound->m_id));
-    exinfo.suggestedsoundtype = FMOD_SOUND_TYPE_UNKNOWN;
-    exinfo.useropen = SEOpenCallback;
-    exinfo.userclose = SECloseCallback;
-    exinfo.userread = SEReadCallback;
-    exinfo.userseek = SESeekCallback;
-    exinfo.speakermap = FMOD_SPEAKERMAPTYPE_DEFAULT;
-    exinfo.initialsoundgroup = reinterpret_cast<FMOD_SOUNDGROUP*>(streaming ? soundGroup : loadSoundGroup);
-    exinfo.initialseekposition = 0;
-    exinfo.initialseekpostype = 0;
-
-    bool cacheable = true;
-    const char* extension = SStrChrR(const_cast<char*>(filename), '.');
-
-    if (extension) {
-        if (!SStrCmpI(extension, ".wav", STORM_MAX_STR)) {
-            exinfo.suggestedsoundtype = SFile::IsTrial() ? FMOD_SOUND_TYPE_UNKNOWN : FMOD_SOUND_TYPE_WAV;
-        } else if (!SStrCmpI(extension, ".mp3", STORM_MAX_STR)) {
-            mode |= FMOD_MPEGSEARCH;
-            cacheable = false;
-            exinfo.suggestedsoundtype = FMOD_SOUND_TYPE_MPEG;
+    const int32_t index = static_cast<int32_t>(group - s_channelGroups.data());
+    for (const std::unique_ptr<SESoundInternal>& sound : s_sounds) {
+        if (sound->m_channelGroup == index) {
+            sound->m_fadeOutTime = fadeOutTime;
+            sound->m_fadingIn = false;
+            sound->m_fadingOut = true;
         }
     }
-
-    char name[300];
-    SStrPrintf(name, sizeof(name), "%-24d%s", pNewSESound->m_id, filename);
-
-    char key[400];
-    SStrPrintf(key, sizeof(key), "%s%s%s", filename, (mode & FMOD_2D) ? "_2D_" : "_3D_", (mode & FMOD_LOOP_NORMAL) ? "_LOOP_" : "_NOLOOP_");
-
-    pNewSESound->m_randomStart = randomStart;
-
-    uint32_t hash = SStrHash(key, 0, 0);
-    BOOL loaded;
-
-    if (cacheable) {
-        for (SEWaveDataNode* pSoundCacheNode = s_waveDataList.Head(); pSoundCacheNode; pSoundCacheNode = s_waveDataList.Next(pSoundCacheNode)) {
-            if (hash == pSoundCacheNode->hash) {
-                pNewSESound->m_pFMODSound = pSoundCacheNode->pSound;
-                pNewSESound->m_cached = 1;
-                pNewSESound->m_pSoundCacheNode = pSoundCacheNode;
-                pSoundCacheNode->nRefCount++;
-                STORM_ASSERT(pSoundCacheNode->pSound);
-
-                loaded = 0;
-
-                if (pSoundCacheNode->loaded) {
-                    s_cacheHitsLoaded++;
-                    loaded = 1;
-                } else {
-                    s_cacheHitsLoading++;
-                }
-
-                goto done;
-            }
-        }
-    }
-
-    if (!SFile::OpenEx(nullptr, filename, 1, &pNewSESound->m_file)) {
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_ERR_FILE_NOTFOUND, filename);
-        s_soundListCritSect.Enter();
-        goto fail;
-    }
-
-    {
-        FMOD_MODE createMode = mode | FMOD_VIRTUAL_PLAYFROMSTART | FMOD_IGNORETAGS | FMOD_NONBLOCKING;
-        loaded = 0;
-
-        // STATIC: 0x00D43984
-        static CVar* s_maxCacheableSize;
-
-        uint32_t maxCacheableSize = 0x100000;
-
-        if (s_maxCacheableSize || (s_maxCacheableSize = CVar::Lookup("Sound_MaxCacheableSizeInBytes")) != nullptr) {
-            maxCacheableSize = s_maxCacheableSize->m_intValue;
-
-            if (maxCacheableSize > 0x200000) {
-                maxCacheableSize = 0x200000;
-            }
-        }
-
-        uint32_t fileSize = 0;
-        FMOD_RESULT result;
-
-        if ((pNewSESound->m_file && (fileSize = SFileGetFileSize(pNewSESound->m_file, nullptr)) > maxCacheableSize) || !cacheable) {
-            cacheable = false;
-            result = pSystem->createStream(name, createMode, &exinfo, &pNewSESound->m_pFMODSound);
-            s_streamsCreated++;
-        } else {
-            result = pSystem->createSound(name, createMode, &exinfo, &pNewSESound->m_pFMODSound);
-            s_soundsCreated++;
-        }
-
-        if (result != FMOD_OK) {
-            if (result != FMOD_ERR_OUTPUT_CREATEBUFFER) {
-                SE2::Log_Write(__LINE__, __FILE__, result, filename);
-            }
-
-            s_soundListCritSect.Enter();
-            SFileCloseFile(pNewSESound->m_file);
-            pNewSESound->m_file = nullptr;
-            goto fail;
-        }
-
-        SE_ERRCHECK(result);
-
-        if (cacheable) {
-            STORM_ASSERT(pNewSESound->m_pFMODSound);
-            waveData = new (SMemAlloc(sizeof(SEWaveDataNode), __FILE__, __LINE__, 0)) SEWaveDataNode();
-            waveData->pSound = pNewSESound->m_pFMODSound;
-            waveData->hash = hash;
-            SStrCopy(waveData->name, filename, sizeof(waveData->name));
-
-            pNewSESound->m_cached = 1;
-            waveData->size = fileSize;
-
-            s_nSoundCacheSizeInBytes += fileSize;
-
-            if (s_nSoundCacheSizeInBytes > s_cacheBytesPeak) {
-                s_cacheBytesPeak = s_nSoundCacheSizeInBytes;
-            }
-
-            s_nNumCachedSounds++;
-
-            if (s_nNumCachedSounds > s_cacheCountPeak) {
-                s_cacheCountPeak = s_nNumCachedSounds;
-            }
-
-            pNewSESound->m_pSoundCacheNode = waveData;
-            waveData->nRefCount = 1;
-        }
-    }
-
-done:
-    pNewSESound->m_soundGroup = soundGroup;
-    pNewSESound->m_loadSoundGroup = streaming ? nullptr : loadSoundGroup;
-    pNewSESound->m_software = software;
-    pNewSESound->m_loaded = loaded;
-
-    s_createCritSect.Leave();
-
-    return 1;
-
-fail:
-    pNewSESound->m_deleteDelay = 0;
-    STORM_ASSERT(pNewSESound->m_pFMODChannel == NULL);
-    s_deleteList.LinkToTail(pNewSESound);
-    s_soundListCritSect.Leave();
-
-    s_createCritSect.Leave();
-
-    return 0;
 }
 
-// VERIFY: 18ad04a7 manual
-// OFFSET: 0x0087F380
-void SE2::PlaySoundFromMemory(FMOD::System* pSystem, const char* data, uint32_t length, FMOD_MODE mode, SESound* pSoundHandle) {
-    STORM_ASSERT(pSoundHandle);
-    STORM_ASSERT(pSystem);
+int32_t SE2::Init(int32_t maxChannels, bool (*positionCallback)(uint64_t, C3Vector*), int32_t enableReverb, int32_t enableSoftwareHRTF, int32_t* numChannels, int32_t* outputDriverIndex, const char* outputDriverName, float (*volumeCallback)(SESoundUserData*), int32_t restart) {
+    // Every sound is mixed by the engine itself, the same way: the old library's choice of a mixer for the sounds
+    // behind the listener has nothing to choose between.
+    static_cast<void>(maxChannels);
+    static_cast<void>(enableSoftwareHRTF);
 
-    if (!pSoundHandle || !pSystem) {
-        return;
-    }
-
-    pSoundHandle->Stop(1, -1.0f);
-
-    SEMemorySound* pNewSESound = new (SMemAlloc(sizeof(SEMemorySound), __FILE__, __LINE__, 0)) SEMemorySound();
-
-    pNewSESound->m_mode = mode;
-    pNewSESound->m_system = pSystem;
-    pNewSESound->m_type = SESOUNDTYPE_MEMORY;
-
-    FMOD_CREATESOUNDEXINFO exinfo;
-    memset(&exinfo, 0, sizeof(exinfo));
-    exinfo.cbsize = sizeof(exinfo);
-    exinfo.length = length;
-    exinfo.userdata = pNewSESound;
-
-    FMOD_RESULT result = pSystem->createStream(data, mode, &exinfo, &pNewSESound->m_sound);
-
-    if (result != FMOD_OK) {
-        SE_ERRCHECK(result);
-
-        s_soundListCritSect.Enter();
-        pNewSESound->m_deleteDelay = 0;
-        STORM_ASSERT(pNewSESound->m_pFMODChannel == NULL);
-        s_deleteList.LinkToTail(pNewSESound);
-        s_soundListCritSect.Leave();
-
-        s_createCritSect.Leave();
-
-        return;
-    }
-
-    result = pSystem->playSound(FMOD_CHANNEL_FREE, pNewSESound->m_sound, true, &pNewSESound->m_pFMODChannel);
-    SE_ERRCHECK(result);
-
-    result = pNewSESound->m_pFMODChannel->setUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(pNewSESound->m_id)));
-    SE_ERRCHECK(result);
-
-    result = pNewSESound->m_pFMODChannel->setCallback(FMOD_CHANNEL_CALLBACKTYPE_END, SoundEndedCallback, 0);
-
-    if (result != FMOD_OK) {
-        SE_ERRCHECK(result);
-
-        pNewSESound->m_sound->release();
-
-        s_soundListCritSect.Enter();
-        pNewSESound->m_deleteDelay = 0;
-        STORM_ASSERT(pNewSESound->m_pFMODChannel == NULL);
-        s_deleteList.LinkToTail(pNewSESound);
-        s_soundListCritSect.Leave();
-
-        return;
-    }
-
-    pNewSESound->m_pFMODChannel->getFrequency(&pNewSESound->m_frequency);
-
-    pNewSESound->m_handle = pSoundHandle;
-    pSoundHandle->m_pMySESound = pNewSESound;
-}
-
-// VERIFY: 9b2127c2 manual
-// OFFSET: 0x0087F5E0
-void SE2::CreateChatSound(FMOD::System* pSystem, SEStreamCallbacks* callbacks, FMOD_MODE mode, SESound* pSoundHandle) {
-    if (!SE2::sm_bCaptureInitialized) {
-        return;
-    }
-
-    STORM_ASSERT(pSoundHandle);
-    STORM_ASSERT(pSystem);
-    STORM_ASSERT(callbacks);
-
-    if (!pSoundHandle || !pSystem || !callbacks) {
-        return;
-    }
-
-    pSoundHandle->Stop(1, -1.0f);
-
-    SEChatSound* pNewSESound = new (SMemAlloc(sizeof(SEChatSound), __FILE__, __LINE__, 0)) SEChatSound();
-
-    pNewSESound->m_callbacks = callbacks;
-    pNewSESound->m_mode = mode;
-    pNewSESound->m_system = pSystem;
-    pNewSESound->m_type = SESOUNDTYPE_CHAT;
-    pNewSESound->m_handle = pSoundHandle;
-    pSoundHandle->m_pMySESound = pNewSESound;
-
-    FMOD_DSP_DESCRIPTION description = { "SEStreamedSound", 1000, 1, nullptr, nullptr, nullptr, SEChatSound::DSPReadCallback, SEChatSound::DSPSeekCallback, 0, nullptr, nullptr, nullptr, nullptr, 0, 0, pNewSESound };
-
-    FMOD_RESULT result = pSystem->createDSP(&description, &pNewSESound->m_dsp);
-    SE_ERRCHECK(result);
-
-    result = pSystem->playDSP(FMOD_CHANNEL_FREE, pNewSESound->m_dsp, true, &pNewSESound->m_pFMODChannel);
-    SE_ERRCHECK(result);
-
-    STORM_ASSERT(pNewSESound->m_pFMODChannel);
-
-    if (pNewSESound->m_pFMODChannel) {
-        result = pNewSESound->m_pFMODChannel->setCallback(FMOD_CHANNEL_CALLBACKTYPE_END, SoundEndedCallback, 0);
-        SE_ERRCHECK(result);
-
-        result = pNewSESound->m_pFMODChannel->setUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(pNewSESound->m_id)));
-        SE_ERRCHECK(result);
-    }
-
-    pNewSESound->m_frequency = 1.0f;
-    pNewSESound->m_pFMODChannel->setFrequency(1.0f);
-    pNewSESound->m_deleteDelay = 0;
-}
-
-// VERIFY: 5f70d806 manual
-// OFFSET: 0x0087C710
-int32_t SE2::Init(int32_t maxChannels, bool (*positionCallback)(uint64_t, C3Vector*), BOOL enableReverb, BOOL enableSoftwareHRTF, int32_t* numChannels, int32_t* outputDriverIndex, const char* outputDriverName, float (*volumeCallback)(SESoundUserData*), int32_t restart) {
-    FMOD_INITFLAGS flags = FMOD_INIT_NORMAL;
-    BOOL success = 1;
-
-    s_gameOutputDeviceName[0] = '\0';
-    s_chatOutputDeviceName[0] = '\0';
-    s_chatInputDeviceName[0] = '\0';
-
-    s_nSoundCacheSizeInBytes = 0;
-    s_cacheBytesPeak = 0;
-    s_nNumCachedSounds = 0;
-    s_cacheCountPeak = 0;
-    s_unused_unknownStat = 0;
-    s_cacheHitsLoaded = 0;
-    s_cacheHitsLoading = 0;
-    s_soundsCreated = 0;
-    s_streamsCreated = 0;
-    s_initialized = 0;
+    s_initialized = false;
+    s_cacheBytes = 0;
+    s_gameOutputDeviceName.clear();
 
     OsCreateDirectory("Logs", 0);
     SLogCreate("Logs\\SESound.log", s_logFlags, &s_log);
     s_logFlags |= SLOG_FLAG_APPEND;
-    OsDeleteFile("Logs\\Sound.log");
 
     if (!restart) {
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, "=> Version %s (%s) %s", GAME_VERSION, GAME_BUILD_STRING, GAME_BUILD_DATE);
+        SE2::Log_Write("=> Version %s (%s) %s", GAME_VERSION, GAME_BUILD_STRING, GAME_BUILD_DATE);
+    }
+    WriteLog(" ");
+    WriteLog("=> Setting up Game Sound:");
+
+    s_reverbEnabled = enableReverb != 0;
+    SE2::Log_Write(" - Reverb is %s", enableReverb ? "ENABLED" : "DISABLED");
+
+    // First: it may replace the computer's devices by a list of its own.
+    std::string outputPath;
+    const SoundProbe::OutputChoice choice = SoundProbe::Output(outputPath);
+
+    RefreshOutputDevices();
+    SE2::Log_Write(" - %d Output drivers detected", static_cast<int32_t>(s_outputDevices.size()) - 1);
+    for (size_t i = 1; i < s_outputDevices.size(); i++) {
+        SE2::Log_Write(" --- [%d] %s", static_cast<int32_t>(i), s_outputDevices[i].c_str());
     }
 
-    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " ");
-    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, "=> Setting up Game Sound:");
-    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " - SESound Engine Init");
-    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " - FMOD Memory Init");
+    audio::Config config;
+    config.twoDimensionalGain = TwoDimensionalGain;
+    config.rolloffScale = 4.0f;
 
-    FMOD_Memory_Initialize(nullptr, 0, FSoundAllocCallback, FSoundReallocCallback, FSoundFreeCallback);
-
-    g_soundCache.Initialize();
-
-    STORM_ASSERT(s_pGameSystem == NULL);
-    s_pGameSystem = nullptr;
-
-    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " - FMOD System Create");
-
-    FMOD_RESULT result = FMOD::System_Create(&s_pGameSystem);
-
-    if (result != FMOD_OK) {
-        SE_ERRCHECK(result);
-        SE_LOG_INIT_FAILED(result);
-        goto disable;
+    switch (choice) {
+        case SoundProbe::OutputChoice::Null:
+            config.output = audio::OutputKind::Null;
+            config.channels = SoundProbe::Channels();
+            WriteLog(" - Output: none (asked by the environment)");
+            break;
+        case SoundProbe::OutputChoice::File:
+            config.output = audio::OutputKind::File;
+            config.filePath = outputPath;
+            config.channels = SoundProbe::Channels();
+            SE2::Log_Write(" - Output: file %s (asked by the environment)", outputPath.c_str());
+            break;
+        case SoundProbe::OutputChoice::StandIn:
+            WriteLog(" - Output: stand-in devices that drop the sound (asked by the environment)");
+            break;
+        case SoundProbe::OutputChoice::Device:
+            break;
     }
 
-    result = FMOD::System_Create(&s_enumSystem);
-    SE_ERRCHECK(result);
-
-    if (s_enumSystem && s_enumSystem->init(4, FMOD_INIT_NORMAL, nullptr) != FMOD_OK) {
-        s_enumSystem->setOutput(FMOD_OUTPUTTYPE_NOSOUND);
+    *outputDriverIndex = FindOutputDevice(outputDriverName, *outputDriverIndex);
+    if (*outputDriverIndex > 0) {
+        config.deviceName = s_outputDevices[static_cast<size_t>(*outputDriverIndex)];
     }
 
-    s_pGameSystem->setOutput(FMOD_OUTPUTTYPE_AUTODETECT);
+    *numChannels = std::clamp(*numChannels, 12, 128);
+    config.audibleVoices = static_cast<uint32_t>(*numChannels);
+    SE2::Log_Write(" - Using %d channels.", *numChannels);
 
+    // 0 lets the engine choose how much sound it keeps ready ahead of the device; 4 to 10 ask for that many blocks
+    // of 1,024 frames at 48,000 Hz, as the setting always meant.
+    const int32_t bufferBlocks = SettingValue("Sound_DSPBufferSize", 0);
+    if (bufferBlocks >= 4 && bufferBlocks <= 10) {
+        config.queueMilliseconds = static_cast<uint32_t>(bufferBlocks) * 1024 * 1000 / 48000;
+        SE2::Log_Write(" - DSPBufferSize = %d (%u ms)", bufferBlocks, config.queueMilliseconds);
+    } else {
+        WriteLog(" - DSPBufferSize = AUTO DETECT");
+    }
+
+    s_engine = audio::Engine::create(config);
+    s_starvedLogged = 0;
+    s_starvedLogTime = OsGetAsyncTimeMs();
+    if (s_engine->deviceFailed()) {
+        // The game's sound goes on without an output: sounds are made, play and end at the pace of the clock, so
+        // nothing that waits for a sound waits for ever, and the engine watches for a device. When one appears the
+        // device change handler starts the sound again on it.
+        WriteLog(" -###########################################################################################");
+        SE2::Log_Write(" -######## %s. GAME SOUND IS NOT HEARD UNTIL A DEVICE APPEARS.", s_outputDevices.size() < 2 ? "NO OUTPUT DEVICE" : "THE OUTPUT DEVICE COULD NOT BE OPENED");
+        WriteLog(" -###########################################################################################");
+    } else {
+        s_gameOutputDeviceName = s_engine->deviceName();
+        SE2::Log_Write(" - Using [%d] %s for Game Output, %u Hz, %u channels", *outputDriverIndex, s_gameOutputDeviceName.c_str(), s_engine->sampleRate(), s_engine->channels());
+    }
+
+    s_positionCallback = positionCallback;
+    s_volumeCallback = volumeCallback;
+
+    if (s_channelGroups.empty()) {
+        ChannelGroup master;
+        master.hash = SStrHashHT("<master>");
+        s_channelGroups.push_back(master);
+    }
+
+    s_lastDeleteTime = OsGetAsyncTimeMs();
+    s_lastFadeTime = s_lastDeleteTime;
+    s_initialized = true;
     EventRegister(EVENT_ID_POLL, SE2::HeartBeat);
 
-    {
-        uint32_t version;
-        result = s_pGameSystem->getVersion(&version);
-
-        if (result != FMOD_OK) {
-            SE_ERRCHECK(result);
-            SE_LOG_INIT_FAILED(result);
-            goto disable;
-        }
-
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " - FMOD version %08x detected", version);
-
-        if (version != FMOD_VERSION) {
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -######## ERROR! FMOD version mismatch! This program requires version %08x", FMOD_VERSION);
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-            SE_LOG_INIT_FAILED(FMOD_ERR_VERSION);
-            goto disable;
-        }
-    }
-
-    {
-        // STATIC: 0x00D43964
-        static CVar* s_enableMode2 = CVar::Lookup("Sound_EnableMode2");
-        // STATIC: 0x00D43960
-        static CVar* s_enableHardware = CVar::Lookup("Sound_EnableHardware");
-        // STATIC: 0x00D4395C
-        static CVar* s_enableOpenAL = CVar::Lookup("Sound_EnableOpenAL");
-
-        int32_t hardware = s_enableHardware->m_intValue;
-        int32_t mode2 = s_enableMode2->m_intValue;
-        int32_t openAL = s_enableOpenAL ? s_enableOpenAL->m_intValue : 0;
-
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " - Hardware is %s", hardware ? "ENABLED" : "DISABLED");
-
-        if (openAL) {
-            if (hardware) {
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " - OpenAL is ENABLED");
-                SE_ERRCHECK(s_pGameSystem->setOutput(FMOD_OUTPUTTYPE_OPENAL));
-            } else {
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -# ERROR! OpenAL Mode requires Hardware to be enabled! NOT using OpenAL.");
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-            }
-        }
-
-        s_reverbEnabled = enableReverb;
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " - Reverb is %s", enableReverb ? "ENABLED" : "DISABLED");
-
-        int32_t numDrivers = SE2::GetNumOutputDrivers(0);
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " - %d Output drivers detected", numDrivers);
-        s_outputDrivers.SetCount(numDrivers);
-
-        if (!numDrivers) {
-            SE_LOG_INIT_FAILED(FMOD_ERR_OUTPUT_INIT);
-            goto disable;
-        }
-
-        for (int32_t i = 0; i < numDrivers; i++) {
-            char driverName[256];
-            SE2::GetOutputDriverName(i, driverName, sizeof(driverName), 0);
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " --- [%d] %s", i, driverName);
-            SStrCopy(s_outputDrivers[i].m_name, driverName, sizeof(SEDriverInfo));
-        }
-
-        *outputDriverIndex = FindDriverIndex(outputDriverName, *outputDriverIndex, 1, 0);
-
-        int32_t driver = *outputDriverIndex ? *outputDriverIndex - 1 : 0;
-
-        s_pGameSystem->getDriverName(driver, s_gameOutputDeviceName, sizeof(s_gameOutputDeviceName));
-        result = s_pGameSystem->setDriver(driver);
-
-        if (result != FMOD_OK) {
-            SE_ERRCHECK(result);
-            SE_LOG_INIT_FAILED(result);
-            s_pGameSystem->setOutput(FMOD_OUTPUTTYPE_NOSOUND);
-            success = 0;
-            goto failed;
-        }
-
-        LogUsingDriver(*outputDriverIndex, "Game Output", 1, 0);
-
-        if (*numChannels > 128) {
-            *numChannels = 128;
-        } else if (*numChannels < 12) {
-            *numChannels = 12;
-        }
-
-        if (hardware) {
-            if (mode2) {
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -# NOTICE:   Sound Engine Mode 2 DISABLED because Hardware is enabled.");
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-                mode2 = 0;
-            }
-        } else if (mode2) {
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -# NOTICE:   Using Sound Engine Mode 2.");
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-        } else {
-            goto software;
-        }
-
-        {
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " - %d Channels Requested.", *numChannels);
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " - Querying Sound Driver for Available Hardware Channels.", *numChannels);
-
-            result = s_pGameSystem->init(256, FMOD_INIT_3D_RIGHTHANDED, nullptr);
-
-            if (result != FMOD_OK) {
-                SE_ERRCHECK(result);
-                SE_LOG_INIT_FAILED(result);
-                goto nosound;
-            }
-
-            int32_t numHardwareChannels = 0;
-            int32_t num3DHardwareChannels = 0;
-            result = s_pGameSystem->getHardwareChannels(nullptr, &numHardwareChannels, &num3DHardwareChannels);
-            SE_ERRCHECK(result);
-
-            if (result != FMOD_OK) {
-                SE_LOG_INIT_FAILED(result);
-                goto nosound;
-            }
-
-            s_pGameSystem->close();
-
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " - Sound Driver Reports: %d Hardware Channels Available.", numHardwareChannels);
-
-            if (numHardwareChannels >= 12) {
-                if (numHardwareChannels < *numChannels) {
-                    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " - Too many channels requested. Using max available instead");
-                    *numChannels = numHardwareChannels;
-                }
-
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " - Using %d channels.", *numChannels);
-
-                result = s_pGameSystem->setHardwareChannels(0, 0, *numChannels, *numChannels);
-                SE_ERRCHECK(result);
-
-                if (result != FMOD_OK) {
-                    SE_LOG_INIT_FAILED(result);
-                    goto nosound;
-                }
-
-                result = s_pGameSystem->setSoftwareChannels(16);
-                SE_ERRCHECK(result);
-
-                if (result != FMOD_OK) {
-                    SE_LOG_INIT_FAILED(result);
-                    goto nosound;
-                }
-
-                if (hardware || mode2) {
-                    goto speakers;
-                }
-            } else if (mode2) {
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -# NOTICE:   Mode 2 Support Not Detected. Reverting to Default Engine Mode.");
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-                s_enableMode2->Set("0", true, false, false, true);
-                mode2 = 0;
-
-                if (hardware) {
-                    goto speakers;
-                }
-            } else {
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -# NOTICE:   Insufficient Available Hardware Channels.");
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -#           World of Warcraft Requires At Least 12 Hardware Channels to Function Properly in Hardware Mode.");
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -#           Enabling Software Channels.");
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-            }
-        }
-
-    software:
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " - Using %d channels.", *numChannels);
-
-        if (*numChannels > 64) {
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -# NOTICE:   You are using a very high number of channels.");
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -#           This may lead to poor sound performance.");
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-        }
-
-        result = s_pGameSystem->setHardwareChannels(0, 0, 0, 0);
-        SE_ERRCHECK(result);
-
-        if (result != FMOD_OK) {
-            SE_LOG_INIT_FAILED(result);
-            goto nosound;
-        }
-
-        result = s_pGameSystem->setSoftwareChannels(*numChannels);
-        SE_ERRCHECK(result);
-
-        if (result != FMOD_OK) {
-            SE_LOG_INIT_FAILED(result);
-            goto nosound;
-        }
-
-    speakers:
-        if (enableSoftwareHRTF) {
-            flags = FMOD_INIT_SOFTWARE_HRTF;
-        }
-
-        const char* speakerModes[] = { "RAW", "MONO", "STEREO", "QUAD", "SURROUND", "5.1", "7.1", "PROLOGIC" };
-
-        FMOD_CAPS caps;
-        FMOD_SPEAKERMODE speakerMode;
-        result = s_pGameSystem->getDriverCaps(driver, &caps, nullptr, nullptr, &speakerMode);
-        SE_ERRCHECK(result);
-
-        if (result != FMOD_OK) {
-            SE_LOG_INIT_FAILED(result);
-            goto nosound;
-        }
-
-        // STATIC: 0x00D43958
-        static CVar* s_dspBufferSize = CVar::Lookup("Sound_DSPBufferSize");
-
-        if (s_dspBufferSize) {
-            int32_t numBuffers = s_dspBufferSize->m_intValue;
-
-            if (numBuffers) {
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " - DSPBufferSize = %d [Valid values are 0 = AUTO DETECT (default), 4 through 10]", s_dspBufferSize->m_intValue);
-            } else {
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " - DSPBufferSize = AUTO DETECT");
-            }
-
-            if (caps & FMOD_CAPS_HARDWARE_EMULATED) {
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -# NOTICE:   Your Sound Driver is running in EMULATED mode.");
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -#           This may lead to poor sound performance.");
-
-                if (!numBuffers) {
-                    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -#           Using Max DSP Buffer size (10) to avoid stuttering.");
-                    numBuffers = 10;
-                }
-
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -#           Also in EMULATED mode some speaker configurations like 5.1 may not be available.");
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-            }
-
-            if (numBuffers) {
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -# NOTICE:   You are using a custom DSP Buffer size");
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -#           Higher settings may reduce sound stuttering and crackling,");
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -#           but may affect sound timing.");
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -#           Do not change this setting from default unless you really need to.");
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-
-                if (numBuffers < 4 || numBuffers > 10) {
-                    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-                    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -# NOTICE:    DSPBufferSize out of range!! Valid range is 4 to 10, or 0 for AUTO DETECT");
-                    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -#            Using default DSPBufferSize");
-                    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-                    s_dspBufferSize->Set("4", true, false, false, true);
-                    numBuffers = 4;
-                }
-            } else {
-                numBuffers = 4;
-            }
-
-            result = s_pGameSystem->setDSPBufferSize(1024, numBuffers);
-            SE_ERRCHECK(result);
-
-            if (result != FMOD_OK) {
-                SE_LOG_INIT_FAILED(result);
-                s_pGameSystem->setOutput(FMOD_OUTPUTTYPE_NOSOUND);
-                success = 0;
-                goto failed;
-            }
-        }
-
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " - Detected Control Panel Speaker Mode = %s", speakerModes[speakerMode]);
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " - Setting WoW Speaker Mode to %s", speakerModes[speakerMode]);
-
-        result = s_pGameSystem->setSpeakerMode(speakerMode);
-        SE_ERRCHECK(result);
-
-        if (result != FMOD_OK) {
-            SE_LOG_INIT_FAILED(result);
-            goto nosound;
-        }
-
-        int32_t sampleRate = 48000;
-
-        // STATIC: 0x00D43954
-        static CVar* s_outputQuality = CVar::Lookup("Sound_OutputQuality");
-
-        if (s_outputQuality) {
-            if (s_outputQuality->m_intValue == SE2_OUTPUT_QUALITY_LOW) {
-                sampleRate = 22050;
-            } else if (s_outputQuality->m_intValue == SE2_OUTPUT_QUALITY_MEDIUM) {
-                sampleRate = 44100;
-            }
-        }
-
-        FMOD_DSP_RESAMPLER resampler = FMOD_DSP_RESAMPLER_LINEAR;
-
-        if (s_outputQuality) {
-            resampler = static_cast<FMOD_DSP_RESAMPLER>(s_outputQuality->m_intValue == SE2_OUTPUT_QUALITY_HIGH);
-        }
-
-        // STATIC: 0x00D43950
-        static CVar* s_enableMixMode2 = CVar::Lookup("Sound_EnableMixMode2");
-
-        if (s_enableMixMode2 && s_enableMixMode2->m_intValue) {
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -# NOTICE:   Using Mix Mode 2.");
-
-            if (s_enableMixMode2->m_intValue == SE2_MIX_MODE_PCM24) {
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -# 2 PCM24");
-                SE_ERRCHECK(s_pGameSystem->setSoftwareFormat(sampleRate, FMOD_SOUND_FORMAT_PCM24, 0, 0, resampler));
-            } else if (s_enableMixMode2->m_intValue == SE2_MIX_MODE_PCM32) {
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -# 3 PCM32");
-                SE_ERRCHECK(s_pGameSystem->setSoftwareFormat(sampleRate, FMOD_SOUND_FORMAT_PCM32, 0, 0, resampler));
-            } else {
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -# 1 PCMFLOAT");
-                SE_ERRCHECK(s_pGameSystem->setSoftwareFormat(sampleRate, FMOD_SOUND_FORMAT_PCMFLOAT, 0, 0, resampler));
-            }
-
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-        }
-
-        result = s_pGameSystem->init(maxChannels, flags | FMOD_INIT_3D_RIGHTHANDED, nullptr);
-
-        if (result == FMOD_ERR_OUTPUT_CREATEBUFFER) {
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -# NOTICE:   FMOD System Init failed!");
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -#           Control Panel Speaker Mode %s FAILED to initialize!", speakerModes[speakerMode]);
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -#           Reverting to STEREO");
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -#           This most commonly happens when SURROUND is selected.");
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -#           SURROUND is actually 5.0 (no subwoofer).");
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -#           Many sound drivers do not support SURROUND even though you can select it in the control panel");
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -#           Some speaker modes will fail to initialize if the sound driver is running in EMULATED mode.");
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-
-            SE_ERRCHECK(s_pGameSystem->close());
-
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " - Setting WoW Speaker Mode to STEREO");
-
-            result = s_pGameSystem->setSpeakerMode(FMOD_SPEAKERMODE_STEREO);
-            SE_ERRCHECK(result);
-
-            if (result != FMOD_OK) {
-                SE_LOG_INIT_FAILED(result);
-                s_pGameSystem->setOutput(FMOD_OUTPUTTYPE_NOSOUND);
-                success = 0;
-                goto failed;
-            }
-
-            result = s_pGameSystem->init(maxChannels, flags | FMOD_INIT_3D_RIGHTHANDED, nullptr);
-            SE_ERRCHECK(result);
-
-            if (result != FMOD_OK) {
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -# NOTICE:   FMOD System Init failed!");
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -#           Reverting to most compatible configuration (Hardware DISABLED,STEREO,MixMode2 DISABLED,Control Panel default output device)");
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-
-                s_pGameSystem->getDriverName(0, s_gameOutputDeviceName, sizeof(s_gameOutputDeviceName));
-                SE_ERRCHECK(s_pGameSystem->setDriver(0));
-                SE_ERRCHECK(s_pGameSystem->setSpeakerMode(FMOD_SPEAKERMODE_STEREO));
-                SE_ERRCHECK(s_pGameSystem->setSoftwareFormat(sampleRate, FMOD_SOUND_FORMAT_PCM16, 0, 0, resampler));
-                SE_ERRCHECK(s_pGameSystem->setHardwareChannels(0, 0, 0, 0));
-                SE_ERRCHECK(s_pGameSystem->setSoftwareChannels(*numChannels));
-
-                result = s_pGameSystem->init(maxChannels, flags | FMOD_INIT_3D_RIGHTHANDED, nullptr);
-            }
-        }
-
-        SE_ERRCHECK(result);
-
-        if (result != FMOD_OK) {
-            SE_LOG_INIT_FAILED(result);
-            goto nosound;
-        }
-
-        s_positionCallback = positionCallback;
-        s_volumeCallback = volumeCallback;
-
-        result = s_pGameSystem->set3DSettings(1.0f, 1.0f, 4.0f);
-        SE_ERRCHECK(result);
-
-        if (result != FMOD_OK) {
-            SE_LOG_INIT_FAILED(result);
-            s_pGameSystem->setOutput(FMOD_OUTPUTTYPE_NOSOUND);
-            success = 0;
-            goto failed;
-        }
-
-        result = s_pGameSystem->set3DRolloffCallback(RolloffCallback);
-        SE_ERRCHECK(result);
-
-        if (result != FMOD_OK) {
-            SE_LOG_INIT_FAILED(result);
-            goto nosound;
-        }
-
-        if (!s_aChannelGroups.Count()) {
-            s_aChannelGroups.Clear();
-
-            SEChannelGroup* master = s_aChannelGroups.New();
-            uint32_t hash = SStrHashHT("<master>");
-            master->m_volume = 1.0f;
-            master->m_hash = hash;
-            master->m_muteVolume = 1.0f;
-            master->m_parent = -1;
-            master->m_dirty = 0;
-        }
-
-        FMOD_Debug_SetLevel(FMOD_DEBUG_LEVEL_NONE);
-
-        s_initialized = 1;
-
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " - FMOD System Init OK!");
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, "=> Game Sound is ready.");
-        goto done;
-    }
-
-nosound:
-    s_pGameSystem->setOutput(FMOD_OUTPUTTYPE_NOSOUND);
-    success = 0;
-    goto failed;
-
-disable:
-    s_pGameSystem->setOutput(FMOD_OUTPUTTYPE_NOSOUND);
-    success = 0;
-
-failed:
-    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, "=> Game Sound Init Failed.");
-
-done:
-    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " ");
-
-    if (!success) {
-        s_pGameSystem->init(32, flags | FMOD_INIT_3D_RIGHTHANDED, nullptr);
-    }
-
-    return success;
+    WriteLog("=> Game Sound is ready.");
+    WriteLog(" ");
+    return 1;
 }
 
-// VERIFY: c81668c2 manual
-// OFFSET: 0x0087B490
+int32_t SE2::IsInitialized() {
+    return s_initialized;
+}
+
 void SE2::ShutDown(int32_t restart) {
-    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " ");
-    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, "=> Shutting Down Game Sound");
+    WriteLog(" ");
+    WriteLog("=> Shutting Down Game Sound");
 
+    s_initialized = false;
+    s_sounds.clear();
+    PurgeCache(true);
+    s_cache.clear();
+    s_cacheBytes = 0;
     if (!restart) {
-        s_aChannelGroups.Clear();
+        s_channelGroups.clear();
     }
+    s_engine.reset();
 
-    if (s_pGameSystem) {
-        ProcessWaveDataDeleteList(1);
-
-        s_pGameSystem->close();
-        s_pGameSystem->release();
-        s_pGameSystem = nullptr;
-
-        if (s_enumSystem) {
-            s_enumSystem->close();
-            s_enumSystem->release();
-            s_enumSystem = nullptr;
-        }
-    }
-
-    g_soundCache.Clear();
-
-    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, "=> Done Shutting Down Game Sound");
-
+    WriteLog("=> Done Shutting Down Game Sound");
     SLogFlush(s_log);
     SLogClose(s_log);
 }
 
-// VERIFY: 11e89f39 manual
-// OFFSET: 0x0087E020
-void SE2::InitCapture(int32_t* outputDriverIndex, const char* outputDriverName, int32_t* inputDriverIndex, const char* inputDriverName, float sampleRate) {
-    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " ");
-    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, "=> Setting up Voice Chat:");
+SEEffectChain SE2::CreateChannelGroup(const char* name) {
+    static_cast<void>(name);
+    return s_engine ? s_engine->createBus() : 0;
+}
 
-    STORM_ASSERT(!SE2::IsChatSoundInitialized()); // 12213: "!SESound::IsChatSoundInitialized()"
-    STORM_ASSERT(s_pChatSystem == NULL);
-    STORM_ASSERT(s_pCaptureSound == NULL);
+void SE2::DestroyChannelGroup(SEEffectChain chain) {
+    if (s_engine && chain) {
+        s_engine->destroyBus(chain);
+    }
+}
 
+void SE2::SetEffectChainVolume(SEEffectChain chain, float volume) {
+    if (s_engine && chain) {
+        s_engine->setBusVolume(chain, volume);
+    }
+}
+
+int32_t SE2::GetChannelGroupNumChannels(SEEffectChain chain) {
+    return s_engine && chain ? static_cast<int32_t>(s_engine->busVoiceCount(chain)) : 0;
+}
+
+void SE2::AddSoundToEffectChain(SESound* sound, SEEffectChain chain) {
+    if (s_engine && sound && sound->m_pMySESound && sound->m_pMySESound->m_voice) {
+        s_engine->setBus(sound->m_pMySESound->m_voice, chain);
+    }
+}
+
+SEEffect SE2::CreateEffect(SEEffectChain chain, audio::EffectKind kind) {
+    return s_engine && chain ? s_engine->addEffect(chain, kind) : 0;
+}
+
+void SE2::SetDspParam(SEEffect effect, int32_t index, float value) {
+    if (s_engine && effect) {
+        s_engine->setEffectParameter(effect, index, value);
+    }
+}
+
+void SE2::BypassDsp(SEEffect effect, bool bypass) {
+    if (s_engine && effect) {
+        s_engine->setEffectBypass(effect, bypass);
+    }
+}
+
+void SE2::EnableDSP(SEEffect effect, bool active) {
+    if (s_engine && effect) {
+        s_engine->setEffectActive(effect, active);
+    }
+}
+
+void SE2::DspDestroy(SEEffect effect) {
+    if (s_engine && effect) {
+        s_engine->removeEffect(effect);
+    }
+}
+
+SESoundGroup SE2::CreateSoundGroup(const char* name, int32_t maxAudible) {
+    static_cast<void>(name);
+    return s_engine ? s_engine->createLimit(static_cast<uint32_t>(std::max(maxAudible, 0))) : 0;
+}
+
+void SE2::ReleaseSoundGroup(SESoundGroup soundGroup) {
+    if (s_engine && soundGroup) {
+        s_engine->destroyLimit(soundGroup);
+    }
+}
+
+void SE2::SetSoundGroupMaxAudibleBehavior(SESoundGroup soundGroup, SE2_MAX_AUDIBLE_BEHAVIOR behavior, float muteFadeSpeed) {
+    if (!s_engine || !soundGroup) {
+        return;
+    }
+    switch (behavior) {
+        case SE2_MAX_AUDIBLE_MUTE:
+            s_engine->setLimitBehavior(soundGroup, audio::LimitBehavior::Mute, muteFadeSpeed);
+            break;
+        case SE2_MAX_AUDIBLE_STEAL_LOWEST:
+            s_engine->setLimitBehavior(soundGroup, audio::LimitBehavior::StealLowest, 0.0f);
+            break;
+        case SE2_MAX_AUDIBLE_FAIL:
+            s_engine->setLimitBehavior(soundGroup, audio::LimitBehavior::Fail, 0.0f);
+            break;
+    }
+}
+
+void SE2::EnableReverb(int32_t enable) {
+    s_reverbEnabled = enable != 0;
+}
+
+int32_t SE2::IsReverbEnabled() {
+    return s_reverbEnabled;
+}
+
+void SE2::SetReverb(const audio::ReverbProperties& properties) {
+    if (s_initialized) {
+        s_engine->setReverb(properties);
+    }
+}
+
+float SE2::GetChannelGroupVolume(const char* name) {
     if (!s_initialized) {
-        return;
+        return 0.0f;
     }
-
-    if (!(OsGetProcessorFeatures() & 4)) {
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -# ERROR! SSE support is required for voice chat!");
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -# Voice Chat DISABLED.");
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-        SE_LOG_CHAT_INIT_FAILED();
-        s_pChatSystem->setOutput(FMOD_OUTPUTTYPE_NOSOUND);
-        goto failed;
+    if (name) {
+        if (const ChannelGroup* group = FindChannelGroup(name, false, false)) {
+            return group->muteVolume * group->volume;
+        }
     }
-
-    {
-        FMOD_RESULT result;
-
-        if (!s_pChatSystem && (result = FMOD::System_Create(&s_pChatSystem)) != FMOD_OK) {
-            SE_ERRCHECK(result);
-            SE_LOG_CHAT_INIT_FAILED();
-            s_pChatSystem->setOutput(FMOD_OUTPUTTYPE_NOSOUND);
-            goto failed;
-        }
-
-        uint32_t version;
-        result = s_pChatSystem->getVersion(&version);
-
-        if (result != FMOD_OK) {
-            SE_ERRCHECK(result);
-            SE_LOG_CHAT_INIT_FAILED();
-            s_pChatSystem->setOutput(FMOD_OUTPUTTYPE_NOSOUND);
-            goto failed;
-        }
-
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " - FMOD version %08x detected", version);
-
-        if (version != FMOD_VERSION) {
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -######## ERROR! FMOD version mismatch! This program requires version %08x", FMOD_VERSION);
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-            SE_LOG_CHAT_INIT_FAILED();
-            goto nosound;
-        }
-
-        int32_t numOutputDrivers = SE2::GetNumOutputDrivers(1);
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " - %d Output drivers detected", numOutputDrivers);
-        s_chatOutputDrivers.SetCount(numOutputDrivers);
-
-        if (!numOutputDrivers) {
-            SE_LOG_CHAT_INIT_FAILED();
-            goto nosound;
-        }
-
-        for (int32_t i = 0; i < numOutputDrivers; i++) {
-            char driverName[256];
-            SE2::GetOutputDriverName(i, driverName, sizeof(driverName), 1);
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " --- [%d] %s", i, driverName);
-            SStrCopy(s_chatOutputDrivers[i].m_name, driverName, sizeof(SEDriverInfo));
-        }
-
-        int32_t numInputDrivers = SE2::GetNumInputDrivers(1);
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " - %d Input drivers detected", numInputDrivers);
-        s_chatInputDrivers.SetCount(numInputDrivers);
-
-        for (int32_t i = 0; i < numInputDrivers; i++) {
-            char driverName[256];
-            SE2::GetInputDriverName(i, driverName, sizeof(driverName), 1);
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " --- [%d] %s", i, driverName);
-            SStrCopy(s_chatInputDrivers[i].m_name, driverName, sizeof(SEDriverInfo));
-        }
-
-        if (!numInputDrivers) {
-            // STATIC: 0x00D43970
-            static CVar* s_enableMicrophone = CVar::Lookup("EnableMicrophone");
-            s_enableMicrophone->Set("0", true, false, false, true);
-
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -#############################################################################################");
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -# NOTICE:   No input devices detected! ");
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -#           You will be able to hear others chat, but you will not be able to talk to anyone!");
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -#############################################################################################");
-        }
-
-        result = s_pChatSystem->setHardwareChannels(0, 0, 0, 0);
-
-        if (result != FMOD_OK) {
-            SE_ERRCHECK(result);
-            SE_LOG_CHAT_INIT_FAILED();
-            goto nosound;
-        }
-
-        result = s_pChatSystem->setSoftwareChannels(8);
-
-        if (result != FMOD_OK) {
-            SE_ERRCHECK(result);
-            SE_LOG_CHAT_INIT_FAILED();
-            goto nosound;
-        }
-
-        *outputDriverIndex = FindDriverIndex(outputDriverName, *outputDriverIndex, 1, 1);
-        *inputDriverIndex = FindDriverIndex(inputDriverName, *inputDriverIndex, 0, 1);
-
-        int32_t outputDriver = *outputDriverIndex ? *outputDriverIndex - 1 : 0;
-
-        s_pChatSystem->getDriverName(outputDriver, s_chatOutputDeviceName, sizeof(s_chatOutputDeviceName));
-        result = s_pChatSystem->setDriver(outputDriver);
-
-        if (result != FMOD_OK) {
-            SE_ERRCHECK(result);
-            SE_LOG_CHAT_INIT_FAILED();
-            goto nosound;
-        }
-
-        int32_t inputDriver = *inputDriverIndex;
-
-        if (inputDriver) {
-            inputDriver--;
-        }
-
-        s_pChatSystem->getRecordDriverName(inputDriver, s_chatInputDeviceName, sizeof(s_chatInputDeviceName));
-        result = s_pChatSystem->setRecordDriver(inputDriver);
-        SE_ERRCHECK(result);
-
-        int32_t outputRate = 48000;
-
-        // STATIC: 0x00D4396C
-        static CVar* s_outputQuality = CVar::Lookup("Sound_OutputQuality");
-
-        if (s_outputQuality) {
-            if (s_outputQuality->m_intValue == SE2_OUTPUT_QUALITY_LOW) {
-                outputRate = 22050;
-            } else if (s_outputQuality->m_intValue == SE2_OUTPUT_QUALITY_MEDIUM) {
-                outputRate = 44100;
-            }
-        }
-
-        FMOD_DSP_RESAMPLER resampler = FMOD_DSP_RESAMPLER_LINEAR;
-
-        if (s_outputQuality) {
-            resampler = static_cast<FMOD_DSP_RESAMPLER>(s_outputQuality->m_intValue == SE2_OUTPUT_QUALITY_HIGH);
-        }
-
-        CVar* enableMixMode2 = CVar::Lookup("Sound_EnableMixMode2");
-
-        if (enableMixMode2 && enableMixMode2->m_intValue) {
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -# NOTICE:   Using Mix Mode 2.");
-
-            if (enableMixMode2->m_intValue == SE2_MIX_MODE_PCM24) {
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -# 2 PCM24");
-                SE_ERRCHECK(s_pGameSystem->setSoftwareFormat(outputRate, FMOD_SOUND_FORMAT_PCM24, 0, 0, resampler));
-            } else if (enableMixMode2->m_intValue == SE2_MIX_MODE_PCM32) {
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -# 3 PCM32");
-                SE_ERRCHECK(s_pGameSystem->setSoftwareFormat(outputRate, FMOD_SOUND_FORMAT_PCM32, 0, 0, resampler));
-            } else {
-                SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -# 1 PCMFLOAT");
-                SE_ERRCHECK(s_pGameSystem->setSoftwareFormat(outputRate, FMOD_SOUND_FORMAT_PCMFLOAT, 0, 0, resampler));
-            }
-
-            SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " -###########################################################################################");
-        }
-
-        result = s_pChatSystem->init(8, FMOD_INIT_3D_RIGHTHANDED, nullptr);
-
-        if (result != FMOD_OK) {
-            SE_ERRCHECK(result);
-            SE_LOG_CHAT_INIT_FAILED();
-            goto nosound;
-        }
-
-        LogUsingDriver(*outputDriverIndex, "Voice Chat Output", 1, 1);
-
-        if (numInputDrivers) {
-            LogUsingDriver(*inputDriverIndex, "Voice Chat Input", 0, 1);
-        }
-
-        memset(&s_captureExInfo, 0, sizeof(s_captureExInfo));
-        s_captureExInfo.cbsize = sizeof(s_captureExInfo);
-        s_captureExInfo.format = FMOD_SOUND_FORMAT_PCM16;
-        s_captureExInfo.defaultfrequency = static_cast<int32_t>(sampleRate);
-        s_captureExInfo.numchannels = 1;
-        s_captureExInfo.length = s_captureExInfo.defaultfrequency * sizeof(int16_t) * 2;
-
-        result = s_pChatSystem->createSound(nullptr, FMOD_2D | FMOD_SOFTWARE | FMOD_OPENUSER, &s_captureExInfo, &s_pCaptureSound);
-        SE_ERRCHECK(result);
-
-        if (result != FMOD_OK) {
-            SE_LOG_CHAT_INIT_FAILED();
-            goto nosound;
-        }
-
-        uint32_t length;
-        s_pCaptureSound->getLength(&length, FMOD_TIMEUNIT_PCM);
-
-        STORM_ASSERT(!s_bCaptureWorkEnabled);
-        s_captureChannels = s_captureExInfo.numchannels;
-        STORM_ASSERT(!s_bCaptureWorkEnabled);
-        s_captureLength = length;
-        s_bCaptureWorkEnabled = 1;
-        s_primaryCaptureCallbacks = nullptr;
-        s_alternateCaptureCallbacks = nullptr;
-        s_captureCallbacks = nullptr;
-
-        CreateMonitorDSP();
-
-        result = s_pChatSystem->set3DSettings(1.0f, 1.0f, 4.0f);
-        SE_ERRCHECK(result);
-
-        if (result != FMOD_OK) {
-            SE_LOG_CHAT_INIT_FAILED();
-            goto nosound;
-        }
-
-        FMOD_Debug_SetLevel(FMOD_DEBUG_LEVEL_NONE);
-
-        SE2::sm_bCaptureInitialized = 1;
-
-        SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, "=> Voice Chat is ready.");
-        return;
-    }
-
-nosound:
-    s_pChatSystem->setOutput(FMOD_OUTPUTTYPE_NOSOUND);
-
-failed:
-    if (s_pChatSystem && s_pChatSystem != s_pGameSystem) {
-        SE2::DestroyChatSystem();
-    }
-
-    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, "=>###########################################################################################");
-    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, "=># Voice Chat Init FAILED.");
-    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, "=>###########################################################################################");
+    return 1.0f;
 }
 
-// VERIFY: 1cc3690f manual
-// OFFSET: 0x0087C580
+void SE2::SetChannelGroupVolume(const char* name, float volume) {
+    if (s_initialized && volume >= 0.0f && volume <= 1.0f && name) {
+        ChannelGroup* group = FindChannelGroup(name, true, true);
+        group->volume = volume;
+        group->dirty = true;
+    }
+}
+
+void SE2::MuteChannelGroup(const char* name, bool mute) {
+    if (s_initialized && name) {
+        if (ChannelGroup* group = FindChannelGroup(name, false, false)) {
+            group->muteVolume = mute ? 0.0f : 1.0f;
+            group->dirty = true;
+        }
+    }
+}
+
+void SE2::SetMasterVolume(float volume) {
+    if (s_initialized && volume >= 0.0f && volume <= 1.0f) {
+        s_channelGroups[0].volume = volume;
+        s_channelGroups[0].dirty = true;
+    }
+}
+
+void SE2::MuteAllSound(bool mute) {
+    if (s_initialized) {
+        s_channelGroups[0].muteVolume = mute ? 0.0f : 1.0f;
+        s_channelGroups[0].dirty = true;
+    }
+}
+
+char* SE2::GetCurrentGameOutputDeviceName() {
+    return s_gameOutputDeviceName.data();
+}
+
+char* SE2::GetCurrentChatOutputDeviceName() {
+    return s_noDeviceName;
+}
+
+char* SE2::GetCurrentChatInputDeviceName() {
+    return s_noDeviceName;
+}
+
+int32_t SE2::GetNumOutputDrivers(int32_t chatSystem) {
+    if (chatSystem) {
+        return 0;
+    }
+    RefreshOutputDevices();
+    return static_cast<int32_t>(s_outputDevices.size());
+}
+
+int32_t SE2::GetNumOutputDrivers_Cached(int32_t chatSystem) {
+    return chatSystem ? 0 : static_cast<int32_t>(s_outputDevices.size());
+}
+
+bool SE2::GetOutputDriverName(int32_t index, char* name, int32_t nameLength, int32_t chatSystem) {
+    return SE2::GetOutputDriverName_Cached(index, name, nameLength, chatSystem);
+}
+
+bool SE2::GetOutputDriverName_Cached(int32_t index, char* name, int32_t nameLength, int32_t chatSystem) {
+    if (chatSystem || index < 0 || index >= static_cast<int32_t>(s_outputDevices.size()) || !name || nameLength <= 0) {
+        return false;
+    }
+    SStrCopy(name, OutputDeviceLabel(index).c_str(), static_cast<size_t>(nameLength));
+    return true;
+}
+
+int32_t SE2::GetNumInputDrivers(int32_t chatSystem) {
+    static_cast<void>(chatSystem);
+    return 0;
+}
+
+int32_t SE2::GetNumInputDrivers_Cached(int32_t chatSystem) {
+    static_cast<void>(chatSystem);
+    return 0;
+}
+
+bool SE2::GetInputDriverName(int32_t index, char* name, int32_t nameLength, int32_t chatSystem) {
+    static_cast<void>(index);
+    static_cast<void>(chatSystem);
+    if (name && nameLength > 0) {
+        name[0] = '\0';
+    }
+    return false;
+}
+
+bool SE2::GetInputDriverName_Cached(int32_t index, char* name, int32_t nameLength, int32_t chatSystem) {
+    return SE2::GetInputDriverName(index, name, nameLength, chatSystem);
+}
+
+void SE2::SetDeviceChangeCallback(void (*callback)()) {
+    s_deviceChangeCallback = callback;
+}
+
+bool SE2::GetListenerPosition(C3Vector* position) {
+    if (!s_initialized || !position) {
+        return false;
+    }
+    const audio::Vec3 listener = s_engine->listenerPosition();
+    position->x = listener.x;
+    position->y = listener.y;
+    position->z = listener.z;
+    return true;
+}
+
+void SE2::SetListenerAttributes(const C3Vector* position, const C3Vector* forward, const C3Vector* up, const C3Vector* velocity) {
+    if (s_initialized) {
+        s_engine->setListener(ToVec3(*position), ToVec3(*forward), ToVec3(*up), velocity ? ToVec3(*velocity) : audio::Vec3 {});
+    }
+}
+
+void SE2::ActivateAlternateCaptureCallback() {
+}
+
+void SE2::ActivatePrimaryCaptureCallback() {
+}
+
+bool SE2::AlternateCaptureCallbackIsActive() {
+    return false;
+}
+
+void SE2::AttachMonitorDSP(SESound* sound) {
+    static_cast<void>(sound);
+}
+
+void SE2::CaptureWork() {
+}
+
 void SE2::DestroyChatSystem() {
-    if (!s_pChatSystem) {
-        return;
-    }
-
-    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, " ");
-    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, "=> Shutting Down Voice Chat");
-
-    s_bCaptureWorkEnabled = 0;
-
-    bool recording = false;
-
-    if (s_pChatSystem) {
-        s_pChatSystem->isRecording(&recording);
-
-        if (recording) {
-            SE2::StopCapture();
-        }
-    }
-
-    SE2::HeartBeat(nullptr, nullptr);
-
-    StopChatSounds();
-    ProcessDeleteList(1);
-
-    if (s_pCaptureSound) {
-        s_pCaptureSound->release();
-        s_pCaptureSound = nullptr;
-    }
-
-    if (s_monitorDSP) {
-        s_monitorDSP->release();
-        s_monitorDSP = nullptr;
-    }
-
-    s_pChatSystem->close();
-    s_pChatSystem->release();
-    s_pChatSystem = nullptr;
-
-    s_userMonitorDSPCallback = nullptr;
-    SE2::sm_bCaptureInitialized = 0;
-
-    SE2::Log_Write(__LINE__, __FILE__, FMOD_OK, "=> Done Shutting Down Voice Chat");
 }
 
-// VERIFY: 5722bcf3 manual
-// OFFSET: 0x009C1820
-SESoundUserData::~SESoundUserData() {
+void SE2::InitCapture(int32_t* outputDriverIndex, const char* outputDriverName, int32_t* inputDriverIndex, const char* inputDriverName, float sampleRate) {
+    static_cast<void>(outputDriverName);
+    static_cast<void>(inputDriverName);
+    static_cast<void>(sampleRate);
+    if (outputDriverIndex) {
+        *outputDriverIndex = 0;
+    }
+    if (inputDriverIndex) {
+        *inputDriverIndex = 0;
+    }
 }
 
-void SESoundUserData::Release() {
+bool SE2::IsCapturing() {
+    return false;
 }
 
-// INLINED
-SECaptureCallbacks::~SECaptureCallbacks() {
+int32_t SE2::IsChatSoundInitialized() {
+    return 0;
+}
+
+void SE2::SetAlternateCaptureCallback(SECaptureCallbacks* callbacks) {
+    static_cast<void>(callbacks);
+}
+
+void SE2::SetPrimaryCaptureCallback(SECaptureCallbacks* callbacks) {
+    static_cast<void>(callbacks);
+}
+
+void SE2::SetUserMonitorDSPCallback(void (*callback)(float*, uint32_t)) {
+    static_cast<void>(callback);
+}
+
+void SE2::ShutDownCapture() {
+}
+
+void SE2::StartCapture() {
+}
+
+void SE2::StopCapture() {
 }

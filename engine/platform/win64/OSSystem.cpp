@@ -1,26 +1,19 @@
 #if defined(WOWDECOMP_ARCH_64)
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <intrin.h>
+#include <vector>
 #include <windows.h>
 #include <shellapi.h>
+#include "engine/base/Processor.h"
 #include "engine/platform/OsFile.h"
 #include "engine/platform/Processor.h"
 #include "engine/platform/System.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/storm/storm.h"
-
-// CPUID feature bits tested here, named from the processor feature flag each one sets.
-enum : uint32_t {
-    CPUID_1_EDX_TSC = 0x10,
-    CPUID_1_EDX_MMX = 0x800000,
-    CPUID_1_EDX_SSE = 0x2000000,
-    CPUID_1_EDX_SSE2 = 0x4000000,
-    CPUID_80000001_EDX_3DNOW = 0x80000000,
-};
 
 // STATIC: 0x00B1D2AC
 static int32_t s_sleepInBackground = 1;
@@ -40,24 +33,6 @@ static const uint8_t s_hexDigitValues[128] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 };
 
-// STATIC: 0x00D415A0
-static int32_t s_haveProcessorFeatures;
-
-// STATIC: 0x00D415A4
-static int32_t s_processorVendor;
-
-// STATIC: 0x00D415A8
-static uint32_t s_processorFeatures;
-
-// STATIC: 0x00D415AC
-static int32_t s_processorSockets;
-
-// STATIC: 0x00D415B0
-static int32_t s_processorCores;
-
-// STATIC: 0x00D415B4
-static int32_t s_processorCount;
-
 // STATIC: 0x00D415B8
 static uintptr_t s_textStart;
 
@@ -73,90 +48,13 @@ static uint32_t s_backgroundSleepMs;
 // STATIC: 0x00D415C8
 static uint64_t s_MaxCpuSpeed;
 
-// STATIC: 0x00D415D0
-static int32_t s_gotPowerProfFrequency;
-
-// STATIC: 0x00D415D4
-static int32_t s_checkedPowerProfInfo;
-
-static const char s_vendorIds[] = "GenuineIntel" "AuthenticAMD" "CyrixInstead" "CentaurHauls";
-
-// OFFSET: 0x0086AF90
-int32_t IOsGetProcessorFeatures(CpuIdInfo* info) {
-    memset(info, 0, sizeof(CpuIdInfo));
-
-    int32_t result = 0;
-    uint32_t maxStandard = 0;
-    uint32_t maxExtended = 0;
-
-    uintptr_t flags = __readeflags();
-    __writeeflags(flags ^ 0x200000);
-
-    if (__readeflags() != flags) {
-        int32_t regs[4];
-        __cpuid(regs, 0);
-
-        if (regs[0]) {
-            maxStandard = regs[0];
-            info->m_maxStandard = regs[0];
-            memcpy(&info->m_vendor[0], &regs[1], 4);
-            memcpy(&info->m_vendor[4], &regs[3], 4);
-            memcpy(&info->m_vendor[8], &regs[2], 4);
-            result = 1;
-
-            if (maxStandard >= 4) {
-                __cpuidex(regs, 4, 0);
-                info->m_standard4a = regs[0];
-            }
-
-            __cpuid(regs, 1);
-            info->m_standard1d = regs[3];
-            info->m_standard1b = regs[1];
-
-            __cpuid(regs, 0x80000000);
-
-            if (static_cast<uint32_t>(regs[0]) > 0x80000000) {
-                result = 2;
-                maxExtended = regs[0];
-                info->m_maxExtended = regs[0];
-
-                if (maxExtended >= 0x80000008) {
-                    __cpuid(regs, 0x80000008);
-                    info->m_extended8c = regs[2];
-                }
-
-                if (maxExtended >= 0x80000002) {
-                    __cpuid(regs, 0x80000002);
-                    memcpy(&info->m_brand[0], regs, 16);
-                }
-
-                if (maxExtended >= 0x80000003) {
-                    __cpuid(regs, 0x80000003);
-                    memcpy(&info->m_brand[16], regs, 16);
-                }
-
-                if (maxExtended >= 0x80000004) {
-                    __cpuid(regs, 0x80000004);
-                    memcpy(&info->m_brand[32], regs, 16);
-                }
-
-                __cpuid(regs, 0x80000001);
-                info->m_extended1d = regs[3];
-                info->m_extended1c = regs[2];
-            }
-        }
-    }
-
-    return result;
-}
-
 // OFFSET: 0x0086B0C0
 void OsSystemEnableCpuLog() {
     s_cpuLogEnabled = 1;
 }
 
-// OFFSET: 0x0086B0D0
-void IOsSystemCpuLog(const CpuIdInfo* info) {
+/** Writes what is known of the processor to Logs\cpu.log, when the client asked for that log. */
+static void WriteCpuLog(int32_t vendor, uint32_t features) {
     if (!s_cpuLogEnabled) {
         return;
     }
@@ -166,46 +64,21 @@ void IOsSystemCpuLog(const CpuIdInfo* info) {
     HSLOG log;
     SLogCreate("Logs\\cpu.log", 0, &log);
 
-    if (s_processorVendor == OS_PROCESSOR_VENDOR_CPUID_FAILED) {
-        SLogWrite(log, "UNABLE TO IDENTIFY CPU");
-        SLogClose(log);
-        return;
-    }
+    const Processor::Layout layout = Processor::GetLayout();
 
-    SLogWrite(log, "vendor: %d", s_processorVendor);
-    SLogWrite(log, "features: %08X", s_processorFeatures & ~OS_PROCESSOR_FEATURE_VALID);
-    SLogWrite(log, "sockets: %d", s_processorSockets);
-    SLogWrite(log, "cores: %d", s_processorCores);
-    SLogWrite(log, "processors: %d", s_processorCount);
-
-    char vendor[16];
-    strncpy(vendor, info->m_vendor, 12);
-    vendor[12] = '\0';
-    SLogWrite(log, "vendor id string= %s", vendor);
-
-    SLogWrite(log, "standard (%d): 1b=%08X 1d=%08x 4a=%08X", info->m_maxStandard, info->m_standard1b, info->m_standard1d, info->m_standard4a);
-    SLogWrite(log, "extended (%d): 1c=%08X 1d=%08x 8c=%08X", info->m_maxExtended & 0x7FFFFFFF, info->m_extended1c, info->m_extended1d, info->m_extended8c);
-
-    const char* brand = info->m_brand;
-
-    while (*brand == ' ') {
-        brand++;
-    }
-
-    SLogWrite(log, "processor brand string= %s", brand);
+    SLogWrite(log, "vendor: %d", vendor);
+    SLogWrite(log, "features: %08X", features & ~OS_PROCESSOR_FEATURE_VALID);
+    SLogWrite(log, "cores: %d", static_cast<int32_t>(layout.cores.size()));
+    SLogWrite(log, "processors: %d", static_cast<int32_t>(layout.processors));
+    SLogWrite(log, "vendor id string= %s", Processor::GetVendor().c_str());
+    SLogWrite(log, "processor brand string= %s", Processor::GetBrand().c_str());
+    SLogWrite(log, "%s", Processor::Describe().c_str());
     SLogClose(log);
 }
 
-// OFFSET: 0x0086B240
+/** The logical processors this process may use, which can be fewer than the computer has. */
 uint32_t OsGetNumberOfProcessors() {
-    SYSTEM_INFO info = {};
-    GetSystemInfo(&info);
-
-    if (!info.dwNumberOfProcessors) {
-        return 1;
-    }
-
-    return info.dwNumberOfProcessors;
+    return Processor::GetProcessorCount();
 }
 
 // OFFSET: 0x0086B290
@@ -435,26 +308,48 @@ int32_t IOsParseProcessorFrequency(const char* brand) {
     return 1;
 }
 
-// OFFSET: 0x0086B710
+/**
+ * Reads the speed the processors are sold at from the power information of the system, which has one record a
+ * processor: the highest one counts, as the cores of one computer are not all the same any more.
+ */
 int32_t IOsGetPowerProfFrequency() {
-    typedef LONG (WINAPI* CallNtPowerInformationFunc)(int32_t level, void* inputBuffer, ULONG inputBufferLength, void* outputBuffer, ULONG outputBufferLength);
+    struct ProcessorPowerInformation {
+        ULONG number;
+        ULONG maxMhz;
+        ULONG currentMhz;
+        ULONG mhzLimit;
+        ULONG maxIdleState;
+        ULONG currentIdleState;
+    };
 
-    int32_t result = 0;
-    HMODULE library = LoadLibraryA("powrprof.dll");
+    using CallNtPowerInformationFunc = LONG (WINAPI*)(int32_t level, void* inputBuffer, ULONG inputBufferLength, void* outputBuffer, ULONG outputBufferLength);
+    constexpr int32_t PROCESSOR_INFORMATION_LEVEL = 11;
 
-    if (library) {
-        CallNtPowerInformationFunc callNtPowerInformation = reinterpret_cast<CallNtPowerInformationFunc>(GetProcAddress(library, "CallNtPowerInformation"));
-        uint32_t information[24];
+    const HMODULE library = LoadLibraryA("powrprof.dll");
 
-        if (callNtPowerInformation && !callNtPowerInformation(11, nullptr, 0, information, sizeof(information))) {
-            s_MaxCpuSpeed = static_cast<uint64_t>(information[1]) * 1000000;
-            result = 1;
-        }
-
-        FreeLibrary(library);
+    if (!library) {
+        return 0;
     }
 
-    return result;
+    bool found = false;
+    const auto callNtPowerInformation = reinterpret_cast<CallNtPowerInformationFunc>(GetProcAddress(library, "CallNtPowerInformation"));
+    std::vector<ProcessorPowerInformation> processors(std::max<DWORD>(GetActiveProcessorCount(ALL_PROCESSOR_GROUPS), 1));
+
+    if (callNtPowerInformation && !callNtPowerInformation(PROCESSOR_INFORMATION_LEVEL, nullptr, 0, processors.data(), static_cast<ULONG>(processors.size() * sizeof(ProcessorPowerInformation)))) {
+        ULONG maxMhz = 0;
+
+        for (const ProcessorPowerInformation& processor : processors) {
+            maxMhz = std::max(maxMhz, processor.maxMhz);
+        }
+
+        if (maxMhz) {
+            s_MaxCpuSpeed = static_cast<uint64_t>(maxMhz) * 1000000;
+            found = true;
+        }
+    }
+
+    FreeLibrary(library);
+    return found;
 }
 
 // OFFSET: 0x0086B780
@@ -537,103 +432,48 @@ int32_t OsLaunchURL(const char* url) {
     return reinterpret_cast<uintptr_t>(result) > 32;
 }
 
-// OFFSET: 0x0086B9A0
+/**
+ * The processor as the code of 2008 asks about it. Every processor that runs this client has a time stamp counter, MMX,
+ * SSE and SSE2, so only the vendor and the number of cores are still read.
+ */
 uint32_t OsGetProcessorFeaturesEx(int32_t& vendor) {
-    if (s_haveProcessorFeatures) {
-        vendor = s_processorVendor;
-        return s_processorFeatures;
-    }
+    struct Answer {
+        int32_t vendor = OS_PROCESSOR_VENDOR_UNKNOWN;
+        uint32_t features = OS_PROCESSOR_FEATURE_TSC | OS_PROCESSOR_FEATURE_MMX | OS_PROCESSOR_FEATURE_SSE | OS_PROCESSOR_FEATURE_SSE2 | OS_PROCESSOR_FEATURE_VALID;
+    };
 
-    s_haveProcessorFeatures = 1;
+    static const Answer s_answer = [] {
+        Answer answer;
 
-    uint32_t features = 0;
-
-    SYSTEM_INFO systemInfo = {};
-    GetSystemInfo(&systemInfo);
-
-    s_processorCount = systemInfo.dwNumberOfProcessors;
-
-    if (!systemInfo.dwNumberOfProcessors) {
-        s_processorCount = 1;
-    }
-
-    s_processorCores = 1;
-    s_processorSockets = 1;
-
-    CpuIdInfo info;
-
-    if (IOsGetProcessorFeatures(&info)) {
-        if (info.m_standard1d & CPUID_1_EDX_TSC) {
-            features = OS_PROCESSOR_FEATURE_TSC;
+        if (Processor::GetVendor() == "GenuineIntel") {
+            answer.vendor = OS_PROCESSOR_VENDOR_INTEL;
+        } else if (Processor::GetVendor() == "AuthenticAMD") {
+            answer.vendor = OS_PROCESSOR_VENDOR_AMD;
         }
 
-        if (info.m_standard1d & CPUID_1_EDX_MMX) {
-            features |= OS_PROCESSOR_FEATURE_MMX;
+        if (Processor::GetLayout().cores.size() > 1) {
+            answer.features |= OS_PROCESSOR_FEATURE_MULTICORE;
         }
 
-        if (info.m_standard1d & CPUID_1_EDX_SSE) {
-            features |= OS_PROCESSOR_FEATURE_SSE;
-        }
+        WriteCpuLog(answer.vendor, answer.features);
+        return answer;
+    }();
 
-        if (info.m_extended1d & CPUID_80000001_EDX_3DNOW) {
-            features |= OS_PROCESSOR_FEATURE_3DNOW;
-        }
-
-        if (info.m_standard1d & CPUID_1_EDX_SSE2) {
-            features |= OS_PROCESSOR_FEATURE_SSE2;
-        }
-
-        if (!strncmp(info.m_vendor, s_vendorIds, 12)) {
-            s_processorVendor = OS_PROCESSOR_VENDOR_INTEL;
-
-            if (info.m_maxStandard >= 4 && (info.m_standard4a >> 26)) {
-                features |= OS_PROCESSOR_FEATURE_MULTICORE;
-                s_processorCores = static_cast<uint8_t>(info.m_standard4a >> 26) + 1;
-            }
-        } else if (!strncmp(info.m_vendor, s_vendorIds + 12, 12)) {
-            s_processorVendor = OS_PROCESSOR_VENDOR_AMD;
-
-            uint8_t cores = static_cast<uint8_t>(info.m_extended8c);
-
-            if (cores) {
-                features |= OS_PROCESSOR_FEATURE_MULTICORE;
-                s_processorCores = cores + 1;
-            }
-        } else if (strncmp(info.m_vendor, s_vendorIds + 24, 12)) {
-            strncmp(info.m_vendor, s_vendorIds + 36, 12);
-        }
-    } else {
-        s_processorVendor = OS_PROCESSOR_VENDOR_CPUID_FAILED;
-    }
-
-    s_processorFeatures = features | OS_PROCESSOR_FEATURE_VALID;
-
-    IOsSystemCpuLog(&info);
-
-    if (!IOsParseProcessorFrequency(info.m_brand)) {
-        if (!s_checkedPowerProfInfo) {
-            s_gotPowerProfFrequency = IOsGetPowerProfFrequency();
-            s_checkedPowerProfInfo = 1;
-        }
-
-        if (!s_gotPowerProfFrequency) {
-            s_MaxCpuSpeed = OsGetAsyncClocksPerSecond();
-        }
-    }
-
-    vendor = s_processorVendor;
-    return s_processorFeatures;
+    vendor = s_answer.vendor;
+    return s_answer.features;
 }
 
-// OFFSET: 0x0086BBA0
+/** The speed the processor is sold at, from its name or else from the system; 0 when neither tells. */
 uint64_t OsGetProcessorTicksPerSecond() {
-    if (!s_MaxCpuSpeed) {
-        int32_t vendor;
-        OsGetProcessorFeaturesEx(vendor);
-        STORM_ASSERT(s_MaxCpuSpeed); // 3.0: "s_MaxCpuSpeed"
-    }
+    static const uint64_t s_speed = [] {
+        if (!IOsParseProcessorFrequency(Processor::GetBrand().c_str())) {
+            IOsGetPowerProfFrequency();
+        }
 
-    return s_MaxCpuSpeed;
+        return s_MaxCpuSpeed;
+    }();
+
+    return s_speed;
 }
 
 #endif

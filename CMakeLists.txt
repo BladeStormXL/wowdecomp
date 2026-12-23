@@ -22,6 +22,10 @@ endif ()
 # integers wrap and tests pointers it has already used.
 add_compile_options(-fms-extensions -fms-volatile -fno-strict-aliasing -fwrapv -fno-delete-null-pointer-checks)
 
+# A product and a sum stay two operations, each rounded: a function built for processors that can merge them gives the
+# same bits as the plain one. Positions, collisions and what goes to the server must not depend on the processor.
+add_compile_options(-ffp-contract=off)
+
 # No toolchain DLL next to the executables.
 add_link_options(-static)
 
@@ -118,13 +122,13 @@ if (WOWDECOMP_PROFILING)
     link_libraries(TracyClient)
 endif ()
 
-# These four are added after link_libraries, like the engine and game libraries, and not in third-party/CMakeLists.txt.
-add_subdirectory(third-party/fmodex)
+# These three are added after link_libraries, like the engine and game libraries, and not in third-party/CMakeLists.txt.
 add_subdirectory(third-party/jpeg)
 add_subdirectory(third-party/lua-5.1)
 add_subdirectory(third-party/pcre-posix)
 
 # One library a folder; where a library has files in other folders, its CMakeLists.txt names them.
+add_subdirectory(engine/audio)
 add_subdirectory(engine/base)
 add_subdirectory(engine/blizzard-core)
 add_subdirectory(engine/console)
@@ -153,12 +157,14 @@ if (WIN32)
     add_subdirectory(tools/wow-client)
     add_subdirectory(tools/gx-vulkan-test)
     add_subdirectory(tools/shader-translator-test)
+    add_subdirectory(tools/hardware-test)
     add_subdirectory(tools/ecs-host-test)
     add_subdirectory(tools/ext-host-test)
     add_subdirectory(tools/ext-tables-test)
     add_subdirectory(tools/field-observer-test)
     add_subdirectory(tools/format-check)
     add_subdirectory(tools/formats-test)
+    add_subdirectory(tools/audio-test)
 endif ()
 if (WOWDECOMP_ARCH_64)
     add_subdirectory(tools/xvid-decoder)
