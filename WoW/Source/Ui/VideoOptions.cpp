@@ -229,16 +229,12 @@ static void SetupMultisampleFormats() {
     if (gxApi) {
         const char* name = gxApi->m_stringValue.m_str;
 
-        for (int32_t i = GxApi_OpenGl; i < GxApis_Last; i++) {
+        for (int32_t i = GxApi_D3d9; i < GxApis_Last; i++) {
             if (GxApiSupported(static_cast<EGxApi>(i)) && !SStrCmpI(name, g_gxApiNames[i], STORM_MAX_STR)) {
                 api = static_cast<EGxApi>(i);
                 break;
             }
         }
-    }
-
-    if (CmdLineGetBool(CMD_OPENGL) && GxApiSupported(GxApi_OpenGl)) {
-        api = GxApi_OpenGl;
     }
 
     if (CmdLineGetBool(CMD_D3D) && GxApiSupported(GxApi_D3d9)) {

@@ -167,14 +167,6 @@ void CShaderEffect::UpdateProjMatrix() {
 
     C44Matrix projection;
     projection = g_theGxDevicePtr->m_projNative;
-
-    if (g_theGxDevicePtr->DeviceApi() == GxApi_OpenGl) {
-        projection.c0 = projection.c0 * -1.0f;
-        projection.c1 = projection.c1 * -1.0f;
-        projection.c2 = projection.c2 * -1.0f;
-        projection.c3 = -1.0f * projection.c3;
-    }
-
     projection = projection.Transpose();
 
     GxShaderConstantsSet(GxSh_Vertex, 2, reinterpret_cast<const float*>(&projection), 4);

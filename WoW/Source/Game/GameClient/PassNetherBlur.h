@@ -30,7 +30,7 @@ class PassNetherBlur : public FFX::Pass {
     bool Valid() override;
     void Execute() override;
 
-    PassNetherBlur(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend, bool unk);
+    PassNetherBlur(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend);
 };
 
 class PassNetherCombine : public FFX::Pass {
@@ -43,7 +43,7 @@ class PassNetherCombine : public FFX::Pass {
     bool Valid() override;
     void Execute() override;
 
-    PassNetherCombine(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend, bool unk);
+    PassNetherCombine(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend);
 };
 
 #endif

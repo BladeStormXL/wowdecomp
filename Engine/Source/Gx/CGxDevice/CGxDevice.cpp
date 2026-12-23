@@ -38,10 +38,10 @@ static uint32_t s_primVertsExtra[GxPrims_Last] = { 0, 0, 1, 0, 2, 2 };
 const char* s_formatToInt[CGxFormat::Formats_Last] = { "16", "24", "24", "30", "16", "24", "24", "32" };
 
 // STATIC: 0x00AD87FC
-const char* CGxDevice::s_pixelShaderTargetNames[GxShPS_Last] = { "none", "ps_1_1", "ps_1_4", "ps_2_0", "ps_3_0", "ps_4_0", "ps_5_0", "nvrc", "nvts", "nvts2", "nvts3", "nvfp2", "arbfp1", "glsl" };
+const char* CGxDevice::s_pixelShaderTargetNames[GxShPS_Last] = { "none", "ps_1_1", "ps_1_4", "ps_2_0", "ps_3_0", "ps_4_0", "ps_5_0" };
 
 // STATIC: 0x00AD8834
-const char* CGxDevice::s_vertexShaderTargetNames[GxShVS_Last] = { "none", "vs_1_1", "vs_2_0", "vs_3_0", "vs_4_0", "vs_5_0", "arbvp1", "arbvp1_cg12", "nvvp", "nvvp2", "nvvp3", "glsl" };
+const char* CGxDevice::s_vertexShaderTargetNames[GxShVS_Last] = { "none", "vs_1_1", "vs_2_0", "vs_3_0", "vs_4_0", "vs_5_0" };
 
 // STATIC: 0x00AD8864
 static const char* s_geometryShaderTargetNames[3] = { "none", "gs_4_0", "gs_5_0" };
@@ -1804,11 +1804,6 @@ void CGxDevice::IShaderLoad(CGxShader** shaders, EGxShTarget target, const char*
 
                 case GxShPS_ps_3_0:
                     profile = GxShPS_ps_2_0;
-                    break;
-
-                case GxShPS_nvts2:
-                case GxShPS_nvts3:
-                    profile = GxShPS_nvts;
                     break;
 
                 default:

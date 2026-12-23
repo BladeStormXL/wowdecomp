@@ -52,13 +52,12 @@ namespace FFX {
         /* 0004 */ Tex* m_inputs[8];
         /* 0024 */ Tex* m_output;
         /* 0028 */ EGxBlend m_blend;
-        /* 002C */ bool m_flip;
 
         virtual ~Pass();
         virtual bool Valid() = 0;
         virtual void Execute() = 0;
 
-        Pass(Tex** inputs, uint32_t count, Tex* output, EGxBlend blend, bool unk);
+        Pass(Tex** inputs, uint32_t count, Tex* output, EGxBlend blend);
     };
 
     class Effect {
@@ -103,8 +102,8 @@ namespace FFX {
     EGxTexTarget GetTexTarget();
     void Init();
     void SetEffect(Effect* effect);
-    void SetupGeo_Grid(const C2iVector& dstSize, const C2iVector& srcSize, const C2iVector& srcTexSize, C3Vector* pos, C2Vector* tex, int32_t count, bool flip);
-    void SetupGeo_Quad(const C2iVector& dstSize, const C2iVector& srcSize, const C2iVector& srcTexSize, C3Vector* pos, C2Vector* tex, bool flip);
+    void SetupGeo_Grid(const C2iVector& dstSize, const C2iVector& srcSize, const C2iVector& srcTexSize, C3Vector* pos, C2Vector* tex, int32_t count);
+    void SetupGeo_Quad(const C2iVector& dstSize, const C2iVector& srcSize, const C2iVector& srcTexSize, C3Vector* pos, C2Vector* tex);
     void SetupGx(Tex* target);
     void SetupIB();
     void SetupIB(int32_t cols, int32_t rows);

@@ -58,7 +58,6 @@ struct GxDrawListEntry {
 
 CGxDevice* CreateCGxDeviceD3d();
 CGxDevice* CreateCGxDeviceD3d9Ex();
-CGxDevice* CreateCGxDeviceOpenGl();
 CGxDevice* CreateGxDevice(EGxApi api, GxWindowProc windowProc, const CGxFormat& format);
 // INLINED
 inline const CGxCaps& GxCaps() {

@@ -1,7 +1,7 @@
 file(GLOB_RECURSE PRIVATE_SOURCES CONFIGURE_DEPENDS "*.cpp")
 
 if (NOT WIN32)
-    list(FILTER PRIVATE_SOURCES EXCLUDE REGEX "/CGxDevice(D3d|D3d9Ex|OpenGL)/")
+    list(FILTER PRIVATE_SOURCES EXCLUDE REGEX "/CGxDevice(D3d|D3d9Ex)/")
 endif ()
 
 add_library(Gx STATIC
@@ -20,7 +20,6 @@ target_link_libraries(Gx
         vulkan-memory-allocator
         spirv-headers
         unordered_dense
-        opengl32
 )
 
 # Gx/Vulkan is C++20; the headers the rest of the client includes stay C++17.
