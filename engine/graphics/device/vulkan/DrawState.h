@@ -193,13 +193,23 @@ struct CGxDeviceVulkan::DrawState {
             }
         }
 
-        void SetDepthBias(VkCommandBuffer commands, float value) {
+        /** @param exact  Features::exactDepthBias */
+        void SetDepthBias(VkCommandBuffer commands, float value, bool exact) {
             if (!this->dynamic || (this->depthBias != 0.0f) != (value != 0.0f)) {
                 vkCmdSetDepthBiasEnable(commands, value != 0.0f ? VK_TRUE : VK_FALSE);
             }
 
             if (!this->dynamic || this->depthBias != value) {
-                vkCmdSetDepthBias(commands, value, 0.0f, 0.0f);
+                static constexpr VkDepthBiasRepresentationInfoEXT STEP = { VK_STRUCTURE_TYPE_DEPTH_BIAS_REPRESENTATION_INFO_EXT, nullptr,
+                    VK_DEPTH_BIAS_REPRESENTATION_LEAST_REPRESENTABLE_VALUE_FORCE_UNORM_EXT, VK_TRUE };
+
+                if (exact) {
+                    const VkDepthBiasInfoEXT info = { VK_STRUCTURE_TYPE_DEPTH_BIAS_INFO_EXT, &STEP, value, 0.0f, 0.0f };
+                    vkCmdSetDepthBias2EXT(commands, &info);
+                } else {
+                    vkCmdSetDepthBias(commands, value, 0.0f, 0.0f);
+                }
+
                 this->depthBias = value;
             }
         }

@@ -29,9 +29,6 @@ static const uint8_t s_attribComponents[GxVertexAttribTypes_Last] = { 4, 4, 4, 2
 /// What the fixed function vertex program declares: position, normal, both colours and the texture coordinates.
 static const uint32_t s_fixedInputs = (1u << GXVK_INPUT_POSITION) | (1u << GXVK_INPUT_NORMAL) | (3u << GXVK_INPUT_COLOR0) | (0xFFu << GXVK_INPUT_TEXCOORD0);
 
-/// The steps of the depth buffer a depth bias counts in.
-static const float s_depthBiasSteps = 16777216.0f;
-
 template <typename T>
 static bool Differs(const T& a, const T& b) {
     return memcmp(&a, &b, sizeof(T)) != 0;
@@ -969,7 +966,7 @@ void CGxDeviceVulkan::ISyncDynamicStates(VkCommandBuffer commands, VkPrimitiveTo
     }
 
     if (state.dirty & DrawState::DIRTY_BIAS) {
-        bound.SetDepthBias(commands, this->m_caps.m_depthBias ? -this->m_appRenderStates[GxRs_PolygonOffset].mValue.m_data.f[0] * s_depthBiasSteps : 0.0f);
+        bound.SetDepthBias(commands, this->m_caps.m_depthBias ? -this->m_appRenderStates[GxRs_PolygonOffset].mValue.m_data.f[0] * this->m_vk.m_depthSteps : 0.0f, this->m_vk.m_features.exactDepthBias);
     }
 
     if (state.dirty & DrawState::DIRTY_BLEND_FACTOR) {
