@@ -267,9 +267,10 @@ target_compile_definitions(flecs
         NDEBUG
 )
 
-# Debug-feature builds keep the assertions of flecs: a wrong use of it stops there and says why.
+# Debug-feature builds keep the assertions of flecs, and its log to carry their text: a wrong use of it stops there and
+# game/ecs reports it as an assertion of the client, with the message, the file and the line.
 if (WOWDECOMP_DEBUG_FEATURES)
-    target_compile_definitions(flecs PUBLIC FLECS_KEEP_ASSERT)
+    target_compile_definitions(flecs PUBLIC FLECS_KEEP_ASSERT FLECS_LOG)
 endif ()
 
 target_compile_options(flecs PRIVATE -w)
