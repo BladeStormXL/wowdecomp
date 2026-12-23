@@ -199,16 +199,13 @@ static void ReportBuild(FILE* file) {
     fprintf(file, "[build]\n");
     fprintf(file, "  client          " CLIENT_NAME " " WAYSTONE_BUILD_STRING " (" WAYSTONE_COMMIT "), " GAME_VERSION " (" GAME_BUILD_STRING "), %s\n", sizeof(void*) == 8 ? "x64" : "x86");
     fprintf(file, "  compiled        %s %s\n", __DATE__, __TIME__);
-#ifdef DISABLE_SIGNATURE_CHECKS
-    fprintf(file, "  signature check OFF (built with WOWDECOMP_DISABLE_SIGNATURE_CHECKS: modified MPQ files and interface files load)\n");
-#else
-    fprintf(file, "  signature check ON (stock behaviour: modified signed files are rejected)\n");
-#endif
+    fprintf(file, "  signature check none for the archives and the interface (modified files load); secure addons only\n");
 
+    // Told for information: nothing is refused on this result.
     uint8_t digest[16];
     int32_t signature = FrameXML_CheckSignature("Interface\\FrameXML\\FrameXML.toc", "Interface\\FrameXML\\Bindings.xml", InterfaceKey, digest);
-    const char* signatureText = signature == 3 ? "valid" : signature == 2 ? "MODIFIED or corrupt" : signature == 1 ? "corrupt signature" : signature == 0 ? "MISSING signature" : "unknown";
-    fprintf(file, "  FrameXML sig    %s (%d)\n", signatureText, signature);
+    const char* signatureText = signature == XML_SIGNATURE_VALID ? "stock (signature valid)" : signature == XML_SIGNATURE_MODIFIED ? "modified" : signature == XML_SIGNATURE_CORRUPT ? "signature unreadable" : signature == XML_SIGNATURE_MISSING ? "no signature" : "unknown";
+    fprintf(file, "  FrameXML files  %s (%d)\n", signatureText, signature);
     fprintf(file, "  os              %s\n", os);
     fprintf(file, "  locale          %s\n", CVarString("locale"));
     fprintf(file, "  gxApi           %s\n", CVarString("gxApi"));
