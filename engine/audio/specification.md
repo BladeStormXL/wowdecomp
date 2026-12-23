@@ -67,7 +67,7 @@ data released with the sound, two "finished" functions and one "faded out" funct
 
 ## 4. Channels and priorities
 
-- Up to 512 sounds exist at once. `Sound_NumChannels` (default 32, kept between 12 and 128, a warning above 64) says
+- Up to 512 sounds exist at once. `Sound_NumChannels` (default 32, kept between 12 and 128, without a warning for a high number) says
   how many are mixed. The others keep their position moving and are not heard.
 - Who is mixed is chosen again for every block of the mix: the lower priority number first (0 to 256, default 128),
   then the louder at the listener (volume after distance and after the gain of a muting limit), then the lower voice
@@ -121,15 +121,38 @@ new level over the fade time (default 0.5 s). So the three nearest of five torch
   for them; a device with more channels, or without a front left and a front right among more than two, is given
   two and the system fits them. When the device changes its channels while it plays, the game starts its sound again
   (section 10). The null and file outputs take the number asked, two by default.
-  - Without a place, as the old engine set its speaker levels: front left and right 0.6, back left and right 0.2,
-    centre 0.001, side left and right 0.001, low frequency channel 0, a single speaker 0.6. A file of two channels
-    keeps its sides: its left on the left speakers, its right on the right ones, both halved on a speaker that is
-    neither.
-  - With a place, two speakers: equal power from the side alone, as measured above. More than two: the direction
-    around the listener is taken (front left and right at 30 degrees, sides at 90, back at 110, or at 150 behind a
-    side pair) and the sound shared with equal power between the two speakers on either side of it; the centre
-    speaker and the low frequency channel get nothing. One speaker: 0.707, the level of a centred sound in each of
-    two. This sharing is the engine's own: the old engine's on more than two speakers was not measured.
+  - Without a place, from the old engine's speaker levels: front left and right 0.6, surround 0.2, centre 0.001,
+    low frequency channel 0, a single speaker 0.6. The old engine went by the number of speakers; here the surround
+    level goes to the speakers the device really has behind the listener: the back pair; else the side pair (the
+    5.1 set with side speakers, which Windows reports as often as the one with back speakers); else a single back
+    centre speaker. What stands behind besides them has 0.001: the side pair of a 7.1 set, the back centre speaker
+    of a 6.1 set. A file of two channels keeps its sides: its left on the left speakers, its right on the right
+    ones, both halved on a speaker that is neither.
+
+    | Set | Channels, in order | Level of each without a place |
+    | --- | --- | --- |
+    | Stereo, 2.1 | FL FR (LFE) | 0.6 0.6 (0) |
+    | Four speakers | FL FR BL BR, or FL FR SL SR | 0.6 0.6 0.2 0.2 |
+    | 4.0 with a centre | FL FR FC BC | 0.6 0.6 0.001 0.2 |
+    | 5.1 with back speakers | FL FR FC LFE BL BR | 0.6 0.6 0.001 0 0.2 0.2 |
+    | 5.1 with side speakers | FL FR FC LFE SL SR | 0.6 0.6 0.001 0 0.2 0.2 |
+    | 6.1 | FL FR FC LFE BC SL SR | 0.6 0.6 0.001 0 0.001 0.2 0.2 |
+    | 7.1 | FL FR FC LFE BL BR SL SR | 0.6 0.6 0.001 0 0.2 0.2 0.001 0.001 |
+    | 7.1 with a second front pair | FL FR FC LFE BL BR and two between front and centre | 0.6 0.6 0.001 0 0.2 0.2 0 0 |
+
+    A speaker the engine has no name for (the second front pair, a speaker above) gets nothing at all.
+  - The sound of a film is kept to the front left and right speakers, at its full level, as films always played;
+    on two speakers and on one that changes nothing.
+  - With a place, two speakers: equal power from the side alone, as measured above; the same between the front
+    pair when no other speaker takes placed sounds (2.1, or front and centre). More than two: the direction around
+    the listener is taken and the sound shared with equal power between the two speakers on either side of it.
+    Front left and right stand at 30 degrees; a back pair at 110, or at 150 when there is a side pair too; a side
+    pair at 90, or at 110 when nothing stands behind it; a back centre speaker at 180. The centre speaker and the
+    low frequency channel get nothing. A sound more than 60 degrees above or below the listener's plane spreads,
+    at the same power, over all those speakers, the more the nearer it is to straight above or below, where it is
+    the same in all: it has no direction around the listener there, and would else jump from the front pair to
+    the back pair. On two speakers nothing of this applies. One speaker: 0.707, the level of a centred sound in
+    each of two. This sharing is the engine's own: the old engine's on more than two speakers was not measured.
   - The reverb's left and right go to every left and right speaker, at the same total power as on two; effects and
     the limiter treat every channel alike, the limiter with one gain for all.
 
@@ -174,7 +197,8 @@ These live in the game, not in the engine; the engine only has to follow volumes
 - "Finished" at most once for each sound, and only for a sound whose voice was made: at its end, at a stop (inside
   the call), or when a limit stopped it to make room. A sound stopped while its data loads, a missing or unreadable
   file and a sound that a limit refused never call it.
-- Per sound: is it playing, is it heard, its position in ms, how loud it is at the listener.
+- Per sound: is it playing, is it heard, its position in ms, how loud it is at the listener. After a jump the
+  position is the new one at once, also for a streamed sound whose decoder has not given its first frames yet.
 - For the debug display: for each sound its state (loading, heard, not heard, other), place, distances, volume,
   priority, fades; and counts by state.
 - The list of output devices changed, the device in use went away, or it changed its channels: the game then restarts
@@ -188,8 +212,9 @@ These live in the game, not in the engine; the engine only has to follow volumes
 - When there is no output device, or the device cannot be opened, the game's sound still runs, on an output that
   drops it, and logs it: sounds are made, play at the pace of the clock and end, so nothing that waits for a sound
   waits for ever. The list of devices is watched all the while; a device that appears is a change of the list like
-  any other (section 10) and the game starts its sound again on it. The old engine stayed without sound until asked
-  to restart.
+  any other (section 10) and the game starts its sound again on it. A device that is listed and did not open (busy,
+  or not ready yet) is tried again every 3 seconds, without the list having to change, and the game is told as for
+  a new device once it opens. The old engine stayed without sound until asked to restart.
 - Entry 1 of the list is the system's default device, whatever its place in the system's own list: the game compares
   the device in use with it when the setting says "System Default".
 - `Sound_EnableSoundWhenGameIsInBG` (default 0): the game mutes the master when its window loses the focus.
@@ -223,7 +248,7 @@ The ignored settings keep their names, their defaults and their place in the con
 file loads and the interface's scripts find them; changing one changes nothing. The settings report prints
 `[not used]` for them instead of a value.
 
-`Logs\Sound.log` is deleted at start; `Logs\SESound.log` gets the settings report and the engine's lines, among them
+`Logs\Sound.log` is not written and an old one is left as it is; `Logs\SESound.log` gets the settings report and the engine's lines, among them
 a line whenever the output device lacked frames in the last ten seconds.
 
 ## 13. Measured on the old engine
