@@ -36,10 +36,18 @@ namespace {
 
     constexpr int32_t MOST_THREADS = 0x7FFF;
 
-    /** What the last run of a loop cost, all threads together. A loop is known by its function. */
+    // The cost of an element is kept in parts of a clock, for elements shorter than one.
+    constexpr int64_t COST_PARTS = 1024;
+    constexpr int64_t COST_UNKNOWN = -1;
+
+    /**
+     * What an element cost in the last run of a loop, all threads together. A loop is known by its function. The cost
+     * is the one of an element, not of the run: a scene of a thousand models after one of ten is given its threads at
+     * once.
+     */
     struct Site {
         std::atomic<Jobs::RangeFunc> func = nullptr;
-        std::atomic<int64_t> clocks = 0;
+        std::atomic<int64_t> elementCost = COST_UNKNOWN;
     };
 
     struct Pool {
@@ -275,7 +283,7 @@ namespace {
         if (site.func.load(std::memory_order_relaxed) != func) {
             site.func.store(func, std::memory_order_relaxed);
             // Not measured yet: worth every thread, to be measured with them.
-            site.clocks.store(INT64_MAX, std::memory_order_relaxed);
+            site.elementCost.store(COST_UNKNOWN, std::memory_order_relaxed);
         }
 
         return site;
@@ -349,10 +357,12 @@ void Jobs::ForRange(uint32_t count, uint32_t grain, RangeFunc func, void* contex
 
     // As many threads as the work of the last run pays for, the caller being the first.
     Site& site = FindSite(pool, func);
-    const int64_t lastClocks = site.clocks.load(std::memory_order_relaxed);
+    const int64_t elementCost = site.elementCost.load(std::memory_order_relaxed);
     const int64_t clocksForAThread = std::max<int64_t>(WORK_FOR_A_THREAD_NS * pool.clocksPerSecond / 1000000000, 1);
-    const uint32_t blocks = (count - 1) / grain;
-    const uint32_t wanted = static_cast<uint32_t>(std::min<int64_t>(lastClocks / clocksForAThread, std::min<size_t>(blocks, pool.threads.size())));
+    const int64_t most = static_cast<int64_t>(std::min<size_t>((count - 1) / grain, pool.threads.size()));
+    // The division comes first: a long element times a large count would not fit.
+    const int64_t paidFor = elementCost == COST_UNKNOWN ? most : (elementCost / clocksForAThread) * count / COST_PARTS + (elementCost % clocksForAThread) * count / COST_PARTS / clocksForAThread;
+    const uint32_t wanted = static_cast<uint32_t>(std::min(paidFor, most));
 
     pool.func = func;
     pool.context = context;
@@ -387,7 +397,7 @@ void Jobs::ForRange(uint32_t count, uint32_t grain, RangeFunc func, void* contex
         pool.state.store(0);
     }
 
-    site.clocks.store(ownClocks + pool.workClocks.load(std::memory_order_relaxed), std::memory_order_relaxed);
+    site.elementCost.store((ownClocks + pool.workClocks.load(std::memory_order_relaxed)) * COST_PARTS / count, std::memory_order_relaxed);
     pool.busy.store(false, std::memory_order_release);
 }
 

@@ -38,8 +38,11 @@ namespace Jobs {
      * done. Allocates nothing. A loop of one block, or started while another one runs (from inside it, or from another
      * thread), runs on its caller.
      *
-     * The blocks are the same whatever the number of threads, and a loop wakes only the threads its last run paid for:
-     * one for each 20 microseconds of work. What a loop computes must not depend on either.
+     * The blocks are the same whatever the number of threads, and a loop wakes only the threads its work pays for: one for
+     * each 20 microseconds, from what an element cost in its last run. What a loop computes must not depend on either.
+     *
+     * A thread on a slow core takes fewer blocks from the counter and no share is set aside for it. The caller waits for
+     * it at the end for one block at most, so a block is kept to some microseconds on a fast core.
      *
      * @param grain elements in a block: enough for some microseconds of work, few enough to share it evenly
      */
