@@ -59,6 +59,32 @@ struct M2Element {
     uint32_t m_shadowValue;
 };
 
+/**
+ * Tells when arrays that are made again at each frame, and only grow, have kept the memory of one huge frame for long enough.
+ *
+ * The most a frame asked for in a period is compared with the memory there is, which is freed when it was never a quarter
+ * full. The next frames take what they need: it cannot grow and shrink in turns, as each free leaves it four times smaller
+ * at least, and one takes a whole period.
+ */
+struct M2MemoryUse {
+    /// Under it, the memory is not worth a free.
+    static constexpr uint32_t LEAST = 4096;
+    /// Frames of a period.
+    static constexpr uint32_t PERIOD = 1024;
+
+    uint32_t m_most = 0;
+    uint32_t m_frames = 0;
+
+    /**
+     * To be called once for each frame, before its room is made.
+     *
+     * @param count what the frame asks for
+     * @param room  what there is memory for
+     * @return whether to free the memory
+     */
+    bool IsTooMuch(uint32_t count, uint32_t room);
+};
+
 class CM2Scene {
     public:
     // Local world-animation,hit-test and callback scopes;M2Element flags are separate.
@@ -85,6 +111,7 @@ class CM2Scene {
     TSGrowableArray<M2Element> m_elements;
     TSGrowableArray<uint32_t> m_doodadElements;
     TSGrowableArray<uint32_t> m_passElements [3];
+    M2MemoryUse m_elementUse; // Of these lists.
     C44Matrix m_view;
     C44Matrix m_viewInv;
     void (*m_projectTextureCallback)(const CAaBox&, const CImVector&, int32_t, void*, int32_t);
@@ -152,7 +179,18 @@ class CM2Scene {
     void SetProjectPositionCallback(int32_t (*callback)(const C3Vector&, float&, void*), void* param);
     void SetProjectTextureCallback(void (*callback)(const CAaBox&, const CImVector&, int32_t, void*, int32_t), void* param);
     void SetTime(uint32_t time);
-    void SetList(TSGrowableArray<uint32_t>& list, const TSGrowableArray<M2SortItem>& items);
+    /**
+     * Writes the numbers of the elements of a sorted list. It allocates nothing: it may run on any thread, for a list no other
+     * thread uses.
+     *
+     * @param list has as many places as there are items
+     */
+    static void SetList(TSGrowableArray<uint32_t>& list, const TSGrowableArray<M2SortItem>& items);
+    /**
+     * Sorts the lists of the three passes, side by side on the threads of Jobs when they are long.
+     *
+     * @param additiveCount as MakeElements counted it
+     */
     void SortPasses(uint32_t additiveCount);
     uint32_t SphereTestModels(const C3Vector& start, const C3Vector& dir, float length, int32_t frameCheck);
     void TransformHitTestVertices(const CM2Model* model, const M2SkinProfile* skinData, const M2SkinSection* section, int32_t normals, const C3Vector& dir, float d);

@@ -61,6 +61,13 @@ void MakeTransparentKey(const M2Element& element, bool addParticles, M2SortItem&
  */
 void MakeDoodadKey(const M2Element& element, uint32_t group, M2SortItem& item, M2SortKey& key);
 
+/**
+ * Makes the room the two sorts below need, which allocate nothing themselves: they may run on any thread.
+ *
+ * @param additiveRuns  whether the list goes to SortAdditiveRuns too
+ */
+void MakeSortRoom(M2SortRoom& room, uint32_t count, bool additiveRuns);
+
 /** @param keys  by number of element */
 void SortElements(M2SortItem* items, const M2SortKey* keys, uint32_t count, M2SortRoom& room);
 

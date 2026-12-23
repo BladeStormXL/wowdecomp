@@ -529,6 +529,8 @@ class CM2Model {
     int32_t GetRegionBounds(M2SkinSection* section, CAaBox& box, C44Matrix& matrix);
     int32_t Initialize(CM2Scene* scene, CM2Shared* shared, CM2Model* source, uint32_t flags);
     int32_t InitializeLoaded();
+    /** Whether its batches that allow it may be drawn together with those of other models of its file. */
+    bool CanGroupBatches() const;
     BOOL IsBatchDoodadCompatible(M2Batch* batch);
     BOOL IsDrawable(int32_t a, int32_t b);
     void LinkToCallbackListTail();
