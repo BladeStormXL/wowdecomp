@@ -285,6 +285,14 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
     selection.memoryBudget = Has(extensions, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
     selection.extensions = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
 
+    if (Has(extensions, VK_EXT_SAMPLE_LOCATIONS_EXTENSION_NAME)) {
+        VkPhysicalDeviceSampleLocationsPropertiesEXT locations = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SAMPLE_LOCATIONS_PROPERTIES_EXT };
+        VkPhysicalDeviceProperties2 properties = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &locations };
+        vkGetPhysicalDeviceProperties2(candidate.handle, &properties);
+        features.movableSamples = locations.sampleLocationSampleCounts;
+        selection.extensions.push_back(VK_EXT_SAMPLE_LOCATIONS_EXTENSION_NAME);
+    }
+
     if (features.dynamicBlend) {
         enabled.dynamic3.extendedDynamicState3ColorBlendEnable = VK_TRUE;
         enabled.dynamic3.extendedDynamicState3ColorBlendEquation = VK_TRUE;
@@ -534,6 +542,27 @@ static VkImageAspectFlags AspectOf(VkFormat format) {
     }
 }
 
+/**
+ * The channels a format does not have read as 1, as with Direct3D 9. Vulkan gives 0 for green and blue.
+ */
+static VkComponentMapping SampledChannels(VkFormat format) {
+    VkComponentMapping channels = {};
+
+    switch (format) {
+        case VK_FORMAT_R32_SFLOAT:
+            channels.g = VK_COMPONENT_SWIZZLE_ONE;
+            [[fallthrough]];
+        case VK_FORMAT_R8G8_SNORM:
+        case VK_FORMAT_R16G16_SFLOAT:
+            channels.b = VK_COMPONENT_SWIZZLE_ONE;
+            break;
+        default:
+            break;
+    }
+
+    return channels;
+}
+
 Image Context::CreateImage(const ImageDesc& desc) {
     constexpr VkImageUsageFlags TARGET = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
     Image image;
@@ -547,6 +576,12 @@ Image Context::CreateImage(const ImageDesc& desc) {
 
     VkImageCreateInfo info = { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO };
     info.flags = desc.cube ? VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT : 0;
+
+    // Asked of the depth a pipeline with moved samples is used with (PipelineDesc::wholePixels).
+    if (desc.samples != VK_SAMPLE_COUNT_1_BIT && (desc.usage & VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT) && (this->m_features.movableSamples & desc.samples)) {
+        info.flags |= VK_IMAGE_CREATE_SAMPLE_LOCATIONS_COMPATIBLE_DEPTH_BIT_EXT;
+    }
+
     info.imageType = VK_IMAGE_TYPE_2D;
     info.format = desc.format;
     info.extent = { desc.width, desc.height, 1 };
@@ -575,7 +610,14 @@ Image Context::CreateImage(const ImageDesc& desc) {
     if (desc.usage & (VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT)) {
         view.viewType = desc.cube ? VK_IMAGE_VIEW_TYPE_CUBE : VK_IMAGE_VIEW_TYPE_2D;
         view.subresourceRange = { image.aspect & ~static_cast<VkImageAspectFlags>(VK_IMAGE_ASPECT_STENCIL_BIT), 0, image.mips, 0, image.layers };
+
+        // A storage image is written through its view, which may not move the channels.
+        if (!(desc.usage & VK_IMAGE_USAGE_STORAGE_BIT)) {
+            view.components = SampledChannels(desc.format);
+        }
+
         complete = Check(vkCreateImageView(this->m_device, &view, nullptr, &image.view), "vkCreateImageView");
+        view.components = {};
     }
 
     if (desc.usage & TARGET) {

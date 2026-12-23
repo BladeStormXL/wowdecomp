@@ -11,7 +11,8 @@
 //   word 1         the vertex word: lighting, material sources, vertex fog, clip planes, the inputs the vertex format
 //                  has, the type of each light.
 //   word 2         the input word: the texture coordinate sets present and their component counts.
-//   word 3         zero.
+//   word 3         zero in a key. In the push constants it holds the limits of the point size a translated vertex
+//                  program gives, in sixteenths of a pixel: the least in the low 16 bits, the greatest above.
 //   words 4 + 2s   texture stage s (0 to 3), colour: operation, arguments, destination, type of the texture.
 //   words 5 + 2s   texture stage s, alpha: operation, arguments; then the stage's coordinates: set, generation, transform.
 //
@@ -37,6 +38,7 @@
 #define GXVK_FIXED_WORD_PIXEL 0
 #define GXVK_FIXED_WORD_VERTEX 1
 #define GXVK_FIXED_WORD_INPUT 2
+#define GXVK_FIXED_WORD_POINT_LIMITS 3
 #define GXVK_FIXED_WORD_STAGE0 4 // stage s: colour at 4 + 2s, alpha at 5 + 2s
 
 // --- Word 0, the pixel word

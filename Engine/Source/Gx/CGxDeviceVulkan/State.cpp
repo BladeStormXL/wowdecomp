@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <bit>
 #include <cfloat>
 #include <cmath>
@@ -324,6 +325,10 @@ void CGxDeviceVulkan::IRsSendToHw(EGxRenderState which) {
             state.dirty |= DrawState::DIRTY_FIXED_KEY | DrawState::DIRTY_FIXED_VERTEX;
             break;
 
+        case GxRs_Multisample:
+            SetPipeline(state, state.pipeline.wholePixels, value.m_data.i[0] == 0);
+            break;
+
         case GxRs_BlendingMode:
         case GxRs_ColorWrite:
             state.dirty |= DrawState::DIRTY_BLEND;
@@ -386,7 +391,7 @@ void CGxDeviceVulkan::IRsSendToHw(EGxRenderState which) {
 
         case GxRs_PointScaleMin:
         case GxRs_PointScaleMax:
-            state.dirty |= DrawState::DIRTY_FIXED_VERTEX;
+            state.dirty |= DrawState::DIRTY_FIXED_VERTEX | DrawState::DIRTY_POINT_LIMITS;
             break;
 
         case GxRs_BlendFactor:
@@ -597,10 +602,18 @@ void CGxDeviceVulkan::ISyncLayout() {
 
 /**
  * Asks for the words of the stages the pixel program samples. May record uploads, and close the pass.
+ *
+ * As with Direct3D 9, a stage without a texture reads as opaque black in a pixel program, and as white in the fixed function.
  */
 void CGxDeviceVulkan::ISyncTextures() {
     DrawState& state = *this->m_drawState;
     const uint32_t samplers = state.pixelShader ? state.samplers : state.fixedSamplers;
+    const bool black = state.pixelShader != nullptr;
+
+    if (state.emptyIsBlack != black) {
+        state.emptyIsBlack = black;
+        state.dirtyTextures |= state.emptyStages;
+    }
 
     uint32_t stages = state.dirtyTextures & samplers;
     state.dirtyTextures &= ~stages;
@@ -609,7 +622,15 @@ void CGxDeviceVulkan::ISyncTextures() {
         const uint32_t stage = static_cast<uint32_t>(std::countr_zero(stages));
         stages &= stages - 1;
         CGxTex* texId = static_cast<CGxTex*>(this->m_appRenderStates[GxRs_Texture0 + stage].mValue.m_data.p);
-        const uint32_t word = this->ITexStageWord(texId);
+        uint32_t word = this->ITexStageWord(texId);
+        const bool empty = !(word & ((1u << GXVK_STAGE_SAMPLER_SHIFT) - 1));
+
+        if (empty) {
+            word |= black ? Bindless::BLACK_SLOT : 0;
+            state.emptyStages |= 1u << stage;
+        } else {
+            state.emptyStages &= ~(1u << stage);
+        }
 
         if (state.push.stages[stage] == word) {
             continue;
@@ -617,10 +638,15 @@ void CGxDeviceVulkan::ISyncTextures() {
 
         state.Push(state.push.stages[stage], word);
 
+        if (empty) {
+            continue;
+        }
+
         // Filling the texture may have given it another image: every stage it is bound to follows.
-        for (uint32_t other = 0; texId && other < 16; other++) {
+        for (uint32_t other = 0; other < 16; other++) {
             if (this->m_appRenderStates[GxRs_Texture0 + other].mValue.m_data.p == texId) {
                 state.Push(state.push.stages[other], word);
+                state.emptyStages &= ~(1u << other);
             }
         }
     }
@@ -748,16 +774,20 @@ VkViewport CGxDeviceVulkan::IViewport() {
     return viewport;
 }
 
+/**
+ * The pixels a draw may write: those of the viewport, and of the client's scissor when it is on. Direct3D 9 never draws out
+ * of the viewport. Here the half pixel lets a primitive that is larger than it reach one more column and one more row, and
+ * a point spills over its edge.
+ */
 VkRect2D CGxDeviceVulkan::IScissor() {
-    const int32_t targetWidth = static_cast<int32_t>(this->m_targets.width);
-    const int32_t targetHeight = static_cast<int32_t>(this->m_targets.height);
+    const VkRect2D clip = ViewportRect(this->m_viewport, this->m_targets.width, this->m_targets.height, this->m_targets.backBuffer).Clip(this->m_targets.width, this->m_targets.height);
 
     if (!this->m_appRenderStates[GxRs_ScissorTest].mValue.m_data.i[0]) {
-        return { { 0, 0 }, { this->m_targets.width, this->m_targets.height } };
+        return clip;
     }
 
-    const float width = static_cast<float>(targetWidth);
-    const float height = static_cast<float>(targetHeight);
+    const float width = static_cast<float>(this->m_targets.width);
+    const float height = static_cast<float>(this->m_targets.height);
     int32_t left = static_cast<int32_t>(this->m_scissorRect.minX * width + 0.5f);
     int32_t right = static_cast<int32_t>(this->m_scissorRect.maxX * width + 1.0f);
     int32_t top;
@@ -771,10 +801,12 @@ VkRect2D CGxDeviceVulkan::IScissor() {
         bottom = static_cast<int32_t>(1.0f + this->m_scissorRect.maxY * height);
     }
 
-    left = left < 0 ? 0 : left > targetWidth ? targetWidth : left;
-    top = top < 0 ? 0 : top > targetHeight ? targetHeight : top;
-    right = right > targetWidth ? targetWidth : right < left ? left : right;
-    bottom = bottom > targetHeight ? targetHeight : bottom < top ? top : bottom;
+    const int32_t clipRight = clip.offset.x + static_cast<int32_t>(clip.extent.width);
+    const int32_t clipBottom = clip.offset.y + static_cast<int32_t>(clip.extent.height);
+    left = std::clamp(left, clip.offset.x, clipRight);
+    top = std::clamp(top, clip.offset.y, clipBottom);
+    right = std::clamp(right, left, clipRight);
+    bottom = std::clamp(bottom, top, clipBottom);
     return { { left, top }, { static_cast<uint32_t>(right - left), static_cast<uint32_t>(bottom - top) } };
 }
 
@@ -899,7 +931,7 @@ bool CGxDeviceVulkan::IStateSync(EGxPrim primType, bool indexed) {
 
     if (this->m_viewportDirty) {
         this->m_viewportDirty = 0;
-        state.dirty |= DrawState::DIRTY_VIEWPORT | DrawState::DIRTY_FIXED_VERTEX;
+        state.dirty |= DrawState::DIRTY_VIEWPORT | DrawState::DIRTY_SCISSOR | DrawState::DIRTY_FIXED_VERTEX;
     }
 
     if (this->m_scissorRectDirty) {
@@ -931,6 +963,13 @@ bool CGxDeviceVulkan::IStateSync(EGxPrim primType, bool indexed) {
 
     if (!state.streamCount) {
         return false;
+    }
+
+    if (state.dirty & DrawState::DIRTY_POINT_LIMITS) {
+        const float least = std::clamp(this->m_appRenderStates[GxRs_PointScaleMin].mValue.m_data.f[0], 0.0f, 4095.0f);
+        const float greatest = std::clamp(this->m_appRenderStates[GxRs_PointScaleMax].mValue.m_data.f[0], least, 4095.0f);
+        state.Push(state.push.fixedState[GXVK_FIXED_WORD_POINT_LIMITS], static_cast<uint32_t>(least * 16.0f + 0.5f) | static_cast<uint32_t>(greatest * 16.0f + 0.5f) << 16);
+        state.dirty &= ~DrawState::DIRTY_POINT_LIMITS;
     }
 
     if (this->m_appMasterEnables != this->m_hwMasterEnables) {

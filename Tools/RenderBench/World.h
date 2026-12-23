@@ -11,6 +11,19 @@
  * update and its drawing are replaced here by the part of them that needs no player.
  */
 
+/** What a scene shows beside the place and the time. */
+struct WorldLook {
+    /// WEATHER_EFFECT_*, at its strongest.
+    uint32_t weather = 0;
+    /// An ID of ScreenEffect.dbc; 0 for the usual glow.
+    int32_t screenEffect = 0;
+    /// The part of the window the world is drawn in, 0 to 1 from its bottom left corner.
+    float left = 0.0f;
+    float right = 1.0f;
+    float bottom = 0.0f;
+    float top = 1.0f;
+};
+
 /** Creates the world frame. After CWorld::Initialize, in the interactive event context. */
 void WorldInitialize();
 void WorldShutdown();
@@ -25,7 +38,7 @@ int32_t WorldFindMap(const char* name);
  * @param pitch        in radians, up from the horizon
  * @param timeOfDay    in minutes since midnight
  */
-bool WorldOpen(int32_t mapId, const C3Vector& position, float yaw, float pitch, int32_t timeOfDay);
+bool WorldOpen(int32_t mapId, const C3Vector& position, float yaw, float pitch, int32_t timeOfDay, const WorldLook& look);
 void WorldClose();
 
 /** Updates and draws the world into the current render target, the world's time moved by elapsedSec. */

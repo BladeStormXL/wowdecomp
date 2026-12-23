@@ -27,6 +27,8 @@ struct Features {
     bool fillModeNonSolid = false;
     bool meshShader = false;
     bool drawIndirectCount = false;
+    /// VK_EXT_sample_locations: the sample counts whose samples can be moved, 0 without it.
+    VkSampleCountFlags movableSamples = 0;
 };
 
 /**

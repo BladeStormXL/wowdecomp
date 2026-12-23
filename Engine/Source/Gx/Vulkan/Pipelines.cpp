@@ -39,6 +39,9 @@ struct PipelineKey {
 static_assert(sizeof(VertexAttribute) == 8);
 static_assert(offsetof(PipelineKey, attributes) == 24);
 
+/// Set in PipelineKey::samples when every sample is at the centre of its pixel. The greatest count is 64.
+static constexpr uint8_t KEY_WHOLE_PIXELS = 0x80;
+
 /// The pipeline fixes only the class of the topology; the topology within it is dynamic.
 static uint8_t TopologyClass(VkPrimitiveTopology topology) {
     switch (topology) {
@@ -52,9 +55,13 @@ static uint8_t TopologyClass(VkPrimitiveTopology topology) {
     }
 }
 
+static bool WholePixels(const PipelineDesc& desc, const Features& features) {
+    return desc.wholePixels && desc.samples != VK_SAMPLE_COUNT_1_BIT && (features.movableSamples & desc.samples);
+}
+
 static bool Same(const PipelineDesc& a, const PipelineDesc& b) {
     return a.vertex == b.vertex && a.pixel == b.pixel && a.attributeCount == b.attributeCount && a.topology == b.topology && a.polygonMode == b.polygonMode
-        && a.samples == b.samples && a.colorFormat == b.colorFormat && a.depthFormat == b.depthFormat && a.blend == b.blend && a.source == b.source
+        && a.samples == b.samples && a.wholePixels == b.wholePixels && a.colorFormat == b.colorFormat && a.depthFormat == b.depthFormat && a.blend == b.blend && a.source == b.source
         && a.destination == b.destination && a.writeMask == b.writeMask && memcmp(a.attributes, b.attributes, a.attributeCount * sizeof(VertexAttribute)) == 0;
 }
 
@@ -337,7 +344,7 @@ VkPipeline Pipelines::Get(const PipelineDesc& desc) {
     key.depthFormat = desc.depthFormat;
     key.topologyClass = TopologyClass(desc.topology);
     key.polygonMode = this->m_context->m_features.fillModeNonSolid ? desc.polygonMode : VK_POLYGON_MODE_FILL;
-    key.samples = desc.samples;
+    key.samples = static_cast<uint8_t>(desc.samples | (WholePixels(desc, this->m_context->m_features) ? KEY_WHOLE_PIXELS : 0));
 
     // What a draw without a colour target or without blending leaves in these fields does not make another pipeline.
     if (desc.colorFormat != VK_FORMAT_UNDEFINED) {
@@ -439,6 +446,21 @@ VkPipeline Pipelines::Build(const PipelineDesc& desc) {
 
     VkPipelineMultisampleStateCreateInfo multisample = { VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO };
     multisample.rasterizationSamples = desc.samples;
+
+    // A target of several samples cannot be drawn with one: they are all moved to the centre of the pixel instead.
+    VkSampleLocationEXT centers[VK_SAMPLE_COUNT_64_BIT];
+    VkPipelineSampleLocationsStateCreateInfoEXT locations = { VK_STRUCTURE_TYPE_PIPELINE_SAMPLE_LOCATIONS_STATE_CREATE_INFO_EXT };
+
+    if (WholePixels(desc, features)) {
+        std::fill(std::begin(centers), std::end(centers), VkSampleLocationEXT { 0.5f, 0.5f });
+        locations.sampleLocationsEnable = VK_TRUE;
+        locations.sampleLocationsInfo = { VK_STRUCTURE_TYPE_SAMPLE_LOCATIONS_INFO_EXT };
+        locations.sampleLocationsInfo.sampleLocationsPerPixel = desc.samples;
+        locations.sampleLocationsInfo.sampleLocationGridSize = { 1, 1 };
+        locations.sampleLocationsInfo.sampleLocationsCount = desc.samples;
+        locations.sampleLocationsInfo.pSampleLocations = centers;
+        multisample.pNext = &locations;
+    }
 
     VkPipelineDepthStencilStateCreateInfo depth = { VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
 

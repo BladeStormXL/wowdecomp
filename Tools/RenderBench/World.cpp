@@ -37,6 +37,7 @@ static CSimpleTop* s_top;
 static CGWorldFrame* s_frame;
 static const MapRec* s_map;
 static int32_t s_timeOfDay;
+static WorldLook s_look;
 
 void WorldInitialize() {
     CameraRegisterCVars();
@@ -71,7 +72,7 @@ int32_t WorldFindMap(const char* name) {
     return -1;
 }
 
-bool WorldOpen(int32_t mapId, const C3Vector& position, float yaw, float pitch, int32_t timeOfDay) {
+bool WorldOpen(int32_t mapId, const C3Vector& position, float yaw, float pitch, int32_t timeOfDay, const WorldLook& look) {
     WorldClose();
     const MapRec* map = g_mapDB.GetRecord(mapId);
 
@@ -97,6 +98,13 @@ bool WorldOpen(int32_t mapId, const C3Vector& position, float yaw, float pitch, 
     CWorld::LoadMap(map->m_Directory, &start, map->m_ID, 1);
     s_map = map;
     s_timeOfDay = timeOfDay;
+    s_look = look;
+    CGWorldFrame::SetScreenEffect(look.screenEffect);
+
+    if (look.weather) {
+        World::s_weather->SetType(look.weather, 1.0f, nullptr, false, 1.0f);
+    }
+
     return true;
 }
 
@@ -155,6 +163,7 @@ static void RenderWorld(CGCamera* camera, float elapsedSec) {
     GxRsSet(GxRs_Multisample, 1);
     CGWorldFrame::UpdateScreenEffectParams();
     FFX::Start();
+    GxXformSetViewport(s_look.left, s_look.right, s_look.bottom, s_look.top, 0.0f, 1.0f);
 
     float minX;
     float maxX;
@@ -225,7 +234,12 @@ void WorldDraw(float elapsedSec) {
     C44Matrix view;
     GxXformView(view);
 
-    UpdateWorld(s_frame->m_camera, window, elapsedSec);
+    CRect area = window;
+    area.minX = window.minX + s_look.left * (window.maxX - window.minX);
+    area.maxX = window.minX + s_look.right * (window.maxX - window.minX);
+    area.minY = window.minY + s_look.bottom * (window.maxY - window.minY);
+    area.maxY = window.minY + s_look.top * (window.maxY - window.minY);
+    UpdateWorld(s_frame->m_camera, area, elapsedSec);
     RenderWorld(s_frame->m_camera, elapsedSec);
 
     g_theGxDevicePtr->XformSetProjection(projection);
