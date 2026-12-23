@@ -4,7 +4,8 @@
 //
 //   ShaderTranslatorTest [--dump <folder>] [--spirv-tools <SPIRV-Tools-shared.dll>] <.bls files or folders>
 //
-// Returns 0 when every program is translated and every module is valid.
+// Returns 0 when every program is translated and every module is valid. A program that is refused counts apart when the client
+// never loads it, because the folder of a higher profile has the same file.
 
 #include <algorithm>
 #include <chrono>
@@ -87,7 +88,9 @@ bool ReadBls(const fs::path& path, const std::string& name, std::vector<Program>
     std::ifstream file(path, std::ios::binary);
     const std::vector<char> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
 
-    if (bytes.size() < 12 || std::memcmp(bytes.data(), "HSXG", 4) != 0) {
+    const uint8_t header[] = { 'H', 'S', 'X', 'G', 3, 0, 1, 0 };
+
+    if (bytes.size() < 12 || std::memcmp(bytes.data(), header, sizeof(header)) != 0) {
         return false;
     }
 
@@ -127,6 +130,34 @@ std::string Profile(const std::vector<uint8_t>& code) {
     }
 
     return std::string(kind == 0xFFFE ? "vs_" : "ps_") + std::to_string((version >> 8) & 0xFF) + "_" + std::to_string(version & 0xFF);
+}
+
+/// The path of a file in lower case; that of a permutation without its number.
+std::string FileKey(const std::string& name) {
+    std::string key = name.substr(0, name.find('#'));
+    std::transform(key.begin(), key.end(), key.begin(), [](unsigned char c) { return static_cast<char>(tolower(c)); });
+    return key;
+}
+
+/**
+ * Tells whether the client takes a file of the same name from the folder of a higher profile: it tries them from shader model
+ * 3 down (CGxDevice::IShaderLoad), and stops at the first file it can read.
+ *
+ * @param files the keys of the files that can be read
+ */
+bool Superseded(const std::string& name, const std::set<std::string>& files) {
+    static const std::string profiles[] = { "/ps_3_0/", "/ps_2_0/", "/ps_1_4/", "/ps_1_1/" };
+    const std::string key = FileKey(name);
+
+    for (size_t i = 0; i < std::size(profiles); i++) {
+        const size_t at = key.find(profiles[i]);
+
+        if (at != std::string::npos) {
+            return std::any_of(profiles, profiles + i, [&](const std::string& higher) { return files.count(std::string(key).replace(at, higher.size(), higher)) != 0; });
+        }
+    }
+
+    return false;
 }
 
 struct Counts {
@@ -294,6 +325,7 @@ int main(int argc, char** argv) {
     std::string dump;
     std::string dll = SPIRV_TOOLS_DLL;
     std::vector<Program> programs;
+    std::set<std::string> readable;
     uint32_t files = 0;
     uint32_t skipped = 0;
 
@@ -331,7 +363,9 @@ int main(int argc, char** argv) {
             files++;
             const std::string name = fs::is_directory(argument) ? path.lexically_relative(argument).generic_string() : path.filename().string();
 
-            if (!ReadBls(path, name, programs)) {
+            if (ReadBls(path, name, programs)) {
+                readable.insert(FileKey(name));
+            } else {
                 skipped++;
             }
         }
@@ -358,6 +392,7 @@ int main(int argc, char** argv) {
     std::set<std::vector<uint8_t>> seen;
     uint32_t failures = CheckCases(validator);
     uint32_t otherLanguage = 0;
+    uint32_t neverLoaded = 0;
 
     for (const Program& program : programs) {
         const std::string profile = Profile(program.code);
@@ -398,6 +433,14 @@ int main(int argc, char** argv) {
             const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count();
 
             if (!translated) {
+                const bool loaded = std::any_of(programs.begin(), programs.end(), [&](const Program& other) { return other.code == program.code && !Superseded(other.name, readable); });
+
+                if (!loaded) {
+                    printf("refused, but never loaded: %s (%s): %s\n", program.name.c_str(), profile.c_str(), error.c_str());
+                    neverLoaded++;
+                    break;
+                }
+
                 if (refusals[profile + ": " + error]++ == 0) {
                     printf("refused: %s (%s): %s\n", program.name.c_str(), profile.c_str(), error.c_str());
                 }
@@ -453,6 +496,10 @@ int main(int argc, char** argv) {
     }
 
     print("total", total);
+
+    if (neverLoaded) {
+        printf("%u refused that the client never loads: a higher profile has the file\n", neverLoaded);
+    }
 
     for (const auto& [reason, count] : refusals) {
         printf("refused %u: %s\n", count, reason.c_str());
