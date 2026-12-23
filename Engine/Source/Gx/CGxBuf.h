@@ -16,6 +16,8 @@ struct CGxBuf : public TSLinkedNode<CGxBuf> {
     /* 001D */ uint8_t m_valid;
     /* 001E */ uint8_t m_dirty;
     /* 001F */ uint8_t unk_001F;
+    /// (port) What the device keeps for this buffer.
+    void* m_apiSpecific;
 
     CGxBuf(CGxPool* pool, uint32_t itemSize, uint32_t itemCount, uint32_t index);
 };
