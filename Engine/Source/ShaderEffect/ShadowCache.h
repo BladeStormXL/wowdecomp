@@ -92,9 +92,11 @@ class CShadowCache {
     static C4Vector s_shadowMatrices[12];
     /// The number of shadow maps an exterior has: the detail map (s_extDynShadow), then the bands.
     static const uint32_t NUM_MAPS = 4;
+    /// The last of them, drawn over several frames: each has a spare static map, to be drawn while the other is in use.
+    static const uint32_t NUM_FAR_MAPS = 2;
     /// The casters that do not move, one map for each shadow map, larger than it by s_staticMargin texels on each side.
-    /// The last is a spare, to draw one of them again while it is in use. Null when they are not kept apart.
-    static HTEXTURE s_staticShadows[NUM_MAPS + 1];
+    /// The spares of the far maps come after them. Null when they are not kept apart.
+    static HTEXTURE s_staticShadows[NUM_MAPS + NUM_FAR_MAPS];
     static uint32_t s_staticMargin;
     /// Whether to keep them apart, for the modes that draw every caster each frame.
     static BOOL s_useStaticShadows;

@@ -101,7 +101,7 @@ CShadowBand CShadowCache::s_extShadowBands[3];
 // STATIC: 0x00D43348
 C4Vector CShadowCache::s_shadowMatrices[12];
 
-HTEXTURE CShadowCache::s_staticShadows[CShadowCache::NUM_MAPS + 1];
+HTEXTURE CShadowCache::s_staticShadows[CShadowCache::NUM_MAPS + CShadowCache::NUM_FAR_MAPS];
 
 uint32_t CShadowCache::s_staticMargin;
 
@@ -910,7 +910,7 @@ void CShadowCache::Init() {
             CShadowCache::s_staticMargin = staticShadows ? size / 16 : 0;
             const uint32_t staticSize = size + 2 * CShadowCache::s_staticMargin;
 
-            for (uint32_t i = 0; staticShadows && i <= CShadowCache::NUM_MAPS; i++) {
+            for (uint32_t i = 0; staticShadows && i < CShadowCache::NUM_MAPS + CShadowCache::NUM_FAR_MAPS; i++) {
                 CShadowCache::s_staticShadows[i] = TextureCreate(GxTex_NonPow2, staticSize, staticSize, 0, format, format, flags, nullptr, ShadowCacheTextureCallback, "ShadowCache", 0);
             }
 
