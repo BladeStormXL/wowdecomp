@@ -5,6 +5,7 @@ add_library(Model2 STATIC
     M2Data.cpp
     M2ElementSort.cpp
     M2Light.cpp
+    M2LightRecords.cpp
     M2Model.cpp
     M2ModelLight.cpp
     M2Model_Debug.cpp
