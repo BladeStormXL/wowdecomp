@@ -99,6 +99,14 @@ static int32_t s_gxTexCacheSize;
 // STATIC: 0x00B49C9C
 static int32_t s_gxTexCacheMaxSize;
 
+/// The file that found no room, which is the next one read: see AsyncTextureHandler.
+static CAsyncObject* s_asyncLoadNext;
+/// Files read before older ones since the oldest had its turn.
+static uint32_t s_asyncLoadPassed;
+/// How many may be. A client that streams puts what it needs at once first (TextureIncreasePriority).
+static constexpr uint32_t ASYNC_LOAD_MOST_PASSED = 8;
+static uint32_t s_asyncOrder;
+
 /// Bytes of texture files being read, or read and not made into textures yet.
 static uint64_t s_asyncLoadBufferUsed;
 
@@ -186,6 +194,10 @@ static bool AsyncLoadHasRoom(uint32_t size) {
  * neither.
  */
 static void AsyncLoadRelease(CAsyncObject* object) {
+    if (object == s_asyncLoadNext) {
+        s_asyncLoadNext = nullptr;
+    }
+
     if (object->buffer) {
         s_asyncLoadBufferUsed -= object->size;
         SMemFree(object->buffer, __FILE__, __LINE__, 0);
@@ -282,26 +294,20 @@ int32_t TextureBuildAliasPath(char* buffer, const char* fileName) {
 
 // VERIFY: a6ae9dde manual
 // OFFSET: 0x004B5280
-MipBits* GetDefaultTexture(uint32_t width, uint32_t height) {
-    ReserveMipBits(PIXEL_ARGB8888, width, height);
-
-    MipBits* images = s_mipBits;
-    MipBits* level = images;
-
-    MippedImgSet(PIXEL_ARGB8888, width, height, images);
-
-    while (width > 1 || height > 1) {
-        memset(level->mip[0], 0xFF, 4 * height * width);
-        level++;
-        width = width >> 1 ? width >> 1 : 1;
-        height >>= 1;
-
-        if (!height) {
-            height = 1;
-        }
+MipBits* GetDefaultTexture(EGxTexTarget target, uint32_t width, uint32_t height) {
+    if (target == GxTex_CubeMap) {
+        // Its faces are read side by side.
+        width *= GxTexCubeFaces_Last;
     }
 
-    return images;
+    ReserveMipBits(PIXEL_ARGB8888, width, height);
+    MippedImgSet(PIXEL_ARGB8888, width, height, s_mipBits);
+
+    for (uint32_t level = 0; level < CalcLevelCount(width, height); level++) {
+        memset(s_mipBits[level].mip[0], 0xFF, CalcLevelSize(level, width, height, PIXEL_ARGB8888));
+    }
+
+    return s_mipBits;
 }
 
 void AsyncTextureFailureCallback(CTexture* texture) {
@@ -860,7 +866,7 @@ void UpdateBlpTextureAsync(EGxTexCommand command, uint32_t width, uint32_t h, ui
     switch (command) {
         case GxTex_Lock:
             if (!s_pumping && !LoadBlpWithAlias(texture->filename, texture->flags & CTexture::FLAGS::UNKNOWN_2, &s_mipBits)) {
-                GetDefaultTexture(width, h);
+                GetDefaultTexture(texture->gxTexTarget, width, h);
                 GetGlobalStatusObj().Add(STATUS_ERROR, "Texture %s not loaded -- replaced with default.\n", texture->filename);
             }
 
@@ -1010,8 +1016,10 @@ void TextureGetTextureFormats(PIXEL_FORMAT& pixelFormat, EGxTexFormat& gxTexForm
 }
 
 uint32_t TextureCacheGetMaxSize() {
+    // Windows leaves out what the firmware and the graphics keep: the machine has the next whole number of GB.
+    const uint64_t gigabytes = (OsGetPhysicalMemory() + (1u << 30) - 1) >> 30;
     // 32 MB with 1 GB of memory and 64 with 2, as ever, and no more from 16 GB on: the size is counted in 32 bits.
-    return static_cast<uint32_t>(std::clamp<uint64_t>(OsGetPhysicalMemory() / 32, 32u << 20, 512u << 20));
+    return static_cast<uint32_t>(std::clamp<uint64_t>(gigabytes, 1, 16)) * (32u << 20);
 }
 
 // VERIFY: 3db7e996 auto
@@ -1143,6 +1151,10 @@ void CTextureAtlas::Reload() {
 }
 
 void AsyncTextureProcess(CAsyncObject* object, BOOL immediate) {
+    if (object == s_asyncLoadNext) {
+        s_asyncLoadNext = nullptr;
+    }
+
     object->link.Unlink();
     object->buffer = SMemAlloc(object->size, __FILE__, __LINE__, 0);
     // A read that fails still ends in the call for a file that was read: without a header, it is no picture.
@@ -1311,16 +1323,49 @@ void FillInSolidTexture(const CImVector& color, CTexture* texture) {
     SStrCopy(texture->filename, "SolidTexture", 260);
 }
 
-void AsyncTextureHandler() {
-    for (auto* list : { &s_asyncLoadList, &s_asyncTextureList }) {
-        while (CAsyncObject* object = list->Head()) {
-            // Those behind wait too. Let past, small files would keep a large one waiting for as long as they come.
-            if (!AsyncLoadHasRoom(object->size)) {
-                return;
-            }
+/**
+ * The file to read next: one put first, or the oldest when enough of them have passed it.
+ */
+static CAsyncObject* AsyncLoadChoose() {
+    CAsyncObject* first = s_asyncLoadList.Head();
 
-            AsyncTextureProcess(object, 0);
+    if (!first) {
+        // In the order they were asked for.
+        return s_asyncTextureList.Head();
+    }
+
+    if (s_asyncLoadPassed < ASYNC_LOAD_MOST_PASSED) {
+        s_asyncLoadPassed++;
+        return first;
+    }
+
+    s_asyncLoadPassed = 0;
+    CAsyncObject* oldest = first;
+
+    for (auto* list : { &s_asyncLoadList, &s_asyncTextureList }) {
+        for (CAsyncObject* object = list->Head(); !list->IsEnd(object); object = list->RawNext(object)) {
+            // The numbers may start again from 0: what counts is which is behind the other.
+            const uint32_t behind = static_cast<CTexture*>(oldest->userArg)->asyncOrder - static_cast<CTexture*>(object->userArg)->asyncOrder;
+            oldest = static_cast<int32_t>(behind) > 0 ? object : oldest;
         }
+    }
+
+    return oldest;
+}
+
+void AsyncTextureHandler() {
+    while (true) {
+        if (!s_asyncLoadNext) {
+            s_asyncLoadNext = AsyncLoadChoose();
+        }
+
+        // Without room, the others wait too, those put first from now on included. Let past, small files would keep a large
+        // one waiting for as long as they come.
+        if (!s_asyncLoadNext || !AsyncLoadHasRoom(s_asyncLoadNext->size)) {
+            return;
+        }
+
+        AsyncTextureProcess(s_asyncLoadNext, 0);
     }
 }
 
@@ -1834,7 +1879,7 @@ void UpdateTgaTexture(EGxTexCommand command, uint32_t width, uint32_t height, ui
                 *extension = '\0';
 
                 if (!result) {
-                    GetDefaultTexture(width, height);
+                    GetDefaultTexture(texture->gxTexTarget, width, height);
                     GetGlobalStatusObj().Add(STATUS_ERROR, "Texture %s not loaded -- replaced with default.\n", texture->filename);
                 }
             }
@@ -2223,6 +2268,7 @@ CTexture::CTexture() {
     this->bestMip = 0;
     this->alphaBits = 0;
     this->asyncObject = nullptr;
+    this->asyncOrder = 0;
     this->m_gxTex = nullptr;
     this->gxTexTarget = GxTex_2d;
     this->gxWidth = 0;
@@ -2389,6 +2435,7 @@ CTexture* CreateBlpAsync(char* extension, const char* fileName, uint32_t flags, 
     texture->asyncObject->userPostUnloadCallback = reinterpret_cast<CAsyncObject::POST_CALLBACK>(AsyncTextureFailureCallback);
     texture->asyncObject->file = file;
     texture->asyncObject->size = size;
+    texture->asyncOrder = s_asyncOrder++;
 
     if (blobTexture) {
         texture->asyncObject->priority = 131;

@@ -66,6 +66,8 @@ class CTexture : public CHandleObject, public TSHashObject<CTexture, HASHKEY_TEX
     /* 002B */ uint8_t alphaBits;
     /* 002C */ CStatus status;
     /* 0040 */ CAsyncObject* asyncObject;
+    /// The number of the request for its file, in the order they came.
+    uint32_t asyncOrder;
     /* 0044 */ CGxTex* m_gxTex;
     /* 0048 */ EGxTexTarget gxTexTarget;
     /* 004C */ uint16_t gxWidth;
@@ -124,7 +126,7 @@ CTexture* CreateBlpSync(const char* fileName, char* extension, uint32_t flags, C
 HTEXTURE CreateBlpTexture(const char* fileName, char* extension, uint32_t flags, CGxTexFlags texFlags);
 HTEXTURE CreateTgaTexture(const char* fileName, char* extension, int32_t flags, CGxTexFlags texFlags, CStatus* status);
 void FillInSolidTexture(const CImVector& color, CTexture* texture);
-MipBits* GetDefaultTexture(uint32_t width, uint32_t height);
+MipBits* GetDefaultTexture(EGxTexTarget target, uint32_t width, uint32_t height);
 int32_t LoadBlpMips(char* fileName, char* extension, int32_t flags, MipBits** images, uint32_t* width, uint32_t* height, int32_t* opaque, uint32_t* alphaBits, PIXEL_FORMAT* pixelFormat);
 int32_t LoadBlpWithAlias(char* fileName, int32_t flags, MipBits** images);
 uint32_t LoadPredrawnMips(CTgaFile* image, const char* format, int32_t flags, MipBits* images);
