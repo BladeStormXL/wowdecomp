@@ -1,6 +1,8 @@
 #include "Commands.h"
 #include "Files.h"
 
+#include "tools/formats-test/Built.h"
+
 #include "engine/formats/names/FileNames.h"
 #include "engine/formats/survey/Survey.h"
 #include "engine/formats/tables/PackedTable.h"
@@ -76,6 +78,12 @@ std::vector<Sample> FindSamples(const std::filesystem::path& root) {
             }
         }
     }
+    // Tables made in code as well: small, so that a change falls on a count or an offset far more often, and of every
+    // shape, which the tables of one set of data are not: several sections, a skipped one, many fields, copies,
+    // parents, offset maps in both formats.
+    for (auto& [name, bytes] : Built::Samples()) {
+        samples.push_back({ name, FileKind::Table, std::move(bytes), {} });
+    }
     return samples;
 }
 
@@ -147,7 +155,7 @@ uint64_t ReadBack(const PackedTable& table) {
             }
         }
         for (uint32_t column = 0; column < table.Columns(); ++column) {
-            const TableColumn& how = table.ColumnAt(static_cast<int32_t>(column));
+            const TableColumn how = table.ColumnAt(static_cast<int32_t>(column));
             for (uint32_t element = 0; element < how.elements; ++element) {
                 sum += table.Read(row, static_cast<int32_t>(column), element);
             }
@@ -158,9 +166,9 @@ uint64_t ReadBack(const PackedTable& table) {
 
 bool RunTable(const Sample& sample, std::vector<std::byte> bytes, uint64_t& sink) {
     bool accepted = false;
-    std::string fault;
     {
         PackedTable table;
+        ReadReport fault;
         std::vector<std::byte> copy = bytes;
         if (table.Open(std::move(copy), { sample.name, {}, {} }, fault)) {
             accepted = true;
@@ -170,13 +178,25 @@ bool RunTable(const Sample& sample, std::vector<std::byte> bytes, uint64_t& sink
     if (!sample.columns.empty()) {
         // With the columns of the whole file: an altered file may no longer have them.
         PackedTable table;
+        ReadReport fault;
         std::vector<std::byte> copy = bytes;
         if (table.Open(std::move(copy), { sample.name, {}, sample.columns }, fault)) {
             sink += ReadBack(table);
         }
     }
     {
+        // As rows of a type, from two sources of which the second is the file once more.
+        Table<FilePathRow> rows;
+        std::vector<ReadReport> refused;
+        if (rows.Load({ bytes, bytes }, refused)) {
+            for (const FilePathRow& row : rows.Rows()) {
+                sink += row.id + std::string_view(row.path).size();
+            }
+        }
+    }
+    {
         FileNames names;
+        ReadReport fault;
         if (names.Add(std::move(bytes), sample.name, fault)) {
             sink += names.Count() + names.Find(static_cast<uint32_t>(sink)).size();
         }
@@ -204,7 +224,6 @@ bool Run(const Sample& sample, std::vector<std::byte> bytes, uint64_t& sink) {
  */
 Tally RunHugeCounts(const std::vector<Sample>& samples, uint64_t& sink) {
     static constexpr uint32_t PAIRS[][2] = { { 0xFFFFFFFF, 0 }, { 0, 0xFFFFFFFF }, { 0xFFFFFFFF, 0xFFFFFFFF }, { 0x7FFFFFFF, 1 }, { 0x40000000, 4 } };
-    static constexpr size_t PLACES = 24;
     Tally tally;
     for (const Sample& sample : samples) {
         // A table has its numbers after its magic, and a WDC5 one after its version and its schema text as well. Other
@@ -213,8 +232,10 @@ Tally RunHugeCounts(const std::vector<Sample>& samples, uint64_t& sink) {
         if (sample.kind == FileKind::Table) {
             first = sample.bytes.size() > 4 && sample.bytes[3] == std::byte{ '5' } ? 136 : 4;
         }
-        for (size_t a = 0; a < PLACES; ++a) {
-            for (size_t b = 0; b < PLACES; ++b) {
+        // A small file is tried further in: the headers of its sections and of its fields are there.
+        const size_t places = sample.bytes.size() < 64 * 1024 ? 48 : 24;
+        for (size_t a = 0; a < places; ++a) {
+            for (size_t b = 0; b < places; ++b) {
                 const size_t atA = first + a * 4, atB = first + b * 4;
                 if (a == b || atA + 4 > sample.bytes.size() || atB + 4 > sample.bytes.size()) {
                     continue;
@@ -277,7 +298,9 @@ int CommandFuzz(const std::vector<std::string>& arguments) {
         std::string reason;
         if (sample.kind == FileKind::Table) {
             PackedTable table;
-            accepted = table.Open(sample.bytes, { sample.name, {}, {} }, reason);
+            ReadReport report;
+            accepted = table.Open(sample.bytes, { sample.name, {}, {} }, report);
+            reason = report.Text();
             for (uint32_t field = 0; accepted && table.FieldsReadable() && field < table.Fields(); ++field) {
                 sample.columns.push_back({ {}, static_cast<int32_t>(field), static_cast<uint16_t>(table.Elements(field)), ColumnKind::U32 });
             }
@@ -286,7 +309,7 @@ int CommandFuzz(const std::vector<std::string>& arguments) {
             Survey survey;
             ReadReport report;
             accepted = SurveyFile(sample.kind, sample.bytes, census, survey, report);
-            reason = report.reason;
+            reason = report.Text();
         }
         if (accepted) {
             tally.accepted += 1;

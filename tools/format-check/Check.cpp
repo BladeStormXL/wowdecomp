@@ -88,6 +88,7 @@ const ChunkCatalog* const CATALOGS[] = {
 const char* MarkName(ChunkMark mark) {
     switch (mark) {
         case ChunkMark::Held: return "held";
+        case ChunkMark::Checked: return "checked";
         case ChunkMark::NotNeeded: return "not needed";
         default: return "not read yet";
     }
@@ -141,7 +142,7 @@ void PrintCatalog(const Output& out, const ChunkCatalog& catalog, const ChunkCen
     out.Line("");
     out.Line("  %s", catalog.format);
     out.Line("    %-5s %-28s %-13s %10s %12s %16s  %s", "chunk", "name", "mark", "blocks", "chunks", "bytes", "waits for");
-    uint64_t byMark[3] = {}, tagsByMark[3] = {}, unknownTags = 0, unknownBytes = 0;
+    uint64_t byMark[4] = {}, tagsByMark[4] = {}, unknownTags = 0, unknownBytes = 0;
     for (const ChunkRule& rule : catalog.rules) {
         const auto count = counts->find(rule.tag);
         if (count == counts->end()) {
@@ -160,9 +161,11 @@ void PrintCatalog(const Output& out, const ChunkCatalog& catalog, const ChunkCen
         unknownBytes += count.bytes;
         out.Line("    %-5s %-28s %-13s %10s %12s %16s", TagText(tag, catalog.order).c_str(), "?", "UNKNOWN", WithCommas(count.files).c_str(), WithCommas(count.chunks).c_str(), WithCommas(count.bytes).c_str());
     }
-    out.Line("    in all: held %llu chunks (%s bytes), not needed %llu (%s), not read yet %llu (%s), unknown %llu (%s)", static_cast<unsigned long long>(tagsByMark[0]), WithCommas(byMark[0]).c_str(),
-             static_cast<unsigned long long>(tagsByMark[1]), WithCommas(byMark[1]).c_str(), static_cast<unsigned long long>(tagsByMark[2]), WithCommas(byMark[2]).c_str(),
-             static_cast<unsigned long long>(unknownTags), WithCommas(unknownBytes).c_str());
+    const auto tags = [&](ChunkMark mark) { return static_cast<unsigned long long>(tagsByMark[static_cast<size_t>(mark)]); };
+    const auto bytes = [&](ChunkMark mark) { return WithCommas(byMark[static_cast<size_t>(mark)]); };
+    out.Line("    in all: held %llu chunks (%s bytes), checked %llu (%s), not needed %llu (%s), not read yet %llu (%s), unknown %llu (%s)", tags(ChunkMark::Held), bytes(ChunkMark::Held).c_str(),
+             tags(ChunkMark::Checked), bytes(ChunkMark::Checked).c_str(), tags(ChunkMark::NotNeeded), bytes(ChunkMark::NotNeeded).c_str(), tags(ChunkMark::NotReadYet),
+             bytes(ChunkMark::NotReadYet).c_str(), static_cast<unsigned long long>(unknownTags), WithCommas(unknownBytes).c_str());
 }
 
 void PrintHistogram(const Output& out, const char* title, const std::map<uint32_t, uint64_t>& values) {
@@ -202,10 +205,11 @@ void LoadNames(const Output& out, const std::vector<Found>& files, FileNames& na
                     continue;
                 }
                 std::vector<std::byte> bytes;
-                std::string fault;
+                ReadReport fault;
+                fault.file = candidate;
                 const size_t before = names.Count();
                 if (!ReadFile(found->second->path, bytes) || !names.Add(std::move(bytes), table, fault)) {
-                    out.Line("  %s: REFUSED: %s", candidate.c_str(), fault.empty() ? "cannot be read" : fault.c_str());
+                    out.Line("  REFUSED: %s", fault.Refused() ? fault.Text().c_str() : (candidate + ": cannot be read").c_str());
                 } else {
                     out.Line("  %s: read, %s names in all (%s new)", candidate.c_str(), WithCommas(names.Count()).c_str(), WithCommas(names.Count() - before).c_str());
                 }
@@ -285,12 +289,9 @@ int CommandCheck(const std::vector<std::string>& arguments) {
                         report.reason = "the file cannot be read";
                     } else if (file.kind == FileKind::Table) {
                         PackedTable table;
-                        std::string fault;
                         const std::string name = std::filesystem::path(file.name).stem().string();
-                        if (table.Open(std::move(bytes), { name, {}, {} }, fault)) {
+                        if (table.Open(std::move(bytes), { name, {}, {} }, report)) {
                             result.tables.push_back({ file.name, table.Format(), table.Rows(), table.Fields(), table.LayoutHash(), file.size, table.Sparse(), static_cast<uint32_t>(table.Skipped().size()) });
-                        } else {
-                            report.reason = fault;
                         }
                         bytes.clear();
                     } else {
@@ -429,13 +430,13 @@ int CommandCheck(const std::vector<std::string>& arguments) {
     std::sort(all.refused.begin(), all.refused.end(), [](const ReadReport& a, const ReadReport& b) { return a.file < b.file; });
     for (size_t i = 0; i < all.refused.size(); ++i) {
         if (i < 40) {
-            out.Line("  %s: %s", all.refused[i].file.c_str(), all.refused[i].reason.c_str());
+            out.Line("  %s", all.refused[i].Text().c_str());
         }
     }
     if (out.file) {
         std::ofstream list(outFolder / "refused.tsv", std::ios::binary);
         for (const ReadReport& report : all.refused) {
-            list << report.file << '\t' << report.reason << '\n';
+            list << report.file << '\t' << report.reason << '\t' << (report.place == ReadReport::NOWHERE ? std::string() : std::to_string(report.place)) << '\n';
         }
     }
 

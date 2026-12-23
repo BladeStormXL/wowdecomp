@@ -36,12 +36,13 @@ int CommandDump(const std::vector<std::string>& arguments) {
         return 2;
     }
     const std::string name = std::filesystem::path(path).stem().string();
-    std::string fault;
+    ReadReport fault;
+    fault.file = path;
 
     // First by number, to learn the fields of the file; then, when texts are named, with a layout that names them.
     PackedTable table;
     if (!table.Open(bytes, { name, {}, {} }, fault)) {
-        std::fprintf(stderr, "FormatCheck: %s\n", fault.c_str());
+        std::fprintf(stderr, "FormatCheck: %s\n", fault.Text().c_str());
         return 1;
     }
     std::vector<std::string> names;
@@ -55,7 +56,7 @@ int CommandDump(const std::vector<std::string>& arguments) {
             columns.push_back({ names[field], static_cast<int32_t>(field), static_cast<uint16_t>(words), text ? ColumnKind::Text : ColumnKind::U32 });
         }
         if (!table.Open(std::move(bytes), { name, {}, columns }, fault)) {
-            std::fprintf(stderr, "FormatCheck: %s\n", fault.c_str());
+            std::fprintf(stderr, "FormatCheck: %s\n", fault.Text().c_str());
             return 1;
         }
     }

@@ -4,6 +4,12 @@ file(GLOB PRIVATE_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
 
 add_executable(FormatCheck EXCLUDE_FROM_ALL
     ${PRIVATE_SOURCES}
+    ${CMAKE_SOURCE_DIR}/tools/formats-test/Built.cpp
+)
+
+target_include_directories(FormatCheck
+    PRIVATE
+        ${CMAKE_SOURCE_DIR}
 )
 
 target_link_libraries(FormatCheck
