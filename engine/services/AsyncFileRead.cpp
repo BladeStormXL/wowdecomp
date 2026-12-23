@@ -286,8 +286,11 @@ static int32_t NetQueuePromoteLocalFiles(const void* data, void* param) {
 }
 
 void AsyncFileReadWaitForRead(uint32_t timeoutMs) {
+    // A file at the head that is still being parsed is not ready: its job raises the signal when it is, and the
+    // signal stays up until a wait takes it, so a job that ends between this look and the wait is not missed.
     g_queueLock.Enter();
-    const bool readFileWaits = s_asyncFileReadPostList.Head() != nullptr;
+    const CAsyncObject* head = s_asyncFileReadPostList.Head();
+    const bool readFileWaits = head && !head->isCurrent;
     g_queueLock.Leave();
 
     if (!readFileWaits) {
