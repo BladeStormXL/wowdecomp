@@ -33,7 +33,7 @@ constexpr uint32_t SHADER_LAYERS_AFTER_REFLECTION = 23;
 
 } // namespace
 
-uint32_t SetBuildingMaterial(GxVk::MaterialGpu& record, const BuildingMaterial& material) {
+uint32_t SetBuildingMaterial(GxVk::MaterialGpu& record, const BuildingSurface& material) {
     const auto texture = [&](uint32_t i) { return i < material.textures.size() ? material.textures[i] : 0; };
     NumberedFormula found = { material.shader, GXVK_FORMULA_BUILDING_ONE_LAYER, 0, 1 };
 

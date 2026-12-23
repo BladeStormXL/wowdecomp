@@ -7,7 +7,7 @@
 /**
  * What the file of a newer building says of a material.
  */
-struct BuildingMaterial {
+struct BuildingSurface {
     /// Its number of a shader.
     uint32_t shader = 0;
     /// Texture words (WorldRenderer::TextureWord), in the order of the file. Number 0 for a texture that is missing.
@@ -29,4 +29,4 @@ struct BuildingMaterial {
  *
  * @return GXVK_FORMULA_BUILDING_*, for WorldPipeline::formula
  */
-uint32_t SetBuildingMaterial(GxVk::MaterialGpu& record, const BuildingMaterial& material);
+uint32_t SetBuildingMaterial(GxVk::MaterialGpu& record, const BuildingSurface& material);
