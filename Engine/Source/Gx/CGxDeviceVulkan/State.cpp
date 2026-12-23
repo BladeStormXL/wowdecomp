@@ -651,13 +651,16 @@ bool CGxDeviceVulkan::ISyncRegisters(uint32_t stage, uint32_t rows) {
     // Debug feature: a register nobody ever set holds FLT_MAX.
     DrawState::Shader& shader = stage ? *this->m_drawState->pixelShader : *this->m_drawState->vertexShader;
 
-    for (uint32_t i = 0; i < rows && !shader.unsetReported; i++) {
+    // Once is enough: a register that was set stays set.
+    for (uint32_t i = 0; i < rows && !shader.unsetChecked; i++) {
         if ((shader.translation.floatReads[i / 64] >> (i % 64) & 1) && shadow.constants[i * 4] == FLT_MAX) {
             const CGxShader* gxShader = static_cast<const CGxShader*>(this->m_appRenderStates[stage ? GxRs_PixelShader : GxRs_VertexShader].mValue.m_data.p);
             CGxDevice::Log("CGxDeviceVulkan: %s shader %s reads c%u, which nobody set", stage ? "pixel" : "vertex", gxShader->m_key.m_str ? gxShader->m_key.m_str : "?", i);
-            shader.unsetReported = true;
+            break;
         }
     }
+
+    shader.unsetChecked = true;
 #endif
 
     if (rows > registers.rows || (clip && !registers.clipPlanes)) {
