@@ -440,8 +440,9 @@ void Mixer::chunk(float* out, uint32_t frameCount) {
         } else {
             bus->tail -= std::min(bus->tail, frameCount);
         }
-        for (const std::atomic<Effect*>& slot : bus->effects) {
-            Effect* effect = slot.load(std::memory_order_acquire);
+        // The effect added last comes first.
+        for (auto slot = bus->effects.rbegin(); slot != bus->effects.rend(); ++slot) {
+            Effect* effect = slot->load(std::memory_order_acquire);
             if (effect && effect->active.load(std::memory_order_relaxed) && !effect->bypass.load(std::memory_order_relaxed)) {
                 effect->process(bus->buffer.data(), frameCount);
             }

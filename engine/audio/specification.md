@@ -190,3 +190,17 @@ Lua: `PlaySound`, `PlayMusic`, `PlaySoundFile`, `StopMusic`, `Sound_GameSystem_G
   for 128 without a place; 1.36 ms and 5.46 ms with a place.
 - Every one of the 21,001 files decoded in 137 s; 20,993 gave frames.
 - Login screen, 45 s: music and ambience start in the first frame; one-shots at random times of the ambience.
+
+## 14. Measured on the new engine, against the old one
+
+- Every WAV file (19,807) decodes to the same samples, bit for bit. The 1,194 MP3 files decode 1 to 17 MP3 frames
+  (0.03 to 0.44 s) shorter: the old decoder counted frames that hold no sound. Their level over the whole file is the
+  same within 0.07 dB. All 21,001 files decoded in 120 s.
+- Login screen, 45 s: the same six sounds are created, played and ended in the same order; the lengths of the four
+  one-shots agree within 41 ms; the level of the whole recording agrees within 0.1 dB.
+- A written scene (levels, group volume, fades, a source left, right and ahead, streamed music, pitch): the levels
+  agree within about 1 dB, the sides are the same, nothing reaches full scale, no step larger than before.
+- Reverb (cave, concert hall): the level of a sound with its tail agrees within about 1 dB and the tail ends at the
+  same time within 0.2 s; inside the tail the two differ by up to 5 dB, and left and right are less alike than before.
+- Time to mix one second of sound: 1.81 ms for 32 voices and 7.18 ms for 128 without a place; 1.82 ms and 5.84 ms
+  with a place.

@@ -12,7 +12,7 @@ target_include_directories(Audio
         ${CMAKE_SOURCE_DIR}
 )
 
-target_compile_features(Audio PUBLIC cxx_std_20)
+target_compile_features(Audio PRIVATE cxx_std_20)
 
 # New code: none of the flags the code that follows the original binary needs, and every warning.
 target_compile_options(Audio PRIVATE -fstrict-aliasing -fno-wrapv -Wall -Wextra)

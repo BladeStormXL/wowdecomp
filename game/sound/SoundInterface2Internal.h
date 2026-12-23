@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "third-party/fmodex/src/fmod.hpp"
+#include "engine/sound/SoundEngine.h"
 #include "engine/storm/stpl.h"
 
 enum SE2_FILE_SELECT_MODE : int32_t;
@@ -23,8 +23,8 @@ class SOUNDKITDEF {
     /* 0044 */ int32_t m_lastIndex;
     /* 0048 */ int32_t m_frequencies[10];
     /* 0070 */ int32_t m_weights[10];
-    /* 0098 */ FMOD::SoundGroup* m_pInitialSoundGroup;
-    /* 009C */ FMOD::SoundGroup* m_pSoundGroup;
+    /* 0098 */ SESoundGroup m_pInitialSoundGroup;
+    /* 009C */ SESoundGroup m_pSoundGroup;
     /* 00A0 */ int32_t m_pendingIndex;
     /* 00A4 */ int32_t m_downloadPending;
     /* 00A8 */ int32_t m_advancedId;

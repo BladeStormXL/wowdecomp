@@ -372,11 +372,11 @@ class EngineImpl final : public Engine {
     Vec3 listenerPosition() const override { return m_listener; }
 
     LimitId createLimit(uint32_t maxAudible) override {
-        for (size_t i = 0; i < m_limits.size(); i++) {
-            if (!m_limits[i].used) {
-                m_limits[i] = { true, maxAudible, LimitBehavior::StealLowest, 0.0f };
-                return static_cast<LimitId>(i + 1);
-            }
+        if (!m_freeLimits.empty()) {
+            const uint32_t index = m_freeLimits.back();
+            m_freeLimits.pop_back();
+            m_limits[index] = { true, maxAudible, LimitBehavior::StealLowest, 0.0f };
+            return index + 1;
         }
         m_limits.push_back({ true, maxAudible, LimitBehavior::StealLowest, 0.0f });
         return static_cast<LimitId>(m_limits.size());
@@ -390,8 +390,9 @@ class EngineImpl final : public Engine {
     }
 
     void destroyLimit(LimitId limit) override {
-        if (limit >= 1 && limit <= m_limits.size()) {
+        if (limit >= 1 && limit <= m_limits.size() && m_limits[limit - 1].used) {
             m_limits[limit - 1].used = false;
+            m_freeLimits.push_back(limit - 1);
             for (VoiceRecord& record : m_voices) {
                 if (record.used && record.limit == limit) {
                     record.limit = 0;
@@ -739,31 +740,31 @@ class EngineImpl final : public Engine {
     }
 
     void applyMuteLimits() {
-        for (size_t i = 0; i < m_limits.size(); i++) {
-            const Limit& limit = m_limits[i];
-            if (!limit.used || limit.behavior != LimitBehavior::Mute) {
-                continue;
+        // There can be thousands of limits and few voices: start from the voices.
+        m_ordered.clear();
+        for (uint16_t slot = 0; slot < Mixer::MaxVoices; slot++) {
+            const VoiceRecord& record = m_voices[slot];
+            if (record.used && !record.stopped && !record.ended && record.limit >= 1 && record.limit <= m_limits.size() && m_limits[record.limit - 1].used && m_limits[record.limit - 1].behavior == LimitBehavior::Mute) {
+                m_ordered.push_back(slot);
             }
-            m_ordered.clear();
-            for (uint16_t slot = 0; slot < Mixer::MaxVoices; slot++) {
-                const VoiceRecord& record = m_voices[slot];
-                if (record.used && record.limit == i + 1 && !record.stopped && !record.ended) {
-                    m_ordered.push_back(slot);
-                }
-            }
-            std::sort(m_ordered.begin(), m_ordered.end(), [this](uint16_t a, uint16_t b) { return m_voices[a].order < m_voices[b].order; });
-            for (size_t n = 0; n < m_ordered.size(); n++) {
-                VoiceRecord& record = m_voices[m_ordered[n]];
-                const float target = n < limit.maxAudible ? 1.0f : 0.0f;
-                if (record.limitTarget != target) {
-                    record.limitTarget = target;
-                    Command command;
-                    command.op = Op::LimitGain;
-                    command.slot = m_ordered[n];
-                    command.values[0] = target;
-                    command.values[1] = limit.fade;
-                    send(command);
-                }
+        }
+        std::sort(m_ordered.begin(), m_ordered.end(), [this](uint16_t a, uint16_t b) {
+            return m_voices[a].limit != m_voices[b].limit ? m_voices[a].limit < m_voices[b].limit : m_voices[a].order < m_voices[b].order;
+        });
+        uint32_t rank = 0;
+        for (size_t n = 0; n < m_ordered.size(); n++) {
+            VoiceRecord& record = m_voices[m_ordered[n]];
+            rank = n > 0 && m_voices[m_ordered[n - 1]].limit == record.limit ? rank + 1 : 0;
+            const Limit& limit = m_limits[record.limit - 1];
+            const float target = rank < limit.maxAudible ? 1.0f : 0.0f;
+            if (record.limitTarget != target) {
+                record.limitTarget = target;
+                Command command;
+                command.op = Op::LimitGain;
+                command.slot = m_ordered[n];
+                command.values[0] = target;
+                command.values[1] = limit.fade;
+                send(command);
             }
         }
     }
@@ -888,6 +889,7 @@ class EngineImpl final : public Engine {
     uint16_t m_nextGeneration = 1;
     uint64_t m_nextOrder = 1;
     std::vector<Limit> m_limits;
+    std::vector<uint32_t> m_freeLimits;
     std::array<BusRecord, Mixer::MaxBuses> m_buses;
     std::vector<Grave> m_graveyard;
     std::vector<Event> m_publicEvents;

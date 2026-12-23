@@ -480,7 +480,7 @@ SI2_RESULT SI2::PlaySoundFile(const char* filename, SI2_SOUND_GROUP group) {
     SESound localSound;
     SESound* sound = group == SI2_SOUND_GROUP_SCRIPT_MUSIC ? &s_scriptMusic.m_sound : &localSound;
 
-    sound->Create2D(filename, group != SI2_SOUND_GROUP_SCRIPT_SOUND, nullptr, nullptr, false, false, 0, group != SI2_SOUND_GROUP_SCRIPT_MUSIC ? SE2_PRIORITY_DEFAULT : SI2_PRIORITY_ZONE, 0xFFFFFFFF);
+    sound->Create2D(filename, group != SI2_SOUND_GROUP_SCRIPT_SOUND, 0, 0, false, false, 0, group != SI2_SOUND_GROUP_SCRIPT_MUSIC ? SE2_PRIORITY_DEFAULT : SI2_PRIORITY_ZONE, 0xFFFFFFFF);
     sound->SetChannelGroup(SI2::s_channelGroupNames[group], true);
 
     SI2SoundUserData* userData = new (SMemAlloc(sizeof(SI2SoundUserData), __FILE__, __LINE__, 0)) SI2SoundUserData();
@@ -703,7 +703,7 @@ void SI2::ShutdownZoneSoundsHandler() {
     s_zoneAmbience.Stop(1);
     SI2::StopAllMusic();
     SI2::WaterShutdown();
-    SE2::SetReverb(nullptr);
+    SE2::SetReverb(audio::ReverbProperties());
 }
 
 // VERIFY: a49403c9 manual

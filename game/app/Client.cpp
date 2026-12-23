@@ -43,7 +43,6 @@
 #include "engine/services/Profile.h"
 #include "engine/services/SysMessage.h"
 #include "engine/graphics/textures/Texture.h"
-#include "engine/sound/SoundCache.h"
 #include "engine/storm/storm.h"
 #include "engine/math/crandom.h"
 #include "game/entities/appearance/CharacterComponent.h"
@@ -527,7 +526,6 @@ static void WowClientDestroy() {
     ObjectEffectSystem_ShutDown();
     SI2::ShutDown(0);
     FrameScript_Destroy();
-    g_soundCache.Clear();
     LoadingScreenShutdown();
     WowSysMessageOutput::Shutdown();
     ConsoleCommandUnregister("reloadUI");

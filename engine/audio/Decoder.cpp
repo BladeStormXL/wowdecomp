@@ -253,11 +253,11 @@ void Stream::peek(int16_t* into, uint32_t count) const {
 
 namespace audio {
 
-bool decode(std::span<const std::byte> file, std::string_view name, DecodedSound& into) {
+bool decode(const std::byte* file, size_t size, std::string_view name, DecodedSound& into) {
     detail::SoundData sound;
     sound.kind = LoadKind::Decoded;
     sound.encoding = detail::encodingOf(name);
-    if (!detail::loadSoundData(sound, std::vector<std::byte>(file.begin(), file.end()))) {
+    if (!detail::loadSoundData(sound, std::vector<std::byte>(file, file + size))) {
         return false;
     }
     into.info = sound.info;

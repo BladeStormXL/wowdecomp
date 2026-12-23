@@ -20,8 +20,7 @@ static bool EnableReverbHandler(CVar* var, const char* oldValue, const char* val
         SE2::EnableReverb(1);
         SI2::ApplyReverbSettings();
     } else {
-        FMOD_REVERB_PROPERTIES properties = FMOD_PRESET_OFF;
-        SE2::SetReverb(&properties);
+        SE2::SetReverb(audio::ReverbProperties());
         SE2::EnableReverb(0);
     }
 
