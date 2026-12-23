@@ -1,3 +1,4 @@
+#include "Engine/Source/Base/Profile.h"
 #include "Engine/Source/Os/OsBotDetection.h"
 #include <cstdint>
 #include <cstdio>
@@ -461,6 +462,7 @@ static void MovementInit() {
 // VERIFY: abdc92c0 auto
 // OFFSET: 0x00401FD0
 static int32_t PollNet(const void* data, void* param) {
+    PROFILE_ZONE_N("Net poll");
     RealmConnection::PollNet(nullptr, nullptr);
     WardenClient_Process();
     return 1;
@@ -786,6 +788,7 @@ int ForEveryRunOnceWTF::FileNameCompare(const void* a, const void* b) {
 // VERIFY: f04c040b auto
 // OFFSET: 0x00403340
 static int32_t ClientIdle(const void* data, void* param) {
+    PROFILE_ZONE_N("Client idle");
     ClientGameTimeTickHandler(data, param);
     Player_C_ZoneUpdateHandler(data, param);
 

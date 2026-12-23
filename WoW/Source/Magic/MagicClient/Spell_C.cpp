@@ -1,4 +1,5 @@
 #include <climits>
+#include "Engine/Source/Base/Profile.h"
 #include "Spell_C.h"
 #include "WoW/Source/Game/GameClient/tables.h"
 #include "Engine/Source/Storm/H/storm.h"
@@ -7351,6 +7352,7 @@ void Spell_C_CancelPlayerSpells() {
 // VERIFY: b8318ed4 manual
 // OFFSET: 0x0080DDD0
 static int32_t Spell_C_Idle(const void* data, void* param) {
+    PROFILE_ZONE_N("Spell idle");
     for (PeriodicClientTrigger* trigger = s_periodicClientTriggers.Head(); trigger; trigger = s_periodicClientTriggers.Next(trigger)) {
         if (static_cast<int32_t>(OsGetAsyncTimeMs() - trigger->m_nextTime) < 0) {
             continue;

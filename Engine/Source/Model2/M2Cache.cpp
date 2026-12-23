@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <new>
+#include "Engine/Source/Base/Profile.h"
 #include "Engine/Source/Model2/M2Cache.h"
 #include "Engine/Source/Base/ObjectAlloc.h"
 #include "Engine/Source/BlizzardCore/SFile2-Core.h"
@@ -70,7 +71,10 @@ uint32_t STORMAPI CM2Cache::ThreadProc(void* param) {
     cache->m_threadStart.Wait(0xFFFFFFFF);
 
     while (!(cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_THREAD_EXIT_REQUESTED)) {
-        cache->m_threadFunc(cache->m_threadParam);
+        {
+            PROFILE_ZONE_N("M2 thread job");
+            cache->m_threadFunc(cache->m_threadParam);
+        }
         cache->m_threadDone.Set();
         cache->m_threadStart.Wait(0xFFFFFFFF);
     }

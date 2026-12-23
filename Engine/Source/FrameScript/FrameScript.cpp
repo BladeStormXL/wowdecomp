@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <cstring>
 #include <malloc.h>
+#include "Engine/Source/Base/Profile.h"
 #include "Engine/Source/FrameScript/FrameScript.h"
 #include "Engine/Source/FrameScript/FrameScript_Object.h"
 #include "Engine/Source/Base/Status.h"
@@ -1457,6 +1458,8 @@ void FrameScript_SignalEvent(uint32_t index, lua_State* L, int32_t argCount) {
         return;
     }
 
+    PROFILE_ZONE_N("Lua event");
+    PROFILE_ZONE_STR(event->m_key.m_str);
     event->m_signalCount++;
     event->m_pendingSignalCount++;
     lua_checkstack(L, argCount);

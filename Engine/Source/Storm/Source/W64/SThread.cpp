@@ -4,6 +4,7 @@
 #include <cstring>
 #include <new>
 #include <windows.h>
+#include "Engine/Source/Base/Profile.h"
 #include "Engine/Source/Storm/Source/SThread.h"
 #include "Engine/Source/Storm/H/storm.h"
 
@@ -132,6 +133,7 @@ uint32_t STORMAPI S_Thread::s_SLaunchThread(void* threadParam) {
 
     SMemFree(launch, __FILE__, __LINE__, 0);
     SetThreadName(threadId, threadName);
+    PROFILE_THREAD(threadName && *threadName ? threadName : "Unnamed");
     s_threadCrit.Leave();
 
     uint32_t threadVal = threadProc(param);
