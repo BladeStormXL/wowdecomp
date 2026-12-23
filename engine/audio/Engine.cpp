@@ -926,6 +926,7 @@ class EngineImpl final : public Engine {
 
     void streamThread(std::stop_token stop) {
         auto lastList = std::chrono::steady_clock::now();
+        auto lastOpen = lastList;
         std::vector<std::shared_ptr<Stream>> streams;
         while (!stop.stop_requested()) {
             // The list is copied and the decoding done outside the lock, which the game's thread takes for every
@@ -948,6 +949,16 @@ class EngineImpl final : public Engine {
                 if (names != m_knownDevices) {
                     m_knownDevices = std::move(names);
                     m_listChanged.store(true, std::memory_order_release);
+                    lastOpen = lastList;
+                } else if (m_deviceFailed && !m_knownDevices.empty() && lastList - lastOpen > DeviceRetryTime) {
+                    // A device is listed and could not be opened: it may have been busy or not ready yet. The list
+                    // does not change when it becomes free, so it is tried now and then, and the game is told as
+                    // for a new device once it opens. Nothing is played into it here.
+                    lastOpen = lastList;
+                    Wake unused;
+                    if (Device::open(m_config.deviceName, m_config.sampleRate, m_config.periodFrames, m_config.periods, unused)) {
+                        m_listChanged.store(true, std::memory_order_release);
+                    }
                 }
             }
             std::unique_lock lock(m_streamMutex);
@@ -1010,6 +1021,8 @@ class EngineImpl final : public Engine {
 
     // Measured with every processor busy and the process held to two of them: see the specification.
     static constexpr uint32_t DefaultQueueMilliseconds = 60;
+    // Between two tries of a listed device that did not open.
+    static constexpr std::chrono::seconds DeviceRetryTime { 3 };
 
     // In this order: each is made from the ones before it.
     Config m_config;

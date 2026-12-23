@@ -130,8 +130,8 @@ class Engine {
 
     // For tests. While enabled, the computer's devices are replaced by this list of names, the first being the
     // default one; a device opened from it takes frames at the pace of the clock and drops them, and counts as lost
-    // when its name leaves the list. A name may end with "|" and a number of channels, 2 without. Nothing reaches a
-    // real device.
+    // when its name leaves the list. A name may end with "|" and a number of channels, 2 without; "|0" is a device
+    // that is listed and cannot be opened. Nothing reaches a real device.
     static void useStandInDevices(bool enabled, std::vector<std::string> names = {});
 
     virtual ~Engine() = default;

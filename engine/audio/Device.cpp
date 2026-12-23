@@ -274,7 +274,7 @@ class StandInDevice final : public QueueDevice {
                 present = s_standIn && found != s_standInNames.end();
                 if (!present) {
                     m_changed.store(true, std::memory_order_release);
-                } else if (const uint32_t channels = s_standInChannels[static_cast<size_t>(found - s_standInNames.begin())]; channels != m_channels) {
+                } else if (const uint32_t channels = s_standInChannels[static_cast<size_t>(found - s_standInNames.begin())]; channels != m_channels && channels != 0) {
                     // Its speakers were set up otherwise; it goes on taking the frames it was opened for.
                     m_channels = channels;
                     m_layoutChanged.store(true, std::memory_order_release);
@@ -308,6 +308,9 @@ std::unique_ptr<Device> Device::open(const std::string& name, uint32_t sampleRat
             // As with the system's devices: a name that is not in the list gives the default one.
             const auto found = std::find(s_standInNames.begin(), s_standInNames.end(), name);
             const size_t index = found != s_standInNames.end() ? static_cast<size_t>(found - s_standInNames.begin()) : 0;
+            if (s_standInChannels[index] == 0) {
+                return nullptr;
+            }
             return std::make_unique<StandInDevice>(wake, s_standInNames[index], s_standInChannels[index], sampleRate, periodFrames);
         }
         context = contextLocked();
@@ -356,7 +359,7 @@ void Device::standIn(bool enabled, std::vector<std::string> names) {
         // "Name|6" is a device of six channels.
         uint32_t channels = 2;
         if (const size_t bar = name.rfind('|'); bar != std::string::npos) {
-            channels = std::clamp(static_cast<uint32_t>(std::atoi(name.c_str() + bar + 1)), 1u, MaxChannels);
+            channels = std::clamp(static_cast<uint32_t>(std::atoi(name.c_str() + bar + 1)), 0u, MaxChannels);
             name.resize(bar);
         }
         s_standInNames.push_back(std::move(name));
