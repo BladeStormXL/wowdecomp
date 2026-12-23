@@ -326,7 +326,7 @@ CGxDeviceVulkan::Texture* CGxDeviceVulkan::ITexReady(CGxTex* texId) {
 /**
  * Asks the game for the texels of what changed, and records their copy.
  */
-void CGxDeviceVulkan::ITexUpload(CGxTex* texId) {
+bool CGxDeviceVulkan::ITexUpload(CGxTex* texId) {
     Texture& texture = *static_cast<Texture*>(texId->m_apiSpecificData);
     TextureState& state = *this->m_textureState;
     const TexelFormat& format = s_texelFormats[texId->m_format];
@@ -357,6 +357,7 @@ void CGxDeviceVulkan::ITexUpload(CGxTex* texId) {
     // A new image has no texels: what the game does not give is zero, as in a new Direct3D texture.
     bool empty = texture.image.layout == VK_IMAGE_LAYOUT_UNDEFINED;
     bool whole = true;
+    bool memory = true;
     uint32_t faceCount = texId->m_target == GxTex_CubeMap ? GxTexCubeFaces_Last : 1;
 
     for (uint32_t face = 0; face < faceCount; face++) {
@@ -427,6 +428,7 @@ void CGxDeviceVulkan::ITexUpload(CGxTex* texId) {
             GxVk::Slice slice = this->m_frames.Upload(static_cast<VkDeviceSize>(pitch) * rows, 16);
 
             if (!slice.data) {
+                memory = false;
                 whole = false;
                 continue;
             }
@@ -518,6 +520,7 @@ void CGxDeviceVulkan::ITexUpload(CGxTex* texId) {
 
     copies.swap(state.copies);
     buffers.swap(state.buffers);
+    return memory;
 }
 
 void CGxDeviceVulkan::ITexMarkAsUpdated(CGxTex* texId) {
@@ -532,7 +535,10 @@ void CGxDeviceVulkan::ITexMarkAsUpdated(CGxTex* texId) {
     }
 
     if (texId->m_userFunc || texture->image.layout == VK_IMAGE_LAYOUT_UNDEFINED) {
-        this->ITexUpload(texId);
+        // The texture stays to be updated: the next draw that samples it asks for its texels again.
+        if (!this->ITexUpload(texId)) {
+            return;
+        }
     }
 
     CGxDevice::ITexMarkAsUpdated(texId);

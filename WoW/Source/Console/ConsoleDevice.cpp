@@ -12,6 +12,7 @@
 #include "Engine/Source/Gx/CGxDevice/Types.h"
 #include "Engine/Source/Gx/CGxFormat.h"
 #include "Engine/Source/Gx/Gx.h"
+#include "Engine/Source/Gx/Vulkan/Notice.h"
 #include "Engine/Source/Gx/Vulkan/ShaderSetup.h"
 #include "Engine/Source/Os/Gui.h"
 #include "Engine/Source/Os/Input.h"
@@ -285,6 +286,15 @@ void RemoveConsoleDeviceDefaultCallback(void (*callback)(OPTION_PAGE page)) {
 void ConsoleDeviceInitialize(const char* title, bool unused2, bool unused3) {
     GxLogOpen();
 
+    const char* locale = CVar::Lookup("locale")->m_stringValue.m_str;
+
+    // (port) Before the detection of the hardware, whose own message does not say what is missing, and before the search
+    // for a format, which opens a window for each one it tries.
+    if (!GxVk::CheckGpu(locale)) {
+        GxLogClose();
+        exit(0);
+    }
+
     s_cvHwDetect = CVar::Register("hwDetect", "do hardware detection", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     ConsoleDetectDetectHardware(s_hardware, s_hwChanged);
     s_hardwareDetected = true;
@@ -367,7 +377,7 @@ void ConsoleDeviceInitialize(const char* title, bool unused2, bool unused3) {
     s_requestedFormat.window = window;
     s_desktopFormat.window = window;
 
-    GxVk::PrepareShaders(CVar::Lookup("locale")->m_stringValue.m_str);
+    GxVk::PrepareShaders(locale);
 
     bool desktopTried = false;
     CGxFormat format = s_requestedFormat;

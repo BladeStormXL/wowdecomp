@@ -6,6 +6,7 @@
 #include <windows.h>
 #include "Engine/Source/Gx/CGxDeviceVulkan/CGxDeviceVulkan.h"
 #include "Engine/Source/Gx/Gx.h"
+#include "Engine/Source/Gx/Vulkan/Notice.h"
 #include "Engine/Source/Os/OsFile.h"
 #include "Engine/Source/Storm/H/storm.h"
 
@@ -148,9 +149,10 @@ bool CGxDeviceVulkan::IUpdateBackBuffer() {
     format.size.y = std::max(format.size.y, 1);
 
     if (exists) {
+        // Retired before the submission: its memory is free for the new one.
         this->IPassEnd();
-        this->m_frames.Finish();
         this->IDestroyBackBuffer();
+        this->m_frames.Finish();
     }
 
     this->m_backBufferFormat = format;
@@ -325,6 +327,49 @@ void CGxDeviceVulkan::IDestroyDevice() {
     this->m_vk.Destroy();
 }
 
+void CGxDeviceVulkan::IRestoreDevice() {
+    // A game that loses its device over and over is not worth keeping: a draw of its own may be what the GPU hangs on.
+    static constexpr uint32_t MAX_LOSSES = 3;
+    // Right after a reset, the driver can refuse a device for a while.
+    static constexpr uint32_t ATTEMPTS = 10;
+    static constexpr uint32_t ATTEMPT_DELAY_MS = 500;
+
+    const uint64_t now = GetTickCount64();
+    this->m_losses = now - this->m_lastLoss < 60000 ? this->m_losses + 1 : 1;
+    this->m_lastLoss = now;
+    CGxDevice::Log("CGxDeviceVulkan::IRestoreDevice(): the device is lost (%u in a row)", this->m_losses);
+
+    // What the game chose its shaders and formats from does not change under it, the overrides of its options included.
+    const CGxCaps caps = this->m_caps;
+    CGxFormat format = this->m_format;
+    std::copy(std::begin(this->m_backBufferFormat.fixedFunction), std::end(this->m_backBufferFormat.fixedFunction), format.fixedFunction);
+    bool made = false;
+
+    for (uint32_t i = 0; i < ATTEMPTS && !made && this->m_losses <= MAX_LOSSES; i++) {
+        if (i) {
+            Sleep(ATTEMPT_DELAY_MS);
+        }
+
+        this->IDestroyDevice();
+        made = this->ICreateDevice(format) != 0;
+    }
+
+    if (!made) {
+        CGxDevice::Log("CGxDeviceVulkan::IRestoreDevice(): the device cannot be made again");
+        this->ILeaveFullScreen(false);
+        ShowWindow(this->m_hwnd, SW_HIDE);
+        GxVk::ReportDeviceLost();
+        CGxDevice::LogClose();
+        // Not exit: the game is running, and its destructors would run under its threads.
+        ExitProcess(1);
+    }
+
+    this->m_caps = caps;
+    // Portraits and shadows are drawn into their textures only when something changes: they are drawn again.
+    this->NotifyOnTextureRecreation();
+    CGxDevice::Log("CGxDeviceVulkan::IRestoreDevice(): done in %llu ms", static_cast<unsigned long long>(GetTickCount64() - now));
+}
+
 void CGxDeviceVulkan::ISetCaps(const CGxFormat& format) {
     const VkPhysicalDeviceLimits& limits = this->m_vk.m_properties.limits;
 
@@ -418,6 +463,9 @@ void CGxDeviceVulkan::DeviceOverride(EGxOverride override, uint32_t value) {
 }
 
 void CGxDeviceVulkan::LogCrashInfo(char* buffer, uint32_t size) {
+    // Windows gives the display mode back when the process ends, but not the gamma.
+    this->IApplyGamma(false);
+
     if (!this->m_vk.m_instance) {
         return;
     }
@@ -455,7 +503,16 @@ void CGxDeviceVulkan::LogCrashInfo(char* buffer, uint32_t size) {
 }
 
 void CGxDeviceVulkan::ISceneBegin() {
-    if (!this->m_context && this->m_createStage == CreateStage_Done) {
+    if (this->m_createStage != CreateStage_Done) {
+        return;
+    }
+
+    // Between two frames: nothing holds a result of the old device.
+    if (this->m_frames.Lost()) {
+        this->IRestoreDevice();
+    }
+
+    if (!this->m_context) {
         this->IUpdateBackBuffer();
     }
 }

@@ -1,5 +1,6 @@
 #include "Engine/Source/Gx/Vulkan/Frames.h"
 #include <algorithm>
+#include <cstdlib>
 #include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
 
 namespace GxVk {
@@ -116,6 +117,15 @@ VkCommandBuffer Frames::Uploads() {
     return slot.uploads;
 }
 
+void Frames::Lose(VkResult result) {
+    // Any other error leaves the GPU at work on what it was given before, and what that uses is about to be destroyed.
+    if (result != VK_ERROR_DEVICE_LOST) {
+        vkDeviceWaitIdle(this->m_context->m_device);
+    }
+
+    this->m_lost = true;
+}
+
 bool Frames::Done(uint64_t submission) {
     if (submission <= this->m_completed) {
         return true;
@@ -127,9 +137,16 @@ bool Frames::Done(uint64_t submission) {
 
     uint64_t value = 0;
 
+    if (!this->m_lost) {
+        const VkResult result = vkGetSemaphoreCounterValue(this->m_context->m_device, this->m_timeline, &value);
+
+        if (!Check(result, "vkGetSemaphoreCounterValue")) {
+            this->Lose(result);
+        }
+    }
+
     // A lost device runs nothing more: everything submitted is over, or a caller would ask forever.
-    if (this->m_lost || !Check(vkGetSemaphoreCounterValue(this->m_context->m_device, this->m_timeline, &value), "vkGetSemaphoreCounterValue")) {
-        this->m_lost = true;
+    if (this->m_lost) {
         value = UINT64_MAX;
     }
 
@@ -153,8 +170,10 @@ void Frames::Wait(uint64_t submission) {
         info.pSemaphores = &this->m_timeline;
         info.pValues = &submission;
 
-        if (!Check(vkWaitSemaphores(this->m_context->m_device, &info, UINT64_MAX), "vkWaitSemaphores")) {
-            this->m_lost = true;
+        const VkResult result = vkWaitSemaphores(this->m_context->m_device, &info, UINT64_MAX);
+
+        if (!Check(result, "vkWaitSemaphores")) {
+            this->Lose(result);
         }
     }
 
@@ -267,6 +286,23 @@ static void EndUploads(VkCommandBuffer commands, bool meshShader) {
     vkCmdPipelineBarrier2(commands, &dependency);
 }
 
+/**
+ * Debug feature: the environment variable WOW_VK_LOSE_DEVICE has each device lost at its nth submission.
+ */
+static bool InjectedLoss(uint64_t submission) {
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    static const uint64_t s_lossAt = [] {
+        char value[16] = {};
+        GetEnvironmentVariableA("WOW_VK_LOSE_DEVICE", value, sizeof(value));
+        return strtoull(value, nullptr, 10);
+    }();
+
+    return submission == s_lossAt;
+#else
+    return false;
+#endif
+}
+
 uint64_t Frames::Submit(VkSemaphore wait, VkSemaphore signal) {
     Slot& slot = this->m_slots[this->m_slot];
     VkCommandBufferSubmitInfo commands[2] = {};
@@ -318,8 +354,12 @@ uint64_t Frames::Submit(VkSemaphore wait, VkSemaphore signal) {
     last.signalSemaphoreInfoCount = signal ? 2 : 1;
     last.pSignalSemaphoreInfos = signals;
 
-    if (!this->m_lost && !Check(vkQueueSubmit2(this->m_context->m_queue, batchCount, batches, VK_NULL_HANDLE), "vkQueueSubmit2")) {
-        this->m_lost = true;
+    if (!this->m_lost) {
+        const VkResult result = InjectedLoss(this->m_current) ? VK_ERROR_UNKNOWN : vkQueueSubmit2(this->m_context->m_queue, batchCount, batches, VK_NULL_HANDLE);
+
+        if (!Check(result, "vkQueueSubmit2")) {
+            this->Lose(result);
+        }
     }
 
     slot.uploadsOpen = false;

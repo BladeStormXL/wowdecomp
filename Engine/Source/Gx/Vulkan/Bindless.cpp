@@ -32,9 +32,11 @@ bool Bindless::Create(Context& context, Frames& frames) {
     VkPhysicalDeviceProperties2 properties = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2 };
     properties.pNext = &v12;
     vkGetPhysicalDeviceProperties2(context.m_physicalDevice, &properties);
-    this->m_imageCapacity = std::min({ MAX_IMAGES, v12.maxDescriptorSetUpdateAfterBindSampledImages, v12.maxPerStageDescriptorUpdateAfterBindSampledImages });
     this->m_samplerCapacity = std::min({ MAX_SAMPLERS, v12.maxDescriptorSetUpdateAfterBindSamplers, v12.maxPerStageDescriptorUpdateAfterBindSamplers,
         properties.properties.limits.maxSamplerAllocationCount });
+    // Images and samplers count together against the resources of a stage. The specification grants 500000 of them.
+    this->m_imageCapacity = std::min({ MAX_IMAGES, v12.maxDescriptorSetUpdateAfterBindSampledImages, v12.maxPerStageDescriptorUpdateAfterBindSampledImages,
+        v12.maxPerStageUpdateAfterBindResources - this->m_samplerCapacity });
     this->m_samplers.reserve(64);
 
     // One array for each kind. Shaders declare binding 0 several times over, as 2D and as cube images: the type of a

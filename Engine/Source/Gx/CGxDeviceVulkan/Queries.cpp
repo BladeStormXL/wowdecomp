@@ -183,6 +183,8 @@ void CGxDeviceVulkan::IQueryPassEnd() {
 
 bool CGxDeviceVulkan::QueryGetParam(CGxQuery* query, EGxQueryParam param, uint32_t& data) {
     if (!this->m_context || !query->m_apiSpecific) {
+        // The game starts a query again only once it is over: one that went with a lost device is, without a result.
+        data = param == GxQueryParam_ResultAvailable;
         return false;
     }
 

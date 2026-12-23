@@ -24,6 +24,13 @@ class Swapchain {
     bool Present(Image& source, bool vsync);
 
     private:
+    bool CreateSurface();
+    /// Destroys the swapchain and what belongs to its images; the GPU and the presentations must be done with them.
+    void DestroyImages();
+    /**
+     * Makes the surface again when a call says that it is lost: the driver can lose it with the window alive.
+     */
+    void CheckSurface(VkResult result);
     bool Recreate(bool vsync);
 
     Context* m_context = nullptr;

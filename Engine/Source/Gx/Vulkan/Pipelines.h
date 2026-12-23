@@ -38,8 +38,8 @@ struct VertexAttribute {
 /**
  * What a graphics pipeline is made for. Everything else is dynamic: viewport and scissor, cull mode, front face, topology
  * within its class, depth test, write and compare, depth bias and its enable, blend constants, and the vertex strides
- * (vkCmdBindVertexBuffers2). A draw has to set every one of them on its command buffer. There is no stencil test, but a
- * depth format with stencil is attached as stencil too.
+ * (vkCmdBindVertexBuffers2). A draw has to set every one of them on its command buffer. There is no stencil: a
+ * depth format that has one is attached for its depth alone.
  */
 struct PipelineDesc {
     const Program* vertex = nullptr;

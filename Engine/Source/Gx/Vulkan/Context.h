@@ -6,14 +6,17 @@
 
 namespace GxVk {
 
+struct Selection;
+
 /**
  * What the GPU offers beyond what the client requires.
  *
  * Required, and refused at creation when missing: Vulkan 1.3, dynamic rendering, synchronization2, buffer device
- * addresses, timeline semaphores, descriptor indexing (update after bind, partially bound, non uniform sampled images),
- * demote to helper invocation, multi draw indirect with a first instance, BC textures, anisotropy, clip distances, 64 bit
- * integers, scalar block layout, shader draw parameters, independent blend, precise occlusion queries and host query reset.
- * Depth clamp is enabled when present.
+ * addresses, timeline semaphores, maintenance4, descriptor indexing (update after bind, partially bound, update unused
+ * while pending, runtime arrays, non uniform sampled images), demote to helper invocation, multi draw indirect with a first
+ * instance, BC textures, anisotropy, clip distances, 64 bit integers, scalar block layout, shader draw parameters,
+ * independent blend, precise occlusion queries, host query reset, and two of the types of the game's vertices
+ * (R8G8B8A8_USCALED, R16G16_SSCALED). Depth clamp is enabled when present.
  */
 struct Features {
     /// VK_EXT_extended_dynamic_state3: blend enable, blend equation and write mask are dynamic.
@@ -22,7 +25,7 @@ struct Features {
     bool dynamicVertexInput = false;
     /// A device local heap larger than 256 MB the CPU can map.
     bool mappedVideoMemory = false;
-    /// R8G8B8A8_USCALED and R16G16_SSCALED as vertex attributes.
+    /// R8G8B8A8_USCALED and R16G16_SSCALED as vertex attributes: true on every device, they are required.
     bool scaledVertexFormats = false;
     bool fillModeNonSolid = false;
     bool meshShader = false;
@@ -50,7 +53,8 @@ class Context {
     VkFormat m_depthFormat = VK_FORMAT_UNDEFINED;
 
     /**
-     * Creates everything for the best GPU: a discrete one first, then the largest video memory.
+     * Creates everything for the best GPU: a discrete one first, then an integrated, a virtual and a software one, and the
+     * largest video memory among those of a kind.
      *
      * The validation layer is used when the environment variable WOW_VK_VALIDATION is 1; its messages go to
      * CGxDevice::Log and to the debugger's output.
@@ -59,6 +63,11 @@ class Context {
      */
     bool Create();
     void Destroy();
+    /**
+     * Whether Create would find a GPU; the graphics log says what each one lacks. To be called before the device exists:
+     * it takes volk's pointers for an instance of its own.
+     */
+    static bool Supported();
 
     Buffer CreateBuffer(VkDeviceSize size, VkBufferUsageFlags usage, BufferMemory memory, const char* name);
     void DestroyBuffer(Buffer& buffer);
@@ -80,6 +89,9 @@ class Context {
     static bool EnumerateAdapters(std::vector<VkPhysicalDeviceProperties>& adapters);
 
     private:
+    bool CreateInstance();
+    bool ChooseGpu(Selection& selection);
+
     VkDebugUtilsMessengerEXT m_messenger = VK_NULL_HANDLE;
 };
 

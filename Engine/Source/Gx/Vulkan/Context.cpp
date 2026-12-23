@@ -107,10 +107,19 @@ struct Candidate {
     VkPhysicalDeviceProperties properties;
     uint64_t videoMemory;
 
+    /// The kind counts before the memory: a software GPU, and an integrated one, report the machine's memory as theirs.
+    uint32_t Rank() const {
+        switch (this->properties.deviceType) {
+            case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU: return 0;
+            case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU: return 1;
+            case VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU: return 2;
+            case VK_PHYSICAL_DEVICE_TYPE_CPU: return 4;
+            default: return 3;
+        }
+    }
+
     bool operator<(const Candidate& other) const {
-        const bool discrete = this->properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU;
-        const bool otherDiscrete = other.properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU;
-        return discrete != otherDiscrete ? discrete : this->videoMemory > other.videoMemory;
+        return this->Rank() != other.Rank() ? this->Rank() < other.Rank() : this->videoMemory > other.videoMemory;
     }
 };
 
@@ -216,6 +225,18 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
     }
 
     selection.queueFamily = family;
+
+    // Two of the types the game declares its vertices with: without them the skinned models would not draw right.
+    for (VkFormat format : { VK_FORMAT_R8G8B8A8_USCALED, VK_FORMAT_R16G16_SSCALED }) {
+        VkFormatProperties properties = {};
+        vkGetPhysicalDeviceFormatProperties(candidate.handle, format, &properties);
+
+        if (!(properties.bufferFeatures & VK_FORMAT_FEATURE_VERTEX_BUFFER_BIT)) {
+            missing = "scaled vertex formats";
+            return false;
+        }
+    }
+
     vkEnumerateDeviceExtensionProperties(candidate.handle, nullptr, &count, nullptr);
     std::vector<VkExtensionProperties> extensions(count);
     vkEnumerateDeviceExtensionProperties(candidate.handle, nullptr, &count, extensions.data());
@@ -273,6 +294,7 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
     }
 
     Features& features = selection.features;
+    features.scaledVertexFormats = true;
     enabled.core.features.depthClamp = offered.core.features.depthClamp;
     enabled.core.features.fillModeNonSolid = offered.core.features.fillModeNonSolid;
     enabled.v12.drawIndirectCount = offered.v12.drawIndirectCount;
@@ -319,7 +341,7 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
     return true;
 }
 
-bool Context::Create() {
+bool Context::CreateInstance() {
     if (!LoadLoader()) {
         return false;
     }
@@ -370,8 +392,10 @@ bool Context::Create() {
         Check(vkCreateDebugUtilsMessengerEXT(this->m_instance, &messenger, nullptr, &this->m_messenger), "vkCreateDebugUtilsMessengerEXT");
     }
 
-    Selection selection;
+    return true;
+}
 
+bool Context::ChooseGpu(Selection& selection) {
     for (const Candidate& candidate : Candidates(this->m_instance, vkEnumeratePhysicalDevices, vkGetPhysicalDeviceProperties, vkGetPhysicalDeviceMemoryProperties)) {
         const char* missing = nullptr;
         selection = Selection();
@@ -387,6 +411,24 @@ bool Context::Create() {
 
     if (!this->m_physicalDevice) {
         CGxDevice::Log("Vulkan: no GPU has what the client requires");
+        return false;
+    }
+
+    return true;
+}
+
+bool Context::Supported() {
+    Context context;
+    Selection selection;
+    const bool supported = context.CreateInstance() && context.ChooseGpu(selection);
+    context.Destroy();
+    return supported;
+}
+
+bool Context::Create() {
+    Selection selection;
+
+    if (!this->CreateInstance() || !this->ChooseGpu(selection)) {
         this->Destroy();
         return false;
     }
@@ -445,23 +487,17 @@ bool Context::Create() {
         }
     }
 
-    auto supports = [this](VkFormat format, VkFormatFeatureFlags image, VkFormatFeatureFlags buffer) {
-        VkFormatProperties properties;
-        vkGetPhysicalDeviceFormatProperties(this->m_physicalDevice, format, &properties);
-        return (properties.optimalTilingFeatures & image) == image && (properties.bufferFeatures & buffer) == buffer;
-    };
-
-    this->m_features.scaledVertexFormats = supports(VK_FORMAT_R8G8B8A8_USCALED, 0, VK_FORMAT_FEATURE_VERTEX_BUFFER_BIT)
-        && supports(VK_FORMAT_R16G16_SSCALED, 0, VK_FORMAT_FEATURE_VERTEX_BUFFER_BIT);
-    this->m_depthFormat = supports(VK_FORMAT_D24_UNORM_S8_UINT, VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT, 0)
-        ? VK_FORMAT_D24_UNORM_S8_UINT : VK_FORMAT_D32_SFLOAT_S8_UINT;
+    constexpr VkFormatFeatureFlags DEPTH_USES = VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
+    VkFormatProperties depth = {};
+    vkGetPhysicalDeviceFormatProperties(this->m_physicalDevice, VK_FORMAT_D24_UNORM_S8_UINT, &depth);
+    this->m_depthFormat = (depth.optimalTilingFeatures & DEPTH_USES) == DEPTH_USES ? VK_FORMAT_D24_UNORM_S8_UINT : VK_FORMAT_D32_SFLOAT_S8_UINT;
 
     CGxDevice::Log("Vulkan: %s, API %u.%u.%u, driver %08x, %llu MB of video memory", this->m_properties.deviceName, VK_API_VERSION_MAJOR(this->m_properties.apiVersion),
         VK_API_VERSION_MINOR(this->m_properties.apiVersion), VK_API_VERSION_PATCH(this->m_properties.apiVersion), this->m_properties.driverVersion,
         static_cast<unsigned long long>(VideoMemory(this->m_memory) >> 20));
-    CGxDevice::Log("Vulkan: dynamic blend %d, dynamic vertex input %d, mapped video memory %d, scaled vertex formats %d, mesh shader %d, indirect count %d, D24S8 %d",
-        this->m_features.dynamicBlend, this->m_features.dynamicVertexInput, this->m_features.mappedVideoMemory, this->m_features.scaledVertexFormats,
-        this->m_features.meshShader, this->m_features.drawIndirectCount, this->m_depthFormat == VK_FORMAT_D24_UNORM_S8_UINT);
+    CGxDevice::Log("Vulkan: dynamic blend %d, dynamic vertex input %d, mapped video memory %d, mesh shader %d, indirect count %d, D24S8 %d",
+        this->m_features.dynamicBlend, this->m_features.dynamicVertexInput, this->m_features.mappedVideoMemory, this->m_features.meshShader,
+        this->m_features.drawIndirectCount, this->m_depthFormat == VK_FORMAT_D24_UNORM_S8_UINT);
     return true;
 }
 

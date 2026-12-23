@@ -96,6 +96,9 @@ class CGxDeviceVulkan : public CGxDevice {
     ATOM m_hwndClass = 0;
     int32_t m_ownhwnd = 0;
     CreateStage m_createStage = CreateStage_None;
+    /// The device was lost this many times in a row, each less than a minute after the one before.
+    uint32_t m_losses = 0;
+    uint64_t m_lastLoss = 0;
     /// What the back buffer was made for; its size is the window's.
     CGxFormat m_backBufferFormat;
 
@@ -132,6 +135,11 @@ class CGxDeviceVulkan : public CGxDevice {
     virtual void IShaderCreate(CGxShader* shader);
     int32_t ICreateDevice(const CGxFormat& format);
     void IDestroyDevice();
+    /**
+     * Makes a lost device again, on the same window, and has the game fill its textures, buffers and render targets again.
+     * When it cannot be done, tells the player and ends the client.
+     */
+    void IRestoreDevice();
     void ISetCaps(const CGxFormat& format);
     void ISceneBegin();
     /**
@@ -232,7 +240,10 @@ class CGxDeviceVulkan : public CGxDevice {
      * @return its data, or null when it could not be created
      */
     Texture* ITexReady(CGxTex* texId);
-    void ITexUpload(CGxTex* texId);
+    /**
+     * @return false when there was no memory for a part of the texels
+     */
+    bool ITexUpload(CGxTex* texId);
     void ITexRelease(CGxTex* texId);
     void ITexForceRecreation();
     /**
