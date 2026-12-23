@@ -21,6 +21,40 @@ std::span<Record> MappedRecords(const Buffer& buffer) {
 }
 
 /**
+ * When to ask again for memory that was refused: the next frame, then after twice as many frames each time. To ask in every frame
+ * costs time, and a line of the log each, for memory that is most often still not there.
+ */
+class Retry {
+    public:
+    /// Once a frame.
+    /// @return whether this frame may ask
+    bool Ready() {
+        if (!this->m_skip) {
+            return true;
+        }
+
+        this->m_skip--;
+        return false;
+    }
+
+    void Failed() {
+        this->m_skip = this->m_delay;
+        this->m_delay = std::clamp(this->m_delay * 2, 1u, LONGEST_DELAY);
+    }
+
+    void Worked() {
+        this->m_skip = 0;
+        this->m_delay = 0;
+    }
+
+    private:
+    static constexpr uint32_t LONGEST_DELAY = 256;
+
+    uint32_t m_skip = 0;
+    uint32_t m_delay = 0;
+};
+
+/**
  * The records of one kind that one frame adds, in mapped memory the programs read by address. Record 0 is zero and is never
  * given: 0 is no number.
  *
@@ -38,14 +72,24 @@ class Table {
 
     /**
      * Forgets the records there are, and makes room for as many as another frame asked for: they are alike, and a thread that
-     * finds no room has to do its work twice.
+     * finds no room has to do its work twice. Without memory for so many, the table keeps the buffer it has.
      */
     void Begin(Context& context, Frames& frames, uint64_t expected) {
+        const bool wishes = this->m_wishRetry.Ready();
         this->m_count = 1;
-        this->m_refused = false;
+        this->m_refused = !this->m_growthRetry.Ready();
 
-        if (!this->m_buffer.handle || this->m_capacity < std::min<uint64_t>(expected, this->m_limit)) {
-            this->Grow(context, frames, 1, expected);
+        if (!this->m_buffer.handle) {
+            if (!this->m_refused) {
+                this->Grow(context, frames, 1, expected);
+            }
+        } else if (const uint64_t wished = std::min<uint64_t>(expected, this->m_limit); this->m_capacity < wished && wishes) {
+            // Records that need the room may still get a smaller buffer in this frame.
+            if (this->Replace(context, frames, wished, wished)) {
+                this->m_wishRetry.Worked();
+            } else {
+                this->m_wishRetry.Failed();
+            }
         }
     }
 
@@ -57,6 +101,8 @@ class Table {
         this->m_records = {};
         this->m_capacity = 0;
         this->m_count = 1;
+        this->m_wishRetry.Worked();
+        this->m_growthRetry.Worked();
     }
 
     /**
@@ -99,13 +145,30 @@ class Table {
             std::this_thread::yield();
         }
 
-        const bool grown = this->Replace(context, frames, more, wished);
+        const uint64_t least = this->Used() + more;
+        bool grown = false;
+
+        if (least <= this->m_limit) {
+            // The count goes past the capacity when some found no room. They were given no number.
+            grown = this->Replace(context, frames, least, std::max(this->m_count + more, wished));
+
+            if (grown) {
+                this->m_growthRetry.Worked();
+            } else {
+                // Until a later frame, or each draw would try again.
+                this->m_refused = true;
+                this->m_growthRetry.Failed();
+            }
+        }
+
         this->m_growing = false;
         return grown;
     }
 
     /// Where the records are for a draw recorded now.
     const Buffer& Memory() const { return this->m_buffer; }
+    /// The records there is room for.
+    uint32_t Capacity() const { return this->m_capacity; }
 
     private:
     void Enter() {
@@ -122,17 +185,20 @@ class Table {
         }
     }
 
-    bool Replace(Context& context, Frames& frames, size_t more, uint64_t wished) {
-        // The count goes past the capacity when some found no room. They were given no number.
-        const uint64_t asked = std::max(this->m_count + more, wished);
-        const uint64_t used = std::clamp<uint64_t>(this->m_count, 1, std::max(this->m_capacity, 1u));
-        const uint64_t least = used + more;
+    /// The records that have a number, record 0 included.
+    uint64_t Used() const { return std::clamp<uint64_t>(this->m_count, 1, std::max(this->m_capacity, 1u)); }
 
-        if (least > this->m_limit) {
-            return false;
-        }
-
-        uint64_t capacity = std::min<uint64_t>(std::max<uint64_t>({ asked, this->m_capacity * 2ull, this->m_first }), this->m_limit);
+    /**
+     * Goes on in a larger buffer; the table is as it was when there is no memory for one.
+     *
+     * @param least  the records to have room for
+     * @param asked  the records to have room for if there is memory for so many
+     */
+    bool Replace(Context& context, Frames& frames, uint64_t least, uint64_t asked) {
+        const uint64_t used = this->Used();
+        // Never less than there is already: the table would grow again in every frame.
+        least = std::max<uint64_t>(least, this->m_capacity + 1ull);
+        uint64_t capacity = std::max(least, std::min<uint64_t>(std::max<uint64_t>({ asked, this->m_capacity * 2ull, this->m_first }), this->m_limit));
         Buffer buffer;
 
         while (true) {
@@ -144,8 +210,6 @@ class Table {
             }
 
             if (capacity == least) {
-                // Until the next frame, or each draw would try again.
-                this->m_refused = true;
                 return false;
             }
 
@@ -190,6 +254,10 @@ class Table {
     std::atomic<bool> m_growing = false;
     /// There is no memory for a larger one in this frame.
     bool m_refused = false;
+    /// For the room records need.
+    Retry m_growthRetry;
+    /// For the room the frame before suggests.
+    Retry m_wishRetry;
 };
 
 } // namespace GxVk

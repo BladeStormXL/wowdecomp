@@ -60,7 +60,17 @@ struct WorldDraw {
  * order.
  *
  * What is added is good until the end of the frame, from one present to the next, whatever is submitted in between: several
- * draws may name it. 0 is no number: what asked for it has no room, or there is no memory; what is drawn with it is not drawn.
+ * draws may name it.
+ *
+ * The bones are the exception: ObjectGpu::firstBone is good only as long as the place of the model's bones is (GxBonePlace).
+ * Each submission starts the bones over, and a buffer that is full is replaced by an empty one. So: place the bones, add the
+ * object, and draw it before a submission or the bones of another model. After either, place them and add the object again.
+ *
+ * 0 is no number: there was no room, or no memory. A draw with no view or no first instance is not drawn, but nothing looks at
+ * the numbers inside a record, where 0 has a meaning: without a light a surface has the colours of its vertices and no fog,
+ * without a material it is white and has no alpha test, without an object it is a point, and without parameters these are
+ * zeros. And 0 + i is the number of a record that belongs to something else. Whoever gets 0 for something it needs leaves the
+ * draw out.
  *
  * The functions to add are for any thread, several at once. On the main thread they make the room they need. On another they
  * give 0 when there is none, and the caller adds the records again on the main thread, once its loop is over.

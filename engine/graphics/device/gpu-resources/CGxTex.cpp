@@ -26,6 +26,7 @@ CGxTex::CGxTex(EGxTexTarget target, uint32_t width, uint32_t height, uint32_t de
     this->m_char5D = 1;
     this->m_flags = flags;
     this->m_number = 0;
+    this->m_numberChanged = false;
 }
 
 // VERIFY: bd9c61cb manual

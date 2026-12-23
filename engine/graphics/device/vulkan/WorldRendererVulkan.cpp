@@ -84,8 +84,7 @@ uint32_t WorldRendererVulkan::TextureWord(CGxTex* texture) {
 
         if (!texture->m_number) {
             texture->m_number = this->m_tables.CreateTexture();
-            this->m_changedTextures.push_back(texture);
-            this->m_texturesChanged = true;
+            this->AddChanged(texture);
         }
 
         number = texture->m_number;
@@ -94,15 +93,28 @@ uint32_t WorldRendererVulkan::TextureWord(CGxTex* texture) {
     return number | kind << GXVK_TEXTURE_SAMPLER_SHIFT;
 }
 
+void WorldRendererVulkan::AddChanged(CGxTex* texture) {
+    // A texture may change many times before a draw of the world looks at the list.
+    if (!texture->m_numberChanged) {
+        texture->m_numberChanged = true;
+        this->m_changedTextures.push_back(texture);
+        this->m_texturesChanged = true;
+    }
+}
+
 void WorldRendererVulkan::TextureChanged(CGxTex* texture) {
     const std::lock_guard lock(this->m_textureMutex);
-    this->m_changedTextures.push_back(texture);
-    this->m_texturesChanged = true;
+    this->AddChanged(texture);
 }
 
 void WorldRendererVulkan::TextureDestroyed(CGxTex* texture) {
     const std::lock_guard lock(this->m_textureMutex);
-    std::erase(this->m_changedTextures, texture);
+
+    if (texture->m_numberChanged) {
+        std::erase(this->m_changedTextures, texture);
+        texture->m_numberChanged = false;
+    }
+
     this->m_tables.DestroyTexture(texture->m_number);
     texture->m_number = 0;
 }
@@ -112,24 +124,29 @@ void WorldRendererVulkan::TextureDestroyed(CGxTex* texture) {
  * changes again.
  */
 void WorldRendererVulkan::SyncTextures() {
-    std::vector<CGxTex*> textures;
+    std::unique_lock lock(this->m_textureMutex);
 
-    {
-        const std::lock_guard lock(this->m_textureMutex);
-        textures.swap(this->m_changedTextures);
-        this->m_texturesChanged = false;
-    }
+    // Those that come back to the list meanwhile are for the next draw.
+    for (size_t left = this->m_changedTextures.size(); left && !this->m_changedTextures.empty(); left--) {
+        CGxTex* texture = this->m_changedTextures.front();
+        this->m_changedTextures.pop_front();
+        texture->m_numberChanged = false;
 
-    for (CGxTex* texture : textures) {
-        // The function of the game that gives the texels may change or ask for others: the lock is not held.
+        // The function of the game that gives the texels may ask for others, change them, or destroy them: that of a character's
+        // skin waits for files, and any of the functions called at the end of a file then runs. So the lock is not held, and the
+        // others wait in the list, which one that is destroyed leaves.
+        lock.unlock();
         const CGxDeviceVulkan::Texture* data = this->m_device.ITexture(texture);
         this->m_tables.SetTexture(texture->m_number, data ? data->slot : 0);
+        lock.lock();
 
         // There was no memory for all of it.
         if (texture->m_needsUpdate) {
-            this->TextureChanged(texture);
+            this->AddChanged(texture);
         }
     }
+
+    this->m_texturesChanged = !this->m_changedTextures.empty();
 }
 
 void WorldRendererVulkan::SetTextureFilter(EGxTexFilter filter, uint32_t anisotropy) {

@@ -113,6 +113,9 @@ class WorldTables {
         uint64_t lastUse = 0;
     };
 
+    /// Adds a number to a list of those that changed, which stays short when nothing is drawn for long.
+    /// @param numbers  how many there are in all
+    static void AddChanged(std::vector<uint32_t>& list, uint32_t number, size_t numbers);
     template<typename Record>
     uint32_t Add(Table<Record> Frame::*table, std::span<const Record> records);
     uint32_t Tagged(uint32_t number) const;
@@ -143,6 +146,9 @@ class WorldTables {
     uint32_t m_materialCapacity = 0;
     /// A material or a texture changed since the last root: without it a draw takes no lock.
     std::atomic<bool> m_changed = true;
+    /// There is no memory for what changed: nothing is drawn, and no draw of this frame asks again.
+    bool m_syncRefused = false;
+    Retry m_syncRetry;
 
     TablesGpu m_tables = {};
     VkDeviceAddress m_root = 0;

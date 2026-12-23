@@ -28,6 +28,7 @@ static uint32_t s_failures = 0;
 static uint32_t s_validation = 0;
 static std::atomic<uint64_t> s_allocations = 0;
 uint32_t s_assertions = 0;
+uint32_t s_logLines = 0;
 
 void* operator new(size_t size) {
     s_allocations++;
@@ -56,6 +57,7 @@ void CGxDevice::Log(const char* format, ...) {
     va_end(args);
     printf("  %s\n", line);
     s_validation += strncmp(line, "Vulkan validation", 17) == 0;
+    s_logLines++;
 }
 
 #ifdef WOWDECOMP_DEBUG_FEATURES

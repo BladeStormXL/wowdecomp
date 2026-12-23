@@ -5,6 +5,7 @@
 #include <bit>
 #include <cstring>
 #include <memory>
+#include <set>
 #include <thread>
 #include <vector>
 #include "engine/graphics/device/vulkan/WorldTables.h"
@@ -14,6 +15,7 @@
 using namespace GxVk;
 
 extern uint32_t s_assertions;
+extern uint32_t s_logLines;
 
 /// ReadPush of ReadTables.hlsl.
 struct ReadPush {
@@ -297,15 +299,98 @@ static void CheckNoMemory(Test& test, WorldTables& tables) {
     none.Destroy();
 }
 
+/**
+ * Frames that ask for more than there is memory for, over and over.
+ */
+static void CheckLittleMemory(Test& test) {
+    static constexpr uint32_t ROOM = 1000;
+    static constexpr uint32_t FRAMES = 200;
+    const VkDeviceSize limit = test.context.m_maxBufferBytes;
+    Table<ObjectGpu> table(64, GXVK_TABLE_RECORDS);
+    table.Begin(test.context, test.frames, ROOM);
+    const VkBuffer buffer = table.Memory().handle;
+    // Not even a buffer as large as the one there is.
+    test.context.m_maxBufferBytes = ROOM * sizeof(ObjectGpu) / 2;
+    const std::vector<ObjectGpu> fits(ROOM - 1);
+    const uint32_t lines = s_logLines;
+    bool kept = table.Capacity() == ROOM;
+
+    for (uint32_t i = 0; i < FRAMES; i++) {
+        table.Begin(test.context, test.frames, ROOM * 2);
+        kept &= table.Add(fits) == 1 && !table.Add({ fits.data(), 1 }) && !table.Grow(test.context, test.frames, 1);
+        kept &= table.Capacity() == ROOM && table.Memory().handle == buffer;
+    }
+
+    Expect(kept, "without memory for more a table keeps the room it has");
+    printf("  %u lines of the log in %u frames\n", s_logLines - lines, FRAMES);
+    Expect(s_logLines - lines < FRAMES / 4, "and does not ask for it in every frame");
+    test.context.m_maxBufferBytes = limit;
+    uint32_t frames = 0;
+
+    while (table.Capacity() < ROOM * 2 && frames < 2 * FRAMES) {
+        table.Begin(test.context, test.frames, ROOM * 2);
+        frames++;
+    }
+
+    Expect(table.Capacity() >= ROOM * 2, "it grows once there is memory again");
+    test.frames.Finish();
+    table.Destroy(test.context);
+}
+
+/**
+ * The number of a material, let go in a frame that draws nothing while an earlier frame still reads it.
+ */
+static void CheckNumbers(Test& test) {
+    WorldTables tables;
+    tables.Create(test.context, test.frames);
+    const MaterialGpu material = Filled<MaterialGpu>(80);
+    const uint32_t number = tables.CreateMaterial(material);
+    const InstanceGpu instance = { 0, 0, number, 0 };
+    ReadPush push;
+    push.instance = tables.AddInstances({ &instance, 1 });
+    const Reading reading(test, tables, push);
+    // Its draw is not even submitted.
+    tables.EndFrame();
+    tables.DestroyMaterial(number);
+    tables.EndFrame();
+    const uint32_t other = tables.CreateMaterial(Filled<MaterialGpu>(81));
+    const Reading next(test, tables, {});
+    test.frames.Finish();
+    Expect(other != number && Same(reading.Results().material, material), "a number is not given again while a draw of any frame may read it");
+    tables.EndFrame();
+    Expect(tables.CreateMaterial(material) == number, "it is once the GPU is done");
+
+    // A root that could not be written is not taken for the one before.
+    const VkDeviceSize limit = test.context.m_maxBufferBytes;
+    const Slice rows = test.frames.Upload(sizeof(C4Vector), 16);
+    memset(rows.data, 0, sizeof(C4Vector));
+    const VkDeviceAddress root = tables.Root(0);
+    test.context.m_maxBufferBytes = 8;
+
+    // To the last bytes of the block of memory under way.
+    for (const VkDeviceSize size : { 1024, 16 }) {
+        while (test.frames.Upload(size, 16).data) {
+        }
+    }
+
+    const bool refused = !tables.Root(rows.address) && !tables.Root(rows.address);
+    test.context.m_maxBufferBytes = limit;
+    const VkDeviceAddress written = tables.Root(rows.address);
+    Expect(root && refused && written && written != root, "without memory for a root there is none, until there is memory again");
+    test.frames.Finish();
+    tables.Destroy();
+}
+
 static void CheckFrames(Test& test, WorldTables& tables) {
-    static constexpr uint32_t FRAMES = 6;
+    // A number comes back after as many submissions as may wait for the GPU, and one or two more.
+    static constexpr uint32_t FRAMES = 2 * FRAMES_IN_FLIGHT + 6;
     std::vector<std::unique_ptr<Reading>> readings;
     uint32_t numbers[FRAMES];
     MaterialGpu material = Filled<MaterialGpu>(50);
     uint32_t materialNumber = tables.CreateMaterial(material);
     uint32_t oldMaterials[FRAMES];
 
-    // Two frames wait for the GPU while a third one is made: each reads what it added.
+    // FRAMES_IN_FLIGHT frames wait for the GPU while another one is made: each reads what it added.
     for (uint32_t i = 0; i < FRAMES; i++) {
         tables.EndFrame();
         const ObjectGpu object = Filled<ObjectGpu>(60 + i);
@@ -332,9 +417,11 @@ static void CheckFrames(Test& test, WorldTables& tables) {
         materials &= Same(readings[i]->Results().material, Filled<MaterialGpu>(50 + i)) && (!i || oldMaterials[i] != oldMaterials[i - 1]);
     }
 
-    Expect(objects, "each frame starts over and reads its own records, with two of them under way");
+    Expect(objects, "each frame starts over and reads its own records, with others under way");
     Expect(materials, "a material that is replaced has another number, and the draws before read the old one");
-    Expect(oldMaterials[FRAMES - 1] <= oldMaterials[0] + FRAMES - 1, "its number is given again once the GPU is done with it");
+    const size_t given = std::set<uint32_t>(oldMaterials, oldMaterials + FRAMES).size();
+    printf("  %zu numbers for %u materials, %u frames under way\n", given, FRAMES, static_cast<uint32_t>(FRAMES_IN_FLIGHT));
+    Expect(given <= FRAMES_IN_FLIGHT + 3, "its number is given again once the GPU is done with it");
 
     // Past what the table starts with.
     std::vector<uint32_t> many;
@@ -364,10 +451,19 @@ static void CheckFrames(Test& test, WorldTables& tables) {
 static void CheckTextures(Test& test, WorldTables& tables) {
     const uint32_t texture = tables.CreateTexture();
     const uint32_t other = tables.CreateTexture();
+
+    // Far more changes than textures before anything is drawn.
+    for (uint32_t i = 0; i < 1000; i++) {
+        tables.SetTexture(other, 1000 + i);
+        tables.SetTexture(texture, 2000 + i);
+    }
+
     tables.SetTexture(texture, 5);
     ReadPush push;
     push.textureWord = texture;
     const Reading before(test, tables, push);
+    push.textureWord = other;
+    const Reading changed(test, tables, push);
     tables.SetTexture(other, 6);
     push.textureWord = other;
     const Reading added(test, tables, push);
@@ -380,6 +476,7 @@ static void CheckTextures(Test& test, WorldTables& tables) {
     push.textureWord = other;
     const Reading kept(test, tables, push);
     test.frames.Finish();
+    Expect(changed.Results().image == 1999, "of many slots a texture had, it has the last one");
     Expect(before.Results().image == 5 && added.Results().image == 6, "a texture has its slot for the draws that follow");
     Expect(after.Results().image == 7, "another image gives it another slot, and the draws before keep the old one");
     Expect(gone.Results().image == 0 && kept.Results().image == 6, "one that is destroyed is white");
@@ -394,6 +491,8 @@ void CheckWorldTables(Test& test) {
     CheckThreads(test);
     tables.EndFrame();
     CheckNoMemory(test, tables);
+    CheckLittleMemory(test);
+    CheckNumbers(test);
     CheckFrames(test, tables);
     CheckTextures(test, tables);
 

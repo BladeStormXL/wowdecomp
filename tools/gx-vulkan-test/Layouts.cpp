@@ -12,6 +12,7 @@
 #include "Shaders/FixedPs.h"
 #include "Shaders/FixedVs.h"
 #include "Shaders/ReadTables.h"
+#include "Shaders/WorldVs.h"
 
 using namespace GxVk;
 
@@ -117,6 +118,7 @@ static const Layouts s_layouts = {
     { "MaterialGpu", { { PLACE(MaterialGpu, flags), PLACE(MaterialGpu, alphaTest), PLACE(MaterialGpu, spare), PLACE(MaterialGpu, textures), PLACE(MaterialGpu, colors) }, sizeof(MaterialGpu) } },
     { "TablesGpu", { { PLACE(TablesGpu, views), PLACE(TablesGpu, shadows), PLACE(TablesGpu, lights), PLACE(TablesGpu, locals), PLACE(TablesGpu, objects), PLACE(TablesGpu, instances),
         PLACE(TablesGpu, materials), PLACE(TablesGpu, parameters), PLACE(TablesGpu, textures), PLACE(TablesGpu, boneRows), PLACE(TablesGpu, spare), PLACE(TablesGpu, samplers) } } },
+    { "WorldPush", { { PLACE(WorldPush, tables), PLACE(WorldPush, view), PLACE(WorldPush, pass), PLACE(WorldPush, spare) } } },
     { "FixedVertex", { { PLACE(FixedVertex, world), PLACE(FixedVertex, view), PLACE(FixedVertex, projection), PLACE(FixedVertex, texture), PLACE(FixedVertex, diffuse),
         PLACE(FixedVertex, ambient), PLACE(FixedVertex, specular), PLACE(FixedVertex, emissive), PLACE(FixedVertex, power), PLACE(FixedVertex, globalAmbient), PLACE(FixedVertex, fog),
         PLACE(FixedVertex, pointSize), PLACE(FixedVertex, pointScale), PLACE(FixedVertex, clipPlanes), PLACE(FixedVertex, lights) } } },
@@ -153,6 +155,8 @@ static bool SameLayouts(const char* program, std::span<const uint32_t> spirv, si
 void CheckLayouts() {
     size_t tables = 0;
     size_t fixed = 0;
+    size_t world = 0;
     Expect(SameLayouts("ReadTables", Shaders::ReadTables, tables) && tables == 8, "the records are laid out alike in C++ and in a program");
+    Expect(SameLayouts("WorldVs", Shaders::WorldVs, world) && world == 9, "so are they in a program of the world, and its push constants");
     Expect(SameLayouts("FixedVs", Shaders::FixedVs, fixed) && SameLayouts("FixedPs", Shaders::FixedPs, fixed) && fixed == 8, "so are the blocks of the fixed function programs");
 }

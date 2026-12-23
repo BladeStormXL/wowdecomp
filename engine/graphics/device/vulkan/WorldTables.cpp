@@ -66,6 +66,8 @@ void WorldTables::Destroy() {
     this->m_context->DestroyBuffer(this->m_materialBuffer);
     this->m_materialCapacity = 0;
     this->m_changed = true;
+    this->m_syncRefused = false;
+    this->m_syncRetry.Worked();
     this->m_tables = {};
     this->m_root = 0;
     this->m_rootSubmission = 0;
@@ -110,7 +112,12 @@ void WorldTables::EndFrame() {
     }
 
     const Frame* before = this->m_frame;
-    const uint64_t lastUse = before ? before->lastUse : 0;
+    // Any set may name what is let go now: a frame that drew nothing has no submission of its own to wait for.
+    uint64_t lastUse = 0;
+
+    for (const std::unique_ptr<Frame>& frame : this->m_sets) {
+        lastUse = std::max(lastUse, frame->lastUse);
+    }
 
     {
         const std::lock_guard lock(this->m_mutex);
@@ -137,6 +144,16 @@ void WorldTables::EndFrame() {
     this->Begin(*this->m_frame, before);
     this->m_frameNumber++;
     this->m_rootSubmission = 0;
+    this->m_syncRefused = !this->m_syncRetry.Ready();
+}
+
+void WorldTables::AddChanged(std::vector<uint32_t>& list, uint32_t number, size_t numbers) {
+    if (list.size() >= numbers * 2) {
+        std::sort(list.begin(), list.end());
+        list.erase(std::unique(list.begin(), list.end()), list.end());
+    }
+
+    list.push_back(number);
 }
 
 uint32_t WorldTables::Tagged(uint32_t number) const {
@@ -236,7 +253,7 @@ uint32_t WorldTables::CreateMaterial(const MaterialGpu& material) {
         this->m_materials[number] = material;
     }
 
-    this->m_newMaterials.push_back(number);
+    AddChanged(this->m_newMaterials, number, this->m_materials.size());
     this->m_changed = true;
     return number;
 }
@@ -279,7 +296,7 @@ void WorldTables::SetTexture(uint32_t number, uint32_t slot) {
     this->m_textures[number] = slot;
 
     for (const std::unique_ptr<Frame>& frame : this->m_sets) {
-        frame->changedTextures.push_back(number);
+        AddChanged(frame->changedTextures, number, this->m_textures.size());
     }
 
     if (before && this->m_frame) {
@@ -396,12 +413,20 @@ VkDeviceAddress WorldTables::Root(VkDeviceAddress boneRows) {
 
     // The slots of a set that is used for the first time in its frame may be those of a frame long gone.
     if (this->m_changed || !frame.named) {
+        if (this->m_syncRefused) {
+            return 0;
+        }
+
         const std::lock_guard lock(this->m_mutex);
         this->m_changed = !this->SyncMaterials() || !this->SyncTextures(frame);
 
         if (this->m_changed) {
+            this->m_syncRefused = true;
+            this->m_syncRetry.Failed();
             return 0;
         }
+
+        this->m_syncRetry.Worked();
     }
 
     if (this->m_rootSubmission != this->m_frames->Current() || this->m_tables.boneRows.address != boneRows) {
@@ -413,6 +438,8 @@ VkDeviceAddress WorldTables::Root(VkDeviceAddress boneRows) {
 
 bool WorldTables::WriteRoot(Frame& frame, VkDeviceAddress boneRows) {
     TablesGpu& tables = this->m_tables;
+    // The root there is does not say what follows: when there is no memory for another, the next draw has to try again.
+    this->m_rootSubmission = 0;
     tables.views.address = frame.views.Memory().address;
     tables.shadows.address = frame.shadows.Memory().address;
     tables.lights.address = frame.lights.Memory().address;

@@ -2,8 +2,8 @@
 #define ENGINE_SOURCE_GX_VULKAN_WORLDRENDERERVULKAN_H
 
 #include <atomic>
+#include <deque>
 #include <mutex>
-#include <vector>
 #include "engine/graphics/device/WorldRenderer.h"
 #include "engine/graphics/device/vulkan/WorldPipelines.h"
 #include "engine/graphics/device/vulkan/WorldTables.h"
@@ -46,6 +46,8 @@ class WorldRendererVulkan final : public WorldRenderer {
 
     private:
     void SyncTextures();
+    /// With m_textureMutex held.
+    void AddChanged(CGxTex* texture);
     void SetSamplers();
     GxVk::TargetFormats BackBufferFormats() const;
 
@@ -55,7 +57,7 @@ class WorldRendererVulkan final : public WorldRenderer {
 
     /// Over the numbers of the textures and the list.
     std::mutex m_textureMutex;
-    std::vector<CGxTex*> m_changedTextures;
+    std::deque<CGxTex*> m_changedTextures;
     /// The list has something: without it a draw takes no lock.
     std::atomic<bool> m_texturesChanged = false;
 

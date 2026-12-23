@@ -62,6 +62,7 @@ static constexpr VkPipelineStageFlags2 SAMPLING_STAGES = VK_PIPELINE_STAGE_2_VER
 
 /// The filter (3 bits), the two wraps, the anisotropy (5 bits) and the comparison.
 static constexpr uint32_t SAMPLER_KEYS = 1 << 11;
+static constexpr uint32_t MAX_ANISOTROPY = 31;
 static constexpr uint16_t SAMPLER_UNKNOWN = 0xFFFF;
 
 struct CGxDeviceVulkan::TextureState {
@@ -602,7 +603,7 @@ uint32_t CGxDeviceVulkan::ITexStageWord(CGxTex* texId) {
 }
 
 uint32_t CGxDeviceVulkan::ISampler(EGxTexFilter filter, bool wrapU, bool wrapV, uint32_t maxAnisotropy, bool compare) {
-    const uint32_t anisotropy = filter == GxTex_Anisotropic ? std::max(maxAnisotropy, 1u) : 1;
+    const uint32_t anisotropy = filter == GxTex_Anisotropic ? std::clamp(maxAnisotropy, 1u, MAX_ANISOTROPY) : 1;
     const uint32_t key = filter | static_cast<uint32_t>(wrapU) << 3 | static_cast<uint32_t>(wrapV) << 4 | anisotropy << 5 | static_cast<uint32_t>(compare) << 10;
     uint16_t& sampler = this->m_textureState->samplers[key];
 
