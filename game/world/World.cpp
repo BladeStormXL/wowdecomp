@@ -1,3 +1,4 @@
+#include "game/world/buildings/BuildingData.h"
 #include "engine/base/Profile.h"
 #include "game/world/World.h"
 #include "game/world/map/MapDefs.h"
@@ -434,7 +435,7 @@ C44Matrix CWorldScene::s_viewProjMatrix;
 C44Matrix CWorldScene::viewMatrix;
 
 // STATIC: 0x00CD861C
-char* CWorldScene::s_interiorSkybox;
+const char* CWorldScene::s_interiorSkybox;
 
 // STATIC: 0x00CD8620
 int32_t CWorldScene::s_interiorGroupRendered;
@@ -1256,7 +1257,7 @@ bool CMap::QueryAreaId(CMapEntity* entity, uint32_t& areaId) {
         CMapObjDefGroup* mapObjDefGroup = static_cast<CMapObjDefGroup*>(parentLink->ref);
         STORM_ASSERT(mapObjDefGroup);
         CMapObjGroup* group = mapObjDef->mapObj->GetGroup(mapObjDefGroup->groupNum, 0);
-        WMOAreaTableRec* rec = GetWMOAreaRec(mapObjDef->mapObj->header->wmoID, mapObjDef->nameSet, group->wmoGroupId);
+        WMOAreaTableRec* rec = GetWMOAreaRec(mapObjDef->mapObj->root->areaRootId, mapObjDef->nameSet, group->data->areaGroupId);
 
         if (rec && rec->m_areaTableID) {
             areaId = rec->m_areaTableID;
@@ -2347,7 +2348,7 @@ int32_t World::QueryAreaIdAtPosition(const C3Vector* position, int32_t* areaId) 
 
     if ((!hitTerrain || (hitObject && objectDistance <= terrainDistance)) && hitObject) {
         CMapObjGroup* group = mapObjDef->mapObj->GetGroup(mapObjDefGroup->groupNum, 0);
-        WMOAreaTableRec* rec = GetWMOAreaRec(mapObjDef->mapObj->header->wmoID, mapObjDef->nameSet, group->wmoGroupId);
+        WMOAreaTableRec* rec = GetWMOAreaRec(mapObjDef->mapObj->root->areaRootId, mapObjDef->nameSet, group->data->areaGroupId);
 
         if (rec && rec->m_areaTableID) {
             *areaId = rec->m_areaTableID;
@@ -2769,8 +2770,8 @@ int32_t World::QueryOutdoors(CMapEntity* entity) {
     CMapObjGroup* mapObjGroup = nullptr;
 
     if (entity->GetMapObjAndGroup(mapObjDef, mapObj, mapObjDefGroup, mapObjGroup, 0)) {
-        int32_t outdoors = (mapObjGroup->flags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR) != 0;
-        WMOAreaTableRec* rec = GetWMOAreaRec(mapObj->header->wmoID, mapObjDef->nameSet, mapObjGroup->wmoGroupId);
+        int32_t outdoors = (mapObjGroup->flags & BuildingGroup::F_EXTERIOR) != 0;
+        WMOAreaTableRec* rec = GetWMOAreaRec(mapObj->root->areaRootId, mapObjDef->nameSet, mapObjGroup->data->areaGroupId);
 
         if (!rec) {
             return outdoors;

@@ -1,3 +1,4 @@
+#include "game/world/buildings/BuildingData.h"
 #include "game/world/buildings/CMapObj.h"
 #include <cfloat>
 #include <cstdlib>

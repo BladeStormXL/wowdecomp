@@ -1,3 +1,4 @@
+#include "game/world/buildings/BuildingData.h"
 #include "game/world/map/CMap.h"
 #include "game/entities/units/Types.h"
 #include "game/world/lighting/WorldLightingConstants.h"
@@ -328,9 +329,6 @@ int32_t CMap::bPreload = 1;
 
 // STATIC: 0x00CE0494
 BOOL CMap::s_isStreamingMode;
-
-// STATIC: 0x00CE049C
-bool CMap::s_enableTriangleStrips;
 
 // STATIC: 0x00CE04A0
 bool CMap::enableSpecular;
@@ -953,9 +951,9 @@ void CMap::CreateMapObjDefGroups(CMapObj* mapObj, CMapObjDef* mapObjDef) {
     STORM_ASSERT(mapObj);
     STORM_ASSERT(mapObjDef);
 
-    mapObjDef->defGroups.SetCount(mapObj->groupInfoCount);
+    mapObjDef->defGroups.SetCount(mapObj->GroupCount());
 
-    for (int32_t i = 0; i < mapObj->groupInfoCount; i++) {
+    for (int32_t i = 0; i < mapObj->GroupCount(); i++) {
         CMapObjDefGroup* mapObjDefGroup = CMap::AllocMapObjDefGroup();
         CMapBaseObjLink* link = CMap::AllocBaseObjLink(mapObjDefGroup);
         link->ref = mapObjDef;
@@ -973,14 +971,13 @@ void CMap::CreateMapObjDefGroups(CMapObj* mapObj, CMapObjDef* mapObjDef) {
         mapObjDefGroup->groupNum = i;
         mapObjDefGroup->ambientColor = mapObjDef->argbColor;
         mapObjDefGroup->flags = MAPOBJ_FLAG_NONE;
-        mapObjDefGroup->flags = static_cast<MapObjFlag>(mapObjDefGroup->flags | ((mapObj->GetGroupFlags(i) & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR_CLASSIFICATION_MASK) ? MAPOBJ_FLAG_EXTERIOR : MAPOBJ_FLAG_INTERIOR));
+        mapObjDefGroup->flags = static_cast<MapObjFlag>(mapObjDefGroup->flags | ((mapObj->GetGroupFlags(i) & BuildingGroup::F_EXTERIOR_CLASSIFICATION_MASK) ? MAPOBJ_FLAG_EXTERIOR : MAPOBJ_FLAG_INTERIOR));
     }
 }
 
 // VERIFY: 99e76495 manual
 // OFFSET: 0x007BFCE0
 void CMap::Load(const char* mapName, int32_t zoneID) {
-    CMap::s_enableTriangleStrips = false;
 
     uint32_t length = SStrCopy(CMap::mapPath, "World\\Maps\\", STORM_MAX_STR);
     SStrCopy(&CMap::mapPath[length], mapName, STORM_MAX_STR);
@@ -1132,9 +1129,9 @@ void CMap::ClassifyStaticEntityLink(CMapStaticEntity* entity, CMapObjDef* mapObj
 
     if (!group) {
         entity->flags = static_cast<MapObjFlag>(entity->flags | MAPOBJ_FLAG_EXTERIOR);
-    } else if (group->flags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR) {
+    } else if (group->flags & BuildingGroup::F_EXTERIOR) {
         entity->flags = static_cast<MapObjFlag>(entity->flags | MAPOBJ_FLAG_EXTERIOR);
-    } else if (group->flags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR_LIT) {
+    } else if (group->flags & BuildingGroup::F_EXTERIOR_LIT) {
         entity->flags = static_cast<MapObjFlag>(entity->flags | MAPOBJ_FLAG_EXTERIOR);
     } else {
         entity->flags = static_cast<MapObjFlag>(entity->flags | MAPOBJ_FLAG_INTERIOR);
@@ -1193,7 +1190,7 @@ void CMap::LinkIntersectMapObjDefGroup(CMapObjDef* mapObjDef, CMapObjDefGroup* m
     seg.start = start;
     seg.end = end;
 
-    int16_t interior = !(group->flags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR);
+    int16_t interior = !(group->flags & BuildingGroup::F_EXTERIOR);
 
     if (group->GetFacesForLinking(seg, &interiorHit->t, &interiorFace, &groundHit->t, &groundFace)) {
         if (interiorFace != -1) {
@@ -1224,7 +1221,7 @@ void CMap::LinkIntersectMapObjDefGroup(CMapObjDef* mapObjDef, CMapObjDefGroup* m
         interiorHit->t = t;
         interiorHit->group = portalGroup;
         interiorHit->faceIndex = -1;
-        interiorHit->interior = !(mapObj->GetGroup(portalGroup->groupNum, 0)->flags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR);
+        interiorHit->interior = !(mapObj->GetGroup(portalGroup->groupNum, 0)->flags & BuildingGroup::F_EXTERIOR);
     }
 }
 
@@ -1342,7 +1339,7 @@ bool CMap::LinkIntersectMapObjDef(CMapObjDef* mapObjDef, C3Vector& start, C3Vect
         CMapObjDefGroup* group = static_cast<CMapObjDefGroup*>(link->owner);
         uint32_t groupFlags = mapObj->GetGroupFlags(group->groupNum);
 
-        if (!(groupFlags & (CMapObjGroup::MOGP_FLAGS::F_ALWAYS_DRAW | CMapObjGroup::MOGP_FLAGS::F_UNKNOWN_0x400000 | CMapObjGroup::MOGP_FLAGS::F_UNREACHABLE)) && mapObj->TestGroupBounds(localStart, localEnd, group->groupNum) && ((!noDepthSort && (groupFlags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR)) || mapObj->TestGroupBounds(localMid, group->groupNum))) {
+        if (!(groupFlags & (BuildingGroup::F_ALWAYS_DRAW | BuildingGroup::F_UNKNOWN_0x400000 | BuildingGroup::F_UNREACHABLE)) && mapObj->TestGroupBounds(localStart, localEnd, group->groupNum) && ((!noDepthSort && (groupFlags & BuildingGroup::F_EXTERIOR)) || mapObj->TestGroupBounds(localMid, group->groupNum))) {
             CMap::LinkIntersectMapObjDefGroup(mapObjDef, group, localStart, localEnd, &interiorHit[noDepthSort == 0], &groundHit[noDepthSort == 0]);
         }
     }

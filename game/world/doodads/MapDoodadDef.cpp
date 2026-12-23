@@ -1,3 +1,4 @@
+#include "game/world/buildings/BuildingData.h"
 #include "game/world/doodads/MapDoodadDef.h"
 #include "engine/storm/storm.h"
 #include "game/entities/units/Types.h"
@@ -342,7 +343,7 @@ void CMap::LinkStaticEntityMultiple2ToMapObjDefExterior(CMapStaticEntity* entity
             CMapObjDefGroup* group = static_cast<CMapObjDefGroup*>(link->owner);
             uint32_t groupFlags = mapObj->GetGroupFlags(group->groupNum);
 
-            if (!(groupFlags & (CMapObjGroup::MOGP_FLAGS::F_ALWAYS_DRAW | CMapObjGroup::MOGP_FLAGS::F_UNKNOWN_0x400000 | CMapObjGroup::MOGP_FLAGS::F_UNREACHABLE)) && (groupFlags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR) && mapObj->TestGroupBounds(box, group->groupNum, 1)) {
+            if (!(groupFlags & (BuildingGroup::F_ALWAYS_DRAW | BuildingGroup::F_UNKNOWN_0x400000 | BuildingGroup::F_UNREACHABLE)) && (groupFlags & BuildingGroup::F_EXTERIOR) && mapObj->TestGroupBounds(box, group->groupNum, 1)) {
                 CMap::LinkObjectToMapObjDefGroup(entity, group);
             }
         }
@@ -370,7 +371,7 @@ void CMap::LinkStaticEntityMultiple2ToMapObjDefInterior(CMapStaticEntity* entity
     for (CMapBaseObjLink* link = mapObjDef->groupLinkList.Head(); link; link = mapObjDef->groupLinkList.Next(link)) {
         CMapObjDefGroup* group = static_cast<CMapObjDefGroup*>(link->owner);
 
-        if (group != mapObjDefGroup && !(mapObj->GetGroupFlags(group->groupNum) & (CMapObjGroup::MOGP_FLAGS::F_ALWAYS_DRAW | CMapObjGroup::MOGP_FLAGS::F_UNKNOWN_0x400000 | CMapObjGroup::MOGP_FLAGS::F_UNREACHABLE | CMapObjGroup::MOGP_FLAGS::F_EXTERIOR)) && mapObj->TestGroupBounds(box, group->groupNum, 1)) {
+        if (group != mapObjDefGroup && !(mapObj->GetGroupFlags(group->groupNum) & (BuildingGroup::F_ALWAYS_DRAW | BuildingGroup::F_UNKNOWN_0x400000 | BuildingGroup::F_UNREACHABLE | BuildingGroup::F_EXTERIOR)) && mapObj->TestGroupBounds(box, group->groupNum, 1)) {
             CMap::LinkObjectToMapObjDefGroup(entity, group);
         }
     }

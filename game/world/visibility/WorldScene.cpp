@@ -1,3 +1,4 @@
+#include "game/world/buildings/BuildingData.h"
 #include "engine/base/Profile.h"
 #include "game/ecs/Ecs.h"
 #include "game/world/visibility/WorldScene.h"
@@ -956,7 +957,7 @@ void CWorldScene::AddMapObjDefGroup(CMapObjDef* mapObjDef, CMapObjDefGroup* mapO
     if (CWorld::NoPortalCulling()) {
     } else
 #endif
-    if (!(mapObjDef->mapObj->GetGroupFlags(mapObjDefGroup->groupNum) & (CMapObjGroup::MOGP_FLAGS::F_ALWAYS_DRAW | CMapObjGroup::MOGP_FLAGS::F_EXTERIOR))) {
+    if (!(mapObjDef->mapObj->GetGroupFlags(mapObjDefGroup->groupNum) & (BuildingGroup::F_ALWAYS_DRAW | BuildingGroup::F_EXTERIOR))) {
         return;
     }
 
@@ -1619,7 +1620,7 @@ void CWorldScene::PrepareLiquidInstances() {
 
                 int32_t exterior;
 
-                if (((group->flags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR_CLASSIFICATION_MASK) && !(mapObjDefGroup->flags & MAPOBJ_FLAG_INTERIOR)) || (typeRec->m_flags & LIQUID_TYPE_FLAG_FORCE_EXTERIOR_LIGHTING)) {
+                if (((group->flags & BuildingGroup::F_EXTERIOR_CLASSIFICATION_MASK) && !(mapObjDefGroup->flags & MAPOBJ_FLAG_INTERIOR)) || (typeRec->m_flags & LIQUID_TYPE_FLAG_FORCE_EXTERIOR_LIGHTING)) {
                     exterior = 1;
                 } else {
                     exterior = 0;
@@ -1640,7 +1641,7 @@ void CWorldScene::PrepareLiquidInstances() {
                 *reinterpret_cast<int32_t*>(&color) = -1;
 
                 if (!exterior) {
-                    SMOMaterial* smoMat = mapObj->GetLiquidMaterial(mapObjDefGroup->groupNum);
+                    BuildingMaterial* smoMat = mapObj->GetLiquidMaterial(mapObjDefGroup->groupNum);
                     STORM_ASSERT(smoMat);
 
                     if (smoMat) {
@@ -1918,7 +1919,7 @@ void CWorldScene::LocateViewer3() {
             groupFlags |= CWorldScene::s_viewerMapObjDef->mapObj->GetGroupFlags(groups[1]);
         }
 
-        if (groupFlags & (CMapObjGroup::MOGP_FLAGS::F_USE_SKYBOX | CMapObjGroup::MOGP_FLAGS::F_SHOW_EXTERIOR_SKY | CMapObjGroup::MOGP_FLAGS::F_EXTERIOR_LIT)) {
+        if (groupFlags & (BuildingGroup::F_USE_SKYBOX | BuildingGroup::F_SHOW_EXTERIOR_SKY | BuildingGroup::F_EXTERIOR_LIT)) {
             CRect rect;
             rect.minY = 0.0f;
             rect.minX = 0.0f;
@@ -1979,11 +1980,11 @@ void CWorldScene::RenderHorizon() {
         CMapObj* mapObj = def->mapObj;
         nextDef = CWorldScene::sortTable.visLowDetailMapObjDefList.Next(def);
 
-        for (int32_t i = 0; i < mapObj->groupInfoCount; i++) {
+        for (int32_t i = 0; i < mapObj->GroupCount(); i++) {
             if (mapObj->IsGroupLoaded(i)) {
                 CMapObjGroup* group = mapObj->GetGroup(i, 0);
 
-                if (group->flags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR) {
+                if (group->flags & BuildingGroup::F_EXTERIOR) {
                     groups[groupListCount] = group;
                     matrices[groupListCount] = &def->mat;
                     groupListCount++;
@@ -2863,7 +2864,7 @@ void CWorldScene::AddMapObjDefGroupToSortTable(uint32_t groupNum, void* param) {
     if (!mapObjDefGroup->visLink.m_next) {
         CWorldScene::sortTable.visMapObjDefGroupList.LinkToTail(mapObjDefGroup);
 
-        if (group && (group->flags & CMapObjGroup::MOGP_FLAGS::F_HAS_LIQUID) && (CWorld::enables & Enables::Enable_Water)) {
+        if (group && (group->flags & BuildingGroup::F_HAS_LIQUID) && (CWorld::enables & Enables::Enable_Water)) {
             CWorldScene::sortTable.visMapObjDefGroupLiquidList.LinkToTail(mapObjDefGroup);
         }
 
@@ -2871,7 +2872,7 @@ void CWorldScene::AddMapObjDefGroupToSortTable(uint32_t groupNum, void* param) {
         CWorldScene::GetNearestCornerToCamera(&mapObjDefGroup->aaBox, &nearest);
         mapObjDefGroup->distanceToCamera = CWorldScene::camPlane.n.z * nearest.z + CWorldScene::camPlane.n.y * nearest.y + CWorldScene::camPlane.n.x * nearest.x + CWorldScene::camPlane.d;
 
-        if (group->flags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR_LIT) {
+        if (group->flags & BuildingGroup::F_EXTERIOR_LIT) {
             CWorldScene::s_hasPendingExteriorGroups = 1;
         }
 
@@ -3234,7 +3235,7 @@ void CWorldScene::CullMapObjDefGroups(CSortEntry* sortEntry, CRect* rect, uint32
         // Debug features: with portal culling off (CWorld::NoPortalCulling) the interior groups are sorted
         // here too. Neither occlusion hides them (a dungeon under the terrain is what it shows), and their doodads are
         // culled to the group's frustums as the game culls an interior group's (CullMapObjDefGroup).
-        if (CWorld::NoPortalCulling() && !(mapObjDef->mapObj->GetGroupFlags(group->groupNum) & (CMapObjGroup::MOGP_FLAGS::F_ALWAYS_DRAW | CMapObjGroup::MOGP_FLAGS::F_EXTERIOR))) {
+        if (CWorld::NoPortalCulling() && !(mapObjDef->mapObj->GetGroupFlags(group->groupNum) & (BuildingGroup::F_ALWAYS_DRAW | BuildingGroup::F_EXTERIOR))) {
             if (CWorldScene::frustumStack[CWorldScene::frustumIndex].Cull(group->aaBox)) {
                 mapObjDef->CullMapObjDefGroupFromExterior(group, rect, 1);
             }
@@ -3265,7 +3266,7 @@ void CWorldScene::CullMapObjDefGroup() {
         STORM_ASSERT(mapObj);
         uint32_t groupFlags = mapObj->GetGroupFlags(group->groupNum);
 
-        if (mapObjDef != CWorldScene::s_viewerMapObjDef && (groupFlags & (CMapObjGroup::MOGP_FLAGS::F_ALWAYS_DRAW | CMapObjGroup::MOGP_FLAGS::F_EXTERIOR))) {
+        if (mapObjDef != CWorldScene::s_viewerMapObjDef && (groupFlags & (BuildingGroup::F_ALWAYS_DRAW | BuildingGroup::F_EXTERIOR))) {
             continue;
         }
 

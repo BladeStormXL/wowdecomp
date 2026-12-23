@@ -1,3 +1,4 @@
+#include "game/world/buildings/BuildingData.h"
 #include "game/world/liquid/LiquidGeomFactories.h"
 #include "engine/memory/CDataAllocator.h"
 #include "engine/graphics/device/gpu-resources/CGxBuf.h"
@@ -98,7 +99,7 @@ bool Liquid::CChunkGeomFactory::SetTransform(C44Matrix* transform) {
 // VERIFY: 05f0b938 manual
 // OFFSET: 0x007D43F0
 void Liquid::CMeshGeomFactory::GetBuffers(EGxVertexBufferFormat vtxFormat, CGxBuf** vtxBuffer, CGxBuf** idxBuffer, CGxBatch* batch) {
-    if (static_cast<uint16_t>(this->m_mapObjGroup->liquidMaterialId) >= static_cast<uint32_t>(this->m_mapObj->materialCount)) {
+    if (static_cast<uint16_t>(this->m_mapObjGroup->liquidMaterialId) >= static_cast<uint32_t>(this->m_mapObj->MaterialCount())) {
         SErrDisplayAppFatal("Water in chunk \"%s\" of object \"%s\" has no materialId.", this->m_mapObjGroup->groupName, this->m_mapObj->wmoName);
     }
 

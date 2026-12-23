@@ -1,3 +1,4 @@
+#include "game/world/buildings/BuildingData.h"
 #include "game/world/map/CMap.h"
 #include "game/entities/units/Types.h"
 #include "game/world/lighting/WorldLightingConstants.h"
@@ -691,7 +692,7 @@ void CMap::PrepareMapObjDef(CMapObjDef* mapObjDef, CMapObj* mapObj) {
     CWorldMath::TransformAABox(mapObjDef->mat, aaBox, mapObjDef->bbox);
     CShadowMaps::OnMapObjDefPlace(mapObjDef);
     mapObjDef->argbColor = *reinterpret_cast<uint32_t*>(&mapObj->argbColor);
-    mapObjDef->lightsArray.SetCount(mapObj->ligtsCount);
+    mapObjDef->lightsArray.SetCount(mapObj->LightCount());
 
     for (uint32_t i = 0; i < mapObjDef->lightsArray.Count(); i++) {
         mapObjDef->lightsArray[i] = nullptr;
@@ -903,12 +904,12 @@ void CMapObjDef::UpdateMoved(CMapObjDef* mapObjDef) {
         CMapObjGroup* group = owner->GetGroup(defGroup->groupNum, 0);
 
         if (group) {
-            for (int32_t i = 0; i < group->lightRefListCount; i++) {
-                uint16_t lightIndex = group->lightRefList[i];
+            for (int32_t i = 0; i < group->LightRefCount(); i++) {
+                uint16_t lightIndex = group->data->lights[i];
                 CMapLight* light = mapObjDef->lightsArray.m_data[lightIndex];
 
                 if (light) {
-                    light->light.SetPosition(owner->lightList[lightIndex].position * mapObjDef->mat);
+                    light->light.SetPosition(owner->root->lights[lightIndex].position * mapObjDef->mat);
 
                     if (!(defGroup->flags & MAPOBJ_FLAG_INTERIOR)) {
                         CMap::UpdateLight(light);
@@ -964,7 +965,7 @@ void CMapObjDef::LinkDoodadDef(CMapDoodadDef* doodadDef, CMapObjDef* mapObjDef, 
     for (CMapBaseObjLink* link = mapObjDef->groupLinkList.Head(); link; link = mapObjDef->groupLinkList.Next(link)) {
         CMapObjDefGroup* group = static_cast<CMapObjDefGroup*>(link->owner);
 
-        if (mapObj->GetGroupFlags(group->groupNum) & (CMapObjGroup::MOGP_FLAGS::F_ALWAYS_DRAW | CMapObjGroup::MOGP_FLAGS::F_UNKNOWN_0x400000 | CMapObjGroup::MOGP_FLAGS::F_UNREACHABLE)) {
+        if (mapObj->GetGroupFlags(group->groupNum) & (BuildingGroup::F_ALWAYS_DRAW | BuildingGroup::F_UNKNOWN_0x400000 | BuildingGroup::F_UNREACHABLE)) {
             continue;
         }
 

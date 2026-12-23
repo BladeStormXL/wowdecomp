@@ -1,3 +1,4 @@
+#include "game/world/buildings/BuildingData.h"
 #include "game/world/buildings/MapObjDef.h"
 #include "engine/storm/storm.h"
 #include "game/world/liquid/Liquid.h"
@@ -166,7 +167,7 @@ void CMapObjDef::CullMapObjDefGroupFromExterior(CMapObjDefGroup* mapObjDefGroup,
         // through its portals, an interior one with the interior fog as RenderThruPortals gives it.
         if (CWorld::NoPortalCulling()) {
             const int32_t wasInterior = s_curGroupIsInterior;
-            s_curGroupIsInterior = !(groupFlags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR_CLASSIFICATION_MASK);
+            s_curGroupIsInterior = !(groupFlags & BuildingGroup::F_EXTERIOR_CLASSIFICATION_MASK);
             this->mapObj->InvokeRenderCallback(mapObjDefGroup->groupNum);
             s_curGroupIsInterior = wasInterior;
             CWorldScene::FrustumPop();
@@ -174,13 +175,13 @@ void CMapObjDef::CullMapObjDefGroupFromExterior(CMapObjDefGroup* mapObjDefGroup,
         }
 #endif
 
-        if (groupFlags & CMapObjGroup::MOGP_FLAGS::F_ALWAYS_DRAW) {
+        if (groupFlags & BuildingGroup::F_ALWAYS_DRAW) {
             this->mapObj->InvokeRenderCallback(mapObjDefGroup->groupNum);
             CWorldScene::FrustumPop();
             return;
         }
 
-        if (groupFlags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR) {
+        if (groupFlags & BuildingGroup::F_EXTERIOR) {
             CRect ndcRect;
             ndcRect.minY = rect->minY * 2.0f - 1.0f;
             ndcRect.minX = rect->minX * 2.0f - 1.0f;
@@ -291,11 +292,12 @@ CMapObjDef::~CMapObjDef() {
 int32_t CMapObjDef::GetGroundType(uint32_t groupNum, uint16_t faceIndex) {
     CMapObjGroup* group = this->mapObj->GetGroup(groupNum, 0);
 
-    if (group && faceIndex < group->polyListSize) {
-        SMOPoly* poly = &group->polyList[faceIndex];
+    if (group && faceIndex < group->FaceCount()) {
+        // A face that is only there to collide has no material, and so no ground type.
+        uint16_t material = group->data->faces.material[faceIndex];
 
-        if (poly) {
-            return this->mapObj->GetMaterial(poly->materialId)->groundType;
+        if (material < this->mapObj->root->materials.size()) {
+            return this->mapObj->root->materials[material].groundType;
         }
     }
 

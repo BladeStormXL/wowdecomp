@@ -1,3 +1,4 @@
+#include "game/world/buildings/BuildingData.h"
 #include "game/world/buildings/MapObjGroup.h"
 #include "engine/storm/storm.h"
 #include "game/world/map/MapDefs.h"
@@ -31,20 +32,18 @@ VBBList CMapObjGroup::vertexVBList;
 // STATIC: 0x00AEEE80
 VBBList CMapObjGroup::indexVBList;
 
-// STATIC: 0x00AEEEA8
-TSExplicitList<CMapObjGroup::VertArray, offsetof(CMapObjGroup::VertArray, m_link)> CMapObjGroup::s_freeVertArrays;
+std::vector<uint32_t> BspQuery::testFaces;
+std::vector<uint32_t> BspQuery::hitFaces;
 
-// STATIC: 0x00D25BF8
-uint16_t BspQuery::testFaces[BspQuery::MAX_FACES];
+bool BspQuery::RayHitsFace(const C3Ray& ray, uint32_t face, float* t) const {
+    const BuildingFaces& faces = this->m_group->faces;
 
-// STATIC: 0x00D29BF8
-uint16_t BspQuery::hitFaces[BspQuery::MAX_FACES];
+    if (faces.indices32.empty()) {
+        return NTempest::Intersect(ray, this->m_group->positions.data(), &faces.indices16[3 * face], t, nullptr, 0.002f);
+    }
 
-// STATIC: 0x00D2DBF8
-uint32_t BspQuery::testFaceSub;
-
-// STATIC: 0x00D2DBFC
-uint32_t BspQuery::hitFaceSub;
+    return NTempest::Intersect(ray, this->m_group->positions.data(), &faces.indices32[3 * face], t, nullptr, 0.002f);
+}
 
 // STATIC: 0x00CB7528
 uint32_t World::TriData::statusFlags;
@@ -62,7 +61,7 @@ uint32_t World::TriData::indexCursor;
 uint32_t World::TriData::matrixPoolCount;
 
 // STATIC: 0x00CB7540
-uint16_t World::TriData::faceIndexPool[WORLD_TRI_POOL_LIMITS::TRI_QUERY_FACE_INDEX_CAPACITY];
+uint32_t World::TriData::faceIndexPool[WORLD_TRI_POOL_LIMITS::TRI_QUERY_FACE_INDEX_CAPACITY];
 
 // STATIC: 0x00CBF540
 uint16_t World::TriData::indexPool[WORLD_TRI_POOL_LIMITS::TRI_QUERY_INDEX_CAPACITY];
@@ -80,34 +79,28 @@ int32_t CMapObjGroup::GetLiquidType() const {
 }
 
 // OFFSET: 0x007C6C30
-void BspQuery_Segment::operator()(uint16_t face) {
-    uint16_t polyBits = *reinterpret_cast<const uint16_t*>(&this->m_faces[face]);
+void BspQuery_Segment::operator()(uint32_t face) {
+    // The file had the flags of a face and its material in two bytes, and the test read them as one number: the
+    // two high bits of what is ignored were so compared with the low bits of the material. Kept as it was.
+    uint16_t materialId = this->m_group->faces.material[face];
+    uint16_t polyBits = static_cast<uint16_t>((this->m_group->faces.flags[face] & 0xFF) | ((materialId & 0xFF) << 8));
 
     if (this->faceIgnoreFlags & polyBits) {
         return;
     }
 
-    uint8_t materialId = this->m_faces[face].materialId;
-    uint16_t ignoreMask = (materialId == 0xFF || !this->materials[materialId].blendMode) ? SMOPoly::IGNORE_OPAQUE : SMOPoly::IGNORE_BLENDED;
+    uint16_t ignoreMask = (materialId == BuildingFace::NO_MATERIAL || !this->materials[materialId].blendMode) ? BuildingFace::IGNORE_OPAQUE : BuildingFace::IGNORE_BLENDED;
 
     if (this->faceIgnoreFlags & ignoreMask) {
         return;
     }
 
-    if (BspQuery::testFaceSub >= BspQuery::MAX_FACES) {
-        if (this->m_overflowFlags) {
-            *this->m_overflowFlags |= WORLD_TRI_QUERY_STATUS::TRI_QUERY_STATUS_OVERFLOW;
-        }
-
-        return;
-    }
-
-    BspQuery::testFaces[BspQuery::testFaceSub++] = face;
-    this->m_faces[face].flags |= SMOPoly::F_COLLIDE_HIT;
+    BspQuery::testFaces.push_back(face);
+    this->m_group->faces.flags[face] |= BuildingFace::F_COLLIDE_HIT;
 
     float t = 0.0f;
 
-    if (!NTempest::Intersect(this->ray, this->m_vertexList, &this->m_indices[3 * face], &t, nullptr, 0.002f)) {
+    if (!this->RayHitsFace(this->ray, face, &t)) {
         return;
     }
 
@@ -116,8 +109,7 @@ void BspQuery_Segment::operator()(uint16_t face) {
     }
 
     this->maxT = t;
-    BspQuery::hitFaces[0] = face;
-    BspQuery::hitFaceSub = 1;
+    BspQuery::hitFaces.assign(1, face);
     *this->hitT = t * this->oosegMag;
 
     if (*this->hitT > this->origHitT) {
@@ -132,7 +124,7 @@ bool BspQuery_Segment::GetFaceIndicesUsingCache(const CAaBsp& aaBsp, const CAaBs
         return false;
     }
 
-    CAaBspNodeDigest* digest = g_BspDigestCache->GetDigest(aaBsp, node, this->m_faces, this->m_vertexList, this->m_indices);
+    CAaBspNodeDigest* digest = g_BspDigestCache->GetDigest(aaBsp, node, *this->m_group);
 
     if (!digest) {
         return false;
@@ -204,34 +196,26 @@ bool BspQuery_Segment::GetFaceIndicesUsingCache(const CAaBsp& aaBsp, const CAaBs
 
     for (uint32_t i = 0; i < digest->m_nFaces; i++) {
         uint16_t ignore = this->faceIgnoreFlags;
-        uint16_t face = digest->m_faceIndices[i];
+        uint32_t face = digest->m_faceIndices[i];
 
         if (ignore & digest->m_faceFlags[i]) {
             continue;
         }
 
-        SMOPoly& poly = this->m_faces[face];
+        uint16_t materialId = this->m_group->faces.material[face];
 
-        if (ignore & poly.flags) {
+        if (ignore & this->m_group->faces.flags[face]) {
             continue;
         }
 
-        uint16_t ignoreMask = (poly.materialId == 0xFF || !this->materials[poly.materialId].blendMode) ? SMOPoly::IGNORE_OPAQUE : SMOPoly::IGNORE_BLENDED;
+        uint16_t ignoreMask = (materialId == BuildingFace::NO_MATERIAL || !this->materials[materialId].blendMode) ? BuildingFace::IGNORE_OPAQUE : BuildingFace::IGNORE_BLENDED;
 
         if (ignore & ignoreMask) {
             continue;
         }
 
-        if (BspQuery::testFaceSub >= BspQuery::MAX_FACES) {
-            if (this->m_overflowFlags) {
-                *this->m_overflowFlags |= WORLD_TRI_QUERY_STATUS::TRI_QUERY_STATUS_OVERFLOW;
-            }
-
-            break;
-        }
-
-        BspQuery::testFaces[BspQuery::testFaceSub++] = face;
-        poly.flags |= SMOPoly::F_COLLIDE_HIT;
+        BspQuery::testFaces.push_back(face);
+        this->m_group->faces.flags[face] |= BuildingFace::F_COLLIDE_HIT;
 
         const uint16_t* verts = &digest->m_faceVertexIndices[3 * i];
 
@@ -250,8 +234,7 @@ bool BspQuery_Segment::GetFaceIndicesUsingCache(const CAaBsp& aaBsp, const CAaBs
         }
 
         this->maxT = t;
-        BspQuery::hitFaces[0] = face;
-        BspQuery::hitFaceSub = 1;
+        BspQuery::hitFaces.assign(1, face);
         *this->hitT = t * this->oosegMag;
 
         if (*this->hitT > this->origHitT) {
@@ -262,24 +245,15 @@ bool BspQuery_Segment::GetFaceIndicesUsingCache(const CAaBsp& aaBsp, const CAaBs
     return true;
 }
 
-// VERIFY: e3cbf054 manual
-// OFFSET: 0x007C75E0
-void CMapObjGroup::AsyncFailedCallback(CAsyncObject* object) {
-    void* buffer = object->buffer;
-    AsyncFileReadDestroyObject(object);
-    SMemFree(buffer, __FILE__, __LINE__, 0);
-}
-
 // VERIFY: 1ac7bf30 manual
 // OFFSET: 0x007C7610
 BspQuery::~BspQuery() {
-    while (BspQuery::testFaceSub) {
-        BspQuery::testFaceSub--;
-        this->m_faces[BspQuery::testFaces[BspQuery::testFaceSub]].flags &= ~SMOPoly::F_COLLIDE_HIT;
+    for (uint32_t face : BspQuery::testFaces) {
+        this->m_group->faces.flags[face] &= ~BuildingFace::F_COLLIDE_HIT;
     }
 
-    BspQuery::hitFaceSub = 0;
-    BspQuery::testFaceSub = 0;
+    BspQuery::hitFaces.clear();
+    BspQuery::testFaces.clear();
 }
 
 // VERIFY: 8fcd1fbd auto
@@ -317,12 +291,10 @@ static uint8_t CullLiquidVertexZ(const CAaBox& box, const C3Vector& vertex) {
 
 // VERIFY: 1bcdfc19 auto
 // OFFSET: 0x007C78E0
-BspQuery_Segment::BspQuery_Segment(SMOPoly* faces, C3Vector* vertexList, uint16_t* indices, const C3Segment& seg, float* hitT, uint16_t faceIgnoreFlags, SMOMaterial* materials) {
+BspQuery_Segment::BspQuery_Segment(BuildingGroup& group, const C3Segment& seg, float* hitT, uint16_t faceIgnoreFlags, const BuildingMaterial* materials) {
     STORM_ASSERT(hitT);
 
-    this->m_faces = faces;
-    this->m_vertexList = vertexList;
-    this->m_indices = indices;
+    this->m_group = &group;
     this->m_overflowFlags = nullptr;
     this->hitT = hitT;
     this->seg.start = C3Vector(0.0f, 0.0f, 0.0f);
@@ -330,7 +302,7 @@ BspQuery_Segment::BspQuery_Segment(SMOPoly* faces, C3Vector* vertexList, uint16_
     this->ray.origin = C3Vector(0.0f, 0.0f, 0.0f);
     this->ray.dir = C3Vector(0.0f, 0.0f, 0.0f);
     this->materials = materials;
-    this->faceIgnoreFlags = faceIgnoreFlags | SMOPoly::F_COLLIDE_HIT;
+    this->faceIgnoreFlags = faceIgnoreFlags | BuildingFace::F_COLLIDE_HIT;
     this->unused_0054 = CMap::s_useSSE;
     this->ray.origin = seg.start;
     this->ray.dir = C3Vector(seg.end.x - seg.start.x, seg.end.y - seg.start.y, seg.end.z - seg.start.z);
@@ -351,22 +323,22 @@ BspQuery_Segment::BspQuery_Segment(SMOPoly* faces, C3Vector* vertexList, uint16_
 // OFFSET: 0x007C7AE0
 void CMapObjGroup::GetTrisFromQuery(World::TriData* triData, BspQuery& q, CMapObjDef* mapObjDef, uint32_t statusFlags) {
     if (CWorld::enables & Enables::Enable_CollisionDebug) {
-        for (uint32_t i = 0; i < BspQuery::testFaceSub; i++) {
+        for (uint32_t i = 0; i < BspQuery::testFaces.size(); i++) {
             uint32_t base = 3 * BspQuery::testFaces[i];
-            C3Vector c = this->vertexList[this->indices[base + 2]] * mapObjDef->mat;
-            C3Vector b = this->vertexList[this->indices[base + 1]] * mapObjDef->mat;
-            C3Vector a = this->vertexList[this->indices[base]] * mapObjDef->mat;
+            C3Vector c = this->data->positions[this->data->faces.Corner(base + 2)] * mapObjDef->mat;
+            C3Vector b = this->data->positions[this->data->faces.Corner(base + 1)] * mapObjDef->mat;
+            C3Vector a = this->data->positions[this->data->faces.Corner(base)] * mapObjDef->mat;
             CFacet facet(a, b, c);
             CImVector color;
             *reinterpret_cast<uint32_t*>(&color) = 0x7FFF0000;
             CMap::TestQueryAdd(facet, color, nullptr);
         }
 
-        for (uint32_t i = 0; i < BspQuery::hitFaceSub; i++) {
+        for (uint32_t i = 0; i < BspQuery::hitFaces.size(); i++) {
             uint32_t base = 3 * BspQuery::hitFaces[i];
-            C3Vector c = this->vertexList[this->indices[base + 2]] * mapObjDef->mat;
-            C3Vector b = this->vertexList[this->indices[base + 1]] * mapObjDef->mat;
-            C3Vector a = this->vertexList[this->indices[base]] * mapObjDef->mat;
+            C3Vector c = this->data->positions[this->data->faces.Corner(base + 2)] * mapObjDef->mat;
+            C3Vector b = this->data->positions[this->data->faces.Corner(base + 1)] * mapObjDef->mat;
+            C3Vector a = this->data->positions[this->data->faces.Corner(base)] * mapObjDef->mat;
             CFacet facet(a, b, c);
             CImVector color;
             *reinterpret_cast<uint32_t*>(&color) = 0x7F00FF00;
@@ -376,11 +348,9 @@ void CMapObjGroup::GetTrisFromQuery(World::TriData* triData, BspQuery& q, CMapOb
 
     World::TriData::statusFlags |= statusFlags;
 
-    STORM_ASSERT(q.hitFaceSub <= BspQuery::MAX_FACES && "Too many triangles were queried in CMapObjGroup::GetTrisFromQuery()");
+    uint32_t hitCount = static_cast<uint32_t>(BspQuery::hitFaces.size());
 
-    uint32_t hitCount = BspQuery::hitFaceSub;
-
-    if (!hitCount || hitCount > BspQuery::MAX_FACES) {
+    if (!hitCount) {
         return;
     }
 
@@ -394,40 +364,40 @@ void CMapObjGroup::GetTrisFromQuery(World::TriData* triData, BspQuery& q, CMapOb
 
     uint16_t* indices;
 
-    if (World::TriData::indexCursor + 3 * BspQuery::hitFaceSub >= WORLD_TRI_POOL_LIMITS::TRI_QUERY_INDEX_CAPACITY) {
+    if (World::TriData::indexCursor + 3 * hitCount >= WORLD_TRI_POOL_LIMITS::TRI_QUERY_INDEX_CAPACITY) {
         World::TriData::statusFlags |= WORLD_TRI_QUERY_STATUS::TRI_QUERY_STATUS_OVERFLOW;
         indices = nullptr;
     } else {
         indices = &World::TriData::indexPool[World::TriData::indexCursor];
-        World::TriData::indexCursor += 3 * BspQuery::hitFaceSub;
+        World::TriData::indexCursor += 3 * hitCount;
     }
 
-    uint16_t* tris;
+    uint32_t* tris;
 
-    if (World::TriData::faceIndexCursor + BspQuery::hitFaceSub >= WORLD_TRI_POOL_LIMITS::TRI_QUERY_FACE_INDEX_CAPACITY) {
+    if (World::TriData::faceIndexCursor + hitCount >= WORLD_TRI_POOL_LIMITS::TRI_QUERY_FACE_INDEX_CAPACITY) {
         World::TriData::statusFlags |= WORLD_TRI_QUERY_STATUS::TRI_QUERY_STATUS_OVERFLOW;
         tris = nullptr;
     } else {
         tris = &World::TriData::faceIndexPool[World::TriData::faceIndexCursor];
-        World::TriData::faceIndexCursor += BspQuery::hitFaceSub;
+        World::TriData::faceIndexCursor += hitCount;
     }
 
     batch->matrix = &mapObjDef->mat;
-    batch->vertices = this->vertexList;
-    batch->normalList = this->normalList;
+    batch->vertices = this->data->positions.data();
+    batch->normalList = this->data->normals.data();
     STORM_ASSERT(tris);
-    batch->faceCount = BspQuery::hitFaceSub;
+    batch->faceCount = hitCount;
     STORM_ASSERT(indices);
-    batch->indexCount = 3 * BspQuery::hitFaceSub;
+    batch->indexCount = 3 * hitCount;
 
     uint16_t* out = indices;
 
-    for (uint32_t i = 0; i < BspQuery::hitFaceSub; i++) {
-        uint16_t face = BspQuery::hitFaces[i];
+    for (uint32_t i = 0; i < BspQuery::hitFaces.size(); i++) {
+        uint32_t face = BspQuery::hitFaces[i];
         tris[i] = face;
 
         for (uint32_t j = 0; j < 3; j++) {
-            uint16_t index = this->indices[3 * face + j];
+            uint16_t index = static_cast<uint16_t>(this->data->faces.Corner(3 * face + j));
             *out++ = index;
 
             if (index < batch->minVertexIndex) {
@@ -442,45 +412,6 @@ void CMapObjGroup::GetTrisFromQuery(World::TriData* triData, BspQuery& q, CMapOb
 
     batch->vertexIndices = indices;
     batch->faceIndices = tris;
-}
-
-// VERIFY: cdc665c6 auto
-// OFFSET: 0x007C7F10
-void CMapObjGroup::InitPtrs() {
-    this->groupName = nullptr;
-    this->polyList = nullptr;
-    this->vertexList = nullptr;
-    this->normalList = nullptr;
-    this->textureVertexList = nullptr;
-    this->textureVertexList2 = nullptr;
-    this->indices = nullptr;
-    this->stripIndices = nullptr;
-    this->batchList = nullptr;
-    this->stripBatches = nullptr;
-    this->lightRefList = nullptr;
-    this->doodadRefList = nullptr;
-    this->cvertexList = nullptr;
-    this->colorVertexListExtra = nullptr;
-    this->liquidVertexList = nullptr;
-    this->liquidTileList = nullptr;
-    this->liquidVertArray = nullptr;
-    this->portalStart = 0;
-    this->portalCount = 0;
-    this->unused_014C = 0;
-    this->polyListSize = 0;
-    this->vertexListCount = 0;
-    this->normalListCount = 0;
-    this->textureVertexListCount = 0;
-    this->indicesCount = 0;
-    this->stripIndexCount = 0;
-    this->batchListCount = 0;
-    this->lightRefListCount = 0;
-    this->doodadRefListCount = 0;
-    this->colorVertexListSize = 0;
-    this->liquidVerts.x = 0;
-    this->liquidVerts.y = 0;
-    this->liquidTiles.x = 0;
-    this->liquidTiles.y = 0;
 }
 
 // VERIFY: 88194c9d manual
@@ -509,11 +440,11 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
     if (format == GxVBF_PNCT) {
         CGxVertexPNCT* vertex = reinterpret_cast<CGxVertexPNCT*>(g_theGxDevicePtr->BufLock(buf));
 
-        if (this->cvertexList) {
-            for (uint32_t i = 0; i < static_cast<uint32_t>(this->vertexListCount); i++, vertex++) {
-                vertex->m_position = this->vertexList[i];
-                vertex->m_normal = this->normalList[i];
-                CImVector& source = this->cvertexList[i];
+        if (!this->data->colors.empty()) {
+            for (uint32_t i = 0; i < static_cast<uint32_t>(this->data->positions.size()); i++, vertex++) {
+                vertex->m_position = this->data->positions[i];
+                vertex->m_normal = this->data->normals[i];
+                const CImVector& source = this->data->colors[i];
                 CImVector color;
 
                 if (g_theGxDevicePtr->Caps().m_colorFormat == GxCF_rgba) {
@@ -526,13 +457,13 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
                 }
 
                 vertex->m_color = color;
-                vertex->m_texture = this->textureVertexList[i];
+                vertex->m_texture = this->data->texCoords[0][i];
             }
         } else {
             CImVector base;
             base.a = 0xFF;
 
-            if (this->parent->header->flags & SMOHeader::FLAGS::UNIFIED_RENDER) {
+            if (this->parent->root->flags & BuildingRoot::UNIFIED_RENDER) {
                 base.b = 0;
                 base.g = 0;
                 base.r = 0;
@@ -542,9 +473,9 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
                 base.r = 0x7F;
             }
 
-            for (uint32_t i = 0; i < static_cast<uint32_t>(this->vertexListCount); i++, vertex++) {
-                vertex->m_position = this->vertexList[i];
-                vertex->m_normal = this->normalList[i];
+            for (uint32_t i = 0; i < static_cast<uint32_t>(this->data->positions.size()); i++, vertex++) {
+                vertex->m_position = this->data->positions[i];
+                vertex->m_normal = this->data->normals[i];
                 CImVector color;
 
                 if (g_theGxDevicePtr->Caps().m_colorFormat == GxCF_rgba) {
@@ -557,7 +488,7 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
                 }
 
                 vertex->m_color = color;
-                vertex->m_texture = this->textureVertexList[i];
+                vertex->m_texture = this->data->texCoords[0][i];
             }
         }
 
@@ -572,11 +503,11 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
 
     CGxVertexPNC2T2* vertex = reinterpret_cast<CGxVertexPNC2T2*>(g_theGxDevicePtr->BufLock(buf));
 
-    if (this->cvertexList) {
-        for (uint32_t i = 0; i < static_cast<uint32_t>(this->vertexListCount); i++, vertex++) {
-            vertex->m_position = this->vertexList[i];
-            vertex->m_normal = this->normalList[i];
-            CImVector& source = this->cvertexList[i];
+    if (!this->data->colors.empty()) {
+        for (uint32_t i = 0; i < static_cast<uint32_t>(this->data->positions.size()); i++, vertex++) {
+            vertex->m_position = this->data->positions[i];
+            vertex->m_normal = this->data->normals[i];
+            const CImVector& source = this->data->colors[i];
             CImVector color0;
 
             if (g_theGxDevicePtr->Caps().m_colorFormat == GxCF_rgba) {
@@ -591,7 +522,7 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
             vertex->m_color[0] = color0;
             CImVector zero;
             *reinterpret_cast<uint32_t*>(&zero) = 0;
-            CImVector& extra = this->colorVertexListExtra ? this->colorVertexListExtra[i] : zero;
+            const CImVector& extra = !this->data->colors2.empty() ? this->data->colors2[i] : zero;
             CImVector color1;
 
             if (g_theGxDevicePtr->Caps().m_colorFormat == GxCF_rgba) {
@@ -604,10 +535,10 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
             }
 
             vertex->m_color[1] = color1;
-            vertex->m_texture[0] = this->textureVertexList[i];
+            vertex->m_texture[0] = this->data->texCoords[0][i];
 
             C2Vector noTexture(0.0f, 0.0f);
-            C2Vector& texture1 = this->textureVertexList2 ? this->textureVertexList2[i] : noTexture;
+            const C2Vector& texture1 = !this->data->texCoords[1].empty() ? this->data->texCoords[1][i] : noTexture;
             vertex->m_texture[1].x = texture1.x;
             vertex->m_texture[1].y = texture1.y;
         }
@@ -615,7 +546,7 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
         CImVector base;
         base.a = 0xFF;
 
-        if (this->parent->header->flags & SMOHeader::FLAGS::UNIFIED_RENDER) {
+        if (this->parent->root->flags & BuildingRoot::UNIFIED_RENDER) {
             base.b = 0;
             base.g = 0;
             base.r = 0;
@@ -625,9 +556,9 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
             base.r = 0x7F;
         }
 
-        for (uint32_t i = 0; i < static_cast<uint32_t>(this->vertexListCount); i++, vertex++) {
-            vertex->m_position = this->vertexList[i];
-            vertex->m_normal = this->normalList[i];
+        for (uint32_t i = 0; i < static_cast<uint32_t>(this->data->positions.size()); i++, vertex++) {
+            vertex->m_position = this->data->positions[i];
+            vertex->m_normal = this->data->normals[i];
             CImVector color0;
 
             if (g_theGxDevicePtr->Caps().m_colorFormat == GxCF_rgba) {
@@ -642,7 +573,7 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
             vertex->m_color[0] = color0;
             CImVector zero;
             *reinterpret_cast<uint32_t*>(&zero) = 0;
-            CImVector& extra = this->colorVertexListExtra ? this->colorVertexListExtra[i] : zero;
+            const CImVector& extra = !this->data->colors2.empty() ? this->data->colors2[i] : zero;
             CImVector color1;
 
             if (g_theGxDevicePtr->Caps().m_colorFormat == GxCF_rgba) {
@@ -655,10 +586,10 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
             }
 
             vertex->m_color[1] = color1;
-            vertex->m_texture[0] = this->textureVertexList[i];
+            vertex->m_texture[0] = this->data->texCoords[0][i];
 
             C2Vector noTexture(0.0f, 0.0f);
-            C2Vector& texture1 = this->textureVertexList2 ? this->textureVertexList2[i] : noTexture;
+            const C2Vector& texture1 = !this->data->texCoords[1].empty() ? this->data->texCoords[1][i] : noTexture;
             vertex->m_texture[1].x = texture1.x;
             vertex->m_texture[1].y = texture1.y;
         }
@@ -671,19 +602,19 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
 // VERIFY: 745d4cbb manual
 // OFFSET: 0x007C8A70
 void CMapObjGroup::FillTransparencyVB(CGxBuf* buf) {
-    STORM_ASSERT(this->cvertexList);
-    uint32_t count = this->batchList[this->transBatchCount - 1].vertexEnd + 1;
+    STORM_ASSERT(!this->data->colors.empty());
+    uint32_t count = this->data->batches[this->transBatchCount - 1].vertexEnd + 1;
     CGxVertexPNCT* vertex = reinterpret_cast<CGxVertexPNCT*>(g_theGxDevicePtr->BufLock(buf));
 
     for (uint32_t i = 0; i < count; i++, vertex++) {
-        vertex->m_position = this->vertexList[i];
-        vertex->m_normal = this->normalList[i];
+        vertex->m_position = this->data->positions[i];
+        vertex->m_normal = this->data->normals[i];
 
         CImVector gray;
         gray.b = 0x7F;
         gray.g = 0x7F;
         gray.r = 0x7F;
-        gray.a = this->cvertexList[i].a;
+        gray.a = this->data->colors[i].a;
         CImVector color;
 
         if (g_theGxDevicePtr->Caps().m_colorFormat == GxCF_rgba) {
@@ -696,7 +627,7 @@ void CMapObjGroup::FillTransparencyVB(CGxBuf* buf) {
         }
 
         vertex->m_color = color;
-        vertex->m_texture = this->textureVertexList[i];
+        vertex->m_texture = this->data->texCoords[0][i];
     }
 
     g_theGxDevicePtr->BufUnlock(buf, 0);
@@ -707,7 +638,7 @@ void CMapObjGroup::FillTransparencyVB(CGxBuf* buf) {
 // OFFSET: 0x007C8B90
 void CMapObjGroup::UploadIndexBuffer(CGxBuf* buf) {
     char* data = g_theGxDevicePtr->BufLock(buf);
-    memcpy(data, this->indices, sizeof(uint16_t) * this->indicesCount);
+    this->CopyIndices(reinterpret_cast<uint16_t*>(data));
     g_theGxDevicePtr->BufUnlock(buf, 0);
     buf->m_hasData = 1;
 }
@@ -718,9 +649,9 @@ int32_t CMapObjGroup::FindLiquidType() const {
     int32_t count = this->liquidTiles.x * this->liquidTiles.y;
 
     for (int32_t i = 0; i < count; i++) {
-        uint8_t type = this->liquidTileList[i].flags & SMOLTile::LIQUID_TYPE_MASK;
+        uint8_t type = this->data->liquid.tiles[i].flags & BuildingLiquidTile::LIQUID_TYPE_MASK;
 
-        if (type != SMOLTile::LIQUID_TYPE_NONE) {
+        if (type != BuildingLiquidTile::LIQUID_TYPE_NONE) {
             return type + 1;
         }
     }
@@ -738,10 +669,9 @@ void CMapObjGroup::Init() {
     this->bbox.t = C3Vector(0.0f, 0.0f, 0.0f);
     this->unused_00D0 = 0;
     this->minimapTag = 0;
-    this->rawData = nullptr;
-    this->fileSize = 0;
     this->parent = nullptr;
     this->asyncObject = nullptr;
+    this->load = nullptr;
     this->portalStart = 0;
     this->portalCount = 0;
     for (uint32_t i = 0; i < sizeof(this->fogs) / sizeof(this->fogs[0]); i++) {
@@ -763,7 +693,8 @@ void CMapObjGroup::Init() {
     this->liquidVBRefCount = 0;
     this->liquidType = 0;
     this->numSharedTiles = -1;
-    this->InitPtrs();
+    this->groupName = nullptr;
+    this->data = std::make_unique<BuildingGroup>();
 }
 
 // VERIFY: 8696dab8 manual
@@ -777,7 +708,7 @@ void CMapObjGroup::SetVertexVB() {
         vertexSize = sizeof(CGxVertexPNC2T2);
     }
 
-    CGxBuf* buf = this->vertsBlock ? this->vertsBlock->buf : g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, vertexSize, this->vertexListCount);
+    CGxBuf* buf = this->vertsBlock ? this->vertsBlock->buf : g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, vertexSize, this->VertexCount());
 
     if (!buf->m_hasData || !buf->m_valid) {
         this->FillVertexVB(buf, format);
@@ -789,7 +720,7 @@ void CMapObjGroup::SetVertexVB() {
 // VERIFY: a3616c6f auto
 // OFFSET: 0x007C9D20
 void CMapObjGroup::SetTransparencyVB() {
-    CGxBuf* buf = this->transparencyVertsBlock ? this->transparencyVertsBlock->buf : g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, sizeof(CGxVertexPNCT), this->batchList[this->transBatchCount - 1].vertexEnd + 1);
+    CGxBuf* buf = this->transparencyVertsBlock ? this->transparencyVertsBlock->buf : g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, sizeof(CGxVertexPNCT), this->data->batches[this->transBatchCount - 1].vertexEnd + 1);
 
     if (!buf->m_hasData || !buf->m_valid) {
         this->FillTransparencyVB(buf);
@@ -801,7 +732,7 @@ void CMapObjGroup::SetTransparencyVB() {
 // VERIFY: 4dd1515d auto
 // OFFSET: 0x007C9D80
 void CMapObjGroup::SetIndexVB() {
-    CGxBuf* buf = this->indicesBlock ? this->indicesBlock->buf : g_theGxDevicePtr->BufStream(GxPoolTarget_Index, sizeof(uint16_t), this->indicesCount);
+    CGxBuf* buf = this->indicesBlock ? this->indicesBlock->buf : g_theGxDevicePtr->BufStream(GxPoolTarget_Index, sizeof(uint16_t), this->IndexCount());
 
     if (!buf->m_hasData || !buf->m_valid) {
         this->UploadIndexBuffer(buf);
@@ -813,17 +744,17 @@ void CMapObjGroup::SetIndexVB() {
 // VERIFY: 13d55b84 manual
 // OFFSET: 0x007CB0C0
 bool CMapObjGroup::GetTris(const C3Segment& seg, float* dist, uint32_t flags, uint16_t faceIgnoreFlags, World::TriData* triData, CMapObjDef* mapObjDef) {
-    SMOMaterial* materials = this->parent->materialList;
+    BuildingMaterial* materials = this->parent->root->materials.data();
     uint32_t batchCount = World::TriData::nBatches;
 
-    BspQuery_Segment query(this->polyList, this->vertexList, this->indices, seg, dist, faceIgnoreFlags, materials);
+    BspQuery_Segment query(*this->data, seg, dist, faceIgnoreFlags, materials);
     CAaBsp_Query_Segment<BspQuery_Segment> bspQuery;
     bspQuery.m_aaBsp = &this->aaBsp;
     bspQuery.m_f = &query;
     bspQuery.GetFaceIndices(0, seg, this->aaBsp.aaBox);
     this->GetTrisFromQuery(triData, query, mapObjDef, WORLD_TRI_QUERY_STATUS::TRI_QUERY_STATUS_NONE);
 
-        if ((flags & WORLD_QUERY_LIQUID_MASK) && (this->flags & CMapObjGroup::MOGP_FLAGS::F_HAS_LIQUID)) {
+        if ((flags & WORLD_QUERY_LIQUID_MASK) && (this->flags & BuildingGroup::F_HAS_LIQUID)) {
         this->VectorIntersectLiquid(seg, dist, flags, triData, mapObjDef);
     }
 
@@ -860,22 +791,6 @@ VBBList::Block* VBBList::AllocBlock() {
     block->buf = nullptr;
     block->bufPool = nullptr;
     return block;
-}
-
-// VERIFY: 0a4b9b8f manual
-// OFFSET: 0x007CB520
-void CMapObjGroup::AllocVertArray(CMapObjGroup::VertArray** vertArray, uint32_t count) {
-    *vertArray = CMapObjGroup::s_freeVertArrays.Head();
-
-    if (!*vertArray) {
-        void* mem = SMemAlloc(sizeof(CMapObjGroup::VertArray), __FILE__, __LINE__, 0x8);
-        CMapObjGroup::VertArray* created = mem ? new (mem) CMapObjGroup::VertArray() : nullptr;
-        CMapObjGroup::s_freeVertArrays.LinkToTail(created);
-        *vertArray = created;
-    }
-
-    (*vertArray)->m_link.Unlink();
-    (*vertArray)->m_verts.SetCount(count);
 }
 
 // VERIFY: 0ecccc4f manual
@@ -971,7 +886,6 @@ void VBBList::Destroy() {
 void CMapObjGroup::Destroy() {
     CMapObjGroup::vertexVBList.Destroy();
     CMapObjGroup::indexVBList.Destroy();
-    CMapObjGroup::s_freeVertArrays.Clear();
 }
 
 
@@ -1019,7 +933,7 @@ bool CMapObjGroup::QueryLiquid(const C3Vector& pos, int32_t* liquidType, float* 
         return false;
     }
 
-    if ((this->liquidTileList[tile.y * this->liquidTiles.x + tile.x].flags & SMOLTile::LIQUID_TYPE_MASK) == SMOLTile::LIQUID_TYPE_NONE) {
+    if ((this->data->liquid.tiles[tile.y * this->liquidTiles.x + tile.x].flags & BuildingLiquidTile::LIQUID_TYPE_MASK) == BuildingLiquidTile::LIQUID_TYPE_NONE) {
         return false;
     }
 
@@ -1029,11 +943,11 @@ bool CMapObjGroup::QueryLiquid(const C3Vector& pos, int32_t* liquidType, float* 
     int32_t v1 = this->liquidVerts.x + v0;
     float offset = (g_liquidTypeDB.GetRecord(type)->m_flags & LIQUID_TYPE_FLAG_WATER_WALKING) ? 0.01f : 0.0f;
 
-    const SMOLVert* verts = this->liquidVertexList;
-    float h0 = verts[v0].m_waterVert.height;
-    float top = h0 + (verts[v0 + 1].m_waterVert.height - h0) * dx;
-    float h2 = verts[v1].m_waterVert.height;
-    float bottom = h2 + (verts[v1 + 1].m_waterVert.height - h2) * dx;
+    const BuildingLiquidVertex* verts = this->data->liquid.vertices.data();
+    float h0 = verts[v0].height;
+    float top = h0 + (verts[v0 + 1].height - h0) * dx;
+    float h2 = verts[v1].height;
+    float bottom = h2 + (verts[v1 + 1].height - h2) * dx;
     float height = top + (bottom - top) * dy;
 
     if (offset + height <= pos.z) {
@@ -1053,11 +967,11 @@ uint32_t CMapObjGroup::GetNumSharedTiles() {
     }
 
     int32_t count = 0;
-    const SMOLTile* tile = this->liquidTileList;
+    const BuildingLiquidTile* tile = this->data->liquid.tiles.data();
 
     for (int32_t y = 0; y < this->liquidTiles.y; y++) {
         for (int32_t x = 0; x < this->liquidTiles.x; x++) {
-            if ((tile->flags & SMOLTile::LIQUID_TYPE_MASK) != SMOLTile::LIQUID_TYPE_NONE && (tile->flags & SMOLTile::SHARED_MASK)) {
+            if ((tile->flags & BuildingLiquidTile::LIQUID_TYPE_MASK) != BuildingLiquidTile::LIQUID_TYPE_NONE && (tile->flags & BuildingLiquidTile::SHARED_MASK)) {
                 count++;
             }
 
@@ -1067,37 +981,6 @@ uint32_t CMapObjGroup::GetNumSharedTiles() {
 
     this->numSharedTiles = count;
     return count;
-}
-
-// VERIFY: e95ab74c manual
-// OFFSET: 0x007C8C60
-void CMapObjGroup::GenLiquidVerts() {
-    float x = this->liquidCorner.x;
-    float y = this->liquidCorner.y;
-    C3Vector* out = this->liquidVertArray->m_verts.m_data;
-    const SMOLVert* vert = this->liquidVertexList;
-
-    this->liquidHeight = vert->m_waterVert.height;
-    this->liquidMaxHeight = vert->m_waterVert.height;
-
-    for (int32_t row = 0; row < this->liquidVerts.y; row++) {
-        for (int32_t col = 0; col < this->liquidVerts.x; col++) {
-            float height = vert->m_waterVert.height;
-            out->x = x;
-            out->y = y;
-            out->z = height;
-            out++;
-
-            this->liquidHeight = height <= this->liquidHeight ? height : this->liquidHeight;
-            this->liquidMaxHeight = height < this->liquidMaxHeight ? this->liquidMaxHeight : height;
-
-            vert++;
-            x += SMOLTILE_SIZE;
-        }
-
-        x = this->liquidCorner.x;
-        y += SMOLTILE_SIZE;
-    }
 }
 
 // VERIFY: 800e13fc manual
@@ -1233,16 +1116,16 @@ void VBBList::AllocVBB(VBBList::Block** slot, uint32_t itemSize, uint32_t itemCo
 void CMapObjGroup::AllocVB() {
     if (!this->vertsBlock) {
         uint32_t vertexSize = (this->runtimeFlags & CMapObjGroup::RUNTIME_FLAGS::EXTENDED_VERTEX_FORMAT) ? sizeof(CGxVertexPNC2T2) : sizeof(CGxVertexPNCT);
-        CMapObjGroup::vertexVBList.AllocVBB(&this->vertsBlock, vertexSize, this->vertexListCount);
+        CMapObjGroup::vertexVBList.AllocVBB(&this->vertsBlock, vertexSize, this->VertexCount());
     }
 
-    if (!CShaderEffect::s_enableShaders && (this->parent->header->flags & SMOHeader::FLAGS::UNIFIED_RENDER) && this->cvertexList && this->transBatchCount && !this->transparencyVertsBlock) {
-        uint32_t count = this->batchList[this->transBatchCount - 1].vertexEnd + 1;
+    if (!CShaderEffect::s_enableShaders && (this->parent->root->flags & BuildingRoot::UNIFIED_RENDER) && !this->data->colors.empty() && this->transBatchCount && !this->transparencyVertsBlock) {
+        uint32_t count = this->data->batches[this->transBatchCount - 1].vertexEnd + 1;
         CMapObjGroup::vertexVBList.AllocVBB(&this->transparencyVertsBlock, GxVertexSize(GxVBF_PNCT), count);
     }
 
     if (!this->indicesBlock) {
-        CMapObjGroup::indexVBList.AllocVBB(&this->indicesBlock, sizeof(uint16_t), this->indicesCount);
+        CMapObjGroup::indexVBList.AllocVBB(&this->indicesBlock, sizeof(uint16_t), this->IndexCount());
     }
 }
 
@@ -1309,30 +1192,15 @@ void CMapObjGroup::FreeLiquidVB() {
 // VERIFY: 200c714f manual
 // OFFSET: 0x007CBE80
 void CMapObjGroup::Clear() {
-    int32_t freeFile = 1;
-
-    if (this->asyncObject) {
-        freeFile = AsyncFile::Cancel(this->asyncObject, CMapObjGroup::AsyncFailedCallback);
-        this->asyncObject = nullptr;
-    }
+    this->CancelLoad();
 
     this->aaBsp.Clear();
     this->FreeVB();
 
-    if (this->liquidVertArray) {
-        CMapObjGroup::s_freeVertArrays.LinkToHead(this->liquidVertArray);
-        this->liquidVertArray = nullptr;
-    }
-
-    this->InitPtrs();
-
-    if (this->rawData) {
-        if (freeFile) {
-            SMemFree(this->rawData, __FILE__, __LINE__, 0);
-        }
-
-        this->rawData = nullptr;
-    }
+    this->groupName = nullptr;
+    this->portalStart = 0;
+    this->portalCount = 0;
+    this->data = std::make_unique<BuildingGroup>();
 
     CMapObjOccluder* occluder = this->m_occluderList.Head();
 
@@ -1357,7 +1225,7 @@ int32_t CMapObjGroup::GetLiquidType(uint32_t groupLiquid) const {
     if (groupLiquid < NUM_BASIC_LIQUID_TYPES && groupLiquid) {
         switch ((groupLiquid - 1) & 3) {
             case LIQUID_BASIC_TYPE_WATER:
-                return (this->flags & CMapObjGroup::MOGP_FLAGS::F_USE_ALTERNATE_LIQUID_TYPE) ? LIQUID_TYPE_WMO_OCEAN : LIQUID_TYPE_WMO_WATER;
+                return (this->flags & BuildingGroup::F_USE_ALTERNATE_LIQUID_TYPE) ? LIQUID_TYPE_WMO_OCEAN : LIQUID_TYPE_WMO_WATER;
 
             case LIQUID_BASIC_TYPE_OCEAN:
                 return LIQUID_TYPE_WMO_OCEAN;
@@ -1551,7 +1419,7 @@ bool CMapObjGroup::VectorIntersectLiquidTiles(const C3Segment& seg, float* t, ui
     ray.dir.y = dy * invLength;
     ray.dir.z = invLength * dz;
 
-    C3Vector* verts = this->liquidVertArray->m_verts.m_data;
+    const C3Vector* verts = this->data->liquid.positions.data();
     uint32_t tris[2][3];
     tris[0][0] = 0;
     tris[0][1] = this->liquidVerts.x + 1;
@@ -1570,7 +1438,7 @@ bool CMapObjGroup::VectorIntersectLiquidTiles(const C3Segment& seg, float* t, ui
 
         STORM_ASSERT(tileX>=0 && tileX<liquidTiles.x && tileY>=0 && tileY<liquidTiles.y);
 
-        if ((this->liquidTileList[tileY * this->liquidTiles.x + tileX].flags & SMOLTile::LIQUID_TYPE_MASK) != SMOLTile::LIQUID_TYPE_NONE) {
+        if ((this->data->liquid.tiles[tileY * this->liquidTiles.x + tileX].flags & BuildingLiquidTile::LIQUID_TYPE_MASK) != BuildingLiquidTile::LIQUID_TYPE_NONE) {
             uint32_t base = tileX + tileY * this->liquidVerts.x;
 
             for (uint32_t j = 0; j < 2; j++) {
@@ -1604,7 +1472,7 @@ bool CMapObjGroup::VectorIntersectLiquidTiles(const C3Segment& seg, float* t, ui
                     if (batch) {
                         batch->def = mapObjDef;
                         batch->matrix = &mapObjDef->mat;
-                        batch->vertices = this->liquidVertArray->m_verts.m_data;
+                        batch->vertices = this->data->liquid.positions.data();
                         indices = triData->AllocIndices(3);
                         batch->vertexIndices = indices;
                     }
@@ -1776,7 +1644,7 @@ bool CMapObjGroup::GetLiquidTris(const CAaBox& box, uint32_t flags, World::TriDa
     }
 
     uint8_t* cull = static_cast<uint8_t*>(alloca(cullSize));
-    const C3Vector* vert = this->liquidVertArray->m_verts.m_data + first;
+    const C3Vector* vert = this->data->liquid.positions.data() + first;
     uint8_t* cullOut = cull;
 
     for (int32_t y = rect.minY; y <= rect.maxY + 1; y++) {
@@ -1788,8 +1656,8 @@ bool CMapObjGroup::GetLiquidTris(const CAaBox& box, uint32_t flags, World::TriDa
         vert += vertSkip;
     }
 
-    const C3Vector* tileVert = this->liquidVertArray->m_verts.m_data + first;
-    const SMOLTile* tile = &this->liquidTileList[rect.minY * this->liquidTiles.x + rect.minX];
+    const C3Vector* tileVert = this->data->liquid.positions.data() + first;
+    const BuildingLiquidTile* tile = &this->data->liquid.tiles[rect.minY * this->liquidTiles.x + rect.minX];
     int32_t tileSkip = this->liquidTiles.x - rect.maxX + rect.minX - 1;
 
     int32_t cullTris[2][3];
@@ -1815,7 +1683,7 @@ bool CMapObjGroup::GetLiquidTris(const CAaBox& box, uint32_t flags, World::TriDa
 
     for (int32_t y = rect.minY; y <= rect.maxY; y++) {
         for (int32_t x = rect.minX; x <= rect.maxX; x++) {
-            if ((tile->flags & SMOLTile::LIQUID_TYPE_MASK) != SMOLTile::LIQUID_TYPE_NONE) {
+            if ((tile->flags & BuildingLiquidTile::LIQUID_TYPE_MASK) != BuildingLiquidTile::LIQUID_TYPE_NONE) {
                 for (uint32_t j = 0; j < 2; j++) {
                     if (cullTile[cullTris[j][0]] & cullTile[cullTris[j][2]] & cullTile[cullTris[j][1]]) {
                         continue;
@@ -1827,7 +1695,7 @@ bool CMapObjGroup::GetLiquidTris(const CAaBox& box, uint32_t flags, World::TriDa
                         if (batch) {
                             batch->def = mapObjDef;
                             batch->matrix = &mapObjDef->mat;
-                            batch->vertices = this->liquidVertArray->m_verts.m_data;
+                            batch->vertices = this->data->liquid.positions.data();
                             indices = triData->AllocIndices(6 * (width + 1) * (height + 1));
                             batch->vertexIndices = indices;
                         }
@@ -1840,7 +1708,7 @@ bool CMapObjGroup::GetLiquidTris(const CAaBox& box, uint32_t flags, World::TriDa
                     }
 
                     for (uint32_t k = 0; k < 3; k++) {
-                        uint16_t index = (tileVert - this->liquidVertArray->m_verts.m_data) + vertTris[j][k];
+                        uint16_t index = (tileVert - this->data->liquid.positions.data()) + vertTris[j][k];
                         indices[batch->indexCount++] = index;
                         batch->minVertexIndex = batch->minVertexIndex < index ? batch->minVertexIndex : index;
                         batch->maxVertexIndex = batch->maxVertexIndex > index ? batch->maxVertexIndex : index;
@@ -1915,7 +1783,7 @@ bool CMapObjGroup::GetLiquidTris(const CFrustum& frustum, uint32_t flags, World:
     }
 
     uint8_t* cull = static_cast<uint8_t*>(alloca(cullSize));
-    const C3Vector* vert = this->liquidVertArray->m_verts.m_data + first;
+    const C3Vector* vert = this->data->liquid.positions.data() + first;
     uint8_t* cullOut = cull;
 
     for (int32_t y = rect.minY; y <= rect.maxY + 1; y++) {
@@ -1928,8 +1796,8 @@ bool CMapObjGroup::GetLiquidTris(const CFrustum& frustum, uint32_t flags, World:
         vert += vertSkip;
     }
 
-    const C3Vector* tileVert = this->liquidVertArray->m_verts.m_data + first;
-    const SMOLTile* tile = &this->liquidTileList[rect.minY * this->liquidTiles.x + rect.minX];
+    const C3Vector* tileVert = this->data->liquid.positions.data() + first;
+    const BuildingLiquidTile* tile = &this->data->liquid.tiles[rect.minY * this->liquidTiles.x + rect.minX];
     int32_t tileSkip = this->liquidTiles.x - rect.maxX + rect.minX - 1;
 
     int32_t cullTris[2][3];
@@ -1955,7 +1823,7 @@ bool CMapObjGroup::GetLiquidTris(const CFrustum& frustum, uint32_t flags, World:
 
     for (int32_t y = rect.minY; y <= rect.maxY; y++) {
         for (int32_t x = rect.minX; x <= rect.maxX; x++) {
-            if ((tile->flags & SMOLTile::LIQUID_TYPE_MASK) != SMOLTile::LIQUID_TYPE_NONE) {
+            if ((tile->flags & BuildingLiquidTile::LIQUID_TYPE_MASK) != BuildingLiquidTile::LIQUID_TYPE_NONE) {
                 for (uint32_t j = 0; j < 2; j++) {
                     if (cullTile[cullTris[j][0]] & cullTile[cullTris[j][2]] & cullTile[cullTris[j][1]]) {
                         continue;
@@ -1967,7 +1835,7 @@ bool CMapObjGroup::GetLiquidTris(const CFrustum& frustum, uint32_t flags, World:
                         if (batch) {
                             batch->def = mapObjDef;
                             batch->matrix = &mapObjDef->mat;
-                            batch->vertices = this->liquidVertArray->m_verts.m_data;
+                            batch->vertices = this->data->liquid.positions.data();
                             indices = triData->AllocIndices(6 * (width + 1) * (height + 1));
                             batch->vertexIndices = indices;
                         }
@@ -1980,7 +1848,7 @@ bool CMapObjGroup::GetLiquidTris(const CFrustum& frustum, uint32_t flags, World:
                     }
 
                     for (uint32_t k = 0; k < 3; k++) {
-                        uint16_t index = (tileVert - this->liquidVertArray->m_verts.m_data) + vertTris[j][k];
+                        uint16_t index = (tileVert - this->data->liquid.positions.data()) + vertTris[j][k];
                         indices[batch->indexCount++] = index;
                         batch->minVertexIndex = batch->minVertexIndex < index ? batch->minVertexIndex : index;
                         batch->maxVertexIndex = batch->maxVertexIndex > index ? batch->maxVertexIndex : index;
@@ -2037,25 +1905,17 @@ static bool TriangleOutsideAaBox(const CAaBox* box, const C3Vector* v0, const C3
 
 // OFFSET: 0x007C9B10
 template <>
-void BspQuery_Volume<CAaBox>::operator()(uint16_t face) {
-    if (this->m_faceIgnoreFlags & *reinterpret_cast<const uint8_t*>(&this->m_faces[face])) {
+void BspQuery_Volume<CAaBox>::operator()(uint32_t face) {
+    if (this->m_faceIgnoreFlags & (this->m_group->faces.flags[face] & 0xFF)) {
         return;
     }
 
-    if (BspQuery::testFaceSub >= BspQuery::MAX_FACES) {
-        if (this->m_overflowFlags) {
-            *this->m_overflowFlags |= WORLD_TRI_QUERY_STATUS::TRI_QUERY_STATUS_OVERFLOW;
-        }
+    BspQuery::testFaces.push_back(face);
+    this->m_group->faces.flags[face] |= BuildingFace::F_COLLIDE_HIT;
+    const BuildingGroup& group = *this->m_group;
 
-        return;
-    }
-
-    BspQuery::testFaces[BspQuery::testFaceSub++] = face;
-    this->m_faces[face].flags |= SMOPoly::F_COLLIDE_HIT;
-    const uint16_t* indices = &this->m_indices[3 * face];
-
-    if (!TriangleOutsideAaBox(this->m_volume, &this->m_vertexList[indices[0]], &this->m_vertexList[indices[1]], &this->m_vertexList[indices[2]])) {
-        BspQuery::hitFaces[BspQuery::hitFaceSub++] = face;
+    if (!TriangleOutsideAaBox(this->m_volume, &group.positions[group.faces.Corner(3 * face)], &group.positions[group.faces.Corner(3 * face + 1)], &group.positions[group.faces.Corner(3 * face + 2)])) {
+        BspQuery::hitFaces.push_back(face);
     }
 }
 
@@ -2067,7 +1927,7 @@ bool BspQuery_Volume<CAaBox>::GetFaceIndicesUsingCache(const CAaBsp& aaBsp, cons
         return false;
     }
 
-    CAaBspNodeDigest* digest = g_BspDigestCache->GetDigest(aaBsp, node, this->m_faces, this->m_vertexList, this->m_indices);
+    CAaBspNodeDigest* digest = g_BspDigestCache->GetDigest(aaBsp, node, *this->m_group);
 
     if (!digest) {
         return false;
@@ -2120,30 +1980,22 @@ bool BspQuery_Volume<CAaBox>::GetFaceIndicesUsingCache(const CAaBsp& aaBsp, cons
 
     for (uint32_t i = 0; i < digest->m_nFaces; i++) {
         uint16_t ignore = this->m_faceIgnoreFlags;
-        uint16_t face = digest->m_faceIndices[i];
+        uint32_t face = digest->m_faceIndices[i];
 
         if (ignore & digest->m_faceFlags[i]) {
             continue;
         }
 
-        if (ignore & *reinterpret_cast<const uint8_t*>(&this->m_faces[face])) {
+        if (ignore & (this->m_group->faces.flags[face] & 0xFF)) {
             continue;
         }
 
-        if (BspQuery::testFaceSub >= BspQuery::MAX_FACES) {
-            if (this->m_overflowFlags) {
-                *this->m_overflowFlags |= WORLD_TRI_QUERY_STATUS::TRI_QUERY_STATUS_OVERFLOW;
-            }
-
-            break;
-        }
-
-        BspQuery::testFaces[BspQuery::testFaceSub++] = face;
-        this->m_faces[face].flags |= SMOPoly::F_COLLIDE_HIT;
+        BspQuery::testFaces.push_back(face);
+        this->m_group->faces.flags[face] |= BuildingFace::F_COLLIDE_HIT;
         const uint16_t* verts = &digest->m_faceVertexIndices[3 * i];
 
         if (!(outcodes[verts[0]] & outcodes[verts[1]] & outcodes[verts[2]] & 0x3F)) {
-            BspQuery::hitFaces[BspQuery::hitFaceSub++] = face;
+            BspQuery::hitFaces.push_back(face);
         }
     }
 
@@ -2157,11 +2009,9 @@ bool CMapObjGroup::GetTris(const CAaBox& box, uint32_t flags, uint16_t faceIgnor
     int32_t overflow = WORLD_TRI_QUERY_STATUS::TRI_QUERY_STATUS_NONE;
     BspQuery_Volume<CAaBox> query;
     query.m_overflowFlags = &overflow;
-    query.m_faces = this->polyList;
-    query.m_vertexList = this->vertexList;
-    query.m_indices = this->indices;
+    query.m_group = this->data.get();
     query.m_volume = &box;
-    query.m_faceIgnoreFlags = faceIgnoreFlags | SMOPoly::F_COLLIDE_HIT;
+    query.m_faceIgnoreFlags = faceIgnoreFlags | BuildingFace::F_COLLIDE_HIT;
     CAaBsp_Query_AaBox<BspQuery_Volume<CAaBox>> bspQuery;
     bspQuery.m_aaBsp = &this->aaBsp;
     bspQuery.m_f = &query;
@@ -2179,18 +2029,18 @@ bool CMapObjGroup::GetTris(const CAaBox& box, uint32_t flags, uint16_t faceIgnor
 // OFFSET: 0x007CB2F0
 bool CMapObjGroup::Intersect(C3Segment& seg, float* dist, uint32_t flags, uint16_t faceIgnoreFlags, int32_t* hitIndex) {
     bool hit = false;
-    BspQuery_Segment query(this->polyList, this->vertexList, this->indices, seg, dist, faceIgnoreFlags, this->parent->materialList);
+    BspQuery_Segment query(*this->data, seg, dist, faceIgnoreFlags, this->parent->root->materials.data());
     CAaBsp_Query_Segment<BspQuery_Segment> bspQuery;
     bspQuery.m_aaBsp = &this->aaBsp;
     bspQuery.m_f = &query;
     bspQuery.GetFaceIndices(0, seg, this->aaBsp.aaBox);
 
-    if (BspQuery::hitFaceSub) {
+    if (!BspQuery::hitFaces.empty()) {
         *hitIndex = BspQuery::hitFaces[0];
         hit = true;
     }
 
-    if ((flags & WORLD_QUERY_LIQUID_MASK) && (this->flags & CMapObjGroup::MOGP_FLAGS::F_HAS_LIQUID) && this->VectorIntersectLiquid(seg, dist, flags, nullptr, nullptr)) {
+    if ((flags & WORLD_QUERY_LIQUID_MASK) && (this->flags & BuildingGroup::F_HAS_LIQUID) && this->VectorIntersectLiquid(seg, dist, flags, nullptr, nullptr)) {
         *hitIndex = 0;
         hit = true;
     }
@@ -2201,7 +2051,7 @@ bool CMapObjGroup::Intersect(C3Segment& seg, float* dist, uint32_t flags, uint16
 // VERIFY: 1d5e9a65 manual
 // OFFSET: 0x007CB260
 bool CMapObjGroup::GetFacesForLinking(C3Segment& seg, float* t0, int32_t* face0, float* t1, int32_t* face1) {
-    BspQuery_SegmentLink query(this->polyList, this->vertexList, this->indices, seg, *t0, *t1);
+    BspQuery_SegmentLink query(*this->data, seg, *t0, *t1);
     CAaBsp_Query_Segment<BspQuery_SegmentLink> bspQuery;
     bspQuery.m_aaBsp = &this->aaBsp;
     bspQuery.m_f = &query;
@@ -2212,7 +2062,7 @@ bool CMapObjGroup::GetFacesForLinking(C3Segment& seg, float* t0, int32_t* face0,
 // VERIFY: 3a8057f6 manual
 // OFFSET: 0x007C7FE0
 bool CMapObjGroup::QueryLighting(const C3Vector& point, uint16_t face, CImVector* color, uint8_t* flag) {
-    if (face >= static_cast<uint32_t>(this->polyListSize)) {
+    if (face >= this->data->faces.Count()) {
         *color = this->parent->argbColor;
         *flag = 0;
         return true;
@@ -2221,10 +2071,10 @@ bool CMapObjGroup::QueryLighting(const C3Vector& point, uint16_t face, CImVector
     // STATIC: 0x00D2DC00
     static uint32_t s_axisPairs[3][2] = { { 1, 2 }, { 2, 0 }, { 0, 1 } };
 
-    const uint16_t* indices = &this->indices[3 * face];
-    const C3Vector& p0 = this->vertexList[indices[0]];
-    const C3Vector& p1 = this->vertexList[indices[1]];
-    const C3Vector& p2 = this->vertexList[indices[2]];
+    const uint32_t indices[3] = { this->data->faces.Corner(3 * face), this->data->faces.Corner(3 * face + 1), this->data->faces.Corner(3 * face + 2) };
+    const C3Vector& p0 = this->data->positions[indices[0]];
+    const C3Vector& p1 = this->data->positions[indices[1]];
+    const C3Vector& p2 = this->data->positions[indices[2]];
     float ax = p2.x - p0.x;
     float ay = p2.y - p0.y;
     float az = p2.z - p0.z;
@@ -2275,7 +2125,7 @@ bool CMapObjGroup::QueryLighting(const C3Vector& point, uint16_t face, CImVector
         weight0 = 0;
     }
 
-    const CImVector* colors = this->cvertexList;
+    CImVector* colors = this->data->colors.data();
     color->a = static_cast<uint8_t>((weight1 * colors[indices[1]].a + weight0 * colors[indices[0]].a + weight2 * colors[indices[2]].a) >> 8);
     color->r = static_cast<uint8_t>((weight0 * colors[indices[0]].r + weight1 * colors[indices[1]].r + weight2 * colors[indices[2]].r) >> 8);
     color->g = static_cast<uint8_t>((weight1 * colors[indices[1]].g + weight0 * colors[indices[0]].g + weight2 * colors[indices[2]].g) >> 8);
@@ -2286,7 +2136,7 @@ bool CMapObjGroup::QueryLighting(const C3Vector& point, uint16_t face, CImVector
     uint32_t b = 2 * color->b;
     CMapObj* parent = this->parent;
 
-    if (parent->header->flags & SMOHeader::FLAGS::UNIFIED_RENDER) {
+    if (parent->root->flags & BuildingRoot::UNIFIED_RENDER) {
         r += parent->argbColor.r;
         g += parent->argbColor.g;
         b += parent->argbColor.b;
@@ -2295,7 +2145,7 @@ bool CMapObjGroup::QueryLighting(const C3Vector& point, uint16_t face, CImVector
     color->r = r >= 0xFF ? 0xFF : static_cast<uint8_t>(r);
     color->g = g >= 0xFF ? 0xFF : static_cast<uint8_t>(g);
     color->b = b >= 0xFF ? 0xFF : static_cast<uint8_t>(b);
-    *flag = this->polyList[face].flags & SMOPoly::F_TRANSITION;
+    *flag = this->data->faces.flags[face] & BuildingFace::F_TRANSITION;
     return true;
 }
 
@@ -2319,25 +2169,17 @@ static bool QueryCull(const CWFrustum* frustum, const C3Vector* v0, const C3Vect
 
 // OFFSET: 0x007C7660
 template <>
-void BspQuery_Volume<CWFrustum>::operator()(uint16_t face) {
-    if (this->m_faceIgnoreFlags & *reinterpret_cast<const uint8_t*>(&this->m_faces[face])) {
+void BspQuery_Volume<CWFrustum>::operator()(uint32_t face) {
+    if (this->m_faceIgnoreFlags & (this->m_group->faces.flags[face] & 0xFF)) {
         return;
     }
 
-    if (BspQuery::testFaceSub >= BspQuery::MAX_FACES) {
-        if (this->m_overflowFlags) {
-            *this->m_overflowFlags |= WORLD_TRI_QUERY_STATUS::TRI_QUERY_STATUS_OVERFLOW;
-        }
+    BspQuery::testFaces.push_back(face);
+    this->m_group->faces.flags[face] |= BuildingFace::F_COLLIDE_HIT;
+    const BuildingGroup& group = *this->m_group;
 
-        return;
-    }
-
-    BspQuery::testFaces[BspQuery::testFaceSub++] = face;
-    this->m_faces[face].flags |= SMOPoly::F_COLLIDE_HIT;
-    const uint16_t* indices = &this->m_indices[3 * face];
-
-    if (!QueryCull(this->m_volume, &this->m_vertexList[indices[0]], &this->m_vertexList[indices[1]], &this->m_vertexList[indices[2]])) {
-        BspQuery::hitFaces[BspQuery::hitFaceSub++] = face;
+    if (!QueryCull(this->m_volume, &group.positions[group.faces.Corner(3 * face)], &group.positions[group.faces.Corner(3 * face + 1)], &group.positions[group.faces.Corner(3 * face + 2)])) {
+        BspQuery::hitFaces.push_back(face);
     }
 }
 
@@ -2350,11 +2192,9 @@ bool CMapObjGroup::GetTris(const CWFrustum& frustum, uint32_t flags, uint16_t fa
         int32_t overflow = WORLD_TRI_QUERY_STATUS::TRI_QUERY_STATUS_NONE;
         BspQuery_Volume<CWFrustum> query;
         query.m_overflowFlags = &overflow;
-        query.m_faces = this->polyList;
-        query.m_vertexList = this->vertexList;
-        query.m_indices = this->indices;
+        query.m_group = this->data.get();
         query.m_volume = &frustum;
-        query.m_faceIgnoreFlags = faceIgnoreFlags | SMOPoly::F_COLLIDE_HIT;
+        query.m_faceIgnoreFlags = faceIgnoreFlags | BuildingFace::F_COLLIDE_HIT;
         CAaBox box = CAaBox::Bounding(frustum.corners, 8);
         CAaBsp_Query_AaBox<BspQuery_Volume<CWFrustum>> bspQuery;
         bspQuery.m_aaBsp = &this->aaBsp;
@@ -2368,4 +2208,45 @@ bool CMapObjGroup::GetTris(const CWFrustum& frustum, uint32_t flags, uint16_t fa
     }
 
     return World::TriData::nBatches != batchCount;
+}
+
+int32_t CMapObjGroup::FaceCount() const {
+    return static_cast<int32_t>(this->data->faces.Count());
+}
+
+int32_t CMapObjGroup::IndexCount() const {
+    return static_cast<int32_t>(this->data->faces.Count() * 3);
+}
+
+int32_t CMapObjGroup::VertexCount() const {
+    return static_cast<int32_t>(this->data->positions.size());
+}
+
+int32_t CMapObjGroup::BatchCount() const {
+    return static_cast<int32_t>(this->data->batches.size());
+}
+
+int32_t CMapObjGroup::LightRefCount() const {
+    return static_cast<int32_t>(this->data->lights.size());
+}
+
+int32_t CMapObjGroup::DoodadRefCount() const {
+    return static_cast<int32_t>(this->data->doodads.size());
+}
+
+/**
+ * Writes the corners of the faces as the device takes them. Its index buffers are 16 bits wide: a group that needs
+ * more is held and queried, and is drawn right only once the device has wider ones.
+ */
+void CMapObjGroup::CopyIndices(uint16_t* out) const {
+    const BuildingFaces& faces = this->data->faces;
+
+    if (faces.indices32.empty()) {
+        memcpy(out, faces.indices16.data(), faces.indices16.size_bytes());
+        return;
+    }
+
+    for (uint32_t index : faces.indices32) {
+        *out++ = static_cast<uint16_t>(index);
+    }
 }

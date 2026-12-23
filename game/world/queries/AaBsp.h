@@ -8,13 +8,15 @@
 
 class C3Vector;
 class CAaBspNode;
-struct SMOPoly;
+struct BuildingGroup;
 
 class CAaBsp {
     public:
-    /* 0000 */ CAaBspNode* rootNode;
-    /* 0004 */ CAaBspNode* nodes;
-    /* 0008 */ uint16_t* nodeFaceIndices;
+    /* 0000 */ const CAaBspNode* rootNode;
+    /* 0004 */ const CAaBspNode* nodes;
+    /// The faces of the leaves, in the width the group has them: one of the two is null.
+    const uint16_t* nodeFaceIndices;
+    const uint32_t* nodeFaceIndices32;
     /* 000C */ uint32_t nNodes;
     /* 0010 */ uint32_t nNodeFaceIndices;
     /* 0014 */ uint16_t* faceVertexIndices;
@@ -38,7 +40,12 @@ class CAaBsp {
     ~CAaBsp();
     void Clear();
     void Free();
-    void Set(CAaBspNode* nodes, uint32_t nNodes, uint16_t* nodeFaceIndices, uint32_t nNodeFaceIndices, const CAaBox& aaBox);
+    void Set(const CAaBspNode* nodes, uint32_t nNodes, const uint16_t* nodeFaceIndices, const uint32_t* nodeFaceIndices32, uint32_t nNodeFaceIndices, const CAaBox& aaBox);
+
+    /** A face of a leaf: node.faceStart + i for the i-th one. */
+    uint32_t NodeFace(uint32_t at) const {
+        return this->nodeFaceIndices32 ? this->nodeFaceIndices32[at] : this->nodeFaceIndices[at];
+    }
 
 };
 
@@ -56,11 +63,11 @@ class CAaBspNodeDigest {
     /* 0005 */ uint8_t unused_0005[1];
     /* 0006 */ uint16_t m_nVertices;
     /* 0008 */ C3Vector m_vertices [450];
-    /* 1520 */ uint16_t m_vertexIndices [450];
+    /* 1520 */ uint32_t m_vertexIndices [450];
     /* 18A4 */ uint16_t m_nFaces;
     /* 18A6 */ uint16_t m_faceVertexIndices [900];
     /* 1FAE */ uint16_t m_faceFlags [300];
-    /* 2206 */ uint16_t m_faceIndices [300];
+    /* 2206 */ uint32_t m_faceIndices [300];
     /* 245E */ uint8_t unused_245E[2];
 };
 
@@ -72,8 +79,8 @@ class CAaBspDigestCache {
     /* 1000 */ CAaBspNodeDigest m_digests [1024];
 
     CAaBspDigestCache();
-    void GenerateDigest(CAaBspNodeDigest* digest, const CAaBsp& bsp, const CAaBspNode* node, SMOPoly* faces, const C3Vector* vertices, const uint16_t* faceVertexIndices);
-    CAaBspNodeDigest* GetDigest(const CAaBsp& bsp, const CAaBspNode* node, SMOPoly* faces, const C3Vector* vertices, const uint16_t* faceVertexIndices);
+    void GenerateDigest(CAaBspNodeDigest* digest, const CAaBsp& bsp, const CAaBspNode* node, const BuildingGroup& group);
+    CAaBspNodeDigest* GetDigest(const CAaBsp& bsp, const CAaBspNode* node, const BuildingGroup& group);
     void RemoveEntry(const CAaBspNode* node);
     void Reset();
 };

@@ -1,3 +1,4 @@
+#include "game/world/buildings/BuildingData.h"
 #include "game/app/DebugFeatures.h"
 #include "game/world/map/CMap.h"
 #include "game/world/terrain/CMapChunk.h"
@@ -80,31 +81,31 @@ static void DrawBspFaces(CMapObjGroup* group, uint8_t require, uint8_t exclude) 
     CGxBuf* indexBuf = g_theGxDevicePtr->BufStream(GxPoolTarget_Index, sizeof(uint16_t), BSP_INDEX_BATCH);
     uint16_t* indices = reinterpret_cast<uint16_t*>(g_theGxDevicePtr->BufLock(indexBuf));
     uint32_t count = 0;
-    const SMOPoly* poly = group->polyList;
+    const uint16_t* poly = group->data->faces.flags.data();
 
-    for (uint32_t i = 0; i < static_cast<uint32_t>(group->polyListSize); i++, poly++) {
-        if (!(poly->flags & require) || (poly->flags & exclude)) {
+    for (uint32_t i = 0; i < group->data->faces.Count(); i++, poly++) {
+        if (!((*poly) & require) || ((*poly) & exclude)) {
             continue;
         }
 
-        indices[count] = group->indices[i * 3];
-        indices[count + 1] = group->indices[i * 3 + 1];
-        indices[count + 2] = group->indices[i * 3 + 2];
+        indices[count] = static_cast<uint16_t>(group->data->faces.Corner(i * 3));
+        indices[count + 1] = static_cast<uint16_t>(group->data->faces.Corner(i * 3 + 1));
+        indices[count + 2] = static_cast<uint16_t>(group->data->faces.Corner(i * 3 + 2));
         count += 3;
 
         if (count == BSP_INDEX_BATCH) {
-            DrawBspBatch(indexBuf, count, group->vertexListCount);
+            DrawBspBatch(indexBuf, count, group->VertexCount());
             indexBuf = g_theGxDevicePtr->BufStream(GxPoolTarget_Index, sizeof(uint16_t), BSP_INDEX_BATCH);
             indices = reinterpret_cast<uint16_t*>(g_theGxDevicePtr->BufLock(indexBuf));
             count = 0;
         }
     }
 
-    DrawBspBatch(indexBuf, count, group->vertexListCount);
+    DrawBspBatch(indexBuf, count, group->VertexCount());
 }
 
 void CMapObj::RenderGroupBsp(CMapObjGroup* group, uint32_t index) {
-    if (index || !group->vertexListCount || !group->polyList || !group->indices) {
+    if (index || !group->VertexCount() || !group->FaceCount()) {
         return;
     }
 
@@ -120,12 +121,12 @@ void CMapObj::RenderGroupBsp(CMapObjGroup* group, uint32_t index) {
     g_theGxDevicePtr->RsSet(GxRs_Texture0, static_cast<void*>(nullptr));
 
     // The group's positions and normals, once for the three passes (as RenderGroupCollisionFaces streams them).
-    CGxBuf* vertexBuf = g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, sizeof(CGxVertexPN), group->vertexListCount);
+    CGxBuf* vertexBuf = g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, sizeof(CGxVertexPN), group->VertexCount());
     CGxVertexPN* vertices = reinterpret_cast<CGxVertexPN*>(g_theGxDevicePtr->BufLock(vertexBuf));
 
-    for (uint32_t i = 0; i < static_cast<uint32_t>(group->vertexListCount); i++) {
-        vertices[i].p = group->vertexList[i];
-        vertices[i].n = group->normalList[i];
+    for (uint32_t i = 0; i < static_cast<uint32_t>(group->data->positions.size()); i++) {
+        vertices[i].p = group->data->positions[i];
+        vertices[i].n = group->data->normals[i];
     }
 
     GxBufUnlock(vertexBuf, 0);
@@ -134,10 +135,10 @@ void CMapObj::RenderGroupBsp(CMapObjGroup* group, uint32_t index) {
     GxRsSet(GxRs_BlendingMode, GxBlend_Opaque);
     GxRsDefault(GxRs_AlphaRef);
     GxRsSet(GxRs_MatDiffuse, static_cast<int32_t>(BSP_RENDER_COLOR));
-    DrawBspFaces(group, SMOPoly::F_RENDER, SMOPoly::F_DETAIL);
+    DrawBspFaces(group, BuildingFace::F_RENDER, BuildingFace::F_DETAIL);
     GxRsSet(GxRs_MatDiffuse, static_cast<int32_t>(BSP_DETAIL_COLOR));
     g_theGxDevicePtr->RsSet(GxRs_PolygonOffset, BSP_DETAIL_DEPTH_BIAS);
-    DrawBspFaces(group, SMOPoly::F_DETAIL, 0);
+    DrawBspFaces(group, BuildingFace::F_DETAIL, 0);
 
     // The translucent collision faces lie over the others: no depth write, so they do not hide one another.
     GxRsSet(GxRs_BlendingMode, GxBlend_Alpha);
@@ -145,7 +146,7 @@ void CMapObj::RenderGroupBsp(CMapObjGroup* group, uint32_t index) {
     g_theGxDevicePtr->RsSet(GxRs_PolygonOffset, BSP_COLLISION_DEPTH_BIAS);
     GxRsSet(GxRs_DepthWrite, 0);
     GxRsSet(GxRs_MatDiffuse, static_cast<int32_t>(BSP_COLLISION_COLOR));
-    DrawBspFaces(group, SMOPoly::F_COLLISION, 0);
+    DrawBspFaces(group, BuildingFace::F_COLLISION, 0);
 
     g_theGxDevicePtr->RsPop();
 }
@@ -153,12 +154,12 @@ void CMapObj::RenderGroupBsp(CMapObjGroup* group, uint32_t index) {
 // Debug feature: the 4.1 face mode NO_CAM_COLLIDE_FACES (showMapObjBSP nocamcollide).
 // TOOL: 4.1 0x00CD0030 CMapObj::RenderGroupNoCamCollide(const CMapObjGroup*), chosen by CMapObj::RenderGroupDebug for
 // its render mode 5. The 3.3.5 face renderers' shape (RenderGroupCollisionFaces): the group's positions and normals,
-// lit in the material color, opaque yellow (0xFFFFFF00), and the faces flagged SMOPoly::F_NOCAMCOLLIDE, the ones the
+// lit in the material color, opaque yellow (0xFFFFFF00), and the faces flagged BuildingFace::F_NOCAMCOLLIDE, the ones the
 // camera passes through. Drawn as an overlay over the normal rendering here (see RenderGroupFaceOverlay).
 static const uint32_t NO_CAM_COLLIDE_COLOR = 0xFFFFFF00;
 
 void CMapObj::RenderGroupNoCamCollide(CMapObjGroup* group, uint32_t index) {
-    if (index || !group->vertexListCount || !group->polyList || !group->indices) {
+    if (index || !group->VertexCount() || !group->FaceCount()) {
         return;
     }
 
@@ -172,17 +173,17 @@ void CMapObj::RenderGroupNoCamCollide(CMapObjGroup* group, uint32_t index) {
     GxRsSet(GxRs_PixelShader, 0);
     g_theGxDevicePtr->RsSet(GxRs_Texture0, static_cast<void*>(nullptr));
 
-    CGxBuf* vertexBuf = g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, sizeof(CGxVertexPN), group->vertexListCount);
+    CGxBuf* vertexBuf = g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, sizeof(CGxVertexPN), group->VertexCount());
     CGxVertexPN* vertices = reinterpret_cast<CGxVertexPN*>(g_theGxDevicePtr->BufLock(vertexBuf));
 
-    for (uint32_t i = 0; i < static_cast<uint32_t>(group->vertexListCount); i++) {
-        vertices[i].p = group->vertexList[i];
-        vertices[i].n = group->normalList[i];
+    for (uint32_t i = 0; i < static_cast<uint32_t>(group->data->positions.size()); i++) {
+        vertices[i].p = group->data->positions[i];
+        vertices[i].n = group->data->normals[i];
     }
 
     GxBufUnlock(vertexBuf, 0);
     GxPrimVertexPtr(vertexBuf, GxVBF_PN);
-    DrawBspFaces(group, SMOPoly::F_NOCAMCOLLIDE, 0);
+    DrawBspFaces(group, BuildingFace::F_NOCAMCOLLIDE, 0);
 
     g_theGxDevicePtr->RsPop();
 }
@@ -195,7 +196,7 @@ void CMapObj::RenderGroupNoCamCollide(CMapObjGroup* group, uint32_t index) {
 // fixed-function texture stage, the diffuse white with lighting off. It replaces the group renderer, as in 4.1, and
 // draws for the first frustum only (index 0), without the batch culling of the normal renderers.
 void CMapObj::RenderGroupTexture(CMapObjGroup* group, uint32_t index) {
-    if (index || !group->vertexListCount || !group->textureVertexList) {
+    if (index || !group->VertexCount() || !group->data->texCoords[0]) {
         return;
     }
 
@@ -208,20 +209,16 @@ void CMapObj::RenderGroupTexture(CMapObjGroup* group, uint32_t index) {
     GxRsSet(GxRs_PixelShader, 0);
     g_theGxDevicePtr->RsSet(GxRs_ColorOp0, GxTexOp_Mod);
     g_theGxDevicePtr->RsSet(GxRs_AlphaOp0, GxTexOp_Mod);
-    GxPrimVertexPtr(group->vertexListCount, group->vertexList, sizeof(C3Vector), nullptr, 0, nullptr, 0, group->textureVertexList, sizeof(C2Vector), nullptr, 0);
+    GxPrimVertexPtr(group->VertexCount(), group->data->positions.data(), sizeof(C3Vector), nullptr, 0, nullptr, 0, group->data->texCoords[0].data(), sizeof(C2Vector), nullptr, 0);
 
-    if (group->stripIndices && CMap::s_enableTriangleStrips) {
-        GxPrimIndexPtr(group->stripIndexCount, group->stripIndices);
-    } else {
-        GxPrimIndexPtr(group->indicesCount, group->indices);
-    }
+    GxPrimIndexPtr(group->IndexCount(), group->data->faces.indices16.data());
 
-    const SMOBatch* batch = group->batchList;
+    BuildingBatch* batch = group->data->batches.data();
 
-    for (uint32_t i = 0; i < static_cast<uint32_t>(group->batchListCount); i++, batch++) {
-        SMOMaterial& material = this->materialList[batch->texture];
-        CGxTex* gxTex = TextureGetGxTex(material.Textures()[SMOMaterial::MAPID_DIFFUSE], 1, nullptr);
-        GxTexSetWrap(gxTex, static_cast<EGxTexWrapMode>((material.flags & SMOMaterial::F_CLAMP_S) == 0), static_cast<EGxTexWrapMode>((material.flags & SMOMaterial::F_CLAMP_T) == 0));
+    for (uint32_t i = 0; i < static_cast<uint32_t>(group->data->batches.size()); i++, batch++) {
+        BuildingMaterial& material = this->root->materials[batch->material];
+        CGxTex* gxTex = TextureGetGxTex(material.textures[BuildingMaterial::MAPID_DIFFUSE], 1, nullptr);
+        GxTexSetWrap(gxTex, static_cast<EGxTexWrapMode>((material.flags & BuildingMaterial::F_CLAMP_S) == 0), static_cast<EGxTexWrapMode>((material.flags & BuildingMaterial::F_CLAMP_T) == 0));
         g_theGxDevicePtr->RsSet(GxRs_Texture0, gxTex);
         CGxBatch draw;
         draw.m_primType = GxPrim_Triangles;

@@ -3,6 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <vector>
 #include <windows.h>
 #include "engine/math/C3Vector.h"
 #include "engine/math/geometry/C4Plane.h"
@@ -30,20 +32,22 @@ class CMapObj;
 class CMapObjDef;
 class CMapObjGroup;
 class CShaderEffect;
-struct SMODoodadDef;
-struct SMODoodadSet;
+struct BuildingDoodad;
+struct BuildingDoodadSet;
 struct SMOFog;
-struct SMOGroupInfo;
+struct BuildingGroupInfo;
 class CAaSphere;
-struct SMOHeader;
-struct SMOLight;
-struct SMOMaterial;
-struct SMOPortal;
-struct SMOBatch;
+struct BuildingRoot;
+struct BuildingRootLoad;
+struct BuildingGroup;
+struct BuildingLight;
+struct BuildingMaterial;
+struct BuildingPortal;
+struct BuildingBatch;
 class CRect;
 struct SPortalExt;
 class CPortalView;
-struct SMOPortalRef;
+struct BuildingPortalRef;
 struct SMOVisibleBlock;
 namespace World { struct LiquidQueryResult; }
 
@@ -134,6 +138,8 @@ class CMapObj : public CMapObjIndex, public TSHashObject<CMapObj, HASHKEY_NONE> 
     static void PrepareUpdate();
     static CMapObj* Create(char* fileName);
     static void PostloadCallback(void* arg);
+    static void ParseCallback(void* arg);
+    void CancelLoad();
     static void __stdcall RenderGroupCollidableFaces(CMapObjGroup* mapObjGroup);
     static void AsyncFailedCallback(CAsyncObject* object);
     static void ProcessAsyncLoadQueue();
@@ -154,45 +160,15 @@ class CMapObj : public CMapObjIndex, public TSHashObject<CMapObj, HASHKEY_NONE> 
     static void SelectWorldShaders();
 
     /* 001C */ char wmoName [260];
-    /* 0120 */ SMOHeader* header;
-    /* 0124 */ char* textureNameList;
-    /* 0128 */ char* groupNameList;
-    /* 012C */ char* skybox;
-    /* 0130 */ SMOGroupInfo* groupInfo;
-    /* 0134 */ C3Vector* portalVertexList;
-    /* 0138 */ SMOPortal* portalList;
-    /* 013C */ SMOPortalRef* portalRefList;
-    /* 0140 */ C3Vector* visBlockVertList;
-    /* 0144 */ SMOVisibleBlock* visBlockList;
-    /* 0148 */ SMOLight* lightList;
-    /* 014C */ SMODoodadSet* doodadSetList;
-    /* 0150 */ char* doodadNameList;
-    /* 0154 */ SMODoodadDef* doodadDefList;
-    /* 0158 */ SMOFog* fogList;
-    /* 015C */ C4Plane* convexVolumePlanes;
-    /* 0160 */ SMOMaterial* materialList;
-    /* 0164 */ int32_t texturesSize;
-    /* 0168 */ int32_t groupNameSize;
-    /* 016C */ int32_t groupInfoCount;
-    /* 0170 */ int32_t planeVertCount;
-    /* 0174 */ int32_t portalsCount;
-    /* 0178 */ int32_t portalRefCount;
-    /* 017C */ int32_t visBlockVertCount;
-    /* 0180 */ int32_t visBlockCount;
-    /* 0184 */ int32_t ligtsCount;
-    /* 0188 */ uint32_t doodadSetCount;
-    /* 018C */ int32_t doodadNameSize;
-    /* 0190 */ int32_t doodadDefCount;
-    /* 0194 */ int32_t fogCount;
-    /* 0198 */ int32_t convexVolumePlaneCount;
-    /* 019C */ int32_t materialCount;
+    /// What the root file holds. Never null: empty until the file is read and attached.
+    std::unique_ptr<BuildingRoot> root;
+    /// The read in progress, while asyncObject is set.
+    BuildingRootLoad* load;
     /* 01A0 */ CImVector argbColor;
     /* 01A4 */ int32_t unused_01A4;
     /* 01A8 */ CAaBox bbox;
     /* 01C0 */ float distToCamera;
     /* 01C4 */ TSLink<CMapObj> asyncLoadLink;
-    /* 01CC */ void* pWmoData;
-    /* 01D0 */ int32_t wmoFileSize;
     /* 01D4 */ int32_t refCount;
     /* 01D8 */ float flushTimer;
     /* 01DC */ CAsyncObject* asyncObject;
@@ -200,8 +176,8 @@ class CMapObj : public CMapObjIndex, public TSHashObject<CMapObj, HASHKEY_NONE> 
     /* 01E4 */ uint16_t interiorGroupCount;
     /* 01E6 */ uint8_t unused_01E6[2];
     /* 01E8 */ TSExplicitList<CMapObjGroup, offsetof(CMapObjGroup, asyncLoadLink)> m_mapObjGroupList;
-    /* 01F4 */ int32_t mapObjGroupCount;
-    /* 01F8 */ CMapObjGroup* groupPtrList [512];
+    /// One for each group of the root, made when the root is attached.
+    std::vector<CMapObjGroup*> groups;
 
     CMapObj();
     ~CMapObj();
@@ -216,10 +192,14 @@ class CMapObj : public CMapObjIndex, public TSHashObject<CMapObj, HASHKEY_NONE> 
     void RenderGroupTransFaces(CMapObjGroup* group, uint32_t index);
     void RenderGroupCollidable(CMapObjGroup* group, uint32_t index);
     void Init();
-    void InitPtrs();
     void ReadGroup(uint32_t index);
-    void ReadGroup(uint32_t index, bool preLoad);
-    void Load();
+    void AttachRoot(std::unique_ptr<BuildingRoot> read);
+    int32_t MaterialCount() const;
+    int32_t GroupCount() const;
+    int32_t PortalCount() const;
+    int32_t LightCount() const;
+    int32_t FogCount() const;
+    int32_t ConvexVolumePlaneCount() const;
     void WaitLoad();
     void WaitLoadGroup(uint32_t index);
     void GetBounds(CAaBox* box);
@@ -231,11 +211,11 @@ class CMapObj : public CMapObjIndex, public TSHashObject<CMapObj, HASHKEY_NONE> 
     static uint32_t sMinimapTag;
     bool QueryMapObjMinimap(int32_t groupNum, CAaBox* box, TSStackArray<MINIMAPQUADINFO>* quads, uint32_t maxQuads, int32_t inside, uint8_t indoorArea);
     void GetMinimapQuads(CAaBox* box, TSStackArray<MINIMAPQUADINFO>* quads, uint32_t maxQuads);
-    SMOGroupInfo* GetGroupInfo(int32_t index);
+    const BuildingGroupInfo* GetGroupInfo(int32_t index);
     BOOL IsGroupLoaded(int32_t index) const;
-    char* GetGroupName(int32_t index);
+    const char* GetGroupName(int32_t index);
     CMapObjGroup* GetGroup(int32_t index, BOOL force);
-    SMOMaterial* GetMaterial(uint32_t mtlId) const; // (inferred)
+    BuildingMaterial* GetMaterial(uint32_t mtlId) const; // (inferred)
     const SMOFog& GetFog(uint32_t index) const; // (inferred)
     BOOL IsGroupLoading(int32_t index) const;
     void RenderGroup(int32_t groupIndex, C44Matrix& matrix, TSExplicitList<CWFrustum, offsetof(CWFrustum, link)>* frustumList);
@@ -252,7 +232,7 @@ class CMapObj : public CMapObjIndex, public TSHashObject<CMapObj, HASHKEY_NONE> 
     bool GetLiquidFacets(const CAaBox& box, uint32_t flags, World::FacetData* facets, CMapObjDef* mapObjDef);
     bool VectorIntersectPortal(C3Segment& seg, float* t, int* outGroups, int useSphereTest);
     bool VectorIntersectPortals(uint32_t groupNum, C3Segment& seg, float* t, int32_t* outGroups);
-    float CalcPortalFarthestDistance(SMOPortal* portal);
+    float CalcPortalFarthestDistance(const BuildingPortal* portal);
     void InvokeRenderCallback(uint32_t groupNum);
     void UnifiedRender(CMapObjGroup* group, uint32_t index);
     void RenderPortals(CMapObjGroup* group);
@@ -272,15 +252,15 @@ class CMapObj : public CMapObjIndex, public TSHashObject<CMapObj, HASHKEY_NONE> 
 #endif
     CMapObjGroup* AttenTransVerts(CMapObjGroup* group);
     void SetupMapObjDefCull(C44Matrix& mat, C44Matrix& invMat, C3Vector& worldPos, C3Vector& camTarget);
-    uint32_t TransformAndClipVerts(uint32_t noOcclusion, C3Vector* verts, uint32_t vertCount, C3Vector& offset, C3Vector*& clippedVerts, uint32_t& clippedCount);
-    void AddExteriorPortalView(SMOPortal* portal, SMOPortalRef* ref, SPortalExt* ext, uint32_t destIsExterior);
-    void AddInteriorPortalView(SMOPortal* portal, SMOPortalRef* ref, SPortalExt* ext, TSGrowableArray<CPortalView>* views);
+    uint32_t TransformAndClipVerts(uint32_t noOcclusion, const C3Vector* verts, uint32_t vertCount, C3Vector& offset, C3Vector*& clippedVerts, uint32_t& clippedCount);
+    void AddExteriorPortalView(const BuildingPortal* portal, const BuildingPortalRef* ref, SPortalExt* ext, uint32_t destIsExterior);
+    void AddInteriorPortalView(const BuildingPortal* portal, const BuildingPortalRef* ref, SPortalExt* ext, TSGrowableArray<CPortalView>* views);
     void RenderThruPortals(uint32_t groupNum, uint32_t fromGroup, CRect& ndcRect, uint32_t depth, int32_t interior);
     void RenderInterior(C44Matrix& mat, C44Matrix& invMat, C3Vector& worldPos, C3Vector& camTarget, const TSGrowableArray<uint32_t>& inGroups);
     bool VectorIntersectPortal(const C3Segment& seg, float* t, uint32_t* groups, BOOL useSphere);
     void RenderThruPortalsExterior(C44Matrix& mat, C44Matrix& invMat, C3Vector& worldPos, C3Vector& camTarget, CRect& ndcRect, int32_t groupNum);
     bool Intersect(C3Vector& start, C3Vector& end, float* distance, uint32_t flags, uint32_t ignoreFlags, uint32_t groupNum, int32_t* hitIndex);
-    SMOMaterial* GetLiquidMaterial(int32_t groupIndex);
+    BuildingMaterial* GetLiquidMaterial(int32_t groupIndex);
     bool QueryLiquidStatus(uint32_t ignoreFlags, const C3Vector& pos, int32_t* liquidType, float* level);
     void QueryLiquidSounds(uint32_t groupIndex, uint32_t fromGroup, uint32_t depth, uint32_t* minDepth, const C3Vector& pos, TSGrowableArray<World::LiquidQueryResult>& results);
     uint16_t BuildLiquidVerts(CMapObjGroup* group, const C44Matrix& matrix, const CImVector* color, int32_t magma, float texCoord1U, const TSGrowableArray<uint8_t>* sharedVerts, uint32_t stride, C3Vector** position, C3Vector** normal, CImVector** vertexColor, C2Vector** texCoord0, C2Vector** texCoord1);
@@ -289,160 +269,18 @@ class CMapObj : public CMapObjIndex, public TSHashObject<CMapObj, HASHKEY_NONE> 
     private:
     static uint32_t* occluderHeap;
 
-    void ClassifyPortalPlane(const SMOPortal* portal, SPortalExt* portalExt);
-    void TransformPortal(const SMOPortal* portal, SPortalExt* portalExt);
-    static bool CullBatch(SMOBatch* batch);
+    void ClassifyPortalPlane(const BuildingPortal* portal, SPortalExt* portalExt);
+    void TransformPortal(const BuildingPortal* portal, SPortalExt* portalExt);
+    static bool CullBatch(BuildingBatch* batch);
     void UpdateMaterials();
     void RenderGroupLightmapTex(CMapObjGroup* group, uint32_t frustumCount);
     void RenderGroupColorTex(CMapObjGroup* group, uint32_t frustumCount);
     bool Read(char* fileName);
     void QueryMapObjMinimapGroup(int32_t groupNum, int32_t fromGroup, CAaBox* box, TSStackArray<MINIMAPQUADINFO>* quads, uint32_t maxQuads, int32_t inside, uint32_t flagsMask, uint32_t depth);
-    void CreateMaterials();
     static TSHashTable<CMapObj, HASHKEY_NONE> mapObjHash;
     static RENDER_CALLBACK gRenderCallback;
     static void* gRenderUserParam;
-    void CreateMaterial(uint8_t texture);
-};
-
-struct SMOBatch {
-    enum FLAGS : uint8_t {
-        F_RENDERED = 0xF0,
-    };
-
-    /* 0000 */ int16_t bx;
-    /* 0002 */ int16_t by;
-    /* 0004 */ int16_t bz;
-    /* 0006 */ int16_t tx;
-    /* 0008 */ int16_t ty;
-    /* 000A */ int16_t tz;
-    /* 000C */ uint32_t indexStart;
-    /* 0010 */ uint16_t count;
-    /* 0012 */ uint16_t vertexStart;
-    /* 0014 */ uint16_t vertexEnd;
-    /* 0016 */ uint8_t flags;
-    /* 0017 */ uint8_t texture;
-};
-
-struct SMODoodadSet {
-    /* 0000 */ char name [20];
-    /* 0014 */ uint32_t startIndex;
-    /* 0018 */ uint32_t count;
-    /* 001C */ uint32_t pad;
-};
-
-struct SMOGroupInfo {
-    /* 0000 */ uint32_t flags;
-    /* 0004 */ CAaBox boundingBox;
-    /* 001C */ uint32_t nameoffset;
-};
-
-struct SMOHeader {
-    // MOHD flags tested by the client.
-    enum FLAGS : uint16_t {
-        NONE = 0x0,
-        // Vertex colors are not attenuated toward portals.
-        NO_VERTEX_ATTENUATION = 0x1,
-        // Groups render through UnifiedRender.
-        UNIFIED_RENDER = 0x2,
-        // Group liquid values are LiquidType IDs rather than legacy indexes.
-        LIQUID_TYPE_IDS = 0x4,
-        // FixColorVertexAlpha is skipped.
-        NO_VERTEX_ALPHA_FIX = 0x8,
-    };
-
-    /* 0000 */ uint32_t nTextures;
-    /* 0004 */ uint32_t nGroups;
-    /* 0008 */ uint32_t nPortals;
-    /* 000C */ uint32_t nLights;
-    /* 0010 */ uint32_t nDoodadNames;
-    /* 0014 */ uint32_t nDoodadDefs;
-    /* 0018 */ uint32_t nDoodadSets;
-    /* 001C */ CImVector ambColor;
-    /* 0020 */ uint32_t wmoID;
-    /* 0024 */ CAaBox boundingBox;
-    /* 003C */ uint16_t flags; // FLAGS
-    /* 003E */ uint16_t numLod;
-};
-
-struct SMOLight {
-    enum LightType : uint8_t {
-        OMNI_LGT = 0x0,
-        SPOT_LGT = 0x1,
-        DIRECT_LGT = 0x2,
-        AMBIENT_LGT = 0x3,
-    };
-
-    /* 0000 */ LightType type;
-    /* 0001 */ uint8_t atten;
-    /* 0002 */ uint8_t pad [2];
-    /* 0004 */ CImVector color;
-    /* 0008 */ C3Vector position;
-    /* 0014 */ float intensity;
-    /* 0018 */ C4Quaternion rotation;
-    /* 0028 */ float attenStart;
-    /* 002C */ float attenEnd;
-};
-
-struct SMOMaterial {
-    enum FLAGS : uint32_t {
-        F_UNLIT = 0x1,
-        F_UNFOGGED = 0x2,
-        F_UNCULLED = 0x4,
-        UNKNOWN_0x08 = 0x8, // Called EXTLIGHT in 0.5.3; no 3.3.5 reader found.
-        F_SIDN = 0x10,
-        F_WINDOW = 0x20,
-        F_CLAMP_S = 0x40,
-        F_CLAMP_T = 0x80,
-        UNKNOWN_0x100 = 0x100, // Guessed bitfield entry; no 3.3.5 reader found.
-    };
-
-    enum MAPID : uint32_t {
-        MAPID_DIFFUSE = 0x0,
-        MAPID_ENV = 0x1,
-        MAPID_COUNT = 0x2,
-    };
-
-    /* 0000 */ uint32_t flags;
-    /* 0004 */ uint32_t shader;
-    /* 0008 */ uint32_t blendMode;
-    /* 000C */ uint32_t texture1;
-    /* 0010 */ CImVector sidnColor;
-    /* 0014 */ CImVector frameSidnColor;
-    /* 0018 */ uint32_t texture2;
-    /* 001C */ CImVector diffColor;
-    /* 0020 */ uint32_t groundType;
-    /* 0024 */ uint32_t texture3;
-    /* 0028 */ uint32_t color2;
-    /* 002C */ uint32_t flags2;
-    /* 0030 */ uint32_t runTimeData [4];
-
-    HTEXTURE* Textures();
-};
-
-inline SMOMaterial* CMapObj::GetMaterial(uint32_t mtlId) const {
-    STORM_ASSERT(mtlId < materialCount);
-    STORM_ASSERT(materialList != nullptr); // 12213: "materialList != __null"
-    return &this->materialList[mtlId];
-}
-
-inline const SMOFog& CMapObj::GetFog(uint32_t index) const {
-    STORM_ASSERT(index < fogCount);
-    return this->fogList[index];
-}
-
-inline HTEXTURE* SMOMaterial::Textures() {
-    return reinterpret_cast<HTEXTURE*>(&this->runTimeData[4 - SMOMaterial::MAPID_COUNT * sizeof(HTEXTURE) / sizeof(uint32_t)]);
-}
-
-struct SMOPortal {
-    /* 0000 */ uint16_t startVertex;
-    /* 0002 */ uint16_t count;
-    /* 0004 */ C4Plane plane;
-};
-
-struct SMOVisibleBlock {
-    /* 0000 */ uint16_t m_firstVertex;
-    /* 0002 */ uint16_t m_count;
+    void CreateMaterial(uint16_t material);
 };
 
 extern uint32_t s_portalStamp;

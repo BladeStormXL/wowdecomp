@@ -3,6 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <vector>
 #include "engine/graphics/device/Types.h"
 #include "engine/math/C2Vector.h"
 #include "engine/math/geometry/C3Ray.h"
@@ -17,7 +19,11 @@
 
 class CFrustum;
 class CWFrustum;
-struct SIffChunk;
+struct BuildingGroup;
+struct BuildingGroupLoad;
+struct BuildingMaterial;
+struct BuildingLiquidVertex;
+struct BuildingLiquidTile;
 
 class BspQuery_Segment;
 class C2Vector;
@@ -31,11 +37,10 @@ class CImVector;
 class CMapObj;
 class CMapObjDef;
 class CMapObjGroup;
-struct SMOBatch;
-struct SMOLTile;
-struct SMOLVert;
-struct SMOMaterial;
-struct SMOPoly;
+struct BuildingBatch;
+struct BuildingLiquidTile;
+struct BuildingLiquidVertex;
+struct BuildingMaterial;
 
 namespace World {
     struct LiquidQueryResult;
@@ -59,21 +64,16 @@ enum WORLD_TRI_POOL_LIMITS : int32_t {
 
 class BspQuery {
     public:
-    enum QueryLimits : int32_t {
-        MAX_FACES = 8192,
-    };
-
-    static uint16_t testFaces[BspQuery::MAX_FACES];
-    static uint16_t hitFaces[BspQuery::MAX_FACES];
-    static uint32_t testFaceSub;
-    static uint32_t hitFaceSub;
+    /// The faces the query looked at, each marked F_COLLIDE_HIT until the query ends, and those it keeps. They grow
+    /// with the group: a face number is as wide as the largest group needs.
+    static std::vector<uint32_t> testFaces;
+    static std::vector<uint32_t> hitFaces;
 
     /* 0000 */ int32_t* m_overflowFlags;
-    /* 0004 */ SMOPoly* m_faces;
-    /* 0008 */ const C3Vector* m_vertexList;
-    /* 000C */ uint16_t* m_indices;
+    BuildingGroup* m_group;
 
     ~BspQuery();
+    bool RayHitsFace(const C3Ray& ray, uint32_t face, float* t) const;
 };
 
 class BspQuery_Segment : public BspQuery {
@@ -84,13 +84,13 @@ class BspQuery_Segment : public BspQuery {
     /* 0030 */ C3Ray ray;
     /* 0048 */ float oosegMag; // Reciprocal segment length; converts normalized-ray hit distance to a segment fraction.
     /* 004C */ float maxT; // Current hit limit in distance units along the normalized ray.
-    /* 0050 */ SMOMaterial* materials;
+    /* 0050 */ const BuildingMaterial* materials;
     /* 0054 */ int32_t unused_0054;
     /* 0058 */ uint16_t faceIgnoreFlags;
     /* 005A */ uint8_t unused_005A[2];
 
-    BspQuery_Segment(SMOPoly* faces, C3Vector* vertexList, uint16_t* indices, const C3Segment& seg, float* hitT, uint16_t faceIgnoreFlags, SMOMaterial* materials);
-    void operator()(uint16_t face);
+    BspQuery_Segment(BuildingGroup& group, const C3Segment& seg, float* hitT, uint16_t faceIgnoreFlags, const BuildingMaterial* materials);
+    void operator()(uint32_t face);
     bool GetFaceIndicesUsingCache(const CAaBsp& aaBsp, const CAaBspNode* node);
 };
 
@@ -100,7 +100,7 @@ struct BspQuery_Volume : public BspQuery {
     /* 0014 */ uint16_t m_faceIgnoreFlags;
     /* 0016 */ uint8_t unused_0016[2];
 
-    void operator()(uint16_t face);
+    void operator()(uint32_t face);
     bool GetFaceIndicesUsingCache(const CAaBsp& aaBsp, const CAaBspNode* node);
 };
 
@@ -186,32 +186,6 @@ class CMapObjGroup {
         LIQUID_CULL_VERTEX_LIMIT = 0x2000,
     };
 
-    // Flags copied from the corresponding SMOGroupInfo / MOGP header.
-    // Names are limited to meanings supported by the 3.3.5 group-loading and use sites.
-    // Create() only clears F_USE_SKYBOX when the parent has no skybox; antiportal handling is group-name based.
-    // This build does not test MOGP bit 0x4000000 to create antiportal occluders.
-    enum MOGP_FLAGS : uint32_t {
-        F_HAS_BSP_TREE = 0x1,
-        F_HAS_VERTEX_COLORS = 0x4,
-        F_EXTERIOR = 0x8,
-        F_EXTERIOR_LIT = 0x40,
-        F_UNREACHABLE = 0x80, // Groups with this bit are skipped by the group triangle and liquid facet queries.
-        F_SHOW_EXTERIOR_SKY = 0x100, // Seen in 3.3.5 only within the combined 0x40140 viewer mask.
-        F_HAS_LIGHT_REFS = 0x200,
-        F_UNKNOWN_0x400 = 0x400, // Causes four chunk records to be skipped while parsing optional data.
-        F_HAS_DOODAD_REFS = 0x800,
-        F_HAS_LIQUID = 0x1000,
-        F_UNKNOWN_0x2000 = 0x2000, // Only read to skip groups in CMap::QueryLiquidStatus.
-        F_ALWAYS_DRAW = 0x10000, // Uses the direct exterior callback path; this build's Create() does not clear F_EXTERIOR.
-        F_HAS_MORI_MORB = 0x20000,
-        F_USE_SKYBOX = 0x40000,
-        F_USE_ALTERNATE_LIQUID_TYPE = 0x80000, // Selects liquid type 14 instead of 13 in the legacy slot mapping.
-        F_UNKNOWN_0x400000 = 0x400000,
-        F_HAS_EXTRA_COLOR_VERTICES = 0x1000000,
-        F_HAS_SECOND_TEXTURE_COORDS = 0x2000000,
-
-        F_EXTERIOR_CLASSIFICATION_MASK = F_EXTERIOR | F_EXTERIOR_LIT,
-    };
 
     // Runtime word at +0x198; separate from the WMO group file flags.
     // Init clears only the low state nibble; Clear removes only LOADED.
@@ -223,20 +197,11 @@ class CMapObjGroup {
         RUNTIME_STATE_MASK = 0xF,
     };
 
-    bool IsLoaded() const { // (inferred)
-        const bool loaded = (this->runtimeFlags & RUNTIME_FLAGS::LOADED) != 0;
-        if (loaded) {
-            STORM_ASSERT(rawData);
-        }
-
-        return loaded;
+    bool IsLoaded() const {
+        return (this->runtimeFlags & RUNTIME_FLAGS::LOADED) != 0;
     }
 
     bool QueryLighting(const C3Vector& point, uint16_t face, CImVector* color, uint8_t* flag);
-    struct VertArray {
-        /* 0000 */ TSLink<VertArray> m_link;
-        /* 0008 */ TSFixedArray<C3Vector> m_verts;
-    };
 
     static VBBList indexVBList;
     static VBBList vertexVBList;
@@ -250,7 +215,6 @@ class CMapObjGroup {
     /* 0010 */ VBBList::Block* liquidVertsBlock;
     /* 0014 */ VBBList::Block* liquidIndicesBlock;
     /* 0018 */ float timer;
-    /* 001C */ CMapObjGroup::VertArray* liquidVertArray;
     /* 0020 */ CGxBatch liquidBatch;
     /* 0030 */ uint32_t flags;
     /* 0034 */ CAaBox bbox;
@@ -266,28 +230,17 @@ class CMapObjGroup {
     /* 00CC */ int32_t unkFlags;
     /* 00D0 */ int32_t unused_00D0;
     /* 00D4 */ int32_t minimapTag;
-    /* 00D8 */ char* groupName;
-    /* 00DC */ SMOPoly* polyList;
-    /* 00E0 */ uint16_t* indices;
-    /* 00E4 */ uint16_t* stripIndices;
-    /* 00E8 */ C3Vector* vertexList;
-    /* 00EC */ C3Vector* normalList;
-    /* 00F0 */ C2Vector* textureVertexList;
-    /* 00F4 */ C2Vector* textureVertexList2;
-    /* 00F8 */ SMOBatch* batchList;
-    /* 00FC */ uint8_t* stripBatches;
-    /* 0100 */ uint16_t* lightRefList;
-    /* 0104 */ uint16_t* doodadRefList;
-    /* 0108 */ CImVector* cvertexList;
-    /* 010C */ CImVector* colorVertexListExtra;
+    /* 00D8 */ const char* groupName;
+    /// What the group file holds. Never null: empty until the file is read and attached.
+    std::unique_ptr<BuildingGroup> data;
+    /// The read in progress, while asyncObject is set.
+    BuildingGroupLoad* load;
     /* 0110 */ int32_t liquidVBRefCount;
     /* 0114 */ C2iVector liquidVerts;
     /* 011C */ C2iVector liquidTiles;
     /* 0124 */ C3Vector liquidCorner;
     /* 0130 */ uint16_t liquidMaterialId;
     /* 0132 */ uint8_t unused_0132[2];
-    /* 0134 */ SMOLVert* liquidVertexList;
-    /* 0138 */ SMOLTile* liquidTileList;
     /* 013C */ float liquidHeight;
     /* 0140 */ float liquidMaxHeight;
 
@@ -296,30 +249,14 @@ class CMapObjGroup {
     /* 0148 */ int32_t numSharedTiles;
 
     public:
-    /* 014C */ int32_t unused_014C;
-    /* 0150 */ int32_t polyListSize;
-    /* 0154 */ int32_t indicesCount;
-    /* 0158 */ int32_t stripIndexCount;
-    /* 015C */ int32_t vertexListCount;
-    /* 0160 */ int32_t normalListCount;
-    /* 0164 */ int32_t textureVertexListCount;
-    /* 0168 */ int32_t textureVertexList2Count;
-    /* 016C */ int32_t batchListCount;
-    /* 0170 */ int32_t lightRefListCount;
-    /* 0174 */ int32_t doodadRefListCount;
-    /* 0178 */ int32_t colorVertexListSize;
-    /* 017C */ int32_t colorVertexListExtraSize;
-    /* 0180 */ int32_t wmoGroupId;
-    /* 0184 */ void* rawData;
-    /* 0188 */ int32_t fileSize;
     /* 018C */ CMapObj* parent;
     /* 0190 */ float unused_0190;
     /* 0194 */ CAsyncObject* asyncObject;
     /* 0198 */ uint32_t runtimeFlags; // RUNTIME_FLAGS
     /* 019C */ uint32_t indexMin;
     /* 01A0 */ uint32_t indexMax;
-    /* 01A4 */ uint16_t vertexMin;
-    /* 01A6 */ uint16_t vertexMax;
+    /* 01A4 */ uint32_t vertexMin;
+    uint32_t vertexMax;
     /* 01A8 */ TSExplicitList<CMapObjOccluder, offsetof(CMapObjOccluder, m_link)> m_occluderList;
     /* 01B4 */ TSLink<CMapObjGroup> asyncLoadLink;
 
@@ -351,19 +288,13 @@ class CMapObjGroup {
     bool VectorIntersectLiquidTiles(const C3Segment& seg, float* t, uint32_t flags, uint32_t* tileCount, uint8_t* tiles, World::TriData* triData, CMapObjDef* mapObjDef);
 
     private:
-    static TSExplicitList<VertArray, offsetof(VertArray, m_link)> s_freeVertArrays;
-    static void AllocVertArray(CMapObjGroup::VertArray** vertArray, uint32_t count);
     static void AsyncFailedCallback(CAsyncObject* object);
-    void CreateDataPointers(SIffChunk* dataChunk);
-    void CreateOptionalDataPointers(SIffChunk* dataChunk);
     void UploadIndexBuffer(CGxBuf* buf);
     void FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format);
     void FillTransparencyVB(CGxBuf* buf);
-    void FixColorVertexAlpha();
     void HandleAntiportal();
     int32_t FindLiquidType() const;
     int32_t GetLiquidType(uint32_t groupLiquid) const;
-    void GenLiquidVerts();
     void GetTrisFromQuery(World::TriData* triData, BspQuery& q, CMapObjDef* mapObjDef, uint32_t statusFlags);
     void VectorIntersectLiquidSX(const C3Vector& startPoint, const C3Vector& endPoint, uint32_t& numTiles, uint8_t* tiles, uint32_t maxTiles);
     void VectorIntersectLiquidSY(const C3Vector& startPoint, const C3Vector& endPoint, uint32_t& numTiles, uint8_t* tiles, uint32_t maxTiles);
@@ -371,67 +302,24 @@ class CMapObjGroup {
     void VectorIntersectLiquidDY(const C3Vector& startPoint, const C3Vector& endPoint, uint32_t& numTiles, uint8_t* tiles, uint32_t maxTiles);
 
     public:
-    void InitPtrs();
 
     private:
     static void Destroy();
     static void AsyncPostloadCallback(void* arg);
-    void Create();
+    void Attach(std::unique_ptr<BuildingGroup> read);
+    static void ParseCallback(void* arg);
+    void CancelLoad();
+
+    public:
+    void CopyIndices(uint16_t* out) const;
+    int32_t FaceCount() const;
+    int32_t IndexCount() const;
+    int32_t VertexCount() const;
+    int32_t BatchCount() const;
+    int32_t LightRefCount() const;
+    int32_t DoodadRefCount() const;
 };
 
-struct SMOGroupHeader {
-    /* 0000 */ uint32_t groupName;
-    /* 0004 */ uint32_t descriptiveGroupName;
-    /* 0008 */ uint32_t flags;
-    /* 000C */ CAaBox boundingBox;
-    /* 0024 */ uint16_t portalStart;
-    /* 0026 */ uint16_t portalCount;
-    /* 0028 */ uint16_t transBatchCount;
-    /* 002A */ uint16_t intBatchCount;
-    /* 002C */ uint16_t extBatchCount;
-    /* 002E */ uint16_t paddingOrBatchTypeD;
-    /* 0030 */ uint8_t fogIds [4];
-    /* 0034 */ uint32_t groupLiquid;
-    /* 0038 */ uint32_t uniqueID;
-    /* 003C */ uint32_t unused_003C;
-    /* 0040 */ uint32_t unused_0040;
-};
-
-struct SMOLTile {
-    enum FLAGS : uint8_t {
-        LIQUID_TYPE_MASK = 0x0F,
-        LIQUID_TYPE_NONE = 0x0F,
-        // SHARED_SHIFT = 0x7, // 0.5.3
-        FISHABLE_MASK = 0x40,
-        SHARED_MASK = 0x80,
-        // FISHABLE_SHIFT = 0x6, // 0.5.3
-        // FATIGUE = 0x80, // server
-    };
-
-    /* 0000 */ uint8_t flags;
-};
-
-struct SMOMVert {
-    /* 0000 */ int16_t s;
-    /* 0002 */ int16_t t;
-    /* 0004 */ float height;
-};
-
-struct SMOWVert {
-    /* 0000 */ uint8_t flow1;
-    /* 0001 */ uint8_t flow2;
-    /* 0002 */ uint8_t flow1Pct;
-    /* 0003 */ uint8_t filler;
-    /* 0004 */ float height;
-};
-
-// 0.5.3 symbol name; the two eight-byte views also match the 3.3.5 WMO reader.
-struct SMOLVert {
-    union {
-        /* 0000 */ SMOWVert m_waterVert;
-        /* 0000 */ SMOMVert m_magmaVert;
-    };
-};
 
 namespace World {
     class TriData {
@@ -439,10 +327,10 @@ namespace World {
         struct Batch {
             /* 0000 */ const C44Matrix* matrix;
             /* 0004 */ const C3Vector* vertices;
-            /* 0008 */ C3Vector* normalList;
+            /* 0008 */ const C3Vector* normalList;
             /* 000C */ const float* heights;
             /* 0010 */ const uint16_t* vertexIndices;
-            /* 0014 */ uint16_t* faceIndices;
+            /* 0014 */ uint32_t* faceIndices;
             /* 0018 */ uint16_t indexCount;
             /* 001A */ uint16_t faceCount;
             /* 001C */ uint16_t minVertexIndex;
@@ -471,7 +359,7 @@ namespace World {
         static uint32_t faceIndexCursor;
         static uint32_t indexCursor;
         static uint32_t matrixPoolCount;
-        static uint16_t faceIndexPool[WORLD_TRI_POOL_LIMITS::TRI_QUERY_FACE_INDEX_CAPACITY];
+        static uint32_t faceIndexPool[WORLD_TRI_POOL_LIMITS::TRI_QUERY_FACE_INDEX_CAPACITY];
         static uint16_t indexPool[WORLD_TRI_POOL_LIMITS::TRI_QUERY_INDEX_CAPACITY];
         static Batch batches[WORLD_TRI_POOL_LIMITS::TRI_QUERY_BATCH_CAPACITY];
         static C44Matrix matrixPool[WORLD_TRI_POOL_LIMITS::TRI_QUERY_MATRIX_CAPACITY];
@@ -496,13 +384,6 @@ namespace World {
     };
 }
 
-class WMOGroup {
-    public:
-    /* 0000 */ uint8_t unused_0000[284];
-    /* 011C */ uint32_t unused_011C;
-    /* 0120 */ uint8_t unused_0120[24];
-    /* 0138 */ uint32_t unused_0138;
-};
 
 // VERIFY: d3f8a7cc auto
 // OFFSET: [0x007C9A00<BspQuery_Segment>, 0x007C9A60, 0x007C9AB0, 0x007CA8C0<BspQuery_Volume<CAaBox>>]
@@ -512,10 +393,8 @@ void CAaBsp_Query<T>::GetFaceIndices(const CAaBspNode* node) {
         return;
     }
 
-    const uint16_t* faces = &this->m_aaBsp->nodeFaceIndices[node->faceStart];
-
     for (uint32_t i = 0; i < node->nFaces; i++) {
-        (*this->m_f)(faces[i]);
+        (*this->m_f)(this->m_aaBsp->NodeFace(node->faceStart + i));
     }
 }
 

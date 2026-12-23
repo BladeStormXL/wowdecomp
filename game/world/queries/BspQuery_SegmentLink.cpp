@@ -1,3 +1,4 @@
+#include "game/world/buildings/BuildingData.h"
 #include "game/world/queries/BspQuery_SegmentLink.h"
 #include <cmath>
 #include "engine/math/NTempest.h"
@@ -7,11 +8,10 @@
 
 // VERIFY: d9cfa43d auto
 // OFFSET: 0x007C77D0
-BspQuery_SegmentLink::BspQuery_SegmentLink(SMOPoly* faces, C3Vector* vertexList, uint16_t* indices, const C3Segment& seg, float interiorMaxT, float groundMaxT) {
-    this->m_faces = faces;
+BspQuery_SegmentLink::BspQuery_SegmentLink(BuildingGroup& group, const C3Segment& seg, float interiorMaxT, float groundMaxT) {
+    this->m_group = &group;
     this->m_overflowFlags = nullptr;
-    this->m_vertexList = vertexList;
-    this->m_indices = indices;
+
     this->m_ray.origin = C3Vector(0.0f, 0.0f, 0.0f);
     this->m_ray.dir = C3Vector(0.0f, 0.0f, 0.0f);
     this->m_seg.start = C3Vector(0.0f, 0.0f, 0.0f);
@@ -29,33 +29,29 @@ BspQuery_SegmentLink::BspQuery_SegmentLink(SMOPoly* faces, C3Vector* vertexList,
     this->m_groundMaxT = groundMaxT;
     this->m_interiorFace = -1;
     this->m_groundFace = -1;
-    this->m_faceIgnoreFlags = SMOPoly::F_NOCAMCOLLIDE | SMOPoly::F_COLLIDE_HIT;
+    this->m_faceIgnoreFlags = BuildingFace::F_NOCAMCOLLIDE | BuildingFace::F_COLLIDE_HIT;
     this->m_interiorT = interiorMaxT * length;
     this->m_groundT = length * groundMaxT;
 }
 
 // OFFSET: 0x007C6600
-void BspQuery_SegmentLink::operator()(uint16_t face) {
-    uint8_t flags = this->m_faces[face].flags;
+void BspQuery_SegmentLink::operator()(uint32_t face) {
+    uint8_t flags = this->m_group->faces.flags[face];
 
     if (flags & this->m_faceIgnoreFlags) {
         return;
     }
 
-    if (BspQuery::testFaceSub >= BspQuery::MAX_FACES) {
-        return;
-    }
-
-    BspQuery::testFaces[BspQuery::testFaceSub++] = face;
-    this->m_faces[face].flags |= SMOPoly::F_COLLIDE_HIT;
+    BspQuery::testFaces.push_back(face);
+    this->m_group->faces.flags[face] |= BuildingFace::F_COLLIDE_HIT;
 
     float t = 0.0f;
 
-    if (!NTempest::Intersect(this->m_ray, this->m_vertexList, &this->m_indices[3 * face], &t, nullptr, 0.002f)) {
+    if (!this->RayHitsFace(this->m_ray, face, &t)) {
         return;
     }
 
-    if (flags & SMOPoly::F_RENDER) {
+    if (flags & BuildingFace::F_RENDER) {
         if (t < 0.0f) {
             return;
         }
@@ -69,12 +65,12 @@ void BspQuery_SegmentLink::operator()(uint16_t face) {
             this->m_groundFace = face;
             this->m_groundT = t;
         }
-    } else if (flags & SMOPoly::F_COLLISION) {
+    } else if (flags & BuildingFace::F_COLLISION) {
         if (t >= 0.0f && t <= this->m_interiorT) {
             this->m_interiorFace = face;
             this->m_interiorT = t;
         }
-    } else if (flags & SMOPoly::F_DETAIL) {
+    } else if (flags & BuildingFace::F_DETAIL) {
         if (t >= 0.0f && t <= this->m_groundT) {
             this->m_groundFace = face;
             this->m_groundT = t;
@@ -126,7 +122,7 @@ bool BspQuery_SegmentLink::GetFaceIndicesUsingCache(const CAaBsp& aaBsp, const C
         return false;
     }
 
-    CAaBspNodeDigest* digest = g_BspDigestCache->GetDigest(aaBsp, node, this->m_faces, this->m_vertexList, this->m_indices);
+    CAaBspNodeDigest* digest = g_BspDigestCache->GetDigest(aaBsp, node, *this->m_group);
 
     if (!digest) {
         return false;
@@ -197,19 +193,15 @@ bool BspQuery_SegmentLink::GetFaceIndicesUsingCache(const CAaBsp& aaBsp, const C
     }
 
     for (uint32_t i = 0; i < digest->m_nFaces; i++) {
-        uint16_t face = digest->m_faceIndices[i];
-        uint32_t flags = this->m_faces[face].flags;
+        uint32_t face = digest->m_faceIndices[i];
+        uint32_t flags = this->m_group->faces.flags[face];
 
         if ((this->m_faceIgnoreFlags & digest->m_faceFlags[i]) || (flags & this->m_faceIgnoreFlags)) {
             continue;
         }
 
-        if (BspQuery::testFaceSub >= BspQuery::MAX_FACES) {
-            continue;
-        }
-
-        BspQuery::testFaces[BspQuery::testFaceSub++] = face;
-        this->m_faces[face].flags |= SMOPoly::F_COLLIDE_HIT;
+        BspQuery::testFaces.push_back(face);
+        this->m_group->faces.flags[face] |= BuildingFace::F_COLLIDE_HIT;
 
         const uint16_t* verts = &digest->m_faceVertexIndices[3 * i];
 
@@ -223,7 +215,7 @@ bool BspQuery_SegmentLink::GetFaceIndicesUsingCache(const CAaBsp& aaBsp, const C
             continue;
         }
 
-        if (flags & SMOPoly::F_RENDER) {
+        if (flags & BuildingFace::F_RENDER) {
             if (t < 0.0f) {
                 continue;
             }
@@ -237,12 +229,12 @@ bool BspQuery_SegmentLink::GetFaceIndicesUsingCache(const CAaBsp& aaBsp, const C
                 this->m_groundT = t;
                 this->m_groundFace = face;
             }
-        } else if (flags & SMOPoly::F_COLLISION) {
+        } else if (flags & BuildingFace::F_COLLISION) {
             if (t >= 0.0f && t <= this->m_interiorT) {
                 this->m_interiorT = t;
                 this->m_interiorFace = face;
             }
-        } else if (flags & SMOPoly::F_DETAIL) {
+        } else if (flags & BuildingFace::F_DETAIL) {
             if (t >= 0.0f && t <= this->m_groundT) {
                 this->m_groundT = t;
                 this->m_groundFace = face;
