@@ -92,6 +92,10 @@ void WriteTriangles(FILE* file, const CAaBox& box) {
     Digest digest;
     uint32_t faces = 0;
 
+    // The query adds to what the lists hold: without this the answer would start with what an earlier query left,
+    // which may point into a building that is gone.
+    World::TriData::ResetPools();
+
     if (World::GetTris(box, nullptr, WORLD_QUERY_COLLISION_MASK)) {
         for (uint32_t b = 0; b < World::TriData::nBatches; b++) {
             const World::TriData::Batch& batch = World::TriData::GetBatch(b);
