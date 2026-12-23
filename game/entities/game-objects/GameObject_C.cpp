@@ -132,6 +132,13 @@ static const uint32_t s_oneShotAnims[NUM_ONE_SHOT_ANIMS] = { 0xFFFFFFFF, ANIMSTA
 // STATIC: 0x00ADA974
 static uint32_t s_buildingDamageColor = 0xFFFF8400;
 
+// The state of a destructible building, from the flags of its object. The flags come from a packet and have room for
+// more states than a building has: one it does not have is taken as intact.
+static uint32_t DestructibleStateOf(uint32_t flags) {
+    uint32_t state = (flags >> CGGameObjectData::DESTRUCTIBLE_STATE_SHIFT) & CGGameObjectData::DESTRUCTIBLE_STATE_VALUE_MASK;
+    return state < NUM_DESTRUCTIBLE_STATES ? state : static_cast<uint32_t>(DESTRUCTIBLE_STATE_INTACT);
+}
+
 // STATIC: 0x00ADA938
 const uint32_t CGGameObject_C_TypeAnimated::s_stateAnimSequence[NUM_GAMEOBJ_ANIMSTATES] = { ANIM_GAMEOBJ_SPAWN, ANIM_GAMEOBJ_CLOSED, ANIM_GAMEOBJ_OPEN, ANIM_GAMEOBJ_OPENED, ANIM_GAMEOBJ_CLOSE, ANIM_GAMEOBJ_DESTROY, ANIM_GAMEOBJ_DESTROYED, ANIM_GAMEOBJ_REBUILD, ANIM_GAMEOBJ_CUSTOM0, ANIM_GAMEOBJ_CUSTOM1, ANIM_GAMEOBJ_CUSTOM2, ANIM_GAMEOBJ_CUSTOM3, ANIM_GAMEOBJ_DESPAWN };
 
@@ -252,7 +259,7 @@ void CGGameObject_C_Type_DestructibleBuilding::PostInitWithStats() {
         entry.m_loading = 1;
     }
 
-    this->m_objectId = this->m_states[((this->m_owner->m_gameObject->m_flags >> CGGameObjectData::DESTRUCTIBLE_DATA_SHIFT) & CGGameObjectData::DESTRUCTIBLE_STATE_IN_DATA_MASK) >> CGGameObjectData::DESTRUCTIBLE_STATE_IN_DATA_SHIFT].m_object;
+    this->m_objectId = this->m_states[DestructibleStateOf(this->m_owner->m_gameObject->m_flags)].m_object;
 
     if (this->m_objectId) {
         World::ObjectSetRenderEnabled(this->m_objectId, 1);
@@ -2282,12 +2289,17 @@ void CGGameObject_C_Type_DestructibleBuilding::UpdateDestructibleState() {
         current++;
     } while (current < NUM_DESTRUCTIBLE_STATES);
 
-    int32_t newDblState = ((this->m_owner->m_gameObject->m_flags >> CGGameObjectData::DESTRUCTIBLE_DATA_SHIFT) & CGGameObjectData::DESTRUCTIBLE_STATE_IN_DATA_MASK) >> CGGameObjectData::DESTRUCTIBLE_STATE_IN_DATA_SHIFT;
+    int32_t newDblState = DestructibleStateOf(this->m_owner->m_gameObject->m_flags);
 
     STORM_ASSERT(newDblState < NUM_DESTRUCTIBLE_STATES);
 
     if (newDblState == current) {
         return;
+    }
+
+    // No state shows the present model: the building is taken as intact, so that the state left behind is one it has.
+    if (current >= NUM_DESTRUCTIBLE_STATES) {
+        current = DESTRUCTIBLE_STATE_INTACT;
     }
 
     SI2::StopSound(&this->m_sound, 0, -1.0f, 1);
@@ -3652,11 +3664,14 @@ void CGGameObject_C_Type_TransportBase::MovePassengers(int32_t* foundCameraTarge
 // VERIFY: 142d2a6b manual
 // OFFSET: 0x0070EC10
 C3Vector CGGameObject_C_Type_DestructibleBuilding::GetNamePosition() const {
-    uint32_t state = (this->m_owner->m_gameObject->m_flags >> CGGameObjectData::DESTRUCTIBLE_STATE_SHIFT) & CGGameObjectData::DESTRUCTIBLE_STATE_VALUE_MASK;
+    uint32_t state = DestructibleStateOf(this->m_owner->m_gameObject->m_flags);
     CAaBox extents;
     extents.b = C3Vector(0.0f, 0.0f, 0.0f);
     extents.t = C3Vector(0.0f, 0.0f, 0.0f);
-    World::ObjectGetExtents(this->m_states[state].m_object, &extents);
+
+    if (this->m_states[state].m_object) {
+        World::ObjectGetExtents(this->m_states[state].m_object, &extents);
+    }
     C3Vector position = this->GetPosition();
     position.z = extents.t.y - extents.b.y + position.z;
     return position;
@@ -3903,8 +3918,11 @@ void CGGameObject_C::UseObject() {
 // VERIFY: 3d05c647 auto
 // OFFSET: 0x0070F940
 C3Vector CGGameObject_C::GetNamePosition() const {
+    // The type field may have changed since the object was made: what it was made as decides.
     if (this->m_gameObject->m_typeID == TYPE_DESTRUCTIBLE_BUILDING) {
-        return static_cast<CGGameObject_C_Type_DestructibleBuilding*>(this->m_baseObj)->GetNamePosition();
+        if (auto* building = dynamic_cast<CGGameObject_C_Type_DestructibleBuilding*>(this->m_baseObj)) {
+            return building->GetNamePosition();
+        }
     }
 
     C3Vector position = this->GetPosition();
@@ -5333,6 +5351,10 @@ C3Vector CGGameObject_C_Type_Transport::GetMovement(uint32_t time) {
     const TransportFrame* current;
     const TransportFrame* following;
 
+    // The time comes from a period the server gives: when no pair of keys holds it, after one turn of the keys, the
+    // transport stands at the key it is on.
+    uint32_t turns = 0;
+
     while (true) {
         following = &this->m_posKeys[next];
         current = &this->m_posKeys[this->m_currentFrame];
@@ -5341,11 +5363,16 @@ C3Vector CGGameObject_C_Type_Transport::GetMovement(uint32_t time) {
             break;
         }
 
+        if (++turns > this->m_numPosKeys) {
+            time = current->m_TimeIndex;
+            break;
+        }
+
         this->m_currentFrame = next;
         next = this->m_numPosKeys != next + 1 ? next + 1 : 0;
     }
 
-    float t = static_cast<float>(time - current->m_TimeIndex) / static_cast<float>(following->m_TimeIndex - current->m_TimeIndex);
+    float t = following->m_TimeIndex != current->m_TimeIndex ? static_cast<float>(time - current->m_TimeIndex) / static_cast<float>(following->m_TimeIndex - current->m_TimeIndex) : 0.0f;
 
     if (this->m_objectId) {
         uint32_t sequence = current->m_sequenceId;
@@ -5388,7 +5415,15 @@ C4Quaternion CGGameObject_C_Type_Transport::GetRotation(uint32_t time) {
         endTime = this->m_posKeys[this->m_numPosKeys - 1].m_TimeIndex;
     }
 
+    // As for the positions: one turn of the keys at most.
+    uint32_t turns = 0;
+
     while (!(time >= static_cast<uint32_t>(current->m_TimeIndex) && time < endTime)) {
+        if (++turns > count) {
+            time = current->m_TimeIndex;
+            break;
+        }
+
         this->m_currentRotation = next;
         next = this->m_rotationCount != next + 1 ? next + 1 : 0;
         current = &this->m_rotKeys[this->m_currentRotation];
@@ -5400,7 +5435,7 @@ C4Quaternion CGGameObject_C_Type_Transport::GetRotation(uint32_t time) {
         }
     }
 
-    float t = static_cast<float>(time - current->m_TimeIndex) / static_cast<float>(following->m_TimeIndex - current->m_TimeIndex);
+    float t = following->m_TimeIndex != current->m_TimeIndex ? static_cast<float>(time - current->m_TimeIndex) / static_cast<float>(following->m_TimeIndex - current->m_TimeIndex) : 0.0f;
     C4Quaternion rotation = C4Quaternion::Slerp(t, reinterpret_cast<const C4Quaternion&>(current->m_rot), reinterpret_cast<const C4Quaternion&>(following->m_rot));
     return rotation * this->m_owner->m_gameObject->m_parentRotation;
 }

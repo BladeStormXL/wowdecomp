@@ -80,7 +80,9 @@ void CreatureStats::Unpack(CDataStore* msg) {
     msg->Get(this->m_typeFlags);
     msg->Get(this->m_type);
     msg->Get(this->m_family);
-    msg->Get(reinterpret_cast<uint32_t&>(this->m_rank));
+    // The rank names a line of the tables of the interface.
+    uint32_t rank = msg->read<uint32_t>();
+    this->m_rank = static_cast<CREATURE_CLASSIFICATION>(rank > 4 ? 0 : rank);
     msg->Get(this->m_killCredit[0]);
     msg->Get(this->m_killCredit[1]);
     msg->Get(this->m_displayId[0]);

@@ -1056,7 +1056,7 @@ bool Profession_FilterSpell(int32_t spellId, int32_t minLevel, int32_t maxLevel,
                 continue;
             }
 
-            SStrCopy(format, FrameScript_GetText(s_itemModTokens[stats->m_statType[i]], -1, GENDER_NOT_APPLICABLE), sizeof(format));
+            SStrCopy(format, FrameScript_GetFormat(s_itemModTokens[stats->m_statType[i]], -1, GENDER_NOT_APPLICABLE), sizeof(format));
             SStrPrintf(text, sizeof(text), format, value > 0 ? '+' : '-', abs(value));
             CaseAccentInsensitiveParse(text, sizeof(text), s_locale);
 
@@ -1086,7 +1086,7 @@ bool Profession_FilterSpell(int32_t spellId, int32_t minLevel, int32_t maxLevel,
                 char schoolName[1024];
                 SStrPrintf(token, sizeof(token), "SPELL_SCHOOL%d_CAP", school);
                 SStrCopy(schoolName, FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE), sizeof(schoolName));
-                SStrCopy(format, FrameScript_GetText("ITEM_RESIST_SINGLE", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+                SStrCopy(format, FrameScript_GetFormat("ITEM_RESIST_SINGLE", -1, GENDER_NOT_APPLICABLE), sizeof(format));
                 SStrPrintf(text, sizeof(text), format, value > 0 ? '+' : '-', abs(value), schoolName);
                 CaseAccentInsensitiveParse(text, sizeof(text), s_locale);
 
@@ -1095,7 +1095,7 @@ bool Profession_FilterSpell(int32_t spellId, int32_t minLevel, int32_t maxLevel,
                 }
             }
         } else if (all) {
-            SStrCopy(format, FrameScript_GetText("ITEM_RESIST_ALL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+            SStrCopy(format, FrameScript_GetFormat("ITEM_RESIST_ALL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
             SStrPrintf(text, sizeof(text), format, all > 0 ? '+' : '-', abs(all));
             CaseAccentInsensitiveParse(text, sizeof(text), s_locale);
 
@@ -1151,7 +1151,7 @@ bool Profession_FilterSpell(int32_t spellId, int32_t minLevel, int32_t maxLevel,
                 SStrCopy(colorName, s_socketColorNames[j], STORM_MAX_STR);
                 SStrUpper(colorName);
                 SStrPrintf(format, sizeof(format), "%s%s", "EMPTY_SOCKET_", colorName);
-                SStrPrintf(text, sizeof(text), FrameScript_GetText(format, -1, GENDER_NOT_APPLICABLE));
+                SStrPrintf(text, sizeof(text), FrameScript_GetFormat(format, -1, GENDER_NOT_APPLICABLE));
                 CaseAccentInsensitiveParse(text, sizeof(text), s_locale);
 
                 if (SStrStr(text, name)) {

@@ -4,6 +4,9 @@
 #include <cstdarg>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
+#include <span>
+#include <vector>
 #include "engine/storm/Types.h"
 
 #define STORM_MAX_STR 0x7FFFFFFF
@@ -298,6 +301,9 @@ size_t SStrVPrintf(char* dest, size_t maxchars, const char* format, va_list argl
 
 char* Int64ToString(int64_t num, char* buf, size_t destsize);
 int32_t vsnoprintf(char* out, size_t outSize, const char* format, va_list argumentList);
+// The size of each argument a format takes, read as vsnoprintf reads it. Returns their number, or -1 for a format
+// that vsnoprintf refuses or that takes more arguments than the span holds.
+int32_t SStrFormatArguments(const char* format, std::span<ArgumentSize> arguments);
 int32_t vsoprintf(char* out, const char* format, va_list argumentList);
 
 void* SCreateThread(uint32_t dwStackSize, uint32_t (STORMAPI* lpStartAddress)(void*), void* lpParameter, uint32_t dwCreationFlags, uint32_t* lpThreadId, char* threadName);
@@ -321,6 +327,9 @@ HWND__* STORMAPI SMsgGetDefaultWindow();
 
 int32_t STORMAPI zlib_compress(uint8_t* dest, uint32_t* destLen, const uint8_t* source, uint32_t sourceLen, int32_t level);
 int32_t STORMAPI zlib_uncompress(uint8_t* dest, uint32_t* destLen, const uint8_t* source, uint32_t sourceLen);
+// Unpacks bytes to the size their sender announces. Nothing when that size is above limit or above what the bytes
+// can give, or when the bytes do not unpack to that size at most.
+std::optional<std::vector<uint8_t>> SCompUnpackAnnounced(std::span<const uint8_t> packed, uint32_t size, uint32_t limit);
 
 int32_t StormCallService(int32_t selector, ...);
 void STORMAPI StormDestroy();

@@ -402,10 +402,22 @@ int32_t Packet_SMSG_NOTIFICATION(void* param, NETMESSAGE msgId, uint32_t time, C
     int32_t type = 0;
     int32_t color = ERROR_COLOR;
 
-    if (*message == '^') {
+    // The character after the mark is a chat type and a console colour: one that is neither leaves both as they were,
+    // and a text that ends at the mark has nothing after it.
+    if (*message == '^' && message[1]) {
         type = message[1] - '0';
         color = type;
         message += 2;
+
+        if (color < 0 || color >= NUM_COLORTYPES) {
+            color = ERROR_COLOR;
+        }
+
+        if (type < 0 || type >= CHAT_MSG_MAX) {
+            type = 0;
+        }
+    } else if (*message == '^') {
+        message++;
     }
 
     if (show) {
@@ -1878,25 +1890,25 @@ int32_t Packet_SMSG_TRANSFER_ABORTED(void* param, NETMESSAGE msgId, uint32_t tim
                 text = FrameScript_GetText("TRANSFER_ABORT_ERROR", -1, GENDER_NOT_APPLICABLE);
                 break;
             case TRANSFER_ABORT_REASON::TRANSFER_ABORT_MAX_PLAYERS:
-                text = FrameScript_GetText("TRANSFER_ABORT_MAX_PLAYERS", -1, GENDER_NOT_APPLICABLE);
+                text = FrameScript_GetFormat("TRANSFER_ABORT_MAX_PLAYERS", -1, GENDER_NOT_APPLICABLE);
                 break;
             case TRANSFER_ABORT_REASON::TRANSFER_ABORT_NOT_FOUND:
             case TRANSFER_ABORT_REASON::TRANSFER_ABORT_UNKNOWN_12:
             case TRANSFER_ABORT_REASON::TRANSFER_ABORT_UNKNOWN_13:
             case TRANSFER_ABORT_REASON::TRANSFER_ABORT_UNKNOWN_14:
-                text = FrameScript_GetText("TRANSFER_ABORT_NOT_FOUND", -1, GENDER_NOT_APPLICABLE);
+                text = FrameScript_GetFormat("TRANSFER_ABORT_NOT_FOUND", -1, GENDER_NOT_APPLICABLE);
                 break;
             case TRANSFER_ABORT_REASON::TRANSFER_ABORT_TOO_MANY_INSTANCES:
-                text = FrameScript_GetText("TRANSFER_ABORT_TOO_MANY_INSTANCES", -1, GENDER_NOT_APPLICABLE);
+                text = FrameScript_GetFormat("TRANSFER_ABORT_TOO_MANY_INSTANCES", -1, GENDER_NOT_APPLICABLE);
                 break;
             case TRANSFER_ABORT_REASON::TRANSFER_ABORT_ZONE_IN_COMBAT:
-                text = FrameScript_GetText("TRANSFER_ABORT_ZONE_IN_COMBAT", -1, GENDER_NOT_APPLICABLE);
+                text = FrameScript_GetFormat("TRANSFER_ABORT_ZONE_IN_COMBAT", -1, GENDER_NOT_APPLICABLE);
                 break;
             case TRANSFER_ABORT_REASON::TRANSFER_ABORT_INSUFFICIENT_EXPANSION: {
                 uint8_t expansion;
                 msg->Get(expansion);
                 SStrPrintf(token, sizeof(token), "TRANSFER_ABORT_INSUF_EXPAN_LVL%d", expansion);
-                text = FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE);
+                text = FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE);
                 break;
             }
             case TRANSFER_ABORT_REASON::TRANSFER_ABORT_DIFFICULTY: {
@@ -1907,7 +1919,7 @@ int32_t Packet_SMSG_TRANSFER_ABORTED(void* param, NETMESSAGE msgId, uint32_t tim
                 if (!entry || !(text = entry->m_message) || !*text) {
                     char difficultyToken[64];
                     SStrPrintf(difficultyToken, sizeof(difficultyToken), "TRANSFER_ABORT_DIFFICULTY%d", difficulty + 1);
-                    text = FrameScript_GetText(difficultyToken, -1, GENDER_NOT_APPLICABLE);
+                    text = FrameScript_GetFormat(difficultyToken, -1, GENDER_NOT_APPLICABLE);
                 }
 
                 break;
@@ -1917,20 +1929,20 @@ int32_t Packet_SMSG_TRANSFER_ABORTED(void* param, NETMESSAGE msgId, uint32_t tim
                 msg->Get(message);
                 char messageToken[64];
                 SStrPrintf(messageToken, sizeof(messageToken), "TRANSFER_ABORT_UNIQUE_MESSAGE%d", message);
-                text = FrameScript_GetText(messageToken, -1, GENDER_NOT_APPLICABLE);
+                text = FrameScript_GetFormat(messageToken, -1, GENDER_NOT_APPLICABLE);
                 break;
             }
             case TRANSFER_ABORT_REASON::TRANSFER_ABORT_TOO_MANY_REALM_INSTANCES:
-                text = FrameScript_GetText("TRANSFER_ABORT_TOO_MANY_REALM_INSTANCES", -1, GENDER_NOT_APPLICABLE);
+                text = FrameScript_GetFormat("TRANSFER_ABORT_TOO_MANY_REALM_INSTANCES", -1, GENDER_NOT_APPLICABLE);
                 break;
             case TRANSFER_ABORT_REASON::TRANSFER_ABORT_NEED_GROUP:
-                text = FrameScript_GetText("TRANSFER_ABORT_NEED_GROUP", -1, GENDER_NOT_APPLICABLE);
+                text = FrameScript_GetFormat("TRANSFER_ABORT_NEED_GROUP", -1, GENDER_NOT_APPLICABLE);
                 break;
             case TRANSFER_ABORT_REASON::TRANSFER_ABORT_REALM_ONLY:
-                text = FrameScript_GetText("TRANSFER_ABORT_REALM_ONLY", -1, GENDER_NOT_APPLICABLE);
+                text = FrameScript_GetFormat("TRANSFER_ABORT_REALM_ONLY", -1, GENDER_NOT_APPLICABLE);
                 break;
             case TRANSFER_ABORT_REASON::TRANSFER_ABORT_MAP_NOT_ALLOWED:
-                text = FrameScript_GetText("TRANSFER_ABORT_MAP_NOT_ALLOWED", -1, GENDER_NOT_APPLICABLE);
+                text = FrameScript_GetFormat("TRANSFER_ABORT_MAP_NOT_ALLOWED", -1, GENDER_NOT_APPLICABLE);
                 break;
         }
 
@@ -2000,11 +2012,11 @@ static void ClientEndTaxiBenchmarkMode(BOOL silent) {
 
     char text[3000];
     CGChat::AddChatMessage(FrameScript_GetText("BENCHMARK_TAXI_RESULTS", -1, GENDER_NOT_APPLICABLE), CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
-    SStrPrintf(text, sizeof(text), FrameScript_GetText("BENCHMARK_TAXI_MIN_FPS", -1, GENDER_NOT_APPLICABLE), s_clientTaxiBenchMinFPS);
+    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("BENCHMARK_TAXI_MIN_FPS", -1, GENDER_NOT_APPLICABLE), s_clientTaxiBenchMinFPS);
     CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
-    SStrPrintf(text, sizeof(text), FrameScript_GetText("BENCHMARK_TAXI_MAX_FPS", -1, GENDER_NOT_APPLICABLE), s_clientTaxiBenchMaxFPS);
+    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("BENCHMARK_TAXI_MAX_FPS", -1, GENDER_NOT_APPLICABLE), s_clientTaxiBenchMaxFPS);
     CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
-    SStrPrintf(text, sizeof(text), FrameScript_GetText("BENCHMARK_TAXI_AVERAGE_FPS", -1, GENDER_NOT_APPLICABLE), s_clientTaxiBenchTotalFrames / s_clientTaxiBenchTotalTime);
+    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("BENCHMARK_TAXI_AVERAGE_FPS", -1, GENDER_NOT_APPLICABLE), s_clientTaxiBenchTotalFrames / s_clientTaxiBenchTotalTime);
     CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
 }
 

@@ -1051,8 +1051,9 @@ bool SpamFilter(char* text, bool cache) {
 // VERIFY: 812184e4 manual
 // OFFSET: 0x00509DD0
 void CGChat::AddChatMessage(const char* text, int32_t type, const char* senderName, uint32_t language, const char* channelName, const char* targetName, const char* flags, WOWGUID senderGuid, uint32_t senderUnk, WOWGUID targetGuid, int32_t achievementID, bool isGM, const ChatConversation* conversation) {
-    if (type >= CHAT_MSG_MAX) {
-        SErrDisplayAppFatalMessage("", "", 0);
+    // A kind of message the client does not know is not shown.
+    if (type < 0 || type >= CHAT_MSG_MAX) {
+        return;
     }
 
     if (!text) {
@@ -1117,12 +1118,15 @@ void CGChat::AddChatMessage(const char* text, int32_t type, const char* senderNa
         memset(message, 0, sizeof(message));
 
         char* dest = buffer;
+        char* last = buffer + sizeof(buffer) - 1;
 
+        // What does not fit in either part is left out.
         for (const char* source = text; *source; source++) {
             if (*source == '\t' && dest >= buffer && dest < buffer + sizeof(buffer)) {
                 *dest = 0;
                 dest = message;
-            } else {
+                last = message + sizeof(message) - 1;
+            } else if (dest < last) {
                 *dest++ = *source;
             }
         }
@@ -1230,7 +1234,9 @@ emoteDone:
 
     if (!conversation) {
         for (char* quest = SStrStr(text, "|Hquest:"); quest; quest = SStrStr(quest + 8, "|Hquest:")) {
-            if (quest[-1] == '|') {
+            // The colour is written over the ten characters ahead of the link: a link that does not have them, or
+            // that has no level, is left as it came.
+            if (quest - text < 10 || quest[-1] == '|') {
                 continue;
             }
 
@@ -1238,7 +1244,7 @@ emoteDone:
             char* level = separator ? SStrChr(separator + 1, ':') : nullptr;
 
             if (!level) {
-                SErrDisplayAppFatalMessage("", "", 0);
+                continue;
             }
 
             int32_t questLevel = SStrToInt(level + 1);
@@ -1250,7 +1256,7 @@ emoteDone:
 
             const char* color = CGTooltip::GetQuestDifficultyColorString(questLevel);
 
-            for (char* dest = quest - 10; *color; color++) {
+            for (char* dest = quest - 10; *color && dest < quest; color++) {
                 *dest++ = *color;
             }
         }
@@ -1288,7 +1294,7 @@ emoteDone:
     }
 
     if (conversation && !conversation->m_inactive) {
-        SStrPrintf(channelString, sizeof(channelString), FrameScript_GetText("CONVERSATION_NAME", -1, GENDER_NOT_APPLICABLE), conversation->m_index + 1);
+        SStrPrintf(channelString, sizeof(channelString), FrameScript_GetFormat("CONVERSATION_NAME", -1, GENDER_NOT_APPLICABLE), conversation->m_index + 1);
     }
 
     bool filterProfanity = false;
@@ -1365,7 +1371,7 @@ emoteDone:
     switch (type) {
         case CHAT_MSG_CHANNEL_LIST: {
             if (channelString[0]) {
-                SStrPrintf(channelPrefix, sizeof(channelPrefix), FrameScript_GetText("CHAT_CHANNEL_LIST_GET", -1, GENDER_NOT_APPLICABLE), zoneChannelID, channelName);
+                SStrPrintf(channelPrefix, sizeof(channelPrefix), FrameScript_GetFormat("CHAT_CHANNEL_LIST_GET", -1, GENDER_NOT_APPLICABLE), zoneChannelID, channelName);
             } else {
                 channelPrefix[0] = 0;
             }
@@ -1377,29 +1383,29 @@ emoteDone:
         case CHAT_MSG_CHANNEL_NOTICE:
         case CHAT_MSG_CHANNEL_NOTICE_USER: {
             SStrPrintf(token, sizeof(token), "CHAT_%s_NOTICE", translated);
-            SLogWrite(s_chatLog[CGChat::LOG_TYPE::CHAT_LOG], FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE), channelString, senderName, targetName);
+            SLogWrite(s_chatLog[CGChat::LOG_TYPE::CHAT_LOG], FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE), channelString, senderName, targetName);
             return;
         }
 
         case CHAT_MSG_IGNORED: {
-            SLogWrite(s_chatLog[CGChat::LOG_TYPE::CHAT_LOG], FrameScript_GetText("CHAT_IGNORED", -1, GENDER_NOT_APPLICABLE), senderName);
+            SLogWrite(s_chatLog[CGChat::LOG_TYPE::CHAT_LOG], FrameScript_GetFormat("CHAT_IGNORED", -1, GENDER_NOT_APPLICABLE), senderName);
             return;
         }
 
         case CHAT_MSG_FILTERED: {
-            SLogWrite(s_chatLog[CGChat::LOG_TYPE::CHAT_LOG], FrameScript_GetText("CHAT_FILTERED", -1, GENDER_NOT_APPLICABLE), senderName);
+            SLogWrite(s_chatLog[CGChat::LOG_TYPE::CHAT_LOG], FrameScript_GetFormat("CHAT_FILTERED", -1, GENDER_NOT_APPLICABLE), senderName);
             return;
         }
 
         case CHAT_MSG_RESTRICTED: {
-            SLogWrite(s_chatLog[CGChat::LOG_TYPE::CHAT_LOG], FrameScript_GetText("CHAT_RESTRICTED", -1, GENDER_NOT_APPLICABLE));
+            SLogWrite(s_chatLog[CGChat::LOG_TYPE::CHAT_LOG], FrameScript_GetFormat("CHAT_RESTRICTED", -1, GENDER_NOT_APPLICABLE));
             return;
         }
 
         case CHAT_MSG_BN_CONVERSATION_NOTICE: {
             char noticeToken[128];
             SStrPrintf(noticeToken, sizeof(noticeToken), "CHAT_CONVERSATION_%s_NOTICE", translated);
-            SLogWrite(s_chatLog[CGChat::LOG_TYPE::CHAT_LOG], FrameScript_GetText(noticeToken, -1, GENDER_NOT_APPLICABLE), channelString, senderName);
+            SLogWrite(s_chatLog[CGChat::LOG_TYPE::CHAT_LOG], FrameScript_GetFormat(noticeToken, -1, GENDER_NOT_APPLICABLE), channelString, senderName);
             return;
         }
 
@@ -1418,7 +1424,7 @@ emoteDone:
             SStrPrintf(token, sizeof(token), "CHAT_%s_GET", s_chatTypeInfo[type].m_name);
 
             char header[304];
-            SStrPrintf(header, sizeof(header), FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE), senderName ? senderName : "");
+            SStrPrintf(header, sizeof(header), FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE), senderName ? senderName : "");
 
             if (language && player && language != player->GetDefaultLanguage()) {
                 char languageName[256];
@@ -1511,14 +1517,18 @@ int32_t CGChat::ChatMessageReceived(CDataStore* msg, bool isGM) {
     WOWGUID targetGuid = WOWGUID();
     uint8_t type;
     uint32_t language;
-    uint32_t length;
-    void* data;
     const char* text;
 
     msg->Get(type);
     msg->Get(language);
     msg->Get(senderGuid.m_guid);
     msg->Get(senderUnk);
+
+    // A kind of message the client does not know is dropped with its packet.
+    if (type >= CHAT_MSG_MAX) {
+        msg->m_read = msg->m_size;
+        return 1;
+    }
 
     switch (type) {
         case CHAT_MSG_MONSTER_SAY:
@@ -1529,20 +1539,14 @@ int32_t CGChat::ChatMessageReceived(CDataStore* msg, bool isGM) {
         case CHAT_MSG_MONSTER_WHISPER:
         case CHAT_MSG_MONSTER_PARTY:
         case CHAT_MSG_BATTLENET: {
-            msg->Get(length);
-            msg->GetDataInSitu(data, length);
-            senderName = static_cast<const char*>(data);
+            senderName = msg->sizedString(msg->read<uint32_t>());
             msg->Get(targetGuid.m_guid);
 
             if (targetGuid && !targetGuid.IsPlayer() && !targetGuid.IsPet()) {
-                msg->Get(length);
-                msg->GetDataInSitu(data, length);
-                targetName = static_cast<const char*>(data);
+                targetName = msg->sizedString(msg->read<uint32_t>());
             }
 
-            msg->Get(length);
-            msg->GetDataInSitu(data, length);
-            text = static_cast<const char*>(data);
+            text = msg->sizedString(msg->read<uint32_t>());
             msg->Get(chatTag);
 
             if (FriendList::s_friendList && FriendList::s_friendList->IsIgnored(targetGuid, true)) {
@@ -1553,13 +1557,9 @@ int32_t CGChat::ChatMessageReceived(CDataStore* msg, bool isGM) {
         }
 
         case CHAT_MSG_WHISPER_FOREIGN: {
-            msg->Get(length);
-            msg->GetDataInSitu(data, length);
-            senderName = static_cast<const char*>(data);
+            senderName = msg->sizedString(msg->read<uint32_t>());
             msg->Get(targetGuid.m_guid);
-            msg->Get(length);
-            msg->GetDataInSitu(data, length);
-            text = static_cast<const char*>(data);
+            text = msg->sizedString(msg->read<uint32_t>());
             msg->Get(chatTag);
 
             if (FriendList::s_friendList && FriendList::s_friendList->IsIgnored(senderGuid, true)) {
@@ -1576,14 +1576,10 @@ int32_t CGChat::ChatMessageReceived(CDataStore* msg, bool isGM) {
             msg->Get(targetGuid.m_guid);
 
             if (targetGuid && !targetGuid.IsPlayer()) {
-                msg->Get(length);
-                msg->GetDataInSitu(data, length);
-                targetName = static_cast<const char*>(data);
+                targetName = msg->sizedString(msg->read<uint32_t>());
             }
 
-            msg->Get(length);
-            msg->GetDataInSitu(data, length);
-            text = static_cast<const char*>(data);
+            text = msg->sizedString(msg->read<uint32_t>());
             msg->Get(chatTag);
             break;
         }
@@ -1591,9 +1587,7 @@ int32_t CGChat::ChatMessageReceived(CDataStore* msg, bool isGM) {
         case CHAT_MSG_ACHIEVEMENT:
         case CHAT_MSG_GUILD_ACHIEVEMENT: {
             msg->Get(targetGuid.m_guid);
-            msg->Get(length);
-            msg->GetDataInSitu(data, length);
-            text = static_cast<const char*>(data);
+            text = msg->sizedString(msg->read<uint32_t>());
             msg->Get(chatTag);
             msg->Get(achievementID);
             break;
@@ -1601,9 +1595,7 @@ int32_t CGChat::ChatMessageReceived(CDataStore* msg, bool isGM) {
 
         default: {
             if (isGM) {
-                msg->Get(length);
-                msg->GetDataInSitu(data, length);
-                senderName = static_cast<const char*>(data);
+                senderName = msg->sizedString(msg->read<uint32_t>());
             }
 
             if (type == CHAT_MSG_CHANNEL) {
@@ -1611,9 +1603,7 @@ int32_t CGChat::ChatMessageReceived(CDataStore* msg, bool isGM) {
             }
 
             msg->Get(targetGuid.m_guid);
-            msg->Get(length);
-            msg->GetDataInSitu(data, length);
-            text = static_cast<const char*>(data);
+            text = msg->sizedString(msg->read<uint32_t>());
             msg->Get(chatTag);
 
             if (chatTag & CHAT_TAG_DEV) {
@@ -1965,8 +1955,7 @@ void ChatWindowInfo::Init() {
 // VERIFY: c4efb049 manual
 // OFFSET: 0x00501C70
 int32_t CGChat::OnCheckReloadSpamFilter(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
-    uint32_t count;
-    msg->Get(count);
+    uint32_t count = msg->heldCount<uint32_t>(1);
     s_expectedSpamRecords.SetCount(count);
 
     uint32_t valid = 0;
@@ -2193,9 +2182,9 @@ int32_t CGChat::OnServerFirstAchievement(void* param, NETMESSAGE msgId, uint32_t
     msg->Get(linked);
 
     if (linked) {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("PLAYER_SERVER_FIRST_ACHIEVEMENT", -1, GENDER_NOT_APPLICABLE), name, name);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("PLAYER_SERVER_FIRST_ACHIEVEMENT", -1, GENDER_NOT_APPLICABLE), name, name);
     } else {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("SERVER_FIRST_ACHIEVEMENT", -1, GENDER_NOT_APPLICABLE), name);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("SERVER_FIRST_ACHIEVEMENT", -1, GENDER_NOT_APPLICABLE), name);
     }
 
     CGChat::AddChatMessage(text, CHAT_MSG_ACHIEVEMENT, name, 0, nullptr, nullptr, nullptr, guid, 0, guid, achievementID, false, nullptr);
@@ -2215,7 +2204,7 @@ int32_t CGChat::OnZoneUnderAttack(void* param, NETMESSAGE msgId, uint32_t time, 
     }
 
     char text[3000];
-    SStrPrintf(text, sizeof(text), FrameScript_GetText("ZONE_UNDER_ATTACK", -1, GENDER_NOT_APPLICABLE), area->m_AreaName_lang);
+    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ZONE_UNDER_ATTACK", -1, GENDER_NOT_APPLICABLE), area->m_AreaName_lang);
 
     if (area->m_parentAreaID) {
         areaId = area->m_parentAreaID;
@@ -2249,13 +2238,9 @@ int32_t CGChat::OnDurabilityDamageDeath(void* param, NETMESSAGE msgId, uint32_t 
 // OFFSET: 0x0050C850
 int32_t CGChat::OnDefenseMessage(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     int32_t areaId;
-    uint32_t length;
-    void* data;
 
     msg->Get(reinterpret_cast<uint32_t&>(areaId));
-    msg->Get(length);
-    msg->GetDataInSitu(data, length);
-    const char* text = static_cast<const char*>(data);
+    const char* text = msg->sizedString(msg->read<uint32_t>());
 
     AreaTableRec* area = g_areaTableDB.GetRecord(areaId);
 
@@ -2325,19 +2310,19 @@ int32_t CGChat::OnRaidInstanceMessage(void* param, NETMESSAGE msgId, uint32_t ti
 
     switch (type) {
         case CGChat::RAID_INSTANCE_MESSAGE::WARNING_HOURS: {
-            SStrPrintf(text, sizeof(text), FrameScript_GetText("RAID_INSTANCE_WARNING_HOURS", -1, GENDER_NOT_APPLICABLE), mapName, seconds / 3600);
+            SStrPrintf(text, sizeof(text), FrameScript_GetFormat("RAID_INSTANCE_WARNING_HOURS", -1, GENDER_NOT_APPLICABLE), mapName, seconds / 3600);
             CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
             break;
         }
 
         case CGChat::RAID_INSTANCE_MESSAGE::WARNING_MINUTES: {
-            SStrPrintf(text, sizeof(text), FrameScript_GetText("RAID_INSTANCE_WARNING_MIN", -1, GENDER_NOT_APPLICABLE), mapName, seconds / 60);
+            SStrPrintf(text, sizeof(text), FrameScript_GetFormat("RAID_INSTANCE_WARNING_MIN", -1, GENDER_NOT_APPLICABLE), mapName, seconds / 60);
             CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
             break;
         }
 
         case CGChat::RAID_INSTANCE_MESSAGE::WARNING_MINUTES_SOON: {
-            SStrPrintf(text, sizeof(text), FrameScript_GetText("RAID_INSTANCE_WARNING_MIN_SOON", -1, GENDER_NOT_APPLICABLE), mapName, seconds / 60);
+            SStrPrintf(text, sizeof(text), FrameScript_GetFormat("RAID_INSTANCE_WARNING_MIN_SOON", -1, GENDER_NOT_APPLICABLE), mapName, seconds / 60);
             CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
             break;
         }
@@ -2352,7 +2337,7 @@ int32_t CGChat::OnRaidInstanceMessage(void* param, NETMESSAGE msgId, uint32_t ti
         }
 
         case CGChat::RAID_INSTANCE_MESSAGE::EXPIRED: {
-            SStrPrintf(text, sizeof(text), FrameScript_GetText("RAID_INSTANCE_EXPIRED", -1, GENDER_NOT_APPLICABLE), mapName);
+            SStrPrintf(text, sizeof(text), FrameScript_GetFormat("RAID_INSTANCE_EXPIRED", -1, GENDER_NOT_APPLICABLE), mapName);
             CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
             break;
         }
@@ -2379,7 +2364,7 @@ int32_t CGChat::OnInstanceReset(void* param, NETMESSAGE msgId, uint32_t time, CD
         SStrPrintf(mapName, sizeof(mapName), "%d", mapId);
     }
 
-    SStrPrintf(text, sizeof(text), FrameScript_GetText("INSTANCE_RESET_SUCCESS", -1, GENDER_NOT_APPLICABLE), mapName);
+    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("INSTANCE_RESET_SUCCESS", -1, GENDER_NOT_APPLICABLE), mapName);
     CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
     return 1;
 }
@@ -2404,11 +2389,11 @@ int32_t CGChat::OnInstanceResetFailed(void* param, NETMESSAGE msgId, uint32_t ti
     }
 
     if (!reason) {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("INSTANCE_RESET_FAILED", -1, GENDER_NOT_APPLICABLE), mapName);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("INSTANCE_RESET_FAILED", -1, GENDER_NOT_APPLICABLE), mapName);
     } else if (reason == CGChat::INSTANCE_RESET_FAILURE::OFFLINE) {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("INSTANCE_RESET_FAILED_OFFLINE", -1, GENDER_NOT_APPLICABLE), mapName);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("INSTANCE_RESET_FAILED_OFFLINE", -1, GENDER_NOT_APPLICABLE), mapName);
     } else if (reason == CGChat::INSTANCE_RESET_FAILURE::ZONING) {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("INSTANCE_RESET_FAILED_ZONING", -1, GENDER_NOT_APPLICABLE), mapName);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("INSTANCE_RESET_FAILED_ZONING", -1, GENDER_NOT_APPLICABLE), mapName);
     }
 
     CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
@@ -2931,7 +2916,7 @@ void CGChat::InitializeGame() {
 // OFFSET: 0x0050B660
 void CGChat::OnLogXPGain(int32_t amount) {
     char text[3000];
-    SStrPrintf(text, sizeof(text), FrameScript_GetText("COMBATLOG_XPLOSS_FIRSTPERSON_UNNAMED", -1, GENDER_NOT_APPLICABLE), -amount);
+    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("COMBATLOG_XPLOSS_FIRSTPERSON_UNNAMED", -1, GENDER_NOT_APPLICABLE), -amount);
     CGChat::AddChatMessage(text, CHAT_MSG_COMBAT_XP_GAIN, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
 }
 
@@ -2954,7 +2939,7 @@ void CGChat::InformTargetIcon(WOWGUID setter, WOWGUID target, int32_t index) {
 
     if (name) {
         char buffer[3000];
-        SStrPrintf(buffer, sizeof(buffer), FrameScript_GetText("TARGET_ICON_SET", -1, GENDER_NOT_APPLICABLE), name->m_name, name->m_name, index + 1, unitName);
+        SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat("TARGET_ICON_SET", -1, GENDER_NOT_APPLICABLE), name->m_name, name->m_name, index + 1, unitName);
         CGChat::AddChatMessage(buffer, CHAT_MSG_TARGETICONS, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
     }
 }
@@ -2967,16 +2952,16 @@ static void UnitCombatLogShowXPGained(CGUnit_C* unit, int32_t amount, float grou
 
     if (unit && (unit->m_obj->m_type & TYPE_UNIT)) {
         if (base == amount) {
-            SStrPrintf(text, sizeof(text), FrameScript_GetText("COMBATLOG_XPGAIN_FIRSTPERSON", -1, GENDER_NOT_APPLICABLE), unit->GetUnitName(nullptr, 1), amount);
+            SStrPrintf(text, sizeof(text), FrameScript_GetFormat("COMBATLOG_XPGAIN_FIRSTPERSON", -1, GENDER_NOT_APPLICABLE), unit->GetUnitName(nullptr, 1), amount);
         } else {
             const char* token = base >= amount ? "COMBATLOG_XPGAIN_FIRSTPERSON_RAID" : "COMBATLOG_XPGAIN_FIRSTPERSON_GROUP";
-            SStrPrintf(text, sizeof(text), FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE), unit->GetUnitName(nullptr, 1), amount, abs(amount - base));
+            SStrPrintf(text, sizeof(text), FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE), unit->GetUnitName(nullptr, 1), amount, abs(amount - base));
         }
     } else if (base == amount) {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("COMBATLOG_XPGAIN_FIRSTPERSON_UNNAMED", -1, GENDER_NOT_APPLICABLE), amount);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("COMBATLOG_XPGAIN_FIRSTPERSON_UNNAMED", -1, GENDER_NOT_APPLICABLE), amount);
     } else {
         const char* token = base >= amount ? "COMBATLOG_XPGAIN_FIRSTPERSON_UNNAMED_RAID" : "COMBATLOG_XPGAIN_FIRSTPERSON_UNNAMED_GROUP";
-        SStrPrintf(text, sizeof(text), FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE), amount, abs(amount - base));
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE), amount, abs(amount - base));
     }
 
     CGChat::AddChatMessage(text, CHAT_MSG_COMBAT_XP_GAIN, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
@@ -3026,9 +3011,9 @@ void CGChat::LogXPGain(CGUnit_C* unit, int32_t amount, int32_t type, int32_t bon
             char text[3000];
 
             if (base == bonus) {
-                SStrPrintf(text, sizeof(text), FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE), unit->GetUnitName(nullptr, 1), amount, bonusText, exhaustion->m_name);
+                SStrPrintf(text, sizeof(text), FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE), unit->GetUnitName(nullptr, 1), amount, bonusText, exhaustion->m_name);
             } else {
-                SStrPrintf(text, sizeof(text), FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE), unit->GetUnitName(nullptr, 1), amount, bonusText, exhaustion->m_name, abs(bonus - base));
+                SStrPrintf(text, sizeof(text), FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE), unit->GetUnitName(nullptr, 1), amount, bonusText, exhaustion->m_name, abs(bonus - base));
             }
 
             CGChat::AddChatMessage(text, CHAT_MSG_COMBAT_XP_GAIN, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
@@ -3049,7 +3034,7 @@ void CGChat::LogXPGain(CGUnit_C* unit, int32_t amount, int32_t type, int32_t bon
     SStrPrintf(bonusText, sizeof(bonusText), "%s%d", rafBonus >= 0 ? "+" : "", rafBonus);
     ExhaustionRec* exhaustion = g_exhaustionDB.GetRecord(EXHAUSTION_REFER_A_FRIEND);
     char text[3000];
-    SStrPrintf(text, sizeof(text), FrameScript_GetText("COMBATLOG_XPGAIN_QUEST", -1, GENDER_NOT_APPLICABLE), amount, bonusText, exhaustion->m_name, rafBonus);
+    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("COMBATLOG_XPGAIN_QUEST", -1, GENDER_NOT_APPLICABLE), amount, bonusText, exhaustion->m_name, rafBonus);
     CGChat::AddChatMessage(text, CHAT_MSG_COMBAT_XP_GAIN, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
 }
 
@@ -3164,7 +3149,7 @@ bool InebriatedParseText(const char* text, char* buffer, uint32_t size, float dr
     if (drunkness * 0.25f > CRandom::ufloat_(g_rndSeed)) {
         char* copy = static_cast<char*>(alloca(size));
         SStrCopy(copy, buffer, STORM_MAX_STR);
-        SStrPrintf(buffer, size, FrameScript_GetText("SLURRED_SPEECH", -1, GENDER_NOT_APPLICABLE), copy);
+        SStrPrintf(buffer, size, FrameScript_GetFormat("SLURRED_SPEECH", -1, GENDER_NOT_APPLICABLE), copy);
     }
 
     return true;
@@ -3282,15 +3267,11 @@ int32_t CGChat::OnTextEmote(void* param, NETMESSAGE msgId, uint32_t time, CDataS
     WOWGUID guid;
     uint32_t emote;
     uint32_t emoteNum;
-    uint32_t length;
-    void* data;
 
     msg->Get(guid.m_guid);
     msg->Get(emote);
     msg->Get(emoteNum);
-    msg->Get(length);
-    msg->GetDataInSitu(data, length);
-    const char* target = static_cast<const char*>(data);
+    const char* target = msg->sizedString(msg->read<uint32_t>());
 
     if (FriendList::s_friendList && FriendList::s_friendList->IsIgnored(guid, true)) {
         return 1;
@@ -3326,8 +3307,7 @@ int32_t CGChat::OnChannelList(void* param, NETMESSAGE msgId, uint32_t time, CDat
 
     msg->Get(channel->flags);
 
-    uint32_t count;
-    msg->Get(count);
+    uint32_t count = msg->heldCount<uint32_t>(9);
 
     int32_t pending = 0;
     s_pendingUserListActive = false;
@@ -4003,7 +3983,7 @@ void CGChat::LogReactionChanged(int32_t faction, UNIT_REACTION reaction) {
     SStrPrintf(token, sizeof(token), "FACTION_STANDING_LABEL%d", reaction + 1);
     const char* label = player->GetFrameScriptText(token, -1);
     char text[3000];
-    SStrPrintf(text, sizeof(text), FrameScript_GetText("FACTION_STANDING_CHANGED", -1, GENDER_NOT_APPLICABLE), label, rec->m_name_lang);
+    SStrPrintf(text, sizeof(text), FrameScript_GetFormat("FACTION_STANDING_CHANGED", -1, GENDER_NOT_APPLICABLE), label, rec->m_name_lang);
     CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
 }
 
@@ -4019,7 +3999,7 @@ void CGChat::LogFactionChanged(int32_t faction, int32_t delta, int32_t generic, 
     char text[3000];
 
     if (generic) {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText(delta > 0 ? "FACTION_STANDING_INCREASED_GENERIC" : "FACTION_STANDING_DECREASED_GENERIC", -1, GENDER_NOT_APPLICABLE), rec->m_name_lang);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat(delta > 0 ? "FACTION_STANDING_INCREASED_GENERIC" : "FACTION_STANDING_DECREASED_GENERIC", -1, GENDER_NOT_APPLICABLE), rec->m_name_lang);
         CGChat::AddChatMessage(text, CHAT_MSG_COMBAT_FACTION_CHANGE, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
         return;
     }
@@ -4034,7 +4014,7 @@ void CGChat::LogFactionChanged(int32_t faction, int32_t delta, int32_t generic, 
         token = "FACTION_STANDING_INCREASED";
     }
 
-    SStrPrintf(text, sizeof(text), FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE), rec->m_name_lang, abs(delta), bonus);
+    SStrPrintf(text, sizeof(text), FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE), rec->m_name_lang, abs(delta), bonus);
     CGChat::AddChatMessage(text, CHAT_MSG_COMBAT_FACTION_CHANGE, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
     SendToCombatText(COMBAT_TEXT_TYPE::COMBAT_TEXT_FACTION, rec->m_name_lang, delta);
 }
@@ -4071,11 +4051,11 @@ void CGChat::LogPetHappinessDecrease(const WOWGUID& caster, const WOWGUID& targe
 
     if (caster == ClntObjMgrGetActivePlayer()) {
         const char* targetName = GetObjectNameFromGuid(target);
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("SPELLHAPPINESSDRAINSELF", -1, GENDER_NOT_APPLICABLE), targetName, amount);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("SPELLHAPPINESSDRAINSELF", -1, GENDER_NOT_APPLICABLE), targetName, amount);
     } else {
         const char* targetName = GetObjectNameFromGuid(target);
         const char* casterName = GetObjectNameFromGuid(caster);
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("SPELLHAPPINESSDRAINOTHER", -1, GENDER_NOT_APPLICABLE), casterName, targetName, amount);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("SPELLHAPPINESSDRAINOTHER", -1, GENDER_NOT_APPLICABLE), casterName, targetName, amount);
     }
 
     CGChat::AddChatMessage(text, CHAT_MSG_PET_INFO, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID{ 0 }, 0, WOWGUID{ 0 }, 0, false, nullptr);
@@ -4088,11 +4068,11 @@ void CGChat::LogDismissPet(const WOWGUID& guid, const WOWGUID& pet) {
 
     if (guid == ClntObjMgrGetActivePlayer()) {
         const char* petName = GetObjectNameFromGuid(pet);
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("SPELLDISMISSPETSELF", -1, GENDER_NOT_APPLICABLE), petName);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("SPELLDISMISSPETSELF", -1, GENDER_NOT_APPLICABLE), petName);
     } else {
         const char* petName = GetObjectNameFromGuid(pet);
         const char* name = GetObjectNameFromGuid(guid);
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("SPELLDISMISSPETOTHER", -1, GENDER_NOT_APPLICABLE), name, petName);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("SPELLDISMISSPETOTHER", -1, GENDER_NOT_APPLICABLE), name, petName);
     }
 
     CGChat::AddChatMessage(text, CHAT_MSG_PET_INFO, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID{ 0 }, 0, WOWGUID{ 0 }, 0, false, nullptr);
@@ -5016,8 +4996,7 @@ int32_t FormatTime(char* buffer, uint32_t size, int32_t seconds) {
 // VERIFY: 55b356a1 manual
 // OFFSET: 0x00501030
 int32_t CGChat::OnRaidInstanceInfo(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
-    uint32_t count;
-    msg->Get(count);
+    uint32_t count = msg->heldCount<uint32_t>(22);
 
     if (count) {
         if (count >= s_savedInstances.Count()) {
@@ -5347,6 +5326,7 @@ int32_t CGChat::OnDisplayChannelList(CDataStore* msg) {
     uint32_t count;
     msg->Get(flags);
     msg->Get(count);
+    count = msg->clampCount(count, 9);
     s_displayChannelMemberCount = 0;
     s_pendingUsers.Clear();
     s_activeDisplayChannelFlags = 0;
@@ -5550,7 +5530,7 @@ void CGRaidInfo::GetMapNameWithDifficulty(char* buffer, uint32_t size, int32_t m
 
     if (entry && entry->m_difficultystring && *entry->m_difficultystring) {
         const char* difficultyName = FrameScript_GetText(entry->m_difficultystring, -1, GENDER_NOT_APPLICABLE);
-        SStrPrintf(buffer, size, FrameScript_GetText("DUNGEON_NAME_WITH_DIFFICULTY", -1, GENDER_NOT_APPLICABLE), map->m_MapName_lang, difficultyName);
+        SStrPrintf(buffer, size, FrameScript_GetFormat("DUNGEON_NAME_WITH_DIFFICULTY", -1, GENDER_NOT_APPLICABLE), map->m_MapName_lang, difficultyName);
     } else {
         SStrCopy(buffer, map->m_MapName_lang, size);
     }
@@ -5783,7 +5763,7 @@ void CGChat::LogHonorGain(CGUnit_C* unit, const WOWGUID& victim, int32_t rank, i
     char text[3000];
 
     if (!victim) {
-        const char* format = FrameScript_GetText("COMBATLOG_HONORAWARD", -1, GENDER_NOT_APPLICABLE);
+        const char* format = FrameScript_GetFormat("COMBATLOG_HONORAWARD", -1, GENDER_NOT_APPLICABLE);
 
         if (format && *format) {
             SStrPrintf(text, sizeof(text), format, honor);
@@ -5800,7 +5780,7 @@ void CGChat::LogHonorGain(CGUnit_C* unit, const WOWGUID& victim, int32_t rank, i
         return;
     }
 
-    const char* format = rank < 0 ? FrameScript_GetText("COMBATLOG_HONORGAIN_NO_RANK", -1, GENDER_NOT_APPLICABLE) : FrameScript_GetText("COMBATLOG_HONORGAIN", -1, GENDER_NOT_APPLICABLE);
+    const char* format = rank < 0 ? FrameScript_GetFormat("COMBATLOG_HONORGAIN_NO_RANK", -1, GENDER_NOT_APPLICABLE) : FrameScript_GetFormat("COMBATLOG_HONORGAIN", -1, GENDER_NOT_APPLICABLE);
 
     if (!format || !*format) {
         return;
@@ -5847,7 +5827,7 @@ void CGChat::LogFeedPet(const WOWGUID& guid, int32_t itemId) {
     char text[3000];
 
     if (guid == ClntObjMgrGetActivePlayer()) {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("FEEDPET_LOG_FIRSTPERSON", -1, GENDER_NOT_APPLICABLE), stats->m_name[0]);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("FEEDPET_LOG_FIRSTPERSON", -1, GENDER_NOT_APPLICABLE), stats->m_name[0]);
     } else {
         NameCache* name = g_nameDBCache.GetRecord(guid.m_guid, WOWGUID(), nullptr, nullptr, false);
 
@@ -5855,7 +5835,7 @@ void CGChat::LogFeedPet(const WOWGUID& guid, int32_t itemId) {
             return;
         }
 
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("FEEDPET_LOG_THIRDPERSON", -1, GENDER_NOT_APPLICABLE), name->m_name, stats->m_name[0]);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("FEEDPET_LOG_THIRDPERSON", -1, GENDER_NOT_APPLICABLE), name->m_name, stats->m_name[0]);
     }
 
     CGChat::AddChatMessage(text, CHAT_MSG_PET_INFO, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
@@ -5873,10 +5853,10 @@ void CGChat::LogTradeSkillCreate(const WOWGUID& guid, int32_t itemId) {
     char text[3000];
 
     if (guid == ClntObjMgrGetActivePlayer()) {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("TRADESKILL_LOG_FIRSTPERSON", -1, GENDER_NOT_APPLICABLE), stats->m_name[0]);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("TRADESKILL_LOG_FIRSTPERSON", -1, GENDER_NOT_APPLICABLE), stats->m_name[0]);
     } else {
         const char* name = GetObjectNameFromGuid(guid);
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("TRADESKILL_LOG_THIRDPERSON", -1, GENDER_NOT_APPLICABLE), name, stats->m_name[0]);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("TRADESKILL_LOG_THIRDPERSON", -1, GENDER_NOT_APPLICABLE), name, stats->m_name[0]);
     }
 
     CGChat::AddChatMessage(text, CHAT_MSG_TRADESKILLS, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
@@ -5919,9 +5899,9 @@ int32_t CGChat::OnTitleEarned(void* param, NETMESSAGE msgId, uint32_t time, CDat
         effect->AddSpecialEffect(SPECIALEFFECT_REPUTATION, guid, CGObject_C::EffectOnceHandler);
         effect->m_flags |= CEffect::EFFECT_FLAGS::EFFECT_CALLBACK_LIFETIME;
         effect->Release();
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("NEW_TITLE_EARNED", -1, GENDER_NOT_APPLICABLE), name);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("NEW_TITLE_EARNED", -1, GENDER_NOT_APPLICABLE), name);
     } else {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("OLD_TITLE_LOST", -1, GENDER_NOT_APPLICABLE), name);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("OLD_TITLE_LOST", -1, GENDER_NOT_APPLICABLE), name);
     }
 
     CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
@@ -5934,9 +5914,9 @@ void CGChat::DisplayParentControlsNotice(UIErrors error) {
     char text[3000];
 
     if (error == ERR_VOICE_CHAT_PARENTAL_DISABLE_ALL) {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("ERR_VOICE_CHAT_PARENTAL_DISABLE_ALL", -1, GENDER_NOT_APPLICABLE));
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ERR_VOICE_CHAT_PARENTAL_DISABLE_ALL", -1, GENDER_NOT_APPLICABLE));
     } else if (error == ERR_VOICE_CHAT_PARENTAL_DISABLE_MIC) {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("ERR_VOICE_CHAT_PARENTAL_DISABLE_MIC", -1, GENDER_NOT_APPLICABLE));
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("ERR_VOICE_CHAT_PARENTAL_DISABLE_MIC", -1, GENDER_NOT_APPLICABLE));
     } else {
         return;
     }
@@ -5955,10 +5935,10 @@ void CGChat::LogOpenLock(const WOWGUID& guid, const SpellRec* spell, const ItemS
     char text[3000];
 
     if (guid == ClntObjMgrGetActivePlayer()) {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("OPEN_LOCK_SELF", -1, GENDER_NOT_APPLICABLE), spell->m_name_lang, stats->m_name[0]);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("OPEN_LOCK_SELF", -1, GENDER_NOT_APPLICABLE), spell->m_name_lang, stats->m_name[0]);
     } else {
         const char* name = GetObjectNameFromGuid(guid);
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("OPEN_LOCK_OTHER", -1, GENDER_NOT_APPLICABLE), name, spell->m_name_lang, stats->m_name[0]);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("OPEN_LOCK_OTHER", -1, GENDER_NOT_APPLICABLE), name, spell->m_name_lang, stats->m_name[0]);
     }
 
     CGChat::AddChatMessage(text, CHAT_MSG_OPENING, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
@@ -5974,10 +5954,10 @@ void CGChat::LogOpenLock(const WOWGUID& guid, const SpellRec* spell, const GameO
     char text[3000];
 
     if (guid == ClntObjMgrGetActivePlayer()) {
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("OPEN_LOCK_SELF", -1, GENDER_NOT_APPLICABLE), spell->m_name_lang, stats->m_name[0]);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("OPEN_LOCK_SELF", -1, GENDER_NOT_APPLICABLE), spell->m_name_lang, stats->m_name[0]);
     } else {
         const char* name = GetObjectNameFromGuid(guid);
-        SStrPrintf(text, sizeof(text), FrameScript_GetText("OPEN_LOCK_OTHER", -1, GENDER_NOT_APPLICABLE), name, spell->m_name_lang, stats->m_name[0]);
+        SStrPrintf(text, sizeof(text), FrameScript_GetFormat("OPEN_LOCK_OTHER", -1, GENDER_NOT_APPLICABLE), name, spell->m_name_lang, stats->m_name[0]);
     }
 
     CGChat::AddChatMessage(text, CHAT_MSG_OPENING, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
@@ -6175,7 +6155,7 @@ static int32_t Script_SendChatMessage(lua_State* L) {
 
         if (*text) {
             char buffer[3000];
-            SStrPrintf(buffer, sizeof(buffer), FrameScript_GetText("MARKED_DND", -1, GENDER_NOT_APPLICABLE), text);
+            SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat("MARKED_DND", -1, GENDER_NOT_APPLICABLE), text);
             CGChat::AddChatMessage(buffer, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
         } else {
             CGChat::AddChatMessage(FrameScript_GetText("CLEARED_DND", -1, GENDER_NOT_APPLICABLE), CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
@@ -8260,9 +8240,9 @@ static int32_t Script_SetSavedInstanceExtend(lua_State* L) {
     const char* format;
 
     if (extend) {
-        format = FrameScript_GetText("RAID_INSTANCE_LOCK_EXTENDED", -1, GENDER_NOT_APPLICABLE);
+        format = FrameScript_GetFormat("RAID_INSTANCE_LOCK_EXTENDED", -1, GENDER_NOT_APPLICABLE);
     } else {
-        format = FrameScript_GetText("RAID_INSTANCE_LOCK_NOT_EXTENDED", -1, GENDER_NOT_APPLICABLE);
+        format = FrameScript_GetFormat("RAID_INSTANCE_LOCK_NOT_EXTENDED", -1, GENDER_NOT_APPLICABLE);
     }
 
     char text[1024];

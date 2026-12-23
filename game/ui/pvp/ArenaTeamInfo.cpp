@@ -248,6 +248,7 @@ int32_t Packet_SMSG_ARENA_TEAM_ROSTER(void* param, NETMESSAGE msgId, uint32_t ti
     team->m_numOnline = 0;
     msg->Get(team->m_numMembers);
     msg->Get(team->m_type);
+    team->m_numMembers = msg->clampCount(team->m_numMembers, 16);
 
     if (team->m_numMembers > oldCount) {
         team->m_members.SetCount(team->m_numMembers);

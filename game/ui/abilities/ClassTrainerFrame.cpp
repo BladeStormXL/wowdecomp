@@ -1531,7 +1531,7 @@ static int32_t Script_GetTrainerServiceStepIncrease(lua_State* L) {
                 if (maxPoints != previous && (skillLine = g_skillLineDB.GetRecord(spell.m_effectMiscValue[effect]))) {
                     char format[256];
                     char text[256];
-                    SStrCopy(format, FrameScript_GetText("INCREASE_POTENTIAL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+                    SStrCopy(format, FrameScript_GetFormat("INCREASE_POTENTIAL", -1, GENDER_NOT_APPLICABLE), sizeof(format));
                     SStrPrintf(text, sizeof(text), format, skillLine->m_displayName_lang, 5 * increase);
                     lua_pushstring(L, text);
                     return 1;

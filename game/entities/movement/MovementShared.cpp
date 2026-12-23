@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdio>
 #include <malloc.h>
+#include <vector>
 #include "engine/platform/TimeManager.h"
 #include "engine/math/C33Matrix.h"
 #include "engine/math/geometry/C3Spline.h"
@@ -2012,13 +2013,14 @@ void CMovementShared::TransformSpline(const C44Matrix& matrix, float facing) {
     *reinterpret_cast<C3Vector*>(this->m_spline->face.m_point) *= matrix;
     this->m_spline->face.m_angle = CMath::normalizeangle0to2pi_(this->m_spline->face.m_angle + facing);
 
-    TSStackArray<C3Vector> points(static_cast<C3Vector*>(alloca(sizeof(C3Vector) * this->m_spline->spline.pointCount)), this->m_spline->spline.pointCount, 1);
+    // The number of points comes from a packet: they do not go on the stack.
+    std::vector<C3Vector> points(this->m_spline->spline.pointCount);
 
-    for (uint32_t i = 0; i < points.m_count; i++) {
-        points.m_data[i] = this->m_spline->spline.Point(i) * matrix;
+    for (uint32_t i = 0; i < points.size(); i++) {
+        points[i] = this->m_spline->spline.Point(i) * matrix;
     }
 
-    this->m_spline->spline.SetPoints(points.m_data, points.m_count);
+    this->m_spline->spline.SetPoints(points.data(), static_cast<uint32_t>(points.size()));
 }
 
 // VERIFY: 4a68cfb3 manual
@@ -2114,11 +2116,9 @@ void CMovementShared::ConvertCurrentSplineToLoopingSpline(uint32_t timePassed) {
         return;
     }
 
-    C3Vector* points = static_cast<C3Vector*>(alloca(sizeof(C3Vector) * count));
-
-    if (!points) {
-        return;
-    }
+    // The number of points comes from a packet: they do not go on the stack.
+    std::vector<C3Vector> pointStorage(count);
+    C3Vector* points = pointStorage.data();
 
     this->m_spline = MovementNewSpline();
 

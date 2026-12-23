@@ -493,7 +493,7 @@ int32_t Packet_SMSG_MAIL_LIST_RESULT(void* param, NETMESSAGE msgId, uint32_t tim
             count--;
             total--;
         } else {
-            if (messageInfo->m_stationery <= 0) {
+            if (messageInfo->m_stationery <= 0 && GetStationery(0)) {
                 messageInfo->m_stationery = GetStationery(0)->m_id;
             }
 
@@ -502,7 +502,9 @@ int32_t Packet_SMSG_MAIL_LIST_RESULT(void* param, NETMESSAGE msgId, uint32_t tim
                 CGMailInfo::ParseInboxSubject(messageInfo);
             } else if (type == MAIL_MESSAGE_TYPE_CALENDAR) {
                 messageInfo->m_sender.m_guid = SStrToInt64(messageInfo->m_subject);
-                SStrCopy(messageInfo->m_invoiceSubject, SStrChr(messageInfo->m_subject, ':') + 1, sizeof(messageInfo->m_invoiceSubject));
+                // The subject of a calendar mail is a number, a colon and a text: without the colon the text is empty.
+                const char* colon = SStrChr(messageInfo->m_subject, ':');
+                SStrCopy(messageInfo->m_invoiceSubject, colon ? colon + 1 : "", sizeof(messageInfo->m_invoiceSubject));
                 ProfanityFilter(messageInfo->m_invoiceSubject, false, false);
                 CGMailInfo::ParseInboxSubject(messageInfo);
             }
@@ -786,33 +788,33 @@ void CGMailInfo::ParseInboxSubject(MailboxMessageInfo* message) {
 
         switch (type) {
             case CGMailInfo::INVOICE_TYPE::OUTBID: {
-                format = FrameScript_GetText("AUCTION_OUTBID_MAIL_SUBJECT", -1, GENDER_NOT_APPLICABLE);
+                format = FrameScript_GetFormat("AUCTION_OUTBID_MAIL_SUBJECT", -1, GENDER_NOT_APPLICABLE);
                 break;
             }
 
             case CGMailInfo::INVOICE_TYPE::BUYER: {
-                format = FrameScript_GetText("AUCTION_WON_MAIL_SUBJECT", -1, GENDER_NOT_APPLICABLE);
+                format = FrameScript_GetFormat("AUCTION_WON_MAIL_SUBJECT", -1, GENDER_NOT_APPLICABLE);
                 break;
             }
 
             case CGMailInfo::INVOICE_TYPE::SELLER: {
-                format = FrameScript_GetText("AUCTION_SOLD_MAIL_SUBJECT", -1, GENDER_NOT_APPLICABLE);
+                format = FrameScript_GetFormat("AUCTION_SOLD_MAIL_SUBJECT", -1, GENDER_NOT_APPLICABLE);
                 break;
             }
 
             case CGMailInfo::INVOICE_TYPE::EXPIRED: {
-                format = FrameScript_GetText("AUCTION_EXPIRED_MAIL_SUBJECT", -1, GENDER_NOT_APPLICABLE);
+                format = FrameScript_GetFormat("AUCTION_EXPIRED_MAIL_SUBJECT", -1, GENDER_NOT_APPLICABLE);
                 break;
             }
 
             case CGMailInfo::INVOICE_TYPE::REMOVED:
             case CGMailInfo::INVOICE_TYPE::REMOVED_UNKNOWN_5: {
-                format = FrameScript_GetText("AUCTION_REMOVED_MAIL_SUBJECT", -1, GENDER_NOT_APPLICABLE);
+                format = FrameScript_GetFormat("AUCTION_REMOVED_MAIL_SUBJECT", -1, GENDER_NOT_APPLICABLE);
                 break;
             }
 
             case CGMailInfo::INVOICE_TYPE::SELLER_TEMP_INVOICE: {
-                format = FrameScript_GetText("AUCTION_INVOICE_MAIL_SUBJECT", -1, GENDER_NOT_APPLICABLE);
+                format = FrameScript_GetFormat("AUCTION_INVOICE_MAIL_SUBJECT", -1, GENDER_NOT_APPLICABLE);
                 break;
             }
 
@@ -842,9 +844,9 @@ void CGMailInfo::ParseInboxSubject(MailboxMessageInfo* message) {
         const char* format;
 
         if (message->m_flags & MailboxMessageInfo::FLAGS::CALENDAR_INVITE_REMOVED) {
-            format = FrameScript_GetText("CALENDAR_INVITE_REMOVED_MAIL_SUBJECT", -1, GENDER_NOT_APPLICABLE);
+            format = FrameScript_GetFormat("CALENDAR_INVITE_REMOVED_MAIL_SUBJECT", -1, GENDER_NOT_APPLICABLE);
         } else {
-            format = FrameScript_GetText("CALENDAR_EVENT_REMOVED_MAIL_SUBJECT", -1, GENDER_NOT_APPLICABLE);
+            format = FrameScript_GetFormat("CALENDAR_EVENT_REMOVED_MAIL_SUBJECT", -1, GENDER_NOT_APPLICABLE);
         }
 
         if (format && *format) {
@@ -1451,8 +1453,7 @@ void CGMailInfo::ParseInboxSubject(uint32_t messageID) {
 // OFFSET: 0x0056DAF0
 int32_t Packet_MSG_QUERY_NEXT_MAIL_TIME(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     msg->Get(CGMailInfo::m_nextMailTime);
-    uint32_t count;
-    msg->Get(count);
+    uint32_t count = msg->heldCount<uint32_t>(1);
 
     for (uint32_t i = 0; i < count; i++) {
         if (i >= CGMailInfo::NUM_RECENT_SENDERS) {
@@ -1985,7 +1986,7 @@ static int32_t Script_GetInboxHeaderInfo(lua_State* L) {
 
     if (message->m_flags & MailboxMessageInfo::FLAGS::COD_PAYMENT) {
         char subject[CGMailInfo::COD_SUBJECT_BUFFER_SIZE];
-        SStrPrintf(subject, sizeof(subject), FrameScript_GetText("COD_PAYMENT", -1, GENDER_NOT_APPLICABLE), message->m_subject);
+        SStrPrintf(subject, sizeof(subject), FrameScript_GetFormat("COD_PAYMENT", -1, GENDER_NOT_APPLICABLE), message->m_subject);
         lua_pushstring(L, subject);
     } else {
         lua_pushstring(L, message->m_subject);
@@ -2566,7 +2567,7 @@ static int32_t Script_GetInboxText(lua_State* L) {
 
             case MAIL_MESSAGE_TYPE_CALENDAR: {
                 CGCalendar::GetDateTimeText(buffer, sizeof(buffer), SStrToUnsigned(message->m_body));
-                const char* format = FrameScript_GetText((message->m_flags & MailboxMessageInfo::FLAGS::CALENDAR_INVITE_REMOVED) ? "CALENDAR_INVITE_REMOVED_MAIL_BODY" : "CALENDAR_EVENT_REMOVED_MAIL_BODY", -1, GENDER_NOT_APPLICABLE);
+                const char* format = FrameScript_GetFormat((message->m_flags & MailboxMessageInfo::FLAGS::CALENDAR_INVITE_REMOVED) ? "CALENDAR_INVITE_REMOVED_MAIL_BODY" : "CALENDAR_EVENT_REMOVED_MAIL_BODY", -1, GENDER_NOT_APPLICABLE);
 
                 if (!format || !*format) {
                     text[0] = '\0';

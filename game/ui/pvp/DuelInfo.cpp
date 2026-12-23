@@ -36,6 +36,12 @@ int32_t Packet_SMSG_DUEL_COUNTDOWN(void* param, NETMESSAGE msgId, uint32_t time,
     uint32_t countdown;
     msg->Get(countdown);
     s_countdown = countdown / 1000;
+
+    // Less than a second is nothing to count down.
+    if (!s_countdown) {
+        return 1;
+    }
+
     CGDuelInfo::ProcessCountdown(nullptr, nullptr);
     return 1;
 }
@@ -76,9 +82,9 @@ int32_t Packet_SMSG_DUEL_WINNER(void* param, NETMESSAGE msgId, uint32_t time, CD
     const char* format;
 
     if (retreat) {
-        format = FrameScript_GetText("DUEL_WINNER_RETREAT", -1, GENDER_NOT_APPLICABLE);
+        format = FrameScript_GetFormat("DUEL_WINNER_RETREAT", -1, GENDER_NOT_APPLICABLE);
     } else {
-        format = FrameScript_GetText("DUEL_WINNER_KNOCKOUT", -1, GENDER_NOT_APPLICABLE);
+        format = FrameScript_GetFormat("DUEL_WINNER_KNOCKOUT", -1, GENDER_NOT_APPLICABLE);
     }
 
     char buffer[3000];
@@ -151,7 +157,7 @@ void CGDuelInfo::InitializeGame() {
 // OFFSET: 0x005CF870
 int32_t CGDuelInfo::ProcessCountdown(const void* data, void* param) {
     char buffer[3000];
-    SStrPrintf(buffer, sizeof(buffer), FrameScript_GetText("DUEL_COUNTDOWN", -1, GENDER_NOT_APPLICABLE), s_countdown);
+    SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat("DUEL_COUNTDOWN", -1, GENDER_NOT_APPLICABLE), s_countdown);
     CGChat::AddChatMessage(buffer, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
 
     if (--s_countdown) {

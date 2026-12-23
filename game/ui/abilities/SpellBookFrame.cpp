@@ -640,6 +640,11 @@ void CGSpellBook::AddKnownSpell(int32_t spellId, BOOL notify, int32_t learned) {
         }
     }
 
+    // The book has MAXIMUM_LEARNED_SPELLS places: a spell past them is known but not listed.
+    if (s_numSpells >= MAXIMUM_LEARNED_SPELLS) {
+        return;
+    }
+
     int32_t skillLine = 0;
 
     if (player) {
@@ -2196,6 +2201,11 @@ BOOL CGSpellBook::IsShapeshiftSpell(int32_t spellId) {
 // VERIFY: f3047ba9 manual
 // OFFSET: 0x0053FAD0
 void CGSpellBook::DelKnownSpell(int32_t spellId, BOOL notify) {
+    // The id may come from a packet: no spell has the id 0, which would match the empty places of the book.
+    if (spellId <= 0) {
+        return;
+    }
+
     s_knownSpellBits.Clear(spellId);
 
     if (spellId == CGSpellBook::m_duelSpell) {
@@ -2228,7 +2238,7 @@ void CGSpellBook::DelKnownSpell(int32_t spellId, BOOL notify) {
 
     int32_t removed = 0;
 
-    for (uint32_t i = 0; i < MAXIMUM_LEARNED_SPELLS; i++) {
+    for (uint32_t i = 0; i < s_numSpells && i < MAXIMUM_LEARNED_SPELLS; i++) {
         if (m_knownSpells[i] != spellId) {
             continue;
         }

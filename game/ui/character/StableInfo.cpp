@@ -1,5 +1,6 @@
 #include "game/ui/character/StableInfo.h"
 #include <cstring>
+#include <iterator>
 #include "game/network/client-services/ClientServices.h"
 #include "engine/ui/script/FrameScript.h"
 #include "game/ui/framework/GameUI.h"
@@ -63,7 +64,9 @@ int32_t Packet_MSG_LIST_STABLED_PETS(void* param, NETMESSAGE msgId, uint32_t tim
     memset(&CGStableInfo::m_pets[0], 0, sizeof(CGStableInfo::m_pets[0]));
 
     for (uint32_t i = 0; i < CGStableInfo::m_numPets; i++) {
-        StablePetInfo& pet = CGStableInfo::m_pets[i + 1];
+        // A pet beyond the last place is read and dropped.
+        StablePetInfo dropped = {};
+        StablePetInfo& pet = i + 1 < std::size(CGStableInfo::m_pets) ? CGStableInfo::m_pets[i + 1] : dropped;
         msg->Get(pet.m_petNumber);
         msg->Get(reinterpret_cast<uint32_t&>(pet.m_entry));
         msg->Get(pet.m_level);
@@ -79,6 +82,10 @@ int32_t Packet_MSG_LIST_STABLED_PETS(void* param, NETMESSAGE msgId, uint32_t tim
             CGStableInfo::m_numPets--;
             i--;
         }
+    }
+
+    if (CGStableInfo::m_numPets > std::size(CGStableInfo::m_pets) - 1) {
+        CGStableInfo::m_numPets = std::size(CGStableInfo::m_pets) - 1;
     }
 
     FrameScript_SignalEvent(SCRIPT_EVENT_PET_STABLE_SHOW, nullptr);

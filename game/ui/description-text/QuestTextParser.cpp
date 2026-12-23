@@ -1155,7 +1155,11 @@ static int32_t SpellParserReplaceText(const SpellRec* spell, char* buffer, uint3
         if (semicolon) {
             char number[8];
             SStrCopy(number, *cursor + 1, sizeof(number));
-            number[semicolon - *cursor - 1] = '\0';
+
+            // The number ends at the semicolon, when that is inside the buffer.
+            if (static_cast<size_t>(semicolon - *cursor - 1) < sizeof(number)) {
+                number[semicolon - *cursor - 1] = '\0';
+            }
             int32_t factor = SStrToInt(number);
 
             if (factor) {
@@ -1438,12 +1442,12 @@ static int32_t SpellParserReplaceText(const SpellRec* spell, char* buffer, uint3
                     SStrPrintf(number, sizeof(number), "%.1f", minValue);
                 }
             } else if (minIsInt && maxIsInt) {
-                SStrPrintf(number, sizeof(number), FrameScript_GetText("INT_SPELL_POINTS_SPREAD_TEMPLATE", -1, GENDER_NOT_APPLICABLE), minInt, maxInt);
+                SStrPrintf(number, sizeof(number), FrameScript_GetFormat("INT_SPELL_POINTS_SPREAD_TEMPLATE", -1, GENDER_NOT_APPLICABLE), minInt, maxInt);
             } else if (type == 'S') {
-                SStrPrintf(number, sizeof(number), FrameScript_GetText("SPELL_POINTS_SPREAD_TEMPLATE", -1, GENDER_NOT_APPLICABLE), minValue, maxValue);
+                SStrPrintf(number, sizeof(number), FrameScript_GetFormat("SPELL_POINTS_SPREAD_TEMPLATE", -1, GENDER_NOT_APPLICABLE), minValue, maxValue);
             } else {
                 int32_t upper = maxIsInt ? maxInt : static_cast<int32_t>(maxValue) + 1;
-                SStrPrintf(number, sizeof(number), FrameScript_GetText("INT_SPELL_POINTS_SPREAD_TEMPLATE", -1, GENDER_NOT_APPLICABLE), static_cast<int32_t>(minValue), upper);
+                SStrPrintf(number, sizeof(number), FrameScript_GetFormat("INT_SPELL_POINTS_SPREAD_TEMPLATE", -1, GENDER_NOT_APPLICABLE), static_cast<int32_t>(minValue), upper);
             }
 
             output = number;
@@ -1720,7 +1724,7 @@ void ParseCountDownTimerText(char* buffer, uint32_t size, int32_t time) {
 // VERIFY: 5dfbac31 manual
 // OFFSET: 0x00578F20
 bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record, const char* name, int32_t achievement, WOWGUID guid, const CGUnit_C* unit, const char** cursor) {
-    char number[8];
+    char number[8] = "";
     uint32_t digits = 0;
 
     if (**cursor) {
@@ -1734,8 +1738,9 @@ bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record,
             digits++;
         } while ((*cursor)[digits]);
 
+        // The digits come from a text of the server: the buffer takes the first of them, the cursor passes them all.
         if (digits) {
-            SStrCopy(number, *cursor, digits + 1);
+            SStrCopy(number, *cursor, digits + 1 < sizeof(number) ? digits + 1 : sizeof(number));
             *cursor += digits;
         }
     }
@@ -1788,12 +1793,12 @@ bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record,
             text[0] = 0;
 
             if (minutes >= 1440.0) {
-                SStrPrintf(text, sizeof(text), FrameScript_GetText("INT_GENERAL_DURATION_DAYS", -1, GENDER_NOT_APPLICABLE), static_cast<int32_t>(static_cast<int64_t>((minutes - 1.0) * 0.0006944444444444445 + 1.0)));
+                SStrPrintf(text, sizeof(text), FrameScript_GetFormat("INT_GENERAL_DURATION_DAYS", -1, GENDER_NOT_APPLICABLE), static_cast<int32_t>(static_cast<int64_t>((minutes - 1.0) * 0.0006944444444444445 + 1.0)));
             } else if (minutes >= 60.0) {
                 bool roundUp = fmod(minutes, 60.0) >= 30.0;
-                SStrPrintf(text, sizeof(text), FrameScript_GetText("INT_GENERAL_DURATION_HOURS", -1, GENDER_NOT_APPLICABLE), static_cast<int32_t>(static_cast<int64_t>(roundUp + minutes * 0.016666666666666666)));
+                SStrPrintf(text, sizeof(text), FrameScript_GetFormat("INT_GENERAL_DURATION_HOURS", -1, GENDER_NOT_APPLICABLE), static_cast<int32_t>(static_cast<int64_t>(roundUp + minutes * 0.016666666666666666)));
             } else {
-                SStrPrintf(text, sizeof(text), FrameScript_GetText("INT_GENERAL_DURATION_MIN", -1, GENDER_NOT_APPLICABLE), static_cast<int32_t>(static_cast<int64_t>(minutes)));
+                SStrPrintf(text, sizeof(text), FrameScript_GetFormat("INT_GENERAL_DURATION_MIN", -1, GENDER_NOT_APPLICABLE), static_cast<int32_t>(static_cast<int64_t>(minutes)));
             }
 
             SStrPack(buffer, text, size);

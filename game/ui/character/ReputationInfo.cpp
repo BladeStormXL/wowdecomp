@@ -1,6 +1,7 @@
 #include "game/ui/character/ReputationInfo.h"
 #include "engine/base/CDataStore.h"
 #include "game/network/client-services/ClientServices.h"
+#include <iterator>
 #include <cstdlib>
 #include <malloc.h>
 #include "engine/ui/script/FrameScript.h"
@@ -81,6 +82,10 @@ uint32_t CGReputationInfo::AddHeader(int32_t factionId, int32_t parent) {
 
     if (index == CGReputationInfo::m_numHeaders) {
         STORM_ASSERT(m_numHeaders < ARRSIZE(m_headers));
+
+        if (CGReputationInfo::m_numHeaders >= std::size(CGReputationInfo::m_headers)) {
+            return index;
+        }
         CGReputationInfo::m_headers[CGReputationInfo::m_numHeaders]->m_factionId = factionId;
         CGReputationInfo::m_headers[CGReputationInfo::m_numHeaders]->m_collapsed = 0;
         index = CGReputationInfo::m_numHeaders;
@@ -258,6 +263,11 @@ int32_t CGReputationInfo::AddVisibleFaction(uint32_t repListId, int32_t announce
     }
 
     STORM_ASSERT(m_numFactions < m_visibleFactions.Count());
+
+    if (repListId >= MAX_REPUTATION_FACTIONS || CGReputationInfo::m_numFactions >= CGReputationInfo::m_visibleFactions.Count()) {
+        return 0;
+    }
+
     ReputationInfo* entry = CGReputationInfo::m_visibleFactions.m_data[CGReputationInfo::m_numFactions];
     entry->m_repListId = repListId;
     entry->m_factionId = repListId >= MAX_REPUTATION_FACTIONS ? 0 : CGReputationInfo::m_factionStandings[repListId].m_factionId;
@@ -782,14 +792,20 @@ int32_t CGReputationInfo::OnInitializeFactions(void* param, NETMESSAGE msgId, ui
     msg->Get(reinterpret_cast<uint32_t&>(numFactions));
     STORM_ASSERT(numFactions == MAX_REPUTATION_FACTIONS);
 
+    // A faction takes 5 bytes of the packet. The factions past the last place are read and dropped.
+    numFactions = static_cast<int32_t>(msg->clampCount(numFactions < 0 ? 0 : numFactions, 5));
+
     for (int32_t factionIndex = 0; factionIndex < numFactions; factionIndex++) {
         uint8_t flags;
         msg->Get(flags);
-        CGReputationInfo::m_factionStandings[factionIndex].m_flags = flags;
-
         int32_t standing;
         msg->Get(reinterpret_cast<uint32_t&>(standing));
-        STORM_ASSERT((factionIndex >= 0) && (factionIndex < MAX_REPUTATION_FACTIONS));
+
+        if (factionIndex >= MAX_REPUTATION_FACTIONS) {
+            continue;
+        }
+
+        CGReputationInfo::m_factionStandings[factionIndex].m_flags = flags;
 
         if (standing != CGReputationInfo::m_factionStandings[factionIndex].m_standing) {
             CGReputationInfo::m_factionStandings[factionIndex].m_standing = standing;
@@ -823,6 +839,10 @@ int32_t CGReputationInfo::Packet_SMSG_SET_FACTION_ATWAR(void* param, NETMESSAGE 
     msg->Get(repListId);
     msg->Get(flags);
 
+    if (repListId >= MAX_REPUTATION_FACTIONS) {
+        return 1;
+    }
+
     uint8_t current = CGReputationInfo::m_factionStandings[repListId].m_flags;
     CGReputationInfo::m_factionStandings[repListId].m_flags = (flags & FACTION_FLAG_AT_WAR) ? (current | FACTION_FLAG_AT_WAR) : (current & ~FACTION_FLAG_AT_WAR);
     FrameScript_SignalEvent(SCRIPT_EVENT_UPDATE_FACTION, nullptr);
@@ -841,12 +861,24 @@ int32_t CGReputationInfo::Packet_SMSG_SET_FACTION_ATWAR(void* param, NETMESSAGE 
 int32_t CGReputationInfo::Packet_SMSG_SET_FORCED_REACTIONS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t count;
     msg->Get(count);
+
+    // A forced reaction takes 8 bytes of the packet: a list the packet cannot hold is dropped.
+    if (count > msg->clampCount(count, 8)) {
+        msg->fail();
+        return 1;
+    }
+
     CGReputationInfo::m_forcedReactions.SetCount(count);
 
     for (uint32_t i = 0; i < count; i++) {
         msg->Get(reinterpret_cast<uint32_t&>(CGReputationInfo::m_forcedReactions.m_data[i].m_factionId));
         uint32_t reaction;
         msg->Get(reaction);
+
+        // A reaction the client does not know is kept as the lowest one.
+        if (reaction >= NUM_UNIT_REACTIONS) {
+            reaction = 0;
+        }
 
         if (msg->m_read <= msg->m_size) {
             CGReputationInfo::m_forcedReactions.m_data[i].m_reaction = static_cast<UNIT_REACTION>(reaction);
@@ -867,6 +899,11 @@ int32_t CGReputationInfo::Packet_SMSG_SET_FORCED_REACTIONS(void* param, NETMESSA
 int32_t CGReputationInfo::Packet_SMSG_SET_FACTION_VISIBLE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t repListId;
     msg->Get(repListId);
+
+    if (repListId >= MAX_REPUTATION_FACTIONS) {
+        return 1;
+    }
+
     uint8_t flags = CGReputationInfo::m_factionStandings[repListId].m_flags;
 
     if (!(flags & FACTION_FLAG_VISIBLE)) {
@@ -911,12 +948,19 @@ int32_t CGReputationInfo::Packet_SMSG_SET_FACTION_STANDING(void* param, NETMESSA
     msg->Get(bonus);
     msg->Get(showEffect);
     msg->Get(count);
+    count = msg->clampCount(count, 8);
 
     for (uint32_t i = 0; i < count; i++) {
         int32_t factionIndex;
         int32_t standing;
         msg->Get(reinterpret_cast<uint32_t&>(factionIndex));
         msg->Get(reinterpret_cast<uint32_t&>(standing));
+
+        // A faction the list has no place for is left out.
+        if (static_cast<uint32_t>(factionIndex) >= MAX_REPUTATION_FACTIONS) {
+            continue;
+        }
+
         uint8_t flags = CGReputationInfo::m_factionStandings[factionIndex].m_flags;
         int32_t logMode = 0;
 

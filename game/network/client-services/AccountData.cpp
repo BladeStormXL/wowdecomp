@@ -1,6 +1,8 @@
 #include "game/network/client-services/AccountData.h"
 #include <cstring>
 #include <malloc.h>
+#include <span>
+#include <vector>
 #include "engine/base/CDataStore.h"
 #include "engine/console/ConsoleVar.h"
 #include "engine/console/Types.h"
@@ -56,29 +58,74 @@ static int32_t CopyAccountFile(bool global, const char* source, const char* dest
     return OsCopyFile(sourcePath, destPath, 0);
 }
 
+// The most a packet of account data may unpack to.
+static const uint32_t MAX_ACCOUNT_DATA_SIZE = 16 * 1024 * 1024;
+
 // VERIFY: e89d2711 auto
 // OFFSET: 0x006B8B90
-static HOSFILE OpenAccountFile(bool global, const char* fileName, bool write) {
-    char path[260];
-
+static bool AccountFilePath(bool global, const char* fileName, bool write, char* path, uint32_t pathSize) {
     const char* accountName = ClientServices::GetAccountName();
 
     if (!accountName || !fileName) {
-        return HOSFILE_INVALID;
+        return false;
     }
 
     if (global) {
-        SStrPrintf(path, sizeof(path), "WTF\\Account\\%s", accountName);
+        SStrPrintf(path, pathSize, "WTF\\Account\\%s", accountName);
     } else {
-        SStrPrintf(path, sizeof(path), "WTF\\Account\\%s\\%s\\%s", accountName, ClientServices::GetSelectedRealmName(), ClientServices::GetCharacterName());
+        SStrPrintf(path, pathSize, "WTF\\Account\\%s\\%s\\%s", accountName, ClientServices::GetSelectedRealmName(), ClientServices::GetCharacterName());
     }
 
     if (write && !OsDirectoryExists(path)) {
         OsCreateDirectory(path, 1);
     }
 
-    SStrPack(path, "\\", sizeof(path));
-    SStrPack(path, fileName, sizeof(path));
+    SStrPack(path, "\\", pathSize);
+    SStrPack(path, fileName, pathSize);
+    return true;
+}
+
+// Writes the whole file beside the old one, then puts it in its place, so that a write that fails leaves the
+// old file as it was.
+static bool ReplaceAccountFile(bool global, const char* fileName, std::span<const uint8_t> content) {
+    char path[260];
+
+    if (!AccountFilePath(global, fileName, true, path, sizeof(path))) {
+        return false;
+    }
+
+    char temporary[260];
+    SStrCopy(temporary, path, sizeof(temporary));
+    SStrPack(temporary, ".new", sizeof(temporary));
+
+    HOSFILE file = OsCreateFile(temporary, OS_GENERIC_WRITE, 0, OS_CREATE_ALWAYS, OS_FILE_ATTRIBUTE_NORMAL, OS_FILE_TYPE_ANY);
+
+    if (file == HOSFILE_INVALID) {
+        return false;
+    }
+
+    uint32_t bytesWritten = 0;
+    bool written = content.empty() || (OsWriteFile(file, content.data(), static_cast<uint32_t>(content.size()), &bytesWritten) && bytesWritten == content.size());
+    OsCloseFile(file);
+
+    if (!written) {
+        OsDeleteFile(temporary);
+        return false;
+    }
+
+    if (OsFileExists(path)) {
+        OsDeleteFile(path);
+    }
+
+    return OsMoveFile(temporary, path) != 0;
+}
+
+static HOSFILE OpenAccountFile(bool global, const char* fileName, bool write) {
+    char path[260];
+
+    if (!AccountFilePath(global, fileName, write, path, sizeof(path))) {
+        return HOSFILE_INVALID;
+    }
 
     if (write) {
         return OsCreateFile(path, OS_GENERIC_WRITE, 0, OS_CREATE_ALWAYS, OS_FILE_ATTRIBUTE_NORMAL, OS_FILE_TYPE_ANY);
@@ -473,6 +520,12 @@ static int32_t Packet_SMSG_UPDATE_ACCOUNT_DATA(void* param, NETMESSAGE msgId, ui
     STORM_ASSERT(type >= 0 && type < NUM_ACCOUNT_DATA_TYPES);
     STORM_ASSERT(s_accountData[type].initialized);
 
+    // A kind of account data the client does not have is dropped with its packet.
+    if (type >= NUM_ACCOUNT_DATA_TYPES || !s_accountData[type].initialized) {
+        msg->m_read = msg->m_size;
+        return 1;
+    }
+
     AccountDataInfo& info = s_accountData[type];
 
     if ((guid != CGlueMgr::GetActive() && !info.accountWide) || !info.downloading) {
@@ -484,42 +537,23 @@ static int32_t Packet_SMSG_UPDATE_ACCOUNT_DATA(void* param, NETMESSAGE msgId, ui
     msg->Get(serverTime);
 
     if (info.changed || info.time < static_cast<int32_t>(serverTime)) {
-        HOSFILE file = OpenAccountFile(info.accountWide, info.cacheFile, true);
+        uint32_t size = msg->read<uint32_t>();
+        std::span<const uint8_t> packed = msg->bytes(msg->remaining());
+        std::vector<uint8_t> content;
+        bool unpacked = !msg->failed();
 
-        if (file != HOSFILE_INVALID) {
-            uint32_t size;
-            msg->Get(size);
+        // The data is unpacked before the file is touched: data that does not unpack to the size the packet
+        // gives leaves the file on the disk as it is. A size of zero empties the file, as the server asks.
+        if (unpacked && size) {
+            std::optional<std::vector<uint8_t>> data = SCompUnpackAnnounced(packed, size, MAX_ACCOUNT_DATA_SIZE);
+            unpacked = data.has_value();
 
-            if (size) {
-                uint32_t compressedSize = msg->m_size - msg->m_read;
-                void* compressed;
-                msg->GetDataInSitu(compressed, compressedSize);
-
-                uint8_t* buffer;
-                bool stackBuffer;
-
-                if (size >= 0x2000) {
-                    buffer = static_cast<uint8_t*>(SMemAlloc(size, __FILE__, __LINE__, 0));
-                    stackBuffer = false;
-                } else {
-                    buffer = static_cast<uint8_t*>(alloca(size));
-                    stackBuffer = true;
-                }
-
-                uint32_t destSize = size;
-
-                if (!zlib_uncompress(buffer, &destSize, static_cast<const uint8_t*>(compressed), compressedSize)) {
-                    uint32_t bytesWritten;
-                    OsWriteFile(file, buffer, destSize, &bytesWritten);
-                    STORM_ASSERT(bytesWritten == destSize);
-                }
-
-                if (!stackBuffer) {
-                    SMemFree(buffer, __FILE__, __LINE__, 0);
-                }
+            if (unpacked) {
+                content = std::move(*data);
             }
+        }
 
-            OsCloseFile(file);
+        if (unpacked && ReplaceAccountFile(info.accountWide, info.cacheFile, content)) {
             UpdateCachedChecksum(type, serverTime);
         }
     } else {

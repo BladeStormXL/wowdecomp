@@ -22,16 +22,32 @@ class TSBitField {
     // INLINED bit accessors; no out-of-line copies in the client.
     bool IsSet(uint32_t bitNum) const {
         STORM_ASSERT(bitNum < m_numBits);
+
+        // The size of the field may come from a packet: a bit it does not have is not set.
+        if (bitNum >= this->m_numBits) {
+            return false;
+        }
+
         return (this->m_array.m_data[bitNum >> 5] & (1 << (bitNum & 0x1F))) != 0;
     }
 
     void Set(uint32_t bitNum) {
         STORM_ASSERT(bitNum < m_numBits);
+
+        if (bitNum >= this->m_numBits) {
+            return;
+        }
+
         this->m_array.m_data[bitNum >> 5] |= 1 << (bitNum & 0x1F);
     }
 
     void Clear(uint32_t bitNum) {
         STORM_ASSERT(bitNum < m_numBits);
+
+        if (bitNum >= this->m_numBits) {
+            return;
+        }
+
         this->m_array.m_data[bitNum >> 5] &= ~(1 << (bitNum & 0x1F));
     }
 };
@@ -47,7 +63,10 @@ void TSBitField<T>::Load(const void* data, uint32_t byteCount, int32_t bitCount)
     uint32_t count = bitCount == -1 ? byteCount * 8 : bitCount;
     this->m_numBits = count;
     this->m_array.SetCount(count ? ((count - 1) >> 5) + 1 : 0);
-    memcpy(this->m_array.m_data, data, byteCount);
+
+    if (data && byteCount) {
+        memcpy(this->m_array.m_data, data, byteCount);
+    }
 }
 
 #endif

@@ -1436,3 +1436,22 @@ void HuffmanCompress(void* dest, uint32_t* destsize, const void* source, uint32_
     CHuffmanEncoder encoder;
     *destsize = encoder.Compress(&output, source, sourcesize, static_cast<uint8_t>(*hint));
 }
+
+// The most one packed byte can unpack to.
+static const uint32_t MAX_UNPACK_RATIO = 1032;
+
+std::optional<std::vector<uint8_t>> SCompUnpackAnnounced(std::span<const uint8_t> packed, uint32_t size, uint32_t limit) {
+    if (packed.empty() || size > limit || size / MAX_UNPACK_RATIO > packed.size()) {
+        return std::nullopt;
+    }
+
+    std::vector<uint8_t> unpacked(size);
+    uint32_t destSize = size;
+
+    if (zlib_uncompress(unpacked.data(), &destSize, packed.data(), static_cast<uint32_t>(packed.size())) || destSize > size) {
+        return std::nullopt;
+    }
+
+    unpacked.resize(destSize);
+    return unpacked;
+}

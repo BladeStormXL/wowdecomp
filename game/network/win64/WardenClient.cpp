@@ -21,7 +21,7 @@ static int32_t ReceiveWardenData(void* param, NETMESSAGE msgId, uint32_t time, C
     s_wardenCritSect.Enter();
 
     void* data;
-    msg->GetDataInSitu(data, msg->m_size - msg->m_read);
+    msg->GetDataInSitu(data, msg->remaining());
 
     s_wardenCritSect.Leave();
 
@@ -97,7 +97,9 @@ void WardenCachedModule::Pack(CDataStore* msg) {
 void WardenCachedModule::Unpack(CDataStore* msg) {
     msg->Get(this->m_size);
 
-    if (!this->m_size) {
+    // The module is in the data that follows: a size the data cannot hold is no module.
+    if (!this->m_size || msg->failed() || this->m_size > msg->remaining()) {
+        this->m_size = 0;
         this->m_data = nullptr;
         return;
     }

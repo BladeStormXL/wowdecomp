@@ -71,8 +71,7 @@ WOWGUID CGAchievementInfo::m_inspect;
 // VERIFY: edba74cb manual
 // OFFSET: 0x005B5190
 int32_t Packet_SMSG_QUERY_QUESTS_COMPLETED_RESPONSE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
-    uint32_t count;
-    msg->Get(count);
+    uint32_t count = msg->heldCount<uint32_t>(4);
     COMPLETED_QUESTS* node = s_completedQuests.Head();
 
     while (node) {
@@ -318,7 +317,7 @@ int32_t Packet_SMSG_ALL_ACHIEVEMENT_DATA(void* param, NETMESSAGE msgId, uint32_t
     int32_t id;
     msg->Get(reinterpret_cast<uint32_t&>(id));
 
-    while (id >= 0) {
+    while (id >= 0 && !msg->failed()) {
         *msg >> date;
         CGAchievementInfo::UpdateAchievement(id, date);
         msg->Get(reinterpret_cast<uint32_t&>(id));
@@ -326,7 +325,7 @@ int32_t Packet_SMSG_ALL_ACHIEVEMENT_DATA(void* param, NETMESSAGE msgId, uint32_t
 
     msg->Get(reinterpret_cast<uint32_t&>(id));
 
-    while (id >= 0) {
+    while (id >= 0 && !msg->failed()) {
         SmartGUID counter;
         SmartGUID player;
         uint32_t flags;
@@ -387,7 +386,7 @@ int32_t Packet_SMSG_RESPOND_INSPECT_ACHIEVEMENTS(void* param, NETMESSAGE msgId, 
     int32_t id;
     msg->Get(reinterpret_cast<uint32_t&>(id));
 
-    while (id >= 0) {
+    while (id >= 0 && !msg->failed()) {
         *msg >> date;
         CGAchievementInfo::UpdateInspectAchievement(guid, id, date);
         msg->Get(reinterpret_cast<uint32_t&>(id));
@@ -395,7 +394,7 @@ int32_t Packet_SMSG_RESPOND_INSPECT_ACHIEVEMENTS(void* param, NETMESSAGE msgId, 
 
     msg->Get(reinterpret_cast<uint32_t&>(id));
 
-    while (id >= 0) {
+    while (id >= 0 && !msg->failed()) {
         SmartGUID counter;
         SmartGUID player;
         uint32_t flags;

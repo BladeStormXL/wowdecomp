@@ -4,6 +4,8 @@
 #include "game/data/records/HolidaysRec.h"
 #include "game/network/client-services/ClientServices.h"
 #include <cstdlib>
+#include <iterator>
+#include <vector>
 #include <cstring>
 #include "engine/base/CDataStore.h"
 #include "engine/ui/script/FrameScript.h"
@@ -154,8 +156,9 @@ size_t CGCalendar::GetDateTimeText(char* buf, uint32_t size, uint32_t time) {
     WowTime::WowDecodeTime(time, &date);
     char dateText[256] = { 0 };
 
-    if (date.m_year >= 0 && date.m_month >= 0 && date.m_monthDay >= 0 && date.m_weekDay >= 0) {
-        SStrPrintf(dateText, sizeof(dateText), FrameScript_GetText("FULLDATE", -1, GENDER_NOT_APPLICABLE), FrameScript_GetText(s_weekdayNames[date.m_weekDay], -1, GENDER_NOT_APPLICABLE), FrameScript_GetText(s_fullDateMonthNames[date.m_month], -1, GENDER_NOT_APPLICABLE), date.m_monthDay + 1, date.m_year + 2000, date.m_month + 1);
+    // The month and the weekday name a text: the packed date has room for more of them than there are.
+    if (date.m_year >= 0 && date.m_month >= 0 && date.m_month < static_cast<int32_t>(std::size(s_fullDateMonthNames)) && date.m_monthDay >= 0 && date.m_weekDay >= 0 && date.m_weekDay < static_cast<int32_t>(std::size(s_weekdayNames))) {
+        SStrPrintf(dateText, sizeof(dateText), FrameScript_GetFormat("FULLDATE", -1, GENDER_NOT_APPLICABLE), FrameScript_GetText(s_weekdayNames[date.m_weekDay], -1, GENDER_NOT_APPLICABLE), FrameScript_GetText(s_fullDateMonthNames[date.m_month], -1, GENDER_NOT_APPLICABLE), date.m_monthDay + 1, date.m_year + 2000, date.m_month + 1);
     }
 
     char timeText[64] = { 0 };
@@ -166,7 +169,7 @@ size_t CGCalendar::GetDateTimeText(char* buf, uint32_t size, uint32_t time) {
 
         if (minute >= 0) {
             if (CVar::Lookup("timeMgrUseMilitaryTime")->m_intValue) {
-                SStrPrintf(timeText, sizeof(timeText), FrameScript_GetText("TIME_TWENTYFOURHOURS", -1, GENDER_NOT_APPLICABLE), hour, minute);
+                SStrPrintf(timeText, sizeof(timeText), FrameScript_GetFormat("TIME_TWENTYFOURHOURS", -1, GENDER_NOT_APPLICABLE), hour, minute);
             } else {
                 const char* token = "TIME_TWELVEHOURAM";
 
@@ -179,12 +182,12 @@ size_t CGCalendar::GetDateTimeText(char* buf, uint32_t size, uint32_t time) {
                     token = "TIME_TWELVEHOURPM";
                 }
 
-                SStrPrintf(timeText, sizeof(timeText), FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE), hour, minute);
+                SStrPrintf(timeText, sizeof(timeText), FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE), hour, minute);
             }
         }
     }
 
-    return SStrPrintf(buf, size, FrameScript_GetText("FULLDATE_AND_TIME", -1, GENDER_NOT_APPLICABLE), dateText, timeText);
+    return SStrPrintf(buf, size, FrameScript_GetFormat("FULLDATE_AND_TIME", -1, GENDER_NOT_APPLICABLE), dateText, timeText);
 }
 
 // VERIFY: 0d10e0e8 auto
@@ -209,9 +212,9 @@ void CGCalendar::CalendarError(const char* error, uintptr_t arg) {
     char buffer[3000];
 
     if (arg) {
-        SStrPrintf(buffer, sizeof(buffer), FrameScript_GetText(error, -1, GENDER_NOT_APPLICABLE), arg);
+        SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat(error, -1, GENDER_NOT_APPLICABLE), arg);
     } else {
-        SStrPrintf(buffer, sizeof(buffer), FrameScript_GetText(error, -1, GENDER_NOT_APPLICABLE));
+        SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat(error, -1, GENDER_NOT_APPLICABLE));
     }
 
     FrameScript_SignalEvent(SCRIPT_EVENT_CALENDAR_UPDATE_ERROR, "%s", buffer);
@@ -646,7 +649,8 @@ bool CGCalendar::ComputeEventIndex(const CalendarEventSelection* selection, int3
     WowTime::WowDecodeTime(selection->m_startTime, &date);
     uint32_t month = 12 * (date.m_year - CGCalendar::m_absYear) - CGCalendar::m_absMonth + date.m_month + 1;
 
-    if (month > 2) {
+    // The packed date has room for more days than a month has.
+    if (month > 2 || static_cast<uint32_t>(date.m_monthDay) >= MAX_DAYS_PER_MONTH) {
         return false;
     }
 
@@ -868,9 +872,12 @@ static bool ComputeEventOccurrence(const WowTime* now, const WowTime* rangeStart
                     break;
                 }
 
+                // The durations come from a packet: an occurrence that does not come after the one before ends the
+                // search.
+                WowTime before = *outStart;
                 outStart->AddHolidayDuration(interval);
 
-                if (*rangeEnd < *outStart) {
+                if (*rangeEnd < *outStart || !(before < *outStart)) {
                     return false;
                 }
             }
@@ -1105,6 +1112,23 @@ void CGCalendar::UpdateDisplayList(bool signal) {
         }
     }
 
+    // The event of the context menu is one of the list: when the list no longer holds it, there is none.
+    if (CGCalendar::m_contextEventInfo) {
+        bool listed = false;
+
+        for (uint32_t m = 0; m < CALENDAR_VISIBLE_MONTHS && !listed; m++) {
+            for (uint32_t d = 0; d < MAX_DAYS_PER_MONTH && !listed; d++) {
+                for (uint32_t i = 0; i < s_days[m][d].Count() && !listed; i++) {
+                    listed = s_days[m][d].m_data[i] == CGCalendar::m_contextEventInfo;
+                }
+            }
+        }
+
+        if (!listed) {
+            CGCalendar::m_contextEventInfo = nullptr;
+        }
+    }
+
     if (signal) {
         FrameScript_SignalEvent(SCRIPT_EVENT_CALENDAR_UPDATE_EVENT_LIST, nullptr);
     }
@@ -1290,12 +1314,25 @@ void CGCalendar::InsertEvent(EventListInfo* eventInfo, int32_t table) {
         end = start;
     }
 
+    // A date without a year, a month or a day cannot be stepped through: the event then lasts the day it names. And
+    // no event lasts longer than the calendar.
+    static const uint32_t MAX_EVENT_DAYS = 32 * 366;
+    bool whole = start.m_year >= 0 && start.m_month >= 0 && start.m_monthDay >= 0;
+
+    if (!whole) {
+        end = start;
+    }
+
     WowTime day = start;
     uint32_t numDays = 0;
 
-    while (day <= end) {
+    while (whole && day <= end && numDays < MAX_EVENT_DAYS) {
         numDays++;
         day.AddDays(1, false);
+    }
+
+    if (!whole) {
+        numDays = 1;
     }
 
     int32_t month = start.m_month;
@@ -1345,7 +1382,7 @@ void CGCalendar::InsertEvent(EventListInfo* eventInfo, int32_t table) {
 
         start.AddDays(1, false);
 
-        if (start > end) {
+        if (!whole || sequence >= MAX_EVENT_DAYS || start > end) {
             break;
         }
 
@@ -1452,10 +1489,12 @@ void CGCalendar::CalculateEvents(bool signal) {
                 event->m_endTime = endTime;
                 event->m_type = CALENDAR_EVENT_FLAGS::CALENDAR_EVENT_FLAG_HOLIDAY;
                 CGCalendar::InsertEvent(event, node->m_type);
+                WowTime before = start;
                 start.AddHolidayDuration(node->m_duration);
                 end.AddHolidayDuration(node->m_duration);
 
-                if (!(start < rangeEnd)) {
+                // An occurrence that does not come after the one before is the last.
+                if (!(start < rangeEnd) || !(before < start)) {
                     break;
                 }
             }
@@ -1474,14 +1513,17 @@ void CGCalendar::CalculateEvents(bool signal) {
     WowTime reset;
 
     for (CALENDARRAIDRESETNODE* node = s_raidResets.Head(); node; node = s_raidResets.Next(node)) {
-        if (!node->m_startTime || !node->m_interval) {
+        // The interval, in minutes, comes from a packet: a raid does not reset more than once an hour.
+        if (!node->m_startTime || node->m_interval < 60) {
             continue;
         }
 
         WowTime::WowDecodeTime(node->m_startTime, &reset);
+        WowTime before = reset;
         reset.AddHolidayDuration(node->m_interval);
 
-        while (reset < rangeEnd && reset.m_year < 31) {
+        // A reset that does not come after the one before is the last.
+        for (; reset < rangeEnd && reset.m_year < 31 && before < reset; before = reset, reset.AddHolidayDuration(node->m_interval)) {
             if (reset > rangeStart) {
                 void* mem = SMemAlloc(sizeof(EventListInfo), __FILE__, __LINE__, 0);
                 EventListInfo* event = mem ? new (mem) EventListInfo() : nullptr;
@@ -1491,8 +1533,6 @@ void CGCalendar::CalculateEvents(bool signal) {
                 WowTime::WowEncodeTime(event->m_startTime, &reset);
                 CGCalendar::InsertEvent(event, CALENDAR_EVENT_TABLE_RAID_RESET);
             }
-
-            reset.AddHolidayDuration(node->m_interval);
         }
     }
 
@@ -1645,6 +1685,12 @@ bool CGCalendar::ValidateCreateDate(const WowTime* date) {
 // VERIFY: 5f5b9bac auto
 // OFFSET: 0x005B7CC0
 void CGCalendar::ProcessInitialInviteList(CDataStore* msg) {
+    // The list is that of the event being made or shown: without one the packet is dropped.
+    if (!CGCalendar::m_curEvent) {
+        msg->m_read = msg->m_size;
+        return;
+    }
+
     CGCalendar::m_curEvent->ProcessInitialInviteList(msg);
 }
 
@@ -2015,7 +2061,7 @@ void CGCalendar::ProcessInviteNotes(CDataStore* msg, uint8_t* clearPending) {
     uint64_t eventID;
     msg->Get(eventID);
     char notes[128];
-    msg->GetString(notes, STORM_MAX_STR);
+    msg->string(notes);
     uint8_t clear;
     msg->Get(clear);
 
@@ -2041,7 +2087,7 @@ void CGCalendar::ProcessInviteNotesAlert(CDataStore* msg) {
     uint64_t eventID;
     msg->Get(eventID);
     char notes[128];
-    msg->GetString(notes, STORM_MAX_STR);
+    msg->string(notes);
 
     if (CGCalendar::m_curEvent && eventID == CGCalendar::m_curEvent->m_eventID) {
         CGCalendar::m_curEvent->UpdateInviteNotes(player->m_obj->m_guid, notes);
@@ -2921,7 +2967,7 @@ void CGCalendar::ProcessLockoutRemoved(CDataStore* msg) {
                 continue;
             }
 
-            EventListInfo** keep = static_cast<EventListInfo**>(alloca(count * sizeof(EventListInfo*)));
+            std::vector<EventListInfo*> keep(count);
             uint32_t kept = 0;
 
             for (uint32_t i = 0; i < count; i++) {
@@ -2961,7 +3007,7 @@ void CGCalendar::ProcessLockoutRemoved(CDataStore* msg) {
             uint32_t count = entry->m_events.Count();
 
             if (count) {
-                EventListInfo** keep = static_cast<EventListInfo**>(alloca(count * sizeof(EventListInfo*)));
+                std::vector<EventListInfo*> keep(count);
                 uint32_t kept = 0;
 
                 for (uint32_t i = 0; i < count; i++) {
@@ -3106,6 +3152,8 @@ void CGCalendar::ProcessEventRemovedAlert(CDataStore* msg, uint8_t* clearPending
         }
     }
 
+    // The list of the days is rebuilt before any script runs: it held the event that is gone.
+    CGCalendar::UpdateDisplayList(false);
     CGCalendar::DeletePendingInvite(eventID);
     FrameScript_SignalEvent(SCRIPT_EVENT_CALENDAR_UPDATE_PENDING_INVITES, nullptr);
     CGCalendar::UpdateDisplayList(true);
@@ -3166,6 +3214,11 @@ void CGCalendar::GuildChanged() {
 // VERIFY: cdc89b97 manual
 // OFFSET: 0x005C2350
 void CGCalendar::InsertLockoutEvent(int32_t mapID, int32_t difficulty, uint64_t instanceID, uint32_t time) {
+    // The difficulty is kept where other events keep their end: one that no raid has is not taken.
+    if (static_cast<uint32_t>(difficulty) > 3) {
+        return;
+    }
+
     void* mem = SMemAlloc(sizeof(EventListInfo), __FILE__, __LINE__, 0);
     EventListInfo* event = mem ? new (mem) EventListInfo() : nullptr;
     event->m_holidayID = mapID;
@@ -3183,8 +3236,8 @@ void PH_SMSG_CALENDAR_SEND_CALENDAR(CDataStore* msg) {
     CGCalendar::m_numInitialPending = 0;
     s_pendingInvites.Clear();
 
-    uint32_t numInvites;
-    msg->Get(numInvites);
+    // Each count is held to what the rest of the message can carry, by the smallest size of one entry.
+    uint32_t numInvites = msg->clampCount(msg->read<uint32_t>(), 20);
 
     for (uint32_t i = 0; i < numInvites; i++) {
         uint64_t eventID;
@@ -3219,8 +3272,7 @@ void PH_SMSG_CALENDAR_SEND_CALENDAR(CDataStore* msg) {
     s_eventTables.m_tables[CALENDAR_EVENT_TABLE_GUILD].InternalClear(0);
 
     WOWGUID activePlayer = ClntObjMgrGetActivePlayer();
-    uint32_t numEvents;
-    msg->Get(numEvents);
+    uint32_t numEvents = msg->clampCount(msg->read<uint32_t>(), 26);
 
     for (uint32_t i = 0; i < numEvents; i++) {
         EventListInfo event;
@@ -3337,16 +3389,12 @@ void PH_SMSG_CALENDAR_SEND_CALENDAR(CDataStore* msg) {
     s_eventTables.m_counts[CALENDAR_EVENT_TABLE_RAID_LOCKOUT] = 0;
     s_eventTables.m_tables[CALENDAR_EVENT_TABLE_RAID_LOCKOUT].InternalClear(0);
 
-    uint32_t numLockouts;
-    msg->Get(numLockouts);
+    uint32_t numLockouts = msg->clampCount(msg->read<uint32_t>(), 20);
 
     for (uint32_t i = 0; i < numLockouts; i++) {
-        int32_t mapID;
-        msg->Get(reinterpret_cast<uint32_t&>(mapID));
-        int32_t difficulty;
-        msg->Get(reinterpret_cast<uint32_t&>(difficulty));
-        int32_t resetTime;
-        msg->Get(reinterpret_cast<uint32_t&>(resetTime));
+        int32_t mapID = msg->read<int32_t>();
+        int32_t difficulty = msg->read<int32_t>();
+        int32_t resetTime = msg->read<int32_t>();
         uint64_t instanceID;
         msg->Get(instanceID);
         WowTime reset = serverTime;
@@ -3360,16 +3408,17 @@ void PH_SMSG_CALENDAR_SEND_CALENDAR(CDataStore* msg) {
     uint32_t baseTime = 0;
     msg->Get(baseTime);
     s_raidResets.Clear();
-    uint32_t numResets;
-    msg->Get(numResets);
+    uint32_t numResets = msg->clampCount(msg->read<uint32_t>(), 12);
 
     for (uint32_t i = 0; i < numResets; i++) {
-        int32_t mapID;
-        msg->Get(reinterpret_cast<uint32_t&>(mapID));
-        uint32_t period;
-        msg->Get(period);
-        uint32_t offset;
-        msg->Get(offset);
+        int32_t mapID = msg->read<int32_t>();
+        uint32_t period = msg->read<uint32_t>();
+        uint32_t offset = msg->read<uint32_t>();
+
+        // A reset that never comes round is no reset.
+        if (!period) {
+            continue;
+        }
 
         CALENDARRAIDRESETNODE* node = s_raidResets.NewNode(TSLIST_LINK_BEFORE, 0, 0);
 
@@ -3387,8 +3436,7 @@ void PH_SMSG_CALENDAR_SEND_CALENDAR(CDataStore* msg) {
         }
     }
 
-    uint32_t numHolidays;
-    msg->Get(numHolidays);
+    uint32_t numHolidays = msg->clampCount(msg->read<uint32_t>(), 21);
 
     if (numHolidays) {
         s_dynamicHolidays.InternalClear(0);
@@ -3511,7 +3559,7 @@ void CGCalendar::ProcessLockoutUpdated(CDataStore* msg) {
         uint32_t count = entry->m_events.Count();
 
         if (count) {
-            EventListInfo** keep = static_cast<EventListInfo**>(alloca(count * sizeof(EventListInfo*)));
+            std::vector<EventListInfo*> keep(count);
             uint32_t kept = 0;
 
             for (uint32_t i = 0; i < count; i++) {
@@ -3662,6 +3710,8 @@ void CGCalendar::ProcessEventUpdatedAlert(CDataStore* msg, uint8_t* clearPending
             }
 
             event = moved;
+            // The list of the days is rebuilt before any script runs: it held the event that is gone.
+            CGCalendar::UpdateDisplayList(false);
         }
 
         SStrCopy(event->m_title, title, sizeof(event->m_title));

@@ -1,4 +1,5 @@
 #include <climits>
+#include <vector>
 #include "engine/base/Profile.h"
 #include "game/spells/Spell_C.h"
 #include "game/data/db/tables.h"
@@ -1049,7 +1050,8 @@ void PendingSpellCast::OnSpellStartPacket(CDataStore* msg) {
         msg->Get(power);
     }
 
-    uint8_t runeCooldowns[NUM_INITIAL_RUNES] = { 0, 0, 0, 0, 0, 0 };
+    // One place for each rune slot the cooldowns are applied to; the packet fills the first NUM_INITIAL_RUNES.
+    uint8_t runeCooldowns[8] = { 0 };
     uint8_t runesBefore = 0;
     uint8_t runesAfter = 0;
     uint32_t hasRunes = castFlags & PendingSpellCastData::CastFlags::CAST_HAS_RUNES;
@@ -1631,7 +1633,7 @@ int32_t Packet_SMSG_SPELL_COOLDOWN(void* param, NETMESSAGE msgId, uint32_t time,
         pet = 1;
     }
 
-    while (!msg->IsRead()) {
+    while (msg->remaining()) {
         uint32_t spellId;
         msg->Get(spellId);
         uint32_t cooldown;
@@ -1815,16 +1817,14 @@ void PendingSpellCast::OnSpellGo(CDataStore* msg) {
     uint32_t serverTime = 0;
     msg->Get(serverTime);
 
-    uint8_t hitCount = 0;
-    msg->Get(hitCount);
+    uint8_t hitCount = msg->heldCount<uint8_t>(1);
     TSStackArray<WOWGUID> hits(static_cast<WOWGUID*>(alloca(sizeof(WOWGUID) * hitCount)), hitCount, 1);
 
     for (uint32_t i = 0; i < hitCount; i++) {
         msg->Get(hits.m_data[i].m_guid);
     }
 
-    uint8_t missCount = 0;
-    msg->Get(missCount);
+    uint8_t missCount = msg->heldCount<uint8_t>(1);
     TSStackArray<WOWGUID> misses(static_cast<WOWGUID*>(alloca(sizeof(WOWGUID) * missCount)), missCount, 1);
     TSStackArray<MISS_REASON> missReasons(static_cast<MISS_REASON*>(alloca(sizeof(MISS_REASON) * missCount)), missCount, 1);
     TSStackArray<MISS_REASON> reflectResults(static_cast<MISS_REASON*>(alloca(sizeof(MISS_REASON) * missCount)), missCount, 1);
@@ -1833,12 +1833,14 @@ void PendingSpellCast::OnSpellGo(CDataStore* msg) {
         msg->Get(misses.m_data[i].m_guid);
         uint8_t value = 0;
         msg->Get(value);
-        missReasons.m_data[i] = static_cast<MISS_REASON>(value);
+        // A reason names a text of the client: one it does not know counts as no reason.
+        missReasons.m_data[i] = value < MISS_NUMMISSTYPES ? static_cast<MISS_REASON>(value) : MISS_NONE;
+        reflectResults.m_data[i] = MISS_NONE;
 
-        if (missReasons.m_data[i] == MISS_REFLECTED) {
+        if (value == MISS_REFLECTED) {
             value = 0;
             msg->Get(value);
-            reflectResults.m_data[i] = static_cast<MISS_REASON>(value);
+            reflectResults.m_data[i] = value < MISS_NUMMISSTYPES ? static_cast<MISS_REASON>(value) : MISS_NONE;
         }
     }
 
@@ -1850,7 +1852,8 @@ void PendingSpellCast::OnSpellGo(CDataStore* msg) {
         msg->Get(power);
     }
 
-    uint8_t runeCooldowns[NUM_INITIAL_RUNES] = { 0, 0, 0, 0, 0, 0 };
+    // One place for each rune slot the cooldowns are applied to; the packet fills the first NUM_INITIAL_RUNES.
+    uint8_t runeCooldowns[8] = { 0 };
     uint8_t runesBefore = 0;
     uint8_t runesAfter = 0;
     uint32_t hasRunes = castFlags & PendingSpellCastData::CastFlags::CAST_HAS_RUNES;
@@ -1909,7 +1912,9 @@ void PendingSpellCast::OnSpellGo(CDataStore* msg) {
         msg->Get(pointCount);
     }
 
-    TSStackArray<SpellCastTargetPoint> points(static_cast<SpellCastTargetPoint*>(alloca(sizeof(SpellCastTargetPoint) * pointCount)), pointCount, 1);
+    pointCount = msg->clampCount(pointCount, 20);
+    std::vector<SpellCastTargetPoint> pointStorage(pointCount);
+    TSStackArray<SpellCastTargetPoint> points(pointStorage.data(), pointCount, 1);
 
     if (this->m_data.m_targetFlags & SPELL_TARGET_TYPE::TARGET_FLAG_TARGET_POINTS) {
         uint32_t valid = 0;
@@ -2241,7 +2246,7 @@ void PendingSpellCast::OnSpellGo(CDataStore* msg) {
         }
     }
 
-    if (caster == ClntObjMgrGetActivePlayer()) {
+    if (unit && caster == ClntObjMgrGetActivePlayer()) {
         CGPlayer_C* player = static_cast<CGPlayer_C*>(unit);
 
         if (castItem == ClntObjMgrGetActivePlayer() && !(castFlags & PendingSpellCastData::CastFlags::CAST_SUPPRESS_RECAST_MASK)) {
@@ -2288,7 +2293,7 @@ void PendingSpellCast::OnSpellGo(CDataStore* msg) {
                 for (uint32_t j = 0; j < NUM_LOCK_KEYS && action < 0; j++) {
                     switch (lock->m_type[j]) {
                         case LOCK_KEY_ITEM:
-                            if ((castObject->m_obj->m_type & TYPE_ITEM) && castObject->m_obj->m_entryID == lock->m_Index[j]) {
+                            if (castObject && (castObject->m_obj->m_type & TYPE_ITEM) && castObject->m_obj->m_entryID == lock->m_Index[j]) {
                                 action = lock->m_Action[j];
                             }
 
@@ -2473,7 +2478,8 @@ void PendingSpellCast::OnSpellGo(CDataStore* msg) {
 // VERIFY: 2af0e265 manual
 // OFFSET: 0x007FDE00
 uint32_t Spell_C_GetPowerDisplayMod(POWER_TYPE powerType) {
-    if (static_cast<int32_t>(powerType) < 0) {
+    // Also a type past the last one, which a packet can name.
+    if (static_cast<uint32_t>(powerType) >= NUM_POWER_TYPES) {
         return POWER_DISPLAY_DIVISOR_UNSCALED;
     }
 
@@ -2971,6 +2977,10 @@ int32_t Packet_Group_32(void* param, NETMESSAGE msgId, uint32_t time, CDataStore
     msg->Get(group);
     msg->Get(op);
     msg->Get(value);
+
+    if (group >= NUM_SPELL_CLASS_MASK_BITS || op >= MAX_SPELL_MODIFIER) {
+        return 1;
+    }
 
     if (msgId == SMSG_SET_PCT_SPELL_MODIFIER) {
         s_spellPctModifiers[group][op] = value;
@@ -4412,7 +4422,7 @@ void SpellMissingItemCallback(int32_t itemId, const WOWGUID& guid, void* param, 
     int32_t reason = static_cast<int32_t>(reinterpret_cast<intptr_t>(param));
     UIErrors error = ERR_SPELL_FAILED_S;
     char format[1024];
-    SStrCopy(format, FrameScript_GetText(GetSpellFailedResult(reason), -1, GENDER_NOT_APPLICABLE), sizeof(format));
+    SStrCopy(format, FrameScript_GetFormat(GetSpellFailedResult(reason), -1, GENDER_NOT_APPLICABLE), sizeof(format));
 
     if (reason == SPELL_FAILED_REAGENTS) {
         error = ERR_SPELL_FAILED_REAGENTS;
@@ -4437,7 +4447,7 @@ void SpellMissingItemCallback(int32_t itemId, const WOWGUID& guid, void* param, 
 // OFFSET: 0x007FEB50
 void SpellMissingItemsCallback(int32_t itemId, const WOWGUID& guid, void* param, bool success) {
     char format[1024];
-    SStrCopy(format, FrameScript_GetText("SPELL_FAILED_NEED_MORE_ITEMS", -1, GENDER_NOT_APPLICABLE), sizeof(format));
+    SStrCopy(format, FrameScript_GetFormat("SPELL_FAILED_NEED_MORE_ITEMS", -1, GENDER_NOT_APPLICABLE), sizeof(format));
 
     char text[1024];
     WOWGUID none = { 0 };
@@ -4861,9 +4871,9 @@ int32_t Packet_SMSG_SPELL_UPDATE_CHAIN_TARGETS(void* param, NETMESSAGE msgId, ui
     msg->Get(caster.m_guid);
     int32_t spellId;
     msg->Get(reinterpret_cast<uint32_t&>(spellId));
-    uint32_t count = 0;
-    msg->Get(count);
-    TSStackArray<WOWGUID> targets(static_cast<WOWGUID*>(alloca(sizeof(WOWGUID) * count)), count, 1);
+    uint32_t count = msg->heldCount<uint32_t>(8);
+    std::vector<WOWGUID> targetStorage(count);
+    TSStackArray<WOWGUID> targets(targetStorage.data(), count, 1);
 
     for (uint32_t i = 0; i < count; i++) {
         msg->Get(targets.m_data[i].m_guid);
@@ -6492,9 +6502,9 @@ void Spell_C_SpellFailed(PendingSpellCast* cast, const SpellRec* spell, int32_t 
         SStrPrintf(token, sizeof(token), "%s_PET", GetSpellFailedResult(reason));
 
         if (player) {
-            SStrCopy(format, player->GetFrameScriptText(token, -1), sizeof(format));
+            SStrCopy(format, player->GetFrameScriptFormat(token, -1), sizeof(format));
         } else {
-            SStrCopy(format, FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE), sizeof(format));
+            SStrCopy(format, FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE), sizeof(format));
         }
     }
 
@@ -6506,9 +6516,9 @@ void Spell_C_SpellFailed(PendingSpellCast* cast, const SpellRec* spell, int32_t 
 
         if (!format[0]) {
             if (player) {
-                SStrCopy(format, player->GetFrameScriptText(GetSpellFailedResult(reason), -1), sizeof(format));
+                SStrCopy(format, player->GetFrameScriptFormat(GetSpellFailedResult(reason), -1), sizeof(format));
             } else {
-                SStrCopy(format, FrameScript_GetText(GetSpellFailedResult(reason), -1, GENDER_NOT_APPLICABLE), sizeof(format));
+                SStrCopy(format, FrameScript_GetFormat(GetSpellFailedResult(reason), -1, GENDER_NOT_APPLICABLE), sizeof(format));
             }
         }
     }

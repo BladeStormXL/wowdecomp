@@ -914,8 +914,7 @@ int32_t Packet_SMSG_PET_SPELLS(void* param, NETMESSAGE msgId, uint32_t time, CDa
             }
         }
 
-        uint8_t count;
-        msg->Get(count);
+        uint8_t count = msg->heldCount<uint8_t>(1);
         s_petSpellActions.SetCount(count);
         ClearPetSpellInfo();
 
@@ -927,6 +926,7 @@ int32_t Packet_SMSG_PET_SPELLS(void* param, NETMESSAGE msgId, uint32_t time, CDa
         }
 
         msg->Get(count);
+        count = msg->clampCount(count, 1);
 
         for (uint32_t i = 0; i < count; i++) {
             uint32_t spellId;
@@ -1094,8 +1094,7 @@ void CGPetInfo::UpdatePetTempBar() {
 // VERIFY: 5d3e1ddc auto
 // OFFSET: 0x005D6550
 int32_t Packet_SMSG_PET_GUIDS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
-    uint32_t count;
-    msg->Get(count);
+    uint32_t count = msg->heldCount<uint32_t>(8);
     CGPetInfo::SetPetCount(count);
 
     for (uint32_t i = 0; i < count; i++) {

@@ -110,6 +110,8 @@ void* STORMAPI SMemReAlloc(void* ptr, size_t bytes, const char* filename, int32_
     return newptr;
 }
 
+// The address checker brings its own operators and does not link with others in their place.
+#if !defined(__SANITIZE_ADDRESS__) && !(defined(__has_feature) && __has_feature(address_sanitizer))
 // VERIFY: a7926bc3 auto
 // OFFSET: 0x00401010
 void* operator new(size_t bytes) {
@@ -131,6 +133,7 @@ void operator delete[](void* ptr) noexcept {
         SMemFree(ptr, "delete[]", SLOG_FUNCTION, 0);
     }
 }
+#endif
 
 int32_t STORMAPI SMemDestroy() {
     return 1;

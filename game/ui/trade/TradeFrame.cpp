@@ -270,6 +270,10 @@ void CGTradeInfo::DenyPlayerItem(int32_t index) {
     STORM_ASSERT(index >= 0);
     STORM_ASSERT(index < NUM_TRADE_SLOTS); // 12213: "index < MAX_TRADE_ITEMS"
 
+    if (index < 0 || index >= NUM_TRADE_SLOTS) {
+        return;
+    }
+
     CGGameUI::UnlockItem(CGTradeInfo::m_playerItems[index]);
     CGTradeInfo::m_playerItems[index] = WOWGUID();
     CGTradeInfo::m_playerItemContainer[index] = WOWGUID();

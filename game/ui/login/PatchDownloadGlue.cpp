@@ -229,7 +229,7 @@ void CGlueMgr::PatchFailed(DOWNLOAD_FAILURE_REASON reason, uint32_t data) {
             megabytes = 2;
         }
 
-        SStrPrintf(buffer, sizeof(buffer), FrameScript_GetText("PATCH_FAILED_DISK_FULL", -1, GENDER_NOT_APPLICABLE), megabytes);
+        SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat("PATCH_FAILED_DISK_FULL", -1, GENDER_NOT_APPLICABLE), megabytes);
         text = buffer;
     } else {
         text = FrameScript_GetText("PATCH_FAILED_MESSAGE", -1, GENDER_NOT_APPLICABLE);

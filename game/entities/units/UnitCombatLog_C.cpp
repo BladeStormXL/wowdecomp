@@ -313,6 +313,11 @@ void CombatLogEntry::Clear() {
 // VERIFY: 10cdb977 manual
 // OFFSET: 0x0074D980
 void CombatLogEntry::SetMissInfo(int32_t missType, int32_t amount) {
+    // The kind of miss names a text when the entry is shown: one without a text is logged as no kind.
+    if (static_cast<uint32_t>(missType) >= MISS_REASON::MISS_NUMMISSTYPES) {
+        missType = MISS_REASON::MISS_NONE;
+    }
+
     this->m_infoFlags |= COMBAT_LOG_INFO_FLAGS::COMBAT_LOG_INFO_FLAG_MISS_TYPE;
     this->m_info.m_values[0] = missType;
 
@@ -692,7 +697,7 @@ uint32_t GetCombatLogFlags(const WOWGUID& guid) {
     CGUnit_C* unit = nullptr;
 
     if (object) {
-        if (object->m_obj->m_type & TYPE_UNIT) {
+        if (object->m_typeId == ID_UNIT || object->m_typeId == ID_PLAYER) {
             unit = static_cast<CGUnit_C*>(object);
 
             if (unit->GetOwnerGUID()->m_guid) {
@@ -1136,7 +1141,7 @@ int32_t Packet_SMSG_DISPEL_FAILED(void* param, NETMESSAGE msgId, uint32_t time, 
     SpellRec failed;
 
     if (g_spellDB.GetRecord(spellId, &spell) && !(spell.m_attributes & (SPELL_ATTR0::SPELL_ATTR0_DO_NOT_DISPLAY_SPELLBOOK_AURA_ICON_COMBAT_LOG | SPELL_ATTR0::SPELL_ATTR0_DO_NOT_LOG)) && *spell.m_name_lang) {
-        while (!msg->IsRead()) {
+        while (msg->remaining()) {
             uint32_t failedId = 0;
             msg->Get(failedId);
 
@@ -1698,13 +1703,15 @@ int32_t CombatLog::HandleSpellLogExecute(CDataStore* msg, int32_t timeOffset) {
         return 1;
     }
 
-    for (int32_t i = effectCount; i > 0; i--) {
+    // An effect takes at least 8 bytes of the packet and a target at least one; an effect the client does not know
+    // has targets that take none, so the loops also end with the packet.
+    for (int32_t i = msg->clampCount(effectCount, 8); i > 0 && !msg->failed(); i--) {
         uint32_t effect = SPELL_EFFECT_NONE;
         msg->Get(effect);
         uint32_t targetCount = 0;
         msg->Get(targetCount);
 
-        for (int32_t j = targetCount; j > 0; j--) {
+        for (int32_t j = msg->clampCount(targetCount, 1); j > 0 && !msg->failed(); j--) {
             SmartGUID target;
 
             switch (effect) {
@@ -1902,18 +1909,21 @@ int32_t CombatLog::HandleSpellLogMiss(CDataStore* msg, int32_t timeOffset) {
     SpellRec spell;
     int32_t found = g_spellDB.GetRecord(spellId, &spell);
 
-    for (; count; count--) {
+    // A target takes at least 9 bytes of the packet.
+    for (count = msg->clampCount(count, 9); count; count--) {
         uint64_t targetValue = 0;
         msg->Get(targetValue);
         WOWGUID target = WOWGUID{ targetValue };
-        MISS_REASON missType = MISS_NONE;
-        msg->Get(reinterpret_cast<uint8_t&>(missType));
+        uint8_t missByte = msg->read<uint8_t>();
+        MISS_REASON missType = static_cast<MISS_REASON>(missByte);
 
         if (hasDebug) {
             float a = 0.0f;
             msg->Get(a);
             float b = 0.0f;
             msg->Get(b);
+        } else if (msg->failed() || missByte >= MISS_NUMMISSTYPES) {
+            // A kind of miss the client has no text for is read and dropped.
         } else if (found && !(spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_DO_NOT_LOG)) {
             CGGameUI::ShowSpellMissFeedback(target, missType);
             UnitCombatLogSpellMissed(caster, target, spellId, missType, true, false, timeOffset);
@@ -2497,8 +2507,8 @@ int32_t CombatLog::HandleSpellRemoveLog(NETMESSAGE msgId, CDataStore* msg, int32
     *msg >> caster;
     msg->Get(dispelSpellId);
     msg->Get(unused);
-    uint32_t count = 0;
-    msg->Get(count);
+    // A removed spell takes 5 bytes of the packet.
+    uint32_t count = msg->heldCount<uint32_t>(5);
 
     while (count) {
         count--;
@@ -2644,6 +2654,8 @@ int32_t CombatLog::HandlePeriodicAuraLog(CDataStore* msg, int32_t timeOffset) {
         msg->m_read = msg->m_size;
         return 1;
     }
+
+    count = msg->clampCount(count, 4);
 
     for (int32_t i = 0; i < static_cast<int32_t>(count); i++) {
         uint32_t auraType = SPELL_AURA_NONE;
@@ -3007,7 +3019,7 @@ void CombatLogEntry::PackEvent(char* buffer, uint32_t size) {
     char* cursor = buffer;
     uint32_t remaining = size;
     size_t length = SStrCopy(buffer, s_combatLogEventNames[this->m_event], size);
-    remaining += static_cast<uint32_t>(length);
+    remaining -= static_cast<uint32_t>(length);
     cursor += length;
     PackUnit(cursor, remaining, this->m_sourceGuid, this->m_sourceName, this->m_sourceRealm, this->m_sourceFlags);
     PackUnit(cursor, remaining, this->m_destGuid, this->m_destName, this->m_destRealm, this->m_destFlags);
@@ -3161,6 +3173,11 @@ void UnitCombatLog(const WOWGUID& guid, uint32_t type, int32_t damage, int32_t a
     }
 
     CombatLogEntry* entry = GetCombatLogEntry(WOWGUID(), guid, COMBAT_LOG_EVENT::COMBAT_LOG_EVENT_ENVIRONMENTAL_DAMAGE, nullptr);
+    // The type names a text and a school: one the client does not know is logged as the first.
+    if (type >= ENVIRONMENTAL_DAMAGE_TYPE::NUM_ENVIRONMENTAL_DAMAGE_TYPES) {
+        type = 0;
+    }
+
     entry->m_infoFlags |= COMBAT_LOG_INFO_FLAGS::COMBAT_LOG_INFO_FLAG_ENVIRONMENTAL_TYPE;
     entry->m_info.m_values[0] = type;
     entry->m_infoBits &= ~CombatLogEntry::DAMAGE_FLAGS::DAMAGE_RESULT_MASK;

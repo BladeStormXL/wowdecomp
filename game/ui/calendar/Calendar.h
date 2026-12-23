@@ -312,10 +312,10 @@ class CGCalendar {
     static bool DeletePendingInvite(uint64_t eventID);
     static void SetInviteFlag(uint64_t eventID, uint32_t flag, bool set);
     static void InsertLockoutEvent(int32_t mapID, int32_t difficulty, uint64_t instanceID, uint32_t time);
+    static void InsertEvent(EventListInfo* eventInfo, int32_t table);
 
     private:
     friend void PH_SMSG_CALENDAR_SEND_CALENDAR(CDataStore* msg); // (inferred)
-    static void InsertEvent(EventListInfo* eventInfo, int32_t table);
 };
 
 void CalendarRegisterScriptFunctions();

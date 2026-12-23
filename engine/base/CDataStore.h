@@ -3,6 +3,9 @@
 
 #include <cstdint>
 #include <cstring>
+#include <span>
+#include <string_view>
+#include <type_traits>
 #include "engine/storm/storm.h"
 
 class CDataStore {
@@ -63,7 +66,27 @@ class CDataStore {
     CDataStore& Set(uint32_t pos, uint16_t val);
     CDataStore& Set(uint32_t pos, uint32_t val);
 
+    // Checked reads. Each one gives zero or an empty value, and marks the store failed, when the store does not hold
+    // what is asked for; once failed, a store stays failed and every later read gives zero.
+    bool failed() const;
+    void fail();
+    uint32_t remaining() const;
+    template <class T>
+    T read();
+    template <class Wire>
+    uint32_t index(uint32_t limit);
+    template <class Wire>
+    uint32_t count(uint32_t entryBytes);
+    template <class Wire>
+    Wire heldCount(uint32_t entryBytes);
+    uint32_t clampCount(uint32_t count, uint32_t entryBytes) const;
+    std::span<const uint8_t> bytes(uint32_t count);
+    std::string_view string();
+    void string(std::span<char> buffer);
+    const char* sizedString(uint32_t length);
+
     protected:
+    bool ReadScalar(void* val, uint32_t bytes);
     int32_t FetchWrite(uint32_t pos, uint32_t bytes, const char* fileName, int32_t lineNumber);
     void AssertFetchWrite(uint32_t pos, uint32_t bytes);
 };
@@ -107,6 +130,73 @@ inline uint32_t CDataStore::Size() const {
 inline uint32_t CDataStore::Tell() const {
     STORM_ASSERT(IsFinal());
     return this->m_read;
+}
+
+// A store that is being read and whose last read went past its end.
+inline bool CDataStore::failed() const {
+    return this->IsFinal() && this->m_read > this->m_size;
+}
+
+inline void CDataStore::fail() {
+    if (this->IsFinal()) {
+        this->m_read = this->m_size + 1;
+    }
+}
+
+// Bytes not read yet; none in a failed store or in one that is still being written.
+inline uint32_t CDataStore::remaining() const {
+    return this->IsFinal() && this->m_read <= this->m_size ? this->m_size - this->m_read : 0;
+}
+
+template <class T>
+T CDataStore::read() {
+    static_assert(std::is_arithmetic_v<T> || std::is_enum_v<T>);
+    T val {};
+    this->ReadScalar(&val, sizeof(T));
+    return val;
+}
+
+// An index read as Wire that must be below limit: fails the store and gives 0 otherwise.
+template <class Wire>
+uint32_t CDataStore::index(uint32_t limit) {
+    static_assert(std::is_unsigned_v<Wire> && sizeof(Wire) <= sizeof(uint32_t));
+    Wire val = this->read<Wire>();
+
+    if (val >= limit) {
+        this->fail();
+        return 0;
+    }
+
+    return static_cast<uint32_t>(val);
+}
+
+// A number of entries read as Wire, each of at least entryBytes: fails the store and gives 0 when what is left of the
+// store cannot hold that many.
+template <class Wire>
+uint32_t CDataStore::count(uint32_t entryBytes) {
+    static_assert(std::is_unsigned_v<Wire> && sizeof(Wire) <= sizeof(uint32_t));
+    uint32_t val = this->read<Wire>();
+
+    if (val > this->clampCount(val, entryBytes)) {
+        this->fail();
+        return 0;
+    }
+
+    return val;
+}
+
+// A number of entries read as Wire, each of at least entryBytes, held to what is left of the store: a number the
+// store cannot hold stops at what it holds, and the store does not fail for it.
+template <class Wire>
+Wire CDataStore::heldCount(uint32_t entryBytes) {
+    static_assert(std::is_unsigned_v<Wire> && sizeof(Wire) <= sizeof(uint32_t));
+    return static_cast<Wire>(this->clampCount(this->read<Wire>(), entryBytes));
+}
+
+// The largest number of entries of at least entryBytes that what is left of the store can hold, count at most.
+inline uint32_t CDataStore::clampCount(uint32_t count, uint32_t entryBytes) const {
+    uint32_t most = this->remaining() / (entryBytes ? entryBytes : 1);
+    return count < most ? count : most;
 }
 
 template <uint32_t size>

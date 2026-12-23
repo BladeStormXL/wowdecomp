@@ -324,6 +324,11 @@ static int32_t ParseAuctionMailSubject(const char* subject, uint32_t* itemId, ui
     *auctionId = 0;
 
     int32_t fields = 1;
+
+    if (!*subject) {
+        return fields;
+    }
+
     *itemId = SStrToInt(subject);
 
     const char* field = SStrChr(subject + 1, ':');
@@ -1247,8 +1252,7 @@ int32_t Packet_SMSG_AUCTION_LIST_RESULT(void* param, NETMESSAGE msgId, uint32_t 
         }
     }
 
-    uint32_t count;
-    msg->Get(count);
+    uint32_t count = msg->heldCount<uint32_t>(8);
     CGAuctionHouse::m_browseList.SetCount(count);
 
     uint32_t now = OsGetAsyncTimeMs();
@@ -1330,8 +1334,7 @@ int32_t Packet_SMSG_AUCTION_OWNER_LIST_RESULT(void* param, NETMESSAGE msgId, uin
     CGAuctionHouse::m_ownerList.SetCount(kept);
     CGAuctionHouse::m_pendingOwnedItems = 0;
 
-    uint32_t count;
-    msg->Get(count);
+    uint32_t count = msg->heldCount<uint32_t>(8);
 
     if (CGAuctionHouse::m_ownerList.Count() + count > CGAuctionHouse::m_ownerList.m_alloc) {
         CGAuctionHouse::m_ownerList.ReallocData(CGAuctionHouse::m_ownerList.Count() + count);
@@ -1420,8 +1423,7 @@ int32_t Packet_SMSG_AUCTION_LIST_PENDING_SALES(void* param, NETMESSAGE msgId, ui
     CGAuctionHouse::m_ownerList.SetCount(kept);
     CGAuctionHouse::m_pendingSoldItems = 0;
 
-    uint32_t count;
-    msg->Get(count);
+    uint32_t count = msg->heldCount<uint32_t>(8);
 
     if (CGAuctionHouse::m_ownerList.Count() + count > CGAuctionHouse::m_ownerList.m_alloc) {
         CGAuctionHouse::m_ownerList.ReallocData(CGAuctionHouse::m_ownerList.Count() + count);
@@ -1519,8 +1521,7 @@ int32_t Packet_SMSG_AUCTION_BIDDER_LIST_RESULT(void* param, NETMESSAGE msgId, ui
         }
     }
 
-    uint32_t count;
-    msg->Get(count);
+    uint32_t count = msg->heldCount<uint32_t>(8);
     CGAuctionHouse::m_bidderList.SetCount(count);
 
     uint32_t now = OsGetAsyncTimeMs();

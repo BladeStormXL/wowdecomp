@@ -1428,21 +1428,21 @@ int32_t CGQuestLog::GetQuestLeaderBoardByID(int32_t questId, QuestLogLeaderBoard
 
         if (objectiveText[0]) {
             if (showProgress) {
-                SStrPrintf(buffer, sizeof(buffer), FrameScript_GetText("QUEST_OBJECTS_FOUND", -1, GENDER_NOT_APPLICABLE), objectiveText, count, required);
+                SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat("QUEST_OBJECTS_FOUND", -1, GENDER_NOT_APPLICABLE), objectiveText, count, required);
                 params->m_complete = count >= required;
             } else {
-                SStrPrintf(buffer, sizeof(buffer), FrameScript_GetText("QUEST_OBJECTS_FOUND_NOPROGRESS", -1, GENDER_NOT_APPLICABLE), objectiveText, required);
+                SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat("QUEST_OBJECTS_FOUND_NOPROGRESS", -1, GENDER_NOT_APPLICABLE), objectiveText, required);
             }
         } else if (objective >= 0) {
             CreatureStats_C* creature = g_creatureDBCache.GetRecord(objective, none, params->m_creatureCallback, params->m_param, false);
             uint32_t plural = FrameScript_GetPluralIndex(required);
 
             if (showProgress) {
-                const char* format = FrameScript_GetText("QUEST_MONSTERS_KILLED", -1, GENDER_NOT_APPLICABLE);
+                const char* format = FrameScript_GetFormat("QUEST_MONSTERS_KILLED", -1, GENDER_NOT_APPLICABLE);
                 SStrPrintf(buffer, sizeof(buffer), format, creature ? creature->GetName(plural) : " ", count, required);
                 params->m_complete = count >= required;
             } else {
-                const char* format = FrameScript_GetText("QUEST_MONSTERS_KILLED_NOPROGRESS", -1, GENDER_NOT_APPLICABLE);
+                const char* format = FrameScript_GetFormat("QUEST_MONSTERS_KILLED_NOPROGRESS", -1, GENDER_NOT_APPLICABLE);
                 SStrPrintf(buffer, sizeof(buffer), format, creature ? creature->GetName(plural) : " ", required);
             }
         } else {
@@ -1450,11 +1450,11 @@ int32_t CGQuestLog::GetQuestLeaderBoardByID(int32_t questId, QuestLogLeaderBoard
             uint32_t plural = FrameScript_GetPluralIndex(required);
 
             if (showProgress) {
-                const char* format = FrameScript_GetText("QUEST_OBJECTS_FOUND", -1, GENDER_NOT_APPLICABLE);
+                const char* format = FrameScript_GetFormat("QUEST_OBJECTS_FOUND", -1, GENDER_NOT_APPLICABLE);
                 SStrPrintf(buffer, sizeof(buffer), format, object ? object->GetName(plural) : " ", count, required);
                 params->m_complete = count >= required;
             } else {
-                const char* format = FrameScript_GetText("QUEST_OBJECTS_FOUND_NOPROGRESS", -1, GENDER_NOT_APPLICABLE);
+                const char* format = FrameScript_GetFormat("QUEST_OBJECTS_FOUND_NOPROGRESS", -1, GENDER_NOT_APPLICABLE);
                 SStrPrintf(buffer, sizeof(buffer), format, object ? object->GetName(plural) : " ", required);
             }
         }
@@ -1490,11 +1490,11 @@ int32_t CGQuestLog::GetQuestLeaderBoardByID(int32_t questId, QuestLogLeaderBoard
                 have = player->m_bag.GetItemTypeCount(itemId, BAG_SEARCH_BANK);
             }
 
-            const char* format = FrameScript_GetText("QUEST_ITEMS_NEEDED", -1, GENDER_NOT_APPLICABLE);
+            const char* format = FrameScript_GetFormat("QUEST_ITEMS_NEEDED", -1, GENDER_NOT_APPLICABLE);
             SStrPrintf(buffer, sizeof(buffer), format, item ? item->GetName(plural) : " ", have, required);
             params->m_complete = have >= required;
         } else {
-            const char* format = FrameScript_GetText("QUEST_ITEMS_NEEDED_NOPROGRESS", -1, GENDER_NOT_APPLICABLE);
+            const char* format = FrameScript_GetFormat("QUEST_ITEMS_NEEDED_NOPROGRESS", -1, GENDER_NOT_APPLICABLE);
             SStrPrintf(buffer, sizeof(buffer), format, item ? item->GetName(plural) : " ", required);
         }
 
@@ -1522,7 +1522,7 @@ int32_t CGQuestLog::GetQuestLeaderBoardByID(int32_t questId, QuestLogLeaderBoard
             ItemStats_C* item = g_itemDBCache.GetRecord(itemId, none, params->m_itemCallback, params->m_param, false);
             uint32_t plural = FrameScript_GetPluralIndex(1);
             int32_t have = player->m_bag.GetItemTypeCount(itemId, BAG_SEARCH_BANK);
-            const char* format = FrameScript_GetText("QUEST_INTERMEDIATE_ITEMS_NEEDED", -1, GENDER_NOT_APPLICABLE);
+            const char* format = FrameScript_GetFormat("QUEST_INTERMEDIATE_ITEMS_NEEDED", -1, GENDER_NOT_APPLICABLE);
             const char* name;
 
             if (item) {
@@ -1547,10 +1547,10 @@ int32_t CGQuestLog::GetQuestLeaderBoardByID(int32_t questId, QuestLogLeaderBoard
         int32_t count = entry ? entry->GetCount(0) : 0;
 
         if (showProgress) {
-            SStrPrintf(buffer, sizeof(buffer), FrameScript_GetText("QUEST_PLAYERS_KILLED", -1, GENDER_NOT_APPLICABLE), count, quest->m_requiredPlayersKilled);
+            SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat("QUEST_PLAYERS_KILLED", -1, GENDER_NOT_APPLICABLE), count, quest->m_requiredPlayersKilled);
             params->m_complete = count >= static_cast<int32_t>(quest->m_requiredPlayersKilled);
         } else {
-            SStrPrintf(buffer, sizeof(buffer), FrameScript_GetText("QUEST_PLAYERS_KILLED_NOPROGRESS", -1, GENDER_NOT_APPLICABLE), quest->m_requiredPlayersKilled);
+            SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat("QUEST_PLAYERS_KILLED_NOPROGRESS", -1, GENDER_NOT_APPLICABLE), quest->m_requiredPlayersKilled);
         }
 
         SStrCopy(text, buffer, STORM_MAX_STR);
@@ -1588,10 +1588,10 @@ int32_t CGQuestLog::GetQuestLeaderBoardByID(int32_t questId, QuestLogLeaderBoard
         if (showProgress) {
             SStrPrintf(buffer, sizeof(buffer), "FACTION_STANDING_LABEL%d", CGReputationInfo::GetFactionStandingReaction(quest->m_friendlyFactionId) + 1);
             SStrCopy(current, player->GetFrameScriptText(buffer, -1), sizeof(current));
-            SStrPrintf(buffer, sizeof(buffer), FrameScript_GetText("QUEST_FACTION_NEEDED", -1, GENDER_NOT_APPLICABLE), faction->m_name_lang, current, needed);
+            SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat("QUEST_FACTION_NEEDED", -1, GENDER_NOT_APPLICABLE), faction->m_name_lang, current, needed);
             params->m_complete = GetRepListRepValue(quest->m_friendlyFactionId) >= amount;
         } else {
-            SStrPrintf(buffer, sizeof(buffer), FrameScript_GetText("QUEST_FACTION_NEEDED_NOPROGRESS", -1, GENDER_NOT_APPLICABLE), faction->m_name_lang, needed);
+            SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat("QUEST_FACTION_NEEDED_NOPROGRESS", -1, GENDER_NOT_APPLICABLE), faction->m_name_lang, needed);
         }
 
         SStrCopy(text, buffer, STORM_MAX_STR);
@@ -1688,11 +1688,11 @@ int32_t CGQuestLog::GetQuestLogItemDropByID(int32_t questId, QuestLogLeaderBoard
                 count = player->m_bag.GetItemTypeCount(quest->m_intermediateItemId[i], BAG_SEARCH_BANK);
             }
 
-            const char* format = FrameScript_GetText("QUEST_ITEMS_NEEDED", -1, GENDER_NOT_APPLICABLE);
+            const char* format = FrameScript_GetFormat("QUEST_ITEMS_NEEDED", -1, GENDER_NOT_APPLICABLE);
             SStrPrintf(buffer, sizeof(buffer), format, stats ? stats->GetName(plural) : " ", count, quest->m_intermediateItemCount[i]);
             params->m_complete = count >= static_cast<int32_t>(quest->m_intermediateItemCount[i]);
         } else {
-            const char* format = FrameScript_GetText("QUEST_ITEMS_NEEDED_NOPROGRESS", -1, GENDER_NOT_APPLICABLE);
+            const char* format = FrameScript_GetFormat("QUEST_ITEMS_NEEDED_NOPROGRESS", -1, GENDER_NOT_APPLICABLE);
             SStrPrintf(buffer, sizeof(buffer), format, stats ? stats->GetName(plural) : " ", quest->m_intermediateItemCount[i]);
         }
 
@@ -1755,15 +1755,15 @@ int32_t CGQuestLog::GetQuestLeaderBoardForObject(int32_t questId, int32_t object
     if (objective >= 0 && !*format) {
         CreatureStats_C* creature = g_creatureDBCache.GetRecord(objective, none, params->m_creatureCallback, params->m_param, false);
         uint32_t plural = FrameScript_GetPluralIndex(quest->m_objectiveRequiredCount[i]);
-        format = FrameScript_GetText("QUEST_MONSTERS_KILLED", -1, GENDER_NOT_APPLICABLE);
+        format = FrameScript_GetFormat("QUEST_MONSTERS_KILLED", -1, GENDER_NOT_APPLICABLE);
         SStrPrintf(buffer, sizeof(buffer), format, creature ? creature->GetName(plural) : " ", count, quest->m_objectiveRequiredCount[i]);
     } else if (objective < 0 && !*format) {
         GameObjectStats_C* object = g_gameObjectDBCache.GetRecord(objective & QUEST_OBJECTIVE_ID_MASK, none, params->m_objectCallback, params->m_param, false);
         uint32_t plural = FrameScript_GetPluralIndex(quest->m_objectiveRequiredCount[i]);
-        format = FrameScript_GetText("QUEST_OBJECTS_FOUND", -1, GENDER_NOT_APPLICABLE);
+        format = FrameScript_GetFormat("QUEST_OBJECTS_FOUND", -1, GENDER_NOT_APPLICABLE);
         SStrPrintf(buffer, sizeof(buffer), format, object ? object->GetName(plural) : " ", count, quest->m_objectiveRequiredCount[i]);
     } else {
-        SStrPrintf(buffer, sizeof(buffer), FrameScript_GetText("QUEST_OBJECTS_FOUND", -1, GENDER_NOT_APPLICABLE), format, count, quest->m_objectiveRequiredCount[i]);
+        SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat("QUEST_OBJECTS_FOUND", -1, GENDER_NOT_APPLICABLE), format, count, quest->m_objectiveRequiredCount[i]);
     }
 
     params->m_complete = count >= static_cast<int32_t>(quest->m_objectiveRequiredCount[i]);
@@ -1817,15 +1817,13 @@ void CGQuestLog::HandlePOIQueryResponse(CDataStore* msg) {
         return;
     }
 
-    uint32_t count;
-    msg->Get(count);
+    uint32_t count = msg->heldCount<uint32_t>(8);
 
     for (int32_t i = 0; i < static_cast<int32_t>(count); i++) {
         int32_t questId;
         msg->Get(reinterpret_cast<uint32_t&>(questId));
 
-        uint32_t numBlobs;
-        msg->Get(numBlobs);
+        uint32_t numBlobs = msg->heldCount<uint32_t>(32);
 
         bool known = CGQuestLog::HasQuestPOI(questId);
         uint32_t slot = CGQuestLog::FindOrFreePOISlot(questId);
@@ -1854,6 +1852,7 @@ void CGQuestLog::HandlePOIQueryResponse(CDataStore* msg) {
             }
 
             msg->Get(numPoints);
+            numPoints = msg->clampCount(numPoints, 8);
             CGQuestLog::QUESTPOIBLOB* blob = poi ? &poi->m_blobs.m_data[j] : nullptr;
 
             if (blob) {
@@ -2636,7 +2635,7 @@ int32_t CGQuestLog::GetQuestLeaderBoardForItem(int32_t questId, int32_t itemId, 
         have = player->m_bag.GetItemTypeCount(quest->m_collectItemId[i], BAG_SEARCH_BANK);
     }
 
-    const char* format = FrameScript_GetText("QUEST_ITEMS_NEEDED", -1, GENDER_NOT_APPLICABLE);
+    const char* format = FrameScript_GetFormat("QUEST_ITEMS_NEEDED", -1, GENDER_NOT_APPLICABLE);
     char buffer[4096];
     SStrPrintf(buffer, sizeof(buffer), format, item ? item->GetName(plural) : " ", have, quest->m_collectItemCount[i]);
     params->m_complete = have >= static_cast<int32_t>(quest->m_collectItemCount[i]);

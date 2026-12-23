@@ -1522,6 +1522,15 @@ void CCharacterComponent::ValidateComponentData(ComponentData* data, COMPONENT_C
                     }
                 }
 
+                // No style was found for the value asked for: the first one, not a place outside the list.
+                if (static_cast<int32_t>(prefs.m_hairStyleId) >= numVariations || numColors[prefs.m_hairStyleId] <= 0) {
+                    prefs.m_hairStyleId = 0;
+
+                    while (static_cast<int32_t>(prefs.m_hairStyleId) < numVariations - 1 && numColors[prefs.m_hairStyleId] <= 0) {
+                        prefs.m_hairStyleId++;
+                    }
+                }
+
                 prefs.m_hairColorId = ComponentGetHairColor(prefs.m_raceID, prefs.m_sexID, prefs.m_hairStyleId, static_cast<int32_t>(prefs.m_hairColorId) % numColors[prefs.m_hairStyleId], selection);
             }
         }

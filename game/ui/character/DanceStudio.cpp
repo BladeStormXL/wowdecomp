@@ -49,13 +49,13 @@ int32_t Packet_SMSG_NOTIFY_DANCE(void* param, NETMESSAGE msgId, uint32_t time, C
     uint32_t error = 0;
     uint32_t DanceID = 0;
     uint32_t unk = 0;
-    char name[128];
+    char name[128] = "";
 
     if (flags & DANCE_NOTIFY_ERROR) {
         msg->Get(error);
     } else {
         msg->Get(DanceID);
-        msg->GetString(name, 0x7FFFFFFF);
+        msg->string(name);
         msg->Get(unk);
     }
 
@@ -180,9 +180,7 @@ void CGDanceStudio::PlayDance(DanceCache* record, DANCE_REQUEST* request) {
         if (i < record->m_dataCount && record->m_data[i].m_type == DANCEMOVE_TYPE_FALLBACK) {
             DanceMovesRec* move = g_danceMovesDB.GetRecord(record->m_data[i].m_moveId);
 
-            if (move) {
-                dance->m_moves[count] = move->m_fallback;
-            }
+            dance->m_moves[count] = move ? move->m_fallback : 0;
         } else {
             dance->m_moves[count] = i < record->m_dataCount ? record->m_data[i].m_moveId : 0;
         }

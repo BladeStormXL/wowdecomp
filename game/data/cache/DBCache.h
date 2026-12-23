@@ -253,6 +253,14 @@ void DBCache<T, TKey, THashKey>::Load() {
                 break;
             }
 
+            // A record of the game is small: a larger size is a damaged file, not a reason to reserve that much.
+            static constexpr uint32_t MAX_CACHED_RECORD_BYTES = 0x100000;
+
+            if (size > MAX_CACHED_RECORD_BYTES) {
+                corrupt = true;
+                break;
+            }
+
             if (size > bufferSize) {
                 if (bufferSize > sizeof(localBuffer)) {
                     SMemFree(buffer, __FILE__, __LINE__, 0);
@@ -571,7 +579,12 @@ void DBCache<T, TKey, THashKey>::AddItems(CDataStore* msg, bool single) {
                 }
 
                 hash->m_cbInUse = false;
-                this->m_entries.Delete(hash);
+
+                // A record that is loaded is in use by what asked for it: the refusal of a record ends the wait for
+                // one that is not there, it does not take away one that is.
+                if (!hash->m_loaded) {
+                    this->m_entries.Delete(hash);
+                }
             }
         } else {
             if (!hash) {

@@ -942,15 +942,17 @@ static void ReadTalentGroups(CDataStore* msg, uint32_t* activeGroup, int32_t* un
     uint8_t num;
     msg->Get(num);
 
+    // The caller has room for count groups: it is told of no more, and the active one is one of them. The groups past
+    // them are still read below.
     if (numGroups) {
-        *numGroups = num;
+        *numGroups = num < count ? num : count;
     }
 
     uint8_t active;
     msg->Get(active);
 
     if (activeGroup) {
-        *activeGroup = active;
+        *activeGroup = active < count ? active : 0;
     }
 
     for (uint8_t i = 0; i < num; i++) {
