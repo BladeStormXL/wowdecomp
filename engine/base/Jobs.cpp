@@ -198,7 +198,9 @@ namespace {
         pool.sleeping.fetch_add(1);
 
         // A loop opened meanwhile did not count this thread: it goes back to work, unless a wake-up is already on its way.
-        if ((pool.state.load() & STATE_OPEN) || pool.exit.load()) {
+        // An open loop with no block left is no work: going back for it would keep a processor from its caller, who is
+        // in the last block. The loop after that one counts this thread, which was asleep to it before it opened.
+        if (((pool.state.load() & STATE_OPEN) && pool.next.load() < pool.count.load()) || pool.exit.load()) {
             uint32_t sleeping = pool.sleeping.load();
 
             while (sleeping) {
