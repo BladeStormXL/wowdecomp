@@ -408,7 +408,7 @@ static int32_t PlayerQuestLogChangedHandler(WOWGUID guid, uint32_t fieldOffset, 
 // VERIFY: b5117e70 manual
 // OFFSET: 0x00614190
 void ScriptEventsRegisterUnit(CGUnit_C* unit) {
-    for (uint32_t i = 0; i < sizeof(unit->m_unitMirrorLists) / sizeof(unit->m_unitMirrorLists[0]); i++) {
+    for (uint32_t i = 0; i < CGUnitData::UNIT_END; i++) {
         if (!g_scriptEvents[i]) {
             continue;
         }
@@ -445,7 +445,7 @@ void ScriptEventsRegisterUnit(CGUnit_C* unit) {
 // VERIFY: 66a7e016 manual
 // OFFSET: 0x00614300
 void ScriptEventsUnregisterUnit(CGUnit_C* unit) {
-    for (uint32_t i = 0; i < sizeof(unit->m_unitMirrorLists) / sizeof(unit->m_unitMirrorLists[0]); i++) {
+    for (uint32_t i = 0; i < CGUnitData::UNIT_END; i++) {
         if (g_scriptEvents[i]) {
             ClntObjMgrUnsetObjMirrorHandler(unit->m_obj->m_guid, ID_UNIT, i * sizeof(uint32_t), UnitFieldChangedHandler, nullptr);
         }

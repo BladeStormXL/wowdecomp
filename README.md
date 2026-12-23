@@ -132,7 +132,7 @@ The client draws with Vulkan: it needs a GPU and a driver with Vulkan 1.3.
 | `game/ui/` | One folder a topic: `chat`, `quests`, `group`, `trade`, `map`, `character`, `action-bars`, `login`, ... |
 | `game/world/` | The map, terrain, buildings, doodads, liquid, weather, lighting, shadows, visibility, queries, cameras, time |
 | `third-party/` | Libraries linked from their upstream sources |
-| `tools/` | `wow-client` (the `WowClient` executable target), `xvid-decoder` (x64 movie decoder that replaces the original 32-bit `DivxDecoder.dll`), `render-bench` and two test programs |
+| `tools/` | `wow-client` (the `WowClient` executable target), `xvid-decoder` (x64 movie decoder that replaces the original 32-bit `DivxDecoder.dll`), `render-bench` and three test programs |
 | `resources/`, `cmake/` | The executables' icon; the toolchain file and the build's scripts |
 
 The CMake libraries keep the names of the original client's modules (`Storm`, `Gx`, `WorldClient`, ...) and do not

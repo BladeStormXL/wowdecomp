@@ -2799,10 +2799,6 @@ CGPlayer_C::CGPlayer_C(uint32_t time, const CClientObjCreate& create)
     }
 
     if (this->IsActivePlayer()) {
-        for (uint32_t i = 0; i < 1002; i++) {
-            new (&this->m_playerLocalMirrorLists[i]) TSList<void>();
-        }
-
         if (this->m_unit->unitFieldHealth <= 0) {
             this->RequestRepopOnLanding();
         }
@@ -13380,10 +13376,6 @@ void CGPlayer_C::DestructActivePlayer() {
         }
 
         CGGameUI::LeaveWorld();
-    }
-
-    for (uint32_t i = 0; i < 1002; i++) {
-        this->m_playerLocalMirrorLists[i].~TSList<void>();
     }
 
     this->ExitAutoCombatMode();
