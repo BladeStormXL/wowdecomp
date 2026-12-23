@@ -21,8 +21,8 @@ namespace Jobs {
     typedef void (*RangeFunc)(void* context, uint32_t begin, uint32_t end);
 
     /**
-     * Starts the threads: one less than the processor has cores, or the number the environment variable WOW_JOB_WORKERS
-     * gives (0: every loop runs on its caller). They have the property context of the caller.
+     * Starts the threads: one less than the processor has cores, seven at most, or the number the environment variable
+     * WOW_JOB_WORKERS gives (0: every loop runs on its caller). They have the property context of the caller.
      * Without it, or once stopped, the loops still run, on their caller.
      */
     void Initialize();

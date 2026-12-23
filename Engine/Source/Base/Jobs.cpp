@@ -195,8 +195,9 @@ namespace {
 }
 
 /**
- * One thread less than the processor has cores. The second thread of a core adds little to such loops, and a pool as wide
- * as the machine meets every other program: the caller then waits for a thread put aside in the middle of a block.
+ * One thread less than the processor has cores, up to seven. The second thread of a core adds little to such loops, and a
+ * pool as wide as the machine meets every other program: the caller then waits for a thread put aside in the middle of a
+ * block. Seven do the loops of a frame as fast as fifteen, with fewer threads to wake and to wait for.
  */
 static uint32_t GetDefaultWorkers() {
     uint32_t processors = OsGetNumberOfProcessors();
@@ -216,7 +217,8 @@ static uint32_t GetDefaultWorkers() {
         cores = processors;
     }
 
-    return cores ? cores - 1 : 0;
+    const uint32_t enough = 7;
+    return cores > enough ? enough : cores ? cores - 1 : 0;
 }
 
 void Jobs::Initialize() {
