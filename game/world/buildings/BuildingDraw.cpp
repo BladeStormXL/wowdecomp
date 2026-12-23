@@ -224,7 +224,8 @@ uint32_t FindLight(WorldRenderer& renderer, const CMapObjGroup& group, LIGHTING 
         }
     }
 
-    SetFog(record, fogged, inside && s_placed.group->flags & MAPOBJ_FLAG_INT_FOG);
+    // The two fogs have one place and two colors, which only differ far from the doors: there most of what is between them is inside.
+    SetFog(record, fogged, (inside || lighting >= BETWEEN) && s_placed.group->flags & MAPOBJ_FLAG_INT_FOG);
     std::array<GxVk::LocalLightGpu, std::extent_v<decltype(CM2Lighting::m_lights)>> locals = {};
     number = renderer.AddLight(record, std::span(locals).first(FindLocalLights(locals)));
     return number;

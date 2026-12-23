@@ -1079,12 +1079,20 @@ uint32_t AddLight(WorldRenderer& renderer, const Look& look, bool cameraSpace) {
     Set(light.ambient, look.inside ? AMBIENT_INSIDE : AMBIENT);
 
     if (look.rule == GXVK_LIGHT_BETWEEN) {
-        // Only its ambient light is to be read: the rest would show.
+        // Only its ambient light and its shadow are to be read: the rest would show.
         GxVk::LightGpu inside = {};
         inside.rule = GXVK_LIGHT_NONE;
         Set(inside.ambient, AMBIENT_INSIDE);
         Set(inside.sunColor, C3Vector(1.0f, 0.0f, 1.0f));
         inside.fogOffset = 0.3f;
+
+        if (look.shadow) {
+            Look nearOnly = look;
+            nearOnly.shadow = GXVK_SHADOW_NEAR;
+            inside.shadow = AddShadow(renderer, nearOnly, cameraSpace);
+            s_refused |= !inside.shadow;
+        }
+
         light.inside = renderer.AddLight(inside, {});
         s_refused |= !light.inside;
     }
@@ -1319,9 +1327,12 @@ bool CompareBetween(const Look& look, bool inside, const std::string& folder) {
 
     scene.look.rule = GXVK_LIGHT_ADDED;
     scene.look.inside = inside;
+    // Inside, what does not move gives no shadow.
+    scene.look.shadow = look.shadow && inside ? GXVK_SHADOW_NEAR : look.shadow;
     const Image alone = DrawOurs(scene);
     scene.look.rule = GXVK_LIGHT_BETWEEN;
     scene.look.inside = false;
+    scene.look.shadow = look.shadow;
     return Compare((std::string(look.name) + (inside ? "-inside" : "-outside")).c_str(), true, alone, DrawOurs(scene), folder);
 }
 

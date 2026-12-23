@@ -75,6 +75,7 @@ Varyings WorldVs(VertexInput input) {
 
     if (IsBuilding()) {
         if (light.rule == GXVK_LIGHT_BETWEEN) {
+            output.shadow = BetweenShadows(output.shadow, kShadow ? GetLight(light.inside).shadow : 0, position, color.a);
             light = LightBetween(light, color.a);
         }
 

@@ -48,7 +48,7 @@
 #define GXVK_LIGHT_TINTED 1 // what the sun, the ambient and the local lights give, times the vertex colour
 #define GXVK_LIGHT_ADDED 2 // half of it, added to the vertex colour: that one is a light too, made in advance
 // GXVK_LIGHT_ADDED, between two lights: the alpha of the vertex colour is how much of the sun reaches the vertex, and goes from the
-// ambient light of LightGpu::inside to that of this one. All else is that of this one. For the newer buildings alone.
+// ambient light and the shadow of LightGpu::inside to those of this one. All else is that of this one. For the newer buildings alone.
 #define GXVK_LIGHT_BETWEEN 3
 
 // ShadowGpu::rule. A LightGpu without a ShadowGpu gives no shadow, and a pipeline may leave them all out.
