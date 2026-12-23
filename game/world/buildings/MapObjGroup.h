@@ -402,6 +402,11 @@ void CAaBsp_Query<T>::GetFaceIndices(const CAaBspNode* node) {
 // OFFSET: [0x007CA180<BspQuery_Segment>, 0x007CA600<BspQuery_SegmentLink>]
 template <class T>
 void CAaBsp_Query_Segment<T>::GetFaceIndices(uint32_t nodeIndex, const C3Segment& seg, const CAaBox& box) {
+    // A group that holds no tree has no face to give.
+    if (nodeIndex >= this->m_aaBsp->nNodes) {
+        return;
+    }
+
     const CAaBspNode* node = &this->m_aaBsp->nodes[nodeIndex];
 
     if (!node) {
@@ -497,6 +502,10 @@ void CAaBsp_Query_Segment<T>::GetFaceIndices(uint32_t nodeIndex, const C3Segment
 // OFFSET: [0x007CA440<BspQuery_Volume<CWFrustum>>, 0x007CA920<BspQuery_Volume<CAaBox>>]
 template <class T>
 void CAaBsp_Query_AaBox<T>::GetFaceIndices(uint32_t nodeIndex, const CAaBox& query, const CAaBox& bounds) {
+    if (nodeIndex >= this->m_aaBsp->nNodes) {
+        return;
+    }
+
     const CAaBspNode* node = &this->m_aaBsp->nodes[nodeIndex];
 
     if (node->flags & CAaBspNode::Flag_Leaf) {

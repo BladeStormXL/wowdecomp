@@ -2,6 +2,7 @@
 #include "game/world/buildings/CMapObj.h"
 #include <cfloat>
 #include <cstdlib>
+#include <vector>
 #include "game/world/queries/PolyClipper.h"
 #include "engine/base/Handle.h"
 #include "engine/blizzard-core/mpq/SFile.h"
@@ -50,18 +51,20 @@ static int32_t CompareMapObjDistance(const void* a, const void* b) {
 // VERIFY: 43651b8e manual
 // OFFSET: 0x007D9810
 void CMapObj::ProcessAsyncLoadQueue() {
-    void** pending = static_cast<void**>(alloca(0x1000));
+    // Grows with the reads that wait.
+    static std::vector<void*> pending;
+    pending.clear();
     uint32_t sortCount = 0;
 
     for (CMapObjGroup* group = CMapObj::s_loadedGroups.Head(); group; group = CMapObj::s_loadedGroups.Next(group)) {
         if (group->asyncObject) {
-            pending[sortCount++] = group;
-            STORM_ASSERT(sortCount < 1024);
+            pending.push_back(group);
+            sortCount++;
         }
     }
 
     if (sortCount) {
-        qsort(pending, sortCount, sizeof(void*), CompareGroupDistance);
+        qsort(pending.data(), sortCount, sizeof(void*), CompareGroupDistance);
         AsyncFile::EnterQueueLock();
 
         for (uint32_t i = 0; i < sortCount; i++) {
@@ -85,16 +88,17 @@ void CMapObj::ProcessAsyncLoadQueue() {
     }
 
     sortCount = 0;
+    pending.clear();
 
     for (CMapObj* mapObj = CMapObj::s_asyncLoadQueue.Head(); mapObj; mapObj = CMapObj::s_asyncLoadQueue.Next(mapObj)) {
         if (mapObj->asyncObject) {
-            pending[sortCount++] = mapObj;
-            STORM_ASSERT(sortCount < 1024);
+            pending.push_back(mapObj);
+            sortCount++;
         }
     }
 
     if (sortCount) {
-        qsort(pending, sortCount, sizeof(void*), CompareMapObjDistance);
+        qsort(pending.data(), sortCount, sizeof(void*), CompareMapObjDistance);
         AsyncFile::EnterQueueLock();
 
         for (uint32_t i = 0; i < sortCount; i++) {

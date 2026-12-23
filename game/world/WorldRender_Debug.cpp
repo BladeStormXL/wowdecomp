@@ -191,12 +191,12 @@ void CMapObj::RenderGroupNoCamCollide(CMapObjGroup* group, uint32_t index) {
 // Debug feature: the 4.1 render mode TEXTURE (showMapObjBSP texture).
 // TOOL: 4.1 0x00CCA180 CMapObj::RenderGroupTexture(const CMapObjGroup*), chosen by CMapObj::RenderGroupDebug for its
 // render mode 6. Every batch of the group with its material's diffuse texture alone: unlit, no vertex colors, no
-// lightmap, the positions and texture coordinates streamed (GxPrimVertexPtr), the strip indices when the map uses them,
+// lightmap, the positions and texture coordinates streamed (GxPrimVertexPtr),
 // the material's clamp flags for the wrap. 4.1 sets its texture-only shader pair (DefaultShaders 13); here the
 // fixed-function texture stage, the diffuse white with lighting off. It replaces the group renderer, as in 4.1, and
 // draws for the first frustum only (index 0), without the batch culling of the normal renderers.
 void CMapObj::RenderGroupTexture(CMapObjGroup* group, uint32_t index) {
-    if (index || !group->VertexCount() || !group->data->texCoords[0]) {
+    if (index || !group->VertexCount() || group->data->texCoords[0].empty()) {
         return;
     }
 
