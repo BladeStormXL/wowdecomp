@@ -909,6 +909,7 @@ void CParticleEmitter2::SetParticleColors(const CImVector& color0, const CImVect
     this->m_particle.replacementColors[2].z = color2.b;
 
     this->m_flags |= CParticleEmitter2::RUNTIME_FLAGS::PROP_PARTICLE_COLOR_SET;
+    this->m_style.Forget();
 
     if (!(this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::SIMPLE_TRACKS)) {
         return;
@@ -2223,7 +2224,7 @@ uint32_t CParticleEmitter2::WriteVertices(const C44Matrix* frameOfReference, con
 
 /**
  * Copies the drawn particles as they are, for the program that makes their quads. Calls neither the device nor the game, as
- * WriteVertices.
+ * WriteVertices. Those a twinkle hides count as rendered here, since only the program knows them, and nobody has the bounds.
  *
  * @param target room for GetDrawnParticles() particles, written in order and never read
  * @param records room for GetSortRecords() records
@@ -2233,6 +2234,7 @@ void CParticleEmitter2::WriteParticles(const ParticleXform& xform, GxVk::Particl
         && offsetof(CParticle2, m_velocity) == offsetof(GxVk::ParticleGpu, velocity) && offsetof(CParticle2, m_lifeSeed) == offsetof(GxVk::ParticleGpu, seeds)
         && offsetof(CParticle2, m_randomSeed) == offsetof(GxVk::ParticleGpu, seeds) + sizeof(uint16_t));
     this->VisitDrawnParticles(this->GetDrawnParticles(), xform, records, [&](const CParticle2& particle) { *target++ = std::bit_cast<GxVk::ParticleGpu>(particle); });
+    this->m_renderedParticles = this->GetDrawnParticles();
 }
 
 void CParticleEmitter2::RenderParticles(const C44Matrix* frameOfReference, void* buffer) {

@@ -1,5 +1,9 @@
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
+#include <span>
+#include <vector>
 #include "engine/base/Jobs.h"
 #include "engine/base/Profile.h"
 #include "engine/graphics/device/gpu-resources/Buffer.h"
@@ -7,10 +11,14 @@
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/gpu-resources/CGxPool.h"
 #include "engine/graphics/device/Gx.h"
+#include "engine/graphics/device/WorldRenderer.h"
 #include "engine/models/CM2SceneRender.h"
+#include "engine/models/M2Cache.h"
+#include "engine/models/M2LightRecords.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2ParticleBatches.h"
 #include "engine/models/M2Scene.h"
+#include "engine/graphics/particles/ParticleRecords.h"
 #include "engine/graphics/particles/ParticleSystem2.h"
 #include "engine/graphics/textures/Texture.h"
 #include "engine/storm/stpl.h"
@@ -20,6 +28,9 @@
 namespace {
     // Emitters of one block of the loop: some microseconds of vertices.
     const uint32_t EMITTER_BLOCK = 4;
+    /// Of those whose quads a program makes: much less work each.
+    const uint32_t RECORDED_BLOCK = 16;
+    const uint32_t LIGHT_BLOCK = 8;
 
     struct Emitter {
         CParticleEmitter2* emitter;
@@ -31,8 +42,36 @@ namespace {
         uint32_t written; // Bytes.
     };
 
+    /**
+     * The light setting of emitters that follow each other. A model has several emitters and its setting is longer to write
+     * than most of them, so they share its record.
+     */
+    struct RecordedLight {
+        const CM2Lighting* lighting;
+        uint32_t number;
+    };
+
+    const uint32_t NO_LIGHT = 0xFFFFFFFF;
+
+    /** An emitter whose quads a program makes. */
+    struct RecordedEmitter {
+        CParticleEmitter2* emitter;
+        const C44Matrix* frameOfReference;
+        ParticleRecords::Setting setting;
+        uint32_t light; // In s_lights, or NO_LIGHT.
+        uint32_t firstParticle; // In the room of the pass.
+        uint32_t firstRecord;
+        bool first; // Whether it is the first of its batch.
+    };
+
     TSGrowableArray<CM2ParticleBatches::Batch> s_batches;
     TSGrowableArray<Emitter> s_emitters;
+    /// One after the other in the order of the pass, as their records are.
+    std::vector<RecordedEmitter> s_recorded;
+    std::vector<RecordedLight> s_lights;
+    /// What of the pass is in the memory of the renderer.
+    ParticleRoom s_room;
+    uint32_t s_view;
     /// Room for the emitters that sort their particles.
     TSGrowableArray<CSortableParticleRecord> s_records;
     /// One for each batch of a pass, kept from one pass to the next.
@@ -71,6 +110,135 @@ namespace {
 
         memset(e.data + e.written, 0, e.size - e.written);
     }
+
+    /**
+     * The view of the particles of a pass: their records take them to its space, so its first matrix is the projection alone.
+     */
+    uint32_t AddView(WorldRenderer& renderer, const C44Matrix& view) {
+        C44Matrix projection;
+        GxXformProjNative(projection);
+
+        GxVk::ViewGpu record = {};
+        std::copy_n(&projection.a0, std::size(record.viewProjection), record.viewProjection);
+        SetRows(record.toView, view);
+
+        return renderer.AddView(record);
+    }
+
+    /**
+     * Whether the records can name a texture. One the game composes may be written again while the frame is made, and the draws
+     * before that would show it too; the texels of a file are asked for with its texture.
+     */
+    bool IsFromFile(HTEXTURE texture, const CGxTex* gxTex) {
+        return gxTex->m_userArg == texture;
+    }
+
+    /**
+     * Adds the emitters of a batch to those whose quads a program makes.
+     *
+     * @param vertices  gets those of the batch
+     * @return false when one of them cannot be there: then none is
+     */
+    bool Record(WorldRenderer& renderer, M2Element* elements, const uint32_t* indices, uint32_t batched, CGxTex* texture, uint32_t& particles, uint32_t& vertices, uint32_t& records) {
+        const M2Element& first = elements[indices[0]];
+        const size_t before = s_recorded.size();
+        uint32_t batchParticles = 0;
+        uint32_t batchRecords = 0;
+
+        if (!IsFromFile(first.emitter->m_texture, texture)) {
+            return false;
+        }
+
+        ParticleRecords::Setting setting;
+        setting.texture = renderer.TextureWord(texture);
+        const bool fogAllowed = g_theGxDevicePtr->MasterEnable(GxMasterEnable_Fog);
+
+        for (uint32_t i = 0; i < batched; i++) {
+            const M2Element& element = elements[indices[i]];
+            CParticleEmitter2* emitter = element.emitter;
+            const CM2Lighting* lighting = element.m_model->m_currentLighting;
+            setting.style = emitter->m_style.Get(*emitter).value;
+            setting.alpha = element.m_alpha;
+            setting.fog = fogAllowed && lighting->m_fogScale > 0.0f;
+
+            if (!setting.style) {
+                s_recorded.resize(before);
+                return false;
+            }
+
+            uint32_t light = NO_LIGHT;
+
+            if (emitter->m_particle.material.flags & (CParticleMat::FLAGS::LIT | CParticleMat::FLAGS::FOGGED)) {
+                if (s_lights.empty() || s_lights.back().lighting != lighting) {
+                    s_lights.push_back({ lighting, 0 });
+                }
+
+                light = static_cast<uint32_t>(s_lights.size()) - 1;
+            }
+
+            // The place of all is the first one's, as the vertices have it.
+            s_recorded.push_back({ emitter, first.m_model->m_frameOfReference, setting, light, particles + batchParticles, records + batchRecords, i == 0 });
+            batchParticles += emitter->GetDrawnParticles();
+            vertices += emitter->GetDrawnParticles() * emitter->m_vertsPerParticle;
+            batchRecords += emitter->GetSortRecords();
+        }
+
+        particles += batchParticles;
+        records += batchRecords;
+
+        return true;
+    }
+
+    uint32_t AddLight(WorldRenderer& renderer, const CM2Lighting& lighting) {
+        const M2LightRecord record = MakeLightRecord(lighting);
+        return renderer.NumberInRecord(renderer.AddLight(record.light, record.Locals()));
+    }
+
+    void WriteRecords(uint32_t number, const C44Matrix& view) {
+        const RecordedEmitter& e = s_recorded[number];
+        CParticleEmitter2* emitter = e.emitter;
+        ParticleRecords::Setting setting = e.setting;
+        setting.firstParticle = s_room.firstParticle + e.firstParticle;
+
+        if (e.light != NO_LIGHT) {
+            setting.light = s_lights[e.light].number;
+        }
+
+        CParticleEmitter2::ParticleXform xform;
+        emitter->BeginRender(e.first);
+        emitter->RenderParticlesPrep(e.frameOfReference, view, xform);
+        emitter->WriteParticles(xform, s_room.particles.data() + e.firstParticle, s_records.m_data + e.firstRecord);
+        s_room.emitters[number] = ParticleRecords::MakeEmitter(*emitter, xform, setting);
+        s_room.commands[number] = ParticleRecords::MakeCommand(*emitter, s_room.firstEmitter + number);
+    }
+
+    /** Writes the light settings of the pass, and refuses the batches whose settings found no room. */
+    void WriteLights(WorldRenderer& renderer) {
+        Jobs::For(static_cast<uint32_t>(s_lights.size()), LIGHT_BLOCK, [&renderer](uint32_t begin, uint32_t end) {
+            for (uint32_t i = begin; i < end; i++) {
+                s_lights[i].number = AddLight(renderer, *s_lights[i].lighting);
+            }
+        });
+
+        bool missing = false;
+
+        // Again those that found no room, now that the table may grow.
+        for (RecordedLight& light : s_lights) {
+            if (!light.number) {
+                light.number = AddLight(renderer, *light.lighting);
+                missing |= !light.number;
+            }
+        }
+
+        for (uint32_t i = 0; missing && i < s_batches.m_count; i++) {
+            CM2ParticleBatches::Batch& batch = s_batches.m_data[i];
+
+            if (!batch.buf) {
+                const auto emitters = std::span(s_recorded).subspan(batch.firstEmitter, batch.emitterCount);
+                batch.refused = std::ranges::any_of(emitters, [](const RecordedEmitter& e) { return e.light != NO_LIGHT && !s_lights[e.light].number; });
+            }
+        }
+    }
 }
 
 uint32_t CM2ParticleBatches::Write(CM2Scene* scene, M2Element* elements, const uint32_t* indices, uint32_t count) {
@@ -79,10 +247,14 @@ uint32_t CM2ParticleBatches::Write(CM2Scene* scene, M2Element* elements, const u
 
     s_batches.m_count = 0;
     s_emitters.m_count = 0;
+    s_recorded.clear();
+    s_lights.clear();
     s_cursor = 0;
     s_pass++;
 
+    WorldRenderer* renderer = scene->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GPU_PARTICLES ? g_theGxDevicePtr->World() : nullptr;
     uint32_t records = 0;
+    uint32_t particles = 0;
 
     // The same steps as CM2SceneRender::Draw.
     for (uint32_t i = 0; i < count; i++) {
@@ -100,9 +272,21 @@ uint32_t CM2ParticleBatches::Write(CM2Scene* scene, M2Element* elements, const u
         uint32_t vertices;
         uint32_t batched = CM2SceneRender::GetParticleBatch(i, elements, indices, count, vertices);
 
+        CGxTex* texture = batched ? TextureGetGxTex(element->emitter->m_texture, 0, nullptr) : nullptr;
+
         // Without its texture the batch is not drawn.
-        if (!batched || !TextureGetGxTex(element->emitter->m_texture, 0, nullptr)) {
+        if (!texture) {
             i += batched ? batched - 1 : 0;
+            continue;
+        }
+
+        const uint32_t firstRecorded = static_cast<uint32_t>(s_recorded.size());
+
+        uint32_t recordedVertices = 0;
+
+        if (renderer && Record(*renderer, elements, indices + i, batched, texture, particles, recordedVertices, records)) {
+            s_batches.New({ i, firstRecorded, batched, nullptr, recordedVertices, false });
+            i += batched - 1;
             continue;
         }
 
@@ -115,7 +299,7 @@ uint32_t CM2ParticleBatches::Write(CM2Scene* scene, M2Element* elements, const u
         uint8_t* data = LockStream(buf, vertexSize, vertices);
 
         if (data) {
-            s_batches.New({ i, s_emitters.m_count, batched, buf, 0 });
+            s_batches.New({ i, s_emitters.m_count, batched, buf, 0, false });
 
             for (uint32_t j = 0; j < batched; j++) {
                 CParticleEmitter2* emitter = elements[indices[i + j]].emitter;
@@ -141,6 +325,23 @@ uint32_t CM2ParticleBatches::Write(CM2Scene* scene, M2Element* elements, const u
     view.Translate(*reinterpret_cast<const C3Vector*>(&scene->m_viewInv.d0));
     C44Matrix viewInverse = view.AffineInverse();
 
+    if (!s_recorded.empty()) {
+        s_view = AddView(*renderer, view);
+
+        if (s_view && renderer->AddParticles(s_room, particles, static_cast<uint32_t>(s_recorded.size()))) {
+            WriteLights(*renderer);
+            Jobs::For(static_cast<uint32_t>(s_recorded.size()), RECORDED_BLOCK, [&view](uint32_t begin, uint32_t end) {
+                for (uint32_t i = begin; i < end; i++) {
+                    WriteRecords(i, view);
+                }
+            });
+        } else {
+            for (uint32_t i = 0; i < s_batches.m_count; i++) {
+                s_batches.m_data[i].refused = !s_batches.m_data[i].buf;
+            }
+        }
+    }
+
     // A thread that leaves the loop does so with an instruction that also empties its write-combining buffers: the
     // vertices are in memory before the draws are sent.
     Jobs::For(s_emitters.m_count, EMITTER_BLOCK, [&view, &viewInverse](uint32_t begin, uint32_t end) {
@@ -151,6 +352,11 @@ uint32_t CM2ParticleBatches::Write(CM2Scene* scene, M2Element* elements, const u
 
     for (uint32_t i = 0; i < s_batches.m_count; i++) {
         Batch& batch = s_batches.m_data[i];
+
+        if (!batch.buf) {
+            continue;
+        }
+
         const Emitter* emitters = &s_emitters.m_data[batch.firstEmitter];
 
         for (uint32_t j = batch.emitterCount; j--;) {
@@ -180,7 +386,22 @@ const CM2ParticleBatches::Batch* CM2ParticleBatches::Find(uint32_t pass, uint32_
     const Batch* batch = &s_batches.m_data[s_cursor];
 
     // A stream that outgrows its pool during the pass takes the memory of all its buffers away.
-    return batch->index == index && batch->buf->m_apiSpecific ? batch : nullptr;
+    return batch->index == index && !batch->refused && (!batch->buf || batch->buf->m_apiSpecific) ? batch : nullptr;
+}
+
+void CM2ParticleBatches::Draw(const Batch& batch, M2PASS pass) {
+    CGxBuf* indices = CParticleEmitter2::s_indexBuf;
+
+    if (!indices->m_hasData || !indices->m_valid) {
+        CParticleEmitter2::RenderIndices(indices);
+    }
+
+    ParticleDraw draw;
+    draw.pipeline = ParticleRecords::MakePipeline(s_recorded[batch.firstEmitter].emitter->m_particle.material, pass != M2PASS_0);
+    draw.indices = indices;
+    draw.view = s_view;
+    draw.triangles = batch.vertices / 2;
+    g_theGxDevicePtr->World()->DrawParticles(draw, s_room.firstCommand + batch.firstEmitter, batch.emitterCount);
 }
 
 void CM2ParticleBatches::Destroy() {

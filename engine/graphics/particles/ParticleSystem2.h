@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <windows.h>
 #include "engine/graphics/device/Types.h"
+#include "engine/graphics/particles/ParticleStyle.h"
 #include "engine/models/M2Data.h"
 #include "engine/storm/stpl.h"
 #include "engine/math/geometry/C3Spline_Bezier3.h"
@@ -24,10 +25,6 @@ class CParticleEmitter2;
 class CRange;
 struct CGxBuf;
 struct CGxPool;
-
-namespace GxVk {
-struct ParticleGpu;
-}
 
 class CParticle2 {
     public:
@@ -261,6 +258,8 @@ class CParticleEmitter2 {
     C3Vector m_burstOffset;
     C3Vector m_billboardAxis;
     CAaBox m_worldBounds;
+    /// For the program that makes the quads.
+    ParticleStyle m_style;
     private:
     uint32_t m_worldEmitter; // (inferred) Windows only clears this slot.
     float m_viewDist = 0.0f; // Distance to the eye at the last update. A static in the original.

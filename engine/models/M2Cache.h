@@ -29,7 +29,9 @@ class CM2Cache {
         CACHE_BATCH_DOODADS = 0x20,
         CACHE_BATCH_PARTICLES = 0x80,
         CACHE_FORCE_ADDITIVE_PARTICLE_SORT = 0x100,
-        CACHE_RUNTIME_OPTIONS = 0x1A0,
+        /// A program makes the quads of the particles. Without CACHE_BATCH_PARTICLES it changes nothing.
+        CACHE_GPU_PARTICLES = 0x200,
+        CACHE_RUNTIME_OPTIONS = 0x3A0,
         CACHE_OPT_TIER1 = 0x2000,
         CACHE_OPT_SHADER_SORT = 0x4000,
         CACHE_OPT_TIER2 = 0x6000,

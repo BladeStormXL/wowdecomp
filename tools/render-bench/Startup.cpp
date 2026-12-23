@@ -432,6 +432,10 @@ static uint32_t GetModelCacheFlags() {
         flags |= CM2Cache::CACHE_FLAGS::CACHE_BATCH_PARTICLES;
     }
 
+    if (flag("M2GpuParticles", "make the quads of particles on the graphics card", "0")) {
+        flags |= CM2Cache::CACHE_FLAGS::CACHE_GPU_PARTICLES;
+    }
+
     if (flag("M2ForceAdditiveParticleSort", "force all particles to sort as though they were additive", "0")) {
         flags |= CM2Cache::CACHE_FLAGS::CACHE_FORCE_ADDITIVE_PARTICLE_SORT;
     }

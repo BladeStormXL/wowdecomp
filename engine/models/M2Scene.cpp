@@ -2602,7 +2602,11 @@ uint32_t CM2SceneRender::DrawBatchedParticle(uint32_t index, M2Element* elements
     if (written) {
         DebugLog("ParticleBatch");
 
-        if (written->vertices) {
+        if (!written->buf) {
+            CM2ParticleBatches::Draw(*written, this->m_pass);
+            // The states are not those of a draw of particles: the next one has to set all of its own.
+            this->m_curType = M2_ELEMENT_UNSET;
+        } else if (written->vertices) {
             CParticleEmitter2* emitter = this->m_curElement->emitter;
             CGxMatrixStack& viewStack = g_theGxDevicePtr->m_xforms[GxXform_View];
             C44Matrix view = viewStack.m_mtx[viewStack.m_level];
