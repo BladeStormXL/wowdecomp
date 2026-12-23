@@ -13,6 +13,7 @@
 #include "Engine/Source/Base/Base.h"
 #include "Engine/Source/ConsoleBase/ConsoleCommand.h"
 #include "Engine/Source/ConsoleBase/ConsoleVar.h"
+#include "Engine/Source/ConsoleBase/IConsole.h"
 #include "Engine/Source/BlizzardCore/SFile2-Core.h"
 #include "Engine/Source/Event/Event.h"
 #include "Engine/Source/FrameScript/FrameScript.h"
@@ -66,6 +67,8 @@ static const char USAGE[] =
     "  -frames <count>    frames measured for each scene (default 300)\n"
     "  -warmup <count>    frames of 1/60 s before the picture (default 240)\n"
     "  -limit <seconds>   gives up when a scene takes longer (default 180)\n"
+    "  -restart <W>x<H>   changes the window's size with gxRestart, halfway through the first warm-up: the pictures then\n"
+    "                     compare with those of a run that starts at that size\n"
     "  -cvar <name=value> any setting of the client; can be repeated\n"
     "  A scene: name map x y z yaw pitch time\n"
     "    map: its ID or its folder's name; yaw: degrees from north to west; pitch: degrees up; time: HH:MM\n"
@@ -109,6 +112,7 @@ struct Scene {
 struct Options {
     std::string data;
     std::string size = "1600x900";
+    std::string restart;
     std::string run = ".";
     std::string out;
     std::string scenes;
@@ -256,6 +260,14 @@ static void SetStep(STEP step) {
     s_idleFrames = 0;
 }
 
+/** Changes the window's size as the video options do. */
+static void Restart() {
+    char command[64];
+    SStrPrintf(command, sizeof(command), "gxResolution %s", s_options.restart.c_str());
+    ConsoleCommandExecute(command, 0);
+    ConsoleCommandExecute("gxRestart", 0);
+}
+
 static void NextScene() {
     s_scene++;
     SetDeadline();
@@ -346,6 +358,8 @@ void __wrap__Z14GxScenePresentv() {
     if (picture) {
         s_frames.clear();
         SetStep(STEP_MEASURE);
+    } else if (s_step == STEP_WARM_UP && !s_scene && s_stepFrames == s_options.warmup / 2 && !s_options.restart.empty()) {
+        Restart();
     } else if (s_step == STEP_MEASURE) {
         // The first few frames after the picture pay for its read back.
         if (++s_stepFrames > 10) {
@@ -679,6 +693,8 @@ static int Run(int argc, char** argv) {
             s_options.data = value;
         } else if (option == "-size") {
             s_options.size = value;
+        } else if (option == "-restart") {
+            s_options.restart = value;
         } else if (option == "-run") {
             s_options.run = value;
         } else if (option == "-out") {
