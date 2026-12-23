@@ -26,9 +26,6 @@
 #include "WoW/Source/WorldClient/MapLight.h"
 #include "WoW/Source/WorldClient/Types.h"
 #include "WoW/Source/WorldClient/World.h"
-#ifdef WOWDECOMP_TOOL_FEATURES
-#include "WoW/Source/WorldClient/WorldEditHooks.h"
-#endif
 #include <malloc.h>
 
 // STATIC: 0x00AEEBF8
@@ -613,11 +610,6 @@ void CMapRenderChunk::UpdatePools() {
 
     int32_t radius = 1 - static_cast<int32_t>(World::farClip * -OO_COORD_TO_CHUNK);
     uint32_t count = (2 * radius * radius + 1) & ~1u;
-#ifdef WOWDECOMP_TOOL_FEATURES
-    if (const WorldEditView* editorView = WorldEditGetView()) {
-        count = editorView->m_terrainBufferCount;
-    }
-#endif
 
     CMapRenderChunk::s_pnEstimateVertex = TERRAIN_CHUNK_VERTEX_COUNT * count;
     CMapRenderChunk::s_pnEstimateIndex = TERRAIN_INDEX_COUNT_PER_CHUNK * count;

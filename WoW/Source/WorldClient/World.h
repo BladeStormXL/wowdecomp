@@ -110,13 +110,6 @@ class CChunkLiquid;
 class CDetailDoodadInst;
 class CMapBaseObj;
 class CMapChunk;
-#ifdef WOWDECOMP_TOOL_FEATURES
-class CGCamera;
-class CSimpleCamera;
-#ifdef WOWDECOMP_TOOL_FEATURES
-struct WorldStreamingView;
-#endif
-#endif
 class CMapDoodadDef;
 class CMapDoodadDefMapChunkLink;
 
@@ -348,9 +341,6 @@ class CWorldScene {
     static void CullDoodadsInterior(TSList<CMapBaseObjLink, TSGetExplicitLink<CMapBaseObjLink> >* linkList, CWFrustum* frustum, uint16_t fadeLevel, int32_t interior);
     static void CullEntitysInterior(TSList<CMapBaseObjLink, TSGetExplicitLink<CMapBaseObjLink> >* linkList, CWFrustum* frustum, BOOL force, int32_t interior);
     static void Render(const C3Vector& cameraPos, float time
-#ifdef WOWDECOMP_TOOL_FEATURES
-    , CSimpleCamera* toolCamera = nullptr
-#endif
 );
     static void RenderDetailDoodads();
     static void RenderOccluders();
@@ -430,10 +420,6 @@ extern WOWGUID s_highlightedObjectGuid;
 class WMOAreaTableRec;
 
 namespace World {
-#ifdef WOWDECOMP_TOOL_FEATURES
-    CSimpleCamera* GetViewCamera();
-    void GetViewCameraPosition(C3Vector* position);
-#endif
     class TriData;
     class HitTestDebug {
         public:
@@ -495,9 +481,6 @@ namespace World {
 
     void GetFrustumCorners(C3Vector* corners);
     void PrepareAreaOfInterest(const C3Vector& position
-#ifdef WOWDECOMP_TOOL_FEATURES
-    , const WorldStreamingView* streaming = nullptr
-#endif
 );
     void SetLoadProgressCallback(CALLBACK_FUNC callback, void* param);
     void UnloadMap();
@@ -642,11 +625,10 @@ class CWorld {
     static float s_elapsedTimeSec;
     static uint32_t enables;
     static uint32_t enables2;
-#if defined(WOWDECOMP_DEBUG_FEATURES) || defined(WOWDECOMP_TOOL_FEATURES)
-    // Port: the debug and tool builds' own switches (DebugEnables in Types.h), shared by the console commands and the
-    // editor's view toggles.
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    // Port: the debug build's own switches (DebugEnables in Types.h), set by the console commands.
     static uint32_t debugEnables;
-    // DebugEnable_NoPortalCulling (the portalVis command; the editor's See-Through WMOs turns it on too): WMO groups draw
+    // DebugEnable_NoPortalCulling (the portalVis command): WMO groups draw
     // without being culled to portals. While on:
     // - every WMO group in view draws on its own, the interior ones too (CWorldScene::AddMapObjDefGroup puts them in the
     //   sort table, CMapObjDef::CullMapObjDefGroupFromExterior draws them directly), and the terrain and object
@@ -654,8 +636,7 @@ class CWorld {
     // - the camera always counts as outside (CWorldScene::LocateViewer3 finds no viewer group), so nothing is culled to
     //   the portals of the group it is in.
     // The exterior shells still draw, so from outside a building looks as before and its interior draws behind its
-    // walls. Only the editor's See-Through WMOs, built on this switch, also hides the shells that enclose interior
-    // groups, to see inside (WorldEditHooks.h); portalVis alone never does. Off by default.
+    // walls. Off by default.
     static bool NoPortalCulling();
     static void SetNoPortalCulling(bool on);
 #endif
@@ -674,16 +655,10 @@ class CWorld {
     static void Destroy();
     static void Initialize();
     static void LoadMap(const char* mapName, C3Vector* position, int32_t zoneID, int32_t unused4
-#ifdef WOWDECOMP_TOOL_FEATURES
-    , const WorldStreamingView* streaming = nullptr
-#endif
 );
     static void ObjectDestroy(CMapBaseObj* object);
     static CMapBaseObj* ObjectCreate(const char* name, const C3Vector& position, float facing, BOOL waitLoad, int32_t snap, uint64_t guid, uint32_t doodadSetCount, const int16_t* doodadSets, float* radius, uint32_t id);
     static void Update(C3Vector* camPos, C3Vector* camTarget, C3Vector* position
-#ifdef WOWDECOMP_TOOL_FEATURES
-    , const WorldStreamingView* streaming = nullptr
-#endif
 );
 
 #ifdef WOWDECOMP_DEBUG_FEATURES

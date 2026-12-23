@@ -172,10 +172,6 @@ int32_t TextureGetRefCnt(HTEXTURE texture);
 void TextureGetTextureFormats(PIXEL_FORMAT& pixelFormat, EGxTexFormat& gxTexFormat, PIXEL_FORMAT preferredFormat, uint32_t alphaBits);
 void TextureGxCacheClear();
 void TextureGxCacheFlush();
-#ifdef WOWDECOMP_TOOL_FEATURES
-void TextureInvalidateFileCache();
-bool TextureReloadFile(const char* path);
-#endif
 void TextureIncreasePriority(HTEXTURE texture);
 int32_t TextureIsBlob(HTEXTURE texture);
 int32_t TextureIsLoaded(HTEXTURE texture);

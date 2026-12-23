@@ -106,43 +106,6 @@ Open the console with the `~` key (`²` on AZERTY keyboards).
 | `showsmartrects` (CVar) | `UIUtil/SmartScreenRect_Debug.cpp` | stub |
 | `SeeIfWorldFrameSucks` | `Ui/WorldFrame_Debug.cpp` | stub |
 
-## Tool build (`WOWDECOMP_TOOL_FEATURES`)
-
-| Command | File | Status | Notes |
-|---|---|---|---|
-| `debugDrawTest` | `Ui/WorldFrame_DebugDrawTest.cpp` | works | Toggles a test scene in front of the player that exercises the Gxu debug-draw module: every shape and style, sphere LODs, lines, an oriented box, a texture and text. |
-
-## World editor (`WowEdit/`, tool build)
-
-The standalone editor uses 8.1 terrain overlay and brush shaders rewritten for Shader Model 3. It compiles them at runtime and requires a Direct3D 9 or 9Ex device and d3dcompiler_47.dll. Shader build errors appear in the editor console.
-
-The tool build makes `WowEdit64.exe`, an MFC application (`Tools/WowEditApp`, MFC in a shared DLL, so Visual Studio needs the "C++ MFC for latest build tools" component) around the editor core in `WowEdit/` (`WowEdit/Source/App/WowEditEngine.h`). It is a single-document application: the document is the open map, the view holds the engine's 3D window, and the frame is laid out as Blizzard's WoWEdit: the menu bar (Project, Edit, View, Terrain, World, Spawning, State Control, Text, Spells, Items, Misc, Help), three docked toolbars (main along the top, tools down the left, display toggles along the bottom), and the status bar with the frame rate. The toolbar icons come from Kaev/WoWEdit.GUI (`Tools/WowEditApp/res/README.md`); WoWEdit's buttons the editor does not have yet are shown disabled. The engine keeps the main loop and shares the client's archive, graphics, and world services: its device window is a child of the view (`GxSetHostWindow`), and its message pump runs MFC's message translation (`OsGuiSetMessageFilter`) and idle updates. It renders the world around a free camera.
-
-- **Settings:** `WowEdit.ini` next to the exe, written with defaults on the first run. `DataPath` is the game's `Data` folder (or the folder holding it; empty means the exe's folder). `MapId` and `StartX/Y/Z` set the map and camera position at start, and are saved on exit. The editor keeps its own cvars in `WTF\WowEdit.wtf` in the game folder (always windowed), apart from the game's `Config.wtf`. The window placement and the control bar layout are also kept in WowEdit.ini.
-- **Camera:** hold the right mouse button and move the mouse to look (the cursor stays visible and free, and the view turns at its pace), W/A/S/D (or the arrow keys) to move, E/Q up and down, Shift for four times the speed, mouse wheel to change the speed. With View > AZERTY Movement Keys (or `Keyboard=AZERTY` in WowEdit.ini; empty detects the layout) the keys are Z/Q/S/D, E up and A down.
-- **Maps:** the document is the project, the 3.3.5 data ("World of Warcraft Editor - Data 3.3.5"). Project > World Tool (Ctrl+O, the globe at the left of the main toolbar) shows the World window: Map.dbc's maps, the one open selected; Open or a double click opens another. Map 0 starts at Northshire; other maps start over the middle of their terrain, dropped onto the ground once it loads.
-- **View:** View > Display and the display toolbar along the bottom hold toggles named after WoWEdit's bottom toolbar (wowdev.wiki/WoWEdit): Game View (match in-game view), Grid, Area IDs, Impassable, Terrain, Shadows, Fog, Doodads, Detail Doodads, WMOs, Water, Sky, Particulates, Wireframe, Normals, Collision (debug build) and Markers. Grid draws chunk and tile lines. Wireframe adds cells and diagonals over the textured ground. Area IDs colors terrain chunks by area and labels the area under the cursor. Markers draws sample spawn points and paths near the editor camera. Fog starts off, and the WDL horizon goes with it (without fog it is a flat white band). View > Time of Day and the clock drop-down on the main toolbar set the time of day (dawn, noon, dusk, midnight).
-- **Camera commands** (`WowEdit/Source/App/WowEditCameraTools.h`, port addition, so that agents and scripts can drive the view):
-
-  | Command | Notes |
-  |---|---|
-  | `camPos` | Prints the camera (map, position, yaw/pitch in degrees, ADT tile and chunk, PM4 grid cell) and writes it to `WowEditCamera.txt` next to the exe. |
-  | `camGoto x y z [yaw [pitch]]` | Moves the camera; yaw counterclockwise from +X (north), pitch up from the horizon, degrees. |
-  | `camFace yaw pitch` | Turns the camera. |
-  | `camTile x y [above [pitch]]` | Moves over the middle of ADT tile x_y, drops onto the ground once it loads, lifted by `above` yards (default 150), facing north at `pitch` (default -60). |
-  | `camGround [above]` | Drops the camera onto the ground below (default 2 yards above). |
-  | `camSpeed yards` | Sets the movement speed. |
-  | `pathingState [n]` | The destructible building state the Pathing view draws: 0 intact (default), 1–3 the alternative models, -1 all. |
-  | `pathingGraph [0\|1]` | The Pathing view's MSCN path graph on or off. |
-  | `pathingCull [0\|1]` | The Pathing view's frustum test (on by default); off draws every part within the far clip, to compare. |
-  | `viewToggle <label> [0\|1]` | Sets a View > Display toggle by its label, e.g. `viewToggle Pathing 1`; no value flips it, no label lists them. |
-
-  **Command file:** a few times a second the editor runs each line of `WowEditCommands.txt` (next to the exe) as a console command, deletes the file and rewrites `WowEditCamera.txt`, so a script can place the camera and switch views without keyboard or mouse input. View > Display > Camera Position shows the same state on the view.
-- **Pathing (PM4):** View > Display > Pathing draws the server navigation data of the tiles around the camera (`docs/PM4.md`).
-- **Render distance:** View > Render Distance shows a bar with sliders for the view distance (`farclip`, 183 to 1583 yards, default 1583; the editor sets `farClipOverride 1` so the old world maps get the full range too), the doodad and WMO distance (`environmentDetail`, 0.5 to 1.5, default 1.5), ground clutter (`groundEffectDist`, 0 to 140 yards, default 70) and the WDL horizon (`horizonFarclipScale`, 3 to 6, only with fog). The view distance is also how far the world loads: `World::PrepareAreaOfInterest` loads tiles and chunks 1.25 to 2 times the far clip around the camera. They are saved in WowEdit.ini at exit.
-- **Cursor and focus:** the Windows arrow over the 3D view (the view subclasses the device window for `WM_SETCURSOR`, which the D3D window procedure otherwise answers with the game's hardware cursor). Clicking the 3D view gives it the keyboard; its focus changes reach the engine as `WM_ACTIVATE`, so keys held when a control bar takes the focus are released. A click on a slider bar gives the keyboard back to the view; toolbar buttons never take it.
-- **Tools:** the tools toolbar's modes are one at a time: picking one up puts the others down, and Esc or the red button at the top puts the current one down. Terrain > Terrain Tools (Ctrl+B, the landscape button) shows the brush preview and brings out the Terrain window: the brush modes (kept for the terrain edits to come; the brush only previews) and the strength, size (radius, in yards) and falloff (inner circle) sliders. Closing the window puts the terrain tools down. **World > Area List** (the coloured map button) enables single-chunk area painting and the Area IDs overlay. Ctrl-click terrain to sample its area, then click other chunks to apply it. Use Ctrl+Z or Ctrl+Y to undo or redo. **Project > Save Area Edits** (Ctrl+S) saves a map-specific file next to WowEdit.ini, and reopening the map reloads those overrides. Opening another map or closing the editor asks to save unsaved edits. They affect the editor's area display and leave the original ADTs intact.
-
 ## Lua functions (`WoW/Source/Ui/GameUI_Scripts.cpp`, DEBUG)
 
 In the release build, these functions are bound to the shared return-0 stub.

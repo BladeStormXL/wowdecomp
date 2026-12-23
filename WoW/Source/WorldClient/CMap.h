@@ -476,17 +476,6 @@ class CMap {
     static TSList<CMapObjDefGroup, TSGetExplicitLink<CMapObjDefGroup> > mapObjDefGroupList;
     static TSHashTable<CMapDoodadDef, HASHKEY_DWORD> doodadDefHash;
 
-#ifdef WOWDECOMP_TOOL_FEATURES
-    public:
-    // Tool features: lets the world editor walk the loaded chunks without opening chunkList up.
-    static TSList<CMapChunk, TSGetExplicitLink<CMapChunk> >& ToolChunkList() {
-        return chunkList;
-    }
-
-    // Tool features: the loaded doodad CMap::CreateDoodadDef would find, without opening doodadDefHash up: an ADT's by
-    // its MDDF unique ID (key 0), a WMO's by its index in the WMO's doodads and its WMO's MODF unique ID plus one.
-    static CMapDoodadDef* ToolFindDoodadDef(uint32_t id, uint32_t key); // MapLoad.cpp
-#endif
 };
 
 extern int32_t s_mapId;

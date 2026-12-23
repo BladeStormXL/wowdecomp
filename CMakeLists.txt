@@ -70,20 +70,9 @@ if (WOWDECOMP_DEBUG_FEATURES)
     add_compile_definitions(WOWDECOMP_DEBUG_FEATURES=1)
 endif ()
 
-# Off by default: tool features (the art-tool and editor code the engine shared with Blizzard's internal tools and
-# that the retail branches compiled out: the OsGui Win32 control toolkit, the M2/skin and WMO writers, the CAaBsp
-# tree builder, the Gxu debug-draw module, and the WowEdit/ editor library). Shells and restorations live behind
-# #ifdef WOWDECOMP_TOOL_FEATURES.
-option(WOWDECOMP_TOOL_FEATURES "Build the tool/editor code shells stripped from the release client" OFF)
-if (WOWDECOMP_TOOL_FEATURES)
-    add_compile_definitions(WOWDECOMP_TOOL_FEATURES=1)
-endif ()
-
-# The options are global compile definitions: in a tree with any of them ON, the game client (Wow, WowClient) is built
-# with the matching hooks too (inactive unless used, but compiled in). A client faithful to the release, with no tool
-# or debug code, comes from a build tree with them all OFF; build the editor in a tree of its own.
-if (WOWDECOMP_TOOL_FEATURES OR WOWDECOMP_DEBUG_FEATURES)
-    message(STATUS "wowdecomp: tool or debug features ON; this tree's game client is not the release one (use a tree with them OFF)")
+# A client faithful to the release comes from a build tree with it OFF.
+if (WOWDECOMP_DEBUG_FEATURES)
+    message(STATUS "wowdecomp: debug features ON; this tree's game client is not the release one")
 endif ()
 
 # Off by default: the debug assertions found in the 3.3.5.12213 Mac build (SErrDisplayError with
@@ -154,17 +143,8 @@ add_subdirectory(WoW/Source/WorldClient)
 add_subdirectory(WoW/Source/WowServices)
 add_subdirectory(WoW/Source/WowSvcs)
 add_subdirectory(WoW/Source)
-if (WOWDECOMP_TOOL_FEATURES)
-    add_subdirectory(WowEdit)
-endif ()
 if (WIN32)
     add_subdirectory(Tools/WowClient)
-endif ()
-if (WIN32 AND WOWDECOMP_TOOL_FEATURES)
-    add_subdirectory(Tools/MySqlClient)
-    add_subdirectory(Tools/DbcSql)
-    add_subdirectory(Tools/DbObject)
-    add_subdirectory(Tools/WowEditApp)
 endif ()
 if (WOWDECOMP_ARCH_64)
     add_subdirectory(Tools/XvidDecoder)
@@ -173,10 +153,6 @@ endif ()
 add_dependencies(Glue WaystoneVersion)
 add_dependencies(Ui WaystoneVersion)
 
-# WowEditApp has its own resource script (Tools/WowEditApp/WowEdit.rc), which declares this icon too: icon images
-# from two scripts would collide.
-foreach (target Wow WowClient MapViewer M2Viewer GxTest MpqTest BlpTest DbcTest AssetCheck)
-    if (TARGET ${target})
-        target_sources(${target} PRIVATE ${CMAKE_SOURCE_DIR}/waystone.rc)
-    endif ()
+foreach (target Wow WowClient)
+    target_sources(${target} PRIVATE ${CMAKE_SOURCE_DIR}/waystone.rc)
 endforeach ()
