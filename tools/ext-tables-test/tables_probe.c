@@ -188,6 +188,62 @@ static int Log(void* state, void* user) {
     return 0;
 }
 
+/* True while PushWork pushes: a finalizer asks, to know whether it runs in the middle of them. */
+static int s_inside;
+
+static int Inside(void* state, void* user) {
+    (void)user;
+    s_lua->push_boolean(state, s_inside);
+    return 1;
+}
+
+/* Many pushes, so that the collector would have work to do in the middle of them. */
+static void PushWork(void* user) {
+    static unsigned s_filler;
+    void* state = s_lua->state();
+    char text[40];
+    int i;
+    (void)user;
+
+    s_inside = 1;
+
+    for (i = 0; i < 200; i++) {
+        snprintf(text, sizeof(text), "probe filler %u", s_filler++);
+        s_lua->push_lstring(state, text, strlen(text));
+        s_lua->set_top(state, -2);
+    }
+
+    s_inside = 0;
+}
+
+/* What as_own forbids: a script error that leaves it. `user` is the state to raise it on. */
+static void RaiseWork(void* user) {
+    s_lua->error(user, "raised inside as_own");
+}
+
+static int s_loadPush;
+
+static int SameState(void* state, void* user) {
+    if (state != user) {
+        s_lua->push_lstring(state, "another state", 13);
+        return -1;
+    }
+
+    return 0;
+}
+
+static int OwnRaise(void* state, void* user) {
+    (void)user;
+    s_lua->as_own(RaiseWork, state);
+    return 0;
+}
+
+/* as_own inside as_own: the outer one is still in force when the inner one is left. */
+static void NestedOwn(void* user) {
+    s_lua->as_own(PushWork, user);
+    PushWork(user);
+}
+
 static void OwnWork(void* user) {
     (void)user;
     s_interface->execute("PROBE_OWN = (PROBE_OWN or 0) + 1", "probe-own");
@@ -242,6 +298,16 @@ static void OnLoad(uint32_t where, int after, const char* toc, const char* addon
     char line[400];
     void* state = s_lua->state();
 
+    /* A notice that pushes much and leaves values behind: the client must not hand them to the files. */
+    if (s_loadPush) {
+        s_lua->as_own(PushWork, NULL);
+        PushWork(NULL);
+        s_lua->push_number(state, 1);
+        s_lua->push_number(state, 2);
+        s_lua->push_number(state, 3);
+        return;
+    }
+
     snprintf(line, sizeof(line), "load where=%u after=%d toc=%s addon=%s secure=%d", (unsigned)where, after, toc ? toc : "(null)", addon ? addon : "(null)", s_lua->is_secure(state));
     Say(line);
 
@@ -254,6 +320,20 @@ static int OnReceive(uint32_t opcode, uint32_t time, const uint8_t* body, uint32
     char line[160];
     snprintf(line, sizeof(line), "recv opcode=%u time=%u size=%u first=%d last=%d", (unsigned)opcode, (unsigned)time, (unsigned)size, size ? body[0] : -1, size ? body[size - 1] : -1);
     Say(line);
+
+    /* A long body is summed, to see that every byte came. */
+    if (size > 1000) {
+        uint32_t sum = 0;
+        uint32_t i;
+
+        for (i = 0; i < size; i++) {
+            sum = sum * 31 + body[i];
+        }
+
+        snprintf(line, sizeof(line), "recv-big opcode=%u size=%u sum=%08x", (unsigned)opcode, (unsigned)size, (unsigned)sum);
+        Say(line);
+    }
+
     /* One opcode is left to the client, to see it dropped as without a handler. */
     return opcode != s_net->first_opcode() + 1;
 }
@@ -462,6 +542,48 @@ static int Do(void* state, void* user) {
         Check(s_interface->register_function(NULL, Add, NULL) == 0 && s_interface->register_function("", Add, NULL) == 0, "no name answers 0");
     } else if (!strcmp(what, "remove-echo")) {
         Check(s_interface->register_function("ProbeEcho", NULL, NULL) == 1, "remove ProbeEcho");
+    } else if (!strcmp(what, "push")) {
+        s_lua->as_own(PushWork, NULL);
+    } else if (!strcmp(what, "rewrite")) {
+        int i;
+
+        for (i = 0; i < 200; i++) {
+            s_interface->register_function("ProbeAdd", Add, NULL);
+        }
+    } else if (!strcmp(what, "own-raise")) {
+        s_lua->as_own(RaiseWork, state);
+    } else if (!strcmp(what, "own-raise-context")) {
+        s_lua->as_own(RaiseWork, s_lua->state());
+    } else if (!strcmp(what, "own-nested")) {
+        s_lua->as_own(NestedOwn, NULL);
+    } else if (!strcmp(what, "protect-own-raise")) {
+        int before = s_lua->is_secure(state);
+        int top = s_lua->top(state);
+        Check(s_lua->protect(state, 0, OwnRaise, NULL) == -1 && s_lua->is_secure(state) == before, "protect puts the taint back after an error out of as_own");
+        s_lua->set_top(state, top);
+    } else if (!strcmp(what, "co-state")) {
+        void* context = s_lua->state();
+        int top = s_lua->top(context);
+        int32_t index = s_interface->event_index("PROBE_EVENT", -1);
+        Check(state != context, "a coroutine has its own state");
+        Check(s_lua->protect(state, 0, SameState, state) == 0, "protect hands over the state it was given");
+        /* An event takes the context: with the state of the coroutine it reaches no frame. */
+        s_lua->push_lstring(state, "PROBE_EVENT", 11);
+        s_lua->push_number(state, 76);
+        s_interface->signal_event(state, (uint32_t)index, 2);
+        s_lua->set_top(state, -3);
+        s_lua->push_lstring(context, "PROBE_EVENT", 11);
+        s_lua->push_number(context, 77);
+        s_interface->signal_event(context, (uint32_t)index, 2);
+        s_lua->set_top(context, top);
+    } else if (!strcmp(what, "send-long")) {
+        static char body[EXT_NET_SEND_MAX + 1];
+        Check(s_net->connected() == 1 && s_net->send(s_net->first_opcode(), body, sizeof(body)) == 0, "a body above EXT_NET_SEND_MAX is not sent");
+    } else if (!strcmp(what, "load-push")) {
+        s_loadPush = 1;
+    } else if (!strcmp(what, "load-quiet")) {
+        s_loadPush = 0;
+        s_inside = 0;
     } else if (!strcmp(what, "late")) {
         Check(s_interface->register_function("ProbeLate", Secure, NULL) == 1, "register ProbeLate");
     } else if (!strcmp(what, "threads")) {
@@ -535,6 +657,7 @@ static void RegisterAll(void) {
     ok &= s_interface->register_function("ProbeBad", Bad, NULL);
     ok &= s_interface->register_function("ProbeLog", Log, NULL);
     ok &= s_interface->register_function("ProbeOwn", Own, NULL);
+    ok &= s_interface->register_function("ProbeInside", Inside, NULL);
     ok &= s_interface->register_function("ProbeDo", Do, NULL);
     Check(ok, "register the functions");
 }

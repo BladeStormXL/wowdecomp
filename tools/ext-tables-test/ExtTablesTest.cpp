@@ -17,7 +17,16 @@
 #include "game/ecs/Ecs.h"
 #include "game/extensions/Common.h"
 #include "game/network/Types.h"
+// The test sets up a connection and a network client by hand, which only their own code does otherwise.
+#define private public
+#define protected public
 #include "game/network/connection/NetClient.h"
+#include "game/network/connection/WowConnection.h"
+#undef private
+#undef protected
+#include "game/network/client-services/ClientServices.h"
+#include <winsock2.h>
+#include <filesystem>
 #include "third-party/lua-5.1/src/lstate.h"
 
 static int s_failures;
@@ -105,6 +114,19 @@ static int ClientEcho(lua_State* L) {
     return 1;
 }
 
+static int ClientLoad(lua_State*) {
+    ExtensionTables::InterfaceLoad(EXT_INTERFACE_ADDON, false, "Interface\\AddOns\\Addon\\Addon.toc", "Addon");
+    return 0;
+}
+
+static int TestTemp(void*, void*) {
+    return 0;
+}
+
+static bool CollectorRuns(lua_State* L) {
+    return G(L)->GCthreshold != MAX_LUMEM;
+}
+
 static int ClientAdd(lua_State* L) {
     lua_pushnumber(L, lua_tonumber(L, 1) + lua_tonumber(L, 2));
     return 1;
@@ -172,6 +194,96 @@ static int32_t Message(NetClient* client, uint8_t* bytes, uint32_t size, uint32_
     return result;
 }
 
+// Two sockets of this computer joined to each other; the second does not wait.
+static bool SocketPair(SOCKET& writer, SOCKET& reader) {
+    WSADATA data;
+    WSAStartup(MAKEWORD(2, 2), &data);
+    SOCKET listener = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    sockaddr_in address = {};
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    int length = sizeof(address);
+
+    if (bind(listener, reinterpret_cast<sockaddr*>(&address), length) || listen(listener, 1) || getsockname(listener, reinterpret_cast<sockaddr*>(&address), &length)) {
+        return false;
+    }
+
+    writer = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+
+    if (connect(writer, reinterpret_cast<sockaddr*>(&address), length)) {
+        return false;
+    }
+
+    reader = accept(listener, nullptr, nullptr);
+    closesocket(listener);
+    u_long on = 1;
+    return reader != INVALID_SOCKET && !ioctlsocket(reader, FIONBIO, &on);
+}
+
+static void Reads(WowConnection* connection) {
+    connection->m_lock.Enter();
+    connection->DoMessageReads();
+    connection->m_lock.Leave();
+}
+
+// A message of `size` bytes, number included, sent as a server sends it and cut into several receives; then what the
+// connection made of it goes to the network client as the poll of its queue does. Answers the line the probe logs.
+static std::string LongMessage(NetClient* client, WowConnection* connection, SOCKET writer, uint32_t size, int* events) {
+    std::vector<uint8_t> bytes;
+
+    if (size > 0x7FFF) {
+        bytes.push_back(static_cast<uint8_t>(0x80 | (size >> 16)));
+    }
+
+    bytes.push_back(static_cast<uint8_t>(size >> 8));
+    bytes.push_back(static_cast<uint8_t>(size));
+    bytes.push_back(static_cast<uint8_t>(NUM_MSG_TYPES & 0xFF));
+    bytes.push_back(static_cast<uint8_t>(NUM_MSG_TYPES >> 8));
+    uint32_t sum = 0;
+
+    for (uint32_t i = 0; i < size - 2; i++) {
+        uint8_t byte = static_cast<uint8_t>(i * 7 + 3);
+        bytes.push_back(byte);
+        sum = sum * 31 + byte;
+    }
+
+    size_t sent = 0;
+
+    for (size_t piece : { size_t(1), size_t(1), size_t(1), size_t(2), size_t(700) }) {
+        send(writer, reinterpret_cast<const char*>(bytes.data() + sent), static_cast<int>(piece), 0);
+        sent += piece;
+        Sleep(2);
+        Reads(connection);
+    }
+
+    while (sent < bytes.size()) {
+        size_t piece = bytes.size() - sent < 5000 ? bytes.size() - sent : 5000;
+        send(writer, reinterpret_cast<const char*>(bytes.data() + sent), static_cast<int>(piece), 0);
+        sent += piece;
+        Sleep(1);
+        Reads(connection);
+    }
+
+    for (int tries = 0; tries < 500 && !client->m_netEventQueue->m_eventQueue.Head(); tries++) {
+        Sleep(2);
+        Reads(connection);
+    }
+
+    *events = 0;
+
+    for (NETEVENTQUEUENODE* node = client->m_netEventQueue->m_eventQueue.Head(); node; node = client->m_netEventQueue->m_eventQueue.Next(node)) {
+        if (node->m_eventId == EVENT_ID_NET_DATA) {
+            (*events)++;
+            client->HandleData(77, node->m_data, node->m_dataSize);
+        }
+    }
+
+    client->m_netEventQueue->Clear();
+    char line[120];
+    snprintf(line, sizeof(line), "recv-big opcode=%u size=%u sum=%08x", static_cast<unsigned>(NUM_MSG_TYPES), static_cast<unsigned>(size - 2), static_cast<unsigned>(sum));
+    return line;
+}
+
 int wmain(int argc, wchar_t** argv) {
     wchar_t self[MAX_PATH];
     GetModuleFileNameW(nullptr, self, MAX_PATH);
@@ -185,6 +297,31 @@ int wmain(int argc, wchar_t** argv) {
     // The test works in a folder of its own: a folder there stands for an archive, and a loose file lies beside it.
     char temp[MAX_PATH];
     GetTempPathA(MAX_PATH, temp);
+
+    // A run that crashed left its folder: the ones of runs that are over go.
+    {
+        std::error_code ignored;
+
+        for (const auto& entry : std::filesystem::directory_iterator(temp, ignored)) {
+            std::string name = entry.path().filename().string();
+
+            if (name.rfind("ext-tables-test-", 0) == 0) {
+                HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, static_cast<DWORD>(strtoul(name.c_str() + 16, nullptr, 10)));
+
+                if (process && WaitForSingleObject(process, 0) == WAIT_TIMEOUT) {
+                    CloseHandle(process);
+                    continue;
+                }
+
+                if (process) {
+                    CloseHandle(process);
+                }
+
+                std::filesystem::remove_all(entry.path(), ignored);
+            }
+        }
+    }
+
     std::string work = std::string(temp) + "ext-tables-test-" + std::to_string(GetCurrentProcessId());
     CreateDirectoryA(work.c_str(), nullptr);
     SetCurrentDirectoryA(work.c_str());
@@ -362,7 +499,8 @@ int wmain(int argc, wchar_t** argv) {
             ExtensionTables::g_lua.as_own(PushUntilFinalizer, L);
             const char* value = (L->top - 1)->taint;
             printf("    inside as_own: finalizer ran %g, taint of the pushed value %s\n", Number("GC_RAN"), value ? value : "none");
-            CHECK(Number("GC_RAN") == 1 && !value);
+            // No finalizer runs while the taint is set aside; it runs afterwards, with its taint.
+            CHECK(Number("GC_RAN") == -12345 && !value);
             CHECK(SameTaint(found, ExtensionTables::TaintNow()));
             lua_settop(L, 0);
             lua_taintexpected = 0;
@@ -427,6 +565,90 @@ int wmain(int argc, wchar_t** argv) {
         PrintLog("load where");
     }
 
+    Case("no finalizer runs while the taint is set aside, and an error that crosses puts all back");
+    {
+        lua_State* L = FrameScript_GetContext();
+        bool ran = true;
+        FrameScript_RegisterFunction("ClientLoad", ClientLoad);
+        // The finalizers below raise wherever the collector happens to run: the count of errors is put back after.
+        Run("T_ERRS = ERRS; collectgarbage('setstepmul', 1000)");
+        // An addon whose garbage has a finalizer that raises, and that calls the host in a loop. The finalizers must
+        // only ever run with the taint of the addon, and the addon must stay tainted.
+        const char* addon =
+            "local what = ...\n"
+            "local function trash() local p = newproxy(true); getmetatable(p).__gc = function() GC_RUNS = GC_RUNS + 1; if ProbeSecure() or ProbeInside() then GC_SECURE = GC_SECURE + 1 end; error('finalizer') end end\n"
+            "for i = 1, 300 do pcall(trash); pcall(collectgarbage, 'restart'); if what == 'load' then pcall(ClientLoad) else pcall(ProbeDo, what) end; if ProbeSecure() then ESCAPED = ESCAPED + 1 end end\n";
+
+        for (const char* what : { "push", "rewrite", "load", "own-nested" }) {
+            Run("GC_RUNS, GC_SECURE, ESCAPED = 0, 0, 0");
+
+            if (!strcmp(what, "load")) {
+                Run("ProbeDo('load-push')");
+            }
+
+            std::string source = std::string("local function addon(...)\n") + addon + "end\naddon('" + what + "')";
+            Run(source.c_str(), "Addon");
+            Run("ProbeDo('load-quiet')");
+            printf("    %s: finalizers ran %g, as secure code or in the middle of pushes %g, the addon left its taint %g times\n", what, Number("GC_RUNS"), Number("GC_SECURE"), Number("ESCAPED"));
+            CHECK(Number("GC_RUNS") > 100 && Number("GC_SECURE") == 0 && Number("ESCAPED") == 0);
+            CHECK(CollectorRuns(L) && !ExtensionTables::AsideActive() && !lua_tainted);
+        }
+
+        // The notice left three values: they are gone, the files of the addon find the stack as the loader made it.
+        Run("ProbeDo('load-push')");
+        lua_pushstring(L, "the private table of the addon");
+        int top = lua_gettop(L);
+        ExtensionTables::InterfaceLoad(EXT_INTERFACE_ADDON, false, "Interface\\AddOns\\Addon\\Addon.toc", "Addon");
+        CHECK(lua_gettop(L) == top && lua_type(L, -1) == LUA_TSTRING);
+        lua_settop(L, top - 1);
+        Run("ProbeDo('load-quiet')");
+
+        Run("for i = 1, 200 do pcall(collectgarbage) end collectgarbage('setstepmul', 200)");
+
+        // A script error that leaves as_own, which the header forbids: taint and collector are as found, on the
+        // state of the call and on the context, from a coroutine too.
+        Run("local ok, message = pcall(ProbeDo, 'own-raise'); T_RAISE = tostring(ok) .. ' ' .. tostring(message) .. ' ' .. tostring(ProbeSecure())", "Addon");
+        printf("    %s\n", String("T_RAISE").c_str());
+        CHECK(String("T_RAISE") == "false [string \"test\"]:1: raised inside as_own false");
+        CHECK(CollectorRuns(L) && !ExtensionTables::AsideActive());
+        Run("local co = coroutine.wrap(function() local ok, message = pcall(ProbeDo, 'own-raise'); return tostring(ok) .. ' ' .. tostring(message) .. ' ' .. tostring(ProbeSecure()) end)\nT_RAISE = co()", "Addon");
+        printf("    %s\n", String("T_RAISE").c_str());
+        CHECK(String("T_RAISE") == "false [string \"test\"]:1: raised inside as_own false");
+        CHECK(CollectorRuns(L) && !ExtensionTables::AsideActive());
+        Run("local co = coroutine.wrap(function() ProbeDo('own-raise-context') end)\nlocal ok, message = pcall(co); T_RAISE = tostring(ok) .. ' ' .. tostring(ProbeSecure()); T_AFTER = ProbeAdd(1, 2)", "Addon");
+        printf("    %s\n", String("T_RAISE").c_str());
+        CHECK(String("T_RAISE") == "false false" && Number("T_AFTER") == 3);
+        CHECK(CollectorRuns(L) && !ExtensionTables::AsideActive());
+
+        // An error that leaves an as_own inside a protect: protect answers it, taint and collector as found.
+        Run("ProbeDo('protect-own-raise'); T_RAISE = tostring(ProbeSecure())", "Addon");
+        CHECK(String("T_RAISE") == "false" && Logged("ok protect puts the taint back after an error out of as_own") == 1);
+        CHECK(CollectorRuns(L) && !ExtensionTables::AsideActive());
+
+        // A script that collects inside execute, itself inside as_own: the collector is stopped again afterwards,
+        // and runs again once as_own is left.
+        Run("GC_RUNS, GC_SECURE, ESCAPED = 0, 0, 0");
+        Run("local p = newproxy(true); getmetatable(p).__gc = function() GC_RUNS = GC_RUNS + 1; if ProbeSecure() then GC_SECURE = GC_SECURE + 1 end end", "Addon");
+        ExtensionTables::g_lua.as_own([](void* user) {
+            ExtensionTables::g_interface.execute("collectgarbage('collect'); collectgarbage('restart')", "collect");
+            *static_cast<bool*>(user) = CollectorRuns(FrameScript_GetContext());
+        }, &ran);
+        printf("    collected inside execute inside as_own: finalizers ran %g, as secure code %g\n", Number("GC_RUNS"), Number("GC_SECURE"));
+        CHECK(!ran && CollectorRuns(L) && Number("GC_RUNS") == 1 && Number("GC_SECURE") == 0);
+
+        // Secure code removes a function whose global an addon has replaced: it stays secure, the global stays.
+        CHECK(ExtensionTables::g_interface.register_function("TestTemp", TestTemp, nullptr) == 1);
+        Run("TestTemp = function() return 'of the addon' end", "Addon");
+        lua_tainted = nullptr;
+        lua_taintexpected = 1;
+        CHECK(ExtensionTables::g_interface.register_function("TestTemp", nullptr, nullptr) == 1);
+        CHECK(!lua_tainted);
+        lua_taintexpected = 0;
+        Run("T_TEMP = TestTemp()");
+        CHECK(String("T_TEMP") == "of the addon");
+        Run("ERRS = T_ERRS");
+    }
+
     Case("interface: execute");
     {
         Run("ProbeDo('execute'); T_EXECUTED = issecurevariable('PROBE_EXECUTED') and 1 or 0", "Addon");
@@ -474,6 +696,11 @@ int wmain(int argc, wchar_t** argv) {
             Run("ProbeDo('wrong')");
             CHECK(Logged("ok event_index wrong arguments") == 1 && Logged("ok wrong uses leave the stack") == 1);
             CHECK(Number("T_EVENTS") == 2);
+            // From a coroutine: the function gets the state of the coroutine, protect hands it over, an event
+            // takes the context.
+            Run("coroutine.wrap(function() ProbeDo('co-state') end)()");
+            CHECK(Logged("ok a coroutine has its own state") == 1 && Logged("ok protect hands over the state it was given") == 1);
+            CHECK(Number("T_EVENTS") == 3 && String("T_EVENT") == "PROBE_EVENT 77 nil secure");
             frame.UnregisterAllScriptEvents();
         }
 
@@ -532,6 +759,32 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(Logged("recv ") == 5 && Logged("create ") == 1);
         Run("ProbeDo('net-on')");
         CHECK(Message(client, unknown, sizeof(unknown), &read) == 1);
+
+        // Long messages through the reading of the connection: a size on two bytes up to 0x7FFF, on three above.
+        SOCKET writer = INVALID_SOCKET;
+        SOCKET reader = INVALID_SOCKET;
+        CHECK(SocketPair(writer, reader));
+        WowConnection* connection = new WowConnection(static_cast<int32_t>(reader), nullptr, client);
+        client->m_serverConnection = connection;
+        client->m_netEventQueue = new NETEVENTQUEUE(client);
+        client->m_netState = NS_CONNECTED;
+
+        for (uint32_t size : { 0x7FFEu, 0x7FFFu, 0x8000u, 65600u }) {
+            int events = 0;
+            std::string line = LongMessage(client, connection, writer, size, &events);
+            printf("    %u bytes: %d message, expected %s\n", size, events, line.c_str());
+            CHECK(events == 1 && Logged(line.c_str()) == 1);
+        }
+
+        PrintLog("recv-big");
+        // Connected, a body too long for a size on two bytes is refused before anything is built. Only the state of
+        // the network client is read for it.
+        g_clientConnection = reinterpret_cast<ClientConnection*>(client);
+        Run("ProbeDo('send-long')");
+        CHECK(Logged("ok a body above EXT_NET_SEND_MAX is not sent") == 1);
+        g_clientConnection = nullptr;
+        client->m_netState = NS_INITIALIZED;
+        client->m_serverConnection = nullptr;
     }
 
     Case("files: a folder opened as an archive, the resolver of names, the code of the interface");
