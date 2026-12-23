@@ -4741,6 +4741,7 @@ void CCharacterComponent::DestroyComponentFreeLists() {
     }
 
     for (CComponentMipBits* mipBits = s_mipBitsCompressedFreeList.Head(); mipBits; mipBits = s_mipBitsCompressedFreeList.Next(mipBits)) {
+        mipBitsCount++;
         TextureFreeMippedImg(mipBits->m_mipBits, mipBits->m_format, s_textureSize, s_textureSize);
     }
 
