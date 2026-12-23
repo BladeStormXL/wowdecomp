@@ -6,6 +6,7 @@
 #include <spirv/unified1/spirv.hpp11>
 #include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
 #include "Engine/Source/Gx/Vulkan/Translator/Interface.h"
+#include "Engine/Source/Gx/Vulkan/WholeFile.h"
 
 namespace GxVk {
 
@@ -167,7 +168,23 @@ static void Stage(VkPipelineShaderStageCreateInfo& stage, VkSpecializationInfo& 
 }
 
 /**
- * Reads the cache's file; empty when there is none, or when another GPU or driver wrote it.
+ * Before the driver's data in the cache's file. A driver trusts the data whose own header is right: damaged data, or data
+ * of another version that kept its UUID, can crash it.
+ */
+struct CacheHeader {
+    char magic[8];
+    uint64_t bytes;
+    uint64_t hash;
+    uint32_t driverVersion;
+    uint32_t reserved;
+};
+
+static_assert(sizeof(CacheHeader) == 32);
+
+static constexpr char s_cacheMagic[8] = { 'G', 'x', 'V', 'k', 'P', 'C', '0', '1' };
+
+/**
+ * Reads the driver's data from the cache's file; empty when there is none, or none that this GPU and driver wrote whole.
  */
 static std::vector<uint8_t> ReadCache(const Context& context, const std::string& file) {
     std::vector<uint8_t> data;
@@ -184,24 +201,30 @@ static std::vector<uint8_t> ReadCache(const Context& context, const std::string&
     const bool read = !data.empty() && fread(data.data(), 1, data.size(), stream) == data.size();
     fclose(stream);
 
-    VkPipelineCacheHeaderVersionOne header = {};
+    CacheHeader header = {};
+    VkPipelineCacheHeaderVersionOne driver = {};
 
-    if (read && data.size() > sizeof(header)) {
+    if (read && data.size() >= sizeof(header) + sizeof(driver)) {
         memcpy(&header, data.data(), sizeof(header));
+        memcpy(&driver, data.data() + sizeof(header), sizeof(driver));
     }
 
-    if (header.headerSize < sizeof(header) || header.headerVersion != VK_PIPELINE_CACHE_HEADER_VERSION_ONE || header.vendorID != context.m_properties.vendorID
-        || header.deviceID != context.m_properties.deviceID || memcmp(header.pipelineCacheUUID, context.m_properties.pipelineCacheUUID, VK_UUID_SIZE) != 0) {
-        CGxDevice::Log("Vulkan: the pipeline cache %s is not this GPU's and driver's, it starts empty", file.c_str());
-        data.clear();
+    if (memcmp(header.magic, s_cacheMagic, sizeof(s_cacheMagic)) != 0 || header.bytes != data.size() - sizeof(header)
+        || header.hash != Hash(data.data() + sizeof(header), header.bytes)) {
+        CGxDevice::Log("Vulkan: the pipeline cache %s is damaged or of another version, it starts empty", file.c_str());
+        return {};
     }
 
+    if (header.driverVersion != context.m_properties.driverVersion || driver.vendorID != context.m_properties.vendorID
+        || driver.deviceID != context.m_properties.deviceID || memcmp(driver.pipelineCacheUUID, context.m_properties.pipelineCacheUUID, VK_UUID_SIZE) != 0) {
+        CGxDevice::Log("Vulkan: the pipeline cache %s is another GPU's or driver's, it starts empty", file.c_str());
+        return {};
+    }
+
+    data.erase(data.begin(), data.begin() + sizeof(header));
     return data;
 }
 
-/**
- * Writes the cache beside its file, then puts it in its place: a run cut short leaves the old one whole.
- */
 static void WriteCache(const Context& context, VkPipelineCache cache, const std::string& file) {
     size_t size = 0;
 
@@ -209,26 +232,26 @@ static void WriteCache(const Context& context, VkPipelineCache cache, const std:
         return;
     }
 
-    std::vector<uint8_t> data(size);
+    CacheHeader header = {};
+    std::vector<uint8_t> data(sizeof(header) + size);
 
-    if (vkGetPipelineCacheData(context.m_device, cache, &size, data.data()) != VK_SUCCESS) {
+    if (vkGetPipelineCacheData(context.m_device, cache, &size, data.data() + sizeof(header)) != VK_SUCCESS) {
         return;
     }
 
-    const std::string temporary = file + ".tmp";
+    memcpy(header.magic, s_cacheMagic, sizeof(s_cacheMagic));
+    header.bytes = size;
+    header.hash = Hash(data.data() + sizeof(header), size);
+    header.driverVersion = context.m_properties.driverVersion;
+    memcpy(data.data(), &header, sizeof(header));
     const size_t folder = file.find_last_of("\\/");
 
     if (folder != std::string::npos) {
         CreateDirectoryA(file.substr(0, folder).c_str(), nullptr);
     }
 
-    FILE* stream = fopen(temporary.c_str(), "wb");
-    const bool written = stream && fwrite(data.data(), 1, size, stream) == size;
-    const bool closed = stream && fclose(stream) == 0;
-
-    if (!written || !closed || !MoveFileExA(temporary.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+    if (!WriteWholeFile(file, data.data(), sizeof(header) + size)) {
         CGxDevice::Log("Vulkan: the pipeline cache %s could not be written", file.c_str());
-        DeleteFileA(temporary.c_str());
     }
 }
 

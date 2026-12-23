@@ -6,6 +6,7 @@
 #include <vector>
 #include <windows.h>
 #include "Engine/Source/Gx/Vulkan/ShaderPack.h"
+#include "Engine/Source/Gx/Vulkan/WholeFile.h"
 
 namespace GxVk {
 
@@ -344,27 +345,9 @@ bool ShaderPack::Save() {
     header.recordsHash = HashBytes(records, recordBytes);
     memcpy(file.get(), &header, sizeof(header));
 
-    // Not flushed to the disk: what a power cut leaves half written fails its hash, and is translated again. Not shared: of
-    // two clients that save at the same time, one gives up.
-    const std::string temporary = this->m_fileName + ".tmp";
-    const HANDLE handle = CreateFileA(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-
-    if (handle == INVALID_HANDLE_VALUE) {
-        return false;
-    }
-
-    DWORD written = 0;
-    const bool whole = WriteFile(handle, file.get(), static_cast<DWORD>(bytes), &written, nullptr) && written == bytes;
-    CloseHandle(handle);
-
-    // A mapped file cannot be replaced; when another client maps it, this one gives up too.
+    // A mapped file cannot be replaced; when another client maps it, this one gives up.
     this->Unmap();
-    const bool replaced = whole && MoveFileExA(temporary.c_str(), this->m_fileName.c_str(), MOVEFILE_REPLACE_EXISTING);
-
-    if (!replaced) {
-        DeleteFileA(temporary.c_str());
-    }
-
+    const bool replaced = WriteWholeFile(this->m_fileName, file.get(), bytes);
     const bool ready = this->Map() == State::Ready;
 
     if (!ready) {
