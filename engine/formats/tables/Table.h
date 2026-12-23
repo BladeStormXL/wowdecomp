@@ -124,6 +124,9 @@ class Table {
      * the source), and the others are read: a damaged patch does not take the stock rows away. A file with another
      * layout is refused so, and its report names the table and both numbers. True when a source was read; when none
      * was, the table keeps what it held.
+     *
+     * A load replaces the rows and the texts: every row pointer and every text handed out before it ends with it. It
+     * must not run while another thread reads the table; the caller keeps the two apart.
      */
     bool Load(std::vector<std::vector<std::byte>> sources, std::vector<ReadReport>& refused) {
         const std::span<const RowColumn> members = Row::Columns();

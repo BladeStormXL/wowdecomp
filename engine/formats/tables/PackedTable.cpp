@@ -29,6 +29,9 @@ constexpr uint16_t FLAG_PACKED = 0x10;
 /// The bytes a sparse row may end with after its last field: rows are padded to their widest field.
 constexpr uint32_t SPARSE_ROW_PADDING = 7;
 
+/// What the start of a text is when the field names none: the text is then empty.
+constexpr size_t NO_TEXT = ~size_t{ 0 };
+
 std::string Hex(uint64_t value) {
     char text[24];
     std::snprintf(text, sizeof(text), "0x%llX", static_cast<unsigned long long>(value));
@@ -91,6 +94,16 @@ std::vector<std::byte> PackedTable::Release() {
 
 bool PackedTable::Open(std::vector<std::byte> file, const TableOpen& how, ReadReport& fault) {
     *this = PackedTable();
+    if (this->ReadFile(std::move(file), how, fault)) {
+        return true;
+    }
+    // A refused file leaves nothing behind: the table has no row, and asking it is as safe as asking an empty one.
+    *this = PackedTable();
+    this->m_name = std::string(how.name);
+    return false;
+}
+
+bool PackedTable::ReadFile(std::vector<std::byte> file, const TableOpen& how, ReadReport& fault) {
     this->m_file = std::move(file);
     this->m_name = std::string(how.name);
     const Bytes bytes = this->File();
@@ -482,6 +495,12 @@ bool PackedTable::ReadSections(const Header& header, ReadReport& fault) {
         if (section.stringsSize != 0 && bytes[section.stringsAt + section.stringsSize - 1] != std::byte{ 0 }) {
             return this->Fail(fault, where + "its texts do not end with a zero", section.stringsAt + section.stringsSize - 1);
         }
+        // Where every text of the section ends. A text is then found without a walk over its bytes, which many rows
+        // naming the inside of one long text would otherwise repeat for each of them.
+        const Bytes texts = bytes.subspan(section.stringsAt, section.stringsSize);
+        for (auto zero = std::find(texts.begin(), texts.end(), std::byte{ 0 }); zero != texts.end(); zero = std::find(zero + 1, texts.end(), std::byte{ 0 })) {
+            this->m_textEnds.push_back(static_cast<uint32_t>(section.stringsAt + (zero - texts.begin())));
+        }
 
         // Rows of no byte would let a header name any number of them: the rows a file names are those it has bytes for.
         if (!this->m_sparse && header.recordSize == 0 && plan.recordCount != 0) {
@@ -519,6 +538,8 @@ bool PackedTable::ReadSections(const Header& header, ReadReport& fault) {
             copies.emplace_back(Load<uint32_t>(bytes, entry), Load<uint32_t>(bytes, entry + 4));
         }
     }
+    std::sort(this->m_textEnds.begin(), this->m_textEnds.end());
+    this->m_ownRows = static_cast<uint32_t>(this->m_ids.size());
     return this->AddCopies(copies, fault);
 }
 
@@ -558,7 +579,9 @@ bool PackedTable::ReadSparseRows(const Header& header, const Section& section, s
     recordOfRow.resize(this->m_ids.size() - firstRow);
     for (size_t row = 0; row < recordOfRow.size(); ++row) {
         recordOfRow[row] = static_cast<uint32_t>(std::lower_bound(sorted.begin(), sorted.end(), starts[row]) - sorted.begin());
+        this->m_sparseRecord.push_back(this->m_sparseRecords + recordOfRow[row]);
     }
+    this->m_sparseRecords += static_cast<uint32_t>(sorted.size());
     return true;
 }
 
@@ -649,6 +672,7 @@ bool PackedTable::AddCopies(const std::vector<std::pair<uint32_t, uint32_t>>& co
         this->m_copyOf.push_back(source);
         if (this->m_sparse) {
             this->m_rowSize.push_back(this->m_rowSize[source]);
+            this->m_sparseRecord.push_back(this->m_sparseRecord[source]);
         }
         if (!this->m_parents.empty()) {
             this->m_parents.push_back(this->m_parents[source]);
@@ -696,12 +720,14 @@ bool PackedTable::BindColumns(const TableOpen& how, ReadReport& fault) {
         this->m_sparseKnown = true;
     }
     if (!this->m_sparse) {
+        // A copy reads the bytes of its source: the rows of the file itself are all there is to check. A text that
+        // starts inside a block of texts ends inside it, since the block ends with a zero.
         for (uint32_t fieldIndex = 0; fieldIndex < this->Fields(); ++fieldIndex) {
             const Field& field = this->m_fields[fieldIndex];
-            for (uint32_t row = 0; field.isText && row < this->Rows(); ++row) {
+            for (uint32_t row = 0; field.isText && row < this->m_ownRows; ++row) {
                 for (uint32_t element = 0; element < field.elements; ++element) {
-                    std::string_view text;
-                    if (!this->TextAt(row, fieldIndex, element, text)) {
+                    size_t start = 0;
+                    if (!this->TextStart(row, fieldIndex, element, start)) {
                         return this->Fail(fault, "field " + std::to_string(fieldIndex) + ", element " + std::to_string(element) + " of the row " + std::to_string(this->Id(row)) + " names no text of the file",
                                           this->m_rowAt[row] + field.offsetBits / 8 + element * 4);
                     }
@@ -715,27 +741,52 @@ bool PackedTable::BindColumns(const TableOpen& how, ReadReport& fault) {
 bool PackedTable::PlaceSparseFields(ReadReport& fault) {
     const Bytes bytes = this->File();
     const size_t fields = this->m_fields.size();
-    const uint64_t cells = static_cast<uint64_t>(this->Rows()) * fields;
-    // A field that is in the row takes a byte of it or more: a file that asks for far more places than it has bytes is
-    // damaged, and is refused before the places are counted out.
-    if (cells > static_cast<uint64_t>(bytes.size()) * 2 + 1024) {
-        return this->Fail(fault, "the file names more rows and fields than its size can hold");
+    // One place for each field that is in the row, and one for each text of a field of texts. Each takes a byte of the
+    // row or more, so the places of all records are fewer than the bytes of the rows.
+    uint32_t slots = 0;
+    uint32_t least = 0; // the bytes of a row whose texts are all empty
+    this->m_sparseSlot.resize(fields);
+    for (size_t fieldIndex = 0; fieldIndex < fields; ++fieldIndex) {
+        const Field& field = this->m_fields[fieldIndex];
+        this->m_sparseSlot[fieldIndex] = slots;
+        if (field.storage != Storage::Common) {
+            slots += field.isText ? field.elements : 1;
+            least += field.isText ? field.elements : field.sizeBits / 8;
+        }
     }
-    this->m_sparseFields.resize(static_cast<size_t>(cells));
-    for (uint32_t row = 0; row < this->Rows(); ++row) {
+    for (uint32_t row = 0; row < this->m_ownRows; ++row) {
+        if (this->m_rowSize[row] < least) {
+            return this->Fail(fault, "the row " + std::to_string(this->Id(row)) + " has " + std::to_string(this->m_rowSize[row]) + " bytes, and its fields take " + std::to_string(least) + " or more", this->m_rowAt[row]);
+        }
+    }
+    // The places are kept once for each record of the file. A row of the copy table, and a second id of the offset map
+    // for the same bytes, use the places of the record they name.
+    const size_t width = static_cast<size_t>(slots) + 1;
+    this->m_sparseSlots = static_cast<uint32_t>(width);
+    this->m_sparseFields.resize(this->m_sparseRecords * width);
+    std::vector<bool> placed(this->m_sparseRecords, false);
+    for (uint32_t row = 0; row < this->m_ownRows; ++row) {
+        const uint32_t record = this->m_sparseRecord[row];
+        if (placed[record]) {
+            continue;
+        }
+        placed[record] = true;
         const size_t rowAt = this->m_rowAt[row];
         const uint32_t rowSize = this->m_rowSize[row];
+        uint16_t* places = &this->m_sparseFields[record * width];
         uint32_t at = 0;
         for (size_t fieldIndex = 0; fieldIndex < fields; ++fieldIndex) {
             const Field& field = this->m_fields[fieldIndex];
-            this->m_sparseFields[row * fields + fieldIndex] = static_cast<uint16_t>(std::min<uint32_t>(at, 0xFFFF));
             if (field.storage == Storage::Common) {
                 continue;
             }
+            uint32_t slot = this->m_sparseSlot[fieldIndex];
             if (!field.isText) {
+                places[slot] = static_cast<uint16_t>(at);
                 at += field.sizeBits / 8;
             } else {
                 for (uint32_t element = 0; element < field.elements && at <= rowSize; ++element) {
+                    places[slot++] = static_cast<uint16_t>(at);
                     std::string_view text;
                     at = TextUntilZero(bytes, rowAt + at, rowAt + rowSize, text) ? at + static_cast<uint32_t>(text.size()) + 1 : rowSize + 1;
                 }
@@ -744,6 +795,7 @@ bool PackedTable::PlaceSparseFields(ReadReport& fault) {
                 return this->Fail(fault, "field " + std::to_string(fieldIndex) + " of the row " + std::to_string(this->Id(row)) + " ends past the end of the row", rowAt);
             }
         }
+        places[slots] = static_cast<uint16_t>(at);
         if (rowSize - at > SPARSE_ROW_PADDING) {
             return this->Fail(fault, "the layout leaves " + std::to_string(rowSize - at) + " bytes of the row " + std::to_string(this->Id(row)) + " unread: it does not name every text field", rowAt + at);
         }
@@ -758,7 +810,8 @@ bool PackedTable::CheckValues(ReadReport& fault) {
             continue;
         }
         const uint64_t step = field.storage == Storage::IndexedArray ? field.elements : 1;
-        for (uint32_t row = 0; row < this->Rows(); ++row) {
+        // The rows of the file itself: a copy reads the bytes of its source.
+        for (uint32_t row = 0; row < this->m_ownRows; ++row) {
             const uint64_t index = this->Bits(this->m_rowAt[row], field.offsetBits, field.sizeBits);
             if ((index + 1) * step > field.extraCount) {
                 return this->Fail(fault, "field " + std::to_string(fieldIndex) + " of the row " + std::to_string(this->Id(row)) + " names the value " + std::to_string(index) + " of a pallet of " +
@@ -778,9 +831,9 @@ uint64_t PackedTable::Bits(size_t at, uint32_t offsetBits, uint32_t sizeBits) co
     return sizeBits >= 64 ? value : value & ((uint64_t{ 1 } << sizeBits) - 1);
 }
 
-uint32_t PackedTable::FieldAt(uint32_t row, uint32_t field) const {
-    if (!this->m_sparseFields.empty()) {
-        return this->m_sparseFields[static_cast<size_t>(row) * this->m_fields.size() + field];
+uint32_t PackedTable::FieldAt(uint32_t row, uint32_t field, uint32_t element) const {
+    if (this->m_sparseKnown) {
+        return this->m_sparseFields[static_cast<size_t>(this->m_sparseRecord[row]) * this->m_sparseSlots + this->m_sparseSlot[field] + element];
     }
     return this->m_fields[field].offsetBits / 8;
 }
@@ -832,39 +885,46 @@ bool PackedTable::TextAt(uint32_t row, uint32_t fieldIndex, uint32_t element, st
         return false;
     }
     const Bytes bytes = this->File();
-    const size_t rowAt = this->m_rowAt[row];
     if (this->m_sparse) {
-        // The texts of such a row follow one another at the place of the field.
+        // The texts of such a row follow one another at the place of the field: each was placed when the file was
+        // opened, and ends one byte before the next place.
         if (!this->m_sparseKnown || !field.isText) {
             return false;
         }
-        uint32_t at = this->FieldAt(row, fieldIndex);
-        const uint32_t rowSize = this->m_rowSize[row];
-        for (uint32_t skip = 0;; ++skip) {
-            if (at >= rowSize) {
-                return false;
-            }
-            std::string_view found;
-            if (!TextUntilZero(bytes, rowAt + at, rowAt + rowSize, found)) {
-                return false;
-            }
-            if (skip == element) {
-                text = found;
-                return true;
-            }
-            at += static_cast<uint32_t>(found.size()) + 1;
-        }
+        const uint32_t start = this->FieldAt(row, fieldIndex, element);
+        const uint32_t next = this->FieldAt(row, fieldIndex, element + 1);
+        text = Characters(bytes.subspan(this->m_rowAt[row] + start, next - start - 1));
+        return true;
     }
+    size_t start = 0;
+    if (!this->TextStart(row, fieldIndex, element, start)) {
+        return false;
+    }
+    if (start == NO_TEXT) {
+        text = std::string_view();
+        return true;
+    }
+    // The block ends with a zero (checked when the file was opened), so a zero follows the start.
+    const auto end = std::lower_bound(this->m_textEnds.begin(), this->m_textEnds.end(), start);
+    if (end == this->m_textEnds.end()) {
+        return false;
+    }
+    text = Characters(bytes.subspan(start, *end - start));
+    return true;
+}
+
+bool PackedTable::TextStart(uint32_t row, uint32_t fieldIndex, uint32_t element, size_t& at) const {
+    const Field& field = this->m_fields[fieldIndex];
     if (field.elementBits != 32) {
         return false;
     }
+    const Bytes bytes = this->File();
+    const size_t rowAt = this->m_rowAt[row];
     const size_t fieldAt = field.offsetBits / 8 + static_cast<size_t>(element) * 4;
     const uint32_t value = Load<uint32_t>(bytes, rowAt + fieldAt);
-    size_t stringAt = 0;
-    size_t blockEnd = 0;
     if (this->m_wdc5) {
         if (value == 0) {
-            text = std::string_view();
+            at = NO_TEXT;
             return true;
         }
         // The value is the distance from the field to the text, with the rows of all sections, then their texts, laid
@@ -889,19 +949,15 @@ bool PackedTable::TextAt(uint32_t row, uint32_t fieldIndex, uint32_t element, st
         if (target >= holder->virtualStrings + holder->stringsSize || holder->skipped) {
             return false;
         }
-        stringAt = holder->stringsAt + static_cast<size_t>(target - holder->virtualStrings);
-        blockEnd = holder->stringsAt + holder->stringsSize;
-    } else {
-        const Section& section = this->m_sections.front();
-        if (value >= section.stringsSize) {
-            return false;
-        }
-        stringAt = section.stringsAt + value;
-        blockEnd = section.stringsAt + section.stringsSize;
+        at = holder->stringsAt + static_cast<size_t>(target - holder->virtualStrings);
+        return true;
     }
-    // The block ends with a zero (checked when the file was opened), so the text ends inside it.
-    text = {};
-    return TextUntilZero(bytes, stringAt, blockEnd, text);
+    const Section& section = this->m_sections.front();
+    if (value >= section.stringsSize) {
+        return false;
+    }
+    at = section.stringsAt + value;
+    return true;
 }
 
 int32_t PackedTable::Column(std::string_view name) const {

@@ -58,6 +58,8 @@ struct SkippedSection {
 /**
  * A WDC1 or WDC5 table, with its fields left packed as in the file: the file is kept, and a value is unpacked when it
  * is asked for. Every count and offset of the file is checked once, when it is opened; a damaged file is refused whole.
+ * Opening costs a time that grows with the size of the file, not with what its header claims; a value or a text is
+ * then read in a time that does not depend on the length of the text.
  * An open table does not change, so any thread reads it without a lock.
  *
  * Rows are numbered from 0, in file order, the rows of the copy table last.
@@ -66,7 +68,7 @@ class PackedTable {
     public:
     /// False when the file is refused: the reason then starts with the name of the table, and the place is a byte of
     /// the file. A file names at most what it holds: the rows, fields and texts of an open table take a small multiple
-    /// of the size of the file, whatever its header says.
+    /// of the size of the file, whatever its header says. A refused file leaves the table empty: no row, no field.
     bool Open(std::vector<std::byte> file, const TableOpen& how, ReadReport& fault);
 
     /// Takes the file back, for a caller that keeps the texts it read and nothing else. The table is then empty.
@@ -160,6 +162,7 @@ class PackedTable {
     struct Header;
 
     bool Fail(ReadReport& fault, const std::string& reason, uint64_t place = ReadReport::NOWHERE) const;
+    bool ReadFile(std::vector<std::byte> file, const TableOpen& how, ReadReport& fault);
     bool ReadLayout(const Header& header, ReadReport& fault);
     bool ReadSections(const Header& header, ReadReport& fault);
     bool ReadSparseRows(const Header& header, const Section& section, size_t mapAt, size_t mapCount, size_t mapIdsAt, bool mapByRange, std::vector<uint32_t>& recordOfRow, ReadReport& fault);
@@ -168,7 +171,8 @@ class PackedTable {
     bool BindColumns(const TableOpen& how, ReadReport& fault);
     bool PlaceSparseFields(ReadReport& fault);
     bool CheckValues(ReadReport& fault);
-    uint32_t FieldAt(uint32_t row, uint32_t field) const;
+    bool TextStart(uint32_t row, uint32_t field, uint32_t element, size_t& at) const;
+    uint32_t FieldAt(uint32_t row, uint32_t field, uint32_t element = 0) const;
     uint64_t Bits(size_t at, uint32_t offsetBits, uint32_t sizeBits) const;
     Bytes File() const { return Bytes(this->m_file); }
 
@@ -183,6 +187,9 @@ class PackedTable {
     uint32_t m_idField = 0;
     uint64_t m_allRecords = 0;
     uint32_t m_copiesLeftOut = 0;
+    uint32_t m_ownRows = 0;       // the rows the file has bytes for: the rows of the copy table come after them
+    uint32_t m_sparseRecords = 0; // sparse: the records of the file; two rows may be one record under two ids
+    uint32_t m_sparseSlots = 0;   // sparse: the places kept for one record
     std::vector<Field> m_fields;
     std::vector<Section> m_sections;
     std::vector<uint32_t> m_sectionsByPlace; // the sections that have rows, in the order of the file
@@ -193,7 +200,10 @@ class PackedTable {
     std::vector<uint32_t> m_rowAt;        // where the record of a row starts in the file
     std::vector<uint16_t> m_rowSize;      // sparse: the bytes of the record
     std::vector<uint32_t> m_copyOf;       // with a copy table: the row a row is a copy of, or itself
-    std::vector<uint16_t> m_sparseFields; // sparse with texts: where each field starts in the record, row by row
+    std::vector<uint32_t> m_sparseRecord; // sparse: the record of a row
+    std::vector<uint32_t> m_sparseSlot;   // sparse: the first place of a field among the places of a record
+    std::vector<uint16_t> m_sparseFields; // sparse: where each field and each text starts in a record, then where the last ends
+    std::vector<uint32_t> m_textEnds;     // the zeros of the text blocks, in file order: a text ends at the first one after its start
     std::vector<BoundColumn> m_columns;
     IdIndex m_index;
 };
