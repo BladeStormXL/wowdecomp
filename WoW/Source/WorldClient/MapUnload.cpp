@@ -87,6 +87,7 @@
 // VERIFY: 331b297f manual
 // OFFSET: 0x007C3830
 void CMap::Unload() {
+    CWorldScene::ResetEntitySets();
     CMap::PurgeMaps();
     CMap::s_lowDetail.Unload();
 

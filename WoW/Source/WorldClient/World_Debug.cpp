@@ -493,6 +493,7 @@ void CWorld::DebugRegisterConsoleCommands() {
 
     // Port additions, with names of the port's.
     ConsoleCommandRegister("showOccluders", CWorld::ConsoleCommand_ShowOccluders, CATEGORY_GRAPHICS, nullptr);
+    EntityFrameTraceRegisterConsoleCommands();
 }
 
 #endif

@@ -191,7 +191,7 @@ CMapEntity::CMapEntity() {
     this->funcParam = nullptr;
     this->funcParam64 = 0;
     this->funcParam32 = 0;
-    this->unused_00B4 = 0;
+    this->frameSlot = 0;
     this->groundType = 0;
     this->liquidType = 0;
     this->unused_00BE = 0;

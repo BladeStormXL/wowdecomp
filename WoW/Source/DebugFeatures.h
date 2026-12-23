@@ -15,6 +15,7 @@
 class C3Vector;
 class CDataStore;
 struct CFacet;
+struct CMapEntity;
 struct WOWGUID;
 
 template <class T>
@@ -60,6 +61,14 @@ void WorldDebugRenderLate();
 // WorldClient/World_Debug.cpp
 void ZoneDebugInitialize();
 bool ZoneDebugIsInCurrentZone(float x, float y);
+
+// WorldClient/EntityFrameTrace_Debug.cpp
+void EntityFrameTraceRegisterConsoleCommands();
+void EntityFrameTraceBeginFrame();
+void EntityFrameTraceAccepted(CMapEntity* entity, uint32_t set, uint32_t slot, uint32_t callFlags);
+void EntityFrameTraceCall(CMapEntity* entity);
+void EntityFrameTraceEndLogic();
+void EntityFrameTraceFreed(CMapEntity* entity);
 
 // WorldClient/DayNight_Debug.cpp
 void DayNightDebugRegisterConsoleCommands();

@@ -205,6 +205,8 @@ CMapEntity* CWorldScene::camTargetEntity;
 // STATIC: 0x00CD87B0
 int32_t CWorldScene::s_cullPassStamp;
 
+CEntityVisibleSet CWorldScene::s_visibleSet;
+
 // STATIC: 0x00CD8F5C
 C3Vector CWorldScene::s_activeWorldView;
 
@@ -1110,10 +1112,35 @@ uint32_t CWorldScene::AddViewerGroup(TSGrowableArray<uint32_t>* groups, uint32_t
     return groups->Count();
 }
 
+// An entity is being freed: the callback pass must not meet it.
+void CWorldScene::ForgetEntity(CMapEntity* entity) {
+    CWorldScene::s_visibleSet.Forget(entity);
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    EntityFrameTraceFreed(entity);
+#endif
+}
+
+void CWorldScene::ResetEntitySets() {
+    CWorldScene::s_visibleSet.Reset();
+}
+
+// The cull accepted an entity.
+void CWorldScene::AddVisibleEntity(CMapEntity* entity) {
+    uint32_t slot = CWorldScene::s_visibleSet.Add(entity, MAP_OBJECT_FUNC_VISIBLE | MAP_OBJECT_FUNC_IN_SCENE);
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    EntityFrameTraceAccepted(entity, 0, slot, MAP_OBJECT_FUNC_VISIBLE | MAP_OBJECT_FUNC_IN_SCENE);
+#else
+    (void)slot;
+#endif
+}
+
 // The part CullEntitys and CullEntitysInterior share for an entity they accept: its model's draw flags, then its
 // callback. Both stay together, in the order the entities are accepted: a callback reads the flags of attached models.
 // Returns 0 when the callback refuses the entity, which may then be freed.
 int32_t CWorldScene::RunEntityCallback(CMapEntity* entity, uint32_t flags) {
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    EntityFrameTraceCall(entity);
+#endif
     CM2Model* model = entity->model;
 
     if (model) {
@@ -1167,6 +1194,7 @@ void CWorldScene::CullEntitys(CSortEntry* sortEntry) {
         }
 
         entity->culled = CMapStaticEntity::CULL_VISIBLE;
+        CWorldScene::AddVisibleEntity(entity);
 
         if (CWorldScene::RunEntityCallback(entity, MAP_OBJECT_FUNC_VISIBLE | MAP_OBJECT_FUNC_IN_SCENE)) {
             CWorldScene::sortTable.visEntityList.LinkToTail(entity);
@@ -1210,6 +1238,8 @@ void CWorldScene::CullEntitysInterior(TSList<CMapBaseObjLink, TSGetExplicitLink<
             } else {
                 entity->flags = static_cast<MapObjFlag>(entity->flags & ~MAPOBJ_FLAG_INT_FOG);
             }
+
+            CWorldScene::AddVisibleEntity(entity);
 
             if (CWorldScene::RunEntityCallback(entity, MAP_OBJECT_FUNC_VISIBLE | MAP_OBJECT_FUNC_IN_SCENE)) {
                 CWorldScene::sortTable.visEntityList.LinkToTail(entity);
@@ -3208,6 +3238,10 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
         CWorldScene::ComputeExteriorSortDistances();
     }
 
+    CWorldScene::ResetEntitySets();
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    EntityFrameTraceBeginFrame();
+#endif
     CWorldScene::UpdateViewerLiquid();
     g_theGxDevicePtr->RsPush();
     g_theGxDevicePtr->XformPush(GxXform_World);
@@ -3285,6 +3319,9 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
 
     CWorldScene::CullMapObjDefGroup();
     CWorldScene::UpdateSortedModels();
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    EntityFrameTraceEndLogic();
+#endif
 
 #if defined(WOWDECOMP_ASSERTIONS)
     for (uint32_t i = 0; i < 64; i++) {
@@ -3370,6 +3407,7 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
     }
 
     CWorldScene::RenderEntitys();
+    CWorldScene::ResetEntitySets();
     Liquid::UpdateProceduralTextures();
     CWorldScene::PrepareLiquidInstances();
 

@@ -1149,7 +1149,7 @@ CMapEntity* CMap::ObjectCreate(CM2Model* model, MAP_OBJECT_FUNC func, void* func
     entity->staticFlags = (entity->staticFlags & ~MAP_STATIC_FLAGS::MAP_STATIC_FLAG_CREATE_CLEAR_MASK) | MapStaticFlagsFromObjectCreateFlags(flags);
     entity->flags = MAPOBJ_FLAG_NONE;
     entity->m_func = nullptr;
-    entity->unused_00B4 = 0;
+    entity->frameSlot = 0;
 
     if (flags & MAP_OBJECT_CREATE_FLAG_UNKNOWN_5) {
         entity->flags = MAPOBJ_FLAG_SHADOW_20000;
@@ -2377,7 +2377,7 @@ CMapEntity* CMap::ObjectCreateStatic(CM2Model* model, const C44Matrix& matrix, M
     entity->staticFlags = (entity->staticFlags & ~MAP_STATIC_FLAGS::MAP_STATIC_FLAG_STATIC_CREATE_CLEAR_MASK) | MAP_STATIC_FLAGS::MAP_STATIC_FLAG_ALWAYS_ANIMATE;
     entity->flags = MAPOBJ_FLAG_UNPLACED;
     entity->m_func = nullptr;
-    entity->unused_00B4 = 0;
+    entity->frameSlot = 0;
     C3Vector ambient = CMap::s_mapLight->light.m_ambColor;
     CImVector color;
     color.b = static_cast<uint8_t>(static_cast<int32_t>(ambient.z > 0.0f ? (ambient.z < 1.0f ? ambient.z * 255.0f + 0.5f : 255.0f) : 0.0f));
@@ -2433,7 +2433,7 @@ CMapEntity* CMap::ObjectCreateStaticEx(CM2Model* model, const C44Matrix& matrix,
     entity->AddType(CMapBaseObj::Type_StaticEntityEx);
     entity->staticFlags = (entity->staticFlags & ~MAP_STATIC_FLAGS::MAP_STATIC_FLAG_STATIC_EX_CREATE_CLEAR_MASK) | MAP_STATIC_FLAGS::MAP_STATIC_FLAG_ALWAYS_ANIMATE;
     entity->m_func = nullptr;
-    entity->unused_00B4 = 0;
+    entity->frameSlot = 0;
     entity->flags = MAPOBJ_FLAG_UNPLACED;
     C3Vector ambient = CMap::s_mapLight->light.m_ambColor;
     CImVector color;

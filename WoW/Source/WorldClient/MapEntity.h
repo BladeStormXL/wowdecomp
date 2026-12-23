@@ -38,7 +38,7 @@ struct CMapEntity : public CMapStaticEntity {
     /* 00A0 */ uintptr_t funcParam32;
     /* 00A4 */ uint32_t splitBodyBone; // CWorldScene::CullModelSplitBody bone (the unit torso key bone)
     /* 00A8 */ C3Vector unused_00A8;
-    /* 00B4 */ uint32_t unused_00B4;
+    /* 00B4 */ uint32_t frameSlot; // port: slot + 1 in a CEntityVisibleSet of CWorldScene this frame, 0 for none
     /* 00B8 */ int32_t groundType;
     /* 00BC */ uint16_t liquidType;
     /* 00BE */ uint16_t unused_00BE;

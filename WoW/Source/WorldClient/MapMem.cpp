@@ -177,6 +177,7 @@ void CMap::FreeEntity(CMapEntity* entity) {
 
     STORM_ASSERT(entity->m_parentLinkList.Head() == NULL);
 
+    CWorldScene::ForgetEntity(entity);
     entity->lameAssLink.Unlink();
     entity->~CMapEntity();
     ObjectFree(*CMap::entityHeap, entity->memHandle);

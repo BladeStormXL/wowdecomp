@@ -12,6 +12,7 @@
 #include "Engine/Source/Event/Types.h"
 #include "Engine/Source/Storm/H/stpl.h"
 #include "WoW/Source/WorldClient/CMapBaseObjLink.h"
+#include "WoW/Source/WorldClient/EntityVisibleSet.h"
 #include "Engine/Source/Tempest/CRect.h"
 #include "Engine/Source/Tempest/C4Plane.h"
 #include "Engine/Source/Tempest/c4vector.h"
@@ -279,12 +280,17 @@ class CWorldScene {
     static float s_fadeRangeDefault[5];
     static float s_fadeSizeDefault[5];
     static int32_t s_cullPassStamp;
+    // Port: the entities the cull accepted this frame, in the order it accepted them.
+    static CEntityVisibleSet s_visibleSet;
 
     static void ClearObjectFadeoutList();
     static uint32_t s_unused_CD8624;
     static uint32_t s_unused_CD8774;
 
     static void BuildViewMatrices(const C3Vector& position);
+    static void AddVisibleEntity(CMapEntity* entity);
+    static void ForgetEntity(CMapEntity* entity);
+    static void ResetEntitySets();
     static void UpdateSortedModels();
     static void RenderEntitys();
     static void CullModelSplitBody(CM2Model* model, uint32_t boneId, int32_t skip);
