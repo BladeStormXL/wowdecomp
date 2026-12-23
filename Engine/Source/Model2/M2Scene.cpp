@@ -5,11 +5,13 @@
 #include <new>
 #include <xmmintrin.h>
 #include "Engine/Source/Model2/M2Scene.h"
+#include "Engine/Source/Base/Jobs.h"
 #include "Engine/Source/Base/ObjectAlloc.h"
 #include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
 #include "Engine/Source/Model2/M2Cache.h"
 #include "Engine/Source/Model2/M2Light.h"
 #include "Engine/Source/Model2/M2Model.h"
+#include "Engine/Source/Model2/M2ParticleBatches.h"
 #include "Engine/Source/Model2/M2Shared.h"
 #include "Engine/Source/Model2/CM2SceneRender.h"
 #include "Engine/Source/Os/Processor.h"
@@ -242,30 +244,6 @@ CM2Model* CM2ModelHeap::New() {
     model->m_handle = handle;
 
     return model;
-}
-
-// VERIFY: f41c995e auto
-// OFFSET: 0x0081CE70
-void CM2Scene::AnimateThread(void* param) {
-    CM2Scene* scene = static_cast<CM2Scene*>(param);
-
-    for (CM2Model* model = scene->m_animateList; model; model = model->m_animateNext) {
-        model = model->m_animateNext;
-
-        if (!model) {
-            break;
-        }
-
-        if (model->m_attachParent) {
-            continue;
-        }
-
-        if (model->m_runtimeFlags & M2_FLAGS::M2_STATIC_SINGLE_BONE_OPTIMIZED) {
-            model->AnimateMTSimple(&scene->m_view, C3Vector(1.0f, 1.0f, 1.0f), C3Vector(0.0f, 0.0f, 0.0f), 1.0f, 1.0f);
-        } else {
-            model->AnimateMT(&scene->m_view, C3Vector(1.0f, 1.0f, 1.0f), C3Vector(0.0f, 0.0f, 0.0f), 1.0f, 1.0f);
-        }
-    }
 }
 
 // VERIFY: 3ba88f51 manual
@@ -1866,6 +1844,19 @@ M2Element* CM2Scene::AddParticleElement(CParticleEmitter2* emitter, CM2Model* mo
     return element;
 }
 
+// Models of one block of the loops below: some 10 microseconds of animation.
+static const uint32_t ANIMATE_BLOCK = 4;
+
+/** Runs a loop on the threads of Jobs, or on this one when the player turned them off for the models. */
+template <class F>
+void CM2Scene::ForModels(uint32_t count, uint32_t grain, F&& func) {
+    if (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_ANIMATION_THREADS) {
+        Jobs::For(count, grain, func);
+    } else if (count) {
+        func(0, count);
+    }
+}
+
 // VERIFY: d0feeb6c manual
 // OFFSET: 0x00821A20
 int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
@@ -1886,46 +1877,32 @@ int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
     CMath::checkfloats(reinterpret_cast<const float*>(&this->m_viewInv), 16, "CM2Scene::Animate: m_viewInv", -9.9999996e24f, 9.9999996e24f); // 12213
 #endif
 
-    if (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_ANIMATION_THREADS) {
-        this->m_cache->BeginThread(&CM2Scene::AnimateThread, this);
+    // The models that are attached follow their parent.
+    TSGrowableArray<CM2Model*>& roots = this->m_animateRoots;
+    roots.m_count = 0;
 
-        for (CM2Model* model = this->m_animateList; model; ) {
-            if (!model->m_attachParent) {
-                if (model->m_runtimeFlags & M2_FLAGS::M2_STATIC_SINGLE_BONE_OPTIMIZED) {
-                    model->AnimateMTSimple(&this->m_view, C3Vector(1.0f, 1.0f, 1.0f), C3Vector(0.0f, 0.0f, 0.0f), 1.0f, 1.0f);
-                } else {
-                    model->AnimateMT(&this->m_view, C3Vector(1.0f, 1.0f, 1.0f), C3Vector(0.0f, 0.0f, 0.0f), 1.0f, 1.0f);
-                }
-            }
-
-            CM2Model* next = model->m_animateNext;
-
-            if (!next) {
-                break;
-            }
-
-            model = next->m_animateNext;
+    for (CM2Model* model = this->m_animateList; model; model = model->m_animateNext) {
+        if (!model->m_attachParent) {
+            roots.New(model);
         }
+    }
 
-        this->m_cache->WaitThread();
-    } else {
-        for (CM2Model* model = this->m_animateList; model; model = model->m_animateNext) {
-            if (model->m_attachParent) {
-                continue;
-            }
+    this->ForModels(roots.m_count, ANIMATE_BLOCK, [this, &roots](uint32_t begin, uint32_t end) {
+        for (uint32_t i = begin; i < end; i++) {
+            CM2Model* model = roots.m_data[i];
 
             if (model->m_runtimeFlags & M2_FLAGS::M2_STATIC_SINGLE_BONE_OPTIMIZED) {
                 model->AnimateMTSimple(&this->m_view, C3Vector(1.0f, 1.0f, 1.0f), C3Vector(0.0f, 0.0f, 0.0f), 1.0f, 1.0f);
             } else {
                 model->AnimateMT(&this->m_view, C3Vector(1.0f, 1.0f, 1.0f), C3Vector(0.0f, 0.0f, 0.0f), 1.0f, 1.0f);
             }
-        }
-    }
 
-    for (CM2Model* model = this->m_animateList; model; model = model->m_animateNext) {
-        if (!model->m_attachParent) {
-            model->AnimateST();
+            model->AnimateParts();
         }
+    });
+
+    for (uint32_t i = 0; i < roots.m_count; i++) {
+        roots.m_data[i]->AnimateST();
     }
 
     while (this->m_animateList) {
@@ -3130,11 +3107,14 @@ void CM2SceneRender::RenderBatchedParticle(CParticleEmitter2* emitter, CGxBuf* b
     CParticleEmitter2::RenderParticleVertices(buf, format, vertexCount, indexCount);
 }
 
-// VERIFY: 1504273d manual
-// OFFSET: 0x00821100
-uint32_t CM2SceneRender::DrawBatchedParticle(uint32_t index, M2Element* elements, uint32_t* indices, uint32_t count) {
-    uint32_t* first = &indices[index];
-    M2Element* element = &elements[*first];
+/**
+ * The start of DrawBatchedParticle in the original: counts the particle elements from one on that one draw can show.
+ *
+ * @param numVertices most vertices they can have
+ * @return 0 when they have nothing to draw
+ */
+uint32_t CM2SceneRender::GetParticleBatch(uint32_t index, M2Element* elements, const uint32_t* indices, uint32_t count, uint32_t& numVertices) {
+    M2Element* element = &elements[indices[index]];
     CParticleEmitter2* emitter = element->emitter;
     STORM_ASSERT(!emitter->IsModelEmitter());
     EGxVertexBufferFormat format = (emitter->m_particle.material.flags & CParticleMat::FLAGS::LIT) ? GxVBF_PNCT : GxVBF_PCT;
@@ -3151,7 +3131,7 @@ uint32_t CM2SceneRender::DrawBatchedParticle(uint32_t index, M2Element* elements
         particles = live;
     }
 
-    uint32_t numVertices = particles * emitter->m_vertsPerParticle;
+    numVertices = particles * emitter->m_vertsPerParticle;
 
     if (0x4000 / emitter->m_vertsPerParticle < live) {
         live = 0x4000 / emitter->m_vertsPerParticle;
@@ -3214,6 +3194,43 @@ uint32_t CM2SceneRender::DrawBatchedParticle(uint32_t index, M2Element* elements
         return 0;
     }
 
+    return batched;
+}
+
+// VERIFY: 1504273d manual
+// OFFSET: 0x00821100
+uint32_t CM2SceneRender::DrawBatchedParticle(uint32_t index, M2Element* elements, uint32_t* indices, uint32_t count) {
+    const CM2ParticleBatches::Batch* written = CM2ParticleBatches::Find(this->m_particlePass, index);
+
+    if (written) {
+        DebugLog("ParticleBatch");
+
+        if (written->vertices) {
+            CParticleEmitter2* emitter = this->m_curElement->emitter;
+            CGxMatrixStack& viewStack = g_theGxDevicePtr->m_xforms[GxXform_View];
+            C44Matrix view = viewStack.m_mtx[viewStack.m_level];
+            EGxVertexBufferFormat format = (emitter->m_particle.material.flags & CParticleMat::FLAGS::LIT) ? GxVBF_PNCT : GxVBF_PCT;
+
+            this->SetupBillboardView(*reinterpret_cast<const C3Vector*>(&this->m_scene->m_viewInv.d0));
+            this->RenderBatchedParticle(emitter, written->buf, format, written->vertices, written->vertices / CParticleEmitter2::VERTICES_PER_QUAD * CParticleEmitter2::INDICES_PER_QUAD);
+            g_theGxDevicePtr->XformSetView(view);
+        }
+
+        return written->emitterCount - 1;
+    }
+
+    uint32_t* first = &indices[index];
+    uint32_t numVertices;
+    uint32_t batched = CM2SceneRender::GetParticleBatch(index, elements, indices, count, numVertices);
+
+    if (!batched) {
+        return 0;
+    }
+
+    CParticleEmitter2* emitter = this->m_curElement->emitter;
+    EGxVertexBufferFormat format = (emitter->m_particle.material.flags & CParticleMat::FLAGS::LIT) ? GxVBF_PNCT : GxVBF_PCT;
+    uint32_t vertexSize = GxVertexSize(format);
+
     DebugLog("ParticleBatch");
 
     CGxMatrixStack& viewStack = g_theGxDevicePtr->m_xforms[GxXform_View];
@@ -3238,7 +3255,6 @@ uint32_t CM2SceneRender::DrawBatchedParticle(uint32_t index, M2Element* elements
 
     if (actualVertices && actualIndices) {
         STORM_ASSERT(actualVertices <= numVertices);
-        STORM_ASSERT(actualIndices <= numIndices);
         this->RenderBatchedParticle(emitter, buf, format, actualVertices, actualIndices);
     }
 
@@ -3359,6 +3375,11 @@ void CM2SceneRender::Draw(M2PASS pass, M2Element* elements, uint32_t* indices, u
     }
 
     this->m_pass = pass;
+    this->m_particlePass = 0;
+
+    if (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_BATCH_PARTICLES) {
+        this->m_particlePass = CM2ParticleBatches::Write(this->m_scene, elements, indices, count);
+    }
 
     for (uint32_t i = 0; i < count; i++) {
         M2Element* element = &elements[indices[i]];

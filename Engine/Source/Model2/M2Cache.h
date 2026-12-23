@@ -4,11 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
-#include "Engine/Source/Base/Prop.h"
 #include "Engine/Source/Model2/M2Shared.h"
 #include "Engine/Source/Storm/H/stpl.h"
-#include "Engine/Source/Storm/Source/SLock.h"
-#include "Engine/Source/Storm/Source/SThread.h"
 
 class CM2Scene;
 
@@ -33,9 +30,6 @@ class CM2Cache {
         CACHE_BATCH_PARTICLES = 0x80,
         CACHE_FORCE_ADDITIVE_PARTICLE_SORT = 0x100,
         CACHE_RUNTIME_OPTIONS = 0x1A0,
-        CACHE_THREAD_RUNNING = 0x400,
-        CACHE_THREAD_EXIT_REQUESTED = 0x800,
-        CACHE_THREAD_STATE_MASK = 0xC00u,
         CACHE_OPT_TIER1 = 0x2000,
         CACHE_OPT_SHADER_SORT = 0x4000,
         CACHE_OPT_TIER2 = 0x6000,
@@ -44,19 +38,12 @@ class CM2Cache {
 
     static uint32_t s_processorFeatures;
 
-    static uint32_t STORMAPI ThreadProc(void* param);
-
     /* 0000 */ BOOL m_initialized;
     /* 0004 */ uint32_t m_flags;
     /* 0008 */ CM2Shared* m_freeList;
     /* 000C */ CM2Shared** m_freeTail;
     /* 0010 */ CM2Shared* m_shared [1021];
-    /* 1004 */ SThread m_thread;
-    /* 1008 */ SEvent m_threadStart;
-    /* 100C */ SEvent m_threadDone;
-    /* 1010 */ HPROPCONTEXT m_propContext;
-    /* 1014 */ void (*m_threadFunc)(void*);
-    /* 1018 */ void* m_threadParam;
+    // 1004 to 101B: the thread that animated every other model in the original. Jobs takes its place.
     /* 101C */ char unused_101C [64];
     /* 105C */ char unused_105C [64];
     /* 109C */ uint32_t m_updateTime;
@@ -64,7 +51,6 @@ class CM2Cache {
 
     CM2Cache();
     ~CM2Cache();
-    void BeginThread(void (*func)(void*), void* param);
     void ClearSharedHash();
     CM2Shared* CreateShared(const char* name, uint32_t flags);
     void Destroy();
@@ -72,7 +58,6 @@ class CM2Cache {
     int32_t Initialize(uint32_t flags);
     void LinkToSharedUpdateList(CM2Shared* shared);
     void UpdateShared();
-    void WaitThread();
 };
 
 extern CM2ModelHeap* g_modelPool;

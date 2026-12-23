@@ -100,10 +100,10 @@ class CM2Scene {
     /* 013C */ void* m_lastHitOwner;
     /* 0140 */ uint32_t m_liquidTypeId;
     /* 0144 */ uint32_t m_passMask;
+    TSGrowableArray<CM2Model*> m_animateRoots; // The models of m_animateList attached to no other, only valid inside Animate.
 
     static uint32_t s_optFlags;
 
-    static void AnimateThread(void* param);
     static void __stdcall ComputeElementShaders(M2Element* element);
     static int32_t SortAdditiveParticles(uint32_t a, uint32_t b, const void* param);
     static int32_t SortDoodad(uint32_t a, uint32_t b, const void* param);
@@ -137,6 +137,8 @@ class CM2Scene {
     CM2Model* DuplicateModel(CM2Model* model, uint32_t flags);
     void* EndHitTest(const C3Vector& start, const C3Vector& end, float& t, int32_t twoPass);
     void* EndHitTestCollisionWorld(const C3Vector& start, const C3Vector& end, float& t);
+    template <class F>
+    void ForModels(uint32_t count, uint32_t grain, F&& func);
     M2HitRec* HitTestCollision(const CM2Model* model, uint32_t pass, const C3Vector& dir, float d, const C3Vector& start, M2HitRec* rec, float& t, M2HitRec* best);
     M2HitRec* HitTestGeometry(const CM2Model* model, uint32_t pass, const C3Vector& dir, float d, const C3Vector& start, M2HitRec* rec, float& t, M2HitRec* best);
     M2HitRec* IntersectHitTestTriangles(const uint16_t* indices, const uint16_t* end, uint32_t vertexStart, const C3Vector& start, uint32_t pass, M2HitRec* rec, float& t, M2HitRec* best);

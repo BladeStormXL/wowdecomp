@@ -8,6 +8,7 @@
 #include "Engine/Source/Model2/M2Data.h"
 #include "Engine/Source/Storm/H/stpl.h"
 #include "Engine/Source/Tempest/C3Spline_Bezier3.h"
+#include "Engine/Source/Tempest/C33Matrix.h"
 #include "Engine/Source/Tempest/C3Vector.h"
 #include "Engine/Source/Tempest/C44Matrix.h"
 #include "Engine/Source/Tempest/C4Quaternion.h"
@@ -69,6 +70,9 @@ class CSortableParticleQueue : public CPriorityQ<CSortableParticleRecord, CSorta
     CSortableParticleQueue(const uint32_t* params);
     CSortableParticleRecord Pop();
     void Push(float depth, CParticle2* particle);
+
+    static CSortableParticleRecord Pop(CSortableParticleRecord* records, uint32_t used);
+    static void Push(CSortableParticleRecord* records, uint32_t used, float depth, CParticle2* particle);
 };
 
 class CParticleEmitter2 {
@@ -122,6 +126,14 @@ class CParticleEmitter2 {
         /* 0018 */ uint32_t m_colorStride;
         /* 001C */ uint32_t m_texCoordStride;
         /* 0020 */ uint32_t m_count;
+        C3Vector m_normalValue; // The same for all. A static in the original.
+    };
+
+    /** From the space of the particles to the view. Statics in the original. */
+    struct ParticleXform {
+        C44Matrix m_particle;
+        C33Matrix m_billboard; // Only set for emitters with USE_BILLBOARD_AXIS.
+        C3Vector m_normal;
     };
 
     struct SimpleKey {
@@ -176,7 +188,6 @@ class CParticleEmitter2 {
     static uint8_t s_noIndexBuffer;
     static CSortableParticleQueue s_pq;
     static float s_rndTable[CParticleEmitter2::RND_TABLE_SIZE];
-    static float s_viewDist;
 
     static void Destroy();
     static void Init();
@@ -249,6 +260,7 @@ class CParticleEmitter2 {
     /* 0218 */ CAaBox m_worldBounds;
     private:
     /* 0230 */ uint32_t m_worldEmitter; // (inferred) Windows only clears this slot.
+    float m_viewDist = 0.0f; // Distance to the eye at the last update. A static in the original.
 
     protected:
     virtual void Sync();
@@ -267,14 +279,16 @@ class CParticleEmitter2 {
     CParticleEmitter2();
     CParticleEmitter2(const CParticleEmitter2& source, int32_t copyParticles);
     CParticleEmitter2* AddRef();
-    void BuildParticleVertices(ParticleVertex& vertex, uint32_t count, const C44Matrix& transform);
-    int32_t BuildVertex(const CParticle2& particle, ParticleVertex& vertex);
+    bool BeginRender(uint32_t first);
+    void BuildParticleVertices(ParticleVertex& vertex, uint32_t count, const ParticleXform& xform, const C44Matrix& transform, CSortableParticleRecord* records);
+    int32_t BuildVertex(const CParticle2& particle, const ParticleXform& xform, ParticleVertex& vertex);
     void ChangeFrameOfReference(const C44Matrix* matrix);
     void CreateChildEmittersFromModel(CM2Scene* scene, const char* name);
     void DecRef();
     void DetermineIfSimple();
     void EmitParticle(float time, const C44Matrix& transform);
     void FillOutParticleVertex(void* buffer, EGxVertexBufferFormat format, ParticleVertex* vertex);
+    uint32_t GetDrawnParticles() const;
     uint32_t GetNumBatches();
     uint32_t GetNumParticleModels();
     uint32_t GetNumPrimitives();
@@ -283,14 +297,17 @@ class CParticleEmitter2 {
     bool IsModelEmitter() const {
         return this->m_particle.particleType == PT_MODEL;
     }
+    uint32_t GetSortRecords() const;
     BOOL HasLiveParticles();
+    bool IsEmitting() const;
+    bool NeedsSerialUpdate() const;
     void InterpolateAllTracks(const CParticle2& particle, CImVector* color, C2Vector* scale, int32_t* headCell, int32_t* tailCell);
     void InterpolateAllTracksSimple(const CParticle2& particle, CImVector* color, C2Vector* scale, int32_t* headCell, int32_t* tailCell);
     CImVector InterpolateColorTrack(float t);
     void PlaceParticleModels(const C44Matrix* frameOfReference);
     void RandomizeSpin(const CParticle2& particle, float* spin, float* spinRate);
     void Render(const C44Matrix* frameOfReference, void* buffer, uint32_t first);
-    void RenderParticlesPrep(const C44Matrix* frameOfReference, const C44Matrix& view);
+    void RenderParticlesPrep(const C44Matrix* frameOfReference, const C44Matrix& view, ParticleXform& xform);
     void SetChooseRandomTexture(int32_t choose);
     void SetFollowParams(float speed1, float scale1, float speed2, float scale2);
     void SetMaterial(const CParticleMat& material, HTEXTURE texture);
@@ -309,6 +326,7 @@ class CParticleEmitter2 {
     void Update(float deltaTime, const C44Matrix& transform, const C3Vector& viewPos, const C44Matrix* frameOfReference);
     int32_t UpdateLiveParticle(float deltaTime, CParticle2* particle, uint32_t index);
     CAaBox& WorldBounds();
+    uint32_t WriteVertices(const C44Matrix* frameOfReference, const C44Matrix& view, const C44Matrix& viewInverse, void* buffer, CSortableParticleRecord* records);
 
     // Runtime m_flags only; distinct from material, batch and M2 file flags.
     // UNKNOWN bits preserve verified update markers/render exclusion without
@@ -357,6 +375,8 @@ class CParticleEmitter2 {
 
     private:
     void EmitNewParticles(float deltaTime, const C44Matrix& transform);
+    uint32_t GetChildAllocation(const CParticleEmitter2* child) const;
+    float GetExpectedParticles() const;
     void SyncAllocation(uint32_t count);
     void SyncReserve(uint32_t arraySize, uint32_t oldSize, uint32_t oldReserve);
 };
