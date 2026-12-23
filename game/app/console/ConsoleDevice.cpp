@@ -170,8 +170,9 @@ void ConsoleDeviceDestroy() {
 
 /**
  * Brings a format to what the screen can show. Full screen, or in a window larger than the desktop, a size the screen
- * does not have gives way to the largest of the usual ones below it that the screen has. A refresh rate the screen does
- * not have at that size gives way to the nearest one it has.
+ * does not have gives way to the desktop's own size and rate, and where the desktop is not known, to the largest of the
+ * usual sizes below it that the screen has. A refresh rate the screen does not have at that size gives way to the
+ * nearest one it has.
  */
 void ValidateFormatMonitor(CGxFormat& fmt) {
     static const std::array<C2iVector, 7> s_usualSizes = { {
@@ -200,10 +201,18 @@ void ValidateFormatMonitor(CGxFormat& fmt) {
     CGxMonitorMode desktop;
     desktop.size.x = 0;
     desktop.size.y = 0;
+    const bool desktopKnown = GxAdapterDesktopMode(desktop);
 
-    if (!fmt.window || !GxAdapterDesktopMode(desktop) || desktop.size.x < fmt.size.x || desktop.size.y < fmt.size.y) {
+    if (!fmt.window || !desktopKnown || desktop.size.x < fmt.size.x || desktop.size.y < fmt.size.y) {
         C2iVector size = fmt.size;
         auto usual = s_usualSizes.begin();
+
+        if (desktopKnown && screenHasSize(desktop.size) && !screenHasSize(size)) {
+            // A size kept from another screen: the usual sizes are of another shape than most screens of today.
+            GxLog("ValidateFormatMonitor(): the screen has no size %d x %d, set to the desktop's %d x %d", size.x, size.y, desktop.size.x, desktop.size.y);
+            size = desktop.size;
+            fmt.refreshRate = desktop.refreshRate;
+        }
 
         while (!screenHasSize(size)) {
             usual = std::find_if(usual, s_usualSizes.end(), [&size](const C2iVector& smaller) { return smaller.x < size.x && smaller.y < size.y; });
