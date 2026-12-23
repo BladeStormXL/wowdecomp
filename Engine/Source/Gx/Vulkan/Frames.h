@@ -89,9 +89,20 @@ class Frames {
         std::vector<Buffer> blocks;
         size_t block = 0;
         VkDeviceSize blockOffset = 0;
+#ifdef WOWDECOMP_DEBUG_FEATURES
+        /// Timestamps: the start of the uploads, the start of the draws, their end.
+        VkQueryPool times = VK_NULL_HANDLE;
+        bool uploadsTimed = false;
+        bool drawsTimed = false;
+#endif
     };
 
     void Collect();
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    void CreateTimes(Slot& slot);
+    /// Counts the GPU time of a submission that has run (GxPerf_GpuMicroseconds).
+    void ReadTimes(Slot& slot);
+#endif
 
     Context* m_context = nullptr;
     VkSemaphore m_timeline = VK_NULL_HANDLE;
@@ -102,6 +113,10 @@ class Frames {
     std::deque<Retired> m_retired;
     /// The device is lost: nothing is submitted any more, and every submission counts as done.
     bool m_lost = false;
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    /// When the GPU ended the last submission counted: the next one is counted from there at the earliest.
+    uint64_t m_timesEnd = 0;
+#endif
 };
 
 /**

@@ -1,6 +1,7 @@
 #include "Engine/Source/Gx/Vulkan/Frames.h"
 #include <algorithm>
 #include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
+#include "Engine/Source/Gx/GxPerf.h"
 
 namespace GxVk {
 
@@ -58,6 +59,9 @@ bool Frames::Create(Context& context) {
         slot.draws = commands[1];
         context.Name(VK_OBJECT_TYPE_COMMAND_BUFFER, reinterpret_cast<uint64_t>(slot.uploads), "Uploads");
         context.Name(VK_OBJECT_TYPE_COMMAND_BUFFER, reinterpret_cast<uint64_t>(slot.draws), "Draws");
+#ifdef WOWDECOMP_DEBUG_FEATURES
+        this->CreateTimes(slot);
+#endif
     }
 
     return true;
@@ -80,6 +84,10 @@ void Frames::Destroy() {
             context.DestroyBuffer(block);
         }
 
+#ifdef WOWDECOMP_DEBUG_FEATURES
+        vkDestroyQueryPool(context.m_device, slot.times, nullptr);
+#endif
+
         if (slot.pool) {
             vkDestroyCommandPool(context.m_device, slot.pool, nullptr);
         }
@@ -97,6 +105,13 @@ VkCommandBuffer Frames::Commands() {
 
     if (!slot.drawsOpen) {
         slot.drawsOpen = Begin(slot.draws);
+#ifdef WOWDECOMP_DEBUG_FEATURES
+        slot.drawsTimed = slot.times && slot.drawsOpen;
+
+        if (slot.drawsTimed) {
+            vkCmdWriteTimestamp2(slot.draws, VK_PIPELINE_STAGE_2_NONE, slot.times, 1);
+        }
+#endif
 
         if (this->m_onBegin) {
             this->m_onBegin(slot.draws, this->m_onBeginParam);
@@ -111,6 +126,13 @@ VkCommandBuffer Frames::Uploads() {
 
     if (!slot.uploadsOpen) {
         slot.uploadsOpen = Begin(slot.uploads);
+#ifdef WOWDECOMP_DEBUG_FEATURES
+        slot.uploadsTimed = slot.times && slot.uploadsOpen;
+
+        if (slot.uploadsTimed) {
+            vkCmdWriteTimestamp2(slot.uploads, VK_PIPELINE_STAGE_2_NONE, slot.times, 0);
+        }
+#endif
     }
 
     return slot.uploads;
@@ -267,6 +289,44 @@ static void EndUploads(VkCommandBuffer commands, bool meshShader) {
     vkCmdPipelineBarrier2(commands, &dependency);
 }
 
+#ifdef WOWDECOMP_DEBUG_FEATURES
+void Frames::CreateTimes(Slot& slot) {
+    const VkPhysicalDeviceLimits& limits = this->m_context->m_properties.limits;
+    VkQueryPoolCreateInfo info = { VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO };
+    info.queryType = VK_QUERY_TYPE_TIMESTAMP;
+    info.queryCount = 3;
+
+    if (limits.timestampComputeAndGraphics && Check(vkCreateQueryPool(this->m_context->m_device, &info, nullptr, &slot.times), "vkCreateQueryPool (times)")) {
+        vkResetQueryPool(this->m_context->m_device, slot.times, 0, info.queryCount);
+    }
+}
+
+void Frames::ReadTimes(Slot& slot) {
+    const VkDevice device = this->m_context->m_device;
+    uint64_t start = 0;
+    uint64_t end = 0;
+
+    if (slot.drawsTimed && vkGetQueryPoolResults(device, slot.times, slot.uploadsTimed ? 0 : 1, 1, sizeof(start), &start, sizeof(start), VK_QUERY_RESULT_64_BIT) == VK_SUCCESS
+        && vkGetQueryPoolResults(device, slot.times, 2, 1, sizeof(end), &end, sizeof(end), VK_QUERY_RESULT_64_BIT) == VK_SUCCESS) {
+        start = std::max(start, this->m_timesEnd);
+
+        if (end > start) {
+            const double microseconds = static_cast<double>(end - start) * this->m_context->m_properties.limits.timestampPeriod * 0.001;
+            GxPerfAdd(GxPerf_GpuMicroseconds, static_cast<uint32_t>(microseconds + 0.5));
+        }
+
+        this->m_timesEnd = end;
+    }
+
+    if (slot.times) {
+        vkResetQueryPool(device, slot.times, 0, 3);
+    }
+
+    slot.uploadsTimed = false;
+    slot.drawsTimed = false;
+}
+#endif
+
 uint64_t Frames::Submit(VkSemaphore wait, VkSemaphore signal) {
     Slot& slot = this->m_slots[this->m_slot];
     VkCommandBufferSubmitInfo commands[2] = {};
@@ -280,6 +340,12 @@ uint64_t Frames::Submit(VkSemaphore wait, VkSemaphore signal) {
     }
 
     if (slot.drawsOpen) {
+#ifdef WOWDECOMP_DEBUG_FEATURES
+        if (slot.drawsTimed) {
+            vkCmdWriteTimestamp2(slot.draws, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, slot.times, 2);
+        }
+#endif
+
         Check(vkEndCommandBuffer(slot.draws), "vkEndCommandBuffer (draws)");
         commands[commandCount].sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO;
         commands[commandCount++].commandBuffer = slot.draws;
@@ -331,6 +397,9 @@ uint64_t Frames::Submit(VkSemaphore wait, VkSemaphore signal) {
     this->m_slot = (this->m_slot + 1) % FRAMES_IN_FLIGHT;
     Slot& next = this->m_slots[this->m_slot];
     this->Wait(next.submission);
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    this->ReadTimes(next);
+#endif
     this->Done(submission);
     this->Collect();
     Check(vkResetCommandPool(this->m_context->m_device, next.pool, 0), "vkResetCommandPool");
