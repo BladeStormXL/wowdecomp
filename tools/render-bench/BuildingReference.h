@@ -56,11 +56,15 @@ struct ReferenceLight {
     C3Vector emissive;
     /// All of it is behind something, for a light of this direction.
     bool shadowed = false;
+    /// The part of it that comes from inside too, but not from one unit over this plane on, and less and less up to there.
+    bool shadowedInside = false;
+    C4Vector cutoff;
     C3Vector shadowDirection;
     float fogStart = 0.0f;
     float fogEnd = 0.0f;
     float fogDensity = 0.0f;
     C3Vector fogColor;
+    C3Vector fogColorInside;
 };
 
 struct ReferencePicture {

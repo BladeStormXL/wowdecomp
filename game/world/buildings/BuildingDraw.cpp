@@ -224,41 +224,46 @@ uint32_t FindLight(WorldRenderer& renderer, const CMapObjGroup& group, LIGHTING 
         }
     }
 
-    // The two fogs have one place and two colors, which only differ far from the doors: there most of what is between them is inside.
-    SetFog(record, fogged, (inside || lighting >= BETWEEN) && s_placed.group->flags & MAPOBJ_FLAG_INT_FOG);
+    SetFog(record, fogged, inside && s_placed.group->flags & MAPOBJ_FLAG_INT_FOG);
     std::array<GxVk::LocalLightGpu, std::extent_v<decltype(CM2Lighting::m_lights)>> locals = {};
     number = renderer.AddLight(record, std::span(locals).first(FindLocalLights(locals)));
     return number;
 }
 
-uint32_t FindLightOfBatch(WorldRenderer& renderer, const CMapObjGroup& group, bool between, const BuildingMaterial& material) {
+LIGHTING LightingOf(const CMapObjGroup& group, bool between, const BuildingMaterial& material) {
     const bool unlit = material.flags & BuildingMaterial::F_UNLIT;
     const bool window = material.flags & BuildingMaterial::F_WINDOW;
 
     if (between) {
-        return FindLight(renderer, group, unlit ? BETWEEN_UNLIT : window ? BETWEEN_WINDOW : BETWEEN, !(material.flags & BuildingMaterial::F_UNFOGGED));
+        return unlit ? BETWEEN_UNLIT : window ? BETWEEN_WINDOW : BETWEEN;
     }
 
     if (group.flags & BuildingGroup::F_EXTERIOR_CLASSIFICATION_MASK) {
-        return FindLight(renderer, group, unlit ? OUTSIDE_UNLIT : OUTSIDE, true);
+        return unlit ? OUTSIDE_UNLIT : OUTSIDE;
     }
 
-    return FindLight(renderer, group, window ? INSIDE_WINDOW : INSIDE, true);
+    return window ? INSIDE_WINDOW : INSIDE;
 }
 
 /**
- * The light a material gives by itself: windows at night, and the whole building when the player points at it.
+ * The light a material gives by itself: windows at night, and the whole building when the player points at it. An unlit surface has
+ * neither, as in the game.
  *
  * @param[out] parameters  for InstanceGpu::parameters
  * @return                 false when there is no room
  */
-bool FindGlow(WorldRenderer& renderer, BuildingDrawData::Material& drawn, const BuildingMaterial& material, uint32_t& parameters) {
+bool FindGlow(WorldRenderer& renderer, BuildingDrawData::Material& drawn, const BuildingMaterial& material, LIGHTING lighting, uint32_t& parameters) {
+    parameters = 0;
+
+    if (lighting == OUTSIDE_UNLIT) {
+        return true;
+    }
+
     const CImVector own = material.flags & BuildingMaterial::F_SIDN ? material.frameSidnColor : CImVector();
     const CImVector highlight = s_placed.highlighted ? DayNight::GetInfo()->light1.ambient : CImVector();
     // As the game: in whole steps, and half of it.
     const auto add = [](uint32_t a, uint32_t b) { return static_cast<uint8_t>(std::min(a + b, 255u) >> 1); };
     const CImVector sum(add(own.b, highlight.b), add(own.g, highlight.g), add(own.r, highlight.r), 0);
-    parameters = 0;
 
     if (!sum.r && !sum.g && !sum.b) {
         return true;
@@ -418,11 +423,14 @@ bool BuildingDraw::AddGroup(CMapObjGroup& group, uint32_t index) {
         }
 
         const BuildingMaterial& material = building.root->materials[batch.material];
-        instance.light = FindLightOfBatch(*renderer, group, i < group.transBatchCount, material);
+        const LIGHTING lighting = LightingOf(group, i < group.transBatchCount, material);
+        // As the game, which reads the flag nowhere else.
+        const bool fogged = lighting < BETWEEN || !(material.flags & BuildingMaterial::F_UNFOGGED);
+        instance.light = FindLight(*renderer, group, lighting, fogged);
         instance.material = drawn->number.value;
 
         // In a record 0 is the number of something else than what is meant.
-        if (!instance.object || !instance.light || !FindGlow(*renderer, *drawn, material, instance.parameters)) {
+        if (!instance.object || !instance.light || !FindGlow(*renderer, *drawn, material, lighting, instance.parameters)) {
             s_frame.refused = true;
             continue;
         }

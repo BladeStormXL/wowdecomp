@@ -57,13 +57,17 @@
 #define GXVK_LIGHT_TINTED 1 // what the sun, the ambient and the local lights give, times the vertex colour
 #define GXVK_LIGHT_ADDED 2 // half of it, added to the vertex colour: that one is a light too, made in advance
 // GXVK_LIGHT_ADDED, between two lights: the alpha of the vertex colour is how much of the sun reaches the vertex, and goes from the
-// ambient light and the shadow of LightGpu::inside to those of this one. All else is that of this one. For the newer buildings alone.
+// ambient light, the shadow and the color of the fog of LightGpu::inside to those of this one. All else is that of this one. For the
+// newer buildings alone.
 #define GXVK_LIGHT_BETWEEN 3
 
 // ShadowGpu::rule. A LightGpu without a ShadowGpu gives no shadow, and a pipeline may leave them all out.
 #define GXVK_SHADOW_NEAR 1 // the near map alone, faded out before it ends
 #define GXVK_SHADOW_BANDS 2 // it, and the three bands, which are drawn again only now and then
 #define GXVK_SHADOW_DYNAMIC_BANDS 3 // the same with bands drawn each frame: they hold what moves too, and nothing has to fade
+
+// The locations between the vertices and the pixels, four numbers each: with the position, all the weakest card has to take.
+#define GXVK_WORLD_LOCATIONS 14
 
 // The specialization constants.
 #define GXVK_WORLD_CONSTANT_FORMULA 0

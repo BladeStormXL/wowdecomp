@@ -33,12 +33,13 @@ struct Varyings {
     /// At the centroid, as the game has every color. At the centre of a pixel the triangle only touches, with several samples, it would
     /// be a light from outside of the triangle, often far too bright.
     [[vk::location(0)]] centroid float4 color : COLOR0;
-    [[vk::location(2)]] float fog : FOG;
+    /// What is left of a color in the fog, and how much of the light comes from outside: 1 but between the two.
+    [[vk::location(2)]] float2 fogOutside : FOG;
     // What the pixels of a triangle share is read from the tables once a vertex, not once a pixel. It is packed: each number that
     // goes to a pixel costs it more than the work to take it apart.
     SurfacePlace surface;
-    /// Eight bits each: the fog's color, red in the low ones, and the alpha a pixel needs.
-    [[vk::location(4)]] nointerpolation uint fogColorAlphaTest : FOGCOLOR;
+    /// Eight bits each: the fog's color, red in the low ones, and the alpha a pixel needs. Then the color of the fog of inside.
+    [[vk::location(4)]] nointerpolation uint2 fogColors : FOGCOLOR;
     ShadowPlace shadow;
 };
 
@@ -61,11 +62,11 @@ Varyings WorldVs(VertexInput input) {
     Varyings output;
     output.position = mul(float4(position, 1.0), view.viewProjection);
     output.position.y = -output.position.y;
-    output.fog = FogFactor(light, distance);
+    output.fogOutside = float2(FogFactor(light, distance), 1.0);
     output.surface = FindSurface(material, input.texcoord0, input.texcoord1, HasInput(GXVK_INPUT_COLOR0 + 1) ? input.color1.a : GXVK_LAYER_WITHOUT_COLOR);
     // The game's hardware cuts the limit to 8 bits. One that is a whole number stays one.
     const float alphaTest = material.alphaTest * (material.flags & GXVK_MATERIAL_CUTOUT ? tint.a : 1.0);
-    output.fogColorAlphaTest = PackColor(float4(light.fogColor, floor(alphaTest * 255.0 + 0.001) / 255.0));
+    output.fogColors = PackColor(float4(light.fogColor, floor(alphaTest * 255.0 + 0.001) / 255.0));
     output.shadow = FindShadow(kShadow ? light.shadow : 0, position, normal, distance);
     output.shadow.alphaTest = alphaTest;
 
@@ -75,8 +76,11 @@ Varyings WorldVs(VertexInput input) {
 
     if (IsBuilding()) {
         if (light.rule == GXVK_LIGHT_BETWEEN) {
-            output.shadow = BetweenShadows(output.shadow, kShadow ? GetLight(light.inside).shadow : 0, position, color.a);
-            light = LightBetween(light, color.a);
+            const LightGpu inside = GetLight(light.inside);
+            output.shadow = BetweenShadows(output.shadow, kShadow ? inside.shadow : 0, position);
+            output.fogColors.y = PackColor(float4(inside.fogColor, 1.0));
+            output.fogOutside.y = color.a;
+            light = LightBetween(light, inside, color.a);
         }
 
         color.a = 1.0;
@@ -96,15 +100,18 @@ Varyings WorldVs(VertexInput input) {
 float4 WorldPs(Varyings input) : SV_Target {
     const Surface surface = GetSurface(input.surface);
     float4 color = float4(surface.color * (input.color.rgb + surface.baked), surface.alpha * input.color.a);
-    const float4 fogColorAlphaTest = UnpackColor(input.fogColorAlphaTest);
+    const bool receivesShadow = kShadow && input.shadow.ruleInside.x != 0;
+    float3 fogColor = UnpackColor(input.fogColors.x).rgb;
 
-    const bool receivesShadow = kShadow && input.shadow.rule != 0;
+    if (IsBuilding()) {
+        fogColor = lerp(UnpackColor(input.fogColors.y).rgb, fogColor, input.fogOutside.y);
+    }
 
     // A program that may leave a pixel out has the card write the depth late, whatever it does: so not where nothing is tested.
     if (kAlphaTest) {
         // The game leaves the test to the hardware, which makes it on the 8 bits of the target. But where there is a shadow the
         // program makes it itself, on the whole values.
-        const bool passes = receivesShadow ? color.a >= input.shadow.alphaTest : round(saturate(color.a) * 255.0) >= float(input.fogColorAlphaTest >> 24);
+        const bool passes = receivesShadow ? color.a >= input.shadow.alphaTest : round(saturate(color.a) * 255.0) >= float(input.fogColors.x >> 24);
 
         if (!passes) {
             discard;
@@ -113,8 +120,8 @@ float4 WorldPs(Varyings input) : SV_Target {
 
     // The light the surface gives by itself is darkened too.
     [branch] if (receivesShadow) {
-        color.rgb *= ShadowLeaves(input.shadow);
+        color.rgb *= ShadowLeaves(input.shadow, input.fogOutside.y);
     }
 
-    return float4(lerp(fogColorAlphaTest.rgb, color.rgb * 2.0 + surface.glow, input.fog), color.a);
+    return float4(lerp(fogColor, color.rgb * 2.0 + surface.glow, input.fogOutside.x), color.a);
 }

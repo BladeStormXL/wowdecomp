@@ -58,8 +58,8 @@ float2 Reflect(ViewGpu view, float3 position, float3 normal) {
 
 /// The light a vertex between inside and outside receives.
 /// @param outside  how much of it comes from outside
-LightGpu LightBetween(LightGpu light, float outside) {
-    light.ambient = lerp(GetLight(light.inside).ambient, light.ambient, outside);
+LightGpu LightBetween(LightGpu light, LightGpu inside, float outside) {
+    light.ambient = lerp(inside.ambient, light.ambient, outside);
     light.sunColor *= outside;
     return light;
 }

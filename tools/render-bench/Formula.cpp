@@ -134,6 +134,8 @@ struct Look {
     bool faded = false;
     /// The shadow of the reference: all is in it.
     bool allShadowed = false;
+    /// The same for the light of inside, which has a near map of its own.
+    bool insideShadowed = false;
 };
 
 /** Draws of the client with ones of the world between them: how each of them looks. */
@@ -203,6 +205,7 @@ const Look LOOKS[] = {
 const Look BUILDING_LOOKS[] = {
     { .name = "building-0", .rule = GXVK_LIGHT_ADDED, .fog = true, .emissive = true, .blend = GxBlend_Alpha, .depth = false, .shader = 0 },
     { .name = "building-0-unlit", .rule = GXVK_LIGHT_NONE, .fog = true, .shader = 0 },
+    { .name = "building-4-unlit-emissive", .rule = GXVK_LIGHT_NONE, .fog = true, .emissive = true, .shader = 4 },
     { .name = "building-0-key", .rule = GXVK_LIGHT_ADDED, .localLights = 1, .blend = GxBlend_AlphaKey, .shadow = GXVK_SHADOW_BANDS, .shader = 0 },
     { .name = "building-4", .rule = GXVK_LIGHT_ADDED, .localLights = 2, .fog = true, .blend = GxBlend_Alpha, .depth = false, .shader = 4 },
     { .name = "building-4-wrap-v", .rule = GXVK_LIGHT_ADDED, .shader = 4, .wrapU = false },
@@ -251,6 +254,9 @@ const Referenced REFERENCED[] = {
     { { .name = "reference-between-4", .rule = GXVK_LIGHT_BETWEEN, .fog = true, .shader = 4, .smooth = true } },
     { { .name = "reference-between-7", .rule = GXVK_LIGHT_BETWEEN, .fog = true, .emissive = true, .shader = 7, .smooth = true, .allShadowed = true } },
     { { .name = "reference-between-0", .rule = GXVK_LIGHT_BETWEEN, .blend = GxBlend_Alpha, .shader = 0, .smooth = true } },
+    { { .name = "reference-between-inside-shadow", .rule = GXVK_LIGHT_BETWEEN, .fog = true, .shader = 4, .smooth = true, .insideShadowed = true } },
+    { { .name = "reference-between-shadows", .rule = GXVK_LIGHT_BETWEEN, .shader = 13, .smooth = true, .allShadowed = true, .insideShadowed = true } },
+    { { .name = "reference-between-cutoff", .rule = GXVK_LIGHT_BETWEEN, .fog = true, .cutoff = true, .shader = 4, .smooth = true, .allShadowed = true, .insideShadowed = true } },
     // A texture is missing: the number is as 4.
     { { .name = "reference-13-lacking", .rule = GXVK_LIGHT_ADDED, .blend = GxBlend_Alpha, .shader = 13, .textures = 0x1, .smooth = true } },
     { { .name = "reference-7-lacking", .rule = GXVK_LIGHT_ADDED, .blend = GxBlend_Alpha, .shader = 7, .textures = 0x3, .smooth = true } },
@@ -327,6 +333,7 @@ constexpr float FOG_START = 4.0f;
 constexpr float FOG_END = 30.0f;
 constexpr float FOG_DENSITY = 1.3f;
 const CImVector FOG_COLOR(180, 140, 90, 255);
+const CImVector FOG_COLOR_INSIDE(60, 150, 210, 255);
 const CImVector CLEAR_COLOR(70, 40, 30, 255);
 
 /// A color of ours may be that far from the game's.
@@ -1057,39 +1064,54 @@ uint32_t AddShadow(WorldRenderer& renderer, const Look& look, bool cameraSpace) 
     return renderer.AddShadow(shadow);
 }
 
-/** One with all in it, whatever its place. */
-uint32_t AddWholeShadow(WorldRenderer& renderer) {
+/**
+ * One with all in it, whatever its place.
+ *
+ * @param banded  the first band has it and the near map nothing, else the near one, which the cutoff of the look cuts
+ * @param dark    without it no map has anything
+ */
+uint32_t AddWholeShadow(WorldRenderer& renderer, const Look& look, bool banded, bool dark) {
     GxVk::ShadowGpu shadow = {};
-    shadow.rule = GXVK_SHADOW_NEAR;
+    shadow.rule = banded ? GXVK_SHADOW_BANDS : GXVK_SHADOW_NEAR;
     shadow.texelSize = 1.0f / SHADOW_MAP_SIZE;
     Set(shadow.mapDirection, SHADOW_DIRECTION);
-    // In the middle of a map that is 0 everywhere.
+
+    if (!banded) {
+        const C4Vector cutoff = CutoffPlane(look, false);
+        std::copy_n(&cutoff.x, std::size(shadow.cutoff), shadow.cutoff);
+    }
+
+    // In the middle of a map that is 0 everywhere. One without a texture is white: nothing is in it.
     shadow.toMap[0][11] = 0.5f;
-    shadow.maps[0] = renderer.TextureWord(s_shadowMaps[0][0]);
+    shadow.toMap[1][11] = 0.5f;
+    shadow.maps[banded] = dark ? renderer.TextureWord(s_shadowMaps[0][0]) : 0;
     return renderer.AddShadow(shadow);
 }
 
 uint32_t AddLight(WorldRenderer& renderer, const Look& look, bool cameraSpace) {
     GxVk::LightGpu light = {};
-    light.shadow = look.allShadowed ? AddWholeShadow(renderer) : look.shadow ? AddShadow(renderer, look, cameraSpace) : 0;
-    s_refused |= (look.shadow || look.allShadowed) && !light.shadow;
+    light.shadow = look.allShadowed || look.insideShadowed ? AddWholeShadow(renderer, look, look.insideShadowed, look.allShadowed) : look.shadow ? AddShadow(renderer, look, cameraSpace) : 0;
+    s_refused |= (look.shadow || look.allShadowed || look.insideShadowed) && !light.shadow;
     light.rule = look.rule;
     Set(light.sunDirection, cameraSpace ? DirectionInView(SUN_DIRECTION) : SUN_DIRECTION);
     Set(light.sunColor, look.inside ? C3Vector(0.0f, 0.0f, 0.0f) : SUN_COLOR);
     Set(light.ambient, look.inside ? AMBIENT_INSIDE : AMBIENT);
 
     if (look.rule == GXVK_LIGHT_BETWEEN) {
-        // Only its ambient light and its shadow are to be read: the rest would show.
+        // Only its ambient light, its shadow and the color of its fog are to be read: the rest would show.
         GxVk::LightGpu inside = {};
         inside.rule = GXVK_LIGHT_NONE;
         Set(inside.ambient, AMBIENT_INSIDE);
         Set(inside.sunColor, C3Vector(1.0f, 0.0f, 1.0f));
         inside.fogOffset = 0.3f;
 
-        if (look.shadow) {
+        const C4Vector fogColor(FOG_COLOR_INSIDE);
+        Set(inside.fogColor, C3Vector(fogColor.x, fogColor.y, fogColor.z));
+
+        if (look.shadow || look.insideShadowed) {
             Look nearOnly = look;
             nearOnly.shadow = GXVK_SHADOW_NEAR;
-            inside.shadow = AddShadow(renderer, nearOnly, cameraSpace);
+            inside.shadow = look.insideShadowed ? AddWholeShadow(renderer, look, false, true) : AddShadow(renderer, nearOnly, cameraSpace);
             s_refused |= !inside.shadow;
         }
 
@@ -1097,7 +1119,7 @@ uint32_t AddLight(WorldRenderer& renderer, const Look& look, bool cameraSpace) {
         s_refused |= !light.inside;
     }
 
-    const C4Vector fogColor(FOG_COLOR);
+    const C4Vector fogColor(look.inside ? FOG_COLOR_INSIDE : FOG_COLOR);
     Set(light.fogColor, C3Vector(fogColor.x, fogColor.y, fogColor.z));
     light.fogDensity = look.fog ? FOG_DENSITY : 1.0f;
     light.fogScale = look.fog ? FogScale() : 0.0f;
@@ -1182,7 +1204,7 @@ void DrawWithOurs(const Scene& scene, MaterialNumber material, bool instanced) {
     draw.pipeline.formula = SetMaterial(renderer, look, ofFormula);
     draw.pipeline.vertices = scene.mesh->format;
     draw.pipeline.blend = look.blend;
-    draw.pipeline.shadow = look.shadow || look.looksForShadow || look.allShadowed;
+    draw.pipeline.shadow = look.shadow || look.looksForShadow || look.allShadowed || look.insideShadowed;
     draw.pipeline.depthTest = look.depth;
     draw.pipeline.depthWrite = look.depth;
     draw.pipeline.depthFunc = look.depthFunc;
@@ -1343,7 +1365,7 @@ bool CompareReference(const Referenced& referenced, const std::string& folder) {
     const Scene scene = { look, referenced.colorless ? &s_colorlessPatch : &s_patch, { place }, false };
     Prepare();
 
-    if (look.allShadowed) {
+    if (look.allShadowed || look.insideShadowed) {
         CGxTex* color;
         CGxTex* depth;
         g_theGxDevicePtr->DeviceGetRenderTarget(GxBuffers_Color, color);
@@ -1378,12 +1400,16 @@ bool CompareReference(const Referenced& referenced, const std::string& folder) {
     light.between = look.rule == GXVK_LIGHT_BETWEEN;
     light.emissive = look.emissive ? EMISSIVE : C3Vector(0.0f, 0.0f, 0.0f);
     light.shadowed = look.allShadowed;
+    light.shadowedInside = look.insideShadowed;
+    light.cutoff = CutoffPlane(look, false);
     light.shadowDirection = SHADOW_DIRECTION;
     light.fogStart = FOG_START;
     light.fogEnd = FOG_END;
     light.fogDensity = look.fog ? FOG_DENSITY : 0.0f;
     const C4Vector fogColor(FOG_COLOR);
     light.fogColor = C3Vector(fogColor.x, fogColor.y, fogColor.z);
+    const C4Vector fogColorInside(FOG_COLOR_INSIDE);
+    light.fogColorInside = C3Vector(fogColorInside.x, fogColorInside.y, fogColorInside.z);
     std::vector<ReferenceVertex> vertices;
 
     for (const BuildingVertex& vertex : s_patch.buildingData) {

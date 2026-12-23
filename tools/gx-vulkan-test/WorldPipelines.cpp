@@ -549,6 +549,24 @@ static void CheckBuildingNumbers() {
 
     Expect(enough, "the textures a number is said to need are all it reads");
 
+    // What each number of a file is made of. Those without a formula of their own yet read no more than that.
+    struct Needed {
+        uint32_t shader;
+        uint32_t textures;
+        bool hasFormula = true;
+    };
+
+    static constexpr Needed NEEDED[] = { { 0, 1 }, { 1, 1 }, { 2, 1 }, { 3, 2 }, { 4, 1 }, { 5, 2 }, { 6, 2 }, { 7, 3 }, { 9, 2, false }, { 10, 1 }, { 11, 3, false }, { 12, 3, false }, { 13, 2 }, { 15, 2, false },
+        { 16, 1 }, { 18, 3, false }, { 19, 2, false }, { 20, 3, false }, { 21, 2 }, { 23, 9, false } };
+    bool known = true;
+
+    for (const Needed& needed : NEEDED) {
+        const uint32_t count = BuildingTextureCount(needed.shader);
+        known &= needed.hasFormula ? count == needed.textures : count && count <= needed.textures;
+    }
+
+    Expect(known, "a number reads the textures the files say it is made of");
+
     // The texture repeats in one of the two directions, whatever the material says.
     static constexpr uint32_t U = GXVK_SAMPLER_WRAP_U << GXVK_TEXTURE_SAMPLER_SHIFT;
     static constexpr uint32_t V = GXVK_SAMPLER_WRAP_V << GXVK_TEXTURE_SAMPLER_SHIFT;

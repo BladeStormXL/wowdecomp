@@ -28,6 +28,7 @@ struct Corner {
         FOG,
         FACING,
         OUTSIDE,
+        HEIGHT,
         VALUES,
     };
 
@@ -123,7 +124,8 @@ Corner Place(const ReferenceVertex& vertex, const ReferenceLight& light, const C
     const C3Vector reflected = way - normal * (2.0f * Dot(way, normal));
     const float fog = powf(std::max((light.fogEnd - seen.z) / (light.fogEnd - light.fogStart), 0.0f), light.fogDensity);
     corner.values = { received.x, received.y, received.z, vertex.layer, vertex.texcoords[0].x, vertex.texcoords[0].y, vertex.texcoords[1].x, vertex.texcoords[1].y, reflected.x, reflected.y, std::min(fog, 1.0f),
-        Dot(light.shadowDirection, vertex.normal), light.between ? vertex.light.w : 1.0f };
+        Dot(light.shadowDirection, vertex.normal), light.between ? vertex.light.w : 1.0f,
+        light.cutoff.x * vertex.position.x + light.cutoff.y * vertex.position.y + light.cutoff.z * vertex.position.z + light.cutoff.w };
     return corner;
 }
 
@@ -170,11 +172,12 @@ C4Vector Shade(const ReferenceSurface& surface, const ReferenceLight& light, con
 
     // A surface along the light is not sure to be in the shadow.
     const float away = 1.2f - fabsf(at[Corner::FACING]);
-    // The light of inside has none.
-    const float dark = light.shadowed ? (1.0f - std::clamp(away * away * away * away, 0.0f, 1.0f)) * at[Corner::OUTSIDE] : 0.0f;
+    const float outside = at[Corner::OUTSIDE];
+    const float shadowed = (light.shadowed ? outside : 0.0f) + (light.shadowedInside ? (1.0f - outside) * (1.0f - std::clamp(at[Corner::HEIGHT], 0.0f, 1.0f)) : 0.0f);
+    const float dark = shadowed * (1.0f - std::clamp(away * away * away * away, 0.0f, 1.0f));
     const C3Vector received = C3Vector(at[Corner::LIGHT_R], at[Corner::LIGHT_G], at[Corner::LIGHT_B]) + baked;
     const C3Vector color = Times(layer.color, received) * (2.0f * (1.0f - SHADOW_STRENGTH * dark)) + added;
-    const C3Vector shown = Mix(light.fogColor, color, at[Corner::FOG]);
+    const C3Vector shown = Mix(Mix(light.fogColorInside, light.fogColor, outside), color, at[Corner::FOG]);
     return Extend(shown, alpha * surface.opacity);
 }
 
