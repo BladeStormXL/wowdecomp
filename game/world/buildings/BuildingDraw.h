@@ -42,9 +42,9 @@ struct BuildingDrawData {
 /**
  * Draws the newer buildings with the programs of the world (WorldRenderer.h). The stock ones keep the client's own.
  *
- * The visible groups are gathered between Begin and End, which draws them all: the solid surfaces in the order the groups came in, from
- * near to far, then the ones that are seen through, from far to near and without writing the depth. Inside a group the order of the file is kept,
- * since some surfaces lie on others.
+ * The visible groups are gathered between Begin and End, which draws the solid surfaces in the order the groups came in. The ones that
+ * are seen through write no depth, so what is drawn after them would cover them: they wait for DrawSeenThrough, and go from the
+ * farthest group to the nearest. Inside a group the order of the file is kept, since some surfaces lie on others.
  *
  * What has no room or no memory is left out of the frame and asked again in the next one. On the main thread.
  */
@@ -69,8 +69,14 @@ void SetGroup(const CMapObjDef& def, const CMapObjDefGroup& group, const CM2Ligh
  */
 bool AddGroup(CMapObjGroup& group, uint32_t index);
 
-/** Draws what was added. */
+/** Draws what was added, but for what is seen through. */
 void End();
+
+/**
+ * Draws the rest, once: after the sky, the solid models and the liquids, and before the models that are seen through. Without
+ * anything to draw it does nothing. What it was not called for is forgotten at the next Begin.
+ */
+void DrawSeenThrough();
 
 /** For the tools: false has the client's own programs draw the newer buildings too, as far as they can. */
 void SetEnabled(bool enabled);

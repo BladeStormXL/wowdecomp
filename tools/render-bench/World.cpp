@@ -34,6 +34,7 @@
 #include "engine/math/geometry/C3Ray.h"
 #include "engine/math/geometry/C3Segment.h"
 #include "game/world/buildings/BuildingData.h"
+#include "game/world/buildings/BuildingDraw.h"
 #include "game/world/buildings/CMapObj.h"
 #include "game/world/buildings/MapObjGroup.h"
 #include "game/world/buildings/MapObjDef.h"
@@ -526,6 +527,7 @@ static void RenderWorld(CGCamera* camera, float elapsedSec) {
     CWorldScene::RenderDetailDoodads();
 
     if (World::SceneCamLiquidStatus(nullptr)) {
+        BuildingDraw::DrawSeenThrough();
         CWorldScene::RenderBarriers(elapsedSec);
         scene->Draw(M2PASS_1);
         CWorldScene::RenderWeather();
@@ -534,6 +536,7 @@ static void RenderWorld(CGCamera* camera, float elapsedSec) {
     } else {
         scene->Draw(M2PASS_2);
         CWorldScene::RenderLiquidPass();
+        BuildingDraw::DrawSeenThrough();
         CWorldScene::RenderWeather();
         CWorldScene::RenderBarriers(elapsedSec);
         scene->Draw(M2PASS_1);
@@ -549,7 +552,7 @@ static void RenderWorld(CGCamera* camera, float elapsedSec) {
     FFX::Finish();
 }
 
-void WorldDraw(float elapsedSec, const std::function<void()>& after) {
+void WorldDrawFrame(float elapsedSec, const std::function<void()>& after) {
     CImVector black;
     black.b = 0x00;
     black.g = 0x00;

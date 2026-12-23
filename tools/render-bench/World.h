@@ -41,7 +41,7 @@ int32_t WorldFindMap(const char* name);
  * @param timeOfDay    in minutes since midnight
  */
 bool WorldOpen(int32_t mapId, const C3Vector& position, float yaw, float pitch, int32_t timeOfDay, const WorldLook& look);
-/** Puts the camera elsewhere, for the next WorldDraw. The angles are those of WorldOpen. */
+/** Puts the camera elsewhere, for the next WorldDrawFrame. The angles are those of WorldOpen. */
 void WorldMoveCamera(const C3Vector& position, float yaw, float pitch);
 void WorldClose();
 
@@ -111,4 +111,4 @@ void WorldSeeAsFarAs(float distance);
  *
  * @param after  called once it is drawn, its view and its projection still set
  */
-void WorldDraw(float elapsedSec, const std::function<void()>& after = {});
+void WorldDrawFrame(float elapsedSec, const std::function<void()>& after = {});

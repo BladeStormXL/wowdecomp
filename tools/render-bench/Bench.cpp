@@ -123,6 +123,7 @@ static const char USAGE[] =
     "  A build with the debug features draws every group, else those seen from outside\n"
     "  After the file, with no space: ,inside puts the camera in the largest group lit as inside, ,group=<n> in that one;\n"
     "  ,time=<HH:MM>, ,yaw=<degrees> and ,pitch=<degrees> as for a scene; ,near=<times> the usual distance;\n"
+    "  ,eye=<x>:<y>:<z> puts the camera there from the origin of the building, looking along yaw and pitch;\n"
     "  ,at=<map>:<x>:<y>:<z> puts the building there, with the fog of the place; ,name=<name> of its picture\n"
     "  -building-list <file>: more of them, one a line\n"
     "  -old-buildings 1: the newer buildings are drawn with the client's own programs, to compare\n"
@@ -207,6 +208,9 @@ struct Scene {
     bool withFog = false;
     /// Times the usual distance from a building.
     float distance = 1.0f;
+    /// Where the camera is from the origin of the building, when it is given.
+    bool hasEye = false;
+    float eye[3] = {};
 };
 
 struct Options {
@@ -520,6 +524,12 @@ static bool OpenBuilding(Scene& scene) {
         printf("%s: no place inside\n", scene.name.c_str());
     }
 
+    if (scene.hasEye) {
+        scene.position[0] = place.x + scene.eye[0];
+        scene.position[1] = place.y + scene.eye[1];
+        scene.position[2] = place.z + scene.eye[2];
+    }
+
     if (scene.withFog) {
         g_theGxDevicePtr->MasterEnableSet(GxMasterEnable_Fog, Gx_Enable);
     }
@@ -744,7 +754,7 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
     }
 
     if (s_step != STEP_DONE) {
-        WorldDraw(worldSec, s_options.shadows && s_takePicture ? CompareShadows : nullptr);
+        WorldDrawFrame(worldSec, s_options.shadows && s_takePicture ? CompareShadows : nullptr);
     }
 }
 
@@ -1180,6 +1190,11 @@ static bool ParseBuildingWord(const std::string& word, Scene& scene) {
     if (sscanf(text, "at=%63[^:]:%f:%f:%f", map, &scene.position[0], &scene.position[1], &scene.position[2]) == 4) {
         scene.map = map;
         scene.withFog = true;
+        return true;
+    }
+
+    if (sscanf(text, "eye=%f:%f:%f", &scene.eye[0], &scene.eye[1], &scene.eye[2]) == 3) {
+        scene.hasEye = true;
         return true;
     }
 

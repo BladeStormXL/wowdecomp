@@ -7,6 +7,7 @@
 #include <span>
 #include <type_traits>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 #include "engine/console/IConsole.h"
 #include "engine/graphics/device/BuildingFormulas.h"
@@ -49,13 +50,15 @@ enum LIGHTING : uint32_t {
 };
 
 struct SeenThrough {
-    /// The place of its group among those of the frame.
+    /// Of its group, from the camera, and the place of the group among those of the frame.
+    float distance;
     uint32_t group;
     WorldDraw draw;
     GxVk::InstanceGpu instance;
 };
 
-struct Frame {
+/** What the visible buildings of a frame have in common. */
+struct BuildingsInView {
     uint32_t number = 0;
     /// Between Begin and End, and once one of the groups is for us.
     bool open = false;
@@ -70,6 +73,8 @@ struct Frame {
     std::vector<WorldDraw> draws;
     std::vector<GxVk::InstanceGpu> instances;
     std::vector<SeenThrough> seenThrough;
+    /// The instance of the first of seenThrough, once they wait for DrawSeenThrough. 0: they are not to be drawn.
+    uint32_t firstSeenThrough = 0;
 };
 
 struct Placed {
@@ -82,7 +87,7 @@ struct Placed {
     uint32_t lights[LIGHTINGS][2] = {};
 };
 
-Frame s_frame;
+BuildingsInView s_frame;
 Placed s_placed;
 bool s_enabled = true;
 
@@ -374,6 +379,9 @@ void BuildingDraw::Begin() {
     s_frame.prepared = false;
     s_frame.view = 0;
     s_frame.shadows = {};
+    // Those of a view whose models were not drawn. Their numbers may be of a frame that is over.
+    s_frame.seenThrough.clear();
+    s_frame.firstSeenThrough = 0;
 }
 
 void BuildingDraw::SetGroup(const CMapObjDef& def, const CMapObjDefGroup& group, const CM2Lighting& lighting, bool highlighted) {
@@ -444,7 +452,7 @@ bool BuildingDraw::AddGroup(CMapObjGroup& group, uint32_t index) {
             s_frame.draws.push_back(draw);
             s_frame.instances.push_back(instance);
         } else {
-            s_frame.seenThrough.push_back({ s_placed.place, draw, instance });
+            s_frame.seenThrough.push_back({ s_placed.group->distanceToCamera, s_placed.place, draw, instance });
         }
     }
 
@@ -453,18 +461,19 @@ bool BuildingDraw::AddGroup(CMapObjGroup& group, uint32_t index) {
 
 void BuildingDraw::End() {
     WorldRenderer* const renderer = g_theGxDevicePtr->World();
-    std::ranges::stable_sort(s_frame.seenThrough, std::ranges::greater(), &SeenThrough::group);
+    std::ranges::stable_sort(s_frame.seenThrough, std::ranges::greater(), [](const SeenThrough& seen) { return std::pair(seen.distance, seen.group); });
 
     for (const SeenThrough& seen : s_frame.seenThrough) {
-        s_frame.draws.push_back(seen.draw);
         s_frame.instances.push_back(seen.instance);
     }
 
-    if (renderer && !s_frame.draws.empty()) {
+    if (renderer && !s_frame.instances.empty()) {
         const uint32_t first = renderer->AddInstances(s_frame.instances);
+        const uint32_t solid = static_cast<uint32_t>(s_frame.draws.size());
         s_frame.refused |= !first;
+        s_frame.firstSeenThrough = first ? first + solid : 0;
 
-        for (uint32_t i = 0; first && i < s_frame.draws.size(); i++) {
+        for (uint32_t i = 0; first && i < solid; i++) {
             renderer->DrawWorld(s_frame.draws[i], first + i, 1);
         }
     }
@@ -481,8 +490,20 @@ void BuildingDraw::End() {
     s_frame.objects.clear();
     s_frame.draws.clear();
     s_frame.instances.clear();
-    s_frame.seenThrough.clear();
     s_placed = {};
+}
+
+void BuildingDraw::DrawSeenThrough() {
+    WorldRenderer* const renderer = g_theGxDevicePtr->World();
+
+    if (renderer && s_frame.firstSeenThrough) {
+        for (uint32_t i = 0; i < s_frame.seenThrough.size(); i++) {
+            renderer->DrawWorld(s_frame.seenThrough[i].draw, s_frame.firstSeenThrough + i, 1);
+        }
+    }
+
+    s_frame.seenThrough.clear();
+    s_frame.firstSeenThrough = 0;
 }
 
 void BuildingDraw::SetEnabled(bool enabled) {

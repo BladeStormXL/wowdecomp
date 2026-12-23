@@ -85,6 +85,7 @@
 #include "game/ui/input/UIBindings.h"
 #include "game/ui/macros/UIMacros.h"
 #include "game/world/Barrier.h"
+#include "game/world/buildings/BuildingDraw.h"
 #include "game/world/lighting/DayNight.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
 #include "game/world/time/FrameTime.h"
@@ -1704,7 +1705,9 @@ void CGWorldFrame::OnWorldRender() {
     }
     CWorldScene::RenderDetailDoodads();
 
+    // The walls that are seen through are on the camera's side of the liquid, as most of what is seen through.
     if (World::SceneCamLiquidStatus(nullptr)) {
+        BuildingDraw::DrawSeenThrough();
         CWorldScene::RenderBarriers(this->m_elapsedSec);
         {
             PROFILE_ZONE_N("M2 draw pass 1");
@@ -1722,6 +1725,7 @@ void CGWorldFrame::OnWorldRender() {
             scene->Draw(M2PASS_2);
         }
         CWorldScene::RenderLiquidPass();
+        BuildingDraw::DrawSeenThrough();
         CWorldScene::RenderWeather();
         CWorldScene::RenderBarriers(this->m_elapsedSec);
         {
