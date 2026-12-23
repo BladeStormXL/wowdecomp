@@ -271,7 +271,6 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
     REQUIRE(core.features, textureCompressionBC)
     REQUIRE(core.features, samplerAnisotropy)
     REQUIRE(core.features, shaderClipDistance)
-    REQUIRE(core.features, shaderInt64)
     REQUIRE(core.features, independentBlend)
     REQUIRE(core.features, occlusionQueryPrecise)
     REQUIRE(v11, shaderDrawParameters)

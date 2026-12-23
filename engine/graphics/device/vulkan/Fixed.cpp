@@ -375,7 +375,7 @@ bool CGxDeviceVulkan::ISyncFixedVertex() {
         }
 
         block.fog = { value(GxRs_FogStart).m_data.f[0], value(GxRs_FogEnd).m_data.f[0], 0.0f, 0.0f };
-        block.point = { state.pointSize, value(GxRs_PointScaleMin).m_data.f[0], value(GxRs_PointScaleMax).m_data.f[0], this->IViewport().height };
+        block.pointSize = { state.pointSize, value(GxRs_PointScaleMin).m_data.f[0], value(GxRs_PointScaleMax).m_data.f[0], this->IViewport().height };
         block.pointScale = Vector(*reinterpret_cast<const C3Vector*>(value(GxRs_PointScaleAttenuation).m_data.f), 0.0f);
 
         for (uint32_t i = 0; i < GXVK_FIXED_CLIP_PLANES; i++) {

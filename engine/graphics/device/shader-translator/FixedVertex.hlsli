@@ -49,14 +49,14 @@ float3 EyeDirection(float3 cameraPosition, uint vertexWord) {
     return Has(vertexWord, GXVK_FIXED_LOCAL_VIEWER) ? SafeNormalize(-cameraPosition) : float3(0.0, 0.0, -1.0);
 }
 
-VertexSpaces Transform(FixedVsInput input, uint vertexWord, uint64_t block) {
-    const float4x4 world = LoadMatrix(block, GXVK_FV_WORLD);
+VertexSpaces Transform(FixedVsInput input, uint vertexWord) {
+    const float4x4 world = g_push.vertexRegisters.Get().world;
     VertexSpaces spaces;
-    spaces.view = LoadMatrix(block, GXVK_FV_VIEW);
+    spaces.view = g_push.vertexRegisters.Get().view;
     spaces.world = mul(float4(input.position.xyz, 1.0), world);
     const float4 camera = mul(spaces.world, spaces.view);
     spaces.camera = camera.xyz;
-    spaces.clip = mul(camera, LoadMatrix(block, GXVK_FV_PROJECTION));
+    spaces.clip = mul(camera, g_push.vertexRegisters.Get().projection);
     spaces.clip.y = -spaces.clip.y;
     spaces.normal = float3(0.0, 0.0, 0.0);
 
@@ -72,7 +72,7 @@ VertexSpaces Transform(FixedVsInput input, uint vertexWord, uint64_t block) {
 }
 
 // A material colour, or the vertex colour its source names when the vertex has that colour.
-float4 MaterialColor(uint vertexWord, uint shift, uint offset, FixedVsInput input, uint64_t block) {
+float4 MaterialColor(uint vertexWord, uint shift, float4 material, FixedVsInput input) {
     const uint source = Field(vertexWord, shift, 3);
 
     if (source == GXVK_FIXED_SOURCE_COLOR0 && Has(vertexWord, GXVK_FIXED_HAS_COLOR0)) {
@@ -83,7 +83,7 @@ float4 MaterialColor(uint vertexWord, uint shift, uint offset, FixedVsInput inpu
         return input.color1;
     }
 
-    return Load4(block, offset);
+    return material;
 }
 
 // What all the lights give a vertex, before the material colours multiply it.
@@ -95,8 +95,8 @@ struct LightSums {
 
 // The direction from the vertex to light i and the attenuation times the spot factor; false when the
 // light is out of its range.
-bool LightGeometry(uint type, uint light, VertexSpaces spaces, uint64_t block, out float3 toLight, out float factor) {
-    const float3 direction = SafeNormalize(mul(float4(Load4(block, light + GXVK_FL_DIRECTION).xyz, 0.0), spaces.view).xyz);
+bool LightGeometry(uint type, uint i, VertexSpaces spaces, out float3 toLight, out float factor) {
+    const float3 direction = SafeNormalize(mul(float4(g_push.vertexRegisters.Get().lights[i].direction.xyz, 0.0), spaces.view).xyz);
     toLight = -direction;
     factor = 1.0;
 
@@ -104,8 +104,8 @@ bool LightGeometry(uint type, uint light, VertexSpaces spaces, uint64_t block, o
         return true;
     }
 
-    const float4 attenuation = Load4(block, light + GXVK_FL_ATTENUATION);
-    const float3 offset = mul(float4(Load4(block, light + GXVK_FL_POSITION).xyz, 1.0), spaces.view).xyz - spaces.camera;
+    const float4 attenuation = g_push.vertexRegisters.Get().lights[i].attenuation;
+    const float3 offset = mul(float4(g_push.vertexRegisters.Get().lights[i].position.xyz, 1.0), spaces.view).xyz - spaces.camera;
     const float range = length(offset);
 
     if (range > attenuation.w) {
@@ -117,7 +117,7 @@ bool LightGeometry(uint type, uint light, VertexSpaces spaces, uint64_t block, o
     factor = denominator != 0.0 ? 1.0 / denominator : 1.0;
 
     if (type == GXVK_FIXED_LIGHT_SPOT) {
-        const float4 spot = Load4(block, light + GXVK_FL_SPOT);
+        const float4 spot = g_push.vertexRegisters.Get().lights[i].spot;
         const float rho = dot(direction, -toLight);
         factor *= rho <= spot.z ? 0.0 : rho <= spot.y ? pow(saturate((rho - spot.z) / (spot.y - spot.z)), spot.x) : 1.0;
     }
@@ -125,34 +125,33 @@ bool LightGeometry(uint type, uint light, VertexSpaces spaces, uint64_t block, o
     return true;
 }
 
-LightSums SumLights(uint vertexWord, VertexSpaces spaces, float power, uint64_t block) {
+LightSums SumLights(uint vertexWord, VertexSpaces spaces, float power) {
     const bool specular = Has(vertexWord, GXVK_FIXED_SPECULAR);
     const float3 eye = EyeDirection(spaces.camera, vertexWord);
     LightSums sums;
-    sums.ambient = Load4(block, GXVK_FV_GLOBAL_AMBIENT).rgb;
+    sums.ambient = g_push.vertexRegisters.Get().globalAmbient.rgb;
     sums.diffuse = float3(0.0, 0.0, 0.0);
     sums.specular = float3(0.0, 0.0, 0.0);
 
     [unroll]
     for (uint i = 0; i < GXVK_FIXED_LIGHTS; i++) {
         const uint type = Field(vertexWord, GXVK_FIXED_LIGHT_SHIFT + 2 * i, 3);
-        const uint light = GXVK_FV_LIGHTS + GXVK_FV_LIGHT_BYTES * i;
         float3 toLight;
         float factor;
 
-        if (type == GXVK_FIXED_LIGHT_OFF || !LightGeometry(type, light, spaces, block, toLight, factor)) {
+        if (type == GXVK_FIXED_LIGHT_OFF || !LightGeometry(type, i, spaces, toLight, factor)) {
             continue;
         }
 
-        sums.ambient += factor * Load4(block, light + GXVK_FL_AMBIENT).rgb;
+        sums.ambient += factor * g_push.vertexRegisters.Get().lights[i].ambient.rgb;
         const float nDotL = dot(spaces.normal, toLight);
 
         if (nDotL > 0.0) {
-            sums.diffuse += factor * nDotL * Load4(block, light + GXVK_FL_DIFFUSE).rgb;
+            sums.diffuse += factor * nDotL * g_push.vertexRegisters.Get().lights[i].diffuse.rgb;
 
             if (specular) {
                 const float nDotH = saturate(dot(spaces.normal, SafeNormalize(toLight + eye)));
-                sums.specular += factor * pow(nDotH, power) * Load4(block, light + GXVK_FL_SPECULAR).rgb;
+                sums.specular += factor * pow(nDotH, power) * g_push.vertexRegisters.Get().lights[i].specular.rgb;
             }
         }
     }
@@ -161,24 +160,24 @@ LightSums SumLights(uint vertexWord, VertexSpaces spaces, float power, uint64_t 
 }
 
 // COLOR0 and COLOR1: the vertex's own colours unlit, else emissive + ambient + diffuse, and specular.
-void ShadeVertex(FixedVsInput input, uint vertexWord, VertexSpaces spaces, uint64_t block, out float4 color0, out float4 color1) {
+void ShadeVertex(FixedVsInput input, uint vertexWord, VertexSpaces spaces, out float4 color0, out float4 color1) {
     if (!Has(vertexWord, GXVK_FIXED_LIGHTING)) {
         color0 = Has(vertexWord, GXVK_FIXED_HAS_COLOR0) ? input.color0 : float4(1.0, 1.0, 1.0, 1.0);
         color1 = Has(vertexWord, GXVK_FIXED_HAS_COLOR1) ? input.color1 : float4(0.0, 0.0, 0.0, 0.0);
         return;
     }
 
-    const float4 diffuse = MaterialColor(vertexWord, GXVK_FIXED_DIFFUSE_SOURCE_SHIFT, GXVK_FV_DIFFUSE, input, block);
-    const float4 ambient = MaterialColor(vertexWord, GXVK_FIXED_AMBIENT_SOURCE_SHIFT, GXVK_FV_AMBIENT, input, block);
-    const float4 specular = MaterialColor(vertexWord, GXVK_FIXED_SPECULAR_SOURCE_SHIFT, GXVK_FV_SPECULAR, input, block);
-    const float4 emissive = MaterialColor(vertexWord, GXVK_FIXED_EMISSIVE_SOURCE_SHIFT, GXVK_FV_EMISSIVE, input, block);
-    const LightSums sums = SumLights(vertexWord, spaces, Load4(block, GXVK_FV_POWER).x, block);
+    const float4 diffuse = MaterialColor(vertexWord, GXVK_FIXED_DIFFUSE_SOURCE_SHIFT, g_push.vertexRegisters.Get().diffuse, input);
+    const float4 ambient = MaterialColor(vertexWord, GXVK_FIXED_AMBIENT_SOURCE_SHIFT, g_push.vertexRegisters.Get().ambient, input);
+    const float4 specular = MaterialColor(vertexWord, GXVK_FIXED_SPECULAR_SOURCE_SHIFT, g_push.vertexRegisters.Get().specular, input);
+    const float4 emissive = MaterialColor(vertexWord, GXVK_FIXED_EMISSIVE_SOURCE_SHIFT, g_push.vertexRegisters.Get().emissive, input);
+    const LightSums sums = SumLights(vertexWord, spaces, g_push.vertexRegisters.Get().power.x);
     color0 = saturate(float4(emissive.rgb + ambient.rgb * sums.ambient + diffuse.rgb * sums.diffuse, diffuse.a));
     color1 = Has(vertexWord, GXVK_FIXED_SPECULAR) ? saturate(float4(specular.rgb * sums.specular, specular.a)) : float4(0.0, 0.0, 0.0, 0.0);
 }
 
 // The coordinate set stage s names, or the coordinate it generates, through the stage's matrix.
-float4 StageCoordinate(uint s, FixedVsInput input, VertexSpaces spaces, uint vertexWord, uint inputWord, uint64_t block) {
+float4 StageCoordinate(uint s, FixedVsInput input, VertexSpaces spaces, uint vertexWord, uint inputWord) {
     const uint word = StageAlphaWord(s);
     const uint set = Field(word, GXVK_FIXED_TEXCOORD_SET_SHIFT, 7);
     const uint generation = Field(word, GXVK_FIXED_TEXCOORD_GEN_SHIFT, 7);
@@ -205,42 +204,42 @@ float4 StageCoordinate(uint s, FixedVsInput input, VertexSpaces spaces, uint ver
         coordinate = float4(2.0 * dot(e, n) * n - e, 1.0);
     }
 
-    return count != 0 ? mul(coordinate, LoadMatrix(block, GXVK_FV_TEXTURE + 64 * s)) : coordinate;
+    return count != 0 ? mul(coordinate, g_push.vertexRegisters.Get().texture[s]) : coordinate;
 }
 
-float FogFactor(uint vertexWord, VertexSpaces spaces, uint64_t block) {
+float FogFactor(uint vertexWord, VertexSpaces spaces) {
     const uint mode = Field(vertexWord, GXVK_FIXED_FOG_MODE_SHIFT, 3);
 
     if (mode == 0) {
         return 1.0;
     }
 
-    const float4 fog = Load4(block, GXVK_FV_FOG);
+    const float4 fog = g_push.vertexRegisters.Get().fog;
     const float range = Has(vertexWord, GXVK_FIXED_RANGE_FOG) ? length(spaces.camera) : abs(spaces.camera.z);
     const float exponent = fog.z * range;
     return saturate(mode == 1 ? exp(-exponent) : mode == 2 ? exp(-exponent * exponent) : (fog.y - range) / (fog.y - fog.x));
 }
 
 // One distance per plane the key enables; 1 (kept) for the others.
-void ClipDistances(uint vertexWord, VertexSpaces spaces, uint64_t block, out float4 first, out float2 second) {
+void ClipDistances(uint vertexWord, VertexSpaces spaces, out float4 first, out float2 second) {
     const uint mask = Field(vertexWord, GXVK_FIXED_CLIP_SHIFT, 0x3F);
     float planes[GXVK_FIXED_CLIP_PLANES];
 
     [unroll]
     for (uint p = 0; p < GXVK_FIXED_CLIP_PLANES; p++) {
-        planes[p] = Has(mask, 1u << p) ? dot(spaces.world, Load4(block, GXVK_FV_CLIP_PLANES + 16 * p)) : 1.0;
+        planes[p] = Has(mask, 1u << p) ? dot(spaces.world, g_push.vertexRegisters.Get().clipPlanes[p]) : 1.0;
     }
 
     first = float4(planes[0], planes[1], planes[2], planes[3]);
     second = float2(planes[4], planes[5]);
 }
 
-float PointSize(uint inputWord, VertexSpaces spaces, uint64_t block) {
-    const float4 state = Load4(block, GXVK_FV_POINT); // size, minimum, maximum, viewport height
+float PointSize(uint inputWord, VertexSpaces spaces) {
+    const float4 state = g_push.vertexRegisters.Get().pointSize; // size, minimum, maximum, viewport height
     float size = state.x;
 
     if (Has(inputWord, GXVK_FIXED_POINT_SCALE)) {
-        const float3 scale = Load4(block, GXVK_FV_POINT_SCALE).xyz;
+        const float3 scale = g_push.vertexRegisters.Get().pointScale.xyz;
         const float range = length(spaces.camera);
         size = state.w * size * sqrt(1.0 / (scale.x + scale.y * range + scale.z * range * range));
     }
@@ -252,20 +251,19 @@ float PointSize(uint inputWord, VertexSpaces spaces, uint64_t block) {
 FixedVsOutput FixedVs(FixedVsInput input) {
     const uint vertexWord = KeyWord(GXVK_FIXED_WORD_VERTEX);
     const uint inputWord = KeyWord(GXVK_FIXED_WORD_INPUT);
-    const uint64_t block = g_push.vertexRegisters;
 
-    const VertexSpaces spaces = Transform(input, vertexWord, block);
+    const VertexSpaces spaces = Transform(input, vertexWord);
     FixedVsOutput output;
     output.position = spaces.clip;
-    ShadeVertex(input, vertexWord, spaces, block, output.color0, output.color1);
+    ShadeVertex(input, vertexWord, spaces, output.color0, output.color1);
 
     [unroll]
     for (uint s = 0; s < 10; s++) {
-        output.texcoord[s] = s < GXVK_FIXED_STAGES ? StageCoordinate(s, input, spaces, vertexWord, inputWord, block) : float4(0.0, 0.0, 0.0, 1.0);
+        output.texcoord[s] = s < GXVK_FIXED_STAGES ? StageCoordinate(s, input, spaces, vertexWord, inputWord) : float4(0.0, 0.0, 0.0, 1.0);
     }
 
-    output.fog = float4(FogFactor(vertexWord, spaces, block), 0.0, 0.0, 1.0);
-    ClipDistances(vertexWord, spaces, block, output.clip0, output.clip1);
-    output.pointSize = PointSize(inputWord, spaces, block);
+    output.fog = float4(FogFactor(vertexWord, spaces), 0.0, 0.0, 1.0);
+    ClipDistances(vertexWord, spaces, output.clip0, output.clip1);
+    output.pointSize = PointSize(inputWord, spaces);
     return output;
 }

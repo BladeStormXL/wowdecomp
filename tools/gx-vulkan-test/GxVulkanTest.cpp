@@ -14,14 +14,10 @@
 #include <vector>
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/GxPerf.h"
-#include "engine/graphics/device/vulkan/Bindless.h"
 #include "engine/graphics/device/vulkan/Bones.h"
-#include "engine/graphics/device/vulkan/Context.h"
-#include "engine/graphics/device/vulkan/Frames.h"
-#include "engine/graphics/device/vulkan/Pipelines.h"
-#include "engine/graphics/device/vulkan/Swapchain.h"
 #include "engine/graphics/device/shader-translator/Interface.h"
 #include "engine/models/M2BoneError.h"
+#include "tools/gx-vulkan-test/Test.h"
 #include "tools/gx-vulkan-test/TriangleSpirv.h"
 
 using namespace GxVk;
@@ -65,7 +61,7 @@ void GxPerfAdd(EGxPerfCounter, uint32_t) {
 }
 #endif
 
-static void Expect(bool condition, const char* what) {
+void Expect(bool condition, const char* what) {
     printf("%s: %s\n", condition ? "ok" : "FAILED", what);
     s_failures += !condition;
 }
@@ -89,25 +85,6 @@ static void Pump() {
         DispatchMessageA(&message);
     }
 }
-
-struct Test {
-    Context context;
-    Frames frames;
-    Bindless bindless;
-    Pipelines pipelines;
-    Swapchain swapchain;
-    Image color;
-    Image depth;
-    Buffer readback;
-    PipelineDesc desc;
-
-    bool Create(HWND window, const char* cacheFile);
-    void Destroy();
-    void MakeTargets(uint32_t width, uint32_t height);
-    void Draw(VkPrimitiveTopology topology, uint32_t draws);
-    void ReadBack();
-    const uint8_t* Pixel(uint32_t x, uint32_t y) const { return this->readback.mapped + (y * this->color.width + x) * 4; }
-};
 
 bool Test::Create(HWND window, const char* cacheFile) {
     if (!this->context.Create() || !this->frames.Create(this->context) || !this->bindless.Create(this->context, this->frames)
@@ -582,6 +559,7 @@ int main() {
     DeleteFileA(cacheFile.c_str());
     std::vector<VkPhysicalDeviceProperties> adapters;
     Expect(Context::EnumerateAdapters(adapters), "the adapters are listed without a device");
+    CheckLayouts();
     HWND window = MakeWindow(320, 240);
 
     {

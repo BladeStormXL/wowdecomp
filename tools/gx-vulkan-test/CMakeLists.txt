@@ -5,6 +5,7 @@ set(GX_VULKAN ${CMAKE_SOURCE_DIR}/engine/graphics/device/vulkan)
 
 add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     GxVulkanTest.cpp
+    Layouts.cpp
     ${GX_VULKAN}/Bindless.cpp
     ${GX_VULKAN}/Bones.cpp
     ${GX_VULKAN}/Context.cpp
@@ -30,4 +31,8 @@ target_link_libraries(GxVulkanTest
 )
 
 target_compile_features(GxVulkanTest PRIVATE cxx_std_20)
+
+wowdecomp_add_hlsl(GxVulkanTest ReadTables.hlsl ENTRY ReadTables PROFILE cs_6_6)
+wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/shader-translator/Fixed.hlsl ENTRY FixedVs PROFILE vs_6_6)
+wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/shader-translator/Fixed.hlsl ENTRY FixedPs PROFILE ps_6_6)
 

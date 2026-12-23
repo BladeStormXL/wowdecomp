@@ -167,41 +167,8 @@
 #define GXVK_FOG_EXP2 2u
 #define GXVK_FOG_LINEAR 3u
 
-// --- FixedVertex, byte offsets
-// A matrix is 16 floats, row-major, with the row vector on its left: p' = p * M, the translation in the last row. The
-// lights and the clip planes are in world space; lighting is done in camera space.
-#define GXVK_FV_WORLD 0
-#define GXVK_FV_VIEW 64
-#define GXVK_FV_PROJECTION 128
-#define GXVK_FV_TEXTURE 192 // stages 0 to 3, 64 bytes each
-#define GXVK_FV_DIFFUSE 448 // the material, rgba each
-#define GXVK_FV_AMBIENT 464
-#define GXVK_FV_SPECULAR 480
-#define GXVK_FV_EMISSIVE 496
-#define GXVK_FV_POWER 512 // x: the material's specular exponent
-#define GXVK_FV_GLOBAL_AMBIENT 528
-#define GXVK_FV_FOG 544 // start, end, density, 0
-#define GXVK_FV_POINT 560 // size, minimum, maximum, viewport height in pixels
-#define GXVK_FV_POINT_SCALE 576 // the constant, linear and quadratic terms, 0
-#define GXVK_FV_CLIP_PLANES 592 // 6 planes (a, b, c, d): a*x + b*y + c*z + d >= 0 is kept
-#define GXVK_FV_LIGHTS 688 // 4 lights, GXVK_FV_LIGHT_BYTES each
-#define GXVK_FV_BYTES 1136
-
-// One light, offsets within it.
-#define GXVK_FL_DIFFUSE 0
-#define GXVK_FL_SPECULAR 16
-#define GXVK_FL_AMBIENT 32
-#define GXVK_FL_POSITION 48 // xyz
-#define GXVK_FL_DIRECTION 64 // xyz, where the light shines to
-#define GXVK_FL_ATTENUATION 80 // the constant, linear and quadratic terms, the range
-#define GXVK_FL_SPOT 96 // falloff, cosine of half the inner angle, cosine of half the outer angle, 0
-#define GXVK_FV_LIGHT_BYTES 112
-
-// --- FixedPixel, byte offsets
-#define GXVK_FP_TFACTOR 0
-#define GXVK_FP_FOG_COLOR 16
-#define GXVK_FP_CONSTANT 32 // stages 0 to 3, rgba each
-#define GXVK_FP_BYTES 96
+// --- The blocks of numbers. A matrix is row-major, with the row vector on its left: p' = p * M, the translation in the last
+// row. The lights and the clip planes are in world space; lighting is done in camera space.
 
 #ifdef __cplusplus
 
@@ -222,13 +189,24 @@ struct FixedMatrix {
     float m[16];
 };
 
+#else
+
+typedef float4 Float4;
+typedef float4x4 FixedMatrix;
+
+#endif
+
 struct FixedLight {
     Float4 diffuse;
     Float4 specular;
     Float4 ambient;
+    /// xyz.
     Float4 position;
+    /// xyz: where the light shines to.
     Float4 direction;
+    /// The constant, linear and quadratic terms, the range.
     Float4 attenuation;
+    /// The falloff, the cosine of half the inner angle, the cosine of half the outer angle, 0.
     Float4 spot;
 };
 
@@ -240,15 +218,20 @@ struct FixedVertex {
     FixedMatrix view;
     FixedMatrix projection;
     FixedMatrix texture[GXVK_FIXED_STAGES];
+    /// The material's colours, and its specular exponent in the x of power.
     Float4 diffuse;
     Float4 ambient;
     Float4 specular;
     Float4 emissive;
     Float4 power;
     Float4 globalAmbient;
+    /// The start, the end, the density, 0.
     Float4 fog;
-    Float4 point;
+    /// The size, its minimum and maximum, the viewport's height in pixels.
+    Float4 pointSize;
+    /// The constant, linear and quadratic terms, 0.
     Float4 pointScale;
+    /// (a, b, c, d): a*x + b*y + c*z + d >= 0 is kept.
     Float4 clipPlanes[GXVK_FIXED_CLIP_PLANES];
     FixedLight lights[GXVK_FIXED_LIGHTS];
 };
@@ -262,21 +245,8 @@ struct FixedPixel {
     Float4 constants[GXVK_FIXED_STAGES];
 };
 
-static_assert(sizeof(FixedLight) == GXVK_FV_LIGHT_BYTES);
-static_assert(offsetof(FixedLight, direction) == GXVK_FL_DIRECTION);
-static_assert(offsetof(FixedLight, attenuation) == GXVK_FL_ATTENUATION);
-static_assert(offsetof(FixedLight, spot) == GXVK_FL_SPOT);
-static_assert(offsetof(FixedVertex, texture) == GXVK_FV_TEXTURE);
-static_assert(offsetof(FixedVertex, diffuse) == GXVK_FV_DIFFUSE);
-static_assert(offsetof(FixedVertex, power) == GXVK_FV_POWER);
-static_assert(offsetof(FixedVertex, fog) == GXVK_FV_FOG);
-static_assert(offsetof(FixedVertex, pointScale) == GXVK_FV_POINT_SCALE);
-static_assert(offsetof(FixedVertex, clipPlanes) == GXVK_FV_CLIP_PLANES);
-static_assert(offsetof(FixedVertex, lights) == GXVK_FV_LIGHTS);
-static_assert(sizeof(FixedVertex) == GXVK_FV_BYTES);
-static_assert(offsetof(FixedPixel, fogColor) == GXVK_FP_FOG_COLOR);
-static_assert(offsetof(FixedPixel, constants) == GXVK_FP_CONSTANT);
-static_assert(sizeof(FixedPixel) == GXVK_FP_BYTES);
+#ifdef __cplusplus
+
 static_assert(offsetof(Push, fixedState) == 80);
 static_assert(sizeof(Push::fixedState) == GXVK_FIXED_WORDS * 4);
 

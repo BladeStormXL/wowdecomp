@@ -14,7 +14,7 @@ struct Selection;
  * Required, and refused at creation when missing: Vulkan 1.3, dynamic rendering, synchronization2, buffer device
  * addresses, timeline semaphores, maintenance4, descriptor indexing (update after bind, partially bound, update unused
  * while pending, runtime arrays, non uniform sampled images), demote to helper invocation, multi draw indirect with a first
- * instance, BC textures, anisotropy, clip distances, 64 bit integers, scalar block layout, shader draw parameters,
+ * instance, BC textures, anisotropy, clip distances, scalar block layout, shader draw parameters,
  * independent blend, precise occlusion queries, host query reset, and two of the types of the game's vertices
  * (R8G8B8A8_USCALED, R16G16_SSCALED). Depth clamp is enabled when present.
  */

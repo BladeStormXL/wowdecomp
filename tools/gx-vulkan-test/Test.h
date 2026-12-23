@@ -1,0 +1,40 @@
+#ifndef TOOLS_GX_VULKAN_TEST_TEST_H
+#define TOOLS_GX_VULKAN_TEST_TEST_H
+
+#include "engine/graphics/device/vulkan/Bindless.h"
+#include "engine/graphics/device/vulkan/Context.h"
+#include "engine/graphics/device/vulkan/Frames.h"
+#include "engine/graphics/device/vulkan/Pipelines.h"
+#include "engine/graphics/device/vulkan/Swapchain.h"
+
+/**
+ * The parts of the layer a check works with, a target and a triangle.
+ */
+struct Test {
+    GxVk::Context context;
+    GxVk::Frames frames;
+    GxVk::Bindless bindless;
+    GxVk::Pipelines pipelines;
+    GxVk::Swapchain swapchain;
+    GxVk::Image color;
+    GxVk::Image depth;
+    GxVk::Buffer readback;
+    GxVk::PipelineDesc desc;
+
+    bool Create(HWND window, const char* cacheFile);
+    void Destroy();
+    void MakeTargets(uint32_t width, uint32_t height);
+    void Draw(VkPrimitiveTopology topology, uint32_t draws);
+    void ReadBack();
+    const uint8_t* Pixel(uint32_t x, uint32_t y) const { return this->readback.mapped + (y * this->color.width + x) * 4; }
+};
+
+/**
+ * Prints a check; one that does not hold is a failure of the test.
+ */
+void Expect(bool condition, const char* what);
+
+/// Layouts.cpp: the records and the blocks both languages read.
+void CheckLayouts();
+
+#endif
