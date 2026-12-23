@@ -286,6 +286,170 @@ void TestCopies() {
 
 std::vector<std::byte> SharedNames(uint32_t rows, size_t length, uint32_t step);
 
+/// The start of a WDC5 file written number by number, for the files no description of fields and rows can give.
+Built::Writer RawHeader(uint32_t rows, uint32_t fields, uint32_t recordSize, uint32_t flags, uint32_t sections) {
+    Built::Writer w;
+    w.U32(0x35434457);
+    w.U32(5);
+    w.Zero(128);
+    for (const uint32_t value : { rows, fields, recordSize, 0u, 0u, 0u, 0u, 0u, 0u }) { // then: texts, two hashes, two ids, locale
+        w.U32(value);
+    }
+    w.U16(flags);
+    w.U16(0);
+    for (const uint32_t value : { fields, 0u, 0u, fields * 24, 0u, 0u, sections }) { // then: packed start, lookups, storage, common, pallet
+        w.U32(value);
+    }
+    return w;
+}
+
+/// The header of one section: its rows at `at`, and for rows with texts inside, where they end and how many ids the
+/// offset map has.
+void RawSection(Built::Writer& w, uint32_t at, uint32_t rows, uint32_t rowsEnd, uint32_t relationshipSize, uint32_t mapIds) {
+    w.U64(0);
+    for (const uint32_t value : { at, rows, 0u, rowsEnd, 0u, relationshipSize, mapIds, 0u }) {
+        w.U32(value);
+    }
+}
+
+void RawField(Built::Writer& w, uint32_t offsetBits, uint32_t sizeBits) {
+    w.U16(offsetBits);
+    w.U16(sizeBits);
+    w.Zero(20);
+}
+
+/// The most memory the program has held so far.
+[[maybe_unused]] double PeakMb() {
+    PROCESS_MEMORY_COUNTERS memory{};
+    memory.cb = sizeof(memory);
+    GetProcessMemoryInfo(GetCurrentProcess(), &memory, sizeof(memory));
+    return static_cast<double>(memory.PeakPagefileUsage) / (1024.0 * 1024.0);
+}
+
+void TestCostOfCounts() {
+    // Fields whose sizes add up to one byte more than 32 bits hold, in rows of one byte: the sum is not let to wrap,
+    // and the file is refused before a place is kept for any row.
+    {
+        const uint32_t fields = 524353;
+        const uint32_t rows = 1000;
+        const uint32_t data = 204 + 40 + fields * 28;
+        Built::Writer w = RawHeader(rows, fields, 1, 1, 1);
+        RawSection(w, data, rows, data + rows, 0, rows);
+        for (uint32_t f = 0; f < fields; ++f) {
+            w.U16(24);
+            w.U16(0);
+        }
+        for (uint32_t f = 0; f < fields; ++f) {
+            RawField(w, 0, f + 1 < fields ? 8191 * 8 : 65 * 8);
+        }
+        w.Zero(rows);
+        for (uint32_t row = 0; row < rows; ++row) {
+            w.U32(data + row);
+            w.U16(1);
+        }
+        for (uint32_t row = 0; row < rows; ++row) {
+            w.U32(row + 1);
+        }
+        static const TableColumn COLUMNS[] = { { "id", COLUMN_ID, 1, ColumnKind::U32 } };
+        const auto started = std::chrono::steady_clock::now();
+        const double before = CommittedMb();
+        CHECK(Refuses(std::move(w.bytes), "and its fields take 4294967297 or more", COLUMNS));
+        CHECK(GrewLessThan(before, 128));
+#ifndef FORMATS_TEST_ADDRESS_CHECKER
+        CHECK(PeakMb() < before + 256); // also while the file was read, not only once it was refused
+#endif
+        CHECK(std::chrono::steady_clock::now() - started < QUICK);
+    }
+    // Two hundred thousand ids for one record, and as many entries of the relationship block for that record: each
+    // entry is read once, the last one counts, and every id gets its parent.
+    {
+        const uint32_t ids = 200000;
+        const uint32_t entries = 200000;
+        const uint32_t data = 204 + 40 + 28;
+        Built::Writer w = RawHeader(ids, 1, 4, 1, 1);
+        RawSection(w, data, ids, data + 4, 12 + entries * 8, ids);
+        w.U16(0);
+        w.U16(0);
+        RawField(w, 0, 32);
+        w.U32(7);
+        for (uint32_t id = 0; id < ids; ++id) {
+            w.U32(data);
+            w.U16(4);
+        }
+        w.U32(entries);
+        w.U32(0);
+        w.U32(0);
+        for (uint32_t entry = 0; entry < entries; ++entry) {
+            w.U32(1000 + entry);
+            w.U32(0);
+        }
+        for (uint32_t id = 0; id < ids; ++id) {
+            w.U32(id + 1);
+        }
+        static const TableColumn COLUMNS[] = { { "number", 0, 1, ColumnKind::U32 } };
+        const auto started = std::chrono::steady_clock::now();
+        const double before = CommittedMb();
+        PackedTable table;
+        CHECK(Opens(table, std::move(w.bytes), COLUMNS));
+        CHECK(GrewLessThan(before, 64));
+        CHECK(std::chrono::steady_clock::now() - started < QUICK);
+        CHECK(table.Rows() == ids);
+        bool right = table.Rows() == ids;
+        for (uint32_t row = 0; right && row < ids; ++row) {
+            right = table.Parent(row) == 1000 + entries - 1 && table.Read(row, 0) == 7;
+        }
+        CHECK(right);
+    }
+    // A section without rows or texts, whose header names a place far past the end of the file: nothing of it is read.
+    for (const uint32_t place : { 0u, 0xFFFFFFF0u }) {
+        const uint32_t data = 204 + 80 + 28;
+        Built::Writer w = RawHeader(1, 1, 4, 0, 2);
+        RawSection(w, data, 1, 0, 0, 0);
+        RawSection(w, place, 0, 0, 0, 0);
+        w.U16(0);
+        w.U16(0);
+        RawField(w, 0, 32);
+        w.U32(9);
+        w.bytes.shrink_to_fit(); // (so that the address checker sees a read past the end)
+        PackedTable table;
+        CHECK(Opens(table, w.bytes));
+        CHECK(table.Rows() == 1 && table.Raw(0, 0, 0) == 9);
+    }
+    // A table opened again under the name it holds, when the file is read and when it is refused.
+    {
+        const std::string name(60, 'n');
+        const std::vector<std::byte> good = Built::MakeNames({ { 1, "a" }, { 2, "b" } });
+        PackedTable table;
+        ReadReport report;
+        CHECK(table.Open(good, { name, {}, {} }, report));
+        CHECK(table.Open(good, { table.Name(), {}, {} }, report) && table.Name() == name && table.Rows() == 2);
+        CHECK(!table.Open(std::vector<std::byte>(good.begin(), good.begin() + 50), { table.Name(), {}, {} }, report));
+        CHECK(table.Name() == name && table.Rows() == 0 && report.reason.find(name) == 0);
+    }
+    // Copies whose ids repeat: the first of each id is the row, in the order of the file.
+    {
+        Built::Table spec;
+        spec.fields = { Built::Field{} };
+        spec.sections.resize(1);
+        for (const uint32_t id : { 1u, 2u }) {
+            Built::Row row;
+            row.id = id;
+            row.values = { { id * 10 } };
+            spec.sections[0].rows.push_back(row);
+        }
+        for (uint32_t copy = 0; copy < 100000; ++copy) {
+            spec.sections[0].copies.emplace_back(100 + copy % 50000 * 4099, copy < 50000 ? 1 : 2);
+        }
+        const auto started = std::chrono::steady_clock::now();
+        PackedTable table;
+        CHECK(Opens(table, Built::Make(spec)));
+        CHECK(std::chrono::steady_clock::now() - started < QUICK);
+        CHECK(table.Rows() == 50002 && table.CopiesLeftOut() == 50000);
+        const uint32_t last = table.Find(100 + 49999 * 4099);
+        CHECK(last != IdIndex::NONE && table.Raw(last, 0, 0) == 10);
+    }
+}
+
 void TestHostileTables() {
     const Built::Table spec = Built::EveryKind(true, 3, true);
     Built::Places places;
@@ -816,7 +980,7 @@ int main() {
         const char* name;
         void (*run)();
     } tests[] = {
-        { "decoding", TestDecoding },   { "copies", TestCopies }, { "hostile tables", TestHostileTables }, { "widths", TestWidths },      { "row tables", TestRowTables },
+        { "decoding", TestDecoding },   { "copies", TestCopies }, { "hostile tables", TestHostileTables }, { "cost of counts", TestCostOfCounts }, { "widths", TestWidths },      { "row tables", TestRowTables },
         { "shared texts", TestSharedTexts }, { "names", TestNames },   { "chunks", TestChunks },                { "first reading", TestFirstReading },
     };
     for (const auto& test : tests) {
