@@ -1,0 +1,302 @@
+#include "game/ecs/Host.h"
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <windows.h>
+
+// The one optional DLL that loads the extensions: found next to the executable, given the functions of Ecs.h as the
+// table of ext_host_api.h, told the stages of the start, and taken away whole when it does not start.
+
+namespace Ecs {
+    // A table of the client the DLL may ask for by name.
+    struct Subject {
+        std::string name;
+        uint32_t version;
+        const void* table;
+    };
+
+    static HMODULE s_module;
+    static void (*s_stop)();
+    static ext_host_call_fn s_call;
+    static ext_host_stage_fn s_stage;
+    static uint32_t s_lastStage;
+    static std::vector<const ext_api*> s_open; // what the DLL opened and did not close
+    static std::vector<Subject> s_subjects;
+
+    // ---- The functions of the table
+
+    static const ext_api* ApiOpen(const char* name) {
+        const ext_api* table = OnMainThread() ? Open(name) : nullptr;
+
+        if (table) {
+            s_open.push_back(table);
+        }
+
+        return table;
+    }
+
+    static void ApiClose(const ext_api* table) {
+        if (!OnMainThread()) {
+            return;
+        }
+
+        // Only what it opened: a table of somebody else is not its to close.
+        auto found = std::find(s_open.begin(), s_open.end(), table);
+
+        if (found != s_open.end()) {
+            s_open.erase(found);
+            Close(table);
+        }
+    }
+
+    static int32_t ApiIsRunning(const ext_api* table) {
+        return IsRunning(table);
+    }
+
+    // The function of the DLL answers with an int32_t, the host wants a bool.
+    static bool Call(const ext_api* table, void (*thunk)(void* data), void* data) {
+        return s_call(table, thunk, data) != 0;
+    }
+
+    static void ApiSetCall(ext_host_call_fn call) {
+        if (OnMainThread()) {
+            s_call = call;
+            SetCall(call ? Call : nullptr);
+        }
+    }
+
+    static void ApiSetLog(ext_host_log_fn log) {
+        if (OnMainThread()) {
+            SetLog(log);
+        }
+    }
+
+    static void ApiSetFrame(ext_host_frame_fn frame) {
+        if (OnMainThread()) {
+            SetFrame(frame);
+        }
+    }
+
+    static int32_t ApiInHostCode() {
+        return InHostCode();
+    }
+
+    static void ApiSetStage(ext_host_stage_fn stage) {
+        if (OnMainThread()) {
+            s_stage = stage;
+        }
+    }
+
+    // Null for every name as long as nothing calls ExtensionHostPublish: the first tables are published by the client
+    // before it loads the DLL.
+    static const void* ApiGet(const char* name, uint32_t version) {
+        if (!name || !OnMainThread()) {
+            return nullptr;
+        }
+
+        for (const Subject& subject : s_subjects) {
+            if (subject.version == version && subject.name == name) {
+                return subject.table;
+            }
+        }
+
+        return nullptr;
+    }
+
+    static const ext_host_api s_api = {
+        sizeof(ext_host_api),
+        EXT_HOST_ABI,
+        ApiOpen,
+        ApiClose,
+        ApiIsRunning,
+        ApiSetCall,
+        ApiSetLog,
+        ApiSetFrame,
+        ApiInHostCode,
+        ApiSetStage,
+        ApiGet,
+    };
+
+    // ---- For the client
+
+    void ExtensionHostPublish(const char* name, uint32_t version, const void* table) {
+        if (!name || !*name) {
+            return;
+        }
+
+        for (Subject& subject : s_subjects) {
+            if (subject.version == version && subject.name == name) {
+                subject.table = table;
+                return;
+            }
+        }
+
+        s_subjects.push_back({ name, version, table });
+    }
+
+    // Leaves nothing of the DLL behind: the host calls into it no more, its tables are gone, then its code.
+    static void Release() {
+        if (s_host) {
+            SetCall(nullptr);
+            SetLog(nullptr);
+            SetFrame(nullptr);
+
+            for (const ext_api* table : s_open) {
+                Close(table);
+            }
+        }
+
+        s_open.clear();
+        s_call = nullptr;
+        s_stage = nullptr;
+        s_stop = nullptr;
+        FreeLibrary(s_module);
+        s_module = nullptr;
+    }
+
+    static std::string FileName(const wchar_t* path) {
+        const wchar_t* name = path;
+
+        for (const wchar_t* at = path; *at; at++) {
+            if (*at == L'\\' || *at == L'/') {
+                name = at + 1;
+            }
+        }
+
+        char text[260] = "";
+        WideCharToMultiByte(CP_UTF8, 0, name, -1, text, sizeof(text) - 1, nullptr, nullptr);
+        return text;
+    }
+
+    static void LogNotLoaded(const wchar_t* path, DWORD error) {
+        char reason[256] = "";
+        DWORD length = FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, error, MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US), reason, sizeof(reason), nullptr);
+
+        while (length && (reason[length - 1] == '\r' || reason[length - 1] == '\n' || reason[length - 1] == ' ')) {
+            reason[--length] = 0;
+        }
+
+        char line[512];
+
+        if (length) {
+            snprintf(line, sizeof(line), "%s is not loaded: Windows error %lu, %s", FileName(path).c_str(), error, reason);
+        } else {
+            snprintf(line, sizeof(line), "%s is not loaded: Windows error %lu", FileName(path).c_str(), error);
+        }
+
+        HostLog(EXT_LOG_ERROR, line);
+    }
+
+    bool ExtensionHostLoadFile(const wchar_t* path) {
+        Initialize();
+
+        if (s_module || !path || !OnMainThread()) {
+            return false;
+        }
+
+        // Absent is the usual case and says nothing.
+        if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) {
+            DWORD error = GetLastError();
+
+            if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) {
+                return false;
+            }
+        }
+
+        // Its own imports come from its folder, the folder of the executable and the system, never from the current
+        // folder or the PATH. A file that is no DLL must not open a message box.
+        UINT mode = SetErrorMode(SEM_FAILCRITICALERRORS);
+        HMODULE module = LoadLibraryExW(path, nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+        DWORD error = GetLastError();
+        SetErrorMode(mode);
+
+        if (!module) {
+            LogNotLoaded(path, error);
+            return false;
+        }
+
+        auto start = reinterpret_cast<int32_t (*)(const ext_host_api*)>(reinterpret_cast<void*>(GetProcAddress(module, "ext_host_start")));
+        s_module = module;
+        s_stop = reinterpret_cast<void (*)()>(reinterpret_cast<void*>(GetProcAddress(module, "ext_host_stop")));
+
+        char line[512];
+
+        if (!start) {
+            Release();
+            snprintf(line, sizeof(line), "%s has no ext_host_start: unloaded", FileName(path).c_str());
+            HostLog(EXT_LOG_ERROR, line);
+            return false;
+        }
+
+        // Not guarded: a fault in there is a fault of the client.
+        if (!start(&s_api)) {
+            Release();
+            snprintf(line, sizeof(line), "%s did not start (ext_host_start returned 0): unloaded", FileName(path).c_str());
+            HostLog(EXT_LOG_ERROR, line);
+            return false;
+        }
+
+        return true;
+    }
+
+    void ExtensionHostLoad() {
+        std::wstring path(MAX_PATH, L'\0');
+
+        for (;;) {
+            DWORD length = GetModuleFileNameW(nullptr, &path[0], static_cast<DWORD>(path.size()));
+
+            if (!length) {
+                return;
+            }
+
+            if (length < path.size()) {
+                path.resize(length);
+                break;
+            }
+
+            if (path.size() >= 32768) {
+                return;
+            }
+
+            path.resize(path.size() * 2);
+        }
+
+        size_t slash = path.find_last_of(L"\\/");
+
+        if (slash == std::wstring::npos) {
+            return;
+        }
+
+        path.resize(slash + 1);
+        path += L"ExtensionHost.dll";
+        ExtensionHostLoadFile(path.c_str());
+    }
+
+    void ExtensionHostStage(uint32_t stage) {
+        if (!OnMainThread() || stage <= s_lastStage) {
+            return;
+        }
+
+        s_lastStage = stage;
+
+        if (s_stage) {
+            s_stage(stage);
+        }
+    }
+
+    void ExtensionHostStop() {
+        // The end of the client: the stages start again, for a program that makes several worlds in a row.
+        s_lastStage = 0;
+
+        if (!s_module) {
+            return;
+        }
+
+        if (s_stop) {
+            s_stop();
+        }
+
+        Release();
+    }
+}

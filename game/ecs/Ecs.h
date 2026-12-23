@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include "game/ecs/ext_api.h"
+#include "game/ecs/ext_host_api.h"
 
 /**
  * The world of entities of the client, and the host of the extension tables (ext_api.h).
@@ -127,6 +128,28 @@ namespace Ecs {
      * extension, and the function given to SetCall must let it through.
      */
     bool InHostCode();
+
+    // ---- The extension host: one optional DLL that loads the extensions, given the functions above as a plain C table
+    // (ext_host_api.h). Main thread only.
+
+    /**
+     * A table of the client that the DLL may ask for by name (`get`), one for each subject. The name is copied; the
+     * table stays valid until ExtensionHostStop has returned. To be called before ExtensionHostLoad, so that the DLL
+     * finds it from its start on. The same name and version again replaces the table.
+     */
+    void ExtensionHostPublish(const char* name, uint32_t version, const void* table);
+    /**
+     * Loads ExtensionHost.dll from the folder of the executable, by its full path, and starts it. Absent: nothing, not
+     * a line. Not loadable, without ext_host_start or refusing to start: one line in the log of the client, and
+     * nothing of it stays.
+     */
+    void ExtensionHostLoad();
+    /** The same for a DLL at a full path. True when it is loaded and has started. */
+    bool ExtensionHostLoadFile(const wchar_t* path);
+    /** Tells the DLL a stage of the start (EXT_HOST_STAGE_*). A stage is told once, and never after a later one. */
+    void ExtensionHostStage(uint32_t stage);
+    /** Before Shutdown: lets the DLL stop, closes what it left open and unloads it. */
+    void ExtensionHostStop();
 }
 
 #endif

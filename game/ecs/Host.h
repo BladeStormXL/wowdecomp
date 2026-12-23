@@ -1,7 +1,7 @@
 #ifndef GAME_ECS_HOST_H
 #define GAME_ECS_HOST_H
 
-// Inner header of the Ecs library: the only place, with its two sources, that sees flecs.
+// Inner header of the Ecs library: the only place, with its sources, that sees flecs.
 
 #include <cstdint>
 #include <vector>

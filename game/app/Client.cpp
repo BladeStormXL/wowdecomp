@@ -1675,6 +1675,8 @@ bool InitializeGlobal() {
     SStrPrintf(dataPath, sizeof(dataPath), "%s%s", s_dataDirectories[0], locale->m_stringValue.m_str);
     SFile::SetDataPathAlternate(dataPath);
     SFile::RebuildHash();
+    // Port: the extension host may still decide what is mounted.
+    Ecs::ExtensionHostStage(EXT_HOST_STAGE_ARCHIVES);
     OpenArchives();
 #line 1760
 
@@ -1716,6 +1718,8 @@ bool InitializeGlobal() {
 
     g_startup_StringsDB.Load(__FILE__, __LINE__);
 
+    // Port: archives and settings are read; the graphics device is made just below.
+    Ecs::ExtensionHostStage(EXT_HOST_STAGE_ENGINE);
     ConsoleDeviceInitialize(CLIENT_NAME, 1, 1);
 
     OsIMEInitialize();
@@ -1769,6 +1773,9 @@ int32_t CommonMain() {
 
     OsSystemEnableCpuLog();
     SetPaths();
+    // Port: the optional DLL that loads the extensions, once the current folder is the client's, where its log goes.
+    // The tables it may ask for by name are published just above this line (Ecs::ExtensionHostPublish): none yet.
+    Ecs::ExtensionHostLoad();
 
     uint32_t sendErrorLogs = 1;
 
@@ -1789,6 +1796,7 @@ int32_t CommonMain() {
         BeginCloseGame();
     }
 
+    Ecs::ExtensionHostStop();
     Ecs::Shutdown();
     StormDestroy();
 

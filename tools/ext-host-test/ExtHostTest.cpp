@@ -1,0 +1,388 @@
+// Drives the loading of the extension host DLL (game/ecs/ExtensionHost.cpp) as the client does, without the game. Prints
+// one line a case and ends with RESULT.
+//
+// ExtHostTest [folder of the test DLLs] [--no-fault]
+// ExtHostTest <folder> --child <mode>: one start, two stages, a world, three frames and the stop with the probe in that
+// mode; the parent reads how it ended.
+#include <windows.h>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+#include "game/ecs/Ecs.h"
+#include "tools/ext-host-test/host_probe.h"
+
+static int s_failures;
+static int s_checks;
+
+#define CHECK(condition) do { s_checks++; if (!(condition)) { s_failures++; printf("  FAIL line %d: %s\n", __LINE__, #condition); fflush(stdout); } } while (0)
+
+static std::wstring s_folder;
+static std::vector<std::string> s_log;
+static host_probe_state s_state;
+static const int s_subject = 1234;
+static uint32_t s_lives;
+
+static void ClientLog(const char* name, int32_t level, const char* text) {
+    char line[700];
+    snprintf(line, sizeof(line), "%s %d %s", name ? name : "client", level, text);
+    s_log.push_back(line);
+}
+
+static void StartWorld() {
+    Ecs::Client client = {};
+    client.log = ClientLog;
+    Ecs::SetClient(client);
+    Ecs::ExtensionHostPublish(HOST_PROBE_SUBJECT, 2, &s_subject);
+}
+
+static std::wstring File(const wchar_t* name) {
+    return s_folder + L"\\" + name;
+}
+
+static bool Load(const wchar_t* name) {
+    return Ecs::ExtensionHostLoadFile(File(name).c_str());
+}
+
+static bool Loaded(const wchar_t* name) {
+    return GetModuleHandleW(File(name).c_str()) != nullptr;
+}
+
+static void Probe(const char* mode) {
+    char value[96];
+    memset(&s_state, 0, sizeof(s_state));
+    snprintf(value, sizeof(value), "%s %llx", mode, static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(&s_state)));
+    SetEnvironmentVariableA(HOST_PROBE_VARIABLE, value);
+}
+
+static void ProbeOk(const char* where) {
+    CHECK(s_state.checks > 0);
+
+    if (s_state.failures) {
+        s_failures++;
+        printf("  FAIL probe, %s: %u failures, first: %s\n", where, s_state.failures, s_state.first_failure);
+    }
+}
+
+static void Frame() {
+    for (uint32_t phase = 0; phase < Ecs::NUM_PHASES; phase++) {
+        Ecs::RunPhase(static_cast<Ecs::Phase>(phase));
+    }
+}
+
+static uint32_t LogLines(const char* part) {
+    uint32_t count = 0;
+
+    for (const std::string& line : s_log) {
+        count += line.find(part) != std::string::npos;
+    }
+
+    return count;
+}
+
+static void Case(const char* name) {
+    printf("%s\n", name);
+    fflush(stdout);
+}
+
+// What the client does with a host from its start to its end.
+static void Session(const wchar_t* file, bool* loaded) {
+    *loaded = Load(file);
+    Ecs::ExtensionHostStage(EXT_HOST_STAGE_ARCHIVES);
+    Ecs::ExtensionHostStage(EXT_HOST_STAGE_ENGINE);
+    Frame();
+    Ecs::WorldEnter(1);
+    Frame();
+    Frame();
+    Ecs::WorldLeave();
+    Ecs::ExtensionHostStop();
+}
+
+// The same file with the machine of its header changed to x86: Windows refuses it as it refuses a 32 bit DLL.
+static bool MakeWrongArchitecture(const wchar_t* from, const wchar_t* to) {
+    if (!CopyFileW(File(from).c_str(), File(to).c_str(), FALSE)) {
+        return false;
+    }
+
+    HANDLE file = CreateFileW(File(to).c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+
+    if (file == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+
+    DWORD done = 0;
+    LONG header = 0;
+    WORD machine = IMAGE_FILE_MACHINE_I386;
+    bool ok = SetFilePointer(file, 0x3C, nullptr, FILE_BEGIN) != INVALID_SET_FILE_POINTER && ReadFile(file, &header, sizeof(header), &done, nullptr) && done == sizeof(header)
+        && SetFilePointer(file, header + 4, nullptr, FILE_BEGIN) != INVALID_SET_FILE_POINTER && WriteFile(file, &machine, sizeof(machine), &done, nullptr) && done == sizeof(machine);
+    CloseHandle(file);
+    return ok;
+}
+
+// How a child of this program ends in a mode of the probe: its exit code, or 0xFFFFFFFF.
+static DWORD Child(const char* mode) {
+    wchar_t program[MAX_PATH];
+    GetModuleFileNameW(nullptr, program, MAX_PATH);
+    wchar_t wide[32];
+    MultiByteToWideChar(CP_UTF8, 0, mode, -1, wide, 32);
+    std::wstring command = std::wstring(L"\"") + program + L"\" \"" + s_folder + L"\" --child " + wide;
+    STARTUPINFOW startup = {};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION process = {};
+
+    if (!CreateProcessW(program, &command[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process)) {
+        return 0xFFFFFFFF;
+    }
+
+    DWORD code = 0xFFFFFFFF;
+
+    if (WaitForSingleObject(process.hProcess, 30000) == WAIT_OBJECT_0) {
+        GetExitCodeProcess(process.hProcess, &code);
+    } else {
+        TerminateProcess(process.hProcess, 0xFFFFFFFF);
+    }
+
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    return code;
+}
+
+int main(int argc, char** argv) {
+    bool faults = true;
+    const char* child = nullptr;
+
+    {
+        wchar_t program[MAX_PATH];
+        GetModuleFileNameW(nullptr, program, MAX_PATH);
+        s_folder = program;
+        s_folder.resize(s_folder.find_last_of(L"\\/"));
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--no-fault")) {
+            faults = false;
+        } else if (!strcmp(argv[i], "--child") && i + 1 < argc) {
+            child = argv[++i];
+        } else {
+            wchar_t wide[MAX_PATH];
+            MultiByteToWideChar(CP_ACP, 0, argv[i], -1, wide, MAX_PATH);
+            wchar_t full[MAX_PATH];
+            GetFullPathNameW(wide, MAX_PATH, full, nullptr);
+            s_folder = full;
+        }
+    }
+
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    bool loaded = false;
+
+    if (child) {
+        // Ends by the fault, uncaught; an end without one is a failure for the parent.
+        StartWorld();
+        Probe(child);
+        Session(L"host_probe.dll", &loaded);
+        Ecs::Shutdown();
+        return loaded ? 0 : 3;
+    }
+
+    StartWorld();
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("no DLL: nothing, not a line");
+    {
+        CHECK(!Load(L"host_absent.dll"));
+        CHECK(!Ecs::ExtensionHostLoadFile((s_folder + L"\\no-such-folder\\ExtensionHost.dll").c_str()));
+        CHECK(!Ecs::ExtensionHostLoadFile(nullptr));
+        CHECK(s_log.empty());
+        // The stages and the end go on without one.
+        Ecs::ExtensionHostStage(EXT_HOST_STAGE_ARCHIVES);
+        Ecs::ExtensionHostStage(EXT_HOST_STAGE_ENGINE);
+        Frame();
+        Ecs::ExtensionHostStop();
+        CHECK(s_log.empty());
+        Ecs::Shutdown();
+        StartWorld();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("not loadable: one line with the Windows error");
+    {
+        CHECK(MakeWrongArchitecture(L"host_sample.dll", L"host_wrong_architecture.dll"));
+        CHECK(!Load(L"host_wrong_architecture.dll"));
+        CHECK(s_log.size() == 1 && LogLines("client 2 host_wrong_architecture.dll is not loaded: Windows error 193") == 1);
+        DeleteFileW(File(L"host_wrong_architecture.dll").c_str());
+
+        // An import that is not there. Its DLL sits in a folder beside, and the current folder is not searched.
+        wchar_t before[MAX_PATH];
+        GetCurrentDirectoryW(MAX_PATH, before);
+        CHECK(GetFileAttributesW(File(L"gone\\host_gone.dll").c_str()) != INVALID_FILE_ATTRIBUTES);
+        SetCurrentDirectoryW(File(L"gone").c_str());
+        CHECK(!Load(L"host_needs.dll"));
+        SetCurrentDirectoryW(before);
+        CHECK(s_log.size() == 2 && LogLines("client 2 host_needs.dll is not loaded: Windows error 126") == 1);
+
+        // A file that is no DLL at all.
+        HANDLE file = CreateFileW(File(L"host_text.dll").c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+        DWORD done = 0;
+        WriteFile(file, "not a DLL", 9, &done, nullptr);
+        CloseHandle(file);
+        CHECK(!Load(L"host_text.dll"));
+        DeleteFileW(File(L"host_text.dll").c_str());
+        CHECK(s_log.size() == 3 && LogLines("client 2 host_text.dll is not loaded: Windows error") == 1);
+
+        for (const std::string& line : s_log) {
+            printf("  %s\n", line.c_str());
+        }
+
+        s_log.clear();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("no ext_host_start: unloaded, one line");
+    {
+        CHECK(!Load(L"host_no_export.dll"));
+        CHECK(!Loaded(L"host_no_export.dll"));
+        CHECK(s_log.size() == 1 && LogLines("client 2 host_no_export.dll has no ext_host_start: unloaded") == 1);
+        s_log.clear();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("ext_host_start returns 0: the defaults are back, its tables are closed, unloaded, one line");
+    {
+        Probe("refuse");
+        CHECK(!Load(L"host_probe.dll"));
+        CHECK(s_state.starts == 1 && s_state.stops == 0);
+        ProbeOk("refuse");
+        CHECK(!Loaded(L"host_probe.dll"));
+        CHECK(s_log.size() == 1 && LogLines("client 2 host_probe.dll did not start (ext_host_start returned 0): unloaded") == 1);
+
+        // Nothing of it is called any more: every address it gave lies in a DLL that is gone.
+        CHECK(Ecs::g_phaseWork[Ecs::PHASE_BEGIN_FRAME] == 0 && Ecs::g_phaseWork[Ecs::PHASE_UPDATE] == 0);
+        Ecs::ExtensionHostStage(EXT_HOST_STAGE_ARCHIVES);
+        Frame();
+        Ecs::WorldEnter(1);
+        Frame();
+        CHECK(s_state.stage_count == 0 && s_state.frames == 0 && s_state.calls == 0 && s_state.lives == 0);
+
+        // Its names are free, and a table goes to the log and the calls of the client again.
+        const ext_api* first = Ecs::Open("probe-first");
+        const ext_api* second = Ecs::Open("probe-second");
+        CHECK(first && second);
+
+        if (first && second) {
+            CHECK(second->component_register(second, "probe-second.Data", 8, 8, EXT_KIND_UNIT) != 0);
+            CHECK(first->on_life(first, EXT_KIND_UNIT, [](const ext_life*) { s_lives++; }, nullptr) == EXT_OK);
+            first->log(first, EXT_LOG_INFO, "mine");
+            Frame();
+            CHECK(s_lives == 1 && s_state.calls == 0 && s_state.logs == 0 && LogLines("probe-first 0 mine") == 1);
+            Ecs::Close(first);
+            Ecs::Close(second);
+        }
+
+        Ecs::WorldLeave();
+        Ecs::ExtensionHostStop();
+        Ecs::Shutdown();
+        s_log.clear();
+        StartWorld();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("a host that stays: each stage once and in order, the frames, the calls, the log, the stop");
+    {
+        Probe("ok");
+        CHECK(Load(L"host_probe.dll"));
+        CHECK(Loaded(L"host_probe.dll"));
+        CHECK(s_state.starts == 1 && s_state.stage_count == 0);
+        // One host at a time.
+        CHECK(!Load(L"host_sample.dll") && !Loaded(L"host_sample.dll"));
+
+        Ecs::ExtensionHostStage(EXT_HOST_STAGE_ARCHIVES);
+        Ecs::ExtensionHostStage(EXT_HOST_STAGE_ARCHIVES);
+        Ecs::ExtensionHostStage(0);
+        Ecs::ExtensionHostStage(EXT_HOST_STAGE_ENGINE);
+        Ecs::ExtensionHostStage(EXT_HOST_STAGE_ARCHIVES);
+        Ecs::ExtensionHostStage(7); // one a later client may add
+        Ecs::ExtensionHostStage(EXT_HOST_STAGE_ENGINE);
+        CHECK(s_state.stage_count == 3 && s_state.stages[0] == EXT_HOST_STAGE_ARCHIVES && s_state.stages[1] == EXT_HOST_STAGE_ENGINE && s_state.stages[2] == 7);
+
+        // Outside the world the frame function runs alone; in it the world enter goes through the function of set_call.
+        Frame();
+        Frame();
+        CHECK(s_state.frames == 2 && s_state.logs == 2 && s_state.calls == 0);
+        Ecs::WorldEnter(1);
+        Frame();
+        CHECK(s_state.frames == 3 && s_state.lives == 1 && s_state.calls >= 1);
+        // The lines of its tables went to its own function, not to the log of the client.
+        CHECK(s_log.empty());
+
+        // A stage is not told from another thread.
+        HANDLE thread = CreateThread(nullptr, 0, [](void*) -> DWORD { Ecs::ExtensionHostStage(9); return 0; }, nullptr, 0, nullptr);
+        WaitForSingleObject(thread, INFINITE);
+        CloseHandle(thread);
+        CHECK(s_state.stage_count == 3);
+
+        Ecs::WorldLeave();
+        uint32_t calls = s_state.calls;
+        Ecs::ExtensionHostStop();
+        CHECK(s_state.stops == 1 && !Loaded(L"host_probe.dll"));
+        ProbeOk("ok");
+
+        // The table it left open is closed and the defaults are back.
+        Frame();
+        const ext_api* second = Ecs::Open("probe-second");
+        CHECK(second != nullptr);
+        CHECK(second && second->component_register(second, "probe-second.Data", 8, 8, EXT_KIND_UNIT) != 0);
+        Ecs::WorldEnter(1);
+        Frame();
+        CHECK(s_state.frames == 3 && s_state.calls == calls);
+        Ecs::WorldLeave();
+        Ecs::Close(second);
+        Ecs::ExtensionHostStop();
+        CHECK(s_state.stops == 1);
+        Ecs::Shutdown();
+        StartWorld();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("the sample of the interface, three times");
+    {
+        for (int round = 0; round < 3; round++) {
+            s_log.clear();
+            Session(L"host_sample.dll", &loaded);
+            CHECK(loaded && !Loaded(L"host_sample.dll"));
+            CHECK(s_log.size() == 7);
+
+            if (s_log.size() == 7) {
+                CHECK(s_log[0] == "host-sample 0 started");
+                CHECK(s_log[1] == "host-sample 0 stage: the archives are about to be opened");
+                CHECK(s_log[2] == "host-sample 0 stage: the engine starts, no graphics device yet");
+                CHECK(s_log[3] == "host-sample 0 frame 1" && s_log[4] == "host-sample 0 frame 2" && s_log[5] == "host-sample 0 frame 3");
+                CHECK(s_log[6] == "host-sample 0 stopped after 3 frames");
+            }
+        }
+
+        for (const std::string& line : s_log) {
+            printf("  %s\n", line.c_str());
+        }
+
+        s_log.clear();
+        Ecs::Shutdown();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    if (faults) {
+        Case("a fault in the host is not caught: the process ends with it");
+        // The same run without a fault ends well, so each end below is the fault's.
+        DWORD code = Child("ok");
+        printf("  %-12s exit code %08lx\n", "ok", code);
+        CHECK(code == 0);
+
+        for (const char* mode : { "fault-start", "fault-stage", "fault-frame", "fault-log", "fault-call", "fault-stop" }) {
+            code = Child(mode);
+            printf("  %-12s exit code %08lx\n", mode, code);
+            CHECK(code == 0xC0000005);
+        }
+    }
+
+    printf("RESULT %s: %d failed of %d checks\n", s_failures ? "FAIL" : "PASS", s_failures, s_checks);
+    return s_failures ? 1 : 0;
+}
