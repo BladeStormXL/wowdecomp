@@ -18,6 +18,7 @@ struct BuildingRootFacts {
     uint32_t portalRefCount = 0;
     uint32_t lightCount = 0;
     uint32_t doodadCount = 0;
+    uint32_t fogCount = 0;
     /// Where the names the groups give for themselves are in the root's names, with their closing zero.
     uint32_t groupNamesBase = 0;
     uint32_t groupNamesSize = 0;

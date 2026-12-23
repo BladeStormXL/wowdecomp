@@ -214,7 +214,7 @@ int32_t CMapEntity::QueryCameraFog(SMOFog* fog, CMapObjDef** mapObjDef, uint8_t*
 
     CMapObj* owner = CWorldScene::s_viewerMapObjDef->mapObj;
 
-    if (!owner || owner->FogCount() == 1) {
+    if (!owner || owner->FogCount() <= 1) {
         return 0;
     }
 

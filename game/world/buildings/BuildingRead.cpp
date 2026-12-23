@@ -215,6 +215,43 @@ void FixColorAlpha(std::span<CImVector> colors, uint32_t firstExterior) {
     }
 }
 
+/** Whether the walk from the first node meets each node once at most: the walks of the queries then end. */
+bool IsTree(std::span<const CAaBspNode> nodes) {
+    if (nodes.empty()) {
+        return true;
+    }
+
+    std::vector<bool> met(nodes.size());
+    std::vector<uint32_t> waiting = { 0 };
+
+    while (!waiting.empty()) {
+        const uint32_t at = waiting.back();
+        waiting.pop_back();
+
+        if (met[at]) {
+            return false;
+        }
+
+        met[at] = true;
+        const CAaBspNode& node = nodes[at];
+
+        if (node.flags & CAaBspNode::Flag_Leaf) {
+            continue;
+        }
+
+        // The children were checked against the length of the list.
+        if (node.negChild != CAaBspNode::Flag_NoChild) {
+            waiting.push_back(static_cast<uint32_t>(node.negChild));
+        }
+
+        if (node.posChild != CAaBspNode::Flag_NoChild) {
+            waiting.push_back(static_cast<uint32_t>(node.posChild));
+        }
+    }
+
+    return true;
+}
+
 } // namespace
 
 void BuildingBlock::Free::operator()(std::byte* bytes) const {
@@ -227,6 +264,7 @@ BuildingRootFacts::BuildingRootFacts(const BuildingRoot& root)
     , portalRefCount(static_cast<uint32_t>(root.portalRefs.size()))
     , lightCount(static_cast<uint32_t>(root.lights.size()))
     , doodadCount(static_cast<uint32_t>(root.doodads.size()))
+    , fogCount(static_cast<uint32_t>(root.fogs.size()))
     , groupNamesBase(root.groupNamesBase)
     , groupNamesSize(root.groupNamesSize) {
 }
@@ -311,6 +349,11 @@ std::unique_ptr<BuildingRoot> ReadBuildingRoot(Bytes file, ReadReport& report) {
 
     if (!groupCount) {
         return Refuse(report, MOGI, "no group");
+    }
+
+    // The first fog is the one of the whole building: the fog at the camera starts from it.
+    if (!fogCount) {
+        return Refuse(report, MFOG, "no fog");
     }
 
     // The four texts go one after the other, each with a zero of its own after it: a name may then start at the end
@@ -637,7 +680,10 @@ std::unique_ptr<BuildingGroup> ReadBuildingGroup(Bytes file, const BuildingRootF
         return Refuse(report, MOCV, "fewer vertex colours than vertices");
     }
 
-    if (indexCount < faceCount * 3) {
+    // Three corners for each face are kept, and no more: the batches and the buffers of the device count on it.
+    const size_t cornerCount = faceCount * 3;
+
+    if (indexCount < cornerCount) {
         return Refuse(report, MOVI, "fewer corners than three for each face");
     }
 
@@ -680,7 +726,7 @@ std::unique_ptr<BuildingGroup> ReadBuildingGroup(Bytes file, const BuildingRootF
     const size_t texCoords2At = layout.Add<C2Vector>(hasTexCoords2 ? vertexCount : 0);
     const size_t colorsAt = layout.Add<CImVector>(colorCount);
     const size_t colors2At = layout.Add<CImVector>(color2Count);
-    const size_t indicesAt = layout.Add<uint16_t>(indexCount);
+    const size_t indicesAt = layout.Add<uint16_t>(cornerCount);
     const size_t faceFlagsAt = layout.Add<uint16_t>(faceCount);
     const size_t faceMaterialsAt = layout.Add<uint16_t>(faceCount);
     const size_t nodesAt = layout.Add<CAaBspNode>(nodeCount);
@@ -709,6 +755,14 @@ std::unique_ptr<BuildingGroup> ReadBuildingGroup(Bytes file, const BuildingRootF
     group->intBatchCount = Load<uint16_t>(body, 0x2A);
     group->extBatchCount = Load<uint16_t>(body, 0x2C);
     memcpy(group->fogs, body.data() + 0x30, sizeof(group->fogs));
+
+    // Fog 0 is the root's own, and what a group names when it names none.
+    for (uint8_t& fog : group->fogs) {
+        if (fog >= root.fogCount) {
+            fog = 0;
+        }
+    }
+
     group->groupLiquid = Load<uint32_t>(body, 0x34);
     group->areaGroupId = Load<uint32_t>(body, 0x38);
 
@@ -736,9 +790,9 @@ std::unique_ptr<BuildingGroup> ReadBuildingGroup(Bytes file, const BuildingRootF
     group->colors = PlaceCopy<CImVector>(block, colorsAt, colorCount, colors);
     group->colors2 = PlaceCopy<CImVector>(block, colors2At, color2Count, colors2);
 
-    const std::span<uint16_t> indexList = PlaceCopy<uint16_t>(block, indicesAt, indexCount, indices);
+    const std::span<uint16_t> indexList = PlaceCopy<uint16_t>(block, indicesAt, cornerCount, indices);
 
-    for (const uint16_t index : indexList.first(faceCount * 3)) {
+    for (const uint16_t index : indexList) {
         if (index >= vertexCount) {
             return Refuse(report, MOVI, "a corner names a vertex that does not exist");
         }
@@ -776,7 +830,7 @@ std::unique_ptr<BuildingGroup> ReadBuildingGroup(Bytes file, const BuildingRootF
         batch.flags = Load<uint8_t>(record, 0x16);
         batch.material = Load<uint8_t>(record, 0x17);
 
-        if (static_cast<uint64_t>(batch.indexStart) + batch.count > indexCount) {
+        if (static_cast<uint64_t>(batch.indexStart) + batch.count > cornerCount) {
             return Refuse(report, MOBA, "a batch has corners past the end of the list");
         }
 
@@ -801,6 +855,19 @@ std::unique_ptr<BuildingGroup> ReadBuildingGroup(Bytes file, const BuildingRootF
 
     std::span<uint16_t> lightList = PlaceCopy<uint16_t>(block, lightsAt, lightCount, lights);
     std::span<uint16_t> doodadList = PlaceCopy<uint16_t>(block, doodadsAt, doodadCount, doodads);
+
+    for (const uint16_t light : lightList) {
+        if (light >= root.lightCount) {
+            return Refuse(report, MOLR, "a light the root does not have");
+        }
+    }
+
+    for (const uint16_t doodad : doodadList) {
+        if (doodad >= root.doodadCount) {
+            return Refuse(report, MODR, "a doodad the root does not have");
+        }
+    }
+
     group->lights = lightList;
     group->doodads = doodadList;
 
@@ -827,6 +894,10 @@ std::unique_ptr<BuildingGroup> ReadBuildingGroup(Bytes file, const BuildingRootF
         return Refuse(report, MOBN, "a tree of faces with no node");
     }
 
+    if (!IsTree(nodeList)) {
+        return Refuse(report, MOBN, "a tree of faces that comes back to a node");
+    }
+
     group->nodes = nodeList;
     group->nodeFaces16 = nodeFaceList;
 
@@ -838,6 +909,12 @@ std::unique_ptr<BuildingGroup> ReadBuildingGroup(Bytes file, const BuildingRootF
         out.tilesY = liquidTilesY;
         out.corner = Load<C3Vector>(liquid, 0x10);
         out.material = Load<uint16_t>(liquid, 0x1C);
+
+        // A stock file names a material its root does not have: its liquid is kept, without one.
+        if (out.material >= root.materialCount) {
+            out.material = BuildingLiquid::NO_MATERIAL;
+        }
+
         const Bytes vertexBytes = liquid.subspan(LIQUID_HEADER_SIZE);
         out.vertices = PlaceCopy<BuildingLiquidVertex>(block, liquidVerticesAt, liquidVertexCount, vertexBytes);
         out.tiles = PlaceCopy<BuildingLiquidTile>(block, liquidTilesAt, liquidTileCount, vertexBytes.subspan(liquidVertexCount * sizeof(BuildingLiquidVertex)));

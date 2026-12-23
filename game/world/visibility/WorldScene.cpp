@@ -1608,6 +1608,13 @@ void CWorldScene::PrepareLiquidInstances() {
                 STORM_ASSERT(mapObj);
                 CMapObjGroup* group = mapObj->GetGroup(mapObjDefGroup->groupNum, 0);
                 STORM_ASSERT(group);
+
+                // A liquid without a material of its building is held and queried, and not drawn.
+                if (group->liquidMaterialId >= static_cast<uint32_t>(mapObj->MaterialCount())) {
+                    mapObjDefGroup = next;
+                    continue;
+                }
+
                 uint32_t liquidType = group->GetLiquidType();
                 const LiquidTypeRec* typeRec = g_liquidTypeDB.GetRecord(liquidType);
 

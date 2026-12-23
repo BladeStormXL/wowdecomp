@@ -171,7 +171,8 @@ void CMapObj::CreateMaterial(uint16_t materialId) {
 CMapObjGroup* CMapObj::AttenTransVerts(CMapObjGroup* group) {
     group->runtimeFlags |= CMapObjGroup::RUNTIME_FLAGS::TRANS_VERTEX_ATTENUATION_HANDLED;
 
-    if (!group->transBatchCount) {
+    // Without vertex colours there is nothing to attenuate.
+    if (!group->transBatchCount || group->data->colors.empty()) {
         return group;
     }
 

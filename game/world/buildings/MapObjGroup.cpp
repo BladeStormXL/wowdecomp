@@ -684,7 +684,7 @@ void CMapObjGroup::Init() {
     this->liquidCorner.y = 0.0f;
     this->liquidVerts.x = 0;
     this->liquidCorner.z = 0.0f;
-    this->liquidMaterialId = 0;
+    this->liquidMaterialId = BuildingLiquid::NO_MATERIAL;
     this->vertsBlock = nullptr;
     this->transparencyVertsBlock = nullptr;
     this->indicesBlock = nullptr;
@@ -2215,7 +2215,7 @@ int32_t CMapObjGroup::FaceCount() const {
 }
 
 int32_t CMapObjGroup::IndexCount() const {
-    return static_cast<int32_t>(this->data->faces.Count() * 3);
+    return static_cast<int32_t>(this->data->faces.CornerCount());
 }
 
 int32_t CMapObjGroup::VertexCount() const {
@@ -2234,20 +2234,8 @@ int32_t CMapObjGroup::DoodadRefCount() const {
     return static_cast<int32_t>(this->data->doodads.size());
 }
 
-/**
- * Writes the corners of the faces as the device takes them. Its index buffers are 16 bits wide: a group that needs
- * more is held and queried, and is drawn right only once the device has wider ones.
- */
+/** Writes the corners of the faces into a buffer of the device made for IndexCount() numbers of 16 bits. */
 void CMapObjGroup::CopyIndices(void* buffer) const {
-    uint16_t* out = static_cast<uint16_t*>(buffer);
     const BuildingFaces& faces = this->data->faces;
-
-    if (faces.indices32.empty()) {
-        memcpy(out, faces.indices16.data(), faces.indices16.size_bytes());
-        return;
-    }
-
-    for (uint32_t index : faces.indices32) {
-        *out++ = static_cast<uint16_t>(index);
-    }
+    faces.CopyCorners16({ static_cast<uint16_t*>(buffer), faces.CornerCount() });
 }

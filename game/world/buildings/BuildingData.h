@@ -1,6 +1,7 @@
 #ifndef GAME_WORLD_BUILDINGS_BUILDINGDATA_H
 #define GAME_WORLD_BUILDINGS_BUILDINGDATA_H
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -257,6 +258,28 @@ struct BuildingFaces {
         return static_cast<uint32_t>(this->flags.size());
     }
 
+    /** Three for each face: the reader keeps exactly that many, whatever the file holds. */
+    uint32_t CornerCount() const {
+        return this->Count() * 3;
+    }
+
+    /**
+     * Writes the corners as 16 bit numbers, the width of the device's index buffers. A group that needs more is held
+     * and queried, and is drawn right only once the device has wider ones.
+     *
+     * @param out   exactly CornerCount() long
+     */
+    void CopyCorners16(std::span<uint16_t> out) const {
+        if (this->indices32.empty()) {
+            std::copy_n(this->indices16.begin(), out.size(), out.begin());
+            return;
+        }
+
+        for (size_t i = 0; i < out.size(); i++) {
+            out[i] = static_cast<uint16_t>(this->indices32[i]);
+        }
+    }
+
     /** The vertex of a corner. */
     uint32_t Corner(uint32_t corner) const {
         return this->indices32.empty() ? this->indices16[corner] : this->indices32[corner];
@@ -314,12 +337,15 @@ struct BuildingLiquidTile {
  * carry one of the old liquid kinds.
  */
 struct BuildingLiquid {
+    /// The material of a liquid that names none the root has: such a liquid is held and queried, and is not drawn.
+    static constexpr uint16_t NO_MATERIAL = 0xFFFF;
+
     uint32_t vertsX = 0;
     uint32_t vertsY = 0;
     uint32_t tilesX = 0;
     uint32_t tilesY = 0;
     C3Vector corner;
-    uint16_t material = 0;
+    uint16_t material = NO_MATERIAL;
     float minLevel = 0.0f;
     float maxLevel = 0.0f;
     std::span<const BuildingLiquidVertex> vertices;

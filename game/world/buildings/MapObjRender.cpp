@@ -135,11 +135,11 @@ static uint16_t s_portalIndices[65536];
 BuildingMaterial* CMapObj::GetLiquidMaterial(int32_t groupIndex) {
     CMapObjGroup* group = this->GetGroup(groupIndex, 0);
 
-    if (!group) {
+    if (!group || group->liquidMaterialId >= this->root->materials.size()) {
         return nullptr;
     }
 
-    return &this->root->materials[static_cast<uint16_t>(group->liquidMaterialId)];
+    return &this->root->materials[group->liquidMaterialId];
 }
 
 // VERIFY: dd043936 manual
