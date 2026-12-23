@@ -2915,6 +2915,18 @@ void CM2Model::RenderModelBatchesForProjectedTexture() {
     }
 }
 
+bool CM2Model::PlaceBones(const M2SkinSection* section, uint32_t& firstBone) {
+    const M2Data* data = this->m_shared->m_data;
+
+    if (!g_theGxDevicePtr->PlaceBones(this->m_bonePlace, this->m_boneMatrices, data->bones.count)) {
+        return false;
+    }
+
+    // The program of a section whose vertices name no bone reads the first of its palette.
+    firstBone = this->m_bonePlace.first + (section->boneInfluences ? 0 : data->boneCombos[section->boneComboIndex]);
+    return true;
+}
+
 // VERIFY: be5156ea manual
 // OFFSET: 0x00829BA0
 void CM2Model::RenderBatchShadowMap(int32_t untextured, M2Batch* batch, const CModelBatchList& list, uint32_t index, M2SkinSection* section, M2SkinSection* prevSection) {
@@ -2942,65 +2954,29 @@ void CM2Model::RenderBatchShadowMap(int32_t untextured, M2Batch* batch, const CM
     }
 
     uint32_t total = list.m_batches[index].m_count;
-    uint32_t instances = this->m_shared->AllocInstances(total);
-
-    if (instances > total) {
-        instances = total;
-    }
 
     if (total > 1) {
         this->m_shared->SetIndices();
         this->m_shared->SetVertices(0);
     }
 
+    if (!prevSection || section->boneInfluences != prevSection->boneInfluences) {
+        CShaderEffect::SetDefaultShaders(section->boneInfluences);
+    }
+
     CGxBatch gxBatch;
     gxBatch.m_primType = GxPrim_Triangles;
     gxBatch.m_start = section->indexStart;
-    gxBatch.m_count = 0;
+    gxBatch.m_count = section->indexCount;
     gxBatch.m_minIndex = 0;
-    gxBatch.m_maxIndex = 0;
+    gxBatch.m_maxIndex = static_cast<uint16_t>(this->m_shared->m_skinData->vertices.count - 1);
 
-    for (uint32_t done = 0; done < total; done += instances) {
-        if (done + instances > total) {
-            instances = total - done;
+    for (uint32_t i = 0; i < total; i++) {
+        uint32_t firstBone;
+
+        if (list.m_batches[index + i].m_model->PlaceBones(section, firstBone)) {
+            g_theGxDevicePtr->DrawBones(&gxBatch, &firstBone, 1);
         }
-
-        if (total > 1 || !prevSection || section->boneComboIndex != prevSection->boneComboIndex) {
-            float* constants = g_theGxDevicePtr->ShaderConstantsLock(GxSh_Vertex) + 31 * 4;
-            uint32_t registers = 0;
-
-            for (uint32_t n = 0; n < instances; n++) {
-                CM2Model* model = list.m_batches[done + index + n].m_model;
-
-                for (uint32_t i = 0; i < section->boneCount; i++) {
-                    const C44Matrix& bone = model->m_boneMatrices[this->m_shared->m_data->boneCombos[i + section->boneComboIndex]];
-                    constants[0] = bone.a0;
-                    constants[1] = bone.b0;
-                    constants[2] = bone.c0;
-                    constants[3] = bone.d0;
-                    constants[4] = bone.a1;
-                    constants[5] = bone.b1;
-                    constants[6] = bone.c1;
-                    constants[7] = bone.d1;
-                    constants[8] = bone.a2;
-                    constants[9] = bone.b2;
-                    constants[10] = bone.c2;
-                    constants[11] = bone.d2;
-                    constants += 12;
-                    registers++;
-                }
-            }
-
-            g_theGxDevicePtr->ShaderConstantsUnlock(GxSh_Vertex, 31, 3 * registers);
-        }
-
-        if (!prevSection || section->boneInfluences != prevSection->boneInfluences) {
-            CShaderEffect::SetDefaultShaders(section->boneInfluences);
-        }
-
-        gxBatch.m_count = instances * section->indexCount;
-        gxBatch.m_maxIndex = static_cast<uint16_t>(instances * this->m_shared->m_skinData->vertices.count - 1);
-        g_theGxDevicePtr->Draw(&gxBatch, 1);
     }
 }
 
@@ -4814,6 +4790,7 @@ void CM2Model::AnimateMTSimple(const C44Matrix* view, const C3Vector& diffuse, c
     }
 
     *this->m_boneMatrices = this->m_matrixF4;
+    this->BonesChanged();
 
     for (uint32_t i = 0; i < data->textureWeights.count; i++) {
         M2TextureWeight* weight = &data->textureWeights[i];
@@ -5159,6 +5136,8 @@ void CM2Model::AnimateMT(const C44Matrix* view, const C3Vector& diffuse, const C
     }
 
     STORM_ASSERT(data->bones.count > 0);
+
+    this->BonesChanged();
 
     for (uint32_t boneIndex = 0; boneIndex < data->bones.count; boneIndex++) {
         M2ModelBone* bone = &this->m_bones[boneIndex];
@@ -6259,7 +6238,14 @@ void CM2Model::AnimateSM() {
         return;
     }
 
-    *this->m_boneMatrices = this->m_worldTransform * scene->m_view;
+    // Often called again for the same frame: the bones already copied stay good when nothing moved.
+    const C44Matrix matrix = this->m_worldTransform * scene->m_view;
+
+    if (memcmp(this->m_boneMatrices, &matrix, sizeof(matrix)) != 0) {
+        *this->m_boneMatrices = matrix;
+        this->BonesChanged();
+    }
+
     this->m_alpha = this->m_baseAlpha * this->m_fadeAlpha;
 
     M2Data* data = this->m_shared->m_data;
@@ -7208,6 +7194,8 @@ int32_t CM2Model::InitializeLoaded() {
         for (uint32_t i = 0; i < data->bones.count; i++) {
             this->m_boneMatrices[i].Identity();
         }
+
+        this->BonesChanged();
     }
 
     if (data->loops.count) {
@@ -7873,7 +7861,10 @@ CM2Model::SHADOW_CASTER CM2Model::PrepareShadowCaster() {
         const C44Matrix matrix = this->m_worldTransform * this->m_scene->m_view;
 
         for (uint32_t i = 0; i < data->bones.count; i++) {
-            this->m_boneMatrices[i] = matrix;
+            if (memcmp(&this->m_boneMatrices[i], &matrix, sizeof(matrix)) != 0) {
+                this->m_boneMatrices[i] = matrix;
+                this->BonesChanged();
+            }
         }
     }
 

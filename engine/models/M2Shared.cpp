@@ -348,12 +348,17 @@ int32_t CM2Shared::SetVertices(uint32_t texCoordIndex) {
         for (uint32_t instance = 0; instance < this->m_instances; instance++) {
             for (uint32_t i = 0; i < this->m_skinData->skinSections.count; i++) {
                 M2SkinSection* section = &this->m_skinData->skinSections[i];
-                uint32_t boneOffset = 0x01010101 * instance * section->boneCount;
                 uint32_t end = section->vertexStart + section->vertexCount;
 
+                // The skin names a bone by its place in the section's palette, the program by its number in the model. A bone a
+                // vertex has a weight for fits in a byte, as in the file's own vertices.
                 for (uint32_t j = section->vertexStart; j < end; j++) {
                     memcpy(&vertices[j], &this->m_data->vertices[this->m_skinData->vertices[j]], sizeof(M2Vertex));
-                    *reinterpret_cast<uint32_t*>(&vertices[j].m_indices) = boneOffset + *reinterpret_cast<uint32_t*>(&this->m_skinData->bones[j]);
+
+                    for (uint32_t k = 0; k < 4; k++) {
+                        const uint32_t combo = section->boneComboIndex + this->m_skinData->bones[j].b[k];
+                        vertices[j].m_indices.b[k] = combo < this->m_data->boneCombos.count ? static_cast<uint8_t>(this->m_data->boneCombos[combo]) : 0;
+                    }
                 }
             }
 

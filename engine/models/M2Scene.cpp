@@ -2812,29 +2812,6 @@ void CM2SceneRender::DrawBatch() {
     this->SetupMaterial();
     this->SetupTextures();
 
-    if (CShaderEffect::s_enableShaders && (this->m_curType != this->m_prevType || this->m_curModel != this->m_prevModel || this->m_skinSection->boneComboIndex != this->m_prevSkinSection->boneComboIndex)) {
-        float* constants = g_theGxDevicePtr->ShaderConstantsLock(GxSh_Vertex) + 31 * 4;
-
-        for (uint32_t i = 0; i < this->m_skinSection->boneCount; i++) {
-            const C44Matrix& bone = this->m_curModel->m_boneMatrices[this->m_data->boneCombos[i + this->m_skinSection->boneComboIndex]];
-            constants[0] = bone.a0;
-            constants[1] = bone.b0;
-            constants[2] = bone.c0;
-            constants[3] = bone.d0;
-            constants[4] = bone.a1;
-            constants[5] = bone.b1;
-            constants[6] = bone.c1;
-            constants[7] = bone.d1;
-            constants[8] = bone.a2;
-            constants[9] = bone.b2;
-            constants[10] = bone.c2;
-            constants[11] = bone.d2;
-            constants += 12;
-        }
-
-        g_theGxDevicePtr->ShaderConstantsUnlock(GxSh_Vertex, 31, 3 * this->m_skinSection->boneCount);
-    }
-
     if (this->m_curElement->m_flags & M2Element::FLAGS::OPTIMIZED) {
         if (this->m_curType != this->m_prevType || this->m_curModel != this->m_prevModel) {
             this->m_curModel->SetIndices();
@@ -2855,7 +2832,11 @@ void CM2SceneRender::DrawBatch() {
     if (CShaderEffect::s_enableShaders) {
         batch.m_minIndex = this->m_skinSection->vertexStart;
         batch.m_maxIndex = this->m_skinSection->vertexCount + this->m_skinSection->vertexStart - 1;
-        g_theGxDevicePtr->Draw(&batch, 1);
+        uint32_t firstBone;
+
+        if (this->m_curModel->PlaceBones(this->m_skinSection, firstBone)) {
+            g_theGxDevicePtr->DrawBones(&batch, &firstBone, 1);
+        }
     } else if (sharedVertices) {
         GxXformSet(GxXform_World, this->m_curModel->m_boneMatrices[0]);
 
@@ -2978,7 +2959,7 @@ void CM2SceneRender::DrawBatchDoodad(M2Element* elements, uint32_t* indices) {
     this->SetupTextures();
 
     uint32_t total = this->m_curElement->m_count;
-    uint32_t instances = this->m_curShared->AllocInstances(total);
+    uint32_t instances = CShaderEffect::s_enableShaders ? 1 : this->m_curShared->AllocInstances(total);
 
     if (instances > total) {
         instances = total;
@@ -2996,42 +2977,16 @@ void CM2SceneRender::DrawBatchDoodad(M2Element* elements, uint32_t* indices) {
     if (CShaderEffect::s_enableShaders) {
         this->m_curShared->SetVertices(0);
 
-        for (uint32_t done = 0; done < total; done += instances) {
-            if (done + instances > total) {
-                instances = total - done;
+        CShaderEffect::SetShaders(this->m_curElement->m_vertexPermute, this->m_curElement->m_pixelPermute);
+        batch.m_count = this->m_skinSection->indexCount;
+        batch.m_maxIndex = static_cast<uint16_t>(this->m_curShared->m_skinData->vertices.count - 1);
+
+        for (uint32_t i = 0; i < total; i++) {
+            uint32_t firstBone;
+
+            if (elements[indices[i]].m_model->PlaceBones(this->m_skinSection, firstBone)) {
+                g_theGxDevicePtr->DrawBones(&batch, &firstBone, 1);
             }
-
-            float* constants = g_theGxDevicePtr->ShaderConstantsLock(GxSh_Vertex) + 31 * 4;
-            uint32_t registers = 0;
-
-            for (uint32_t n = 0; n < instances; n++) {
-                CM2Model* model = elements[indices[done + n]].m_model;
-
-                for (uint32_t i = 0; i < this->m_skinSection->boneCount; i++) {
-                    const C44Matrix& bone = model->m_boneMatrices[this->m_data->boneCombos[i + this->m_skinSection->boneComboIndex]];
-                    constants[0] = bone.a0;
-                    constants[1] = bone.b0;
-                    constants[2] = bone.c0;
-                    constants[3] = bone.d0;
-                    constants[4] = bone.a1;
-                    constants[5] = bone.b1;
-                    constants[6] = bone.c1;
-                    constants[7] = bone.d1;
-                    constants[8] = bone.a2;
-                    constants[9] = bone.b2;
-                    constants[10] = bone.c2;
-                    constants[11] = bone.d2;
-                    constants += 12;
-                    registers++;
-                }
-            }
-
-            g_theGxDevicePtr->ShaderConstantsUnlock(GxSh_Vertex, 31, 3 * registers);
-            CShaderEffect::SetShaders(this->m_curElement->m_vertexPermute, this->m_curElement->m_pixelPermute);
-
-            batch.m_count = instances * this->m_skinSection->indexCount;
-            batch.m_maxIndex = static_cast<uint16_t>(instances * this->m_curShared->m_skinData->vertices.count - 1);
-            g_theGxDevicePtr->Draw(&batch, 1);
         }
     } else {
         for (uint32_t done = 0; done < total; done += instances) {
