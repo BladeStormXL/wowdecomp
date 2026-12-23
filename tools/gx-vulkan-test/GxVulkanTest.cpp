@@ -12,6 +12,7 @@
 #include <string>
 #include <thread>
 #include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/GxPerf.h"
 #include "engine/graphics/device/vulkan/Bindless.h"
 #include "engine/graphics/device/vulkan/Context.h"
 #include "engine/graphics/device/vulkan/Frames.h"
@@ -54,6 +55,12 @@ void CGxDevice::Log(const char* format, ...) {
     printf("  %s\n", line);
     s_validation += strncmp(line, "Vulkan validation", 17) == 0;
 }
+
+#ifdef WOWDECOMP_DEBUG_FEATURES
+/// The layer adds the GPU's time to the counters of the client, which the test has not.
+void GxPerfAdd(EGxPerfCounter, uint32_t) {
+}
+#endif
 
 static void Expect(bool condition, const char* what) {
     printf("%s: %s\n", condition ? "ok" : "FAILED", what);
