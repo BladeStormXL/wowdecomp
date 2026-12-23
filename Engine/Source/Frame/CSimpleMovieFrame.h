@@ -64,7 +64,7 @@ class CSimpleMovieFrame : public CSimpleFrame {
     static CDataAllocator s_simpleMovieHeap;
     static void* Alloc(std::size_t bytes) { // (inferred)
         STORM_ASSERT(bytes <= s_simpleMovieHeap.BytesPerData());
-        return s_simpleMovieHeap.GetData(0, typeid(CSimpleMovieFrame).raw_name(), SLOG_OBJECT);
+        return s_simpleMovieHeap.GetData(0, typeid(CSimpleMovieFrame).name(), SLOG_OBJECT);
     }
     static CSimpleMovieFrame* s_currentMovieFrame;
     static int32_t s_decoderCount;

@@ -2482,7 +2482,7 @@ static void ProcessDeleteList(BOOL force) {
 
             sound->m_pFMODChannel = nullptr;
             sound->~SESoundInternal();
-            SMemFree(sound, typeid(SESoundInternal).raw_name(), SLOG_OBJECT, 0);
+            SMemFree(sound, typeid(SESoundInternal).name(), SLOG_OBJECT, 0);
         }
 
         sound = next;
@@ -2832,7 +2832,7 @@ void SE2::StopAllSounds(int32_t restart) {
                     }
 
                     sound->~SESoundInternal();
-                    SMemFree(sound, typeid(SESoundInternal).raw_name(), SLOG_OBJECT, 0);
+                    SMemFree(sound, typeid(SESoundInternal).name(), SLOG_OBJECT, 0);
                     sound = next;
                 }
             }

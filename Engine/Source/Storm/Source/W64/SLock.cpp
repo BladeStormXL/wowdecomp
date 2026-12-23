@@ -6,7 +6,7 @@
 #include "Engine/Source/Storm/Source/SThread.h"
 #include "Engine/Source/Storm/H/storm.h"
 
-#define SLOCK_SPIN_NOPS() __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop(); __nop();
+#define SLOCK_SPIN_NOPS() __asm__ volatile(".rept 40\n\tnop\n\t.endr")
 
 // STATIC: 0x00ADE8B8
 static uint32_t s_spinCount = 1;

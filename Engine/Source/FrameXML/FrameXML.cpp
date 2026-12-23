@@ -217,7 +217,7 @@ CSimpleFrame* Create_SimpleButton(CSimpleFrame* parent) {
 // INLINED
 inline void* CSimpleFrame::Alloc(size_t bytes) {
     STORM_ASSERT(bytes <= s_simpleFrameHeap.BytesPerData());
-    return s_simpleFrameHeap.GetData(0, typeid(CSimpleFrame).raw_name(), SLOG_OBJECT);
+    return s_simpleFrameHeap.GetData(0, typeid(CSimpleFrame).name(), SLOG_OBJECT);
 }
 
 // VERIFY: 8993fe13 auto

@@ -378,9 +378,6 @@
     #define FMOD_SUPPORT_PRAGMAPACK
     #define FMOD_SUPPORT_SIMD
 
-    #ifdef __MINGW32__
-        #undef FMOD_SUPPORT_ASF
-    #endif
 
     #ifdef PLATFORM_WINDOWS_PS3MODE
         #define FMOD_SUPPORT_RAWCODEC

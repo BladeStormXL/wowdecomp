@@ -65,7 +65,7 @@ int32_t CGDressUpModelFrame::GetObjectType() {
 CSimpleFrame* CGDressUpModelFrame::Create(CSimpleFrame* parent) {
     STORM_ASSERT_FATAL(sizeof(CGDressUpModelFrame) <= CGDressUpModelFrame::s_dressUpModelHeap.m_bytesPerData); // 3.0: "bytes <= s_dressUpModelHeap.BytesPerData()"
 
-    void* data = CGDressUpModelFrame::s_dressUpModelHeap.GetData(0, typeid(CGDressUpModelFrame).raw_name(), SLOG_OBJECT);
+    void* data = CGDressUpModelFrame::s_dressUpModelHeap.GetData(0, typeid(CGDressUpModelFrame).name(), SLOG_OBJECT);
     return data ? new (data) CGDressUpModelFrame(parent) : nullptr;
 }
 

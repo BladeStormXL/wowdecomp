@@ -62,7 +62,7 @@ class CSimpleMessageScrollFrame : public CSimpleHyperlinkedFrame, public CSimple
     static CDataAllocator s_simpleMessageScrollHeap;
     static void* Alloc(std::size_t bytes) { // (inferred)
         STORM_ASSERT(bytes <= s_simpleMessageScrollHeap.BytesPerData());
-        return s_simpleMessageScrollHeap.GetData(0, typeid(CSimpleMessageScrollFrame).raw_name(), SLOG_OBJECT);
+        return s_simpleMessageScrollHeap.GetData(0, typeid(CSimpleMessageScrollFrame).name(), SLOG_OBJECT);
     }
     static int32_t s_metatable;
     static int32_t s_objectType;

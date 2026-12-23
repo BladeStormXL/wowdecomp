@@ -1291,7 +1291,7 @@ CGWorldFrame::CGWorldFrame(CSimpleFrame* parent) : CSimpleFrame(parent) {
 // INLINED
 inline void* CGWorldFrame::Alloc(size_t bytes) {
     STORM_ASSERT(bytes <= s_WorldFrameHeap.BytesPerData());
-    return s_WorldFrameHeap.GetData(0, typeid(CGWorldFrame).raw_name(), SLOG_OBJECT);
+    return s_WorldFrameHeap.GetData(0, typeid(CGWorldFrame).name(), SLOG_OBJECT);
 }
 
 // VERIFY: 74e81b7f auto

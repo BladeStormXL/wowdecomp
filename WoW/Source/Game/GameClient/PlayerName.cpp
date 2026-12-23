@@ -82,7 +82,7 @@ void PlayerNameShutdown() {
     s_playerNameFont = nullptr;
     GxuFontDestroyBatch(s_playerNameBatch);
     s_playerNameBatch = nullptr;
-    s_freePlayerNames.Clear(typeid(PLAYERNAMEDESC).raw_name(), SLOG_OBJECT, 1);
+    s_freePlayerNames.Clear(typeid(PLAYERNAMEDESC).name(), SLOG_OBJECT, 1);
     ConsoleCommandUnregister("PlayerNames");
 
     if (s_playerNameIcons) {

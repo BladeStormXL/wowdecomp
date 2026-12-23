@@ -1921,7 +1921,7 @@ void CM2Shared::LowPrioritySequenceLoadedCallback(void* param) {
         shared->m_flags &= ~SHARED_FLAGS::FLAG_SEQUENCE_CALLBACK_MASK;
     } else {
         load->~CM2SequenceLoad();
-        SMemFree(load, typeid(CM2SequenceLoad).raw_name(), SLOG_OBJECT, 0);
+        SMemFree(load, typeid(CM2SequenceLoad).name(), SLOG_OBJECT, 0);
         shared->m_flags &= ~SHARED_FLAGS::FLAG_SEQUENCE_CALLBACK;
     }
 }
@@ -1931,7 +1931,7 @@ void CM2Shared::LowPrioritySequenceLoadedCallback(void* param) {
 void CM2Shared::LowPrioritySequenceFailedCallback(void* param) {
     CM2SequenceLoad* load = static_cast<CM2SequenceLoad*>(param);
     load->~CM2SequenceLoad();
-    SMemFree(load, typeid(CM2SequenceLoad).raw_name(), SLOG_OBJECT, 0);
+    SMemFree(load, typeid(CM2SequenceLoad).name(), SLOG_OBJECT, 0);
 }
 
 // VERIFY: 0ec0803c manual

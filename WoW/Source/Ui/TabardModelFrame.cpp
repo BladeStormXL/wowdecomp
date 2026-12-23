@@ -60,7 +60,7 @@ int32_t CGTabardModelFrame::GetObjectType() {
 CSimpleFrame* CGTabardModelFrame::Create(CSimpleFrame* parent) {
     STORM_ASSERT_FATAL(sizeof(CGTabardModelFrame) <= CGTabardModelFrame::s_TabardModelHeap.m_bytesPerData); // 3.0: "bytes <= s_TabardModelHeap.BytesPerData()"
 
-    void* data = CGTabardModelFrame::s_TabardModelHeap.GetData(0, typeid(CGTabardModelFrame).raw_name(), SLOG_OBJECT);
+    void* data = CGTabardModelFrame::s_TabardModelHeap.GetData(0, typeid(CGTabardModelFrame).name(), SLOG_OBJECT);
     return data ? new (data) CGTabardModelFrame(parent) : nullptr;
 }
 

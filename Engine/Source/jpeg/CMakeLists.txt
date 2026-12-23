@@ -12,4 +12,7 @@ target_include_directories(jpeg
         ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
+# C++17 has no register storage class; the sources predate it.
+target_compile_options(jpeg PRIVATE -Wno-register)
+
 wowdecomp_ide_layout()

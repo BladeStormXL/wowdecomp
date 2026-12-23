@@ -41,7 +41,7 @@ class CSimpleHyperlinkButton : public CSimpleButton {
     static CDataAllocator s_simpleHyperlinkButtonHeap;
     static void* Alloc(std::size_t bytes) { // (inferred)
         STORM_ASSERT(bytes <= s_simpleHyperlinkButtonHeap.BytesPerData());
-        return s_simpleHyperlinkButtonHeap.GetData(0, typeid(CSimpleHyperlinkButton).raw_name(), SLOG_OBJECT);
+        return s_simpleHyperlinkButtonHeap.GetData(0, typeid(CSimpleHyperlinkButton).name(), SLOG_OBJECT);
     }
 
     static void operator delete(void* ptr);

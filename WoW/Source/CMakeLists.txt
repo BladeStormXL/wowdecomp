@@ -49,7 +49,7 @@ foreach (config ${CMAKE_CONFIGURATION_TYPES} ${CMAKE_BUILD_TYPE})
     set_target_properties(Wow PROPERTIES RUNTIME_OUTPUT_DIRECTORY_${config} ${CMAKE_SOURCE_DIR}/bin/Win)
 endforeach ()
 
-target_link_options(Wow PRIVATE "/INCREMENTAL:NO" "/ENTRY:start" "/MAP")
+target_link_options(Wow PRIVATE "-Wl,--entry=start" "-Wl,-Map=$<TARGET_FILE_DIR:Wow>/$<TARGET_FILE_BASE_NAME:Wow>.map")
 
 # The engine and client libraries the client objects use; Wow and WowClient get them through WowClientMain.
 target_link_libraries(WowClientMain

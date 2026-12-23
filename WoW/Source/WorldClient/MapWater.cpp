@@ -61,10 +61,7 @@ static float s_liquidTileScale = 0.24f;
 static const float MD_RIVER_DEPTH_SCALE = 0.11111111f;
 
 
-#if defined(_MSC_VER)
-#else
-#include <alloca.h>
-#endif
+#include <malloc.h>
 #include "Engine/Source/Base/ObjectAlloc.h"
 #include "Engine/Source/Base/RCString.h"
 #include "Engine/Source/BlizzardCore/SFile2-Core.h"

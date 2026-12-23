@@ -66,7 +66,7 @@ CSimpleFrame* CGQuestPOIFrame::Create(CSimpleFrame* parent) {
         SErrDisplayAppFatalMessage("", "", 0);
     }
 
-    void* data = CGQuestPOIFrame::s_questPOIHeap.GetData(0, typeid(CGQuestPOIFrame).raw_name(), SLOG_OBJECT);
+    void* data = CGQuestPOIFrame::s_questPOIHeap.GetData(0, typeid(CGQuestPOIFrame).name(), SLOG_OBJECT);
     return data ? new (data) CGQuestPOIFrame(parent) : nullptr;
 }
 

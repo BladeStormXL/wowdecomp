@@ -806,7 +806,7 @@ int32_t ItemLinkInfo::GetItemIdFromLink(const char* link) {
 CSimpleFrame* CGTooltip::Create(CSimpleFrame* parent) {
     STORM_ASSERT_FATAL(sizeof(CGTooltip) <= CGTooltip::s_tooltipHeap.m_bytesPerData); // 3.0: "bytes <= s_tooltipHeap.BytesPerData()"
 
-    void* data = CGTooltip::s_tooltipHeap.GetData(0, typeid(CGTooltip).raw_name(), SLOG_OBJECT);
+    void* data = CGTooltip::s_tooltipHeap.GetData(0, typeid(CGTooltip).name(), SLOG_OBJECT);
     return data ? new (data) CGTooltip(parent) : nullptr;
 }
 

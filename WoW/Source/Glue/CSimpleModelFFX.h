@@ -42,7 +42,7 @@ class CSimpleModelFFX : public CSimpleModel {
     static CDataAllocator s_simpleModelFFXHeap;
     static void* Alloc(std::size_t bytes) { // (inferred)
         STORM_ASSERT(bytes <= s_simpleModelFFXHeap.BytesPerData());
-        return s_simpleModelFFXHeap.GetData(0, typeid(CSimpleModelFFX).raw_name(), SLOG_OBJECT);
+        return s_simpleModelFFXHeap.GetData(0, typeid(CSimpleModelFFX).name(), SLOG_OBJECT);
     }
     static int32_t s_metatable;
 

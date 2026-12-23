@@ -18,7 +18,7 @@ class CPriorityQ : public CDynTable<T> {
 
     protected:
     explicit CPriorityQ(const uint32_t* params)
-        : CDynTable<T>(params[0], params[1], typeid(T).raw_name()) {
+        : CDynTable<T>(params[0], params[1], typeid(T).name()) {
         STORM_ASSERT(this->IsValid()); // 12213: "CPriorityQ<T, B>: construction of base class failed."
         const bool grew = this->Grow();
         STORM_ASSERT(grew); // 12213: "this->Grow()"

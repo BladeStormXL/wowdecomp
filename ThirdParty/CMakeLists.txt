@@ -51,21 +51,6 @@ target_include_directories(lzma
         ${CMAKE_CURRENT_SOURCE_DIR}/lzma
 )
 
-if (WIN32)
-    add_library(nvapi INTERFACE)
-
-    target_include_directories(nvapi
-        INTERFACE
-            ${CMAKE_CURRENT_SOURCE_DIR}/nvapi
-    )
-
-    if (CMAKE_SIZEOF_VOID_P EQUAL 8)
-        target_link_libraries(nvapi INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/nvapi/amd64/nvapi64.lib)
-    else ()
-        target_link_libraries(nvapi INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/nvapi/x86/nvapi.lib)
-    endif ()
-endif ()
-
 add_library(freetype STATIC
     freetype/src/base/ftsystem.c
     freetype/src/base/ftinit.c
@@ -128,6 +113,23 @@ target_compile_definitions(pcre
 target_include_directories(pcre
     PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/pcre
+)
+
+# Xvid 1.3.7, the C code only (no assembly): the x64 movie decoder.
+file(GLOB_RECURSE XVIDCORE_SOURCES CONFIGURE_DEPENDS "xvidcore/src/*.c")
+
+add_library(xvidcore STATIC ${XVIDCORE_SOURCES})
+
+target_include_directories(xvidcore
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/xvidcore/src
+)
+
+target_compile_definitions(xvidcore
+    PRIVATE
+        ARCH_IS_GENERIC
+        ARCH_IS_64BIT
+        ARCH_IS_LITTLE_ENDIAN
 )
 
 add_library(DivxDecoder INTERFACE)

@@ -26,12 +26,8 @@
 #include "CMap.h"
 #include "WoW/Common/MapDefs.h"
 #include "Engine/Source/ShaderEffect/ShadowCache.h"
-#if defined(_MSC_VER)
 #include <cfloat>
 #include <malloc.h>
-#else
-#include <alloca.h>
-#endif
 #include <cstring>
 #include <cmath>
 #include "Engine/Source/Base/Handle.h"

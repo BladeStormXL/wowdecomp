@@ -6,11 +6,7 @@
 #include <cstring>
 #include <new>
 #include <xmmintrin.h>
-#if defined(_MSC_VER)
 #include <malloc.h>
-#else
-#include <alloca.h>
-#endif
 #include "Engine/Source/Model2/M2Model.h"
 #include "Engine/Source/Base/Handle.h"
 #include "Engine/Source/Base/ObjectAlloc.h"

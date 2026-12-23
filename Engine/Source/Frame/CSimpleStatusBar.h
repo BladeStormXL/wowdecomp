@@ -22,7 +22,7 @@ class CSimpleStatusBar : public CSimpleFrame {
     static CDataAllocator s_simpleStatusBarHeap;
     static void* Alloc(std::size_t bytes) { // (inferred)
         STORM_ASSERT(bytes <= s_simpleStatusBarHeap.BytesPerData());
-        return s_simpleStatusBarHeap.GetData(0, typeid(CSimpleStatusBar).raw_name(), SLOG_OBJECT);
+        return s_simpleStatusBarHeap.GetData(0, typeid(CSimpleStatusBar).name(), SLOG_OBJECT);
     }
 
     static void operator delete(void* ptr);

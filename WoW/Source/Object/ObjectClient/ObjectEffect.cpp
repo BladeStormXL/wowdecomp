@@ -678,7 +678,7 @@ void CObjectEffectManager::UpdateAllPlayingEffects() {
 
         CObjectEffect* next = this->m_oneShotEffects.Next(pEffect);
         pEffect->~CObjectEffect();
-        SMemFree(pEffect, typeid(CObjectEffect).raw_name(), SLOG_OBJECT, 0);
+        SMemFree(pEffect, typeid(CObjectEffect).name(), SLOG_OBJECT, 0);
         pEffect = next;
     }
 }
@@ -861,12 +861,12 @@ void CObjectEffectManager::ShutDown() {
 
     while (CObjectEffect* effect = this->m_loopingEffects.Head()) {
         effect->~CObjectEffect();
-        SMemFree(effect, typeid(CObjectEffect).raw_name(), SLOG_OBJECT, 0);
+        SMemFree(effect, typeid(CObjectEffect).name(), SLOG_OBJECT, 0);
     }
 
     while (CObjectEffect* effect = this->m_oneShotEffects.Head()) {
         effect->~CObjectEffect();
-        SMemFree(effect, typeid(CObjectEffect).raw_name(), SLOG_OBJECT, 0);
+        SMemFree(effect, typeid(CObjectEffect).name(), SLOG_OBJECT, 0);
     }
 }
 

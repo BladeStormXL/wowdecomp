@@ -5,6 +5,7 @@ add_library(XvidDecoder SHARED
 
 set_target_properties(XvidDecoder PROPERTIES
     OUTPUT_NAME XvidDecoder
+    PREFIX ""
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/bin/Win
 )
 
@@ -16,17 +17,11 @@ endforeach ()
 target_include_directories(XvidDecoder
     PRIVATE
         ${CMAKE_SOURCE_DIR}
-        ${CMAKE_SOURCE_DIR}/ThirdParty/xvidcore/include
 )
 
 target_link_libraries(XvidDecoder
     PRIVATE
-        ${CMAKE_SOURCE_DIR}/ThirdParty/xvidcore/lib/x64/libxvidcore.lib
-)
-
-target_compile_options(XvidDecoder
-    PRIVATE
-        $<$<CONFIG:Debug>:/MD>
+        xvidcore
 )
 
 wowdecomp_ide_layout()

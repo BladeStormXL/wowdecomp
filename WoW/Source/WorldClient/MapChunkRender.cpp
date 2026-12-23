@@ -48,11 +48,7 @@ static const uint32_t s_bitShift[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 #ifdef WOWDECOMP_TOOL_FEATURES
 #include "WoW/Source/WorldClient/WorldEditHooks.h"
 #endif
-#if defined(_MSC_VER)
 #include <malloc.h>
-#else
-#include <alloca.h>
-#endif
 #include "CMapChunk.h"
 #include "WoW/Source/WorldClient/DetailDoodad.h"
 #include "WoW/Source/WorldClient/CDetailDoodadData.h"

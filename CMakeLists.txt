@@ -13,9 +13,16 @@ project(wowdecomp CXX C)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-if (NOT CMAKE_SYSTEM_NAME MATCHES "Windows")
-    message(FATAL_ERROR "wowdecomp targets Windows only.")
+if (NOT MINGW OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    message(FATAL_ERROR "wowdecomp builds with clang for mingw-w64 (llvm-mingw): pass --toolchain cmake/toolchain/llvm-mingw-x86_64.cmake, or use build.sh.")
 endif ()
+
+# -fms-extensions: __try/__except and __declspec. The three others: the code follows the original binary, which reads
+# memory through other types, lets signed integers wrap and tests pointers it has already used.
+add_compile_options(-fms-extensions -fno-strict-aliasing -fwrapv -fno-delete-null-pointer-checks)
+
+# No toolchain DLL next to the executables.
+add_link_options(-static)
 
 # x64 is the target. Win32 stays buildable: it is the configuration whose struct layouts can be
 # checked against Wow.exe 3.3.5a (12340).
@@ -25,10 +32,6 @@ if (CMAKE_SIZEOF_VOID_P EQUAL 8)
 elseif (CMAKE_SIZEOF_VOID_P EQUAL 4)
     set(WOWDECOMP_ARCH_32 1)
     add_compile_definitions(WOWDECOMP_ARCH_32=1)
-    # x87 floating point like the VS2005 original; keeps Win32 code comparable with the binary (re/tools/verify.py).
-    if (MSVC)
-        add_compile_options(/arch:IA32 /fp:fast)
-    endif ()
     # 32-bit time_t like the original build: time/localtime/mktime resolve to _time32/_localtime32/_mktime32.
     add_compile_definitions(_USE_32BIT_TIME_T)
 else ()

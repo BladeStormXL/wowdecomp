@@ -4,6 +4,7 @@
     Description: Implements the metered section synchronization object
 ************************************************************/
 
+#include "fmod_types.h"
 #include <windows.h>
 #include <tchar.h>
 #include "MeteredSection.h"
@@ -147,7 +148,7 @@ BOOL LeaveMeteredSection(LPMETERED_SECTION lpMetSect, LONG lReleaseCount,
     
     // Set the event the appropriate number of times
     lReleaseCount = 
-      min(lReleaseCount,lpMetSect->lpSharedInfo->lThreadsWaiting);
+      FMOD_MIN(lReleaseCount,lpMetSect->lpSharedInfo->lThreadsWaiting);
     if (lpMetSect->lpSharedInfo->lThreadsWaiting)
     {
         for (iCount=0; iCount < lReleaseCount ; iCount++)

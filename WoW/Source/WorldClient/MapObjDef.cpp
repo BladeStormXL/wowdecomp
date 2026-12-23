@@ -130,10 +130,7 @@
 #include "CMap.h"
 #include "WoW/Source/Object/ObjectClient/Types.h"
 #include "WoW/Source/WorldClient/WorldLightingConstants.h"
-#if defined(_MSC_VER)
-#else
-#include <alloca.h>
-#endif
+#include <malloc.h>
 #include "Engine/Source/Base/Status.h"
 #include "Engine/Source/Gx/CGxPool.h"
 #include "Engine/Source/Gx/CGxTexFlags.h"

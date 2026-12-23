@@ -96,7 +96,7 @@ class CSimpleButton : public CSimpleFrame {
     static CDataAllocator s_simpleButtonHeap;
     static void* Alloc(std::size_t bytes) { // (inferred)
         STORM_ASSERT(bytes <= s_simpleButtonHeap.BytesPerData());
-        return s_simpleButtonHeap.GetData(0, typeid(CSimpleButton).raw_name(), SLOG_OBJECT);
+        return s_simpleButtonHeap.GetData(0, typeid(CSimpleButton).name(), SLOG_OBJECT);
     }
     static int32_t s_metatable;
     static int32_t s_objectType;

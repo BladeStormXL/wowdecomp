@@ -15,15 +15,8 @@ target_include_directories(Gx
 
 target_link_libraries(Gx
     PRIVATE
-        d3d9.lib
+        d3d9
+        opengl32
 )
-
-if (WIN32)
-    target_link_libraries(Gx
-        PRIVATE
-            nvapi
-            opengl32.lib
-    )
-endif ()
 
 wowdecomp_ide_layout()

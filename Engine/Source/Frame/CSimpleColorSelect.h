@@ -23,7 +23,7 @@ class CSimpleColorSelect : public CSimpleFrame {
     static CDataAllocator s_simpleColorSelectHeap;
     static void* Alloc(std::size_t bytes) { // (inferred)
         STORM_ASSERT(bytes <= s_simpleColorSelectHeap.BytesPerData());
-        return s_simpleColorSelectHeap.GetData(0, typeid(CSimpleColorSelect).raw_name(), SLOG_OBJECT);
+        return s_simpleColorSelectHeap.GetData(0, typeid(CSimpleColorSelect).name(), SLOG_OBJECT);
     }
     static int32_t s_metatable;
     static int32_t s_objectType;

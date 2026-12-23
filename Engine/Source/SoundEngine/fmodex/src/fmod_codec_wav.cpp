@@ -351,7 +351,7 @@ FMOD_RESULT CodecWav::openInternal(FMOD_MODE usermode, FMOD_CREATESOUNDEXINFO *u
 #endif
 	else
 	{
-#if defined(PLATFORM_WINDOWS) && !defined(__MINGW32__) && !defined(PLUGIN_FSB)
+#if defined(PLATFORM_WINDOWS) && !defined(PLUGIN_FSB)
         MMRESULT            hr;
     	HACMSTREAM			has;
 
@@ -757,7 +757,7 @@ FMOD_RESULT CodecWav::readInternal(void *buffer, unsigned int sizebytes, unsigne
     }
     else
 #endif
-#if defined(PLATFORM_WINDOWS) && !defined(__MINGW32__) && !defined(PLUGIN_FSB)
+#if defined(PLATFORM_WINDOWS) && !defined(PLUGIN_FSB)
     if (mACMCodec)
     {
 	    ACMSTREAMHEADER ash;
@@ -943,7 +943,7 @@ FMOD_RESULT CodecWav::soundCreateInternal(int subsound, FMOD_SOUND *sound)
 // OFFSET: 0x0090FB80
 FMOD_RESULT CodecWav::canPointInternal() 
 {
-#if defined(PLATFORM_WINDOWS) && !defined(__MINGW32__) && !defined(PLUGIN_FSB)	
+#if defined(PLATFORM_WINDOWS) && !defined(PLUGIN_FSB)	
     if (mACMCodec || !mSrcFormat)
     {
         return FMOD_ERR_MEMORY_CANTPOINT;

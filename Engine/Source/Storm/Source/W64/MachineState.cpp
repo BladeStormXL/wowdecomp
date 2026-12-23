@@ -913,7 +913,7 @@ static void sReadDebugDirectory(const T* ntHeaders, MODULEDEBUGINFO* info, const
 }
 
 // OFFSET: 0x0077E230
-static void sReadModuleDebugInfo(MODULEDEBUGINFO* info, const uint8_t* base) {
+static __declspec(noinline) void sReadModuleDebugInfo(MODULEDEBUGINFO* info, const uint8_t* base) {
     memset(info, 0, sizeof(*info));
 
     const IMAGE_DOS_HEADER* dosHeader = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
@@ -967,6 +967,40 @@ static void sLogModuleLine(void (*logLineProc)(void*, const char*, ...), void* l
     logLineProc(logLineProcParam, "DBG-MODULE<%08llX %08lX \"%s\" \"%s\" %lu {%08lx-%04hx-%04hx-%02x%02x%02x%02x%02x%02x%02x%02x} %lu %lu%s>", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(base)), size, name, info.pdbName, info.signature, info.guid.Data1, info.guid.Data2, info.guid.Data3, info.guid.Data4[0], info.guid.Data4[1], info.guid.Data4[2], info.guid.Data4[3], info.guid.Data4[4], info.guid.Data4[5], info.guid.Data4[6], info.guid.Data4[7], info.age, info.timeDateStamp, checksum);
 }
 
+// A fault is only caught in a function called from the __try block, not in the block itself.
+static __declspec(noinline) void sReadLoaderModules(LOADEDMODULE* modules, size_t& numModules) {
+    LIST_ENTRY* head = &NtCurrentTeb()->ProcessEnvironmentBlock->Ldr->InMemoryOrderModuleList;
+
+    for (LIST_ENTRY* link = head->Flink; link != head && numModules != 256; link = link->Flink) {
+        LDR_DATA_TABLE_ENTRY* ldrEntry = CONTAINING_RECORD(link, LDR_DATA_TABLE_ENTRY, InMemoryOrderLinks);
+        LOADEDMODULE* module = &modules[numModules];
+        module->base = ldrEntry->DllBase;
+        module->size = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(ldrEntry->Reserved3[1]));
+
+        uint32_t length;
+
+        if (SUniConvertUTF16to8(module->name, 255, reinterpret_cast<const uint16_t*>(ldrEntry->FullDllName.Buffer), ldrEntry->FullDllName.Length, &length, nullptr) > 0) {
+            length = 0;
+        }
+
+        module->name[length] = 0;
+
+        char* leaf = SStrChrR(module->name, '/');
+        char* backslash = SStrChrR(module->name, '\\');
+
+        if (backslash && (!leaf || leaf < backslash)) {
+            leaf = backslash;
+        }
+
+        if (leaf) {
+            ++leaf;
+        }
+
+        memmove(module->name, leaf, module->name + length - leaf + 1);
+        ++numModules;
+    }
+}
+
 // OFFSET: 0x0077E3D0
 static void sLogLoadedModules(void (*logLineProc)(void*, const char*, ...), void* logLineProcParam) {
     LOADEDMODULE modules[256];
@@ -999,36 +1033,7 @@ static void sLogLoadedModules(void (*logLineProc)(void*, const char*, ...), void
         CloseHandle(snapshot);
     } else if (GetModuleHandleW(L"ntdll.dll")) {
         __try {
-            LIST_ENTRY* head = &NtCurrentTeb()->ProcessEnvironmentBlock->Ldr->InMemoryOrderModuleList;
-
-            for (LIST_ENTRY* link = head->Flink; link != head && numModules != 256; link = link->Flink) {
-                LDR_DATA_TABLE_ENTRY* ldrEntry = CONTAINING_RECORD(link, LDR_DATA_TABLE_ENTRY, InMemoryOrderLinks);
-                LOADEDMODULE* module = &modules[numModules];
-                module->base = ldrEntry->DllBase;
-                module->size = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(ldrEntry->Reserved3[1]));
-
-                uint32_t length;
-
-                if (SUniConvertUTF16to8(module->name, 255, reinterpret_cast<const uint16_t*>(ldrEntry->FullDllName.Buffer), ldrEntry->FullDllName.Length, &length, nullptr) > 0) {
-                    length = 0;
-                }
-
-                module->name[length] = 0;
-
-                char* leaf = SStrChrR(module->name, '/');
-                char* backslash = SStrChrR(module->name, '\\');
-
-                if (backslash && (!leaf || leaf < backslash)) {
-                    leaf = backslash;
-                }
-
-                if (leaf) {
-                    ++leaf;
-                }
-
-                memmove(module->name, leaf, module->name + length - leaf + 1);
-                ++numModules;
-            }
+            sReadLoaderModules(modules, numModules);
         } __except (EXCEPTION_EXECUTE_HANDLER) {
         }
     }

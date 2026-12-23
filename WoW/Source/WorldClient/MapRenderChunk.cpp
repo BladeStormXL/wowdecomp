@@ -29,11 +29,7 @@
 #ifdef WOWDECOMP_TOOL_FEATURES
 #include "WoW/Source/WorldClient/WorldEditHooks.h"
 #endif
-#if defined(_MSC_VER)
 #include <malloc.h>
-#else
-#include <alloca.h>
-#endif
 
 // STATIC: 0x00AEEBF8
 static uint32_t s_maxVertexCount = TERRAIN_CHUNK_VERTEX_COUNT;

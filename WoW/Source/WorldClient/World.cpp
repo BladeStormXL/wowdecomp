@@ -111,10 +111,7 @@
 #include "WoW/Source/Object/ObjectClient/Object_C.h"
 #include "WoW/Source/Game/GameClient/ProjectTex.h"
 #include "WoW/Source/WorldClient/WorldEditHooks.h"
-#if defined(_MSC_VER)
-#else
-#include <alloca.h>
-#endif
+#include <malloc.h>
 #include "Engine/Source/Base/ObjectAlloc.h"
 #include "Engine/Source/Base/Status.h"
 #include "Engine/Source/Gx/CGxBuf.h"

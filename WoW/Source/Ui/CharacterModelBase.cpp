@@ -80,7 +80,7 @@ int32_t CGCharacterModelBase::GetObjectType() {
 CSimpleFrame* CGCharacterModelBase::Create(CSimpleFrame* parent) {
     STORM_ASSERT_FATAL(sizeof(CGCharacterModelBase) <= CGCharacterModelBase::s_characterModelBaseHeap.m_bytesPerData); // 3.0: "bytes <= s_characterModelBaseHeap.BytesPerData()"
 
-    void* data = CGCharacterModelBase::s_characterModelBaseHeap.GetData(0, typeid(CGCharacterModelBase).raw_name(), SLOG_OBJECT);
+    void* data = CGCharacterModelBase::s_characterModelBaseHeap.GetData(0, typeid(CGCharacterModelBase).name(), SLOG_OBJECT);
     return data ? new (data) CGCharacterModelBase(parent) : nullptr;
 }
 

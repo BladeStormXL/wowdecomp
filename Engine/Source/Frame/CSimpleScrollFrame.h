@@ -21,7 +21,7 @@ class CSimpleScrollFrame : public CSimpleFrame {
     static CDataAllocator s_simpleScrollHeap;
     static void* Alloc(std::size_t bytes) { // (inferred)
         STORM_ASSERT(bytes <= s_simpleScrollHeap.BytesPerData());
-        return s_simpleScrollHeap.GetData(0, typeid(CSimpleScrollFrame).raw_name(), SLOG_OBJECT);
+        return s_simpleScrollHeap.GetData(0, typeid(CSimpleScrollFrame).name(), SLOG_OBJECT);
     }
     static int32_t s_metatable;
     static int32_t s_objectType;

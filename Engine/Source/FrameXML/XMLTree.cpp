@@ -164,7 +164,7 @@ XMLNode::~XMLNode() {
 // INLINED
 void* XMLNode::operator new(size_t bytes) noexcept {
     STORM_ASSERT(bytes <= XMLNode::s_XMLNodeHeap.BytesPerData());
-    return XMLNode::s_XMLNodeHeap.GetData(0, typeid(XMLNode).raw_name(), SLOG_OBJECT);
+    return XMLNode::s_XMLNodeHeap.GetData(0, typeid(XMLNode).name(), SLOG_OBJECT);
 }
 
 // INLINED

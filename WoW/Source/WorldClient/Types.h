@@ -149,7 +149,7 @@ enum Enables : uint32_t {
     Enable_Wireframe = 0x20000000,
     Enable_ShowNormals = 0x40000000,
     // 0.5.3 CWorldParam::AnisotropicCallback; 0.5.3 and 0.9.1 read it when loading textures. Unread in 3.3.5.
-    Enable_Anisotropic = 0xFFFFFFFF80000000,
+    Enable_Anisotropic = 0x80000000,
     // 0.9.1's was 0x7100B73: 3.3.5 adds Enable_ObjectFade.
     Enable_InitialMask = 0x7104B73,
 };

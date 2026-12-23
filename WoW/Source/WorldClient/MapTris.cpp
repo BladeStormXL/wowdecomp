@@ -74,12 +74,8 @@ static const int32_t s_subVertexTriangles[12] = { 17, 9, 0, 9, 1, 0, 9, 17, 18, 
 // STATIC: 0x00A40618
 static const int32_t s_subVertexIndexFlat[5] = { 0, 9, 17, 1, 18 };
 
-#if defined(_MSC_VER)
 #include <cfloat>
 #include <malloc.h>
-#else
-#include <alloca.h>
-#endif
 #include <cstring>
 #include <cmath>
 #include "Engine/Source/Base/Handle.h"

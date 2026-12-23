@@ -30,7 +30,7 @@ class CGChatBubbleFrame : public TSLinkedNode<CGChatBubbleFrame>, public CSimple
     static CDataAllocator s_chatBubbleHeap;
     static void* Alloc(std::size_t bytes) { // (inferred)
         STORM_ASSERT(bytes <= s_chatBubbleHeap.BytesPerData());
-        return s_chatBubbleHeap.GetData(0, typeid(CGChatBubbleFrame).raw_name(), SLOG_OBJECT);
+        return s_chatBubbleHeap.GetData(0, typeid(CGChatBubbleFrame).name(), SLOG_OBJECT);
     }
 
     static void operator delete(void* ptr);

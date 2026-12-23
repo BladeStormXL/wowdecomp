@@ -23,7 +23,7 @@ class CGCooldown : public CSimpleFrame {
     static CDataAllocator s_cooldownHeap;
     static void* Alloc(std::size_t bytes) { // (inferred)
         STORM_ASSERT(bytes <= s_cooldownHeap.BytesPerData());
-        return s_cooldownHeap.GetData(0, typeid(CGCooldown).raw_name(), SLOG_OBJECT);
+        return s_cooldownHeap.GetData(0, typeid(CGCooldown).name(), SLOG_OBJECT);
     }
     static int32_t s_metatable;
     static int32_t s_objectType;

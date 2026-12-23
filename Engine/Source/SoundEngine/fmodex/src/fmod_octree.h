@@ -141,7 +141,7 @@ class Octree
     { 
         unsigned int i;     
 
-        #if (defined(PLATFORM_WINDOWS) && !defined(__MINGW32__) || defined(PLATFORM_XBOX)) && defined(PLATFORM_32BIT)
+        #if (defined(PLATFORM_WINDOWS) || defined(PLATFORM_XBOX)) && defined(PLATFORM_32BIT)
         
         __asm fld f;      
         __asm fistp i;

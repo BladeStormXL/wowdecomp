@@ -380,7 +380,7 @@ static int32_t AddImportEntries(OsVersionHash& hash, const uint8_t* image, const
 }
 
 // OFFSET: 0x00871D20
-static int32_t ComputeChecksum(IOsVersionHashCallback& callback, const uint8_t* image, int32_t unrelocate) {
+static __declspec(noinline) int32_t ComputeChecksum(IOsVersionHashCallback& callback, const uint8_t* image, int32_t unrelocate) {
     const IMAGE_DOS_HEADER* dosHeader = reinterpret_cast<const IMAGE_DOS_HEADER*>(image);
     if (!dosHeader->e_lfanew) {
         return 0;

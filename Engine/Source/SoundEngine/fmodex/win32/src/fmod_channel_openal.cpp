@@ -2352,7 +2352,7 @@ FMOD_RESULT ChannelOpenAL::updateChannel()
 	    {
 		    ALint processed = 0;
 		    mOutputOAL->mOALFnTable.alGetSourcei(mSources[i]->sid, AL_BUFFERS_PROCESSED, &processed);
-            processedBuffers = min(processed, processedBuffers);
+            processedBuffers = FMOD_MIN(processed, processedBuffers);
 	    }
     }
 

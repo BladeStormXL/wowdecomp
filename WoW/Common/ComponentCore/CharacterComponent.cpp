@@ -6,11 +6,7 @@
 #include <emmintrin.h>
 #include <new>
 #include <typeinfo>
-#if defined(_MSC_VER)
 #include <malloc.h>
-#else
-#include <alloca.h>
-#endif
 #include "WoW/Common/ComponentCore/CharacterComponent.h"
 #include "Engine/Source/Base/Handle.h"
 #include "Engine/Source/Base/ObjectAlloc.h"

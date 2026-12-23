@@ -139,7 +139,7 @@ namespace FMOD
 
       private:
 
-#if defined(PLATFORM_WINDOWS) && !defined(__MINGW32__)
+#if defined(PLATFORM_WINDOWS)
         HACMSTREAM              mACMCodec;
 #endif
 

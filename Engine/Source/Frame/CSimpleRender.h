@@ -52,7 +52,7 @@ class CSimpleFontString : public CSimpleRegion, public CSimpleFontable {
 
     static void* Allocate(std::size_t bytes) { // (inferred)
         STORM_ASSERT(bytes <= s_allocator.BytesPerData());
-        return s_allocator.GetData(0, typeid(CSimpleFontString).raw_name(), SLOG_OBJECT);
+        return s_allocator.GetData(0, typeid(CSimpleFontString).name(), SLOG_OBJECT);
     }
     static void operator delete(void* ptr);
     static void CreateScriptMetaTable();

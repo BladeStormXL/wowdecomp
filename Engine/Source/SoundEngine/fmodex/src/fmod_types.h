@@ -55,14 +55,14 @@
 /*
     Custom platform specific types.
 */
-#if defined(PLATFORM_WINDOWS) && !defined(__MINGW32__) || defined(PLATFORM_CE) || defined(PLATFORM_XBOX) || defined(PLATFORM_XENON)
+#if defined(PLATFORM_WINDOWS) || defined(PLATFORM_CE) || defined(PLATFORM_XBOX) || defined(PLATFORM_XENON)
 
     typedef signed __int64   FMOD_SINT64;
     typedef unsigned __int64 FMOD_UINT64;
 
     #define FMOD_INLINE __forceinline
 
-#elif defined(PLATFORM_LINUX) || defined(PLATFORM_MAC) || defined(PLATFORM_IPHONE) || defined(PLATFORM_SOLARIS) || defined(__MINGW32__)
+#elif defined(PLATFORM_LINUX) || defined(PLATFORM_MAC) || defined(PLATFORM_IPHONE) || defined(PLATFORM_SOLARIS)
 
     typedef signed long long   FMOD_SINT64;
     typedef unsigned long long FMOD_UINT64;

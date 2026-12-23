@@ -66,7 +66,7 @@ class CSimpleEditBox : public CSimpleFrame, public CSimpleFontedFrame {
     static CDataAllocator s_simpleEditBoxHeap;
     static void* Alloc(std::size_t bytes) { // (inferred)
         STORM_ASSERT(bytes <= s_simpleEditBoxHeap.BytesPerData());
-        return s_simpleEditBoxHeap.GetData(0, typeid(CSimpleEditBox).raw_name(), SLOG_OBJECT);
+        return s_simpleEditBoxHeap.GetData(0, typeid(CSimpleEditBox).name(), SLOG_OBJECT);
     }
     private:
     static int32_t s_metatable;

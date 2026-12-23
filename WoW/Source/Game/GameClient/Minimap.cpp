@@ -74,7 +74,7 @@ static const uint32_t s_chunksPerSizeAtZoom[NUM_ZOOMS] = { 14, 12, 10, 8, 6, 4 }
 static const float s_indoorZoomRadius[6] = { 150.0f, 120.0f, 90.0f, 60.0f, 40.0f, 25.0f };
 
 // STATIC: 0x00AF4E48
-static int32_t s_mapId = -1;
+static int32_t s_minimapMapId = -1;
 
 // STATIC: 0x00AF4E4C
 static int32_t s_currentZoom = 3;
@@ -519,7 +519,7 @@ void MinimapGetRaidMembers(MEMBERINFO* members) {
 // VERIFY: 10a7b5c4 manual
 // OFFSET: 0x007F44A0
 void UpdatePointsOfInterest() {
-    if (s_mapId == -1) {
+    if (s_minimapMapId == -1) {
         return;
     }
 
@@ -659,7 +659,7 @@ void MinimapSetDynamicPOI(int32_t index, int32_t flags, float x, float y, int32_
     s_dynamicPOIs[index].m_flags = flags;
     s_dynamicPOIs[index].m_pos[0] = x;
     s_dynamicPOIs[index].m_icon[0] = icon;
-    s_dynamicPOIs[index].m_continentID = s_mapId;
+    s_dynamicPOIs[index].m_continentID = s_minimapMapId;
     s_dynamicPOIs[index].m_pos[1] = y;
     s_dynamicPOIs[index].m_importance = importance;
     SStrCopy(s_dynamicPOINames[index], name, sizeof(s_dynamicPOINames[index]));
@@ -684,7 +684,7 @@ void DisplayQuestPoint(float x, float y, int32_t importance, const char* name) {
     s_dynamicPOIs[DYNAMIC_POI_QUEST].m_pos[0] = x;
     s_dynamicPOIs[DYNAMIC_POI_QUEST].m_pos[1] = y;
     s_dynamicPOIs[DYNAMIC_POI_QUEST].m_flags = 0;
-    s_dynamicPOIs[DYNAMIC_POI_QUEST].m_continentID = s_mapId;
+    s_dynamicPOIs[DYNAMIC_POI_QUEST].m_continentID = s_minimapMapId;
     s_dynamicPOIs[DYNAMIC_POI_QUEST].m_icon[0] = 6;
     s_dynamicPOIs[DYNAMIC_POI_QUEST].m_importance = importance;
     SStrCopy(s_dynamicPOINames[DYNAMIC_POI_QUEST], name, sizeof(s_dynamicPOINames[DYNAMIC_POI_QUEST]));
@@ -699,7 +699,7 @@ void MinimapSetCorpsePOI(float x, float y) {
     s_dynamicPOIs[DYNAMIC_POI_CORPSE].m_pos[0] = x;
     s_dynamicPOIs[DYNAMIC_POI_CORPSE].m_pos[1] = y;
     s_dynamicPOIs[DYNAMIC_POI_CORPSE].m_flags = AREA_POI_FLAG_SHOW_MINIMAP_ICON;
-    s_dynamicPOIs[DYNAMIC_POI_CORPSE].m_continentID = s_mapId;
+    s_dynamicPOIs[DYNAMIC_POI_CORPSE].m_continentID = s_minimapMapId;
     s_dynamicPOIs[DYNAMIC_POI_CORPSE].m_icon[0] = 8;
     s_dynamicPOIs[DYNAMIC_POI_CORPSE].m_importance = -1;
     SStrCopy(s_dynamicPOINames[DYNAMIC_POI_CORPSE], name, sizeof(s_dynamicPOINames[DYNAMIC_POI_CORPSE]));
@@ -714,7 +714,7 @@ void MinimapSetSpiritHealerPOI(float x, float y) {
     s_dynamicPOIs[DYNAMIC_POI_SPIRIT_HEALER].m_pos[0] = x;
     s_dynamicPOIs[DYNAMIC_POI_SPIRIT_HEALER].m_pos[1] = y;
     s_dynamicPOIs[DYNAMIC_POI_SPIRIT_HEALER].m_flags = AREA_POI_FLAG_SHOW_MINIMAP_ICON;
-    s_dynamicPOIs[DYNAMIC_POI_SPIRIT_HEALER].m_continentID = s_mapId;
+    s_dynamicPOIs[DYNAMIC_POI_SPIRIT_HEALER].m_continentID = s_minimapMapId;
     s_dynamicPOIs[DYNAMIC_POI_SPIRIT_HEALER].m_icon[0] = 8;
     s_dynamicPOIs[DYNAMIC_POI_SPIRIT_HEALER].m_importance = -1;
     SStrCopy(s_dynamicPOINames[DYNAMIC_POI_SPIRIT_HEALER], name, sizeof(s_dynamicPOINames[DYNAMIC_POI_SPIRIT_HEALER]));
@@ -765,7 +765,7 @@ void MinimapShutdown() {
     s_playerPosition.y = FLT_MAX;
     s_tileMaxY = -1;
     s_tileMinY = -1;
-    s_mapId = -1;
+    s_minimapMapId = -1;
     s_tileMaxX = -1;
     s_tileMinX = -1;
     s_mapObjId = 0;
@@ -834,10 +834,10 @@ static int32_t MinimapBuildSource(const int32_t* tile, char* buffer, uint32_t si
     STORM_ASSERT(size);
 
     *buffer = 0;
-    MapRec* map = g_mapDB.GetRecord(s_mapId);
+    MapRec* map = g_mapDB.GetRecord(s_minimapMapId);
 
     if (!map || !*map->m_Directory) {
-        SysMsgPrintf(SYSMSG_ERROR, SYSMSG_FILTER_WORLD, "NOCONTINENTNAME|%d", s_mapId);
+        SysMsgPrintf(SYSMSG_ERROR, SYSMSG_FILTER_WORLD, "NOCONTINENTNAME|%d", s_minimapMapId);
         return 0;
     }
 
@@ -921,9 +921,9 @@ static int32_t MinimapUpdatePosition(int32_t mapId, const C3Vector* pos, C2Vecto
     STORM_ASSERT(radius);
     STORM_ASSERT(centerPoint);
 
-    int32_t mapChanged = mapId != s_mapId;
+    int32_t mapChanged = mapId != s_minimapMapId;
     s_playerPosition = *pos;
-    s_mapId = mapId;
+    s_minimapMapId = mapId;
     UpdatePointsOfInterest();
 
     C3Vector maxPosition(pos->x + s_halfTile.x, pos->y + s_halfTile.y, 0.0f);
@@ -1004,13 +1004,13 @@ int32_t MinimapUpdate(CMapEntity* entity, int32_t mapId, const C3Vector* positio
     C3Vector delta(0.0f, 0.0f, 0.0f);
     int32_t inside;
 
-    if (s_playerPosition.x != position->x || s_playerPosition.y != position->y || mapId != s_mapId) {
+    if (s_playerPosition.x != position->x || s_playerPosition.y != position->y || mapId != s_minimapMapId) {
         result = true;
         delta.x = position->x - s_playerPosition.x;
         delta.y = position->y - s_playerPosition.y;
         delta.z = position->z - s_playerPosition.z;
         s_playerPosition = *position;
-        s_mapId = mapId;
+        s_minimapMapId = mapId;
 
         WMOAreaTableRec* groupRec = nullptr;
         WMOAreaTableRec* rootRec = nullptr;

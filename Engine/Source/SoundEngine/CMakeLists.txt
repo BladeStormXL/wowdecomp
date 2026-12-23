@@ -48,9 +48,8 @@ target_link_libraries(fmodex
         msacm32
 )
 
-if (MSVC)
-    target_compile_options(fmodex PRIVATE /MP)
-endif ()
+# C++17 has no register storage class; the sources predate it.
+target_compile_options(fmodex PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wno-register>)
 
 if (CMAKE_SIZEOF_VOID_P EQUAL 4)
     target_compile_definitions(fmodex

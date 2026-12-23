@@ -14,7 +14,8 @@
 #include "Engine/Source/Os/Error.h"
 #include "Engine/Source/Os/TimeManager.h"
 #include "Engine/Source/Storm/H/storm.h"
-#include "ThirdParty/nvapi/nvapi.h"
+#include "Engine/Source/Gx/LockedBuffer.h"
+#include "Engine/Source/Gx/NvApi.h"
 #include "Engine/Source/ShaderEffect/Types.h"
 #include "GameVersion.h"
 
@@ -196,13 +197,7 @@ char* CGxDeviceD3d::IBufLock(CGxBuf* buf) {
 
     if (SUCCEEDED(result) && buf->m_size) {
         __try {
-            volatile char* probe = data;
-
-            if (pool->m_usage == GxPoolUsage_Stream) {
-                *probe = 0;
-            } else {
-                *probe = *probe;
-            }
+            GxProbeLockedBuffer(data, pool->m_usage == GxPoolUsage_Stream);
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             result = E_FAIL;
         }

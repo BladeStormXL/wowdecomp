@@ -31,7 +31,7 @@ class CSimpleModel : public CSimpleFrame {
     static CDataAllocator s_simpleModelHeap;
     static void* Alloc(std::size_t bytes) { // (inferred)
         STORM_ASSERT(bytes <= s_simpleModelHeap.BytesPerData());
-        return s_simpleModelHeap.GetData(0, typeid(CSimpleModel).raw_name(), SLOG_OBJECT);
+        return s_simpleModelHeap.GetData(0, typeid(CSimpleModel).name(), SLOG_OBJECT);
     }
     static int32_t s_metatable;
     static int32_t s_objectType;

@@ -103,11 +103,7 @@
 #include <cstdint>
 #include "Engine/Source/FrameScript/FrameScript_Object.h"
 #include "Engine/Source/lua-5.1/src/lauxlib.h"
-#if defined(_MSC_VER)
 #include <malloc.h>
-#else
-#include <alloca.h>
-#endif
 
 // Separate player/pet histories, independent of spell effect or mask counts.
 enum SPELL_HISTORY_CONTEXT : int32_t {

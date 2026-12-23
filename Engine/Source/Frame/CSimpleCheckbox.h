@@ -21,7 +21,7 @@ class CSimpleCheckbox : public CSimpleButton {
     static CDataAllocator s_simpleCheckboxHeap;
     static void* Alloc(std::size_t bytes) { // (inferred)
         STORM_ASSERT(bytes <= s_simpleCheckboxHeap.BytesPerData());
-        return s_simpleCheckboxHeap.GetData(0, typeid(CSimpleCheckbox).raw_name(), SLOG_OBJECT);
+        return s_simpleCheckboxHeap.GetData(0, typeid(CSimpleCheckbox).name(), SLOG_OBJECT);
     }
     static int32_t s_metatable;
     static int32_t s_objectType;

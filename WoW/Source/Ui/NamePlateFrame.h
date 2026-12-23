@@ -23,7 +23,7 @@ class CGNamePlateFrame : public TSLinkedNode<CGNamePlateFrame>, public CSimpleFr
     static CDataAllocator s_namePlateHeap;
     static void* Alloc(std::size_t bytes) { // (inferred)
         STORM_ASSERT(bytes <= s_namePlateHeap.BytesPerData());
-        return s_namePlateHeap.GetData(0, typeid(CGNamePlateFrame).raw_name(), SLOG_OBJECT);
+        return s_namePlateHeap.GetData(0, typeid(CGNamePlateFrame).name(), SLOG_OBJECT);
     }
 
     static void operator delete(void* ptr);

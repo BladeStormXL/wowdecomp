@@ -18,7 +18,7 @@ class CGSimpleHealthBar : public CSimpleStatusBar {
     static CDataAllocator s_healthBarHeap;
     static void* Alloc(std::size_t bytes) { // (inferred)
         STORM_ASSERT(bytes <= s_healthBarHeap.BytesPerData());
-        return s_healthBarHeap.GetData(0, typeid(CGSimpleHealthBar).raw_name(), SLOG_OBJECT);
+        return s_healthBarHeap.GetData(0, typeid(CGSimpleHealthBar).name(), SLOG_OBJECT);
     }
 
     static void operator delete(void* ptr);

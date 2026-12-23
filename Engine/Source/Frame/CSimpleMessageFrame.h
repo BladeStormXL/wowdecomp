@@ -52,7 +52,7 @@ class CSimpleMessageFrame : public CSimpleFrame, public CSimpleFontedFrame {
     static CDataAllocator s_simpleMessageHeap;
     static void* Alloc(std::size_t bytes) { // (inferred)
         STORM_ASSERT(bytes <= s_simpleMessageHeap.BytesPerData());
-        return s_simpleMessageHeap.GetData(0, typeid(CSimpleMessageFrame).raw_name(), SLOG_OBJECT);
+        return s_simpleMessageHeap.GetData(0, typeid(CSimpleMessageFrame).name(), SLOG_OBJECT);
     }
     static int32_t s_metatable;
     static int32_t s_objectType;

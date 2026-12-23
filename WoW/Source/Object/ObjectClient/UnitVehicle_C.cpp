@@ -92,11 +92,7 @@
 #include "WoW/Source/WorldClient/AreaList.h"
 #include "WoW/Source/WorldClient/MapWeather.h"
 #include "WoW/Source/WorldClient/World.h"
-#if defined(_MSC_VER)
 #include <malloc.h>
-#else
-#include <alloca.h>
-#endif
 #include "Engine/Source/Frame/CLayoutFrame.h"
 #include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
 #include "Engine/Source/Tempest/CAaSphere.h"

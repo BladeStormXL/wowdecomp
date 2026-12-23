@@ -325,7 +325,7 @@ int32_t CGMinimapFrame::GetObjectType() {
 // INLINED
 inline void* CGMinimapFrame::Alloc(size_t bytes) {
     STORM_ASSERT(bytes <= s_simpleMinimapHeap.BytesPerData());
-    return s_simpleMinimapHeap.GetData(0, typeid(CGMinimapFrame).raw_name(), SLOG_OBJECT);
+    return s_simpleMinimapHeap.GetData(0, typeid(CGMinimapFrame).name(), SLOG_OBJECT);
 }
 
 // VERIFY: 185b6554 auto

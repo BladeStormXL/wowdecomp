@@ -139,10 +139,15 @@ T* TSListWinHeap<T, TGetLink>::NewNode(uint32_t location, size_t extrabytes, uin
     return node;
 }
 
+// A fault is only caught in a function called from the __try block, not in the block itself.
+static __declspec(noinline) void RaiseBreakpoint() {
+    __debugbreak();
+}
+
 // OFFSET: 0x00427010
 static void Breakpoint() {
     __try {
-        __debugbreak();
+        RaiseBreakpoint();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
 }

@@ -24,10 +24,15 @@ static HMODULE s_dbgHelp;
 // STATIC: 0x00B382D0
 static bool s_dbgHelpInitialized;
 
+// A fault is only caught in a function called from the __try block, not in the block itself.
+static __declspec(noinline) void RaiseBreakpoint() {
+    __debugbreak();
+}
+
 // OFFSET: 0x00427010
 void Blizzard::Debug::Breakpoint() {
     __try {
-        __debugbreak();
+        RaiseBreakpoint();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
 }

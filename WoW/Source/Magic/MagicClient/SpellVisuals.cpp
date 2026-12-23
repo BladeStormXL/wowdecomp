@@ -319,8 +319,8 @@ void SpellVisualsShutdown() {
     }
 
     s_lastUpdateTime = -1;
-    s_blizzardObjectHeap.Clear(typeid(BlizzardObject).raw_name(), -2, 1);
-    s_shardHeap.Clear(typeid(Shard).raw_name(), -2, 1);
+    s_blizzardObjectHeap.Clear(typeid(BlizzardObject).name(), -2, 1);
+    s_shardHeap.Clear(typeid(Shard).name(), -2, 1);
     s_spellEffectLevelVar = nullptr;
     SpellVisualsShutdownModelAttachLookup();
 }
