@@ -1,6 +1,6 @@
 #pragma once
 
-// What the programs of World.hlsl compute, by number. Read by C++ and by HLSL.
+// What our programs compute, by number. Read by C++ and by HLSL.
 
 // The surface of a building with one texture:
 //
@@ -10,7 +10,13 @@
 //   MaterialGpu::textures[0]     the texture
 //   InstanceGpu::parameters      a row: the light the surface gives by itself, added to the one it receives; 0 for none
 #define GXVK_FORMULA_BUILDING_DIFFUSE 0
-#define GXVK_FORMULAS 1
+
+// Particles (Particle.hlsl), without a vertex format: the program makes their quads from a ParticleEmitterGpu.
+//
+//   colour = texture * what the style says at the age of the particle, * light if they are lit, in their fog.
+//   alpha  = texture * what the style says; below ParticleEmitterGpu::alphaTest nothing is drawn.
+#define GXVK_FORMULA_PARTICLES 1
+#define GXVK_FORMULAS 2
 
 // LightGpu::rule. The light is half of what it is on screen, so that it can brighten.
 #define GXVK_LIGHT_NONE 0 // the vertex colour alone

@@ -17,6 +17,7 @@ uint64_t WorldTables::s_boneGeneration = 1;
 static_assert(sizeof(C4Vector) == sizeof(float4));
 static_assert(GXVK_TABLE_RECORDS <= 1u << FRAME_SHIFT && GXVK_TABLE_ROWS <= 1u << FRAME_SHIFT);
 static_assert(GXVK_TABLE_ROWS <= GXVK_TEXTURE_NUMBER_MASK + 1);
+static_assert(sizeof(ParticleCommand) == sizeof(VkDrawIndexedIndirectCommand));
 
 uint32_t Numbers::Take(uint32_t limit) {
     if (!this->m_free.empty()) {
@@ -82,6 +83,9 @@ void WorldTables::Destroy() {
         numbers->Collect(*this->m_frames);
     }
 
+    this->m_styles.EndFrame(0);
+    this->m_styles.Collect(*this->m_frames);
+    this->m_styles.DestroyBuffer(*this->m_context);
     this->m_context = nullptr;
     this->m_frames = nullptr;
 }
@@ -96,6 +100,9 @@ void WorldTables::DestroyFrame(Frame& frame) {
     frame.parameters.Destroy(*this->m_context);
     frame.bones.Destroy(*this->m_context);
     frame.boneInstances.Destroy(*this->m_context);
+    frame.particles.Destroy(*this->m_context);
+    frame.emitters.Destroy(*this->m_context);
+    frame.particleCommands.Destroy(*this->m_context);
     this->m_context->DestroyBuffer(frame.textures);
 }
 
@@ -110,6 +117,9 @@ void WorldTables::Begin(Frame& frame, const Frame* before) {
     begin(&Frame::parameters);
     begin(&Frame::bones);
     begin(&Frame::boneInstances);
+    begin(&Frame::particles);
+    begin(&Frame::emitters);
+    begin(&Frame::particleCommands);
     frame.named = false;
     frame.textureReplaced = false;
 }
@@ -134,6 +144,9 @@ void WorldTables::EndFrame() {
             numbers->EndFrame(lastUse);
             numbers->Collect(*this->m_frames);
         }
+
+        this->m_styles.EndFrame(lastUse);
+        this->m_styles.Collect(*this->m_frames);
     }
 
     this->m_frame = nullptr;
@@ -335,6 +348,15 @@ uint32_t WorldTables::AddBoneInstances(std::span<const uint32_t> firstBones) {
     return this->Tagged(this->AddAlone(&Frame::boneInstances, firstBones.size(), [&](std::span<uint32_t> target) { std::copy(firstBones.begin(), firstBones.end(), target.begin()); }));
 }
 
+bool WorldTables::AddParticles(ParticleRoom& room, uint32_t particles, uint32_t emitters) {
+    room = {};
+    const auto take = [](auto& target) { return [&target](auto records) { target = records; }; };
+    room.firstParticle = this->AddAlone(&Frame::particles, particles, take(room.particles));
+    room.firstEmitter = this->AddAlone(&Frame::emitters, emitters, take(room.emitters));
+    room.firstCommand = this->Tagged(this->AddAlone(&Frame::particleCommands, emitters, take(room.commands)));
+    return room.firstParticle && room.firstEmitter && room.firstCommand;
+}
+
 BonePlaces WorldTables::BonesForDraw() {
     if (!this->m_frame) {
         return {};
@@ -367,6 +389,19 @@ void WorldTables::DestroyMaterial(uint32_t number) {
     if (number) {
         const std::lock_guard lock(this->m_mutex);
         this->m_materialNumbers.Free(number);
+    }
+}
+
+uint32_t WorldTables::CreateParticleStyle(std::span<const ParticleRowGpu> rows) {
+    const std::lock_guard lock(this->m_mutex);
+    this->m_changed = true;
+    return this->m_styles.Create(rows);
+}
+
+void WorldTables::DestroyParticleStyle(uint32_t number) {
+    if (number) {
+        const std::lock_guard lock(this->m_mutex);
+        this->m_styles.Destroy(number);
     }
 }
 
@@ -523,7 +558,12 @@ VkDeviceAddress WorldTables::Root() {
         }
 
         const std::lock_guard lock(this->m_mutex);
-        this->m_changed = !this->SyncMaterials() || !this->SyncTextures(frame);
+        const VkDeviceAddress styles = this->m_styles.Address();
+        this->m_changed = !this->SyncMaterials() || !this->m_styles.Sync(*this->m_context, *this->m_frames) || !this->SyncTextures(frame);
+
+        if (this->m_styles.Address() != styles) {
+            this->m_rootSubmission = 0;
+        }
 
         if (this->m_changed) {
             this->m_syncRefused = true;
@@ -555,6 +595,9 @@ bool WorldTables::WriteRoot(Frame& frame) {
     tables.parameters.address = frame.parameters.Memory().address;
     tables.textures.address = frame.textures.address;
     tables.boneRows.address = frame.bones.Memory().address;
+    tables.particles.address = frame.particles.Memory().address;
+    tables.emitters.address = frame.emitters.Memory().address;
+    tables.styles.address = this->m_styles.Address();
 
     // Record 0 of a table is read where a draw names none: without memory for one of them no draw is safe.
     if (!tables.views.address || !tables.shadows.address || !tables.lights.address || !tables.locals.address || !tables.objects.address || !tables.instances.address

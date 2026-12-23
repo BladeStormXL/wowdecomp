@@ -39,14 +39,34 @@ class WorldRendererVulkan final : public WorldRenderer {
     uint32_t AddObjects(std::span<const GxVk::ObjectGpu> objects) override;
     uint32_t AddParameters(std::span<const C4Vector> rows) override;
     uint32_t AddInstances(std::span<const GxVk::InstanceGpu> instances) override;
+    bool AddParticles(ParticleRoom& room, uint32_t particles, uint32_t emitters) override;
+    uint32_t NumberInRecord(uint32_t number) const override;
     MaterialNumber CreateMaterial(const GxVk::MaterialGpu& material) override;
     void ReplaceMaterial(MaterialNumber& number, const GxVk::MaterialGpu& material) override;
     void DestroyMaterial(MaterialNumber number) override;
+    ParticleStyleNumber CreateParticleStyle(std::span<const GxVk::ParticleRowGpu> rows) override;
+    void DestroyParticleStyle(ParticleStyleNumber number) override;
     uint32_t TextureWord(CGxTex* texture) override;
     bool PreparePipeline(const WorldPipeline& pipeline) override;
     void DrawWorld(const WorldDraw& draw, uint32_t firstInstance, uint32_t count) override;
+    void DrawParticles(const ParticleDraw& draw, uint32_t firstCommand, uint32_t count) override;
 
     private:
+    /**
+     * The first part of a draw: all that may record an upload or close the pass.
+     *
+     * @param push  its view, as the programs know it, and its pass; gets where the tables are
+     * @return the pipeline, or null when nothing can be drawn
+     */
+    VkPipeline Prepare(const WorldPipeline& pipeline, GxVk::WorldPush& push);
+    /**
+     * The second part: opens the pass and records what differs from the state of the command buffer, but for the buffers. The
+     * states it shares with the client's draws are dirty for them afterwards.
+     *
+     * @param blendFactor  of GxBlend_ConstantAlpha
+     * @return false when there is no pass to draw in
+     */
+    bool Begin(VkCommandBuffer commands, VkPipeline handle, const WorldPipeline& pipeline, const GxVk::WorldPush& push, float blendFactor);
     void SyncTextures();
     /// With m_textureMutex held.
     void AddChanged(CGxTex* texture);

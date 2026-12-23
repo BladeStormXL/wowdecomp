@@ -46,7 +46,9 @@ class WorldTables;
 void CheckWorldPipelines(Test& test);
 /// WorldTables.cpp: the tables our world programs read.
 void CheckWorldTables(Test& test);
-/// Leaves a material and a texture in the tables, whose device goes away.
+/// Particles.cpp: the styles of the particles, their room in a frame, and quads drawn from them.
+void CheckParticles(Test& test);
+/// Leaves a material, a style and a texture in the tables, whose device goes away.
 void LeaveWorldTables(Test& test, GxVk::WorldTables& tables);
 /// Finds them again with another device.
 void CheckRestoredTables(Test& test, GxVk::WorldTables& tables);

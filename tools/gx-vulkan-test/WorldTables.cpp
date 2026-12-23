@@ -9,11 +9,10 @@
 #include <memory>
 #include <set>
 #include <thread>
-#include <type_traits>
 #include <vector>
 #include "engine/graphics/device/vulkan/WorldTables.h"
+#include "tools/gx-vulkan-test/Reading.h"
 #include "tools/gx-vulkan-test/Test.h"
-#include "Shaders/ReadTables.h"
 
 using namespace GxVk;
 
@@ -23,101 +22,6 @@ extern uint32_t s_logLines;
 /// The matrix of the client, whose own source needs half of the client.
 C44Matrix::C44Matrix(float a0, float a1, float a2, float a3, float b0, float b1, float b2, float b3, float c0, float c1, float c2, float c3, float d0, float d1, float d2, float d3)
     : a0(a0), a1(a1), a2(a2), a3(a3), b0(b0), b1(b1), b2(b2), b3(b3), c0(c0), c1(c1), c2(c2), c3(c3), d0(d0), d1(d1), d2(d2), d3(d3) {}
-
-/// ReadPush of ReadTables.hlsl.
-struct ReadPush {
-    GpuPointer<TablesGpu> tables;
-    uint32_t view = 0;
-    uint32_t pass = 0;
-    GpuPointer<uint32_t> results;
-    uint32_t shadow = 0;
-    uint32_t light = 0;
-    uint32_t local = 0;
-    uint32_t instance = 0;
-    uint32_t textureWord = 0;
-    uint32_t boneRow = 0;
-};
-
-static_assert(sizeof(ReadPush) == 48);
-
-/// What the program writes, in its order.
-struct ReadResults {
-    ViewGpu view;
-    ShadowGpu shadow;
-    LightGpu light;
-    LocalLightGpu local;
-    ObjectGpu object;
-    InstanceGpu instance;
-    MaterialGpu material;
-    C4Vector parameter;
-    C4Vector boneRow;
-    uint32_t image = 0;
-    uint32_t sampler = 0;
-};
-
-/**
- * A record whose every word is a number of its own, right as a float and as an integer. The bones of an object are a number the
- * tables give: there are none.
- */
-template<typename Record>
-static Record Filled(uint32_t seed) {
-    std::array<uint32_t, sizeof(Record) / sizeof(uint32_t)> words;
-
-    for (uint32_t i = 0; i < words.size(); i++) {
-        words[i] = std::bit_cast<uint32_t>(static_cast<float>(seed * 1000 + i + 1));
-    }
-
-    Record record = std::bit_cast<Record>(words);
-
-    if constexpr (std::is_same_v<Record, ObjectGpu>) {
-        record.firstBone = 0;
-    }
-
-    return record;
-}
-
-/**
- * One reading of the tables, recorded now and looked at once the GPU has run it.
- */
-class Reading {
-    public:
-    Reading(Test& test, WorldTables& tables, ReadPush push) : m_test(test) {
-        this->m_results = test.context.CreateBuffer(sizeof(ReadResults), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, BufferMemory::Readback, "Read tables");
-        const Program* program = test.pipelines.GetProgram(Shaders::ReadTables, sizeof(Shaders::ReadTables), "ReadTables", nullptr, 0);
-
-        push.tables.address = tables.Root();
-        push.results.address = this->m_results.address;
-        push.view = tables.Resolve(push.view);
-        push.shadow = tables.Resolve(push.shadow);
-        push.light = tables.Resolve(push.light);
-        push.instance = tables.Resolve(push.instance);
-
-        if (push.tables.address) {
-            const VkCommandBuffer commands = test.frames.Commands();
-            vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_COMPUTE, test.pipelines.GetCompute(program));
-            vkCmdPushConstants(commands, test.bindless.Layout(), Bindless::PUSH_STAGES, 0, sizeof(push), &push);
-            vkCmdDispatch(commands, 1, 1, 1);
-        }
-    }
-
-    ~Reading() {
-        this->m_test.context.DestroyBuffer(this->m_results);
-    }
-
-    Reading(const Reading&) = delete;
-
-    /// The GPU has to be done.
-    const ReadResults& Results() const { return MappedRecords<ReadResults>(this->m_results)[0]; }
-
-    private:
-    Test& m_test;
-    Buffer m_results;
-};
-
-template<typename Record>
-static bool Same(const Record& a, const Record& b) {
-    return memcmp(&a, &b, sizeof(Record)) == 0;
-}
 
 /**
  * The matrices of a model, each with numbers of its own.
@@ -763,13 +667,16 @@ void CheckWorldTables(Test& test) {
     tables.Destroy();
 }
 
-/// The material and the texture that outlive their device.
+/// The material, the style and the texture that outlive their device.
 static uint32_t s_material = 0;
+static uint32_t s_style = 0;
 static uint32_t s_texture = 0;
 
 void LeaveWorldTables(Test& test, WorldTables& tables) {
     tables.Create(test.context, test.frames);
     s_material = tables.CreateMaterial(Filled<MaterialGpu>(70));
+    tables.CreateParticleStyle(FilledStyle(71));
+    s_style = tables.CreateParticleStyle(FilledStyle(72));
     s_texture = tables.CreateTexture();
     tables.SetTexture(s_texture, 9);
     tables.Root();
@@ -784,8 +691,10 @@ void CheckRestoredTables(Test& test, WorldTables& tables) {
     ReadPush push;
     push.instance = tables.AddInstances({ &instance, 1 });
     push.textureWord = s_texture;
+    push.emitter = AddEmitter(tables, s_style);
     const Reading reading(test, tables, push);
     test.frames.Finish();
-    Expect(Same(reading.Results().material, Filled<MaterialGpu>(70)) && reading.Results().image == 9, "materials and the numbers of textures outlive a device");
+    Expect(Same(reading.Results().material, Filled<MaterialGpu>(70)) && reading.Results().image == 9 && Same(reading.Results().style, Filled<ParticleStyleGpu>(72)),
+        "materials, styles and the numbers of textures outlive a device");
     tables.Destroy();
 }

@@ -60,6 +60,21 @@ float4 GetBoneRow(uint row) {
     return tables.boneRows.Get().at[row];
 }
 
+ParticleGpu GetParticle(uint number) {
+    const TablesGpu tables = GetTables();
+    return tables.particles.Get().at[number];
+}
+
+ParticleEmitterGpu GetParticleEmitter(uint number) {
+    const TablesGpu tables = GetTables();
+    return tables.emitters.Get().at[number];
+}
+
+uint4 GetStyleRow(uint row) {
+    const TablesGpu tables = GetTables();
+    return tables.styles.Get().at[row].words;
+}
+
 uint GetImageSlot(uint textureWord) {
     const TablesGpu tables = GetTables();
     return tables.textures.Get().at[textureWord & GXVK_TEXTURE_NUMBER_MASK];

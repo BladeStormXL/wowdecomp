@@ -30,6 +30,8 @@ namespace GxVk {
 
 using uint = uint32_t;
 using uint2 = uint32_t[2];
+using uint4 = uint32_t[4];
+using float2 = float[2];
 using float3 = float[3];
 using float4 = float[4];
 using float3x4 = float[12];
@@ -66,6 +68,35 @@ struct TableOf {
 #define GXVK_SAMPLER_WRAP_V 0x2u
 #define GXVK_SAMPLER_COMPARE 0x4u // a depth texture, read through a comparison
 #define GXVK_SAMPLER_KINDS 16
+
+// --- ParticleEmitterGpu::flags.
+#define GXVK_PARTICLES_LIT 0x1u
+#define GXVK_PARTICLES_PREMULTIPLIED 0x2u // the colour is multiplied by its alpha here, and not by the blend
+#define GXVK_PARTICLES_FOG_SHIFT 2
+#define GXVK_PARTICLES_FOG_MASK 0x7u
+#define GXVK_PARTICLES_FOG_NONE 0u
+#define GXVK_PARTICLES_FOG_LIGHT 1u // the colour of the light setting; the others are what the blend makes invisible
+#define GXVK_PARTICLES_FOG_BLACK 2u
+#define GXVK_PARTICLES_FOG_WHITE 3u
+#define GXVK_PARTICLES_FOG_GRAY 4u
+
+// --- ParticleStyleGpu::flags. A particle has a head, a tail or both: a quad each, the head first.
+#define GXVK_STYLE_HEAD 0x1u
+#define GXVK_STYLE_TAIL 0x2u
+#define GXVK_STYLE_ALONG_VELOCITY 0x4u // the head points where the particle comes from
+#define GXVK_STYLE_TILTED 0x8u // the head lies in the plane of the emitter, not in that of the picture
+#define GXVK_STYLE_SPINS 0x10u
+#define GXVK_STYLE_SPINS_BOTH_WAYS 0x20u
+#define GXVK_STYLE_YOUNG_TAIL_SHORT 0x40u // no tail is older than its particle
+#define GXVK_STYLE_SHORT_CURVES 0x80u
+#define GXVK_STYLE_RANDOM_CELL 0x100u
+#define GXVK_STYLE_SIZES_APART 0x200u // the width and the height vary each on its own
+#define GXVK_STYLE_TWINKLES 0x400u
+
+// The rows a style starts with, those of a twinkle, which follow them, and those of a key of the short curves.
+#define GXVK_STYLE_ROWS 6
+#define GXVK_TWINKLE_ROWS 32
+#define GXVK_SHORT_KEY_ROWS 4
 
 /// A camera, a portrait, or a band of the shadow maps.
 struct ViewGpu {
@@ -155,6 +186,75 @@ struct MaterialGpu {
     float4 colors[3];
 };
 
+/// A particle as the game moves it: this is a CParticle2.
+struct ParticleGpu {
+    float age;
+    float3 position;
+    float3 velocity;
+    /// 16 bits each: how long it lives, signed, in the low ones, and what else varies from one to the next.
+    uint seeds;
+};
+
+/// What the particles of one emitter share in one frame. Each emitter is an instance of its draw.
+struct ParticleEmitterGpu {
+    /// From the space of the particles to that of the view.
+    float3x4 toView;
+    uint firstParticle;
+    /// The first row of a ParticleStyleGpu.
+    uint style;
+    /// In the space of the view too.
+    uint light;
+    /// GXVK_PARTICLES_*.
+    uint flags;
+    /// A texture word.
+    uint texture;
+    /// The axes of a tilted head are those of toView times this.
+    float planeScale;
+    float life;
+    float alphaScale;
+    float sizeScale;
+    /// The alpha a pixel needs, 0 to 255.
+    uint alphaTest;
+    uint2 spare;
+};
+
+/// What the particles of an emitter look like all along their life: made from the file, and shared by all that look alike. It is
+/// the first rows of a style, the others being its curves.
+struct ParticleStyleGpu {
+    /// GXVK_STYLE_*.
+    uint flags;
+    /// Of the texture, a power of 2, and its logarithm.
+    uint columns;
+    uint cellShift;
+    uint cells;
+    float2 cellSize;
+    float2 sizeVariation;
+    /// The angle at birth and by the second, each with how much it varies.
+    float2 spin;
+    float2 spinRate;
+    float twinkleRate;
+    /// The share of the time a particle shows.
+    float twinkleOn;
+    float twinkleBase;
+    float twinkleSpan;
+    float tailLength;
+    float lifeVariation;
+    /// The age between the two keys of the short curves, a life being 1.
+    float midTime;
+    /// The keys of a curve: the first one's row in the style, and their count in the high 16 bits. One row a key, its time first.
+    /// The short curves are together: their rows start at colorKeys.
+    uint tailKeys;
+    uint colorKeys;
+    uint alphaKeys;
+    uint sizeKeys;
+    uint headKeys;
+};
+
+/// A row of a style: numbers of either kind.
+struct ParticleRowGpu {
+    uint4 words;
+};
+
 /// The root: where the tables are.
 struct TablesGpu {
     GPU_TABLE(ViewGpu, GXVK_TABLE_RECORDS, 16) views;
@@ -168,8 +268,11 @@ struct TablesGpu {
     /// The slot of each texture, by its number.
     GPU_TABLE(uint, GXVK_TABLE_ROWS, 4) textures;
     GPU_TABLE(float4, GXVK_TABLE_ROWS, 16) boneRows;
+    GPU_TABLE(ParticleGpu, GXVK_TABLE_RECORDS, 16) particles;
+    GPU_TABLE(ParticleEmitterGpu, GXVK_TABLE_RECORDS, 16) emitters;
+    GPU_TABLE(ParticleRowGpu, GXVK_TABLE_ROWS, 16) styles;
     /// Addresses to come. Two numbers each: a 64 bit integer would ask the card for more than a pointer does.
-    uint2 spare[4];
+    uint2 spare[3];
     /// The slot of each kind of sampler.
     uint samplers[GXVK_SAMPLER_KINDS];
 };
@@ -192,7 +295,10 @@ static_assert(sizeof(LocalLightGpu) == 64);
 static_assert(sizeof(ObjectGpu) == 64);
 static_assert(sizeof(InstanceGpu) == 16);
 static_assert(sizeof(MaterialGpu) == 96);
-static_assert(sizeof(TablesGpu) == 176);
+static_assert(sizeof(ParticleGpu) == 32);
+static_assert(sizeof(ParticleEmitterGpu) == 96);
+static_assert(sizeof(ParticleStyleGpu) == GXVK_STYLE_ROWS * sizeof(ParticleRowGpu));
+static_assert(sizeof(TablesGpu) == 192);
 static_assert(sizeof(WorldPush) == 128);
 
 } // namespace GxVk

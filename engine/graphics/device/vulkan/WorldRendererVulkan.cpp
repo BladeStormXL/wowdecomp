@@ -4,6 +4,7 @@
 #include "engine/graphics/device/GxPerf.h"
 #include "engine/graphics/device/gpu-resources/Buffer.h"
 #include "engine/graphics/device/vulkan/DrawState.h"
+#include "engine/graphics/device/world-programs/Formulas.h"
 
 using namespace GxVk;
 
@@ -61,6 +62,15 @@ uint32_t WorldRendererVulkan::AddInstances(std::span<const InstanceGpu> instance
     return this->m_tables.AddInstances(instances);
 }
 
+bool WorldRendererVulkan::AddParticles(ParticleRoom& room, uint32_t particles, uint32_t emitters) {
+    JOBS_ASSERT_SERIAL();
+    return this->m_tables.AddParticles(room, particles, emitters);
+}
+
+uint32_t WorldRendererVulkan::NumberInRecord(uint32_t number) const {
+    return this->m_tables.Resolve(number);
+}
+
 MaterialNumber WorldRendererVulkan::CreateMaterial(const MaterialGpu& material) {
     return { this->m_tables.CreateMaterial(material) };
 }
@@ -72,6 +82,14 @@ void WorldRendererVulkan::ReplaceMaterial(MaterialNumber& number, const Material
 
 void WorldRendererVulkan::DestroyMaterial(MaterialNumber number) {
     this->m_tables.DestroyMaterial(number.value);
+}
+
+ParticleStyleNumber WorldRendererVulkan::CreateParticleStyle(std::span<const ParticleRowGpu> rows) {
+    return { this->m_tables.CreateParticleStyle(rows) };
+}
+
+void WorldRendererVulkan::DestroyParticleStyle(ParticleStyleNumber number) {
+    this->m_tables.DestroyParticleStyle(number.value);
 }
 
 uint32_t WorldRendererVulkan::TextureWord(CGxTex* texture) {
@@ -173,10 +191,72 @@ bool WorldRendererVulkan::PreparePipeline(const WorldPipeline& pipeline) {
     return this->m_pipelines.Prepare(pipeline);
 }
 
-/**
- * In two parts, as the other draws: what may record an upload or close the pass, then the commands for what differs from the
- * command buffer's state. The states it shares with the other draws are dirty for them afterwards.
- */
+VkPipeline WorldRendererVulkan::Prepare(const WorldPipeline& pipeline, WorldPush& push) {
+    CGxDeviceVulkan& device = this->m_device;
+
+    if (!device.m_context || device.m_intF5C || !device.m_drawState || !push.view) {
+        return VK_NULL_HANDLE;
+    }
+
+    if (this->m_texturesChanged) {
+        this->SyncTextures();
+    }
+
+    // First: opening a command buffer forgets what the last one had.
+    device.m_frames.Commands();
+    device.ISyncArea();
+
+    // The client's states are only sent with its own draws.
+    if (device.m_appRenderStates[GxRs_ScissorTest].mDirty) {
+        device.m_drawState->dirty |= CGxDeviceVulkan::DrawState::DIRTY_SCISSOR;
+    }
+
+    const CGxDeviceVulkan::Targets& targets = device.m_targets;
+    const VkPipeline handle = this->m_pipelines.Get(pipeline,
+        { targets.color.image ? targets.color.image->format : VK_FORMAT_UNDEFINED, targets.depth.image ? targets.depth.image->format : VK_FORMAT_UNDEFINED, targets.samples });
+    push.tables.address = handle ? this->m_tables.Root() : 0;
+    return push.tables.address ? handle : VK_NULL_HANDLE;
+}
+
+bool WorldRendererVulkan::Begin(VkCommandBuffer commands, VkPipeline handle, const WorldPipeline& pipeline, const WorldPush& push, float blendFactor) {
+    CGxDeviceVulkan& device = this->m_device;
+    device.IPassBegin();
+
+    if (!device.m_inPass) {
+        return false;
+    }
+
+    CGxDeviceVulkan::DrawState& state = *device.m_drawState;
+    CGxDeviceVulkan::DrawState::Bound& bound = state.bound;
+    bound.SetPipeline(commands, handle);
+
+    // A new command buffer is told every state once.
+    if (!bound.dynamic) {
+        device.ISyncDynamicStates(commands, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
+    }
+
+    device.ISyncViewport(commands);
+    bound.SetTopology(commands, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
+    bound.SetCulling(commands, static_cast<int32_t>(pipeline.culling));
+    bound.SetDepth(commands, pipeline.depthTest, pipeline.depthWrite, pipeline.depthFunc);
+    bound.SetDepthBias(commands, 0.0f, device.m_vk.m_features.exactDepthBias);
+    state.dirty |= CGxDeviceVulkan::DrawState::DIRTY_CULL | CGxDeviceVulkan::DrawState::DIRTY_DEPTH | CGxDeviceVulkan::DrawState::DIRTY_BIAS;
+
+    if (pipeline.blend == GxBlend_ConstantAlpha) {
+        bound.SetBlendFactor(commands, blendFactor);
+        state.dirty |= CGxDeviceVulkan::DrawState::DIRTY_BLEND_FACTOR;
+    }
+
+    if (bound.world.tables.address != push.tables.address || bound.world.view != push.view || bound.world.pass != push.pass) {
+        vkCmdPushConstants(commands, device.m_bindless.Layout(), CGxDeviceVulkan::DrawState::PUSH_STAGES, 0, offsetof(WorldPush, spare), &push);
+        bound.world = push;
+        state.pushMin = 0;
+        state.pushMax = sizeof(Push);
+    }
+
+    return true;
+}
+
 void WorldRendererVulkan::DrawWorld(const WorldDraw& draw, uint32_t firstInstance, uint32_t count) {
     JOBS_ASSERT_SERIAL();
     CGxDeviceVulkan& device = this->m_device;
@@ -185,48 +265,26 @@ void WorldRendererVulkan::DrawWorld(const WorldDraw& draw, uint32_t firstInstanc
     push.pass = draw.pass;
     const uint32_t instance = this->m_tables.Resolve(firstInstance);
 
-    if (!device.m_context || device.m_intF5C || !device.m_drawState || !push.view || !instance || !count || !draw.vertices || !draw.indices || !draw.indexCount) {
+    if (!instance || !count || !draw.vertices || !draw.indices || !draw.indexCount) {
         return;
     }
 
-    if (this->m_texturesChanged) {
-        this->SyncTextures();
+    const VkPipeline pipeline = this->Prepare(draw.pipeline, push);
+
+    if (!pipeline) {
+        return;
+    }
+
+    const VkCommandBuffer commands = device.m_frames.Commands();
+    const CGxDeviceVulkan::BufferPlace vertices = device.IBufPlace(draw.vertices);
+    const CGxDeviceVulkan::BufferPlace indices = device.IBufPlace(draw.indices);
+
+    if (!vertices.buffer || !indices.buffer || !this->Begin(commands, pipeline, draw.pipeline, push, draw.blendFactor)) {
+        return;
     }
 
     CGxDeviceVulkan::DrawState& state = *device.m_drawState;
     CGxDeviceVulkan::DrawState::Bound& bound = state.bound;
-    // First: opening a command buffer forgets what the last one had.
-    const VkCommandBuffer commands = device.m_frames.Commands();
-    device.ISyncArea();
-
-    // The client's states are only sent with its own draws.
-    if (device.m_appRenderStates[GxRs_ScissorTest].mDirty) {
-        state.dirty |= CGxDeviceVulkan::DrawState::DIRTY_SCISSOR;
-    }
-
-    const CGxDeviceVulkan::Targets& targets = device.m_targets;
-    const VkPipeline pipeline = this->m_pipelines.Get(draw.pipeline,
-        { targets.color.image ? targets.color.image->format : VK_FORMAT_UNDEFINED, targets.depth.image ? targets.depth.image->format : VK_FORMAT_UNDEFINED, targets.samples });
-    const CGxDeviceVulkan::BufferPlace vertices = device.IBufPlace(draw.vertices);
-    const CGxDeviceVulkan::BufferPlace indices = device.IBufPlace(draw.indices);
-
-    if (!pipeline || !vertices.buffer || !indices.buffer) {
-        return;
-    }
-
-    push.tables.address = this->m_tables.Root();
-
-    if (!push.tables.address) {
-        return;
-    }
-
-    device.IPassBegin();
-
-    if (!device.m_inPass) {
-        return;
-    }
-
-    bound.SetPipeline(commands, pipeline);
 
     // The binding stays at the start of the pool, as for the other draws, which then share it.
     const VkDeviceSize stride = ::Buffer::s_vertexBufDesc[draw.pipeline.vertices].size;
@@ -240,36 +298,50 @@ void WorldRendererVulkan::DrawWorld(const WorldDraw& draw, uint32_t firstInstanc
     }
 
     state.BindIndexBuffer(commands, indices.buffer, 0);
-
-    // A new command buffer is told every state once.
-    if (!bound.dynamic) {
-        device.ISyncDynamicStates(commands, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
-    }
-
-    device.ISyncViewport(commands);
-    bound.SetTopology(commands, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
-    bound.SetCulling(commands, static_cast<int32_t>(draw.pipeline.culling));
-    bound.SetDepth(commands, draw.pipeline.depthTest, draw.pipeline.depthWrite, draw.pipeline.depthFunc);
-    bound.SetDepthBias(commands, 0.0f, device.m_vk.m_features.exactDepthBias);
-    state.dirty |= CGxDeviceVulkan::DrawState::DIRTY_CULL | CGxDeviceVulkan::DrawState::DIRTY_DEPTH | CGxDeviceVulkan::DrawState::DIRTY_BIAS;
-
-    if (draw.pipeline.blend == GxBlend_ConstantAlpha) {
-        bound.SetBlendFactor(commands, draw.blendFactor);
-        state.dirty |= CGxDeviceVulkan::DrawState::DIRTY_BLEND_FACTOR;
-    }
-
-    if (bound.world.tables.address != push.tables.address || bound.world.view != push.view || bound.world.pass != push.pass) {
-        vkCmdPushConstants(commands, device.m_bindless.Layout(), CGxDeviceVulkan::DrawState::PUSH_STAGES, 0, offsetof(WorldPush, spare), &push);
-        bound.world = push;
-        state.pushMin = 0;
-        state.pushMax = sizeof(Push);
-    }
-
     vkCmdDrawIndexed(commands, draw.indexCount, count, static_cast<uint32_t>(indices.offset / sizeof(uint16_t)) + draw.firstIndex, static_cast<int32_t>(vertices.offset / stride) + draw.firstVertex,
         instance);
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
     GxPerfAdd(GxPerf_Batches, 1);
     GxPerfAdd(GxPerf_Primitives, count * (draw.indexCount / 3));
+#endif
+}
+
+void WorldRendererVulkan::DrawParticles(const ParticleDraw& draw, uint32_t firstCommand, uint32_t count) {
+    JOBS_ASSERT_SERIAL();
+    CGxDeviceVulkan& device = this->m_device;
+    WorldPush push = {};
+    push.view = this->m_tables.Resolve(draw.view);
+    const uint32_t command = this->m_tables.Resolve(firstCommand);
+
+    if (!command || !count || !draw.indices || draw.pipeline.formula != GXVK_FORMULA_PARTICLES) {
+        return;
+    }
+
+    const VkPipeline pipeline = this->Prepare(draw.pipeline, push);
+
+    if (!pipeline) {
+        return;
+    }
+
+    const VkCommandBuffer commands = device.m_frames.Commands();
+    const CGxDeviceVulkan::BufferPlace indices = device.IBufPlace(draw.indices);
+
+    if (!indices.buffer || !this->Begin(commands, pipeline, draw.pipeline, push, 1.0f)) {
+        return;
+    }
+
+    // The commands count their indices from the first quad: whoever writes them does not know where the buffer is.
+    device.m_drawState->BindIndexBuffer(commands, indices.buffer, indices.offset);
+    const VkBuffer buffer = this->m_tables.ParticleCommands();
+    const uint32_t most = device.m_vk.m_properties.limits.maxDrawIndirectCount;
+
+    for (uint32_t first = 0; first < count; first += most) {
+        const uint32_t draws = std::min(count - first, most);
+        vkCmdDrawIndexedIndirect(commands, buffer, (command + first) * sizeof(ParticleCommand), draws, sizeof(ParticleCommand));
+    }
+
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    GxPerfAdd(GxPerf_Batches, 1);
 #endif
 }

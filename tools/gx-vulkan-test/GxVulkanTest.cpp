@@ -550,6 +550,7 @@ int main() {
         CheckModelFiles();
         CheckPipelines(test);
         CheckWorldTables(test);
+        CheckParticles(test);
         CheckWorldPipelines(test);
         CheckDrawCost(test);
         LeaveWorldTables(test, tables);
