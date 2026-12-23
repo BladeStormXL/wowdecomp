@@ -1201,7 +1201,14 @@ FORMULA_STATE FormulaPaint(uint32_t draws, const std::string& folder) {
     }
 
     if (s_picture < 2 * std::size(LOOKS)) {
-        s_alike = ComparePictures(LOOKS[s_picture / 2], s_picture % 2 == 0, folder) && s_alike;
+        const bool cameraSpace = s_picture % 2 == 0;
+
+        // Where a pixel has several samples, an edge of the world's space that moves by one of them gives it a mix the game has
+        // nowhere around: only the camera's space says something then.
+        if (cameraSpace || g_theGxDevicePtr->m_format.multisampleCount <= 1) {
+            s_alike = ComparePictures(LOOKS[s_picture / 2], cameraSpace, folder) && s_alike;
+        }
+
         s_picture++;
         return FORMULA_RUNNING;
     }

@@ -27,7 +27,9 @@ struct VertexInput {
 struct Varyings {
     // 18: Invariant. The passes over one surface have to give the same depth.
     [[vk::ext_decorate(18)]] precise float4 position : SV_Position;
-    [[vk::location(0)]] float4 color : COLOR0;
+    /// At the centroid, as the game has every color. At the centre of a pixel the triangle only touches, with several samples, it would
+    /// be a light from outside of the triangle, often far too bright.
+    [[vk::location(0)]] centroid float4 color : COLOR0;
     [[vk::location(1)]] float2 texcoord : TEXCOORD0;
     [[vk::location(2)]] float fog : FOG;
     // What the pixels of a triangle share is read from the tables once a vertex, not once a pixel. It is packed: each number that
