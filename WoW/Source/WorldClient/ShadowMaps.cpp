@@ -43,8 +43,8 @@ const uint32_t TILES = 16;
 const float SUN_STEP = 0.0003f;
 /// The light jumped rather than turned: every map has to follow at once.
 const float SUN_JUMP = 0.01f;
-/// Milliseconds between two gatherings of the casters, one map at each.
-const uint32_t CHECK_MS = 50;
+/// Milliseconds between two gatherings of the casters of each map: thousands for the far ones.
+const uint32_t s_checkMs[CShadowCache::NUM_MAPS] = { 100, 100, 500, 500 };
 /// Milliseconds between two drawings of a map of the many far casters, that some enter or leave at each step of the camera.
 const uint32_t FAR_MS = 1000;
 /// The first of those maps.
@@ -79,7 +79,8 @@ struct ShadowMap {
     C3Vector center = C3Vector(0.0f, 0.0f, 0.0f);
     /// Of the casters the static map was drawn with.
     uint64_t signature = 0;
-    /// When they were found to be others.
+    /// When they were last gathered, and when they were found to be others.
+    uint32_t checked = 0;
     uint32_t changed = 0;
     /// The tiles moving casters were drawn over, a bit each.
     uint16_t moving[TILES] = {};
@@ -99,8 +100,6 @@ bool s_covered[5];
 C3Vector s_lastPos = C3Vector(0.0f, 0.0f, 0.0f);
 C3Vector s_lastView = C3Vector(0.0f, 0.0f, 0.0f);
 uint32_t s_generation;
-uint32_t s_lastCheck;
-uint32_t s_nextCheck;
 /// The interior map was cleared and nothing was drawn into it since.
 bool s_interiorClear;
 
@@ -400,7 +399,8 @@ void Redraw(uint32_t index, const C3Vector& pos, const C3Vector& sunDir, const C
 
     CShadowCacheQueryData data;
     map.signature = GatherStatic(index, data, farthest);
-    map.changed = World::s_m2Scene->m_time;
+    map.checked = World::s_m2Scene->m_time;
+    map.changed = map.checked;
     DrawStatic(index, data);
     map.valid = true;
 }
@@ -568,16 +568,30 @@ void UpdateStatic(const C3Vector (&positions)[CShadowCache::NUM_MAPS], const C3V
         }
     }
 
-    const uint32_t time = World::s_m2Scene->m_time;
-
-    if (drawn || time - s_lastCheck < CHECK_MS) {
+    if (drawn) {
         return;
     }
 
-    s_lastCheck = time;
-    const uint32_t index = s_nextCheck;
-    s_nextCheck = (index + 1) % CShadowCache::NUM_MAPS;
+    // One a frame, the one that has waited the longest past its turn.
+    const uint32_t time = World::s_m2Scene->m_time;
+    uint32_t index = CShadowCache::NUM_MAPS;
+    uint32_t longest = 0;
+
+    for (uint32_t i = 0; i < CShadowCache::NUM_MAPS; i++) {
+        const uint32_t waited = time - s_maps[i].checked;
+
+        if (waited >= s_checkMs[i] && waited - s_checkMs[i] >= longest) {
+            longest = waited - s_checkMs[i];
+            index = i;
+        }
+    }
+
+    if (index == CShadowCache::NUM_MAPS) {
+        return;
+    }
+
     ShadowMap& map = s_maps[index];
+    map.checked = time;
     CShadowCacheQueryData data;
     const uint64_t signature = GatherStatic(index, data, farthest);
 
