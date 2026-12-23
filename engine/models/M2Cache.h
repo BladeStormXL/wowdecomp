@@ -12,6 +12,8 @@ class CM2Scene;
 class CM2ModelHeap {
     public:
     /* 0000 */ uint32_t m_heapId;
+    /// The models made so far: CM2Model::m_number.
+    uint32_t m_created = 0;
 
     void Delete(CM2Model* model);
     CM2Model* New();
@@ -48,6 +50,8 @@ class CM2Cache {
     /* 105C */ char unused_105C [64];
     /* 109C */ uint32_t m_updateTime;
     /* 10A0 */ TSExplicitList<CM2Shared, offsetof(CM2Shared, m_updateLink)> m_sharedUpdateList;
+    /// The files opened so far: CM2Shared::m_number.
+    uint32_t m_sharedCreated = 0;
 
     CM2Cache();
     ~CM2Cache();

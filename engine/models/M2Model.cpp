@@ -7017,8 +7017,9 @@ bool SModelBatchLessThan::operator()(const CModelBatch& a, const CModelBatch& b)
         return false;
     }
 
-    uintptr_t geoA = reinterpret_cast<uintptr_t>(modelA->m_optGeo);
-    uintptr_t geoB = reinterpret_cast<uintptr_t>(modelB->m_optGeo);
+    // A model with its own geometry shares it with no other.
+    uint32_t geoA = modelA->m_optGeo ? modelA->m_number : 0;
+    uint32_t geoB = modelB->m_optGeo ? modelB->m_number : 0;
 
     if (geoA < geoB) {
         return true;
@@ -7028,8 +7029,8 @@ bool SModelBatchLessThan::operator()(const CModelBatch& a, const CModelBatch& b)
         return false;
     }
 
-    uintptr_t sharedA = reinterpret_cast<uintptr_t>(modelA->m_shared);
-    uintptr_t sharedB = reinterpret_cast<uintptr_t>(modelB->m_shared);
+    uint64_t sharedA = modelA->m_shared->GetSortKey();
+    uint64_t sharedB = modelB->m_shared->GetSortKey();
 
     if (sharedA < sharedB) {
         return true;
@@ -7039,15 +7040,20 @@ bool SModelBatchLessThan::operator()(const CModelBatch& a, const CModelBatch& b)
         return false;
     }
 
-    return batchA < batchB;
+    if (batchA != batchB) {
+        return batchA < batchB;
+    }
+
+    return modelA->m_number < modelB->m_number;
 }
 
 /**
  * A batch with what SModelBatchLessThan reads through its model, for the sort not to follow the pointers again.
  */
 struct ModelBatchKey {
-    uint64_t m_influencesAndGeo; // The bones of a vertex, then the address of the optimized geometry (47 bits).
-    uintptr_t m_shared;
+    uint64_t m_influencesAndGeo; // The bones of a vertex, then the number of the model when it has its own geometry.
+    uint64_t m_shared;
+    uint64_t m_batchAndModel; // The batch, then the number of the model: no two are equal.
     CModelBatch m_batch;
 
     // OFFSET: 0x00824C60
@@ -7065,7 +7071,7 @@ struct ModelBatchKey {
             return this->m_shared < other.m_shared;
         }
 
-        return this->m_batch.m_batchIndex < other.m_batch.m_batchIndex;
+        return this->m_batchAndModel < other.m_batchAndModel;
     }
 };
 
@@ -7090,8 +7096,9 @@ void CModelBatchList::Optimize() {
             section = &model->m_shared->m_skinSections[model->m_shared->m_skinData->batches[batch.m_batchIndex].m_skinSectionIndex];
         }
 
-        keys[i].m_influencesAndGeo = static_cast<uint64_t>(section->boneInfluences) << 48 | reinterpret_cast<uintptr_t>(optGeo);
-        keys[i].m_shared = reinterpret_cast<uintptr_t>(model->m_shared);
+        keys[i].m_influencesAndGeo = static_cast<uint64_t>(section->boneInfluences) << 32 | (optGeo ? model->m_number : 0);
+        keys[i].m_shared = model->m_shared->GetSortKey();
+        keys[i].m_batchAndModel = static_cast<uint64_t>(batch.m_batchIndex) << 32 | model->m_number;
         keys[i].m_batch = batch;
     }
 

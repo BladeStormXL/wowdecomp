@@ -301,6 +301,8 @@ class CM2Model {
     /* 02EC */ float m_emitterDelta; // unused in the original. Seconds the emitters move by this frame.
     /// Where m_boneMatrices was copied for the GPU. All that writes the matrices calls BonesChanged.
     GxBonePlace m_bonePlace;
+    /// In the order the models were made: what tells two models of the same file apart in the sorts of a frame.
+    uint32_t m_number;
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature: which bounds the model shows (0.5.3 CModelBase::m_boundsModel, with m_flags bit 1 telling a
     // sphere from a box). Appended after the 3.3.5 layout.

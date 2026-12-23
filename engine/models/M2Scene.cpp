@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cfloat>
 #include <cmath>
 #include <cstdint>
@@ -45,9 +46,6 @@ uint32_t CM2Scene::s_optFlags = 0xFFFFFFFF;
 
 // STATIC: 0x00AF58A0
 static const float s_lightGridScale = 0.05f;
-
-// STATIC: 0x00D40DA0
-static uint32_t s_doodadHash[251];
 
 // VERIFY: abe62346 auto
 // OFFSET: 0x0081C990
@@ -211,27 +209,6 @@ void CM2Scene::SetProjectTextureCallback(void (*callback)(const CAaBox&, const C
     this->m_projectTextureParam = param;
 }
 
-// VERIFY: 48d6ecf1 manual
-// OFFSET: 0x0081CC50
-static uint32_t __stdcall HashDoodadElement(const M2Element* element) {
-    const CM2Model* model = element->m_model;
-    const CM2Lighting* lighting = model->m_currentLighting;
-    uint32_t colorIndex = element->m_batch->m_colorIndex;
-
-    const uint32_t* light = reinterpret_cast<const uint32_t*>(lighting);
-    uint32_t hash = light[23] + 19 * (light[22] + 19 * (light[21] + 19 * (light[26] + 19 * (light[25] + 19 * (19 * (light[48] + 19 * (light[47] + 19 * (19 * (light[43] + 19 * (light[42] + 19 * (element->index + 19 * static_cast<uint32_t>(reinterpret_cast<uintptr_t>(model->m_shared))))) + light[46]))) + light[24])))));
-
-    if (colorIndex < model->m_shared->m_data->colors.count) {
-        const uint32_t* color = reinterpret_cast<const uint32_t*>(&model->m_colors[colorIndex].m_colorTrack.m_currentValue);
-        hash = color[2] + 19 * (color[1] + 19 * (19 * hash + color[0]));
-    }
-
-    const uint32_t* diffuse = reinterpret_cast<const uint32_t*>(&model->m_diffuseColor);
-    const uint32_t* emissive = reinterpret_cast<const uint32_t*>(&model->m_emissiveColor);
-
-    return reinterpret_cast<const uint32_t*>(&model->unk_01B8)[0] + 19 * (emissive[2] + 19 * (emissive[1] + 19 * (19 * (diffuse[2] + 19 * (diffuse[1] + 19 * (19 * hash + diffuse[0]))) + emissive[0])));
-}
-
 // VERIFY: 3a0615ca auto
 // OFFSET: 0x0081CD70
 CM2Model* CM2ModelHeap::New() {
@@ -244,6 +221,7 @@ CM2Model* CM2ModelHeap::New() {
 
     CM2Model* model = memory ? new (memory) CM2Model() : nullptr;
     model->m_handle = handle;
+    model->m_number = ++this->m_created;
 
     return model;
 }
@@ -902,544 +880,6 @@ void CM2Scene::SetProjectPositionCallback(int32_t (*callback)(const C3Vector&, f
     ParticleSystemManager::SetProjectCallback(callback, param);
 }
 
-// VERIFY: 00778290 manual
-// OFFSET: 0x0081E5C0
-int32_t CM2Scene::SortDoodad(uint32_t a, uint32_t b, const void* param) {
-    const CM2Scene* scene = static_cast<const CM2Scene*>(param);
-    const M2Element* elementA = &scene->m_elements.m_data[a];
-    const M2Element* elementB = &scene->m_elements.m_data[b];
-    const CM2Model* modelA = elementA->m_model;
-    const CM2Model* modelB = elementB->m_model;
-
-    if (modelA->m_shared < modelB->m_shared) {
-        return -1;
-    }
-
-    if (modelA->m_shared > modelB->m_shared) {
-        return 1;
-    }
-
-    if (static_cast<uint32_t>(elementA->index) < static_cast<uint32_t>(elementB->index)) {
-        return -1;
-    }
-
-    if (static_cast<uint32_t>(elementA->index) > static_cast<uint32_t>(elementB->index)) {
-        return 1;
-    }
-
-    const CM2Lighting* lightingA = modelA->m_currentLighting;
-    const CM2Lighting* lightingB = modelB->m_currentLighting;
-
-    if (lightingA != lightingB) {
-        if (lightingB->m_fogStart > lightingA->m_fogStart) {
-            return -1;
-        }
-
-        if (lightingB->m_fogStart < lightingA->m_fogStart) {
-            return 1;
-        }
-
-        if (lightingB->m_fogEnd > lightingA->m_fogEnd) {
-            return -1;
-        }
-
-        if (lightingB->m_fogEnd < lightingA->m_fogEnd) {
-            return 1;
-        }
-
-        int32_t result = memcmp(&lightingA->m_fogColor, &lightingB->m_fogColor, sizeof(C3Vector));
-
-        if (result < 0) {
-            return -1;
-        }
-
-        if (result > 0) {
-            return 1;
-        }
-
-        result = memcmp(&lightingA->m_sunDiffuse, &lightingB->m_sunDiffuse, sizeof(C3Vector));
-
-        if (result < 0) {
-            return -1;
-        }
-
-        if (result > 0) {
-            return 1;
-        }
-
-        result = memcmp(&lightingA->m_sunAmbient, &lightingB->m_sunAmbient, sizeof(C3Vector));
-
-        if (result < 0) {
-            return -1;
-        }
-
-        if (result > 0) {
-            return 1;
-        }
-    }
-
-    uint32_t colorIndex = elementA->m_batch->m_colorIndex;
-
-    if (colorIndex < modelA->m_shared->m_data->colors.count) {
-        int32_t result = memcmp(&modelA->m_colors[colorIndex].m_colorTrack.m_currentValue, &modelB->m_colors[colorIndex].m_colorTrack.m_currentValue, sizeof(C3Vector));
-
-        if (result < 0) {
-            return -1;
-        }
-
-        if (result > 0) {
-            return 1;
-        }
-    }
-
-    int32_t result = memcmp(&modelA->m_diffuseColor, &modelB->m_diffuseColor, sizeof(C3Vector));
-
-    if (result < 0) {
-        return -1;
-    }
-
-    if (result > 0) {
-        return 1;
-    }
-
-    result = memcmp(&modelA->m_emissiveColor, &modelB->m_emissiveColor, sizeof(C3Vector));
-
-    if (result < 0) {
-        return -1;
-    }
-
-    if (result > 0) {
-        return 1;
-    }
-
-    if (modelB->unk_01B8 > modelA->unk_01B8) {
-        return -1;
-    }
-
-    return modelB->unk_01B8 < modelA->unk_01B8;
-}
-
-// VERIFY: 3739cccf manual
-// OFFSET: 0x0081EA90
-int32_t CM2Scene::SortDoodadProxy(uint32_t a, uint32_t b, const void* param) {
-    const CM2Scene* scene = static_cast<const CM2Scene*>(param);
-    uint32_t keyB = scene->m_elements.m_data[b].m_doodadKey;
-    uint32_t keyA = scene->m_elements.m_data[a].m_doodadKey;
-
-    if (keyB > keyA) {
-        return -1;
-    }
-
-    return keyB < keyA;
-}
-
-// VERIFY: 7a8c9939 manual
-// OFFSET: 0x0081EAD0
-int32_t CM2Scene::SortOpaqueGeoBatches(M2Element* a, M2Element* b) {
-    M2Data* dataA = a->m_model->m_shared->m_data;
-    M2Batch* batchA = a->m_batch;
-    M2Data* dataB = b->m_model->m_shared->m_data;
-    M2Batch* batchB = b->m_batch;
-
-    if (a->m_type == M2_ELEMENT_BATCH) {
-        if (batchA->m_materialLayer < batchB->m_materialLayer) {
-            return -1;
-        }
-
-        if (batchA->m_materialLayer > batchB->m_materialLayer) {
-            return 1;
-        }
-
-        if (a->m_effect && b->m_effect) {
-            CGxShader* vertexA = a->m_effect->GetVertexShader(a->m_vertexPermute);
-            CGxShader* pixelA = a->m_effect->GetPixelShader(a->m_pixelPermute);
-            CGxShader* vertexB = b->m_effect->GetVertexShader(b->m_vertexPermute);
-            CGxShader* pixelB = b->m_effect->GetPixelShader(b->m_pixelPermute);
-
-            if (vertexA < vertexB) {
-                return -1;
-            }
-
-            if (vertexA > vertexB) {
-                return 1;
-            }
-
-            if (pixelA < pixelB) {
-                return -1;
-            }
-
-            if (pixelA > pixelB) {
-                return 1;
-            }
-        }
-
-        if (a->m_model->m_shared < b->m_model->m_shared) {
-            return -1;
-        }
-
-        if (a->m_model->m_shared > b->m_model->m_shared) {
-            return 1;
-        }
-
-        int32_t optimizedA = a->m_flags & M2Element::FLAGS::OPTIMIZED;
-        int32_t optimizedB = b->m_flags & M2Element::FLAGS::OPTIMIZED;
-
-        if (optimizedA < optimizedB) {
-            return -1;
-        }
-
-        if (optimizedA > optimizedB) {
-            return 1;
-        }
-
-        if (a->m_model < b->m_model) {
-            return -1;
-        }
-
-        if (a->m_model > b->m_model) {
-            return 1;
-        }
-
-        if (a->m_skinSection->boneComboIndex < b->m_skinSection->boneComboIndex) {
-            return -1;
-        }
-
-        if (a->m_skinSection->boneComboIndex > b->m_skinSection->boneComboIndex) {
-            return 1;
-        }
-    }
-
-    M2Material* materialA = &dataA->materials[batchA->m_materialIndex];
-    M2Material* materialB = &dataB->materials[batchB->m_materialIndex];
-
-    if (materialA->m_blendMode < materialB->m_blendMode) {
-        return -1;
-    }
-
-    if (materialA->m_blendMode > materialB->m_blendMode) {
-        return 1;
-    }
-
-    uint32_t flagsA = materialA->m_flags & M2Material::FLAGS::RENDER_STATE_MASK;
-    uint32_t flagsB = materialB->m_flags & M2Material::FLAGS::RENDER_STATE_MASK;
-
-    if (flagsA < flagsB) {
-        return -1;
-    }
-
-    if (flagsA > flagsB) {
-        return 1;
-    }
-
-    uint16_t count = batchA->m_textureCount < batchB->m_textureCount ? batchA->m_textureCount : batchB->m_textureCount;
-
-    for (uint32_t i = 0; i < count; i++) {
-        uint32_t comboA = dataA->textureCombos[batchA->m_textureComboIndex + i];
-        uint32_t comboB = dataB->textureCombos[batchB->m_textureComboIndex + i];
-        HTEXTURE textureA = comboA >= dataA->textures.count ? nullptr : a->m_model->m_textures[comboA];
-        HTEXTURE textureB = comboB >= dataB->textures.count ? nullptr : b->m_model->m_textures[comboB];
-        intptr_t result = (reinterpret_cast<intptr_t>(textureA) - reinterpret_cast<intptr_t>(textureB)) >> 2;
-
-        if (result < 0) {
-            return -1;
-        }
-
-        if (result > 0) {
-            return 1;
-        }
-    }
-
-    if (batchA->m_textureCount < batchB->m_textureCount) {
-        return -1;
-    }
-
-    if (batchA->m_textureCount > batchB->m_textureCount) {
-        return 1;
-    }
-
-    if (batchB > batchA) {
-        return -1;
-    }
-
-    return batchB < batchA;
-}
-
-// VERIFY: 3f02cc62 manual
-// OFFSET: 0x0081ED10
-int32_t CM2Scene::SortOpaqueRibbons(M2Element* a, M2Element* b) {
-    M2Ribbon* ribbonA = &a->m_model->m_shared->m_data->ribbons[a->index];
-    M2Ribbon* ribbonB = &b->m_model->m_shared->m_data->ribbons[b->index];
-    uint32_t count = ribbonA->m_textureIndices.count < ribbonB->m_textureIndices.count ? ribbonA->m_textureIndices.count : ribbonB->m_textureIndices.count;
-
-    for (uint32_t i = 0; i < count; i++) {
-        HTEXTURE textureA = a->m_model->m_textures[ribbonA->m_textureIndices[i]];
-        HTEXTURE textureB = b->m_model->m_textures[ribbonB->m_textureIndices[i]];
-        intptr_t result = (reinterpret_cast<intptr_t>(textureA) - reinterpret_cast<intptr_t>(textureB)) >> 2;
-
-        if (result < 0) {
-            return -1;
-        }
-
-        if (result > 0) {
-            return 1;
-        }
-    }
-
-    if (ribbonA->m_textureIndices.count < ribbonB->m_textureIndices.count) {
-        return -1;
-    }
-
-    if (ribbonA->m_textureIndices.count > ribbonB->m_textureIndices.count) {
-        return 1;
-    }
-
-    if (static_cast<uint32_t>(b->index) > static_cast<uint32_t>(a->index)) {
-        return -1;
-    }
-
-    return static_cast<uint32_t>(b->index) < static_cast<uint32_t>(a->index);
-}
-
-// VERIFY: b3646c2c manual
-// OFFSET: 0x0081EDF0
-int32_t CM2Scene::SortOpaqueParticles(M2Element* A, M2Element* B) {
-    STORM_ASSERT(!A->emitter->IsModelEmitter());
-    STORM_ASSERT(!B->emitter->IsModelEmitter());
-
-    CParticleEmitter2* emitterA = A->emitter;
-    CParticleEmitter2* emitterB = B->emitter;
-    int32_t blendA = emitterA->m_particle.material.blendMode;
-    int32_t blendB = emitterB->m_particle.material.blendMode;
-
-    if (blendA < blendB) {
-        return -1;
-    }
-
-    if (blendA > blendB) {
-        return 1;
-    }
-
-    uint32_t flagsA = ParticleFlagsToM2Flags(emitterA->m_particle.material.flags);
-    uint32_t flagsB = ParticleFlagsToM2Flags(emitterB->m_particle.material.flags);
-
-    if (flagsA < flagsB) {
-        return -1;
-    }
-
-    if (flagsA > flagsB) {
-        return 1;
-    }
-
-    return static_cast<int32_t>((reinterpret_cast<intptr_t>(emitterA->m_texture) - reinterpret_cast<intptr_t>(emitterB->m_texture)) >> 2);
-}
-
-// VERIFY: 23fd3c71 auto
-// OFFSET: 0x0081EEA0
-int32_t CM2Scene::SortOpaque(uint32_t a, uint32_t b, const void* param) {
-    const CM2Scene* scene = static_cast<const CM2Scene*>(param);
-    M2Element* elementA = &scene->m_elements.m_data[a];
-    M2Element* elementB = &scene->m_elements.m_data[b];
-
-    if (elementA->m_type < elementB->m_type) {
-        return -1;
-    }
-
-    if (elementA->m_type > elementB->m_type) {
-        return 1;
-    }
-
-    switch (elementA->m_type) {
-        case M2_ELEMENT_BATCH:
-        case M2_ELEMENT_PROJECTED_BATCH:
-            return CM2Scene::SortOpaqueGeoBatches(elementA, elementB);
-        case M2_ELEMENT_RIBBON:
-            return CM2Scene::SortOpaqueRibbons(elementA, elementB);
-        case M2_ELEMENT_PARTICLE:
-            return CM2Scene::SortOpaqueParticles(elementA, elementB);
-        default:
-            return 0;
-    }
-}
-
-// VERIFY: 962fda53 manual
-// OFFSET: 0x0081EF30
-int32_t CM2Scene::SortTransparent(uint32_t a, uint32_t b, const void* param) {
-    const CM2Scene* scene = static_cast<const CM2Scene*>(param);
-    M2Element* elementA = &scene->m_elements.m_data[a];
-    M2Element* elementB = &scene->m_elements.m_data[b];
-
-    if (elementB->m_sortDepth < elementA->m_sortDepth) {
-        return -1;
-    }
-
-    if (elementB->m_sortDepth > elementA->m_sortDepth) {
-        return 1;
-    }
-
-    uint32_t splitB = elementB->m_flags & M2Element::FLAGS::DEPTH_ONLY;
-    uint32_t splitA = elementA->m_flags & M2Element::FLAGS::DEPTH_ONLY;
-
-    if (splitA > splitB) {
-        return -1;
-    }
-
-    if (splitA < splitB) {
-        return 1;
-    }
-
-    if (elementA->m_priorityPlane < elementB->m_priorityPlane) {
-        return -1;
-    }
-
-    if (elementA->m_priorityPlane > elementB->m_priorityPlane) {
-        return 1;
-    }
-
-    if (elementB->m_depth < elementA->m_depth) {
-        return -1;
-    }
-
-    if (elementB->m_depth > elementA->m_depth) {
-        return 1;
-    }
-
-    uint32_t shaderSort = CM2Scene::s_optFlags & CM2Cache::CACHE_FLAGS::CACHE_OPT_SHADER_SORT;
-
-    if (shaderSort && (elementA->m_type != elementB->m_type || elementA->m_model != elementB->m_model) && elementA->m_effect && elementB->m_effect) {
-        CGxShader* vertexA = elementA->m_effect->GetVertexShader(elementA->m_vertexPermute);
-        CGxShader* vertexB = elementB->m_effect->GetVertexShader(elementB->m_vertexPermute);
-        CGxShader* pixelA = elementA->m_effect->GetPixelShader(elementA->m_pixelPermute);
-        CGxShader* pixelB = elementB->m_effect->GetPixelShader(elementB->m_pixelPermute);
-
-        if (vertexA < vertexB) {
-            return -1;
-        }
-
-        if (vertexA > vertexB) {
-            return 1;
-        }
-
-        if (pixelA < pixelB) {
-            return -1;
-        }
-
-        if (pixelA > pixelB) {
-            return 1;
-        }
-
-        shaderSort = CM2Scene::s_optFlags & CM2Cache::CACHE_FLAGS::CACHE_OPT_SHADER_SORT;
-    }
-
-    if (elementA->m_model < elementB->m_model) {
-        return -1;
-    }
-
-    if (elementA->m_model > elementB->m_model) {
-        return 1;
-    }
-
-    if (elementA->m_type < elementB->m_type) {
-        return -1;
-    }
-
-    if (elementA->m_type > elementB->m_type) {
-        return 1;
-    }
-
-    if (elementA->m_type <= M2_ELEMENT_DOODAD_BATCH) {
-        if (elementA->m_batch->m_materialLayer < elementB->m_batch->m_materialLayer) {
-            return -1;
-        }
-
-        if (elementA->m_batch->m_materialLayer > elementB->m_batch->m_materialLayer) {
-            return 1;
-        }
-    }
-
-    if (!shaderSort || !elementA->m_effect || !elementB->m_effect) {
-        return CM2Scene::SortOpaque(a, b, param);
-    }
-
-    CGxShader* vertexA = elementA->m_effect->GetVertexShader(elementA->m_vertexPermute);
-    CGxShader* vertexB = elementB->m_effect->GetVertexShader(elementB->m_vertexPermute);
-    CGxShader* pixelA = elementA->m_effect->GetPixelShader(elementA->m_pixelPermute);
-    CGxShader* pixelB = elementB->m_effect->GetPixelShader(elementB->m_pixelPermute);
-
-    if (vertexA < vertexB) {
-        return -1;
-    }
-
-    if (vertexA > vertexB) {
-        return 1;
-    }
-
-    if (pixelA < pixelB) {
-        return -1;
-    }
-
-    if (pixelA > pixelB) {
-        return 1;
-    }
-
-    return CM2Scene::SortOpaque(a, b, param);
-}
-
-// VERIFY: 706189e1 manual
-// OFFSET: 0x0081F0E0
-int32_t CM2Scene::SortAdditiveParticles(uint32_t a, uint32_t b, const void* param) {
-    const CM2Scene* scene = static_cast<const CM2Scene*>(param);
-    M2Element* elementA = &scene->m_elements.m_data[a];
-    M2Element* elementB = &scene->m_elements.m_data[b];
-
-    if (elementA->m_sortKey > elementB->m_sortKey) {
-        return 1;
-    }
-
-    if (elementA->m_sortKey < elementB->m_sortKey) {
-        return -1;
-    }
-
-    if (elementA->m_type == M2_ELEMENT_PARTICLE || elementB->m_type == M2_ELEMENT_PARTICLE) {
-        if (elementA->m_type > elementB->m_type) {
-            return -1;
-        }
-
-        if (elementA->m_type < elementB->m_type) {
-            return 1;
-        }
-    }
-
-    if (elementA->m_type != M2_ELEMENT_PARTICLE) {
-        return CM2Scene::SortTransparent(a, b, param);
-    }
-
-    CParticleEmitter2* emitterA = elementA->emitter;
-    CParticleEmitter2* emitterB = elementB->emitter;
-    int32_t blendA = emitterA->m_particle.material.blendMode;
-    int32_t blendB = emitterB->m_particle.material.blendMode;
-
-    if (blendA < blendB) {
-        return -1;
-    }
-
-    if (blendA > blendB) {
-        return 1;
-    }
-
-    uint32_t flagsA = ParticleFlagsToM2Flags(emitterA->m_particle.material.flags);
-    uint32_t flagsB = ParticleFlagsToM2Flags(emitterB->m_particle.material.flags);
-
-    if (flagsA < flagsB) {
-        return -1;
-    }
-
-    if (flagsA > flagsB) {
-        return 1;
-    }
-
-    return static_cast<int32_t>((reinterpret_cast<intptr_t>(emitterA->m_texture) - reinterpret_cast<intptr_t>(emitterB->m_texture)) >> 2);
-}
-
 // VERIFY: 44a0c3d0 manual
 // OFFSET: 0x0081F1D0
 void __stdcall CM2Scene::ComputeElementShaders(M2Element* element) {
@@ -1560,21 +1000,43 @@ CM2Model* CM2Scene::DuplicateModel(CM2Model* source, uint32_t flags) {
 }
 
 /**
- * What SortOpaque(), SortTransparent() or SortAdditiveParticles() read first, copied from the element, its model and its
- * shaders: comparing the words from the first to the last answers as they do. When all are equal, the comparison itself
- * is asked for the rest.
+ * What the elements of a list are ordered by: the words from the first to the last, then the number of the element, which
+ * for the batches of a model is their order in its file.
+ *
+ * Nothing in it is an address, for two runs to draw the same scene in the same order: where two surfaces have the same
+ * depth, the last one drawn is seen.
  */
 struct M2SortKey {
     uint64_t m_words[4];
     uint32_t m_element; // Index in CM2Scene::m_elements.
+
+    bool operator<(const M2SortKey& other) const {
+        for (uint32_t i = 0; i < 4; i++) {
+            if (this->m_words[i] != other.m_words[i]) {
+                return this->m_words[i] < other.m_words[i];
+            }
+        }
+
+        return this->m_element < other.m_element;
+    }
+};
+
+/** What is moved around in a sort: the first word decides nearly always, and the rest of the key stays where it is. */
+struct M2SortItem {
+    uint64_t m_first;
+    uint32_t m_key; // Index in s_sortKeys.
 };
 
 static TSGrowableArray<M2SortKey> s_sortKeys;
-static TSGrowableArray<uint32_t> s_sortOrder;
-static TSGrowableArray<uint64_t> s_doodadKeys;
+static TSGrowableArray<M2SortItem> s_sortItems;
+static TSGrowableArray<uint32_t> s_doodadTable;
+
+static uint64_t PackWords(uint32_t high, uint32_t low) {
+    return static_cast<uint64_t>(high) << 32 | low;
+}
 
 /**
- * @return a number in the order of the floats, NaN excepted; the two zeros give the same
+ * @return a number in the order of the floats; the two zeros give the same
  */
 static uint32_t FloatSortBits(float value) {
     value += 0.0f;
@@ -1584,135 +1046,225 @@ static uint32_t FloatSortBits(float value) {
     return (bits & 0x80000000) ? ~bits : bits | 0x80000000;
 }
 
+static uint64_t MixHash(uint64_t hash, uint64_t value) {
+    hash = (hash ^ value) * 0x9E3779B97F4A7C15ull;
+    return hash ^ hash >> 32;
+}
+
 /**
- * @return 0 when the order of the elements is not one of keys: a batch without an effect is not compared by its shaders
+ * @return a number for the file of a texture, for the elements that show it to follow each other
  */
-static int32_t MakeOpaqueKey(const M2Element* element, M2SortKey& key) {
-    key.m_words[0] = static_cast<uint64_t>(element->m_type) << 61;
-    key.m_words[1] = 0;
-    key.m_words[2] = 0;
-    key.m_words[3] = 0;
-
-    if (element->m_type != M2_ELEMENT_BATCH) {
-        return 1;
-    }
-
-    if (!element->m_effect) {
+static uint64_t TextureSortNumber(HTEXTURE texture) {
+    if (!texture) {
         return 0;
     }
 
-    // The addresses of a process have 47 bits, and the two last ones of an object's are zero.
-    const uint64_t vertexShader = reinterpret_cast<uintptr_t>(element->m_effect->GetVertexShader(element->m_vertexPermute));
-    key.m_words[0] |= static_cast<uint64_t>(element->m_batch->m_materialLayer) << 45 | vertexShader >> 2;
-    key.m_words[1] = reinterpret_cast<uintptr_t>(element->m_effect->GetPixelShader(element->m_pixelPermute));
-    key.m_words[2] = reinterpret_cast<uintptr_t>(element->m_model->m_shared);
-    key.m_words[3] = static_cast<uint64_t>((element->m_flags & M2Element::FLAGS::OPTIMIZED) != 0) << 63 | reinterpret_cast<uintptr_t>(element->m_model);
-    return 1;
+    const char* name = TextureGetFilename(texture);
+    size_t left = strlen(name);
+    uint64_t hash = left;
+
+    while (left) {
+        const size_t size = std::min(left, sizeof(uint64_t));
+        uint64_t part = 0;
+        memcpy(&part, name, size);
+        hash = MixHash(hash, part);
+        name += size;
+        left -= size;
+    }
+
+    return hash;
 }
 
 /**
- * @return 0 when the order of the elements is not one of keys: a depth is not a number
+ * @return the hash of the name of a program; 0 without programs
  */
-static int32_t MakeTransparentKey(const M2Element* element, M2SortKey& key) {
-    // From far to near, and the copies that only write the depth before the others.
+static uint32_t ProgramSortNumber(const CGxShader* program) {
+    return program ? program->m_hashval : 0;
+}
+
+/**
+ * The first pass: layer after layer, for those of a model to stay in order, then what costs least to change.
+ */
+static void MakeOpaqueKey(const M2Element* element, uint32_t rank, M2SortKey& key) {
+    const CM2Model* model = element->m_model;
+    uint32_t layer = 0;
+    uint32_t state = 0;
+    uint32_t pixels = 0;
+    uint32_t batchState = 0;
+
+    if (element->m_type <= M2_ELEMENT_DOODAD_BATCH) {
+        const M2Material& material = model->m_shared->m_data->materials[element->m_batch->m_materialIndex];
+        const uint32_t drawState = static_cast<uint32_t>(material.m_blendMode) << 8 | (material.m_flags & M2Material::FLAGS::RENDER_STATE_MASK);
+        layer = element->m_batch->m_materialLayer;
+
+        if (element->m_type == M2_ELEMENT_BATCH) {
+            state = ProgramSortNumber(element->m_effect->GetVertexShader(element->m_vertexPermute));
+            pixels = ProgramSortNumber(element->m_effect->GetPixelShader(element->m_pixelPermute));
+            batchState = static_cast<uint32_t>(element->m_skinSection->boneComboIndex) << 16 | drawState;
+        } else {
+            state = drawState;
+        }
+    } else if (element->m_type == M2_ELEMENT_PARTICLE) {
+        const CParticleMat& material = element->emitter->m_particle.material;
+        state = static_cast<uint32_t>(material.blendMode) << 8 | ParticleFlagsToM2Flags(material.flags);
+        pixels = static_cast<uint32_t>(TextureSortNumber(element->emitter->m_texture));
+    }
+
+    const uint64_t shared = model->m_shared->GetSortKey();
+    key.m_words[0] = PackWords(static_cast<uint32_t>(element->m_type) << 16 | layer, state);
+    key.m_words[1] = PackWords(pixels, static_cast<uint32_t>(shared >> 32));
+    key.m_words[2] = PackWords(static_cast<uint32_t>(shared), (element->m_flags & M2Element::FLAGS::OPTIMIZED) != 0);
+    key.m_words[3] = PackWords(model->m_number, batchState);
+}
+
+/**
+ * The blended passes: from far to near, and the copies that only write the depth before the others.
+ */
+static void MakeTransparentKey(const M2Element* element, uint32_t rank, M2SortKey& key) {
     const uint32_t notDepthOnly = !(element->m_flags & M2Element::FLAGS::DEPTH_ONLY);
-    key.m_words[0] = static_cast<uint64_t>(~FloatSortBits(element->m_sortDepth)) << 32 | notDepthOnly;
-    key.m_words[1] = static_cast<uint64_t>(static_cast<uint32_t>(element->m_priorityPlane) ^ 0x80000000) << 32 | ~FloatSortBits(element->m_depth);
-    key.m_words[2] = 0;
-    key.m_words[3] = 0;
-    return element->m_sortDepth == element->m_sortDepth && element->m_depth == element->m_depth;
+    const uint32_t layer = element->m_type <= M2_ELEMENT_DOODAD_BATCH ? element->m_batch->m_materialLayer : 0;
+    key.m_words[0] = PackWords(~FloatSortBits(element->m_sortDepth), notDepthOnly);
+    key.m_words[1] = PackWords(static_cast<uint32_t>(element->m_priorityPlane) ^ 0x80000000, ~FloatSortBits(element->m_depth));
+    key.m_words[2] = element->m_model->m_shared->GetSortKey();
+    key.m_words[3] = PackWords(element->m_model->m_number, static_cast<uint32_t>(element->m_type) << 16 | layer);
 }
 
 /**
- * The runs of additive elements, and every other element alone, have a number each.
+ * The runs of additive elements, and every other element alone, have a number each. The order inside a run does not show:
+ * its particles come first, those one draw can show together, and the rest keeps the order it had.
  */
-static int32_t MakeAdditiveKey(const M2Element* element, M2SortKey& key) {
-    key.m_words[0] = element->m_sortKey;
+static void MakeAdditiveKey(const M2Element* element, uint32_t rank, M2SortKey& key) {
+    const bool particle = element->m_type == M2_ELEMENT_PARTICLE;
+    key.m_words[0] = PackWords(element->m_sortKey, !particle);
     key.m_words[1] = 0;
     key.m_words[2] = 0;
-    key.m_words[3] = 0;
-    return 1;
+    key.m_words[3] = rank;
+
+    if (particle) {
+        const CParticleMat& material = element->emitter->m_particle.material;
+        key.m_words[1] = PackWords(material.blendMode, ParticleFlagsToM2Flags(material.flags));
+        key.m_words[2] = TextureSortNumber(element->emitter->m_texture);
+    }
 }
 
 /**
- * M2HeapSort() of a list of elements with one of the comparisons, and the same order at the end.
+ * The models of a group are neighbours, and the groups follow the files.
  */
-static void SortElements(const CM2Scene* scene, TSGrowableArray<uint32_t>& list, int32_t (*makeKey)(const M2Element*, M2SortKey&), int32_t (*compare)(uint32_t, uint32_t, const void*)) {
+static void MakeDoodadKey(const M2Element* element, uint32_t group, M2SortKey& key) {
+    const uint64_t shared = element->m_model->m_shared->GetSortKey();
+    key.m_words[0] = PackWords(element->m_batch->m_materialLayer, static_cast<uint32_t>(shared >> 32));
+    key.m_words[1] = PackWords(static_cast<uint32_t>(shared), element->index);
+    key.m_words[2] = PackWords(group, element->m_model->m_number);
+    key.m_words[3] = 0;
+}
+
+static void SortKeys(uint32_t count) {
+    s_sortItems.SetCount(count);
+    const M2SortKey* keys = s_sortKeys.m_data;
+    M2SortItem* items = s_sortItems.m_data;
+
+    for (uint32_t i = 0; i < count; i++) {
+        items[i] = { keys[i].m_words[0], i };
+    }
+
+    std::sort(items, items + count, [keys](const M2SortItem& a, const M2SortItem& b) {
+        return a.m_first != b.m_first ? a.m_first < b.m_first : keys[a.m_key] < keys[b.m_key];
+    });
+}
+
+/**
+ * Orders a list of elements.
+ *
+ * @param makeKey  fills the key of an element, from the element and its place in the list
+ */
+template <class F>
+static void SortElements(const CM2Scene* scene, TSGrowableArray<uint32_t>& list, F&& makeKey) {
     const uint32_t count = list.m_count;
 
     if (count <= 1) {
         return;
     }
 
-#if defined(WOWDECOMP_ASSERTIONS)
-    TSGrowableArray<uint32_t> expected;
-    expected.SetCount(count);
-    memcpy(expected.m_data, list.m_data, count * sizeof(uint32_t));
-    M2HeapSort(compare, expected.m_data, count, scene);
-#endif
-
     s_sortKeys.SetCount(count);
-    s_sortOrder.SetCount(count);
     M2SortKey* keys = s_sortKeys.m_data;
-    uint32_t* order = s_sortOrder.m_data;
 
     for (uint32_t i = 0; i < count; i++) {
         keys[i].m_element = list.m_data[i];
-        order[i] = i;
-
-        if (!makeKey(&scene->m_elements.m_data[list.m_data[i]], keys[i])) {
-            M2HeapSort(compare, list.m_data, count, scene);
-            return;
-        }
+        makeKey(&scene->m_elements.m_data[list.m_data[i]], i, keys[i]);
     }
 
-    M2HeapSortItems(order, count, [scene, keys, compare](uint32_t a, uint32_t b) {
-        const M2SortKey& keyA = keys[a];
-        const M2SortKey& keyB = keys[b];
-
-        for (uint32_t i = 0; i < 4; i++) {
-            if (keyA.m_words[i] != keyB.m_words[i]) {
-                return keyA.m_words[i] > keyB.m_words[i];
-            }
-        }
-
-        return compare(keyA.m_element, keyB.m_element, scene) > 0;
-    });
+    SortKeys(count);
 
     for (uint32_t i = 0; i < count; i++) {
-        list.m_data[i] = keys[order[i]].m_element;
+        list.m_data[i] = keys[s_sortItems.m_data[i].m_key].m_element;
     }
 
-    STORM_ASSERT(!memcmp(expected.m_data, list.m_data, count * sizeof(uint32_t)));
+#if defined(WOWDECOMP_ASSERTIONS)
+    // The keys alone decide: from the other end, they give the same order.
+    std::reverse(keys, keys + count);
+    SortKeys(count);
+
+    for (uint32_t i = 0; i < count; i++) {
+        STORM_ASSERT(list.m_data[i] == keys[s_sortItems.m_data[i].m_key].m_element);
+    }
+#endif
 }
 
 /**
- * M2HeapSort() with SortDoodadProxy(), and the same order at the end.
+ * What the elements of a doodad group have in common, apart from the file and the batch: they are drawn with the values of
+ * the first.
  */
-static void SortDoodads(const CM2Scene* scene, TSGrowableArray<uint32_t>& list) {
-    const uint32_t count = list.m_count;
+struct DoodadGroupState {
+    float m_values[21];
 
-#if defined(WOWDECOMP_ASSERTIONS)
-    TSGrowableArray<uint32_t> expected;
-    expected.SetCount(count);
-    memcpy(expected.m_data, list.m_data, count * sizeof(uint32_t));
-    M2HeapSort(&CM2Scene::SortDoodadProxy, expected.m_data, count, scene);
-#endif
+    explicit DoodadGroupState(const M2Element* element) {
+        const CM2Model* model = element->m_model;
+        const CM2Lighting* lighting = model->m_currentLighting;
+        const uint32_t colorIndex = element->m_batch->m_colorIndex;
+        const bool hasColor = colorIndex < model->m_shared->m_data->colors.count;
+        const C3Vector vectors[] = {
+            lighting->m_fogColor,
+            lighting->m_sunDiffuse,
+            lighting->m_sunAmbient,
+            hasColor ? model->m_colors[colorIndex].m_colorTrack.m_currentValue : C3Vector(0.0f, 0.0f, 0.0f),
+            model->m_diffuseColor,
+            model->m_emissiveColor,
+        };
+        float* value = this->m_values;
+        *value++ = lighting->m_fogStart;
+        *value++ = lighting->m_fogEnd;
+        *value++ = model->unk_01B8;
 
-    s_doodadKeys.SetCount(count);
-    uint64_t* keys = s_doodadKeys.m_data;
-
-    for (uint32_t i = 0; i < count; i++) {
-        keys[i] = static_cast<uint64_t>(scene->m_elements.m_data[list.m_data[i]].m_doodadKey) << 32 | list.m_data[i];
+        for (const C3Vector& vector : vectors) {
+            *value++ = vector.x;
+            *value++ = vector.y;
+            *value++ = vector.z;
+        }
     }
 
-    M2HeapSortItems(keys, count, [](uint64_t a, uint64_t b) { return a >> 32 > b >> 32; });
-
-    for (uint32_t i = 0; i < count; i++) {
-        list.m_data[i] = static_cast<uint32_t>(keys[i]);
+    bool operator==(const DoodadGroupState& other) const {
+        return !memcmp(this->m_values, other.m_values, sizeof(this->m_values));
     }
 
-    STORM_ASSERT(!memcmp(expected.m_data, list.m_data, count * sizeof(uint32_t)));
+    uint64_t Hash() const {
+        uint64_t hash = 0;
+
+        for (float value : this->m_values) {
+            uint32_t bits;
+            memcpy(&bits, &value, sizeof(bits));
+            hash = MixHash(hash, bits);
+        }
+
+        return hash;
+    }
+};
+
+static bool SameDoodadGroup(const M2Element* a, const M2Element* b) {
+    if (a->m_model->m_shared != b->m_model->m_shared || a->index != b->index) {
+        return false;
+    }
+
+    return DoodadGroupState(a) == DoodadGroupState(b);
 }
 
 // VERIFY: 4c9b1c1c manual
@@ -1757,7 +1309,7 @@ void CM2Scene::SortAdditiveParticleElements(uint32_t pass) {
         element->m_sortKey = group;
     }
 
-    SortElements(this, list, MakeAdditiveKey, &CM2Scene::SortAdditiveParticles);
+    SortElements(this, list, MakeAdditiveKey);
 }
 
 // VERIFY: 3e6be15c manual
@@ -2320,37 +1872,43 @@ void CM2Scene::GroupDoodads() {
     PROFILE_ZONE_N("M2 doodad groups");
     uint32_t doodadCount = this->m_doodadElements.m_count;
 
-    if (doodadCount > 1) {
-        memset(s_doodadHash, 0xFF, sizeof(s_doodadHash));
+    if (doodadCount) {
+        // Twice as many places as elements at least: each finds its group, or an empty place.
+        uint32_t size = 256;
+
+        while (size < 2 * doodadCount) {
+            size *= 2;
+        }
+
+        s_doodadTable.SetCount(size);
+        uint32_t* table = s_doodadTable.m_data;
+        memset(table, 0xFF, size * sizeof(uint32_t));
 
         for (uint32_t i = 0; i < doodadCount; i++) {
-            uint32_t index = this->m_doodadElements.m_data[i];
+            const uint32_t index = this->m_doodadElements.m_data[i];
             M2Element* element = &this->m_elements.m_data[index];
-            uint32_t start = HashDoodadElement(element) % (sizeof(s_doodadHash) / sizeof(s_doodadHash[0]));
-            uint32_t slot = start;
+            const uint64_t file = element->m_model->m_shared->GetSortKey() + static_cast<uint32_t>(element->index);
+            uint32_t slot = static_cast<uint32_t>(MixHash(DoodadGroupState(element).Hash(), file)) & (size - 1);
 
-            while (true) {
-                if (++slot >= sizeof(s_doodadHash) / sizeof(s_doodadHash[0])) {
-                    slot = 0;
-                }
-
-                uint32_t other = s_doodadHash[slot];
-
-                if (other == 0xFFFFFFFF || slot == start) {
-                    s_doodadHash[slot] = index;
-                    break;
-                }
-
-                if (!CM2Scene::SortDoodad(index, other, this)) {
-                    break;
-                }
+            while (table[slot] != 0xFFFFFFFF && !SameDoodadGroup(element, &this->m_elements.m_data[table[slot]])) {
+                slot = (slot + 1) & (size - 1);
             }
 
-            this->m_elements.m_data[index].m_doodadKey = s_doodadHash[slot];
+            if (table[slot] == 0xFFFFFFFF) {
+                table[slot] = index;
+                element->m_sortKey = element->m_model->m_number;
+            }
+
+            // The first seen depends on the order of the models in the scene, the least number does not.
+            M2Element* first = &this->m_elements.m_data[table[slot]];
+            first->m_sortKey = std::min(first->m_sortKey, element->m_model->m_number);
+            element->m_doodadKey = table[slot];
         }
     }
 
-    SortDoodads(this, this->m_doodadElements);
+    SortElements(this, this->m_doodadElements, [this](const M2Element* element, uint32_t rank, M2SortKey& key) {
+        MakeDoodadKey(element, this->m_elements.m_data[element->m_doodadKey].m_sortKey, key);
+    });
 
     uint32_t out = 0;
 
@@ -2395,9 +1953,9 @@ void CM2Scene::SortPasses(uint32_t additiveCount) {
     PROFILE_PLOT("M2 opaque elements", this->m_passElements[0].m_count);
     PROFILE_PLOT("M2 grouped elements", this->m_doodadElements.m_count);
     PROFILE_PLOT("M2 blended elements", this->m_passElements[1].m_count + this->m_passElements[2].m_count);
-    SortElements(this, this->m_passElements[0], MakeOpaqueKey, &CM2Scene::SortOpaque);
-    SortElements(this, this->m_passElements[1], MakeTransparentKey, &CM2Scene::SortTransparent);
-    SortElements(this, this->m_passElements[2], MakeTransparentKey, &CM2Scene::SortTransparent);
+    SortElements(this, this->m_passElements[0], MakeOpaqueKey);
+    SortElements(this, this->m_passElements[1], MakeTransparentKey);
+    SortElements(this, this->m_passElements[2], MakeTransparentKey);
 
     if ((this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_BATCH_PARTICLES) && additiveCount > 1) {
         this->SortAdditiveParticleElements(1);

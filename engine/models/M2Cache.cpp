@@ -301,6 +301,7 @@ CM2Shared* CM2Cache::CreateShared(const char* name, uint32_t flags) {
 
     strcpy(shared->m_fileName, path);
     shared->m_fileNameHash = hash;
+    shared->m_number = ++this->m_sharedCreated;
     shared->m_fileNameWithoutPath = strrchr(shared->m_fileName, '.');
 
     if (shared->m_fileNameWithoutPath > shared->m_fileName) {

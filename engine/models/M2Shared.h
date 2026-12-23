@@ -83,6 +83,8 @@ class CM2Shared {
     /* 0198 */ uint16_t m_billboardBoneCount;
     /* 019C */ uint32_t m_lastUsedTime;
     /* 01A0 */ TSLink<CM2Shared> m_updateLink;
+    /// In the order the files were asked for. It tells apart two that share a name: GetSortKey.
+    uint32_t m_number;
 
     static void LoadFailedCallback(void* param);
     static void LoadSucceededCallback(void* param);
@@ -99,6 +101,13 @@ class CM2Shared {
     void ConvertTextureCombosToValues();
     void ConvertTextureValuesToCombos();
     void DestroyBuffers();
+    /**
+     * The place of the file among the others in the sorts of a frame. It comes from its name first: two runs may ask for
+     * files in another order, which follows the reads of the disk.
+     */
+    uint64_t GetSortKey() const {
+        return static_cast<uint64_t>(this->m_fileNameHash) << 32 | this->m_number;
+    }
     int32_t FinishLoading();
     int32_t FinishLoadingLowPrioritySequence(uint32_t sequenceIndex, uint8_t* buffer, uint32_t size);
     int32_t FinishLoadingLowPrioritySequence(uint32_t sequenceIndex, CAsyncObject* object);

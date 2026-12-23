@@ -47,7 +47,7 @@ struct M2Element {
         /* 0018 */ CParticleEmitter2* emitter;
     };
     /* 001C */ uint32_t m_count;
-    /* 0020 */ uint32_t m_doodadKey;
+    /* 0020 */ uint32_t m_doodadKey; // The first element seen of its group.
     /* 0024 */ int32_t m_priorityPlane;
     /* 0028 */ M2Batch* m_batch;
     /* 002C */ M2SkinSection* m_skinSection;
@@ -55,7 +55,7 @@ struct M2Element {
     /* 0034 */ uint32_t m_vertexPermute;
     /* 0038 */ uint32_t m_pixelPermute;
     /* 003C */ uint32_t m_shadowValue;
-    /* 0040 */ uint32_t m_sortKey;
+    /* 0040 */ uint32_t m_sortKey; // The run of additive elements it is in. For the first of a doodad group, the least model number of the group.
 };
 
 class CM2Scene {
@@ -105,15 +105,7 @@ class CM2Scene {
     static uint32_t s_optFlags;
 
     static void __stdcall ComputeElementShaders(M2Element* element);
-    static int32_t SortAdditiveParticles(uint32_t a, uint32_t b, const void* param);
-    static int32_t SortDoodad(uint32_t a, uint32_t b, const void* param);
-    static int32_t SortDoodadProxy(uint32_t a, uint32_t b, const void* param);
     static int32_t SortHitNear(uint32_t a, uint32_t b, const void* param);
-    static int32_t SortOpaque(uint32_t a, uint32_t b, const void* param);
-    static int32_t SortOpaqueGeoBatches(M2Element* a, M2Element* b);
-    static int32_t SortOpaqueParticles(M2Element* A, M2Element* B);
-    static int32_t SortOpaqueRibbons(M2Element* a, M2Element* b);
-    static int32_t SortTransparent(uint32_t a, uint32_t b, const void* param);
 
     CM2Scene(CM2Cache* cache);
     ~CM2Scene();
