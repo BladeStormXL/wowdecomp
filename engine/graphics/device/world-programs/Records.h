@@ -106,7 +106,8 @@ struct LightGpu {
     uint shadow;
     /// From the sky, or from everywhere where the rule knows one.
     float3 ambient;
-    /// GXVK_LIGHT_BETWEEN: the number of the light of inside. 0 for none: it is dark there.
+    /// GXVK_LIGHT_BETWEEN: the number of the light of inside. 0 for none: it is dark there. AddLight gives 0 too when it has no
+    /// room, and nothing can tell the two apart here: the caller checks what it got.
     uint inside;
     /// From the horizon and from the ground; the same as the first where the rule knows one.
     float4 ambientBelow[2];

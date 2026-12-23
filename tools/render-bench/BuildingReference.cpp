@@ -84,7 +84,7 @@ C3Vector Turn(const C3Vector& direction, const C44Matrix& view) {
     return direction * view - C3Vector(0.0f, 0.0f, 0.0f) * view;
 }
 
-Texel Sample(const ReferenceTexture& texture, float u, float v, bool wrapU, bool wrapV) {
+Texel Sample(const ReferenceTexture& texture, float u, float v) {
     const int32_t size = static_cast<int32_t>(texture.size);
     const float x = u * static_cast<float>(size) - 0.5f;
     const float y = v * static_cast<float>(size) - 0.5f;
@@ -92,7 +92,7 @@ Texel Sample(const ReferenceTexture& texture, float u, float v, bool wrapU, bool
     const int32_t top = static_cast<int32_t>(floorf(y));
     const auto place = [size](int32_t at, bool wrap) { return wrap ? ((at % size) + size) % size : std::clamp(at, 0, size - 1); };
     const auto texel = [&](int32_t column, int32_t row) {
-        const C4Vector value(texture.texels[static_cast<size_t>(place(row, wrapV) * size + place(column, wrapU))]);
+        const C4Vector value(texture.texels[static_cast<size_t>(place(row, texture.wrapV) * size + place(column, texture.wrapU))]);
         return Texel{ Color(value), value.w };
     };
     const float across = x - static_cast<float>(left);
@@ -128,7 +128,7 @@ Corner Place(const ReferenceVertex& vertex, const ReferenceLight& light, const C
 
 /** The table of the numbers. */
 C4Vector Shade(const ReferenceSurface& surface, const ReferenceLight& light, const std::array<float, Corner::VALUES>& at) {
-    const auto read = [&](uint32_t texture, Corner::VALUE u) { return Sample(surface.textures[texture], at[u], at[u + 1], surface.wrapU, surface.wrapV); };
+    const auto read = [&](uint32_t texture, Corner::VALUE u) { return Sample(surface.textures[texture], at[u], at[u + 1]); };
     const Texel first = read(0, Corner::U0);
     Texel layer = first;
     C3Vector added(0.0f, 0.0f, 0.0f);

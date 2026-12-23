@@ -1,23 +1,32 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
+#include "engine/graphics/device/world-programs/Records.h"
 
 /**
- * What draws the material of a newer building.
+ * What the file of a newer building says of a material.
  */
-struct BuildingFormula {
-    /// GXVK_FORMULA_BUILDING_*, for WorldPipeline::formula.
-    uint32_t formula = 0;
-    /// GXVK_MATERIAL_*, for MaterialGpu::flags beside those the caller has of its own.
-    uint32_t materialFlags = 0;
+struct BuildingMaterial {
+    /// Its number of a shader.
+    uint32_t shader = 0;
+    /// Texture words (WorldRenderer::TextureWord), in the order of the file. Number 0 for a texture that is missing.
+    std::span<const uint32_t> textures;
+    /// Whether it repeats its textures past their edges, or holds the color of the edge.
+    bool wrapU = true;
+    bool wrapV = true;
 };
 
 /**
- * Finds the formula of a material by the number its file gives. Every number has one: a surface drawn plainer is better than a
- * hole, and a file may come from anyone.
+ * Finds the formula of a material, and writes in its record the textures the formula reads and the flags it needs beside those of
+ * the caller. Every number has a formula: a surface drawn plainer is better than a hole, and a file may come from anyone.
  *
- * @param shader  the number of the file
- * @param textures  the textures the file has, a bit each, its first in bit 0. A surface that lacks one of those its number needs
- *                  is drawn solid with the first alone: a white one in the place of another would be layered or reflected
+ * A material that lacks a texture its number needs is drawn solid, with one texture: a white one in the place of another would be
+ * layered or reflected.
+ *
+ * Its choice to repeat goes to every texture that is read where the file says: two layers must not slide apart. What is reflected
+ * is read where the program says, from -1 to 1, and always repeats.
+ *
+ * @return GXVK_FORMULA_BUILDING_*, for WorldPipeline::formula
  */
-BuildingFormula FindBuildingFormula(uint32_t shader, uint32_t textures);
+uint32_t SetBuildingMaterial(GxVk::MaterialGpu& record, const BuildingMaterial& material);

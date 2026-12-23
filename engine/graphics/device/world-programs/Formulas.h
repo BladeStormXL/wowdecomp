@@ -14,7 +14,7 @@
 //   InstanceGpu::parameters      a row: the light the surface gives by itself, added to the one it receives; 0 for none
 #define GXVK_FORMULA_BUILDING_DIFFUSE 0
 
-// The surfaces of the newer buildings: these numbers are theirs up to the end. BuildingFormulas.h finds the one of a material.
+// The surfaces of the newer buildings: these numbers are theirs up to the end. SetBuildingMaterial finds the one of a material.
 //
 //   colour = (D * (light + B) * 2 in the shadow, + E), in the fog. The light is as above; a vertex without a colour has no light
 //            made in advance.

@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstdio>
 #include <iterator>
@@ -123,6 +124,8 @@ struct Look {
     /// Whether its material repeats the textures.
     bool wrapU = true;
     bool wrapV = true;
+    /// The second coordinates do not leave the texture.
+    bool secondWithin = false;
     /// The light is the one of the inside alone.
     bool inside = false;
     /// The textures have no detail, for the reference.
@@ -209,8 +212,11 @@ const Look BUILDING_LOOKS[] = {
     { .name = "building-3-alpha", .rule = GXVK_LIGHT_ADDED, .blend = GxBlend_Alpha, .depth = false, .shader = 3 },
     { .name = "building-5", .rule = GXVK_LIGHT_ADDED, .localLights = 1, .fog = true, .shader = 5 },
     { .name = "building-5-shadow", .rule = GXVK_LIGHT_ADDED, .emissive = true, .shadow = GXVK_SHADOW_BANDS, .shader = 5 },
+    { .name = "building-5-clamped", .rule = GXVK_LIGHT_ADDED, .fog = true, .shader = 5, .wrapU = false, .wrapV = false },
     { .name = "building-5-tint", .rule = GXVK_LIGHT_ADDED, .fog = true, .emissive = true, .colored = true, .shader = 5 },
     { .name = "building-6", .rule = GXVK_LIGHT_ADDED, .localLights = 1, .fog = true, .blend = GxBlend_Alpha, .depth = false, .shader = 6 },
+    // The game repeats the second texture, where ours follows the material: the same only while its coordinates stay within it.
+    { .name = "building-6-clamped", .rule = GXVK_LIGHT_ADDED, .fog = true, .shader = 6, .wrapU = false, .wrapV = false, .secondWithin = true },
     { .name = "building-6-key", .rule = GXVK_LIGHT_ADDED, .fog = true, .blend = GxBlend_AlphaKey, .shadow = GXVK_SHADOW_DYNAMIC_BANDS, .shader = 6 },
     { .name = "building-13", .rule = GXVK_LIGHT_ADDED, .fog = true, .emissive = true, .shader = 13 },
     { .name = "building-13-shadow", .rule = GXVK_LIGHT_ADDED, .localLights = 3, .shadow = GXVK_SHADOW_NEAR, .cutoff = true, .shader = 13 },
@@ -233,6 +239,9 @@ const Referenced REFERENCED[] = {
     { { .name = "reference-7-alpha", .rule = GXVK_LIGHT_ADDED, .blend = GxBlend_Alpha, .shader = 7, .smooth = true, .faded = true } },
     { { .name = "reference-7-shadow", .rule = GXVK_LIGHT_ADDED, .fog = true, .shader = 7, .smooth = true, .allShadowed = true } },
     { { .name = "reference-7-clamped", .rule = GXVK_LIGHT_ADDED, .shader = 7, .wrapU = false, .wrapV = false, .smooth = true } },
+    { { .name = "reference-6-clamped", .rule = GXVK_LIGHT_ADDED, .shader = 6, .wrapU = false, .wrapV = false, .smooth = true } },
+    { { .name = "reference-5-clamped", .rule = GXVK_LIGHT_ADDED, .fog = true, .shader = 5, .wrapU = false, .wrapV = false, .smooth = true } },
+    { { .name = "reference-21-clamped", .rule = GXVK_LIGHT_ADDED, .shader = 21, .wrapU = false, .smooth = true } },
     { { .name = "reference-10", .rule = GXVK_LIGHT_ADDED, .fog = true, .blend = GxBlend_Alpha, .shader = 10, .smooth = true } },
     { { .name = "reference-13", .rule = GXVK_LIGHT_ADDED, .fog = true, .blend = GxBlend_Alpha, .shader = 13, .smooth = true } },
     { { .name = "reference-16", .rule = GXVK_LIGHT_ADDED, .fog = true, .blend = GxBlend_Alpha, .shader = 16, .smooth = true } },
@@ -245,6 +254,8 @@ const Referenced REFERENCED[] = {
     // A texture is missing: the number is as 4.
     { { .name = "reference-13-lacking", .rule = GXVK_LIGHT_ADDED, .blend = GxBlend_Alpha, .shader = 13, .textures = 0x1, .smooth = true } },
     { { .name = "reference-7-lacking", .rule = GXVK_LIGHT_ADDED, .blend = GxBlend_Alpha, .shader = 7, .textures = 0x3, .smooth = true } },
+    // Its first texture is what it reflects: until its layers are drawn, the second one is there.
+    { { .name = "reference-23", .rule = GXVK_LIGHT_ADDED, .blend = GxBlend_Alpha, .shader = 23, .smooth = true } },
     { { .name = "reference-colorless-13", .rule = GXVK_LIGHT_ADDED, .fog = true, .shader = 13, .smooth = true }, true },
     { { .name = "reference-colorless-4", .rule = GXVK_LIGHT_BETWEEN, .shader = 4, .smooth = true }, true },
 };
@@ -347,6 +358,9 @@ Mesh s_wall;
 Mesh s_buildingSphere;
 Mesh s_buildingSphereForGame;
 Mesh s_buildingWall;
+/// The two balls again, for Look::secondWithin.
+Mesh s_withinSphere;
+Mesh s_withinSphereForGame;
 /// The ball where all the light comes from outside, then where none does.
 Mesh s_betweenSpheres[2];
 /// Few triangles with much between their corners, and the same without colors.
@@ -530,6 +544,18 @@ Mesh MakeBuilding(const Mesh& mesh) {
     return building;
 }
 
+/** The second coordinates stay so far from the edge of the texture that no reading mixes with the other side, wide as it is at a slant. */
+Mesh WithSecondWithin(const Mesh& building) {
+    Mesh mesh = building;
+
+    for (BuildingVertex& vertex : mesh.buildingData) {
+        const auto within = [](float at) { return 0.5f + 0.1f * sinf(at); };
+        vertex.texcoords[1] = C2Vector(within(5.0f * vertex.texcoords[1].x), within(4.0f * vertex.texcoords[1].y));
+    }
+
+    return mesh;
+}
+
 Mesh WithOutside(const Mesh& building, uint8_t outside) {
     Mesh mesh = building;
 
@@ -618,13 +644,15 @@ bool CreateBuildingResources(const CGxTexFlags& flags) {
 
     s_buildingSphere = MakeBuilding(s_sphere);
     s_buildingSphereForGame = WithOutside(s_buildingSphere, 255);
+    s_withinSphere = WithSecondWithin(s_buildingSphere);
+    s_withinSphereForGame = WithOutside(s_withinSphere, 255);
     s_buildingWall = WithOutside(MakeBuilding(s_wall), 255);
     s_betweenSpheres[0] = s_buildingSphereForGame;
     s_betweenSpheres[1] = WithOutside(s_buildingSphere, 0);
     s_patch = MakePatch();
     s_colorlessPatch = WithoutColors(s_patch);
 
-    for (Mesh* mesh : { &s_buildingSphere, &s_buildingSphereForGame, &s_buildingWall, &s_betweenSpheres[0], &s_betweenSpheres[1], &s_patch, &s_colorlessPatch }) {
+    for (Mesh* mesh : { &s_buildingSphere, &s_buildingSphereForGame, &s_withinSphere, &s_withinSphereForGame, &s_buildingWall, &s_betweenSpheres[0], &s_betweenSpheres[1], &s_patch, &s_colorlessPatch }) {
         CreateBuffers(*mesh, GxPoolUsage_Static);
     }
 
@@ -687,7 +715,7 @@ void FillVertices(const Mesh& mesh) {
 
 /** Before each picture. */
 void Prepare() {
-    for (const Mesh* mesh : { &s_sphere, &s_whiteSphere, &s_smallSphere, &s_shiftedSphere, &s_wall, &s_buildingSphere, &s_buildingSphereForGame, &s_buildingWall, &s_betweenSpheres[0], &s_betweenSpheres[1], &s_patch, &s_colorlessPatch }) {
+    for (const Mesh* mesh : { &s_sphere, &s_whiteSphere, &s_smallSphere, &s_shiftedSphere, &s_wall, &s_buildingSphere, &s_buildingSphereForGame, &s_withinSphere, &s_withinSphereForGame, &s_buildingWall, &s_betweenSpheres[0], &s_betweenSpheres[1], &s_patch, &s_colorlessPatch }) {
         FillVertices(*mesh);
         FillBuffer(mesh->indices, mesh->indexData);
     }
@@ -1079,24 +1107,30 @@ uint32_t AddLight(WorldRenderer& renderer, const Look& look, bool cameraSpace) {
     return renderer.AddLight(light, std::span(locals).first(look.localLights));
 }
 
-BuildingFormula FindFormula(const Look& look) {
-    return IsNewer(look) ? FindBuildingFormula(look.shader, look.textures) : BuildingFormula{ GXVK_FORMULA_BUILDING_DIFFUSE, 0 };
+/** @return the formula of a look, with what it needs in the record of its material */
+uint32_t SetMaterial(WorldRenderer& renderer, const Look& look, GxVk::MaterialGpu& material) {
+    CGxTex* const* textures = LookTextures(look);
+
+    if (!IsNewer(look)) {
+        material.textures[0] = renderer.TextureWord(textures[0]);
+        return GXVK_FORMULA_BUILDING_DIFFUSE;
+    }
+
+    uint32_t words[BUILDING_TEXTURES];
+
+    for (uint32_t i = 0; i < BUILDING_TEXTURES; i++) {
+        words[i] = look.textures & 1u << i ? renderer.TextureWord(textures[i]) : 0;
+    }
+
+    return SetBuildingMaterial(material, { look.shader, words, look.wrapU, look.wrapV });
 }
 
 MaterialNumber CreateMaterial(WorldRenderer& renderer, const Look& look) {
     GxVk::MaterialGpu material = {};
-    material.flags = (look.cutout ? GXVK_MATERIAL_CUTOUT : 0) | FindFormula(look).materialFlags;
+    material.flags = look.cutout ? GXVK_MATERIAL_CUTOUT : 0;
     // To the last bit what the client gives its program, for the alphas that are the limit itself.
     material.alphaTest = look.cutout ? CUTOUT_ALPHA / 255.0f : static_cast<float>(CGxDevice::s_alphaRef[look.blend]) * (1.0f / 255.0f);
-    CGxTex* const* textures = LookTextures(look);
-    material.textures[0] = renderer.TextureWord(textures[0]);
-
-    if (IsNewer(look)) {
-        for (uint32_t i = 0; i < BUILDING_TEXTURES; i++) {
-            material.textures[i] = WrapTextureWord(renderer.TextureWord(look.textures & 1u << i ? textures[i] : nullptr), look.wrapU, look.wrapV);
-        }
-    }
-
+    SetMaterial(renderer, look, material);
     return renderer.CreateMaterial(material);
 }
 
@@ -1136,7 +1170,8 @@ void DrawWithOurs(const Scene& scene, MaterialNumber material, bool instanced) {
     }
 
     WorldDraw draw;
-    draw.pipeline.formula = FindFormula(look).formula;
+    GxVk::MaterialGpu ofFormula = {};
+    draw.pipeline.formula = SetMaterial(renderer, look, ofFormula);
     draw.pipeline.vertices = scene.mesh->format;
     draw.pipeline.blend = look.blend;
     draw.pipeline.shadow = look.shadow || look.looksForShadow || look.allShadowed;
@@ -1231,7 +1266,7 @@ bool ComparePictures(const Look& look, bool cameraSpace, const std::string& fold
     // Close to the outline of a ball what is reflected changes fast: with some detail, an edge that moves gives any color.
     Look seen = look;
     seen.smooth = IsNewer(look) && !cameraSpace;
-    Scene scene = { seen, IsNewer(look) ? &s_buildingSphereForGame : UsesModelProgram(look) ? &s_whiteSphere : &s_sphere, PlaceBalls(), cameraSpace };
+    Scene scene = { seen, look.secondWithin ? &s_withinSphereForGame : IsNewer(look) ? &s_buildingSphereForGame : UsesModelProgram(look) ? &s_whiteSphere : &s_sphere, PlaceBalls(), cameraSpace };
     WorldRenderer& renderer = *g_theGxDevicePtr->World();
     Prepare();
 
@@ -1247,7 +1282,7 @@ bool ComparePictures(const Look& look, bool cameraSpace, const std::string& fold
     Clear();
 
     if (IsNewer(look)) {
-        scene.mesh = &s_buildingSphere;
+        scene.mesh = look.secondWithin ? &s_withinSphere : &s_buildingSphere;
     }
 
     const MaterialNumber material = CreateMaterial(renderer, seen);
@@ -1310,16 +1345,18 @@ bool CompareReference(const Referenced& referenced, const std::string& folder) {
     }
 
     Image ours = DrawOurs(scene);
-    const uint32_t needed = look.shader == 7 ? 0x7 : look.shader == 13 || look.shader == 21 ? 0x3 : 0x1;
+    // Those a number reads, and the one it reads where the eye sees something reflected.
+    const uint32_t reflected = look.shader == 7 ? 2 : look.shader == 3 || look.shader == 5 ? 1 : BUILDING_TEXTURES;
+    const uint32_t read = look.shader == 7 ? 3 : look.shader == 3 || look.shader == 5 || look.shader == 6 || look.shader == 13 || look.shader == 21 ? 2 : 1;
+    const bool complete = look.shader != 23 && std::popcount(look.textures & ((1u << read) - 1)) == static_cast<int>(read);
     ReferenceSurface surface;
-    surface.shader = (look.textures & needed) == needed ? look.shader : 4;
-    surface.wrapU = look.wrapU;
-    surface.wrapV = look.wrapV;
+    surface.shader = complete ? look.shader : 4;
     surface.opacity = static_cast<float>(ObjectColor(look, 0).a) / 255.0f;
     surface.blended = look.blend == GxBlend_Alpha;
 
     for (uint32_t i = 0; i < BUILDING_TEXTURES; i++) {
-        surface.textures[i] = { s_buildingTextures[look.smooth].levels[i][0], TEXTURE_SIZE };
+        const uint32_t ofFile = look.shader == 23 ? (i + 1) % BUILDING_TEXTURES : i;
+        surface.textures[i] = { s_buildingTextures[look.smooth].levels[ofFile][0], TEXTURE_SIZE, look.wrapU || i == reflected, look.wrapV || i == reflected };
     }
 
     ReferenceLight light;

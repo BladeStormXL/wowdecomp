@@ -489,6 +489,8 @@ static void CheckBuildingNumbers() {
         uint32_t textures;
         uint32_t formula;
         uint32_t flags;
+        /// The texture of the file that is the first of the record.
+        uint32_t first = 0;
     };
 
     static constexpr uint32_t SOLID = GXVK_MATERIAL_SOLID;
@@ -511,20 +513,40 @@ static void CheckBuildingNumbers() {
         { 7, 0x3, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID },
         { 7, 0x5, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID },
         { 13, 0x0, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID },
+        // Its layers are not drawn yet: the first one, never what it reflects.
+        { 23, 0x7F, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID, 1 },
+        { 23, 0x1, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID, 1 },
         // A number no file has.
         { 1000, 0x1, GXVK_FORMULA_BUILDING_ONE_LAYER, 0 },
     };
     bool found = true;
 
     for (const Number& number : NUMBERS) {
-        const BuildingFormula formula = FindBuildingFormula(number.shader, number.textures);
-        found &= formula.formula == number.formula && formula.materialFlags == number.flags;
+        uint32_t words[9];
+
+        for (uint32_t i = 0; i < std::size(words); i++) {
+            words[i] = number.textures & 1u << i ? 100 + i : 0;
+        }
+
+        MaterialGpu record = {};
+        record.flags = GXVK_MATERIAL_CUTOUT;
+        const uint32_t formula = SetBuildingMaterial(record, { number.shader, words });
+        found &= formula == number.formula && record.flags == (number.flags | GXVK_MATERIAL_CUTOUT) && (record.textures[0] & GXVK_TEXTURE_NUMBER_MASK) == words[number.first];
     }
 
     Expect(found, "each number of a building has its formula, and a plain one without its textures");
-    static constexpr uint32_t WRAPS = (GXVK_SAMPLER_WRAP_U | GXVK_SAMPLER_WRAP_V) << GXVK_TEXTURE_SAMPLER_SHIFT;
-    Expect(WrapTextureWord(5 | WRAPS, false, true) == (5 | GXVK_SAMPLER_WRAP_V << GXVK_TEXTURE_SAMPLER_SHIFT) && WrapTextureWord(5, true, false) == (5 | GXVK_SAMPLER_WRAP_U << GXVK_TEXTURE_SAMPLER_SHIFT),
-        "a material chooses whether a texture is repeated");
+
+    // The texture repeats in one of the two directions, whatever the material says.
+    static constexpr uint32_t U = GXVK_SAMPLER_WRAP_U << GXVK_TEXTURE_SAMPLER_SHIFT;
+    static constexpr uint32_t V = GXVK_SAMPLER_WRAP_V << GXVK_TEXTURE_SAMPLER_SHIFT;
+    static constexpr uint32_t WORDS[3] = { 100 | U, 101 | V, 102 };
+    const auto repeats = [](uint32_t shader, bool wrapU, bool wrapV, uint32_t first, uint32_t second, uint32_t third) {
+        MaterialGpu record = {};
+        SetBuildingMaterial(record, { shader, WORDS, wrapU, wrapV });
+        return record.textures[0] == (100 | first) && record.textures[1] == (101 | second) && record.textures[2] == (third ? 102 | third : 0);
+    };
+    Expect(repeats(6, false, false, 0, 0, 0) && repeats(13, true, false, U, U, 0) && repeats(21, false, true, V, V, 0), "a material chooses whether all its textures repeat");
+    Expect(repeats(3, false, false, 0, U | V, 0) && repeats(5, false, true, V, U | V, 0) && repeats(7, false, false, 0, 0, U | V), "but what is reflected always does");
 }
 
 /**

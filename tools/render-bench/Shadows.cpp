@@ -278,6 +278,10 @@ double ShadowShare(const Image& shadowed, const Image& bare) {
     return ImageCompare(shadowed, bare, LEAST_SHADOW, 1, result, difference) ? result.share : 0.0;
 }
 
+/// Over all the scenes: whether the setting has shadows, and whether one was seen outside and inside.
+bool s_wanted;
+bool s_shadowed[2];
+
 } // namespace
 
 bool ShadowsCompare(const std::string& scene, const std::string& folder) {
@@ -328,6 +332,7 @@ bool ShadowsCompare(const std::string& scene, const std::string& folder) {
     const ShadowNumbers same = AddShadowRecords(renderer, C44Matrix());
     const ShadowNumbers moved = AddShadowRecords(renderer, placeView);
     const bool wanted = CShadowCache::GetShadowValue() != 0;
+    s_wanted |= wanted;
     bool alike = wanted ? same.outside && same.inside && moved.outside && moved.inside : !same.outside && !same.inside;
     double shares[2];
 
@@ -338,6 +343,8 @@ bool ShadowsCompare(const std::string& scene, const std::string& folder) {
         Clear();
         alike &= DrawWithOurs(ground, view, C44Matrix(), 0);
         shares[inside] = ShadowShare(game, ImageReadScreen());
+        const bool shadowed = shares[inside] >= LEAST_SHADOW_SHARE;
+        s_shadowed[inside] |= shadowed;
 
         for (const bool other : { false, true }) {
             const ShadowNumbers& numbers = other ? moved : same;
@@ -349,8 +356,9 @@ bool ShadowsCompare(const std::string& scene, const std::string& folder) {
             const bool compared = ImageCompare(game, ours, LARGEST_DIFFERENCE, 64, result, difference);
             const double strays = compared ? static_cast<double>(ImageStrays(game, ours, LARGEST_DIFFERENCE)) / (static_cast<double>(game.width) * game.height) : 1.0;
             const bool right = compared && (other ? result.share <= LARGEST_EDGE_SHARE && strays <= LARGEST_STRAY_SHARE : result.largest <= LARGEST_DIFFERENCE);
-            printf("%-14s %-7s %-12s shadow on %5.2f%%, largest %3u, mean %.5f, %.5f%% of the pixels over %u, %.5f%% of a color not around them%s\n", scene.c_str(), inside ? "inside" : "outside", other ? "other space" : "camera space",
-                shares[inside] * 100.0, result.largest, result.mean, result.share * 100.0, LARGEST_DIFFERENCE, strays * 100.0, right ? "" : ": TOO DIFFERENT");
+            printf("%-14s %-7s %-12s shadow on %5.2f%%, largest %3u, mean %.5f, %.5f%% of the pixels over %u, %.5f%% of a color not around them%s%s\n", scene.c_str(), inside ? "inside" : "outside", other ? "other space" : "camera space",
+                shares[inside] * 100.0, result.largest, result.mean, result.share * 100.0, LARGEST_DIFFERENCE, strays * 100.0, right ? "" : ": TOO DIFFERENT",
+                wanted && !shadowed ? ": no shadow here, proves nothing" : "");
             alike &= right;
 
             if (!right) {
@@ -360,11 +368,6 @@ bool ShadowsCompare(const std::string& scene, const std::string& folder) {
                 ImageWriteBmp((path + "-difference.bmp").c_str(), difference);
             }
         }
-    }
-
-    if (wanted && std::max(shares[0], shares[1]) < LEAST_SHADOW_SHARE) {
-        printf("%s: nothing is in a shadow\n", scene.c_str());
-        alike = false;
     }
 
     CShadowCache::s_cutoffPlane = cutoff;
@@ -380,4 +383,19 @@ bool ShadowsCompare(const std::string& scene, const std::string& folder) {
 
     fflush(stdout);
     return alike;
+}
+
+bool ShadowsProved() {
+    if (!s_wanted) {
+        printf("the setting of this run has no shadow\n");
+        return true;
+    }
+
+    for (const bool inside : { false, true }) {
+        if (!s_shadowed[inside]) {
+            printf("no scene of this run has a shadow %s: nothing is proven there\n", inside ? "inside" : "outside");
+        }
+    }
+
+    return s_shadowed[0] && s_shadowed[1];
 }

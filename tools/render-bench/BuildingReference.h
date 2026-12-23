@@ -30,14 +30,15 @@ struct ReferenceVertex {
 struct ReferenceTexture {
     std::span<const CImVector> texels;
     uint32_t size = 0;
+    /// Whether it repeats past its edges, or holds the color of the edge.
+    bool wrapU = true;
+    bool wrapV = true;
 };
 
 struct ReferenceSurface {
     /// The number the file gives.
     uint32_t shader = 0;
     ReferenceTexture textures[3];
-    bool wrapU = true;
-    bool wrapV = true;
     float opacity = 1.0f;
     /// Whether it is mixed with what is behind it.
     bool blended = false;

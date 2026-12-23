@@ -88,7 +88,8 @@ static const char USAGE[] =
     "  -queries <count>   asks the world that many points around the camera of each scene, once it is loaded, and writes\n"
     "                     the answers to <scene>-queries.txt: two builds that answer the same write the same bytes\n"
     "  -shadows 1         compares what the game's program and ours draw in the shadow of the maps of each scene, in place of\n"
-    "                     its pictures\n"
+    "                     its pictures; fails when no scene has a shadow outside, or none inside: the scenes\n"
+    "                     of shadow-scenes.txt, next to the sources, have both at every quality\n"
     "  -textures 1        no scene: loads texture files made for it in the run folder, larger than what the client reads at a\n"
     "                     time, or damaged, and looks at them on the screen\n"
     "  -textures 2        reads every texture of the archives, draws nothing and prints the counts and the refusals\n"
@@ -404,6 +405,10 @@ static void NextScene() {
     SetStep(s_scene < s_scenes.size() ? STEP_OPEN : STEP_DONE);
 
     if (s_step == STEP_DONE) {
+        if (s_options.shadows && !ShadowsProved()) {
+            s_exitCode = EXIT_SCENE;
+        }
+
         EventPostCloseEx(s_context);
     }
 }
