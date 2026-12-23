@@ -1,6 +1,7 @@
 #include "engine/formats/names/FileNames.h"
 
 #include <algorithm>
+#include <functional>
 #include <mutex>
 
 namespace Formats {
@@ -40,7 +41,25 @@ bool FileNames::Add(std::vector<std::byte> file, std::string_view table, ReadRep
     std::vector<std::byte> kept = packed.Release();
     const std::unique_lock lock(this->m_lock);
     this->m_leftOut += leftOut;
-    if (this->Merge(added) != 0) {
+    // A text the names already keep is used where it is. A table that only gives ids names they had before, as when
+    // the tables of two maps are added in turn, then needs nothing of its file.
+    for (Entry& entry : added) {
+        const auto known = this->m_known.find(std::string_view(entry.text, entry.length));
+        if (known != this->m_known.end()) {
+            entry.text = known->data();
+        }
+    }
+    std::vector<Entry> taken;
+    this->Merge(added, &taken);
+    const char* const first = Characters(Bytes(kept)).data();
+    const char* const last = first + kept.size();
+    bool fromFile = false;
+    for (const Entry& entry : taken) {
+        if (std::greater_equal<const char*>()(entry.text, first) && std::less<const char*>()(entry.text, last)) {
+            fromFile = this->m_known.insert(std::string_view(entry.text, entry.length)).second || fromFile;
+        }
+    }
+    if (fromFile) {
         this->m_tables.push_back(std::move(kept));
     }
     return true;
@@ -77,16 +96,17 @@ void FileNames::Add(std::span<const std::pair<uint32_t, std::string_view>> names
         if (found != this->m_entries.end() && found->id == id && std::string_view(found->text, found->length) == path) {
             continue;
         }
-        added.push_back({ id, static_cast<uint32_t>(path.size()), this->Keep(path) });
+        const auto known = this->m_known.find(path);
+        added.push_back({ id, static_cast<uint32_t>(path.size()), known != this->m_known.end() ? known->data() : this->Keep(path) });
+        this->m_known.insert(std::string_view(added.back().text, added.back().length));
     }
-    this->Merge(added);
+    this->Merge(added, nullptr);
 }
 
-size_t FileNames::Merge(std::vector<Entry>& added) {
+void FileNames::Merge(std::vector<Entry>& added, std::vector<Entry>* taken) {
     const auto byId = [](const Entry& a, const Entry& b) { return a.id < b.id; };
     // A stable sort: of the rows of one id, the last is the latest, and it is the one that counts.
     std::stable_sort(added.begin(), added.end(), byId);
-    size_t changed = 0;
     std::vector<Entry> fresh;
     for (size_t i = 0; i < added.size(); ++i) {
         if (i + 1 < added.size() && added[i + 1].id == added[i].id) {
@@ -97,15 +117,19 @@ size_t FileNames::Merge(std::vector<Entry>& added) {
             fresh.push_back(added[i]);
         } else if (std::string_view(found->text, found->length) != std::string_view(added[i].text, added[i].length)) {
             *found = added[i]; // a new name for a known id takes its place where it is
-            changed += 1;
+            if (taken) {
+                taken->push_back(added[i]);
+            }
         }
     }
     if (!fresh.empty()) {
         const size_t before = this->m_entries.size();
         this->m_entries.insert(this->m_entries.end(), fresh.begin(), fresh.end());
         std::inplace_merge(this->m_entries.begin(), this->m_entries.begin() + static_cast<ptrdiff_t>(before), this->m_entries.end(), byId);
+        if (taken) {
+            taken->insert(taken->end(), fresh.begin(), fresh.end());
+        }
     }
-    return changed + fresh.size();
 }
 
 std::string_view FileNames::Find(uint32_t id) const {
