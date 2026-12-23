@@ -749,16 +749,20 @@ VkViewport CGxDeviceVulkan::IViewport() {
     return viewport;
 }
 
+/**
+ * The pixels a draw may write: those of the viewport, and of the client's scissor when it is on. Direct3D 9 never draws out
+ * of the viewport. Here the half pixel lets a primitive that is larger than it reach one more column and one more row, and
+ * a point spills over its edge.
+ */
 VkRect2D CGxDeviceVulkan::IScissor() {
-    const int32_t targetWidth = static_cast<int32_t>(this->m_targets.width);
-    const int32_t targetHeight = static_cast<int32_t>(this->m_targets.height);
+    const VkRect2D clip = ViewportRect(this->m_viewport, this->m_targets.width, this->m_targets.height, this->m_targets.backBuffer).Clip(this->m_targets.width, this->m_targets.height);
 
     if (!this->m_appRenderStates[GxRs_ScissorTest].mValue.m_data.i[0]) {
-        return { { 0, 0 }, { this->m_targets.width, this->m_targets.height } };
+        return clip;
     }
 
-    const float width = static_cast<float>(targetWidth);
-    const float height = static_cast<float>(targetHeight);
+    const float width = static_cast<float>(this->m_targets.width);
+    const float height = static_cast<float>(this->m_targets.height);
     int32_t left = static_cast<int32_t>(this->m_scissorRect.minX * width + 0.5f);
     int32_t right = static_cast<int32_t>(this->m_scissorRect.maxX * width + 1.0f);
     int32_t top;
@@ -772,10 +776,12 @@ VkRect2D CGxDeviceVulkan::IScissor() {
         bottom = static_cast<int32_t>(1.0f + this->m_scissorRect.maxY * height);
     }
 
-    left = left < 0 ? 0 : left > targetWidth ? targetWidth : left;
-    top = top < 0 ? 0 : top > targetHeight ? targetHeight : top;
-    right = right > targetWidth ? targetWidth : right < left ? left : right;
-    bottom = bottom > targetHeight ? targetHeight : bottom < top ? top : bottom;
+    const int32_t clipRight = clip.offset.x + static_cast<int32_t>(clip.extent.width);
+    const int32_t clipBottom = clip.offset.y + static_cast<int32_t>(clip.extent.height);
+    left = std::clamp(left, clip.offset.x, clipRight);
+    top = std::clamp(top, clip.offset.y, clipBottom);
+    right = std::clamp(right, left, clipRight);
+    bottom = std::clamp(bottom, top, clipBottom);
     return { { left, top }, { static_cast<uint32_t>(right - left), static_cast<uint32_t>(bottom - top) } };
 }
 
@@ -900,7 +906,7 @@ bool CGxDeviceVulkan::IStateSync(EGxPrim primType, bool indexed) {
 
     if (this->m_viewportDirty) {
         this->m_viewportDirty = 0;
-        state.dirty |= DrawState::DIRTY_VIEWPORT | DrawState::DIRTY_FIXED_VERTEX;
+        state.dirty |= DrawState::DIRTY_VIEWPORT | DrawState::DIRTY_SCISSOR | DrawState::DIRTY_FIXED_VERTEX;
     }
 
     if (this->m_scissorRectDirty) {
