@@ -46,6 +46,7 @@
 #include "tools/render-bench/Entities.h"
 #include "tools/render-bench/Formula.h"
 #include "tools/render-bench/Image.h"
+#include "tools/render-bench/Particles.h"
 #include "tools/render-bench/Queries.h"
 #include "tools/render-bench/Startup.h"
 #include "tools/render-bench/Textures.h"
@@ -89,6 +90,9 @@ static const char USAGE[] =
     "  -textures 1        no scene: loads texture files made for it in the run folder, larger than what the client reads at a\n"
     "                     time, or damaged, and looks at them on the screen\n"
     "  -textures 2        reads every texture of the archives, draws nothing and prints the counts and the refusals\n"
+    "  -particles 1       no scene: compares the quads our program makes of emitters of every kind with the vertices of the\n"
+    "                     game, then pictures of them with those of its programs\n"
+    "  -particles 2       compares the quads of all the emitters of each scene, after its picture\n"
     "  -device 1          no scene: small drawings with one right answer for the depth bias and the occlusion queries\n"
     "  A scene: name map x y z yaw pitch time [weather=rain|snow|sand] [effect=<ID of ScreenEffect.dbc>]\n"
     "           [view=<left>,<right>,<bottom>,<top>]\n"
@@ -201,6 +205,8 @@ struct Options {
     uint32_t formula = 0;
     /// In place of the scenes: 1 for the textures made for the test, 2 for those of the archives (Textures.h).
     int32_t textures = 0;
+    /// 1 for emitters made for the test in place of the scenes, 2 for those of the scenes (Particles.h).
+    int32_t particles = 0;
     /// In place of the scenes: the small drawings of Device.h.
     int32_t device = 0;
     /// Points asked around the camera of each scene; 0 for none.
@@ -517,6 +523,21 @@ static void PaintDevice() {
     }
 }
 
+/** A frame of -particles 1. */
+static void PaintParticles() {
+    if (s_step == STEP_DONE) {
+        return;
+    }
+
+    const PARTICLES_STATE state = ParticlesPaint(s_options.out);
+
+    if (state != PARTICLES_RUNNING) {
+        s_exitCode = state == PARTICLES_ALIKE ? EXIT_DONE : EXIT_SCENE;
+        SetStep(STEP_DONE);
+        EventPostCloseEx(s_context);
+    }
+}
+
 /** A frame of -textures. */
 static void PaintTextures() {
     if (s_step == STEP_DONE) {
@@ -543,6 +564,11 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
 
     if (s_options.device) {
         PaintDevice();
+        return;
+    }
+
+    if (s_options.particles == 1) {
+        PaintParticles();
         return;
     }
 
@@ -630,6 +656,11 @@ void __wrap__Z14GxScenePresentv() {
 
     if (picture) {
         TakePicture(s_scenes[s_scene]);
+
+        if (s_options.particles == 2 && !ParticlesCheckScene(s_scenes[s_scene].name.c_str())) {
+            s_exitCode = EXIT_SCENE;
+        }
+
         s_takePicture = false;
     }
 
@@ -1213,6 +1244,8 @@ static int Run(int argc, char** argv) {
             s_options.formula = static_cast<uint32_t>(std::max(atoi(value), 1));
         } else if (option == "-textures") {
             s_options.textures = atoi(value);
+        } else if (option == "-particles") {
+            s_options.particles = atoi(value);
         } else if (option == "-device") {
             s_options.device = atoi(value);
         } else if (option == "-move" && sscanf(value, "%f,%f,%f,%f", &s_options.move[0], &s_options.move[1], &s_options.move[2], &s_options.move[3]) == 4) {

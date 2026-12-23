@@ -41,3 +41,6 @@ target_link_libraries(RenderBench
 
 # The check of the device (Device.cpp) reads what the device found out about the card.
 target_link_libraries(RenderBench PRIVATE volk vulkan-memory-allocator unordered_dense)
+
+# What the program of the particles makes, for Particles.cpp to compare.
+wowdecomp_add_hlsl(RenderBench ReadParticles.hlsl ENTRY ReadParticles PROFILE cs_6_6)

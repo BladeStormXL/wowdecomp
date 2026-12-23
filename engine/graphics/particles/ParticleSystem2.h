@@ -25,6 +25,10 @@ class CRange;
 struct CGxBuf;
 struct CGxPool;
 
+namespace GxVk {
+struct ParticleGpu;
+}
+
 class CParticle2 {
     public:
     float m_age;
@@ -325,6 +329,7 @@ class CParticleEmitter2 {
     void Update(float deltaTime, const C44Matrix& transform, const C3Vector& viewPos, const C44Matrix* frameOfReference);
     int32_t UpdateLiveParticle(float deltaTime, CParticle2* particle, uint32_t index);
     CAaBox& WorldBounds();
+    void WriteParticles(const ParticleXform& xform, GxVk::ParticleGpu* target, CSortableParticleRecord* records);
     uint32_t WriteVertices(const C44Matrix* frameOfReference, const C44Matrix& view, const C44Matrix& viewInverse, void* buffer, CSortableParticleRecord* records);
 
     // Runtime m_flags only; distinct from material, batch and M2 file flags.
@@ -362,6 +367,9 @@ class CParticleEmitter2 {
     };
 
     protected:
+    /// Calls visit(particle) for the particles one draw shows, in the order they are drawn in.
+    template<typename Visit>
+    void VisitDrawnParticles(uint32_t count, const ParticleXform& xform, CSortableParticleRecord* records, Visit&& visit);
     float CalcVelocity();
     void InternalUpdate(float elapsedTime, int32_t child);
     int32_t MoveParticle(CParticle2& p, float elapsedTime);

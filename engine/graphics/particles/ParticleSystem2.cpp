@@ -1,3 +1,4 @@
+#include <bit>
 #include <cfloat>
 #include <cmath>
 #include <cstddef>
@@ -13,6 +14,7 @@
 #include "engine/graphics/device/gpu-resources/CGxPool.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
+#include "engine/graphics/device/world-programs/Records.h"
 #include "engine/models/M2Data.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
@@ -2142,7 +2144,8 @@ void CParticleEmitter2::SyncAllocation(uint32_t count) {
     }
 }
 
-void CParticleEmitter2::BuildParticleVertices(ParticleVertex& vertex, uint32_t count, const ParticleXform& xform, const C44Matrix& transform, CSortableParticleRecord* records) {
+template<typename Visit>
+void CParticleEmitter2::VisitDrawnParticles(uint32_t count, const ParticleXform& xform, CSortableParticleRecord* records, Visit&& visit) {
     uint32_t i = 0;
 
     if (this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::SORT_PARTICLES) {
@@ -2157,15 +2160,19 @@ void CParticleEmitter2::BuildParticleVertices(ParticleVertex& vertex, uint32_t c
 
         for (uint32_t j = count; j; j--) {
             CSortableParticleRecord record = CSortableParticleQueue::Pop(records, used--);
-            this->BuildVertex(*record.p, xform, vertex);
+            visit(*record.p);
         }
     } else {
         for (; i < count; i++) {
             uint32_t index = this->m_liveList[i];
             CParticle2* particle = this->m_particle.particleType ? static_cast<CParticle2*>(&this->m_particleModels[index]) : &this->m_particles[index];
-            this->BuildVertex(*particle, xform, vertex);
+            visit(*particle);
         }
     }
+}
+
+void CParticleEmitter2::BuildParticleVertices(ParticleVertex& vertex, uint32_t count, const ParticleXform& xform, const C44Matrix& transform, CSortableParticleRecord* records) {
+    this->VisitDrawnParticles(count, xform, records, [&](const CParticle2& particle) { this->BuildVertex(particle, xform, vertex); });
 
     if (count) {
         this->m_worldBounds = CAaBox::Transform(this->m_worldBounds, transform);
@@ -2212,6 +2219,20 @@ uint32_t CParticleEmitter2::WriteVertices(const C44Matrix* frameOfReference, con
     this->BuildParticleVertices(vertex, this->GetDrawnParticles(), xform, viewInverse, records);
 
     return vertex.m_count;
+}
+
+/**
+ * Copies the drawn particles as they are, for the program that makes their quads. Calls neither the device nor the game, as
+ * WriteVertices.
+ *
+ * @param target room for GetDrawnParticles() particles, written in order and never read
+ * @param records room for GetSortRecords() records
+ */
+void CParticleEmitter2::WriteParticles(const ParticleXform& xform, GxVk::ParticleGpu* target, CSortableParticleRecord* records) {
+    static_assert(offsetof(CParticle2, m_age) == offsetof(GxVk::ParticleGpu, age) && offsetof(CParticle2, m_position) == offsetof(GxVk::ParticleGpu, position)
+        && offsetof(CParticle2, m_velocity) == offsetof(GxVk::ParticleGpu, velocity) && offsetof(CParticle2, m_lifeSeed) == offsetof(GxVk::ParticleGpu, seeds)
+        && offsetof(CParticle2, m_randomSeed) == offsetof(GxVk::ParticleGpu, seeds) + sizeof(uint16_t));
+    this->VisitDrawnParticles(this->GetDrawnParticles(), xform, records, [&](const CParticle2& particle) { *target++ = std::bit_cast<GxVk::ParticleGpu>(particle); });
 }
 
 void CParticleEmitter2::RenderParticles(const C44Matrix* frameOfReference, void* buffer) {
