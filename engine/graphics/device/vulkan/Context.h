@@ -61,10 +61,13 @@ class Context {
     VkDeviceSize m_maxBufferBytes = 0;
     /// D24_UNORM_S8_UINT; D32_SFLOAT_S8_UINT, then D16_UNORM_S8_UINT, on a GPU without it.
     VkFormat m_depthFormat = VK_FORMAT_UNDEFINED;
+    /// Whether m_depthFormat is read with a linear filter; if not, a shadow map is read by its nearest texel.
+    bool m_depthFiltered = false;
     /**
      * The steps of a depth bias in the whole range of depth, exact with Features::exactDepthBias. Without it, a step of D24 or
-     * D16 can be twice as long: it is on the drivers of NVIDIA and AMD. Those of D32 are exact from 0.5 on, which a view with a
-     * near plane at 0.2 reaches at 0.4 from the camera; they are half as long from 0.25 to 0.5, and so on.
+     * D16 can be twice as long: measured so for D24 on a driver of NVIDIA, and for D16 on one of AMD. Those of D32 are exact
+     * from 0.5 on, which a view with a near plane at 0.2 reaches at 0.4 from the camera; they are half as long from 0.25 to
+     * 0.5, and so on.
      */
     float m_depthSteps = 0.0f;
 

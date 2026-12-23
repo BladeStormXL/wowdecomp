@@ -263,8 +263,9 @@ void CGxDeviceVulkan::ISetFormatCaps() {
 
     for (uint32_t i = GxTex_Unknown + 1; i < GxTexFormats_Last; i++) {
         features[i] = this->m_vk.ImageFeatures(i == GxTex_D24X8 ? this->m_vk.m_depthFormat : s_texelFormats[i].format, s_formatNames[i]);
-        // The shadow map of floats is compared in the shader: it is read without a filter, and nothing blends with it.
-        const VkFormatFeatureFlags uses = i == GxTex_R32F ? READ : READ | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
+        // The shadow map of floats is compared in the shader: it is read without a filter, and nothing blends with it. The
+        // one of depth can do without: see ISampler.
+        const VkFormatFeatureFlags uses = i == GxTex_R32F || i == GxTex_D24X8 ? READ : READ | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
         this->m_caps.m_texFmt[i] = (features[i] & uses) == uses;
         this->m_caps.m_rttFormat[i] = 0;
 
@@ -642,7 +643,8 @@ uint32_t CGxDeviceVulkan::ISampler(EGxTexFilter filter, bool wrapU, bool wrapV, 
     uint16_t& sampler = this->m_textureState->samplers[key];
 
     if (sampler == SAMPLER_UNKNOWN) {
-        const FilterMode& mode = s_filterModes[filter];
+        // Only a texture of depth is compared, and Vulkan forbids a linear filter on a format without one.
+        const FilterMode& mode = s_filterModes[compare && !this->m_vk.m_depthFiltered ? GxTex_Nearest : filter];
         GxVk::SamplerDesc desc;
         desc.mag = mode.linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
         desc.min = desc.mag;
