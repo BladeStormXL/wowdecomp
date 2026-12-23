@@ -184,6 +184,7 @@ class Mixer {
         // the voice, then the mixing thread keeps it up to date, also while the voice is paused.
         std::atomic<float> loudness { 0.0f };
         std::atomic<bool> audible { false };
+        std::atomic<bool> mixed { false }; // cleared by the game's thread when it makes the voice
     };
     std::array<Shared, MaxVoices> shared;
     std::atomic<uint32_t> audibleCount { 0 };
@@ -277,7 +278,10 @@ class Wake {
 class Device {
     public:
     static std::unique_ptr<Device> open(const std::string& name, uint32_t sampleRate, uint32_t periodFrames, uint32_t periods, Wake& wake);
+    // The names of the output devices, the system's default one first.
     static std::vector<std::string> list();
+    // Replaces the system's devices by a list of names; see Engine::useStandInDevices.
+    static void standIn(bool enabled, std::vector<std::string> names);
 
     virtual ~Device() = default;
     virtual std::string name() const = 0;

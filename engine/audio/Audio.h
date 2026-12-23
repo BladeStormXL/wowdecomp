@@ -35,6 +35,8 @@ struct Config {
     uint32_t audibleVoices = 32;  // voices mixed together; the others advance without being heard
     uint32_t periodFrames = 0;    // 0 lets the engine choose a short period
     uint32_t periods = 0;         // 0 lets the engine choose
+    uint32_t queueMilliseconds = 0; // sound kept ready ahead of the device; 0 lets the engine choose
+    bool raiseMixingPriority = true; // the mixing thread asks the system for the priority of sound threads
     float rolloffScale = 4.0f;    // distance curve, see Engine::distanceGain
     float twoDimensionalGain = 0.6f; // level of a voice without a place in the world
 };
@@ -85,6 +87,7 @@ struct VoiceParams {
 
 struct VoiceStatus {
     bool playing = false;  // started and not ended
+    bool mixed = false;    // the mixer has taken it at least once: audible and audibility mean something
     bool audible = false;  // among the voices that are mixed
     float audibility = 0.0f; // volume after distance, 0 to 1
     uint64_t frame = 0;    // position in the sound
@@ -105,23 +108,34 @@ struct Stats {
     uint64_t framesMixed = 0;
     uint64_t streamUnderruns = 0; // blocks where a stream had no data ready
     uint64_t clippedFrames = 0; // frames the limiter had to hold back
+    uint64_t starvedFrames = 0; // frames the device asked for and the mix had not ready: each is a gap that is heard
     double mixSeconds = 0.0;    // time spent mixing since the start
 };
 
 class Engine {
     public:
     // Never fails: when the device cannot be opened the engine falls back to the null output and says so.
+
     static std::unique_ptr<Engine> create(const Config& config);
 
-    // Names of the output devices of the computer, in the order of the system.
+    // Names of the output devices of the computer; the system's default device is the first.
     static std::vector<std::string> outputDevices();
+
+    // For tests. While enabled, the computer's devices are replaced by this list of names, the first being the
+    // default one; a device opened from it takes frames at the pace of the clock and drops them, and counts as lost
+    // when its name leaves the list. Nothing reaches a real device.
+    static void useStandInDevices(bool enabled, std::vector<std::string> names = {});
 
     virtual ~Engine() = default;
 
     virtual OutputKind output() const = 0;
-    virtual bool deviceFailed() const = 0;       // Device was asked and could not be opened
+    // Device was asked and could not be opened. The engine then runs on the null output and keeps watching the
+    // list of devices: devicesChanged() tells when making an engine again may open one.
+    virtual bool deviceFailed() const = 0;
     virtual std::string deviceName() const = 0;  // name of the device in use, empty when none
     virtual uint32_t sampleRate() const = 0;
+    // The way the mixing thread runs, for the log: "sound class", "high priority" or "normal priority".
+    virtual const char* mixingPriority() const = 0;
 
     // Once a frame: frees what ended, applies the limits. Then events() gives what happened since the last call.
     virtual void update() = 0;

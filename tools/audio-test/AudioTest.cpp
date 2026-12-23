@@ -1,4 +1,5 @@
-// Tests of the sound engine. Everything is mixed by render(): no device is opened and nothing is heard.
+// Tests of the sound engine. Everything is mixed by render() or goes to a stand-in device that drops the frames: no
+// device of the computer is opened and nothing is heard.
 
 #include <algorithm>
 #include <chrono>
@@ -12,6 +13,13 @@
 #include <vector>
 #include "engine/audio/Audio.h"
 #include "engine/audio/Effects.h"
+
+#if defined(_WIN32)
+#include <windows.h>
+// Words of the system's headers that are plain names here.
+#undef near
+#undef far
+#endif
 
 namespace {
 
@@ -763,6 +771,78 @@ void testDamaged() {
     }
 }
 
+// Calls update() until the test is true or the time is over.
+template <class Test>
+bool waitFor(audio::Engine& engine, double seconds, Test test) {
+    const auto end = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds);
+    while (std::chrono::steady_clock::now() < end) {
+        engine.update();
+        if (test()) {
+            return true;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    return false;
+}
+
+bool endsWithin(audio::Engine& engine, audio::SoundId sound, double seconds) {
+    const audio::VoiceId voice = engine.createVoice(sound, {});
+    engine.setPaused(voice, false);
+    return voice && waitFor(engine, seconds, [&] {
+        for (const audio::Event& event : engine.events()) {
+            if (event.kind == audio::EventKind::VoiceEnded && event.voice == voice) {
+                return true;
+            }
+        }
+        return false;
+    });
+}
+
+// A computer without an output device, then with one, then without again: the engine goes on, sounds end, and it
+// tells when the list changes. The devices are stand-ins.
+void testDevices() {
+    audio::Engine::useStandInDevices(true, {});
+    audio::Config config;
+    config.output = audio::OutputKind::Device;
+    const std::vector<std::byte> wav = makeWav(sine(4800, 48000, 440.0, 0.25), 1, 48000);
+    {
+        auto engine = audio::Engine::create(config);
+        check(engine->deviceFailed() && engine->output() == audio::OutputKind::Null && audio::Engine::outputDevices().empty(), "no device: the engine runs on the null output and says so");
+        const audio::SoundId sound = load(*engine, wav);
+        check(endsWithin(*engine, sound, 2.0), "a sound still ends there");
+        check(!engine->devicesChanged(), "nothing changed yet");
+        audio::Engine::useStandInDevices(true, { "Speakers" });
+        check(waitFor(*engine, 4.0, [&] { return engine->devicesChanged(); }), "a device that appears is told, though none was open");
+    }
+    {
+        auto engine = audio::Engine::create(config);
+        check(!engine->deviceFailed() && engine->output() == audio::OutputKind::Device && engine->deviceName() == "Speakers", "an engine made then opens it");
+        const audio::SoundId sound = load(*engine, wav);
+        check(endsWithin(*engine, sound, 2.0), "a sound ends on the device");
+        waitFor(*engine, 0.5, [] { return false; });
+        check(engine->stats().framesMixed > 12000 && engine->stats().starvedFrames < 4800, "the device is given frames; frames it lacked", static_cast<double>(engine->stats().starvedFrames), 0);
+        engine->devicesChanged();
+        audio::Engine::useStandInDevices(true, {});
+        check(waitFor(*engine, 4.0, [&] { return engine->devicesChanged(); }), "a device that is lost is told");
+        check(endsWithin(*engine, sound, 2.0), "a sound still ends on the lost device");
+    }
+    {
+        auto engine = audio::Engine::create(config);
+        check(engine->deviceFailed() && engine->output() == audio::OutputKind::Null, "an engine made then is on the null output");
+        audio::Engine::useStandInDevices(true, { "Headphones", "Speakers" });
+        check(waitFor(*engine, 4.0, [&] { return engine->devicesChanged(); }), "and tells when devices come back");
+    }
+    for (const char* asked : { "", "Speakers", "Gone" }) {
+        config.deviceName = asked;
+        auto engine = audio::Engine::create(config);
+        const std::string wanted = std::string(asked) == "Speakers" ? "Speakers" : "Headphones";
+        char text[96];
+        std::snprintf(text, sizeof(text), "asked for \"%s\", the device is \"%s\"", asked, engine->deviceName().c_str());
+        check(engine->deviceName() == wanted, text);
+    }
+    audio::Engine::useStandInDevices(false);
+}
+
 int runTests() {
     testOneShot();
     testLoopPoints();
@@ -779,8 +859,92 @@ int runTests() {
     testStreamEqualsDecoded();
     testStreamSeek();
     testDamaged();
+    testDevices();
     std::printf("%d checks, %d failed\n", s_checks, s_failures);
     return s_failures ? 1 : 0;
+}
+
+// Keeps every processor busy for a time: the load under which the mixing thread is measured.
+int runBurn(double seconds) {
+    const unsigned count = std::max(1u, std::thread::hardware_concurrency());
+    const auto end = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds);
+    std::vector<std::jthread> threads;
+    for (unsigned i = 0; i < count; i++) {
+        threads.emplace_back([end] {
+            volatile double x = 1.0;
+            while (std::chrono::steady_clock::now() < end) {
+                for (int n = 0; n < 100000; n++) {
+                    x = x * 1.0000001 + 0.0000001;
+                }
+            }
+        });
+    }
+    threads.clear();
+    std::printf("burned %u threads for %.0f s\n", count, seconds);
+    return 0;
+}
+
+// Counts the frames a device lacks while the program has only two processors and all are busy. The device is a
+// stand-in that takes ten milliseconds of sound every ten milliseconds.
+int runStarve(uint32_t queueMilliseconds, bool raise, double seconds) {
+#if defined(_WIN32)
+    SetProcessAffinityMask(GetCurrentProcess(), 0x3);
+#endif
+    const unsigned count = std::max(1u, std::thread::hardware_concurrency());
+    std::atomic<bool> stop { false };
+    std::vector<std::jthread> threads;
+    for (unsigned i = 0; i < count; i++) {
+        threads.emplace_back([&stop] {
+            volatile double x = 1.0;
+            while (!stop.load(std::memory_order_relaxed)) {
+                x = x * 1.0000001 + 0.0000001;
+            }
+        });
+    }
+    audio::Engine::useStandInDevices(true, { "Stand-in" });
+    audio::Config config;
+    config.output = audio::OutputKind::Device;
+    config.queueMilliseconds = queueMilliseconds;
+    config.raiseMixingPriority = raise;
+    {
+        auto engine = audio::Engine::create(config);
+        std::vector<int16_t> samples(22050);
+        uint32_t seed = 12345;
+        for (size_t i = 0; i < samples.size(); i++) {
+            seed = seed * 1664525u + 1013904223u;
+            samples[i] = static_cast<int16_t>(8000.0 * std::sin(static_cast<double>(i) * 0.05) + static_cast<double>(static_cast<int16_t>(seed >> 20)) - 2048.0);
+        }
+        const audio::SoundId sound = load(*engine, makeWav(samples, 1, 22050));
+        audio::ReverbProperties room;
+        room.environment = 0;
+        room.room = -1000;
+        room.roomHF = -100;
+        room.decayTime = 1.49f;
+        engine->setReverb(room);
+        for (uint32_t i = 0; i < 32; i++) {
+            audio::VoiceParams params;
+            params.looping = true;
+            params.volume = 0.05f;
+            params.pitch = 0.85f + 0.3f * static_cast<float>(i) / 32.0f;
+            params.spatial = true;
+            params.position = { static_cast<float>(i % 9) - 4.0f, static_cast<float>(i % 5) - 2.0f, static_cast<float>(i % 7) - 3.0f };
+            params.minDistance = 1.0f;
+            params.maxDistance = 100.0f;
+            engine->setPaused(engine->createVoice(sound, params), false);
+        }
+        // The game's thread: an update sixty times a second, itself one of the busy threads' rivals.
+        const auto end = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds);
+        while (std::chrono::steady_clock::now() < end) {
+            engine->update();
+            std::this_thread::sleep_for(std::chrono::milliseconds(16));
+        }
+        const audio::Stats stats = engine->stats();
+        std::printf("queue %u ms, %s: %.1f s mixed, %llu frames lacked (%.1f ms), mixing %.2f ms a second\n", queueMilliseconds, engine->mixingPriority(), static_cast<double>(stats.framesMixed) / 48000.0, static_cast<unsigned long long>(stats.starvedFrames), static_cast<double>(stats.starvedFrames) / 48.0, stats.mixSeconds * 1000.0 / (static_cast<double>(stats.framesMixed) / 48000.0));
+    }
+    stop.store(true);
+    threads.clear();
+    audio::Engine::useStandInDevices(false);
+    return 0;
 }
 
 // Time to mix twenty seconds of looping voices of a 22050 Hz mono sound at varied pitches, as the old engine was timed.
@@ -1030,6 +1194,12 @@ int runCompare(int count, char** arguments) {
 int main(int argc, char** argv) {
     if (argc > 1 && std::strcmp(argv[1], "bench") == 0) {
         return runBench();
+    }
+    if (argc > 2 && std::strcmp(argv[1], "burn") == 0) {
+        return runBurn(std::atof(argv[2]));
+    }
+    if (argc > 4 && std::strcmp(argv[1], "starve") == 0) {
+        return runStarve(static_cast<uint32_t>(std::atoi(argv[2])), std::atoi(argv[3]) != 0, std::atof(argv[4]));
     }
     if (argc > 2 && std::strcmp(argv[1], "decode") == 0) {
         return runDecode(argc - 2, argv + 2);

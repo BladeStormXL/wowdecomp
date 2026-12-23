@@ -5,6 +5,7 @@ add_library(Audio STATIC
     Effects.cpp
     Engine.cpp
     Mixer.cpp
+    Thread.cpp
 )
 
 target_include_directories(Audio
@@ -20,4 +21,6 @@ target_compile_options(Audio PRIVATE -fstrict-aliasing -fno-wrapv -Wall -Wextra)
 target_link_libraries(Audio
     PRIVATE
         miniaudio
+        # The system's class for sound threads.
+        $<$<PLATFORM_ID:Windows>:avrt>
 )

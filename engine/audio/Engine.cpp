@@ -12,6 +12,7 @@
 #include <thread>
 #include <type_traits>
 #include <utility>
+#include "engine/audio/Thread.h"
 
 namespace audio {
 
@@ -130,9 +131,8 @@ class EngineImpl final : public Engine {
             if (!m_device) {
                 m_deviceFailed = true;
                 m_output = OutputKind::Null;
-            } else {
-                m_knownDevices = Device::list();
             }
+            m_knownDevices = Device::list();
         }
         if (m_output == OutputKind::File) {
             m_writer = std::make_unique<WavWriter>(m_config.filePath, m_config.sampleRate);
@@ -157,6 +157,7 @@ class EngineImpl final : public Engine {
     bool deviceFailed() const override { return m_deviceFailed; }
     std::string deviceName() const override { return m_device ? m_device->name() : std::string(); }
     uint32_t sampleRate() const override { return m_config.sampleRate; }
+    const char* mixingPriority() const override { return m_mixingPriority.load(std::memory_order_acquire); }
 
     void update() override {
         m_publicEvents.clear();
@@ -296,6 +297,7 @@ class EngineImpl final : public Engine {
         const float distance = std::sqrt(offset.x * offset.x + offset.y * offset.y + offset.z * offset.z);
         const float loudness = params.volume * (params.spatial ? distanceGain(params.minDistance, params.maxDistance, distance, m_config.rolloffScale) : 1.0f);
         m_mixer.shared[slot].loudness.store(std::isfinite(loudness) ? loudness : 0.0f, std::memory_order_relaxed);
+        m_mixer.shared[slot].mixed.store(false, std::memory_order_relaxed);
         if (sound->kind == LoadKind::Streamed) {
             record.stream = makeStream(sound, start->startFrame, params.looping);
             start->stream = record.stream.get();
@@ -390,7 +392,8 @@ class EngineImpl final : public Engine {
         }
         const uint16_t slot = slotOf(voice);
         status.playing = !record->ended && !record->stopped;
-        status.audible = m_mixer.shared[slot].audible.load(std::memory_order_relaxed);
+        status.mixed = m_mixer.shared[slot].mixed.load(std::memory_order_relaxed);
+        status.audible = status.mixed && m_mixer.shared[slot].audible.load(std::memory_order_relaxed);
         status.audibility = m_mixer.shared[slot].audibility.load(std::memory_order_relaxed);
         status.frame = m_mixer.shared[slot].frame.load(std::memory_order_relaxed);
         return status;
@@ -566,6 +569,7 @@ class EngineImpl final : public Engine {
         stats.framesMixed = m_mixer.framesMixed.load(std::memory_order_relaxed);
         stats.streamUnderruns = m_mixer.streamUnderruns.load(std::memory_order_relaxed);
         stats.clippedFrames = m_mixer.clippedFrames.load(std::memory_order_relaxed);
+        stats.starvedFrames = m_device ? m_device->starved() : 0;
         stats.mixSeconds = static_cast<double>(m_mixer.mixNanoseconds.load(std::memory_order_relaxed)) * 1e-9;
         return stats;
     }
@@ -646,6 +650,10 @@ class EngineImpl final : public Engine {
         if (config.periods == 0) {
             config.periods = 3;
         }
+        if (config.queueMilliseconds == 0) {
+            config.queueMilliseconds = DefaultQueueMilliseconds;
+        }
+        config.queueMilliseconds = std::clamp(config.queueMilliseconds, 10u, 250u);
         return config;
     }
 
@@ -923,7 +931,8 @@ class EngineImpl final : public Engine {
                 }
                 streams.clear();
             }
-            if (m_device && std::chrono::steady_clock::now() - lastList > 2s) {
+            // Also without a device: one that appears is the way back from the null output.
+            if (m_config.output == OutputKind::Device && std::chrono::steady_clock::now() - lastList > 1s) {
                 lastList = std::chrono::steady_clock::now();
                 std::vector<std::string> names = Device::list();
                 if (names != m_knownDevices) {
@@ -940,7 +949,9 @@ class EngineImpl final : public Engine {
         std::vector<float> block(static_cast<size_t>(Mixer::ChunkFrames) * 2 * 2);
         const uint32_t blockFrames = Mixer::ChunkFrames * 2;
         const double rate = static_cast<double>(m_config.sampleRate);
-        const uint32_t target = std::max(m_config.periodFrames * m_config.periods, m_config.sampleRate * 3 / 100);
+        const uint32_t target = static_cast<uint32_t>(static_cast<uint64_t>(m_config.sampleRate) * m_config.queueMilliseconds / 1000);
+        const MixingThreadScope scope(m_config.raiseMixingPriority && m_device != nullptr);
+        m_mixingPriority.store(scope.priority(), std::memory_order_release);
         auto start = std::chrono::steady_clock::now();
         auto lastDeviceMix = start;
         uint64_t produced = 0;
@@ -987,7 +998,11 @@ class EngineImpl final : public Engine {
         }
     }
 
+    // Measured with every processor busy and the process held to two of them: see the specification.
+    static constexpr uint32_t DefaultQueueMilliseconds = 60;
+
     Config m_config;
+    std::atomic<const char*> m_mixingPriority { "normal priority" };
     OutputKind m_output = OutputKind::Null;
     bool m_deviceFailed = false;
     Mixer m_mixer;
@@ -1034,6 +1049,10 @@ std::unique_ptr<Engine> Engine::create(const Config& config) {
 
 std::vector<std::string> Engine::outputDevices() {
     return detail::Device::list();
+}
+
+void Engine::useStandInDevices(bool enabled, std::vector<std::string> names) {
+    detail::Device::standIn(enabled, std::move(names));
 }
 
 }

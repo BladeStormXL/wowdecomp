@@ -362,6 +362,7 @@ void Mixer::render(Voice& voice, uint16_t slot, bool audible, uint32_t frameCoun
             }
         }
     }
+    shared[slot].mixed.store(true, std::memory_order_relaxed);
     voice.fraction = span & (One - 1);
     voice.left = targetLeft;
     voice.right = targetRight;
