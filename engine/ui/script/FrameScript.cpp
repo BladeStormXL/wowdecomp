@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <cstring>
 #include <malloc.h>
+#include "engine/base/Jobs.h"
 #include "engine/base/Profile.h"
 #include "engine/ui/script/FrameScript.h"
 #include "engine/ui/script/FrameScript_Object.h"
@@ -63,6 +64,8 @@ static int32_t s_recursiveTableHash = -1;
 
 // STATIC: 0x00AF577C
 static const char* s_savedVariablesTaint = "SavedVariables";
+
+static void (*s_contextCallback)(lua_State* L);
 
 // STATIC: 0x00AF57F0
 static const char* s_compatLua =
@@ -1172,7 +1175,45 @@ int32_t FrameScript_Initialize(int32_t profile) {
 
     FrameScript_Execute(s_compatLua, "compat.lua", nullptr);
 
+    if (s_contextCallback) {
+        s_contextCallback(s_context);
+    }
+
     return 1;
+}
+
+void FrameScript_SetContextCallback(void (*callback)(lua_State* L)) {
+    s_contextCallback = callback;
+}
+
+uint32_t FrameScript_GetEventCount() {
+    return s_scriptEvents.Count();
+}
+
+int32_t FrameScript_GetEventIndex(const char* name, int32_t hint) {
+    uint32_t count = s_scriptEvents.Count();
+
+    if (!name || !count) {
+        return -1;
+    }
+
+    if (hint >= 0 && static_cast<uint32_t>(hint) < count && s_scriptEvents[hint] && !SStrCmpI(s_scriptEvents[hint]->m_key.m_str, name, STORM_MAX_STR)) {
+        return hint;
+    }
+
+    FrameScript_EventObject* event = s_scriptEventsHash.Ptr(name);
+
+    if (!event) {
+        return -1;
+    }
+
+    for (uint32_t i = 0; i < count; i++) {
+        if (s_scriptEvents[i] == event) {
+            return static_cast<int32_t>(i);
+        }
+    }
+
+    return -1;
 }
 
 // VERIFY: 65dd09ef manual
@@ -1448,6 +1489,7 @@ void FrameScript_Destroy() {
 // VERIFY: 8009da99 manual
 // OFFSET: 0x0081AA00
 void FrameScript_SignalEvent(uint32_t index, lua_State* L, int32_t argCount) {
+    JOBS_ASSERT_SERIAL();
     if (!s_scriptEvents.Count()) {
         return;
     }
@@ -1516,6 +1558,7 @@ void FrameScript_Flush() {
 // VERIFY: 34c0cd89 manual
 // OFFSET: 0x0081AC90
 void vFrameScript_SignalEvent(uint32_t index, const char* format, va_list args) {
+    JOBS_ASSERT_SERIAL();
     if (!s_scriptEvents.Count()) {
         return;
     }

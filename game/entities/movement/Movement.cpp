@@ -1,4 +1,5 @@
 #include "engine/base/Profile.h"
+#include "game/ecs/Ecs.h"
 #include "game/entities/movement/Movement.h"
 #include "game/entities/objects/Types.h"
 #include <cfloat>
@@ -429,6 +430,7 @@ int32_t MovementIdleMoveUnits(const void* data, void* param) {
         globals->SetLastUpdateTime(now);
     }
 
+    Ecs::RunPhase(Ecs::PHASE_AFTER_MOVE);
     return 1;
 }
 

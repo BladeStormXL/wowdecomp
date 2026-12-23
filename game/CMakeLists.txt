@@ -91,6 +91,42 @@ target_include_directories(DB
         ${CMAKE_SOURCE_DIR}
 )
 
+# ---- Ecs
+
+# The world of entities and the host of the extension tables. It knows nothing of the game classes, and it alone sees
+# flecs.
+file(GLOB ECS_SOURCES CONFIGURE_DEPENDS
+    "ecs/*.cpp"
+)
+add_library(Ecs STATIC
+    ${ECS_SOURCES}
+)
+
+target_include_directories(Ecs
+    PUBLIC
+        ${CMAKE_SOURCE_DIR}
+)
+
+target_link_libraries(Ecs
+    PRIVATE
+        flecs
+)
+
+# ---- Extensions
+
+# The tables the client gives to its extension host DLL (ext_tables.h), and what tells them of the client.
+file(GLOB EXTENSIONS_SOURCES CONFIGURE_DEPENDS
+    "extensions/*.cpp"
+)
+add_library(Extensions STATIC
+    ${EXTENSIONS_SOURCES}
+)
+
+target_include_directories(Extensions
+    PUBLIC
+        ${CMAKE_SOURCE_DIR}
+)
+
 # ---- Game
 
 file(GLOB GAME_SOURCES CONFIGURE_DEPENDS
@@ -562,6 +598,8 @@ target_link_libraries(WowClientMain
         Object
         ObjectAlloc
         ObjectMgrClient
+        Ecs
+        Extensions
         SoundInterface
         UIUtil
         Ui

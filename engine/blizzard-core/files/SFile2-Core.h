@@ -134,6 +134,19 @@ class SFile {
     static void STORMAPI SetReadFatal(bool fatal);
     static int32_t STORMAPI Unload(void* buffer);
 
+    /**
+     * A resolver of names: asked by OpenEx (without an archive), FileExists, FileExistsEx and FileExistsInArchives for
+     * the name they are given. It writes another name into `other` (`size` bytes) and answers nonzero for that one to
+     * be looked for instead. It is called from any thread and by several at once. A name of the code of the interface
+     * is only ever changed into another such name. The bytes of a file are never changed.
+     */
+    typedef int32_t (*NAME_RESOLVER)(const char* name, char* other, uint32_t size);
+    enum { NAME_RESOLVER_SIZE = 260 };
+    /** Null: none. Returns once no thread is inside the resolver it replaces; never to be called from a resolver. */
+    static void SetNameResolver(NAME_RESOLVER resolver);
+    /** The calling thread asks for names as they are (true), until it says false. Answers what it said before. */
+    static bool SetRawNames(bool raw);
+
     /* 0000 */ uint8_t unused_0000[1];
 };
 

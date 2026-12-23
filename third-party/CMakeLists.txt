@@ -247,6 +247,45 @@ target_include_directories(unordered_dense
         ${CMAKE_CURRENT_SOURCE_DIR}/unordered-dense/include
 )
 
+# flecs 4.2.0 (MIT, flecs/LICENSE), the entity component system behind game/ecs. A small build: the core, the systems
+# and the query plans (without them a query takes every term as required), without its checks, without REST and HTTP.
+# Only the Ecs library links it and sees its header.
+add_library(flecs STATIC
+    flecs/flecs.c
+)
+
+target_compile_definitions(flecs
+    PUBLIC
+        FLECS_CUSTOM_BUILD
+        FLECS_SYSTEM
+        FLECS_QUERY_PLANS
+        FLECS_OS_API_IMPL
+        FLECS_NDEBUG
+        FLECS_NO_REST
+        FLECS_NO_HTTP
+    PRIVATE
+        NDEBUG
+)
+
+# Debug-feature builds keep the assertions of flecs, and its log to carry their text: a wrong use of it stops there and
+# game/ecs reports it as an assertion of the client, with the message, the file and the line.
+if (WOWDECOMP_DEBUG_FEATURES)
+    target_compile_definitions(flecs PUBLIC FLECS_KEEP_ASSERT FLECS_LOG)
+endif ()
+
+target_compile_options(flecs PRIVATE -w)
+
+target_include_directories(flecs
+    SYSTEM PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/flecs
+)
+
+# flecs.c prints a backtrace with dbghelp when it aborts.
+target_link_libraries(flecs
+    PUBLIC
+        dbghelp
+)
+
 # Tracy 0.15.1, the client library only: compiled into profiling builds.
 if (WOWDECOMP_PROFILING)
     add_library(TracyClient STATIC

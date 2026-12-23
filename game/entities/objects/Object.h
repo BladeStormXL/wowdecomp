@@ -22,7 +22,9 @@ class CGObject {
         return GetDataSize() / sizeof(uint32_t);
     }
 
-    /* 0004 */ uint32_t unknown_0004;
+    // Port: the entity of the object in the world of entities (game/ecs), 0 if it has none. On x64 it takes the place of
+    // unknown_0004 and of the padding behind it.
+    /* 0004 */ uint64_t m_entity;
     /* 0008 */ CGObjectData* m_obj;
     /* 000C */ void* m_objMirror;
     /* 0010 */ uint32_t m_heapIndex;

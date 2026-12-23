@@ -51,9 +51,9 @@ class ShaderPack {
     /**
      * Translates a program and keeps it for the next Save, without looking for it in the file. Thread-safe.
      *
-     * @return false for a program that cannot be translated, with the reason in @p error
+     * @return null for a program that cannot be translated, with the reason in @p error
      */
-    bool Add(const uint8_t* code, size_t size, const TranslateOptions& options, std::string* error);
+    const Translation* Add(const uint8_t* code, size_t size, const TranslateOptions& options, std::string* error);
 
     /**
      * Writes the file again when programs were added since it was opened. Not while another thread uses the pack.

@@ -1,0 +1,1220 @@
+// Drives the world of entities and the extension host as the client does, without the game: a fake object manager, a
+// small loader of extension DLLs, and the cases the host must stand. Prints one line a case and ends with RESULT.
+//
+// EcsHostTest [folder of probe.dll and sample.dll] [--no-fault]
+#include <windows.h>
+#include <atomic>
+#include <psapi.h>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <thread>
+#include <unordered_map>
+#include <vector>
+#include "game/ecs/Ecs.h"
+#include "game/ecs/Host.h"
+#include "tools/ecs-host-test/probe.h"
+
+// Counted by the threads of the cases too.
+static std::atomic<int> s_failures;
+static std::atomic<int> s_checks;
+
+// The address check keeps freed memory aside: the process grows whatever the host does.
+#if defined(__has_feature) && __has_feature(address_sanitizer)
+static const bool s_memoryChecks = false;
+#else
+static const bool s_memoryChecks = true;
+#endif
+
+#define CHECK(condition) do { s_checks++; if (!(condition)) { s_failures++; printf("  FAIL line %d: %s\n", __LINE__, #condition); fflush(stdout); } } while (0)
+
+// ---- A fake client
+
+struct Object {
+    uint64_t guid;
+    uint32_t typeId;
+    bool self;
+    bool ready;
+    uint64_t entity;
+    std::vector<uint32_t> fields;
+};
+
+static std::unordered_map<uint64_t, Object*> s_objects; // present
+static std::unordered_map<uint64_t, Object*> s_lazy;    // out of range, kept for a while
+static std::vector<std::string> s_log;
+static uint32_t s_logFromHostCode;
+static bool s_transportGone; // the place of an object cannot be worked out any more
+
+static uint32_t FieldCount(const Object* object) {
+    static const uint32_t counts[8] = { 6, 64, 138, 148, 324, 18, 12, 36 };
+    return object->self ? 1326 : counts[object->typeId];
+}
+
+static void ClientLog(const char* name, int32_t level, const char* text) {
+    char line[700];
+    snprintf(line, sizeof(line), "%s %d %s", name ? name : "host", level, text);
+    s_log.push_back(line);
+}
+
+static Ecs::Client MakeClient() {
+    Ecs::Client client = {};
+    client.ready = [](void* object) { return static_cast<Object*>(object)->ready; };
+    client.fieldCount = [](void* object) { return static_cast<uint32_t>(static_cast<Object*>(object)->fields.size()); };
+    client.fields = [](void* object) { return static_cast<const uint32_t*>(static_cast<Object*>(object)->fields.data()); };
+    client.transform = [](void* object, ext_transform* out) {
+        const Object* o = static_cast<Object*>(object);
+        out->x = s_transportGone ? -7.0f : static_cast<float>(o->guid & 0xFFFF);
+        out->y = 2.0f;
+        out->z = 3.0f;
+        out->facing = 0.5f;
+        out->scale = 1.0f;
+        out->reserved = 0;
+        out->transport = 0;
+    };
+    client.find = [](uint64_t guid) -> uint64_t {
+        auto found = s_objects.find(guid);
+        return found == s_objects.end() ? 0 : found->second->entity;
+    };
+    client.log = ClientLog;
+    return client;
+}
+
+// CreateObject of the object manager: the fields are there before the entity; the object is complete later (PostInit).
+static Object* Create(uint64_t guid, uint32_t typeId, bool self = false, bool ready = true) {
+    Object* object = new Object();
+    object->guid = guid;
+    object->typeId = typeId;
+    object->self = self;
+    object->fields.assign(FieldCount(object), 0);
+    object->fields[0] = static_cast<uint32_t>(guid);
+    object->fields[1] = static_cast<uint32_t>(guid >> 32);
+    object->fields[24 % object->fields.size()] = 100;
+    object->entity = Ecs::ObjectBorn(object, guid, typeId, self);
+    object->ready = ready;
+    s_objects[guid] = object;
+    return object;
+}
+
+// FillInPartialObjectData for one word.
+static void SetField(Object* object, uint32_t field, uint32_t value) {
+    const uint8_t* watched = Ecs::WatchedFields(object->entity);
+
+    if (watched && (watched[field >> 3] & (1u << (field & 7)))) {
+        Ecs::NoteField(object->entity, field, object->fields[field]);
+    }
+
+    object->fields[field] = value;
+}
+
+static void OutOfRange(Object* object) {
+    s_objects.erase(object->guid);
+    s_lazy[object->guid] = object;
+    Ecs::ObjectAbsent(object->entity);
+}
+
+static void Return(Object* object) {
+    s_lazy.erase(object->guid);
+    s_objects[object->guid] = object;
+    Ecs::ObjectReturned(object->entity);
+}
+
+static void Destroy(Object* object) {
+    s_objects.erase(object->guid);
+    s_lazy.erase(object->guid);
+    Ecs::ObjectDying(object->entity);
+    Ecs::ObjectDead(object->entity);
+    delete object;
+}
+
+static void DestroyAll() {
+    while (!s_objects.empty()) {
+        Destroy(s_objects.begin()->second);
+    }
+
+    while (!s_lazy.empty()) {
+        Destroy(s_lazy.begin()->second);
+    }
+}
+
+template <class Packets>
+static void Frame(Packets&& packets, bool painted = true) {
+    Ecs::RunPhase(Ecs::PHASE_BEGIN_FRAME);
+    packets();
+    Ecs::RunPhase(Ecs::PHASE_AFTER_NETWORK);
+    Ecs::RunPhase(Ecs::PHASE_AFTER_MOVE);
+
+    if (painted) {
+        Ecs::RunPhase(Ecs::PHASE_BEFORE_CAMERA);
+        Ecs::RunPhase(Ecs::PHASE_UPDATE);
+        Ecs::RunPhase(Ecs::PHASE_AFTER_ENTITIES);
+        Ecs::RunPhase(Ecs::PHASE_AFTER_ANIMATE);
+    }
+
+    CHECK(Ecs::ObjectCount() == s_objects.size() + s_lazy.size());
+}
+
+static void Frame() {
+    Frame([] {});
+}
+
+// ---- A small loader
+
+struct Extension {
+    HMODULE module;
+    const ext_api* table;
+    void (*unload)(const ext_api*);
+    std::string name;
+};
+
+static std::string s_folder;
+static bool s_faults = true;
+static uint32_t s_guardCalls;
+
+static uint32_t s_faultsCaught;
+static bool s_faultExpected;
+
+static int FaultFilter(EXCEPTION_POINTERS* info) {
+    if (Ecs::InHostCode()) {
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+
+    s_faultsCaught++;
+
+    if (!s_faultExpected) {
+        HMODULE module = nullptr;
+        char name[MAX_PATH] = "?";
+        GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, static_cast<const char*>(info->ExceptionRecord->ExceptionAddress), &module);
+        GetModuleFileNameA(module, name, sizeof(name));
+        printf("  FAIL unexpected fault %08lx at %s+0x%llx\n", info->ExceptionRecord->ExceptionCode, name, static_cast<unsigned long long>(static_cast<const char*>(info->ExceptionRecord->ExceptionAddress) - reinterpret_cast<const char*>(module)));
+        s_failures++;
+    }
+
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+
+static bool Guard(const ext_api* table, void (*thunk)(void* data), void* data) {
+    s_guardCalls++;
+
+    __try {
+        thunk(data);
+        return true;
+    } __except (FaultFilter(GetExceptionInformation())) {
+        return false;
+    }
+}
+
+static bool Load(const char* file, Extension* extension) {
+    std::string path = s_folder + "/" + file;
+    extension->module = LoadLibraryA(path.c_str());
+
+    if (!extension->module) {
+        printf("  cannot load %s: error %lu\n", path.c_str(), GetLastError());
+        return false;
+    }
+
+    auto describe = reinterpret_cast<const ext_manifest* (*)()>(reinterpret_cast<void*>(GetProcAddress(extension->module, "ext_describe")));
+    auto load = reinterpret_cast<int32_t (*)(const ext_api*)>(reinterpret_cast<void*>(GetProcAddress(extension->module, "ext_load")));
+    extension->unload = reinterpret_cast<void (*)(const ext_api*)>(reinterpret_cast<void*>(GetProcAddress(extension->module, "ext_unload")));
+    const ext_manifest* manifest = describe ? describe() : nullptr;
+
+    if (!manifest || !load || !extension->unload || manifest->abi != EXT_ABI || manifest->api_size > sizeof(ext_api)) {
+        FreeLibrary(extension->module);
+        return false;
+    }
+
+    extension->name = manifest->name;
+    extension->table = Ecs::Open(manifest->name);
+
+    if (!extension->table) {
+        FreeLibrary(extension->module);
+        return false;
+    }
+
+    if (load(extension->table) != EXT_OK) {
+        Ecs::Close(extension->table);
+        FreeLibrary(extension->module);
+        return false;
+    }
+
+    return true;
+}
+
+static void Unload(Extension* extension, bool callUnload = true) {
+    if (callUnload) {
+        extension->unload(extension->table);
+    }
+
+    Ecs::Close(extension->table);
+    FreeLibrary(extension->module);
+    extension->module = nullptr;
+    extension->table = nullptr;
+}
+
+static probe_state* ProbeState(const Extension& extension) {
+    auto get = reinterpret_cast<probe_get_fn>(reinterpret_cast<void*>(GetProcAddress(extension.module, "probe_get")));
+    return get();
+}
+
+static void ProbeOk(const probe_state* state, const char* where) {
+    if (state->failures || state->order_errors) {
+        s_failures++;
+        printf("  FAIL probe, %s: %u failures, %u order errors, first: %s\n", where, state->failures, state->order_errors, state->first_failure);
+    }
+}
+
+static size_t PrivateBytes() {
+    PROCESS_MEMORY_COUNTERS_EX counters = {};
+    K32GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&counters), sizeof(counters));
+    return counters.PrivateUsage;
+}
+
+static double Seconds() {
+    LARGE_INTEGER now, frequency;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&frequency);
+    return static_cast<double>(now.QuadPart) / static_cast<double>(frequency.QuadPart);
+}
+
+// A case that hangs ends the program with a line instead: each has two minutes.
+static std::atomic<uint64_t> s_deadline;
+static const char* s_case = "";
+
+static void Case(const char* name) {
+    s_case = name;
+    s_deadline = GetTickCount64() + 120000;
+    printf("%s\n", name);
+    fflush(stdout);
+}
+
+static void WatchTime() {
+    std::thread([] {
+        for (;;) {
+            Sleep(200);
+
+            if (s_deadline.load() && GetTickCount64() > s_deadline.load()) {
+                printf("  FAIL time limit of two minutes passed in: %s\nRESULT FAIL: stopped\n", s_case);
+                fflush(stdout);
+                TerminateProcess(GetCurrentProcess(), 2);
+            }
+        }
+    }).detach();
+}
+
+static uint32_t LogLines(const char* part) {
+    uint32_t count = 0;
+
+    for (const std::string& line : s_log) {
+        count += line.find(part) != std::string::npos;
+    }
+
+    return count;
+}
+
+// A world of 100 creatures, 100 players, self, 50 game objects and 50 items.
+static void Populate(uint64_t base) {
+    Create(base + 1, 4, true);
+
+    for (uint64_t i = 0; i < 100; i++) {
+        Create(base + 0x100 + i, 3);
+        Create(base + 0x200 + i, 4);
+    }
+
+    for (uint64_t i = 0; i < 50; i++) {
+        Create(base + 0x300 + i, 5);
+        Create(base + 0x400 + i, 1);
+    }
+}
+
+static Extension s_probe;
+static probe_state* s_probeState;
+static bool s_closedInside;
+static uint32_t s_frameCalls;
+
+int main(int argc, char** argv) {
+    char exe[MAX_PATH];
+    GetModuleFileNameA(nullptr, exe, sizeof(exe));
+    s_folder = exe;
+    s_folder.erase(s_folder.find_last_of("\\/"));
+
+    for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--no-fault")) {
+            s_faults = false;
+        } else {
+            s_folder = argv[i];
+        }
+    }
+
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    WatchTime();
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("a table before anything else: the world makes itself");
+    {
+        const ext_api* early = Ecs::Open("early");
+        CHECK(early != nullptr);
+        CHECK(early && early->component_find(early, "client.Transform.1") != 0);
+        CHECK(early && early->component_register(early, "early.Data", 8, 8, EXT_KIND_UNIT) != 0);
+        CHECK(Ecs::Open("early") == nullptr);
+        CHECK(Ecs::Open("Bad Name") == nullptr);
+        CHECK(Ecs::Open("") == nullptr);
+        CHECK(Ecs::Open(nullptr) == nullptr);
+        CHECK(Ecs::Open("0123456789012345678901234567890x") == nullptr);
+        Ecs::Close(early);
+        CHECK(!Ecs::IsRunning(early));
+        const ext_api* again = Ecs::Open("early");
+        CHECK(again != nullptr);
+        Ecs::Close(again);
+        Ecs::Close(nullptr);
+    }
+
+    Ecs::SetClient(MakeClient());
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("no extension: lives, a frame costs almost nothing");
+    {
+        for (uint32_t phase = 0; phase < Ecs::NUM_PHASES; phase++) {
+            CHECK(Ecs::g_phaseWork[phase] == 0);
+        }
+
+        Ecs::WorldEnter(1);
+        Populate(0x1000);
+        Frame();
+        CHECK(Ecs::ObjectCount() == 301);
+
+        for (uint32_t phase = 0; phase < Ecs::NUM_PHASES; phase++) {
+            CHECK(Ecs::g_phaseWork[phase] == 0);
+        }
+
+        const int frames = 1000000;
+        double start = Seconds();
+
+        for (int i = 0; i < frames; i++) {
+            for (uint32_t phase = 0; phase < Ecs::NUM_PHASES; phase++) {
+                Ecs::RunPhase(static_cast<Ecs::Phase>(phase));
+            }
+        }
+
+        printf("  COST a frame of seven phases, 301 objects, no extension: %.2f ns\n", (Seconds() - start) / frames * 1e9);
+
+        // 200 objects arrive, and 200 leave in the next frame.
+        double arrive = 0.0, leave = 0.0, fieldTime = 0.0;
+        const int rounds = 200;
+
+        for (int round = 0; round < rounds; round++) {
+            double t0 = Seconds();
+            Frame([] {
+                for (uint64_t i = 0; i < 200; i++) {
+                    Create(0x9000 + i, 3);
+                }
+            });
+            double t1 = Seconds();
+            Frame([] {
+                for (uint64_t i = 0; i < 200; i++) {
+                    SetField(s_objects[0x9000 + i], 24, 50);
+                }
+            });
+            double t2 = Seconds();
+            Frame([] {
+                for (uint64_t i = 0; i < 200; i++) {
+                    Destroy(s_objects[0x9000 + i]);
+                }
+            });
+            arrive += t1 - t0;
+            fieldTime += t2 - t1;
+            leave += Seconds() - t2;
+        }
+
+        printf("  COST no extension, a frame where 200 units arrive: %.1f us; where each gets a field: %.1f us; where they are destroyed: %.1f us (fake client included)\n", arrive / rounds * 1e6, fieldTime / rounds * 1e6, leave / rounds * 1e6);
+        CHECK(Ecs::ObjectCount() == 301);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("the probe: every function, rightly and wrongly; birth, death, absence, return");
+    Ecs::SetCall(Guard);
+    CHECK(Load("probe.dll", &s_probe));
+    s_probeState = ProbeState(s_probe);
+    probe_state* probe = s_probeState;
+    ProbeOk(probe, "load");
+    CHECK(LogLines("probe 99 probe loaded") == 1);
+    {
+        // Loaded with the world there: world enter and every object at the next AfterNetwork.
+        CHECK(probe->world_enters == 0);
+        Frame();
+        CHECK(probe->world_enters == 1 && probe->last_map == 1);
+        CHECK(probe->entered_entities == 301);
+        CHECK(probe->system_runs[5] > 0 && probe->system_rows[5] == 201);
+        CHECK(probe->system_rows[1] == 0); // BeginFrame came before its world enter
+        CHECK(probe->system_rows[2] == 201 && probe->system_rows[7] == 201);
+        CHECK(probe->system_rows[0] == 1); // the tag set by one system was seen by the next
+        CHECK(probe->last_delta[5] == 0.0f);
+        Frame();
+        CHECK(probe->system_rows[1] == 201 && probe->system_rows[5] == 402);
+        CHECK(probe->last_delta[5] > 0.0f);
+        CHECK(probe->field_calls == 0);
+
+        // Born but not complete: not announced. Complete later: announced then.
+        uint32_t entered = probe->entered_entities;
+        Object* late = nullptr;
+        Frame([&] { late = Create(0x5001, 3, false, false); });
+        CHECK(probe->entered_entities == entered);
+        Frame();
+        CHECK(probe->entered_entities == entered);
+        late->ready = true;
+        Frame();
+        CHECK(probe->entered_entities == entered + 1);
+
+        // Came and went between two frames: never announced.
+        uint32_t left = probe->left_entities;
+        Frame([] { Destroy(Create(0x5002, 3)); });
+        Frame([] { OutOfRange(Create(0x5003, 3)); });
+        CHECK(probe->entered_entities == entered + 1 && probe->left_entities == left);
+
+        // Out of range: leave at the next AfterNetwork. Back from the lazy list: a new enter, fresh components.
+        Frame([&] { OutOfRange(late); CHECK(probe->left_entities == left); });
+        CHECK(probe->left_entities == left + 1);
+        CHECK(late->entity && s_probe.table->is_alive(s_probe.table, late->entity) == 0);
+        Frame([&] { Return(late); });
+        CHECK(probe->entered_entities == entered + 2);
+
+        // Out and back in one frame: nothing.
+        Frame([&] { OutOfRange(late); Return(late); });
+        CHECK(probe->entered_entities == entered + 2 && probe->left_entities == left + 1);
+
+        // Out of range, then destroyed while unannounced: one leave only. Destroyed while announced: leave at once.
+        Frame([&] { OutOfRange(s_lazy.count(0x5003) ? s_lazy[0x5003] : late); });
+        Frame([&] {
+            uint32_t before = probe->left_entities;
+            Destroy(late);
+            CHECK(probe->left_entities == before + 1);
+        });
+        ProbeOk(probe, "lives");
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("field changes in batches");
+    {
+        Object* unit = s_objects[0x1100];
+        Object* player = s_objects[0x1200];
+        Object* gameObject = s_objects[0x1300];
+        uint32_t calls = probe->field_calls, records = probe->field_records;
+
+        Frame([&] {
+            SetField(unit, 24, 90);  // three packets on one word: one record, first old value, last new one
+            SetField(unit, 24, 80);
+            SetField(unit, 24, 70);
+            SetField(unit, 30, 5);   // not watched
+            SetField(gameObject, 10, 5); // kind not watched
+            SetField(player, 25, 11);
+            SetField(player, 24, 60);
+            SetField(player, 24, 100); // back to the old value: nothing
+        });
+        CHECK(probe->field_calls == calls + 1 && probe->field_records == records + 2);
+        Frame([&] { SetField(unit, 24, 100); });
+        CHECK(probe->field_records == records + 3);
+        CHECK(probe->last_change.entity == unit->entity && probe->last_change.before == 70 && probe->last_change.now == 100);
+
+        // Many objects in one frame; an object that changes and dies gives nothing.
+        records = probe->field_records;
+        Frame([&] {
+            for (uint64_t i = 0; i < 100; i++) {
+                SetField(s_objects[0x1100 + i], 24, 1 + static_cast<uint32_t>(i));
+                SetField(s_objects[0x1200 + i], 25, 1 + static_cast<uint32_t>(i));
+            }
+
+            Object* dying = Create(0x5010, 3);
+            SetField(dying, 24, 1);
+            Destroy(dying);
+            SetField(s_objects[0x1101], 24, 77);
+            OutOfRange(s_objects[0x1101]); // leaves in this frame: no record
+        });
+        CHECK(probe->field_records == records + 198); // 200, less the unit that already held its new value and the one that left
+        Frame([&] { Return(s_lazy[0x1101]); });
+        ProbeOk(probe, "fields");
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("map change in the middle of a packet");
+    {
+        uint32_t leaves = probe->left_entities, enters = probe->entered_entities;
+        uint32_t known = static_cast<uint32_t>(s_objects.size());
+
+        Frame([&] {
+            Create(0x5020, 3);
+            SetField(s_objects[0x1100], 24, 3);
+            Ecs::WorldLeave();
+            CHECK(probe->world_leaves == 1);
+            CHECK(probe->left_entities == leaves + known); // the one just created was never announced
+            DestroyAll();
+            CHECK(probe->left_entities == leaves + known);
+            CHECK(Ecs::ObjectCount() == 0);
+            CHECK(!Ecs::WorldPresent());
+            Ecs::WorldEnter(2);
+            Populate(0x2000);
+        });
+        CHECK(probe->world_enters == 2 && probe->last_map == 2);
+        CHECK(probe->entered_entities == enters + 301);
+        ProbeOk(probe, "map change");
+
+        // A logout and a new world in one poll, twice, with nothing between.
+        Frame([&] {
+            Ecs::WorldLeave();
+            DestroyAll();
+            Ecs::WorldEnter(3);
+            Populate(0x3000);
+            Ecs::WorldLeave();
+            DestroyAll();
+            Ecs::WorldEnter(4);
+            Populate(0x4000);
+        });
+        CHECK(probe->world_enters == 3 && probe->world_leaves == 2 && probe->last_map == 4);
+        ProbeOk(probe, "two map changes");
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("the last four phases missing for a long time");
+    {
+        uint32_t updates = probe->system_runs[5], moves = probe->system_runs[3];
+        size_t before = 0;
+
+        for (int i = 0; i < 20000; i++) {
+            Frame([&] {
+                Object* unit = s_objects[0x4100 + static_cast<uint64_t>(i % 100)];
+                SetField(unit, 24, static_cast<uint32_t>(i));
+
+                if (i % 7 == 0) {
+                    Destroy(Create(0x5030, 3));
+                }
+
+                if (i % 11 == 0) {
+                    Object* other = s_objects.count(0x4250) ? s_objects[0x4250] : nullptr;
+
+                    if (other) {
+                        OutOfRange(other);
+                    } else {
+                        Return(s_lazy[0x4250]);
+                    }
+                }
+            }, false);
+
+            if (i == 2000) {
+                before = PrivateBytes();
+            }
+        }
+
+        size_t after = PrivateBytes();
+        printf("  private bytes after 2000 unpainted frames: %zu, after 20000: %zu (delta %lld)\n", before, after, static_cast<long long>(after) - static_cast<long long>(before));
+        CHECK(!s_memoryChecks || after < before + 1024 * 1024);
+        CHECK(probe->system_runs[5] == updates && probe->system_runs[3] > moves);
+        Sleep(120);
+        Frame();
+        CHECK(probe->system_runs[5] > updates);
+        CHECK(probe->last_delta[5] > 0.1f); // not capped: the time since Update last ran
+        CHECK(probe->last_delta[3] < 0.5f);
+        ProbeOk(probe, "missing phases");
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("setup at the wrong moments; host code flag; frame function");
+    {
+        const ext_api* table = s_probe.table;
+        ext_component found = 1;
+        const char* error = nullptr;
+
+        // From another thread every function but the log refuses and nothing of the table is touched, its last error
+        // included.
+        CHECK(table->phase(table, "no such phase") == 0);
+        const char* mine = table->last_error(table);
+        bool running = true;
+
+        std::thread([&] {
+            found = table->component_find(table, "client.Guid.1");
+            error = table->last_error(table);
+            table->log(table, EXT_LOG_INFO, "from a thread");
+            CHECK(table->self(table) == 0);
+            CHECK(table->phase(table, "Update") == 0);
+            CHECK(Ecs::Open("thread") == nullptr);
+            running = Ecs::IsRunning(table);
+            Ecs::Close(table);
+        }).join();
+        CHECK(found == 0 && error && strstr(error, "thread"));
+        // But for the log: a line may come from a thread of the extension.
+        CHECK(LogLines("from a thread") == 1);
+        CHECK(!running && Ecs::IsRunning(table));
+        CHECK(table->last_error(table) == mine && strstr(mine, "phase"));
+
+        // Outside a callback, on the main thread, late: allowed, and in use from then on.
+        static uint32_t lateEnters;
+        lateEnters = 0;
+        CHECK(table->on_life(table, EXT_KIND_UNIT, [](const ext_life* life) { lateEnters += life->event == EXT_LIFE_ENTER ? life->count : 0; }, nullptr) == EXT_OK);
+        Frame([] { Create(0x5040, 3); Create(0x5041, 5); });
+        CHECK(lateEnters == 1);
+
+        // The log function of the loader is called from the table: host code.
+        Ecs::SetLog([](const ext_api*, const char* name, int32_t, const char* text) {
+            s_logFromHostCode += Ecs::InHostCode() && !strcmp(name, "probe") && !strcmp(text, "to the loader");
+        });
+        table->log(table, EXT_LOG_INFO, "to the loader");
+        Ecs::SetLog(nullptr);
+        CHECK(s_logFromHostCode == 1 && !Ecs::InHostCode());
+
+        Ecs::SetFrame([] { s_frameCalls++; });
+        Frame();
+        Frame();
+        CHECK(s_frameCalls == 2);
+        Ecs::SetFrame(nullptr);
+        ProbeOk(probe, "wrong moments");
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("the sample: 200 loads and unloads in the world");
+    {
+        size_t mark = 0;
+        uint32_t hitLines = 0;
+        uint32_t guards = s_guardCalls;
+
+        for (int cycle = 1; cycle <= 200; cycle++) {
+            Extension sample;
+            bool loaded = Load("sample.dll", &sample);
+            CHECK(loaded);
+
+            if (!loaded) {
+                break;
+            }
+
+            Frame();
+            Frame([&] {
+                SetField(s_objects[0x4100], 24, 50 + static_cast<uint32_t>(cycle)); // rises: no hit
+                SetField(s_objects[0x4101], 24, 40);                                 // falls: a hit
+                SetField(s_objects[0x4200], 24, 30);
+            });
+            Frame([&] { OutOfRange(s_objects[0x4101]); });
+            Frame([&] {
+                Return(s_lazy[0x4101]);
+                SetField(s_objects[0x4101], 24, 100);
+                SetField(s_objects[0x4200], 24, 100);
+            });
+
+            if (cycle % 2) {
+                Frame();
+                Unload(&sample);
+            } else {
+                // Unloaded in the same frame as its last events.
+                Unload(&sample);
+                Frame();
+            }
+
+            uint32_t lines = LogLines("was hit 1 times");
+            CHECK(lines == hitLines + 1);
+            hitLines = lines;
+
+            if (cycle == 20) {
+                mark = PrivateBytes();
+            }
+        }
+
+        size_t end = PrivateBytes();
+        printf("  private bytes after cycle 20: %zu, after cycle 200: %zu (delta %lld); %u guarded calls\n", mark, end, static_cast<long long>(end) - static_cast<long long>(mark), s_guardCalls - guards);
+        CHECK(!s_memoryChecks || end < mark + 2 * 1024 * 1024);
+        CHECK(LogLines("sample 2 ") == 0);
+        ProbeOk(probe, "beside the sample");
+
+        Extension sample;
+        CHECK(Load("sample.dll", &sample));
+        Frame();
+        const int frames = 20000;
+        double start = Seconds();
+
+        for (int i = 0; i < frames; i++) {
+            Frame();
+        }
+
+        printf("  COST a frame with the probe (10 systems) and the sample, 303 objects: %.2f us\n", (Seconds() - start) / frames * 1e6);
+        Unload(&s_probe);
+        start = Seconds();
+
+        for (int i = 0; i < frames; i++) {
+            Frame();
+        }
+
+        printf("  COST a frame with the sample alone, 303 objects: %.2f us\n", (Seconds() - start) / frames * 1e6);
+        Unload(&sample);
+        Frame();
+
+        for (uint32_t phase = 0; phase < Ecs::NUM_PHASES; phase++) {
+            CHECK(Ecs::g_phaseWork[phase] == 0);
+        }
+
+        CHECK(Ecs::g_fieldWatches == 0);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("close from inside a phase");
+    {
+        static const ext_api* closing;
+        Extension sample;
+        CHECK(Load("sample.dll", &sample));
+
+        for (uint32_t command : { PROBE_CLOSE_SYSTEM, PROBE_CLOSE_ENTER }) {
+            CHECK(Load("probe.dll", &s_probe));
+            probe = ProbeState(s_probe);
+            Frame();
+            closing = s_probe.table;
+            s_closedInside = false;
+            probe->close_me = [] {
+                Ecs::Close(closing);
+                s_closedInside = true;
+            };
+            probe->command = command;
+            uint32_t runs = probe->system_runs[6] + probe->system_runs[7];
+            uint32_t enters = probe->enters;
+            Frame([] { Create(0x5050, 3); });
+            CHECK(s_closedInside);
+            // Nothing of it ran after the close, in that frame or later; the name is free at once.
+            CHECK(probe->system_runs[6] + probe->system_runs[7] == runs + (command == PROBE_CLOSE_ENTER ? 0u : 0u));
+            CHECK(probe->enters == enters + 1);
+            const ext_api* again = Ecs::Open("probe");
+            CHECK(again != nullptr);
+            Frame();
+            Frame();
+            CHECK(probe->system_runs[6] + probe->system_runs[7] == runs);
+            Ecs::Close(again);
+            ProbeOk(probe, "close inside");
+            FreeLibrary(s_probe.module);
+            Frame([] { Destroy(s_objects[0x5050]); });
+        }
+
+        Unload(&sample);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("not complete for a frame; a place that cannot be worked out any more; the first delta of a phase");
+    {
+        struct Seen {
+            uint32_t enters, leaves;
+            float leaveX;
+            float delta;
+            uint32_t runs;
+            ext_component transform;
+        };
+        static Seen seen;
+        seen = {};
+
+        const ext_api* table = Ecs::Open("inline");
+        CHECK(table != nullptr);
+        seen.transform = table->component_find(table, "client.Transform.1");
+        CHECK(table->on_life(table, EXT_KIND_UNIT, [](const ext_life* life) {
+            if (life->event == EXT_LIFE_ENTER) {
+                seen.enters += life->count;
+            } else if (life->event == EXT_LIFE_LEAVE) {
+                seen.leaves += life->count;
+                const ext_transform* transform = static_cast<const ext_transform*>(life->api->get(life->api, life->entities[0], seen.transform));
+                seen.leaveX = transform ? transform->x : -1.0f;
+            }
+        }, nullptr) == EXT_OK);
+        Frame();
+        uint32_t enters = seen.enters;
+        CHECK(enters > 0 && seen.leaves == 0);
+
+        // An object back from the lazy list that is not complete for a frame (its PostReenable waits): it leaves, and
+        // it enters again when it is complete, with no other news of it in between.
+        Object* unit = Create(0x5070, 3);
+        Frame();
+        CHECK(seen.enters == enters + 1);
+        Frame([&] { OutOfRange(unit); Return(unit); unit->ready = false; });
+        CHECK(seen.leaves == 1 && seen.enters == enters + 1);
+        CHECK(table->is_alive(table, unit->entity) == 0);
+        Frame();
+        CHECK(seen.leaves == 1 && seen.enters == enters + 1);
+        unit->ready = true;
+        Frame();
+        CHECK(seen.leaves == 1 && seen.enters == enters + 2);
+        CHECK(table->is_alive(table, unit->entity) == 1);
+        Frame();
+        CHECK(seen.leaves == 1 && seen.enters == enters + 2);
+
+        // Out of range in the packet that took its transport away: the leave reads the last place that was right, the
+        // one of its enter here since nothing read it after. Still here, the place is worked out at the call.
+        CHECK(static_cast<const ext_transform*>(table->get(table, unit->entity, seen.transform))->x == static_cast<float>(0x5070));
+        Frame([&] { OutOfRange(unit); s_transportGone = true; });
+        CHECK(seen.leaves == 2 && seen.leaveX == static_cast<float>(0x5070));
+        Frame([&] { Return(unit); });
+        CHECK(seen.enters == enters + 3);
+        CHECK(static_cast<const ext_transform*>(table->get(table, unit->entity, seen.transform))->x == -7.0f);
+        s_transportGone = false;
+        // Destroyed straight from the lazy list, in the frame it went there: the leave comes at once, same rule.
+        CHECK(static_cast<const ext_transform*>(table->get(table, unit->entity, seen.transform))->x == static_cast<float>(0x5070));
+        Frame([&] { OutOfRange(unit); s_transportGone = true; Destroy(unit); });
+        CHECK(seen.leaves == 3 && seen.leaveX == static_cast<float>(0x5070));
+        s_transportGone = false;
+
+        // The last system of a phase goes: the next one of that phase starts at 0, not at the time since the old one.
+        ext_term term = { table->component_find(table, "client.Guid.1"), EXT_READ, 0 };
+        ext_system_fn count = [](const ext_rows* rows) {
+            if (!seen.runs++) {
+                seen.delta = rows->delta;
+            }
+        };
+        CHECK(table->system_create(table, "inline.First", table->phase(table, "AfterEntities"), &term, 1, count, nullptr) == EXT_OK);
+        Frame();
+        Sleep(30);
+        seen.runs = 0;
+        Frame();
+        CHECK(seen.runs > 0 && seen.delta >= 0.02f);
+        Ecs::Close(table);
+        Sleep(30);
+        table = Ecs::Open("inline");
+        CHECK(table != nullptr);
+        term.component = table->component_find(table, "client.Guid.1");
+        CHECK(table->system_create(table, "inline.Second", table->phase(table, "AfterEntities"), &term, 1, count, nullptr) == EXT_OK);
+        seen.runs = 0;
+        seen.delta = -1.0f;
+        Frame();
+        CHECK(seen.runs > 0 && seen.delta == 0.0f);
+        Ecs::Close(table);
+        Frame();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    if (s_faults) {
+        Case("a callback that faults");
+
+        Extension sample;
+        CHECK(Load("sample.dll", &sample));
+
+        for (uint32_t command : { PROBE_FAULT_SYSTEM, PROBE_FAULT_ENTER, PROBE_FAULT_FIELD }) {
+            CHECK(Load("probe.dll", &s_probe));
+            probe = ProbeState(s_probe);
+            Frame();
+            CHECK(Ecs::IsRunning(s_probe.table));
+            probe->command = command;
+            uint32_t runs = probe->system_runs[6] + probe->system_runs[7] + probe->system_runs[2];
+            uint32_t hits = LogLines("was hit 1 times");
+            s_faultExpected = true;
+            Frame([] {
+                Create(0x5060, 3);
+                SetField(s_objects[0x4100], 24, 5);
+                SetField(s_objects[0x4102], 24, 5);
+            });
+            probe->command = PROBE_NONE;
+            CHECK(!Ecs::IsRunning(s_probe.table));
+            s_faultExpected = false;
+            CHECK(s_faultsCaught == 1);
+            s_faultsCaught = 0;
+            uint32_t now = probe->system_runs[6] + probe->system_runs[7] + probe->system_runs[2];
+            Frame();
+            Frame();
+            // Its callbacks stopped at once and for good.
+            CHECK(probe->system_runs[6] + probe->system_runs[7] + probe->system_runs[2] == now);
+            CHECK(command != PROBE_FAULT_SYSTEM || now == runs + 1); // AfterNetwork ran before the fault in Update
+            // Its table answers no more, and the others go on: the sample still counts and logs.
+            CHECK(s_probe.table->phase(s_probe.table, "Update") == 0 && strstr(s_probe.table->last_error(s_probe.table), "removed"));
+            Frame([] { OutOfRange(s_objects[0x4102]); });
+            CHECK(LogLines("was hit 1 times") == hits + 1);
+            Frame([] {
+                Return(s_lazy[0x4102]);
+                SetField(s_objects[0x4100], 24, 100);
+                SetField(s_objects[0x4102], 24, 100);
+                Destroy(s_objects[0x5060]);
+            });
+            // The loader frees it without calling it again.
+            Unload(&s_probe, false);
+            Frame();
+        }
+
+        Unload(&sample);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("a frame function: the field watch bits are worked out again only when a table changes them");
+    {
+        Ecs::SetFrame([] { s_frameCalls++; });
+        CHECK(Load("probe.dll", &s_probe));
+        probe = ProbeState(s_probe);
+        Frame();
+        uint32_t builds = Ecs::s_host->watchBuilds;
+        uint32_t watches = Ecs::g_fieldWatches;
+        uint32_t records = probe->field_records;
+        CHECK(watches > 0);
+
+        for (uint32_t i = 0; i < 10; i++) {
+            Frame([i] { SetField(s_objects[0x4100], 24, 50 + i); });
+        }
+
+        CHECK(Ecs::s_host->watchBuilds == builds);
+        CHECK(probe->field_records == records + 10);
+
+        // A table that comes and one that goes change them at once.
+        Extension sample;
+        CHECK(Load("sample.dll", &sample));
+        CHECK(Ecs::s_host->watchBuilds > builds && Ecs::g_fieldWatches == watches + 1);
+        builds = Ecs::s_host->watchBuilds;
+        Frame();
+        Frame();
+        CHECK(Ecs::s_host->watchBuilds == builds);
+        Unload(&sample);
+        CHECK(Ecs::s_host->watchBuilds > builds && Ecs::g_fieldWatches == watches);
+        builds = Ecs::s_host->watchBuilds;
+        Frame([] { SetField(s_objects[0x4100], 24, 100); });
+        CHECK(Ecs::s_host->watchBuilds == builds && probe->field_records == records + 11);
+
+        if (s_faults) {
+            // One that faults loses its watches at the next BeginFrame.
+            probe->command = PROBE_FAULT_FIELD;
+            s_faultExpected = true;
+            Frame([] { SetField(s_objects[0x4100], 24, 5); });
+            probe->command = PROBE_NONE;
+            s_faultExpected = false;
+            CHECK(s_faultsCaught == 1 && !Ecs::IsRunning(s_probe.table));
+            s_faultsCaught = 0;
+            Frame([] { SetField(s_objects[0x4100], 24, 100); });
+            CHECK(Ecs::s_host->watchBuilds == builds + 1 && Ecs::g_fieldWatches == 0);
+            CHECK(Ecs::WatchedFields(s_objects[0x4100]->entity) == nullptr);
+            Frame();
+            CHECK(Ecs::s_host->watchBuilds == builds + 1);
+            Unload(&s_probe, false);
+        } else {
+            Unload(&s_probe);
+        }
+
+        CHECK(Ecs::g_fieldWatches == 0);
+        Frame();
+        Ecs::SetFrame(nullptr);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("the log of a table from four threads, 200 tables open, 5000 rounds of close and open");
+    {
+        enum { SLOTS = 200, THREADS = 4, ROUNDS = 5000 };
+        // A thread logs through a table only while it holds a pin on its slot, and a slot is closed only when nobody
+        // holds one: so every line is for an open table and must arrive, whatever happens to the other tables.
+        static std::atomic<const ext_api*> tables[SLOTS];
+        static std::atomic<uint32_t> pins[SLOTS];
+        static char names[SLOTS][32];
+        static std::atomic<uint32_t> ready, sent, received, wrong;
+        static std::atomic<bool> stop;
+        ready = 0;
+        sent = 0;
+        received = 0;
+        wrong = 0;
+        stop = false;
+
+        for (int slot = 0; slot < SLOTS; slot++) {
+            tables[slot] = nullptr;
+            pins[slot] = 0;
+        }
+
+        Ecs::SetLog([](const ext_api* table, const char* name, int32_t level, const char* text) {
+            received++;
+            wrong += !table || level != EXT_LOG_INFO || strcmp(name, text) != 0 || !Ecs::InHostCode();
+        });
+        std::vector<std::thread> threads;
+
+        for (uint32_t i = 0; i < THREADS; i++) {
+            threads.emplace_back([i] {
+                uint32_t seed = i * 7919 + 1;
+
+                while (!stop.load()) {
+                    uint32_t open = ready.load();
+
+                    if (!open) {
+                        continue;
+                    }
+
+                    seed = seed * 1664525 + 1013904223;
+                    uint32_t slot = (seed >> 8) % open;
+                    pins[slot]++;
+                    const ext_api* table = tables[slot].load();
+
+                    if (table) {
+                        // Through the table itself, as an extension does.
+                        table->log(table, EXT_LOG_INFO, names[slot]);
+                        sent++;
+                    }
+
+                    pins[slot]--;
+                }
+            });
+        }
+
+        // The list grows under the threads that read it.
+        for (uint32_t slot = 0; slot < SLOTS; slot++) {
+            snprintf(names[slot], sizeof(names[slot]), "t%u-0", slot);
+            const ext_api* table = Ecs::Open(names[slot]);
+            CHECK(table != nullptr);
+            tables[slot] = table;
+            ready = slot + 1;
+        }
+
+        // Then it loses a table anywhere and gains one at its end, 5000 times.
+        for (uint32_t round = 0; round < ROUNDS; round++) {
+            uint32_t slot = (round * 37) % SLOTS;
+            const ext_api* old = tables[slot].exchange(nullptr);
+
+            while (pins[slot].load()) {
+                std::this_thread::yield();
+            }
+
+            Ecs::Close(old);
+            // Closed: its log is still there to call and drops the line.
+            old->log(old, EXT_LOG_INFO, "closed");
+
+            if (round % 16 == 0) {
+                Frame();
+            }
+
+            snprintf(names[slot], sizeof(names[slot]), "t%u-%u", slot, round + 1);
+            const ext_api* table = Ecs::Open(names[slot]);
+            CHECK(table != nullptr && table != old);
+            tables[slot] = table;
+        }
+
+        stop = true;
+
+        for (std::thread& thread : threads) {
+            thread.join();
+        }
+
+        Ecs::SetLog(nullptr);
+
+        for (int slot = 0; slot < SLOTS; slot++) {
+            Ecs::Close(tables[slot].load());
+        }
+
+        printf("  %u lines sent, %u received\n", sent.load(), received.load());
+        CHECK(sent.load() > 0 && sent.load() == received.load());
+        CHECK(wrong.load() == 0);
+        Frame();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("a log function that logs, opens, closes its own table and changes the log function");
+    {
+        static uint32_t depth, lines;
+        static bool opened;
+        depth = 0;
+        lines = 0;
+        opened = false;
+        const ext_api* own = Ecs::Open("own");
+        CHECK(own != nullptr);
+        static Ecs::LogFunc second = [](const ext_api*, const char*, int32_t, const char*) { lines += 100; };
+        Ecs::SetLog([](const ext_api* table, const char*, int32_t, const char*) {
+            lines++;
+
+            // The line it logs itself comes back here, once.
+            if (depth++) {
+                return;
+            }
+
+            table->log(table, EXT_LOG_INFO, "again");
+            const ext_api* other = Ecs::Open("own-other");
+            opened = other != nullptr;
+            Ecs::Close(other);
+            Ecs::SetLog(second);
+            table->log(table, EXT_LOG_INFO, "to the second");
+            Ecs::Close(table);
+            table->log(table, EXT_LOG_INFO, "closed");
+        });
+        own->log(own, EXT_LOG_INFO, "first");
+        CHECK(lines == 102 && opened && !Ecs::IsRunning(own));
+        own->log(own, EXT_LOG_INFO, "after");
+        CHECK(lines == 102);
+        // The name is free, and the new table is not at the address of the old one.
+        const ext_api* again = Ecs::Open("own");
+        CHECK(again != nullptr && again != own);
+        Ecs::Close(again);
+        Ecs::SetLog(nullptr);
+        Frame();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("no world: BeginFrame goes on, nothing else runs; the end with a table open");
+    {
+        CHECK(Load("probe.dll", &s_probe));
+        probe = ProbeState(s_probe);
+        Frame();
+        uint32_t enters = probe->entered_entities;
+        Ecs::WorldLeave();
+        DestroyAll();
+        CHECK(probe->world_leaves == 1 && probe->left_entities == enters);
+        uint32_t runs = 0;
+
+        for (uint32_t phase = 1; phase < 8; phase++) {
+            runs += probe->system_runs[phase];
+        }
+
+        s_frameCalls = 0;
+        Ecs::SetFrame([] { s_frameCalls++; });
+
+        for (int i = 0; i < 10; i++) {
+            Frame();
+        }
+
+        CHECK(s_frameCalls == 10);
+        uint32_t later = 0;
+
+        for (uint32_t phase = 1; phase < 8; phase++) {
+            later += probe->system_runs[phase];
+        }
+
+        CHECK(later == runs);
+        ProbeOk(probe, "no world");
+        Ecs::SetFrame(nullptr);
+        Ecs::Shutdown();
+        FreeLibrary(s_probe.module);
+        CHECK(Ecs::ObjectCount() == 0 && Ecs::Open("x") != nullptr);
+        Ecs::Shutdown();
+    }
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("the end of the world while four threads log");
+    {
+        // The threads keep the function and addresses that go stale: the host never reads through them, and after the
+        // end of a world it finds no table.
+        static std::atomic<const ext_api*> stale[8];
+        static std::atomic<bool> stop;
+        static std::atomic<uint32_t> calls;
+        static void (*log)(const ext_api* api, int32_t level, const char* text);
+        stop = false;
+        calls = 0;
+        std::vector<std::thread> threads;
+
+        for (uint32_t cycle = 0; cycle < 30; cycle++) {
+            Ecs::SetClient(MakeClient());
+
+            for (uint32_t i = 0; i < 64; i++) {
+                char name[16];
+                snprintf(name, sizeof(name), "end-%u", i);
+                const ext_api* table = Ecs::Open(name);
+                CHECK(table != nullptr);
+                log = table->log;
+                stale[i % 8] = table;
+            }
+
+            if (!cycle) {
+                for (uint32_t i = 0; i < 4; i++) {
+                    threads.emplace_back([i] {
+                        for (uint32_t line = i; !stop.load(); line++) {
+                            log(stale[line % 8].load(), EXT_LOG_INFO, "late");
+                            calls++;
+                        }
+                    });
+                }
+            }
+
+            Sleep(2);
+            Ecs::Shutdown();
+        }
+
+        stop = true;
+
+        for (std::thread& thread : threads) {
+            thread.join();
+        }
+
+        CHECK(calls.load() > 0 && Ecs::ObjectCount() == 0);
+        s_log.clear();
+    }
+
+
+    printf("RESULT %s: %d failed of %d checks\n", s_failures.load() ? "FAIL" : "PASS", s_failures.load(), s_checks.load());
+    return s_failures.load() ? 1 : 0;
+}

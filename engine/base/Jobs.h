@@ -15,7 +15,7 @@
  * - It writes only what belongs to its own elements. Two elements may run at the same time, in any order, so what depends
  *   on the order (lists, random numbers of a shared sequence, sums) is done before or after, by the caller.
  * - It does not call the game, the graphics device, nor what allocates in a known order. JOBS_ASSERT_SERIAL() guards such
- *   functions in debug-feature builds.
+ *   functions in debug-feature builds. One function of the device is made for the loops: CGxDevice::PlaceBonesEarly.
  */
 namespace Jobs {
     typedef void (*RangeFunc)(void* context, uint32_t begin, uint32_t end);

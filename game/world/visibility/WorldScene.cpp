@@ -1,4 +1,5 @@
 #include "engine/base/Profile.h"
+#include "game/ecs/Ecs.h"
 #include "game/world/visibility/WorldScene.h"
 #include <new>
 #include "engine/base/Handle.h"
@@ -3422,6 +3423,7 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
     }
     CWorldScene::UpdateSortedModels();
     CWorldScene::RunEntityLogic();
+    Ecs::RunPhase(Ecs::PHASE_AFTER_ENTITIES);
 #ifdef WOWDECOMP_DEBUG_FEATURES
     EntityFrameTraceEndLogic();
 #endif

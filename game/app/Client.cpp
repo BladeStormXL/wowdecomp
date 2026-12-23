@@ -70,6 +70,8 @@
 #include "engine/base/CDataStore.h"
 #include "engine/math/C3Vector.h"
 #include "game/network/Types.h"
+#include "game/ecs/Ecs.h"
+#include "game/entities/objects/ObjectEcs.h"
 #include "game/entities/movement/Movement.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
@@ -130,6 +132,7 @@
 #include "game/app/WowSysMessageOutput.h"
 #include "GameVersion.h"
 #include "game/app/DebugFeatures.h"
+#include "game/extensions/Tables.h"
 
 namespace {
 
@@ -441,8 +444,10 @@ static void MovementInit() {
 // OFFSET: 0x00401FD0
 static int32_t PollNet(const void* data, void* param) {
     PROFILE_ZONE_N("Net poll");
+    Ecs::RunPhase(Ecs::PHASE_BEGIN_FRAME);
     RealmConnection::PollNet(nullptr, nullptr);
     WardenClient_Process();
+    Ecs::RunPhase(Ecs::PHASE_AFTER_NETWORK);
     return 1;
 }
 
@@ -810,6 +815,8 @@ void StartupReport(bool firstRun) {
 // VERIFY: 2b64aabf manual
 // OFFSET: 0x00403B70
 static int32_t LoadNewWorld(const void* data, void* param) {
+    // Port: every object is still whole here, and this can be the middle of a packet.
+    Ecs::WorldLeave();
     ClientServices::Connection()->CharacterSetInGame(0);
     MovementDestroy();
     EventUnregister(EVENT_ID_IDLE, MovementIdleMoveUnits);
@@ -835,6 +842,7 @@ static int32_t LoadNewWorld(const void* data, void* param) {
     SI2::SetWeatherKitID(-1);
     Spell_C_ClearCooldowns();
     ClntObjMgrInitializeStd(s_zoneID);
+    Ecs::WorldEnter(s_zoneID);
     MovementInit();
     CloseAllLootRolls();
     CGPartyInfo::CheckClearLFGSlot();
@@ -1211,6 +1219,7 @@ void ClientInitializeGame(uint32_t mapId, C3Vector position) {
     AccountDataInitialize(false);
     ClntObjMgrInitializeShared();
     ClntObjMgrInitializeStd(mapId);
+    Ecs::WorldEnter(mapId);
     CGUnit_C::ClientInitialize();
     SI2::InitZoneSoundsHandler();
     SI2::InitZoneIntros();
@@ -1493,6 +1502,8 @@ void ClientDestroyGame(int32_t charSelect, int32_t resumeGlue, int32_t loginErro
         return;
     }
 
+    Ecs::WorldLeave();
+
     s_botCheckEnabled = 0;
     EventUnregister(EVENT_ID_IDLE, ClientIdle);
     ClientServices::ClearMessageHandler(SMSG_NOTIFICATION);
@@ -1573,6 +1584,8 @@ void ClientDestroyGame(int32_t charSelect, int32_t resumeGlue, int32_t loginErro
 static int32_t DestroyEngineCallback(const void* data, void* param) {
     STORM_ASSERT(EventIsContextInteractive());
 
+    // Port: the last moment at which the script system, the graphics device and the archives are all there.
+    Ecs::ExtensionHostStage(EXT_HOST_STAGE_CLOSING);
     RemoveConsoleDeviceDefaultCallback(SetDefaults);
 
     {
@@ -1666,6 +1679,8 @@ bool InitializeGlobal() {
     SStrPrintf(dataPath, sizeof(dataPath), "%s%s", s_dataDirectories[0], locale->m_stringValue.m_str);
     SFile::SetDataPathAlternate(dataPath);
     SFile::RebuildHash();
+    // Port: the extension host may still decide what is mounted.
+    Ecs::ExtensionHostStage(EXT_HOST_STAGE_ARCHIVES);
     OpenArchives();
 #line 1760
 
@@ -1717,6 +1732,8 @@ bool InitializeGlobal() {
 
     g_startup_StringsDB.Load(__FILE__, __LINE__);
 
+    // Port: archives and settings are read; the graphics device is made just below.
+    Ecs::ExtensionHostStage(EXT_HOST_STAGE_ENGINE);
     ConsoleDeviceInitialize(CLIENT_NAME, 1, 1);
 
     OsIMEInitialize();
@@ -1759,6 +1776,8 @@ void BeginCloseGame() {
 int32_t CommonMain() {
     StormInitialize();
     SErrCatchUnhandledExceptions();
+    // Port: the world of entities, before anything that may want a table of it. It needs the allocator only.
+    EcsClientInitialize();
     CreateNamedEventA("Blizzard Entertainment World of Warcraft", 0);
 
     int32_t option = 1;
@@ -1768,6 +1787,10 @@ int32_t CommonMain() {
 
     OsSystemEnableCpuLog();
     SetPaths();
+    // Port: the optional DLL that loads the extensions, once the current folder is the client's, where its log goes.
+    // The tables it may ask for by name are published first.
+    ExtensionTables::Publish();
+    Ecs::ExtensionHostLoad();
 
     uint32_t sendErrorLogs = 1;
 
@@ -1788,6 +1811,8 @@ int32_t CommonMain() {
         BeginCloseGame();
     }
 
+    Ecs::ExtensionHostStop();
+    Ecs::Shutdown();
     StormDestroy();
 
     if (SFile::IsTrial()) {

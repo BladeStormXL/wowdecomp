@@ -76,6 +76,13 @@ void FrameScript_SignalEvent(uint32_t index, lua_State* L, int32_t argCount);
 char* FrameScript_Sprintf(lua_State* L, int32_t index, char* buffer, uint32_t bufferLen);
 void FrameScript_UnregisterFunction(const char* name);
 void FrameScript_UnregisterScriptEvent(FrameScript_Object* object, FrameScript_EventObject* event);
+
+/** Called at the end of FrameScript_Initialize with each new context, before anything of the interface runs. Null: none. */
+void FrameScript_SetContextCallback(void (*callback)(lua_State* L));
+/** How many indexes the event table in place has; 0 when there is none. */
+uint32_t FrameScript_GetEventCount();
+/** The index of an event of the table in place, by name without case, or -1. `hint` is looked at first; -1 for none. */
+int32_t FrameScript_GetEventIndex(const char* name, int32_t hint);
 void SetDecimalConversion(int32_t convert);
 void vFrameScript_SignalEvent(uint32_t index, const char* format, va_list args);
 

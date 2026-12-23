@@ -38,6 +38,7 @@
 #include "game/network/login/LoginResponse.h"
 #include "game/network/client-services/AccountData.h"
 #include "GameVersion.h"
+#include "game/extensions/Tables.h"
 
 // STATIC: 0x00AD91F0
 static const char* s_errorTokens[] = {
@@ -1314,6 +1315,9 @@ void ClientConnection::HandleCharacterCreate(uint8_t result) {
 // VERIFY: 28ca124a manual
 // OFFSET: 0x006B1620
 void ClientConnection::RequestCharacterCreate(const CHARACTER_CREATE_INFO& info) {
+    // What an extension has to tell the server about the character goes before the request.
+    ExtensionTables::CharacterCreate();
+
     this->Initiate(COP_CREATE_CHARACTER, CHAR_CREATE_IN_PROGRESS, nullptr);
 
     if (!this->m_connected) {

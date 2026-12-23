@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <windows.h>
 #include "engine/storm/stpl.h"
+#include "game/entities/manager/FieldObservers.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/units/Types.h"
 #include "game/network/Types.h"
@@ -21,25 +22,7 @@ enum HANDLER_PRIORITY : int32_t {
     HANDLER_PRIORITY_HIGH = 1,
 };
 
-typedef int32_t (*MIRRORHANDLERFUNC)(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param);
 typedef int32_t (*OBJECTENUMFUNC)(WOWGUID guid, void* param);
-
-struct CMirrorHandler : public TSLinkedNode<CMirrorHandler> {
-    /* 0008 */ TSLink<CMirrorHandler> link2;
-    /* 0010 */ MIRRORHANDLERFUNC handler;
-    /* 0014 */ void* functionParam;
-    /* 0018 */ uint32_t count;
-    /* 001C */ uint32_t fieldByteOffset;
-    /* 0020 */ uint32_t mirrorByteOffset;
-    /* 0024 */ uint32_t fieldByteSize;
-    /* 0028 */ uint32_t linkPositionSelector;
-    /* 002C */ uint8_t dispatching;
-    /* 002D */ uint8_t deletePending;
-    /* 002E */ uint8_t alwaysFire;
-    /* 002F */ uint8_t unknown_002F;
-
-    ~CMirrorHandler();
-};
 
 class ObjectMgr {
     public:
