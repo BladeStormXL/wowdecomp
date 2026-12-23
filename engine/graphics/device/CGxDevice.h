@@ -169,6 +169,8 @@ class CGxDevice {
     /* 2960 */ uint32_t m_cursor [1024];
     /* 3960 */ CGxTex* m_cursorTexture;
     /* 3964 */ float m_cursorDepth;
+    /// The card has little memory left: what the picture does without is not kept in it.
+    bool m_videoMemoryIsShort = false;
 
     protected:
     virtual void ITexMarkAsUpdated(CGxTex* texId);

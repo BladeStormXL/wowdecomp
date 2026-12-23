@@ -35,6 +35,14 @@ struct Features {
 };
 
 /**
+ * The bytes of video memory the process has, and those it can have before Windows moves some of them out.
+ */
+struct VideoMemoryUse {
+    uint64_t used = 0;
+    uint64_t budget = 0;
+};
+
+/**
  * The instance, the GPU, the device and its queue: everything that lives as long as the graphics device.
  */
 class Context {
@@ -86,6 +94,11 @@ class Context {
     void DestroyImage(Image& image);
 
     /**
+     * Asks the driver: not for every frame. WOW_VK_BUDGET (debug features) is the budget in MB of a smaller card.
+     */
+    VideoMemoryUse VideoMemoryInUse();
+
+    /**
      * The largest sample count up to @p count that colour and depth targets both support.
      */
     VkSampleCountFlagBits Samples(uint32_t count) const;
@@ -107,6 +120,7 @@ class Context {
     bool ChooseGpu(Selection& selection);
 
     VkDebugUtilsMessengerEXT m_messenger = VK_NULL_HANDLE;
+    uint32_t m_budgetNumber = 0;
 };
 
 /**

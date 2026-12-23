@@ -9,6 +9,7 @@
 #include "engine/graphics/device/vulkan/Notice.h"
 #include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
 #include "engine/platform/OsFile.h"
+#include "engine/platform/PreciseSleep.h"
 #include "engine/storm/storm.h"
 
 CGxDevice* CreateCGxDeviceVulkan() {
@@ -538,8 +539,29 @@ void CGxDeviceVulkan::ISceneBegin() {
     }
 }
 
+void CGxDeviceVulkan::ICheckVideoMemory() {
+    constexpr uint64_t PERIOD_NS = 1000000000;
+    const uint64_t now = OsGetTimeNs();
+
+    if (now - this->m_videoMemoryCheckedNs < PERIOD_NS) {
+        return;
+    }
+
+    this->m_videoMemoryCheckedNs = now;
+    const GxVk::VideoMemoryUse use = this->m_vk.VideoMemoryInUse();
+    // Two limits, so that what is given back does not end the shortage that had it given back.
+    const bool isShort = use.used > use.budget / 100 * (this->m_videoMemoryIsShort ? 80 : 90);
+
+    if (isShort != this->m_videoMemoryIsShort) {
+        CGxDevice::Log("Vulkan: video memory is %s: %llu MB in use of the %llu Windows gives", isShort ? "short" : "no longer short", static_cast<unsigned long long>(use.used >> 20),
+            static_cast<unsigned long long>(use.budget >> 20));
+        this->m_videoMemoryIsShort = isShort;
+    }
+}
+
 void CGxDeviceVulkan::ScenePresent() {
     if (this->m_context) {
+        this->ICheckVideoMemory();
         int32_t scrShotClick = this->m_scrShotClick;
 
         CGxDevice::ScenePresent();

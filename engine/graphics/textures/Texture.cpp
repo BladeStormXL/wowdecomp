@@ -1327,14 +1327,16 @@ void AsyncTextureHandler() {
 // VERIFY: 7872daab manual
 // OFFSET: 0x004B6AE0
 void TextureCacheUpdate() {
+    // Nothing on the screen uses these textures: a card that runs out of memory keeps none.
+    const int32_t maxSize = g_theGxDevicePtr->m_videoMemoryIsShort ? 0 : s_gxTexCacheMaxSize;
     int32_t destroyed = 0;
     int32_t pressure;
 
-    if (!s_gxTexCacheMaxSize) {
+    if (!maxSize) {
         pressure = 1;
-    } else if (s_gxTexCacheSize > 2 * s_gxTexCacheMaxSize) {
+    } else if (s_gxTexCacheSize > 2 * maxSize) {
         pressure = 2;
-    } else if (s_gxTexCacheSize > s_gxTexCacheMaxSize) {
+    } else if (s_gxTexCacheSize > maxSize) {
         pressure = 1;
     } else {
         return;
@@ -1342,11 +1344,11 @@ void TextureCacheUpdate() {
 
     int32_t maxDestroyed = pressure > 1 ? 32 : 16;
 
-    for (int32_t x = 0; x < 6 && s_gxTexCacheSize > s_gxTexCacheMaxSize; x++) {
-        for (int32_t y = 0; y < 6 && s_gxTexCacheSize > s_gxTexCacheMaxSize; y++) {
+    for (int32_t x = 0; x < 6 && s_gxTexCacheSize > maxSize; x++) {
+        for (int32_t y = 0; y < 6 && s_gxTexCacheSize > maxSize; y++) {
             CGxTexCache* gxTexCache = s_gxTexCache[x][y].Head();
 
-            while (gxTexCache && destroyed < maxDestroyed && s_gxTexCacheSize > s_gxTexCacheMaxSize) {
+            while (gxTexCache && destroyed < maxDestroyed && s_gxTexCacheSize > maxSize) {
                 s_gxTexCacheSize -= gxTexCache->size;
                 STORM_ASSERT(gxTexCache->gxTex);
                 GxTexDestroy(gxTexCache->gxTex);

@@ -91,16 +91,25 @@ static bool LoadLoader() {
     return true;
 }
 
-static uint64_t VideoMemory(const VkPhysicalDeviceMemoryProperties& memory) {
-    uint64_t largest = 0;
+/**
+ * The largest heap of the GPU's own: a card has a second one, small, for what the processor writes.
+ */
+static uint32_t VideoHeap(const VkPhysicalDeviceMemoryProperties& memory) {
+    uint32_t largest = 0;
 
     for (uint32_t i = 0; i < memory.memoryHeapCount; i++) {
-        if (memory.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) {
-            largest = std::max<uint64_t>(largest, memory.memoryHeaps[i].size);
+        const bool better = !(memory.memoryHeaps[largest].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) || memory.memoryHeaps[i].size > memory.memoryHeaps[largest].size;
+
+        if ((memory.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) && better) {
+            largest = i;
         }
     }
 
     return largest;
+}
+
+static uint64_t VideoMemory(const VkPhysicalDeviceMemoryProperties& memory) {
+    return memory.memoryHeaps[VideoHeap(memory)].size;
 }
 
 /**
@@ -803,6 +812,16 @@ void Context::DestroyImage(Image& image) {
     }
 
     image = Image();
+}
+
+VideoMemoryUse Context::VideoMemoryInUse() {
+    const uint32_t heap = VideoHeap(this->m_memory);
+    VmaBudget budgets[VK_MAX_MEMORY_HEAPS] = {};
+    // The allocator asks the driver again at each new number, and otherwise adds up its own allocations.
+    vmaSetCurrentFrameIndex(this->m_allocator, ++this->m_budgetNumber);
+    vmaGetHeapBudgets(this->m_allocator, budgets);
+    const std::string forced = Forced("WOW_VK_BUDGET");
+    return { budgets[heap].usage, forced.empty() ? budgets[heap].budget : strtoull(forced.c_str(), nullptr, 10) << 20 };
 }
 
 VkSampleCountFlagBits Context::Samples(uint32_t count) const {
