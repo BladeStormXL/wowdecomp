@@ -5,8 +5,6 @@
 #include <cstdint>
 
 enum CMDOPT {
-    CMD_D3D = 0,
-    CMD_D3D9EX = 1,
     CMD_DATA_DIR = 2,
     CMD_NO_LAG_FIX = 3,
     CMD_LOADFILE = 4,

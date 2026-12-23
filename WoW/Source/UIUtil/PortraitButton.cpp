@@ -802,7 +802,7 @@ void RenderPortraitTexture(CSimpleTexture* texture, CGUnit_C* unit) {
         black.r = 0;
         black.a = 0xFF;
         GxSceneClear(GxBufferBit_Depth, black);
-    } else if (g_theGxDevicePtr->DeviceApi() != GxApi_D3d10 && g_theGxDevicePtr->DeviceApi() != GxApi_D3d11) {
+    } else {
         CiRect rect;
         rect.minY = 0;
         rect.minX = 0;

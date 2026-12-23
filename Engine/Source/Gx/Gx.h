@@ -56,9 +56,7 @@ struct GxDrawListEntry {
     GxDrawListEntry();
 };
 
-CGxDevice* CreateCGxDeviceD3d();
-CGxDevice* CreateCGxDeviceD3d9Ex();
-CGxDevice* CreateGxDevice(EGxApi api, GxWindowProc windowProc, const CGxFormat& format);
+CGxDevice* CreateGxDevice(GxWindowProc windowProc, const CGxFormat& format);
 // INLINED
 inline const CGxCaps& GxCaps() {
     return g_theGxDevicePtr->Caps();
@@ -147,7 +145,6 @@ void GxDraw(CGxBatch* batch, int32_t count);
 void GxDevDestroy(CGxDevice* device);
 void GxDrawLockedElements();
 void GxDrawLockedElements(EGxPrim primType, uint32_t indexCount, const uint16_t* indices);
-extern const char* g_gxApiNames[GxApis_Last];
 
 BlitFormat GxGetBlitFormat(EGxTexFormat format);
 uint32_t GxGetMaxFPS();
@@ -198,8 +195,6 @@ void GxXformView(C44Matrix& matrix);
 void GxXformViewport(float& minX, float& maxX, float& minY, float& maxY, float& minZ, float& maxZ);
 void GxXformViewProj(C44Matrix& matrix);
 void GxXformViewProjNativeTranspose(C44Matrix& matrix);
-int32_t GxApiSupported(EGxApi api);
-EGxApi GxDefaultApi();
 uint32_t GxCalcTexelStrideInBytes(EGxTexFormat format, uint32_t width);
 uint32_t GxVertexAttribOffset(EGxVertexBufferFormat format, EGxVertexAttrib attrib);
 uint32_t GxVertexSize(EGxVertexBufferFormat format);

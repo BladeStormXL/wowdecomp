@@ -11,7 +11,6 @@ class SFileImpl;
 enum STARTUP_STRING_ID : int32_t {
     STARTUP_STRING_NONE = 0, // ClientPostClose: no message box
     MSG_TITLE_WOW = 1,
-    MSG_GX_INIT_FAILED_D3D = 2,
     MSG_GX_INIT_FAILED = 3,
     MSG_HW_UNSUPPORTED = 4,
     MSG_HW_CHANGED = 5,

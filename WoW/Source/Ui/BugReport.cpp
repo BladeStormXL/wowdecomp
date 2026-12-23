@@ -211,7 +211,6 @@ static void ReportBuild(FILE* file) {
     fprintf(file, "  FrameXML sig    %s (%d)\n", signatureText, signature);
     fprintf(file, "  os              %s\n", os);
     fprintf(file, "  locale          %s\n", CVarString("locale"));
-    fprintf(file, "  gxApi           %s\n", CVarString("gxApi"));
     fprintf(file, "  gxResolution    %s  gxWindow %s\n", CVarString("gxResolution"), CVarString("gxWindow"));
     fprintf(file, "  realmlist       %s\n", CVarString("realmList"));
     fprintf(file, "  realm           %s\n", ClientServices::GetSelectedRealmName() ? ClientServices::GetSelectedRealmName() : "");

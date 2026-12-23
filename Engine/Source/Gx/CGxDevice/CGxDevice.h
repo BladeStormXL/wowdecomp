@@ -102,7 +102,6 @@ class CGxDevice {
     /* 0184 */ TSGrowableArray<GxDeviceCallback> m_deviceRestoredCallbacks;
     /* 0194 */ TSGrowableArray<GxDeviceCallback> m_textureRecreationCallbacks;
     /* 01A4 */ TSGrowableArray<GxDeviceCallback> m_stereoChangedCallbacks;
-    /* 01B4 */ EGxApi m_api;
     /* 01B8 */ uint32_t m_cpuFeatures;
     /* 01BC */ CGxFormat m_format;
     /* 0214 */ CGxCaps m_caps;
@@ -262,15 +261,11 @@ class CGxDevice {
     static uint32_t m_logBytes;
 
     static int32_t AdapterDesktopMode(CGxMonitorMode& mode);
-    static int32_t AdapterFormats(EGxApi api, TSGrowableArray<CGxFormat>& formats);
+    static int32_t AdapterFormats(TSGrowableArray<CGxFormat>& formats);
     static int32_t AdapterMonitorModes(TSGrowableArray<CGxMonitorMode>& modes);
     static int32_t AdjustWindowRectToWorkArea(float aspectRatio, C2iVector* adjust, tagRECT* rect);
-    static int32_t D3d9ExAdapterFormats(TSGrowableArray<CGxFormat>& formats);
-    static int32_t D3dAdapterFormats(TSGrowableArray<CGxFormat>& formats);
     static int32_t DeviceAdapterID(uint16_t& vendorID, uint16_t& deviceID, uint32_t& driverVersionHi, uint32_t& driverVersionLo);
     static int32_t DeviceAdapterInfer(uint16_t& deviceID);
-    static int32_t FormatExists(TSGrowableArray<CGxFormat>& formats, const CGxFormat& format);
-    static int32_t VulkanAdapterFormats(TSGrowableArray<CGxFormat>& formats);
     static void ClampRectBottom(CiRect& windowRect);
     static void ClampRectBottomByAspect(CiRect& windowRect);
     static void ClampRectLeftByAspect(CiRect& windowRect);
@@ -313,7 +308,6 @@ class CGxDevice {
     void TexSetWrap(CGxTex* texId, EGxTexWrapMode wrapU, EGxTexWrapMode wrapV);
     void ClipPlaneSet(uint32_t index, const C4Plane& plane);
     void CursorSetDepth(float depth);
-    EGxApi DeviceApi();
     uint32_t DeviceBaseMipLevel();
     void DeviceClearScreenShot();
     void DeviceGamma(CGxGammaRamp& ramp);

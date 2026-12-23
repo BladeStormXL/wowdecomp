@@ -3,7 +3,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <malloc.h>
-#include "Engine/Source/Base/CmdLine.h"
 #include "Engine/Source/Base/Types.h"
 #include "Engine/Source/ConsoleBase/ConsoleVar.h"
 #include "Engine/Source/FrameScript/FrameScript.h"
@@ -223,28 +222,6 @@ static void SetupMultisampleFormats() {
         return;
     }
 
-    EGxApi api = GxDefaultApi();
-    CVar* gxApi = CVar::Lookup("gxApi");
-
-    if (gxApi) {
-        const char* name = gxApi->m_stringValue.m_str;
-
-        for (int32_t i = GxApi_D3d9; i < GxApis_Last; i++) {
-            if (GxApiSupported(static_cast<EGxApi>(i)) && !SStrCmpI(name, g_gxApiNames[i], STORM_MAX_STR)) {
-                api = static_cast<EGxApi>(i);
-                break;
-            }
-        }
-    }
-
-    if (CmdLineGetBool(CMD_D3D) && GxApiSupported(GxApi_D3d9)) {
-        api = GxApi_D3d9;
-    }
-
-    if (CmdLineGetBool(CMD_D3D9EX) && GxApiSupported(GxApi_D3d9Ex)) {
-        api = GxApi_D3d9Ex;
-    }
-
     int32_t colorBits = 0;
     int32_t depthBits = 0;
 
@@ -263,7 +240,7 @@ static void SetupMultisampleFormats() {
     CVar::Lookup("gxMultisample");
 
     TSGrowableArray<CGxFormat> formats;
-    CGxDevice::AdapterFormats(api, formats);
+    CGxDevice::AdapterFormats(formats);
 
     for (uint32_t i = 0; i < formats.Count(); i++) {
         C3iVector format;

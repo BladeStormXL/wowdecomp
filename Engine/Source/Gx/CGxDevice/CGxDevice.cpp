@@ -551,12 +551,10 @@ void CGxDevice::ICursorDraw() {
     float top = 1.0f - static_cast<float>(y - this->m_cursorHotspotY) * invHeight;
     float bottom = 1.0f - static_cast<float>(y - this->m_cursorHotspotY + 32) * invHeight;
 
-    if (this->m_api == GxApi_D3d9 || this->m_api == GxApi_D3d9Ex || this->m_api == GxApi_Vulkan) {
-        left -= invWidth * 0.5f;
-        right -= invWidth * 0.5f;
-        top += invHeight * 0.5f;
-        bottom += invHeight * 0.5f;
-    }
+    left -= invWidth * 0.5f;
+    right -= invWidth * 0.5f;
+    top += invHeight * 0.5f;
+    bottom += invHeight * 0.5f;
 
     float* v = reinterpret_cast<float*>(vertices);
 
@@ -627,12 +625,6 @@ void CGxDevice::XformPush(EGxXform xf) {
     stack.m_mtx[stack.m_level] = stack.m_mtx[stack.m_level - 1];
     stack.m_flags[stack.m_level] = stack.m_flags[stack.m_level - 1];
     stack.m_dirty = 1;
-}
-
-// VERIFY: a5c0394a auto
-// OFFSET: 0x00682D20
-EGxApi CGxDevice::DeviceApi() {
-    return this->m_api;
 }
 
 // VERIFY: 8d0aae56 manual
@@ -1579,7 +1571,6 @@ CGxDevice::CGxDevice() : m_defWindowRect(), m_curWindowRect(), m_viewport(), m_s
     this->IRsInit();
     this->m_frameCount = 0;
     this->m_primType = GxPrims_Last;
-    this->m_api = GxApis_Last;
     this->m_windowProc = nullptr;
     this->m_cpuFeatures = OsGetProcessorFeatures();
     memset(&this->m_caps, 0, sizeof(this->m_caps));
@@ -2058,20 +2049,6 @@ uint32_t CGxDevice::ITexBitsSize(CGxTex* texId, uint32_t width, uint32_t height)
     }
 
     return size;
-}
-
-// VERIFY: 4e7d27bc auto
-// OFFSET: 0x00683F60
-int32_t CGxDevice::FormatExists(TSGrowableArray<CGxFormat>& formats, const CGxFormat& format) {
-    for (uint32_t i = 0; i < formats.Count(); i++) {
-        CGxFormat& entry = formats[i];
-
-        if (entry.colorFormat == format.colorFormat && entry.depthFormat == format.depthFormat && entry.multisampleCount == format.multisampleCount) {
-            return 1;
-        }
-    }
-
-    return 0;
 }
 
 // VERIFY: 7045de90 manual

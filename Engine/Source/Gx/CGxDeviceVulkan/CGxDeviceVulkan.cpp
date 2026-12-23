@@ -20,7 +20,6 @@ CGxDevice* CreateCGxDeviceVulkan() {
 }
 
 CGxDeviceVulkan::CGxDeviceVulkan() {
-    this->m_api = GxApi_Vulkan;
     this->m_caps.m_colorFormat = GxCF_argb;
     this->m_caps.m_buffering = 1;
     this->DeviceCreatePools();
