@@ -1,5 +1,6 @@
 #include "engine/graphics/device/vulkan/Bones.h"
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <xmmintrin.h>
 
@@ -89,19 +90,12 @@ bool Bones::ReserveInstances(uint32_t capacity) {
     return true;
 }
 
-bool Bones::Place(GxBonePlace& place, const C44Matrix* bones, uint32_t count) {
-    if (place.generation == s_generation) {
-        return true;
-    }
-
-    place.generation = 0;
-
-    if (this->m_boneCount + count > this->m_slots[this->m_slot].boneCapacity && !this->ReserveBones((this->m_boneCount + count) * 2)) {
-        return false;
-    }
-
+/**
+ * Copies a model's bones where there is room for them, and says so in its place.
+ */
+void Bones::Write(GxBonePlace& place, uint32_t first, const C44Matrix* bones, uint32_t count) {
     // The three rows a program reads of each matrix, bit for bit. The memory may be write combined: in order, never read.
-    float* rows = reinterpret_cast<float*>(this->m_slots[this->m_slot].bones.mapped + static_cast<size_t>(this->m_boneCount) * BONE_BYTES);
+    float* rows = reinterpret_cast<float*>(this->m_slots[this->m_slot].bones.mapped + static_cast<size_t>(first) * BONE_BYTES);
 
     for (uint32_t i = 0; i < count; i++, rows += GXVK_BONE_ROWS * 4) {
         const float* matrix = &bones[i].a0;
@@ -115,10 +109,34 @@ bool Bones::Place(GxBonePlace& place, const C44Matrix* bones, uint32_t count) {
         _mm_store_ps(rows + 8, c);
     }
 
-    place.first = this->m_boneCount;
+    place.first = first;
     place.generation = s_generation;
+}
+
+bool Bones::Place(GxBonePlace& place, const C44Matrix* bones, uint32_t count) {
+    if (place.generation == s_generation) {
+        return true;
+    }
+
+    place.generation = 0;
+
+    if (this->m_boneCount + count > this->m_slots[this->m_slot].boneCapacity && !this->ReserveBones((this->m_boneCount + count) * 2)) {
+        return false;
+    }
+
+    this->Write(place, this->m_boneCount, bones, count);
     this->m_boneCount += count;
     return true;
+}
+
+void Bones::PlaceEarly(GxBonePlace& place, const C44Matrix* bones, uint32_t count) {
+    // Nothing else is shared: the loop that runs the jobs orders the copies before the draws.
+    const uint32_t first = std::atomic_ref<uint32_t>(this->m_boneCount).fetch_add(count, std::memory_order_relaxed);
+
+    // Without room the number still grows: the buffer that Place makes then has room for all that asked.
+    if (first + count <= this->m_slots[this->m_slot].boneCapacity) {
+        this->Write(place, first, bones, count);
+    }
 }
 
 bool Bones::AddInstances(const uint32_t* firstBones, uint32_t count, uint32_t& record) {

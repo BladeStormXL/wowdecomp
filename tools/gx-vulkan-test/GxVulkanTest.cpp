@@ -413,6 +413,17 @@ static void CheckBones(Test& test) {
     Expect(bones.Place(large, matrices, 40000) && bones.Places().rows != rows && large.generation != first.generation, "a full buffer is replaced, and the places in it end");
     Expect(bones.Place(first, matrices, 100) && first.generation == large.generation && first.first == 40000, "a model of the old buffer is written in the new one");
 
+    // There is room for twice the 40250 bones asked for at the last growth, and 40100 are used.
+    GxBonePlace early;
+    GxBonePlace last;
+    GxBonePlace none;
+    bones.PlaceEarly(early, matrices, 100);
+    bones.PlaceEarly(last, matrices, 40000);
+    bones.PlaceEarly(none, matrices, 1000);
+    Expect(early.generation == first.generation && early.first == 40100 && last.generation == first.generation && last.first == 40200 && none.generation == 0,
+        "a job places the bones there is room for, and no others");
+    Expect(bones.Place(none, matrices, 1000) && none.first == 0 && none.generation != early.generation, "the draw makes the room that a job did not find");
+
     test.frames.Submit();
     bones.Begin();
     Expect(bones.Place(second, matrices, 50) && second.first == 0 && second.generation != first.generation, "another submission starts over");

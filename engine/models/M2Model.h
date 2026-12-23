@@ -351,6 +351,11 @@ class CM2Model {
     int32_t BoneHasParent(uint32_t boneId);
     void BonesChanged() { this->m_bonePlace.generation = 0; }
     /**
+     * Copies the bones for the GPU once they are animated, if the model draws: on the thread that animates it, which has
+     * them in its cache. The draw does what is left.
+     */
+    void PlaceBonesEarly();
+    /**
      * Copies the bones for the GPU, unless it was done since they last changed.
      *
      * @param firstBone  receives the number of the bone that the program of a skin section takes for bone 0

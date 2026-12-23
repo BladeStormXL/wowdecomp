@@ -222,6 +222,12 @@ class CGxDevice {
      */
     virtual bool PlaceBones(GxBonePlace& place, const C44Matrix* bones, uint32_t count);
     /**
+     * Copies the bones of a model whose place is no longer good, before the draw asks for them. The jobs that animate the
+     * models call it, several at once, while nothing else uses the device. Without room it does nothing: PlaceBones makes
+     * some.
+     */
+    virtual void PlaceBonesEarly(GxBonePlace& place, const C44Matrix* bones, uint32_t count);
+    /**
      * Draws an indexed batch once for each of several models, in their order. The vertex program finds the bones of each
      * where they were placed, instead of in c31 and above; a vertex names a bone by its number in the model.
      *

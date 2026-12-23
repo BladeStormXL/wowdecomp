@@ -128,6 +128,9 @@ bool CGxDevice::PlaceBones(GxBonePlace& place, const C44Matrix* bones, uint32_t 
     return false;
 }
 
+void CGxDevice::PlaceBonesEarly(GxBonePlace& place, const C44Matrix* bones, uint32_t count) {
+}
+
 void CGxDevice::DrawBones(CGxBatch* batch, const uint32_t* firstBones, uint32_t instances) {
 }
 

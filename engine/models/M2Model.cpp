@@ -2917,6 +2917,12 @@ void CM2Model::RenderModelBatchesForProjectedTexture() {
     }
 }
 
+void CM2Model::PlaceBonesEarly() {
+    if (this->m_runtimeFlags & M2_FLAGS::M2_DRAW_ENABLED) {
+        g_theGxDevicePtr->PlaceBonesEarly(this->m_bonePlace, this->m_boneMatrices, this->m_shared->m_data->bones.count);
+    }
+}
+
 bool CM2Model::PlaceBones(const M2SkinSection* section, uint32_t& firstBone) {
     const M2Data* data = this->m_shared->m_data;
 
@@ -4787,6 +4793,7 @@ void CM2Model::AnimateMTSimple(const C44Matrix* view, const C3Vector& diffuse, c
 
     *this->m_boneMatrices = this->m_matrixF4;
     this->BonesChanged();
+    this->PlaceBonesEarly();
 
     for (uint32_t i = 0; i < data->textureWeights.count; i++) {
         M2TextureWeight* weight = &data->textureWeights[i];
@@ -5686,6 +5693,7 @@ void CM2Model::AnimateMT(const C44Matrix* view, const C3Vector& diffuse, const C
         }
     }
 
+    this->PlaceBonesEarly();
     this->m_runtimeFlags &= ~M2_FLAGS::M2_HAS_ACTIVE_PARTICLES;
 
     if (data->particles.count) {

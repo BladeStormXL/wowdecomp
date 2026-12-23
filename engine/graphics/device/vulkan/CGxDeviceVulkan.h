@@ -359,6 +359,7 @@ class CGxDeviceVulkan : public CGxDevice {
     // Draw.cpp
     virtual void Draw(CGxBatch* batch, int32_t count);
     virtual bool PlaceBones(GxBonePlace& place, const C44Matrix* bones, uint32_t count);
+    virtual void PlaceBonesEarly(GxBonePlace& place, const C44Matrix* bones, uint32_t count);
     virtual void DrawBones(CGxBatch* batch, const uint32_t* firstBones, uint32_t instances);
 
     /// The state of each subject's file, private to it.

@@ -32,6 +32,8 @@ class Bones {
 
     /// CGxDevice::PlaceBones.
     bool Place(GxBonePlace& place, const C44Matrix* bones, uint32_t count);
+    /// CGxDevice::PlaceBonesEarly.
+    void PlaceEarly(GxBonePlace& place, const C44Matrix* bones, uint32_t count);
 
     /**
      * Adds the instances of a draw to the table.
@@ -54,6 +56,7 @@ class Bones {
         uint32_t instanceCapacity = 0;
     };
 
+    void Write(GxBonePlace& place, uint32_t first, const C44Matrix* bones, uint32_t count);
     bool ReserveBones(uint32_t capacity);
     bool ReserveInstances(uint32_t capacity);
 
@@ -65,6 +68,7 @@ class Bones {
     Frames* m_frames = nullptr;
     Slot m_slots[FRAMES_IN_FLIGHT];
     uint32_t m_slot = 0;
+    /// The bones asked for so far: more than there is room for when PlaceEarly found none. Several jobs add to it at once.
     uint32_t m_boneCount = 0;
     uint32_t m_instanceCount = 0;
     BonePlaces m_places = {};
