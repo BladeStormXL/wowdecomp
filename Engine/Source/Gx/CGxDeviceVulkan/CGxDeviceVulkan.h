@@ -32,12 +32,31 @@ class CGxDeviceVulkan : public CGxDevice {
         uint32_t stageWord = 0;
         /// The last submission a draw sampled it in, or drew into it.
         uint64_t lastUse = 0;
+        CGxTex* owner = nullptr;
+        /// Its mips are made from mip 0 each time it changes.
+        bool generateMips = false;
     };
 
     /// Where a buffer's data is for the next draw.
     struct BufferPlace {
         VkBuffer buffer = VK_NULL_HANDLE;
         VkDeviceSize offset = 0;
+    };
+
+    /// What a CGxBuf has on the GPU (CGxBuf::m_apiSpecific).
+    struct BufferData {
+        BufferPlace place;
+        /// The last submission a draw read it in.
+        uint64_t lastUse = 0;
+        /// Where the CPU writes it; null when it has to go through a staging copy.
+        uint8_t* mapped = nullptr;
+        /// The staging memory between a lock and its unlock.
+        GxVk::Slice staging;
+        /// Its range of a block; null for a buffer of a stream pool.
+        struct BufferBlock* block = nullptr;
+        VmaVirtualAllocation range = VK_NULL_HANDLE;
+        uint32_t capacity = 0;
+        uint32_t itemSize = 0;
     };
 
     /// One attachment of the current pass.
@@ -124,14 +143,34 @@ class CGxDeviceVulkan : public CGxDevice {
     // Buffers.cpp
     virtual void PoolSizeSet(CGxPool* pool, uint32_t size);
     virtual void PoolDestroy(CGxPool* pool);
+    virtual void BufDestroy(CGxBuf*& buf);
     virtual char* BufLock(CGxBuf* buf);
     virtual int32_t BufUnlock(CGxBuf* buf, uint32_t size);
     virtual void BufData(CGxBuf* buf, const void* data, uint32_t size, uint32_t offset);
     /**
      * Where the data of a buffer is for a draw recorded now, and marks it used by the current submission.
+     *
+     * The offset is a multiple of the buffer's item size.
+     *
+     * @return a null buffer when nothing was ever written to it: there is nothing to draw
      */
-    BufferPlace IBufPlace(CGxBuf* buf);
+    BufferPlace IBufPlace(CGxBuf* buf) {
+        BufferData* data = static_cast<BufferData*>(buf->m_apiSpecific);
+
+        if (!data) {
+            return {};
+        }
+
+        data->lastUse = this->m_frames.Current();
+        return data->place;
+    }
     void IReleasePools();
+    char* IBufLock(CGxBuf* buf);
+    void IBufUnlock(CGxBuf* buf, uint32_t size);
+    char* IBufLockStream(CGxBuf* buf);
+    bool IBufAllocate(CGxBuf* buf);
+    void IBufFree(BufferData* data);
+    void IPoolRelease(CGxPool* pool);
 
     // Textures.cpp
     virtual void ITexMarkAsUpdated(CGxTex* texId);
@@ -147,6 +186,29 @@ class CGxDeviceVulkan : public CGxDevice {
      */
     uint32_t ITexStageWord(CGxTex* texId);
     void IReleaseTextures();
+    void ITexCreate(CGxTex* texId);
+    /**
+     * Creates a texture's image when it has none.
+     *
+     * @return its data, or null when it could not be created
+     */
+    Texture* ITexReady(CGxTex* texId);
+    void ITexUpload(CGxTex* texId);
+    void ITexRelease(CGxTex* texId);
+    void ITexForceRecreation();
+    /**
+     * Has the stages a texture is bound to ask for its word again: it got another one, or it became a target or stopped
+     * being one.
+     */
+    void ITexRebind(CGxTex* texId);
+    /**
+     * Makes the mips of an image from its mip 0 when it wants them, and leaves it ready to be sampled.
+     */
+    void ITexFinish(VkCommandBuffer commands, Texture& texture);
+    /**
+     * Fills an image with zeros, or with the farthest depth.
+     */
+    static void IImageClear(VkCommandBuffer commands, GxVk::Image& image);
 
     // Targets.cpp
     virtual void DeviceSetRenderTarget(EGxBuffer buffer, CGxTex* gxTex, uint32_t plane);
@@ -173,6 +235,22 @@ class CGxDeviceVulkan : public CGxDevice {
      * The back buffer with one sample, resolved when it has several, outside a pass and ready to be copied from.
      */
     GxVk::Image& IBackBufferSource();
+    /**
+     * The texture an image belongs to; null for the device's own images.
+     */
+    Texture* ITargetTexture(GxVk::Image* image);
+    bool ITargetIsCurrent(const GxVk::Image& image) const;
+    void ITargetsSet(const Targets& targets);
+    /**
+     * Sets the targets from the textures the game asked for (m_textureTarget).
+     */
+    void ITargetsUpdate();
+    /**
+     * Forgets a texture that goes away while it is a target.
+     */
+    void ITargetForget(CGxTex* texId);
+    bool ITargetDepthReserve(uint32_t width, uint32_t height);
+    int32_t ICopyToTexture(GxVk::Image& source, const VkRect2D& sourceRect, Texture& dest, const VkRect2D& destRect, uint32_t level, uint32_t layer, uint32_t sourceLayer);
 
     // Queries.cpp
     virtual void QueryCreate(CGxQuery*& query, EGxQueryType type);
