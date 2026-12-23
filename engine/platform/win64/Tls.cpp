@@ -5,22 +5,20 @@
 #include "engine/platform/Tls.h"
 #include "engine/storm/storm.h"
 
-// OFFSET: 0x0086D6B0
 uint32_t OsTlsAlloc() {
     uint32_t tlsIndex = TlsAlloc();
-    STORM_ASSERT(tlsIndex != (DWORD)-1); // 3.0: "tlsIndex!=(DWORD)-1"
+    STORM_ASSERT(tlsIndex != TLS_OUT_OF_INDEXES);
     return tlsIndex;
 }
 
-// OFFSET: 0x0086D6C0
+// The system gives indexes past the first 64 once these are taken, so only the index of a failed OsTlsAlloc is refused.
 void OsTlsFree(uint32_t index) {
-    STORM_ASSERT(index < (64 - 1)); // 3.0: "index<(64-1)"
+    STORM_ASSERT(index != TLS_OUT_OF_INDEXES);
     TlsFree(index);
 }
 
-// OFFSET: 0x0086D6D0
 void* OsTlsGetValue(uint32_t index) {
-    STORM_ASSERT(index < (64 - 1)); // 3.0: "index<(64-1)"
+    STORM_ASSERT(index != TLS_OUT_OF_INDEXES);
     return TlsGetValue(index);
 }
 
