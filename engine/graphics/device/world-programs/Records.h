@@ -87,9 +87,9 @@ struct ShadowGpu {
     /// A plane, its normal up: from its height to one unit over it, the near map stops giving a shadow. All zero for none.
     float4 cutoff;
     /// The one the maps were drawn along, of length 1. Not that of the light: the game keeps the shadows from getting too long.
-    float3 direction;
-    /// The size of one, a map being 1 wide: the offsets of the filter are made from it.
-    float texel;
+    float3 mapDirection;
+    /// Of a texel, a map being 1 wide: the offsets of the filter are made from it.
+    float texelSize;
     /// GXVK_SHADOW_*: which maps are read, and how.
     uint rule;
     uint spare[3];
@@ -101,12 +101,14 @@ struct LightGpu {
     /// How the light is computed.
     uint rule;
     float3 sunColor;
-    /// The number of a ShadowGpu: 0 for a surface that receives no shadow.
+    /// The number of a ShadowGpu: 0 for a surface that receives no shadow. AddShadow gives 0 too when it has no room, and nothing
+    /// can tell the two apart here: the caller checks what it got.
     uint shadow;
     /// From the sky, the horizon and the ground; three times the same where the rule knows one.
     float4 ambient[3];
     /// The colour, and the power in w.
     float4 specular;
+    /// Of 8 bits for each channel in the end, as the target.
     float3 fogColor;
     float fogDensity;
     /// The fog's factor is distance * fogScale + fogOffset: -1 / (end - start) and end / (end - start).
@@ -136,7 +138,8 @@ struct ObjectGpu {
     float3x4 toWorld;
     /// Of the placement, the same on every axis: normals are divided by it.
     float scale;
-    /// A tint and the opacity, 8 bits each, red in the low ones: all ones for neither.
+    /// A tint and the opacity, 8 bits each, red in the low ones. All ones change nothing; 0, what a record left empty has, is black
+    /// and transparent.
     uint color;
     /// From CGxDevice::PlaceBones: good until the end of the frame, as every number here. A matrix is GXVK_BONE_ROWS rows.
     uint firstBone;
@@ -154,6 +157,7 @@ struct InstanceGpu {
 
 struct MaterialGpu {
     uint flags;
+    /// The alpha a pixel needs, from 0 to 1. GxBlend_Opaque does not test it.
     float alphaTest;
     uint spare;
     /// Texture words.

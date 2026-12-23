@@ -142,6 +142,7 @@ void WorldPipelines::Describe(Entry& entry, uint64_t key) {
     constants[GXVK_WORLD_CONSTANT_FORMULA] = pipeline.formula;
     constants[GXVK_WORLD_CONSTANT_INPUTS] = inputs;
     constants[GXVK_WORLD_CONSTANT_SHADOW] = pipeline.shadow;
+    constants[GXVK_WORLD_CONSTANT_ALPHA_TEST] = pipeline.blend != GxBlend_Opaque;
     desc.attributeCount = vertices.attribCount;
     desc.vertex = this->m_pipelines->GetProgram(Shaders::WorldVs, sizeof(Shaders::WorldVs), "WorldVs", constants, GXVK_WORLD_CONSTANTS);
     desc.pixel = this->m_pipelines->GetProgram(Shaders::WorldPs, sizeof(Shaders::WorldPs), "WorldPs", constants, GXVK_WORLD_CONSTANTS);

@@ -14,6 +14,7 @@
 [[vk::constant_id(GXVK_WORLD_CONSTANT_FORMULA)]] const uint kFormula = 0;
 [[vk::constant_id(GXVK_WORLD_CONSTANT_INPUTS)]] const uint kInputs = 0;
 [[vk::constant_id(GXVK_WORLD_CONSTANT_SHADOW)]] const uint kShadow = 0;
+[[vk::constant_id(GXVK_WORLD_CONSTANT_ALPHA_TEST)]] const uint kAlphaTest = 0;
 
 struct VertexInput {
     [[vk::location(GXVK_INPUT_POSITION)]] float3 position : POSITION;
@@ -29,10 +30,12 @@ struct Varyings {
     [[vk::location(0)]] float4 color : COLOR0;
     [[vk::location(1)]] float2 texcoord : TEXCOORD0;
     [[vk::location(2)]] float fog : FOG;
-    // What the pixels of a triangle share is read from the tables once a vertex, not once a pixel.
-    [[vk::location(3)]] nointerpolation uint2 texture0 : TEXTURE0;
-    /// In w, the alpha a pixel needs.
-    [[vk::location(4)]] nointerpolation float4 fogColorAlphaTest : FOGCOLOR;
+    // What the pixels of a triangle share is read from the tables once a vertex, not once a pixel. It is packed: each number that
+    // goes to a pixel costs it more than the work to take it apart.
+    /// The slots of the texture, as those of a stage (Interface.h).
+    [[vk::location(3)]] nointerpolation uint texture0 : TEXTURE0;
+    /// Eight bits each: the fog's color, red in the low ones, and the alpha a pixel needs.
+    [[vk::location(4)]] nointerpolation uint fogColorAlphaTest : FOGCOLOR;
     ShadowPlace shadow;
 };
 
@@ -58,8 +61,11 @@ Varyings WorldVs(VertexInput input) {
     output.texcoord = input.texcoord;
     output.fog = FogFactor(light, distance);
     output.texture0 = GetTextureSlots(material.textures[0]);
-    output.fogColorAlphaTest = float4(light.fogColor, material.alphaTest * (material.flags & GXVK_MATERIAL_CUTOUT ? tint.a : 1.0));
+    // The game's hardware cuts the limit to 8 bits. One that is a whole number stays one.
+    const float alphaTest = material.alphaTest * (material.flags & GXVK_MATERIAL_CUTOUT ? tint.a : 1.0);
+    output.fogColorAlphaTest = PackColor(float4(light.fogColor, floor(alphaTest * 255.0 + 0.001) / 255.0));
     output.shadow = FindShadow(kShadow ? light.shadow : 0, position, normal, distance);
+    output.shadow.alphaTest = alphaTest;
     output.color = color * tint;
 
     if (light.rule != GXVK_LIGHT_NONE) {
@@ -73,15 +79,19 @@ Varyings WorldVs(VertexInput input) {
 
 float4 WorldPs(Varyings input) : SV_Target {
     float4 color = SampleSlots(input.texture0, input.texcoord) * input.color;
+    const float4 fogColorAlphaTest = UnpackColor(input.fogColorAlphaTest);
 
     const bool receivesShadow = kShadow && input.shadow.rule != 0;
-    const float needed = input.fogColorAlphaTest.w;
-    // The game leaves the test to the hardware, which makes it on the 8 bits of the target, with a limit cut to 8 bits. But where
-    // there is a shadow the program makes it itself, on the whole values. A limit that is a whole number stays one.
-    const bool passes = receivesShadow ? color.a >= needed : round(saturate(color.a) * 255.0) >= floor(needed * 255.0 + 0.001);
 
-    if (!passes) {
-        discard;
+    // A program that may leave a pixel out has the card write the depth late, whatever it does: so not where nothing is tested.
+    if (kAlphaTest) {
+        // The game leaves the test to the hardware, which makes it on the 8 bits of the target. But where there is a shadow the
+        // program makes it itself, on the whole values.
+        const bool passes = receivesShadow ? color.a >= input.shadow.alphaTest : round(saturate(color.a) * 255.0) >= float(input.fogColorAlphaTest >> 24);
+
+        if (!passes) {
+            discard;
+        }
     }
 
     // The light the surface gives by itself is darkened too.
@@ -89,5 +99,5 @@ float4 WorldPs(Varyings input) : SV_Target {
         color.rgb *= ShadowLeaves(input.shadow);
     }
 
-    return float4(lerp(input.fogColorAlphaTest.rgb, color.rgb * 2.0, input.fog), color.a);
+    return float4(lerp(fogColorAlphaTest.rgb, color.rgb * 2.0, input.fog), color.a);
 }

@@ -4,6 +4,7 @@
 // The root is always read whole, then a table through the copy. A pointer read as a member of what another pointer names would be
 // loaded with the alignment of what it points to, which is more than its place in the root has.
 
+#include "engine/graphics/device/shader-translator/Interface.h"
 #include "engine/graphics/device/world-programs/Records.h"
 
 [[vk::binding(0, 0)]] Texture2D g_images[];
@@ -65,6 +66,11 @@ float4 UnpackColor(uint color) {
     return float4(uint4(color, color >> 8, color >> 16, color >> 24) & 0xFF) / 255.0;
 }
 
+uint PackColor(float4 color) {
+    const uint4 channels = uint4(round(saturate(color) * 255.0));
+    return channels.x | channels.y << 8 | channels.z << 16 | channels.w << 24;
+}
+
 uint GetImageSlot(uint textureWord) {
     const TablesGpu tables = GetTables();
     return tables.textures.Get().at[textureWord & GXVK_TEXTURE_NUMBER_MASK];
@@ -74,14 +80,26 @@ uint GetSamplerSlot(uint textureWord) {
     return g_push.tables.Get().samplers[(textureWord >> GXVK_TEXTURE_SAMPLER_SHIFT) & GXVK_TEXTURE_SAMPLER_MASK];
 }
 
-/// The slots of a texture's image and of its sampler. They are the same for a whole triangle: the vertex program finds them, and
-/// the pixels do not go through the tables one by one.
-uint2 GetTextureSlots(uint textureWord) {
-    return uint2(GetImageSlot(textureWord), GetSamplerSlot(textureWord));
+/// The slots of a texture's image and of its sampler, packed as those of a stage (Interface.h). They are the same for a whole
+/// triangle: the vertex program finds them, and the pixels do not go through the tables one by one.
+uint GetTextureSlots(uint textureWord) {
+    const uint image = GetImageSlot(textureWord);
+    // A texture without an image is the white one: a color, which the hardware must not compare.
+    const uint word = image ? textureWord : 0;
+    const bool compared = (word >> GXVK_TEXTURE_SAMPLER_SHIFT) & GXVK_SAMPLER_COMPARE;
+    return image | GetSamplerSlot(word) << GXVK_STAGE_SAMPLER_SHIFT | (compared ? GXVK_STAGE_COMPARE : 0);
+}
+
+uint ImageOf(uint slots) {
+    return slots & ((1u << GXVK_STAGE_SAMPLER_SHIFT) - 1);
+}
+
+uint SamplerOf(uint slots) {
+    return (slots & ~GXVK_STAGE_COMPARE) >> GXVK_STAGE_SAMPLER_SHIFT;
 }
 
 /// The instances of one draw may have different materials, so the slots may differ within it. NonUniformResourceIndex has to be
 /// written in the index itself: through a variable the compiler loses it.
-float4 SampleSlots(uint2 slots, float2 coordinates) {
-    return g_images[NonUniformResourceIndex(slots.x)].Sample(g_samplers[NonUniformResourceIndex(slots.y)], coordinates);
+float4 SampleSlots(uint slots, float2 coordinates) {
+    return g_images[NonUniformResourceIndex(ImageOf(slots))].Sample(g_samplers[NonUniformResourceIndex(SamplerOf(slots))], coordinates);
 }

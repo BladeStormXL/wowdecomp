@@ -4,8 +4,6 @@
 // The near map holds what moves around the player, and three bands, each wider than the one before, hold the rest. The nearest
 // band that covers a point answers for it; past the last one nothing is in shadow.
 
-#include "engine/graphics/device/shader-translator/Interface.h"
-
 /// A shadow takes that much of the light away, never all of it.
 static const float SHADOW_STRENGTH = 0.3;
 /// Of a map, from its middle (0) to its border (1): past it nothing is read, for the filter not to go out of the map.
@@ -37,13 +35,9 @@ struct ShadowPlace {
     [[vk::location(9)]] nointerpolation uint4 maps : SHADOW4;
     /// GXVK_SHADOW_*.
     [[vk::location(10)]] nointerpolation uint rule : SHADOW5;
+    /// The alpha a pixel needs, not cut to 8 bits.
+    [[vk::location(11)]] nointerpolation float alphaTest : SHADOW6;
 };
-
-uint GetMapSlots(uint textureWord) {
-    const uint2 slots = GetTextureSlots(textureWord);
-    const bool compared = (textureWord >> GXVK_TEXTURE_SAMPLER_SHIFT) & GXVK_SAMPLER_COMPARE;
-    return slots.x | slots.y << GXVK_STAGE_SAMPLER_SHIFT | (compared ? GXVK_STAGE_COMPARE : 0);
-}
 
 /// @param number  of a ShadowGpu, 0 for no shadow
 /// @param normal  of length 1
@@ -55,9 +49,9 @@ ShadowPlace FindShadow(uint number, float3 position, float3 normal, float distan
         const float4 from = float4(position, 1.0);
         place.nearDistance = float4(mul(shadow.toMap[0], from), distance);
         place.band0Height = float4(mul(shadow.toMap[1], from), dot(shadow.cutoff, from));
-        place.band1Facing = float4(mul(shadow.toMap[2], from), dot(shadow.direction, normal));
-        place.band2Texel = float4(mul(shadow.toMap[3], from), shadow.texel);
-        place.maps = uint4(GetMapSlots(shadow.maps[0]), GetMapSlots(shadow.maps[1]), GetMapSlots(shadow.maps[2]), GetMapSlots(shadow.maps[3]));
+        place.band1Facing = float4(mul(shadow.toMap[2], from), dot(shadow.mapDirection, normal));
+        place.band2Texel = float4(mul(shadow.toMap[3], from), shadow.texelSize);
+        place.maps = uint4(GetTextureSlots(shadow.maps[0]), GetTextureSlots(shadow.maps[1]), GetTextureSlots(shadow.maps[2]), GetTextureSlots(shadow.maps[3]));
         place.rule = shadow.rule;
     }
 
@@ -76,8 +70,8 @@ float MapFade(float3 place, float fade) {
 /// The share of the light that passes, from the texels around a point.
 /// @param step  SHADOW_FINE or SHADOW_COARSE
 float ReadMap(uint map, float3 place, float texel, uint step) {
-    const uint image = map & ((1u << GXVK_STAGE_SAMPLER_SHIFT) - 1);
-    const uint filter = (map & ~GXVK_STAGE_COMPARE) >> GXVK_STAGE_SAMPLER_SHIFT;
+    const uint image = ImageOf(map);
+    const uint filter = SamplerOf(map);
     const float2 middle = place.xy * 0.5 + 0.5;
     float sum;
 

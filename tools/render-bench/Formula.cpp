@@ -696,8 +696,8 @@ uint32_t AddView(WorldRenderer& renderer, bool cameraSpace) {
 uint32_t AddShadow(WorldRenderer& renderer, const Look& look, bool cameraSpace) {
     GxVk::ShadowGpu shadow = {};
     shadow.rule = look.shadow;
-    shadow.texel = 1.0f / SHADOW_MAP_SIZE;
-    Set(shadow.direction, cameraSpace ? DirectionInView(SHADOW_DIRECTION) : SHADOW_DIRECTION);
+    shadow.texelSize = 1.0f / SHADOW_MAP_SIZE;
+    Set(shadow.mapDirection, cameraSpace ? DirectionInView(SHADOW_DIRECTION) : SHADOW_DIRECTION);
     const C4Vector cutoff = CutoffPlane(look, cameraSpace);
     std::copy_n(&cutoff.x, std::size(shadow.cutoff), shadow.cutoff);
     const C44Matrix toWorld = cameraSpace ? ViewToWorld() : C44Matrix();

@@ -1,7 +1,9 @@
 // Compares the structures C++ and HLSL share, member by member: where the compiled programs read them, and where C++ writes them.
+#include <algorithm>
 #include <cstddef>
 #include <cstdio>
 #include <map>
+#include <set>
 #include <span>
 #include <string>
 #include <vector>
@@ -12,6 +14,7 @@
 #include "Shaders/FixedPs.h"
 #include "Shaders/FixedVs.h"
 #include "Shaders/ReadTables.h"
+#include "Shaders/WorldPs.h"
 #include "Shaders/WorldVs.h"
 
 using namespace GxVk;
@@ -106,7 +109,7 @@ static Layouts ReadLayouts(std::span<const uint32_t> spirv) {
 
 static const Layouts s_layouts = {
     { "ViewGpu", { { PLACE(ViewGpu, viewProjection), PLACE(ViewGpu, toView), PLACE(ViewGpu, eye), PLACE(ViewGpu, time), PLACE(ViewGpu, spare) }, sizeof(ViewGpu) } },
-    { "ShadowGpu", { { PLACE(ShadowGpu, toMap), PLACE(ShadowGpu, maps), PLACE(ShadowGpu, cutoff), PLACE(ShadowGpu, direction), PLACE(ShadowGpu, texel), PLACE(ShadowGpu, rule),
+    { "ShadowGpu", { { PLACE(ShadowGpu, toMap), PLACE(ShadowGpu, maps), PLACE(ShadowGpu, cutoff), PLACE(ShadowGpu, mapDirection), PLACE(ShadowGpu, texelSize), PLACE(ShadowGpu, rule),
         PLACE(ShadowGpu, spare) }, sizeof(ShadowGpu) } },
     { "LightGpu", { { PLACE(LightGpu, sunDirection), PLACE(LightGpu, rule), PLACE(LightGpu, sunColor), PLACE(LightGpu, shadow), PLACE(LightGpu, ambient), PLACE(LightGpu, specular),
         PLACE(LightGpu, fogColor), PLACE(LightGpu, fogDensity), PLACE(LightGpu, fogScale), PLACE(LightGpu, fogOffset), PLACE(LightGpu, firstLocal), PLACE(LightGpu, localCount) },
@@ -152,6 +155,47 @@ static bool SameLayouts(const char* program, std::span<const uint32_t> spirv, si
     return same;
 }
 
+/**
+ * Whether a program says of every image and sampler it takes from the tables that its slot may differ within a draw. A GPU may
+ * give the right picture without it, so no picture shows that it was forgotten.
+ */
+static bool SlotsMayDiffer(std::span<const uint32_t> spirv) {
+    std::set<uint32_t> tables;
+    std::set<uint32_t> marked;
+    std::vector<uint32_t> taken;
+
+    for (size_t at = 5; at < spirv.size(); at += spirv[at] >> spv::WordCountShift) {
+        const std::span words = spirv.subspan(at);
+
+        switch (static_cast<spv::Op>(words[0] & spv::OpCodeMask)) {
+            case spv::Op::OpDecorate:
+                if (static_cast<spv::Decoration>(words[2]) == spv::Decoration::NonUniform) {
+                    marked.insert(words[1]);
+                }
+
+                break;
+
+            case spv::Op::OpVariable:
+                if (static_cast<spv::StorageClass>(words[3]) == spv::StorageClass::UniformConstant) {
+                    tables.insert(words[2]);
+                }
+
+                break;
+
+            case spv::Op::OpAccessChain:
+                if (tables.contains(words[3])) {
+                    taken.push_back(words[2]);
+                }
+
+                break;
+
+            default: break;
+        }
+    }
+
+    return !taken.empty() && std::all_of(taken.begin(), taken.end(), [&](uint32_t id) { return marked.contains(id); });
+}
+
 void CheckLayouts() {
     size_t tables = 0;
     size_t fixed = 0;
@@ -159,4 +203,5 @@ void CheckLayouts() {
     Expect(SameLayouts("ReadTables", Shaders::ReadTables, tables) && tables == 8, "the records are laid out alike in C++ and in a program");
     Expect(SameLayouts("WorldVs", Shaders::WorldVs, world) && world == 9, "so are they in a program of the world, and its push constants");
     Expect(SameLayouts("FixedVs", Shaders::FixedVs, fixed) && SameLayouts("FixedPs", Shaders::FixedPs, fixed) && fixed == 8, "so are the blocks of the fixed function programs");
+    Expect(SlotsMayDiffer(Shaders::WorldPs), "the instances of a draw may have different textures and maps, for the program too");
 }

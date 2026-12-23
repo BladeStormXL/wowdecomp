@@ -68,8 +68,8 @@ void PutShadow(ShadowGpu shadow) {
     }
 
     Put(shadow.cutoff);
-    Put(shadow.direction);
-    Put(shadow.texel);
+    Put(shadow.mapDirection);
+    Put(shadow.texelSize);
     Put(shadow.rule);
 
     for (uint i = 0; i < 3; i++) {
@@ -150,4 +150,5 @@ void ReadTables() {
     Put(GetBoneRow(g_push.boneRow));
     Put(GetImageSlot(g_push.textureWord));
     Put(GetSamplerSlot(g_push.textureWord));
+    Put(GetTextureSlots(g_push.textureWord));
 }

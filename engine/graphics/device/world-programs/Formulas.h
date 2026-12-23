@@ -16,6 +16,7 @@
 #define GXVK_FORMULAS 1
 
 // MaterialGpu::flags: alphaTest follows the opacity of the object, so that the outline of a leaf stays the same while it fades.
+// With an opacity of 0 every pixel passes, and one that writes the depth hides what is behind: the caller leaves such an object out.
 #define GXVK_MATERIAL_CUTOUT 0x1u
 
 // LightGpu::rule. The light is half of what it is on screen, so that it can brighten.
@@ -32,4 +33,5 @@
 #define GXVK_WORLD_CONSTANT_FORMULA 0
 #define GXVK_WORLD_CONSTANT_INPUTS 1 // the inputs the vertex format has (GXVK_INPUT_*), a bit each
 #define GXVK_WORLD_CONSTANT_SHADOW 2 // whether LightGpu::shadow is looked at
-#define GXVK_WORLD_CONSTANTS 3
+#define GXVK_WORLD_CONSTANT_ALPHA_TEST 3 // whether MaterialGpu::alphaTest is looked at
+#define GXVK_WORLD_CONSTANTS 4
