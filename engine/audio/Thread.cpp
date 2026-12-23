@@ -5,10 +5,8 @@
 #include <avrt.h>
 #endif
 
-#if defined(__x86_64__) || defined(_M_X64)
 #include <xmmintrin.h>
 #define AUDIO_HAS_MXCSR 1
-#endif
 
 namespace audio::detail {
 

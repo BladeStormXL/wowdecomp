@@ -44,13 +44,11 @@ static void AsyncFileReadFreeA16(CAsyncObject* object) {
     SIMD::FreeA16(buffer);
 }
 
-#if defined(WOWDECOMP_ARCH_64)
 static void AsyncFileReadFreeNear(CAsyncObject* object) {
     void* buffer = object->buffer;
     AsyncFileReadDestroyObject(object);
     OsFreeNear(buffer);
 }
-#endif
 
 uint32_t CM2Shared::AddRef() {
     if (!this->m_refCount && this->m_cache) {
@@ -727,7 +725,6 @@ void CM2Shared::ConvertTextureValuesToCombos() {
         }
     }
 
-#if defined(WOWDECOMP_ARCH_64)
     uint32_t comboBytes = combos.m_count > this->m_data->textureCombos.count ? sizeof(uint16_t) * combos.m_count : 0;
     uint32_t transformBytes = transforms.m_count > this->m_data->textureTransformCombos.count ? sizeof(uint16_t) * transforms.m_count : 0;
 
@@ -749,17 +746,6 @@ void CM2Shared::ConvertTextureValuesToCombos() {
             data->textureTransformCombos.Set(reinterpret_cast<uint16_t*>(tail));
         }
     }
-#else
-    if (combos.m_count > this->m_data->textureCombos.count) {
-        this->m_data->textureCombos.Set(static_cast<uint16_t*>(SMemAlloc(sizeof(uint16_t) * combos.m_count, __FILE__, __LINE__, 0)));
-        this->m_data->flags |= M2Data::FLAGS::OWNS_TEXTURE_COMBOS;
-    }
-
-    if (transforms.m_count > this->m_data->textureTransformCombos.count) {
-        this->m_data->textureTransformCombos.Set(static_cast<uint16_t*>(SMemAlloc(sizeof(uint16_t) * transforms.m_count, __FILE__, __LINE__, 0)));
-        this->m_data->flags |= M2Data::FLAGS::OWNS_TEXTURE_TRANSFORM_COMBOS;
-    }
-#endif
 
     memcpy(this->m_data->textureCombos.Data(), combos.m_data, sizeof(uint16_t) * combos.m_count);
     this->m_data->textureCombos.count = combos.m_count;
@@ -1072,15 +1058,11 @@ int32_t CM2Shared::InitializeSkinProfile() {
             delete[] vertices;
         } else {
             this->m_flags |= SHARED_FLAGS::FLAG_OWNS_REORDERED_VERTICES;
-#if defined(WOWDECOMP_ARCH_64)
             uint32_t bytes = sizeof(M2Vertex) * this->m_skinData->vertices.count;
             M2Vertex* buffer = static_cast<M2Vertex*>(OsAllocNear(this->m_data, bytes));
             memcpy(buffer, vertices, bytes);
             delete[] vertices;
             this->m_data->vertices.Set(buffer);
-#else
-            this->m_data->vertices.Set(vertices);
-#endif
         }
 
         this->m_data->vertices.count = this->m_skinData->vertices.count;
@@ -1656,11 +1638,7 @@ int32_t CM2Shared::Load(SFileImpl* file, int32_t flags, CAaBox* boundingBox) {
 void CM2Shared::CancelAllDeferredSequences() {
     for (CM2SequenceLoad* load = this->m_sequenceLoads.Head(); !this->m_sequenceLoads.IsEnd(load); load = this->m_sequenceLoads.RawNext(load)) {
         if (load->m_asyncObject) {
-#if defined(WOWDECOMP_ARCH_64)
             if (!AsyncFile::Cancel(load->m_asyncObject, AsyncFileReadFreeNear)) {
-#else
-            if (!AsyncFile::Cancel(load->m_asyncObject, AsyncFileReadFreeA16)) {
-#endif
                 this->m_lowPrioritySequenceBuffers[load->m_sequenceBufferIndex] = nullptr;
             }
 
@@ -1727,11 +1705,7 @@ CM2Shared::~CM2Shared() {
 
     if (this->m_lowPrioritySequenceCapacity) {
         for (uint32_t i = 0; i < this->m_lowPrioritySequenceCount; i++) {
-#if defined(WOWDECOMP_ARCH_64)
             OsFreeNear(this->m_lowPrioritySequenceBuffers[i]);
-#else
-            SIMD::FreeA16(this->m_lowPrioritySequenceBuffers[i]);
-#endif
         }
 
         SMemFree(this->m_lowPrioritySequenceBuffers, __FILE__, __LINE__, 0);
@@ -1740,24 +1714,8 @@ CM2Shared::~CM2Shared() {
     }
 
     if (this->m_flags & SHARED_FLAGS::FLAG_OWNS_REORDERED_VERTICES) {
-#if defined(WOWDECOMP_ARCH_64)
         OsFreeNear(this->m_data->vertices.Data());
-#else
-        delete[] this->m_data->vertices.Data();
-#endif
     }
-
-#if !defined(WOWDECOMP_ARCH_64)
-    if (this->m_flags & SHARED_FLAGS::FLAG_MODEL_LOADED) {
-        if (this->m_data->flags & M2Data::FLAGS::OWNS_TEXTURE_COMBOS) {
-            SMemFree(this->m_data->textureCombos.Data(), __FILE__, __LINE__, 0);
-        }
-
-        if (this->m_data->flags & M2Data::FLAGS::OWNS_TEXTURE_TRANSFORM_COMBOS) {
-            SMemFree(this->m_data->textureTransformCombos.Data(), __FILE__, __LINE__, 0);
-        }
-    }
-#endif
 
     if (!pending) {
         SIMD::FreeA16(this->m_data);
@@ -1856,11 +1814,7 @@ CM2SequenceLoad* CM2Shared::LoadLowPrioritySequence(uint16_t sequenceIndex) {
     }
 
     uint32_t size = SFileGetFileSize(file, nullptr);
-#if defined(WOWDECOMP_ARCH_64)
     uint8_t* buffer = static_cast<uint8_t*>(OsAllocNear(this->m_data, size));
-#else
-    uint8_t* buffer = static_cast<uint8_t*>(SIMD::AllocA16(size, __FILE__, __LINE__));
-#endif
 
     if (!buffer) {
         this->m_sequenceLoads.DeleteNode(load);
@@ -1872,11 +1826,7 @@ CM2SequenceLoad* CM2Shared::LoadLowPrioritySequence(uint16_t sequenceIndex) {
 
     if (!load->m_asyncObject) {
         SFileCloseFile(file);
-#if defined(WOWDECOMP_ARCH_64)
         OsFreeNear(buffer);
-#else
-        SIMD::FreeA16(buffer);
-#endif
         this->m_sequenceLoads.DeleteNode(load);
         return nullptr;
     }

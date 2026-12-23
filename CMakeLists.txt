@@ -43,9 +43,6 @@ add_link_options($<$<CONFIG:RelWithDebInfo>:-Wl,--pdb=>)
 
 
 # x64 only. engine/models still tests WOWDECOMP_ARCH_64.
-if (NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
-    message(FATAL_ERROR "wowdecomp builds for x64 only.")
-endif ()
 add_compile_definitions(WOWDECOMP_ARCH_64=1)
 
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)

@@ -46,7 +46,6 @@ static void ModuleOffset(void* address, char* out, size_t size) {
 }
 
 static void LogStack(CONTEXT* context) {
-#if defined(_M_X64)
     HANDLE process = GetCurrentProcess();
     SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS | SYMOPT_LOAD_LINES);
     SymInitialize(process, nullptr, TRUE);
@@ -94,7 +93,6 @@ static void LogStack(CONTEXT* context) {
         DWORD64 establisher = 0;
         RtlVirtualUnwind(UNW_FLAG_NHANDLER, imageBase, frame.Rip, function, &frame, &handlerData, &establisher, nullptr);
     }
-#endif
 }
 
 // A dump of the process, once per run, written from the failing thread itself: the engine's own dump (LogMiniDump)
@@ -162,11 +160,7 @@ static void OnAbort(int signal) {
 
     EXCEPTION_RECORD record = {};
     record.ExceptionCode = STATUS_FATAL_APP_EXIT;
-#if defined(_M_X64)
     record.ExceptionAddress = reinterpret_cast<void*>(context.Rip);
-#else
-    record.ExceptionAddress = reinterpret_cast<void*>(context.Eip);
-#endif
     EXCEPTION_POINTERS pointers = { &record, &context };
     WriteDump(&pointers, "abort");
 }
