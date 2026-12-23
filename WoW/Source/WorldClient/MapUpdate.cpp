@@ -76,9 +76,6 @@
 #include "WoW/Source/WorldClient/Types.h"
 #include "WoW/Source/WorldClient/WaterRipple.h"
 #include "WoW/Source/WorldClient/World.h"
-#ifdef WOWDECOMP_TOOL_FEATURES
-#include "WoW/Source/WorldClient/WorldEditHooks.h"
-#endif
 #include "WoW/Source/WorldClient/WorldView.h"
 #include "WoW/Source/DB/Rec/GroundEffectTextureRec.h"
 #include "WoW/Source/WorldClient/WorldParam.h"
@@ -441,28 +438,12 @@ void CMap::ProcessDetailDoodadUpdateList() {
 // OFFSET: 0x007B5500
 void CMap::ProcessRenderChunkUpdateList() {
     CMapRenderChunk* renderChunk = CMap::mapRenderChunkUpdateList.Head();
-#ifdef WOWDECOMP_TOOL_FEATURES
-    const WorldEditView* editorView = WorldEditGetView();
-#endif
 
     while (renderChunk) {
         renderChunk->m_lastUpdateTime = FrameTime::s_tickTimeSec + renderChunk->m_lastUpdateTime;
         CMapRenderChunk* next = CMap::mapRenderChunkUpdateList.Next(renderChunk);
 
-#ifdef WOWDECOMP_TOOL_FEATURES
-        bool expired = renderChunk->m_lastUpdateTime > 2.0f;
-        // Out of the editor's terrain, once it has not been drawn for a few frames: the buffers are locked with
-        // D3DLOCK_NOOVERWRITE, so a buffer the GPU may still be drawing from must not go straight to another chunk.
-        if (!expired && editorView && renderChunk->m_lastUpdateTime > 0.25f) {
-            const CMapChunk* first = renderChunk->m_chunks[0];
-            const CMapChunk* second = renderChunk->m_chunks[1];
-            expired = (!first || !editorView->IncludesTerrain(first->bbox2)) &&
-                      (!second || !editorView->IncludesTerrain(second->bbox2));
-        }
-        if (expired) {
-#else
         if (renderChunk->m_lastUpdateTime > 2.0f) {
-#endif
             renderChunk->FreeBuf();
         }
 
@@ -609,11 +590,6 @@ void CMap::PreUpdateAreas(bool addToScene) {
     CMap::ProcessDetailDoodadUpdateList();
 
     int32_t waitForLoad = !(CMap::s_isStreamingMode || CMap::bPreload);
-#ifdef WOWDECOMP_TOOL_FEATURES
-    if (const WorldEditView* view = WorldEditGetView(); view && view->m_allowPendingMapAssets) {
-        waitForLoad = 0;
-    }
-#endif
     CMapBaseObjLink* link = CMap::areaLinkList.Head();
 
     while (link) {
@@ -804,12 +780,6 @@ void CMap::PrepareMapObjDefs(bool addToScene) {
     if (CMap::s_isStreamingMode || CMap::bPreload) {
         waitLoad = 0;
     }
-
-#ifdef WOWDECOMP_TOOL_FEATURES
-    if (const WorldEditView* view = WorldEditGetView(); view && view->m_allowPendingMapAssets) {
-        waitLoad = 0;
-    }
-#endif
 
     CMapObjDef* mapObjDef = CMap::mapObjDefHash.m_fulllist.Head();
 

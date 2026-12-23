@@ -9,7 +9,7 @@
 #include "Engine/Source/Gx/CGxDevice/Types.h"
 #include "Engine/Source/Gx/Gx.h"
 
-// Tool features: Gxu debug shapes (4.1 Engine/Source/Gxu/GxuDebugDrawShapes.cpp, see GxuDebugDraw.h).
+// Debug features: Gxu debug shapes (4.1 Engine/Source/Gxu/GxuDebugDrawShapes.cpp, see GxuDebugDraw.h).
 // 4.1 addresses are the 13850 Mac build's. Geometry, LOD tables and render states are 4.1's; the draw loop is this
 // port's (4.1 retail kept no caller of the factories).
 
@@ -385,7 +385,7 @@ float GxuDirectionalSphereShapeFactory::GetRadius() const {
 //
 // A unit-radius band around the z axis: 32 vertex pairs at angle k * pi/16, (cos, sin, 2) and (cos, sin, -2). Each
 // quad between neighbouring pairs is written with both windings, so the band shows from inside and outside under
-// culling. The band is 4 units tall; the editor flattens it into a ring on the ground around an object, showing its z
+// culling. The band is 4 units tall; Blizzard's editor flattens it into a ring on the ground around an object, showing its z
 // orientation, with its transform's z scale.
 //
 // 4.1 writes 384 indices (32 quads x 12) but GetNumIndices returns 192, which as an index count covers only the first

@@ -1257,20 +1257,9 @@ int32_t OsInputGet(OSINPUT* id, int32_t* param0, int32_t* param1, int32_t* param
                 return 1;
             }
 
-#ifdef WOWDECOMP_TOOL_FEATURES
-            // Tool features: 3.3.5 also stops here, without dispatching the message it took, when the queue is no
-            // longer empty: GetMessageA can call window procedures for messages sent while it waits (the focus and
-            // activation a click brings, WM_MOUSEACTIVATE first), and their queued input then dropped the click itself.
-            // The game never has that case (one window); a tool's view, focused again by a click from one of its own
-            // windows, lost the click's button-down, so its first click did nothing. The message is dispatched always.
-            if (OsGuiProcessMessage(&msg)) {
-                break;
-            }
-#else
             if (OsGuiProcessMessage(&msg) || s_queueHead != s_queueTail) {
                 break;
             }
-#endif
 
             TranslateMessage(&msg);
             DispatchMessageA(&msg);
@@ -1542,13 +1531,6 @@ intptr_t OsWindowProc(void* window, uint32_t message, uintptr_t wparam, intptr_t
         }
 
         case WM_NCLBUTTONDOWN:
-#ifdef WOWDECOMP_TOOL_FEATURES
-            // Tool features: the game window has no menu bar, so it keeps every non-client click for its own drag. A
-            // tool's menu bar (OsSetWindowProc, WowEdit) opens in DefWindowProcA, at the end of the chain.
-            if (s_chainWindowProc && wparam == HTMENU) {
-                break;
-            }
-#endif
             BeginDrag(static_cast<int32_t>(wparam), hwnd, static_cast<int32_t>(lparam));
             return 0;
 
@@ -1736,18 +1718,5 @@ intptr_t OsWindowProc(void* window, uint32_t message, uintptr_t wparam, intptr_t
 
 void OsInputEnableSecureMode(BOOL enable) {
 }
-
-#ifdef WOWDECOMP_TOOL_FEATURES
-// Tool features: 0.5.3 0x0046AF90 (compiled out of 3.3.5): the procedure OsWindowProc hands every message it does not
-// keep to, instead of DefWindowProcA. 0.5.3 OsGuiInitialize set it to OsGuiWindowProc and OsGuiDestroy cleared it;
-// here a tool sets it itself. The procedure must end with DefWindowProcA.
-void OsSetWindowProc(intptr_t (*windowProc)(void* window, uint32_t message, uintptr_t wparam, intptr_t lparam)) {
-    if (windowProc && s_chainWindowProc) {
-        SErrDisplayError(STORM_ERROR_ASSERTION, __FILE__, __LINE__, "!(windowproc && s_windowProc)", 0, 1, 0);
-    }
-
-    s_chainWindowProc = windowProc;
-}
-#endif
 
 #endif

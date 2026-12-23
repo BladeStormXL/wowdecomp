@@ -11,11 +11,10 @@ endif ()
 
 option(WOWCLIENT_CRASH_LOG "Crash logger with console window and WowClient_crash.log (re/tools/build release mode turns it off)" ON)
 if (WOWCLIENT_CRASH_LOG)
-    # An object library, so the editor (Tools/WowEditApp) links the same crash logger.
     add_library(CrashLog OBJECT crash_log.cpp)
 endif ()
 
-# The client's objects come from WowClientMain and WowClientShared (WoW/Source/CMakeLists.txt).
+# The client's objects come from WowClientMain (WoW/Source/CMakeLists.txt).
 add_executable(WowClient WIN32)
 
 set_target_properties(WowClient PROPERTIES
@@ -32,7 +31,6 @@ target_link_options(WowClient PRIVATE "-Wl,--entry=start")
 
 target_link_libraries(WowClient
     PRIVATE
-        WowClientShared
         WowClientMain
         dbghelp
 )

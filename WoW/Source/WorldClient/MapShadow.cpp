@@ -52,9 +52,6 @@
 #include "Engine/Source/Gx/CGxMatrixStack.h"
 #include "Engine/Source/Tempest/C44Matrix.h"
 #include "WoW/Source/DebugFeatures.h"
-#ifdef WOWDECOMP_TOOL_FEATURES
-#include "WoW/Source/WorldClient/WorldEditHooks.h"
-#endif
 
 // STATIC: 0x00D25300
 uint8_t CShadowQuery::s_stamp;
@@ -176,11 +173,7 @@ void CShadowQuery::MatrixCallback(C3Vector& center, float radius, C44Matrix& mat
     C3Vector eye(0.0f, 0.0f, 0.0f);
     C3Vector target(0.0f, 0.0f, 0.0f);
     C3Vector camera(0.0f, 0.0f, 0.0f);
-#ifdef WOWDECOMP_TOOL_FEATURES
-    World::GetViewCameraPosition(&camera);
-#else
     CGWorldFrame::GetCameraPosition(&camera);
-#endif
 
     eye.x = center.x - CShadowCache::s_sunDir.x * 2000.0f - camera.x;
     eye.y = center.y - CShadowCache::s_sunDir.y * 2000.0f - camera.y;
@@ -396,11 +389,7 @@ int32_t CShadowQuery::RenderCallback(CShadowCacheQueryData& data, int32_t band, 
     GxRsSet(GxRs_Fog, 0);
 
     CShaderEffect* effect = CShaderEffectManager::GetEffect("ShadowMapRenderSL");
-#ifdef WOWDECOMP_TOOL_FEATURES
-    World::GetViewCameraPosition(&camera);
-#else
     CGWorldFrame::GetCameraPosition(&camera);
-#endif
     C3Vector& pos = data.m_pos[band];
     eye.x = pos.x - CShadowCache::s_sunDir.x * 2000.0f - camera.x;
     eye.y = pos.y - CShadowCache::s_sunDir.y * 2000.0f - camera.y;

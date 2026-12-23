@@ -90,27 +90,6 @@ The client draws with Vulkan: it needs a GPU and a driver with Vulkan 1.3.
 2. Point `Data/<locale>/realmlist.wtf` at the server you want to connect to.
 3. Start `bin/Win/WowClient64.exe` (or `Wow64.exe`).
 
-### WowEdit project assets
-
-Set `DataPath` and `ProjectPath` in `bin/Win/WowEdit.ini`. The project folder holds loose files
-in the client's layout (`World\Maps\...`). WowEdit and the tool-enabled client (which reads the
-same `WowEdit.ini` beside its executable) read them above the client MPQs, so a loose file
-overrides the MPQ copy and removing it restores the MPQ version.
-
-**Save Area Edits** writes each edited tile as a loose ADT in the project folder: the project's
-own copy when it has one, otherwise the client's copy with the edits applied. WowEdit writes every
-tile to a staging file first and replaces the targets only once all of them are written. The
-loaded tiles take the saved IDs in memory, and the watcher skips the files Save wrote, so nothing
-is read again. Area edits from older builds (`WowEdit.ini.map-*.areas`) open as
-unsaved edits; once saved, the file is renamed to `*.areas.imported`.
-
-**Automatically reload changed project files** is on by default (`LiveReload=1`). Turn it off
-to stop watching the project folder; **Project → Reload Assets** still refreshes by hand.
-
-Use **Project → Reload Assets** after placing a new patch MPQ or a previously missing optional
-archive in the client Data folder. For external edits to an already mounted MPQ, close WowEdit
-first. Storm holds the archive open with read sharing only.
-
 ## Layout
 
 | Path | Contents |
