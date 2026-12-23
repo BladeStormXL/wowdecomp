@@ -14,6 +14,7 @@
 #include "engine/platform/System.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/graphics/particles/GfxSingletonManager.h"
+#include "engine/graphics/particles/ParticleRecords.h"
 #include "engine/models/ModelBlob.h"
 #include "engine/graphics/particles/ParticleSystem2.h"
 #include "engine/storm/storm.h"
@@ -52,7 +53,17 @@ uint32_t M2GetCacheFlags() {
     return s_cache.m_flags;
 }
 
+/** Has what the options draw with made before anything needs it. */
+static void PreparePipelines(uint32_t flags) {
+    WorldRenderer* renderer = g_theGxDevicePtr ? g_theGxDevicePtr->World() : nullptr;
+
+    if (renderer && flags & CM2Cache::CACHE_FLAGS::CACHE_GPU_PARTICLES) {
+        ParticleRecords::PreparePipelines(*renderer);
+    }
+}
+
 void M2SetCacheFlags(uint32_t flags) {
+    PreparePipelines(flags & ~s_cache.m_flags);
     s_cache.m_flags = flags;
 }
 
@@ -94,6 +105,7 @@ int32_t CM2Cache::Initialize(uint32_t flags) {
     }
 
     this->m_flags |= flags & CM2Cache::CACHE_FLAGS::CACHE_RUNTIME_OPTIONS;
+    PreparePipelines(this->m_flags);
 
     uint32_t high = rand() << 16;
     CRndSeed seed(high | static_cast<uint16_t>(rand()));

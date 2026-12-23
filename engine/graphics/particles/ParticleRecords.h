@@ -55,4 +55,10 @@ WorldPipeline MakePipeline(const CParticleMat& material, bool fades);
  */
 bool JoinPipelines(WorldPipeline& pipeline, const WorldPipeline& other, bool joins);
 
+/**
+ * Has the pipelines of all emitters made ahead, by a thread of the renderer. There are few, and the model of a spell is drawn too
+ * soon after it is loaded to ask only then: the first effect of a kind would hold up its frame.
+ */
+void PreparePipelines(WorldRenderer& renderer);
+
 } // namespace ParticleRecords

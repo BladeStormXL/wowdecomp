@@ -254,3 +254,18 @@ bool ParticleRecords::JoinPipelines(WorldPipeline& pipeline, const WorldPipeline
     pipeline = join(pipeline);
     return true;
 }
+
+void ParticleRecords::PreparePipelines(WorldRenderer& renderer) {
+    const auto pipelineOf = [](EGxBlend blend) { return MakePipeline({ static_cast<uint32_t>(blend), CParticleMat::FLAGS::NONE }, false); };
+
+    // Those CM2Model gives its emitters. What depends on the flags is a state of the draw.
+    for (const EGxBlend blend : { GxBlend_Opaque, GxBlend_AlphaKey, GxBlend_Alpha, GxBlend_Add, GxBlend_NoAlphaAdd, GxBlend_Mod, GxBlend_Mod2x }) {
+        renderer.PreparePipeline(pipelineOf(blend));
+    }
+
+    WorldPipeline joined = pipelineOf(GxBlend_Alpha);
+
+    if (JoinPipelines(joined, pipelineOf(GxBlend_Add), renderer.JoinsParticles())) {
+        renderer.PreparePipeline(joined);
+    }
+}
