@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -684,5 +682,3 @@ void OsPollJoysticks(BOOL active) {
         PollJoystick(i, active);
     }
 }
-
-#endif

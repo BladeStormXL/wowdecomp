@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdint>
 #include <string>
 #include <windows.h>
@@ -213,5 +211,3 @@ bool Blizzard::Streaming::ManifestInfo::ReadIndirectFile(const char* url) {
     delete callback;
     return result;
 }
-
-#endif

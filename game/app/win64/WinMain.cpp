@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <windows.h>
 #include <cstdlib>
 #include <float.h>
@@ -62,5 +60,3 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 
     return result;
 }
-
-#endif

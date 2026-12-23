@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdarg>
 #include <cstddef>
 #include <cstdint>
@@ -994,5 +992,3 @@ void OsNet::SLTCPCONN::AddToSelectSets(NETSELECTSETS* selectSets) {
         selectSets->AddToSet(this, SELECTSET_W);
     }
 }
-
-#endif

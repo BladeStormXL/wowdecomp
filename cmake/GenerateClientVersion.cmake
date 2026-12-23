@@ -1,10 +1,10 @@
-# Writes WaystoneVersion.h from git: the build number is the commit count of HEAD, so every new commit gets a higher
+# Writes ClientVersion.h from git: the build number is the commit count of HEAD, so every new commit gets a higher
 # number and the same commit always gets the same number. The file is only rewritten when a value changes.
-# Usage: cmake -DSOURCE_DIR=<repo> -DOUTPUT=<header> -P GenerateWaystoneVersion.cmake
+# Usage: cmake -DSOURCE_DIR=<repo> -DOUTPUT=<header> -P GenerateClientVersion.cmake
 
-set(WAYSTONE_BUILD 0)
-set(WAYSTONE_COMMIT "unknown")
-set(WAYSTONE_DATE "unknown")
+set(CLIENT_BUILD 0)
+set(CLIENT_COMMIT "unknown")
+set(CLIENT_DATE "unknown")
 
 find_package(Git QUIET)
 
@@ -19,7 +19,7 @@ if (GIT_FOUND)
     )
 
     if (result EQUAL 0 AND count MATCHES "^[0-9]+$")
-        set(WAYSTONE_BUILD ${count})
+        set(CLIENT_BUILD ${count})
     endif ()
 
     execute_process(
@@ -32,7 +32,7 @@ if (GIT_FOUND)
     )
 
     if (result EQUAL 0 AND commit)
-        set(WAYSTONE_COMMIT ${commit})
+        set(CLIENT_COMMIT ${commit})
     endif ()
 
     execute_process(
@@ -45,17 +45,17 @@ if (GIT_FOUND)
     )
 
     if (result EQUAL 0 AND date)
-        set(WAYSTONE_DATE ${date})
+        set(CLIENT_DATE ${date})
     endif ()
 endif ()
 
-set(content "#ifndef WAYSTONE_VERSION_H
-#define WAYSTONE_VERSION_H
+set(content "#ifndef CLIENT_VERSION_H
+#define CLIENT_VERSION_H
 
-#define WAYSTONE_BUILD ${WAYSTONE_BUILD}
-#define WAYSTONE_BUILD_STRING \"${WAYSTONE_BUILD}\"
-#define WAYSTONE_COMMIT \"${WAYSTONE_COMMIT}\"
-#define WAYSTONE_DATE \"${WAYSTONE_DATE}\"
+#define CLIENT_BUILD ${CLIENT_BUILD}
+#define CLIENT_BUILD_STRING \"${CLIENT_BUILD}\"
+#define CLIENT_COMMIT \"${CLIENT_COMMIT}\"
+#define CLIENT_DATE \"${CLIENT_DATE}\"
 
 #endif
 ")

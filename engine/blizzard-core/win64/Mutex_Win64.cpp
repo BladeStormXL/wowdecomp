@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <windows.h>
 #include "engine/blizzard-core/threads/Lock.h"
 
@@ -44,5 +42,3 @@ Blizzard::Lock::RMutex::RMutex() {
 Blizzard::Lock::RMutex::~RMutex() {
     MutexDestroy(this->m_mutex);
 }
-
-#endif

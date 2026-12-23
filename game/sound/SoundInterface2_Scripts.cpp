@@ -168,82 +168,19 @@ static int32_t Script_Sound_GameSystem_RestartSoundSystem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 984c78e6 auto
-// OFFSET: 0x00985D50
-static int32_t Script_VoiceChat_StopCapture(lua_State* L) {
-    SI2::VoiceChat_StopCapture();
+// Voice capture: the client has none, so these answer as a client whose voice chat never started.
+static int32_t Script_VoiceChat_Nothing(lua_State*) {
     return 0;
 }
 
-// VERIFY: e09b1c70 auto
-// OFFSET: 0x00985D60
+static int32_t Script_VoiceChat_Zero(lua_State* L) {
+    lua_pushnumber(L, 0.0);
+    return 1;
+}
+
 static int32_t Script_VoiceChat_RecordLoopbackSound(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: VoiceChat_RecordLoopbackSound(MaxRecordTimeInSeconds)");
-        return 0;
-    }
-
-    SI2::VoiceChat_RecordLoopbackSound(static_cast<int32_t>(lua_tonumber(L, 1)));
-    return 0;
-}
-
-// VERIFY: e7a90da2 auto
-// OFFSET: 0x00985DD0
-static int32_t Script_VoiceChat_StopRecordingLoopbackSound(lua_State* L) {
-    SI2::VoiceChat_StopRecordingLoopbackSound();
-    return 0;
-}
-
-// VERIFY: 6b24a31b auto
-// OFFSET: 0x00985DE0
-static int32_t Script_VoiceChat_PlayLoopbackSound(lua_State* L) {
-    SI2::VoiceChat_PlayLoopbackSound();
-    return 0;
-}
-
-// VERIFY: 2be65d3f auto
-// OFFSET: 0x00985DF0
-static int32_t Script_VoiceChat_StopPlayingLoopbackSound(lua_State* L) {
-    SI2::VoiceChat_StopPlayingLoopbackSound();
-    return 0;
-}
-
-// VERIFY: 86215d48 auto
-// OFFSET: 0x00985E00
-static int32_t Script_VoiceChat_IsRecordingLoopbackSound(lua_State* L) {
-    lua_pushnumber(L, SI2::VoiceChat_IsRecordingLoopbackSound());
-    return 1;
-}
-
-// VERIFY: 54e707f8 auto
-// OFFSET: 0x00985E30
-static int32_t Script_VoiceChat_IsPlayingLoopbackSound(lua_State* L) {
-    lua_pushnumber(L, SI2::VoiceChat_IsPlayingLoopbackSound());
-    return 1;
-}
-
-// VERIFY: 19bda182 auto
-// OFFSET: 0x00985E60
-static int32_t Script_VoiceChat_GetCurrentMicrophoneSignalLevel(lua_State* L) {
-    lua_pushnumber(L, SI2::VoiceChat_GetCurrentMicrophoneSignalLevel());
-    return 1;
-}
-
-// VERIFY: 8173801c auto
-// OFFSET: 0x00985E90
-static int32_t Script_VoiceChat_ActivatePrimaryCaptureCallback(lua_State* L) {
-    SI2::VoiceChat_ActivatePrimaryCaptureCallback();
-    return 0;
-}
-
-// VERIFY: 7e048fcd auto
-// OFFSET: 0x00985EF0
-static int32_t Script_VoiceChat_StartCapture(lua_State* L) {
-    static CVar* s_enableMicrophone = CVar::Lookup("EnableMicrophone");
-    static CVar* s_enableVoiceChat = CVar::Lookup("EnableVoiceChat");
-
-    if (s_enableVoiceChat && s_enableVoiceChat->m_intValue && s_enableMicrophone && s_enableMicrophone->m_intValue && CGChat::IsVoiceChatAllowed()) {
-        SI2::VoiceChat_StartCapture();
     }
 
     return 0;
@@ -264,16 +201,16 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "Sound_ChatSystem_GetInputDriverNameByIndex", &Script_Sound_ChatSystem_GetInputDriverNameByIndex },
     { "Sound_ChatSystem_GetNumOutputDrivers", &Script_Sound_ChatSystem_GetNumOutputDrivers },
     { "Sound_ChatSystem_GetOutputDriverNameByIndex", &Script_Sound_ChatSystem_GetOutputDriverNameByIndex },
-    { "VoiceChat_StartCapture", &Script_VoiceChat_StartCapture },
-    { "VoiceChat_StopCapture", &Script_VoiceChat_StopCapture },
+    { "VoiceChat_StartCapture", &Script_VoiceChat_Nothing },
+    { "VoiceChat_StopCapture", &Script_VoiceChat_Nothing },
     { "VoiceChat_RecordLoopbackSound", &Script_VoiceChat_RecordLoopbackSound },
-    { "VoiceChat_StopRecordingLoopbackSound", &Script_VoiceChat_StopRecordingLoopbackSound },
-    { "VoiceChat_PlayLoopbackSound", &Script_VoiceChat_PlayLoopbackSound },
-    { "VoiceChat_StopPlayingLoopbackSound", &Script_VoiceChat_StopPlayingLoopbackSound },
-    { "VoiceChat_IsRecordingLoopbackSound", &Script_VoiceChat_IsRecordingLoopbackSound },
-    { "VoiceChat_IsPlayingLoopbackSound", &Script_VoiceChat_IsPlayingLoopbackSound },
-    { "VoiceChat_GetCurrentMicrophoneSignalLevel", &Script_VoiceChat_GetCurrentMicrophoneSignalLevel },
-    { "VoiceChat_ActivatePrimaryCaptureCallback", &Script_VoiceChat_ActivatePrimaryCaptureCallback },
+    { "VoiceChat_StopRecordingLoopbackSound", &Script_VoiceChat_Nothing },
+    { "VoiceChat_PlayLoopbackSound", &Script_VoiceChat_Nothing },
+    { "VoiceChat_StopPlayingLoopbackSound", &Script_VoiceChat_Nothing },
+    { "VoiceChat_IsRecordingLoopbackSound", &Script_VoiceChat_Zero },
+    { "VoiceChat_IsPlayingLoopbackSound", &Script_VoiceChat_Zero },
+    { "VoiceChat_GetCurrentMicrophoneSignalLevel", &Script_VoiceChat_Zero },
+    { "VoiceChat_ActivatePrimaryCaptureCallback", &Script_VoiceChat_Nothing },
 };
 
 // VERIFY: db289b49 auto

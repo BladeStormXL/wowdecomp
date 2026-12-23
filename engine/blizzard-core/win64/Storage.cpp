@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdint>
 #include <cstring>
 #include <deque>
@@ -1241,5 +1239,3 @@ bool Blizzard::Storage::Initialize(const char* path, bool required) {
     Blizzard::File::Delete(path);
     return true;
 }
-
-#endif

@@ -9,7 +9,7 @@
 #include "engine/sound/SoundEngine.h"
 #include "engine/storm/storm.h"
 #include "game/app/Client.h"
-#include "game/sound/voice/ComSatClient.h"
+#include "game/sound/voice/VoiceChat.h"
 #include "game/sound/SoundInterface2.h"
 #include "game/ui/framework/GameUI.h"
 
@@ -142,18 +142,19 @@ static bool ChaosModeHandler(CVar* var, const char* oldValue, const char* value,
 // VERIFY: 9f0ddfd9 auto
 // OFFSET: 0x004D1050
 void SI2::RegisterSoundEngineCVars() {
+    // The voice chat variables stay: the interface reads and writes them, and a missing one is a Lua error.
     CVar::Register("StartTalkingDelay", "", CVAR_FLAGS::CVAR_NONE, "0.0", nullptr, 5, false, nullptr, false);
     CVar::Register("StartTalkingTime", "", CVAR_FLAGS::CVAR_NONE, "1.0", nullptr, 5, false, nullptr, false);
     CVar::Register("StopTalkingDelay", "", CVAR_FLAGS::CVAR_NONE, "0.0", nullptr, 5, false, nullptr, false);
     CVar::Register("StopTalkingTime", "", CVAR_FLAGS::CVAR_NONE, "2.0", nullptr, 5, false, nullptr, false);
-    CVar::Register("OutboundChatVolume", "The software amplification factor (0.0 - 2.0)", CVAR_FLAGS::CVAR_NONE, "1.0", OutboundChatVolumeHandler, 5, false, nullptr, false);
-    CVar::Register("InboundChatVolume", "The volume of all other chat you hear (0.0 - 1.0)", CVAR_FLAGS::CVAR_NONE, "1.0", InboundChatVolumeHandler, 5, false, nullptr, false);
-    CVar::Register("VoiceChatMode", "Push to talk(0) or voice activation(1)", CVAR_FLAGS::CVAR_NONE, "0", VoiceChatModeHandler, 5, false, nullptr, false);
-    CVar::Register("VoiceActivationSensitivity", "Sensitivity of the microphone (0.0 - 1.0)", CVAR_FLAGS::CVAR_NONE, "0.4", VoiceActivationSensitivityHandler, 5, false, nullptr, false);
-    CVar::Register("EnableMicrophone", "Enables the microphone so you can speak.", CVAR_FLAGS::CVAR_NONE, "1", EnableMicrophoneHandler, 5, false, nullptr, false);
-    CVar::Register("EnableVoiceChat", "Enables the voice chat feature.", CVAR_FLAGS::CVAR_NONE, "0", EnableVoiceChatHandler, 5, false, nullptr, false);
-    CVar::Register("VoiceChatSelfMute", "Turn off your ability to talk.", CVAR_FLAGS::CVAR_NONE, "0", SelfMuteHandler, 5, false, nullptr, false);
-    CVar::Register("PushToTalkButton", "String representation of the Push-To-Talk button.", CVAR_FLAGS::CVAR_NONE, "`", PushToTalkButtonHandler, 5, false, nullptr, false);
+    CVar::Register("OutboundChatVolume", "The software amplification factor (0.0 - 2.0)", CVAR_FLAGS::CVAR_NONE, "1.0", nullptr, 5, false, nullptr, false);
+    CVar::Register("InboundChatVolume", "The volume of all other chat you hear (0.0 - 1.0)", CVAR_FLAGS::CVAR_NONE, "1.0", nullptr, 5, false, nullptr, false);
+    CVar::Register("VoiceChatMode", "Push to talk(0) or voice activation(1)", CVAR_FLAGS::CVAR_NONE, "0", VoiceChat::VoiceChatModeHandler, 5, false, nullptr, false);
+    CVar::Register("VoiceActivationSensitivity", "Sensitivity of the microphone (0.0 - 1.0)", CVAR_FLAGS::CVAR_NONE, "0.4", nullptr, 5, false, nullptr, false);
+    CVar::Register("EnableMicrophone", "Enables the microphone so you can speak.", CVAR_FLAGS::CVAR_NONE, "1", VoiceChat::EnableMicrophoneHandler, 5, false, nullptr, false);
+    CVar::Register("EnableVoiceChat", "Enables the voice chat feature.", CVAR_FLAGS::CVAR_NONE, "0", VoiceChat::EnableVoiceChatHandler, 5, false, nullptr, false);
+    CVar::Register("VoiceChatSelfMute", "Turn off your ability to talk.", CVAR_FLAGS::CVAR_NONE, "0", VoiceChat::SelfMuteHandler, 5, false, nullptr, false);
+    CVar::Register("PushToTalkButton", "String representation of the Push-To-Talk button.", CVAR_FLAGS::CVAR_NONE, "`", nullptr, 5, false, nullptr, false);
     CVar::Register("Sound_OutputQuality", "sound quality, default 1 (medium)", CVAR_FLAGS::CVAR_NONE, "1", nullptr, 7, false, nullptr, false);
     CVar::Register("Sound_NumChannels", "number of sound channels", CVAR_FLAGS::CVAR_NONE, "32", nullptr, 7, false, nullptr, false);
     CVar::Register("Sound_EnableReverb", "", CVAR_FLAGS::CVAR_NONE, "0", EnableReverbHandler, 7, false, nullptr, false);

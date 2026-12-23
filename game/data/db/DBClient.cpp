@@ -1118,11 +1118,9 @@ static void InitWeaponSubclasses() {
     for (int32_t i = g_itemSubClassDB.GetNumRecords() - 1; i >= 0; i--) {
         const ItemSubClassRec* rec = g_itemSubClassDB.GetRecordByIndex(i);
 
-#if defined(WOWDECOMP_ARCH_64)
         if (rec->m_subClassID < 0 || rec->m_subClassID == INT32_MAX) {
             continue;
         }
-#endif
 
         if (rec->m_classID == weaponClass && count <= rec->m_subClassID + 1) {
             count = rec->m_subClassID + 1;
@@ -1135,11 +1133,9 @@ static void InitWeaponSubclasses() {
         const ItemSubClassRec* rec = g_itemSubClassDB.GetRecordByIndex(i);
 
         if (rec->m_classID == weaponClass) {
-#if defined(WOWDECOMP_ARCH_64)
             if (static_cast<uint32_t>(rec->m_subClassID) >= s_weaponSubclasses.Count()) {
                 continue;
             }
-#endif
 
             s_weaponSubclasses[rec->m_subClassID] = rec;
 

@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdint>
 #include <windows.h>
 #include "engine/blizzard-core/threads/Lock.h"
@@ -13,5 +11,3 @@ int32_t Blizzard::Lock::Atomic::Increment() {
 int32_t Blizzard::Lock::Atomic::Decrement() {
     return InterlockedDecrement(reinterpret_cast<volatile LONG*>(&this->m_value));
 }
-
-#endif

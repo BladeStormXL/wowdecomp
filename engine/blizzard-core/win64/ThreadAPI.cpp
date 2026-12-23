@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdint>
 #include <cstdlib>
 #include <windows.h>
@@ -41,5 +39,3 @@ bool Blizzard::Thread::WaitForever(ThreadRecord* thread) {
 
     return WaitForSingleObject(thread->m_handle, INFINITE) == WAIT_OBJECT_0;
 }
-
-#endif

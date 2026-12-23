@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <windows.h>
 #include "engine/platform/OsLibrary.h"
 
@@ -17,5 +15,3 @@ void OsFreeLibrary(void* module) {
 void* OsGetLibraryEntryPoint(void* module, const char* name) {
     return reinterpret_cast<void*>(GetProcAddress(static_cast<HMODULE>(module), name));
 }
-
-#endif

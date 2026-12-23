@@ -42,19 +42,11 @@ add_compile_options($<$<CONFIG:RelWithDebInfo>:-gcodeview>)
 add_link_options($<$<CONFIG:RelWithDebInfo>:-Wl,--pdb=>)
 
 
-# x64 is the target. The Win32 branches follow the 32-bit original (Wow.exe 3.3.5a, 12340) but have no llvm-mingw
-# toolchain file yet.
-if (CMAKE_SIZEOF_VOID_P EQUAL 8)
-    set(WOWDECOMP_ARCH_64 1)
-    add_compile_definitions(WOWDECOMP_ARCH_64=1)
-elseif (CMAKE_SIZEOF_VOID_P EQUAL 4)
-    set(WOWDECOMP_ARCH_32 1)
-    add_compile_definitions(WOWDECOMP_ARCH_32=1)
-    # 32-bit time_t like the original build: time/localtime/mktime resolve to _time32/_localtime32/_mktime32.
-    add_compile_definitions(_USE_32BIT_TIME_T)
-else ()
-    message(FATAL_ERROR "Unsupported pointer size.")
+# x64 only. engine/models still tests WOWDECOMP_ARCH_64.
+if (NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+    message(FATAL_ERROR "wowdecomp builds for x64 only.")
 endif ()
+add_compile_definitions(WOWDECOMP_ARCH_64=1)
 
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
@@ -105,11 +97,11 @@ if (WOWDECOMP_PROFILING)
 endif ()
 
 # Game identity (build 12340, version 3.3.5, client name) lives in GameVersion.h at the repository root.
-# WaystoneVersion.h is regenerated from git on every build; the login screen shows its build number.
-set(WAYSTONE_VERSION_HEADER ${CMAKE_BINARY_DIR}/generated/WaystoneVersion.h)
-add_custom_target(WaystoneVersion
-    COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_SOURCE_DIR} -DOUTPUT=${WAYSTONE_VERSION_HEADER} -P ${CMAKE_SOURCE_DIR}/cmake/GenerateWaystoneVersion.cmake
-    BYPRODUCTS ${WAYSTONE_VERSION_HEADER}
+# ClientVersion.h is regenerated from git on every build; the login screen shows its build number.
+set(CLIENT_VERSION_HEADER ${CMAKE_BINARY_DIR}/generated/ClientVersion.h)
+add_custom_target(ClientVersion
+    COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_SOURCE_DIR} -DOUTPUT=${CLIENT_VERSION_HEADER} -P ${CMAKE_SOURCE_DIR}/cmake/GenerateClientVersion.cmake
+    BYPRODUCTS ${CLIENT_VERSION_HEADER}
     VERBATIM
 )
 include_directories(${CMAKE_BINARY_DIR}/generated)
@@ -150,12 +142,10 @@ add_subdirectory(engine/models)
 add_subdirectory(engine/platform)
 add_subdirectory(engine/services)
 add_subdirectory(engine/sound)
-add_subdirectory(engine/steelseries-mouse)
 add_subdirectory(engine/storm)
 add_subdirectory(engine/ui/frames)
 add_subdirectory(engine/ui/script)
 add_subdirectory(engine/ui/xml)
-add_subdirectory(engine/voice)
 add_subdirectory(game)
 if (WIN32)
     add_subdirectory(tools/wow-client)
@@ -171,19 +161,17 @@ if (WIN32)
     add_subdirectory(tools/hidden-run)
     add_subdirectory(tools/audio-test)
 endif ()
-if (WOWDECOMP_ARCH_64)
-    add_subdirectory(tools/xvid-decoder)
-endif ()
+add_subdirectory(tools/xvid-decoder)
 if (WIN32 AND WOWDECOMP_RENDER_BENCH)
     add_subdirectory(tools/render-bench)
 endif ()
-if (WIN32 AND WOWDECOMP_ARCH_64 AND WOWDECOMP_SCRIPTED_WORLD)
+if (WIN32 AND WOWDECOMP_SCRIPTED_WORLD)
     add_subdirectory(tools/scripted-world)
 endif ()
 
-add_dependencies(Glue WaystoneVersion)
-add_dependencies(Ui WaystoneVersion)
+add_dependencies(Glue ClientVersion)
+add_dependencies(Ui ClientVersion)
 
 foreach (target Wow WowClient)
-    target_sources(${target} PRIVATE ${CMAKE_SOURCE_DIR}/resources/waystone.rc)
+    target_sources(${target} PRIVATE ${CMAKE_SOURCE_DIR}/resources/warcraftxl.rc)
 endforeach ()

@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdint>
 #include <malloc.h>
 #include <windows.h>
@@ -82,5 +80,3 @@ int32_t IOsClipboardPutString(const char* string, void* window) {
     CloseClipboard();
     return 1;
 }
-
-#endif

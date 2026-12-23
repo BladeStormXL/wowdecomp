@@ -29,7 +29,6 @@
 #include "game/data/names/NameCache.h"
 #include "game/ui/character/BarberShop.h"
 #include "game/ui/support/Tutorial.h"
-#include "game/ui/lcd/LCD.h"
 #include "game/entities/objects/Types.h"
 #include <cstdint>
 #include "engine/ui/script/FrameScript_Object.h"
@@ -452,7 +451,6 @@ int32_t Packet_SMSG_BATTLEFIELD_STATUS(void* param, NETMESSAGE msgId, uint32_t t
             CGBattlefieldInfo::m_activeMapID = 0;
             CGBattlefieldInfo::m_instanceType = MAP_INSTANCE_TYPE::MAP_INSTANCE_TYPE_NOT_INSTANCED;
             CGBattlefieldInfo::m_activeIndex = -1;
-            CGLCD::ShowBattlefieldScreen();
         }
 
         msg->m_read = msg->m_size;
@@ -484,7 +482,6 @@ int32_t Packet_SMSG_BATTLEFIELD_STATUS(void* param, NETMESSAGE msgId, uint32_t t
         uint32_t expiration;
         msg->Get(expiration);
         status->m_portExpiration = expiration ? expiration + OsGetAsyncTimeMs() : 0;
-        CGLCD::OnBattlefieldReady(status);
     } else {
         status->m_portExpiration = 0;
     }
@@ -529,7 +526,6 @@ int32_t Packet_SMSG_BATTLEFIELD_STATUS(void* param, NETMESSAGE msgId, uint32_t t
         CGBattlefieldInfo::m_logFilterFaction = -1;
         BattlefieldNameCacheCallback();
         CGBarberShop::DisableBarberShop();
-        CGLCD::OnBattlefieldActive();
     } else {
         CGBattlefieldInfo::m_instanceExpiration = 0;
         CGBattlefieldInfo::m_instanceStartTime = 0;
@@ -2941,8 +2937,6 @@ static int32_t Script_AcceptBattlefieldPort(lua_State* L) {
     ClientServices::Send2(&msg);
 
     if (!accept) {
-        CGLCD::HideBattlefieldAlert();
-
         if (status->m_bgTypeID == static_cast<uint32_t>(CGBattlefieldInfo::m_bgTypeID)) {
             FrameScript_SignalEvent(SCRIPT_EVENT_BATTLEFIELDS_CLOSED, nullptr);
         }

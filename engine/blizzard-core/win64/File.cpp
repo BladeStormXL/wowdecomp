@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
@@ -33,5 +31,3 @@ void System_File::Stacked::Throttle(int64_t bytes, int64_t elapsed) {
         Sleep(milliseconds);
     }
 }
-
-#endif

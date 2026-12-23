@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cctype>
 #include <cstdint>
 #include <cstdio>
@@ -1109,5 +1107,3 @@ void LogMachineState(uint32_t logOptions, void (*logLineProc)(void*, const char*
 
     InterlockedDecrement(&sgRecursionLevel);
 }
-
-#endif

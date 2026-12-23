@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
@@ -152,5 +150,3 @@ bool Blizzard::Process::LaunchChildProcessWithArguments(const char* path, const 
 void Blizzard::Process::Sleep(uint32_t milliseconds) {
     ::Sleep(milliseconds);
 }
-
-#endif

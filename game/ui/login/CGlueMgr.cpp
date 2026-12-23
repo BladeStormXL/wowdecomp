@@ -62,7 +62,6 @@
 #include "game/ui/support/KnowledgeBase.h"
 #include "game/ui/framework/Screen.h"
 #include "game/ui/framework/ScriptEvents.h"
-#include "game/ui/lcd/LCD.h"
 #include "game/ui/framework/VideoOptions.h"
 #include "game/ui/addons/AddOns.h"
 #include "game/ui/input/InputControl.h"
@@ -1063,7 +1062,6 @@ void CGlueMgr::Initialize() {
     CGlueMgr::Resume();
     CRealmList::Initialize();
     EventRegisterEx(EVENT_ID_IDLE, CGlueMgr::Idle, nullptr, EVENT_PRIORITY_NORMAL);
-    CGLCD::Initialize();
     CKBPage::Initialize();
     CKBSystem::Initialize();
 
@@ -1393,7 +1391,6 @@ int32_t CGlueMgr::Idle(const void* data, void* param) {
         CGlueMgr::m_showedDisconnect = 0;
         CCharacterSelection::ClearCharacterList();
         CGlueMgr::m_queuePosition[0] = 0;
-        CGLCD::ClearWaitQueueScreen();
 
         CVar* accountType = CVar::Lookup("accounttype");
 
@@ -1716,7 +1713,6 @@ void CGlueMgr::Shutdown() {
     CGlueMgr::m_initialized = 0;
     EventUnregister(EVENT_ID_IDLE, CGlueMgr::Idle);
     s_connectionStatus.Clear();
-    CGLCD::Shutdown();
 
     if (s_connectionLog) {
         SLogClose(s_connectionLog);

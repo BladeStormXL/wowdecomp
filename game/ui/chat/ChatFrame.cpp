@@ -19,7 +19,7 @@
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/records/ChatChannelsRec.h"
-#include "game/sound/voice/ComSatClient.h"
+#include "game/sound/voice/VoiceChat.h"
 #include "game/data/names/ValidateName.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/units/UnitCombatLog_C.h"
@@ -34,7 +34,6 @@
 #include "game/ui/support/Tutorial.h"
 #include "game/ui/framework/ScriptEvents.h"
 #include "game/data/names/NameCache.h"
-#include "game/ui/lcd/LCD.h"
 #include "game/network/connection/WDataStore.h"
 #include "game/network/client-services/ClientServices.h"
 #include "game/ui/social/FriendList.h"
@@ -62,9 +61,6 @@
 
 // STATIC: 0x00BCEFEC
 int32_t CGChat::m_afk;
-
-// STATIC: 0x00BCF004
-int32_t CGChat::m_voiceChatSystemStatus;
 
 // STATIC: 0x00B4AE40
 int32_t CGChat::m_paused;
@@ -333,8 +329,40 @@ const ChatMessageGroup s_chatMessageGroups[NUM_CHAT_MESSAGE_GROUPS] = {
     { "COMBAT_MISC_INFO", true, 0 },
 };
 
-// STATIC: 0x00B743CC
-uint32_t s_activeVoiceChannel;
+// The client has no voice chat: no channel has a voice session and none is the active one.
+static const char* const s_sessionTypeNames[] = { "Battleground", "Party", "Raid" };
+
+static void SetRosterMember(PENDINGUSERLIST* user, uint8_t flags, WOWGUID guid, int32_t type) {
+    if (user) {
+        user->guid = guid;
+        user->flags = type ? flags | PENDINGUSERLIST::VOICE_FLAGS::VOICE_UNSQUELCHED : flags;
+    }
+}
+
+void CGChat::ClearActiveVoiceChannel() {
+    FrameScript_SignalEvent(SCRIPT_EVENT_CHANNEL_VOICE_UPDATE, "%d", 1);
+
+    if (CGGameUI::m_initialized) {
+        FrameScript_SignalEvent(SCRIPT_EVENT_VOICE_SESSIONS_UPDATE, nullptr);
+    }
+}
+
+static int32_t Script_VoiceNil(lua_State* L) {
+    lua_pushnil(L);
+    return 1;
+}
+
+static int32_t Script_UnitIsSilenced(lua_State* L) {
+    return lua_isstring(L, 1) ? Script_VoiceNil(L) : 0;
+}
+
+static int32_t Script_SetActiveVoiceChannel(lua_State* L) {
+    if (lua_isnumber(L, 1) && !lua_tonumber(L, 1)) {
+        CGChat::ClearActiveVoiceChannel();
+    }
+
+    return 0;
+}
 
 // STATIC: 0x00B743D0
 uint8_t s_collapsedHeaders[DisplayChannel::HEADER_INDEX::NUM_HEADERS];
@@ -434,12 +462,6 @@ static TSGrowableArray<int32_t> s_pendingChannelNumbers;
 
 // STATIC: 0x00BCFAE0
 TSGrowableArray<RaidInstanceInfo> s_savedInstances;
-
-// VERIFY: 36ed0e4f auto
-// OFFSET: 0x004FBAF0
-BOOL CGChat::IsVoiceChatAllowed() {
-    return CGChat::m_voiceChatSystemStatus && !ComSatClient_IsComsatDisabledByClient();
-}
 
 // VERIFY: 140e97d1 manual
 // OFFSET: 0x004FB0F0
@@ -594,33 +616,6 @@ BOOL CGChat::IsWhisperThrottled(uint32_t time) {
 void CGChat::AddWhisperThrottled(uint32_t time) {
     s_whisperThrottleTimes[s_whisperThrottleIndex] = time;
     s_whisperThrottleIndex = (s_whisperThrottleIndex + 1) % (sizeof(s_whisperThrottleTimes) / sizeof(s_whisperThrottleTimes[0]));
-}
-
-// VERIFY: a1acf867 auto
-// OFFSET: 0x004FCAC0
-static void UpdateVoiceMemberFlags(PENDINGUSERLIST* user, uint8_t flags, WOWGUID guid, int32_t type, const char* name) {
-    if (!user) {
-        return;
-    }
-
-    user->guid = guid;
-    user->flags = flags;
-
-    if (type && !ComSatClient_IsTalkerSquelchedInChannel(guid, type, name)) {
-        user->flags |= PENDINGUSERLIST::VOICE_FLAGS::VOICE_UNSQUELCHED;
-    }
-
-    if (ComSatClient_IsMemberInVoiceSession(user->guid, type, name)) {
-        user->flags |= PENDINGUSERLIST::VOICE_FLAGS::VOICE_SESSION_MEMBER;
-    }
-
-    if (ComSatClient_GetChannelMemberVoiceStatus(user->guid, type, name)) {
-        user->flags |= PENDINGUSERLIST::VOICE_FLAGS::VOICE_MEMBER_STATUS;
-    }
-
-    if (ComSatClient_IsPlayerMuted(user->guid) || ComSatClient_IsTalkerSquelchedInChannel(user->guid, type, name)) {
-        user->flags |= PENDINGUSERLIST::VOICE_FLAGS::VOICE_MUTED_OR_SQUELCHED;
-    }
 }
 
 // VERIFY: 180a704d auto
@@ -1327,10 +1322,6 @@ emoteDone:
     CGChat::RecordChat(translated, type, senderName, senderGuid, senderUnk, zoneChannelID, channelName, s_chatLineID, player);
     SendChatEvent(channel, language, translated, type, senderName, channelString, targetName, flags, lineID, senderGuid, conversation);
 
-    if (type == CHAT_MSG_WHISPER || type == CHAT_MSG_BN_WHISPER) {
-        CGLCD::OnWhisper(senderName);
-    }
-
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(senderGuid, TYPE_UNIT, __FILE__, __LINE__));
 
     if (unit) {
@@ -1916,34 +1907,6 @@ void CGChat::InviteNameQueryCallback(int32_t id, const WOWGUID& guid, void* para
     }
 }
 
-// VERIFY: 6aee5bf7 auto
-// OFFSET: 0x004FB620
-int32_t CGChat::OnComsatReconnectAttempt(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
-    CGGameUI::DisplayError(ERR_COMSAT_RECONNECT_ATTEMPT);
-    return 1;
-}
-
-// VERIFY: da0f146b auto
-// OFFSET: 0x004FB640
-int32_t CGChat::OnComsatDisconnect(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
-    CGGameUI::DisplayError(ERR_COMSAT_DISCONNECT);
-    return 1;
-}
-
-// VERIFY: 0ce846b5 auto
-// OFFSET: 0x004FB660
-int32_t CGChat::OnComsatConnectFail(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
-    CGGameUI::DisplayError(ERR_COMSAT_CONNECT_FAIL);
-    return 1;
-}
-
-// VERIFY: 21895ed8 auto
-// OFFSET: 0x004FB680
-int32_t CGChat::OnVoicesessionFull(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
-    CGGameUI::DisplayError(ERR_VOICESESSION_FULL);
-    return 1;
-}
-
 // VERIFY: 396f1f2c auto
 // OFFSET: 0x004FB990
 int32_t CGChat::OnUpdateInstanceOwnership(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
@@ -2188,21 +2151,6 @@ void CGChat::LeftChannel(uint32_t id, const char* name) {
     }
 
     channel->left = 1;
-
-    if (s_activeVoiceChannel) {
-        int32_t type;
-        const char* voiceChannel = CGChat::GetChannelStringForDisplay(s_activeVoiceChannel, &type);
-
-        if (!type && voiceChannel && !SStrCmpUTF8I(channel->name, voiceChannel, STORM_MAX_STR)) {
-            if (CGChat::s_displayChannels[s_activeVoiceChannel].m_voiceEnabled) {
-                FrameScript_SignalEvent(SCRIPT_EVENT_CHANNEL_VOICE_UPDATE, "%d%d", s_activeVoiceChannel + 1, CGChat::s_displayChannels[s_activeVoiceChannel].m_voiceEnabled);
-            } else {
-                FrameScript_SignalEvent(SCRIPT_EVENT_CHANNEL_VOICE_UPDATE, "%d", s_activeVoiceChannel + 1);
-            }
-
-            s_activeVoiceChannel = 0;
-        }
-    }
 
     if (!s_activeDisplayChannelType && !SStrCmpUTF8I(channel->name, CGChat::s_activeDisplayChannelName, STORM_MAX_STR)) {
         memset(CGChat::s_activeDisplayChannelName, 0, sizeof(CGChat::s_activeDisplayChannelName));
@@ -2941,7 +2889,6 @@ void CGChat::InitializeGame() {
         s_whisperThrottleTimes[i] = 0;
     }
 
-    CGChat::m_voiceChatSystemStatus = 0;
     memset(CGChat::s_displayChannels, 0, sizeof(CGChat::s_displayChannels));
     s_numDisplayChannels = 0;
     memset(CGChat::s_activeDisplayChannelName, 0, sizeof(CGChat::s_activeDisplayChannelName));
@@ -2951,7 +2898,6 @@ void CGChat::InitializeGame() {
     s_pendingUsers.Clear();
     s_activeDisplayChannelFlags = 0;
     memset(s_collapsedHeaders, 0, sizeof(s_collapsedHeaders));
-    s_activeVoiceChannel = 0;
     s_inviteChannelName[0] = 0;
 
     ClientServices::SetMessageHandler(SMSG_CHANNEL_NOTIFY, CGChat::OnChannelNotify, nullptr);
@@ -2974,14 +2920,10 @@ void CGChat::InitializeGame() {
     ClientServices::SetMessageHandler(SMSG_LOG_XP_GAIN, Packet_SMSG_LOG_XPGAIN, nullptr);
     ClientServices::SetMessageHandler(SMSG_DURABILITY_DAMAGE_DEATH, CGChat::OnDurabilityDamageDeath, nullptr);
     ClientServices::SetMessageHandler(SMSG_CHANNEL_MEMBER_COUNT, CGChat::OnChannelMemberCount, nullptr);
-    ClientServices::SetMessageHandler(SMSG_COMSAT_RECONNECT_TRY, CGChat::OnComsatReconnectAttempt, nullptr);
-    ClientServices::SetMessageHandler(SMSG_COMSAT_DISCONNECT, CGChat::OnComsatDisconnect, nullptr);
-    ClientServices::SetMessageHandler(SMSG_COMSAT_CONNECT_FAIL, CGChat::OnComsatConnectFail, nullptr);
-    ClientServices::SetMessageHandler(SMSG_VOICE_CHAT_STATUS, CGChat::OnVoiceStatusChanged, nullptr);
+    VoiceChat::RegisterMessageHandlers();
     ClientServices::SetMessageHandler(SMSG_USERLIST_ADD, CGChat::OnUserListAdded, nullptr);
     ClientServices::SetMessageHandler(SMSG_USERLIST_REMOVE, CGChat::OnUserListRemove, nullptr);
     ClientServices::SetMessageHandler(SMSG_USERLIST_UPDATE, CGChat::OnUserListUpdate, nullptr);
-    ClientServices::SetMessageHandler(SMSG_VOICESESSION_FULL, CGChat::OnVoicesessionFull, nullptr);
     ClientServices::SetMessageHandler(SMSG_SERVER_FIRST_ACHIEVEMENT, CGChat::OnServerFirstAchievement, nullptr);
 }
 
@@ -3654,7 +3596,7 @@ uint32_t BuildPartyDisplayList() {
     s_pendingUsers.SetCount(CGPartyInfo::GetNumPartyMembers() + 1);
     PENDINGUSERLIST* self = s_pendingUsers.m_data;
     WOWGUID guid = player->m_obj->m_guid;
-    UpdateVoiceMemberFlags(self, guid == CGPartyInfo::m_leader ? 5 : 4, guid, 2, "");
+    SetRosterMember(self, guid == CGPartyInfo::m_leader ? 5 : 4, guid, 2);
     s_activeDisplayChannelFlags = self->flags;
     uint32_t count = 1;
 
@@ -3664,7 +3606,7 @@ uint32_t BuildPartyDisplayList() {
         }
 
         uint8_t flags = GetPartyMemberGUID(i) == CGPartyInfo::m_leader ? 5 : 4;
-        UpdateVoiceMemberFlags(&s_pendingUsers.m_data[count], flags, GetPartyMemberGUID(i), 2, "");
+        SetRosterMember(&s_pendingUsers.m_data[count], flags, GetPartyMemberGUID(i), 2);
         count++;
     }
 
@@ -3705,7 +3647,7 @@ uint32_t BuildRaidDisplayList(int32_t type) {
             flags = 6;
         }
 
-        UpdateVoiceMemberFlags(user, flags, member->m_guid, type, "");
+        SetRosterMember(user, flags, member->m_guid, type);
 
         if (user->guid == player->m_obj->m_guid) {
             s_activeDisplayChannelFlags = user->flags;
@@ -3731,8 +3673,8 @@ void RebuildDisplayChannelList(int32_t signal) {
 
     if (CGRaidInfo::m_numMembers && CGRaidInfo::IsPVPRaid()) {
         battleground = 1;
-        party = ComSatClient_HasSession(COMSATDATA::SESSION_TYPE::PARTY, "") || CGPartyInfo::m_members[0];
-        raid = ComSatClient_HasSession(COMSATDATA::SESSION_TYPE::RAID, "");
+        party = CGPartyInfo::m_members[0].m_guid != 0;
+        raid = 0;
     } else {
         battleground = 0;
         party = CGPartyInfo::m_members[0].m_guid != 0;
@@ -3766,7 +3708,7 @@ void RebuildDisplayChannelList(int32_t signal) {
             entry->m_flags = DisplayChannel::FLAGS::NO_FLAGS;
             entry->m_enabled = 1;
             entry->m_type = DisplayChannel::TYPE::PARTY;
-            entry->m_voiceEnabled = ComSatClient_HasSession(COMSATDATA::SESSION_TYPE::PARTY, "");
+            entry->m_voiceEnabled = 0;
             entry->m_count = CGPartyInfo::GetNumPartyMembers() + 1;
 
             if (!s_collapsedHeaders[DisplayChannel::HEADER_INDEX::GROUP_HEADER]) {
@@ -3782,7 +3724,7 @@ void RebuildDisplayChannelList(int32_t signal) {
             entry->m_flags = DisplayChannel::FLAGS::NO_FLAGS;
             entry->m_enabled = 1;
             entry->m_type = DisplayChannel::TYPE::RAID;
-            entry->m_voiceEnabled = ComSatClient_HasSession(COMSATDATA::SESSION_TYPE::RAID, "");
+            entry->m_voiceEnabled = 0;
             entry->m_count = CGRaidInfo::m_numMembers;
 
             if (!s_collapsedHeaders[DisplayChannel::HEADER_INDEX::GROUP_HEADER]) {
@@ -3800,7 +3742,7 @@ void RebuildDisplayChannelList(int32_t signal) {
             entry->m_flags = DisplayChannel::FLAGS::NO_FLAGS;
             entry->m_enabled = 1;
             entry->m_type = DisplayChannel::TYPE::BATTLEGROUND;
-            entry->m_voiceEnabled = ComSatClient_HasSession(COMSATDATA::SESSION_TYPE::BATTLEGROUND, "");
+            entry->m_voiceEnabled = 0;
             entry->m_count = CGRaidInfo::m_numMembers;
 
             if (!s_collapsedHeaders[DisplayChannel::HEADER_INDEX::GROUP_HEADER]) {
@@ -3879,7 +3821,7 @@ void RebuildDisplayChannelList(int32_t signal) {
                     entry->m_flags = DisplayChannel::FLAGS::NO_FLAGS;
                     entry->m_enabled = channel->removed == 0;
                     entry->m_type = DisplayChannel::TYPE::CHANNEL;
-                    entry->m_voiceEnabled = ComSatClient_HasSession(COMSATDATA::SESSION_TYPE::CHANNEL, channel->name);
+                    entry->m_voiceEnabled = 0;
                     entry->m_count = 0;
 
                     if (customHeader < 0) {
@@ -3899,20 +3841,6 @@ void RebuildDisplayChannelList(int32_t signal) {
     }
 
     s_numDisplayChannels = count;
-    s_activeVoiceChannel = 0;
-
-    int32_t sessionType = ComSatClient_GetCurrentSessionType();
-    const char* sessionName = sessionType ? "" : ComSatClient_GetCurrentSessionName();
-
-    for (uint32_t i = 0; i < s_numDisplayChannels; i++) {
-        DisplayChannel* entry = &CGChat::s_displayChannels[i];
-        const char* name = entry->m_type ? "" : CGChat::s_channels.m_data[entry->m_channelIndex].name;
-
-        if (sessionType == entry->m_type && (sessionType || (sessionName && name && !SStrCmpUTF8I(sessionName, name, STORM_MAX_STR)))) {
-            s_activeVoiceChannel = i;
-            break;
-        }
-    }
 
     int32_t type = s_activeDisplayChannelType;
 
@@ -5131,27 +5059,6 @@ void ChatWindowInfo::Reset() {
     this->m_channelIDs.Clear();
 }
 
-// VERIFY: 69e7a8fd manual
-// OFFSET: 0x00505F50
-void CGChat::JoiningParty(bool raid, int32_t pvp) {
-    bool voiceEnabled = s_cvarEnableVoiceChat && s_cvarEnableVoiceChat->m_intValue;
-    int32_t disabled = ComSatClient_IsComsatDisabledByClient();
-
-    if (!CGChat::m_voiceChatSystemStatus || !voiceEnabled || disabled) {
-        return;
-    }
-
-    if (pvp) {
-        if (g_autojoinBGVoiceCVar->m_intValue && ComSatClient_GetCurrentSessionType() == COMSATDATA::SESSION_TYPE::NONE) {
-            CGChat::SetActiveVoiceSession("", COMSATDATA::SESSION_TYPE::BATTLEGROUND, -1);
-            RebuildDisplayChannelList(0);
-        }
-    } else if (g_autojoinPartyVoiceCVar->m_intValue && ComSatClient_GetCurrentSessionType() == COMSATDATA::SESSION_TYPE::NONE) {
-        CGChat::SetActiveVoiceSession("", raid ? COMSATDATA::SESSION_TYPE::RAID : COMSATDATA::SESSION_TYPE::PARTY, -1);
-        RebuildDisplayChannelList(0);
-    }
-}
-
 // VERIFY: 9faa2cc3 manual
 // OFFSET: 0x005072B0
 void CGChat::ShutdownGame() {
@@ -5208,14 +5115,10 @@ void CGChat::ShutdownGame() {
     ClientServices::ClearMessageHandler(SMSG_LOG_XP_GAIN);
     ClientServices::ClearMessageHandler(SMSG_DURABILITY_DAMAGE_DEATH);
     ClientServices::ClearMessageHandler(SMSG_CHANNEL_MEMBER_COUNT);
-    ClientServices::ClearMessageHandler(SMSG_COMSAT_RECONNECT_TRY);
-    ClientServices::ClearMessageHandler(SMSG_COMSAT_DISCONNECT);
-    ClientServices::ClearMessageHandler(SMSG_COMSAT_CONNECT_FAIL);
-    ClientServices::ClearMessageHandler(SMSG_VOICE_CHAT_STATUS);
+    VoiceChat::ClearMessageHandlers();
     ClientServices::ClearMessageHandler(SMSG_USERLIST_ADD);
     ClientServices::ClearMessageHandler(SMSG_USERLIST_REMOVE);
     ClientServices::ClearMessageHandler(SMSG_USERLIST_UPDATE);
-    ClientServices::ClearMessageHandler(SMSG_VOICESESSION_FULL);
     ClientServices::ClearMessageHandler(SMSG_SERVER_FIRST_ACHIEVEMENT);
 }
 
@@ -5257,18 +5160,6 @@ int32_t CGChat::OnUserListUpdate(void* param, NETMESSAGE msgId, uint32_t time, C
         }
 
         user->flags = memberFlags;
-
-        if (ComSatClient_IsMemberInVoiceSession(user->guid, COMSATDATA::SESSION_TYPE::CHANNEL, channelName)) {
-            user->flags |= PENDINGUSERLIST::VOICE_FLAGS::VOICE_SESSION_MEMBER;
-        }
-
-        if (ComSatClient_GetChannelMemberVoiceStatus(user->guid, COMSATDATA::SESSION_TYPE::CHANNEL, channelName)) {
-            user->flags |= PENDINGUSERLIST::VOICE_FLAGS::VOICE_MEMBER_STATUS;
-        }
-
-        if (ComSatClient_IsPlayerMuted(user->guid) || ComSatClient_IsTalkerSquelchedInChannel(user->guid, COMSATDATA::SESSION_TYPE::CHANNEL, channelName)) {
-            user->flags |= PENDINGUSERLIST::VOICE_FLAGS::VOICE_MUTED_OR_SQUELCHED;
-        }
 
         if (displayIndex) {
             CGChat::s_displayChannels[displayIndex - 1].m_count = s_pendingUsers.m_count;
@@ -5410,68 +5301,6 @@ void CGChat::SaveChatSettings() {
     SaveAccountData(ACCOUNT_DATA_TYPE::ACCOUNT_DATA_CHARACTER_CHAT, CGChat::SaveChatSettingsCallback, nullptr);
 }
 
-// VERIFY: 13cd8cd3 auto
-// OFFSET: 0x004FBB10
-int32_t CGChat::GetActiveVoiceSession() {
-    return s_activeVoiceChannel;
-}
-
-// VERIFY: 838b84c3 manual
-// OFFSET: 0x00500030
-int32_t CGChat::SetActiveVoiceSession(const char* name, int32_t type, int32_t index) {
-    if (type == COMSATDATA::SESSION_TYPE::NONE) {
-        if (CGChat::s_displayChannels[s_activeVoiceChannel].m_voiceEnabled) {
-            FrameScript_SignalEvent(SCRIPT_EVENT_CHANNEL_VOICE_UPDATE, "%d%d", s_activeVoiceChannel + 1, CGChat::s_displayChannels[s_activeVoiceChannel].m_voiceEnabled);
-        } else {
-            FrameScript_SignalEvent(SCRIPT_EVENT_CHANNEL_VOICE_UPDATE, "%d", s_activeVoiceChannel + 1);
-        }
-
-        s_activeVoiceChannel = 0;
-        ComSatClient_DisableCurrentSession();
-        return 1;
-    }
-
-    if (index < 0) {
-        uint32_t display = CGChat::FindDisplayChannelIndex(name, type);
-        index = display ? display - 1 : 0;
-    }
-
-    int32_t result = ComSatClient_SetCurrentSession(type, name);
-
-    if (!result) {
-        return result;
-    }
-
-    if (s_activeVoiceChannel == index) {
-        return 1;
-    }
-
-    if (s_activeVoiceChannel) {
-        int32_t enabled = CGChat::s_displayChannels[s_activeVoiceChannel].m_voiceEnabled;
-
-        if (enabled) {
-            FrameScript_SignalEvent(SCRIPT_EVENT_CHANNEL_VOICE_UPDATE, "%d%d", s_activeVoiceChannel + 1, enabled);
-        } else {
-            FrameScript_SignalEvent(SCRIPT_EVENT_CHANNEL_VOICE_UPDATE, "%d", s_activeVoiceChannel + 1);
-        }
-    }
-
-    if (index) {
-        int32_t enabled = CGChat::s_displayChannels[index].m_voiceEnabled;
-
-        if (enabled) {
-            FrameScript_SignalEvent(SCRIPT_EVENT_CHANNEL_VOICE_UPDATE, "%d%d%d", index + 1, enabled, 1);
-            s_activeVoiceChannel = index;
-            return 1;
-        }
-
-        FrameScript_SignalEvent(SCRIPT_EVENT_CHANNEL_VOICE_UPDATE, "%d", index + 1);
-    }
-
-    s_activeVoiceChannel = index;
-    return 1;
-}
-
 // VERIFY: 4967472f auto
 // OFFSET: 0x004FCA90
 bool ChannelNamesEqual(const char* activeName, const char* name, int32_t activeType, int32_t type) {
@@ -5544,18 +5373,6 @@ int32_t CGChat::OnDisplayChannelList(CDataStore* msg) {
         if (user) {
             user->guid = guid;
             user->flags = userFlags;
-
-            if (ComSatClient_IsMemberInVoiceSession(user->guid, COMSATDATA::SESSION_TYPE::CHANNEL, name)) {
-                user->flags |= PENDINGUSERLIST::VOICE_FLAGS::VOICE_SESSION_MEMBER;
-            }
-
-            if (ComSatClient_GetChannelMemberVoiceStatus(user->guid, COMSATDATA::SESSION_TYPE::CHANNEL, name)) {
-                user->flags |= PENDINGUSERLIST::VOICE_FLAGS::VOICE_MEMBER_STATUS;
-            }
-
-            if (ComSatClient_IsPlayerMuted(user->guid) || ComSatClient_IsTalkerSquelchedInChannel(user->guid, COMSATDATA::SESSION_TYPE::CHANNEL, name)) {
-                user->flags |= PENDINGUSERLIST::VOICE_FLAGS::VOICE_MUTED_OR_SQUELCHED;
-            }
         }
 
         if (ClntObjMgrGetActivePlayer() && ClntObjMgrGetActivePlayerObj()->m_obj->m_guid) {
@@ -5719,40 +5536,6 @@ static void LogTradeSkillCreateCallback(int32_t id, const WOWGUID& guid, void* p
     }
 }
 
-// VERIFY: 16533f83 auto
-// OFFSET: 0x004FBAB0
-BOOL CGChat::IsVoiceChatEnabled() {
-    BOOL enabled = s_cvarEnableVoiceChat && s_cvarEnableVoiceChat->m_intValue;
-    int32_t disabled = ComSatClient_IsComsatDisabledByClient();
-    return CGChat::m_voiceChatSystemStatus && enabled && !disabled;
-}
-
-// VERIFY: f266388b auto
-// OFFSET: 0x004FCB60
-static void RebuildDisplayListMember(PENDINGUSERLIST* user, int32_t type, const char* name) {
-    if (!user) {
-        return;
-    }
-
-    user->flags &= PENDINGUSERLIST::VOICE_FLAGS::BASE_FLAGS_MASK;
-
-    if (!ComSatClient_IsTalkerSquelchedInChannel(user->guid, type, name)) {
-        user->flags |= PENDINGUSERLIST::VOICE_FLAGS::VOICE_UNSQUELCHED;
-    }
-
-    if (ComSatClient_IsMemberInVoiceSession(user->guid, type, name)) {
-        user->flags |= PENDINGUSERLIST::VOICE_FLAGS::VOICE_SESSION_MEMBER;
-    }
-
-    if (ComSatClient_GetChannelMemberVoiceStatus(user->guid, type, name)) {
-        user->flags |= PENDINGUSERLIST::VOICE_FLAGS::VOICE_MEMBER_STATUS;
-    }
-
-    if (ComSatClient_IsPlayerMuted(user->guid) || ComSatClient_IsTalkerSquelchedInChannel(user->guid, type, name)) {
-        user->flags |= PENDINGUSERLIST::VOICE_FLAGS::VOICE_MUTED_OR_SQUELCHED;
-    }
-}
-
 // VERIFY: 83c49f73 auto
 // OFFSET: 0x004FE070
 void CGRaidInfo::GetMapNameWithDifficulty(char* buffer, uint32_t size, int32_t mapId, int32_t difficulty) {
@@ -5787,86 +5570,6 @@ bool CGChat::CanComplain(WOWGUID guid) {
     }
 
     return true;
-}
-
-// VERIFY: ea0c7104 auto
-// OFFSET: 0x004FFF00
-void CGChat::VoiceSessionUpdate(const char* name, int32_t type) {
-    if (type != s_activeDisplayChannelType || (!type && (!name || SStrCmpUTF8I(name, CGChat::s_activeDisplayChannelName, STORM_MAX_STR)))) {
-        return;
-    }
-
-    for (uint32_t i = 0; i < s_pendingUsers.Count(); i++) {
-        RebuildDisplayListMember(&s_pendingUsers.m_data[i], type, name);
-    }
-
-    uint32_t index = CGChat::FindDisplayChannelIndex(CGChat::s_activeDisplayChannelName, s_activeDisplayChannelType);
-
-    if (index) {
-        FrameScript_SignalEvent(SCRIPT_EVENT_CHANNEL_ROSTER_UPDATE, "%d%d", index, s_pendingUsers.Count());
-    }
-}
-
-// VERIFY: 18ba94db manual
-// OFFSET: 0x004FFFC0
-void CGChat::NewVoiceSession(const char* name, int32_t type) {
-    uint32_t index = CGChat::FindDisplayChannelIndex(name, type);
-
-    if (!index) {
-        return;
-    }
-
-    CGChat::s_displayChannels[index - 1].m_voiceEnabled = 1;
-
-    if (s_activeVoiceChannel == static_cast<int32_t>(index - 1)) {
-        FrameScript_SignalEvent(SCRIPT_EVENT_CHANNEL_VOICE_UPDATE, "%d%d%d", index, 1, 1);
-    } else {
-        FrameScript_SignalEvent(SCRIPT_EVENT_CHANNEL_VOICE_UPDATE, "%d%d", index, 1);
-    }
-}
-
-// VERIFY: e215464a manual
-// OFFSET: 0x00500240
-int32_t CGChat::OnVoiceStatusChanged(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
-    uint8_t status;
-    msg->Get(status);
-
-    if (CGChat::m_voiceChatSystemStatus == (status != 0)) {
-        return 1;
-    }
-
-    if (status) {
-        CGChat::m_voiceChatSystemStatus = 1;
-
-        if (CGGameUI::m_initialized) {
-            FrameScript_SignalEvent(SCRIPT_EVENT_VOICE_CHAT_ENABLED_UPDATE, nullptr);
-        }
-
-        static CVar* s_enableMicrophone = CVar::Lookup("EnableMicrophone");
-        static CVar* s_enableVoiceChat = CVar::Lookup("EnableVoiceChat");
-
-        if (s_enableVoiceChat && s_enableVoiceChat->m_intValue && s_enableMicrophone && s_enableMicrophone->m_intValue && !ComSatClient_IsComsatDisabledByClient()) {
-            SI2::VoiceChat_StartCapture();
-        }
-
-        return 1;
-    }
-
-    CGChat::m_voiceChatSystemStatus = 0;
-
-    if (CGGameUI::m_initialized) {
-        FrameScript_SignalEvent(SCRIPT_EVENT_VOICE_CHAT_ENABLED_UPDATE, nullptr);
-    }
-
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
-
-    if (!player) {
-        return 0;
-    }
-
-    ComSatClient_LeaveAllSessions(player->m_obj->m_guid);
-    SI2::VoiceChat_StopCapture();
-    return 1;
 }
 
 // VERIFY: 8a5c30c2 manual
@@ -5905,25 +5608,6 @@ void CGChat::SilencePartyMember(bool silence, const char* name) {
         CGPlayer_C::SilencePlayer(guid, pvp);
     } else {
         CGPlayer_C::UnSilencePlayer(guid, pvp);
-    }
-}
-
-// VERIFY: 9e75253f auto
-// OFFSET: 0x00500FB0
-void CGChat::UpdateRosterMember(WOWGUID guid) {
-    for (uint32_t i = 0; i < s_pendingUsers.Count(); i++) {
-        if (s_pendingUsers.m_data[i].guid != guid) {
-            continue;
-        }
-
-        RebuildDisplayListMember(&s_pendingUsers.m_data[i], s_activeDisplayChannelType, CGChat::s_activeDisplayChannelName);
-        uint32_t index = CGChat::FindDisplayChannelIndex(CGChat::s_activeDisplayChannelName, s_activeDisplayChannelType);
-
-        if (index) {
-            FrameScript_SignalEvent(SCRIPT_EVENT_CHANNEL_ROSTER_UPDATE, "%d%d", index, s_pendingUsers.Count());
-        }
-
-        return;
     }
 }
 
@@ -6013,7 +5697,7 @@ int32_t CGChat::OnUserListAdded(void* param, NETMESSAGE msgId, uint32_t time, CD
     }
 
     PENDINGUSERLIST user;
-    UpdateVoiceMemberFlags(&user, flags, guid, 0, name);
+    SetRosterMember(&user, flags, guid, 0);
     s_pendingUsers.New(user);
     uint32_t index = CGChat::FindDisplayChannelIndex(name, 0);
 
@@ -6582,35 +6266,11 @@ static int32_t Script_SendChatMessage(lua_State* L) {
     return 0;
 }
 
-// VERIFY: fabefd8a auto
-// OFFSET: 0x004FCCB0
-static int32_t Script_IsVoiceChatAllowedByServer(lua_State* L) {
-    if (CGChat::m_voiceChatSystemStatus) {
-        lua_pushnumber(L, 1.0);
-    } else {
-        lua_pushnil(L);
-    }
-
-    return 1;
-}
-
 // VERIFY: 5567fcb2 manual
 // OFFSET: 0x00504E10
 static int32_t Script_GetNumDisplayChannels(lua_State* L) {
     RebuildDisplayChannelList(0);
     lua_pushnumber(L, s_numDisplayChannels);
-    return 1;
-}
-
-// VERIFY: ba5138d2 auto
-// OFFSET: 0x004FBD40
-static int32_t Script_GetActiveVoiceChannel(lua_State* L) {
-    if (s_activeVoiceChannel) {
-        lua_pushnumber(L, s_activeVoiceChannel + 1);
-    } else {
-        lua_pushnil(L);
-    }
-
     return 1;
 }
 
@@ -7393,33 +7053,6 @@ static int32_t Script_GetChannelName(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 2937169a auto
-// OFFSET: 0x004FCC60
-static int32_t Script_IsVoiceChatAllowed(lua_State* L) {
-    if (!CGChat::m_voiceChatSystemStatus || ComSatClient_IsComsatDisabledByClient()) {
-        lua_pushnil(L);
-        return 1;
-    }
-
-    lua_pushnumber(L, 1.0);
-    return 1;
-}
-
-// VERIFY: b67ad7f0 auto
-// OFFSET: 0x004FCBF0
-static int32_t Script_IsVoiceChatEnabled(lua_State* L) {
-    BOOL enabled = s_cvarEnableVoiceChat && s_cvarEnableVoiceChat->m_intValue;
-    int32_t disabledByClient = ComSatClient_IsComsatDisabledByClient();
-
-    if (CGChat::m_voiceChatSystemStatus && enabled && !disabledByClient) {
-        lua_pushnumber(L, 1.0);
-        return 1;
-    }
-
-    lua_pushnil(L);
-    return 1;
-}
-
 // VERIFY: 055b4930 manual
 // OFFSET: 0x004FC0C0
 static int32_t Script_GetChatWindowMessages(lua_State* L) {
@@ -7612,7 +7245,7 @@ static int32_t Script_GetChannelDisplayInfo(lua_State* L) {
         lua_pushnil(L);
     }
 
-    if (static_cast<uint32_t>(s_activeVoiceChannel) == index) {
+    if (index == 0) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -7680,7 +7313,7 @@ static int32_t Script_GetMuteStatus(lua_State* L) {
 
     WOWGUID guid;
 
-    if (FriendList::s_friendList && (guid = WOWGUID(), CGChat::ChatTokenToGUID(lua_tolstring(L, 1, nullptr), guid), guid) && (FriendList::s_friendList->IsIgnoredOrMuted(guid) || (lua_isstring(L, 2) ? ComSatClient_IsTalkerSquelchedInChannel(guid, ComSatClient_DetermineSessionTypeFromName(lua_tolstring(L, 2, nullptr)), lua_tolstring(L, 2, nullptr)) : ComSatClient_IsTalkerSquelchedInCurrent(guid)))) {
+    if (FriendList::s_friendList && (guid = WOWGUID(), CGChat::ChatTokenToGUID(lua_tolstring(L, 1, nullptr), guid), guid) && FriendList::s_friendList->IsIgnoredOrMuted(guid)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -7819,43 +7452,6 @@ static int32_t Script_LoggingChat(lua_State* L) {
 // OFFSET: 0x004FBD20
 static int32_t Script_LoggingCombat(lua_State* L) {
     return EnableLogging(L, CGChat::LOG_TYPE::COMBAT_LOG);
-}
-
-// VERIFY: c5c8be87 auto
-// OFFSET: 0x004FCCF0
-static int32_t Script_UnitIsSilenced(lua_State* L) {
-    if (!lua_isstring(L, 1)) {
-        return 0;
-    }
-
-    WOWGUID guid = WOWGUID();
-    const char* name = lua_tolstring(L, 1, nullptr);
-    NameCache* record = g_nameDBCache.GetRecordByName(name);
-
-    if (record) {
-        guid = record->m_guid;
-    } else {
-        Script_GetGUIDFromToken(name, guid, false);
-    }
-
-    if (guid) {
-        int32_t silenced;
-
-        if (lua_type(L, 2)) {
-            int32_t type = ComSatClient_DetermineSessionTypeFromName(lua_tolstring(L, 2, nullptr));
-            silenced = ComSatClient_IsTalkerSquelchedInChannel(guid, type, lua_tolstring(L, 2, nullptr));
-        } else {
-            silenced = ComSatClient_IsTalkerSquelchedInCurrent(guid);
-        }
-
-        if (silenced) {
-            lua_pushnumber(L, 1.0);
-            return 1;
-        }
-    }
-
-    lua_pushnil(L);
-    return 1;
 }
 
 // VERIFY: 3c1405f5 manual
@@ -8282,36 +7878,6 @@ static int32_t Script_DoEmote(lua_State* L) {
         player->SendTextEmote(rec, target);
     }
 
-    return 0;
-}
-
-// VERIFY: 0d3e664e manual
-// OFFSET: 0x00500AE0
-static int32_t Script_SetActiveVoiceChannel(lua_State* L) {
-    if (!lua_isnumber(L, 1)) {
-        return 0;
-    }
-
-    if (lua_tonumber(L, 1)) {
-        int32_t type;
-        int32_t index = static_cast<int32_t>(lua_tonumber(L, 1)) - 1;
-        const char* channel = CGChat::GetChannelStringForDisplay(index, &type);
-
-        if (channel && CGChat::s_displayChannels[index].m_voiceEnabled) {
-            CGChat::SetActiveVoiceSession(channel, type, index);
-        }
-
-        return 0;
-    }
-
-    if (CGChat::s_displayChannels[s_activeVoiceChannel].m_voiceEnabled) {
-        FrameScript_SignalEvent(SCRIPT_EVENT_CHANNEL_VOICE_UPDATE, "%d%d", s_activeVoiceChannel + 1, CGChat::s_displayChannels[s_activeVoiceChannel].m_voiceEnabled);
-    } else {
-        FrameScript_SignalEvent(SCRIPT_EVENT_CHANNEL_VOICE_UPDATE, "%d", s_activeVoiceChannel + 1);
-    }
-
-    s_activeVoiceChannel = 0;
-    ComSatClient_DisableCurrentSession();
     return 0;
 }
 
@@ -8809,7 +8375,7 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "GetChannelRosterInfo", &Script_GetChannelRosterInfo },
     { "GetNumChannelMembers", &Script_GetNumChannelMembers },
     { "SetActiveVoiceChannel", &Script_SetActiveVoiceChannel },
-    { "GetActiveVoiceChannel", &Script_GetActiveVoiceChannel },
+    { "GetActiveVoiceChannel", &Script_VoiceNil },
     { "CollapseChannelHeader", &Script_CollapseChannelHeader },
     { "ExpandChannelHeader", &Script_ExpandChannelHeader },
     { "ChannelVoiceOn", &Script_ChannelVoiceOn },
@@ -8818,9 +8384,9 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "DisplayChannelVoiceOff", &Script_DisplayChannelVoiceOff },
     { "IsDisplayChannelOwner", &Script_IsDisplayChannelOwner },
     { "IsDisplayChannelModerator", &Script_IsDisplayChannelModerator },
-    { "IsVoiceChatEnabled", &Script_IsVoiceChatEnabled },
-    { "IsVoiceChatAllowed", &Script_IsVoiceChatAllowed },
-    { "IsVoiceChatAllowedByServer", &Script_IsVoiceChatAllowedByServer },
+    { "IsVoiceChatEnabled", &Script_VoiceNil },
+    { "IsVoiceChatAllowed", &Script_VoiceNil },
+    { "IsVoiceChatAllowedByServer", &Script_VoiceNil },
     { "IsSilenced", &Script_IsSilenced },
     { "GetMuteStatus", &Script_GetMuteStatus },
     { "UnitIsSilenced", &Script_UnitIsSilenced },

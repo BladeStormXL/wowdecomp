@@ -16,8 +16,7 @@ enum SPELL_SCHOOL : int32_t {
     NUM_SPELL_SCHOOLS = 7,
 };
 
-// Primary stat index into the unit stat fields; names follow the stat names
-// the client passes to its LCD SetStat.
+// Primary stat index into the unit stat fields.
 enum UNIT_STAT : int32_t {
     STAT_STRENGTH = 0,
     STAT_AGILITY = 1,

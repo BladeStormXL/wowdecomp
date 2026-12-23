@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -382,5 +380,3 @@ IOUnbufferedFileUnit::~IOUnbufferedFileUnit() {
 }
 
 }
-
-#endif

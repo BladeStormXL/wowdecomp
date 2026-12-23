@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cctype>
 #include <cstdint>
 #include <cstring>
@@ -1282,5 +1280,3 @@ void StopStreaming() {
     delete Blizzard::Streaming::ManifestInfo::s_instance;
     Blizzard::Streaming::ManifestInfo::s_instance = nullptr;
 }
-
-#endif

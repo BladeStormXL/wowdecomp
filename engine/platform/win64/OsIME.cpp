@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdint>
 #include <cstring>
 #include <malloc.h>
@@ -286,5 +284,3 @@ int32_t OsIMEGetCandidates(uint32_t listMask, uint32_t& pageStart, uint32_t& pag
     ImmReleaseContext(window, context);
     return 1;
 }
-
-#endif

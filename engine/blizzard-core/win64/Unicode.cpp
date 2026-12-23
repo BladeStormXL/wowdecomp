@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdint>
 #include <cstring>
 #include <windows.h>
@@ -12,5 +10,3 @@ Blizzard::StringConversion_CodepageToUTF8::ToNative::ToNative(const char* str) :
     Blizzard::Unicode::ConvertUTF8to16(wide.m_data, wide.m_count, str, -1, &length, nullptr);
     this->m_data[WideCharToMultiByte(CP_ACP, 0, reinterpret_cast<LPCWCH>(wide.m_data), length, this->m_data, this->m_count, "_", nullptr)] = '\0';
 }
-
-#endif

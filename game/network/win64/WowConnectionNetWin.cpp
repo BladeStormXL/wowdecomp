@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <winsock2.h>
 #include <windows.h>
 #include "game/network/connection/WowConnectionNet.h"
@@ -195,5 +193,3 @@ void WowConnectionNet::PlatformStop() {
 void WowConnectionNet::PlatformDestroy() {
     WSACleanup();
 }
-
-#endif

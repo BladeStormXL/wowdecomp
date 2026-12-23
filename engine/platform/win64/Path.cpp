@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdint>
 #include <cwchar>
 #include <malloc.h>
@@ -59,5 +57,3 @@ CommandLineUTF8::CommandLineUTF8() {
 CommandLineUTF8::~CommandLineUTF8() {
     delete[] m_commandLine;
 }
-
-#endif

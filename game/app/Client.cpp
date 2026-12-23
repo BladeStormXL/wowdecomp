@@ -54,7 +54,7 @@
 #include "game/data/records/Cfg_ConfigsRec.h"
 #include "game/data/records/MapRec.h"
 #include "game/data/names/DeclinedWords.h"
-#include "game/sound/voice/ComSatClient.h"
+#include "game/sound/voice/VoiceChat.h"
 #include "game/ui/world-overlay/PlayerName.h"
 #include "game/network/warden/WardenClient.h"
 #include "game/entities/effects/WTOBJECT.h"
@@ -524,7 +524,6 @@ static void WowClientDestroy() {
     CCharacterComponent::Destroy();
     FrameXML_FreeHashNodes();
     FrameXML_ClearFactories();
-    ComSatClient_Shutdown();
     ObjectEffectSystem_ShutDown();
     SI2::ShutDown(0);
     FrameScript_Destroy();
@@ -953,11 +952,7 @@ static void InitializeClient() {
     ClientServices::Initialize();
     ClientServices::SetMessageHandler(SMSG_TUTORIAL_FLAGS, CGTutorial::OnTutorialFlags, nullptr);
 
-    CVar* voiceChat = CVar::Lookup("EnableVoiceChat");
-
-    if (voiceChat && voiceChat->m_intValue) {
-        ComSatClient_Init();
-    }
+    VoiceChat::Initialize();
 
     DBCache_RegisterHandlers();
     DBCache_Initialize();

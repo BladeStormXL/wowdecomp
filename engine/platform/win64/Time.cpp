@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdint>
 #include <ctime>
 #include <windows.h>
@@ -22,5 +20,3 @@ void OsGetTimeStamp(char* buffer, uint32_t size) {
     _time32(&now);
     strftime(buffer, size, "%m%d%y_%H%M%S", _localtime32(&now));
 }
-
-#endif

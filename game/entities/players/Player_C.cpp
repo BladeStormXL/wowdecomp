@@ -37,7 +37,6 @@
 #include "game/data/records/VehicleRec.h"
 #include "game/data/records/VehicleSeatRec.h"
 #include "game/entities/effects/CDrawBowString.h"
-#include "game/sound/voice/ComSatClient.h"
 #include "game/app/LoadingScreen.h"
 #include "game/spells/Spell_C.h"
 #include "game/spells/SpellEnums.h"
@@ -4546,14 +4545,9 @@ void CGPlayer_C::PlayerInitializeMessageHandlers() {
     ClientServices::SetMessageHandler(SMSG_DEATH_RELEASE_LOC, Packet_Group_9, nullptr);
     ClientServices::SetMessageHandler(SMSG_FORCED_DEATH_UPDATE, Packet_Group_9, nullptr);
     ClientServices::SetMessageHandler(SMSG_TIME_SYNC_REQUEST, Packet_SMSG_TIME_SYNC_REQ, nullptr);
-    ClientServices::SetMessageHandler(SMSG_VOICE_SESSION_ROSTER_UPDATE, Packet_SMSG_VOICE_SESSION_ROSTER_UPDATE, nullptr);
-    ClientServices::SetMessageHandler(SMSG_VOICE_SESSION_LEAVE, Packet_SMSG_VOICE_SESSION_LEAVE, nullptr);
-    ClientServices::SetMessageHandler(SMSG_VOICE_SET_TALKER_MUTED, Packet_SMSG_VOICE_SET_TALKER_MUTED, nullptr);
-    ClientServices::SetMessageHandler(SMSG_VOICE_PARENTAL_CONTROLS, Packet_SMSG_VOICE_PARENTAL_CONTROLS, nullptr);
     ClientServices::SetMessageHandler(SMSG_CROSSED_INEBRIATION_THRESHOLD, Packet_SMSG_CROSSED_INEBRIATION_THRESHOLD, nullptr);
     ClientServices::SetMessageHandler(SMSG_COMPLAINT_RESULT, Packet_Group_9, nullptr);
     ClientServices::SetMessageHandler(SMSG_FEATURE_SYSTEM_STATUS, Packet_Group_9, nullptr);
-    ClientServices::SetMessageHandler(SMSG_AVAILABLE_VOICE_CHANNEL, Packet_SMSG_AVAILABLE_VOICE_CHANNEL, nullptr);
     ClientServices::SetMessageHandler(SMSG_CALENDAR_COMMAND_RESULT, Packet_SMSG_CALENDAR_COMMAND_RESULT, nullptr);
     ClientServices::SetMessageHandler(SMSG_REPORT_PVP_AFK_RESULT, Packet_Group_9, nullptr);
     ClientServices::SetMessageHandler(SMSG_GROUP_ACTION_THROTTLED, Packet_SMSG_GROUPACTION_THROTTLED, nullptr);
@@ -9674,7 +9668,6 @@ int32_t Packet_Group_9(void* param, NETMESSAGE msgId, uint32_t time, CDataStore*
             msg->Get(status);
             CGChat::m_complaintsSystemStatus = status;
             msg->Get(status);
-            CGChat::m_voiceChatSystemStatus = status;
             return 1;
         }
 
@@ -11361,14 +11354,9 @@ void CGPlayer_C::PlayerShutdownMessageHandlers() {
     ClientServices::ClearMessageHandler(SMSG_DEATH_RELEASE_LOC);
     ClientServices::ClearMessageHandler(SMSG_FORCED_DEATH_UPDATE);
     ClientServices::ClearMessageHandler(SMSG_TIME_SYNC_REQUEST);
-    ClientServices::ClearMessageHandler(SMSG_VOICE_SESSION_ROSTER_UPDATE);
-    ClientServices::ClearMessageHandler(SMSG_VOICE_SESSION_LEAVE);
-    ClientServices::ClearMessageHandler(SMSG_VOICE_SET_TALKER_MUTED);
-    ClientServices::ClearMessageHandler(SMSG_VOICE_PARENTAL_CONTROLS);
     ClientServices::ClearMessageHandler(SMSG_CROSSED_INEBRIATION_THRESHOLD);
     ClientServices::ClearMessageHandler(SMSG_COMPLAINT_RESULT);
     ClientServices::ClearMessageHandler(SMSG_FEATURE_SYSTEM_STATUS);
-    ClientServices::ClearMessageHandler(SMSG_AVAILABLE_VOICE_CHANNEL);
     ClientServices::ClearMessageHandler(SMSG_CALENDAR_COMMAND_RESULT);
     ClientServices::ClearMessageHandler(SMSG_REPORT_PVP_AFK_RESULT);
     ClientServices::ClearMessageHandler(SMSG_GROUP_ACTION_THROTTLED);
@@ -11737,7 +11725,6 @@ int32_t Packet_SMSG_GROUP_LIST(void* param, NETMESSAGE msgId, uint32_t time, CDa
     }
 
     if ((!wasInGroup && joined) || (!wasRaid && isRaid)) {
-        CGChat::JoiningParty(isRaid, CGRaidInfo::IsPVPRaid());
         CGLookingForGroup::JoiningParty();
     }
 
@@ -14492,136 +14479,6 @@ float CGPlayer_C::CalcRewardHonor(float honor) {
     }
 
     return g_teamContributionPointsDB.GetRecordByIndex(index)->m_data * honor;
-}
-
-// VERIFY: bef8bf80 manual
-// OFFSET: 0x006CCF10
-int32_t Packet_SMSG_VOICE_SESSION_ROSTER_UPDATE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
-    uint64_t session = 0;
-    msg->Get(session);
-    uint16_t networkId = 0;
-    msg->Get(networkId);
-    uint8_t type = 0;
-    msg->Get(type);
-    char name[128];
-    msg->GetString(name, sizeof(name));
-    uint8_t key[16];
-    msg->GetArray(key, sizeof(key));
-    uint32_t ip = 0;
-    msg->Get(ip);
-    uint16_t port = 0;
-    msg->Get(port);
-    char address[32];
-    SStrPrintf(address, sizeof(address), "%d.%d.%d.%d:%d", ip >> 24, (ip >> 16) & 0xFF, (ip >> 8) & 0xFF, ip & 0xFF, port);
-    uint8_t count = 0;
-    msg->Get(count);
-    uint64_t self = 0;
-    msg->Get(self);
-    uint8_t selfNetworkId = 0;
-    msg->Get(selfNetworkId);
-    uint8_t selfFlags = 0;
-    msg->Get(selfFlags);
-    VoiceRosterMember members[40];
-    int32_t remote = count - 1;
-
-    for (int32_t i = 0; i < remote; i++) {
-        uint64_t guid = 0;
-        msg->Get(guid);
-        members[i].m_guid.m_guid = guid;
-        uint8_t value = 0;
-        msg->Get(value);
-        members[i].m_priority = value;
-        value = 0;
-        msg->Get(value);
-        members[i].m_talkerPriority = value;
-        value = 0;
-        msg->Get(value);
-        members[i].m_flags = value;
-        SStrCopy(members[i].m_address, address, sizeof(members[i].m_address));
-    }
-
-    VoiceSessionRosterUpdate(session, networkId, type, name, key, self, selfNetworkId, selfFlags, remote, members);
-    ConsolePrintf("VoiceSessionRosterUpdate - type %d, channelName <%s>, %d members", type, name, count);
-    return 1;
-}
-
-// VERIFY: f847071c auto
-// OFFSET: 0x006CD0E0
-int32_t Packet_SMSG_AVAILABLE_VOICE_CHANNEL(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
-    uint64_t session = 0;
-    msg->Get(session);
-    uint8_t type = 0;
-    msg->Get(type);
-    char name[128];
-    msg->GetString(name, sizeof(name));
-    uint64_t self = 0;
-    msg->Get(self);
-    int32_t current = ComSatClient_IsCurrentSession(session);
-    VoiceSessionLeave(self, session, type);
-    ComSatClient_PopulateSessionDataWithoutJoin(session, type, name, self);
-
-    if (current) {
-        ComSatClient_SetCurrentSession(type, name);
-    }
-
-    ConsolePrintf("OnAvailableVoiceSession - type %d, name = <%s>", type, name);
-    return 1;
-}
-
-// VERIFY: 6a474b57 auto
-// OFFSET: 0x006CD1B0
-int32_t Packet_SMSG_VOICE_SESSION_LEAVE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
-    uint64_t talker = 0;
-    msg->Get(talker);
-    uint64_t session = 0;
-    msg->Get(session);
-    VoiceSessionLeave(talker, session, COMSATDATA::SESSION_TYPE::NONE);
-    return 1;
-}
-
-// VERIFY: d2f40e6b auto
-// OFFSET: 0x006CD210
-int32_t Packet_SMSG_VOICE_SET_TALKER_MUTED(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
-    WOWGUID guid;
-    guid.m_guid = 0;
-    msg->Get(guid.m_guid);
-    uint8_t muted = 0;
-    msg->Get(muted);
-    VoiceSessionSetTalkerMuted(guid, muted == 0);
-    return 1;
-}
-
-// VERIFY: 56fcd2e9 auto
-// OFFSET: 0x006CFEF0
-int32_t Packet_SMSG_VOICE_PARENTAL_CONTROLS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
-    uint8_t value = 0;
-    msg->Get(value);
-    int32_t voiceChat = value;
-    value = 0;
-    msg->Get(value);
-    int32_t microphone = value;
-
-    if (!s_cvarEnableVoiceChat || !s_cvarEnableMicrophone) {
-        return 1;
-    }
-
-    int32_t oldVoiceChat = s_cvarEnableVoiceChat->m_intValue;
-    int32_t oldMicrophone = s_cvarEnableMicrophone->m_intValue;
-    char text[10];
-    SStrPrintf(text, sizeof(text), "%i", voiceChat);
-    s_cvarEnableVoiceChat->Set(text, true, false, false, true);
-    SStrPrintf(text, sizeof(text), "%i", microphone);
-    s_cvarEnableMicrophone->Set(text, true, false, false, true);
-
-    if (!voiceChat && oldVoiceChat) {
-        if (CGGameUI::m_initialized) {
-            CGChat::DisplayParentControlsNotice(ERR_VOICE_CHAT_PARENTAL_DISABLE_ALL);
-        }
-    } else if (!microphone && oldMicrophone && CGGameUI::m_initialized) {
-        CGChat::DisplayParentControlsNotice(ERR_VOICE_CHAT_PARENTAL_DISABLE_MIC);
-    }
-
-    return 1;
 }
 
 // VERIFY: a5006ce1 auto

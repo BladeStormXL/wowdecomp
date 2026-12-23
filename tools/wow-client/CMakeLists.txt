@@ -1,10 +1,6 @@
-if (WOWDECOMP_ARCH_64)
-    set(WOWCLIENT_OUTPUT_NAME WowClient64)
-else ()
-    set(WOWCLIENT_OUTPUT_NAME WowClient32)
-endif ()
+set(WOWCLIENT_OUTPUT_NAME WowClient64)
 
-set(WOWCLIENT_OUTPUT_OVERRIDE "" CACHE STRING "WowClient executable name instead of WowClient64/WowClient32 (re/tools/build sets Waystone / WaystoneDev)")
+set(WOWCLIENT_OUTPUT_OVERRIDE "" CACHE STRING "WowClient executable name instead of WowClient64")
 if (WOWCLIENT_OUTPUT_OVERRIDE)
     set(WOWCLIENT_OUTPUT_NAME ${WOWCLIENT_OUTPUT_OVERRIDE})
 endif ()

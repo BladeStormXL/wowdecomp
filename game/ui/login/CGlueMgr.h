@@ -44,7 +44,6 @@ struct LoginErrorURL {
 
 class CGlueMgr {
     friend struct CharacterSelectionDisplay; // (inferred) uses m_characterInfo
-    friend class CGLCD; // (inferred) uses m_estimatedWaitTime, m_queuePosition
     public:
     static void HandleScreenshot(int32_t success);
     struct Agreements {

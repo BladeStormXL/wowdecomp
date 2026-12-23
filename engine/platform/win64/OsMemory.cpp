@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdint>
 #include <windows.h>
 #include "engine/platform/OsMemory.h"
@@ -78,5 +76,3 @@ void OsFreeNear(void* ptr) {
         VirtualFree(ptr, 0, MEM_RELEASE);
     }
 }
-
-#endif

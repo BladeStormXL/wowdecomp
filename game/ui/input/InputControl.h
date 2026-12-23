@@ -12,7 +12,6 @@ class XMLNode;
 class HASHKEY_STRI;
 struct MOUSELOOKBINDING;
 struct XMLTree;
-class WowMouse;
 class CGUnit_C;
 struct lua_State;
 
@@ -73,7 +72,6 @@ class CGInputControl {
     /* 0060 */ uint32_t m_joystickMouseFlags;
     /* 0064 */ float m_joystickLookX;
     /* 0068 */ float m_joystickLookY;
-    /* 006C */ WowMouse* m_wowMouse;
 
     CGInputControl();
     ~CGInputControl();
@@ -84,14 +82,12 @@ class CGInputControl {
     BOOL IsMouseDragMoving() const;
     void OnPitchToAngleStop();
     void SetMouselookOverrideBinding(const char* key, const char* binding);
-    void SetMouseCVarHandler(bool enable);
     void UpdateJoystickMouseMode();
     void UpdateHalted();
     void UpdateMouseMode(BOOL force);
     void EnterWorld();
     void OnFocusChange(const CFocusEvent& event);
-    int32_t WowMouseConnected();
-    bool DetectWowMouse();
+    void DetectWowMouse();
     void VehicleAimChange(uint32_t time, float delta);
     void UpdateMoveStopped();
     void UpdatePlayer(uint32_t time, BOOL canControl);
@@ -127,7 +123,6 @@ void InputControlInitialize();
 void __stdcall ScaleMouseDeltaByFov(float* dx, float* dy);
 bool JoystickCallback(CVar* var, const char* oldValue, const char* value, void* arg);
 XMLTree* LoadJoystickConfig(XMLNode*& config);
-bool WowMouseCVarCallback(CVar* var, const char* oldValue, const char* value, void* arg);
 
 void InputControlRegisterScriptFunctions();
 void InputControlUnregisterScriptFunctions();

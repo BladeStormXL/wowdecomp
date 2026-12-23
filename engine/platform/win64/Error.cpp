@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <windows.h>
 #include "engine/platform/Error.h"
 
@@ -14,5 +12,3 @@ char* OsGetLastErrorStr() {
 void OsFreeLastErrorStr(char* str) {
     LocalFree(str);
 }
-
-#endif

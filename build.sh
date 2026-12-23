@@ -10,7 +10,7 @@ usage() {
              RelWithDebInfo adds a .pdb next to each executable: the crash log then names functions and lines
   --build    build directory; default: build/x64
   --clean    empties the build directory first
-  --zip      also packs Waystone.exe, its map and XvidDecoder.dll into bin/Waystone-<commit>.zip
+  --zip      also packs WarcraftXL.exe, its map and XvidDecoder.dll into bin/WarcraftXL-<commit>.zip
   -D...      passed to CMake (see the options in README.md)
 
 llvm-mingw: $LLVM_MINGW_ROOT, the PATH, or %LOCALAPPDATA%/Programs/llvm-mingw. Ninja: the PATH, or
@@ -53,15 +53,15 @@ cmake --build "$build" --target Wow WowClient
 
 if [[ $zip -eq 1 ]]; then
     git -C "$root" diff --quiet HEAD || echo "warning: uncommitted changes, the zip does not match its commit" >&2
-    archive="$root/bin/Waystone-$(git -C "$root" rev-parse --short=7 HEAD).zip"
+    archive="$root/bin/WarcraftXL-$(git -C "$root" rev-parse --short=7 HEAD).zip"
     stage="$(mktemp -d)"
     trap 'rm -rf "$stage"' EXIT
-    cp "$root/bin/Win/Wow64.exe" "$stage/Waystone.exe"
-    cp "$root/bin/Win/Wow64.map" "$stage/Waystone.map"
+    cp "$root/bin/Win/Wow64.exe" "$stage/WarcraftXL.exe"
+    cp "$root/bin/Win/Wow64.map" "$stage/WarcraftXL.map"
     cp "$root/bin/Win/XvidDecoder.dll" "$stage/XvidDecoder.dll"
     rm -f "$archive"
     # Windows' own tar writes zip archives; Git's does not.
     "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -a -c -f "$(cygpath -w "$archive")" -C "$(cygpath -w "$stage")" \
-        Waystone.exe Waystone.map XvidDecoder.dll
+        WarcraftXL.exe WarcraftXL.map XvidDecoder.dll
     echo "Created $archive"
 fi

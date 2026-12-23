@@ -16,7 +16,6 @@
 #include "game/ui/framework/GameUI.h"
 #include "game/ui/trade/MailInfo.h"
 #include "game/ui/framework/Types.h"
-#include "game/ui/lcd/LCD.h"
 #include "game/network/client-services/ClientServices.h"
 #include <cstdint>
 #include "engine/ui/script/FrameScript_Object.h"
@@ -311,20 +310,6 @@ static void AucNotifyCallback(int32_t id, const WOWGUID& guid, void* param, bool
         char name[256];
         CGItem_C::BuildItemName(name, sizeof(name), id, info->m_randomPropertyID);
         CGGameUI::DisplayError(static_cast<UIErrors>(info->m_error), name);
-
-        switch (info->m_error) {
-            case ERR_AUCTION_WON_S:
-                CGLCD::AuctionWon(name);
-                break;
-
-            case ERR_AUCTION_SOLD_S:
-                CGLCD::AuctionSold(name);
-                break;
-
-            case ERR_AUCTION_EXPIRED_S:
-                CGLCD::AuctionExpired(name);
-                break;
-        }
     }
 
     delete info;
@@ -1992,7 +1977,6 @@ int32_t CGAuctionHouse::OnBidderNotification(void* param, NETMESSAGE msgId, uint
     if (bid) {
         if (stats) {
             CGGameUI::DisplayError(ERR_AUCTION_OUTBID_S, name);
-            CGLCD::AuctionOutbid(name);
         }
 
         CGAuctionHouse::AddOutbidID(auctionHouseID, auctionID);
@@ -2035,7 +2019,6 @@ int32_t CGAuctionHouse::OnBidderNotification(void* param, NETMESSAGE msgId, uint
     } else {
         if (stats) {
             CGGameUI::DisplayError(ERR_AUCTION_WON_S, name);
-            CGLCD::AuctionWon(name);
         }
 
         CGAuctionHouse::AuctionItemExpired(auctionID);
@@ -2114,10 +2097,8 @@ int32_t CGAuctionHouse::OnOwnerNotification(void* param, NETMESSAGE msgId, uint3
 
         if (bid) {
             CGGameUI::DisplayError(ERR_AUCTION_SOLD_S, name);
-            CGLCD::AuctionSold(name);
         } else {
             CGGameUI::DisplayError(ERR_AUCTION_EXPIRED_S, name);
-            CGLCD::AuctionExpired(name);
         }
     } else {
         AuctionNotifyInfo* info = static_cast<AuctionNotifyInfo*>(SMemAlloc(sizeof(AuctionNotifyInfo), __FILE__, __LINE__, 0));

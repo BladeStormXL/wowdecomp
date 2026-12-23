@@ -13,7 +13,6 @@
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/platform/Joystick.h"
 #include "engine/platform/TimeManager.h"
-#include "engine/steelseries-mouse/WowMouse.h"
 #include "engine/storm/storm.h"
 #include "engine/math/C2Vector.h"
 #include "game/data/db/DBClient.h"
@@ -87,22 +86,9 @@ void CGInputControl::UpdateJoystickMouseMode() {
     }
 }
 
-// VERIFY: faf10efa manual
-// OFFSET: 0x005F96F0
-void CGInputControl::SetMouseCVarHandler(bool enable) {
-    if (!this->m_wowMouse) {
-        if (enable) {
-            this->m_wowMouse = new (SMemAlloc(sizeof(WowMouse), __FILE__, __LINE__, 0)) WowMouse();
-        }
-    } else if (!enable) {
-        delete this->m_wowMouse;
-        this->m_wowMouse = nullptr;
-    }
-}
-
 // VERIFY: 36bc2098 auto
 // OFFSET: 0x005FD1D0
-CGInputControl::CGInputControl() : m_flags(INPUT_NONE), m_lookStartTime(0), m_pendingDefaultAction(INPUT_RELEASE_NONE), m_facingOverrideActive(0), m_facingOverride(0.0f), m_vehicleAimValid(0), m_vehicleAim(0.0f), m_mouseModeFlags(INPUT_MOUSE_MODE_FLAGS::INPUT_MOUSE_MODE_INITIAL_FLAGS), m_forceCursorOn(0), m_joystickMouseFlags(CGInputControl::JOYSTICK_MOUSE_FLAGS::JOYSTICK_MOUSE_INITIAL_FLAGS), m_joystickLookX(0.0f), m_joystickLookY(0.0f), m_wowMouse(nullptr) {
+CGInputControl::CGInputControl() : m_flags(INPUT_NONE), m_lookStartTime(0), m_pendingDefaultAction(INPUT_RELEASE_NONE), m_facingOverrideActive(0), m_facingOverride(0.0f), m_vehicleAimValid(0), m_vehicleAim(0.0f), m_mouseModeFlags(INPUT_MOUSE_MODE_FLAGS::INPUT_MOUSE_MODE_INITIAL_FLAGS), m_forceCursorOn(0), m_joystickMouseFlags(CGInputControl::JOYSTICK_MOUSE_FLAGS::JOYSTICK_MOUSE_INITIAL_FLAGS), m_joystickLookX(0.0f), m_joystickLookY(0.0f) {
     this->m_time = OsGetAsyncTimeMs();
 }
 
@@ -113,7 +99,8 @@ void InputControlInitialize() {
     s_cvCinematicJoystick = CVar::Register("CinematicJoystick", "enable cinematic joystick control", CVAR_FLAGS::CVAR_NONE, "0", nullptr, 5, false, nullptr, false);
     STORM_ASSERT(!CGInputControl::s_inputControl); // 12213: "!s_inputControl"
     CGInputControl::s_inputControl = new (SMemAlloc(sizeof(CGInputControl), __FILE__, __LINE__, 0)) CGInputControl();
-    s_cvEnableWowMouse = CVar::Register("enableWowMouse", "Enable Steelseries World of Warcraft Mouse", CVAR_FLAGS::CVAR_ARCHIVE, "0", WowMouseCVarCallback, 5, false, nullptr, false);
+    // No such mouse is supported; the options panel still reads and writes the variable.
+    s_cvEnableWowMouse = CVar::Register("enableWowMouse", "Enable Steelseries World of Warcraft Mouse", CVAR_FLAGS::CVAR_ARCHIVE, "0", nullptr, 5, false, nullptr, false);
 }
 
 // VERIFY: f53f4378 auto
@@ -157,11 +144,6 @@ MOUSELOOKBINDING::~MOUSELOOKBINDING() {
 
 // INLINED
 CGInputControl::~CGInputControl() {
-    if (this->m_wowMouse) {
-        delete this->m_wowMouse;
-    }
-
-    this->m_wowMouse = nullptr;
     this->m_mouseLookBindings.Clear();
 }
 
@@ -221,27 +203,10 @@ int32_t CGInputControl::WowMouseEnabled() {
     return s_cvEnableWowMouse && s_cvEnableWowMouse->m_intValue;
 }
 
-// VERIFY: 21c02d86 auto
-// OFFSET: 0x005F9770
-int32_t CGInputControl::WowMouseConnected() {
-    return this->m_wowMouse && this->m_wowMouse->IsConnected();
-}
-
-// VERIFY: 60b26448 auto
-// OFFSET: 0x005F9790
-bool CGInputControl::DetectWowMouse() {
-    s_cvEnableWowMouse->Set("1", true, false, false, true);
-
-    if (this->m_wowMouse) {
-        bool connected = this->m_wowMouse->IsConnected();
-
-        if (connected) {
-            return connected;
-        }
-    }
-
+// The answer of a client with no such mouse plugged in.
+void CGInputControl::DetectWowMouse() {
     FrameScript_SignalEvent(SCRIPT_EVENT_WOW_MOUSE_NOT_FOUND, nullptr);
-    return s_cvEnableWowMouse->Set("0", true, false, false, true);
+    s_cvEnableWowMouse->Set("0", true, false, false, true);
 }
 
 // VERIFY: 7c49134b auto
@@ -2387,12 +2352,5 @@ bool JoystickCallback(CVar* var, const char* oldValue, const char* value, void* 
         s_joystick = 0xFFFFFFFF;
     }
 
-    return true;
-}
-
-// VERIFY: 0766c614 auto
-// OFFSET: 0x005FA9B0
-bool WowMouseCVarCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
-    CGInputControl::s_inputControl->SetMouseCVarHandler((value ? SStrToInt(value) : 0) != 0);
     return true;
 }

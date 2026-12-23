@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include "game/network/warden/WardenClient.h"
 #include "engine/base/CDataStore.h"
 #include "engine/platform/TimeManager.h"
@@ -110,5 +108,3 @@ void WardenCachedModule::Unpack(CDataStore* msg) {
         msg->Get(this->m_data[i]);
     }
 }
-
-#endif
