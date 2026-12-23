@@ -1031,6 +1031,16 @@ void CGxDevice::TexDestroy(CGxTex* texId) {
     GxPerfSubtract(GxPerf_Textures, 1);
     GxPerfSubtract(GxPerf_TextureBytes, this->ITexBitsSize(texId, 0xFFFFFFFF, 0xFFFFFFFF));
 #endif
+
+    // Port: a pop of the render states must not bring the texture back. The Direct3D 9 devices kept it for a while instead.
+    for (uint32_t i = 0; i < this->m_pushedStates.Count(); i++) {
+        CGxPushedRenderState& pushed = this->m_pushedStates[i];
+
+        if (pushed.mWhich >= GxRs_Texture0 && pushed.mWhich <= GxRs_Texture15 && pushed.mValue.m_data.p == texId) {
+            pushed.mValue.m_data.p = nullptr;
+        }
+    }
+
     texId->m_link.Unlink();
     delete texId;
 }
