@@ -74,8 +74,14 @@ class Table {
     /**
      * Forgets the records there are, and makes room for as many as another frame asked for: they are alike, and a thread that
      * finds no room has to do its work twice. Without memory for so many, the table keeps the buffer it has.
+     *
+     * The peak of one frame is given back as the upload blocks are: what is above the need and a margin, a part each time. A
+     * buffer costs more to make again than a block, so the need has to stay low for a while.
      */
     void Begin(Context& context, Frames& frames, uint64_t expected) {
+        const uint64_t needed = std::max<uint64_t>(expected, this->m_count);
+        const bool large = this->m_capacity / 2 >= std::max<uint64_t>(needed * SPARE_FACTOR, this->m_first);
+        this->m_largeFrames = large ? this->m_largeFrames + 1 : 0;
         const bool wishes = this->m_wishRetry.Ready();
         this->m_count = 1;
         this->m_refused = !this->m_growthRetry.Ready();
@@ -91,6 +97,9 @@ class Table {
             } else {
                 this->m_wishRetry.Failed();
             }
+        } else if (this->m_largeFrames >= LARGE_FRAMES) {
+            this->Move(context, frames, this->m_capacity / 2, this->m_capacity / 2);
+            this->m_largeFrames = 0;
         }
     }
 
@@ -101,6 +110,7 @@ class Table {
         context.DestroyBuffer(this->m_buffer);
         this->m_records = {};
         this->m_capacity = 0;
+        this->m_largeFrames = 0;
         this->m_count = 1;
         this->m_wishRetry.Worked();
         this->m_growthRetry.Worked();
@@ -202,6 +212,11 @@ class Table {
     uint32_t Capacity() const { return this->m_capacity; }
 
     private:
+    /// What a table keeps of room, in times what is needed, when it goes back down.
+    static constexpr uint32_t SPARE_FACTOR = 2;
+    /// The frames of a set in a row after which it does.
+    static constexpr uint32_t LARGE_FRAMES = 256;
+
     template<typename Write>
     uint32_t WriteAt(uint64_t first, size_t count, Write&& write) {
         if (!count || first + count > this->m_capacity) {
@@ -236,10 +251,16 @@ class Table {
      * @param asked  the records to have room for if there is memory for so many
      */
     bool Replace(Context& context, Frames& frames, uint64_t least, uint64_t asked) {
-        const uint64_t used = this->Used();
         // Never less than there is already: the table would grow again in every frame.
         least = std::max<uint64_t>(least, this->m_capacity + 1ull);
-        uint64_t capacity = std::max(least, std::min<uint64_t>(std::max<uint64_t>({ asked, this->m_capacity * 2ull, this->m_first }), this->m_limit));
+        return this->Move(context, frames, least, std::max(least, std::min<uint64_t>(std::max<uint64_t>({ asked, this->m_capacity * 2ull, this->m_first }), this->m_limit)));
+    }
+
+    /**
+     * Goes on in another buffer, with room for so many records, or for fewer but the least when there is no memory for them.
+     */
+    bool Move(Context& context, Frames& frames, uint64_t least, uint64_t capacity) {
+        const uint64_t used = this->Used();
         Buffer buffer;
 
         while (true) {
@@ -291,6 +312,8 @@ class Table {
     Buffer m_buffer;
     std::span<Record> m_records;
     uint32_t m_capacity = 0;
+    /// The frames in a row in which it had far more room than was needed.
+    uint32_t m_largeFrames = 0;
     std::atomic<uint64_t> m_count = 1;
     std::atomic<uint32_t> m_writers = 0;
     std::atomic<bool> m_growing = false;

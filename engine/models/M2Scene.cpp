@@ -1119,6 +1119,10 @@ static void MakeOpaqueKey(const M2Element* element, uint32_t rank, M2SortKey& ke
 
 /**
  * The blended passes: from far to near, and the copies that only write the depth before the others.
+ *
+ * Elements of one model that tie follow their place in its file. The sort of the original left them as its comparisons with
+ * all the others happened to: for these, another order can show anywhere they overlap, since the one drawn last is blended
+ * over the other, and not only where the depths are equal.
  */
 static void MakeTransparentKey(const M2Element* element, uint32_t rank, M2SortKey& key) {
     const uint32_t notDepthOnly = !(element->m_flags & M2Element::FLAGS::DEPTH_ONLY);
@@ -1200,12 +1204,12 @@ static void SortElements(const CM2Scene* scene, TSGrowableArray<uint32_t>& list,
     }
 
 #if defined(WOWDECOMP_ASSERTIONS)
-    // The keys alone decide: from the other end, they give the same order.
-    std::reverse(keys, keys + count);
-    SortKeys(count);
-
-    for (uint32_t i = 0; i < count; i++) {
-        STORM_ASSERT(list.m_data[i] == keys[s_sortItems.m_data[i].m_key].m_element);
+    // The place in the list only decides inside a model, where it is the order of the file. The order of the models in the list
+    // is not one to rely on.
+    for (uint32_t i = 1; i < count; i++) {
+        const M2SortKey& before = keys[s_sortItems.m_data[i - 1].m_key];
+        const M2SortKey& after = keys[s_sortItems.m_data[i].m_key];
+        STORM_ASSERT(memcmp(before.m_words, after.m_words, sizeof(before.m_words)) || scene->m_elements.m_data[before.m_element].m_model == scene->m_elements.m_data[after.m_element].m_model);
     }
 #endif
 }

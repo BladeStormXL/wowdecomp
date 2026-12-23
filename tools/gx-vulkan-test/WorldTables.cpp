@@ -2,8 +2,10 @@
 // at once, and from one frame and one device to the next.
 #include <array>
 #include <atomic>
+#include <barrier>
 #include <bit>
 #include <cstring>
+#include <iterator>
 #include <memory>
 #include <set>
 #include <thread>
@@ -303,6 +305,85 @@ static void CheckBones(Test& test, WorldTables& tables) {
 }
 
 /**
+ * Several jobs place the bones of many models at once, more than the table has room for.
+ */
+static void CheckBoneThreads(Test& test) {
+    static constexpr uint32_t THREADS = 4;
+    static constexpr uint32_t MODELS = 1600;
+    static constexpr uint32_t BONES = 12;
+    WorldTables tables;
+    tables.Create(test.context, test.frames);
+    std::vector<std::vector<C44Matrix>> poses;
+
+    for (uint32_t i = 0; i < MODELS; i++) {
+        poses.push_back(Pose(i, BONES));
+    }
+
+    std::vector<GxBonePlace> places(MODELS);
+    std::barrier start(THREADS);
+    std::vector<std::thread> threads;
+
+    for (uint32_t thread = 0; thread < THREADS; thread++) {
+        threads.emplace_back([&, thread] {
+            start.arrive_and_wait();
+
+            for (uint32_t i = thread; i < MODELS; i += THREADS) {
+                tables.PlaceBonesEarly(places[i], poses[i].data(), BONES);
+            }
+        });
+    }
+
+    for (std::thread& thread : threads) {
+        thread.join();
+    }
+
+    const auto readAll = [&] {
+        std::vector<std::unique_ptr<Reading>> readings;
+
+        for (uint32_t i = 0; i < MODELS; i++) {
+            ReadPush push;
+            push.boneRow = places[i].generation ? BoneRow(tables, places[i].first + i % BONES, i % GXVK_BONE_ROWS) : 0;
+            readings.push_back(std::make_unique<Reading>(test, tables, push));
+        }
+
+        return readings;
+    };
+    const auto shows = [&](const std::vector<std::unique_ptr<Reading>>& readings, uint32_t i) { return Same(readings[i]->Results().boneRow, Row(poses[i][i % BONES], i % GXVK_BONE_ROWS)); };
+
+    const std::vector<GxBonePlace> early = places;
+    const auto before = readAll();
+    bool kept = true;
+    uint32_t refused = 0;
+
+    for (uint32_t i = 0; i < MODELS; i++) {
+        refused += !early[i].generation;
+        kept &= tables.PlaceBones(places[i], poses[i].data(), BONES) && (!early[i].generation || places[i].first == early[i].first);
+    }
+
+    const auto after = readAll();
+    test.frames.Finish();
+    bool right = true;
+    std::set<uint32_t> firsts;
+
+    for (uint32_t i = 0; i < MODELS; i++) {
+        right &= (!early[i].generation || shows(before, i)) && shows(after, i);
+        firsts.insert(tables.Resolve(places[i].first));
+    }
+
+    bool apart = firsts.size() == MODELS && *firsts.begin() >= 1;
+
+    for (auto first = firsts.begin(); std::next(first) != firsts.end(); ++first) {
+        apart &= *std::next(first) - *first >= BONES;
+    }
+
+    printf("  %u models of %u threads, %u found no room\n", MODELS, THREADS, refused);
+    Expect(kept && refused && refused < MODELS, "jobs that place bones at once fill the table, and the main thread places those that found no room");
+    Expect(apart, "no two models share a bone");
+    Expect(right, "each finds its pose, before and after the table grew");
+    tables.Destroy();
+}
+
+/**
  * Several threads add short runs of records to a small table, over and over, while the main thread makes it grow.
  */
 static void CheckThreads(Test& test) {
@@ -397,8 +478,26 @@ static void CheckNoMemory(Test& test, WorldTables& tables) {
     none.Create(test.context, test.frames);
     const uint32_t material = none.CreateMaterial(Filled<MaterialGpu>(41));
     Expect(!none.AddObjects({ &object, 1 }) && !none.Root() && material, "without any memory there is no root to draw with");
+    const std::vector<C44Matrix> pose = Pose(4, 40000);
+    GxBonePlace place;
+    GxBonePlace early;
+    none.PlaceBonesEarly(early, pose.data(), 100);
+    Expect(!none.PlaceBones(place, pose.data(), 100) && !place.generation && !early.generation, "nor a place for bones");
+
+    // Room for what the bones start with, and no more.
+    test.context.m_maxBufferBytes = 1024 * 1024;
+    none.EndFrame();
+    GxBonePlace large;
+    Expect(none.PlaceBones(place, pose.data(), 100) && !none.PlaceBones(large, pose.data(), 40000) && !large.generation, "bones there is no memory for have no place");
+    ReadPush bonePush;
+    bonePush.boneRow = BoneRow(none, place.first + 99, 1);
+    const Reading placed(test, none, bonePush);
+    test.frames.Finish();
+    Expect(Same(placed.Results().boneRow, Row(pose[99], 1)), "those that were there are still read");
+
     test.context.m_maxBufferBytes = limit;
     none.EndFrame();
+    Expect(none.PlaceBones(large, pose.data(), 40000), "they have one once there is memory");
     instance.object = none.AddObjects({ &object, 1 });
     instance.material = material;
     push.instance = none.AddInstances({ &instance, 1 });
@@ -442,6 +541,44 @@ static void CheckLittleMemory(Test& test) {
     }
 
     Expect(table.Capacity() >= ROOM * 2, "it grows once there is memory again");
+    test.frames.Finish();
+    table.Destroy(test.context);
+}
+
+/**
+ * One frame that needs far more room than those that follow.
+ */
+static void CheckPeak(Test& test) {
+    static constexpr uint32_t ROOM = 1000;
+    Table<ObjectGpu> table(ROOM, GXVK_TABLE_RECORDS);
+    table.Begin(test.context, test.frames, 0);
+    const std::vector<ObjectGpu> peak(64 * ROOM);
+    const std::vector<ObjectGpu> usual(3 * ROOM, Filled<ObjectGpu>(90));
+    table.Grow(test.context, test.frames, peak.size());
+    table.Add(peak);
+    const uint32_t large = table.Capacity();
+    bool stays = true;
+
+    // A frame as large as the first one comes back now and then.
+    for (uint32_t i = 0; i < 2000; i++) {
+        table.Begin(test.context, test.frames, i % 200 ? usual.size() : peak.size());
+        stays &= table.Capacity() == large;
+        table.Add(usual);
+    }
+
+    uint32_t last = 0;
+
+    for (uint32_t i = 0; i < 4000; i++) {
+        table.Begin(test.context, test.frames, usual.size());
+        last = table.Add(usual);
+
+        if (i % 100 == 0) {
+            test.frames.Submit();
+        }
+    }
+
+    printf("  room for %u records, then for %u, %zu used\n", large, table.Capacity(), usual.size());
+    Expect(stays && large >= peak.size() && last == 1 && table.Capacity() < large / 4 && table.Capacity() >= 2 * usual.size(), "a table gives back the room of a peak that does not return, and keeps some to spare");
     test.frames.Finish();
     table.Destroy(test.context);
 }
@@ -598,10 +735,12 @@ void CheckWorldTables(Test& test) {
     tables.EndFrame();
     CheckGrowth(test, tables);
     CheckBones(test, tables);
+    CheckBoneThreads(test);
     CheckThreads(test);
     tables.EndFrame();
     CheckNoMemory(test, tables);
     CheckLittleMemory(test);
+    CheckPeak(test);
     CheckNumbers(test);
     CheckFrames(test, tables);
     CheckTextures(test, tables);

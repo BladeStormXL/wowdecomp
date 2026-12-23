@@ -2023,5 +2023,36 @@ void CM2Shared::Release() {
 // VERIFY: e4a58b26 manual
 // OFFSET: 0x0083DCF0
 void M2HeapSort(int32_t (*compare)(uint32_t, uint32_t, const void*), uint32_t* array, uint32_t count, const void* param) {
-    M2HeapSortItems(array, count, [compare, param](uint32_t a, uint32_t b) { return compare(a, b, param) > 0; });
+    if (count <= 1) {
+        return;
+    }
+
+    // Puts a value in the heap of the first items, from a place that is free.
+    auto sink = [=](uint32_t parent, uint32_t size, uint32_t value) {
+        for (uint32_t child = 2 * parent + 1; child < size; child = 2 * child + 1) {
+            if (child + 1 < size && compare(array[child + 1], array[child], param) > 0) {
+                child++;
+            }
+
+            if (compare(array[child], value, param) <= 0) {
+                break;
+            }
+
+            array[parent] = array[child];
+            parent = child;
+        }
+
+        array[parent] = value;
+    };
+
+    for (uint32_t i = count >> 1; i;) {
+        i--;
+        sink(i, count, array[i]);
+    }
+
+    for (uint32_t i = count - 1; i; i--) {
+        const uint32_t value = array[i];
+        array[i] = array[0];
+        sink(0, i, value);
+    }
 }

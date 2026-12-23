@@ -61,6 +61,7 @@ void CGxDeviceVulkan::Draw(CGxBatch* batch, int32_t count) {
 }
 
 bool CGxDeviceVulkan::PlaceBones(GxBonePlace& place, const C44Matrix* bones, uint32_t count) {
+    JOBS_ASSERT_SERIAL();
     return this->m_context && this->m_world->Tables().PlaceBones(place, bones, count);
 }
 
