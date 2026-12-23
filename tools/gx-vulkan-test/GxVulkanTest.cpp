@@ -21,6 +21,7 @@
 #include "engine/graphics/device/vulkan/Pipelines.h"
 #include "engine/graphics/device/vulkan/Swapchain.h"
 #include "engine/graphics/device/shader-translator/Interface.h"
+#include "engine/models/M2BoneError.h"
 #include "tools/gx-vulkan-test/TriangleSpirv.h"
 
 using namespace GxVk;
@@ -437,6 +438,71 @@ static void CheckBones(Test& test) {
     other.Destroy();
 }
 
+/**
+ * A model file of one triangle, as it is in memory once loaded.
+ */
+struct ModelFile {
+    M2Data data = {};
+    M2SkinProfile skin = {};
+    M2Vertex vertices[3] = {};
+    uint16_t combos[2] = { 0, 1 };
+    uint16_t skinVertices[3] = { 0, 1, 2 };
+    ubyte4 skinBones[3] = {};
+    M2SkinSection section = {};
+    uint32_t number = 0;
+
+    explicit ModelFile(uint32_t bones) {
+        this->data.bones.count = bones;
+        this->data.vertices.count = 3;
+        this->data.vertices.Set(this->vertices);
+        this->data.boneCombos.count = 2;
+        this->data.boneCombos.Set(this->combos);
+        this->skin.vertices.count = 3;
+        this->skin.vertices.Set(this->skinVertices);
+        this->skin.bones.count = 3;
+        this->skin.bones.Set(this->skinBones);
+        this->skin.skinSections.count = 1;
+        this->skin.skinSections.Set(&this->section);
+        this->section.vertexCount = 3;
+        this->section.boneCount = 2;
+        this->section.boneInfluences = 1;
+
+        // Each vertex has all its weight on the second bone of the palette.
+        for (uint32_t i = 0; i < 3; i++) {
+            this->vertices[i].m_weights.b[0] = 255;
+            this->skinBones[i].b[0] = 1;
+        }
+    }
+
+    bool Refused() {
+        this->number = 0;
+        return M2FindBoneError(this->data, this->skin, this->number) != nullptr;
+    }
+};
+
+static void CheckModelFiles() {
+    Expect(!ModelFile(2).Refused(), "a model file is taken");
+    ModelFile large(300);
+    large.combos[1] = 255;
+    Expect(!large.Refused(), "so is one of more than 256 bones whose vertices name the first 256");
+    large.combos[1] = 256;
+    Expect(large.Refused() && large.number == 256, "one whose vertices name a bone past them is refused");
+    large.vertices[0].m_weights = large.vertices[1].m_weights = large.vertices[2].m_weights = {};
+    Expect(!large.Refused(), "unless they have no weight on it");
+    large.skinVertices[1] = 3;
+    Expect(large.Refused(), "one that names a vertex past the end is refused");
+
+    ModelFile still(2);
+    still.section.boneInfluences = 0;
+    still.section.boneComboIndex = 1;
+    Expect(!still.Refused(), "a section can follow one bone");
+    still.combos[1] = 2;
+    Expect(still.Refused(), "but not one the model does not have");
+    still.combos[1] = 0;
+    still.section.boneComboIndex = 2;
+    Expect(still.Refused(), "nor one past the end of the palettes");
+}
+
 static void CheckPipelines(Test& test) {
     PipelineDesc desc = test.desc;
     desc.blend = false;
@@ -533,6 +599,7 @@ int main() {
         CheckUploads(test);
         CheckBindless(test);
         CheckBones(test);
+        CheckModelFiles();
         CheckPipelines(test);
         CheckDrawCost(test);
         printf("  %u pipelines made in %.2f ms\n", test.pipelines.m_created, test.pipelines.m_createdMs);

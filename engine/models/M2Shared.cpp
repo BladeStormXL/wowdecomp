@@ -14,6 +14,7 @@
 #include "engine/graphics/device/gpu-resources/CGxPool.h"
 #include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
 #include "engine/graphics/device/Gx.h"
+#include "engine/models/M2BoneError.h"
 #include "engine/models/M2Cache.h"
 #include "engine/models/M2Model.h"
 #include "engine/platform/TimeManager.h"
@@ -342,7 +343,7 @@ int32_t CM2Shared::SetVertices(uint32_t texCoordIndex) {
             uint32_t end = section->vertexStart + section->vertexCount;
 
             // The skin names a bone by its place in the section's palette, the program by its number in the model. A bone a
-            // vertex has a weight for fits in a byte, as in the file's own vertices.
+            // vertex has a weight for fits in a byte: M2FindBoneError refused the other files.
             for (uint32_t j = section->vertexStart; j < end; j++) {
                 memcpy(&vertices[j], &this->m_data->vertices[this->m_skinData->vertices[j]], sizeof(M2Vertex));
 
@@ -1210,6 +1211,13 @@ int32_t CM2Shared::FinishLoadingSkinProfile(uint32_t size) {
 
     if (!M2Init(base, size, *data, skinData->vertices) || !M2Init(base, size, *data, skinData->indices) || !M2Init(base, size, *data, skinData->bones) || !M2Init(base, size, *data, skinData->skinSections) || !M2Init(base, size, *data, skinData->batches)) {
         DebugLog("Corrupt skin profile data: %s", this->m_fileName);
+        return 0;
+    }
+
+    uint32_t number;
+
+    if (const char* error = M2FindBoneError(*data, *skinData, number)) {
+        CGxDevice::Log("Model refused: %s, %u bones: %s (%u)", this->m_fileName, data->bones.count, error, number);
         return 0;
     }
 

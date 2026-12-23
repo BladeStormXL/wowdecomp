@@ -13,6 +13,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${GX_VULKAN}/Swapchain.cpp
     ${GX_VULKAN}/Vma.cpp
     ${GX_VULKAN}/WholeFile.cpp
+    ${CMAKE_SOURCE_DIR}/engine/math/C2Vector.cpp
 )
 
 target_include_directories(GxVulkanTest
