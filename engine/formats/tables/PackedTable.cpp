@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cstdio>
-#include <unordered_set>
 
 namespace Formats {
 
@@ -93,19 +92,21 @@ std::vector<std::byte> PackedTable::Release() {
 }
 
 bool PackedTable::Open(std::vector<std::byte> file, const TableOpen& how, ReadReport& fault) {
+    // The name may be the one this table holds: it is copied before the table is cleared.
+    std::string name(how.name);
     *this = PackedTable();
+    this->m_name = name;
     if (this->ReadFile(std::move(file), how, fault)) {
         return true;
     }
     // A refused file leaves nothing behind: the table has no row, and asking it is as safe as asking an empty one.
     *this = PackedTable();
-    this->m_name = std::string(how.name);
+    this->m_name = std::move(name);
     return false;
 }
 
 bool PackedTable::ReadFile(std::vector<std::byte> file, const TableOpen& how, ReadReport& fault) {
     this->m_file = std::move(file);
-    this->m_name = std::string(how.name);
     const Bytes bytes = this->File();
     const size_t size = bytes.size();
     if (size < 4) {
@@ -497,7 +498,8 @@ bool PackedTable::ReadSections(const Header& header, ReadReport& fault) {
         }
         // Where every text of the section ends. A text is then found without a walk over its bytes, which many rows
         // naming the inside of one long text would otherwise repeat for each of them.
-        const Bytes texts = bytes.subspan(section.stringsAt, section.stringsSize);
+        // (a section without texts has no block of them, and its place was not checked)
+        const Bytes texts = section.stringsSize != 0 ? bytes.subspan(section.stringsAt, section.stringsSize) : Bytes();
         for (auto zero = std::find(texts.begin(), texts.end(), std::byte{ 0 }); zero != texts.end(); zero = std::find(zero + 1, texts.end(), std::byte{ 0 })) {
             this->m_textEnds.push_back(static_cast<uint32_t>(section.stringsAt + (zero - texts.begin())));
         }
@@ -603,6 +605,11 @@ bool PackedTable::ReadRelationship(const Header& header, size_t at, size_t size,
         rowsOfRecord.emplace_back(recordOfRow[row], static_cast<uint32_t>(row));
     }
     std::sort(rowsOfRecord.begin(), rowsOfRecord.end());
+    // Sparse: the parent each record was given, and whether it was given one. Many ids may name one record, and many
+    // entries too: the parent is noted for the record, and handed to its ids once all entries are read.
+    const size_t records = rowsOfRecord.empty() ? 0 : static_cast<size_t>(rowsOfRecord.back().first) + 1;
+    std::vector<uint32_t> parentOfRecord(records, 0);
+    std::vector<bool> recordNamed(records, false);
     IdIndex ids;
     if (byId) {
         ids.Build(std::span<const uint32_t>(this->m_ids).subspan(firstRow));
@@ -619,18 +626,22 @@ bool PackedTable::ReadRelationship(const Header& header, size_t at, size_t size,
             }
             this->m_parents[firstRow + row] = parent;
         } else if (this->m_sparse) {
-            auto found = std::lower_bound(rowsOfRecord.begin(), rowsOfRecord.end(), std::pair<uint32_t, uint32_t>(target, 0));
-            if (found == rowsOfRecord.end() || found->first != target) {
+            // (the records are numbered without a gap, so every number under their count is one of them)
+            if (target >= records) {
                 return this->Fail(fault, "the relationship block names row " + std::to_string(target) + " of a section that has fewer");
             }
-            for (; found != rowsOfRecord.end() && found->first == target; ++found) {
-                this->m_parents[firstRow + found->second] = parent;
-            }
+            parentOfRecord[target] = parent; // of two entries for one record, the last counts
+            recordNamed[target] = true;
         } else {
             if (target >= rows) {
                 return this->Fail(fault, "the relationship block names row " + std::to_string(target) + " of a section of " + std::to_string(rows));
             }
             this->m_parents[firstRow + target] = parent;
+        }
+    }
+    for (const auto& [record, row] : rowsOfRecord) {
+        if (!byId && recordNamed[record]) {
+            this->m_parents[firstRow + row] = parentOfRecord[record];
         }
     }
     return true;
@@ -645,8 +656,22 @@ bool PackedTable::AddCopies(const std::vector<std::pair<uint32_t, uint32_t>>& co
     IdIndex index;
     index.Build(this->m_ids);
     const size_t own = this->m_ids.size();
-    std::unordered_set<uint32_t> added;
-    for (const auto& [id, sourceId] : copies) {
+    // The first copy of each new id, found by sorting: the ids are the file's own choice, and a table of hashes would
+    // let it choose them to fall in one place.
+    std::vector<std::pair<uint32_t, uint32_t>> order; // id, position in the copy table
+    order.reserve(copies.size());
+    for (size_t copy = 0; copy < copies.size(); ++copy) {
+        order.emplace_back(copies[copy].first, static_cast<uint32_t>(copy));
+    }
+    std::sort(order.begin(), order.end());
+    // Of two copies that give the same id, the first one that can be a row is the row.
+    std::vector<bool> taken(copies.size(), false); // by the place of the first copy of the id
+    std::vector<uint32_t> firstOf(copies.size(), 0);
+    for (size_t i = 0; i < order.size(); ++i) {
+        firstOf[order[i].second] = i == 0 || order[i - 1].first != order[i].first ? order[i].second : firstOf[order[i - 1].second];
+    }
+    for (size_t copy = 0; copy < copies.size(); ++copy) {
+        const auto& [id, sourceId] = copies[copy];
         const uint32_t source = index.Find(sourceId);
         if (source == IdIndex::NONE) {
             // Its row may be in a section that was skipped. In a file read whole, the copy names nothing: damaged.
@@ -656,10 +681,12 @@ bool PackedTable::AddCopies(const std::vector<std::pair<uint32_t, uint32_t>>& co
             this->m_copiesLeftOut += 1;
             continue;
         }
-        if (index.Find(id) != IdIndex::NONE || !added.insert(id).second) {
+        const uint32_t leader = firstOf[copy];
+        if (index.Find(id) != IdIndex::NONE || taken[leader]) {
             this->m_copiesLeftOut += 1;
             continue;
         }
+        taken[leader] = true;
         if (this->m_copyOf.empty()) {
             this->m_copyOf.resize(own);
             for (size_t row = 0; row < own; ++row) {
@@ -743,15 +770,18 @@ bool PackedTable::PlaceSparseFields(ReadReport& fault) {
     const size_t fields = this->m_fields.size();
     // One place for each field that is in the row, and one for each text of a field of texts. Each takes a byte of the
     // row or more, so the places of all records are fewer than the bytes of the rows.
-    uint32_t slots = 0;
-    uint32_t least = 0; // the bytes of a row whose texts are all empty
+    // (sums of what the file declares for each field, so in 64 bits: in 32 they would wrap, and pass the check below)
+    uint64_t slots = 0;
+    uint64_t least = 0; // the bytes of a row whose texts are all empty
+    std::vector<uint32_t> inRow; // the fields that take bytes of the row: the others cost nothing for each row
     this->m_sparseSlot.resize(fields);
     for (size_t fieldIndex = 0; fieldIndex < fields; ++fieldIndex) {
         const Field& field = this->m_fields[fieldIndex];
-        this->m_sparseSlot[fieldIndex] = slots;
+        this->m_sparseSlot[fieldIndex] = static_cast<uint32_t>(std::min<uint64_t>(slots, 0xFFFFFFFF));
         if (field.storage != Storage::Common) {
             slots += field.isText ? field.elements : 1;
             least += field.isText ? field.elements : field.sizeBits / 8;
+            inRow.push_back(static_cast<uint32_t>(fieldIndex));
         }
     }
     for (uint32_t row = 0; row < this->m_ownRows; ++row) {
@@ -775,11 +805,8 @@ bool PackedTable::PlaceSparseFields(ReadReport& fault) {
         const uint32_t rowSize = this->m_rowSize[row];
         uint16_t* places = &this->m_sparseFields[record * width];
         uint32_t at = 0;
-        for (size_t fieldIndex = 0; fieldIndex < fields; ++fieldIndex) {
+        for (const uint32_t fieldIndex : inRow) {
             const Field& field = this->m_fields[fieldIndex];
-            if (field.storage == Storage::Common) {
-                continue;
-            }
             uint32_t slot = this->m_sparseSlot[fieldIndex];
             if (!field.isText) {
                 places[slot] = static_cast<uint16_t>(at);
