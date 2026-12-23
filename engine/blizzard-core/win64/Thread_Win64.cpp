@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -368,5 +366,3 @@ void System_Thread::InternalSetLocalStorage(const Blizzard::Thread::TLSSlot* slo
         }
     }
 }
-
-#endif

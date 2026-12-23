@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -84,5 +82,3 @@ void System_Debug::ShutdownProc() {
         Blizzard::Lock::MutexDestroy(s_dbgHelpLock);
     }
 }
-
-#endif

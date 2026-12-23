@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <windows.h>
 #include "engine/storm/storm.h"
 
@@ -26,5 +24,3 @@ void SServerDestroy() {
         FreeLibrary(s_kernel32lib);
     }
 }
-
-#endif

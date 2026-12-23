@@ -10,8 +10,9 @@ Every function is reconstructed from the original binary and keeps the address i
 `// OFFSET:` tag, so each one can be compared against the original. The files keep their original names;
 the folders group them by what they are for, see Layout.
 
-x64 is the only target built today. The Win32 sources stay in the tree, but have no llvm-mingw build yet. The renderer
-is not the original's: Direct3D 9 and OpenGL are replaced by Vulkan (`engine/graphics/device/vulkan`).
+x64 is the only target: the 32-bit sources are gone. Voice chat, the keyboard screens, the special mouse and the
+knowledge base pages are gone too; their Lua functions answer as when the feature is off. The renderer is not the
+original's: Direct3D 9 and OpenGL are replaced by Vulkan (`engine/graphics/device/vulkan`).
 
 ## Progress
 
@@ -146,14 +147,14 @@ The client draws with Vulkan: it needs a GPU and a driver with Vulkan 1.3.
 
 | Path | Contents |
 |---|---|
-| `engine/` | The engine, one folder a part: `base`, `memory`, `math`, `platform`, `storm`, `blizzard-core` (files, MPQ archives, threads), `event`, `console`, `services`, `models` (M2), `audio`, `sound`, `voice`, `steelseries-mouse` |
+| `engine/` | The engine, one folder a part: `base`, `memory`, `math`, `platform`, `storm`, `blizzard-core` (files, MPQ archives, threads), `event`, `console`, `services`, `models` (M2), `audio`, `sound` |
 | `engine/graphics/` | The Gx device and its Vulkan back end (`device/`), fonts, images, textures, particles, post effects, screen layers |
 | `engine/ui/` | Frames, regions, widgets, animations, FrameScript (`script`), FrameXML (`xml`) |
 | `game/app/` | Start-up, the client loop, hardware detection, the loading screen, the console, `WinMain` |
 | `game/data/` | DBC records and tables, the caches of server queries, names |
 | `game/entities/` | Objects, units, players, items, game objects, movement, vehicles, their effects, the object manager |
 | `game/network/` | Connection, login, Battle.net, downloads, Warden |
-| `game/sound/`, `game/spells/` | Game sounds and voice chat; spells, casts and their visuals |
+| `game/sound/`, `game/spells/` | Game sounds; spells, casts and their visuals |
 | `game/ui/` | One folder a topic: `chat`, `quests`, `group`, `trade`, `map`, `character`, `action-bars`, `login`, ... |
 | `game/world/` | The map, terrain, buildings, doodads, liquid, weather, lighting, shadows, visibility, queries, cameras, time |
 | `third-party/` | Libraries linked from their upstream sources |

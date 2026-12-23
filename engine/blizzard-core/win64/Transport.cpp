@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -563,5 +561,3 @@ bool Blizzard::Streaming::Transport::Read(Manifests::TransportItem* transport, s
 
     return result;
 }
-
-#endif

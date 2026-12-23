@@ -3,9 +3,7 @@
 
 #include <cstddef>
 
-#if defined(WOWDECOMP_ARCH_64)
 void* OsAllocNear(const void* anchor, size_t size);
 void OsFreeNear(void* ptr);
-#endif
 
 #endif

@@ -23,23 +23,6 @@ enum OsType {
     OsType_Last = 16,
 };
 
-#if defined(WOWDECOMP_ARCH_32)
-struct CpuIdInfo {
-    /* 0000 */ char m_vendor[12];
-    /* 000C */ uint32_t m_maxStandard;
-    /* 0010 */ uint32_t m_standard1b;
-    /* 0014 */ uint32_t m_standard1d;
-    /* 0018 */ uint32_t m_standard4a;
-    /* 001C */ uint32_t m_maxExtended;
-    /* 0020 */ uint32_t m_extended1c;
-    /* 0024 */ uint32_t m_extended1d;
-    /* 0028 */ uint32_t m_extended8c;
-    /* 002C */ char m_brand[48];
-};
-
-int32_t IOsGetProcessorFeatures(CpuIdInfo* info);
-void IOsSystemCpuLog(const CpuIdInfo* info);
-#endif
 
 void* CreateNamedEventA(const char* name, int32_t manualReset);
 int32_t IOsGetPowerProfFrequency();

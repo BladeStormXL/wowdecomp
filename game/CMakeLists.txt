@@ -33,7 +33,6 @@ file(GLOB BATTLENET_SOURCES CONFIGURE_DEPENDS
 )
 add_library(Battlenet STATIC
     ${BATTLENET_SOURCES}
-    network/win32/Battlenet.cpp
     network/win64/Battlenet.cpp
 )
 
@@ -143,7 +142,6 @@ add_library(Game STATIC
     entities/effects/ViolenceLevels_CVar.cpp
     entities/effects/WeaponTrails.cpp
     entities/game-objects/ShipPath.cpp
-    network/win32/WardenClient.cpp
     network/win64/WardenClient.cpp
     ui/character/RandomSeed.cpp
     ui/loot/Loot.cpp
@@ -173,7 +171,6 @@ target_link_libraries(Game
 file(GLOB GLUE_SOURCES CONFIGURE_DEPENDS
     "ui/character-select/*.cpp"
     "ui/login/*.cpp"
-    "ui/login/win32/*.cpp"
     "ui/login/win64/*.cpp"
 )
 add_library(Glue STATIC
@@ -320,7 +317,6 @@ add_library(SoundInterface STATIC
     sound/SoundInterface2Misc.cpp
     sound/SoundInterface2Reverb.cpp
     sound/SoundInterface2VocalErrorSounds.cpp
-    sound/SoundInterface2VoiceChat.cpp
     sound/SoundInterface2Water.cpp
     sound/SoundInterface2ZoneSounds.cpp
     sound/SoundInterface2_CVar.cpp
@@ -370,17 +366,12 @@ file(GLOB UI_SOURCES CONFIGURE_DEPENDS
     "ui/group/*.cpp"
     "ui/guild/*.cpp"
     "ui/inventory/*.cpp"
-    "ui/lcd/*.cpp"
     "ui/macros/*.cpp"
     "ui/model-frames/*.cpp"
     "ui/pvp/*.cpp"
     "ui/quests/*.cpp"
     "ui/support/*.cpp"
 )
-# The keyboard LCD applets are for Windows; LCD.cpp is for every system.
-if (NOT WIN32)
-    list(FILTER UI_SOURCES EXCLUDE REGEX "/game/ui/lcd/(EZ_LCD|LCD[A-Z])")
-endif ()
 add_library(Ui STATIC
     ${UI_SOURCES}
     data/cache/DBItemCache.cpp
@@ -426,13 +417,6 @@ target_include_directories(Ui
     PUBLIC
         ${CMAKE_SOURCE_DIR}
 )
-
-if (WIN32)
-    target_link_libraries(Ui
-        PRIVATE
-            lgLcd
-    )
-endif ()
 
 # ---- WorldClient
 
@@ -488,9 +472,6 @@ add_library(WowServices STATIC
     network/connection/WowConnection.cpp
     network/connection/WowConnectionNet.cpp
     network/download/PatchFiles.cpp
-    network/win32/BattlenetLogin.cpp
-    network/win32/WowConnection.cpp
-    network/win32/WowConnectionNetWin.cpp
     network/win64/BattlenetLogin.cpp
     network/win64/WowConnection.cpp
     network/win64/WowConnectionNetWin.cpp
@@ -523,11 +504,7 @@ target_include_directories(WowSvcs
 
 # The client's objects are compiled once and linked into Wow and WowClient. They are linked in the order of this list:
 # keep it. GameCallback.cpp, in the same folder, belongs to Game.
-if (WOWDECOMP_ARCH_64)
-    file(GLOB PLATFORM_SOURCES CONFIGURE_DEPENDS "app/win64/*.cpp")
-else ()
-    file(GLOB PLATFORM_SOURCES CONFIGURE_DEPENDS "app/win32/*.cpp")
-endif ()
+file(GLOB PLATFORM_SOURCES CONFIGURE_DEPENDS "app/win64/*.cpp")
 add_library(WowClientMain OBJECT
     app/Client.cpp
     app/ClientCommands.cpp
@@ -540,14 +517,8 @@ add_library(WowClientMain OBJECT
 
 add_executable(Wow WIN32)
 
-if (WOWDECOMP_ARCH_64)
-    set(WOW_OUTPUT_NAME Wow64)
-else ()
-    set(WOW_OUTPUT_NAME Wow32)
-endif ()
-
 set_target_properties(Wow PROPERTIES
-    OUTPUT_NAME ${WOW_OUTPUT_NAME}
+    OUTPUT_NAME Wow64
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/bin/Win
 )
 
@@ -564,7 +535,6 @@ target_link_libraries(WowClientMain
         BLPFile
         Base
         BlizzardCore
-        ComSat
         ConsoleBase
         Event
         FFX
@@ -582,7 +552,6 @@ target_link_libraries(WowClientMain
         ShaderEffect
         Tempest
         SoundEngine
-        SteelseriesMouse
         Storm
         WoWCommon
         Battlenet

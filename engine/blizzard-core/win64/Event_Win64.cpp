@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdint>
 #include <windows.h>
 #include "engine/blizzard-core/threads/Lock.h"
@@ -38,5 +36,3 @@ Blizzard::Lock::EventObject::EventObject() {
 Blizzard::Lock::EventObject::~EventObject() {
     EventDestroy(this->m_event);
 }
-
-#endif

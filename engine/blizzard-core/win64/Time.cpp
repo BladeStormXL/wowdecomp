@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cmath>
 #include <cstdint>
 #include <windows.h>
@@ -266,5 +264,3 @@ int64_t Blizzard::Time::Milliseconds() {
 
     return static_cast<int64_t>(static_cast<double>(counter.QuadPart) * System_Time::timeScaleMilliseconds);
 }
-
-#endif

@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdint>
 #include <windows.h>
 #include <cstdlib>
@@ -186,5 +184,3 @@ void OsTimeManagerDestroy() {
 void OsSleep(uint32_t milliseconds) {
     Sleep(milliseconds);
 }
-
-#endif

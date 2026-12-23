@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdint>
 #include <windows.h>
 #include "engine/blizzard-core/files/File.h"
@@ -136,5 +134,3 @@ static bool GetVersionInfo(const char* path, Blizzard::Version::FileVersion& ver
 bool Blizzard::Version::GetFileVersion(const char* path, FileVersion& version) {
     return GetVersionInfo(path, version, 1);
 }
-
-#endif

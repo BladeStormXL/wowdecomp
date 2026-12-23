@@ -517,11 +517,7 @@ void CGTradeSkillInfo::RefreshList(int32_t full) {
                 info->itemClass = stats->m_class;
                 info->itemSubClass = stats->m_subClass;
                 info->itemLevel = stats->m_itemLevel;
-#if defined(WOWDECOMP_ARCH_64)
                 info->invTypeMask = stats->m_inventoryType < INVTYPE_COUNT ? s_inventoryTypeSlots[stats->m_inventoryType] : 0;
-#else
-                info->invTypeMask = s_inventoryTypeSlots[stats->m_inventoryType];
-#endif
 
                 if (stats->m_inventoryType == INVTYPE_BAG) {
                     info->invTypeMask = 1u << INVSLOT_BAG0;
@@ -1056,11 +1052,9 @@ bool Profession_FilterSpell(int32_t spellId, int32_t minLevel, int32_t maxLevel,
                 continue;
             }
 
-#if defined(WOWDECOMP_ARCH_64)
             if (stats->m_statType[i] >= sizeof(s_itemModTokens) / sizeof(s_itemModTokens[0])) {
                 continue;
             }
-#endif
 
             SStrCopy(format, FrameScript_GetText(s_itemModTokens[stats->m_statType[i]], -1, GENDER_NOT_APPLICABLE), sizeof(format));
             SStrPrintf(text, sizeof(text), format, value > 0 ? '+' : '-', abs(value));

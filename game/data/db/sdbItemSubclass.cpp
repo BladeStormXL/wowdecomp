@@ -26,11 +26,9 @@ void SDBItemSubclassInitialize() {
     for (int32_t i = 0; i < g_itemSubClassDB.GetNumRecords(); i++) {
         const ItemSubClassRec* rec = g_itemSubClassDB.GetRecordByIndex(i);
 
-#if defined(WOWDECOMP_ARCH_64)
         if (static_cast<uint32_t>(rec->m_classID) >= sizeof(s_itemSubClassList) / sizeof(s_itemSubClassList[0]) || rec->m_subClassID < 0 || rec->m_subClassID == INT32_MAX) {
             continue;
         }
-#endif
 
         STORM_ASSERT(rec->m_classID < ITEM_CLASS::NUM_ITEM_CLASSES); // 12213: "rec->m_classID < NUM_ITEMCLASSES"
 
@@ -46,11 +44,9 @@ void SDBItemSubclassInitialize() {
     for (int32_t i = 0; i < g_itemSubClassDB.GetNumRecords(); i++) {
         const ItemSubClassRec* rec = g_itemSubClassDB.GetRecordByIndex(i);
 
-#if defined(WOWDECOMP_ARCH_64)
         if (static_cast<uint32_t>(rec->m_classID) >= sizeof(s_itemSubClassList) / sizeof(s_itemSubClassList[0]) || static_cast<uint32_t>(rec->m_subClassID) >= s_itemSubClassList[rec->m_classID].Count()) {
             continue;
         }
-#endif
 
         if (rec->m_classID >= 0) {
             STORM_ASSERT(s_itemSubClassList[rec->m_classID].Count() > static_cast<uint32_t>(rec->m_subClassID)); // 12213: "s_itemSubClassList[rec->m_classID].Count() > (uint)rec->m_subClassID"

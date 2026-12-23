@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
@@ -1035,5 +1033,3 @@ void SErrDisplayAppFatalMessage(const char* message, const char* filename, int32
     SErrPrepareAppFatal(filename, linenumber);
     SErrDisplayAppFatal("%s", message);
 }
-
-#endif

@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
@@ -74,5 +72,3 @@ void SDebugPrintf(const char* format, ...) {
     _vsnprintf(buffer, sizeof(buffer), format, arglist);
     OutputDebugStringA(buffer);
 }
-
-#endif

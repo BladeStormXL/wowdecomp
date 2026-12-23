@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdint>
 #include <windows.h>
 #include "engine/blizzard-core/files/IOFileUnit.h"
@@ -77,5 +75,3 @@ IOUnbufferedFileUnit::IOUnbufferedFileUnit(Blizzard::File::StreamRecord* stream,
     this->m_buffer = Blizzard::Memory::Allocate(this->m_alignMask + 0x100000);
     this->m_alignedBuffer = reinterpret_cast<void*>(~static_cast<uintptr_t>(this->m_alignMask) & (reinterpret_cast<uintptr_t>(this->m_buffer) + this->m_alignMask));
 }
-
-#endif

@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdint>
 #include <windows.h>
 #include "engine/platform/Tls.h"
@@ -28,5 +26,3 @@ int32_t OsTlsSetValue(uint32_t index, void* value) {
     STORM_ASSERT(set); // 3.0: "set"
     return set;
 }
-
-#endif

@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdint>
 #include "engine/platform/OsBotDetection.h"
 
@@ -11,5 +9,3 @@ int32_t GatherAdditionalChecks(uint8_t* check1, uint8_t* check2, uint8_t* check3
 
     return 0;
 }
-
-#endif

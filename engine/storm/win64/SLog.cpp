@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdarg>
 #include <cstdint>
 #include <cstring>
@@ -471,5 +469,3 @@ void SLogWrite(HSLOG log, const char* format, ...) {
     SLogVWrite(log, format, arglist);
     va_end(arglist);
 }
-
-#endif

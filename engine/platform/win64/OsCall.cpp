@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdint>
 #include <windows.h>
 #include "engine/platform/OsCall.h"
@@ -154,5 +152,3 @@ void OsCallDestroyContext(void* context) {
 
     s_critsect.Leave();
 }
-
-#endif

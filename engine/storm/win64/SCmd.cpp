@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -100,5 +98,3 @@ int32_t ProcessFile(const char* filename, _PROCESSING* processing, CMDDEF** next
 int32_t STORMAPI SCmdProcessCommandLine(int32_t (STORMAPI* extracallback)(const char*), void (STORMAPI* errorcallback)(_CMDERROR*)) {
     return SCmdProcess(GetCommandLineA(), 1, extracallback, errorcallback);
 }
-
-#endif

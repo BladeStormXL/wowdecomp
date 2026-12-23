@@ -1,5 +1,3 @@
-#if defined(WOWDECOMP_ARCH_64)
-
 #include "engine/storm/SCritSect.h"
 
 // INLINED
@@ -31,5 +29,3 @@ void CCritSect::Leave() {
 void CCritSect::Leave(int32_t fromwriting) {
     LeaveCriticalSection(&this->m_critsect);
 }
-
-#endif
