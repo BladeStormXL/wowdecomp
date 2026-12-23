@@ -9,14 +9,11 @@ static BLIT_FUNCTION s_blits[BlitFormats_Last][BlitFormats_Last][BlitAlphas_Last
 
 DxtColorBlock::Tables DxtColorBlock::s_tables;
 
-CRgb565::CRgb565() {
-}
+CRgb565::CRgb565() = default;
 
-CArgb1555::CArgb1555() {
-}
+CArgb1555::CArgb1555() = default;
 
-CArgb4444::CArgb4444() {
-}
+CArgb4444::CArgb4444() = default;
 
 uint8_t Dxt3A4(uint32_t alpha) {
     return alpha;

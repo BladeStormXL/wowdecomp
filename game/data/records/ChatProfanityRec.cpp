@@ -1,11 +1,9 @@
 #include "game/data/records/ChatProfanityRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-ChatProfanityRec::ChatProfanityRec() {
-}
+ChatProfanityRec::ChatProfanityRec() = default;
 
-ChatProfanityRec::~ChatProfanityRec() {
-}
+ChatProfanityRec::~ChatProfanityRec() = default;
 
 const char* ChatProfanityRec::GetFilename() {
     return "DBFilesClient\\ChatProfanity.dbc";

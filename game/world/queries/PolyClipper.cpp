@@ -3,11 +3,9 @@
 #include <cmath>
 #include "engine/math/geometry/C4Plane.h"
 
-PolyClipper::~PolyClipper() {
-}
+PolyClipper::~PolyClipper() = default;
 
-PCResultsIterator::~PCResultsIterator() {
-}
+PCResultsIterator::~PCResultsIterator() = default;
 
 void* PolyClipper::PCDataProxy::GetData(void* (*lerp)(const void*, const void*, float)) const {
     if (!this->m_data) {

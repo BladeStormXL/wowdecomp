@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-SpellMechanicRec::SpellMechanicRec() {
-}
+SpellMechanicRec::SpellMechanicRec() = default;
 
-SpellMechanicRec::~SpellMechanicRec() {
-}
+SpellMechanicRec::~SpellMechanicRec() = default;
 
 const char* SpellMechanicRec::GetFilename() {
     return "DBFilesClient\\SpellMechanic.dbc";

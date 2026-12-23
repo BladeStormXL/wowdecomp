@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-Achievement_CriteriaRec::Achievement_CriteriaRec() {
-}
+Achievement_CriteriaRec::Achievement_CriteriaRec() = default;
 
-Achievement_CriteriaRec::~Achievement_CriteriaRec() {
-}
+Achievement_CriteriaRec::~Achievement_CriteriaRec() = default;
 
 const char* Achievement_CriteriaRec::GetFilename() {
     return "DBFilesClient\\Achievement_Criteria.dbc";

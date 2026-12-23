@@ -4,7 +4,7 @@
 #include "engine/storm/stpl.h"
 #include "engine/storm/SLock.h"
 
-typedef uint32_t INSTANCEID;
+using INSTANCEID = uint32_t;
 
 template <class T, int slotCount>
 class TInstanceIdTable {
@@ -26,12 +26,10 @@ class TInstanceIdTable {
 };
 
 template <class T, int slotCount>
-TInstanceIdTable<T, slotCount>::TInstanceIdTable() {
-}
+TInstanceIdTable<T, slotCount>::TInstanceIdTable() = default;
 
 template <class T, int slotCount>
-TInstanceIdTable<T, slotCount>::~TInstanceIdTable() {
-}
+TInstanceIdTable<T, slotCount>::~TInstanceIdTable() = default;
 
 template <class T, int slotCount>
 INSTANCEID TInstanceIdTable<T, slotCount>::Insert(T* instance) {

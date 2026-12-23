@@ -396,8 +396,7 @@ ClientConnection::ClientConnection(RealmResponse* realmResponse) : RealmConnecti
     this->m_realmConnectPending = 0;
 }
 
-ClientConnection::~ClientConnection() {
-}
+ClientConnection::~ClientConnection() = default;
 
 void ClientServices::LoadCDKey() {
     memset(&s_cdKey, 0, sizeof(s_cdKey));
@@ -1111,7 +1110,7 @@ void ClientRealmResponseAdapter::HandleAuthResponse(RealmConnection* connection,
         clientConnection->HandleAuthResult(result);
     }
 
-    AccountDataInitialize(1);
+    AccountDataInitialize(true);
 }
 
 void ClientRealmResponseAdapter::CharacterListReceived(RealmConnection* connection, const TSFixedArray<CHARACTER_INFO>& characters, int32_t success) {

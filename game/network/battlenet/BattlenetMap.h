@@ -69,8 +69,7 @@ class Map {
 }
 
 template <class V>
-Battlenet::Map<V>::Entry::Entry() {
-}
+Battlenet::Map<V>::Entry::Entry() = default;
 
 template <class V>
 Battlenet::Map<V>::Entry::Entry(const MapKey& key) : m_key(key), m_value() {

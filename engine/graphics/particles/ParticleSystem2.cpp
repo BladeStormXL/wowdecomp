@@ -70,7 +70,7 @@ static uint32_t PartTrackSearch(const M2Array<fixed16>& times, float t) {
         return 0;
     }
 
-    while (1) {
+    while (true) {
         uint32_t mid = (hi + lo) >> 1;
 
         if (times[mid].m_value * 0.000030518509f <= t) {
@@ -1948,7 +1948,7 @@ CSortableParticleRecord CSortableParticleQueue::Pop(CSortableParticleRecord* rec
     uint32_t index = 1;
 
     if (half) {
-        while (1) {
+        while (true) {
             uint32_t child = 2 * index;
 
             if (child < limit && records[child].dist <= records[child + 1].dist) {
@@ -2713,8 +2713,7 @@ CParticleEmitter2* CSphereParticleEmitter::Clone(int32_t copyParticles) {
     return mem ? new (mem) CSphereParticleEmitter(*this, copyParticles) : nullptr;
 }
 
-CPlaneParticleEmitter::~CPlaneParticleEmitter() {
-}
+CPlaneParticleEmitter::~CPlaneParticleEmitter() = default;
 
 void CPlaneParticleEmitter::CreateParticle(CParticle2& particle, float time, const C44Matrix& transform) {
     particle.m_age = CRandom::ufloat_(this->m_random) * time;
@@ -2770,8 +2769,7 @@ void CPlaneParticleEmitter::CreateParticle(CParticle2& particle, float time, con
     }
 }
 
-CSphereParticleEmitter::~CSphereParticleEmitter() {
-}
+CSphereParticleEmitter::~CSphereParticleEmitter() = default;
 
 void CSphereParticleEmitter::CreateParticle(CParticle2& particle, float time, const C44Matrix& transform) {
     particle.m_age = CRandom::ufloat_(this->m_random) * time;
@@ -2955,8 +2953,7 @@ CSplineParticleEmitter::CSplineParticleEmitter() {
     this->m_requestedEmissionRate = 0.0f;
 }
 
-CSplineParticleEmitter::~CSplineParticleEmitter() {
-}
+CSplineParticleEmitter::~CSplineParticleEmitter() = default;
 
 CSplineParticleEmitter::CSplineParticleEmitter(const CSplineParticleEmitter& rhs, int32_t deep) : CParticleEmitter2(rhs, deep) {
     this->m_start = rhs.m_start;

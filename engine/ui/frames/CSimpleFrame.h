@@ -37,8 +37,8 @@ class FrameScriptFunctionRef : public XMLNodeData {
     public:
     int32_t m_function;
 
-    virtual ~FrameScriptFunctionRef();
-    virtual void Release();
+    ~FrameScriptFunctionRef() override;
+    void Release() override;
 
     FrameScriptFunctionRef(int32_t function);
 };
@@ -165,22 +165,22 @@ class CSimpleFrame : public CScriptRegion {
         return this->m_loading != 0;
     }
 
-    virtual ~CSimpleFrame();
-    virtual int32_t GetScriptMetaTable();
-    virtual FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data);
-    virtual bool IsA(int32_t type);
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
-    virtual void SetParent(CSimpleFrame* parent);
-    virtual bool IsDragging();
-    virtual void PreOnAnimUpdate();
-    virtual void StopAnimating();
-    virtual void AnimActivated(CSimpleAnimGroup* group, int32_t first, BOOL hasAlpha);
-    virtual void AnimDeactivated(CSimpleAnimGroup* group, int32_t last);
-    virtual void AddAnimTranslation(const C2Vector& translation);
-    virtual void AddAnimRotation(FRAMEPOINT origin, const C2Vector& offset, float radians);
-    virtual void AddAnimScale(FRAMEPOINT origin, const C2Vector& offset, const C2Vector& scale);
-    virtual void AddAnimAlpha(int16_t alpha);
+    ~CSimpleFrame() override;
+    int32_t GetScriptMetaTable() override;
+    FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) override;
+    bool IsA(int32_t type) override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
+    void SetParent(CSimpleFrame* parent) override;
+    bool IsDragging() override;
+    void PreOnAnimUpdate() override;
+    void StopAnimating() override;
+    void AnimActivated(CSimpleAnimGroup* group, int32_t first, BOOL hasAlpha) override;
+    void AnimDeactivated(CSimpleAnimGroup* group, int32_t last) override;
+    void AddAnimTranslation(const C2Vector& translation) override;
+    void AddAnimRotation(FRAMEPOINT origin, const C2Vector& offset, float radians) override;
+    void AddAnimScale(FRAMEPOINT origin, const C2Vector& offset, const C2Vector& scale) override;
+    void AddAnimAlpha(int16_t alpha) override;
     virtual void PreLoadXML(XMLNode* node, CStatus* status);
     virtual void GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse);
     virtual void PostLoadXML(XMLNode* node, CStatus* status);
@@ -221,11 +221,11 @@ class CSimpleFrame : public CScriptRegion {
     virtual void ParentFrame(CSimpleFrame* child);
     virtual void UnparentFrame(CSimpleFrame* child);
     public:
-    virtual void LoadXML(XMLNode* node, CStatus* status);
-    virtual void PropagateProtectFlagToParent(uint32_t flag);
-    virtual int32_t AreChildrenProtected(int32_t& deferred);
-    virtual void GetClampRectInsets(float& left, float& right, float& top, float& bottom);
-    virtual void OnFrameSizeChanged(const CRect& rect);
+    void LoadXML(XMLNode* node, CStatus* status) override;
+    void PropagateProtectFlagToParent(uint32_t flag) override;
+    int32_t AreChildrenProtected(int32_t& deferred) override;
+    void GetClampRectInsets(float& left, float& right, float& top, float& bottom) override;
+    void OnFrameSizeChanged(const CRect& rect) override;
 
     CSimpleFrame(CSimpleFrame* parent);
     void AddFrameRegion(CSimpleRegion* region, uint32_t drawlayer);

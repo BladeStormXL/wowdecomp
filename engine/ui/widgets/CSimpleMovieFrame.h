@@ -112,14 +112,14 @@ class CSimpleMovieFrame : public CSimpleFrame {
     TSGrowableArray<MOVIECAPTION> m_captions;
     int32_t m_currentCaption;
 
-    virtual ~CSimpleMovieFrame();
-    virtual int32_t GetScriptMetaTable();
-    virtual FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data);
-    virtual bool IsA(int32_t type);
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
-    virtual void GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse);
-    virtual void OnFrameRender(CRenderBatch* batch, uint32_t layer);
+    ~CSimpleMovieFrame() override;
+    int32_t GetScriptMetaTable() override;
+    FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) override;
+    bool IsA(int32_t type) override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
+    void GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse) override;
+    void OnFrameRender(CRenderBatch* batch, uint32_t layer) override;
 
     CSimpleMovieFrame(CSimpleFrame* parent);
     void CloseAudio();

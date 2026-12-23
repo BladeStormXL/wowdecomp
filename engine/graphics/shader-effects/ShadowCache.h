@@ -15,11 +15,11 @@
 class CGxTex;
 struct CShadowCacheQueryData;
 
-typedef void (*ShadowMatrixCallback)(C3Vector& center, float radius, C44Matrix& matrix, C3Vector& direction, int32_t band);
-typedef void (*ShadowFrustumCallback)(CFrustum& frustum, C44Matrix& matrix, const C3Vector& direction, CShadowCacheQueryData& data, int32_t band);
-typedef int32_t (*ShadowQueryCallback)(CShadowCacheQueryData& data, uint32_t frame);
-typedef void (*ShadowUpdateCallback)(const C3Vector& pos, BOOL useCullFrustum);
-typedef int32_t (*ShadowRenderCallback)(CShadowCacheQueryData& data, int32_t band, CGxTex* target, CGxTex* colorTarget, C3Vector& direction);
+using ShadowMatrixCallback = void (*)(C3Vector& center, float radius, C44Matrix& matrix, C3Vector& direction, int32_t band);
+using ShadowFrustumCallback = void (*)(CFrustum& frustum, C44Matrix& matrix, const C3Vector& direction, CShadowCacheQueryData& data, int32_t band);
+using ShadowQueryCallback = int32_t (*)(CShadowCacheQueryData& data, uint32_t frame);
+using ShadowUpdateCallback = void (*)(const C3Vector& pos, BOOL useCullFrustum);
+using ShadowRenderCallback = int32_t (*)(CShadowCacheQueryData& data, int32_t band, CGxTex* target, CGxTex* colorTarget, C3Vector& direction);
 
 struct CShadowBand {
     HTEXTURE m_textures[2];

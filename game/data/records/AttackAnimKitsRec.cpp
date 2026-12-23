@@ -1,11 +1,9 @@
 #include "game/data/records/AttackAnimKitsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-AttackAnimKitsRec::AttackAnimKitsRec() {
-}
+AttackAnimKitsRec::AttackAnimKitsRec() = default;
 
-AttackAnimKitsRec::~AttackAnimKitsRec() {
-}
+AttackAnimKitsRec::~AttackAnimKitsRec() = default;
 
 const char* AttackAnimKitsRec::GetFilename() {
     return "DBFilesClient\\AttackAnimKits.dbc";

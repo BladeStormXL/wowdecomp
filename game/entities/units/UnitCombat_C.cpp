@@ -514,7 +514,7 @@ void CGUnit_C::PlayVictimWorldFeedback(const ATTACKROUNDINFO& info) {
         }
 
         WOWGUID source = info.attacker;
-        this->AddWorldDamageText(source, info.damage, 0, (info.hitInfo & HIT_INFO_FLAGS::HIT_INFO_FLAG_CRITICAL) != 0, false, 0);
+        this->AddWorldDamageText(source, info.damage, nullptr, (info.hitInfo & HIT_INFO_FLAGS::HIT_INFO_FLAG_CRITICAL) != 0, false, false);
         CGGameUI::ShowCombatFeedbackAttackRoundInfo(&info);
         return;
     }

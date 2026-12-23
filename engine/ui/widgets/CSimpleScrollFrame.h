@@ -40,19 +40,19 @@ class CSimpleScrollFrame : public CSimpleFrame {
     FrameScript_Object::ScriptIx m_onVerticalScroll;
     FrameScript_Object::ScriptIx m_onScrollRangeChanged;
 
-    virtual ~CSimpleScrollFrame();
-    virtual int32_t GetScriptMetaTable();
-    virtual FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data);
-    virtual bool IsA(int32_t type);
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
-    virtual void GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse);
-    virtual bool GetBoundsRect(CRect& rect);
-    virtual void OnLayerUpdate(float elapsedSec);
-    virtual void OnFrameRender(CRenderBatch* batch, uint32_t layer);
-    virtual void OnFrameSizeChanged(float w, float h);
-    virtual void UnparentFrame(CSimpleFrame* child);
-    virtual void LoadXML(XMLNode* node, CStatus* status);
+    ~CSimpleScrollFrame() override;
+    int32_t GetScriptMetaTable() override;
+    FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) override;
+    bool IsA(int32_t type) override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
+    void GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse) override;
+    bool GetBoundsRect(CRect& rect) override;
+    void OnLayerUpdate(float elapsedSec) override;
+    void OnFrameRender(CRenderBatch* batch, uint32_t layer) override;
+    void OnFrameSizeChanged(float w, float h) override;
+    void UnparentFrame(CSimpleFrame* child) override;
+    void LoadXML(XMLNode* node, CStatus* status) override;
 
     CSimpleScrollFrame(CSimpleFrame* parent);
     void RunOnHorizontalScrollScript();

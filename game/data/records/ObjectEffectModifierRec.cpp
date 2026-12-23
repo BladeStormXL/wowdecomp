@@ -1,11 +1,9 @@
 #include "game/data/records/ObjectEffectModifierRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-ObjectEffectModifierRec::ObjectEffectModifierRec() {
-}
+ObjectEffectModifierRec::ObjectEffectModifierRec() = default;
 
-ObjectEffectModifierRec::~ObjectEffectModifierRec() {
-}
+ObjectEffectModifierRec::~ObjectEffectModifierRec() = default;
 
 const char* ObjectEffectModifierRec::GetFilename() {
     return "DBFilesClient\\ObjectEffectModifier.dbc";

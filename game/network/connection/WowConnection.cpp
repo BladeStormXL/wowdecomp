@@ -100,8 +100,7 @@ void WowConnectionResponse::NotifyAboutToDoReads() {
 void WowConnectionResponse::NotifySendDepthExceeded(WowConnection* connection) {
 }
 
-WowConnectionResponse::~WowConnectionResponse() {
-}
+WowConnectionResponse::~WowConnectionResponse() = default;
 
 void WowConnection::Encrypt(uint8_t* data, uint32_t length) {
     SARC4ProcessBuffer(data, length, &this->m_sendKey, &this->m_sendKey);

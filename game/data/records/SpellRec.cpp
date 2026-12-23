@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-SpellRec::SpellRec() {
-}
+SpellRec::SpellRec() = default;
 
-SpellRec::~SpellRec() {
-}
+SpellRec::~SpellRec() = default;
 
 const char* SpellRec::GetFilename() {
     return "DBFilesClient\\Spell.dbc";

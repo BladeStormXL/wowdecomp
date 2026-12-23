@@ -1,11 +1,9 @@
 #include "game/data/records/gtOCTRegenHPRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-gtOCTRegenHPRec::gtOCTRegenHPRec() {
-}
+gtOCTRegenHPRec::gtOCTRegenHPRec() = default;
 
-gtOCTRegenHPRec::~gtOCTRegenHPRec() {
-}
+gtOCTRegenHPRec::~gtOCTRegenHPRec() = default;
 
 const char* gtOCTRegenHPRec::GetFilename() {
     return "DBFilesClient\\gtOCTRegenHP.dbc";

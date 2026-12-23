@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-SpellShapeshiftFormRec::SpellShapeshiftFormRec() {
-}
+SpellShapeshiftFormRec::SpellShapeshiftFormRec() = default;
 
-SpellShapeshiftFormRec::~SpellShapeshiftFormRec() {
-}
+SpellShapeshiftFormRec::~SpellShapeshiftFormRec() = default;
 
 const char* SpellShapeshiftFormRec::GetFilename() {
     return "DBFilesClient\\SpellShapeshiftForm.dbc";

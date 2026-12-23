@@ -1,11 +1,9 @@
 #include "game/data/records/ParticleColorRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-ParticleColorRec::ParticleColorRec() {
-}
+ParticleColorRec::ParticleColorRec() = default;
 
-ParticleColorRec::~ParticleColorRec() {
-}
+ParticleColorRec::~ParticleColorRec() = default;
 
 const char* ParticleColorRec::GetFilename() {
     return "DBFilesClient\\ParticleColor.dbc";

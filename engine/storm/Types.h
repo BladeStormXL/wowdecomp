@@ -48,7 +48,7 @@ struct HSRGN__ {
     int32_t unused;
 };
 
-typedef HSRGN__* HSRGN;
+using HSRGN = HSRGN__*;
 
 struct RECTF {
     float left;
@@ -61,7 +61,7 @@ struct HSLOG__ {
     int32_t unused;
 };
 
-typedef HSLOG__* HSLOG;
+using HSLOG = HSLOG__*;
 
 struct SARC4Key {
     uint8_t m_state [256];

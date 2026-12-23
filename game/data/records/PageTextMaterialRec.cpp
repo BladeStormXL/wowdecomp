@@ -1,11 +1,9 @@
 #include "game/data/records/PageTextMaterialRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-PageTextMaterialRec::PageTextMaterialRec() {
-}
+PageTextMaterialRec::PageTextMaterialRec() = default;
 
-PageTextMaterialRec::~PageTextMaterialRec() {
-}
+PageTextMaterialRec::~PageTextMaterialRec() = default;
 
 const char* PageTextMaterialRec::GetFilename() {
     return "DBFilesClient\\PageTextMaterial.dbc";

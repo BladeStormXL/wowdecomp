@@ -1,11 +1,9 @@
 #include "game/data/records/MovieFileDataRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-MovieFileDataRec::MovieFileDataRec() {
-}
+MovieFileDataRec::MovieFileDataRec() = default;
 
-MovieFileDataRec::~MovieFileDataRec() {
-}
+MovieFileDataRec::~MovieFileDataRec() = default;
 
 const char* MovieFileDataRec::GetFilename() {
     return "DBFilesClient\\MovieFileData.dbc";

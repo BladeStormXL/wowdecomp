@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-BarberShopStyleRec::BarberShopStyleRec() {
-}
+BarberShopStyleRec::BarberShopStyleRec() = default;
 
-BarberShopStyleRec::~BarberShopStyleRec() {
-}
+BarberShopStyleRec::~BarberShopStyleRec() = default;
 
 const char* BarberShopStyleRec::GetFilename() {
     return "DBFilesClient\\BarberShopStyle.dbc";

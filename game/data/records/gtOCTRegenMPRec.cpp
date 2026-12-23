@@ -1,11 +1,9 @@
 #include "game/data/records/gtOCTRegenMPRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-gtOCTRegenMPRec::gtOCTRegenMPRec() {
-}
+gtOCTRegenMPRec::gtOCTRegenMPRec() = default;
 
-gtOCTRegenMPRec::~gtOCTRegenMPRec() {
-}
+gtOCTRegenMPRec::~gtOCTRegenMPRec() = default;
 
 const char* gtOCTRegenMPRec::GetFilename() {
     return "DBFilesClient\\gtOCTRegenMP.dbc";

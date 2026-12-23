@@ -47,13 +47,13 @@ class IOWin32FileUnit : public IOUnit {
     int64_t m_position;
 
     IOWin32FileUnit(void* handle);
-    virtual ~IOWin32FileUnit();
-    virtual bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead);
-    virtual bool Write(const void* buffer, int64_t offset, uint32_t count);
-    virtual bool Flush();
-    virtual bool GetFileSize(int64_t* size);
-    virtual bool SetFileSize(int64_t size);
-    virtual void* Win32Handle();
+    ~IOWin32FileUnit() override;
+    bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead) override;
+    bool Write(const void* buffer, int64_t offset, uint32_t count) override;
+    bool Flush() override;
+    bool GetFileSize(int64_t* size) override;
+    bool SetFileSize(int64_t size) override;
+    void* Win32Handle() override;
 
     bool Seek(int64_t offset);
 };
@@ -69,13 +69,13 @@ class IOUnbufferedFileUnit : public IOUnit {
     char m_path[260];
 
     IOUnbufferedFileUnit(void* handle, const IOFileParam* param);
-    virtual ~IOUnbufferedFileUnit();
-    virtual bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead);
-    virtual bool Write(const void* buffer, int64_t offset, uint32_t count);
-    virtual bool Flush();
-    virtual bool GetFileSize(int64_t* size);
-    virtual bool SetFileSize(int64_t size);
-    virtual void* Win32Handle();
+    ~IOUnbufferedFileUnit() override;
+    bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead) override;
+    bool Write(const void* buffer, int64_t offset, uint32_t count) override;
+    bool Flush() override;
+    bool GetFileSize(int64_t* size) override;
+    bool SetFileSize(int64_t size) override;
+    void* Win32Handle() override;
 };
 
 class IOFileUnit {

@@ -427,8 +427,7 @@ void Battlenet::Tumor::Adapter::CloseApplicationFile(ApplicationFile* file) {
     this->m_tumor->m_application->CloseApplicationFile(file);
 }
 
-Battlenet::Tumor::Adapter::~Adapter() {
-}
+Battlenet::Tumor::Adapter::~Adapter() = default;
 
 void Battlenet::Tumor::Adapter::Destroy() {
     Battlenet::Delete(this);
@@ -492,8 +491,7 @@ void Battlenet::Tumor::EventAdapter::Subscribe(BSN::FourCC eventId, const uint32
     this->m_tumor->Subscribe(eventId, *this, tendrilId);
 }
 
-Battlenet::Tumor::EventAdapter::~EventAdapter() {
-}
+Battlenet::Tumor::EventAdapter::~EventAdapter() = default;
 
 void Battlenet::Tumor::EventAdapter::RecvEvent(const Event::Header& header, const BSN::EncodedObject* data) {
     this->m_subscriber->RecvEvent(header, data);

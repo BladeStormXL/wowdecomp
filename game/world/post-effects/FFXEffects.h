@@ -6,7 +6,7 @@
 
 class EffectDeath : public FFX::Effect {
     public:
-    virtual ~EffectDeath();
+    ~EffectDeath() override;
 
     EffectDeath();
 };
@@ -19,7 +19,7 @@ class EffectNetherWorld : public FFX::Effect {
         PASS_COUNT = 2,
     };
 
-    virtual ~EffectNetherWorld();
+    ~EffectNetherWorld() override;
     void End() override;
 
     EffectNetherWorld();
@@ -37,7 +37,7 @@ class EffectSwirlingFog : public FFX::Effect {
     FFX::Tex m_fogTex;
     FFX::Tex m_seedTex;
 
-    virtual ~EffectSwirlingFog();
+    ~EffectSwirlingFog() override;
     void SetParameters(int32_t count, const int32_t* params) override;
 
     EffectSwirlingFog();

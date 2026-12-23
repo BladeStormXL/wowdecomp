@@ -8,8 +8,7 @@ CGContainer_C::CGContainer_C(uint32_t time, const CClientObjCreate& create) : CG
     this->m_bag.m_hasBank = 0;
 }
 
-CGContainer_C::~CGContainer_C() {
-}
+CGContainer_C::~CGContainer_C() = default;
 
 const CGBag_C* CGContainer_C::GetBag() const {
     return &this->m_bag;

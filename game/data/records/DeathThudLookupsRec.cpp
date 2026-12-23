@@ -1,11 +1,9 @@
 #include "game/data/records/DeathThudLookupsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-DeathThudLookupsRec::DeathThudLookupsRec() {
-}
+DeathThudLookupsRec::DeathThudLookupsRec() = default;
 
-DeathThudLookupsRec::~DeathThudLookupsRec() {
-}
+DeathThudLookupsRec::~DeathThudLookupsRec() = default;
 
 const char* DeathThudLookupsRec::GetFilename() {
     return "DBFilesClient\\DeathThudLookups.dbc";

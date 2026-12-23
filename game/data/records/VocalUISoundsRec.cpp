@@ -1,11 +1,9 @@
 #include "game/data/records/VocalUISoundsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-VocalUISoundsRec::VocalUISoundsRec() {
-}
+VocalUISoundsRec::VocalUISoundsRec() = default;
 
-VocalUISoundsRec::~VocalUISoundsRec() {
-}
+VocalUISoundsRec::~VocalUISoundsRec() = default;
 
 const char* VocalUISoundsRec::GetFilename() {
     return "DBFilesClient\\VocalUISounds.dbc";

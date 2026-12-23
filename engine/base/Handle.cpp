@@ -6,8 +6,7 @@ CHandleObject::CHandleObject() {
     this->m_refcount = 0;
 }
 
-CHandleObject::~CHandleObject() {
-}
+CHandleObject::~CHandleObject() = default;
 
 const char* CHandleObject::GetObjectName() {
     return nullptr;

@@ -124,7 +124,7 @@ struct EvtContext : public TSingletonInstanceId<EvtContext, 8> {
     int32_t m_startWatchdog;
 
     EvtContext(uint32_t flags, uint32_t idleTime, uint32_t schedWeight, void* callContext, int32_t startWatchdog);
-    ~EvtContext();
+    ~EvtContext() override;
 
     bool IsCurrentContext() const {
         return !this->m_id || this->m_id == reinterpret_cast<uintptr_t>(EventGetCurrentContext());
@@ -248,8 +248,7 @@ TInstanceId<T>::TInstanceId() {
 }
 
 template <class T>
-TInstanceId<T>::~TInstanceId() {
-}
+TInstanceId<T>::~TInstanceId() = default;
 
 template <class T, int bucketCount>
 TInstanceIdTable<T, bucketCount> TSingletonInstanceId<T, bucketCount>::s_idTable;

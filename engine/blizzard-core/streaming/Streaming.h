@@ -136,7 +136,7 @@ struct ProgressSample {
     uint32_t m_time;
 };
 
-typedef void (*PROGRESSCALLBACK)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, int32_t);
+using PROGRESSCALLBACK = void (*)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, int32_t);
 
 class DownloadProgress {
     public:
@@ -157,9 +157,9 @@ class DownloadProgress {
     void Sample(uint32_t time);
 };
 
-typedef std::map<Blizzard::Util::Digest<16>, DigestState> DigestStateMap;
-typedef std::map<std::string, std::string> PathMap;
-typedef std::map<std::string, StorageEntry> StorageEntryMap;
+using DigestStateMap = std::map<Blizzard::Util::Digest<16>, DigestState>;
+using PathMap = std::map<std::string, std::string>;
+using StorageEntryMap = std::map<std::string, StorageEntry>;
 
 extern Blizzard::Time::Timestamp s_elapsedSinceStart;
 extern int64_t s_statBytesRead;

@@ -6,7 +6,7 @@
 namespace Blizzard {
 namespace Time {
 
-typedef int64_t Timestamp;
+using Timestamp = int64_t;
 
 struct TimeRec {
     int32_t year;

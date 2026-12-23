@@ -1,11 +1,9 @@
 #include "game/data/records/SpellChainEffectsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SpellChainEffectsRec::SpellChainEffectsRec() {
-}
+SpellChainEffectsRec::SpellChainEffectsRec() = default;
 
-SpellChainEffectsRec::~SpellChainEffectsRec() {
-}
+SpellChainEffectsRec::~SpellChainEffectsRec() = default;
 
 const char* SpellChainEffectsRec::GetFilename() {
     return "DBFilesClient\\SpellChainEffects.dbc";

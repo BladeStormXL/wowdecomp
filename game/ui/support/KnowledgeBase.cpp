@@ -385,7 +385,7 @@ int32_t CKBSystem::_OnEvent(void* param, NETMESSAGE msgId, uint32_t time, CDataS
 
         char line[100];
         pMsg->GetString(line, sizeof(line));
-        CGChat::AddChatMessage(line, CHAT_MSG_SYSTEM, 0, 0, 0, 0, "MOTD", WOWGUID(), 0, WOWGUID(), 0, 0, 0);
+        CGChat::AddChatMessage(line, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, "MOTD", WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
         s_motd += line;
     }
 

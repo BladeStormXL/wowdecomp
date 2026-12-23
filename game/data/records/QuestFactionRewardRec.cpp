@@ -1,11 +1,9 @@
 #include "game/data/records/QuestFactionRewardRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-QuestFactionRewardRec::QuestFactionRewardRec() {
-}
+QuestFactionRewardRec::QuestFactionRewardRec() = default;
 
-QuestFactionRewardRec::~QuestFactionRewardRec() {
-}
+QuestFactionRewardRec::~QuestFactionRewardRec() = default;
 
 const char* QuestFactionRewardRec::GetFilename() {
     return "DBFilesClient\\QuestFactionReward.dbc";

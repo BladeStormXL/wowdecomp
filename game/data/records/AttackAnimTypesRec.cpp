@@ -1,11 +1,9 @@
 #include "game/data/records/AttackAnimTypesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-AttackAnimTypesRec::AttackAnimTypesRec() {
-}
+AttackAnimTypesRec::AttackAnimTypesRec() = default;
 
-AttackAnimTypesRec::~AttackAnimTypesRec() {
-}
+AttackAnimTypesRec::~AttackAnimTypesRec() = default;
 
 const char* AttackAnimTypesRec::GetFilename() {
     return "DBFilesClient\\AttackAnimTypes.dbc";

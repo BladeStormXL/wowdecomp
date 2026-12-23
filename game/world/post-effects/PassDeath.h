@@ -17,9 +17,9 @@ class PassDeath : public FFX::Pass {
     SHADER_SELECTION m_useRect;
     CGxShader* m_shaders[SHADER_SELECTION::VARIANT_CAPACITY];
 
-    virtual ~PassDeath();
-    virtual bool Valid();
-    virtual void Execute();
+    ~PassDeath() override;
+    bool Valid() override;
+    void Execute() override;
 
     PassDeath(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend);
 };

@@ -11,7 +11,7 @@ enum ErrorCode {
 };
 }
 
-typedef bool (*OsURLDownloadCallback)(void* param, const char* data, uint32_t size, bool done, HTTPError::ErrorCode error);
+using OsURLDownloadCallback = bool (*)(void* param, const char* data, uint32_t size, bool done, HTTPError::ErrorCode error);
 
 class OsUrlDownload {
     public:

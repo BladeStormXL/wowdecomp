@@ -1,8 +1,7 @@
 #include "game/network/battlenet/bsn/Encoder.h"
 #include <cstring>
 
-BSN::Encoder::~Encoder() {
-}
+BSN::Encoder::~Encoder() = default;
 
 void BSN::Encoder::Flush() {
 }
@@ -163,8 +162,7 @@ int32_t BSN::Encoder::PutAlignedData(uint32_t bytes, const uint8_t* data) {
     return this->PutData(8 * bytes, data);
 }
 
-BSN::Decoder::~Decoder() {
-}
+BSN::Decoder::~Decoder() = default;
 
 int32_t BSN::Decoder::Fill() {
     return BSN::CODEC_VALID;
@@ -326,8 +324,6 @@ int32_t BSN::Decoder::GetAlignedData(uint32_t bytes, uint8_t* data) {
 BSN::SizeEncoder::SizeEncoder() : m_size(0) {
 }
 
-BSN::SizeEncoder::~SizeEncoder() {
-}
+BSN::SizeEncoder::~SizeEncoder() = default;
 
-BSN::Hard::SizeEncoder::~SizeEncoder() {
-}
+BSN::Hard::SizeEncoder::~SizeEncoder() = default;

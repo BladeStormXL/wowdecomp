@@ -7,7 +7,7 @@
 #include "game/ui/macros/MacroCondition.h"
 #include "game/ui/macros/MacroSubstring.h"
 
-typedef int32_t (*MACROCONDITIONFUNC)(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args);
+using MACROCONDITIONFUNC = int32_t (*)(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args);
 
 struct MacroConditions : public TSHashObject<MacroConditions, HASHKEY_STR> {
     public:

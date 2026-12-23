@@ -916,7 +916,7 @@ void ClientDBInitialize() {
     InitTerrainTypeFlags();
     InitWeaponSubclasses();
     SDBItemSubclassInitialize();
-    InitLights(1);
+    InitLights(true);
 }
 
 DB_LOCALE_INDEX LocaleNameToIndex(const char* locale) {

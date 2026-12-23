@@ -954,11 +954,9 @@ CGxShader* WaterRipple::s_vsWaterRipples;
 
 CGxShader* WaterRipple::s_psWaterRipples;
 
-Water0Ripple::Water0Ripple() {
-}
+Water0Ripple::Water0Ripple() = default;
 
-Water0Ripple::~Water0Ripple() {
-}
+Water0Ripple::~Water0Ripple() = default;
 
 void CMap::RenderWaterRipples() {
     Water0Ripple* ripple = water0RippleList.Head();

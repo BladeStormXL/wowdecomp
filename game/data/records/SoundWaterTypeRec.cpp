@@ -1,11 +1,9 @@
 #include "game/data/records/SoundWaterTypeRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SoundWaterTypeRec::SoundWaterTypeRec() {
-}
+SoundWaterTypeRec::SoundWaterTypeRec() = default;
 
-SoundWaterTypeRec::~SoundWaterTypeRec() {
-}
+SoundWaterTypeRec::~SoundWaterTypeRec() = default;
 
 const char* SoundWaterTypeRec::GetFilename() {
     return "DBFilesClient\\SoundWaterType.dbc";

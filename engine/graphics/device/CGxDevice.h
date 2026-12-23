@@ -67,7 +67,7 @@ struct CGxAppRenderState {
     BOOL mDirty;
 };
 
-typedef void (__fastcall* GxDeviceCallback)();
+using GxDeviceCallback = void (__fastcall*)();
 
 class CGxDevice {
     public:

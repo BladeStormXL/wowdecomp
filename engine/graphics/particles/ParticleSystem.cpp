@@ -7,8 +7,7 @@ CParticle::~CParticle() {
     this->m_age = 0.0f;
 }
 
-CParticleEmitter::~CParticleEmitter() {
-}
+CParticleEmitter::~CParticleEmitter() = default;
 
 void CParticleEmitter::DecRef() {
     if (this->m_refCount-- == 1) {

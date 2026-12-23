@@ -23,8 +23,7 @@ FileDownload::FileDownload() {
     memset(this->m_fileName, 0, sizeof(this->m_fileName));
 }
 
-FileDownload::~FileDownload() {
-}
+FileDownload::~FileDownload() = default;
 
 GruntFileDownload::GruntFileDownload() {
     this->m_unit = nullptr;
@@ -418,8 +417,7 @@ GruntFileDownload::~GruntFileDownload() {
     this->Close(false, false);
 }
 
-BattlenetFileDownload::BattlenetFileDownload() {
-}
+BattlenetFileDownload::BattlenetFileDownload() = default;
 
 DOWNLOAD_FAILURE_REASON GruntFileDownload::GetReason(uint32_t* data) {
     if (data) {

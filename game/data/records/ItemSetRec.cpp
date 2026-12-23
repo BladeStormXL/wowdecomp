@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-ItemSetRec::ItemSetRec() {
-}
+ItemSetRec::ItemSetRec() = default;
 
-ItemSetRec::~ItemSetRec() {
-}
+ItemSetRec::~ItemSetRec() = default;
 
 const char* ItemSetRec::GetFilename() {
     return "DBFilesClient\\ItemSet.dbc";

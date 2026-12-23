@@ -1,11 +1,9 @@
 #include "game/data/records/CharSectionsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-CharSectionsRec::CharSectionsRec() {
-}
+CharSectionsRec::CharSectionsRec() = default;
 
-CharSectionsRec::~CharSectionsRec() {
-}
+CharSectionsRec::~CharSectionsRec() = default;
 
 const char* CharSectionsRec::GetFilename() {
     return "DBFilesClient\\CharSections.dbc";

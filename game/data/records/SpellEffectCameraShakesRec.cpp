@@ -1,11 +1,9 @@
 #include "game/data/records/SpellEffectCameraShakesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SpellEffectCameraShakesRec::SpellEffectCameraShakesRec() {
-}
+SpellEffectCameraShakesRec::SpellEffectCameraShakesRec() = default;
 
-SpellEffectCameraShakesRec::~SpellEffectCameraShakesRec() {
-}
+SpellEffectCameraShakesRec::~SpellEffectCameraShakesRec() = default;
 
 const char* SpellEffectCameraShakesRec::GetFilename() {
     return "DBFilesClient\\SpellEffectCameraShakes.dbc";

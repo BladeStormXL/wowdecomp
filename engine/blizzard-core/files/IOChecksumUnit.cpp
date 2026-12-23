@@ -77,8 +77,7 @@ bool IOChecksumUnit::SetFileSize(int64_t size) {
     return false;
 }
 
-IOChecksumUnit::~IOChecksumUnit() {
-}
+IOChecksumUnit::~IOChecksumUnit() = default;
 
 bool IOChecksumUnit::Close() {
     if (!this->m_readToEnd) {

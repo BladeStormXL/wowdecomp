@@ -1,11 +1,9 @@
 #include "game/data/records/CurrencyTypesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-CurrencyTypesRec::CurrencyTypesRec() {
-}
+CurrencyTypesRec::CurrencyTypesRec() = default;
 
-CurrencyTypesRec::~CurrencyTypesRec() {
-}
+CurrencyTypesRec::~CurrencyTypesRec() = default;
 
 const char* CurrencyTypesRec::GetFilename() {
     return "DBFilesClient\\CurrencyTypes.dbc";

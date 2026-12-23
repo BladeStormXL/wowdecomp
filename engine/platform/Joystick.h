@@ -4,7 +4,7 @@
 #include <windows.h>
 
 // Keep the current unsigned joystick index and invalid-ID representation.
-typedef uint32_t OsJoystickID;
+using OsJoystickID = uint32_t;
 
 void OsJoystickClose(OsJoystickID index);
 void OsJoystickConfigureMouseMode(OsJoystickID index, int32_t stick, int32_t leftButton, int32_t rightButton, float speed);

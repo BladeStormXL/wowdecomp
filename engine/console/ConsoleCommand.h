@@ -7,7 +7,7 @@
 
 struct CONSOLECOMMAND;
 
-typedef int32_t (*COMMANDHANDLER)(const char* command, const char* arguments);
+using COMMANDHANDLER = int32_t (*)(const char* command, const char* arguments);
 
 enum EXECMODE : int32_t {
     EM_PROMPTOVERWRITE = 0,

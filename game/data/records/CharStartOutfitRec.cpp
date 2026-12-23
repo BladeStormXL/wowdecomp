@@ -1,11 +1,9 @@
 #include "game/data/records/CharStartOutfitRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-CharStartOutfitRec::CharStartOutfitRec() {
-}
+CharStartOutfitRec::CharStartOutfitRec() = default;
 
-CharStartOutfitRec::~CharStartOutfitRec() {
-}
+CharStartOutfitRec::~CharStartOutfitRec() = default;
 
 const char* CharStartOutfitRec::GetFilename() {
     return "DBFilesClient\\CharStartOutfit.dbc";

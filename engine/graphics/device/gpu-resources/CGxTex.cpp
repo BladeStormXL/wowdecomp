@@ -27,5 +27,4 @@ CGxTex::CGxTex(EGxTexTarget target, uint32_t width, uint32_t height, uint32_t de
     this->m_numberChanged = false;
 }
 
-CGxTex::~CGxTex() {
-}
+CGxTex::~CGxTex() = default;

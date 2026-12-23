@@ -14,8 +14,7 @@ class CWFrustum : public CFrustum {
     CWFrustum(const CFrustum& frustum);
 };
 
-inline CWFrustum::CWFrustum() {
-}
+inline CWFrustum::CWFrustum() = default;
 
 inline CWFrustum::CWFrustum(const C3Vector* corners) : CFrustum(corners) {
 }

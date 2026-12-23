@@ -1,11 +1,9 @@
 #include "game/data/records/SpellIconRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SpellIconRec::SpellIconRec() {
-}
+SpellIconRec::SpellIconRec() = default;
 
-SpellIconRec::~SpellIconRec() {
-}
+SpellIconRec::~SpellIconRec() = default;
 
 const char* SpellIconRec::GetFilename() {
     return "DBFilesClient\\SpellIcon.dbc";

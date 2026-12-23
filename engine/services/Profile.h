@@ -32,7 +32,7 @@ namespace ProfileInternal {
         TSHashTable<SECTION, HASHKEY_CONSTSTRI> sections;
         TSList<STRINGBLOCK, TSGetLink<STRINGBLOCK> > strings;
 
-        virtual ~PROFILE();
+        ~PROFILE() override;
     };
 
     char* AddValue(PROFILE* profile, const char* section, const char* key, const char* value, int32_t replace, int32_t reuse);

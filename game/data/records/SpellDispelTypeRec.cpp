@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-SpellDispelTypeRec::SpellDispelTypeRec() {
-}
+SpellDispelTypeRec::SpellDispelTypeRec() = default;
 
-SpellDispelTypeRec::~SpellDispelTypeRec() {
-}
+SpellDispelTypeRec::~SpellDispelTypeRec() = default;
 
 const char* SpellDispelTypeRec::GetFilename() {
     return "DBFilesClient\\SpellDispelType.dbc";

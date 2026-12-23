@@ -1,11 +1,9 @@
 #include "game/data/records/GMSurveySurveysRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-GMSurveySurveysRec::GMSurveySurveysRec() {
-}
+GMSurveySurveysRec::GMSurveySurveysRec() = default;
 
-GMSurveySurveysRec::~GMSurveySurveysRec() {
-}
+GMSurveySurveysRec::~GMSurveySurveysRec() = default;
 
 const char* GMSurveySurveysRec::GetFilename() {
     return "DBFilesClient\\GMSurveySurveys.dbc";

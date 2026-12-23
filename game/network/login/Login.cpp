@@ -176,8 +176,7 @@ Login::Login() {
     this->unused_10E8 = 0;
 }
 
-LoginResponse::~LoginResponse() {
-}
+LoginResponse::~LoginResponse() = default;
 
 bool LoginResponse::GetCdKeys(Grunt::CdKey& cdKey) {
     return false;

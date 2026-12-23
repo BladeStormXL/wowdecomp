@@ -33,8 +33,7 @@ void* IOUnit::Win32Handle() {
     return this->m_next->Win32Handle();
 }
 
-IOUnit::~IOUnit() {
-}
+IOUnit::~IOUnit() = default;
 
 bool IOUnit::Close() {
     return true;

@@ -410,8 +410,7 @@ struct MacroSlashCommand {
     MacroCommand::TYPE m_type;
 };
 
-MACRONODE::~MACRONODE() {
-}
+MACRONODE::~MACRONODE() = default;
 
 MACRONODE::MACRONODE() {
     this->name[0] = '\0';

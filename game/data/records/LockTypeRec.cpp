@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-LockTypeRec::LockTypeRec() {
-}
+LockTypeRec::LockTypeRec() = default;
 
-LockTypeRec::~LockTypeRec() {
-}
+LockTypeRec::~LockTypeRec() = default;
 
 const char* LockTypeRec::GetFilename() {
     return "DBFilesClient\\LockType.dbc";

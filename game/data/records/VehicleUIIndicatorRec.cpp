@@ -1,11 +1,9 @@
 #include "game/data/records/VehicleUIIndicatorRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-VehicleUIIndicatorRec::VehicleUIIndicatorRec() {
-}
+VehicleUIIndicatorRec::VehicleUIIndicatorRec() = default;
 
-VehicleUIIndicatorRec::~VehicleUIIndicatorRec() {
-}
+VehicleUIIndicatorRec::~VehicleUIIndicatorRec() = default;
 
 const char* VehicleUIIndicatorRec::GetFilename() {
     return "DBFilesClient\\VehicleUIIndicator.dbc";

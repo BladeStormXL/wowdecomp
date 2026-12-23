@@ -12,7 +12,7 @@ struct FACEDATA : public TSHashObject<FACEDATA, HASHKEY_STRI>, public CHandleObj
     HOBJECT selfReference;
 
     FACEDATA();
-    virtual ~FACEDATA();
+    ~FACEDATA() override;
 };
 
 static TSHashTable<FACEDATA, HASHKEY_STRI> s_faceHash;

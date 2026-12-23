@@ -876,8 +876,7 @@ void CLightning::Render(uint32_t boltId, const C3Vector& cameraPos) {
     GxPrimUnlockVertexPtrs();
 }
 
-CLightningManager::CLightningManager() {
-}
+CLightningManager::CLightningManager() = default;
 
 CLightningManager::~CLightningManager() {
     for (uint32_t i = this->mLiveBolts.Count(); i; i--) {

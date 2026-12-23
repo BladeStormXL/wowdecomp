@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-PetPersonalityRec::PetPersonalityRec() {
-}
+PetPersonalityRec::PetPersonalityRec() = default;
 
-PetPersonalityRec::~PetPersonalityRec() {
-}
+PetPersonalityRec::~PetPersonalityRec() = default;
 
 const char* PetPersonalityRec::GetFilename() {
     return "DBFilesClient\\PetPersonality.dbc";

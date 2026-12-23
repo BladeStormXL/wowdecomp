@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-ResistancesRec::ResistancesRec() {
-}
+ResistancesRec::ResistancesRec() = default;
 
-ResistancesRec::~ResistancesRec() {
-}
+ResistancesRec::~ResistancesRec() = default;
 
 const char* ResistancesRec::GetFilename() {
     return "DBFilesClient\\Resistances.dbc";

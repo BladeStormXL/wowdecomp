@@ -10,13 +10,13 @@ class IOFileUnit : public IOUnitWithIdentifier<'file'> {
 
     Blizzard::File::StreamRecord* m_stream;
 
-    virtual bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead);
-    virtual bool Write(const void* buffer, int64_t offset, uint32_t count);
-    virtual bool Flush();
-    virtual bool GetFileSize(int64_t* size);
-    virtual bool SetFileSize(int64_t size);
-    virtual void* Win32Handle();
-    virtual bool Close();
+    bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead) override;
+    bool Write(const void* buffer, int64_t offset, uint32_t count) override;
+    bool Flush() override;
+    bool GetFileSize(int64_t* size) override;
+    bool SetFileSize(int64_t size) override;
+    void* Win32Handle() override;
+    bool Close() override;
 
     IOFileUnit(Blizzard::File::StreamRecord* stream, bool ownsMemory);
     bool ReadNative(uint32_t offset, const char* path, void* buffer, uint32_t count, uint32_t* bytesRead);
@@ -29,11 +29,11 @@ class IOUnbufferedFileUnit : public IOFileUnit {
     uint32_t m_alignMask;
     int64_t m_size;
 
-    virtual bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead);
-    virtual bool Write(const void* buffer, int64_t offset, uint32_t count);
-    virtual bool GetFileSize(int64_t* size);
-    virtual bool SetFileSize(int64_t size);
-    virtual bool Close();
+    bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead) override;
+    bool Write(const void* buffer, int64_t offset, uint32_t count) override;
+    bool GetFileSize(int64_t* size) override;
+    bool SetFileSize(int64_t size) override;
+    bool Close() override;
 
     IOUnbufferedFileUnit(Blizzard::File::StreamRecord* stream, bool ownsMemory);
 };

@@ -178,14 +178,11 @@ bool Blizzard::Streaming::Manifests::TimeslotItem::HandleTag(const char* tag, co
     return true;
 }
 
-Blizzard::Streaming::Manifests::ManifestItem::~ManifestItem() {
-}
+Blizzard::Streaming::Manifests::ManifestItem::~ManifestItem() = default;
 
-Blizzard::Streaming::Manifests::ParameterItem::~ParameterItem() {
-}
+Blizzard::Streaming::Manifests::ParameterItem::~ParameterItem() = default;
 
-Blizzard::Streaming::Manifests::ParameterItem::ParameterItem() {
-}
+Blizzard::Streaming::Manifests::ParameterItem::ParameterItem() = default;
 
 int32_t Blizzard::Streaming::Manifests::ServerItem::GetUsage(Blizzard::Time::Timestamp time) {
     int32_t usage = 0;
@@ -372,14 +369,11 @@ std::string Blizzard::Streaming::Manifests::FileItem::GetRemotePath() {
     return this->m_path + this->m_fileName;
 }
 
-Blizzard::Streaming::Manifests::ServerItem::~ServerItem() {
-}
+Blizzard::Streaming::Manifests::ServerItem::~ServerItem() = default;
 
-Blizzard::Streaming::Manifests::FileItem::FileItem() {
-}
+Blizzard::Streaming::Manifests::FileItem::FileItem() = default;
 
-Blizzard::Streaming::Manifests::FileItem::~FileItem() {
-}
+Blizzard::Streaming::Manifests::FileItem::~FileItem() = default;
 
 Blizzard::Streaming::Manifests::ServerItem::ServerItem() {
     UsageSlot slot;
@@ -764,8 +758,7 @@ Blizzard::Streaming::ManifestInfo::ManifestInfo() {
     srand(static_cast<uint32_t>(time(nullptr)));
 }
 
-Blizzard::Streaming::ManifestInfo::~ManifestInfo() {
-}
+Blizzard::Streaming::ManifestInfo::~ManifestInfo() = default;
 
 Blizzard::Streaming::ManifestInfo* Blizzard::Streaming::ManifestInfo::Get() {
     if (!s_instance) {

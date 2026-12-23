@@ -1,11 +1,9 @@
 #include "game/data/records/LiquidTypeRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-LiquidTypeRec::LiquidTypeRec() {
-}
+LiquidTypeRec::LiquidTypeRec() = default;
 
-LiquidTypeRec::~LiquidTypeRec() {
-}
+LiquidTypeRec::~LiquidTypeRec() = default;
 
 const char* LiquidTypeRec::GetFilename() {
     return "DBFilesClient\\LiquidType.dbc";

@@ -1,11 +1,9 @@
 #include "game/data/records/CinematicSequencesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-CinematicSequencesRec::CinematicSequencesRec() {
-}
+CinematicSequencesRec::CinematicSequencesRec() = default;
 
-CinematicSequencesRec::~CinematicSequencesRec() {
-}
+CinematicSequencesRec::~CinematicSequencesRec() = default;
 
 const char* CinematicSequencesRec::GetFilename() {
     return "DBFilesClient\\CinematicSequences.dbc";

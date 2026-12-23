@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-CharTitlesRec::CharTitlesRec() {
-}
+CharTitlesRec::CharTitlesRec() = default;
 
-CharTitlesRec::~CharTitlesRec() {
-}
+CharTitlesRec::~CharTitlesRec() = default;
 
 const char* CharTitlesRec::GetFilename() {
     return "DBFilesClient\\CharTitles.dbc";

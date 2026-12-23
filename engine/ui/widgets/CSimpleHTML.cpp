@@ -163,7 +163,7 @@ void CSimpleHTML::ParseIMG(XMLNode* node, CStatus* status) {
 
 void CSimpleHTML::AddText(const char* text, HTML_TEXT_TYPE type, uint32_t justify) {
     void* data = CSimpleFontString::Allocate(sizeof(CSimpleFontString));
-    CSimpleFontString* string = data ? new (data) CSimpleFontString(this, 2, 1) : nullptr;
+    CSimpleFontString* string = data ? new (data) CSimpleFontString(this, 2, true) : nullptr;
 
     if (this->m_layoutAnchor) {
         string->SetPoint(FRAMEPOINT_TOPLEFT, this->m_layoutAnchor, FRAMEPOINT_BOTTOMLEFT, 0.0f, this->m_layoutOffset, 1);

@@ -45,7 +45,7 @@ class CMapObjDefGroup : public CMapBaseObj {
     TSLink<CMapObjDefGroup> visLink;
     TSLink<CMapObjDefGroup> liquidLink;
 
-    virtual void SelectLights(CM2Lighting* lighting);
+    void SelectLights(CM2Lighting* lighting) override;
 
     CMapObjDefGroup();
     ~CMapObjDefGroup() override;
@@ -92,7 +92,7 @@ class CMapObjDef : public CMapBaseObj, public TSHashObject<CMapObjDef, HASHKEY_N
     uint16_t doodadSetOverrides[3];
     uint8_t unused_0156[2];
 
-    virtual ~CMapObjDef();
+    ~CMapObjDef() override;
 
     CMapObjDef();
     bool TestAABox(C3Vector& start, C3Vector& end);

@@ -12,8 +12,7 @@ CDataRecycler::CDataRecycler(uint32_t nodesPerBlock, int32_t maxNodes) {
     this->m_nodesPerBlock = this->m_nodesPerBlock >= static_cast<uint32_t>(this->m_nodesRecyclable) ? this->m_nodesRecyclable : this->m_nodesPerBlock;
 }
 
-CDataRecycler::~CDataRecycler() {
-}
+CDataRecycler::~CDataRecycler() = default;
 
 void* CDataRecycler::AllocData(uint32_t allocBytes, uint32_t* bytes, const char* fileName, int32_t lineNumber) {
     void* data = SMemAlloc(allocBytes, fileName, lineNumber, 0);

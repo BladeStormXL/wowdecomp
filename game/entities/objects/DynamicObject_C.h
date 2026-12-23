@@ -33,14 +33,14 @@ class CGDynamicObject_C : public CGObject_C, public CGDynamicObject {
     SI2SoundHandle m_soundKit;
 
     ~CGDynamicObject_C() override;
-    virtual C3Vector GetPosition() const;
-    virtual C3Vector GetRawPosition() const;
-    virtual float GetFacing() const;
+    C3Vector GetPosition() const override;
+    C3Vector GetRawPosition() const override;
+    float GetFacing() const override;
     float GetRawFacing() const override;
     float GetScale() const override;
     uint64_t GetTransportGUID() const override;
-    virtual C44Matrix GetMatrix() const;
-    virtual void ShouldRender(uint32_t flags, int32_t& render, int32_t& hidden);
+    C44Matrix GetMatrix() const override;
+    void ShouldRender(uint32_t flags, int32_t& render, int32_t& hidden) override;
     void SetFrameOfReference(const C44Matrix* matrix) override;
     void Disable() override;
     void Reenable() override;

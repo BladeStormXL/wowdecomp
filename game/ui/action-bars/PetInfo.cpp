@@ -699,7 +699,7 @@ void CGPetInfo::SendPetAction(const PetAction& action, const WOWGUID& target, BO
             for (uint32_t i = 0; i < s_pets.m_count; i++) {
                 CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(i), TYPE_UNIT, __FILE__, __LINE__));
 
-                if (unit && unit->VerifyAttackIconPressed(&actionTarget, useGiven, 1, 1, false)) {
+                if (unit && unit->VerifyAttackIconPressed(&actionTarget, useGiven, 1, true, false)) {
                     CGPetInfo::m_attackingTarget = 1;
                 }
             }

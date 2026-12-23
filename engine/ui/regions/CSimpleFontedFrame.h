@@ -15,7 +15,7 @@ class CSimpleFontedFrameFont : public CSimpleFont {
     public:
     CSimpleFontedFrame* m_frame;
 
-    virtual void UpdateObjects();
+    void UpdateObjects() override;
 
     CSimpleFontedFrameFont(CSimpleFontedFrame* frame);
 };

@@ -1,11 +1,9 @@
 #include "game/data/records/NameGenRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-NameGenRec::NameGenRec() {
-}
+NameGenRec::NameGenRec() = default;
 
-NameGenRec::~NameGenRec() {
-}
+NameGenRec::~NameGenRec() = default;
 
 const char* NameGenRec::GetFilename() {
     return "DBFilesClient\\NameGen.dbc";

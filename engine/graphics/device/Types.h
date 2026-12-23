@@ -420,7 +420,7 @@ enum EGxShVertexTarget : int32_t {
     GxShVS_Last = 6,
 };
 
-typedef intptr_t (*GxWindowProc)(void* window, uint32_t message, uintptr_t wparam, intptr_t lparam);
+using GxWindowProc = intptr_t (*)(void* window, uint32_t message, uintptr_t wparam, intptr_t lparam);
 
 /**
  * Where a model's bones are among those the GPU has, kept by the model.

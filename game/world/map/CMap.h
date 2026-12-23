@@ -139,7 +139,7 @@ enum MAP_OBJECT_FUNC_FLAGS : uint32_t {
     MAP_OBJECT_FUNC_IN_SCENE = 0x4, // Reached the cull pass this frame (m_culled is not CULL_UNTESTED).
 };
 
-typedef int32_t (*MAP_OBJECT_FUNC)(void*, uint32_t, uint64_t, uintptr_t); // flags: MAP_OBJECT_FUNC_FLAGS
+using MAP_OBJECT_FUNC = int32_t (*)(void*, uint32_t, uint64_t, uintptr_t); // flags: MAP_OBJECT_FUNC_FLAGS
 
 struct MapObjIntersectCandidate {
     CMapObjDef* def;

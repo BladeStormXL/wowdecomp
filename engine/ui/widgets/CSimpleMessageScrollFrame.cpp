@@ -95,8 +95,7 @@ void CSimpleFontStringRecord::operator delete(void* ptr) {
     }
 }
 
-CSimpleFontStringRecord::~CSimpleFontStringRecord() {
-}
+CSimpleFontStringRecord::~CSimpleFontStringRecord() = default;
 
 void CSimpleMessageScrollFrame::SetTimeVisible(float seconds) {
     for (int32_t i = 0; i < this->m_numDisplayed; i++) {

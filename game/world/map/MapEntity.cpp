@@ -441,7 +441,7 @@ FogQ FogQueue::Pop() {
     uint32_t index = 1;
 
     if (half) {
-        while (1) {
+        while (true) {
             uint32_t child = 2 * index;
 
             if (child < limit && (*this)[child].dist <= (*this)[child + 1].dist) {

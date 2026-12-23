@@ -1,11 +1,9 @@
 #include "game/data/records/WorldChunkSoundsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-WorldChunkSoundsRec::WorldChunkSoundsRec() {
-}
+WorldChunkSoundsRec::WorldChunkSoundsRec() = default;
 
-WorldChunkSoundsRec::~WorldChunkSoundsRec() {
-}
+WorldChunkSoundsRec::~WorldChunkSoundsRec() = default;
 
 const char* WorldChunkSoundsRec::GetFilename() {
     return "DBFilesClient\\WorldChunkSounds.dbc";

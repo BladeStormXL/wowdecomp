@@ -1,11 +1,9 @@
 #include "game/data/records/AreaTriggerRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-AreaTriggerRec::AreaTriggerRec() {
-}
+AreaTriggerRec::AreaTriggerRec() = default;
 
-AreaTriggerRec::~AreaTriggerRec() {
-}
+AreaTriggerRec::~AreaTriggerRec() = default;
 
 const char* AreaTriggerRec::GetFilename() {
     return "DBFilesClient\\AreaTrigger.dbc";

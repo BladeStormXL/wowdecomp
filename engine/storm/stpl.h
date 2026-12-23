@@ -303,10 +303,10 @@ class TSHashTableReuse : public TSHashTable<T, TKey> {
     public:
     TSExplicitList<T> m_reuseList;
 
-    virtual void InternalDelete(T* ptr);
-    virtual T* InternalNew(TSExplicitList<T>* listptr, size_t extrabytes, uint32_t flags);
-    virtual ~TSHashTableReuse();
-    virtual void Destroy();
+    void InternalDelete(T* ptr) override;
+    T* InternalNew(TSExplicitList<T>* listptr, size_t extrabytes, uint32_t flags) override;
+    ~TSHashTableReuse() override;
+    void Destroy() override;
 
     TSHashTableReuse();
     void Destructor();
@@ -331,7 +331,7 @@ class TSExportTableSyncReuse : public TSExportTableSimpleReuse<T, THandle> {
     public:
     TSync m_sync;
 
-    ~TSExportTableSyncReuse();
+    ~TSExportTableSyncReuse() override;
     void Delete(THandle handle);
     void DeleteUnlock(T* ptr, TLockedHandle lockedhandle);
     int32_t IsForWriting(TLockedHandle lockedhandle);
@@ -954,8 +954,7 @@ void TSGrowableArray<T>::SetCount(uint32_t count) {
 }
 
 template <class T, class TKey>
-TSHashObject<T, TKey>::~TSHashObject() {
-}
+TSHashObject<T, TKey>::~TSHashObject() = default;
 
 template <class T, class TKey>
 void TSHashTable<T, TKey>::InternalDelete(T* ptr) {
@@ -1301,8 +1300,7 @@ T* TSExportTableSimpleReuse<T, THandle>::Ptr(THandle handle) {
 }
 
 template <class T, class THandle, class TLockedHandle, class TSync>
-TSExportTableSyncReuse<T, THandle, TLockedHandle, TSync>::~TSExportTableSyncReuse() {
-}
+TSExportTableSyncReuse<T, THandle, TLockedHandle, TSync>::~TSExportTableSyncReuse() = default;
 
 template <class T, class THandle, class TLockedHandle, class TSync>
 void TSExportTableSyncReuse<T, THandle, TLockedHandle, TSync>::Delete(THandle handle) {

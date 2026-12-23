@@ -8,8 +8,8 @@ bool LzmaMemDecode(const uint8_t* source, uint32_t sourceSize, uint8_t* dest, ui
 
 namespace System_SComp {
 
-typedef void (*Compressor)(void* dest, uint32_t* destSize, const void* source, uint32_t sourceSize, uint32_t* hint, uint8_t level);
-typedef int32_t (*Decompressor)(void* dest, uint32_t* destSize, const void* source, uint32_t sourceSize);
+using Compressor = void (*)(void* dest, uint32_t* destSize, const void* source, uint32_t sourceSize, uint32_t* hint, uint8_t level);
+using Decompressor = int32_t (*)(void* dest, uint32_t* destSize, const void* source, uint32_t sourceSize);
 
 struct COMPRESSOR {
     uint32_t m_type;

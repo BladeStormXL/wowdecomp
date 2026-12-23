@@ -5,8 +5,7 @@
 #include "game/app/Client.h"
 #include "game/network/warden/WardenClient.h"
 
-HASHKEY_INT::HASHKEY_INT() {
-}
+HASHKEY_INT::HASHKEY_INT() = default;
 
 HASHKEY_INT::HASHKEY_INT(int32_t key) {
 }

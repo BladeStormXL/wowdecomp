@@ -1,11 +1,9 @@
 #include "game/data/records/VideoHardwareRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-VideoHardwareRec::VideoHardwareRec() {
-}
+VideoHardwareRec::VideoHardwareRec() = default;
 
-VideoHardwareRec::~VideoHardwareRec() {
-}
+VideoHardwareRec::~VideoHardwareRec() = default;
 
 const char* VideoHardwareRec::GetFilename() {
     return "DBFilesClient\\VideoHardware.dbc";

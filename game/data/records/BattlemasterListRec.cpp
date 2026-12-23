@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-BattlemasterListRec::BattlemasterListRec() {
-}
+BattlemasterListRec::BattlemasterListRec() = default;
 
-BattlemasterListRec::~BattlemasterListRec() {
-}
+BattlemasterListRec::~BattlemasterListRec() = default;
 
 const char* BattlemasterListRec::GetFilename() {
     return "DBFilesClient\\BattlemasterList.dbc";

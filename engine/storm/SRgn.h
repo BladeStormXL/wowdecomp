@@ -8,7 +8,7 @@ struct HLOCKEDRGN__ {
     int32_t unused;
 };
 
-typedef HLOCKEDRGN__* HLOCKEDRGN;
+using HLOCKEDRGN = HLOCKEDRGN__*;
 
 struct _SOURCE {
     RECTF rect;

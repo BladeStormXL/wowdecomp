@@ -1,11 +1,9 @@
 #include "game/data/records/SpellDescriptionVariablesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SpellDescriptionVariablesRec::SpellDescriptionVariablesRec() {
-}
+SpellDescriptionVariablesRec::SpellDescriptionVariablesRec() = default;
 
-SpellDescriptionVariablesRec::~SpellDescriptionVariablesRec() {
-}
+SpellDescriptionVariablesRec::~SpellDescriptionVariablesRec() = default;
 
 const char* SpellDescriptionVariablesRec::GetFilename() {
     return "DBFilesClient\\SpellDescriptionVariables.dbc";

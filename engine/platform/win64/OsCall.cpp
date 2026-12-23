@@ -59,8 +59,7 @@ void OsCallResetContext(void* context) {
     }
 }
 
-OsCallContext::~OsCallContext() {
-}
+OsCallContext::~OsCallContext() = default;
 
 void OsCallDestroy() {
     s_critsect.Enter();

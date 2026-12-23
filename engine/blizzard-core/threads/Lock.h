@@ -8,8 +8,8 @@
 namespace Blizzard {
 namespace Lock {
 
-typedef HANDLE Event;
-typedef CRITICAL_SECTION Mutex;
+using Event = HANDLE;
+using Mutex = CRITICAL_SECTION;
 
 class Atomic {
     public:

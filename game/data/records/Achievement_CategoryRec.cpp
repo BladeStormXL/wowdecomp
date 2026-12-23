@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-Achievement_CategoryRec::Achievement_CategoryRec() {
-}
+Achievement_CategoryRec::Achievement_CategoryRec() = default;
 
-Achievement_CategoryRec::~Achievement_CategoryRec() {
-}
+Achievement_CategoryRec::~Achievement_CategoryRec() = default;
 
 const char* Achievement_CategoryRec::GetFilename() {
     return "DBFilesClient\\Achievement_Category.dbc";

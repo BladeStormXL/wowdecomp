@@ -506,8 +506,7 @@ void CMapRenderChunk::FreeBuf() {
     this->m_buf = nullptr;
 }
 
-CMapChunkBufBlock::~CMapChunkBufBlock() {
-}
+CMapChunkBufBlock::~CMapChunkBufBlock() = default;
 
 CMapRenderChunk::~CMapRenderChunk() {
     this->FreeBuf();

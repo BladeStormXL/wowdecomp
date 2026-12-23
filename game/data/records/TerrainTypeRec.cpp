@@ -1,11 +1,9 @@
 #include "game/data/records/TerrainTypeRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-TerrainTypeRec::TerrainTypeRec() {
-}
+TerrainTypeRec::TerrainTypeRec() = default;
 
-TerrainTypeRec::~TerrainTypeRec() {
-}
+TerrainTypeRec::~TerrainTypeRec() = default;
 
 const char* TerrainTypeRec::GetFilename() {
     return "DBFilesClient\\TerrainType.dbc";

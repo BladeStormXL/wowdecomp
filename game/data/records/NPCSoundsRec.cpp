@@ -1,11 +1,9 @@
 #include "game/data/records/NPCSoundsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-NPCSoundsRec::NPCSoundsRec() {
-}
+NPCSoundsRec::NPCSoundsRec() = default;
 
-NPCSoundsRec::~NPCSoundsRec() {
-}
+NPCSoundsRec::~NPCSoundsRec() = default;
 
 const char* NPCSoundsRec::GetFilename() {
     return "DBFilesClient\\NPCSounds.dbc";

@@ -339,19 +339,19 @@ void GetAddOnInfoRequest(CDataStore* msg) {
 
 UIADDON::UIADDON() {
     this->m_loading = false;
-    this->m_loaded = 0;
+    this->m_loaded = false;
     this->m_interfaceVersion = 0;
     this->m_revision = 0;
     this->m_secure = false;
-    this->m_blizzard = 0;
-    this->m_signed = 0;
+    this->m_blizzard = false;
+    this->m_signed = false;
     this->m_loadOnDemand = false;
-    this->m_checkingLoadable = 0;
+    this->m_checkingLoadable = false;
     this->m_url = nullptr;
     this->m_numFiles = 0;
     this->m_status = UIADDON_SECURITY_INSECURE;
     this->m_enabledByDefault = true;
-    this->m_outOfDate = 0;
+    this->m_outOfDate = false;
     this->m_hasPublicKey = false;
 }
 

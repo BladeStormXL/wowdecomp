@@ -1,11 +1,9 @@
 #include "game/data/records/SpellMissileRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SpellMissileRec::SpellMissileRec() {
-}
+SpellMissileRec::SpellMissileRec() = default;
 
-SpellMissileRec::~SpellMissileRec() {
-}
+SpellMissileRec::~SpellMissileRec() = default;
 
 const char* SpellMissileRec::GetFilename() {
     return "DBFilesClient\\SpellMissile.dbc";

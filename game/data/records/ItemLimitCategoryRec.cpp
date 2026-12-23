@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-ItemLimitCategoryRec::ItemLimitCategoryRec() {
-}
+ItemLimitCategoryRec::ItemLimitCategoryRec() = default;
 
-ItemLimitCategoryRec::~ItemLimitCategoryRec() {
-}
+ItemLimitCategoryRec::~ItemLimitCategoryRec() = default;
 
 const char* ItemLimitCategoryRec::GetFilename() {
     return "DBFilesClient\\ItemLimitCategory.dbc";

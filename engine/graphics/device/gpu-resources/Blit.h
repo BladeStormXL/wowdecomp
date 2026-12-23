@@ -13,7 +13,7 @@ enum BlitAlpha {
     BlitAlphas_Last = 4,
 };
 
-typedef void (*BLIT_FUNCTION)(const C2iVector& size, const void* in, uint32_t inStride, void* out, uint32_t outStride);
+using BLIT_FUNCTION = void (*)(const C2iVector& size, const void* in, uint32_t inStride, void* out, uint32_t outStride);
 
 class CRgb565 {
     public:

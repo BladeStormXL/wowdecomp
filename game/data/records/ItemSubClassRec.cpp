@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-ItemSubClassRec::ItemSubClassRec() {
-}
+ItemSubClassRec::ItemSubClassRec() = default;
 
-ItemSubClassRec::~ItemSubClassRec() {
-}
+ItemSubClassRec::~ItemSubClassRec() = default;
 
 const char* ItemSubClassRec::GetFilename() {
     return "DBFilesClient\\ItemSubClass.dbc";

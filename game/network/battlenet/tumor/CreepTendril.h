@@ -48,10 +48,10 @@ class Creep {
     virtual void Process(uint32_t time) = 0;
 };
 
-typedef bool (*CreepInitializeFunc)();
-typedef void (*CreepTeardownFunc)();
-typedef Creep* (*CreepCreateFunc)(::Creep::Interface::Remote* host, const void* settings, uint32_t size);
-typedef void (*CreepDestroyFunc)(Creep* creep);
+using CreepInitializeFunc = bool (*)();
+using CreepTeardownFunc = void (*)();
+using CreepCreateFunc = Creep* (*)(::Creep::Interface::Remote* host, const void* settings, uint32_t size);
+using CreepDestroyFunc = void (*)(Creep* creep);
 
 extern uint32_t s_instances;
 extern CreepInitializeFunc s_creepInitialize;
@@ -64,7 +64,7 @@ bool Initialize();
 
 class Instance : public Tendril, public ::Creep::Interface::Remote {
     public:
-    typedef int32_t (Instance::*EventHandler)(const Event::Header& header, const BSN::EncodedObject* data);
+    using EventHandler = int32_t (Instance::*)(const Event::Header& header, const BSN::EncodedObject* data);
 
     static Instance* Create(const Authentication::Settings& settings, TumorManager& manager);
 

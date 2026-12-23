@@ -244,8 +244,7 @@ void CMap::VectorIntersectDY(C3Vector& start, C3Vector& end, CiRect& sRect) {
     }
 }
 
-World::ObjectCollisionData::ObjectCollisionData() {
-}
+World::ObjectCollisionData::ObjectCollisionData() = default;
 
 static void AddHitDebugModel(World::HitTestDebug* hitInfo, int32_t depth, CM2Model* model) {
     for (; model; model = model->m_attachNext) {

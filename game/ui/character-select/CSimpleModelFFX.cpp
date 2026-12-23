@@ -98,8 +98,7 @@ void CSimpleModelFFX::Render(void* arg) {
     FFX::Finish();
 }
 
-CSimpleModelFFX::~CSimpleModelFFX() {
-}
+CSimpleModelFFX::~CSimpleModelFFX() = default;
 
 void CSimpleModelFFX::operator delete(void* ptr) {
     if (ptr) {

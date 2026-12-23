@@ -1,11 +1,9 @@
 #include "game/data/records/LfgDungeonExpansionRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-LfgDungeonExpansionRec::LfgDungeonExpansionRec() {
-}
+LfgDungeonExpansionRec::LfgDungeonExpansionRec() = default;
 
-LfgDungeonExpansionRec::~LfgDungeonExpansionRec() {
-}
+LfgDungeonExpansionRec::~LfgDungeonExpansionRec() = default;
 
 const char* LfgDungeonExpansionRec::GetFilename() {
     return "DBFilesClient\\LfgDungeonExpansion.dbc";

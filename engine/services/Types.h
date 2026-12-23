@@ -78,13 +78,13 @@ struct HTEXTBLOCK__ {
     int32_t unused;
 };
 
-typedef HTEXTBLOCK__* HTEXTBLOCK;
+using HTEXTBLOCK = HTEXTBLOCK__*;
 
 struct HTEXTFONT__ {
     int32_t unused;
 };
 
-typedef HTEXTFONT__* HTEXTFONT;
+using HTEXTFONT = HTEXTFONT__*;
 
 struct HTEXTURE__ {
     int32_t unused;
@@ -94,15 +94,15 @@ struct HCAMERA__ {
     int32_t unused;
 };
 
-typedef HCAMERA__* HCAMERA;
+using HCAMERA = HCAMERA__*;
 
 struct HDATAMGR__ {
     int32_t unused;
 };
 
-typedef HDATAMGR__* HDATAMGR;
+using HDATAMGR = HDATAMGR__*;
 
-typedef HTEXTURE__* HTEXTURE;
+using HTEXTURE = HTEXTURE__*;
 
 enum PIXEL_FORMAT {
     PIXEL_DXT1 = 0,

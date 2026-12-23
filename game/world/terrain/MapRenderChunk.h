@@ -86,7 +86,7 @@ class CMapRenderChunk {
 
     struct SLayerAlpha;
     struct SVertexShaderConstants;
-    typedef void (*RenderLayersFunc)(CMapRenderChunk* renderChunk);
+    using RenderLayersFunc = void (*)(CMapRenderChunk* renderChunk);
 
     static int32_t s_bPoolsDirty;
     static EGxVertexBufferFormat s_gxBufVertexFormat;

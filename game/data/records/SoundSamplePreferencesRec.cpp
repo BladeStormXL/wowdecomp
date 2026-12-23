@@ -1,11 +1,9 @@
 #include "game/data/records/SoundSamplePreferencesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SoundSamplePreferencesRec::SoundSamplePreferencesRec() {
-}
+SoundSamplePreferencesRec::SoundSamplePreferencesRec() = default;
 
-SoundSamplePreferencesRec::~SoundSamplePreferencesRec() {
-}
+SoundSamplePreferencesRec::~SoundSamplePreferencesRec() = default;
 
 const char* SoundSamplePreferencesRec::GetFilename() {
     return "DBFilesClient\\SoundSamplePreferences.dbc";

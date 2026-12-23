@@ -16,10 +16,10 @@ class CScriptObject : public FrameScript_Object {
 
     RCString m_name;
 
-    virtual ~CScriptObject();
-    virtual const char* GetName();
+    ~CScriptObject() override;
+    const char* GetName() override;
     virtual CScriptObject* GetScriptObjectParent() = 0;
-    virtual bool IsA(int32_t type);
+    bool IsA(int32_t type) override;
     virtual bool IsA(const char* typeName);
     virtual const char* GetObjectTypeName();
 

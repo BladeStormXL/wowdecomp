@@ -36,10 +36,10 @@ namespace Liquid {
         float m_duration[3];
         SWave m_waves[3];
 
-        virtual void AddRef();
-        virtual void Release();
-        virtual void* GetData();
-        virtual int32_t GetCount();
+        void AddRef() override;
+        void Release() override;
+        void* GetData() override;
+        int32_t GetCount() override;
 
         CWaveManager();
         void PrepareRenderTransform(const C3Vector* camPos);

@@ -1,11 +1,9 @@
 #include "game/data/records/LightFloatBandRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-LightFloatBandRec::LightFloatBandRec() {
-}
+LightFloatBandRec::LightFloatBandRec() = default;
 
-LightFloatBandRec::~LightFloatBandRec() {
-}
+LightFloatBandRec::~LightFloatBandRec() = default;
 
 const char* LightFloatBandRec::GetFilename() {
     return "DBFilesClient\\LightFloatBand.dbc";

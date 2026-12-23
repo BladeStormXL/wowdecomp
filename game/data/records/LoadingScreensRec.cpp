@@ -1,11 +1,9 @@
 #include "game/data/records/LoadingScreensRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-LoadingScreensRec::LoadingScreensRec() {
-}
+LoadingScreensRec::LoadingScreensRec() = default;
 
-LoadingScreensRec::~LoadingScreensRec() {
-}
+LoadingScreensRec::~LoadingScreensRec() = default;
 
 const char* LoadingScreensRec::GetFilename() {
     return "DBFilesClient\\LoadingScreens.dbc";

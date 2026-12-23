@@ -91,8 +91,7 @@ float CGxuLight::CalcIntensity(const C3Vector& point, float linearAttenuation, f
     return ambientMag + intensity;
 }
 
-CGxuLightLink::~CGxuLightLink() {
-}
+CGxuLightLink::~CGxuLightLink() = default;
 
 void CGxuLight::ClearLinks() {
     CGxuLightLink* link = this->m_links.Head();
@@ -129,8 +128,7 @@ CGxuLightLink* CGxuLight::NewLink() {
     return link;
 }
 
-CLightList::~CLightList() {
-}
+CLightList::~CLightList() = default;
 
 static void GxuLightDestroyImpl(CGxuLight* light) {
     s_dirty = 1;
@@ -139,8 +137,7 @@ static void GxuLightDestroyImpl(CGxuLight* light) {
     s_freeLights.LinkToTail(light);
 }
 
-CGxuLight::~CGxuLight() {
-}
+CGxuLight::~CGxuLight() = default;
 
 CGxuLight::CGxuLight() : m_lockCount(0) {
 }

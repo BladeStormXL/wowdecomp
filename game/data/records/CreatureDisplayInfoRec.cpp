@@ -1,11 +1,9 @@
 #include "game/data/records/CreatureDisplayInfoRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-CreatureDisplayInfoRec::CreatureDisplayInfoRec() {
-}
+CreatureDisplayInfoRec::CreatureDisplayInfoRec() = default;
 
-CreatureDisplayInfoRec::~CreatureDisplayInfoRec() {
-}
+CreatureDisplayInfoRec::~CreatureDisplayInfoRec() = default;
 
 const char* CreatureDisplayInfoRec::GetFilename() {
     return "DBFilesClient\\CreatureDisplayInfo.dbc";

@@ -1,11 +1,9 @@
 #include "game/data/records/LightRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-LightRec::LightRec() {
-}
+LightRec::LightRec() = default;
 
-LightRec::~LightRec() {
-}
+LightRec::~LightRec() = default;
 
 const char* LightRec::GetFilename() {
     return "DBFilesClient\\Light.dbc";

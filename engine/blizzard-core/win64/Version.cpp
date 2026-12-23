@@ -4,9 +4,9 @@
 #include "engine/blizzard-core/text/Unicode.h"
 #include "engine/blizzard-core/system/Version.h"
 
-typedef DWORD (WINAPI* GETFILEVERSIONINFOSIZEAPROC)(LPCSTR filename, LPDWORD handle);
-typedef BOOL (WINAPI* GETFILEVERSIONINFOAPROC)(LPCSTR filename, DWORD handle, DWORD size, LPVOID data);
-typedef BOOL (WINAPI* VERQUERYVALUEAPROC)(LPCVOID block, LPCSTR subBlock, LPVOID* buffer, PUINT length);
+using GETFILEVERSIONINFOSIZEAPROC = DWORD (WINAPI*)(LPCSTR filename, LPDWORD handle);
+using GETFILEVERSIONINFOAPROC = BOOL (WINAPI*)(LPCSTR filename, DWORD handle, DWORD size, LPVOID data);
+using VERQUERYVALUEAPROC = BOOL (WINAPI*)(LPCVOID block, LPCSTR subBlock, LPVOID* buffer, PUINT length);
 
 DWORD OsGetFileVersionInfoSizeA(LPCSTR filename, LPDWORD handle) {
     HMODULE module = LoadLibraryA("version.dll");

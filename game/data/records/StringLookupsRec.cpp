@@ -1,11 +1,9 @@
 #include "game/data/records/StringLookupsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-StringLookupsRec::StringLookupsRec() {
-}
+StringLookupsRec::StringLookupsRec() = default;
 
-StringLookupsRec::~StringLookupsRec() {
-}
+StringLookupsRec::~StringLookupsRec() = default;
 
 const char* StringLookupsRec::GetFilename() {
     return "DBFilesClient\\StringLookups.dbc";

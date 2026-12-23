@@ -1,11 +1,9 @@
 #include "game/data/records/ItemGroupSoundsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-ItemGroupSoundsRec::ItemGroupSoundsRec() {
-}
+ItemGroupSoundsRec::ItemGroupSoundsRec() = default;
 
-ItemGroupSoundsRec::~ItemGroupSoundsRec() {
-}
+ItemGroupSoundsRec::~ItemGroupSoundsRec() = default;
 
 const char* ItemGroupSoundsRec::GetFilename() {
     return "DBFilesClient\\ItemGroupSounds.dbc";

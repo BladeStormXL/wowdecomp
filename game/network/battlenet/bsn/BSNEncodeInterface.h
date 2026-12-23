@@ -198,8 +198,7 @@ BSN::BSNEncodedObject<T, P>::BSNEncodedObject(const EncodedObject* source) {
 }
 
 template <class T, class P>
-BSN::BSNEncodedObject<T, P>::~BSNEncodedObject() {
-}
+BSN::BSNEncodedObject<T, P>::~BSNEncodedObject() = default;
 
 template <class T, class P>
 uint32_t BSN::BSNEncodedObject<T, P>::GetEncodingType() const {
@@ -235,8 +234,7 @@ BSN::BSNEncodedObjectPtr<T, P, ONSTACK>::BSNEncodedObjectPtr(const T* data) {
 }
 
 template <class T, class P, int32_t ONSTACK>
-BSN::BSNEncodedObjectPtr<T, P, ONSTACK>::~BSNEncodedObjectPtr() {
-}
+BSN::BSNEncodedObjectPtr<T, P, ONSTACK>::~BSNEncodedObjectPtr() = default;
 
 template <class T, class P, int32_t ONSTACK>
 uint32_t BSN::BSNEncodedObjectPtr<T, P, ONSTACK>::GetEncodingType() const {

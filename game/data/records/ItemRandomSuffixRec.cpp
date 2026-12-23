@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-ItemRandomSuffixRec::ItemRandomSuffixRec() {
-}
+ItemRandomSuffixRec::ItemRandomSuffixRec() = default;
 
-ItemRandomSuffixRec::~ItemRandomSuffixRec() {
-}
+ItemRandomSuffixRec::~ItemRandomSuffixRec() = default;
 
 const char* ItemRandomSuffixRec::GetFilename() {
     return "DBFilesClient\\ItemRandomSuffix.dbc";

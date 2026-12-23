@@ -42,7 +42,7 @@ class TSTimerPriority : public CSBasePriority {
     T m_val;
 
     TSTimerPriority();
-    int32_t Compare(CSBasePriority* a) const;
+    int32_t Compare(CSBasePriority* a) const override;
     void SetVal(const T& val);
 };
 

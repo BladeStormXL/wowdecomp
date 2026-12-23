@@ -1,11 +1,9 @@
 #include "game/data/records/SkillRaceClassInfoRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SkillRaceClassInfoRec::SkillRaceClassInfoRec() {
-}
+SkillRaceClassInfoRec::SkillRaceClassInfoRec() = default;
 
-SkillRaceClassInfoRec::~SkillRaceClassInfoRec() {
-}
+SkillRaceClassInfoRec::~SkillRaceClassInfoRec() = default;
 
 const char* SkillRaceClassInfoRec::GetFilename() {
     return "DBFilesClient\\SkillRaceClassInfo.dbc";

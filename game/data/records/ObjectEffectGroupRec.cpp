@@ -1,11 +1,9 @@
 #include "game/data/records/ObjectEffectGroupRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-ObjectEffectGroupRec::ObjectEffectGroupRec() {
-}
+ObjectEffectGroupRec::ObjectEffectGroupRec() = default;
 
-ObjectEffectGroupRec::~ObjectEffectGroupRec() {
-}
+ObjectEffectGroupRec::~ObjectEffectGroupRec() = default;
 
 const char* ObjectEffectGroupRec::GetFilename() {
     return "DBFilesClient\\ObjectEffectGroup.dbc";

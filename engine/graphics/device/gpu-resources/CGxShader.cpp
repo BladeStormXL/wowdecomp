@@ -28,5 +28,4 @@ void CGxShader::Load(SFileImpl* file) {
     SFileReadFile(file, padding, ((codeSize + 3) & ~3u) - codeSize, nullptr, nullptr, 0);
 }
 
-CGxShader::~CGxShader() {
-}
+CGxShader::~CGxShader() = default;

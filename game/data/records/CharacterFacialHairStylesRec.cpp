@@ -1,11 +1,9 @@
 #include "game/data/records/CharacterFacialHairStylesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-CharacterFacialHairStylesRec::CharacterFacialHairStylesRec() {
-}
+CharacterFacialHairStylesRec::CharacterFacialHairStylesRec() = default;
 
-CharacterFacialHairStylesRec::~CharacterFacialHairStylesRec() {
-}
+CharacterFacialHairStylesRec::~CharacterFacialHairStylesRec() = default;
 
 const char* CharacterFacialHairStylesRec::GetFilename() {
     return "DBFilesClient\\CharacterFacialHairStyles.dbc";

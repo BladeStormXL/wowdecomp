@@ -1,11 +1,9 @@
 #include "game/data/records/CreatureSpellDataRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-CreatureSpellDataRec::CreatureSpellDataRec() {
-}
+CreatureSpellDataRec::CreatureSpellDataRec() = default;
 
-CreatureSpellDataRec::~CreatureSpellDataRec() {
-}
+CreatureSpellDataRec::~CreatureSpellDataRec() = default;
 
 const char* CreatureSpellDataRec::GetFilename() {
     return "DBFilesClient\\CreatureSpellData.dbc";

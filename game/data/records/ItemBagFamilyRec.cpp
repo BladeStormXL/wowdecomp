@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-ItemBagFamilyRec::ItemBagFamilyRec() {
-}
+ItemBagFamilyRec::ItemBagFamilyRec() = default;
 
-ItemBagFamilyRec::~ItemBagFamilyRec() {
-}
+ItemBagFamilyRec::~ItemBagFamilyRec() = default;
 
 const char* ItemBagFamilyRec::GetFilename() {
     return "DBFilesClient\\ItemBagFamily.dbc";

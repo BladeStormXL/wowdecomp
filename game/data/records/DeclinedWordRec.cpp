@@ -1,11 +1,9 @@
 #include "game/data/records/DeclinedWordRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-DeclinedWordRec::DeclinedWordRec() {
-}
+DeclinedWordRec::DeclinedWordRec() = default;
 
-DeclinedWordRec::~DeclinedWordRec() {
-}
+DeclinedWordRec::~DeclinedWordRec() = default;
 
 const char* DeclinedWordRec::GetFilename() {
     return "DBFilesClient\\DeclinedWord.dbc";

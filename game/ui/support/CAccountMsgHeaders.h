@@ -11,9 +11,9 @@ class CAccountMsgHeaders : public CKBPage {
     CKBIterator m_iterator;
     TSGrowableArray<int32_t> m_opened;
 
-    virtual ~CAccountMsgHeaders();
-    virtual void _SendSuccessEvent();
-    virtual void _SendFailureEvent();
+    ~CAccountMsgHeaders() override;
+    void _SendSuccessEvent() override;
+    void _SendFailureEvent() override;
     int32_t LoadHeaders();
     const char* GetHeaderSubject(int32_t index);
     int32_t GetHeaderPriority(int32_t index);

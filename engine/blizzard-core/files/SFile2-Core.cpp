@@ -307,7 +307,7 @@ void SFile::SetStreamingStatus(bool enabled, bool initialized, bool flag2, bool 
 }
 
 int32_t STORMAPI SFile::InitializeStreaming(const char* mfilPath) {
-    Blizzard::File::SetLastErrorStack(0);
+    Blizzard::File::SetLastErrorStack(nullptr);
     return Blizzard::Streaming::InitializeStreaming(mfilPath, nullptr, nullptr, nullptr, false);
 }
 

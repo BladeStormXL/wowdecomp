@@ -1,11 +1,9 @@
 #include "game/data/records/SpellVisualEffectNameRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SpellVisualEffectNameRec::SpellVisualEffectNameRec() {
-}
+SpellVisualEffectNameRec::SpellVisualEffectNameRec() = default;
 
-SpellVisualEffectNameRec::~SpellVisualEffectNameRec() {
-}
+SpellVisualEffectNameRec::~SpellVisualEffectNameRec() = default;
 
 const char* SpellVisualEffectNameRec::GetFilename() {
     return "DBFilesClient\\SpellVisualEffectName.dbc";

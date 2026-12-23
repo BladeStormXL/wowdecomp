@@ -144,22 +144,22 @@ class CGGameObject_C_TypeAnimated : public CGGameObject_C_TypeBase {
     SI2SoundHandle m_sound;
 
     public:
-    virtual ~CGGameObject_C_TypeAnimated();
-    virtual bool ShouldFadeIn() const;
-    virtual void OnUpdateFlags(uint32_t changed);
-    virtual void OnUpdateAnimProgress();
-    virtual void UpdateState(int32_t oldState, int32_t newState);
-    virtual int32_t Animate(float elapsed);
-    virtual void HandleAnimEvent(uint32_t eventId, uint32_t data, const C3Vector& position, uint32_t time);
-    virtual int32_t HandleAnimInterrupted();
-    virtual void HandleAnimFinished();
-    virtual void ActivateOneShotAnim(uint32_t anim);
-    virtual const char* DebugStatus();
-    virtual void PostInit(bool reenable);
-    virtual void Disable();
-    virtual void PostReenable();
-    virtual void UpdateDisplay(uint32_t now);
-    virtual void UpdateDisabled();
+    ~CGGameObject_C_TypeAnimated() override;
+    bool ShouldFadeIn() const override;
+    void OnUpdateFlags(uint32_t changed) override;
+    void OnUpdateAnimProgress() override;
+    void UpdateState(int32_t oldState, int32_t newState) override;
+    int32_t Animate(float elapsed) override;
+    void HandleAnimEvent(uint32_t eventId, uint32_t data, const C3Vector& position, uint32_t time) override;
+    int32_t HandleAnimInterrupted() override;
+    void HandleAnimFinished() override;
+    void ActivateOneShotAnim(uint32_t anim) override;
+    const char* DebugStatus() override;
+    void PostInit(bool reenable) override;
+    void Disable() override;
+    void PostReenable() override;
+    void UpdateDisplay(uint32_t now) override;
+    void UpdateDisabled() override;
     virtual void UpdateAnimState(uint32_t newState);
 
     CGGameObject_C_TypeAnimated(CGGameObject_C* owner);
@@ -171,8 +171,8 @@ class CGGameObject_C_TypeAnimated : public CGGameObject_C_TypeBase {
 
 class CGGameObject_C_Type_Null : public CGGameObject_C_TypeBase {
     public:
-    virtual bool CanUse() const;
-    virtual const char* DebugStatus();
+    bool CanUse() const override;
+    const char* DebugStatus() override;
     virtual bool CanUseNow(GAME_ERROR_TYPE* error, float* distance) const;
 
     CGGameObject_C_Type_Null(CGGameObject_C* owner);
@@ -187,14 +187,14 @@ class CGGameObject_C_Type_WorldObj : public CGGameObject_C_TypeBase {
 
     public:
 
-    virtual ~CGGameObject_C_Type_WorldObj();
-    virtual bool CanBeSolid() const;
-    virtual bool CanHighlight() const;
-    virtual bool CanUse() const;
-    virtual CMapBaseObj* GetMapObjectTransportID() const;
-    virtual void PostInitWithStats();
-    virtual void Disable();
-    virtual void PostReenable();
+    ~CGGameObject_C_Type_WorldObj() override;
+    bool CanBeSolid() const override;
+    bool CanHighlight() const override;
+    bool CanUse() const override;
+    CMapBaseObj* GetMapObjectTransportID() const override;
+    void PostInitWithStats() override;
+    void Disable() override;
+    void PostReenable() override;
     virtual void CreateWorldObj();
     virtual void DestroyWorldObj();
 
@@ -211,17 +211,17 @@ class CGGameObject_C_Type_TransportBase : public CGGameObject_C_Type_WorldObj {
     int32_t m_currentState;
     uint32_t m_transportUpdateTime;
 
-    virtual ~CGGameObject_C_Type_TransportBase();
-    virtual C3Vector GetPosition() const;
-    virtual C3Vector GetRawPosition() const;
-    virtual float GetSpeed() const;
-    virtual void AddPassenger(CPassenger* passenger, int32_t reason);
-    virtual BOOL IsPointInside(const C3Vector& point) const;
-    virtual void PostInitWithStats();
-    virtual void Reenable();
-    virtual void Disable();
-    virtual void PostReenable();
-    virtual uint32_t GetTransportUpdateTime() const;
+    ~CGGameObject_C_Type_TransportBase() override;
+    C3Vector GetPosition() const override;
+    C3Vector GetRawPosition() const override;
+    float GetSpeed() const override;
+    void AddPassenger(CPassenger* passenger, int32_t reason) override;
+    BOOL IsPointInside(const C3Vector& point) const override;
+    void PostInitWithStats() override;
+    void Reenable() override;
+    void Disable() override;
+    void PostReenable() override;
+    uint32_t GetTransportUpdateTime() const override;
 
     CGGameObject_C_Type_TransportBase(CGGameObject_C* owner);
     protected:
@@ -234,13 +234,13 @@ class CGGameObject_C_Type_MapObjTransport : public CGGameObject_C_Type_Transport
     ShipPath m_shipPath;
     uint32_t m_currentLeg;
 
-    virtual void UpdateState(int32_t oldState, int32_t newState);
-    virtual void AddPassenger(CPassenger* passenger, int32_t reason);
-    virtual void PostInitWithStats();
-    virtual void PostReenable();
-    virtual ShipPath* GetShipPath() const;
-    virtual void UpdateMovement(uint32_t time, uint32_t elapsed);
-    virtual uint32_t GetSequenceTimeFromRealTime(uint32_t time) const;
+    void UpdateState(int32_t oldState, int32_t newState) override;
+    void AddPassenger(CPassenger* passenger, int32_t reason) override;
+    void PostInitWithStats() override;
+    void PostReenable() override;
+    ShipPath* GetShipPath() const override;
+    void UpdateMovement(uint32_t time, uint32_t elapsed) override;
+    uint32_t GetSequenceTimeFromRealTime(uint32_t time) const override;
 
     CGGameObject_C_Type_MapObjTransport(CGGameObject_C* owner);
     void InitializeMovement();
@@ -279,18 +279,18 @@ class CGGameObject_C_Type_DestructibleBuilding : public CGGameObject_C_Type_Worl
     uint8_t m_loadPending;
     uint8_t m_animating;
 
-    virtual ~CGGameObject_C_Type_DestructibleBuilding();
-    virtual bool CanHighlight() const;
-    virtual BOOL IsHighlightSuppressed() const;
-    virtual void OnUpdateFlags(uint32_t changed);
-    virtual void HandleAnimEvent(uint32_t eventId, uint32_t data, const C3Vector& position, uint32_t time);
-    virtual void PostInit(bool reenable);
-    virtual void PostInitWithStats();
-    virtual void Disable();
-    virtual void PostReenable();
-    virtual void UpdateDisplay(uint32_t now);
-    virtual void CreateWorldObj();
-    virtual void DestroyWorldObj();
+    ~CGGameObject_C_Type_DestructibleBuilding() override;
+    bool CanHighlight() const override;
+    BOOL IsHighlightSuppressed() const override;
+    void OnUpdateFlags(uint32_t changed) override;
+    void HandleAnimEvent(uint32_t eventId, uint32_t data, const C3Vector& position, uint32_t time) override;
+    void PostInit(bool reenable) override;
+    void PostInitWithStats() override;
+    void Disable() override;
+    void PostReenable() override;
+    void UpdateDisplay(uint32_t now) override;
+    void CreateWorldObj() override;
+    void DestroyWorldObj() override;
     C3Vector GetNamePosition() const;
 
     CGGameObject_C_Type_DestructibleBuilding(CGGameObject_C* owner);
@@ -302,24 +302,24 @@ class CGGameObject_C_Type_DestructibleBuilding : public CGGameObject_C_Type_Worl
 
 class CGGameObject_C_Type_FishingNode : public CGGameObject_C_TypeAnimated {
     public:
-    virtual bool CanUse() const;
+    bool CanUse() const override;
 
     CGGameObject_C_Type_FishingNode(CGGameObject_C* owner);
 };
 
 class CGGameObject_C_Type_GuildBank : public CGGameObject_C_TypeAnimated {
     public:
-    virtual int32_t CanChangeCursor() const;
-    virtual bool Use();
-    virtual void StartInteraction();
+    int32_t CanChangeCursor() const override;
+    bool Use() override;
+    void StartInteraction() override;
 
     CGGameObject_C_Type_GuildBank(CGGameObject_C* owner);
 };
 
 class CGGameObject_C_Type_MeetingStone : public CGGameObject_C_TypeAnimated {
     public:
-    virtual bool Use();
-    virtual void AddToolTipInfo(CGTooltip* tooltip);
+    bool Use() override;
+    void AddToolTipInfo(CGTooltip* tooltip) override;
 
     CGGameObject_C_Type_MeetingStone(CGGameObject_C* owner);
     int32_t CheckUseRange(uint32_t level) const;
@@ -327,7 +327,7 @@ class CGGameObject_C_Type_MeetingStone : public CGGameObject_C_TypeAnimated {
 
 class CGGameObject_C_Type_Ritual : public CGGameObject_C_TypeAnimated {
     public:
-    virtual bool CanUseNow(GAME_ERROR_TYPE* error, float* distance, const char** errorText) const;
+    bool CanUseNow(GAME_ERROR_TYPE* error, float* distance, const char** errorText) const override;
 
     CGGameObject_C_Type_Ritual(CGGameObject_C* owner);
 };
@@ -359,30 +359,30 @@ class CGGameObject_C : public CGObject_C, public CGGameObject {
     CM2Model* m_lootEffect;
     OBJECT_EFFECT_STATE m_effectAnimState;
 
-    virtual C3Vector GetPosition() const;
-    virtual C3Vector GetRawPosition() const;
+    C3Vector GetPosition() const override;
+    C3Vector GetRawPosition() const override;
     void UpdateWorldObject(int32_t skipEntityUpdate) override;
     float GetFacing() const override;
     float GetRawFacing() const override;
     C4Quaternion GetRotation() const override;
     void ModelLoaded(CM2Model* model) override;
-    virtual uint64_t GetTransportGUID() const;
-    virtual BOOL IsQuestGiver() const;
-    virtual void UpdateInteractIconAttach();
-    virtual int32_t Animate(float elapsed);
-    virtual BOOL IsSolidSelectable() const;
-    virtual BOOL IsCollidable(int32_t flags) const;
-    virtual BOOL IsHighlightSuppressed() const;
-    virtual int32_t GetModelFileName(const char** name) const;
-    virtual void ShouldRender(uint32_t flags, int32_t& render, int32_t& hidden);
-    virtual C44Matrix GetMatrix() const;
-    virtual const char* GetObjectName() const;
-    virtual BOOL ShouldFadeIn() const;
-    virtual float GetBaseAlpha() const;
-    virtual bool IsTransport() const;
-    virtual BOOL IsPointInside(const C3Vector& point) const;
-    virtual int32_t AddPassenger(CPassenger* passenger, int32_t reason);
-    virtual float GetSpeed() const;
+    uint64_t GetTransportGUID() const override;
+    BOOL IsQuestGiver() const override;
+    void UpdateInteractIconAttach() override;
+    int32_t Animate(float elapsed) override;
+    BOOL IsSolidSelectable() const override;
+    BOOL IsCollidable(int32_t flags) const override;
+    BOOL IsHighlightSuppressed() const override;
+    int32_t GetModelFileName(const char** name) const override;
+    void ShouldRender(uint32_t flags, int32_t& render, int32_t& hidden) override;
+    C44Matrix GetMatrix() const override;
+    const char* GetObjectName() const override;
+    BOOL ShouldFadeIn() const override;
+    float GetBaseAlpha() const override;
+    bool IsTransport() const override;
+    BOOL IsPointInside(const C3Vector& point) const override;
+    int32_t AddPassenger(CPassenger* passenger, int32_t reason) override;
+    float GetSpeed() const override;
     virtual ShipPath* GetShipPath() const;
     C3Vector GetNamePosition() const override;
     void RefreshInteractIcon() override;

@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-ItemPurchaseGroupRec::ItemPurchaseGroupRec() {
-}
+ItemPurchaseGroupRec::ItemPurchaseGroupRec() = default;
 
-ItemPurchaseGroupRec::~ItemPurchaseGroupRec() {
-}
+ItemPurchaseGroupRec::~ItemPurchaseGroupRec() = default;
 
 const char* ItemPurchaseGroupRec::GetFilename() {
     return "DBFilesClient\\ItemPurchaseGroup.dbc";

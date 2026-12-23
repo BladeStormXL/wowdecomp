@@ -164,7 +164,7 @@ void WowSysMessageOutput::Initialize() {
     }
 
     SysMsgSetCallback(WowSysMessageOutput::Output);
-    s_initialized = 1;
+    s_initialized = true;
 }
 
 void WowSysMessageOutput::Shutdown() {
@@ -172,7 +172,7 @@ void WowSysMessageOutput::Shutdown() {
         return;
     }
 
-    s_initialized = 0;
+    s_initialized = false;
     SysMsgSetCallback(nullptr);
 
     if (s_batch) {

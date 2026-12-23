@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-TotemCategoryRec::TotemCategoryRec() {
-}
+TotemCategoryRec::TotemCategoryRec() = default;
 
-TotemCategoryRec::~TotemCategoryRec() {
-}
+TotemCategoryRec::~TotemCategoryRec() = default;
 
 const char* TotemCategoryRec::GetFilename() {
     return "DBFilesClient\\TotemCategory.dbc";

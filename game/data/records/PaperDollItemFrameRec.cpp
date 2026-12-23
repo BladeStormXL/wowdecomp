@@ -1,11 +1,9 @@
 #include "game/data/records/PaperDollItemFrameRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-PaperDollItemFrameRec::PaperDollItemFrameRec() {
-}
+PaperDollItemFrameRec::PaperDollItemFrameRec() = default;
 
-PaperDollItemFrameRec::~PaperDollItemFrameRec() {
-}
+PaperDollItemFrameRec::~PaperDollItemFrameRec() = default;
 
 const char* PaperDollItemFrameRec::GetFilename() {
     return "DBFilesClient\\PaperDollItemFrame.dbc";

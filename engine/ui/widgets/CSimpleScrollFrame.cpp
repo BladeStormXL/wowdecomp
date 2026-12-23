@@ -127,8 +127,7 @@ void CSimpleScrollFrame::OnFrameSizeChanged(float w, float h) {
     this->m_scrollChildUpdate = 1;
 }
 
-CSimpleScrollFrame::~CSimpleScrollFrame() {
-}
+CSimpleScrollFrame::~CSimpleScrollFrame() = default;
 
 bool CSimpleScrollFrame::IsA(int32_t type) {
     return type == CSimpleScrollFrame::s_objectType || type == CSimpleFrame::s_objectType || type == CScriptRegion::s_objectType || type == CScriptObject::s_objectType;

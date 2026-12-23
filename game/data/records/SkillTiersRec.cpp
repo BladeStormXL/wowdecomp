@@ -1,11 +1,9 @@
 #include "game/data/records/SkillTiersRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SkillTiersRec::SkillTiersRec() {
-}
+SkillTiersRec::SkillTiersRec() = default;
 
-SkillTiersRec::~SkillTiersRec() {
-}
+SkillTiersRec::~SkillTiersRec() = default;
 
 const char* SkillTiersRec::GetFilename() {
     return "DBFilesClient\\SkillTiers.dbc";

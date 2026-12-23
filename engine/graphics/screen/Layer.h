@@ -15,7 +15,7 @@ class CILayer : public CHandleObject {
     void (*m_paintFunc)(void* param, const RECTF* rect, const RECTF* visible, float elapsedSec);
     TSLink<CILayer> zorderlink;
 
-    virtual ~CILayer();
+    ~CILayer() override;
 };
 
 void ILayerDestroy();

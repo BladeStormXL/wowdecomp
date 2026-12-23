@@ -1742,8 +1742,7 @@ FrameScript_Object::FrameScript_Object() {
     this->lua_objectRef = LUA_NOREF;
 }
 
-FrameScript_Object::~FrameScript_Object() {
-}
+FrameScript_Object::~FrameScript_Object() = default;
 
 void FrameScript_Object::RegisterScriptObject(const char* name) {
     lua_State* L = FrameScript_GetContext();

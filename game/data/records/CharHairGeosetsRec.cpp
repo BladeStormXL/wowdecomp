@@ -1,11 +1,9 @@
 #include "game/data/records/CharHairGeosetsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-CharHairGeosetsRec::CharHairGeosetsRec() {
-}
+CharHairGeosetsRec::CharHairGeosetsRec() = default;
 
-CharHairGeosetsRec::~CharHairGeosetsRec() {
-}
+CharHairGeosetsRec::~CharHairGeosetsRec() = default;
 
 const char* CharHairGeosetsRec::GetFilename() {
     return "DBFilesClient\\CharHairGeosets.dbc";

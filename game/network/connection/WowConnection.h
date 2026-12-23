@@ -13,7 +13,7 @@
 class CDataStore;
 class WowConnectionResponse;
 
-typedef Blizzard::Lock::Atomic ATOMIC32;
+using ATOMIC32 = Blizzard::Lock::Atomic;
 
 class WowConnectionNet;
 

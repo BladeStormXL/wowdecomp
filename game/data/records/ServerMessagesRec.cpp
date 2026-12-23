@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-ServerMessagesRec::ServerMessagesRec() {
-}
+ServerMessagesRec::ServerMessagesRec() = default;
 
-ServerMessagesRec::~ServerMessagesRec() {
-}
+ServerMessagesRec::~ServerMessagesRec() = default;
 
 const char* ServerMessagesRec::GetFilename() {
     return "DBFilesClient\\ServerMessages.dbc";

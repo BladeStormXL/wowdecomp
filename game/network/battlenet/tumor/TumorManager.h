@@ -13,7 +13,7 @@ namespace Authentication {
 struct Settings;
 }
 
-typedef void (*EnumFunctionsCallback)(void* param, const char* name, GeneralFunction::Function func, void* funcParam);
+using EnumFunctionsCallback = void (*)(void* param, const char* name, GeneralFunction::Function func, void* funcParam);
 
 class TumorManager {
     public:

@@ -197,8 +197,7 @@ GeneralFunction::SimpleCallback::SimpleCallback(SimpleCallbackFunc func, void* p
     this->m_param = param;
 }
 
-GeneralFunction::Callback::~Callback() {
-}
+GeneralFunction::Callback::~Callback() = default;
 
 void GeneralFunction::Callback::IncRef() const {
     const_cast<Callback*>(this)->m_refCount++;

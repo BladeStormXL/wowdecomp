@@ -1,11 +1,9 @@
 #include "game/data/records/SoundAmbienceRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SoundAmbienceRec::SoundAmbienceRec() {
-}
+SoundAmbienceRec::SoundAmbienceRec() = default;
 
-SoundAmbienceRec::~SoundAmbienceRec() {
-}
+SoundAmbienceRec::~SoundAmbienceRec() = default;
 
 const char* SoundAmbienceRec::GetFilename() {
     return "DBFilesClient\\SoundAmbience.dbc";

@@ -4,7 +4,7 @@
 #include "engine/blizzard-core/files/Types.h"
 
 struct HOSFILE__;
-typedef HOSFILE__* HOSFILE;
+using HOSFILE = HOSFILE__*;
 
 #define OS_CREATE_ALWAYS 2
 #define OS_FILE_ATTRIBUTE_NORMAL 0x80
@@ -21,7 +21,7 @@ struct OS_FILE_DATA {
     char fileName[260];
 };
 
-typedef int32_t (*OsFileListCallback)(OS_FILE_DATA& data, void* param);
+using OsFileListCallback = int32_t (*)(OS_FILE_DATA& data, void* param);
 
 struct OsFileList_Internal {
     OsFileListCallback m_callback;

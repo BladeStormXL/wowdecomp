@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-SpellRangeRec::SpellRangeRec() {
-}
+SpellRangeRec::SpellRangeRec() = default;
 
-SpellRangeRec::~SpellRangeRec() {
-}
+SpellRangeRec::~SpellRangeRec() = default;
 
 const char* SpellRangeRec::GetFilename() {
     return "DBFilesClient\\SpellRange.dbc";

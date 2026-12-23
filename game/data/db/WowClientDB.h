@@ -103,8 +103,7 @@ class WowClientDB_RLE : public WowClientDB_Common<T> {
 };
 
 template <class T>
-IDatabase<T>::~IDatabase() {
-}
+IDatabase<T>::~IDatabase() = default;
 
 template <class T>
 void WowClientDB_Common<T>::Load(const char* file, int32_t line) {

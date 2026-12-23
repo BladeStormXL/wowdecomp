@@ -87,8 +87,7 @@ inline CMoveSpline::CMoveSpline() {
     this->finalDestination.z = 0.0f;
 }
 
-inline CMoveSpline::~CMoveSpline() {
-}
+inline CMoveSpline::~CMoveSpline() = default;
 
 inline CDataStore& operator>>(CDataStore& msg, C3Vector& vector) {
     msg.Get(vector.x);

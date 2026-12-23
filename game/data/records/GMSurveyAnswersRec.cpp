@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-GMSurveyAnswersRec::GMSurveyAnswersRec() {
-}
+GMSurveyAnswersRec::GMSurveyAnswersRec() = default;
 
-GMSurveyAnswersRec::~GMSurveyAnswersRec() {
-}
+GMSurveyAnswersRec::~GMSurveyAnswersRec() = default;
 
 const char* GMSurveyAnswersRec::GetFilename() {
     return "DBFilesClient\\GMSurveyAnswers.dbc";

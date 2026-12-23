@@ -18,8 +18,7 @@ Battlenet::CreepTendril::CreepDestroyFunc Battlenet::CreepTendril::s_creepDestro
 
 Battlenet::Library* Battlenet::CreepTendril::s_creepModule;
 
-Creep::Interface::Remote::~Remote() {
-}
+Creep::Interface::Remote::~Remote() = default;
 
 void Creep::Interface::Remote::Log(const char* message) {
     this->LogLevel(message, 5);
@@ -313,8 +312,7 @@ Battlenet::Tendril::Tendril(BSN::FourCC eventId, TumorManager& manager) : Servic
     this->m_adapter = manager.GetTumor()->AllocAdapter(*this, this->m_tendrilId);
 }
 
-Battlenet::Tendril::~Tendril() {
-}
+Battlenet::Tendril::~Tendril() = default;
 
 void Battlenet::Tendril::DoSubscriptions() {
 }

@@ -12,9 +12,9 @@ class CGGameObject_C_Type_Chair : public CGGameObject_C_TypeBase {
     public:
     C3Vector m_slots[MAX_CHAIR_SLOTS];
 
-    virtual bool CanUse() const;
-    virtual bool CanUseNow(GAME_ERROR_TYPE* error, float* distance, const char** errorText) const;
-    virtual void PostInitWithStats();
+    bool CanUse() const override;
+    bool CanUseNow(GAME_ERROR_TYPE* error, float* distance, const char** errorText) const override;
+    void PostInitWithStats() override;
     virtual uint32_t GetNumSlots() const;
 
     CGGameObject_C_Type_Chair(CGGameObject_C* owner);

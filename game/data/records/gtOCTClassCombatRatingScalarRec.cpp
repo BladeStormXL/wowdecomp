@@ -1,11 +1,9 @@
 #include "game/data/records/gtOCTClassCombatRatingScalarRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-gtOCTClassCombatRatingScalarRec::gtOCTClassCombatRatingScalarRec() {
-}
+gtOCTClassCombatRatingScalarRec::gtOCTClassCombatRatingScalarRec() = default;
 
-gtOCTClassCombatRatingScalarRec::~gtOCTClassCombatRatingScalarRec() {
-}
+gtOCTClassCombatRatingScalarRec::~gtOCTClassCombatRatingScalarRec() = default;
 
 const char* gtOCTClassCombatRatingScalarRec::GetFilename() {
     return "DBFilesClient\\gtOCTClassCombatRatingScalar.dbc";

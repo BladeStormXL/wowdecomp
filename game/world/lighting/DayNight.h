@@ -176,9 +176,9 @@ struct DNGlare : public GlareBase {
     float m_screenGlow;
     DayNight::DNPlanet* m_planet;
 
-    virtual void Update(float deltaSec) override;
-    virtual void Render() override;
-    virtual float GetOcclusionFade() override;
+    void Update(float deltaSec) override;
+    void Render() override;
+    float GetOcclusionFade() override;
     virtual float GetCloudDensityFade() = 0;
     virtual float GetLiquidDepthFade();
 

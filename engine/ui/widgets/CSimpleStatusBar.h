@@ -29,16 +29,16 @@ class CSimpleStatusBar : public CSimpleFrame {
     static void DestroyScriptMetaTable();
     static int32_t GetObjectType();
 
-    virtual ~CSimpleStatusBar();
-    virtual int32_t GetScriptMetaTable();
-    virtual FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data);
-    virtual bool IsA(int32_t type);
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
-    virtual void GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse);
-    virtual void UnregisterRegion(CSimpleRegion* region);
-    virtual void OnLayerUpdate(float elapsedSec);
-    virtual void LoadXML(XMLNode* node, CStatus* status);
+    ~CSimpleStatusBar() override;
+    int32_t GetScriptMetaTable() override;
+    FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) override;
+    bool IsA(int32_t type) override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
+    void GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse) override;
+    void UnregisterRegion(CSimpleRegion* region) override;
+    void OnLayerUpdate(float elapsedSec) override;
+    void LoadXML(XMLNode* node, CStatus* status) override;
     virtual void SetValue(float value);
     virtual void SetStatusBarColor(const CImVector& color);
     virtual float GetAnimValue() const;

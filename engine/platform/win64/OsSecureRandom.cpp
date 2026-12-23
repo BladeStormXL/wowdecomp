@@ -23,7 +23,7 @@ struct OsSecureRandomEntropy {
 static volatile LONG s_counter;
 
 void IOsSecureRandom(uint8_t* buffer, uint32_t size) {
-    typedef BOOL (WINAPI* GlobalMemoryStatusExFunc)(MEMORYSTATUSEX* buffer);
+    using GlobalMemoryStatusExFunc = BOOL (WINAPI*)(MEMORYSTATUSEX* buffer);
 
     HMODULE kernel32 = GetModuleHandleW(L"kernel32.dll");
 

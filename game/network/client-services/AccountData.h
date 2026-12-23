@@ -21,7 +21,7 @@ enum ACCOUNT_DATA_TYPE : int32_t {
     NUM_ACCOUNT_DATA_TYPES = 8,
 };
 
-typedef void (*ACCOUNTDATALOADFUNC)(HOSFILE localFile, HOSFILE cacheFile, void* param);
+using ACCOUNTDATALOADFUNC = void (*)(HOSFILE localFile, HOSFILE cacheFile, void* param);
 
 struct AccountDataInfo {
     bool initialized;

@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-CreatureTypeRec::CreatureTypeRec() {
-}
+CreatureTypeRec::CreatureTypeRec() = default;
 
-CreatureTypeRec::~CreatureTypeRec() {
-}
+CreatureTypeRec::~CreatureTypeRec() = default;
 
 const char* CreatureTypeRec::GetFilename() {
     return "DBFilesClient\\CreatureType.dbc";

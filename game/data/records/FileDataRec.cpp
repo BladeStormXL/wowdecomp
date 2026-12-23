@@ -1,11 +1,9 @@
 #include "game/data/records/FileDataRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-FileDataRec::FileDataRec() {
-}
+FileDataRec::FileDataRec() = default;
 
-FileDataRec::~FileDataRec() {
-}
+FileDataRec::~FileDataRec() = default;
 
 const char* FileDataRec::GetFilename() {
     return "DBFilesClient\\FileData.dbc";

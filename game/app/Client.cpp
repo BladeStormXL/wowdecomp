@@ -1615,7 +1615,7 @@ bool InitializeGlobal() {
 
     // Port: archives and settings are read; the graphics device is made just below.
     Ecs::ExtensionHostStage(EXT_HOST_STAGE_ENGINE);
-    ConsoleDeviceInitialize(CLIENT_NAME, 1, 1);
+    ConsoleDeviceInitialize(CLIENT_NAME, true, true);
 
     OsIMEInitialize();
     g_rndSeed.SetSeed(OsGetAsyncTimeMs());

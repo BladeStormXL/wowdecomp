@@ -1,11 +1,9 @@
 #include "game/data/records/ScalingStatValuesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-ScalingStatValuesRec::ScalingStatValuesRec() {
-}
+ScalingStatValuesRec::ScalingStatValuesRec() = default;
 
-ScalingStatValuesRec::~ScalingStatValuesRec() {
-}
+ScalingStatValuesRec::~ScalingStatValuesRec() = default;
 
 const char* ScalingStatValuesRec::GetFilename() {
     return "DBFilesClient\\ScalingStatValues.dbc";

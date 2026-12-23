@@ -1,11 +1,9 @@
 #include "game/data/records/TaxiPathNodeRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-TaxiPathNodeRec::TaxiPathNodeRec() {
-}
+TaxiPathNodeRec::TaxiPathNodeRec() = default;
 
-TaxiPathNodeRec::~TaxiPathNodeRec() {
-}
+TaxiPathNodeRec::~TaxiPathNodeRec() = default;
 
 const char* TaxiPathNodeRec::GetFilename() {
     return "DBFilesClient\\TaxiPathNode.dbc";

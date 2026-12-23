@@ -3,7 +3,7 @@
 #include <cstdint>
 #include "game/entities/objects/WGUID.h"
 
-typedef int32_t (*MIRRORHANDLERFUNC)(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param);
+using MIRRORHANDLERFUNC = int32_t (*)(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param);
 
 enum FIELD_OBSERVER_FLAGS : uint8_t {
     FIELD_OBSERVER_HIGH = 1,   // before the others at the same word, the last one added first

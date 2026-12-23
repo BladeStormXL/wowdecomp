@@ -1,11 +1,9 @@
 #include "game/data/records/DurabilityCostsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-DurabilityCostsRec::DurabilityCostsRec() {
-}
+DurabilityCostsRec::DurabilityCostsRec() = default;
 
-DurabilityCostsRec::~DurabilityCostsRec() {
-}
+DurabilityCostsRec::~DurabilityCostsRec() = default;
 
 const char* DurabilityCostsRec::GetFilename() {
     return "DBFilesClient\\DurabilityCosts.dbc";

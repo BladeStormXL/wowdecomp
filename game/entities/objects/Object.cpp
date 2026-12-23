@@ -7,8 +7,7 @@ const uint32_t CGObject::s_savedFields[CGObject::NUM_SAVED_FIELDS] = {
     OBJECT_FIELD_PADDING,
 };
 
-CGObject::~CGObject() {
-}
+CGObject::~CGObject() = default;
 
 int32_t CGObject::TotalFieldsSaved() {
     return sizeof(CGObject::s_savedFields) / sizeof(CGObject::s_savedFields[0]);

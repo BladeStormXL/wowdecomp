@@ -1,11 +1,9 @@
 #include "game/data/records/WeatherRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-WeatherRec::WeatherRec() {
-}
+WeatherRec::WeatherRec() = default;
 
-WeatherRec::~WeatherRec() {
-}
+WeatherRec::~WeatherRec() = default;
 
 const char* WeatherRec::GetFilename() {
     return "DBFilesClient\\Weather.dbc";

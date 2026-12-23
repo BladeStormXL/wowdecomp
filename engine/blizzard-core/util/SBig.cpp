@@ -91,8 +91,7 @@ inline Blizzard::BigStack::BigStack() {
     this->m_used = 0;
 }
 
-inline Blizzard::BigStack::~BigStack() {
-}
+inline Blizzard::BigStack::~BigStack() = default;
 
 inline Blizzard::BigBuffer& Blizzard::BigStack::Alloc(uint32_t* count) {
     if (count) {

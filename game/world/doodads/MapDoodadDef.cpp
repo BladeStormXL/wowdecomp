@@ -504,5 +504,4 @@ bool CMapDoodadDef::QueryInteriorLighting(CMapObjDef* mapObjDef, int32_t groupNu
     return result;
 }
 
-CMapDoodadDef::~CMapDoodadDef() {
-}
+CMapDoodadDef::~CMapDoodadDef() = default;

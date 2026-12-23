@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-EmotesTextDataRec::EmotesTextDataRec() {
-}
+EmotesTextDataRec::EmotesTextDataRec() = default;
 
-EmotesTextDataRec::~EmotesTextDataRec() {
-}
+EmotesTextDataRec::~EmotesTextDataRec() = default;
 
 const char* EmotesTextDataRec::GetFilename() {
     return "DBFilesClient\\EmotesTextData.dbc";

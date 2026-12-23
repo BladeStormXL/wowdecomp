@@ -66,10 +66,10 @@ struct HOBJECT__ {
     int32_t unused;
 };
 
-typedef HOBJECT__* HOBJECT;
+using HOBJECT = HOBJECT__*;
 
 struct HPROPCONTEXT__ {
     int32_t unused;
 };
 
-typedef HPROPCONTEXT__* HPROPCONTEXT;
+using HPROPCONTEXT = HPROPCONTEXT__*;

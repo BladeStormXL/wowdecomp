@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-DungeonEncounterRec::DungeonEncounterRec() {
-}
+DungeonEncounterRec::DungeonEncounterRec() = default;
 
-DungeonEncounterRec::~DungeonEncounterRec() {
-}
+DungeonEncounterRec::~DungeonEncounterRec() = default;
 
 const char* DungeonEncounterRec::GetFilename() {
     return "DBFilesClient\\DungeonEncounter.dbc";

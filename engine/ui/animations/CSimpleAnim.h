@@ -90,13 +90,13 @@ class CSimpleAnim : public CScriptObject {
     float m_smoothProgress;
     CSimpleAnimSCurveSmoother* m_smoother;
 
-    virtual ~CSimpleAnim();
-    virtual int32_t GetScriptMetaTable();
-    virtual FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data);
-    virtual bool IsA(int32_t type);
-    virtual CScriptObject* GetScriptObjectParent();
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
+    ~CSimpleAnim() override;
+    int32_t GetScriptMetaTable() override;
+    FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) override;
+    bool IsA(int32_t type) override;
+    CScriptObject* GetScriptObjectParent() override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
     virtual void LoadXML(XMLNode* node, CStatus* status);
     virtual void PostLoadXML(XMLNode* node, CStatus* status);
     virtual void GetScriptTime(lua_State* L, double* time, uint32_t* calls);

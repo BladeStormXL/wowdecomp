@@ -1,11 +1,9 @@
 #include "game/data/records/MaterialRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-MaterialRec::MaterialRec() {
-}
+MaterialRec::MaterialRec() = default;
 
-MaterialRec::~MaterialRec() {
-}
+MaterialRec::~MaterialRec() = default;
 
 const char* MaterialRec::GetFilename() {
     return "DBFilesClient\\Material.dbc";

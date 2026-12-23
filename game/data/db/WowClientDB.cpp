@@ -8,6 +8,5 @@ WowClientDB_Base::WowClientDB_Base() {
     this->m_strings = nullptr;
 }
 
-WowClientDB_Base::~WowClientDB_Base() {
-}
+WowClientDB_Base::~WowClientDB_Base() = default;
 

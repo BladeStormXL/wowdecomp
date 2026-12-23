@@ -104,7 +104,7 @@ enum WORLD_QUERY_FLAGS : uint32_t {
                                         | WORLD_QUERY_OBJECT_RENDER | WORLD_QUERY_OBJECT_UNKNOWN_0x400000 | WORLD_QUERY_VISIBLE_OPAQUE,
 };
 
-typedef void (*CALLBACK_FUNC)(float, void*);
+using CALLBACK_FUNC = void (*)(float, void*);
 
 class CChunkLiquid;
 class CDetailDoodadInst;

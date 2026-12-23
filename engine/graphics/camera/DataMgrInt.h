@@ -62,15 +62,15 @@ class TManaged : public CBaseManaged {
     T m_data;
 
     TManaged(const T& value);
-    virtual void Update(float time);
-    virtual void Validate(float time);
+    void Update(float time) override;
+    void Validate(float time) override;
     virtual void Set_(const T& angle);
 };
 
 class CDataMgr : public CHandleObject {
     public:
     CDataMgr(uint32_t count);
-    virtual ~CDataMgr();
+    ~CDataMgr() override;
     CBaseManaged* GetManagedField(uint32_t fieldId) const { // (inferred)
         return fieldId < this->m_managedArray.Count() ? this->m_managedArray.m_data[fieldId] : nullptr;
     }

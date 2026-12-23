@@ -101,8 +101,8 @@ class SI2SoundUserData : public SESoundUserData {
     uint32_t unused_0014;
     uint32_t m_advancedId;
 
-    virtual ~SI2SoundUserData();
-    virtual void Release();
+    ~SI2SoundUserData() override;
+    void Release() override;
 
     SI2SoundUserData();
 };

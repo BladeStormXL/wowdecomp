@@ -345,8 +345,7 @@ CAsyncObject* AsyncFileReadAllocObject() {
     return object;
 }
 
-CAsyncQueue::~CAsyncQueue() {
-}
+CAsyncQueue::~CAsyncQueue() = default;
 
 void AsyncFileReadLinkObject(CAsyncObject* object, int32_t urgent) {
     if (!object->queue) {

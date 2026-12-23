@@ -4,8 +4,7 @@
 
 Battlenet::Allocator* Battlenet::g_allocator;
 
-Battlenet::Allocator::~Allocator() {
-}
+Battlenet::Allocator::~Allocator() = default;
 
 uint32_t Battlenet::StringCopy(void* dest, const char* source, uint32_t size) {
     if (!size) {
@@ -31,28 +30,23 @@ Battlenet::Event::Header::Header() {
     this->m_destination.m_type = Target::TYPE_EVENT_ID;
 }
 
-Battlenet::SystemClient::~SystemClient() {
-}
+Battlenet::SystemClient::~SystemClient() = default;
 
 void Battlenet::SystemServer::Log(const char* message) {
     this->LogLevel(message, 5);
 }
 
-Battlenet::SystemServer::~SystemServer() {
-}
+Battlenet::SystemServer::~SystemServer() = default;
 
 Battlenet::EventSubscriber::EventSubscriber() {
     this->m_eventId.m_value = 0;
 }
 
-Battlenet::EventSubscriber::~EventSubscriber() {
-}
+Battlenet::EventSubscriber::~EventSubscriber() = default;
 
-Battlenet::EventRouter::~EventRouter() {
-}
+Battlenet::EventRouter::~EventRouter() = default;
 
-Battlenet::Library::~Library() {
-}
+Battlenet::Library::~Library() = default;
 
 Battlenet::Library* Battlenet::Library::LoadApplicationBundle(const char* name, Allocator& allocator) {
     uint32_t length = SStrLen(name);

@@ -562,8 +562,7 @@ void OsNet::SLTCPCONN::Selected(TCPNET* pnet, SELECTSET selectSet) {
     }
 }
 
-OsNet::NETCONN::~NETCONN() {
-}
+OsNet::NETCONN::~NETCONN() = default;
 
 OsNet::NETCONN::NETCONN(TCPNET* net, SOCKET sock, NETEVENTPROC eventProc, void* user, const NETCONNADDR* connAddr) {
     this->m_sock = sock;

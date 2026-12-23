@@ -2421,7 +2421,7 @@ void __stdcall CGPlayer_C::ClearAFK(BOOL force) {
     }
 
     CGChat::m_afk = 0;
-    CGChat::AddChatMessage(FrameScript_GetText("CLEARED_AFK", -1, GENDER_NOT_APPLICABLE), CHAT_MSG_SYSTEM, 0, 0, 0, 0, nullptr, WOWGUID(), 0, WOWGUID(), 0, 0, 0);
+    CGChat::AddChatMessage(FrameScript_GetText("CLEARED_AFK", -1, GENDER_NOT_APPLICABLE), CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
 
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_MESSAGECHAT));
@@ -8869,7 +8869,7 @@ int32_t Packet_Group_9(void* param, NETMESSAGE msgId, uint32_t time, CDataStore*
             char name[305];
             msg->GetString(name, sizeof(name));
             CGGameUI::DisplayError(ERR_CHAT_PLAYER_NOT_FOUND_S, name);
-            CGAutoCompleteName::RemoveFlagsByName(name, AUTOCOMPLETE_FLAG_ONLINE, 1, 0);
+            CGAutoCompleteName::RemoveFlagsByName(name, AUTOCOMPLETE_FLAG_ONLINE, true, false);
             return 1;
         }
 
@@ -11054,7 +11054,7 @@ int32_t Packet_SMSG_GUILD_EVENT(void* param, NETMESSAGE msgId, uint32_t time, CD
 
         case GUILD_EVENT_REMOVED:
             error = ERR_GUILD_REMOVE_SS;
-            CGAutoCompleteName::RemoveFlagsByName(strings[0], AUTOCOMPLETE_FLAG_IN_GUILD, 1, 0);
+            CGAutoCompleteName::RemoveFlagsByName(strings[0], AUTOCOMPLETE_FLAG_IN_GUILD, true, false);
 
             if (!SStrCmpUTF8I(ClientServices::GetCharacterName(), strings[0], STORM_MAX_STR)) {
                 CGAutoCompleteName::RemoveFlagsFromAllNodes(AUTOCOMPLETE_FLAG_IN_GUILD);
@@ -11993,9 +11993,9 @@ void CGPlayer_C::DispatchPartyMemberStatsChanges(const WOWGUID& guid, uint32_t c
         VehicleSeatRec* seat = g_vehicleSeatDB.GetRecord(newState->m_vehicleSeatId);
 
         if (seat) {
-            CVehiclePassenger_C::SendTransitionUIEvents(guid, 0, seat, 0, 3);
+            CVehiclePassenger_C::SendTransitionUIEvents(guid, nullptr, seat, 0, 3);
         } else {
-            CVehiclePassenger_C::SendTransitionUIEvents(guid, 0, nullptr, 3, 0);
+            CVehiclePassenger_C::SendTransitionUIEvents(guid, nullptr, nullptr, 3, 0);
         }
     }
 }

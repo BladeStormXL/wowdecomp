@@ -1,11 +1,9 @@
 #include "game/data/records/LockRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-LockRec::LockRec() {
-}
+LockRec::LockRec() = default;
 
-LockRec::~LockRec() {
-}
+LockRec::~LockRec() = default;
 
 const char* LockRec::GetFilename() {
     return "DBFilesClient\\Lock.dbc";

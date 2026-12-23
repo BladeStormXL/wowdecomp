@@ -1,11 +1,9 @@
 #include "game/data/records/SpellDifficultyRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SpellDifficultyRec::SpellDifficultyRec() {
-}
+SpellDifficultyRec::SpellDifficultyRec() = default;
 
-SpellDifficultyRec::~SpellDifficultyRec() {
-}
+SpellDifficultyRec::~SpellDifficultyRec() = default;
 
 const char* SpellDifficultyRec::GetFilename() {
     return "DBFilesClient\\SpellDifficulty.dbc";

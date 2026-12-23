@@ -128,8 +128,7 @@ void CSimpleHyperlinkedFrame::RunOnHyperlinkClickScript(const char* link, const 
     this->m_inHyperlinkScript = 0;
 }
 
-CSimpleHyperlinkedFrame::~CSimpleHyperlinkedFrame() {
-}
+CSimpleHyperlinkedFrame::~CSimpleHyperlinkedFrame() = default;
 
 FrameScript_Object::ScriptIx* CSimpleHyperlinkedFrame::GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) {
     FrameScript_Object::ScriptIx* script = CSimpleFrame::GetScriptByName(name, data);

@@ -636,7 +636,7 @@ void CGlueMgr::Resume() {
     SI2::RegisterScriptFunctions();
     AccountMsg_RegisterScriptFunctions();
     CGVideoOptions::RegisterScriptFunctions();
-    CGlueMgr::s_scriptFunctionsLoaded = 1;
+    CGlueMgr::s_scriptFunctionsLoaded = true;
     const char** eventNames = g_glueScriptEvents;
     uint32_t eventCount = sizeof(g_glueScriptEvents) / sizeof(g_glueScriptEvents[0]);
     ExtensionTables::EventNames(EXT_INTERFACE_GLUE, eventNames, eventCount);
@@ -1559,7 +1559,7 @@ void CGlueMgr::Suspend() {
     SI2::UnregisterScriptFunctions();
     AccountMsg_UnregisterScriptFunctions();
     CGVideoOptions::UnregisterScriptFunctions();
-    CGlueMgr::s_scriptFunctionsLoaded = 0;
+    CGlueMgr::s_scriptFunctionsLoaded = false;
     FrameXML_FreeHashNodes();
     ClientServices::ClearMessageHandler(SMSG_CHARACTER_RENAME_RESULT);
     ClientServices::ClearMessageHandler(SMSG_SET_PLAYER_DECLINED_NAMES_RESULT);

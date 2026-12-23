@@ -1257,8 +1257,7 @@ void CHuffman::AddSymbol(int32_t symbol) {
     this->IncrementWeight(newnode);
 }
 
-CHuffman::~CHuffman() {
-}
+CHuffman::~CHuffman() = default;
 
 uint32_t CHuffmanDecoder::Decompress(void* dest, uint32_t destsize, CBitInput* input) {
     if (!destsize) {

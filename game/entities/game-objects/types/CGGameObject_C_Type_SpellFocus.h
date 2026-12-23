@@ -6,8 +6,8 @@
 
 class CGGameObject_C_Type_SpellFocus : public CGGameObject_C_TypeAnimated {
     public:
-    virtual bool CanHighlight() const;
-    virtual bool CanUse() const;
+    bool CanHighlight() const override;
+    bool CanUse() const override;
 
     CGGameObject_C_Type_SpellFocus(CGGameObject_C* owner);
 };

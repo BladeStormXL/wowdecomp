@@ -1,11 +1,9 @@
 #include "game/data/records/GameObjectArtKitRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-GameObjectArtKitRec::GameObjectArtKitRec() {
-}
+GameObjectArtKitRec::GameObjectArtKitRec() = default;
 
-GameObjectArtKitRec::~GameObjectArtKitRec() {
-}
+GameObjectArtKitRec::~GameObjectArtKitRec() = default;
 
 const char* GameObjectArtKitRec::GetFilename() {
     return "DBFilesClient\\GameObjectArtKit.dbc";

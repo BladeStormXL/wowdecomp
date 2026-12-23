@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-CreatureFamilyRec::CreatureFamilyRec() {
-}
+CreatureFamilyRec::CreatureFamilyRec() = default;
 
-CreatureFamilyRec::~CreatureFamilyRec() {
-}
+CreatureFamilyRec::~CreatureFamilyRec() = default;
 
 const char* CreatureFamilyRec::GetFilename() {
     return "DBFilesClient\\CreatureFamily.dbc";

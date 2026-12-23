@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-QuestInfoRec::QuestInfoRec() {
-}
+QuestInfoRec::QuestInfoRec() = default;
 
-QuestInfoRec::~QuestInfoRec() {
-}
+QuestInfoRec::~QuestInfoRec() = default;
 
 const char* QuestInfoRec::GetFilename() {
     return "DBFilesClient\\QuestInfo.dbc";

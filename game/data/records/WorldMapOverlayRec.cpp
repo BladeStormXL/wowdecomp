@@ -1,11 +1,9 @@
 #include "game/data/records/WorldMapOverlayRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-WorldMapOverlayRec::WorldMapOverlayRec() {
-}
+WorldMapOverlayRec::WorldMapOverlayRec() = default;
 
-WorldMapOverlayRec::~WorldMapOverlayRec() {
-}
+WorldMapOverlayRec::~WorldMapOverlayRec() = default;
 
 const char* WorldMapOverlayRec::GetFilename() {
     return "DBFilesClient\\WorldMapOverlay.dbc";

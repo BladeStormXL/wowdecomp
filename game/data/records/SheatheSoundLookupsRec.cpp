@@ -1,11 +1,9 @@
 #include "game/data/records/SheatheSoundLookupsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SheatheSoundLookupsRec::SheatheSoundLookupsRec() {
-}
+SheatheSoundLookupsRec::SheatheSoundLookupsRec() = default;
 
-SheatheSoundLookupsRec::~SheatheSoundLookupsRec() {
-}
+SheatheSoundLookupsRec::~SheatheSoundLookupsRec() = default;
 
 const char* SheatheSoundLookupsRec::GetFilename() {
     return "DBFilesClient\\SheatheSoundLookups.dbc";

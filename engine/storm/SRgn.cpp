@@ -185,8 +185,7 @@ static void ClearRegion(RGN* rgn) {
     rgn->dirty = 0;
 }
 
-RGN::~RGN() {
-}
+RGN::~RGN() = default;
 
 void STORMAPI SRgnDestroy() {
     s_rgntable.Destroy();

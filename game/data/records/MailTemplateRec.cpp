@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-MailTemplateRec::MailTemplateRec() {
-}
+MailTemplateRec::MailTemplateRec() = default;
 
-MailTemplateRec::~MailTemplateRec() {
-}
+MailTemplateRec::~MailTemplateRec() = default;
 
 const char* MailTemplateRec::GetFilename() {
     return "DBFilesClient\\MailTemplate.dbc";

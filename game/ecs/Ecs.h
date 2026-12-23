@@ -48,7 +48,7 @@ namespace Ecs {
      * Where a failed assertion of the library behind goes, in the builds that keep them (debug features): its text, its
      * file and its line. The process ends when the function returns. Null: the error output. Allowed before Initialize.
      */
-    typedef void (*FatalFunc)(const char* file, int32_t line, const char* text);
+    using FatalFunc = void (*)(const char* file, int32_t line, const char* text);
     void SetFatal(FatalFunc fatal);
     /** Removes every table, open or closed, then the world. No thread of an extension may call anything after it. */
     void Shutdown();
@@ -115,18 +115,18 @@ namespace Ecs {
      * Every call into an extension goes through this function: one call for one batch. It calls thunk(data) and returns
      * false when the extension faulted. Null: the default, which just calls.
      */
-    typedef bool (*CallFunc)(const ext_api* table, void (*thunk)(void* data), void* data);
+    using CallFunc = bool (*)(const ext_api* table, void (*thunk)(void* data), void* data);
     void SetCall(CallFunc call);
 
     /** Where the `log` of the tables goes. Null: the default, the log of the client (Client::log). */
-    typedef void (*LogFunc)(const ext_api* table, const char* name, int32_t level, const char* text);
+    using LogFunc = void (*)(const ext_api* table, const char* name, int32_t level, const char* text);
     void SetLog(LogFunc log);
 
     /**
      * Called once in every frame at BeginFrame, after the removals, in the world or not (login screen included), for the
      * loader's own work of a frame. Null: none.
      */
-    typedef void (*FrameFunc)();
+    using FrameFunc = void (*)();
     void SetFrame(FrameFunc frame);
 
     /**

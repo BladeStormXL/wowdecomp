@@ -1,11 +1,9 @@
 #include "game/data/records/WorldMapTransformsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-WorldMapTransformsRec::WorldMapTransformsRec() {
-}
+WorldMapTransformsRec::WorldMapTransformsRec() = default;
 
-WorldMapTransformsRec::~WorldMapTransformsRec() {
-}
+WorldMapTransformsRec::~WorldMapTransformsRec() = default;
 
 const char* WorldMapTransformsRec::GetFilename() {
     return "DBFilesClient\\WorldMapTransforms.dbc";

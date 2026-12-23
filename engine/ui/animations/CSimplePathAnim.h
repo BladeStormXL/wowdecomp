@@ -25,15 +25,15 @@ class CSimplePathAnim : public CSimpleAnim {
     TSGrowableArray<CSimpleControlPoint*> m_sortedPoints;
     int8_t m_curve;
 
-    virtual ~CSimplePathAnim();
-    virtual int32_t GetScriptMetaTable();
-    virtual bool IsA(int32_t type);
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
-    virtual void LoadXML(XMLNode* node, CStatus* status);
-    virtual void PostLoadXML(XMLNode* node, CStatus* status);
-    virtual void Apply(float progress);
-    virtual void ApplyInverse(float progress);
+    ~CSimplePathAnim() override;
+    int32_t GetScriptMetaTable() override;
+    bool IsA(int32_t type) override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
+    void LoadXML(XMLNode* node, CStatus* status) override;
+    void PostLoadXML(XMLNode* node, CStatus* status) override;
+    void Apply(float progress) override;
+    void ApplyInverse(float progress) override;
 
     CSimplePathAnim(CSimpleAnimGroup* group);
     void BuildSpline();

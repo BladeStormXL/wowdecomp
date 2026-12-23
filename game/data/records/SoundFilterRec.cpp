@@ -1,11 +1,9 @@
 #include "game/data/records/SoundFilterRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SoundFilterRec::SoundFilterRec() {
-}
+SoundFilterRec::SoundFilterRec() = default;
 
-SoundFilterRec::~SoundFilterRec() {
-}
+SoundFilterRec::~SoundFilterRec() = default;
 
 const char* SoundFilterRec::GetFilename() {
     return "DBFilesClient\\SoundFilter.dbc";

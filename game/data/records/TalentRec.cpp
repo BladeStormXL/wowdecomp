@@ -1,11 +1,9 @@
 #include "game/data/records/TalentRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-TalentRec::TalentRec() {
-}
+TalentRec::TalentRec() = default;
 
-TalentRec::~TalentRec() {
-}
+TalentRec::~TalentRec() = default;
 
 const char* TalentRec::GetFilename() {
     return "DBFilesClient\\Talent.dbc";

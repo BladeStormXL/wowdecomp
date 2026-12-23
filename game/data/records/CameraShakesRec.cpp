@@ -1,11 +1,9 @@
 #include "game/data/records/CameraShakesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-CameraShakesRec::CameraShakesRec() {
-}
+CameraShakesRec::CameraShakesRec() = default;
 
-CameraShakesRec::~CameraShakesRec() {
-}
+CameraShakesRec::~CameraShakesRec() = default;
 
 const char* CameraShakesRec::GetFilename() {
     return "DBFilesClient\\CameraShakes.dbc";

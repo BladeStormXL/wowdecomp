@@ -1829,7 +1829,7 @@ void CGGameUI::InitializeGame() {
     }
 
     if (SFile::IsTrial()) {
-        SetActiveDataSource(0);
+        SetActiveDataSource(false);
         int32_t race = StreamingGetRace();
 
         while (!StreamingIsRaceDataReady(race)) {
@@ -1837,7 +1837,7 @@ void CGGameUI::InitializeGame() {
             OsSleep(10);
         }
 
-        SetActiveDataSource(1);
+        SetActiveDataSource(true);
         StreamingSetState(STREAMING_GAME_STATE_IN_WORLD);
     }
 
@@ -1896,7 +1896,7 @@ int32_t CGGameUI::Idle(const void* data, void* param) {
             if (minutes <= 30) {
                 char text[3000];
                 SStrPrintf(text, sizeof(text), FrameScript_GetFormat("BILLING_NAG_WARNING", -1, GENDER_NOT_APPLICABLE), minutes);
-                CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, 0, 0, 0, 0, nullptr, WOWGUID(), 0, WOWGUID(), 0, 0, 0);
+                CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
             }
 
             if (static_cast<int32_t>(now - CGGameUI::m_billingExpireTime) < 0) {
@@ -1945,7 +1945,7 @@ int32_t CGGameUI::Idle(const void* data, void* param) {
                 }
             }
         } else if (!ClientServices::Connection()->CharacterLoggingOut()) {
-            CGChat::AddChatMessage(FrameScript_GetText("IDLE_MESSAGE", -1, GENDER_NOT_APPLICABLE), CHAT_MSG_SYSTEM, 0, 0, 0, 0, nullptr, WOWGUID(), 0, WOWGUID(), 0, 0, 0);
+            CGChat::AddChatMessage(FrameScript_GetText("IDLE_MESSAGE", -1, GENDER_NOT_APPLICABLE), CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
             ClientServices::Connection()->CharacterLogout(false, false);
         }
     }
@@ -2829,7 +2829,7 @@ void CGGameUI::DisplayError(UIErrors error, ...) {
 
     switch (s_errorInfo[error].m_type) {
         case ERRORTEXT_CHAT:
-            CGChat::AddChatMessage(buffer, s_errorInfo[error].m_chatType, 0, 0, 0, 0, nullptr, WOWGUID(), 0, WOWGUID(), 0, 0, 0);
+            CGChat::AddChatMessage(buffer, s_errorInfo[error].m_chatType, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
             break;
 
         case ERRORTEXT_UIINFO:
@@ -2933,7 +2933,7 @@ void CGGameUI::SetCursorMoney(uint32_t amount, UICURSORTYPE type, int32_t event)
 
     CGGameUI::m_cursorMoney = amount;
     CGGameUI::m_cursorItemType = type;
-    SI2::PlaySoundKit("LOOTWINDOWCOINSOUND", 0, nullptr, nullptr);
+    SI2::PlaySoundKit("LOOTWINDOWCOINSOUND", nullptr, nullptr, nullptr);
     CursorGrabMoney(amount);
 
     if (event) {
@@ -4351,12 +4351,12 @@ void CGGameUI::CastItemSpell(WOWGUID guid, int32_t confirmed) {
             }
 
             if (spell.m_equippedItemSubclass && (spell.m_equippedItemClass != static_cast<int32_t>(item->GetClassID()) || !((1 << item->GetSubtypeID()) & spell.m_equippedItemSubclass)) && !matchesSubclass) {
-                Spell_C_SpellFailed(cast, &spell, 12, -1, -1, 0);
+                Spell_C_SpellFailed(cast, &spell, 12, -1, -1, false);
                 return;
             }
 
             if (spell.m_equippedItemInvTypes && !((1 << item->GetInventoryType()) & spell.m_equippedItemInvTypes) && !matchesSubclass) {
-                Spell_C_SpellFailed(cast, &spell, 12, -1, -1, 0);
+                Spell_C_SpellFailed(cast, &spell, 12, -1, -1, false);
                 return;
             }
 
@@ -4389,7 +4389,7 @@ void CGGameUI::CastItemSpell(WOWGUID guid, int32_t confirmed) {
             if (enchant && item->GetEnchantmentSpell(SPELL_EFFECT_NONE) && !item->HasOnUseEnchant()) {
                 for (uint32_t j = 0; j < NUM_SPELL_ITEM_ENCHANTMENT_EFFECTS; j++) {
                     if (enchant->m_effect[j] == ITEM_ENCHANTMENT_EFFECT::ENCHANTMENT_EFFECT_USE_SPELL && enchant->m_effectArg[j]) {
-                        Spell_C_SpellFailed(cast, &spell, 170, -1, -1, 0);
+                        Spell_C_SpellFailed(cast, &spell, 170, -1, -1, false);
                         return;
                     }
                 }
@@ -4421,12 +4421,12 @@ void CGGameUI::CastItemSpell(WOWGUID guid, int32_t confirmed) {
         }
 
         if (effect == SPELL_EFFECT_PROSPECTING && !(item->GetItemStaticFlags(0) & ITEM_STATIC_FLAGS::ITEM_FLAG_IS_PROSPECTABLE)) {
-            Spell_C_SpellFailed(cast, &spell, 17, -1, -1, 0);
+            Spell_C_SpellFailed(cast, &spell, 17, -1, -1, false);
             return;
         }
 
         if (spell.m_effect[i] == SPELL_EFFECT_MILLING && !(item->GetItemStaticFlags(0) & ITEM_STATIC_FLAGS::ITEM_FLAG_IS_MILLABLE)) {
-            Spell_C_SpellFailed(cast, &spell, 16, -1, -1, 0);
+            Spell_C_SpellFailed(cast, &spell, 16, -1, -1, false);
             return;
         }
 
@@ -4438,7 +4438,7 @@ void CGGameUI::CastItemSpell(WOWGUID guid, int32_t confirmed) {
             int32_t skillIndex = player->GetSkillIndex(stats->m_requiredSkill);
 
             if (skillIndex < 0 || static_cast<int32_t>(player->GetSkillValue(skillIndex)) < static_cast<int32_t>(stats->m_requiredSkillRank)) {
-                Spell_C_SpellFailed(cast, &spell, 150, stats->m_requiredSkill, stats->m_requiredSkillRank, 0);
+                Spell_C_SpellFailed(cast, &spell, 150, stats->m_requiredSkill, stats->m_requiredSkillRank, false);
                 return;
             }
         }
@@ -4448,7 +4448,7 @@ void CGGameUI::CastItemSpell(WOWGUID guid, int32_t confirmed) {
         Spell_C_GetMinMaxPoints(&spell, i, &minPoints, &maxPoints, 0, 0, 0, 0);
 
         if (item->m_item->m_itemFieldStackCount < minPoints) {
-            Spell_C_SpellFailed(cast, &spell, 55, item->m_obj->m_entryID, minPoints, 0);
+            Spell_C_SpellFailed(cast, &spell, 55, item->m_obj->m_entryID, minPoints, false);
             return;
         }
     }
@@ -5727,7 +5727,7 @@ void CCapturePointUIManager::Update() {
         CGObject_C* object = ClntObjMgrObjectPtr(node->m_guid, TYPE_GAMEOBJECT, __FILE__, __LINE__);
 
         if (object && static_cast<float>(node->m_radiusSquared) > player->GetDistanceToPos(object->GetPosition())) {
-            CGChat::AddChatMessage(FrameScript_GetText("PVP_REQUIRED_FOR_CAPTURE", -1, GENDER_NOT_APPLICABLE), CHAT_MSG_SYSTEM, 0, 0, 0, 0, nullptr, WOWGUID(), 0, WOWGUID(), 0, 0, 0);
+            CGChat::AddChatMessage(FrameScript_GetText("PVP_REQUIRED_FOR_CAPTURE", -1, GENDER_NOT_APPLICABLE), CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
             this->m_nextWarningTime = time + 300000;
             return;
         }
@@ -7577,7 +7577,7 @@ void CGGameUI::LeaveWorld() {
             CGGameUI::ClearTarget(CGGameUI::m_lockedTarget, 1);
 
             if (Spell_C_GetAutoRepeatingSpell()) {
-                Spell_C_CancelAutoRepeat(1);
+                Spell_C_CancelAutoRepeat(true);
             }
         }
     }
@@ -13673,7 +13673,7 @@ bool GuildShowOfflineCallback(CVar* var, const char* oldValue, const char* value
 }
 
 bool CVarHandler_guildRecruitmentChannel(CVar* var, const char* oldValue, const char* value, void* arg) {
-    CGChat::SetGuildRecruitmentMode(SStrToInt(value), 0);
+    CGChat::SetGuildRecruitmentMode(SStrToInt(value), false);
     return true;
 }
 

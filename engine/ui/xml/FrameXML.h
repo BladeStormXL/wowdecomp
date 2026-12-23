@@ -13,7 +13,7 @@ struct XMLTree;
 
 class CFrameXMLStatus : public CStatus {
     public:
-    virtual void Add(STATUS_TYPE severity, const char* format, ...);
+    void Add(STATUS_TYPE severity, const char* format, ...) override;
 };
 
 struct FrameFactoryNode : public TSHashObject<FrameFactoryNode, HASHKEY_STRI> {

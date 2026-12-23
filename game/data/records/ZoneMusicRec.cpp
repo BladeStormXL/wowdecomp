@@ -1,11 +1,9 @@
 #include "game/data/records/ZoneMusicRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-ZoneMusicRec::ZoneMusicRec() {
-}
+ZoneMusicRec::ZoneMusicRec() = default;
 
-ZoneMusicRec::~ZoneMusicRec() {
-}
+ZoneMusicRec::~ZoneMusicRec() = default;
 
 const char* ZoneMusicRec::GetFilename() {
     return "DBFilesClient\\ZoneMusic.dbc";

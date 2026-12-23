@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-ChrRacesRec::ChrRacesRec() {
-}
+ChrRacesRec::ChrRacesRec() = default;
 
-ChrRacesRec::~ChrRacesRec() {
-}
+ChrRacesRec::~ChrRacesRec() = default;
 
 const char* ChrRacesRec::GetFilename() {
     return "DBFilesClient\\ChrRaces.dbc";

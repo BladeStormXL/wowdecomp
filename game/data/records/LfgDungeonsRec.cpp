@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-LfgDungeonsRec::LfgDungeonsRec() {
-}
+LfgDungeonsRec::LfgDungeonsRec() = default;
 
-LfgDungeonsRec::~LfgDungeonsRec() {
-}
+LfgDungeonsRec::~LfgDungeonsRec() = default;
 
 const char* LfgDungeonsRec::GetFilename() {
     return "DBFilesClient\\LfgDungeons.dbc";

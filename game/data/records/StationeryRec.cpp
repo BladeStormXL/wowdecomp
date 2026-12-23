@@ -1,11 +1,9 @@
 #include "game/data/records/StationeryRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-StationeryRec::StationeryRec() {
-}
+StationeryRec::StationeryRec() = default;
 
-StationeryRec::~StationeryRec() {
-}
+StationeryRec::~StationeryRec() = default;
 
 const char* StationeryRec::GetFilename() {
     return "DBFilesClient\\Stationery.dbc";

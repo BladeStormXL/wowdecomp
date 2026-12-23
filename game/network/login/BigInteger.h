@@ -5,7 +5,7 @@
 
 class BigData;
 
-typedef BigData* BigInteger;
+using BigInteger = BigData*;
 
 void BigIntegerAdd(BigInteger a, BigInteger b, BigInteger c);
 void BigIntegerAddInt(BigInteger a, BigInteger b, uint32_t value);

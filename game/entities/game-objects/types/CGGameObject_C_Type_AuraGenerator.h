@@ -6,8 +6,8 @@
 
 class CGGameObject_C_Type_AuraGenerator : public CGGameObject_C_TypeAnimated {
     public:
-    virtual bool CanHighlight() const;
-    virtual bool CanUse() const;
+    bool CanHighlight() const override;
+    bool CanUse() const override;
 
     CGGameObject_C_Type_AuraGenerator(CGGameObject_C* owner);
 };

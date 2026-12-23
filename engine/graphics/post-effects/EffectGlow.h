@@ -25,10 +25,10 @@ class EffectGlow : public FFX::Effect {
     TSGrowableArray<FFX::Pass*> m_altPasses;
     PASS_SEQUENCE m_mode;
 
-    virtual ~EffectGlow();
-    virtual bool Valid();
-    virtual void Execute();
-    virtual void SetParameters(int32_t count, const int32_t* params);
+    ~EffectGlow() override;
+    bool Valid() override;
+    void Execute() override;
+    void SetParameters(int32_t count, const int32_t* params) override;
 
     EffectGlow();
 };

@@ -51,17 +51,17 @@ enum CodecResult {
     CODEC_OVERFLOW = 2,
 };
 
-typedef uint32_t (*AdapterGetLength)(const void* data);
-typedef const void* (*AdapterGetElements)(const void* data);
-typedef void* (*AdapterSetLength)(void* data, uint32_t length);
-typedef void (*AdapterSetCount)(void* data, uint32_t count);
-typedef bool (*AdapterGetExists)(const void* data);
-typedef void* (*AdapterSetExists)(void* data, bool exists);
-typedef int32_t (*AdapterGetTag)(const void* data);
-typedef void* (*AdapterGetChoice)(const void* data);
-typedef void (*AdapterSetTag)(void* data, int32_t tag);
-typedef uint32_t (*AdapterGetFourCC)(const void* data);
-typedef void (*AdapterSetFourCC)(void* data, uint32_t value);
+using AdapterGetLength = uint32_t (*)(const void* data);
+using AdapterGetElements = void* (*)(const void* data);
+using AdapterSetLength = void* (*)(void* data, uint32_t length);
+using AdapterSetCount = void (*)(void* data, uint32_t count);
+using AdapterGetExists = bool (*)(const void* data);
+using AdapterSetExists = void* (*)(void* data, bool exists);
+using AdapterGetTag = int32_t (*)(const void* data);
+using AdapterGetChoice = void* (*)(const void* data);
+using AdapterSetTag = void (*)(void* data, int32_t tag);
+using AdapterGetFourCC = uint32_t (*)(const void* data);
+using AdapterSetFourCC = void (*)(void* data, uint32_t value);
 
 struct Utf8Sequence {
     uint32_t m_length;

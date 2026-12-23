@@ -46,9 +46,9 @@ struct LoginData {
     int32_t m_loginServerType;
 };
 
-typedef int32_t (* MESSAGE_HANDLER_interface )(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+using MESSAGE_HANDLER_interface = int32_t (*  )(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
 
-typedef MESSAGE_HANDLER_interface MESSAGE_HANDLER;
+using MESSAGE_HANDLER = MESSAGE_HANDLER_interface;
 
 class NetClient;
 
@@ -161,7 +161,7 @@ class NetClient : public WowConnectionResponse {
      * Gets the whole messages whose number the table of handlers does not hold, the two bytes of the number read. It
      * answers nonzero when it took the message. One for all the connections, null by default.
      */
-    typedef int32_t (*UNKNOWN_MESSAGE_HANDLER)(uint32_t msgId, uint32_t timeReceived, CDataStore* msg);
+    using UNKNOWN_MESSAGE_HANDLER = int32_t (*)(uint32_t msgId, uint32_t timeReceived, CDataStore* msg);
     static UNKNOWN_MESSAGE_HANDLER s_unknownMessageHandler;
 
     void PollEventQueue();

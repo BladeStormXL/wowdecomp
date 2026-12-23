@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-TaxiNodesRec::TaxiNodesRec() {
-}
+TaxiNodesRec::TaxiNodesRec() = default;
 
-TaxiNodesRec::~TaxiNodesRec() {
-}
+TaxiNodesRec::~TaxiNodesRec() = default;
 
 const char* TaxiNodesRec::GetFilename() {
     return "DBFilesClient\\TaxiNodes.dbc";

@@ -1,11 +1,9 @@
 #include "game/data/records/EmotesTextSoundRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-EmotesTextSoundRec::EmotesTextSoundRec() {
-}
+EmotesTextSoundRec::EmotesTextSoundRec() = default;
 
-EmotesTextSoundRec::~EmotesTextSoundRec() {
-}
+EmotesTextSoundRec::~EmotesTextSoundRec() = default;
 
 const char* EmotesTextSoundRec::GetFilename() {
     return "DBFilesClient\\EmotesTextSound.dbc";

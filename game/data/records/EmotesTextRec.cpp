@@ -1,11 +1,9 @@
 #include "game/data/records/EmotesTextRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-EmotesTextRec::EmotesTextRec() {
-}
+EmotesTextRec::EmotesTextRec() = default;
 
-EmotesTextRec::~EmotesTextRec() {
-}
+EmotesTextRec::~EmotesTextRec() = default;
 
 const char* EmotesTextRec::GetFilename() {
     return "DBFilesClient\\EmotesText.dbc";

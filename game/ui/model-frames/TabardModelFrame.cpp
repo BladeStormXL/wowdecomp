@@ -67,8 +67,7 @@ int32_t CGTabardModelFrame::GetScriptMetaTable() {
     return CGTabardModelFrame::s_metatable;
 }
 
-CGTabardModelFrame::~CGTabardModelFrame() {
-}
+CGTabardModelFrame::~CGTabardModelFrame() = default;
 
 bool CGTabardModelFrame::IsA(int32_t type) {
     return type == CGTabardModelFrame::s_objectType || type == CGCharacterModelBase::s_objectType || type == CSimpleModel::s_objectType || type == CSimpleFrame::s_objectType || type == CScriptRegion::s_objectType || type == CScriptObject::s_objectType;

@@ -1,11 +1,9 @@
 #include "game/data/records/SoundEntriesAdvancedRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SoundEntriesAdvancedRec::SoundEntriesAdvancedRec() {
-}
+SoundEntriesAdvancedRec::SoundEntriesAdvancedRec() = default;
 
-SoundEntriesAdvancedRec::~SoundEntriesAdvancedRec() {
-}
+SoundEntriesAdvancedRec::~SoundEntriesAdvancedRec() = default;
 
 const char* SoundEntriesAdvancedRec::GetFilename() {
     return "DBFilesClient\\SoundEntriesAdvanced.dbc";

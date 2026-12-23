@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-Startup_StringsRec::Startup_StringsRec() {
-}
+Startup_StringsRec::Startup_StringsRec() = default;
 
-Startup_StringsRec::~Startup_StringsRec() {
-}
+Startup_StringsRec::~Startup_StringsRec() = default;
 
 const char* Startup_StringsRec::GetFilename() {
     return "DBFilesClient\\Startup_Strings.dbc";

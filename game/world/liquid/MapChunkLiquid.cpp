@@ -369,11 +369,9 @@ CMapChunkLiquidBuf* CMapChunkLiquidBuf::CreateBuf(uint32_t vertexCount, uint32_t
     return buf;
 }
 
-CMapChunkLiquid::CMapChunkLiquid() {
-}
+CMapChunkLiquid::CMapChunkLiquid() = default;
 
-CMapChunkLiquid::~CMapChunkLiquid() {
-}
+CMapChunkLiquid::~CMapChunkLiquid() = default;
 
 CMapChunkLiquidBuf* CMapChunkLiquidBuf::Alloc(uint32_t vertexCount, uint32_t indexCount, int32_t flags, EGxVertexBufferFormat format) {
     uint32_t vertexSize = GxVertexSize(format);

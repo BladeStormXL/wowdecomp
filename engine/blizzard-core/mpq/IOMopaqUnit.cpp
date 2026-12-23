@@ -25,8 +25,7 @@ IOMopaqUnit::IOMopaqUnit(System_SFile::ARCHIVEREC* archive, const char* name, bo
     }
 }
 
-IOMopaqUnit::~IOMopaqUnit() {
-}
+IOMopaqUnit::~IOMopaqUnit() = default;
 
 bool IOMopaqUnit::Close() {
     if (this->m_archive) {
@@ -58,8 +57,7 @@ bool IOMpqArchiveUnit::SetFileSize(int64_t size) {
     return false;
 }
 
-IOMpqArchiveUnit::~IOMpqArchiveUnit() {
-}
+IOMpqArchiveUnit::~IOMpqArchiveUnit() = default;
 
 const char* IOMpqArchiveUnit::GetPath() {
     return this->GetName();
@@ -141,8 +139,7 @@ IOMpqDiskUnit::IOMpqDiskUnit(System_SFile::ARCHIVEREC* archive, const char* name
     Blizzard::String::Copy(this->m_path.m_data, path, this->m_path.m_count);
 }
 
-IOMpqDiskUnit::~IOMpqDiskUnit() {
-}
+IOMpqDiskUnit::~IOMpqDiskUnit() = default;
 
 const char* IOMpqDiskUnit::GetPath() {
     return this->m_path.m_data;
@@ -575,8 +572,7 @@ bool IOMopaqSectorReadUnit::SetFileSize(int64_t size) {
     return false;
 }
 
-IOMopaqSectorReadUnit::~IOMopaqSectorReadUnit() {
-}
+IOMopaqSectorReadUnit::~IOMopaqSectorReadUnit() = default;
 
 bool IOMopaqSectorReadUnit::Close() {
     return true;
@@ -817,8 +813,7 @@ IOMopaqSectorWriteUnit::IOMopaqSectorWriteUnit(const std::vector<Blizzard::Mopaq
     memset(this->m_checksums.m_data, 0, 4 * sectorCount);
 }
 
-IOMopaqSectorWriteUnit::~IOMopaqSectorWriteUnit() {
-}
+IOMopaqSectorWriteUnit::~IOMopaqSectorWriteUnit() = default;
 
 IOMopaqSectorWriteUnit::IOMopaqSectorWriteUnit(const std::vector<Blizzard::Mopaq::CompressionAlgorithm>& compression, uint32_t fileSize, Callback callback, IOMopaqSectorWriteUnit** self, bool ownsMemory, IOUnit* next) : IOUnitWithIdentifier<'mpqW'>(next, ownsMemory), m_checksums(0), m_sectorOffsets(0), m_compression(compression) {
     this->m_fileSize = fileSize;

@@ -1,11 +1,9 @@
 #include "game/data/records/SpellVisualKitModelAttachRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SpellVisualKitModelAttachRec::SpellVisualKitModelAttachRec() {
-}
+SpellVisualKitModelAttachRec::SpellVisualKitModelAttachRec() = default;
 
-SpellVisualKitModelAttachRec::~SpellVisualKitModelAttachRec() {
-}
+SpellVisualKitModelAttachRec::~SpellVisualKitModelAttachRec() = default;
 
 const char* SpellVisualKitModelAttachRec::GetFilename() {
     return "DBFilesClient\\SpellVisualKitModelAttach.dbc";

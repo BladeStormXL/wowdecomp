@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-MapRec::MapRec() {
-}
+MapRec::MapRec() = default;
 
-MapRec::~MapRec() {
-}
+MapRec::~MapRec() = default;
 
 const char* MapRec::GetFilename() {
     return "DBFilesClient\\Map.dbc";

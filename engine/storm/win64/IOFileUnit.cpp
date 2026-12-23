@@ -266,8 +266,7 @@ bool IOUnbufferedFileUnit::GetFileSize(int64_t* size) {
     return true;
 }
 
-IOUnit::~IOUnit() {
-}
+IOUnit::~IOUnit() = default;
 
 IOWin32FileUnit::~IOWin32FileUnit() {
     CloseHandle(this->m_handle);

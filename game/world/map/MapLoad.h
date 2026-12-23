@@ -169,8 +169,8 @@ class CMapStaticEntity : public CMapBaseObj {
     CImVector m2DiffuseColor;
     float diffuseLightScale;
 
-    virtual void SelectLights(CM2Lighting* lighting);
-    virtual void SelectUnderwater(CM2Lighting* lighting);
+    void SelectLights(CM2Lighting* lighting) override;
+    void SelectUnderwater(CM2Lighting* lighting) override;
     virtual bool QueryInteriorLighting(CMapObjDef* mapObjDef, int32_t groupNum, uint32_t* faceIndex, C3Vector* pos) = 0;
 
     CMapStaticEntity();

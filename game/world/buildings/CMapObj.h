@@ -55,7 +55,7 @@ class CMapObjIndex {
     int32_t m_objectIndex;
 };
 
-typedef void (*RENDER_CALLBACK)(uint32_t, void*);
+using RENDER_CALLBACK = void (*)(uint32_t, void*);
 
 class CMapObj : public CMapObjIndex, public TSHashObject<CMapObj, HASHKEY_NONE> {
     friend class CMapObjGroup; // (inferred) uses CreateMaterial

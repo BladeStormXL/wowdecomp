@@ -13,7 +13,7 @@ class TEXTBLOCK : public CHandleObject {
     CGxString* string;
 
     TEXTBLOCK();
-    virtual ~TEXTBLOCK();
+    ~TEXTBLOCK() override;
 };
 
 // 12213 RTTI declares TSHashObject first; CHandleObject is still laid out at 0
@@ -22,7 +22,7 @@ struct FONTHASHOBJ : public TSHashObject<FONTHASHOBJ, HASHKEY_STR>, public CHand
     CGxFont* font;
 
     FONTHASHOBJ();
-    virtual ~FONTHASHOBJ();
+    ~FONTHASHOBJ() override;
 };
 
 static TSHashTable<FONTHASHOBJ, HASHKEY_STR> s_fontHash;

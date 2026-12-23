@@ -8,7 +8,7 @@
 #include "game/entities/appearance/Types.h"
 
 class CACHEENTRY;
-typedef CACHEENTRY* HTEXTURECACHE;
+using HTEXTURECACHE = CACHEENTRY*;
 
 void TextureCacheComputeLoadProgress(HTEXTURECACHE handle, int64_t& local, int64_t& total);
 HTEXTURECACHE TextureCacheCopyTexture(HTEXTURECACHE handle);

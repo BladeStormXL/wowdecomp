@@ -13,7 +13,7 @@ class CAngle : public TManaged<float> {
     float m_sin;
 
     CAngle(float angle);
-    virtual void Set_(const float& angle);
+    void Set_(const float& angle) override;
 
     private:
     float ClampTo2Pi(float angle);
@@ -32,6 +32,6 @@ class CCamera : public CDataMgr {
     CAngle m_rotation;
 
     CCamera();
-    virtual ~CCamera();
+    ~CCamera() override;
     void SetupWorldProjection(const CRect& projectionRect, uint32_t flags);
 };

@@ -1,11 +1,9 @@
 #include "game/data/records/SpellVisualKitRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SpellVisualKitRec::SpellVisualKitRec() {
-}
+SpellVisualKitRec::SpellVisualKitRec() = default;
 
-SpellVisualKitRec::~SpellVisualKitRec() {
-}
+SpellVisualKitRec::~SpellVisualKitRec() = default;
 
 const char* SpellVisualKitRec::GetFilename() {
     return "DBFilesClient\\SpellVisualKit.dbc";

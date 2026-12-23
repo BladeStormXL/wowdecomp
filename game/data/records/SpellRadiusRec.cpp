@@ -1,11 +1,9 @@
 #include "game/data/records/SpellRadiusRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SpellRadiusRec::SpellRadiusRec() {
-}
+SpellRadiusRec::SpellRadiusRec() = default;
 
-SpellRadiusRec::~SpellRadiusRec() {
-}
+SpellRadiusRec::~SpellRadiusRec() = default;
 
 const char* SpellRadiusRec::GetFilename() {
     return "DBFilesClient\\SpellRadius.dbc";

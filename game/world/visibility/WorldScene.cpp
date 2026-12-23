@@ -1618,7 +1618,7 @@ void CWorldScene::Update(C3Vector* camPos, C3Vector* camTarget) {
     }
 
     CWorldScene::s_interiorGroupRendered = 0;
-    CWorldScene::s_interiorSkybox = 0;
+    CWorldScene::s_interiorSkybox = nullptr;
     CWorldScene::s_worldPortalView = CPortalView();
     CWorldScene::frustumPortalView = CPortalView();
     CWorldScene::s_exteriorPortalViews.SetCount(0);

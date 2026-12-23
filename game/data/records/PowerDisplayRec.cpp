@@ -1,11 +1,9 @@
 #include "game/data/records/PowerDisplayRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-PowerDisplayRec::PowerDisplayRec() {
-}
+PowerDisplayRec::PowerDisplayRec() = default;
 
-PowerDisplayRec::~PowerDisplayRec() {
-}
+PowerDisplayRec::~PowerDisplayRec() = default;
 
 const char* PowerDisplayRec::GetFilename() {
     return "DBFilesClient\\PowerDisplay.dbc";

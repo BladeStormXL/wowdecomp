@@ -131,8 +131,7 @@ float CVehiclePassenger_C::GetLockedWorldFacing() const {
     return this->m_unit->GetFacing();
 }
 
-CVehiclePassenger_C::CVehiclePassenger_C() {
-}
+CVehiclePassenger_C::CVehiclePassenger_C() = default;
 
 void CVehiclePassenger_C::Free() {
     if (this == s_headPassenger) {

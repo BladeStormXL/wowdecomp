@@ -1,11 +1,9 @@
 #include "game/data/records/ItemCondExtCostsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-ItemCondExtCostsRec::ItemCondExtCostsRec() {
-}
+ItemCondExtCostsRec::ItemCondExtCostsRec() = default;
 
-ItemCondExtCostsRec::~ItemCondExtCostsRec() {
-}
+ItemCondExtCostsRec::~ItemCondExtCostsRec() = default;
 
 const char* ItemCondExtCostsRec::GetFilename() {
     return "DBFilesClient\\ItemCondExtCosts.dbc";

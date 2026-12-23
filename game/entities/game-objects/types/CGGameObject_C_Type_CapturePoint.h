@@ -6,11 +6,11 @@
 
 class CGGameObject_C_Type_CapturePoint : public CGGameObject_C_TypeAnimated {
     public:
-    virtual bool CanHighlight() const;
-    virtual bool CanUse() const;
-    virtual void PostInitWithStats();
-    virtual void Reenable();
-    virtual void Disable();
+    bool CanHighlight() const override;
+    bool CanUse() const override;
+    void PostInitWithStats() override;
+    void Reenable() override;
+    void Disable() override;
 
     CGGameObject_C_Type_CapturePoint(CGGameObject_C* owner);
 };

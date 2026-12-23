@@ -1,11 +1,9 @@
 #include "game/data/records/MovieVariationRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-MovieVariationRec::MovieVariationRec() {
-}
+MovieVariationRec::MovieVariationRec() = default;
 
-MovieVariationRec::~MovieVariationRec() {
-}
+MovieVariationRec::~MovieVariationRec() = default;
 
 const char* MovieVariationRec::GetFilename() {
     return "DBFilesClient\\MovieVariation.dbc";

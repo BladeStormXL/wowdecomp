@@ -1,11 +1,9 @@
 #include "game/data/records/AreaGroupRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-AreaGroupRec::AreaGroupRec() {
-}
+AreaGroupRec::AreaGroupRec() = default;
 
-AreaGroupRec::~AreaGroupRec() {
-}
+AreaGroupRec::~AreaGroupRec() = default;
 
 const char* AreaGroupRec::GetFilename() {
     return "DBFilesClient\\AreaGroup.dbc";

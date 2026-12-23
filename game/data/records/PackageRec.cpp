@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-PackageRec::PackageRec() {
-}
+PackageRec::PackageRec() = default;
 
-PackageRec::~PackageRec() {
-}
+PackageRec::~PackageRec() = default;
 
 const char* PackageRec::GetFilename() {
     return "DBFilesClient\\Package.dbc";

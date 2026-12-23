@@ -1,11 +1,9 @@
 #include "game/data/records/DestructibleModelDataRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-DestructibleModelDataRec::DestructibleModelDataRec() {
-}
+DestructibleModelDataRec::DestructibleModelDataRec() = default;
 
-DestructibleModelDataRec::~DestructibleModelDataRec() {
-}
+DestructibleModelDataRec::~DestructibleModelDataRec() = default;
 
 const char* DestructibleModelDataRec::GetFilename() {
     return "DBFilesClient\\DestructibleModelData.dbc";

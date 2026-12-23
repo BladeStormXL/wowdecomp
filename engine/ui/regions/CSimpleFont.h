@@ -37,14 +37,14 @@ class CSimpleFont : public FrameScript_Object, public CSimpleFontStringAttribute
     uint32_t m_attributeMask;
     TSExplicitList<CSimpleFontable, offsetof(CSimpleFontable, m_fontableLink)> m_fontableList;
 
-    virtual ~CSimpleFont();
-    virtual const char* GetName();
-    virtual int32_t GetScriptMetaTable();
+    ~CSimpleFont() override;
+    const char* GetName() override;
+    int32_t GetScriptMetaTable() override;
     virtual void UpdateObjects();
-    virtual bool IsA(int32_t type);
+    bool IsA(int32_t type) override;
     virtual bool IsA(const char* typeName);
     virtual const char* GetObjectTypeName();
-    virtual void FontObjectUpdated(CSimpleFontStringAttributes& attributes);
+    void FontObjectUpdated(CSimpleFontStringAttributes& attributes) override;
 
     CSimpleFont();
     CSimpleFont& operator=(const CSimpleFont& source);

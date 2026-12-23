@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-GameTipsRec::GameTipsRec() {
-}
+GameTipsRec::GameTipsRec() = default;
 
-GameTipsRec::~GameTipsRec() {
-}
+GameTipsRec::~GameTipsRec() = default;
 
 const char* GameTipsRec::GetFilename() {
     return "DBFilesClient\\GameTips.dbc";

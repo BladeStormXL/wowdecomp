@@ -138,11 +138,9 @@ void CameraGetLineSegment(float x, float y, C3Vector* start, C3Vector* end) {
     end->z = farLeftZ + (farRightZ - farLeftZ) * x;
 }
 
-CBaseManaged::~CBaseManaged() {
-}
+CBaseManaged::~CBaseManaged() = default;
 
-CDataMgr::~CDataMgr() {
-}
+CDataMgr::~CDataMgr() = default;
 
 CDataMgr::CDataMgr(uint32_t count) {
     this->m_managedArray.SetCount(count);
@@ -226,5 +224,4 @@ float CAngle::ClampTo2Pi(float angle) {
     return angle - turns;
 }
 
-CCamera::~CCamera() {
-}
+CCamera::~CCamera() = default;

@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-AreaPOIRec::AreaPOIRec() {
-}
+AreaPOIRec::AreaPOIRec() = default;
 
-AreaPOIRec::~AreaPOIRec() {
-}
+AreaPOIRec::~AreaPOIRec() = default;
 
 const char* AreaPOIRec::GetFilename() {
     return "DBFilesClient\\AreaPOI.dbc";

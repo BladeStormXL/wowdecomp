@@ -8,7 +8,7 @@ namespace Memory {
 template <class T>
 class AllocSTL_raw {
     public:
-    typedef T value_type;
+    using value_type = T;
 
     AllocSTL_raw();
     template <class U>
@@ -27,8 +27,7 @@ bool operator!=(const AllocSTL_raw<T>& a, const AllocSTL_raw<U>& b);
 }
 
 template <class T>
-Blizzard::Memory::AllocSTL_raw<T>::AllocSTL_raw() {
-}
+Blizzard::Memory::AllocSTL_raw<T>::AllocSTL_raw() = default;
 
 template <class T>
 template <class U>

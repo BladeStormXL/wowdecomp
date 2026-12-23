@@ -522,11 +522,9 @@ void FFX::SetupGx(Tex* target) {
     GxXformSetViewport(0.0f, static_cast<float>(target->size.x) / target->texSize.x, 0.0f, static_cast<float>(target->size.y) / target->texSize.y, 0.0f, 1.0f);
 }
 
-FFX::Pass::~Pass() {
-}
+FFX::Pass::~Pass() = default;
 
-FFX::Effect::~Effect() {
-}
+FFX::Effect::~Effect() = default;
 
 void FFX::Effect::End() {
 }

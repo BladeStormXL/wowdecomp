@@ -8,7 +8,7 @@ struct HLOCKEDLOG__ {
     int32_t unused;
 };
 
-typedef HLOCKEDLOG__* HLOCKEDLOG;
+using HLOCKEDLOG = HLOCKEDLOG__*;
 
 struct _LOG {
     HSLOG log;

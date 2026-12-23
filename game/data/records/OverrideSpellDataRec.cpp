@@ -1,11 +1,9 @@
 #include "game/data/records/OverrideSpellDataRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-OverrideSpellDataRec::OverrideSpellDataRec() {
-}
+OverrideSpellDataRec::OverrideSpellDataRec() = default;
 
-OverrideSpellDataRec::~OverrideSpellDataRec() {
-}
+OverrideSpellDataRec::~OverrideSpellDataRec() = default;
 
 const char* OverrideSpellDataRec::GetFilename() {
     return "DBFilesClient\\OverrideSpellData.dbc";

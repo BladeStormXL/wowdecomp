@@ -1,8 +1,7 @@
 #include "engine/blizzard-core/text/URL.h"
 #include <cstdint>
 
-Blizzard::URL::DownloadCallback::~DownloadCallback() {
-}
+Blizzard::URL::DownloadCallback::~DownloadCallback() = default;
 
 const char* Blizzard::URL::DownloadCallback::WantIfModifiedSince() {
     return nullptr;

@@ -9,7 +9,7 @@ class CWOWClientStatus : public CStatus {
     public:
     HSLOG m_log;
 
-    virtual ~CWOWClientStatus();
+    ~CWOWClientStatus() override;
 
     CWOWClientStatus(const char* logFileName);
     CWOWClientStatus(const char* logFileName, BOOL append);

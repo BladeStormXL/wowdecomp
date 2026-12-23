@@ -14,8 +14,8 @@ class IOMopaqUnit : public IOUnitWithIdentifier<'mpq '> {
     System_SFile::ARCHIVEREC* m_archive;
     Blizzard::Memory::TempBuffer<char, 260> m_name;
 
-    virtual ~IOMopaqUnit();
-    virtual bool Close();
+    ~IOMopaqUnit() override;
+    bool Close() override;
     virtual System_SFile::ARCHIVEREC* GetArchive();
     virtual const char* GetName();
     virtual const char* GetPath() = 0;
@@ -36,18 +36,18 @@ class IOMpqArchiveUnit : public IOMopaqUnit {
     uint32_t m_blockIndex;
     System_SFile::BLOCKENTRY m_blockEntry;
 
-    virtual bool GetFileSize(int64_t* size);
-    virtual bool SetFileSize(int64_t size);
-    virtual ~IOMpqArchiveUnit();
-    virtual const char* GetPath();
-    virtual bool GetCompressedSize(int64_t* size);
-    virtual IOUnit* GetBaseUnit();
-    virtual int64_t GetOffset();
-    virtual uint64_t GetFileTime();
-    virtual uint32_t GetCrc();
-    virtual uint32_t GetFlags();
-    virtual bool MarkDeleted();
-    virtual bool IsEncrypted();
+    bool GetFileSize(int64_t* size) override;
+    bool SetFileSize(int64_t size) override;
+    ~IOMpqArchiveUnit() override;
+    const char* GetPath() override;
+    bool GetCompressedSize(int64_t* size) override;
+    IOUnit* GetBaseUnit() override;
+    int64_t GetOffset() override;
+    uint64_t GetFileTime() override;
+    uint32_t GetCrc() override;
+    uint32_t GetFlags() override;
+    bool MarkDeleted() override;
+    bool IsEncrypted() override;
 
     IOMpqArchiveUnit(System_SFile::ARCHIVEREC* archive, const char* name, uint32_t blockIndex, bool ownsMemory, IOUnit* next);
 };
@@ -56,7 +56,7 @@ class IOMpqArchiveReadUnit : public IOMpqArchiveUnit {
     public:
     static IOMpqArchiveReadUnit* Create(IOUnitContainer* container, System_SFile::ARCHIVEREC* archive, const char* name, uint32_t blockIndex, IOUnit* next);
 
-    virtual bool Write(const void* buffer, int64_t offset, uint32_t count);
+    bool Write(const void* buffer, int64_t offset, uint32_t count) override;
 
     IOMpqArchiveReadUnit(System_SFile::ARCHIVEREC* archive, const char* name, uint32_t blockIndex, bool ownsMemory, IOUnit* next);
 };
@@ -65,7 +65,7 @@ class IOMpqArchiveWriteUnit : public IOMpqArchiveUnit {
     public:
     static IOMpqArchiveWriteUnit* Create(IOUnitContainer* container, System_SFile::ARCHIVEREC* archive, const char* name, uint32_t blockIndex, IOUnit* next);
 
-    virtual bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead);
+    bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead) override;
 
     IOMpqArchiveWriteUnit(System_SFile::ARCHIVEREC* archive, const char* name, uint32_t blockIndex, bool ownsMemory, IOUnit* next);
 };
@@ -76,16 +76,16 @@ class IOMpqDiskUnit : public IOMopaqUnit {
 
     Blizzard::Memory::TempBuffer<char, 260> m_path;
 
-    virtual ~IOMpqDiskUnit();
-    virtual const char* GetPath();
-    virtual bool GetCompressedSize(int64_t* size);
-    virtual IOUnit* GetBaseUnit();
-    virtual int64_t GetOffset();
-    virtual uint64_t GetFileTime();
-    virtual uint32_t GetCrc();
-    virtual uint32_t GetFlags();
-    virtual bool MarkDeleted();
-    virtual bool IsEncrypted();
+    ~IOMpqDiskUnit() override;
+    const char* GetPath() override;
+    bool GetCompressedSize(int64_t* size) override;
+    IOUnit* GetBaseUnit() override;
+    int64_t GetOffset() override;
+    uint64_t GetFileTime() override;
+    uint32_t GetCrc() override;
+    uint32_t GetFlags() override;
+    bool MarkDeleted() override;
+    bool IsEncrypted() override;
 
     IOMpqDiskUnit(System_SFile::ARCHIVEREC* archive, const char* name, const char* path, bool ownsMemory, IOUnit* next);
 };
@@ -120,13 +120,13 @@ class IOMopaqSectorReadUnit : public IOUnitWithIdentifier<'mpqR'> {
     uint32_t m_key;
     uint32_t m_fileSize;
 
-    virtual bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead);
-    virtual bool Write(const void* buffer, int64_t offset, uint32_t count);
-    virtual bool Flush();
-    virtual bool GetFileSize(int64_t* size);
-    virtual bool SetFileSize(int64_t size);
-    virtual ~IOMopaqSectorReadUnit();
-    virtual bool Close();
+    bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead) override;
+    bool Write(const void* buffer, int64_t offset, uint32_t count) override;
+    bool Flush() override;
+    bool GetFileSize(int64_t* size) override;
+    bool SetFileSize(int64_t size) override;
+    ~IOMopaqSectorReadUnit() override;
+    bool Close() override;
 
     IOMopaqSectorReadUnit(uint32_t fileSize, uint32_t compressedSize, uint32_t sectorCount, uint32_t sectorSize, uint32_t flags, uint32_t key, bool ownsMemory, IOUnit* next);
     IOMopaqSectorReadUnit(uint32_t fileSize, uint32_t compressedSize, uint32_t flags, uint32_t key, bool ownsMemory, IOUnit* next);
@@ -140,7 +140,7 @@ class IOMopaqSectorReadUnit : public IOUnitWithIdentifier<'mpqR'> {
 
 class IOMopaqSectorWriteUnit : public IOUnitWithIdentifier<'mpqW'> {
     public:
-    typedef void (*Callback)(void* context, uint32_t size);
+    using Callback = void (*)(void* context, uint32_t size);
 
     struct CompressJob {
         IOMopaqSectorWriteUnit* m_unit;
@@ -169,12 +169,12 @@ class IOMopaqSectorWriteUnit : public IOUnitWithIdentifier<'mpqW'> {
     Callback m_callback;
     void* m_context;
 
-    virtual bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead);
-    virtual bool Write(const void* buffer, int64_t offset, uint32_t count);
-    virtual bool GetFileSize(int64_t* size);
-    virtual bool SetFileSize(int64_t size);
-    virtual ~IOMopaqSectorWriteUnit();
-    virtual bool Close();
+    bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead) override;
+    bool Write(const void* buffer, int64_t offset, uint32_t count) override;
+    bool GetFileSize(int64_t* size) override;
+    bool SetFileSize(int64_t size) override;
+    ~IOMopaqSectorWriteUnit() override;
+    bool Close() override;
     virtual void SetContext(void* context);
 
     IOMopaqSectorWriteUnit(const std::vector<Blizzard::Mopaq::CompressionAlgorithm>& compression, uint32_t fileSize, uint32_t sectorCount, uint32_t sectorSize, Callback callback, IOMopaqSectorWriteUnit** self, bool ownsMemory, IOUnit* next);

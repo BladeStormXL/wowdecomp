@@ -1,11 +1,9 @@
 #include "game/data/records/LoadingScreenTaxiSplinesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-LoadingScreenTaxiSplinesRec::LoadingScreenTaxiSplinesRec() {
-}
+LoadingScreenTaxiSplinesRec::LoadingScreenTaxiSplinesRec() = default;
 
-LoadingScreenTaxiSplinesRec::~LoadingScreenTaxiSplinesRec() {
-}
+LoadingScreenTaxiSplinesRec::~LoadingScreenTaxiSplinesRec() = default;
 
 const char* LoadingScreenTaxiSplinesRec::GetFilename() {
     return "DBFilesClient\\LoadingScreenTaxiSplines.dbc";

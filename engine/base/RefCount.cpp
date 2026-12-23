@@ -8,5 +8,4 @@ void TRefCnt::DeleteSelf() {
     delete this;
 }
 
-TRefCnt::~TRefCnt() {
-}
+TRefCnt::~TRefCnt() = default;

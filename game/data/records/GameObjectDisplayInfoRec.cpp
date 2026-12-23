@@ -1,11 +1,9 @@
 #include "game/data/records/GameObjectDisplayInfoRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-GameObjectDisplayInfoRec::GameObjectDisplayInfoRec() {
-}
+GameObjectDisplayInfoRec::GameObjectDisplayInfoRec() = default;
 
-GameObjectDisplayInfoRec::~GameObjectDisplayInfoRec() {
-}
+GameObjectDisplayInfoRec::~GameObjectDisplayInfoRec() = default;
 
 const char* GameObjectDisplayInfoRec::GetFilename() {
     return "DBFilesClient\\GameObjectDisplayInfo.dbc";

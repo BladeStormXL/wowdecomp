@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-MapDifficultyRec::MapDifficultyRec() {
-}
+MapDifficultyRec::MapDifficultyRec() = default;
 
-MapDifficultyRec::~MapDifficultyRec() {
-}
+MapDifficultyRec::~MapDifficultyRec() = default;
 
 const char* MapDifficultyRec::GetFilename() {
     return "DBFilesClient\\MapDifficulty.dbc";

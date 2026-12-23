@@ -1,11 +1,9 @@
 #include "game/data/records/SpellDurationRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SpellDurationRec::SpellDurationRec() {
-}
+SpellDurationRec::SpellDurationRec() = default;
 
-SpellDurationRec::~SpellDurationRec() {
-}
+SpellDurationRec::~SpellDurationRec() = default;
 
 const char* SpellDurationRec::GetFilename() {
     return "DBFilesClient\\SpellDuration.dbc";

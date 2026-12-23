@@ -1,11 +1,9 @@
 #include "game/data/records/GroundEffectDoodadRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-GroundEffectDoodadRec::GroundEffectDoodadRec() {
-}
+GroundEffectDoodadRec::GroundEffectDoodadRec() = default;
 
-GroundEffectDoodadRec::~GroundEffectDoodadRec() {
-}
+GroundEffectDoodadRec::~GroundEffectDoodadRec() = default;
 
 const char* GroundEffectDoodadRec::GetFilename() {
     return "DBFilesClient\\GroundEffectDoodad.dbc";

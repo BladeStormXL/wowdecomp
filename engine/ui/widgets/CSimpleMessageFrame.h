@@ -30,7 +30,7 @@ class CSimpleMessageFrameLineNode : public TRefCnt {
     float fadeLeft;
     bool isVisible;
 
-    virtual ~CSimpleMessageFrameLineNode();
+    ~CSimpleMessageFrameLineNode() override;
 
     CSimpleMessageFrameLineNode();
 };
@@ -76,16 +76,16 @@ class CSimpleMessageFrame : public CSimpleFrame, public CSimpleFontedFrame {
     TSGrowableArray<MessageData> m_pendingMessages;
     TSGrowableArray<CSimpleMessageFrameLine> m_lines;
 
-    virtual ~CSimpleMessageFrame();
-    virtual int32_t GetScriptMetaTable();
-    virtual bool IsA(int32_t type);
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
-    virtual void OnLayerUpdate(float elapsedSec);
-    virtual void LoadXML(XMLNode* node, CStatus* status);
-    virtual void OnFrameSizeChanged(const CRect& rect);
+    ~CSimpleMessageFrame() override;
+    int32_t GetScriptMetaTable() override;
+    bool IsA(int32_t type) override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
+    void OnLayerUpdate(float elapsedSec) override;
+    void LoadXML(XMLNode* node, CStatus* status) override;
+    void OnFrameSizeChanged(const CRect& rect) override;
     virtual void AddMessage(const char* text, const CImVector& color);
-    virtual void FontUpdated(CSimpleFontedFrameFont* font, int32_t flags);
+    void FontUpdated(CSimpleFontedFrameFont* font, int32_t flags) override;
 
     CSimpleMessageFrame(CSimpleFrame* parent);
     void Clear();

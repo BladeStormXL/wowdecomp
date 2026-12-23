@@ -27,12 +27,12 @@ class CSimpleControlPoint : public CScriptObject {
     float m_position;
     int8_t m_order;
 
-    virtual ~CSimpleControlPoint();
-    virtual int32_t GetScriptMetaTable();
-    virtual bool IsA(int32_t type);
-    virtual CScriptObject* GetScriptObjectParent();
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
+    ~CSimpleControlPoint() override;
+    int32_t GetScriptMetaTable() override;
+    bool IsA(int32_t type) override;
+    CScriptObject* GetScriptObjectParent() override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
     virtual void LoadXML(XMLNode* node, CStatus* status);
 
     CSimpleControlPoint(CSimplePathAnim* parent);

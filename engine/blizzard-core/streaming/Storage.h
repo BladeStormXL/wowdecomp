@@ -8,7 +8,7 @@
 
 namespace Blizzard {
 namespace File {
-typedef int32_t INODE;
+using INODE = int32_t;
 struct Filesystem;
 struct StreamRecord;
 }

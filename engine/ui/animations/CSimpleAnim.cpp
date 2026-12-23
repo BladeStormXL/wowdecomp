@@ -663,8 +663,7 @@ void CSimpleAlphaAnim::Apply(float progress) {
     }
 }
 
-CSimpleAlphaAnim::~CSimpleAlphaAnim() {
-}
+CSimpleAlphaAnim::~CSimpleAlphaAnim() = default;
 
 CSimpleAlphaAnim::CSimpleAlphaAnim(CSimpleAnimGroup* group) : CSimpleAnim(group) {
     this->m_change = 0;
@@ -1777,8 +1776,7 @@ void CSimpleControlPoint::LoadXML(XMLNode* node, CStatus* status) {
     this->SetOffset(offset);
 }
 
-CSimpleControlPoint::~CSimpleControlPoint() {
-}
+CSimpleControlPoint::~CSimpleControlPoint() = default;
 
 void CSimpleControlPoint::SetOrder(int32_t order, bool notify, bool wrap) {
     int32_t oldOrder = this->m_order;
@@ -2275,8 +2273,7 @@ void CSimpleRotationAnim::Apply(float progress) {
     }
 }
 
-CSimpleRotationAnim::~CSimpleRotationAnim() {
-}
+CSimpleRotationAnim::~CSimpleRotationAnim() = default;
 
 CSimpleRotationAnim::CSimpleRotationAnim(CSimpleAnimGroup* group) : CSimpleAnim(group) {
     this->m_origin = FRAMEPOINT_CENTER;
@@ -2375,8 +2372,7 @@ void CSimpleScaleAnim::ApplyInverse(float progress) {
     }
 }
 
-CSimpleScaleAnim::~CSimpleScaleAnim() {
-}
+CSimpleScaleAnim::~CSimpleScaleAnim() = default;
 
 CSimpleScaleAnim::CSimpleScaleAnim(CSimpleAnimGroup* group) : CSimpleAnim(group) {
     this->m_origin = FRAMEPOINT_CENTER;
@@ -2475,8 +2471,7 @@ void CSimpleTranslationAnim::Apply(float progress) {
     }
 }
 
-CSimpleTranslationAnim::~CSimpleTranslationAnim() {
-}
+CSimpleTranslationAnim::~CSimpleTranslationAnim() = default;
 
 CSimpleTranslationAnim::CSimpleTranslationAnim(CSimpleAnimGroup* group) : CSimpleAnim(group) {
 }

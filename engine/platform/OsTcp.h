@@ -16,7 +16,7 @@ struct HNETCONN__ {
     int32_t unused;
 };
 
-typedef HNETCONN__* HNETCONN;
+using HNETCONN = HNETCONN__*;
 
 enum NETNOTE {
     NETNOTE_CONNECT = 0,
@@ -34,7 +34,7 @@ enum OS_SEND {
     OS_SEND_ERROR = 3,
 };
 
-typedef int32_t (STORMAPI* NETEVENTPROC)(HNETCONN conn, const NETCONNADDR* connAddr, NETNOTE note, void* user, const void* data, uint32_t bytes, uint32_t* bytesProcessed);
+using NETEVENTPROC = int32_t (STORMAPI*)(HNETCONN conn, const NETCONNADDR* connAddr, NETNOTE note, void* user, const void* data, uint32_t bytes, uint32_t* bytesProcessed);
 
 uint32_t OsNetAddrGetAddress(const NETADDR* addr, uint16_t* port);
 void OsNetAddrMake(uint32_t address, uint16_t port, NETADDR* netAddr);

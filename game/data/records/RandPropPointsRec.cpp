@@ -1,11 +1,9 @@
 #include "game/data/records/RandPropPointsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-RandPropPointsRec::RandPropPointsRec() {
-}
+RandPropPointsRec::RandPropPointsRec() = default;
 
-RandPropPointsRec::~RandPropPointsRec() {
-}
+RandPropPointsRec::~RandPropPointsRec() = default;
 
 const char* RandPropPointsRec::GetFilename() {
     return "DBFilesClient\\RandPropPoints.dbc";

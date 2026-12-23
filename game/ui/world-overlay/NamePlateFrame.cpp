@@ -571,14 +571,14 @@ CGNamePlateFrame::CGNamePlateFrame(CSimpleFrame* parent) : CSimpleFrame(parent),
     this->m_namePlateGlow->HideThis();
 
     void* nameData = CSimpleFontString::Allocate(sizeof(CSimpleFontString));
-    this->m_unitNameText = nameData ? new (nameData) CSimpleFontString(this, 2, 1) : nullptr;
+    this->m_unitNameText = nameData ? new (nameData) CSimpleFontString(this, 2, true) : nullptr;
     this->m_unitNameText->SetFont(FrameScript_GetText("NAMEPLATE_FONT", -1, GENDER_NOT_APPLICABLE), 0.01f, 0, false);
     this->m_unitNameText->AddShadow(CImVector(COLOR_BLACK_BGRA), C2Vector(0.001f, -0.001f));
     this->m_unitNameText->SetFrame(this, 3, 1);
     this->m_unitNameText->SetPoint(FRAMEPOINT_BOTTOM, this, FRAMEPOINT_CENTER, 0.0f, 0.0f, 1);
 
     void* levelData = CSimpleFontString::Allocate(sizeof(CSimpleFontString));
-    this->m_levelText = levelData ? new (levelData) CSimpleFontString(this, 2, 1) : nullptr;
+    this->m_levelText = levelData ? new (levelData) CSimpleFontString(this, 2, true) : nullptr;
     this->m_levelText->SetFont(FrameScript_GetText("NAMEPLATE_FONT", -1, GENDER_NOT_APPLICABLE), 0.009f, 0, false);
     this->m_levelText->SetVertexColor(s_levelTextColor);
     this->m_levelText->AddShadow(CImVector(COLOR_BLACK_BGRA), C2Vector(0.001f, -0.001f));
@@ -615,5 +615,4 @@ CGNamePlateFrame::CGNamePlateFrame(CSimpleFrame* parent) : CSimpleFrame(parent),
     this->DisableEvent(SIMPLE_EVENT_MOUSE);
 }
 
-CGNamePlateFrame::~CGNamePlateFrame() {
-}
+CGNamePlateFrame::~CGNamePlateFrame() = default;

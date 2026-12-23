@@ -1,11 +1,9 @@
 #include "game/data/records/HelmetGeosetVisDataRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-HelmetGeosetVisDataRec::HelmetGeosetVisDataRec() {
-}
+HelmetGeosetVisDataRec::HelmetGeosetVisDataRec() = default;
 
-HelmetGeosetVisDataRec::~HelmetGeosetVisDataRec() {
-}
+HelmetGeosetVisDataRec::~HelmetGeosetVisDataRec() = default;
 
 const char* HelmetGeosetVisDataRec::GetFilename() {
     return "DBFilesClient\\HelmetGeosetVisData.dbc";

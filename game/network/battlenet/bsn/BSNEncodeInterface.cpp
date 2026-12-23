@@ -15,8 +15,7 @@ void BSN::EncodeContext::ResolveType() {
     }
 }
 
-BSN::PrimitiveEncoder::~PrimitiveEncoder() {
-}
+BSN::PrimitiveEncoder::~PrimitiveEncoder() = default;
 
 uint32_t BSN::BSNPrimitiveEncoder::GetContextSize() const {
     return sizeof(EncodeContext);
@@ -540,8 +539,7 @@ bool BSN::BSNPrimitiveEncoder::WalkAndGet(const PrimitiveEncoder* encoder, const
     return r == BSN::WALK_VALID;
 }
 
-BSN::BSNPrimitiveWalker::~BSNPrimitiveWalker() {
-}
+BSN::BSNPrimitiveWalker::~BSNPrimitiveWalker() = default;
 
 int32_t BSN::BSNPrimitiveWalker::Copy(const Context& context) {
     return BSN::BSNPrimitiveWalker::Walk(*this, context);
@@ -828,8 +826,7 @@ int32_t BSN::BSNPrimitiveWalker::Walk(BSNPrimitiveWalker& walker, const Context&
 BSN::EncodedObject::EncodedObject() : m_refCount(0) {
 }
 
-BSN::EncodedObject::~EncodedObject() {
-}
+BSN::EncodedObject::~EncodedObject() = default;
 
 bool BSN::EncodedObject::WalkAndGet(const EncodedObject* source) {
     const PrimitiveEncoder* encoder = this->GetEncoder();

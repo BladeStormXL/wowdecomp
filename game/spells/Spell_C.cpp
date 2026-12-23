@@ -7963,7 +7963,7 @@ bool Spell_C_CastSpell(CGUnit_C* caster, int32_t spellId, const CGItem_C* item, 
     }
 
     if (effect == SPELL_EFFECT_TRADE_SKILL) {
-        CGTradeSkillInfo::SetTradeSkill(spell.m_ID, unit->m_obj->m_guid, 0, 0, 0);
+        CGTradeSkillInfo::SetTradeSkill(spell.m_ID, unit->m_obj->m_guid, nullptr, 0, 0);
         Spell_C_FailPendingCast(cast, &spell, SpellCastResult::SPELL_FAILED_UNKNOWN);
         return false;
     }

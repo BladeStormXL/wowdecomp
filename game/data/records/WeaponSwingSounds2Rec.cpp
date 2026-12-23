@@ -1,11 +1,9 @@
 #include "game/data/records/WeaponSwingSounds2Rec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-WeaponSwingSounds2Rec::WeaponSwingSounds2Rec() {
-}
+WeaponSwingSounds2Rec::WeaponSwingSounds2Rec() = default;
 
-WeaponSwingSounds2Rec::~WeaponSwingSounds2Rec() {
-}
+WeaponSwingSounds2Rec::~WeaponSwingSounds2Rec() = default;
 
 const char* WeaponSwingSounds2Rec::GetFilename() {
     return "DBFilesClient\\WeaponSwingSounds2.dbc";

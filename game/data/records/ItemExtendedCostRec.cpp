@@ -1,11 +1,9 @@
 #include "game/data/records/ItemExtendedCostRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-ItemExtendedCostRec::ItemExtendedCostRec() {
-}
+ItemExtendedCostRec::ItemExtendedCostRec() = default;
 
-ItemExtendedCostRec::~ItemExtendedCostRec() {
-}
+ItemExtendedCostRec::~ItemExtendedCostRec() = default;
 
 const char* ItemExtendedCostRec::GetFilename() {
     return "DBFilesClient\\ItemExtendedCost.dbc";

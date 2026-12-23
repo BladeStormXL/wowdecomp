@@ -1,11 +1,9 @@
 #include "game/data/records/LiquidMaterialRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-LiquidMaterialRec::LiquidMaterialRec() {
-}
+LiquidMaterialRec::LiquidMaterialRec() = default;
 
-LiquidMaterialRec::~LiquidMaterialRec() {
-}
+LiquidMaterialRec::~LiquidMaterialRec() = default;
 
 const char* LiquidMaterialRec::GetFilename() {
     return "DBFilesClient\\LiquidMaterial.dbc";

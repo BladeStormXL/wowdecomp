@@ -67,13 +67,13 @@ class CSimpleAnimGroup : public CScriptObject {
     float m_progress;
     C2Vector m_initialOffset;
 
-    virtual ~CSimpleAnimGroup();
-    virtual int32_t GetScriptMetaTable();
-    virtual FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data);
-    virtual bool IsA(int32_t type);
-    virtual CScriptObject* GetScriptObjectParent();
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
+    ~CSimpleAnimGroup() override;
+    int32_t GetScriptMetaTable() override;
+    FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) override;
+    bool IsA(int32_t type) override;
+    CScriptObject* GetScriptObjectParent() override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
 
     bool IsPaused() const { // (inferred)
         return (this->m_flags & FLAG_PAUSED) != 0;

@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-Cfg_CategoriesRec::Cfg_CategoriesRec() {
-}
+Cfg_CategoriesRec::Cfg_CategoriesRec() = default;
 
-Cfg_CategoriesRec::~Cfg_CategoriesRec() {
-}
+Cfg_CategoriesRec::~Cfg_CategoriesRec() = default;
 
 const char* Cfg_CategoriesRec::GetFilename() {
     return "DBFilesClient\\Cfg_Categories.dbc";

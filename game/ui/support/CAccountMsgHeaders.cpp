@@ -144,8 +144,7 @@ int32_t CAccountMsgHeaders::SetMsgRead(int32_t index) {
     return 1;
 }
 
-CAccountMsgHeaders::~CAccountMsgHeaders() {
-}
+CAccountMsgHeaders::~CAccountMsgHeaders() = default;
 
 int32_t CAccountMsgHeaders::LoadHeaders() {
     if (this->m_eState == CKBPage::KBState_LoadInProgress || this->m_inQueue) {
@@ -432,8 +431,7 @@ void AccountMsg_UnregisterScriptFunctions() {
 
 CAccountMsgBody g_accountMsgBody;
 
-CAccountMsgBody::~CAccountMsgBody() {
-}
+CAccountMsgBody::~CAccountMsgBody() = default;
 
 int32_t CAccountMsgBody::LoadBody(int32_t messageId) {
     if (this->m_eState == CKBPage::KBState_LoadInProgress || this->m_inQueue) {

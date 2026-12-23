@@ -1,11 +1,9 @@
 #include "game/data/records/SpellCategoryRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SpellCategoryRec::SpellCategoryRec() {
-}
+SpellCategoryRec::SpellCategoryRec() = default;
 
-SpellCategoryRec::~SpellCategoryRec() {
-}
+SpellCategoryRec::~SpellCategoryRec() = default;
 
 const char* SpellCategoryRec::GetFilename() {
     return "DBFilesClient\\SpellCategory.dbc";

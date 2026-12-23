@@ -1,11 +1,9 @@
 #include "game/data/records/ItemVisualEffectsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-ItemVisualEffectsRec::ItemVisualEffectsRec() {
-}
+ItemVisualEffectsRec::ItemVisualEffectsRec() = default;
 
-ItemVisualEffectsRec::~ItemVisualEffectsRec() {
-}
+ItemVisualEffectsRec::~ItemVisualEffectsRec() = default;
 
 const char* ItemVisualEffectsRec::GetFilename() {
     return "DBFilesClient\\ItemVisualEffects.dbc";

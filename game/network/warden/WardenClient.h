@@ -68,7 +68,7 @@ namespace WardenClient {
     };
 }
 
-typedef WardenModule* (__fastcall* WARDENMODULEEXPORT)(WardenClient::Library* library);
+using WARDENMODULEEXPORT = WardenModule* (__fastcall*)(WardenClient::Library* library);
 
 void WardenClient_Destroy();
 bool WardenClient_Initialize();

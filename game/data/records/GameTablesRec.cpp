@@ -1,11 +1,9 @@
 #include "game/data/records/GameTablesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-GameTablesRec::GameTablesRec() {
-}
+GameTablesRec::GameTablesRec() = default;
 
-GameTablesRec::~GameTablesRec() {
-}
+GameTablesRec::~GameTablesRec() = default;
 
 const char* GameTablesRec::GetFilename() {
     return "DBFilesClient\\GameTables.dbc";

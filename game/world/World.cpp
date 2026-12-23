@@ -900,7 +900,7 @@ void World::Preload(const C3Vector& position, BOOL showLoading) {
         World::s_loadProgressCallback = LoadingScreenWorldCallback;
         World::s_loadProgressParam = nullptr;
         AsyncFileReadSetProgressCallback(LoadingScreenAsyncCallback, nullptr);
-        LoadingScreenEnable(s_mapId, 1);
+        LoadingScreenEnable(s_mapId, true);
     }
 
     CMap::Preload();
@@ -1695,15 +1695,15 @@ bool World::IsValidPosition(float x, float y, float z, float margin) {
         float v5 = -(x - HALF_WORLD_SIZE);
 
         if (margin > v4) {
-            return 0;
+            return false;
         }
 
         if (34133.332f - margin > v4 && margin <= v5 && v5 < 34133.332f - margin) {
-            return 1;
+            return true;
         }
     }
 
-    return 0;
+    return false;
 }
 
 
@@ -1728,7 +1728,7 @@ bool World::GetFacets(CAaBox* queryBox, CAaBox* box, FacetData* facets, uint32_t
     facetData.facets.SetCount(0);
     facetData.facetIds.SetCount(0);
     if (!CMap::GetFacets(queryBox, box, &facetData, flags, status))
-        return 0;
+        return false;
 
     for (int32_t i = 0; i < facetData.facets.Count(); i++) {
         if (facetData.facets[i].plane.n.z >= 0.64278764f) {
@@ -1736,7 +1736,7 @@ bool World::GetFacets(CAaBox* queryBox, CAaBox* box, FacetData* facets, uint32_t
             facets->facetIds.Add(1, &facetData.facetIds[i]);
         }
     }
-    return 1;
+    return true;
 }
 
 

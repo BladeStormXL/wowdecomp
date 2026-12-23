@@ -1,11 +1,9 @@
 #include "game/data/records/WorldMapContinentRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-WorldMapContinentRec::WorldMapContinentRec() {
-}
+WorldMapContinentRec::WorldMapContinentRec() = default;
 
-WorldMapContinentRec::~WorldMapContinentRec() {
-}
+WorldMapContinentRec::~WorldMapContinentRec() = default;
 
 const char* WorldMapContinentRec::GetFilename() {
     return "DBFilesClient\\WorldMapContinent.dbc";

@@ -17,7 +17,7 @@
  *   functions in debug-feature builds. One function of the device is made for the loops: CGxDevice::PlaceBonesEarly.
  */
 namespace Jobs {
-    typedef void (*RangeFunc)(void* context, uint32_t begin, uint32_t end);
+    using RangeFunc = void (*)(void* context, uint32_t begin, uint32_t end);
 
     /**
      * Starts the threads: as many as Processor::GetWorkerCount() says, which follows the layout of the cores this process
@@ -50,7 +50,7 @@ namespace Jobs {
     /** ForRange with a callable: func(begin, end). */
     template <class F>
     void For(uint32_t count, uint32_t grain, F&& func) {
-        typedef std::remove_reference_t<F> Func;
+        using Func = std::remove_reference_t<F>;
         ForRange(count, grain, [](void* context, uint32_t begin, uint32_t end) { (*static_cast<Func*>(context))(begin, end); }, const_cast<void*>(static_cast<const void*>(&func)));
     }
 

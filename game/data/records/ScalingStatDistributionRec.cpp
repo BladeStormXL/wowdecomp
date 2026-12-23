@@ -1,11 +1,9 @@
 #include "game/data/records/ScalingStatDistributionRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-ScalingStatDistributionRec::ScalingStatDistributionRec() {
-}
+ScalingStatDistributionRec::ScalingStatDistributionRec() = default;
 
-ScalingStatDistributionRec::~ScalingStatDistributionRec() {
-}
+ScalingStatDistributionRec::~ScalingStatDistributionRec() = default;
 
 const char* ScalingStatDistributionRec::GetFilename() {
     return "DBFilesClient\\ScalingStatDistribution.dbc";

@@ -1,11 +1,9 @@
 #include "game/data/records/UnitBloodRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-UnitBloodRec::UnitBloodRec() {
-}
+UnitBloodRec::UnitBloodRec() = default;
 
-UnitBloodRec::~UnitBloodRec() {
-}
+UnitBloodRec::~UnitBloodRec() = default;
 
 const char* UnitBloodRec::GetFilename() {
     return "DBFilesClient\\UnitBlood.dbc";

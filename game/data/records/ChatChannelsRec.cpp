@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-ChatChannelsRec::ChatChannelsRec() {
-}
+ChatChannelsRec::ChatChannelsRec() = default;
 
-ChatChannelsRec::~ChatChannelsRec() {
-}
+ChatChannelsRec::~ChatChannelsRec() = default;
 
 const char* ChatChannelsRec::GetFilename() {
     return "DBFilesClient\\ChatChannels.dbc";

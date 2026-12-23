@@ -1,11 +1,9 @@
 #include "game/data/records/TerrainTypeSoundsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-TerrainTypeSoundsRec::TerrainTypeSoundsRec() {
-}
+TerrainTypeSoundsRec::TerrainTypeSoundsRec() = default;
 
-TerrainTypeSoundsRec::~TerrainTypeSoundsRec() {
-}
+TerrainTypeSoundsRec::~TerrainTypeSoundsRec() = default;
 
 const char* TerrainTypeSoundsRec::GetFilename() {
     return "DBFilesClient\\TerrainTypeSounds.dbc";

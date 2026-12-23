@@ -61,7 +61,7 @@ struct CLICKFRAME : public TSHashObject<CLICKFRAME, HASHKEY_STR> {
 
 class CGUIBindingsStatus : public CStatus {
     public:
-    virtual void Add(STATUS_TYPE severity, const char* format, ...);
+    void Add(STATUS_TYPE severity, const char* format, ...) override;
 };
 
 class CGUIBindings {

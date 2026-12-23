@@ -1,11 +1,9 @@
 #include "game/data/records/SpamMessagesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SpamMessagesRec::SpamMessagesRec() {
-}
+SpamMessagesRec::SpamMessagesRec() = default;
 
-SpamMessagesRec::~SpamMessagesRec() {
-}
+SpamMessagesRec::~SpamMessagesRec() = default;
 
 const char* SpamMessagesRec::GetFilename() {
     return "DBFilesClient\\SpamMessages.dbc";

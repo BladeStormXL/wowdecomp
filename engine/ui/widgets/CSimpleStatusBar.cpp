@@ -49,8 +49,7 @@ void CSimpleStatusBar::RunOnMinMaxChangedScript() {
     }
 }
 
-CSimpleStatusBar::~CSimpleStatusBar() {
-}
+CSimpleStatusBar::~CSimpleStatusBar() = default;
 
 void CSimpleStatusBar::SetStatusBarColor(const CImVector& color) {
     if (this->m_barTexture) {

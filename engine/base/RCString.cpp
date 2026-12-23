@@ -10,8 +10,7 @@ RCString::RCString() {
     this->Copy(nullptr);
 }
 
-RCString::~RCString() {
-}
+RCString::~RCString() = default;
 
 void RCString::Copy(const RCString& source) {
     this->m_str = source.m_str;

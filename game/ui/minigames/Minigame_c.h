@@ -54,7 +54,7 @@ class CMinigame_C : public MiniGameData {
 class CMinigameTicTacToe_C : public CMinigame_C, CMinigameTicTacToe {
     public:
     CMinigameTicTacToe_C(uint64_t guid);
-    virtual void UpdateState(CDataStore* msg);
-    virtual bool ValidateMoveClient(uint8_t moveType, int32_t param);
-    virtual int32_t PushStateToLua(lua_State* L);
+    void UpdateState(CDataStore* msg) override;
+    bool ValidateMoveClient(uint8_t moveType, int32_t param) override;
+    int32_t PushStateToLua(lua_State* L) override;
 };

@@ -129,8 +129,7 @@ class CDetailDoodadInst {
     void Free();
 };
 
-inline CDetailDoodadInstAdd::CDetailDoodadInstAdd() {
-}
+inline CDetailDoodadInstAdd::CDetailDoodadInstAdd() = default;
 
 inline void CDetailDoodadInstBatch::FreeBuffers() {
     if (!this->m_vertexBuf) {

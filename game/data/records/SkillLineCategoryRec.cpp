@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-SkillLineCategoryRec::SkillLineCategoryRec() {
-}
+SkillLineCategoryRec::SkillLineCategoryRec() = default;
 
-SkillLineCategoryRec::~SkillLineCategoryRec() {
-}
+SkillLineCategoryRec::~SkillLineCategoryRec() = default;
 
 const char* SkillLineCategoryRec::GetFilename() {
     return "DBFilesClient\\SkillLineCategory.dbc";

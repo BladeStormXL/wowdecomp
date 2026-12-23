@@ -25,7 +25,7 @@ class CSimpleFontStringRecord : public CSimpleFontString, public TRefCnt {
     public:
     static void operator delete(void* ptr);
 
-    virtual ~CSimpleFontStringRecord();
+    ~CSimpleFontStringRecord() override;
 
     CSimpleFontStringRecord(CSimpleFrame* frame, uint32_t drawLayer, bool show);
 };
@@ -50,7 +50,7 @@ class CSimpleMessageScrollFrameDisplayNode : public TRefCnt {
     CSimpleFontStringRecord* string;
     CSimpleMessageScrollFrameLine* line;
 
-    virtual ~CSimpleMessageScrollFrameDisplayNode();
+    ~CSimpleMessageScrollFrameDisplayNode() override;
 
     CSimpleMessageScrollFrameDisplayNode();
     CSimpleMessageScrollFrameDisplayNode(const CSimpleMessageScrollFrameDisplayNode& source);
@@ -95,19 +95,19 @@ class CSimpleMessageScrollFrame : public CSimpleHyperlinkedFrame, public CSimple
     SimpleMessageFrameInsertMode m_insertMode;
     bool m_hyperlinksEnabled;
 
-    virtual ~CSimpleMessageScrollFrame();
-    virtual int32_t GetScriptMetaTable();
-    virtual FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data);
-    virtual bool IsA(int32_t type);
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
-    virtual void GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse);
-    virtual void OnLayerShow();
-    virtual void OnLayerUpdate(float elapsedSec);
-    virtual void OnScreenSizeChanged();
-    virtual void LoadXML(XMLNode* node, CStatus* status);
-    virtual void OnFrameSizeChanged(const CRect& rect);
-    virtual void FontUpdated(CSimpleFontedFrameFont* font, int32_t flags);
+    ~CSimpleMessageScrollFrame() override;
+    int32_t GetScriptMetaTable() override;
+    FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) override;
+    bool IsA(int32_t type) override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
+    void GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse) override;
+    void OnLayerShow() override;
+    void OnLayerUpdate(float elapsedSec) override;
+    void OnScreenSizeChanged() override;
+    void LoadXML(XMLNode* node, CStatus* status) override;
+    void OnFrameSizeChanged(const CRect& rect) override;
+    void FontUpdated(CSimpleFontedFrameFont* font, int32_t flags) override;
 
     CSimpleMessageScrollFrame(CSimpleFrame* parent, int32_t maxLines);
     void AddMessage(const char* text, const CImVector& color, int32_t typeID, int32_t addToTop, int32_t accessID, int32_t extraData);

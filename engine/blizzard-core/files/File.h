@@ -88,7 +88,7 @@ struct FileError {
     ~FileError();
 };
 
-typedef bool (*IOFunc)(Blizzard::File::StreamRecord* file, void* buffer, OVERLAPPED* overlapped, int32_t* count);
+using IOFunc = bool (*)(Blizzard::File::StreamRecord* file, void* buffer, OVERLAPPED* overlapped, int32_t* count);
 
 extern Blizzard::Thread::LocalObject<FileError> s_error;
 extern const Blizzard::File::FileInfo s_noinfo;

@@ -44,8 +44,8 @@ enum : uint32_t {
     OSGUI_FILTER_PRINTABLE_ASCII = 0x40,
 };
 
-typedef void* OsGuiHandle;
-typedef void* OsGuiTreeItem;
+using OsGuiHandle = void*;
+using OsGuiTreeItem = void*;
 
 class COsDialog;
 class COsMenu;
@@ -58,7 +58,7 @@ struct OsGuiCallbackParams {
     void* user;
 };
 
-typedef void (*OsGuiCallback)(const OsGuiCallbackParams& params);
+using OsGuiCallback = void (*)(const OsGuiCallbackParams& params);
 
 struct OsGuiCallbackInfo {
     OsGuiCallback function; // Preserve the current callback calling convention.

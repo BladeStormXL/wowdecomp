@@ -1,11 +1,9 @@
 #include "game/data/records/BankBagSlotPricesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-BankBagSlotPricesRec::BankBagSlotPricesRec() {
-}
+BankBagSlotPricesRec::BankBagSlotPricesRec() = default;
 
-BankBagSlotPricesRec::~BankBagSlotPricesRec() {
-}
+BankBagSlotPricesRec::~BankBagSlotPricesRec() = default;
 
 const char* BankBagSlotPricesRec::GetFilename() {
     return "DBFilesClient\\BankBagSlotPrices.dbc";

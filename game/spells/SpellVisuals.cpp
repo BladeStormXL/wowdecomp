@@ -748,7 +748,7 @@ void BlizzardObject::SetFrameOfReference(const C44Matrix* matrix) {
     sphere.r = this->radius;
     sphere.c = C3Vector(0.0f, 0.0f, 0.0f);
     CAaBox box = sphere.Box();
-    CMap::ObjectUpdate(this->entity, transform, box, sphere, sphere.c, 0, 0xFFFFFFFF);
+    CMap::ObjectUpdate(this->entity, transform, box, sphere, sphere.c, false, 0xFFFFFFFF);
 }
 
 void BlizzardObject::Render(BOOL visible) {
@@ -834,7 +834,7 @@ void BlizzardObject::Init(const C3Vector* position, const char* modelName, float
     sphere.r = radius;
     sphere.c = C3Vector(0.0f, 0.0f, 0.0f);
     CAaBox box = sphere.Box();
-    CMap::ObjectUpdate(this->entity, transform, box, sphere, sphere.c, 0, 0xFFFFFFFF);
+    CMap::ObjectUpdate(this->entity, transform, box, sphere, sphere.c, false, 0xFFFFFFFF);
 }
 
 BlizzardObject::~BlizzardObject() {

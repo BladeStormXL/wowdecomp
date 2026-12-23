@@ -1,11 +1,9 @@
 #include "game/data/records/HolidaysRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-HolidaysRec::HolidaysRec() {
-}
+HolidaysRec::HolidaysRec() = default;
 
-HolidaysRec::~HolidaysRec() {
-}
+HolidaysRec::~HolidaysRec() = default;
 
 const char* HolidaysRec::GetFilename() {
     return "DBFilesClient\\Holidays.dbc";

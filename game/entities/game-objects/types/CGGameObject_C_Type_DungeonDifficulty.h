@@ -8,11 +8,11 @@ class CGGameObject_C_Type_DungeonDifficulty : public CGGameObject_C_TypeBase {
     public:
     SI2SoundHandle m_sound;
 
-    virtual ~CGGameObject_C_Type_DungeonDifficulty();
-    virtual bool CanUse() const;
-    virtual float GetBaseAlpha() const;
-    virtual void HandleAnimEvent(uint32_t eventId, uint32_t data, const C3Vector& position, uint32_t time);
-    virtual void UpdateDisplay(uint32_t now);
+    ~CGGameObject_C_Type_DungeonDifficulty() override;
+    bool CanUse() const override;
+    float GetBaseAlpha() const override;
+    void HandleAnimEvent(uint32_t eventId, uint32_t data, const C3Vector& position, uint32_t time) override;
+    void UpdateDisplay(uint32_t now) override;
 
     CGGameObject_C_Type_DungeonDifficulty(CGGameObject_C* owner);
     int32_t GetMapID() const;

@@ -1,11 +1,9 @@
 #include "game/data/records/PvpDifficultyRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-PvpDifficultyRec::PvpDifficultyRec() {
-}
+PvpDifficultyRec::PvpDifficultyRec() = default;
 
-PvpDifficultyRec::~PvpDifficultyRec() {
-}
+PvpDifficultyRec::~PvpDifficultyRec() = default;
 
 const char* PvpDifficultyRec::GetFilename() {
     return "DBFilesClient\\PvpDifficulty.dbc";

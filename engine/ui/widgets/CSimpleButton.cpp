@@ -359,8 +359,7 @@ void CSimpleButton::RunOnDoubleClickScript(const char* btn) {
     }
 }
 
-CSimpleButton::~CSimpleButton() {
-}
+CSimpleButton::~CSimpleButton() = default;
 
 const char* CSimpleButton::GetObjectTypeName() {
     return CSimpleButton::s_objectTypeName;

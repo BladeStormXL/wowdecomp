@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-WorldStateUIRec::WorldStateUIRec() {
-}
+WorldStateUIRec::WorldStateUIRec() = default;
 
-WorldStateUIRec::~WorldStateUIRec() {
-}
+WorldStateUIRec::~WorldStateUIRec() = default;
 
 const char* WorldStateUIRec::GetFilename() {
     return "DBFilesClient\\WorldStateUI.dbc";

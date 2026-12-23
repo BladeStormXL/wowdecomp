@@ -44,19 +44,19 @@ class CSimpleColorSelect : public CSimpleFrame {
     CImVector m_valueColor;
     FrameScript_Object::ScriptIx m_onColorSelect;
 
-    virtual ~CSimpleColorSelect();
-    virtual int32_t GetScriptMetaTable();
-    virtual FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data);
-    virtual bool IsA(int32_t type);
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
-    virtual void GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse);
-    virtual void UnregisterRegion(CSimpleRegion* region);
-    virtual void OnLayerHide();
-    virtual int32_t OnLayerTrackUpdate(const CMouseEvent& evt);
-    virtual int32_t OnLayerMouseDown(const CMouseEvent& evt, const char* btn);
-    virtual int32_t OnLayerMouseUp(const CMouseEvent& evt, const char* btn);
-    virtual void LoadXML(XMLNode* node, CStatus* status);
+    ~CSimpleColorSelect() override;
+    int32_t GetScriptMetaTable() override;
+    FrameScript_Object::ScriptIx* GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) override;
+    bool IsA(int32_t type) override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
+    void GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse) override;
+    void UnregisterRegion(CSimpleRegion* region) override;
+    void OnLayerHide() override;
+    int32_t OnLayerTrackUpdate(const CMouseEvent& evt) override;
+    int32_t OnLayerMouseDown(const CMouseEvent& evt, const char* btn) override;
+    int32_t OnLayerMouseUp(const CMouseEvent& evt, const char* btn) override;
+    void LoadXML(XMLNode* node, CStatus* status) override;
 
     CSimpleColorSelect(CSimpleFrame* parent);
     void RepositionValueThumb();

@@ -562,7 +562,7 @@ void CGMinimapFrame::SetTrackingSpell(int32_t spellId) {
     CGMinimapFrame::s_trackingSpell = spellId;
 
     if (spellId) {
-        CGMinimapFrame::LoadTrackingInfo(0);
+        CGMinimapFrame::LoadTrackingInfo(nullptr);
     } else {
         Script_SendUniqueSignal(SCRIPT_EVENT_MINIMAP_UPDATE_TRACKING);
     }

@@ -763,8 +763,7 @@ IWEncoder::IWEncoder() {
     this->m_checkBitCount = 0;
 }
 
-IWEncoder::~IWEncoder() {
-}
+IWEncoder::~IWEncoder() = default;
 
 void IWEncoder::Reset() {
     if (this->m_encoded) {
@@ -780,8 +779,7 @@ IWLdpcEncoder::IWLdpcEncoder() {
     this->m_bitNodes = nullptr;
 }
 
-IWLdpcEncoder::~IWLdpcEncoder() {
-}
+IWLdpcEncoder::~IWLdpcEncoder() = default;
 
 void IWLdpcEncoder::Reset() {
     if (this->m_checkNodes) {

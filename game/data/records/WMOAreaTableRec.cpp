@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-WMOAreaTableRec::WMOAreaTableRec() {
-}
+WMOAreaTableRec::WMOAreaTableRec() = default;
 
-WMOAreaTableRec::~WMOAreaTableRec() {
-}
+WMOAreaTableRec::~WMOAreaTableRec() = default;
 
 const char* WMOAreaTableRec::GetFilename() {
     return "DBFilesClient\\WMOAreaTable.dbc";

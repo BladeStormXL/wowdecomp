@@ -1,11 +1,9 @@
 #include "game/data/records/SoundEmittersRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SoundEmittersRec::SoundEmittersRec() {
-}
+SoundEmittersRec::SoundEmittersRec() = default;
 
-SoundEmittersRec::~SoundEmittersRec() {
-}
+SoundEmittersRec::~SoundEmittersRec() = default;
 
 const char* SoundEmittersRec::GetFilename() {
     return "DBFilesClient\\SoundEmitters.dbc";

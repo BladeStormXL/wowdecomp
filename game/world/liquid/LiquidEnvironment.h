@@ -15,9 +15,9 @@ namespace Liquid {
         int32_t m_interiorFog;
         int32_t m_customLight;
 
-        virtual void Release();
-        virtual void SetInteriorFog(int32_t interiorFog);
-        virtual void SelectLights(CM2Lighting* lighting);
+        void Release() override;
+        void SetInteriorFog(int32_t interiorFog) override;
+        void SelectLights(CM2Lighting* lighting) override;
     };
 
     extern CDataAllocator s_clientEnvironmentAllocator;

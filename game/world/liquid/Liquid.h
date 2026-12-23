@@ -91,9 +91,9 @@ namespace Liquid {
         public:
         static CMaterialProcWater* Create();
 
-        virtual ~CMaterialProcWater();
-        virtual void Release();
-        virtual void Render(IEnvironment* environment, IGeomFactory* geomFactory, IInstanceParams* waveManager, const C3Vector& cameraPos, const C44Matrix* transform, const CAaSphere* bounds, CMaterialSettings* settings);
+        ~CMaterialProcWater() override;
+        void Release() override;
+        void Render(IEnvironment* environment, IGeomFactory* geomFactory, IInstanceParams* waveManager, const C3Vector& cameraPos, const C44Matrix* transform, const CAaSphere* bounds, CMaterialSettings* settings) override;
 
         private:
         static CGxShader* s_vertexShaders[4];
@@ -106,17 +106,17 @@ namespace Liquid {
         public:
         static CMaterialProcWaterFFP* Create();
 
-        virtual void Release();
-        virtual void Render(IEnvironment* environment, IGeomFactory* geomFactory, IInstanceParams* waveManager, const C3Vector& cameraPos, const C44Matrix* transform, const CAaSphere* bounds, CMaterialSettings* settings);
+        void Release() override;
+        void Render(IEnvironment* environment, IGeomFactory* geomFactory, IInstanceParams* waveManager, const C3Vector& cameraPos, const C44Matrix* transform, const CAaSphere* bounds, CMaterialSettings* settings) override;
     };
 
     class CMaterialWater : public IMaterial {
         public:
         static CMaterialWater* Create();
 
-        virtual ~CMaterialWater();
-        virtual void Release();
-        virtual void Render(IEnvironment* environment, IGeomFactory* geomFactory, IInstanceParams* waveManager, const C3Vector& cameraPos, const C44Matrix* transform, const CAaSphere* bounds, CMaterialSettings* settings);
+        ~CMaterialWater() override;
+        void Release() override;
+        void Render(IEnvironment* environment, IGeomFactory* geomFactory, IInstanceParams* waveManager, const C3Vector& cameraPos, const C44Matrix* transform, const CAaSphere* bounds, CMaterialSettings* settings) override;
 
         private:
         static CGxShader* s_vertexShaders[4];
@@ -129,9 +129,9 @@ namespace Liquid {
         public:
         static CMaterialWaterNoSpec* Create();
 
-        virtual ~CMaterialWaterNoSpec();
-        virtual void Release();
-        virtual void Render(IEnvironment* environment, IGeomFactory* geomFactory, IInstanceParams* waveManager, const C3Vector& cameraPos, const C44Matrix* transform, const CAaSphere* bounds, CMaterialSettings* settings);
+        ~CMaterialWaterNoSpec() override;
+        void Release() override;
+        void Render(IEnvironment* environment, IGeomFactory* geomFactory, IInstanceParams* waveManager, const C3Vector& cameraPos, const C44Matrix* transform, const CAaSphere* bounds, CMaterialSettings* settings) override;
 
         private:
         static CGxShader* s_vertexShaders[4];
@@ -144,8 +144,8 @@ namespace Liquid {
         public:
         static CMaterialWaterFFP* Create();
 
-        virtual void Release();
-        virtual void Render(IEnvironment* environment, IGeomFactory* geomFactory, IInstanceParams* waveManager, const C3Vector& cameraPos, const C44Matrix* transform, const CAaSphere* bounds, CMaterialSettings* settings);
+        void Release() override;
+        void Render(IEnvironment* environment, IGeomFactory* geomFactory, IInstanceParams* waveManager, const C3Vector& cameraPos, const C44Matrix* transform, const CAaSphere* bounds, CMaterialSettings* settings) override;
     };
 
     class CMaterialMagma : public IMaterial {
@@ -156,9 +156,9 @@ namespace Liquid {
 
         static CMaterialMagma* Create();
 
-        virtual ~CMaterialMagma();
-        virtual void Release();
-        virtual void Render(IEnvironment* environment, IGeomFactory* geomFactory, IInstanceParams* waveManager, const C3Vector& cameraPos, const C44Matrix* transform, const CAaSphere* bounds, CMaterialSettings* settings);
+        ~CMaterialMagma() override;
+        void Release() override;
+        void Render(IEnvironment* environment, IGeomFactory* geomFactory, IInstanceParams* waveManager, const C3Vector& cameraPos, const C44Matrix* transform, const CAaSphere* bounds, CMaterialSettings* settings) override;
 
         CMaterialMagma();
     };
@@ -167,8 +167,8 @@ namespace Liquid {
         public:
         static CMaterialMagmaFFP* Create();
 
-        virtual void Release();
-        virtual void Render(IEnvironment* environment, IGeomFactory* geomFactory, IInstanceParams* waveManager, const C3Vector& cameraPos, const C44Matrix* transform, const CAaSphere* bounds, CMaterialSettings* settings);
+        void Release() override;
+        void Render(IEnvironment* environment, IGeomFactory* geomFactory, IInstanceParams* waveManager, const C3Vector& cameraPos, const C44Matrix* transform, const CAaSphere* bounds, CMaterialSettings* settings) override;
     };
 
     class IVertexData {
@@ -186,9 +186,9 @@ namespace Liquid {
         const uint8_t* vtxData;
         uint32_t format; // LIQUID_VERTEX_FORMAT values in the native unsigned DWORD carrier.
 
-        virtual float GetHeight(uint32_t index);
-        virtual uint8_t GetDepth(uint32_t index);
-        virtual const uint16_t* GetTexCoord(uint32_t index);
+        float GetHeight(uint32_t index) override;
+        uint8_t GetDepth(uint32_t index) override;
+        const uint16_t* GetTexCoord(uint32_t index) override;
 
         CChunkVertexData(const uint8_t* data, uint32_t format);
     };
@@ -201,9 +201,9 @@ namespace Liquid {
         const SMLiquidInstance* instDesc;
         uint32_t vertexCount;
 
-        virtual float GetHeight(uint32_t index);
-        virtual uint8_t GetDepth(uint32_t index);
-        virtual const uint16_t* GetTexCoord(uint32_t index);
+        float GetHeight(uint32_t index) override;
+        uint8_t GetDepth(uint32_t index) override;
+        const uint16_t* GetTexCoord(uint32_t index) override;
 
         CInstanceVertexData(const CAreaData* areaData, const SMLiquidInstance* instance);
     };
@@ -276,7 +276,7 @@ namespace Liquid {
 
     class CRenderer {
         public:
-        typedef int32_t (*DrawListSorter)(const void* a, const void* b);
+        using DrawListSorter = int32_t (*)(const void* a, const void* b);
 
         static DrawListSorter s_drawListSorter[2];
 
@@ -355,5 +355,4 @@ namespace Liquid {
     float WorldCoordScale();
 }
 
-inline Liquid::IVertexData::~IVertexData() {
-}
+inline Liquid::IVertexData::~IVertexData() = default;

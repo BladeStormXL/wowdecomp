@@ -270,8 +270,7 @@ void Grunt::Timer::Insert(Grunt::Timer::Event& event) {
     this->m_lock.Leave();
 }
 
-Grunt::Pending::~Pending() {
-}
+Grunt::Pending::~Pending() = default;
 
 int32_t Grunt::Timer::Pump() {
     this->m_lock.Enter();

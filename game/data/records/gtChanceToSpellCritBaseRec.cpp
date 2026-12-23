@@ -1,11 +1,9 @@
 #include "game/data/records/gtChanceToSpellCritBaseRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-gtChanceToSpellCritBaseRec::gtChanceToSpellCritBaseRec() {
-}
+gtChanceToSpellCritBaseRec::gtChanceToSpellCritBaseRec() = default;
 
-gtChanceToSpellCritBaseRec::~gtChanceToSpellCritBaseRec() {
-}
+gtChanceToSpellCritBaseRec::~gtChanceToSpellCritBaseRec() = default;
 
 const char* gtChanceToSpellCritBaseRec::GetFilename() {
     return "DBFilesClient\\gtChanceToSpellCritBase.dbc";

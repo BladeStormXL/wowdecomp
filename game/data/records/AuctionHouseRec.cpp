@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-AuctionHouseRec::AuctionHouseRec() {
-}
+AuctionHouseRec::AuctionHouseRec() = default;
 
-AuctionHouseRec::~AuctionHouseRec() {
-}
+AuctionHouseRec::~AuctionHouseRec() = default;
 
 const char* AuctionHouseRec::GetFilename() {
     return "DBFilesClient\\AuctionHouse.dbc";

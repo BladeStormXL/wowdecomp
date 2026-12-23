@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-FactionRec::FactionRec() {
-}
+FactionRec::FactionRec() = default;
 
-FactionRec::~FactionRec() {
-}
+FactionRec::~FactionRec() = default;
 
 const char* FactionRec::GetFilename() {
     return "DBFilesClient\\Faction.dbc";

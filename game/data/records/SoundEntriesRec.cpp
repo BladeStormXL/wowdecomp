@@ -1,11 +1,9 @@
 #include "game/data/records/SoundEntriesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SoundEntriesRec::SoundEntriesRec() {
-}
+SoundEntriesRec::SoundEntriesRec() = default;
 
-SoundEntriesRec::~SoundEntriesRec() {
-}
+SoundEntriesRec::~SoundEntriesRec() = default;
 
 const char* SoundEntriesRec::GetFilename() {
     return "DBFilesClient\\SoundEntries.dbc";

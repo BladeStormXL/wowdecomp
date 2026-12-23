@@ -209,5 +209,4 @@ void WowConnectionNet::Stop() {
     }
 }
 
-WowConnectionNet::~WowConnectionNet() {
-}
+WowConnectionNet::~WowConnectionNet() = default;

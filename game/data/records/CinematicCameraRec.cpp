@@ -1,11 +1,9 @@
 #include "game/data/records/CinematicCameraRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-CinematicCameraRec::CinematicCameraRec() {
-}
+CinematicCameraRec::CinematicCameraRec() = default;
 
-CinematicCameraRec::~CinematicCameraRec() {
-}
+CinematicCameraRec::~CinematicCameraRec() = default;
 
 const char* CinematicCameraRec::GetFilename() {
     return "DBFilesClient\\CinematicCamera.dbc";

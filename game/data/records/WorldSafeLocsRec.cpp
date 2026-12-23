@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-WorldSafeLocsRec::WorldSafeLocsRec() {
-}
+WorldSafeLocsRec::WorldSafeLocsRec() = default;
 
-WorldSafeLocsRec::~WorldSafeLocsRec() {
-}
+WorldSafeLocsRec::~WorldSafeLocsRec() = default;
 
 const char* WorldSafeLocsRec::GetFilename() {
     return "DBFilesClient\\WorldSafeLocs.dbc";

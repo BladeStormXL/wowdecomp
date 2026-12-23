@@ -91,7 +91,7 @@ class CSimpleTop : public CLayoutFrame {
     uint32_t unused_1250;
     void (*m_actionBlockedCallback)(CScriptRegion* region);
 
-    virtual ~CSimpleTop();
+    ~CSimpleTop() override;
 
     CSimpleTop();
     // INLINED: reports a protected action that ProtectedFunctionsAllowed refused (name inferred).

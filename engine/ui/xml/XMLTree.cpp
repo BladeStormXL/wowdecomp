@@ -277,8 +277,7 @@ XMLNode* XMLTree_GetRoot(XMLTree* tree) {
     return tree->m_root;
 }
 
-XMLNodeData::~XMLNodeData() {
-}
+XMLNodeData::~XMLNodeData() = default;
 
 void XMLNodeData::Release() {
 }

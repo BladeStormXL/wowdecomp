@@ -229,14 +229,14 @@ enum EVENTID {
     // EVENT_ID_WOW_Q_IDLE = 26,
 };
 
-typedef int32_t (*EVENTHANDLERFUNC)(const void* data, void* param);
-typedef int32_t (*EVENTHANDLERGUIDFUNC)(const void* data, uint64_t guid, void* param);
+using EVENTHANDLERFUNC = int32_t (*)(const void* data, void* param);
+using EVENTHANDLERGUIDFUNC = int32_t (*)(const void* data, uint64_t guid, void* param);
 
 struct HEVENTCONTEXT__ {
     int32_t unused;
 };
 
-typedef HEVENTCONTEXT__* HEVENTCONTEXT;
+using HEVENTCONTEXT = HEVENTCONTEXT__*;
 
 struct EVENT_DATA_CHAR {
     int32_t ch;

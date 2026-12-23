@@ -1,11 +1,9 @@
 #include "game/data/records/WorldStateZoneSoundsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-WorldStateZoneSoundsRec::WorldStateZoneSoundsRec() {
-}
+WorldStateZoneSoundsRec::WorldStateZoneSoundsRec() = default;
 
-WorldStateZoneSoundsRec::~WorldStateZoneSoundsRec() {
-}
+WorldStateZoneSoundsRec::~WorldStateZoneSoundsRec() = default;
 
 const char* WorldStateZoneSoundsRec::GetFilename() {
     return "DBFilesClient\\WorldStateZoneSounds.dbc";

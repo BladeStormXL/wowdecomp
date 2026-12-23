@@ -1,11 +1,9 @@
 #include "game/data/records/AnimationDataRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-AnimationDataRec::AnimationDataRec() {
-}
+AnimationDataRec::AnimationDataRec() = default;
 
-AnimationDataRec::~AnimationDataRec() {
-}
+AnimationDataRec::~AnimationDataRec() = default;
 
 const char* AnimationDataRec::GetFilename() {
     return "DBFilesClient\\AnimationData.dbc";

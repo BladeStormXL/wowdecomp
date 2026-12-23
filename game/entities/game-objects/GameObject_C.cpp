@@ -764,8 +764,7 @@ CGGameObject_C_TypeBase::CGGameObject_C_TypeBase(CGGameObject_C* owner) {
     this->m_interactDistance = MAX_LOOT_DISTANCE;
 }
 
-CGGameObject_C_TypeBase::~CGGameObject_C_TypeBase() {
-}
+CGGameObject_C_TypeBase::~CGGameObject_C_TypeBase() = default;
 
 float CGGameObject_C_TypeBase::GetInteractDistance() const {
     return this->m_interactDistance;

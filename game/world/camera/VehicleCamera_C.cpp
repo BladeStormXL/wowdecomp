@@ -157,8 +157,7 @@ void CVehicleCamera_C::Destroy() {
     ObjectFree(heapId, memHandle);
 }
 
-CVehicleCamera_C::CVehicleCamera_C() {
-}
+CVehicleCamera_C::CVehicleCamera_C() = default;
 
 BOOL CVehicleCamera_C::IsHierarchyChasingFacing() const {
     const CVehicleCamera_C* camera = this;

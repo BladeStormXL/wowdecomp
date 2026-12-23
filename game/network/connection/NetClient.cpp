@@ -738,7 +738,7 @@ void NetClient::HandleSuspendComms(WowConnection* connection, CDataStore* msg) {
     ack.Put(serial);
     ack.Finalize();
     this->Send(&ack);
-    this->m_suspended = 1;
+    this->m_suspended = true;
 }
 
 void NetClient::HandleResumeComms(WowConnection* connection, CDataStore* msg) {
@@ -759,7 +759,7 @@ void NetClient::HandleResumeComms(WowConnection* connection, CDataStore* msg) {
         return;
     }
 
-    this->m_suspended = 0;
+    this->m_suspended = false;
 
     for (NetClient::HELDMESSAGE* held = this->m_heldMessages.Head(); held; held = this->m_heldMessages.DeleteNode(held)) {
         this->Send(&held->m_msg);
@@ -776,8 +776,7 @@ int32_t NetClient::DelayedDelete() {
     return 1;
 }
 
-NetClient::HELDMESSAGE::~HELDMESSAGE() {
-}
+NetClient::HELDMESSAGE::~HELDMESSAGE() = default;
 
 void NetClient::HandleRedirectClient(WowConnection* connection, CDataStore* msg) {
     uint32_t address = 0;

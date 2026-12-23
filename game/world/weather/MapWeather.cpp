@@ -160,8 +160,7 @@ CiRect* WeatherGrid::GetCellBounds(CiRect* bounds) {
     return bounds;
 }
 
-WeatherGridBase::~WeatherGridBase() {
-}
+WeatherGridBase::~WeatherGridBase() = default;
 
 WeatherGrid::WeatherGrid() {
     this->unused_0004 = 0.0f;

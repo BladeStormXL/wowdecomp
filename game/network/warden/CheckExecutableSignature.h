@@ -10,8 +10,8 @@ enum SCANDLL_RESULT : int32_t {
     SCANDLL_RESULT_UNKNOWN_3 = 3, // also reported as "TROJAN"
 };
 
-typedef int32_t (__stdcall* SCANDLL_SCANFUNC)(int32_t* type, char* hackName, uint32_t hackNameSize);
-typedef int32_t (__stdcall* SCANDLL_SCANFUNC2)(int32_t* type, int32_t* shouldBlockPlaying, char* hackName, uint32_t hackNameSize);
+using SCANDLL_SCANFUNC = int32_t (__stdcall*)(int32_t* type, char* hackName, uint32_t hackNameSize);
+using SCANDLL_SCANFUNC2 = int32_t (__stdcall*)(int32_t* type, int32_t* shouldBlockPlaying, char* hackName, uint32_t hackNameSize);
 
 bool CheckExecutableSignature(const char* fileName);
 // Value from the 3.0 check against 24 ('versionLength >= VERSION_STRING_LENGTH + 1').

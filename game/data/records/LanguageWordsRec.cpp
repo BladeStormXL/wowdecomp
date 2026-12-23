@@ -1,11 +1,9 @@
 #include "game/data/records/LanguageWordsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-LanguageWordsRec::LanguageWordsRec() {
-}
+LanguageWordsRec::LanguageWordsRec() = default;
 
-LanguageWordsRec::~LanguageWordsRec() {
-}
+LanguageWordsRec::~LanguageWordsRec() = default;
 
 const char* LanguageWordsRec::GetFilename() {
     return "DBFilesClient\\LanguageWords.dbc";

@@ -532,8 +532,7 @@ void CShaderEffect::SetAlphaRefDefault() {
     CShaderEffect::SetAlphaRef(alphaRef);
 }
 
-CShaderEffect::CShaderEffect() {
-}
+CShaderEffect::CShaderEffect() = default;
 
 LocalLights::LocalLights() {
     for (uint32_t i = 0; i < 4; i++) {

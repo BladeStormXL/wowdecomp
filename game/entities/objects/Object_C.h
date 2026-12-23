@@ -224,7 +224,7 @@ class CGObject_C : public CGObject, public TSHashObject<CGObject_C, CHashKeyGUID
     uint8_t m_alphaScale;
     CObjectEffectManager* m_effectManager;
 
-    virtual ~CGObject_C();
+    ~CGObject_C() override;
     virtual void Disable();
     virtual void Reenable();
     virtual void PostReenable();

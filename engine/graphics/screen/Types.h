@@ -19,4 +19,4 @@ struct HLAYER__ {
     int32_t unused;
 };
 
-typedef HLAYER__* HLAYER;
+using HLAYER = HLAYER__*;

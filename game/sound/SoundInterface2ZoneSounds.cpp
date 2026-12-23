@@ -54,8 +54,7 @@ SI2ZoneSoundInfo::SI2ZoneSoundInfo() {
     this->m_reverb = -1;
 }
 
-SI2ZoneSoundInfo::~SI2ZoneSoundInfo() {
-}
+SI2ZoneSoundInfo::~SI2ZoneSoundInfo() = default;
 
 int32_t SI2::GetZoneReverb() {
     for (int32_t i = SI2::ZONE_SOUND_TYPE::SOURCE_OVERRIDE; i >= 0; i--) {
@@ -504,8 +503,7 @@ SI2ZoneSoundPair::SI2ZoneSoundPair() {
     this->m_next = 1;
 }
 
-SI2ZoneSoundPair::~SI2ZoneSoundPair() {
-}
+SI2ZoneSoundPair::~SI2ZoneSoundPair() = default;
 
 SI2ZoneSound::SI2ZoneSound() {
     this->m_soundKitId = 0;

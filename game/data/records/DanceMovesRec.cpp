@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-DanceMovesRec::DanceMovesRec() {
-}
+DanceMovesRec::DanceMovesRec() = default;
 
-DanceMovesRec::~DanceMovesRec() {
-}
+DanceMovesRec::~DanceMovesRec() = default;
 
 const char* DanceMovesRec::GetFilename() {
     return "DBFilesClient\\DanceMoves.dbc";

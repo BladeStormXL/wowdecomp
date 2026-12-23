@@ -15,7 +15,7 @@ namespace System_File { namespace Stacked { struct FileParms; }}
 
 namespace Blizzard {
 namespace File {
-typedef int32_t INODE;
+using INODE = int32_t;
 }
 }
 
@@ -68,7 +68,7 @@ union FileInfoMask {
 
 namespace System_File {
 namespace Stacked {
-typedef bool (*FileFunc)(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms);
+using FileFunc = bool (*)(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms);
 }
 }
 
@@ -120,19 +120,19 @@ struct Filesystem {
 
 namespace Blizzard {
 namespace File {
-typedef bool (*ProcessDirCallback_interface)(const Blizzard::File::ProcessDirParms& parms);
+using ProcessDirCallback_interface = bool (*)(const Blizzard::File::ProcessDirParms& parms);
 }
 }
 
 namespace Blizzard {
 namespace File {
-typedef Blizzard::File::ProcessDirCallback_interface ProcessDirCallback;
+using ProcessDirCallback = Blizzard::File::ProcessDirCallback_interface;
 }
 }
 
 namespace Blizzard {
 namespace File {
-typedef Blizzard::File::StreamRecord* Stream;
+using Stream = Blizzard::File::StreamRecord*;
 }
 }
 
@@ -178,7 +178,7 @@ namespace offset_in_Blizzard {
 namespace File {
 namespace Functions_to_System_File {
 namespace Stacked {
-typedef uintptr_t FileFunc;
+using FileFunc = uintptr_t;
 }
 }
 }

@@ -1,11 +1,9 @@
 #include "game/data/records/ScreenEffectRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-ScreenEffectRec::ScreenEffectRec() {
-}
+ScreenEffectRec::ScreenEffectRec() = default;
 
-ScreenEffectRec::~ScreenEffectRec() {
-}
+ScreenEffectRec::~ScreenEffectRec() = default;
 
 const char* ScreenEffectRec::GetFilename() {
     return "DBFilesClient\\ScreenEffect.dbc";

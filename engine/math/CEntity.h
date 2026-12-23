@@ -4,6 +4,5 @@
 // destructor.
 class CEntity {
     public:
-    virtual ~CEntity() {
-    }
+    virtual ~CEntity() = default;
 };

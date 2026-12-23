@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-TalentTabRec::TalentTabRec() {
-}
+TalentTabRec::TalentTabRec() = default;
 
-TalentTabRec::~TalentTabRec() {
-}
+TalentTabRec::~TalentTabRec() = default;
 
 const char* TalentTabRec::GetFilename() {
     return "DBFilesClient\\TalentTab.dbc";

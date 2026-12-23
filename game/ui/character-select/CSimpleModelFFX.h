@@ -53,13 +53,13 @@ class CSimpleModelFFX : public CSimpleModel {
 
     using CSimpleModel::SetModel;
 
-    virtual ~CSimpleModelFFX();
-    virtual int32_t GetScriptMetaTable();
-    virtual void OnLayerShow();
-    virtual void OnFrameRender(CRenderBatch* batch, uint32_t layer);
-    virtual void SetModel(CM2Model* model);
-    virtual void SetGlow(float glow);
-    virtual void LoadXML(XMLNode* node, CStatus* status);
+    ~CSimpleModelFFX() override;
+    int32_t GetScriptMetaTable() override;
+    void OnLayerShow() override;
+    void OnFrameRender(CRenderBatch* batch, uint32_t layer) override;
+    void SetModel(CM2Model* model) override;
+    void SetGlow(float glow) override;
+    void LoadXML(XMLNode* node, CStatus* status) override;
 
     CSimpleModelFFX(CSimpleFrame* parent);
 };

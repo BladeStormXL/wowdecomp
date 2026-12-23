@@ -1,11 +1,9 @@
 #include "game/data/records/CreatureModelDataRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-CreatureModelDataRec::CreatureModelDataRec() {
-}
+CreatureModelDataRec::CreatureModelDataRec() = default;
 
-CreatureModelDataRec::~CreatureModelDataRec() {
-}
+CreatureModelDataRec::~CreatureModelDataRec() = default;
 
 const char* CreatureModelDataRec::GetFilename() {
     return "DBFilesClient\\CreatureModelData.dbc";

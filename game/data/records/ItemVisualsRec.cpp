@@ -1,11 +1,9 @@
 #include "game/data/records/ItemVisualsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-ItemVisualsRec::ItemVisualsRec() {
-}
+ItemVisualsRec::ItemVisualsRec() = default;
 
-ItemVisualsRec::~ItemVisualsRec() {
-}
+ItemVisualsRec::~ItemVisualsRec() = default;
 
 const char* ItemVisualsRec::GetFilename() {
     return "DBFilesClient\\ItemVisuals.dbc";

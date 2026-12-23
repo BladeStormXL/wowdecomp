@@ -1,11 +1,9 @@
 #include "game/data/records/VehicleSeatRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-VehicleSeatRec::VehicleSeatRec() {
-}
+VehicleSeatRec::VehicleSeatRec() = default;
 
-VehicleSeatRec::~VehicleSeatRec() {
-}
+VehicleSeatRec::~VehicleSeatRec() = default;
 
 const char* VehicleSeatRec::GetFilename() {
     return "DBFilesClient\\VehicleSeat.dbc";

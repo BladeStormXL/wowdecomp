@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-ItemRandomPropertiesRec::ItemRandomPropertiesRec() {
-}
+ItemRandomPropertiesRec::ItemRandomPropertiesRec() = default;
 
-ItemRandomPropertiesRec::~ItemRandomPropertiesRec() {
-}
+ItemRandomPropertiesRec::~ItemRandomPropertiesRec() = default;
 
 const char* ItemRandomPropertiesRec::GetFilename() {
     return "DBFilesClient\\ItemRandomProperties.dbc";

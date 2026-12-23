@@ -4,8 +4,7 @@
 CGxPool::CGxPool(EGxPoolTarget target, EGxPoolUsage usage, int32_t size, EGxPoolHintBits hint, const char* name) : m_target(target), m_usage(usage), m_size(size), m_apiSpecific(nullptr), m_offset(0), m_hint(hint), m_name(name) {
 }
 
-CGxPool::~CGxPool() {
-}
+CGxPool::~CGxPool() = default;
 
 void CGxPool::Invalidate() {
     for (CGxBuf* buf = this->m_bufList.Head(); buf; buf = this->m_bufList.Next(buf)) {

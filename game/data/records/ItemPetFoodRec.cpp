@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-ItemPetFoodRec::ItemPetFoodRec() {
-}
+ItemPetFoodRec::ItemPetFoodRec() = default;
 
-ItemPetFoodRec::~ItemPetFoodRec() {
-}
+ItemPetFoodRec::~ItemPetFoodRec() = default;
 
 const char* ItemPetFoodRec::GetFilename() {
     return "DBFilesClient\\ItemPetFood.dbc";

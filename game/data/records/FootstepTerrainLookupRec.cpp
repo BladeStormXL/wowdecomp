@@ -1,11 +1,9 @@
 #include "game/data/records/FootstepTerrainLookupRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-FootstepTerrainLookupRec::FootstepTerrainLookupRec() {
-}
+FootstepTerrainLookupRec::FootstepTerrainLookupRec() = default;
 
-FootstepTerrainLookupRec::~FootstepTerrainLookupRec() {
-}
+FootstepTerrainLookupRec::~FootstepTerrainLookupRec() = default;
 
 const char* FootstepTerrainLookupRec::GetFilename() {
     return "DBFilesClient\\FootstepTerrainLookup.dbc";

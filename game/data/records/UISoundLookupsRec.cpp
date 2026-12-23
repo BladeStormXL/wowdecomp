@@ -1,11 +1,9 @@
 #include "game/data/records/UISoundLookupsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-UISoundLookupsRec::UISoundLookupsRec() {
-}
+UISoundLookupsRec::UISoundLookupsRec() = default;
 
-UISoundLookupsRec::~UISoundLookupsRec() {
-}
+UISoundLookupsRec::~UISoundLookupsRec() = default;
 
 const char* UISoundLookupsRec::GetFilename() {
     return "DBFilesClient\\UISoundLookups.dbc";

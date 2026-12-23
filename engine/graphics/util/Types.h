@@ -78,4 +78,4 @@ struct HFACE__ {
     int32_t unused;
 };
 
-typedef HFACE__* HFACE;
+using HFACE = HFACE__*;

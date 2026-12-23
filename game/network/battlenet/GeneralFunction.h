@@ -64,7 +64,7 @@ class Callback {
     Callback();
 };
 
-typedef void (*SimpleCallbackFunc)(void* param, int32_t argc, const Arg* args);
+using SimpleCallbackFunc = void (*)(void* param, int32_t argc, const Arg* args);
 
 class SimpleCallback : public Callback {
     public:
@@ -77,5 +77,5 @@ class SimpleCallback : public Callback {
     SimpleCallback(SimpleCallbackFunc func, void* param);
 };
 
-typedef Arg (*Function)(void* param, int32_t argc, const Arg* args);
+using Function = Arg (*)(void* param, int32_t argc, const Arg* args);
 }

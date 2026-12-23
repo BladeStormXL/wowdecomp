@@ -61,8 +61,7 @@ void CSimpleCheckbox::UnregisterRegion(CSimpleRegion* region) {
     CSimpleButton::UnregisterRegion(region);
 }
 
-CSimpleCheckbox::~CSimpleCheckbox() {
-}
+CSimpleCheckbox::~CSimpleCheckbox() = default;
 
 bool CSimpleCheckbox::IsA(int32_t type) {
     return type == CSimpleCheckbox::s_objectType || type == CSimpleButton::s_objectType || type == CSimpleFrame::s_objectType || type == CScriptRegion::s_objectType || type == CScriptObject::s_objectType;

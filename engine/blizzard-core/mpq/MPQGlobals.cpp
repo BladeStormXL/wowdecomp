@@ -116,8 +116,7 @@ System_SFile::ARCHIVEREC* System_MPQGlobals::FindArchiveByName(const char* name)
     return nullptr;
 }
 
-System_MPQGlobals::Globals::~Globals() {
-}
+System_MPQGlobals::Globals::~Globals() = default;
 
 System_MPQGlobals::WorkerPool::~WorkerPool() {
     for (std::vector<Worker*>::iterator it = this->m_workers.begin(); it != this->m_workers.end(); ++it) {

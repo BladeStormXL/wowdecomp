@@ -32,9 +32,9 @@ class CMapDoodadDef : public CMapStaticEntity, public TSHashObject<CMapDoodadDef
     uint16_t wmoSpecialDoodadSet;
     uint8_t unused_016E[2];
 
-    virtual void SelectLights(CM2Lighting* lighting);
-    virtual void SelectUnderwater(CM2Lighting* lighting);
-    virtual bool QueryInteriorLighting(CMapObjDef* mapObjDef, int32_t groupNum, uint32_t* faceIndex, C3Vector* pos);
+    void SelectLights(CM2Lighting* lighting) override;
+    void SelectUnderwater(CM2Lighting* lighting) override;
+    bool QueryInteriorLighting(CMapObjDef* mapObjDef, int32_t groupNum, uint32_t* faceIndex, C3Vector* pos) override;
 
     CMapDoodadDef();
     void UpdateBounds();

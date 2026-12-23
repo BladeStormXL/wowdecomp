@@ -7,7 +7,7 @@
 class CMemBlock : public CEntity {
     public:
     CMemBlock(uint32_t size, uint32_t offset, const char* name, int32_t line);
-    virtual ~CMemBlock();
+    ~CMemBlock() override;
     bool Resize(uint32_t size, bool keep);
 
     protected:

@@ -6,8 +6,8 @@
 
 class CGGameObject_C_Type_Door : public CGGameObject_C_TypeAnimated {
     public:
-    virtual bool CanBeSolid() const;
-    virtual void UpdateAnimState(uint32_t newState);
+    bool CanBeSolid() const override;
+    void UpdateAnimState(uint32_t newState) override;
     virtual bool CanUseNow(GAME_ERROR_TYPE* error, float* distance) const;
 
     CGGameObject_C_Type_Door(CGGameObject_C* owner);

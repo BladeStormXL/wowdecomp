@@ -1,11 +1,9 @@
 #include "game/data/records/TransportAnimationRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-TransportAnimationRec::TransportAnimationRec() {
-}
+TransportAnimationRec::TransportAnimationRec() = default;
 
-TransportAnimationRec::~TransportAnimationRec() {
-}
+TransportAnimationRec::~TransportAnimationRec() = default;
 
 const char* TransportAnimationRec::GetFilename() {
     return "DBFilesClient\\TransportAnimation.dbc";

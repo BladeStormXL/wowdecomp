@@ -565,7 +565,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
 
     bool IsActivePlayer() const;
     CGUnit_C(uint32_t time, const CClientObjCreate& create);
-    ~CGUnit_C();
+    ~CGUnit_C() override;
     void DestroyVehicleData(int32_t removePassengers);
     void SignalPlayerLosesVehicleDataEvent();
     void OnDeath();

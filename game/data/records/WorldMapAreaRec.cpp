@@ -1,11 +1,9 @@
 #include "game/data/records/WorldMapAreaRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-WorldMapAreaRec::WorldMapAreaRec() {
-}
+WorldMapAreaRec::WorldMapAreaRec() = default;
 
-WorldMapAreaRec::~WorldMapAreaRec() {
-}
+WorldMapAreaRec::~WorldMapAreaRec() = default;
 
 const char* WorldMapAreaRec::GetFilename() {
     return "DBFilesClient\\WorldMapArea.dbc";

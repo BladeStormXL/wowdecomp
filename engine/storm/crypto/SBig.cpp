@@ -81,8 +81,7 @@ int32_t STORMAPI SBigCompare(const BigData* a, const BigData* b) {
     return Compare(a->Primary(), b->Primary());
 }
 
-BigStack::~BigStack() {
-}
+BigStack::~BigStack() = default;
 
 void BigBuffer::GrowToFit(uint32_t index) {
     this->m_data.GrowToFit(index + this->m_offset, 1);

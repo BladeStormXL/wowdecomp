@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-AreaTableRec::AreaTableRec() {
-}
+AreaTableRec::AreaTableRec() = default;
 
-AreaTableRec::~AreaTableRec() {
-}
+AreaTableRec::~AreaTableRec() = default;
 
 const char* AreaTableRec::GetFilename() {
     return "DBFilesClient\\AreaTable.dbc";

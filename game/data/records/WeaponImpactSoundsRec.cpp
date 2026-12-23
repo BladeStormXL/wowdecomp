@@ -1,11 +1,9 @@
 #include "game/data/records/WeaponImpactSoundsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-WeaponImpactSoundsRec::WeaponImpactSoundsRec() {
-}
+WeaponImpactSoundsRec::WeaponImpactSoundsRec() = default;
 
-WeaponImpactSoundsRec::~WeaponImpactSoundsRec() {
-}
+WeaponImpactSoundsRec::~WeaponImpactSoundsRec() = default;
 
 const char* WeaponImpactSoundsRec::GetFilename() {
     return "DBFilesClient\\WeaponImpactSounds.dbc";

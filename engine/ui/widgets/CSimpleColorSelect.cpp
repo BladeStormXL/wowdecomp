@@ -132,8 +132,7 @@ int32_t CSimpleColorSelect::OnLayerMouseUp(const CMouseEvent& evt, const char* b
     return CSimpleFrame::OnLayerMouseUp(evt, btn);
 }
 
-CSimpleColorSelect::~CSimpleColorSelect() {
-}
+CSimpleColorSelect::~CSimpleColorSelect() = default;
 
 void CSimpleColorSelect::RunOnColorSelectScript() {
     if (!this->m_onColorSelect.m_luaRef) {

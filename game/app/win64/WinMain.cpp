@@ -1,6 +1,6 @@
 #include <windows.h>
 #include <cstdlib>
-#include <float.h>
+#include <cfloat>
 #include "engine/storm/storm.h"
 #include "game/app/Client.h"
 

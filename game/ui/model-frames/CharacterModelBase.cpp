@@ -74,8 +74,7 @@ CSimpleFrame* CGCharacterModelBase::Create(CSimpleFrame* parent) {
     return data ? new (data) CGCharacterModelBase(parent) : nullptr;
 }
 
-CGCharacterModelBase::~CGCharacterModelBase() {
-}
+CGCharacterModelBase::~CGCharacterModelBase() = default;
 
 const char* CGCharacterModelBase::GetObjectTypeName() {
     return CGCharacterModelBase::s_objectTypeName;

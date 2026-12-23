@@ -1,11 +1,9 @@
 #include "game/data/records/GemPropertiesRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-GemPropertiesRec::GemPropertiesRec() {
-}
+GemPropertiesRec::GemPropertiesRec() = default;
 
-GemPropertiesRec::~GemPropertiesRec() {
-}
+GemPropertiesRec::~GemPropertiesRec() = default;
 
 const char* GemPropertiesRec::GetFilename() {
     return "DBFilesClient\\GemProperties.dbc";

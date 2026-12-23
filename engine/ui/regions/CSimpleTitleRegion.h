@@ -12,5 +12,5 @@ class CSimpleTitleRegion : public CScriptRegion {
     static void DestroyScriptMetaTable();
     static void RegisterScriptMethods(lua_State* L);
 
-    virtual int32_t GetScriptMetaTable();
+    int32_t GetScriptMetaTable() override;
 };

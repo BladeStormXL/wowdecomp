@@ -88,8 +88,7 @@ Battlenet::TumorManager::TumorManager(Application& application) : m_tumor(applic
     memset(this->m_tendrils, 0, sizeof(this->m_tendrils));
 }
 
-Battlenet::TumorManager::~TumorManager() {
-}
+Battlenet::TumorManager::~TumorManager() = default;
 
 Battlenet::TumorManager* Battlenet::TumorManager::Create(Application& application, const Authentication::Settings& settings) {
     void* memory = Battlenet::g_allocator->Alloc(sizeof(TumorManagerImplementation));

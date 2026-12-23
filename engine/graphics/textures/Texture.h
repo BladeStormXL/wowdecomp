@@ -79,8 +79,8 @@ class CTexture : public CHandleObject, public TSHashObject<CTexture, HASHKEY_TEX
     TSLink<CTexture> link;
     char filename[260];
 
-    virtual ~CTexture();
-    virtual const char* GetObjectName();
+    ~CTexture() override;
+    const char* GetObjectName() override;
 
     CTexture();
 };

@@ -1,11 +1,9 @@
 #include "game/data/records/BannedAddOnsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-BannedAddOnsRec::BannedAddOnsRec() {
-}
+BannedAddOnsRec::BannedAddOnsRec() = default;
 
-BannedAddOnsRec::~BannedAddOnsRec() {
-}
+BannedAddOnsRec::~BannedAddOnsRec() = default;
 
 const char* BannedAddOnsRec::GetFilename() {
     return "DBFilesClient\\BannedAddOns.dbc";

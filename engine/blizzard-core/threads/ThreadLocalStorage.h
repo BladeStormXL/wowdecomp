@@ -5,7 +5,7 @@
 namespace Blizzard {
 namespace Thread {
 
-typedef void (*TLSDestructor)(void*);
+using TLSDestructor = void (*)(void*);
 
 struct TLSSlot {
     uint32_t m_key;

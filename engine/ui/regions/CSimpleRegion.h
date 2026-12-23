@@ -31,12 +31,12 @@ class CSimpleRegion : public CScriptRegion {
     uint8_t unused_00CE[2];
     uint32_t unused_00D0;
 
-    virtual ~CSimpleRegion();
-    virtual void SetParent(CSimpleFrame* parent);
-    virtual void AnimActivated(CSimpleAnimGroup* group, int32_t first, BOOL hasAlpha);
-    virtual void AnimDeactivated(CSimpleAnimGroup* group, int32_t last);
-    virtual void AddAnimAlpha(int16_t alpha);
-    virtual BOOL CanBeAnchorFor(CLayoutFrame* frame);
+    ~CSimpleRegion() override;
+    void SetParent(CSimpleFrame* parent) override;
+    void AnimActivated(CSimpleAnimGroup* group, int32_t first, BOOL hasAlpha) override;
+    void AnimDeactivated(CSimpleAnimGroup* group, int32_t last) override;
+    void AddAnimAlpha(int16_t alpha) override;
+    BOOL CanBeAnchorFor(CLayoutFrame* frame) override;
     virtual void OnColorChanged(bool changed);
     virtual void OnScreenSizeChanged();
     virtual void Draw(CRenderBatch* batch) = 0;

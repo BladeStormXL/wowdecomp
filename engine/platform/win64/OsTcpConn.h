@@ -62,8 +62,8 @@ struct NETSELECTSETS;
 struct TCPACCEPT;
 struct TCPNET;
 
-typedef int (WSAAPI* WSARECVPROC)(SOCKET s, LPWSABUF buffers, DWORD bufferCount, LPDWORD bytesReceived, LPDWORD flags, LPWSAOVERLAPPED overlapped, LPWSAOVERLAPPED_COMPLETION_ROUTINE completionRoutine);
-typedef int (WSAAPI* WSASENDPROC)(SOCKET s, LPWSABUF buffers, DWORD bufferCount, LPDWORD bytesSent, DWORD flags, LPWSAOVERLAPPED overlapped, LPWSAOVERLAPPED_COMPLETION_ROUTINE completionRoutine);
+using WSARECVPROC = int (WSAAPI*)(SOCKET s, LPWSABUF buffers, DWORD bufferCount, LPDWORD bytesReceived, LPDWORD flags, LPWSAOVERLAPPED overlapped, LPWSAOVERLAPPED_COMPLETION_ROUTINE completionRoutine);
+using WSASENDPROC = int (WSAAPI*)(SOCKET s, LPWSABUF buffers, DWORD bufferCount, LPDWORD bytesSent, DWORD flags, LPWSAOVERLAPPED overlapped, LPWSAOVERLAPPED_COMPLETION_ROUTINE completionRoutine);
 
 struct LOCKEDLONG {
     volatile LONG m_value;
@@ -153,18 +153,18 @@ struct TCPCONN : public NETCONNFULL {
 
     TCPCONN(TCPNET* net, SOCKET sock, NETEVENTPROC eventProc, void* user, const NETCONNADDR* connAddr);
     protected:
-    virtual void CloseAndUnlock();
+    void CloseAndUnlock() override;
     public:
-    virtual ~TCPCONN();
+    ~TCPCONN() override;
     protected:
-    virtual void CompleteWrite(NETOVERLAP* poverlap, uint32_t bytes);
-    virtual void CompleteRead(NETOVERLAP* poverlap, uint32_t bytes);
+    void CompleteWrite(NETOVERLAP* poverlap, uint32_t bytes) override;
+    void CompleteRead(NETOVERLAP* poverlap, uint32_t bytes) override;
     public:
-    virtual void Send(const void* data, uint32_t bytes);
-    virtual OS_SEND SendSync(const void* data, uint32_t bytes, uint32_t* bytesSent, uint32_t timeout);
-    virtual void SetNagle(BOOL enable);
-    virtual int32_t SetWindow(uint32_t size);
-    virtual void SetRecvTimeout(uint32_t timeout);
+    void Send(const void* data, uint32_t bytes) override;
+    OS_SEND SendSync(const void* data, uint32_t bytes, uint32_t* bytesSent, uint32_t timeout) override;
+    void SetNagle(BOOL enable) override;
+    int32_t SetWindow(uint32_t size) override;
+    void SetRecvTimeout(uint32_t timeout) override;
     virtual void StartWriteAndLeaveLock(OUTPUT* poutput) = 0;
     virtual void StartRead() = 0;
 
@@ -178,21 +178,21 @@ struct IOTCPCONN : public TCPCONN {
 
     IOTCPCONN(TCPNET* net, HANDLE port, SOCKET sock, NETEVENTPROC eventProc, void* user, const NETCONNADDR* connAddr, const void* data, uint32_t bytes);
     private:
-    virtual void Selected(TCPNET* pnet, SELECTSET selectSet);
-    virtual void AddToSelectSets(NETSELECTSETS* selectSets);
-    virtual void IncIo();
-    virtual void DecIo();
-    virtual void StartWriteAndLeaveLock(OUTPUT* poutput);
-    virtual void StartRead();
+    void Selected(TCPNET* pnet, SELECTSET selectSet) override;
+    void AddToSelectSets(NETSELECTSETS* selectSets) override;
+    void IncIo() override;
+    void DecIo() override;
+    void StartWriteAndLeaveLock(OUTPUT* poutput) override;
+    void StartRead() override;
 };
 
 struct SLTCPCONN : public TCPCONN {
     SLTCPCONN(TCPNET* net, SOCKET sock, NETEVENTPROC eventProc, void* user, const NETCONNADDR* connAddr, const void* data, uint32_t bytes);
     private:
-    virtual void Selected(TCPNET* pnet, SELECTSET selectSet);
-    virtual void AddToSelectSets(NETSELECTSETS* selectSets);
-    virtual void StartWriteAndLeaveLock(OUTPUT* poutput);
-    virtual void StartRead();
+    void Selected(TCPNET* pnet, SELECTSET selectSet) override;
+    void AddToSelectSets(NETSELECTSETS* selectSets) override;
+    void StartWriteAndLeaveLock(OUTPUT* poutput) override;
+    void StartRead() override;
     void ContinueRead();
     void ContinueWrite();
 };

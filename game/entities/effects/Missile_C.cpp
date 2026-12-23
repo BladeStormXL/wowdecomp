@@ -1245,11 +1245,11 @@ void CMissile::HitTargetAreaEffect(const SpellRec* spell, const SpellVisualRec* 
 
             if (result && !(this->m_flags & MISSILE_FLAGS::MISSILE_FLAG_MISS_FEEDBACK_REPORTED) && !this->m_missileIndex) {
                 if (spell && !(spell->m_attributes & SPELL_ATTR0::SPELL_ATTR0_DO_NOT_LOG)) {
-                    unit->AddWorldText(this->m_caster, result, spell, 0);
+                    unit->AddWorldText(this->m_caster, result, spell, false);
                     CGGameUI::ShowSpellMissFeedback(unit->m_obj->m_guid, result);
                 }
 
-                UnitCombatLogSpellMissed(this->m_caster, unit->m_obj->m_guid, this->m_spellID, result, 0, 0, 0);
+                UnitCombatLogSpellMissed(this->m_caster, unit->m_obj->m_guid, this->m_spellID, result, false, false, 0);
             }
         } else if (!this->m_fizzleTime) {
             const SpellVisualKitRec* kit = unit != caster ? targetKit : casterKit;
@@ -1757,9 +1757,9 @@ void CMissile::MissedTarget(CGUnit_C* target, const C3Vector* direction) {
             SpellRec spell;
 
             if (g_spellDB.GetRecord(this->m_spellID, &spell) && !(spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_DO_NOT_LOG) && !this->m_missileIndex) {
-                target->AddWorldText(this->m_caster, this->GetHitResult(), &spell, 0);
+                target->AddWorldText(this->m_caster, this->GetHitResult(), &spell, false);
                 CGGameUI::ShowSpellMissFeedback(target->m_obj->m_guid, this->GetHitResult());
-                UnitCombatLogSpellMissed(this->m_caster, target->m_obj->m_guid, this->m_spellID, this->GetHitResult(), 0, 0, 0);
+                UnitCombatLogSpellMissed(this->m_caster, target->m_obj->m_guid, this->m_spellID, this->GetHitResult(), false, false, 0);
             }
 
             this->m_flags |= MISSILE_FLAGS::MISSILE_FLAG_MISS_FEEDBACK_REPORTED;

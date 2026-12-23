@@ -4094,7 +4094,7 @@ BOOL CGUnit_C::ShouldSplitTorsoAnimation(uint32_t animId, uint32_t currentAnim) 
     BOOL split = FALSE;
 
     if (this->m_obj->m_type & TYPE_PLAYER) {
-        split = static_cast<CGPlayer_C*>(this)->m_dance != 0;
+        split = static_cast<CGPlayer_C*>(this)->m_dance != nullptr;
     }
 
     if (IsUpperBodyAnim(animId) && ((this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING) || (moveFlags & (MOVEMENTFLAG_MOTION_MASK | MOVEMENTFLAG_ASCEND_DESCEND_MASK | MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK)) || this->m_movementData.IsFalling() || (this->GetClientStandState() != UNIT_STANDING) || (IsWeaponReadyAnim(animId) && static_cast<int32_t>(this->m_unit->unitFieldMountdisplayid) > 0) || split)) {
@@ -4866,7 +4866,7 @@ void CGUnit_C::OnRightClick() {
 
         WOWGUID target = this->m_obj->m_guid;
 
-        if (!player->CanAttackNow(this) || !player->VerifyAttackIconPressed(&target, 1, 0, 0, true)) {
+        if (!player->CanAttackNow(this) || !player->VerifyAttackIconPressed(&target, 1, 0, false, true)) {
             if (vehicleAllows) {
                 this->HandleNPCFeedback();
             }
@@ -16296,7 +16296,7 @@ int32_t CGUnit_C::OnAttackIconPressed(WOWGUID target, BOOL useGiven) {
     WOWGUID previousTarget = CGGameUI::m_lockedTarget;
     int32_t targetChanged = 0;
 
-    if (!this->VerifyAttackIconPressed(&target, useGiven, 1, 1, 1)) {
+    if (!this->VerifyAttackIconPressed(&target, useGiven, 1, true, true)) {
         return 0;
     }
 

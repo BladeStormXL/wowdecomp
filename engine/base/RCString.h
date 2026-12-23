@@ -9,7 +9,7 @@ class RCString : public TRefCnt {
     const char* m_str;
 
     RCString();
-    virtual ~RCString();
+    ~RCString() override;
     void Copy(const RCString& source);
     void Copy(const char* source);
 };

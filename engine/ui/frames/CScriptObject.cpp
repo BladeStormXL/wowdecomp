@@ -71,8 +71,7 @@ CScriptObject* CScriptObject::GetScriptObjectByName(const char* name, int32_t ty
     return nullptr;
 }
 
-CScriptObject::CScriptObject() {
-}
+CScriptObject::CScriptObject() = default;
 
 const char* CScriptObject::GetObjectTypeName() {
     return CScriptObject::s_objectTypeName;

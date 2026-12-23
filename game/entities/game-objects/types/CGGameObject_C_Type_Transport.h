@@ -29,12 +29,12 @@ class CGGameObject_C_Type_Transport : public CGGameObject_C_Type_TransportBase {
     uint32_t m_stateChangeSequenceTime;
 
     public:
-    virtual void UpdateState(int32_t oldState, int32_t newState);
-    virtual void PostInitWithStats();
-    virtual void Reenable();
-    virtual void PostReenable();
-    virtual void UpdateMovement(uint32_t time, uint32_t elapsed);
-    virtual uint32_t GetSequenceTimeFromRealTime(uint32_t time) const;
+    void UpdateState(int32_t oldState, int32_t newState) override;
+    void PostInitWithStats() override;
+    void Reenable() override;
+    void PostReenable() override;
+    void UpdateMovement(uint32_t time, uint32_t elapsed) override;
+    uint32_t GetSequenceTimeFromRealTime(uint32_t time) const override;
 
     CGGameObject_C_Type_Transport(CGGameObject_C* owner);
     uint32_t GetSequenceTimeFromRealTime(int32_t state, uint32_t time) const;

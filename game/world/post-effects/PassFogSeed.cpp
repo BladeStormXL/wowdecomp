@@ -17,8 +17,7 @@ PassFogSeed::PassFogSeed(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EG
     s_deviceRestored = PassFogSeed::CLEAR_STATE::CLEAR_PENDING;
 }
 
-PassFogSeed::~PassFogSeed() {
-}
+PassFogSeed::~PassFogSeed() = default;
 
 bool PassFogSeed::Valid() {
     return true;

@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-SpellItemEnchantmentRec::SpellItemEnchantmentRec() {
-}
+SpellItemEnchantmentRec::SpellItemEnchantmentRec() = default;
 
-SpellItemEnchantmentRec::~SpellItemEnchantmentRec() {
-}
+SpellItemEnchantmentRec::~SpellItemEnchantmentRec() = default;
 
 const char* SpellItemEnchantmentRec::GetFilename() {
     return "DBFilesClient\\SpellItemEnchantment.dbc";

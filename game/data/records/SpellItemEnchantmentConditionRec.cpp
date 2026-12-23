@@ -1,11 +1,9 @@
 #include "game/data/records/SpellItemEnchantmentConditionRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SpellItemEnchantmentConditionRec::SpellItemEnchantmentConditionRec() {
-}
+SpellItemEnchantmentConditionRec::SpellItemEnchantmentConditionRec() = default;
 
-SpellItemEnchantmentConditionRec::~SpellItemEnchantmentConditionRec() {
-}
+SpellItemEnchantmentConditionRec::~SpellItemEnchantmentConditionRec() = default;
 
 const char* SpellItemEnchantmentConditionRec::GetFilename() {
     return "DBFilesClient\\SpellItemEnchantmentCondition.dbc";

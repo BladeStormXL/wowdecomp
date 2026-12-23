@@ -1,11 +1,9 @@
 #include "game/data/records/SpellRuneCostRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-SpellRuneCostRec::SpellRuneCostRec() {
-}
+SpellRuneCostRec::SpellRuneCostRec() = default;
 
-SpellRuneCostRec::~SpellRuneCostRec() {
-}
+SpellRuneCostRec::~SpellRuneCostRec() = default;
 
 const char* SpellRuneCostRec::GetFilename() {
     return "DBFilesClient\\SpellRuneCost.dbc";

@@ -297,7 +297,7 @@ CGChatBubbleFrame::CGChatBubbleFrame(CSimpleFrame* parent) : CSimpleFrame(parent
     tail->SetPoint(FRAMEPOINT_TOPRIGHT, this, FRAMEPOINT_BOTTOM, 0.0f, NDCToDDCWidth(4.0f / (CoordinateGetAspectCompensation() * 1024.0f)), 1);
 
     void* stringData = CSimpleFontString::Allocate(sizeof(CSimpleFontString));
-    this->m_fontString = stringData ? new (stringData) CSimpleFontString(this, 2, 1) : nullptr;
+    this->m_fontString = stringData ? new (stringData) CSimpleFontString(this, 2, true) : nullptr;
     this->m_fontString->SetFont(FrameScript_GetText("NAMEPLATE_FONT", -1, GENDER_NOT_APPLICABLE), 0.01f, 0, false);
     this->m_fontString->SetNonSpaceWrap(1);
     this->SetPoint(FRAMEPOINT_TOPLEFT, this->m_fontString, FRAMEPOINT_TOPLEFT, -0.01f, 0.01f, 1);
@@ -408,5 +408,4 @@ void CGChatBubbleFrame::OnWorldLayerUpdate() {
     }
 }
 
-CGChatBubbleFrame::~CGChatBubbleFrame() {
-}
+CGChatBubbleFrame::~CGChatBubbleFrame() = default;

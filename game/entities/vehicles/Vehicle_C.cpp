@@ -267,8 +267,7 @@ int32_t CVehicle_C::GetVirtualSeatInfo(int32_t virtualSeat, const char*& type, c
     return 1;
 }
 
-CVehicle_C::CVehicle_C() {
-}
+CVehicle_C::CVehicle_C() = default;
 
 void CVehicle_C::BuildWorldMatrix(const C44Matrix* parent) {
     C44Matrix* matrix = &this->m_worldMatrix;

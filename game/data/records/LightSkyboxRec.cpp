@@ -1,11 +1,9 @@
 #include "game/data/records/LightSkyboxRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-LightSkyboxRec::LightSkyboxRec() {
-}
+LightSkyboxRec::LightSkyboxRec() = default;
 
-LightSkyboxRec::~LightSkyboxRec() {
-}
+LightSkyboxRec::~LightSkyboxRec() = default;
 
 const char* LightSkyboxRec::GetFilename() {
     return "DBFilesClient\\LightSkybox.dbc";

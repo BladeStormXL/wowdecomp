@@ -21,7 +21,7 @@ enum HANDLER_PRIORITY : int32_t {
     HANDLER_PRIORITY_HIGH = 1,
 };
 
-typedef int32_t (*OBJECTENUMFUNC)(WOWGUID guid, void* param);
+using OBJECTENUMFUNC = int32_t (*)(WOWGUID guid, void* param);
 
 class ObjectMgr {
     public:

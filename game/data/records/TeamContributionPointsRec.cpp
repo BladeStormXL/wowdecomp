@@ -1,11 +1,9 @@
 #include "game/data/records/TeamContributionPointsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-TeamContributionPointsRec::TeamContributionPointsRec() {
-}
+TeamContributionPointsRec::TeamContributionPointsRec() = default;
 
-TeamContributionPointsRec::~TeamContributionPointsRec() {
-}
+TeamContributionPointsRec::~TeamContributionPointsRec() = default;
 
 const char* TeamContributionPointsRec::GetFilename() {
     return "DBFilesClient\\TeamContributionPoints.dbc";

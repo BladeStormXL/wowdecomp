@@ -1,11 +1,9 @@
 #include "game/data/records/EnvironmentalDamageRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-EnvironmentalDamageRec::EnvironmentalDamageRec() {
-}
+EnvironmentalDamageRec::EnvironmentalDamageRec() = default;
 
-EnvironmentalDamageRec::~EnvironmentalDamageRec() {
-}
+EnvironmentalDamageRec::~EnvironmentalDamageRec() = default;
 
 const char* EnvironmentalDamageRec::GetFilename() {
     return "DBFilesClient\\EnvironmentalDamage.dbc";

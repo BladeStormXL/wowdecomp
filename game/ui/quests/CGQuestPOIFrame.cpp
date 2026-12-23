@@ -62,8 +62,7 @@ CSimpleFrame* CGQuestPOIFrame::Create(CSimpleFrame* parent) {
     return data ? new (data) CGQuestPOIFrame(parent) : nullptr;
 }
 
-CGQuestPOIFrame::QuestPOIRenderData::~QuestPOIRenderData() {
-}
+CGQuestPOIFrame::QuestPOIRenderData::~QuestPOIRenderData() = default;
 
 CGQuestPOIFrame::~CGQuestPOIFrame() {
     if (this->m_fillTexture) {

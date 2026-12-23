@@ -266,8 +266,7 @@ void ScrnLayerCreate(const RECTF* rect, float zorder, uint32_t flags, void* para
     *layer = reinterpret_cast<HLAYER>(HandleCreate(ilayer, "HLAYER"));
 }
 
-CILayer::~CILayer() {
-}
+CILayer::~CILayer() = default;
 
 void ILayerDestroy() {
     EventUnregister(EVENT_ID_IDLE, OnIdle);

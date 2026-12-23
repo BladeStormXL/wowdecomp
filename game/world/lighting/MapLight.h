@@ -24,7 +24,7 @@ class CMapLight : public CMapBaseObj {
     uint8_t unused_00D3;
 
     CMapLight();
-    ~CMapLight();
+    ~CMapLight() override;
 };
 
 class CMapCacheLight {

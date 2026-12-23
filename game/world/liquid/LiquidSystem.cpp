@@ -34,17 +34,13 @@ int32_t Liquid::s_settingsBankRefCount;
 
 int32_t Liquid::s_materialBankRefCount;
 
-Liquid::IEnvironment::~IEnvironment() {
-}
+Liquid::IEnvironment::~IEnvironment() = default;
 
-Liquid::IGeomFactory::~IGeomFactory() {
-}
+Liquid::IGeomFactory::~IGeomFactory() = default;
 
-Liquid::IInstanceParams::~IInstanceParams() {
-}
+Liquid::IInstanceParams::~IInstanceParams() = default;
 
-Liquid::IMaterial::~IMaterial() {
-}
+Liquid::IMaterial::~IMaterial() = default;
 
 inline void Liquid::CSettingsBank::Initialize() {
     if (++Liquid::s_settingsBankRefCount == 1) {
@@ -256,8 +252,7 @@ float Liquid::CMaterialSettings::GetFloat(uint32_t floatIdx) const {
     return this->m_floats[floatIdx];
 }
 
-Liquid::CMaterialSettings::~CMaterialSettings() {
-}
+Liquid::CMaterialSettings::~CMaterialSettings() = default;
 
 void Liquid::CMaterialSettings::Destroy() {
     for (uint32_t i = 0; i < 6; i++) {
@@ -341,8 +336,7 @@ CGxTex* Liquid::CMaterialSettings::GetTexture(uint32_t texIdx, uint32_t period) 
     return TextureGetGxTex(textures->m_data[CMath::fint_(frame - 0.5f)], 1, nullptr);
 }
 
-Liquid::CMaterialSettings::CMaterialSettings() {
-}
+Liquid::CMaterialSettings::CMaterialSettings() = default;
 
 void Liquid::CMaterialSettings::InitTexture() {
     for (uint32_t i = 0; i < 6; i++) {
@@ -421,8 +415,7 @@ Liquid::CRenderer::DrawListSorter Liquid::CRenderer::s_drawListSorter[2] = {
     Liquid::CRenderer::CompareTransparent
 };
 
-Liquid::CRenderer::~CRenderer() {
-}
+Liquid::CRenderer::~CRenderer() = default;
 
 int32_t Liquid::CRenderer::CompareOpaque(const void* a, const void* b) {
     const Liquid::CInstance* l = static_cast<const Liquid::CInstance*>(a);

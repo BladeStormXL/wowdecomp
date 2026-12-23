@@ -111,7 +111,7 @@ class CMapChunk : public CMapBaseObj {
     CBitArray deepBits;
     CBitArray fishableBits;
 
-    virtual void SelectLights(CM2Lighting* lighting);
+    void SelectLights(CM2Lighting* lighting) override;
 
     CMapChunk();
     ~CMapChunk() override;

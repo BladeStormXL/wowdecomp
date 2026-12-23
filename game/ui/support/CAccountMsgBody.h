@@ -8,9 +8,9 @@ class CAccountMsgBody : public CKBPage {
     public:
     CKBIterator m_iterator;
 
-    virtual ~CAccountMsgBody();
-    virtual void _SendSuccessEvent();
-    virtual void _SendFailureEvent();
+    ~CAccountMsgBody() override;
+    void _SendSuccessEvent() override;
+    void _SendFailureEvent() override;
     int32_t LoadBody(int32_t messageId);
 };
 

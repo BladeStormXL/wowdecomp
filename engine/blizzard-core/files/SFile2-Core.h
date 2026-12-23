@@ -139,7 +139,7 @@ class SFile {
      * be looked for instead. It is called from any thread and by several at once. A name of the code of the interface
      * is only ever changed into another such name. The bytes of a file are never changed.
      */
-    typedef int32_t (*NAME_RESOLVER)(const char* name, char* other, uint32_t size);
+    using NAME_RESOLVER = int32_t (*)(const char* name, char* other, uint32_t size);
     enum { NAME_RESOLVER_SIZE = 260 };
     /** Null: none. Returns once no thread is inside the resolver it replaces; never to be called from a resolver. */
     static void SetNameResolver(NAME_RESOLVER resolver);
@@ -167,9 +167,9 @@ struct FileHashCompare {
     bool operator()(const std::string& key1, const std::string& key2) const;
 };
 
-typedef std::map<std::string, FileHashEntry, FileHashCompare> FileHash;
+using FileHash = std::map<std::string, FileHashEntry, FileHashCompare>;
 
-typedef bool (*SOUNDCACHECALLBACK)(const void* data, uint32_t size, Blizzard::Memory::TempBuffer<uint8_t, 0x400000>* buffer);
+using SOUNDCACHECALLBACK = bool (*)(const void* data, uint32_t size, Blizzard::Memory::TempBuffer<uint8_t, 0x400000>* buffer);
 
 struct ScanDirCookie {
     uint32_t unused_0000;

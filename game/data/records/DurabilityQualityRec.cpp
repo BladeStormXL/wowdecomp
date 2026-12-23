@@ -1,11 +1,9 @@
 #include "game/data/records/DurabilityQualityRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-DurabilityQualityRec::DurabilityQualityRec() {
-}
+DurabilityQualityRec::DurabilityQualityRec() = default;
 
-DurabilityQualityRec::~DurabilityQualityRec() {
-}
+DurabilityQualityRec::~DurabilityQualityRec() = default;
 
 const char* DurabilityQualityRec::GetFilename() {
     return "DBFilesClient\\DurabilityQuality.dbc";

@@ -1218,7 +1218,7 @@ void CGMailInfo::EnterWorld() {
 
     memset(s_recentSenders, 0, sizeof(s_recentSenders));
     CGMailInfo::QueryNextMailTime();
-    CGMailInfo::m_autoLooting = 0;
+    CGMailInfo::m_autoLooting = nullptr;
 }
 
 void CGMailInfo::SetSendItem(uint32_t index, WOWGUID item, WOWGUID container, uint8_t slot) {

@@ -36,15 +36,15 @@ class CSimpleCheckbox : public CSimpleButton {
     CSimpleTexture* m_checkedTexture;
     CSimpleTexture* m_disabledCheckedTexture;
 
-    virtual ~CSimpleCheckbox();
-    virtual int32_t GetScriptMetaTable();
-    virtual bool IsA(int32_t type);
-    virtual bool IsA(const char* typeName);
-    virtual const char* GetObjectTypeName();
-    virtual void UnregisterRegion(CSimpleRegion* region);
-    virtual void LoadXML(XMLNode* node, CStatus* status);
-    virtual void Enable(BOOL enabled);
-    virtual void OnClick(const char* btn, int32_t down);
+    ~CSimpleCheckbox() override;
+    int32_t GetScriptMetaTable() override;
+    bool IsA(int32_t type) override;
+    bool IsA(const char* typeName) override;
+    const char* GetObjectTypeName() override;
+    void UnregisterRegion(CSimpleRegion* region) override;
+    void LoadXML(XMLNode* node, CStatus* status) override;
+    void Enable(BOOL enabled) override;
+    void OnClick(const char* btn, int32_t down) override;
 
     CSimpleCheckbox(CSimpleFrame* parent);
     void SetChecked(int32_t state, BOOL force);

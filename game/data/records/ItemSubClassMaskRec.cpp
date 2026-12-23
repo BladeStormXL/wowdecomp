@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-ItemSubClassMaskRec::ItemSubClassMaskRec() {
-}
+ItemSubClassMaskRec::ItemSubClassMaskRec() = default;
 
-ItemSubClassMaskRec::~ItemSubClassMaskRec() {
-}
+ItemSubClassMaskRec::~ItemSubClassMaskRec() = default;
 
 const char* ItemSubClassMaskRec::GetFilename() {
     return "DBFilesClient\\ItemSubClassMask.dbc";

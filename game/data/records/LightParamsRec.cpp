@@ -1,11 +1,9 @@
 #include "game/data/records/LightParamsRec.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
-LightParamsRec::LightParamsRec() {
-}
+LightParamsRec::LightParamsRec() = default;
 
-LightParamsRec::~LightParamsRec() {
-}
+LightParamsRec::~LightParamsRec() = default;
 
 const char* LightParamsRec::GetFilename() {
     return "DBFilesClient\\LightParams.dbc";

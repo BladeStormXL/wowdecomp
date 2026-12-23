@@ -2,11 +2,9 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/app/Client.h"
 
-CurrencyCategoryRec::CurrencyCategoryRec() {
-}
+CurrencyCategoryRec::CurrencyCategoryRec() = default;
 
-CurrencyCategoryRec::~CurrencyCategoryRec() {
-}
+CurrencyCategoryRec::~CurrencyCategoryRec() = default;
 
 const char* CurrencyCategoryRec::GetFilename() {
     return "DBFilesClient\\CurrencyCategory.dbc";
