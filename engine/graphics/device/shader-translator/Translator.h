@@ -10,7 +10,7 @@
 namespace GxVk {
 
 /// Raise it with each change to the SPIR-V the translator gives: the modules kept on disk (ShaderPack.h) are made again.
-constexpr uint32_t TRANSLATOR_VERSION = 5;
+constexpr uint32_t TRANSLATOR_VERSION = 6;
 
 /**
  * A program of the game's .bls files as a SPIR-V 1.6 module for Vulkan 1.3, against Interface.h. Its entry is "main".
@@ -24,9 +24,11 @@ struct Translation {
     uint32_t samplers = 0;
     uint32_t cubeSamplers = 0;
     uint32_t volumeSamplers = 0;
-    /// The float registers read are c0 to c(floatRows - 1).
+    /// The float registers read are c0 to c(floatRows - 1). With TranslateOptions::bones, only what is read below the bones,
+    /// the register that holds BonePlaces included; what is read above them is in floatReads.
     uint32_t floatRows = 0;
-    /// Of those, the ones read by their own number, a bit each; a read through an address register is not here.
+    /// The ones read by their own number, a bit each; a read through an address register is not here, nor is one of the bone
+    /// buffer.
     std::array<uint64_t, 4> floatReads = {};
     bool kills = false;
 };
@@ -42,11 +44,15 @@ struct TranslateOptions {
     /// A vertex program clips against this many planes, the first ones after its register file, 0 to GXVK_CLIP_PLANES. A
     /// plane of zeros clips nothing.
     uint8_t clipPlanes = 0;
+    /// A vertex program reads c31 to c223 from the bone buffer (Interface.h), by number or through an address register, for
+    /// a draw whose instances each have a model's bones. Without it these registers are the file's, as any other draw needs:
+    /// the same programs also draw with one matrix there.
+    bool bones = false;
 
     bool operator==(const TranslateOptions&) const = default;
 
     /// All the options in one number, for a cache of modules: 0 when none is set.
-    uint32_t Key() const { return (this->alphaTest ? 1u : 0u) | static_cast<uint32_t>(this->clipPlanes) << 1; }
+    uint32_t Key() const { return (this->alphaTest ? 1u : 0u) | static_cast<uint32_t>(this->clipPlanes) << 1 | (this->bones ? 1u << 4 : 0u); }
 };
 
 /**

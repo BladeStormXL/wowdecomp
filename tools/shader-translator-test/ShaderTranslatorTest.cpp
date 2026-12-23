@@ -1,10 +1,11 @@
 // Translates every program of the game's .bls files to SPIR-V, with each of its options (the alpha test of a pixel program,
-// one or all the clip planes of a vertex program), and validates each module for Vulkan 1.3. Before them come a few programs
-// written here for what the game's own do not show: the malformed ones, that must be refused, and the defaults.
+// one or all the clip planes of a vertex program, the bone buffer), and validates each module for Vulkan 1.3. Before them come
+// a few programs written here for what the game's own do not show: the malformed ones, that must be refused, and the defaults.
 //
 //   ShaderTranslatorTest [--dump <folder>] [--spirv-tools <SPIRV-Tools-shared.dll>] <.bls files or folders>
 //
-// Returns 0 when every program is translated and every module is valid.
+// Returns 0 when every program is translated and every module is valid. A program that is refused counts apart when the client
+// never loads it, because the folder of a higher profile has the same file.
 
 #include <algorithm>
 #include <chrono>
@@ -87,7 +88,9 @@ bool ReadBls(const fs::path& path, const std::string& name, std::vector<Program>
     std::ifstream file(path, std::ios::binary);
     const std::vector<char> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
 
-    if (bytes.size() < 12 || std::memcmp(bytes.data(), "HSXG", 4) != 0) {
+    const uint8_t header[] = { 'H', 'S', 'X', 'G', 3, 0, 1, 0 };
+
+    if (bytes.size() < 12 || std::memcmp(bytes.data(), header, sizeof(header)) != 0) {
         return false;
     }
 
@@ -127,6 +130,34 @@ std::string Profile(const std::vector<uint8_t>& code) {
     }
 
     return std::string(kind == 0xFFFE ? "vs_" : "ps_") + std::to_string((version >> 8) & 0xFF) + "_" + std::to_string(version & 0xFF);
+}
+
+/// The path of a file in lower case; that of a permutation without its number.
+std::string FileKey(const std::string& name) {
+    std::string key = name.substr(0, name.find('#'));
+    std::transform(key.begin(), key.end(), key.begin(), [](unsigned char c) { return static_cast<char>(tolower(c)); });
+    return key;
+}
+
+/**
+ * Tells whether the client takes a file of the same name from the folder of a higher profile: it tries them from shader model
+ * 3 down (CGxDevice::IShaderLoad), and stops at the first file it can read.
+ *
+ * @param files the keys of the files that can be read
+ */
+bool Superseded(const std::string& name, const std::set<std::string>& files) {
+    static const std::string profiles[] = { "/ps_3_0/", "/ps_2_0/", "/ps_1_4/", "/ps_1_1/" };
+    const std::string key = FileKey(name);
+
+    for (size_t i = 0; i < std::size(profiles); i++) {
+        const size_t at = key.find(profiles[i]);
+
+        if (at != std::string::npos) {
+            return std::any_of(profiles, profiles + i, [&](const std::string& higher) { return files.count(std::string(key).replace(at, higher.size(), higher)) != 0; });
+        }
+    }
+
+    return false;
 }
 
 struct Counts {
@@ -262,12 +293,39 @@ uint32_t CheckCases(const Validator& validator) {
     return failures;
 }
 
+/**
+ * Compares what a program reads of its file with its bones in the bone buffer, and without: the same below c31 and above
+ * c223, nothing between but the addresses.
+ *
+ * @return what is wrong, or null
+ */
+const char* WrongBones(const GxVk::Translation& plain, const GxVk::Translation& bones) {
+    for (uint32_t i = 0; i < GXVK_FLOAT_REGISTERS; i++) {
+        const bool expected = (i < GXVK_BONE_REGISTER || i >= GXVK_BONE_REGISTERS_END) && (plain.floatReads[i / 64] >> (i % 64) & 1);
+
+        if ((bones.floatReads[i / 64] >> (i % 64) & 1) != expected) {
+            return "reads other registers of the file";
+        }
+    }
+
+    if (bones.floatRows != GXVK_BONE_REGISTER + 1) {
+        return "reads the file past the addresses";
+    }
+
+    if (bones.inputs != plain.inputs) {
+        return "reads other inputs";
+    }
+
+    return Has(bones.spirv, spv::Op::OpTypeRuntimeArray) ? nullptr : "does not read the bone buffer";
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
     std::string dump;
     std::string dll = SPIRV_TOOLS_DLL;
     std::vector<Program> programs;
+    std::set<std::string> readable;
     uint32_t files = 0;
     uint32_t skipped = 0;
 
@@ -305,7 +363,9 @@ int main(int argc, char** argv) {
             files++;
             const std::string name = fs::is_directory(argument) ? path.lexically_relative(argument).generic_string() : path.filename().string();
 
-            if (!ReadBls(path, name, programs)) {
+            if (ReadBls(path, name, programs)) {
+                readable.insert(FileKey(name));
+            } else {
                 skipped++;
             }
         }
@@ -332,6 +392,7 @@ int main(int argc, char** argv) {
     std::set<std::vector<uint8_t>> seen;
     uint32_t failures = CheckCases(validator);
     uint32_t otherLanguage = 0;
+    uint32_t neverLoaded = 0;
 
     for (const Program& program : programs) {
         const std::string profile = Profile(program.code);
@@ -357,7 +418,12 @@ int main(int argc, char** argv) {
         } else {
             variants.push_back({ .clipPlanes = 1 });
             variants.push_back({ .clipPlanes = GXVK_CLIP_PLANES });
+            variants.push_back({ .bones = true });
+            variants.push_back({ .clipPlanes = GXVK_CLIP_PLANES, .bones = true });
         }
+
+        // The first variant: what the program reads without an option.
+        GxVk::Translation plain;
 
         for (const GxVk::TranslateOptions& options : variants) {
             GxVk::Translation translation;
@@ -367,12 +433,29 @@ int main(int argc, char** argv) {
             const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count();
 
             if (!translated) {
+                const bool loaded = std::any_of(programs.begin(), programs.end(), [&](const Program& other) { return other.code == program.code && !Superseded(other.name, readable); });
+
+                if (!loaded) {
+                    printf("refused, but never loaded: %s (%s): %s\n", program.name.c_str(), profile.c_str(), error.c_str());
+                    neverLoaded++;
+                    break;
+                }
+
                 if (refusals[profile + ": " + error]++ == 0) {
                     printf("refused: %s (%s): %s\n", program.name.c_str(), profile.c_str(), error.c_str());
                 }
 
                 count.refused++;
                 break;
+            }
+
+            if (const char* wrong = options.bones ? WrongBones(plain, translation) : nullptr) {
+                printf("wrong: %s, options %u: %s\n", program.name.c_str(), options.Key(), wrong);
+                failures++;
+            }
+
+            if (options == GxVk::TranslateOptions()) {
+                plain = translation;
             }
 
             count.modules++;
@@ -413,6 +496,10 @@ int main(int argc, char** argv) {
     }
 
     print("total", total);
+
+    if (neverLoaded) {
+        printf("%u refused that the client never loads: a higher profile has the file\n", neverLoaded);
+    }
 
     for (const auto& [reason, count] : refusals) {
         printf("refused %u: %s\n", count, reason.c_str());

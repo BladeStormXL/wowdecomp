@@ -414,6 +414,16 @@ enum EGxShVertexTarget : int32_t {
 
 typedef intptr_t (*GxWindowProc)(void* window, uint32_t message, uintptr_t wparam, intptr_t lparam);
 
+/**
+ * Where a model's bones are among those the GPU has, kept by the model.
+ */
+struct GxBonePlace {
+    /// The number of its first bone.
+    uint32_t first = 0;
+    /// What the place is good for: the device compares it with its own. The model puts it back to 0 when a bone changes.
+    uint64_t generation = 0;
+};
+
 enum EGxuDrawListCategory {
     GxuCat_0 = 0,
     GxuCat_1 = 1,

@@ -43,6 +43,65 @@ Emitter::Id Emitter::RegisterFile() {
     return this->m_registerFile;
 }
 
+void Emitter::FindBones() {
+    constexpr uint32_t ALIGNED = static_cast<uint32_t>(spv::MemoryAccessMask::Aligned);
+    constexpr spv::StorageClass BUFFER = spv::StorageClass::PhysicalStorageBuffer;
+
+    const Id rows = this->m_w.TypeRuntimeArray(this->m_vec4);
+    this->m_w.Decorate(rows, spv::Decoration::ArrayStride, { 16 });
+    const Id bones = this->m_w.TypeStruct({ rows });
+    this->m_w.Decorate(bones, spv::Decoration::Block);
+    this->m_w.MemberDecorate(bones, 0, spv::Decoration::Offset, { 0 });
+    this->m_w.Name(bones, "Bones");
+    const Id bonesPointer = this->m_w.TypePointer(BUFFER, bones);
+
+    const Id numbers = this->m_w.TypeRuntimeArray(this->m_uint);
+    this->m_w.Decorate(numbers, spv::Decoration::ArrayStride, { 4 });
+    const Id instances = this->m_w.TypeStruct({ numbers });
+    this->m_w.Decorate(instances, spv::Decoration::Block);
+    this->m_w.MemberDecorate(instances, 0, spv::Decoration::Offset, { 0 });
+    this->m_w.Name(instances, "Instances");
+    const Id instancesPointer = this->m_w.TypePointer(BUFFER, instances);
+
+    // BonePlaces lies over a register of the file.
+    const Id places = this->m_w.TypeStruct({ bonesPointer, instancesPointer });
+    this->m_w.Decorate(places, spv::Decoration::Block);
+    this->m_w.MemberDecorate(places, 0, spv::Decoration::Offset, { 16 * GXVK_BONE_REGISTER });
+    this->m_w.MemberDecorate(places, 1, spv::Decoration::Offset, { 16 * GXVK_BONE_REGISTER + 8 });
+    this->m_w.Name(places, "BonePlaces");
+    const Id file = this->m_w.Op(OpBitcast, this->m_w.TypePointer(BUFFER, places), { this->m_registerFile });
+    const Id bonesField = this->m_w.Op(OpAccessChain, this->m_w.TypePointer(BUFFER, bonesPointer), { file, this->m_w.ConstInt(0) });
+    this->m_boneRows = this->m_w.Op(OpLoad, bonesPointer, { bonesField, ALIGNED, 16 });
+    const Id instancesField = this->m_w.Op(OpAccessChain, this->m_w.TypePointer(BUFFER, instancesPointer), { file, this->m_w.ConstInt(1) });
+    const Id table = this->m_w.Op(OpLoad, instancesPointer, { instancesField, ALIGNED, 8 });
+
+    const Id instance = this->m_w.GlobalVariable(this->m_w.TypePointer(spv::StorageClass::Input, this->m_int), spv::StorageClass::Input);
+    this->m_w.Decorate(instance, spv::Decoration::BuiltIn, { static_cast<uint32_t>(spv::BuiltIn::InstanceIndex) });
+    this->m_interface.push_back(instance);
+    const Id index = this->m_w.Op(OpLoad, this->m_int, { instance });
+    const Id record = this->m_w.Op(OpAccessChain, this->m_w.TypePointer(BUFFER, this->m_uint), { table, this->m_w.ConstInt(0), index });
+    const Id first = this->m_w.Op(OpBitcast, this->m_int, { this->m_w.Op(OpLoad, this->m_uint, { record, ALIGNED, 4 }) });
+    this->m_firstBoneRow = this->m_w.Op(OpIMul, this->m_int, { first, this->m_w.ConstInt(GXVK_BONE_ROWS) });
+    this->m_out.floatRows = GXVK_BONE_REGISTER + 1;
+}
+
+Emitter::Id Emitter::BoneRow(uint32_t number, Id offset) {
+    constexpr uint32_t ALIGNED = static_cast<uint32_t>(spv::MemoryAccessMask::Aligned);
+
+    Id row = this->m_firstBoneRow;
+
+    if (offset) {
+        row = this->m_w.Op(OpIAdd, this->m_int, { row, offset });
+    }
+
+    if (number != GXVK_BONE_REGISTER) {
+        row = this->m_w.Op(OpIAdd, this->m_int, { row, this->m_w.ConstInt(static_cast<int32_t>(number - GXVK_BONE_REGISTER)) });
+    }
+
+    const Id element = this->m_w.Op(OpAccessChain, this->m_ptrFileVec4, { this->m_boneRows, this->m_w.ConstInt(0), row });
+    return this->m_w.Op(OpLoad, this->m_vec4, { element, ALIGNED, 16 });
+}
+
 Emitter::Id Emitter::FloatRegister(uint32_t number, const Source* relative) {
     constexpr uint32_t ALIGNED = static_cast<uint32_t>(spv::MemoryAccessMask::Aligned);
 
@@ -60,7 +119,14 @@ Emitter::Id Emitter::FloatRegister(uint32_t number, const Source* relative) {
             return this->Vec4(0, 0, 0, 0);
         }
 
-        this->m_out.floatRows = std::max(this->m_out.floatRows, number + 1);
+        if (this->InBoneBuffer(number)) {
+            return this->BoneRow(number, 0);
+        }
+
+        if (!this->m_firstBoneRow || number < GXVK_BONE_REGISTER) {
+            this->m_out.floatRows = std::max(this->m_out.floatRows, number + 1);
+        }
+
         this->m_out.floatReads[number / 64] |= 1ull << (number % 64);
         const Id element = this->m_w.Op(OpAccessChain, this->m_ptrFileVec4, { this->RegisterFile(), this->m_w.ConstInt(0), this->m_w.ConstInt(static_cast<int32_t>(number)) });
         return this->m_w.Op(OpLoad, this->m_vec4, { element, ALIGNED, 16 });
@@ -86,9 +152,19 @@ Emitter::Id Emitter::FloatRegister(uint32_t number, const Source* relative) {
         return this->Vec4(0, 0, 0, 0);
     }
 
+    // A register the program defines among the bones is not looked for: none of those that draw models has one.
+    if (this->InBoneBuffer(number)) {
+        return this->BoneRow(number, offset);
+    }
+
+    if (this->m_firstBoneRow && number >= GXVK_BONE_REGISTERS_END) {
+        this->Refuse("a relative address above the bones");
+    }
+
+    const uint32_t rows = this->m_firstBoneRow ? GXVK_BONE_REGISTER : GXVK_FLOAT_REGISTERS;
     const Id sum = this->m_w.Op(OpIAdd, this->m_int, { offset, this->m_w.ConstInt(static_cast<int32_t>(number)) });
-    const Id index = this->m_w.Glsl(GLSLstd450SClamp, this->m_int, { sum, this->m_w.ConstInt(0), this->m_w.ConstInt(GXVK_FLOAT_REGISTERS - 1) });
-    this->m_out.floatRows = GXVK_FLOAT_REGISTERS;
+    const Id index = this->m_w.Glsl(GLSLstd450SClamp, this->m_int, { sum, this->m_w.ConstInt(0), this->m_w.ConstInt(static_cast<int32_t>(rows) - 1) });
+    this->m_out.floatRows = std::max(this->m_out.floatRows, rows);
     const Id element = this->m_w.Op(OpAccessChain, this->m_ptrFileVec4, { this->RegisterFile(), this->m_w.ConstInt(0), index });
     Id value = this->m_w.Op(OpLoad, this->m_vec4, { element, ALIGNED, 16 });
 

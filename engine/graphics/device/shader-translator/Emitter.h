@@ -19,7 +19,8 @@ namespace GxVk::ShaderModel {
  *   - rcp and rsq of 0 give the largest finite float and log of 0 its negative, not infinities: a product with zero stays
  *     zero, as the programs expect. pow(0, 0) is then 1, and pow(0, y > 0) is 0. Inferred.
  *   - mova rounds half away from zero. Inferred for the halfway case; bone indices are whole.
- *   - a register read through a0 or aL is clamped to c0-c255: the file is raw memory.
+ *   - a register read through a0 or aL is clamped to c0-c255, or to what is below the bone buffer's: the file is raw memory. A row of the bone buffer is not: the
+ *     buffer has room after its last model for every bone a vertex can name.
  *   - texkill makes the pixel a helper: it writes nothing, but its neighbours' derivatives stay defined.
  *   - a register read before it is written is 0; an i# or a b# without its def is 0 or false.
  *   - what a vertex program does not write of COLOR0 is 1, and 0 of the other varyings, but for the alpha of COLOR1
@@ -117,6 +118,12 @@ class Emitter {
     // EmitterRegisters.cpp
     Id RegisterFile();
     Id FloatRegister(uint32_t number, const Source* relative);
+    /// Whether the bone buffer holds this register, not the file.
+    bool InBoneBuffer(uint32_t number) const { return this->m_firstBoneRow && number >= GXVK_BONE_REGISTER && number < GXVK_BONE_REGISTERS_END; }
+    /// Finds the bones of the instance, for a program that reads the bone buffer.
+    void FindBones();
+    /// A row of the instance's bones. @p offset is what an address register adds, or 0.
+    Id BoneRow(uint32_t number, Id offset);
     Id IntRegister(uint32_t number);
     Id BoolRegister(uint32_t number);
     Id TempVariable(uint32_t number);
@@ -191,6 +198,9 @@ class Emitter {
     Id m_push = 0;
     /// Loaded once at the head of the function.
     Id m_registerFile = 0;
+    /// The pointer to the bone buffer, and the number of the instance's first row in it; 0 when the program does not read it.
+    Id m_boneRows = 0;
+    Id m_firstBoneRow = 0;
     Id m_address = 0;
     std::vector<Id> m_interface;
 

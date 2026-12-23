@@ -8,6 +8,8 @@ namespace GxVk {
 
 static constexpr uint32_t API_VERSION = VK_API_VERSION_1_3;
 static constexpr VkDeviceSize LARGE_BAR_BYTES = 256ull * 1024 * 1024;
+/// A program reads whole float4 through the address of a buffer, and the bones are written so through its mapping.
+static constexpr VkDeviceSize BUFFER_ALIGNMENT = 16;
 /// Smaller targets share memory blocks, like the textures.
 static constexpr uint32_t DEDICATED_PIXELS = 512 * 512;
 static constexpr char VALIDATION_LAYER[] = "VK_LAYER_KHRONOS_validation";
@@ -541,7 +543,7 @@ Buffer Context::CreateBuffer(VkDeviceSize size, VkBufferUsageFlags usage, Buffer
     Buffer buffer;
     VmaAllocationInfo allocated = {};
 
-    if (!Check(vmaCreateBuffer(this->m_allocator, &info, &allocation, &buffer.handle, &buffer.allocation, &allocated), "vmaCreateBuffer")) {
+    if (!Check(vmaCreateBufferWithAlignment(this->m_allocator, &info, &allocation, BUFFER_ALIGNMENT, &buffer.handle, &buffer.allocation, &allocated), "vmaCreateBuffer")) {
         CGxDevice::Log("Vulkan: no buffer of %llu bytes (%s)", static_cast<unsigned long long>(size), name ? name : "?");
         return Buffer();
     }
