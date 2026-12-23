@@ -453,9 +453,7 @@ std::vector<CornerRow> GameCorners(const Asked& asked, const C44Matrix& view) {
     emitter.m_particle.material.flags &= ~CParticleMat::FLAGS::LIT;
     std::vector<Vertex> vertices(emitter.GetDrawnParticles() * emitter.m_vertsPerParticle);
     std::vector<CSortableParticleRecord> records(emitter.GetSortRecords() + 1);
-    const CAaBox bounds = emitter.m_worldBounds;
-    vertices.resize(emitter.WriteVertices(asked.frameOfReference, view, view.AffineInverse(), vertices.data(), records.data()));
-    emitter.m_worldBounds = bounds;
+    vertices.resize(emitter.WriteVertices(asked.frameOfReference, view, vertices.data(), records.data()));
     emitter.m_particle.material.flags = materialFlags;
 
     std::vector<CornerRow> corners;
@@ -897,7 +895,7 @@ void DrawGameEmitter(CParticleEmitter2& emitter, const C44Matrix* frameOfReferen
     CGxBuf* buffer = g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, GxVertexSize(format), emitter.GetDrawnParticles() * emitter.m_vertsPerParticle);
     void* memory = g_theGxDevicePtr->BufLock(buffer);
     s_records.resize(emitter.GetSortRecords() + 1);
-    const uint32_t vertices = emitter.WriteVertices(frameOfReference, view, view.AffineInverse(), memory, s_records.data());
+    const uint32_t vertices = emitter.WriteVertices(frameOfReference, view, memory, s_records.data());
     g_theGxDevicePtr->BufUnlock(buffer, 0);
     buffer->m_hasData = 1;
 

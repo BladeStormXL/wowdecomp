@@ -12,7 +12,6 @@
 #include "engine/math/C3Vector.h"
 #include "engine/math/C44Matrix.h"
 #include "engine/math/C4Quaternion.h"
-#include "engine/math/geometry/CAaBox.h"
 #include "engine/math/CImVector.h"
 #include "engine/math/cpriorityq.h"
 #include "engine/math/crandom.h"
@@ -257,7 +256,6 @@ class CParticleEmitter2 {
     C3Vector m_followOffset;
     C3Vector m_burstOffset;
     C3Vector m_billboardAxis;
-    CAaBox m_worldBounds;
     /// For the program that makes the quads.
     ParticleStyle m_style;
     private:
@@ -282,7 +280,7 @@ class CParticleEmitter2 {
     CParticleEmitter2(const CParticleEmitter2& source, int32_t copyParticles);
     CParticleEmitter2* AddRef();
     bool BeginRender(uint32_t first);
-    void BuildParticleVertices(ParticleVertex& vertex, uint32_t count, const ParticleXform& xform, const C44Matrix& transform, CSortableParticleRecord* records);
+    void BuildParticleVertices(ParticleVertex& vertex, uint32_t count, const ParticleXform& xform, CSortableParticleRecord* records);
     int32_t BuildVertex(const CParticle2& particle, const ParticleXform& xform, ParticleVertex& vertex);
     void ChangeFrameOfReference(const C44Matrix* matrix);
     void CreateChildEmittersFromModel(CM2Scene* scene, const char* name);
@@ -327,9 +325,8 @@ class CParticleEmitter2 {
     void SetZsource(float zsource);
     void Update(float deltaTime, const C44Matrix& transform, const C3Vector& viewPos, const C44Matrix* frameOfReference);
     int32_t UpdateLiveParticle(float deltaTime, CParticle2* particle, uint32_t index);
-    CAaBox& WorldBounds();
     void WriteParticles(const ParticleXform& xform, GxVk::ParticleGpu* target, CSortableParticleRecord* records);
-    uint32_t WriteVertices(const C44Matrix* frameOfReference, const C44Matrix& view, const C44Matrix& viewInverse, void* buffer, CSortableParticleRecord* records);
+    uint32_t WriteVertices(const C44Matrix* frameOfReference, const C44Matrix& view, void* buffer, CSortableParticleRecord* records);
 
     // Runtime m_flags only; distinct from material, batch and M2 file flags.
     // UNKNOWN bits preserve verified update markers/render exclusion without

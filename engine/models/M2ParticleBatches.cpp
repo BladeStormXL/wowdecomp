@@ -118,12 +118,12 @@ namespace {
         return buf->m_valid ? data : nullptr;
     }
 
-    void WriteEmitter(Emitter& e, const C44Matrix& view, const C44Matrix& viewInverse) {
+    void WriteEmitter(Emitter& e, const C44Matrix& view) {
         CParticleEmitter2* emitter = e.emitter;
 
         if (emitter->BeginRender(e.first)) {
             uint32_t vertexSize = (emitter->m_particle.material.flags & CParticleMat::FLAGS::LIT) ? GxVertexSize(GxVBF_PNCT) : GxVertexSize(GxVBF_PCT);
-            e.written = emitter->WriteVertices(e.frameOfReference, view, viewInverse, e.data, s_records.m_data + e.firstRecord) * vertexSize;
+            e.written = emitter->WriteVertices(e.frameOfReference, view, e.data, s_records.m_data + e.firstRecord) * vertexSize;
         }
 
         memset(e.data + e.written, 0, e.size - e.written);
@@ -371,7 +371,6 @@ uint32_t CM2ParticleBatches::Write(CM2Scene* scene, M2Element* elements, const u
 
     C44Matrix view = scene->m_view;
     view.Translate(*reinterpret_cast<const C3Vector*>(&scene->m_viewInv.d0));
-    C44Matrix viewInverse = view.AffineInverse();
 
     if (!s_recorded.empty()) {
         s_view = AddView(*renderer, view);
@@ -392,9 +391,9 @@ uint32_t CM2ParticleBatches::Write(CM2Scene* scene, M2Element* elements, const u
 
     // A thread that leaves the loop does so with an instruction that also empties its write-combining buffers: the
     // vertices are in memory before the draws are sent.
-    Jobs::For(s_emitters.m_count, EMITTER_BLOCK, [&view, &viewInverse](uint32_t begin, uint32_t end) {
+    Jobs::For(s_emitters.m_count, EMITTER_BLOCK, [&view](uint32_t begin, uint32_t end) {
         for (uint32_t i = begin; i < end; i++) {
-            WriteEmitter(s_emitters.m_data[i], view, viewInverse);
+            WriteEmitter(s_emitters.m_data[i], view);
         }
     });
 
