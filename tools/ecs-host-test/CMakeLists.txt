@@ -1,7 +1,7 @@
 # EcsHostTest: drives the world of entities and the extension host (game/ecs) as the client does, without the game. It
-# compiles the sources of the library and flecs itself, with the assertions of flecs, so that
-# -DECS_HOST_TEST_SANITIZE=ON can check them for bad addresses and undefined behaviour. probe.dll uses every function of the table rightly and wrongly; sample.dll is the
-# sample of the interface, loaded and unloaded 200 times.
+# compiles the sources of the library and flecs itself, with the assertions of flecs and their text, so that
+# -DECS_HOST_TEST_SANITIZE=ON can check them for bad addresses and undefined behaviour. probe.dll uses every function
+# of the table rightly and wrongly; sample.dll is the sample of the interface, loaded and unloaded 200 times.
 #
 #   cmake --build <dir> --target EcsHostTest && <dir>/bin/ecs-host-test/EcsHostTest.exe
 option(ECS_HOST_TEST_SANITIZE "Build EcsHostTest with the address and undefined behaviour checks" OFF)
@@ -29,6 +29,7 @@ target_compile_definitions(EcsHostTest
         FLECS_OS_API_IMPL
         FLECS_NDEBUG
         FLECS_KEEP_ASSERT
+        FLECS_LOG
         FLECS_NO_REST
         FLECS_NO_HTTP
 )

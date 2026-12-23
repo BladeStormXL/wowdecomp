@@ -68,7 +68,18 @@ static void Log(const char* name, int32_t level, const char* text) {
     SLogWrite(s_log, "%s: %s%s", name ? name : "client", level >= 1 && level <= 2 ? levels[level] : "", text);
 }
 
+#if defined(WOWDECOMP_DEBUG_FEATURES)
+// A failed assertion of the entity library, reported as the client's own: in the log and in the error window.
+static void Fatal(const char* file, int32_t line, const char* text) {
+    SErrDisplayError(STORM_ERROR_ASSERTION, file, line, text, 0, 1, 0x11111111);
+}
+#endif
+
 void EcsClientInitialize() {
+#if defined(WOWDECOMP_DEBUG_FEATURES)
+    Ecs::SetFatal(Fatal);
+#endif
+
     Ecs::Client client;
     client.ready = Ready;
     client.fieldCount = FieldCount;
