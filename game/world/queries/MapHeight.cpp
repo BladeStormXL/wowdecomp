@@ -239,7 +239,7 @@ void CMap::VectorIntersectMapObjs(CMapChunk* chunk, const C3Vector& start, const
             if (mapObj->TestBounds(localStart, localEnd)) {
                 float normalDot = 0.0f;
 
-                if (mapObj->VectorIntersect(localStart, localEnd, WORLD_QUERY_RENDER_MASK | WORLD_QUERY_LIQUID, 0, &hitT, nullptr, mapObjDef, &normalDot, nullptr) && hitT < *t) {
+                if (mapObj->VectorIntersect(localStart, localEnd, WORLD_QUERY_RENDER_MASK | WORLD_QUERY_LIQUID, 0, &hitT, mapObjDef, &normalDot, nullptr) && hitT < *t) {
                     *t = hitT;
 
                     if (normalDot >= 0.0f) {
@@ -285,7 +285,7 @@ void CMap::VectorIntersectMapObjs(CMapChunk* chunk, const C3Vector& start, const
         if (mapObj->TestBounds(localStart, localEnd)) {
             float normalDot = 0.0f;
 
-            if (mapObj->VectorIntersect(const_cast<C3Vector&>(start), const_cast<C3Vector&>(end), WORLD_QUERY_RENDER_MASK | WORLD_QUERY_LIQUID, 0, &hitT, nullptr, mapObjDef, &normalDot, nullptr) && hitT < *t) {
+            if (mapObj->VectorIntersect(const_cast<C3Vector&>(start), const_cast<C3Vector&>(end), WORLD_QUERY_RENDER_MASK | WORLD_QUERY_LIQUID, 0, &hitT, mapObjDef, &normalDot, nullptr) && hitT < *t) {
                 *t = hitT;
 
                 if (normalDot >= 0.0f) {

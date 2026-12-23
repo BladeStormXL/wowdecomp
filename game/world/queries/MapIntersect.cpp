@@ -1,3 +1,4 @@
+#include "game/world/buildings/BuildingData.h"
 #include "game/world/map/CMap.h"
 #ifdef WOWDECOMP_DEBUG_FEATURES
 #include "game/app/DebugFeatures.h"
@@ -519,8 +520,8 @@ void CMap::SetHitTestDebug(World::HitTestDebug* hitInfo, CMapBaseObj* hitObject)
         entry->m_depth = 0;
         entry->m_bbox = defGroup->aaBox;
         entry->m_sphere = defGroup->sphere;
-        entry->m_numGeometryBatches = group->batchListCount;
-        entry->m_numPrimitives = group->polyListSize;
+        entry->m_numGeometryBatches = group->BatchCount();
+        entry->m_numPrimitives = group->FaceCount();
         entry->m_model = nullptr;
         entry->m_attachmentScale = 1.0f;
         entry->m_numOtherBatches = 0;
@@ -532,7 +533,7 @@ void CMap::SetHitTestDebug(World::HitTestDebug* hitInfo, CMapBaseObj* hitObject)
         entry->m_instanceCountMax = 0;
         entry->m_groupName = group->groupName;
         entry->m_groupNum = defGroup->groupNum;
-        entry->m_groupFlags = group->flags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR;
+        entry->m_groupFlags = group->flags & BuildingGroup::F_EXTERIOR;
         entry->m_doodadSet = mapObjDef->doodadSet;
     }
 
@@ -585,7 +586,7 @@ void CMap::SetHitTestDebug(World::HitTestDebug* hitInfo, CMapBaseObj* hitObject)
 
 // VERIFY: a85f0fdc manual
 // OFFSET: 0x007A30D0
-bool CMap::VectorIntersect(C3Vector* start, C3Vector* end, uint32_t flags, uint32_t defIgnoreFlags, float* distance, uint16_t* hitIndex, CMapObj** outMapObj, CMapObjDef** outMapObjDef, CMapObjDefGroup** outMapObjDefGroup) {
+bool CMap::VectorIntersect(C3Vector* start, C3Vector* end, uint32_t flags, uint32_t defIgnoreFlags, float* distance, CMapObj** outMapObj, CMapObjDef** outMapObjDef, CMapObjDefGroup** outMapObjDefGroup) {
     uint32_t modelFlags = flags & WORLD_QUERY_MODEL_MASK;
 
     if (modelFlags) {
@@ -679,10 +680,6 @@ bool CMap::VectorIntersect(C3Vector* start, C3Vector* end, uint32_t flags, uint3
 
     if (hit) {
         *distance = bestT;
-
-        if (hitIndex) {
-            *hitIndex = static_cast<uint16_t>(bestFace);
-        }
     }
 
     if (modelFlags) {
@@ -697,17 +694,8 @@ bool CMap::VectorIntersect(C3Vector* start, C3Vector* end, uint32_t flags, uint3
             }
 
             *distance = t;
-
-            if (hitIndex) {
-                *hitIndex = 0xFFFF;
-            }
-
             return true;
         }
-    }
-
-    if (!hit && hitIndex) {
-        *hitIndex = 0xFFFF;
     }
 
     return hit;
@@ -910,7 +898,7 @@ bool CMap::Intersect(C3Vector* start, C3Vector* end, C3Vector* hitPoint, float* 
         s_lastCollisionGUID = WOWGUID{ 0 };
         CMapObj* mapObj;
 
-        if (CMap::VectorIntersect(start, end, flags, MAPOBJ_FLAG_NO_HITTEST, dist, nullptr, &mapObj, &mapObjDef, &mapObjDefGroup)) {
+        if (CMap::VectorIntersect(start, end, flags, MAPOBJ_FLAG_NO_HITTEST, dist, &mapObj, &mapObjDef, &mapObjDefGroup)) {
             if (mapObjDef && mapObjDef->objectGuid.m_guid) {
                 s_lastCollisionGUID = mapObjDef->objectGuid;
             }

@@ -99,7 +99,7 @@ class CMapObjDef : public CMapBaseObj, public TSHashObject<CMapObjDef, HASHKEY_N
     bool TestAABox(C3Vector& start, C3Vector& end);
     bool IsAllDrawable();
     bool IsAllLoaded();
-    int32_t GetGroundType(uint32_t groupNum, uint16_t faceIndex);
+    int32_t GetGroundType(uint32_t groupNum, uint32_t faceIndex);
     void RenderWithCallback(const TSGrowableArray<uint32_t>& inGroups);
     void CullMapObjDefGroupFromExterior(CMapObjDefGroup* mapObjDefGroup, CRect* rect, uint32_t skipOcclusion);
     void SetSequence(uint32_t sequence, int32_t unknown3, uint16_t doodadSet);

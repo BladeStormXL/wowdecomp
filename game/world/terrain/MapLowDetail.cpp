@@ -1,3 +1,4 @@
+#include "game/world/buildings/BuildingData.h"
 #include "game/world/terrain/MapLowDetail.h"
 #include "engine/math/Color.h"
 #include "game/world/map/MapDefs.h"
@@ -268,7 +269,7 @@ void CMapLowDetail::Load(const char* mapPath, const char* mapName) {
                 mapObj->WaitLoad();
             }
 
-            uint32_t groupCount = mapObj->groupInfoCount;
+            uint32_t groupCount = mapObj->GroupCount();
 
             for (uint32_t j = 0; j < groupCount; j++) {
                 if (!mapObj->IsGroupLoaded(j)) {

@@ -1,3 +1,4 @@
+#include "game/world/buildings/BuildingData.h"
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -14,9 +15,9 @@ int32_t CAaBspDigestCache::s_digestReplaceIndex;
 
 // VERIFY: d3f1a428 auto
 // OFFSET: 0x0079ADC0
-void CAaBsp::Set(CAaBspNode* nodeList, uint32_t nNodes, uint16_t* faceIndices, uint32_t nFaceIndices, const CAaBox& box) {
+void CAaBsp::Set(const CAaBspNode* nodeList, uint32_t nNodes, const uint16_t* faceIndices, const uint32_t* faceIndices32, uint32_t nFaceIndices, const CAaBox& box) {
     STORM_ASSERT(nodeList);
-    STORM_ASSERT(faceIndices);
+    STORM_ASSERT(faceIndices || faceIndices32);
 
     this->nodes = nodeList;
     this->rootNode = nodeList;
@@ -24,6 +25,7 @@ void CAaBsp::Set(CAaBspNode* nodeList, uint32_t nNodes, uint16_t* faceIndices, u
     this->nNodeFaceIndices = nFaceIndices;
     this->bFree = 0;
     this->nodeFaceIndices = faceIndices;
+    this->nodeFaceIndices32 = faceIndices32;
     this->aaBox = box;
 }
 
@@ -36,16 +38,15 @@ void CAaBspDigestCache::RemoveEntry(const CAaBspNode* node) {
         if (this->m_nodes[bucket * 8 + i] == node) {
             this->m_nodes[bucket * 8 + i] = nullptr;
             memset(&this->m_digests[bucket * 8 + i], 0, sizeof(this->m_digests[bucket * 8 + i]));
-            return;
         }
     }
 }
 
 // VERIFY: b71147d6 manual
 // OFFSET: 0x0079AE80
-void CAaBspDigestCache::GenerateDigest(CAaBspNodeDigest* digest, const CAaBsp& bsp, const CAaBspNode* node, SMOPoly* faces, const C3Vector* vertices, const uint16_t* faceVertexIndices) {
+void CAaBspDigestCache::GenerateDigest(CAaBspNodeDigest* digest, const CAaBsp& bsp, const CAaBspNode* node, const BuildingGroup& group) {
     uint16_t slots[1024];
-    uint16_t hash[1024];
+    uint32_t hash[1024];
 
     memset(digest, 0, sizeof(*digest));
     digest->m_node = node;
@@ -59,29 +60,26 @@ void CAaBspDigestCache::GenerateDigest(CAaBspNodeDigest* digest, const CAaBsp& b
         return;
     }
 
-    const uint16_t* faceIndices = &bsp.nodeFaceIndices[node->faceStart];
 
     for (int32_t i = 0; i < node->nFaces; i++) {
-        uint16_t face = faceIndices[i];
+        uint32_t face = bsp.NodeFace(node->faceStart + i);
         digest->m_faceIndices[i] = face;
-        const uint16_t* indices = &faceVertexIndices[face * 3];
 
         for (int32_t j = 0; j < 3; j++) {
-            uint16_t idxVal = indices[j];
-            STORM_ASSERT(idxVal != 0xFFFF);
+            uint32_t idxVal = group.faces.Corner(face * 3 + j);
             int32_t index = idxVal & 0x3FF;
             int32_t found = -1;
 
             do {
                 if (hash[index] == idxVal) {
                     found = index;
-                } else if (hash[index] == 0xFFFF) {
+                } else if (hash[index] == 0xFFFFFFFF) {
                     if (digest->m_nVertices >= sizeof(digest->m_vertices) / sizeof(digest->m_vertices[0])) {
                         digest->m_status = CAaBspNodeDigest::STATUS_TOO_MANY_VERTICES;
                         return;
                     }
 
-                    digest->m_vertices[digest->m_nVertices] = vertices[idxVal];
+                    digest->m_vertices[digest->m_nVertices] = group.positions[idxVal];
                     digest->m_vertexIndices[digest->m_nVertices] = idxVal;
                     slots[index] = digest->m_nVertices;
                     hash[index] = idxVal;
@@ -95,7 +93,7 @@ void CAaBspDigestCache::GenerateDigest(CAaBspNodeDigest* digest, const CAaBsp& b
             digest->m_faceVertexIndices[digest->m_nFaces * 3 + j] = slots[found];
         }
 
-        digest->m_faceFlags[digest->m_nFaces] = faces[face].flags & ~SMOPoly::F_COLLIDE_HIT;
+        digest->m_faceFlags[digest->m_nFaces] = group.faces.flags[face] & ~BuildingFace::F_COLLIDE_HIT;
         digest->m_nFaces++;
     }
 }
@@ -107,6 +105,7 @@ CAaBsp::CAaBsp() {
     this->rootNode = nullptr;
     this->nodes = nullptr;
     this->nodeFaceIndices = nullptr;
+    this->nodeFaceIndices32 = nullptr;
     this->nNodes = 0;
     this->nNodeFaceIndices = 0;
     this->faceVertexIndices = nullptr;
@@ -138,11 +137,11 @@ void CAaBsp::Free() {
 
     if (this->bFree) {
         if (this->nodes) {
-            SMemFree(this->nodes, __FILE__, __LINE__, 0);
+            SMemFree(const_cast<CAaBspNode*>(this->nodes), __FILE__, __LINE__, 0);
         }
 
         if (this->nodeFaceIndices) {
-            SMemFree(this->nodeFaceIndices, __FILE__, __LINE__, 0);
+            SMemFree(const_cast<uint16_t*>(this->nodeFaceIndices), __FILE__, __LINE__, 0);
         }
     }
 
@@ -167,7 +166,7 @@ void CAaBspDigestCache::Reset() {
 
 // VERIFY: e236ae07 manual
 // OFFSET: 0x0079B1F0
-CAaBspNodeDigest* CAaBspDigestCache::GetDigest(const CAaBsp& bsp, const CAaBspNode* node, SMOPoly* faces, const C3Vector* vertices, const uint16_t* faceVertexIndices) {
+CAaBspNodeDigest* CAaBspDigestCache::GetDigest(const CAaBsp& bsp, const CAaBspNode* node, const BuildingGroup& group) {
     uint32_t bucket = ((reinterpret_cast<uintptr_t>(node) >> 5) ^ node->nFaces) & 0x7F;
     int32_t freecol = -1;
     int32_t foundSlot = -1;
@@ -180,9 +179,10 @@ CAaBspNodeDigest* CAaBspDigestCache::GetDigest(const CAaBsp& bsp, const CAaBspNo
             break;
         }
 
-        if (!entry) {
+        // A slot emptied in the middle of a bucket does not end the search: the node may sit further on, and
+        // a second entry for it would outlive the node.
+        if (!entry && freecol < 0) {
             freecol = i;
-            break;
         }
     }
 
@@ -199,7 +199,7 @@ CAaBspNodeDigest* CAaBspDigestCache::GetDigest(const CAaBsp& bsp, const CAaBspNo
 
         this->m_nodes[bucket * 8 + freecol] = node;
         digest = &this->m_digests[bucket * 8 + freecol];
-        this->GenerateDigest(digest, bsp, node, faces, vertices, faceVertexIndices);
+        this->GenerateDigest(digest, bsp, node, group);
     }
 
     return digest->m_status != CAaBspNodeDigest::STATUS_OK ? nullptr : digest;
@@ -218,6 +218,7 @@ void CAaBsp::Clear() {
     this->rootNode = nullptr;
     this->nodes = nullptr;
     this->nodeFaceIndices = nullptr;
+    this->nodeFaceIndices32 = nullptr;
     this->nNodes = 0;
     this->nNodeFaceIndices = 0;
     this->faceVertexIndices = nullptr;

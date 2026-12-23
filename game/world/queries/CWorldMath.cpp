@@ -73,7 +73,7 @@ void CWorldMath::TransformAABox(C44Matrix& m, CAaBox& src, CAaBox& nBox) {
 
 // VERIFY: 011d2b0a manual
 // OFFSET: 0x007F9480
-bool CWorldMath::VectorIntersectAABox2(CAaBox& box, C3Vector& start, C3Vector& end) {
+bool CWorldMath::VectorIntersectAABox2(const CAaBox& box, C3Vector& start, C3Vector& end) {
     const float* minB = &box.b.x;
     const float* maxB = &box.t.x;
     const float* origin = &start.x;

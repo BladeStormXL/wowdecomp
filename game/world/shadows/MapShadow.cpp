@@ -1,3 +1,4 @@
+#include "game/world/buildings/BuildingData.h"
 #include "game/world/shadows/ShadowQuery.h"
 #include "game/world/shadows/ShadowMaps.h"
 #include "engine/math/Color.h"
@@ -727,7 +728,7 @@ void CShadowQuery::QueryMapObjDefsBand(CShadowCacheQueryData& data, int32_t band
             CMapObjDefGroup* defGroup = def->defGroups[i];
             CMapObjGroup* group = def->mapObj->GetGroup(i, 0);
 
-            if (!group || !(group->flags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR_CLASSIFICATION_MASK)) {
+            if (!group || !(group->flags & BuildingGroup::F_EXTERIOR_CLASSIFICATION_MASK)) {
                 continue;
             }
 
@@ -805,7 +806,7 @@ void CShadowQuery::QueryMapObjDef(CMapObjDef* def, CShadowCacheQueryData& data, 
         CMapObjDefGroup* defGroup = def->defGroups[i];
         CMapObjGroup* group = def->mapObj->GetGroup(i, 0);
 
-        if (!group || !(group->flags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR_CLASSIFICATION_MASK)) {
+        if (!group || !(group->flags & BuildingGroup::F_EXTERIOR_CLASSIFICATION_MASK)) {
             continue;
         }
 

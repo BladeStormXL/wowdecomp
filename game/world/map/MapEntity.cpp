@@ -1,3 +1,4 @@
+#include "game/world/buildings/BuildingData.h"
 #include "game/world/map/MapEntity.h"
 #include "game/world/lighting/WorldLightingConstants.h"
 #include "engine/math/geometry/C3Segment.h"
@@ -213,7 +214,7 @@ int32_t CMapEntity::QueryCameraFog(SMOFog* fog, CMapObjDef** mapObjDef, uint8_t*
 
     CMapObj* owner = CWorldScene::s_viewerMapObjDef->mapObj;
 
-    if (!owner || owner->fogCount == 1) {
+    if (!owner || owner->FogCount() <= 1) {
         return 0;
     }
 
@@ -223,7 +224,7 @@ int32_t CMapEntity::QueryCameraFog(SMOFog* fog, CMapObjDef** mapObjDef, uint8_t*
     for (uint32_t i = 0; i < CWorldScene::s_viewerMapObjGroups.m_count; i++) {
         CMapObjGroup* group = owner->GetGroup(CWorldScene::s_viewerMapObjGroups.m_data[i], 0);
 
-        if (group && !(group->flags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR_CLASSIFICATION_MASK)) {
+        if (group && !(group->flags & BuildingGroup::F_EXTERIOR_CLASSIFICATION_MASK)) {
             *found = 1;
             float portalDistance = owner->DistFromClosestExtPortal(group, localPos, 1);
 
@@ -687,7 +688,7 @@ bool CMapEntity::UpdateMapObjLiquid() {
 
 // VERIFY: fb6c1e22 manual
 // OFFSET: 0x007A0D60
-bool CMapEntity::QueryInteriorLighting(CMapObjDef* mapObjDef, int32_t groupNum, uint16_t* faceIndex, C3Vector* pos) {
+bool CMapEntity::QueryInteriorLighting(CMapObjDef* mapObjDef, int32_t groupNum, uint32_t* faceIndex, C3Vector* pos) {
     CImVector color;
     *reinterpret_cast<uint32_t*>(&color) = 0;
     uint8_t flag;
@@ -743,7 +744,7 @@ int32_t CMapEntity::QueryMapObjZoneName(const char** zoneName) {
     }
 
     *zoneName = "";
-    WMOAreaTableRec* rec = GetWMOAreaRec(mapObjDef->mapObj->header->wmoID, mapObjDef->nameSet, -1);
+    WMOAreaTableRec* rec = GetWMOAreaRec(mapObjDef->mapObj->root->areaRootId, mapObjDef->nameSet, -1);
 
     if (rec) {
         const char* name = rec->m_AreaName_lang;
@@ -787,7 +788,7 @@ int32_t CMapEntity::QueryMapObjSubzoneName(const char** subzoneName, int32_t* ar
     }
 
     if (!mapObjDefGroup->subzoneName) {
-        WMOAreaTableRec* rec = GetWMOAreaRec(mapObj->header->wmoID, mapObjDef->nameSet, mapObjGroup->wmoGroupId);
+        WMOAreaTableRec* rec = GetWMOAreaRec(mapObj->root->areaRootId, mapObjDef->nameSet, mapObjGroup->data->areaGroupId);
         mapObjDefGroup->subzoneName = rec ? rec->m_AreaName_lang : "";
     }
 
@@ -817,10 +818,10 @@ bool CMapEntity::QueryMapObjAreaTable(WMOAreaTableRec** groupRec, WMOAreaTableRe
         STORM_ASSERT(mapObj);
         CMapObjGroup* group = mapObj->GetGroup(mapObjDefGroup->groupNum, 0);
 
-        if (group && (!(group->flags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR) || !(mapObjDef->flags & MAPOBJ_FLAG_NO_DEPTH_SORT))) {
-            *wmoGroupId = group->wmoGroupId;
-            *groupRec = GetWMOAreaRec(mapObj->header->wmoID, mapObjDef->nameSet, group->wmoGroupId);
-            WMOAreaTableRec* rec = GetWMOAreaRec(mapObj->header->wmoID, mapObjDef->nameSet, -1);
+        if (group && (!(group->flags & BuildingGroup::F_EXTERIOR) || !(mapObjDef->flags & MAPOBJ_FLAG_NO_DEPTH_SORT))) {
+            *wmoGroupId = group->data->areaGroupId;
+            *groupRec = GetWMOAreaRec(mapObj->root->areaRootId, mapObjDef->nameSet, group->data->areaGroupId);
+            WMOAreaTableRec* rec = GetWMOAreaRec(mapObj->root->areaRootId, mapObjDef->nameSet, -1);
             *rootRec = rec;
             return *groupRec && rec;
         }
@@ -846,8 +847,8 @@ bool CMapEntity::QueryMapObjIDs(int32_t* wmoId, int32_t* wmoHash, int32_t* group
         STORM_ASSERT(mapObj);
         uint8_t groupFlags = static_cast<uint8_t>(mapObj->GetGroupFlags(mapObjDefGroup->groupNum));
 
-        if (!(mapObjDef->flags & MAPOBJ_FLAG_NO_DEPTH_SORT) || !(groupFlags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR)) {
-            *wmoId = mapObj->header->wmoID;
+        if (!(mapObjDef->flags & MAPOBJ_FLAG_NO_DEPTH_SORT) || !(groupFlags & BuildingGroup::F_EXTERIOR)) {
+            *wmoId = mapObj->root->areaRootId;
             *wmoHash = mapObjDef->mapObj->m_hashval;
             *groupNum = mapObjDefGroup->groupNum;
             return true;
@@ -875,7 +876,7 @@ int32_t CMapEntity::QueryInterior() {
         CMapObjGroup* group = mapObj->GetGroup(mapObjDefGroup->groupNum, 0);
 
         if (group) {
-            if (!(group->flags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR)) {
+            if (!(group->flags & BuildingGroup::F_EXTERIOR)) {
                 return 1;
             }
 
@@ -906,7 +907,7 @@ int32_t CMapEntity::QueryMapObjFileName(const char** fileName) {
         STORM_ASSERT(mapObj);
         CMapObjGroup* group = mapObj->GetGroup(mapObjDefGroup->groupNum, 0);
 
-        if (group && (!(group->flags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR) || !(mapObjDef->flags & MAPOBJ_FLAG_NO_DEPTH_SORT))) {
+        if (group && (!(group->flags & BuildingGroup::F_EXTERIOR) || !(mapObjDef->flags & MAPOBJ_FLAG_NO_DEPTH_SORT))) {
             *fileName = mapObj->wmoName;
             return 1;
         }
@@ -932,8 +933,8 @@ bool CMapEntity::QueryMapObjMinimap(CAaBox* box, TSStackArray<MINIMAPQUADINFO>* 
         STORM_ASSERT(mapObj);
         uint8_t groupFlags = static_cast<uint8_t>(mapObj->GetGroupFlags(mapObjDefGroup->groupNum));
 
-        if (!(mapObjDef->flags & MAPOBJ_FLAG_NO_DEPTH_SORT) || !(groupFlags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR)) {
-            if (!(groupFlags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR_CLASSIFICATION_MASK)) {
+        if (!(mapObjDef->flags & MAPOBJ_FLAG_NO_DEPTH_SORT) || !(groupFlags & BuildingGroup::F_EXTERIOR)) {
+            if (!(groupFlags & BuildingGroup::F_EXTERIOR_CLASSIFICATION_MASK)) {
                 indoorArea = 0;
             }
 
@@ -978,7 +979,7 @@ bool CMapEntity::QueryMapObjMatrix(C44Matrix* mtx, C44Matrix* invMtx) {
 
         CMapObjGroup* mapObjGroup = mapObj->GetGroup(mapObjDefGroup->groupNum, 0);
 
-        if (mapObjGroup && !(mapObjGroup->flags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR)) {
+        if (mapObjGroup && !(mapObjGroup->flags & BuildingGroup::F_EXTERIOR)) {
             if (mtx) {
                 *mtx = mapObjDef->mat;
             }

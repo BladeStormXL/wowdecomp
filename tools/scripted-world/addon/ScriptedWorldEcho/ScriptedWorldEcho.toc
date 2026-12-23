@@ -1,0 +1,4 @@
+## Interface: 30300
+## Title: ScriptedWorld Echo
+## Notes: An addon for the scene "messages" of ScriptedWorld: code that is not secure, with a way to be asked for a call.
+ScriptedWorldEcho.lua

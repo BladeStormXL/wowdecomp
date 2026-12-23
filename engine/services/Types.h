@@ -22,6 +22,10 @@ class CAsyncObject {
     /* 000C */ void* userArg;
     /* 0010 */ POST_CALLBACK userPostloadCallback;
     /* 0014 */ POST_CALLBACK userPostUnloadCallback;
+    /// Set to have the bytes turned into what the owner keeps before the post-load call: it runs on a job thread,
+    /// with userParseArg, and must touch nothing else. It runs even when the read is cancelled meanwhile.
+    POST_CALLBACK userParseCallback;
+    void* userParseArg;
     /* 0018 */ CAsyncQueue* queue;
     /* 001C */ uint32_t queuedFrame;
     /* 0020 */ uint8_t priority;

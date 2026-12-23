@@ -1,3 +1,4 @@
+#include "game/world/buildings/BuildingData.h"
 #include "game/world/liquid/Particulate.h"
 #include "engine/math/Color.h"
 #include <cmath>
@@ -205,15 +206,15 @@ class SpanRasterizer {
 
 class LiquidSoundQuery : public SpanRasterizer {
     public:
-    LiquidSoundQuery(const C2iVector& size, SpanRange* spans, const C3Vector& position, int32_t liquidType, const SMOLTile* tiles, const SMOLVert* verts, TSGrowableArray<World::LiquidQueryResult>* results);
+    LiquidSoundQuery(const C2iVector& size, SpanRange* spans, const C3Vector& position, int32_t liquidType, const BuildingLiquidTile* tiles, const BuildingLiquidVertex* verts, TSGrowableArray<World::LiquidQueryResult>* results);
     bool Found() const { return m_found != 0; } // (inferred)
     void SetRadiusSq(float radiusSq) { m_radiusSq = radiusSq; } // (inferred)
 
     private:
     /* 0010 */ C3Vector m_position;
     /* 001C */ int32_t m_liquidType;
-    /* 0020 */ const SMOLTile* m_tiles;
-    /* 0024 */ const SMOLVert* m_verts;
+    /* 0020 */ const BuildingLiquidTile* m_tiles;
+    /* 0024 */ const BuildingLiquidVertex* m_verts;
     /* 0028 */ TSGrowableArray<World::LiquidQueryResult>* m_results;
     /* 002C */ float m_radiusSq;
     /* 0030 */ uint8_t m_found;
@@ -356,7 +357,7 @@ void SpanRasterizer::AddRing(int32_t x, int32_t y, int32_t radius) {
 
 // VERIFY: fc3235a2 auto
 // OFFSET: 0x0079B700
-LiquidSoundQuery::LiquidSoundQuery(const C2iVector& size, SpanRange* spans, const C3Vector& position, int32_t liquidType, const SMOLTile* tiles, const SMOLVert* verts, TSGrowableArray<World::LiquidQueryResult>* results) : SpanRasterizer(size, spans) {
+LiquidSoundQuery::LiquidSoundQuery(const C2iVector& size, SpanRange* spans, const C3Vector& position, int32_t liquidType, const BuildingLiquidTile* tiles, const BuildingLiquidVertex* verts, TSGrowableArray<World::LiquidQueryResult>* results) : SpanRasterizer(size, spans) {
     this->m_position = position;
     this->m_liquidType = liquidType;
     this->m_results = results;
@@ -379,7 +380,7 @@ void CMapObjGroup::QueryLiquidSounds(const C3Vector& pos, TSGrowableArray<World:
     int32_t tileX = static_cast<int32_t>(local.x * s_liquidTileScale);
     int32_t tileY = static_cast<int32_t>(s_liquidTileScale * local.y);
     SpanRange* spans = static_cast<SpanRange*>(alloca(sizeof(SpanRange) * this->liquidTiles.y));
-    LiquidSoundQuery query(this->liquidTiles, spans, local, this->liquidType, this->liquidTileList, this->liquidVertexList, &results);
+    LiquidSoundQuery query(this->liquidTiles, spans, local, this->liquidType, this->data->liquid.tiles.data(), this->data->liquid.vertices.data(), &results);
 
     for (uint32_t i = 0; i < sizeof(s_liquidSoundRings) / sizeof(s_liquidSoundRings[0]); i++) {
         if (query.Found()) {
@@ -482,14 +483,14 @@ void CMapObj::QueryLiquidSounds(uint32_t groupIndex, uint32_t fromGroup, uint32_
         return;
     }
 
-    if ((group->flags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR) && depth < *minDepth) {
+    if ((group->flags & BuildingGroup::F_EXTERIOR) && depth < *minDepth) {
         *minDepth = depth;
     }
 
     group->QueryLiquidSounds(pos, results);
 
     for (uint32_t i = 0; i < static_cast<uint32_t>(group->portalCount); i++) {
-        uint32_t neighbor = this->portalRefList[group->portalStart + i].groupIndex;
+        uint32_t neighbor = this->root->portalRefs[group->portalStart + i].groupIndex;
 
         if (neighbor != 0xFFFF && neighbor != fromGroup) {
             this->QueryLiquidSounds(neighbor, groupIndex, depth + 1, minDepth, pos, results);
@@ -500,11 +501,11 @@ void CMapObj::QueryLiquidSounds(uint32_t groupIndex, uint32_t fromGroup, uint32_
 // VERIFY: dd010149 manual
 // OFFSET: 0x0079C1A0
 void LiquidSoundQuery::VisitSpan(int32_t x0, int32_t x1, int32_t y) {
-    const SMOLTile* tile = &this->m_tiles[x0 + y * this->m_width];
-    const SMOLVert* vert = &this->m_verts[x0 + y * (this->m_width + 1)];
+    const BuildingLiquidTile* tile = &this->m_tiles[x0 + y * this->m_width];
+    const BuildingLiquidVertex* vert = &this->m_verts[x0 + y * (this->m_width + 1)];
 
     for (int32_t x = x0; x <= x1; x++, tile++, vert++) {
-        if ((tile->flags & SMOLTile::LIQUID_TYPE_MASK) == SMOLTile::LIQUID_TYPE_NONE) {
+        if ((tile->flags & BuildingLiquidTile::LIQUID_TYPE_MASK) == BuildingLiquidTile::LIQUID_TYPE_NONE) {
             continue;
         }
 
@@ -517,7 +518,7 @@ void LiquidSoundQuery::VisitSpan(int32_t x0, int32_t x1, int32_t y) {
             }
         }
 
-        float dz = vert->m_waterVert.height - this->m_position.z;
+        float dz = vert->height - this->m_position.z;
 
         if (result) {
             if (dz * dz + this->m_radiusSq >= result->m_offset.z * result->m_offset.z + result->m_offset.y * result->m_offset.y + result->m_offset.x * result->m_offset.x) {
