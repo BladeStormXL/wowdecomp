@@ -80,8 +80,6 @@ class CM2Shared {
     /* 0184 */ CGxBuf* m_vertexBuf;
     /* 0188 */ CShaderEffect** m_effects;
     /* 018C */ M2SkinSection* m_skinSections;
-    /* 0190 */ uint32_t m_instances;
-    /* 0194 */ uint32_t m_maxInstances;
     /* 0198 */ uint16_t m_billboardBoneCount;
     /* 019C */ uint32_t m_lastUsedTime;
     /* 01A0 */ TSLink<CM2Shared> m_updateLink;
@@ -95,7 +93,6 @@ class CM2Shared {
     CM2Shared(CM2Cache* cache);
     ~CM2Shared();
     uint32_t AddRef();
-    uint32_t AllocInstances(uint32_t count);
     void AssignBatchTextureComboIndices();
     int32_t CallbackWhenLoaded(CM2Model* model);
     void CancelAllDeferredSequences();

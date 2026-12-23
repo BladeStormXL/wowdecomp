@@ -15,6 +15,7 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/graphics/device/gpu-resources/CGxBuf.h"
 #include "engine/graphics/device/CGxDevice.h"
+#include "engine/models/M2ModelGroup.h"
 #include "engine/graphics/device/gpu-resources/CGxPool.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/models/M2Cache.h"
@@ -335,7 +336,8 @@ BOOL CM2Model::HasLiveParticles() {
 uint32_t CM2Model::GetInstanceCountMax() {
     this->EnsureInitialized();
 
-    return this->m_shared->m_maxInstances;
+    // The bones of a group no longer have to fit in the registers.
+    return 0xFFFFFFFF;
 }
 
 // VERIFY: 1593de47 auto
@@ -2971,13 +2973,7 @@ void CM2Model::RenderBatchShadowMap(int32_t untextured, M2Batch* batch, const CM
     gxBatch.m_minIndex = 0;
     gxBatch.m_maxIndex = static_cast<uint16_t>(this->m_shared->m_skinData->vertices.count - 1);
 
-    for (uint32_t i = 0; i < total; i++) {
-        uint32_t firstBone;
-
-        if (list.m_batches[index + i].m_model->PlaceBones(section, firstBone)) {
-            g_theGxDevicePtr->DrawBones(&gxBatch, &firstBone, 1);
-        }
-    }
+    DrawModelGroup(gxBatch, section, total, [&](uint32_t i) { return list.m_batches[index + i].m_model; });
 }
 
 // VERIFY: ef747db8 manual
@@ -7633,7 +7629,7 @@ int32_t CM2Model::InitializeLoaded() {
 
     uint32_t optimize = 0;
 
-    if (this->m_shared->m_maxInstances > 1 && (!this->m_model30 || (this->m_model30->m_runtimeFlags & M2_FLAGS::M2_UNKNOWN_10))) {
+    if (!this->m_model30 || (this->m_model30->m_runtimeFlags & M2_FLAGS::M2_UNKNOWN_10)) {
         optimize = 1;
     }
 

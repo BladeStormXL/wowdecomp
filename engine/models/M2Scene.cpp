@@ -8,6 +8,7 @@
 #include "engine/base/Jobs.h"
 #include "engine/base/ObjectAlloc.h"
 #include "engine/graphics/device/CGxDevice.h"
+#include "engine/models/M2ModelGroup.h"
 #include "engine/models/M2Cache.h"
 #include "engine/models/M2Light.h"
 #include "engine/models/M2Model.h"
@@ -2959,71 +2960,46 @@ void CM2SceneRender::DrawBatchDoodad(M2Element* elements, uint32_t* indices) {
     this->SetupTextures();
 
     uint32_t total = this->m_curElement->m_count;
-    uint32_t instances = CShaderEffect::s_enableShaders ? 1 : this->m_curShared->AllocInstances(total);
-
-    if (instances > total) {
-        instances = total;
-    }
-
     this->m_curShared->SetIndices();
 
     CGxBatch batch;
     batch.m_primType = GxPrim_Triangles;
     batch.m_start = this->m_skinSection->indexStart;
-    batch.m_count = 0;
+    batch.m_count = this->m_skinSection->indexCount;
     batch.m_minIndex = 0;
-    batch.m_maxIndex = 0;
 
     if (CShaderEffect::s_enableShaders) {
         this->m_curShared->SetVertices(0);
 
         CShaderEffect::SetShaders(this->m_curElement->m_vertexPermute, this->m_curElement->m_pixelPermute);
-        batch.m_count = this->m_skinSection->indexCount;
         batch.m_maxIndex = static_cast<uint16_t>(this->m_curShared->m_skinData->vertices.count - 1);
+        DrawModelGroup(batch, this->m_skinSection, total, [&](uint32_t i) { return elements[indices[i]].m_model; });
+    } else {
+        M2SkinSection* section = this->m_skinSection;
+        batch.m_maxIndex = static_cast<uint16_t>(section->vertexCount - 1);
 
         for (uint32_t i = 0; i < total; i++) {
-            uint32_t firstBone;
-
-            if (elements[indices[i]].m_model->PlaceBones(this->m_skinSection, firstBone)) {
-                g_theGxDevicePtr->DrawBones(&batch, &firstBone, 1);
-            }
-        }
-    } else {
-        for (uint32_t done = 0; done < total; done += instances) {
-            if (done + instances > total) {
-                instances = total - done;
-            }
-
-            CGxBuf* buf = g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, sizeof(CGxVertexPNT0), instances * this->m_skinSection->vertexCount);
+            CGxBuf* buf = g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, sizeof(CGxVertexPNT0), section->vertexCount);
             uint8_t* vertices = reinterpret_cast<uint8_t*>(g_theGxDevicePtr->BufLock(buf));
 
             if (!vertices) {
                 return;
             }
 
-            M2SkinSection* section = this->m_skinSection;
+            CM2Model* model = elements[indices[i]].m_model;
+            STORM_ASSERT(m_skinSection->boneInfluences <= 4);
+            CM2Model::s_transformVertices[section->boneInfluences](model, section, vertices, 0);
             int32_t normalize = section->boneCount != 1;
 
-            for (uint32_t n = 0; n < instances; n++) {
-                CM2Model* model = elements[indices[done + n]].m_model;
-                STORM_ASSERT(m_skinSection->boneInfluences <= 4);
-                CM2Model::s_transformVertices[section->boneInfluences](model, section, vertices, 0);
-                section = this->m_skinSection;
-                vertices += static_cast<int32_t>(sizeof(CGxVertexPNT0)) * section->vertexCount;
-
-                if (!normalize) {
-                    const C44Matrix& bone = model->m_boneMatrices[this->m_data->boneCombos[section->boneComboIndex]];
-                    normalize = fabsf(bone.a2 * bone.a2 + bone.a1 * bone.a1 + bone.a0 * bone.a0 - 1.0f) > 0.001f;
-                }
+            if (!normalize) {
+                const C44Matrix& bone = model->m_boneMatrices[this->m_data->boneCombos[section->boneComboIndex]];
+                normalize = fabsf(bone.a2 * bone.a2 + bone.a1 * bone.a1 + bone.a0 * bone.a0 - 1.0f) > 0.001f;
             }
 
             g_theGxDevicePtr->BufUnlock(buf, 0);
             buf->m_hasData = 1;
             GxPrimVertexPtr(buf, GxVBF_PNT);
             GxRsSet(GxRs_NormalizeNormals, normalize);
-
-            batch.m_count = instances * this->m_skinSection->indexCount;
-            batch.m_maxIndex = static_cast<uint16_t>(instances * this->m_skinSection->vertexCount - 1);
             g_theGxDevicePtr->Draw(&batch, 1);
         }
     }
