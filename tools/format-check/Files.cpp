@@ -1,20 +1,24 @@
 #include "Files.h"
 
-#include <fstream>
+#include <cstdio>
+#include <memory>
 
 bool ReadFile(const std::filesystem::path& path, std::vector<std::byte>& bytes) {
-    std::ifstream file(path, std::ios::binary | std::ios::ate);
+    std::error_code error;
+    const std::uintmax_t size = std::filesystem::file_size(path, error);
+    if (error) {
+        return false;
+    }
+    // The C library reads into any memory: the border where the bytes of a file get their type.
+    struct Close {
+        void operator()(std::FILE* file) const { std::fclose(file); }
+    };
+    const std::unique_ptr<std::FILE, Close> file(_wfopen(path.c_str(), L"rb"));
     if (!file) {
         return false;
     }
-    const std::streamoff size = file.tellg();
-    if (size < 0) {
-        return false;
-    }
     bytes.resize(static_cast<size_t>(size));
-    file.seekg(0);
-    file.read(reinterpret_cast<char*>(bytes.data()), size);
-    return static_cast<std::streamoff>(file.gcount()) == size;
+    return std::fread(bytes.data(), 1, bytes.size(), file.get()) == bytes.size();
 }
 
 std::string FileKey(std::string_view name) {

@@ -73,10 +73,10 @@ class Table {
                 }
                 ids.push_back(packed.Id(rowIndex));
                 Row row{};
+                const std::span<std::byte> target = std::as_writable_bytes(std::span<Row, 1>(&row, 1));
                 for (size_t column = 0; column < members.size(); ++column) {
                     const RowColumn& member = members[column];
                     for (uint32_t element = 0; element < member.elements; ++element) {
-                        std::byte* target = reinterpret_cast<std::byte*>(&row) + member.offset;
                         if (member.kind == ColumnKind::Text) {
                             const std::string_view text = packed.ReadText(rowIndex, static_cast<int32_t>(column), element);
                             texts.emplace_back(this->m_rows.size() * sizeof(Row) + member.offset + element * sizeof(const char*), this->m_text.size());
@@ -84,7 +84,7 @@ class Table {
                             this->m_text.push_back('\0');
                         } else {
                             const uint32_t value = packed.Read(rowIndex, static_cast<int32_t>(column), element);
-                            std::memcpy(target + element * sizeof(uint32_t), &value, sizeof(value));
+                            std::memcpy(target.subspan(member.offset + element * sizeof(uint32_t), sizeof(value)).data(), &value, sizeof(value));
                         }
                     }
                 }
@@ -92,9 +92,10 @@ class Table {
             }
         }
         // The text block is whole: its addresses no longer move.
+        const std::span<std::byte> rows = std::as_writable_bytes(std::span<Row>(this->m_rows));
         for (const auto& [pointerAt, textAt] : texts) {
             const char* text = this->m_text.data() + textAt;
-            std::memcpy(reinterpret_cast<std::byte*>(this->m_rows.data()) + pointerAt, &text, sizeof(text));
+            std::memcpy(rows.subspan(pointerAt, sizeof(text)).data(), &text, sizeof(text));
         }
         this->m_index.Build(ids);
         return true;

@@ -108,7 +108,7 @@ bool PackedTable::Open(std::vector<std::byte> file, const TableOpen& how, std::s
             return this->Fail(fault, "the file is shorter than a WDC1 header");
         }
     } else {
-        const std::string text(reinterpret_cast<const char*>(bytes.data()), 4);
+        const std::string text(Characters(bytes.first(4)));
         const bool known = text == "WDC2" || text == "WDC3" || text == "WDC4" || text == "1SLC";
         return this->Fail(fault, known ? "the file is a " + text + " table, which has no reader" : "the file is no WDC1 or WDC5 table (magic " + Hex(magic) + ")");
     }
@@ -646,9 +646,8 @@ bool PackedTable::PlaceSparseFields(std::string& fault) {
                 at += field.sizeBits / 8;
             } else {
                 for (uint32_t element = 0; element < field.elements && at <= rowSize; ++element) {
-                    const std::byte* start = bytes.data() + rowAt + at;
-                    const void* end = at < rowSize ? std::memchr(start, 0, rowSize - at) : nullptr;
-                    at = end ? at + static_cast<uint32_t>(static_cast<const std::byte*>(end) - start) + 1 : rowSize + 1;
+                    std::string_view text;
+                    at = TextUntilZero(bytes, rowAt + at, rowAt + rowSize, text) ? at + static_cast<uint32_t>(text.size()) + 1 : rowSize + 1;
                 }
             }
             if (at > rowSize) {
@@ -753,17 +752,15 @@ bool PackedTable::TextAt(uint32_t row, uint32_t fieldIndex, uint32_t element, st
             if (at >= rowSize) {
                 return false;
             }
-            const char* start = reinterpret_cast<const char*>(bytes.data() + rowAt + at);
-            const void* end = std::memchr(start, 0, rowSize - at);
-            if (!end) {
+            std::string_view found;
+            if (!TextUntilZero(bytes, rowAt + at, rowAt + rowSize, found)) {
                 return false;
             }
-            const size_t length = static_cast<size_t>(static_cast<const char*>(end) - start);
             if (skip == element) {
-                text = std::string_view(start, length);
+                text = found;
                 return true;
             }
-            at += static_cast<uint32_t>(length) + 1;
+            at += static_cast<uint32_t>(found.size()) + 1;
         }
     }
     if (field.elementBits != 32) {
@@ -810,10 +807,8 @@ bool PackedTable::TextAt(uint32_t row, uint32_t fieldIndex, uint32_t element, st
         blockEnd = section.stringsAt + section.stringsSize;
     }
     // The block ends with a zero (checked when the file was opened), so the text ends inside it.
-    const char* start = reinterpret_cast<const char*>(bytes.data() + stringAt);
-    const void* end = std::memchr(start, 0, blockEnd - stringAt);
-    text = std::string_view(start, end ? static_cast<size_t>(static_cast<const char*>(end) - start) : 0);
-    return end != nullptr;
+    text = {};
+    return TextUntilZero(bytes, stringAt, blockEnd, text);
 }
 
 int32_t PackedTable::Column(std::string_view name) const {

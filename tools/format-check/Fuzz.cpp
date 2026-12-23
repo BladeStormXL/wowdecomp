@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <random>
 #include <thread>
 
@@ -104,7 +105,7 @@ std::vector<std::byte> Alter(const std::vector<std::byte>& whole, std::mt19937_6
                 if (bytes.size() >= 8) {
                     const size_t at = place(8) & ~static_cast<size_t>(3);
                     const uint32_t value = random() % 4 == 0 ? static_cast<uint32_t>(random()) : EXTREMES[random() % std::size(EXTREMES)];
-                    std::copy_n(reinterpret_cast<const std::byte*>(&value), 4, bytes.begin() + static_cast<ptrdiff_t>(at));
+                    std::memcpy(bytes.data() + at, &value, sizeof(value));
                 }
                 break;
             }

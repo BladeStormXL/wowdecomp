@@ -5,7 +5,9 @@
 #include <cstdint>
 #include <cstring>
 #include <span>
+#include <algorithm>
 #include <string>
+#include <string_view>
 #include <type_traits>
 
 namespace Formats {
@@ -46,6 +48,26 @@ T Load(Bytes bytes, size_t at = 0) {
     T value;
     std::memcpy(&value, bytes.data() + at, sizeof(T));
     return value;
+}
+
+/// The bytes of a file seen as characters. The language has no typed way from a byte to a character, so this is the
+/// one place of the readers that names the cast; a text of a file goes through here and nowhere else.
+inline std::string_view Characters(Bytes bytes) {
+    return std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+}
+
+/// The text that starts at `at` and ends at a zero before `end`. False when no zero is there: the text is not whole.
+inline bool TextUntilZero(Bytes bytes, size_t at, size_t end, std::string_view& text) {
+    if (end > bytes.size() || at > end) {
+        return false;
+    }
+    const Bytes room = bytes.subspan(at, end - at);
+    const auto zero = std::find(room.begin(), room.end(), std::byte{ 0 });
+    if (zero == room.end()) {
+        return false;
+    }
+    text = Characters(room.first(static_cast<size_t>(zero - room.begin())));
+    return true;
 }
 
 /**
