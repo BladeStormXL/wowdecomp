@@ -18,6 +18,7 @@
 #include "Engine/Source/Tempest/C3Vector.h"
 #include "Engine/Source/Tempest/CAaBox.h"
 #include "Engine/Source/Tempest/CFrustum.h"
+#include "Engine/Source/Tempest/CRect.h"
 #include "Engine/Source/Tempest/CiRect.h"
 #include "WoW/Common/MapDefs.h"
 #include "WoW/Source/WorldClient/CMap.h"
@@ -37,13 +38,21 @@
 
 namespace {
 
-/// The shadow map is cut in TILES x TILES squares, to restore only those a moving caster was drawn over.
+/// The shadow map is cut in TILES x TILES squares, to restore only those a moving caster was drawn over, where it is seen.
 const uint32_t TILES = 16;
 /// Turning by this much moves the shadow of the top of a high tree by less than a texel of the finest map.
 const float SUN_STEP = 0.0003f;
 /// The light jumped rather than turned: every map has to follow at once.
 const float SUN_JUMP = 0.01f;
-/// Milliseconds between two gatherings of the casters of each map: thousands for the far ones.
+/// The casters a frame looks at for the far maps, which have thousands, when it is short: a tenth of a millisecond.
+const uint32_t STEP_CASTERS = 300;
+/// A longer frame looks at more of them, for the maps not to fall behind.
+const uint32_t STEP_MS = 17;
+/// A static map is drawn again when the window has gone this part of the margin from its middle, and it is drawn ahead of
+/// the window by the other part.
+const float TURN_BACK = 0.5f;
+const float AHEAD = 0.4f;
+/// Milliseconds between two gatherings of the casters of each map.
 const uint32_t s_checkMs[CShadowCache::NUM_MAPS] = { 100, 100, 500, 500 };
 /// Milliseconds between two drawings of a map of the many far casters, that some enter or leave at each step of the camera.
 const uint32_t FAR_MS = 1000;
@@ -56,14 +65,11 @@ const float ZOOM_STEP = 5.0f;
 /// Going further than this between two frames is a jump, not a move.
 const float JUMP = 10.0f;
 
-/// Never set in the address of an object.
+/// Set in the address of a doodad that was freed, among the events: never set in the address of an object.
 const uintptr_t FREED = 1;
 
-struct ShadowMap {
-    /// The static map holds what the members below say.
-    bool valid = false;
-    /// The shadow map holds the window x, y of it, but for the tiles of m_moving.
-    bool copied = false;
+/// What a static map was drawn with.
+struct StaticMap {
     /// The middle of the static map, and the light it was drawn with.
     C3Vector anchor = C3Vector(0.0f, 0.0f, 0.0f);
     C3Vector sunDir = C3Vector(0.0f, 0.0f, 0.0f);
@@ -72,21 +78,70 @@ struct ShadowMap {
     C3Vector up = C3Vector(0.0f, 0.0f, 0.0f);
     float radius = 0.0f;
     float texel = 0.0f;
+    /// Around the casters.
+    CAaBox extents = CAaBox(C3Vector(0.0f, 0.0f, 0.0f), C3Vector(0.0f, 0.0f, 0.0f));
+    /// Of the casters it was drawn with, and of the map objects alone, that the camera does not change.
+    uint64_t signature = 0;
+    uint64_t groups = 0;
+    /// The addresses of the doodads around it that are drawn each frame, in order.
+    std::vector<uintptr_t> animated;
+};
+
+/// A shadow map, with the static map it is a window of.
+struct ShadowMap : StaticMap {
+    /// The static map holds what the members say.
+    bool valid = false;
+    /// A caster of the static map has started to move: it has to be drawn again without it.
+    bool stale = false;
+    /// A still caster was placed in it or freed: its casters have to be looked at now, and drawn if they have changed.
+    bool urgent = false;
     /// From the middle of the static map to that of the window, in texels along right and up.
     int32_t x = 0;
     int32_t y = 0;
     /// The middle of the window.
     C3Vector center = C3Vector(0.0f, 0.0f, 0.0f);
-    /// Of the casters the static map was drawn with.
-    uint64_t signature = 0;
-    /// When they were last gathered, and when they were found to be others.
+    /// When the casters were last gathered, and when they were found to be others.
     uint32_t checked = 0;
     uint32_t changed = 0;
-    /// The tiles moving casters were drawn over, a bit each.
-    uint16_t moving[TILES] = {};
-    /// The addresses of the doodads around the static map that are drawn each frame, in order. FREED is set in those of
-    /// the doodads freed since, which keeps the order.
-    std::vector<uintptr_t> animated;
+    /// The tiles of the shadow map that hold those of the window and nothing else, a bit each.
+    uint16_t clean[TILES] = {};
+};
+
+/**
+ * A walk through the casters around a static map, to draw it or to tell whether they have changed. It can stop at any map
+ * object group and any row of chunks, and go on from there on a later frame: no caster is kept from one step to the next.
+ */
+struct Gathering {
+    bool active = false;
+    /// Spread over several frames.
+    bool steps = false;
+    /// For ShadowMap::urgent.
+    bool urgent = false;
+    /// Each step draws what it gathered.
+    bool draw = false;
+    /// The next step to draw is the first: it clears the static map.
+    bool clear = false;
+    uint32_t index = 0;
+    HTEXTURE texture = nullptr;
+    StaticMap map;
+    CShadowCacheQueryData data;
+    /// The middle of the last band, whose near plane stands for the light when it looks behind the hills.
+    C3Vector farthest = C3Vector(0.0f, 0.0f, 0.0f);
+    /// The camera, for every step to see the same doodads.
+    C3Vector view = C3Vector(0.0f, 0.0f, 0.0f);
+    /// A doodad seen from no further than its fade level is all in the map before this one.
+    bool covered[5] = {};
+    /// Of the doodads visited: their shadowTag when it is in steps, since the others go on between them, or their queryTag.
+    uint32_t tag = 0;
+    /// Where the next step starts: the place in the list of map objects and the group, then the chunk.
+    uint32_t def = 0;
+    uint32_t group = 0;
+    CiRect chunks;
+    int32_t row = 0;
+    int32_t col = 0;
+    std::vector<CMapObjDef*> movingDefs;
+    /// Those of s_events since the first step.
+    std::vector<uintptr_t> events;
 };
 
 ShadowMap s_maps[CShadowCache::NUM_MAPS];
@@ -94,8 +149,16 @@ ShadowMap s_maps[CShadowCache::NUM_MAPS];
 std::vector<CMapObjDef*> s_movingDefs;
 /// The first of the maps the casters are gathered for, null while they are not drawn over a copy.
 ShadowMap* s_gathering;
-/// A doodad seen from no further than this is all in the map before the one gathered for, for each fade level.
-bool s_covered[5];
+/// The gathering for one of the far maps, spread over several frames.
+Gathering s_far;
+/// The one for the maps done in one frame.
+Gathering s_now;
+/// The doodads to draw each frame that were placed since the last frame, and those freed, in the order it happened.
+std::vector<uintptr_t> s_events;
+/// Another map was loaded.
+bool s_loaded;
+uint32_t s_shadowTag;
+uint32_t s_lastTime;
 /// The viewer and the camera on the last frame.
 C3Vector s_lastPos = C3Vector(0.0f, 0.0f, 0.0f);
 C3Vector s_lastView = C3Vector(0.0f, 0.0f, 0.0f);
@@ -113,17 +176,21 @@ uint64_t Mix(uint64_t hash, uint64_t value) {
 }
 
 uint64_t Mix(uint64_t hash, const C44Matrix& matrix) {
-    uint32_t position[3];
-    memcpy(position, &matrix.d0, sizeof(position));
-    hash = Mix(hash, position[0] | static_cast<uint64_t>(position[1]) << 32);
-    return Mix(hash, position[2]);
+    uint64_t values[sizeof(C44Matrix) / sizeof(uint64_t)];
+    memcpy(values, &matrix, sizeof(values));
+
+    for (const uint64_t value : values) {
+        hash = Mix(hash, value);
+    }
+
+    return hash;
 }
 
 CShadowBand& Band(uint32_t map) {
     return map ? CShadowCache::s_extShadowBands[map - 1] : CShadowCache::s_extDynShadow;
 }
 
-void SetAxes(ShadowMap& map, const C3Vector& up) {
+void SetAxes(StaticMap& map, const C3Vector& up) {
     // Those of GxuXformCreateLookAtXXX.
     map.right = C3Vector::Cross(up, map.sunDir);
     map.right.Normalize();
@@ -131,19 +198,37 @@ void SetAxes(ShadowMap& map, const C3Vector& up) {
     map.up.Normalize();
 }
 
-/**
- * Puts the window of a map around a point, on the texels of its static map.
- *
- * @return the larger of its distances to the middle of the static map
- */
-int32_t PlaceWindow(ShadowMap& map, const C3Vector& pos) {
+/// The window of a static map around a point, on its texels.
+struct Window {
+    /// From the middle of the static map, in texels along right and up.
+    int32_t x;
+    int32_t y;
+    C3Vector center;
+    /// The larger of the distances to the middle of the static map, in texels.
+    float distance;
+};
+
+Window FindWindow(const StaticMap& map, const C3Vector& pos) {
     const C3Vector offset = pos - map.anchor;
     // Far away, the texels do not fit in an integer.
     const float limit = 1000000.0f;
-    map.x = static_cast<int32_t>(floorf(std::clamp(Dot(offset, map.right) / map.texel, -limit, limit) + 0.5f));
-    map.y = static_cast<int32_t>(floorf(std::clamp(Dot(offset, map.up) / map.texel, -limit, limit) + 0.5f));
-    map.center = map.anchor + map.right * (map.x * map.texel) + map.up * (map.y * map.texel);
-    return std::max(std::abs(map.x), std::abs(map.y));
+    const float x = floorf(std::clamp(Dot(offset, map.right) / map.texel, -limit, limit) + 0.5f);
+    const float y = floorf(std::clamp(Dot(offset, map.up) / map.texel, -limit, limit) + 0.5f);
+    return { static_cast<int32_t>(x), static_cast<int32_t>(y), map.anchor + map.right * (x * map.texel) + map.up * (y * map.texel), std::max(fabsf(x), fabsf(y)) };
+}
+
+/// Puts the window of a map around a point. @return its distance to the middle of the static map, in texels
+float PlaceWindow(ShadowMap& map, const C3Vector& pos) {
+    const Window window = FindWindow(map, pos);
+
+    if (map.x != window.x || map.y != window.y) {
+        memset(map.clean, 0, sizeof(map.clean));
+    }
+
+    map.x = window.x;
+    map.y = window.y;
+    map.center = window.center;
+    return window.distance;
 }
 
 /// The frustums and the matrix of a square around a point, seen from the light.
@@ -162,6 +247,42 @@ void SetFrustum(CShadowCacheQueryData& data, int32_t band, const C3Vector& pos, 
     data.m_frustums[band].Extents(data.m_extents[band]);
 }
 
+/// Keeps the last event of each doodad, in the order of the addresses.
+void SettleEvents(std::vector<uintptr_t>& events) {
+    std::stable_sort(events.begin(), events.end(), [](uintptr_t a, uintptr_t b) { return (a | FREED) < (b | FREED); });
+    size_t count = 0;
+
+    for (size_t i = 0; i < events.size(); i++) {
+        if (i + 1 == events.size() || (events[i] | FREED) != (events[i + 1] | FREED)) {
+            events[count++] = events[i];
+        }
+    }
+
+    events.resize(count);
+}
+
+/// Takes the freed doodads out of the list of a static map, and puts in those placed around it.
+void ApplyEvents(StaticMap& map, const std::vector<uintptr_t>& events) {
+    if (events.empty()) {
+        return;
+    }
+
+    std::vector<uintptr_t>& animated = map.animated;
+    const auto known = [&](uintptr_t address) {
+        const auto event = std::lower_bound(events.begin(), events.end(), address);
+        return event != events.end() && (*event | FREED) == (address | FREED);
+    };
+    animated.erase(std::remove_if(animated.begin(), animated.end(), known), animated.end());
+
+    for (const uintptr_t address : events) {
+        if (!(address & FREED) && map.extents.Intersects(reinterpret_cast<CMapDoodadDef*>(address)->bbox)) {
+            animated.push_back(address);
+        }
+    }
+
+    std::sort(animated.begin(), animated.end());
+}
+
 /// The textures of the casters gathered: without its texture, a caster is not drawn.
 uint64_t LoadedTextures(const CModelBatchList& textured, uint32_t first) {
     uint64_t loaded = 0;
@@ -178,37 +299,51 @@ uint64_t LoadedTextures(const CModelBatchList& textured, uint32_t first) {
     return loaded;
 }
 
+/// @return false when the gathering has already seen the doodad
+bool Visit(CMapDoodadDef* doodad, const Gathering& gathering) {
+    if (gathering.steps) {
+        const bool first = doodad->shadowTag != gathering.tag;
+        doodad->shadowTag = gathering.tag;
+        return first;
+    }
+
+    const bool first = doodad->queryTag != static_cast<int32_t>(gathering.tag);
+    doodad->queryTag = static_cast<int32_t>(gathering.tag);
+    return first;
+}
+
 /**
  * Gathers a doodad around a static map: its shadow with the still casters, or the doodad with those drawn each frame.
  *
  * @return what it adds to the signature
  */
-uint64_t GatherDoodad(CMapDoodadDef* doodad, ShadowMap& map, CShadowCacheQueryData& data) {
-    // Stands for "visited by this gathering", since a doodad is linked to each place it touches.
-    if (doodad->queryTag == static_cast<int32_t>(CMap::s_queryTag)) {
+uint64_t GatherDoodad(CMapDoodadDef* doodad, Gathering& gathering) {
+    CShadowCacheQueryData& data = gathering.data;
+
+    // A doodad is linked to each place it touches.
+    if (!Visit(doodad, gathering)) {
         return 0;
     }
 
-    doodad->queryTag = static_cast<int32_t>(CMap::s_queryTag);
     CM2Model* model = doodad->model;
 
     if (!model || !(doodad->flags & MAPOBJ_FLAG_PREPARED) || !data.m_extents[0].Intersects(doodad->bbox) || !data.m_bandFrustums[0].Cull(doodad->bbox)) {
         return 0;
     }
 
-    if (doodad->fadeLevel < std::size(s_covered) && s_covered[doodad->fadeLevel]) {
+    if (gathering.covered[doodad->fadeLevel]) {
         return 0;
     }
 
-    // One of the game's objects moves when the server says so.
     const CM2Model::SHADOW_CASTER caster = model->PrepareShadowCaster();
 
-    if (caster == CM2Model::SHADOW_CASTER_ANIMATED || (caster == CM2Model::SHADOW_CASTER_STILL && (doodad->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_EXTERNAL))) {
-        map.animated.push_back(reinterpret_cast<uintptr_t>(doodad));
+    // One of the game's objects moves when the server says so.
+    if (caster == CM2Model::SHADOW_CASTER_ANIMATED || doodad->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_EXTERNAL) {
+        gathering.map.animated.push_back(reinterpret_cast<uintptr_t>(doodad));
         return 0;
     }
 
-    if (caster == CM2Model::SHADOW_CASTER_NOT_LOADED || CWorldScene::IsBeyondFadeDistance(doodad->sphere.c, doodad->fadeLevel)) {
+    if (caster == CM2Model::SHADOW_CASTER_NOT_LOADED || (doodad->sphere.c - gathering.view).SquaredMag() > CWorldScene::s_fadeDistMinSqr[doodad->fadeLevel]) {
         return 0;
     }
 
@@ -239,42 +374,41 @@ uint64_t GroupSignature(const CMapObjDef* def, CMapObjGroup* group) {
     return Mix(hash, loaded);
 }
 
-/// CShadowQuery::QueryMapObjDefs for the still map objects and all that is in them.
-uint64_t GatherMapObjDefs(ShadowMap& map, CShadowCacheQueryData& data) {
+/**
+ * CShadowQuery::QueryMapObjDefs for the still map objects and all that is in them.
+ *
+ * @return false when it stopped before the end, `limit` casters having been looked at
+ */
+bool GatherMapObjDefs(Gathering& gathering, uint32_t& casters, uint32_t limit) {
     ShadowQueryBuffers& buffers = CShadowQuery::s_bandBuffers[0];
-    CAaBox& extents = data.m_extents[0];
-    CFrustum& frustum = data.m_bandFrustums[0];
-    uint64_t signature = 0;
-    s_movingDefs.clear();
+    CAaBox& extents = gathering.data.m_extents[0];
+    CFrustum& frustum = gathering.data.m_bandFrustums[0];
+    uint32_t place = 0;
 
-    for (CMapObjDef* def = CMap::mapObjDefHash.m_fulllist.Head(); def; def = CMap::mapObjDefHash.Next(def)) {
-        if (def->flags & MAPOBJ_FLAG_DISABLED) {
+    // One loaded or freed between two steps shifts the others: the signature is then not the one of the next gathering,
+    // which has the map drawn again.
+    for (CMapObjDef* def = CMap::mapObjDefHash.m_fulllist.Head(); def; def = CMap::mapObjDefHash.Next(def), place++) {
+        if (place < gathering.def || def->flags & (MAPOBJ_FLAG_DISABLED | MAPOBJ_FLAG_NO_DEPTH_SORT)) {
             continue;
         }
 
-        const bool moving = def->flags & MAPOBJ_FLAG_NO_DEPTH_SORT;
-
-        if (moving) {
-            s_movingDefs.push_back(def);
-        } else if (!extents.Intersects(def->bbox) || !frustum.Cull(def->bbox)) {
-            continue;
-        }
-
+        const uint32_t first = place == gathering.def ? gathering.group : 0;
         const uint32_t groupCount = def->defGroups.m_count == 0xFFFFFFFF ? def->defGroups.m_dynamic.m_count : def->defGroups.m_count;
 
-        for (uint32_t i = 0; i < groupCount; i++) {
-            CMapObjDefGroup* defGroup = def->defGroups[i];
+        if (!extents.Intersects(def->bbox) || !frustum.Cull(def->bbox)) {
+            continue;
+        }
 
-            if (moving) {
-                // Its doodads go with it, wherever else they are linked.
-                for (CMapBaseObjLink* link = defGroup->doodadDefLinkList.Head(); link; link = defGroup->doodadDefLinkList.Next(link)) {
-                    static_cast<CMapDoodadDef*>(link->owner)->queryTag = static_cast<int32_t>(CMap::s_queryTag);
-                }
-
-                continue;
+        for (uint32_t i = first; i < groupCount; i++) {
+            if (casters >= limit) {
+                gathering.def = place;
+                gathering.group = i;
+                return false;
             }
 
+            CMapObjDefGroup* defGroup = def->defGroups[i];
             CMapObjGroup* group = def->mapObj->GetGroup(i, 0);
+            casters++;
 
             if (!group || !(group->flags & CMapObjGroup::MOGP_FLAGS::F_EXTERIOR_CLASSIFICATION_MASK) || !extents.Intersects(defGroup->aaBox) || !frustum.Cull(defGroup->aaBox)) {
                 continue;
@@ -283,130 +417,266 @@ uint64_t GatherMapObjDefs(ShadowMap& map, CShadowCacheQueryData& data) {
             if (buffers.m_groupCount < 0x800) {
                 buffers.m_groupMatrices[buffers.m_groupCount] = &def->mat;
                 buffers.m_groups[buffers.m_groupCount++] = group;
-                signature += GroupSignature(def, group);
+                gathering.map.groups += GroupSignature(def, group);
             }
 
             for (CMapBaseObjLink* link = defGroup->doodadDefLinkList.Head(); link; link = defGroup->doodadDefLinkList.Next(link)) {
-                signature += GatherDoodad(static_cast<CMapDoodadDef*>(link->owner), map, data);
+                gathering.map.signature += GatherDoodad(static_cast<CMapDoodadDef*>(link->owner), gathering);
+                casters++;
             }
         }
     }
 
-    return signature;
+    // The next steps have only the terrain left.
+    gathering.def = UINT32_MAX;
+    return true;
 }
 
-/// CShadowQuery::QueryTerrain for a static map.
-uint64_t GatherTerrain(ShadowMap& map, CShadowCacheQueryData& data) {
-    CiRect rect;
-    CShadowQuery::GetChunkRect(data.m_extents[0], rect);
-    uint64_t signature = 0;
+/// CShadowQuery::QueryTerrain for a static map. The same return value as GatherMapObjDefs.
+bool GatherTerrain(Gathering& gathering, uint32_t& casters, uint32_t limit) {
+    CShadowCacheQueryData& data = gathering.data;
 
-    for (int32_t row = rect.minY; row <= rect.maxY; row++) {
-        for (int32_t col = rect.minX; col <= rect.maxX; col++) {
-            CMapArea* area = CMap::GetAreaForChunk(col, row);
+    for (; gathering.row <= gathering.chunks.maxY; gathering.row++, gathering.col = gathering.chunks.minX) {
+        for (; gathering.col <= gathering.chunks.maxX; gathering.col++) {
+            if (casters >= limit) {
+                return false;
+            }
+
+            CMapArea* area = CMap::GetAreaForChunk(gathering.col, gathering.row);
 
             if (!area || area->asyncObject) {
                 continue;
             }
 
-            CMapChunk* chunk = area->GetChunk(col, row);
+            CMapChunk* chunk = area->GetChunk(gathering.col, gathering.row);
 
             if (!chunk || !data.m_extents[0].Intersects(chunk->bbox) || !data.m_bandFrustums[0].Cull(chunk->bbox) || CWorldOcclusion::QueryVolumes(&chunk->sphere)) {
                 continue;
             }
 
             for (CMapBaseObjLink* link = chunk->doodadDefLinkList.Head(); link; link = chunk->doodadDefLinkList.Next(link)) {
-                signature += GatherDoodad(static_cast<CMapDoodadDef*>(link->owner), map, data);
+                gathering.map.signature += GatherDoodad(static_cast<CMapDoodadDef*>(link->owner), gathering);
+                casters++;
             }
         }
     }
 
-    return signature;
+    return true;
 }
 
-/**
- * Gathers the casters of a static map: the still ones in the buffers of the first band, the doodads to draw each frame
- * in the map's list, and the map objects that move in s_movingDefs.
- *
- * @param farthest  the middle of the last band, whose near plane stands for the light when it looks behind the hills
- * @return a signature of the still ones, which changes when the static map has to be drawn again
- */
-uint64_t GatherStatic(uint32_t index, CShadowCacheQueryData& data, const C3Vector& farthest) {
-    PROFILE_ZONE_N("Static shadow casters");
-    ShadowMap& map = s_maps[index];
-    CShadowBand& last = CShadowCache::s_extShadowBands[2];
+/// Starts a gathering around the static map `gathering.map` tells, drawn into `texture` unless it is null.
+void StartGathering(Gathering& gathering, uint32_t index, HTEXTURE texture, const C3Vector& farthest) {
+    StaticMap& map = gathering.map;
+    gathering.active = true;
+    gathering.draw = texture != nullptr;
+    gathering.clear = true;
+    gathering.index = index;
+    gathering.texture = texture;
+    gathering.farthest = farthest;
+    gathering.view = CWorldScene::s_activeWorldView;
+
+    if (gathering.steps) {
+        if (!++s_shadowTag) {
+            s_shadowTag = 1;
+        }
+
+        gathering.tag = s_shadowTag;
+    } else {
+        gathering.tag = ++CMap::s_queryTag;
+    }
+
+    gathering.def = 0;
+    gathering.group = 0;
+    gathering.movingDefs.clear();
+    gathering.events.clear();
+    map.signature = 0;
+    map.groups = 0;
+    map.animated.clear();
+
+    for (CMapObjDef* def = CMap::mapObjDefHash.m_fulllist.Head(); def; def = CMap::mapObjDefHash.Next(def)) {
+        if (def->flags & MAPOBJ_FLAG_DISABLED || !(def->flags & MAPOBJ_FLAG_NO_DEPTH_SORT)) {
+            continue;
+        }
+
+        gathering.movingDefs.push_back(def);
+        const uint32_t groupCount = def->defGroups.m_count == 0xFFFFFFFF ? def->defGroups.m_dynamic.m_count : def->defGroups.m_count;
+
+        // Its doodads go with it, wherever else they are linked.
+        for (uint32_t i = 0; i < groupCount; i++) {
+            CMapObjDefGroup* defGroup = def->defGroups[i];
+
+            for (CMapBaseObjLink* link = defGroup->doodadDefLinkList.Head(); link; link = defGroup->doodadDefLinkList.Next(link)) {
+                Visit(static_cast<CMapDoodadDef*>(link->owner), gathering);
+            }
+        }
+    }
+
+    // Small doodads are only drawn near the camera, where the map before this one is read. By steps, for the signature
+    // not to change with the camera.
+    const float zoom = ceilf((gathering.view - s_lastPos).Mag() / ZOOM_STEP) * ZOOM_STEP;
+
+    for (uint32_t level = 0; level < std::size(gathering.covered); level++) {
+        // The largest of the level, and the step the middle of the map before is rounded to on each axis.
+        const float reach = CWorldScene::s_fadeDistMin[level] + zoom + CWorldView::s_fadeSize[level] + 2.0f * s_steps[index ? index - 1 : 0];
+        gathering.covered[level] = index && level < 4 && reach < Band(index - 1).m_radius;
+    }
+
+    // With these flags alone, the frustum is not cut to what the camera sees: the static map outlives the view.
     CShadowCache::s_sunDir = map.sunDir;
+    gathering.data.m_queryFlags[0] = CShadowCacheQueryData::QUERY_STATIC;
+    SetFrustum(gathering.data, 0, map.anchor, map.radius + CShadowCache::s_staticMargin * map.texel, Band(index).m_dir);
+    gathering.data.m_lastBand = 0;
+    map.extents = gathering.data.m_extents[0];
+    CShadowQuery::GetChunkRect(map.extents, gathering.chunks);
+    gathering.row = gathering.chunks.minY;
+    gathering.col = gathering.chunks.minX;
+}
+
+/// @return true when it is over: the static map is drawn, `gathering.map` tells with what
+bool StepGathering(Gathering& gathering, uint32_t limit) {
+    PROFILE_ZONE_N("Static shadow casters");
+    CShadowBand& last = CShadowCache::s_extShadowBands[2];
+    CShadowCache::s_sunDir = gathering.map.sunDir;
     CWorldOcclusion::ClearVolumes();
 
-    if (index) {
+    if (gathering.index) {
         CShadowCacheQueryData view;
         view.m_queryFlags[0] = CShadowCacheQueryData::QUERY_STATIC;
-        SetFrustum(view, 0, farthest, last.m_radius, last.m_dir);
+        SetFrustum(view, 0, gathering.farthest, last.m_radius, last.m_dir);
         const C3Vector* corners = view.m_frustums[0].corners;
         const C3Vector eye = (corners[0] + corners[1] + corners[2] + corners[3]) * 0.25f;
         CWorldScene::CreateOcclusionVolumes(&eye, corners, 1);
     }
 
-    // With these flags alone, the frustum is not cut to what the camera sees: the static map outlives the view.
-    data.m_queryFlags[0] = CShadowCacheQueryData::QUERY_STATIC;
-    SetFrustum(data, 0, map.anchor, map.radius + CShadowCache::s_staticMargin * map.texel, Band(index).m_dir);
-    data.m_lastBand = 0;
-
-    // Small doodads are only drawn near the camera, where the map before this one is read. By steps, for the signature
-    // not to change with the camera.
-    const float zoom = ceilf((CWorldScene::s_activeWorldView - s_lastPos).Mag() / ZOOM_STEP) * ZOOM_STEP;
-
-    for (uint32_t level = 0; level < std::size(s_covered); level++) {
-        // The largest of the level, and the step the middle of the map before is rounded to on each axis.
-        const float reach = CWorldScene::s_fadeDistMin[level] + zoom + CWorldView::s_fadeSize[level] + 2.0f * s_steps[index ? index - 1 : 0];
-        s_covered[level] = index && level < 4 && reach < Band(index - 1).m_radius;
-    }
-
     CShadowQuery::AllocBuffers();
-    CMap::s_queryTag++;
-    map.animated.clear();
-    uint64_t signature = GatherMapObjDefs(map, data);
-    signature += GatherTerrain(map, data);
-    std::sort(map.animated.begin(), map.animated.end());
-    return signature;
-}
+    uint32_t casters = 0;
+    const bool over = GatherMapObjDefs(gathering, casters, limit) && GatherTerrain(gathering, casters, limit);
+    const ShadowQueryBuffers& buffers = CShadowQuery::s_bandBuffers[0];
 
-void DrawStatic(uint32_t index, CShadowCacheQueryData& data) {
-    PROFILE_ZONE_N("Static shadow map");
-    CGxTex* color = TextureGetGxTex(CShadowCache::s_extDynShadow.m_textures[0], 1, nullptr);
-    CGxTex* depth = TextureGetGxTex(CShadowCache::s_staticShadows[index], 1, nullptr);
-    CShadowCache::s_sunDir = s_maps[index].sunDir;
-    CShadowQuery::RenderCallback(data, 0, color, depth, Band(index).m_dir);
-    s_maps[index].copied = false;
-}
-
-/// Draws a static map around a point.
-void Redraw(uint32_t index, const C3Vector& pos, const C3Vector& sunDir, const C3Vector& farthest) {
-    ShadowMap& map = s_maps[index];
-    CShadowBand& band = Band(index);
-    const bool sameSun = map.valid && map.sunDir == sunDir;
-    // On the texels of the map before it, for the edges of the shadows to stay where they are.
-    map.anchor = map.center + sunDir * Dot(pos - map.center, sunDir);
-    map.sunDir = sunDir;
-    map.radius = band.m_radius;
-    map.texel = 2.0f * band.m_radius / static_cast<float>(CShadowCache::s_shadowSize);
-    SetAxes(map, band.m_dir);
-
-    if (!sameSun || PlaceWindow(map, pos) > 1) {
-        map.anchor = pos;
-        PlaceWindow(map, pos);
+    if (gathering.draw && (gathering.clear || buffers.m_groupCount || buffers.m_untextured.m_count || buffers.m_textured.m_count)) {
+        PROFILE_ZONE_N("Static shadow map");
+        CGxTex* color = TextureGetGxTex(CShadowCache::s_extDynShadow.m_textures[0], 1, nullptr);
+        CGxTex* depth = TextureGetGxTex(gathering.texture, 1, nullptr);
+        CShadowQuery::RenderCasters(gathering.data, 0, color, depth, Band(gathering.index).m_dir, gathering.clear);
+        gathering.clear = false;
     }
 
-    CShadowCacheQueryData data;
-    map.signature = GatherStatic(index, data, farthest);
+    if (!over) {
+        return false;
+    }
+
+    std::sort(gathering.map.animated.begin(), gathering.map.animated.end());
+    SettleEvents(gathering.events);
+    ApplyEvents(gathering.map, gathering.events);
+    s_movingDefs.swap(gathering.movingDefs);
+    gathering.active = false;
+    return true;
+}
+
+/**
+ * Places a static map to draw around a point.
+ *
+ * @param heading  the way the viewer goes, a unit vector, or null when it stays: the map is then put ahead of it
+ */
+void PlaceStatic(uint32_t index, StaticMap& next, const C3Vector& pos, const C3Vector& heading, const C3Vector& sunDir) {
+    ShadowMap& map = s_maps[index];
+    const CShadowBand& band = Band(index);
+    const float texel = 2.0f * band.m_radius / static_cast<float>(CShadowCache::s_shadowSize);
+    const C3Vector middle = pos + heading * (AHEAD * CShadowCache::s_staticMargin * texel);
+
+    if (map.valid && map.sunDir == sunDir) {
+        // On the texels of the map before it, for the edges of the shadows to stay where they are.
+        const C3Vector center = FindWindow(map, middle).center;
+        next.anchor = center + sunDir * Dot(middle - center, sunDir);
+    } else {
+        next.anchor = middle;
+    }
+
+    next.sunDir = sunDir;
+    next.radius = band.m_radius;
+    next.texel = texel;
+    SetAxes(next, band.m_dir);
+}
+
+/// Puts a static map just drawn in the place of the one before.
+void TakeStatic(Gathering& gathering, const C3Vector& pos) {
+    ShadowMap& map = s_maps[gathering.index];
+    std::swap(static_cast<StaticMap&>(map), gathering.map);
+    PlaceWindow(map, pos);
+    map.valid = true;
+    memset(map.clean, 0, sizeof(map.clean));
     map.checked = World::s_m2Scene->m_time;
     map.changed = map.checked;
-    DrawStatic(index, data);
-    map.valid = true;
 }
 
-/// Copies the window of the static map to the shadow map: all of it, or the tiles with what moved on the last frame.
-void RestoreWindow(uint32_t index) {
+/// Draws a static map in one go.
+void Redraw(uint32_t index, const C3Vector& pos, const C3Vector& heading, const C3Vector& sunDir, const C3Vector& farthest) {
+    PlaceStatic(index, s_now.map, pos, heading, sunDir);
+    s_maps[index].stale = false;
+    s_maps[index].urgent = false;
+    StartGathering(s_now, index, CShadowCache::s_staticShadows[index], farthest);
+    StepGathering(s_now, UINT32_MAX);
+    TakeStatic(s_now, pos);
+
+    if (s_far.active && s_far.index == index) {
+        s_far.active = false;
+    }
+}
+
+/// Starts to look at the casters of a map as it was drawn.
+void StartCheck(Gathering& gathering, uint32_t index, const C3Vector& farthest) {
+    ShadowMap& map = s_maps[index];
+    StaticMap& next = gathering.map;
+    next.anchor = map.anchor;
+    next.sunDir = map.sunDir;
+    next.right = map.right;
+    next.up = map.up;
+    next.radius = map.radius;
+    next.texel = map.texel;
+    map.checked = World::s_m2Scene->m_time;
+    gathering.urgent = map.urgent;
+    map.urgent = false;
+    StartGathering(gathering, index, nullptr, farthest);
+}
+
+/// @return whether the casters are no longer those the map was drawn with
+bool EndCheck(Gathering& gathering) {
+    ShadowMap& map = s_maps[gathering.index];
+    std::vector<uintptr_t>& animated = gathering.map.animated;
+    const bool changed = map.signature != gathering.map.signature || map.groups != gathering.map.groups;
+
+    if (changed) {
+        // One that has become still keeps its shadow until the static map has it.
+        const size_t count = animated.size();
+        animated.insert(animated.end(), map.animated.begin(), map.animated.end());
+        std::inplace_merge(animated.begin(), animated.begin() + static_cast<ptrdiff_t>(count), animated.end());
+        animated.erase(std::unique(animated.begin(), animated.end()), animated.end());
+    }
+
+    map.animated.swap(animated);
+    // The camera does not add or remove a map object: nothing to wait for.
+    gathering.urgent |= map.groups != gathering.map.groups;
+    // A model may reach out of its box, where nothing restores the map.
+    memset(map.clean, 0, sizeof(map.clean));
+    return changed;
+}
+
+/// The tiles from one side of the shadow map to the other, a bit each. The sides go from -1 to 1.
+uint16_t TileRange(float first, float last) {
+    // The filter reads a few texels around.
+    const float around = 0.01f;
+    const int32_t limit = static_cast<int32_t>(TILES) - 1;
+    const int32_t from = std::clamp(static_cast<int32_t>((first - around + 1.0f) * 0.5f * TILES), 0, limit);
+    const int32_t to = std::clamp(static_cast<int32_t>((last + around + 1.0f) * 0.5f * TILES), 0, limit);
+    return static_cast<uint16_t>((2u << to) - (1u << from));
+}
+
+/**
+ * Copies the window of the static map to the shadow map, where it is not there already.
+ *
+ * @param seen  the part of the shadow map the camera sees something in: nothing is drawn out of it either
+ */
+void RestoreWindow(uint32_t index, const CRect& seen) {
     ShadowMap& map = s_maps[index];
     const uint32_t size = CShadowCache::s_shadowSize;
     const uint32_t tile = size / TILES;
@@ -415,37 +685,40 @@ void RestoreWindow(uint32_t index) {
     CGxDevice::DepthCopy copies[TILES * TILES / 2];
     uint32_t count = 0;
 
-    if (!map.copied) {
-        copies[count++] = { left, top, 0, 0, size, size };
-    } else {
-        for (uint32_t row = 0; row < TILES;) {
-            const uint16_t tiles = map.moving[row];
-            const uint32_t first = row++;
+    const uint16_t rows = TileRange(seen.minY, seen.maxY);
+    const uint16_t cols = TileRange(seen.minX, seen.maxX);
+    uint16_t missing[TILES];
 
-            while (row < TILES && map.moving[row] == tiles) {
-                row++;
-            }
-
-            for (uint32_t col = 0; col < TILES;) {
-                if (!(tiles >> col & 1)) {
-                    col++;
-                    continue;
-                }
-
-                const uint32_t start = col;
-
-                while (col < TILES && tiles >> col & 1) {
-                    col++;
-                }
-
-                const int32_t x = static_cast<int32_t>(start * tile);
-                const int32_t y = static_cast<int32_t>(first * tile);
-                copies[count++] = { left + x, top + y, x, y, (col - start) * tile, (row - first) * tile };
-            }
-        }
+    for (uint32_t row = 0; row < TILES; row++) {
+        missing[row] = rows >> row & 1 ? static_cast<uint16_t>(cols & ~map.clean[row]) : 0;
+        map.clean[row] |= missing[row];
     }
 
-    memset(map.moving, 0, sizeof(map.moving));
+    for (uint32_t row = 0; row < TILES;) {
+        const uint16_t tiles = missing[row];
+        const uint32_t first = row++;
+
+        while (row < TILES && missing[row] == tiles) {
+            row++;
+        }
+
+        for (uint32_t col = 0; col < TILES;) {
+            if (!(tiles >> col & 1)) {
+                col++;
+                continue;
+            }
+
+            const uint32_t start = col;
+
+            while (col < TILES && tiles >> col & 1) {
+                col++;
+            }
+
+            const int32_t x = static_cast<int32_t>(start * tile);
+            const int32_t y = static_cast<int32_t>(first * tile);
+            copies[count++] = { left + x, top + y, x, y, (col - start) * tile, (row - first) * tile };
+        }
+    }
 
     if (!count) {
         return;
@@ -456,7 +729,6 @@ void RestoreWindow(uint32_t index) {
     // The last map drawn is still the target.
     GxRenderTargetSet(GxBuffers_Depth, nullptr, 0);
     g_theGxDevicePtr->DeviceCopyDepth(TextureGetGxTex(CShadowCache::s_staticShadows[index], 1, nullptr), depth, copies, count);
-    map.copied = true;
 }
 
 /// Draws what moves over the windows of some maps, the first of which is `first`.
@@ -469,7 +741,7 @@ void DrawMoving(CShadowCacheQueryData& data, uint32_t first) {
 
     // The tiles of the last frame are restored before those of this one are known.
     for (int32_t band = 0; band <= data.m_lastBand; band++) {
-        RestoreWindow(first + band);
+        RestoreWindow(first + band, data.m_cullRects[band]);
     }
 
     {
@@ -487,7 +759,7 @@ void DrawMoving(CShadowCacheQueryData& data, uint32_t first) {
             for (const uintptr_t address : s_maps[first + band].animated) {
                 CMapDoodadDef* doodad = reinterpret_cast<CMapDoodadDef*>(address);
 
-                if (address & FREED || !doodad->model || !(doodad->flags & MAPOBJ_FLAG_PREPARED) || CWorldScene::IsBeyondFadeDistance(doodad->sphere.c, doodad->fadeLevel)) {
+                if (!doodad->model || !(doodad->flags & MAPOBJ_FLAG_PREPARED) || CWorldScene::IsBeyondFadeDistance(doodad->sphere.c, doodad->fadeLevel)) {
                     continue;
                 }
 
@@ -534,36 +806,31 @@ void DrawInterior(const C3Vector& pos) {
 }
 
 /**
- * Draws the static maps that have to be, one a frame when it can wait.
+ * Brings the static maps up to date. Those of the near maps are drawn in one go, one a frame. A step is made each frame for
+ * one of the far maps, into a spare texture: the map before stays in use until it is complete.
  *
- * @param still  the camera has not moved since the last frame
+ * @param heading  the way the viewer goes, a unit vector, or null
+ * @param still    the camera has not moved since the last frame
  */
-void UpdateStatic(const C3Vector (&positions)[CShadowCache::NUM_MAPS], const C3Vector& sunDir, bool still) {
-    const int32_t margin = static_cast<int32_t>(CShadowCache::s_staticMargin);
+void UpdateStatic(const C3Vector (&positions)[CShadowCache::NUM_MAPS], const C3Vector& heading, const C3Vector& sunDir, bool still) {
+    const float margin = static_cast<float>(CShadowCache::s_staticMargin);
     const C3Vector& farthest = positions[CShadowCache::NUM_MAPS - 1];
+    const uint32_t time = World::s_m2Scene->m_time;
+    const uint32_t elapsed = std::min(time - s_lastTime, 1000u);
+    s_lastTime = time;
     bool late[CShadowCache::NUM_MAPS];
     bool drawn = false;
 
     for (uint32_t i = 0; i < CShadowCache::NUM_MAPS; i++) {
         ShadowMap& map = s_maps[i];
-        const int32_t x = map.x;
-        const int32_t y = map.y;
-        const int32_t distance = map.valid ? PlaceWindow(map, positions[i]) : 0;
+        const float distance = map.valid ? PlaceWindow(map, positions[i]) : 0.0f;
         const C3Vector turn = sunDir - map.sunDir;
         const float turned = Dot(turn, turn);
-        map.copied &= map.x == x && map.y == y;
-        late[i] = distance > margin * 3 / 4 || turned > SUN_STEP * SUN_STEP;
+        late[i] = map.stale || distance > margin * TURN_BACK || turned > SUN_STEP * SUN_STEP;
 
         if (!map.valid || distance > margin || turned > SUN_JUMP * SUN_JUMP) {
-            Redraw(i, positions[i], sunDir, farthest);
+            Redraw(i, positions[i], heading, sunDir, farthest);
             late[i] = false;
-            drawn = true;
-        }
-    }
-
-    for (uint32_t i = 0; i < CShadowCache::NUM_MAPS && !drawn; i++) {
-        if (late[i]) {
-            Redraw(i, positions[i], sunDir, farthest);
             drawn = true;
         }
     }
@@ -572,37 +839,87 @@ void UpdateStatic(const C3Vector (&positions)[CShadowCache::NUM_MAPS], const C3V
         return;
     }
 
-    // One a frame, the one that has waited the longest past its turn.
-    const uint32_t time = World::s_m2Scene->m_time;
-    uint32_t index = CShadowCache::NUM_MAPS;
-    uint32_t longest = 0;
+    // The near maps have few casters.
+    uint32_t next = CShadowCache::NUM_MAPS;
 
-    for (uint32_t i = 0; i < CShadowCache::NUM_MAPS; i++) {
-        const uint32_t waited = time - s_maps[i].checked;
+    for (uint32_t i = 0; i < FAR_MAP; i++) {
+        if (late[i]) {
+            Redraw(i, positions[i], heading, sunDir, farthest);
+            return;
+        }
 
-        if (waited >= s_checkMs[i] && waited - s_checkMs[i] >= longest) {
-            longest = waited - s_checkMs[i];
-            index = i;
+        if ((s_maps[i].urgent || time - s_maps[i].checked >= s_checkMs[i]) && (next == CShadowCache::NUM_MAPS || time - s_maps[i].checked > time - s_maps[next].checked)) {
+            next = i;
         }
     }
 
-    if (index == CShadowCache::NUM_MAPS) {
+    if (next < FAR_MAP) {
+        StartCheck(s_now, next, farthest);
+        StepGathering(s_now, UINT32_MAX);
+
+        if (EndCheck(s_now)) {
+            Redraw(next, positions[next], heading, sunDir, farthest);
+        }
+
+        // At a low frame rate, a near map has its turn on every frame.
+        if (elapsed <= STEP_MS) {
+            return;
+        }
+    }
+
+    HTEXTURE& spare = CShadowCache::s_staticShadows[CShadowCache::NUM_MAPS];
+
+    if (!s_far.active) {
+        for (uint32_t i = FAR_MAP; i < CShadowCache::NUM_MAPS && !s_far.active; i++) {
+            if (late[i]) {
+                PlaceStatic(i, s_far.map, positions[i], heading, sunDir);
+                s_maps[i].stale = false;
+                s_maps[i].urgent = false;
+                StartGathering(s_far, i, spare, farthest);
+            }
+        }
+
+        for (uint32_t i = FAR_MAP; i < CShadowCache::NUM_MAPS && !s_far.active; i++) {
+            if (s_maps[i].urgent || time - s_maps[i].checked >= s_checkMs[i]) {
+                StartCheck(s_far, i, farthest);
+            }
+        }
+
+        if (!s_far.active) {
+            return;
+        }
+    }
+
+    if (!StepGathering(s_far, STEP_CASTERS * std::max(elapsed, STEP_MS) / STEP_MS)) {
         return;
     }
 
+    const uint32_t index = s_far.index;
     ShadowMap& map = s_maps[index];
-    map.checked = time;
-    CShadowCacheQueryData data;
-    const uint64_t signature = GatherStatic(index, data, farthest);
 
-    if (signature != map.signature && (index < FAR_MAP || still || time - map.changed >= FAR_MS)) {
-        map.signature = signature;
-        map.changed = time;
-        DrawStatic(index, data);
+    if (s_far.draw) {
+        // The viewer may have gone elsewhere meanwhile, and the map before was just found to do.
+        if (FindWindow(s_far.map, positions[index]).distance <= margin) {
+            std::swap(spare, CShadowCache::s_staticShadows[index]);
+            TakeStatic(s_far, positions[index]);
+        } else {
+            map.stale = true;
+        }
+    } else if (EndCheck(s_far) && (still || s_far.urgent || time - map.changed >= FAR_MS)) {
+        PlaceStatic(index, s_far.map, positions[index], heading, sunDir);
+        StartGathering(s_far, index, spare, farthest);
+    }
+}
+
+/// Has the maps a still doodad is in look at their casters on the next frame.
+void SetUrgent(const CMapDoodadDef* doodad) {
+    if ((doodad->sphere.c - s_lastView).SquaredMag() > CWorldScene::s_fadeDistMinSqr[doodad->fadeLevel]) {
+        return;
     }
 
-    // A model may reach out of its box, where nothing restores the map.
-    map.copied = false;
+    for (ShadowMap& map : s_maps) {
+        map.urgent |= map.extents.Intersects(doodad->bbox);
+    }
 }
 
 } // namespace
@@ -612,13 +929,31 @@ void CShadowMaps::Update(const C3Vector& pos, BOOL useCullFrustum) {
     C3Vector positions[CShadowCache::NUM_MAPS] = { pos, pos, pos, pos };
 
     const bool still = CWorldScene::s_activeWorldView == s_lastView;
-    const bool jump = (pos - s_lastPos).SquaredMag() > JUMP * JUMP;
+    C3Vector heading = pos - s_lastPos;
+    const float moved = heading.Mag();
+    const bool jump = moved > JUMP;
+    heading = moved > 0.0f && !jump ? heading * (1.0f / moved) : C3Vector(0.0f, 0.0f, 0.0f);
     s_lastView = CWorldScene::s_activeWorldView;
     s_lastPos = pos;
 
-    if (jump || s_generation != CShadowCache::s_generation) {
+    s_far.steps = true;
+    SettleEvents(s_events);
+
+    for (ShadowMap& map : s_maps) {
+        ApplyEvents(map, s_events);
+    }
+
+    if (s_far.active) {
+        s_far.events.insert(s_far.events.end(), s_events.begin(), s_events.end());
+    }
+
+    s_events.clear();
+
+    if (jump || s_loaded || s_generation != CShadowCache::s_generation) {
         s_generation = CShadowCache::s_generation;
+        s_loaded = false;
         s_interiorClear = false;
+        s_far.active = false;
 
         for (ShadowMap& map : s_maps) {
             map.valid = false;
@@ -642,7 +977,7 @@ void CShadowMaps::Update(const C3Vector& pos, BOOL useCullFrustum) {
         positions[i].z = floorf(pos.z / s_steps[i]) * s_steps[i];
     }
 
-    UpdateStatic(positions, sunDir, still);
+    UpdateStatic(positions, heading, sunDir, still);
 
     for (uint32_t i = 0; i < CShadowCache::NUM_MAPS; i++) {
         CShadowBand& band = Band(i);
@@ -698,36 +1033,66 @@ void CShadowMaps::OnMovingCaster(int32_t band, const CAaBox& box) {
     const float y = Dot(offset, map.up);
     const float width = fabsf(map.right.x) * half.x + fabsf(map.right.y) * half.y + fabsf(map.right.z) * half.z;
     const float height = fabsf(map.up.x) * half.x + fabsf(map.up.y) * half.y + fabsf(map.up.z) * half.z;
-    const float scale = TILES / (2.0f * map.radius);
-    const float last = TILES - 1.0f;
-    const int32_t left = static_cast<int32_t>(std::clamp((x - width + map.radius) * scale, 0.0f, last));
-    const int32_t right = static_cast<int32_t>(std::clamp((x + width + map.radius) * scale, 0.0f, last));
-    const int32_t top = static_cast<int32_t>(std::clamp((map.radius - y - height) * scale, 0.0f, last));
-    const int32_t bottom = static_cast<int32_t>(std::clamp((map.radius - y + height) * scale, 0.0f, last));
+
+    // Too large, infinite or not a number: it may be drawn anywhere.
+    if (!(fabsf(x) + fabsf(y) + width + height < 1000000.0f)) {
+        memset(map.clean, 0, sizeof(map.clean));
+        return;
+    }
+
+    const auto tile = [&](float yards) { return std::clamp(static_cast<int32_t>((yards + map.radius) * TILES / (2.0f * map.radius)), 0, static_cast<int32_t>(TILES) - 1); };
+    const int32_t left = tile(x - width);
+    const int32_t right = tile(x + width);
+    const int32_t top = tile(-y - height);
+    const int32_t bottom = tile(-y + height);
     const uint16_t tiles = static_cast<uint16_t>((2u << right) - (1u << left));
 
     for (int32_t row = top; row <= bottom; row++) {
-        map.moving[row] |= tiles;
+        map.clean[row] &= ~tiles;
+    }
+}
+
+void CShadowMaps::OnMapLoad() {
+    s_loaded = true;
+}
+
+void CShadowMaps::OnDoodadDefPlace(CMapDoodadDef* doodadDef) {
+    if (!CShadowCache::s_staticShadows[0]) {
+        s_events.clear();
+    } else if (doodadDef->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_EXTERNAL) {
+        s_events.push_back(reinterpret_cast<uintptr_t>(doodadDef));
+    } else {
+        SetUrgent(doodadDef);
     }
 }
 
 void CShadowMaps::OnDoodadDefFree(CMapDoodadDef* doodadDef) {
-    const uintptr_t address = reinterpret_cast<uintptr_t>(doodadDef);
+    // The lists are made again with the textures.
+    if (!CShadowCache::s_staticShadows[0]) {
+        s_events.clear();
+        return;
+    }
 
+    s_events.push_back(reinterpret_cast<uintptr_t>(doodadDef) | FREED);
+
+    if (doodadDef->flags & MAPOBJ_FLAG_PREPARED && !(doodadDef->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_EXTERNAL)) {
+        SetUrgent(doodadDef);
+    }
+}
+
+void CShadowMaps::OnMapObjDefPlace(CMapObjDef* mapObjDef) {
     for (ShadowMap& map : s_maps) {
-        const auto doodad = std::lower_bound(map.animated.begin(), map.animated.end(), address);
-
-        if (doodad != map.animated.end() && *doodad == address) {
-            *doodad |= FREED;
-        }
+        map.urgent |= map.extents.Intersects(mapObjDef->bbox);
     }
 }
 
 void CShadowMaps::OnMapObjDefFree(CMapObjDef* mapObjDef) {
-    auto def = std::find(s_movingDefs.begin(), s_movingDefs.end(), mapObjDef);
+    for (std::vector<CMapObjDef*>* defs : { &s_movingDefs, &s_far.movingDefs }) {
+        defs->erase(std::remove(defs->begin(), defs->end(), mapObjDef), defs->end());
+    }
 
-    if (def != s_movingDefs.end()) {
-        s_movingDefs.erase(def);
+    if (mapObjDef->flags & MAPOBJ_FLAG_PREPARED && !(mapObjDef->flags & MAPOBJ_FLAG_NO_DEPTH_SORT)) {
+        CShadowMaps::OnMapObjDefPlace(mapObjDef);
     }
 }
 
@@ -736,8 +1101,14 @@ void CShadowMaps::OnMapObjDefMove(CMapObjDef* mapObjDef) {
         return;
     }
 
-    // From now on it is drawn each frame: the static maps lose it at once.
+    // From now on it is drawn each frame, and the static maps have to lose it.
+    s_movingDefs.push_back(mapObjDef);
+
+    if (s_far.active) {
+        s_far.movingDefs.push_back(mapObjDef);
+    }
+
     for (ShadowMap& map : s_maps) {
-        map.valid = false;
+        map.stale |= map.extents.Intersects(mapObjDef->bbox);
     }
 }

@@ -24,7 +24,7 @@ class CMapDoodadDef : public CMapStaticEntity, public TSHashObject<CMapDoodadDef
 
     /* 00A8 */ TSLink<CMapDoodadDef> doodadDefLink;
     /* 00B0 */ int32_t cullPassStamp;
-    /* 00B4 */ int32_t unused_00B4;
+    /* 00B4 */ uint32_t shadowTag; // The last gathering of ShadowMaps.cpp that saw it; unused in the original.
     /* 00B8 */ WOWGUID collisionGuid;
     /* 00C0 */ CAaBox collideExt;
     /* 00D8 */ C44Matrix mat;
