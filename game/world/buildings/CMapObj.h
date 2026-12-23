@@ -221,7 +221,7 @@ class CMapObj : public CMapObjIndex, public TSHashObject<CMapObj, HASHKEY_NONE> 
     void RenderGroup(int32_t groupIndex, C44Matrix& matrix, TSExplicitList<CWFrustum, offsetof(CWFrustum, link)>* frustumList);
     bool TestBounds(CAaBox& box);
     bool TestBounds(C3Vector& v0, C3Vector& v1);
-    bool VectorIntersect(C3Vector& start, C3Vector& end, uint32_t flags, uint32_t groupIgnoreFlags, float* t, uint16_t* hitFace, CMapObjDef* mapObjDef, float* normalDot, uint32_t* hitGroup);
+    bool VectorIntersect(C3Vector& start, C3Vector& end, uint32_t flags, uint32_t groupIgnoreFlags, float* t, CMapObjDef* mapObjDef, float* normalDot, uint32_t* hitGroup);
     bool ContainsPointInBounds(C3Vector& point);
     bool TestGroupBounds(C3Vector& v0, C3Vector& v1, uint32_t index);
     bool TestGroupBounds(const C3Vector& point, uint32_t index);

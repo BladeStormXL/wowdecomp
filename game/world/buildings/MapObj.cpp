@@ -1214,7 +1214,7 @@ void CMapObj::DestroyPools() {
 
 // VERIFY: 44371f63 auto
 // OFFSET: 0x007AECB0
-bool CMapObj::VectorIntersect(C3Vector& start, C3Vector& end, uint32_t flags, uint32_t groupIgnoreFlags, float* t, uint16_t* hitFace, CMapObjDef* mapObjDef, float* normalDot, uint32_t* hitGroup) {
+bool CMapObj::VectorIntersect(C3Vector& start, C3Vector& end, uint32_t flags, uint32_t groupIgnoreFlags, float* t, CMapObjDef* mapObjDef, float* normalDot, uint32_t* hitGroup) {
     if (!this->isGroupLoaded) {
         return false;
     }
@@ -1223,7 +1223,6 @@ bool CMapObj::VectorIntersect(C3Vector& start, C3Vector& end, uint32_t flags, ui
     C3Segment seg;
     seg.start = start;
     seg.end = end;
-    uint16_t face = 0;
     bool hit = false;
     uint16_t ignoreFlags = static_cast<uint16_t>(CMapObj::CreateWmoIgnoreFlags(flags));
 
@@ -1250,8 +1249,6 @@ bool CMapObj::VectorIntersect(C3Vector& start, C3Vector& end, uint32_t flags, ui
         }
 
         if (World::TriData::batches[0].faceIndices) {
-            face = *World::TriData::batches[0].faceIndices;
-
             if (normalDot) {
                 const auto& batch = World::TriData::GetBatch(0);
                 const C3Vector& v0 = batch.GetVertex(batch.GetVertexIndex(0));
@@ -1267,10 +1264,6 @@ bool CMapObj::VectorIntersect(C3Vector& start, C3Vector& end, uint32_t flags, ui
         }
 
         hit = true;
-    }
-
-    if (hit && hitFace) {
-        *hitFace = face;
     }
 
     if (!normalDot) {
