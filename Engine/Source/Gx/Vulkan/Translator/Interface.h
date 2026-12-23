@@ -54,7 +54,8 @@ struct Push {
     uint64_t vertexRegisters;
     uint64_t pixelRegisters;
     uint32_t stages[GXVK_STAGES];
-    /// The fixed function key (Fixed.h); word 0 also holds the alpha test of a translated pixel program.
+    /// The fixed function key (Fixed.h). Word 0 also holds the alpha test of a translated pixel program, word 3 the
+    /// limits of the point size of a translated vertex program.
     uint32_t fixedState[12];
 };
 

@@ -39,7 +39,9 @@ struct CGxDeviceVulkan::DrawState {
         DIRTY_PIPELINE = 0x2000,
         /// What a new command buffer has to be told again.
         DIRTY_DYNAMIC = DIRTY_DEPTH | DIRTY_CULL | DIRTY_BIAS | DIRTY_BLEND_FACTOR | DIRTY_VIEWPORT | DIRTY_SCISSOR,
-        DIRTY_ALL = 0x3FFF,
+        /// The limits of a translated vertex program's point size.
+        DIRTY_POINT_LIMITS = 0x4000,
+        DIRTY_ALL = 0x7FFF,
     };
 
     /// Vertex buffers of a draw.

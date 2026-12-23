@@ -10,7 +10,7 @@
 namespace GxVk {
 
 /// Raise it with each change to the SPIR-V the translator gives: the modules kept on disk (ShaderPack.h) are made again.
-constexpr uint32_t TRANSLATOR_VERSION = 1;
+constexpr uint32_t TRANSLATOR_VERSION = 2;
 
 /**
  * A program of the game's .bls files as a SPIR-V 1.6 module for Vulkan 1.3, against Interface.h. Its entry is "main".

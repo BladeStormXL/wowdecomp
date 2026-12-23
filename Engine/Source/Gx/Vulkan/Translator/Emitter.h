@@ -101,6 +101,8 @@ class Emitter {
     /// Before vs_3_0: the variable of an output register, made at its first write.
     Id TypedOutput(const Register& reg);
     void AlphaTest(Id color);
+    /// Keeps a vertex program's point size within the limits of the push constants.
+    Id LimitPointSize(Id size);
     /// Writes the distance to each clip plane, from the position before its y is turned.
     void ClipDistances(Id position);
     bool DeclareInterface();

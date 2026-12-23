@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <bit>
 #include <cfloat>
 #include <cmath>
@@ -386,7 +387,7 @@ void CGxDeviceVulkan::IRsSendToHw(EGxRenderState which) {
 
         case GxRs_PointScaleMin:
         case GxRs_PointScaleMax:
-            state.dirty |= DrawState::DIRTY_FIXED_VERTEX;
+            state.dirty |= DrawState::DIRTY_FIXED_VERTEX | DrawState::DIRTY_POINT_LIMITS;
             break;
 
         case GxRs_BlendFactor:
@@ -931,6 +932,13 @@ bool CGxDeviceVulkan::IStateSync(EGxPrim primType, bool indexed) {
 
     if (!state.streamCount) {
         return false;
+    }
+
+    if (state.dirty & DrawState::DIRTY_POINT_LIMITS) {
+        const float least = std::clamp(this->m_appRenderStates[GxRs_PointScaleMin].mValue.m_data.f[0], 0.0f, 4095.0f);
+        const float greatest = std::clamp(this->m_appRenderStates[GxRs_PointScaleMax].mValue.m_data.f[0], least, 4095.0f);
+        state.Push(state.push.fixedState[GXVK_FIXED_WORD_POINT_LIMITS], static_cast<uint32_t>(least * 16.0f + 0.5f) | static_cast<uint32_t>(greatest * 16.0f + 0.5f) << 16);
+        state.dirty &= ~DrawState::DIRTY_POINT_LIMITS;
     }
 
     if (this->m_appMasterEnables != this->m_hwMasterEnables) {

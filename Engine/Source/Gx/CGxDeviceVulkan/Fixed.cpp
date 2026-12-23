@@ -335,7 +335,10 @@ void CGxDeviceVulkan::ISyncFixedPrograms() {
 
     if (general) {
         for (uint32_t i = 0; i < GXVK_FIXED_WORDS; i++) {
-            state.Push(state.push.fixedState[i], state.fixedWords[i]);
+            // Not a word of the key: the point size limits are the draw's.
+            if (i != GXVK_FIXED_WORD_POINT_LIMITS) {
+                state.Push(state.push.fixedState[i], state.fixedWords[i]);
+            }
         }
     }
 

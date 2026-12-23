@@ -303,6 +303,17 @@ void Emitter::AlphaTest(Id color) {
     this->m_w.Label(merge);
 }
 
+Emitter::Id Emitter::LimitPointSize(Id size) {
+    // Direct3D 9 applies D3DRS_POINTSIZE_MIN and D3DRS_POINTSIZE_MAX to what the program writes too. Without the least
+    // size, GPUs whose points may be smaller than a pixel lose the far ones.
+    const Id field = this->m_w.Op(OpAccessChain, this->m_ptrPushUint, { this->m_push, this->m_w.ConstInt(3), this->m_w.ConstInt(GXVK_FIXED_WORD_POINT_LIMITS) });
+    const Id word = this->m_w.Op(OpLoad, this->m_uint, { field });
+    const Id sixteenth = this->m_w.ConstFloat(1.0f / 16.0f);
+    const Id least = this->m_w.Op(OpConvertUToF, this->m_float, { this->m_w.Op(OpBitwiseAnd, this->m_uint, { word, this->m_w.ConstUint(0xFFFF) }) });
+    const Id greatest = this->m_w.Op(OpConvertUToF, this->m_float, { this->m_w.Op(OpShiftRightLogical, this->m_uint, { word, this->m_w.ConstUint(16) }) });
+    return this->m_w.Glsl(GLSLstd450FClamp, this->m_float, { size, this->m_w.Op(OpFMul, this->m_float, { least, sixteenth }), this->m_w.Op(OpFMul, this->m_float, { greatest, sixteenth }) });
+}
+
 void Emitter::ClipDistances(Id position) {
     constexpr uint32_t ALIGNED = static_cast<uint32_t>(spv::MemoryAccessMask::Aligned);
     const uint32_t count = std::min<uint32_t>(this->m_options.clipPlanes, GXVK_CLIP_PLANES);
@@ -359,7 +370,7 @@ bool Emitter::DeclareInterface() {
             const Id pointSizeOut = this->m_w.GlobalVariable(this->m_w.TypePointer(spv::StorageClass::Output, this->m_float), spv::StorageClass::Output);
             this->m_w.Decorate(pointSizeOut, spv::Decoration::BuiltIn, { static_cast<uint32_t>(spv::BuiltIn::PointSize) });
             this->m_interface.push_back(pointSizeOut);
-            this->m_w.OpVoid(OpStore, { pointSizeOut, this->Component(this->m_w.Op(OpLoad, this->m_vec4, { pointSize }), 0) });
+            this->m_w.OpVoid(OpStore, { pointSizeOut, this->LimitPointSize(this->Component(this->m_w.Op(OpLoad, this->m_vec4, { pointSize }), 0)) });
         }
 
         for (uint32_t location = 0; location < GXVK_VARYINGS; location++) {
