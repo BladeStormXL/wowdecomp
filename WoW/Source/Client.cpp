@@ -1396,7 +1396,20 @@ static void OpenArchives() {
 
     int32_t priority = 64;
     uint32_t slot = 0;
-    s_archiveHandles.SetCount(64);
+
+    // A slot for each patch and for each view it opens on an alternate archive, then one for each archive of the table,
+    // and one more for those opened again in streaming mode. The stock client has 64 slots and writes past them with
+    // more patches than they hold.
+    uint32_t alternates = 0;
+
+    for (uint32_t i = 0; i < sizeof(s_archives) / sizeof(s_archives[0]); i++) {
+        if (s_archives[i].m_type == ARCHIVE_ALTERNATE) {
+            alternates++;
+        }
+    }
+
+    uint32_t slots = patches.m_files.Count() * (1 + alternates) + alternates + 2 * NUM_ARCHIVES;
+    s_archiveHandles.SetCount(slots > 64 ? slots : 64);
 
     for (uint32_t i = patches.m_files.Count(); i; i--) {
         if (SFile::OpenArchive(patches.m_files[i - 1], priority, System_SFile::ARCHIVE_FLAG_CONVERT_LEGACY_TABLES | System_SFile::ARCHIVE_FLAG_INITIALIZE_TABLES_ON_OPEN, &s_archiveHandles[slot])) {
