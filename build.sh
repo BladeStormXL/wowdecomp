@@ -6,7 +6,8 @@ usage() {
     cat <<'TEXT'
 ./build.sh [--config Release|RelWithDebInfo|Debug] [--build <dir>] [--clean] [--zip] [-D<option>=<value>...]
 
-  --config   RelWithDebInfo adds a .pdb next to each executable: the crash log then names functions and lines
+  --config   Release (default) is optimized across files at the link; -DWOWDECOMP_THIN_LTO=OFF links faster
+             RelWithDebInfo adds a .pdb next to each executable: the crash log then names functions and lines
   --build    build directory; default: build/x64
   --clean    empties the build directory first
   --zip      also packs Waystone.exe, its map and XvidDecoder.dll into bin/Waystone-<commit>.zip
