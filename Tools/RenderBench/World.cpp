@@ -29,6 +29,7 @@
 #include "WoW/Source/WorldClient/Types.h"
 #include "WoW/Source/WorldClient/World.h"
 #include "Tools/RenderBench/Clock.h"
+#include "Tools/RenderBench/Entities.h"
 
 // See World.h.
 
@@ -104,6 +105,7 @@ void WorldClose() {
         return;
     }
 
+    EntitiesDestroy();
     s_map = nullptr;
     World::UnloadMap();
 
@@ -216,6 +218,8 @@ void WorldDraw(float elapsedSec) {
     }
 
     FrameTime::Update(elapsedSec, ClockGet());
+
+    EntitiesUpdate();
 
     C44Matrix projection = g_theGxDevicePtr->m_projection;
     C44Matrix view;
