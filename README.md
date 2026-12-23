@@ -6,9 +6,8 @@ Join the discord for other clients and to show off some cool stuff you build.
 
 https://discord.gg/DsZMGUD8aT
 
-Every function is reconstructed from the original binary and keeps the address it came from in an
-`// OFFSET:` tag, so each one can be compared against the original. The files keep their original names;
-the folders group them by what they are for, see Layout.
+The functions were reconstructed from the original binary. The files keep their original names; the folders
+group them by what they are for, see Layout.
 
 x64 is the only target: the 32-bit sources are gone. Voice chat, the keyboard screens, the special mouse and the
 knowledge base pages are gone too; their Lua functions answer as when the feature is off. The renderer is not the
@@ -21,8 +20,8 @@ The percentages below measure how much of the original binary has a counterpart 
 complete executable and the game is 100% playable. Bugs could still be hiding, though; a ported function can behave differently
 from the original.
 
-Measured against the 12340 binary on 2026-10-15. A function counts as ported when its address is
-tagged in the source.
+Measured against the 12340 binary on 2026-10-15. A function counted as ported when its address was
+tagged in the source; almost all the tags are gone from the files.
 
 | | Ported | Total | Share of the original |
 |---|---:|---:|---:|
@@ -30,7 +29,7 @@ tagged in the source.
 | Code bytes | 5,270,186 | 5,656,573 | 93.2% |
 
 The total leaves out 658 functions that IDA identifies as compiler library code and 132 import thunks.
-Most of the untagged remainder is code the build gets elsewhere: compiler-generated code (static
+Most of the remainder is code the build gets elsewhere: compiler-generated code (static
 initializers, template instances) that our compiler emits on its own, C runtime helpers, and third-party
 libraries that are linked from their upstream sources instead of being decompiled (FreeType, zlib, PCRE). The
 sound library of the original client is not here: the sound engine is our own, see Sound.

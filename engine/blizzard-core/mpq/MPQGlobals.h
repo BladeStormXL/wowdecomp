@@ -55,7 +55,6 @@ class Globals {
     ArchiveList m_archives;
     Blizzard::Lock::RMutex m_archiveLock;
     MopaqGlobals m_mopaq;
-    // The offsets below are those of the original, where m_mopaq is 8 bytes longer.
     Blizzard::Lock::RMutex m_mopaqLock;
     WorkerPool m_workerPool;
 
