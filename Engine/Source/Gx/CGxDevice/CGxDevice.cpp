@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdint>
 #include <cstring>
+#include <emmintrin.h>
 #include <new>
 #include "Engine/Source/Storm/H/storm.h"
 #include "Engine/Source/BlizzardCore/SFile2-Core.h"
@@ -744,17 +745,13 @@ void CGxDevice::ShaderConstantsSet(EGxShTarget target, uint32_t index, const flo
     ShadowConstants& shadow = s_shadowConstants[target ? 0 : 1];
     float* dest = &shadow.constants[index * 4];
 
+    // A register at a time: the client sets the same values again and again, and most calls change nothing.
     for (uint32_t i = index; i < index + count; i++) {
-        BOOL changed = 0;
+        const __m128 value = _mm_loadu_ps(constants);
 
-        for (uint32_t c = 0; c < 4; c++) {
-            if (constants[c] != dest[c]) {
-                dest[c] = constants[c];
-                changed = 1;
-            }
-        }
+        if (_mm_movemask_ps(_mm_cmpneq_ps(value, _mm_loadu_ps(dest)))) {
+            _mm_storeu_ps(dest, value);
 
-        if (changed) {
             if (shadow.dirtyMin > i) {
                 shadow.dirtyMin = i;
             }

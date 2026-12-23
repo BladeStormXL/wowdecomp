@@ -62,8 +62,8 @@ struct CGxDeviceVulkan::DrawState {
         const GxVk::Program* variants[GXVK_CLIP_PLANES + 1] = {};
         /// The variants asked for, made or refused, a bit each.
         uint32_t asked = 0;
-        /// It was said once that it reads a register nobody set (debug feature).
-        bool unsetReported = false;
+        /// Its registers were looked at once for one nobody set (debug feature).
+        bool unsetChecked = false;
     };
 
     /**

@@ -62,7 +62,7 @@
 
 static const char USAGE[] =
     "RenderBench64 -data <Data folder> [options]\n"
-    "  -size <W>x<H>      window size, one of the monitor's modes (default 1600x900)\n"
+    "  -size <W>x<H>      window size, larger than the monitor too (default 1600x900)\n"
     "  -run <folder>      where the engine writes its WTF and Logs folders (default: the current folder)\n"
     "  -out <folder>      where the pictures and results-Vulkan.csv go (default: the run folder)\n"
     "  -scenes <file>     the scenes, one a line; default: the built-in list\n"
@@ -183,6 +183,7 @@ struct Frame {
     double present;
     uint32_t draws;
     uint32_t primitives;
+    double gpu; // of the frame the GPU ended meanwhile, 0 when the device does not count it
     EntityCounts entities;
 };
 
@@ -204,6 +205,8 @@ static double s_loadSeconds;
 static double s_lastPresentEnd;
 static bool s_takePicture;
 static std::vector<Frame> s_frames;
+/** Set while frames are measured, for a profiler outside: "RenderBench.Measure.<process id>". */
+static HANDLE s_measureEvent;
 
 static const float DEGREE = 3.14159265f / 180.0f;
 static const float FRAME_SEC = 1.0f / 60.0f;
@@ -273,6 +276,7 @@ static void WriteResults(const Scene& scene) {
     double present = 0.0;
     double draws = 0.0;
     double primitives = 0.0;
+    double gpu = 0.0;
     double drawn = 0.0;
     double culled = 0.0;
     double unseen = 0.0;
@@ -283,6 +287,7 @@ static void WriteResults(const Scene& scene) {
         present += frame.present * 1000.0;
         draws += frame.draws;
         primitives += frame.primitives;
+        gpu += frame.gpu * 1000.0;
         drawn += frame.entities.drawn;
         culled += frame.entities.culled;
         unseen += frame.entities.unseen;
@@ -297,8 +302,8 @@ static void WriteResults(const Scene& scene) {
     const double median = totals[totals.size() / 2];
     const double slowest = totals[std::min(totals.size() - 1, static_cast<size_t>(std::ceil(count * 0.99)) - 1)];
 
-    printf("%-14s average %7.3f ms, median %7.3f, 99%% %7.3f; main thread %7.3f, present %7.3f; %5.0f draws, %8.0f primitives; loaded in %.1f s",
-        scene.name.c_str(), total / count, median, slowest, (total - present) / count, present / count, draws / count, primitives / count, s_loadSeconds);
+    printf("%-14s average %7.3f ms, median %7.3f, 99%% %7.3f; main thread %7.3f, present %7.3f; GPU %7.3f; %5.0f draws, %8.0f primitives; loaded in %.1f s",
+        scene.name.c_str(), total / count, median, slowest, (total - present) / count, present / count, gpu / count, draws / count, primitives / count, s_loadSeconds);
 
     if (!scene.creatures.empty()) {
         printf("; %zu creatures: %.1f drawn, %.1f culled, %.1f not reached", scene.creatures.size(), drawn / count, culled / count, unseen / count);
@@ -308,9 +313,9 @@ static void WriteResults(const Scene& scene) {
     fflush(stdout);
 
     if (s_results) {
-        fprintf(s_results, "%s,%s,%s,%zu,%.4f,%.4f,%.4f,%.4f,%.4f,%.0f,%.0f,%.2f,%zu,%.1f,%.1f\n", scene.name.c_str(), DEVICE_NAME, s_options.size.c_str(),
+        fprintf(s_results, "%s,%s,%s,%zu,%.4f,%.4f,%.4f,%.4f,%.4f,%.0f,%.0f,%.2f,%zu,%.1f,%.1f,%.4f\n", scene.name.c_str(), DEVICE_NAME, s_options.size.c_str(),
             totals.size(), total / count, median, slowest, (total - present) / count, present / count, draws / count, primitives / count, s_loadSeconds,
-            scene.creatures.size(), drawn / count, culled / count);
+            scene.creatures.size(), drawn / count, culled / count, gpu / count);
         fflush(s_results);
     }
 }
@@ -436,15 +441,18 @@ void __wrap__Z14GxScenePresentv() {
     } else if (s_step == STEP_MEASURE) {
         // The first few frames after the picture pay for its read back.
         if (++s_stepFrames > 10) {
-            Frame frame = { end - s_lastPresentEnd, end - start, 0, 0, EntitiesCount() };
+            SetEvent(s_measureEvent);
+            Frame frame = { end - s_lastPresentEnd, end - start, 0, 0, 0.0, EntitiesCount() };
 #ifdef WOWDECOMP_DEBUG_FEATURES
             frame.draws = GxPerfCounter(GxPerf_Batches);
             frame.primitives = GxPerfCounter(GxPerf_Primitives);
+            frame.gpu = GxPerfCounter(GxPerf_GpuMicroseconds) * 0.000001;
 #endif
             s_frames.push_back(frame);
         }
 
         if (s_frames.size() >= s_options.frames) {
+            ResetEvent(s_measureEvent);
             WriteResults(s_scenes[s_scene]);
             NextScene();
         }
@@ -558,6 +566,29 @@ static int32_t STORMAPI OnFatalError(uint32_t error, const char* description, co
     return 0;
 }
 
+/**
+ * Gives the window the size asked for when the client chose one of the monitor's modes instead: the pictures of a larger
+ * monitor can then be measured on any. Windows keeps a window with a frame inside the screen, one without is free.
+ */
+static bool SetWindowSize() {
+    const HWND window = static_cast<HWND>(g_theGxDevicePtr->DeviceWindow());
+    int width = 0;
+    int height = 0;
+    RECT client = {};
+
+    if (sscanf(s_options.size.c_str(), "%dx%d", &width, &height) != 2 || !GetClientRect(window, &client)) {
+        return false;
+    }
+
+    if (client.right == width && client.bottom == height) {
+        return true;
+    }
+
+    SetWindowLongPtrA(window, GWL_STYLE, WS_POPUP | WS_VISIBLE);
+    SetWindowPos(window, nullptr, 0, 0, width, height, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING | SWP_FRAMECHANGED);
+    return GetClientRect(window, &client) && client.right == width && client.bottom == height;
+}
+
 static int RunEngine() {
     StormInitialize();
     SetUnhandledExceptionFilter(OnCrash);
@@ -588,6 +619,11 @@ static int RunEngine() {
 
     if (!g_theGxDevicePtr) {
         printf("the graphics device does not start\n");
+        return EXIT_START;
+    }
+
+    if (!SetWindowSize()) {
+        printf("the window cannot have %s\n", s_options.size.c_str());
         return EXIT_START;
     }
 
@@ -934,10 +970,11 @@ static int Run(int argc, char** argv) {
     s_results = fopen((s_options.out + "\\results-" + DEVICE_NAME + ".csv").c_str(), "w");
 
     if (s_results) {
-        fputs("scene,api,size,frames,average_ms,median_ms,p99_ms,main_thread_ms,present_ms,draws,primitives,load_s,creatures,creatures_drawn,creatures_culled\n", s_results);
+        fputs("scene,api,size,frames,average_ms,median_ms,p99_ms,main_thread_ms,present_ms,draws,primitives,load_s,creatures,creatures_drawn,creatures_culled,gpu_ms\n", s_results);
         fflush(s_results);
     }
 
+    s_measureEvent = CreateEventA(nullptr, TRUE, FALSE, ("RenderBench.Measure." + std::to_string(GetCurrentProcessId())).c_str());
     SetDeadline();
     CloseHandle(CreateThread(nullptr, 0, WatchDeadline, nullptr, 0, nullptr));
     const int result = RunEngine();
