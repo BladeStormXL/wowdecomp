@@ -406,6 +406,11 @@ bool PackedTable::ReadSections(const Header& header, std::string& fault) {
             return this->Fail(fault, where + "its texts do not end with a zero");
         }
 
+        // Rows of no byte would let a header name any number of them: the rows a file names are those it has bytes for.
+        if (!this->m_sparse && header.recordSize == 0 && plan.recordCount != 0) {
+            return this->Fail(fault, where + "it names " + std::to_string(plan.recordCount) + " rows of no byte");
+        }
+
         const size_t firstRow = this->m_ids.size();
         std::vector<uint32_t> recordOfRow;
         if (this->m_sparse) {

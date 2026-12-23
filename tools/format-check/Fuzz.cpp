@@ -184,6 +184,54 @@ bool RunTable(const Sample& sample, std::vector<std::byte> bytes, uint64_t& sink
     return accepted;
 }
 
+/// One altered copy through the readers of its kind.
+bool Run(const Sample& sample, std::vector<std::byte> bytes, uint64_t& sink) {
+    if (sample.kind == FileKind::Table) {
+        return RunTable(sample, std::move(bytes), sink);
+    }
+    ChunkCensus census;
+    Survey survey;
+    ReadReport report;
+    const bool accepted = SurveyFile(sample.kind, bytes, census, survey, report);
+    sink += survey.uses.size();
+    return accepted;
+}
+
+/**
+ * The counts and sizes at the start of a file, set two at a time to values no file can hold: a count of four thousand
+ * million beside a size of nothing, or both at their highest. A reader that sizes a list from a number before it has
+ * compared it with the bytes of the file shows here as memory, which the caller of this program limits.
+ */
+Tally RunHugeCounts(const std::vector<Sample>& samples, uint64_t& sink) {
+    static constexpr uint32_t PAIRS[][2] = { { 0xFFFFFFFF, 0 }, { 0, 0xFFFFFFFF }, { 0xFFFFFFFF, 0xFFFFFFFF }, { 0x7FFFFFFF, 1 }, { 0x40000000, 4 } };
+    static constexpr size_t PLACES = 24;
+    Tally tally;
+    for (const Sample& sample : samples) {
+        // A table has its numbers after its magic, and a WDC5 one after its version and its schema text as well. Other
+        // files: the header of the first chunks, or of the file.
+        size_t first = 0;
+        if (sample.kind == FileKind::Table) {
+            first = sample.bytes.size() > 4 && sample.bytes[3] == std::byte{ '5' } ? 136 : 4;
+        }
+        for (size_t a = 0; a < PLACES; ++a) {
+            for (size_t b = 0; b < PLACES; ++b) {
+                const size_t atA = first + a * 4, atB = first + b * 4;
+                if (a == b || atA + 4 > sample.bytes.size() || atB + 4 > sample.bytes.size()) {
+                    continue;
+                }
+                for (const auto& pair : PAIRS) {
+                    std::vector<std::byte> bytes = sample.bytes;
+                    std::memcpy(bytes.data() + atA, &pair[0], 4);
+                    std::memcpy(bytes.data() + atB, &pair[1], 4);
+                    tally.runs += 1;
+                    (Run(sample, std::move(bytes), sink) ? tally.accepted : tally.refused) += 1;
+                }
+            }
+        }
+    }
+    return tally;
+}
+
 double PeakMemoryMb() {
     PROCESS_MEMORY_COUNTERS memory{};
     memory.cb = sizeof(memory);
@@ -251,6 +299,12 @@ int CommandFuzz(const std::vector<std::string>& arguments) {
     std::printf("fuzz: %zu samples, %u threads, %u seconds, seed %llu\n", samples.size(), threads, seconds, static_cast<unsigned long long>(seed));
     std::fflush(stdout);
 
+    uint64_t countsSink = 0;
+    const Tally counts = RunHugeCounts(samples, countsSink);
+    std::printf("  counts and sizes no file can hold, two at a time: %llu runs, %llu accepted, %llu refused; most memory in use %.0f MB\n", static_cast<unsigned long long>(counts.runs),
+                static_cast<unsigned long long>(counts.accepted), static_cast<unsigned long long>(counts.refused), PeakMemoryMb());
+    std::fflush(stdout);
+
     const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
     std::vector<Tallies> tallies(threads);
     std::atomic<uint64_t> sinks{ 0 };
@@ -265,17 +319,7 @@ int CommandFuzz(const std::vector<std::string>& arguments) {
                     std::vector<std::byte> bytes = Alter(sample.bytes, random);
                     Tally& tally = tallies[worker][static_cast<size_t>(sample.kind)];
                     tally.runs += 1;
-                    bool accepted = false;
-                    if (sample.kind == FileKind::Table) {
-                        accepted = RunTable(sample, std::move(bytes), sink);
-                    } else {
-                        ChunkCensus census;
-                        Survey survey;
-                        ReadReport report;
-                        accepted = SurveyFile(sample.kind, bytes, census, survey, report);
-                        sink += survey.uses.size();
-                    }
-                    (accepted ? tally.accepted : tally.refused) += 1;
+                    (Run(sample, std::move(bytes), sink) ? tally.accepted : tally.refused) += 1;
                 }
                 sinks += sink;
             });
