@@ -1485,13 +1485,7 @@ static int32_t ObjectCollisionProc(WOWGUID* param64, uintptr_t param, World::Obj
 
 // VERIFY: bed13d63 manual
 // OFFSET: 0x004F6970
-static int32_t UnitUpdateProc(WOWGUID guid, void* param) {
-    CGObject_C* object = ClntObjMgrObjectPtr(guid, TYPE_OBJECT, __FILE__, __LINE__);
-
-    if (!object) {
-        return 1;
-    }
-
+static int32_t UnitUpdateProc(CGObject_C* object) {
     switch (object->m_obj->m_type) {
         case HEIR_TYPE_UNIT:
         case HEIR_TYPE_PLAYER:
@@ -1515,12 +1509,10 @@ static int32_t UnitUpdateProc(WOWGUID guid, void* param) {
 
 // VERIFY: bee9c240 manual
 // OFFSET: 0x004F6A40
-static int32_t UnitPostAnimateProc(WOWGUID guid, void* param) {
-    auto* pWorldFrame = static_cast<CGWorldFrame*>(param);
+static int32_t UnitPostAnimateProc(CGObject_C* object, CGWorldFrame* pWorldFrame) {
     STORM_ASSERT(pWorldFrame);
-    CGObject_C* object = ClntObjMgrObjectPtr(guid, TYPE_OBJECT, __FILE__, __LINE__);
 
-    if (object && (object->m_obj->m_type & TYPE_UNIT)) {
+    if ((object->m_obj->m_type & TYPE_UNIT)) {
         static_cast<CGUnit_C*>(object)->PostAnimate(pWorldFrame);
     }
 
@@ -1770,7 +1762,7 @@ void CGWorldFrame::OnWorldRender() {
 
     CWorld::Render(this->m_camera->m_position, this->m_elapsedSec);
     CMap::RenderFootprints();
-    ClntObjMgrEnumVisibleObjects(UnitPostAnimateProc, this);
+    ClntObjMgrForEachVisible([this](CGObject_C* object) { UnitPostAnimateProc(object, this); });
     CGUnit_C::NamePlateSetResortAll(false);
     CGUnit_C::NamePlateUpdateLevels(false);
     CGUnit_C::NamePlateUpdateColor(false);
@@ -2117,7 +2109,7 @@ void CGWorldFrame::OnWorldUpdate() {
     CGObject_C::UpdateAllObjectEffectManagers();
     UpdatePendingPortraits();
     this->UnitClear();
-    ClntObjMgrEnumVisibleObjects(UnitUpdateProc, nullptr);
+    ClntObjMgrForEachVisible(UnitUpdateProc);
     World::SetObjectCollisionCallback(ObjectCollisionProc);
     CEffect::CleanUpStaticLists();
     CMissile::UpdateStaticLists();

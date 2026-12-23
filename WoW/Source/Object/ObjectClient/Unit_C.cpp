@@ -15076,11 +15076,10 @@ int32_t CGUnit_C::GetPrecastStartAnim() {
 
 // VERIFY: 1e4aa332 manual
 // OFFSET: 0x007395C0
-static int32_t UpdateAllSmoothFacingCallback(WOWGUID guid, void* param) {
-    CGCamera* camera = static_cast<CGCamera*>(param);
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_OBJECT, __FILE__, __LINE__));
+static int32_t UpdateAllSmoothFacingCallback(CGObject_C* object, CGCamera* camera) {
+    CGUnit_C* unit = static_cast<CGUnit_C*>(object);
 
-    if (unit && (unit->m_obj->m_type & TYPE_UNIT) && unit->m_obj->m_guid != camera->m_targetGUID && !unit->HasVehicleTransport()) {
+    if ((unit->m_obj->m_type & TYPE_UNIT) && unit->m_obj->m_guid != camera->m_targetGUID && !unit->HasVehicleTransport()) {
         unit->UpdateSmoothFacing(nullptr);
     }
 
@@ -15093,7 +15092,7 @@ void CGUnit_C::UpdateAllSmoothFacing() {
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
 
     if (camera) {
-        ClntObjMgrEnumVisibleObjects(UpdateAllSmoothFacingCallback, camera);
+        ClntObjMgrForEachVisible([camera](CGObject_C* object) { UpdateAllSmoothFacingCallback(object, camera); });
     }
 }
 

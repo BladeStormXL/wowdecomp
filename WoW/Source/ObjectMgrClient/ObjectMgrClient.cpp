@@ -36,6 +36,9 @@
 
 // STATIC: 0x00DD2008
 static thread_local ObjectMgr* s_curMgr;
+
+// Port: counts the objects taken out of m_visibleObjects, for ClntObjMgrForEachVisible.
+static uint32_t s_visibleUnlinks;
 #if defined(WOWDECOMP_ASSERTIONS)
 static thread_local uint32_t s_localPlayerUpdates;
 #endif
@@ -252,6 +255,31 @@ int32_t ClntObjMgrEnumVisibleObjects(OBJECTENUMFUNC func, void* param) {
     return 1;
 }
 
+CGObject_C* ClntObjMgrVisibleHead() {
+    return s_curMgr->m_visibleObjects.Head();
+}
+
+CGObject_C* ClntObjMgrVisibleNext(CGObject_C* object) {
+    return s_curMgr->m_visibleObjects.Next(object);
+}
+
+// The number of objects taken out of the visible list so far.
+uint32_t ClntObjMgrVisibleUnlinkCount() {
+    return s_visibleUnlinks;
+}
+
+#ifdef WOWDECOMP_DEBUG_FEATURES
+// Debug feature: the object a walk is about to handle must be the one the original found by its GUID.
+void ClntObjMgrCheckVisible(CGObject_C* object) {
+    WOWGUID guid = object->m_key.m_guid;
+    CGObject_C* found = ClntObjMgrObjectPtr(guid, TYPE_OBJECT, __FILE__, __LINE__);
+
+    if (found != object) {
+        ConsoleWriteA("ClntObjMgrForEachVisible: object %p, GUID %016llX, is %p by its GUID", ERROR_COLOR, object, static_cast<unsigned long long>(guid.m_guid), found);
+    }
+}
+#endif
+
 // VERIFY: 96f2f630 manual
 // OFFSET: 0x004D3730
 ObjectMgr* ClntObjMgrGetCurrent() {
@@ -296,6 +324,7 @@ void ClntObjMgrHideObject(WOWGUID guid) {
 
     if (object && mgr->m_visibleObjects.IsLinked(object)) {
         mgr->m_visibleObjects.UnlinkNode(object);
+        s_visibleUnlinks++;
     }
 }
 
@@ -1133,6 +1162,7 @@ static void DestroyAllObjects() {
 
         if (s_curMgr->m_visibleObjects.IsLinked(object)) {
             s_curMgr->m_visibleObjects.UnlinkNode(object);
+            s_visibleUnlinks++;
         }
 
         ClearMirrorLists(object);
@@ -1507,6 +1537,7 @@ static void ObjDelete(CGObject_C* object) {
 
     if (mgr->m_visibleObjects.IsLinked(object)) {
         mgr->m_visibleObjects.UnlinkNode(object);
+        s_visibleUnlinks++;
     }
 
     mgr->m_lazyCleanupObjects.Insert(object, hashval, key);

@@ -93,4 +93,39 @@ void ClntObjMgrUnsetObjMirrorHandler(WOWGUID guid, OBJECT_TYPE_ID typeId, uint32
 void ClntObjMgrUnsetTypeMirrorHandler(OBJECT_TYPE_ID typeId, uint32_t fieldOffset, MIRRORHANDLERFUNC function, void* param);
 void MirrorInitialize();
 
+// Port: the walks that run every frame get the object itself, where ClntObjMgrEnumVisibleObjects hands out a GUID that
+// each callback looks up again.
+CGObject_C* ClntObjMgrVisibleHead();
+CGObject_C* ClntObjMgrVisibleNext(CGObject_C* object);
+uint32_t ClntObjMgrVisibleUnlinkCount();
+#ifdef WOWDECOMP_DEBUG_FEATURES
+void ClntObjMgrCheckVisible(CGObject_C* object);
+#endif
+
+// Calls func(object) for every visible object. The visible list and the list of deleted objects use the same link: once
+// a callback has taken an object out of the visible list, the walk may be going through deleted objects, which the GUID
+// lookup of the original hid. The rest of the walk then looks each object up by its GUID, as the original did.
+template <class T>
+void ClntObjMgrForEachVisible(T func) {
+    for (CGObject_C* object = ClntObjMgrVisibleHead(); object; object = ClntObjMgrVisibleNext(object)) {
+        uint32_t unlinks = ClntObjMgrVisibleUnlinkCount();
+#ifdef WOWDECOMP_DEBUG_FEATURES
+        ClntObjMgrCheckVisible(object);
+#endif
+        func(object);
+
+        if (unlinks != ClntObjMgrVisibleUnlinkCount()) {
+            for (object = ClntObjMgrVisibleNext(object); object; object = ClntObjMgrVisibleNext(object)) {
+                CGObject_C* found = ClntObjMgrObjectPtr(object->m_key.m_guid, TYPE_OBJECT, __FILE__, __LINE__);
+
+                if (found) {
+                    func(found);
+                }
+            }
+
+            return;
+        }
+    }
+}
+
 #endif

@@ -124,10 +124,8 @@ static int32_t UpdateAllWorldObjectsCallback(WOWGUID guid, void* param) {
 
 // VERIFY: 8897bbb7 manual
 // OFFSET: 0x00744100
-static int32_t UpdateAllObjectEffectManagersCallback(WOWGUID guid, void* param) {
-    CGObject_C* object = ClntObjMgrObjectPtr(guid, TYPE_OBJECT, __FILE__, __LINE__);
-
-    if (object && object->m_effectManager) {
+static int32_t UpdateAllObjectEffectManagersCallback(CGObject_C* object) {
+    if (object->m_effectManager) {
         object->m_effectManager->UpdateAllPlayingEffects();
     }
 
@@ -1368,7 +1366,8 @@ int32_t CGObject_C::UpdateAllWorldObjects() {
 // VERIFY: 12ea82d2 auto
 // OFFSET: 0x00744140
 int32_t CGObject_C::UpdateAllObjectEffectManagers() {
-    return ClntObjMgrEnumVisibleObjects(&UpdateAllObjectEffectManagersCallback, nullptr);
+    ClntObjMgrForEachVisible(&UpdateAllObjectEffectManagersCallback);
+    return 1;
 }
 
 // VERIFY: 1f7da9e1 auto
