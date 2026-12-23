@@ -91,8 +91,9 @@ namespace Processor {
      *
      * The workers: the fast cores are taken by whole groups that share a last level cache, the largest group first,
      * until there are eight cores or no group is left; one of these cores is the caller's. Threads on the slow cores, or
-     * across more caches than needed, hold their caller back more than they help. One core with two processors is still
-     * worth a worker.
+     * across more caches than needed, hold their caller back more than they help. With fewer than four fast cores the
+     * slow ones are needed all the same: two join for each fast core missing, a slow core doing about half the work of a
+     * fast one. One core with two processors is still worth a worker.
      *
      * @param systemInformation the buffer of GetLogicalProcessorInformationEx(RelationAll); empty when it cannot be
      *                          read, and each allowed processor then counts as a core

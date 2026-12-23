@@ -21,6 +21,10 @@ namespace {
     using Processor::ProcessorSet;
 
     constexpr uint32_t ENOUGH_CORES = 8;
+    // Under this many fast cores, slow ones are worth their wake-ups: two of them for each fast core missing, as a slow
+    // core does about half the work of a fast one.
+    constexpr uint32_t FEW_FAST_CORES = 4;
+    constexpr uint32_t SLOW_CORES_FOR_A_FAST_ONE = 2;
 
     constexpr uint32_t LEAF1_ECX_PCLMUL = 1u << 1;
     constexpr uint32_t LEAF1_ECX_SSSE3 = 1u << 9;
@@ -95,6 +99,11 @@ namespace {
             if (threads < ENOUGH_CORES) {
                 threads += group;
             }
+        }
+
+        if (fastCores < FEW_FAST_CORES) {
+            const uint32_t slowCores = static_cast<uint32_t>(layout.cores.size()) - fastCores;
+            threads += std::min(slowCores, (FEW_FAST_CORES - fastCores) * SLOW_CORES_FOR_A_FAST_ONE);
         }
 
         if (threads == 1 && layout.processors > 1) {

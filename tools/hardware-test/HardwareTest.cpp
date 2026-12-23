@@ -195,6 +195,42 @@ static void TestLayout() {
     CHECK(layout.fastCores == 8);
     CHECK(layout.workers == 7);
 
+    // Two fast cores and eight slow ones: four slow ones stand for the two fast cores missing.
+    cores.clear();
+    AddCores(cores, 2, 2, 0, 1);
+    AddCores(cores, 8, 1, 4, 0);
+    layout = ReadLayout(SystemInformation(cores, { { { 3, { { 0, Processors(12) } } } } }), { { 0, Processors(12) } });
+    CHECK(layout.fastCores == 2);
+    CHECK(layout.workers == 5);
+
+    // Four fast cores and four slow ones: the fast ones are enough.
+    cores.clear();
+    AddCores(cores, 4, 2, 0, 1);
+    AddCores(cores, 4, 1, 8, 0);
+    layout = ReadLayout(SystemInformation(cores, { { { 3, { { 0, Processors(12) } } } } }), { { 0, Processors(12) } });
+    CHECK(layout.fastCores == 4);
+    CHECK(layout.workers == 3);
+
+    // One fast core and four slow ones: every core is needed.
+    cores.clear();
+    AddCores(cores, 1, 1, 0, 1);
+    AddCores(cores, 4, 1, 1, 0);
+    layout = ReadLayout(SystemInformation(cores, { { { 3, { { 0, Processors(5) } } } } }), { { 0, Processors(5) } });
+    CHECK(layout.fastCores == 1);
+    CHECK(layout.workers == 4);
+
+    // Three fast cores and four slow ones: two slow ones for the fast core missing.
+    cores.clear();
+    AddCores(cores, 3, 2, 0, 1);
+    AddCores(cores, 4, 1, 6, 0);
+    layout = ReadLayout(SystemInformation(cores, { { { 3, { { 0, Processors(10) } } } } }), { { 0, Processors(10) } });
+    CHECK(layout.workers == 4);
+
+    // Eight fast cores and sixteen slow ones again.
+    cores.clear();
+    AddCores(cores, 8, 2, 0, 1);
+    AddCores(cores, 16, 1, 16, 0);
+
     // The same held to its slow cores: they are then the fastest it has.
     layout = ReadLayout(SystemInformation(cores, { { { 3, { { 0, Processors(32) } } } } }), { { 0, Processors(16, 16) } });
     CHECK(layout.fastCores == 16);
