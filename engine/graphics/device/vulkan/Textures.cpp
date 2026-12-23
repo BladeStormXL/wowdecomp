@@ -43,6 +43,12 @@ static constexpr TexelFormat s_texelFormats[GxTexFormats_Last] = {
     { VK_FORMAT_BC5_UNORM_BLOCK, 16, true, false },
 };
 
+/// The names of the formats in the log.
+static constexpr const char* s_formatNames[GxTexFormats_Last] = { "", "Abgr8888", "Argb8888", "Argb4444", "Argb1555", "Rgb565", "Dxt1", "Dxt3", "Dxt5", "Uv88", "Gr1616F", "R32F", "D24X8", "Bc5" };
+
+/// The formats the game draws into.
+static constexpr EGxTexFormat s_targetFormats[] = { GxTex_Argb8888, GxTex_Rgb565, GxTex_Gr1616F, GxTex_R32F, GxTex_D24X8 };
+
 /// How each filter of the game samples: linear within a mip, whether mips are read, linear between mips.
 struct FilterMode {
     bool linear;
@@ -249,6 +255,33 @@ void CGxDeviceVulkan::ITexFinish(VkCommandBuffer commands, Texture& texture) {
     }
 
     GxVk::Transition(commands, image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, SAMPLING_STAGES, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+}
+
+void CGxDeviceVulkan::ISetFormatCaps() {
+    constexpr VkFormatFeatureFlags READ = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_TRANSFER_SRC_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
+    VkFormatFeatureFlags features[GxTexFormats_Last] = {};
+
+    for (uint32_t i = GxTex_Unknown + 1; i < GxTexFormats_Last; i++) {
+        features[i] = this->m_vk.ImageFeatures(i == GxTex_D24X8 ? this->m_vk.m_depthFormat : s_texelFormats[i].format, s_formatNames[i]);
+        // The shadow map of floats is compared in the shader: it is read without a filter, and nothing blends with it.
+        const VkFormatFeatureFlags uses = i == GxTex_R32F ? READ : READ | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
+        this->m_caps.m_texFmt[i] = (features[i] & uses) == uses;
+        this->m_caps.m_rttFormat[i] = 0;
+
+        if (!this->m_caps.m_texFmt[i]) {
+            CGxDevice::Log("Vulkan: this GPU has no textures of format %s", s_formatNames[i]);
+        }
+    }
+
+    this->m_caps.m_texFmt[GxTex_Unknown] = 0;
+    this->m_caps.m_rttFormat[GxTex_Unknown] = 0;
+
+    for (EGxTexFormat format : s_targetFormats) {
+        const VkFormatFeatureFlags uses = format == GxTex_D24X8 ? VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT
+            : format == GxTex_R32F ? VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT
+            : VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT;
+        this->m_caps.m_rttFormat[format] = this->m_caps.m_texFmt[format] && (features[format] & uses) == uses;
+    }
 }
 
 void CGxDeviceVulkan::ITexCreate(CGxTex* texId) {

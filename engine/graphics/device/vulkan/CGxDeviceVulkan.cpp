@@ -441,16 +441,7 @@ void CGxDeviceVulkan::ISetCaps(const CGxFormat& format) {
         this->m_caps.m_shaderTargets[GxSh_Pixel] = GxShPS_ps_2_0;
     }
 
-    for (uint32_t i = 0; i < GxTexFormats_Last; i++) {
-        this->m_caps.m_texFmt[i] = i != GxTex_Unknown;
-        this->m_caps.m_rttFormat[i] = 0;
-    }
-
-    this->m_caps.m_rttFormat[GxTex_Argb8888] = 1;
-    this->m_caps.m_rttFormat[GxTex_Rgb565] = 1;
-    this->m_caps.m_rttFormat[GxTex_Gr1616F] = 1;
-    this->m_caps.m_rttFormat[GxTex_R32F] = 1;
-    this->m_caps.m_rttFormat[GxTex_D24X8] = 1;
+    this->ISetFormatCaps();
 
     this->m_caps.m_generateMipMaps = 1;
     this->m_caps.m_colorWrite = 1;

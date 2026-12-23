@@ -148,6 +148,8 @@ class CGxDeviceVulkan : public CGxDevice {
      */
     void IRestoreDevice();
     void ISetCaps(const CGxFormat& format);
+    /** The formats of ISetCaps, as the GPU has them. */
+    void ISetFormatCaps();
     void ISceneBegin();
     /**
      * Changes the format of a device that exists: the window and the back buffer follow, everything else stays.

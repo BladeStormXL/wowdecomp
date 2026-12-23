@@ -818,6 +818,16 @@ VkSampleCountFlagBits Context::Samples(uint32_t count) const {
     return VK_SAMPLE_COUNT_1_BIT;
 }
 
+VkFormatFeatureFlags Context::ImageFeatures(VkFormat format, const char* name) const {
+    VkFormatProperties properties = {};
+
+    if (format != VK_FORMAT_UNDEFINED && Forced("WOW_VK_WITHOUT").find(name) == std::string::npos) {
+        vkGetPhysicalDeviceFormatProperties(this->m_physicalDevice, format, &properties);
+    }
+
+    return properties.optimalTilingFeatures;
+}
+
 void Context::Name(VkObjectType type, uint64_t handle, const char* name) const {
     if (!this->m_messenger || !name) {
         return;
