@@ -320,7 +320,7 @@ bool WorldRendererVulkan::JoinsParticles() const {
     return this->m_device.m_vk.m_features.dualSourceBlend;
 }
 
-void WorldRendererVulkan::DrawParticles(const ParticleDraw& draw, uint32_t firstCommand, uint32_t count) {
+bool WorldRendererVulkan::DrawParticles(const ParticleDraw& draw, uint32_t firstCommand, uint32_t count) {
     JOBS_ASSERT_SERIAL();
     CGxDeviceVulkan& device = this->m_device;
     WorldPush push = {};
@@ -328,20 +328,20 @@ void WorldRendererVulkan::DrawParticles(const ParticleDraw& draw, uint32_t first
     const uint32_t command = this->m_tables.Resolve(firstCommand);
 
     if (!command || !count || !draw.indices || draw.pipeline.vertices != GxVertexBufferFormats_Last) {
-        return;
+        return false;
     }
 
     const VkPipeline pipeline = this->Prepare(draw.pipeline, push);
 
     if (!pipeline) {
-        return;
+        return false;
     }
 
     const VkCommandBuffer commands = device.m_frames.Commands();
     const CGxDeviceVulkan::BufferPlace indices = device.IBufPlace(draw.indices);
 
     if (!indices.buffer || !this->Begin(commands, pipeline, draw.pipeline, push, 1.0f)) {
-        return;
+        return false;
     }
 
     // The commands count their indices from the first quad: whoever writes them does not know where the buffer is.
@@ -358,4 +358,6 @@ void WorldRendererVulkan::DrawParticles(const ParticleDraw& draw, uint32_t first
     GxPerfAdd(GxPerf_Batches, 1);
     GxPerfAdd(GxPerf_Primitives, draw.triangles);
 #endif
+
+    return true;
 }

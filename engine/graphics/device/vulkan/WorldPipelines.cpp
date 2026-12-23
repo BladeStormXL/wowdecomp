@@ -1,6 +1,8 @@
 #include "engine/graphics/device/vulkan/WorldPipelines.h"
 #include <algorithm>
+#include <cstdlib>
 #include <iterator>
+#include <string>
 #include "engine/graphics/device/gpu-resources/Buffer.h"
 #include "engine/graphics/device/vulkan/StateTables.h"
 #include "engine/graphics/device/world-programs/Formulas.h"
@@ -23,6 +25,20 @@ static_assert(GXVK_FORMULAS <= 1 << KEY_VERTICES_SHIFT && GxBlends_Last <= 1 << 
 
 static bool IsOfParticles(uint32_t formula) {
     return formula == GXVK_FORMULA_PARTICLES || formula == GXVK_FORMULA_PARTICLES_JOINED;
+}
+
+/**
+ * Debug feature: whether the environment variable WOW_VK_REFUSE_PARTICLES names a pipeline of the particles, which is then refused as
+ * by a card without memory. It has the numbers of blends (EGxBlend) and "joined", separated by commas.
+ */
+static bool IsRefused([[maybe_unused]] const WorldPipeline& pipeline) {
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    const char* value = IsOfParticles(pipeline.formula) ? getenv("WOW_VK_REFUSE_PARTICLES") : nullptr;
+    const std::string name = pipeline.formula == GXVK_FORMULA_PARTICLES_JOINED ? "joined" : std::to_string(static_cast<int>(pipeline.blend));
+    return value && ("," + std::string(value) + ",").find("," + name + ",") != std::string::npos;
+#else
+    return false;
+#endif
 }
 
 bool WorldPipelines::Exists(const WorldPipeline& pipeline) {
@@ -179,6 +195,10 @@ void WorldPipelines::Describe(Entry& entry, uint64_t key) {
     desc.blend = Blends(pipeline.blend);
     desc.source = desc.blend ? SOURCE_BLENDS[pipeline.blend] : VK_BLEND_FACTOR_ONE;
     desc.destination = joined ? VK_BLEND_FACTOR_ONE_MINUS_SRC1_COLOR : desc.blend ? DESTINATION_BLENDS[pipeline.blend] : VK_BLEND_FACTOR_ZERO;
+
+    if (desc.vertex && desc.pixel && IsRefused(pipeline)) {
+        this->m_pipelines->Add(desc, { .result = VK_ERROR_OUT_OF_DEVICE_MEMORY });
+    }
 
     if (!desc.vertex || !desc.pixel) {
         entry.stage = Stage::Ready;

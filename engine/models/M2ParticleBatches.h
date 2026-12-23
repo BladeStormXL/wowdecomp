@@ -54,7 +54,7 @@ namespace CM2ParticleBatches {
      * Draws a batch without a buffer, and in the same draw those that follow it in the pass without anything between them, as
      * long as one pipeline can show them. It leaves the states of the client's own draws as they are.
      *
-     * @return the batches it drew: they follow each other in memory too
+     * @return the batches it drew, which follow each other in memory too; none when the card refuses the pipeline
      */
     std::span<const Batch> Draw(const Batch& batch, M2PASS pass);
 

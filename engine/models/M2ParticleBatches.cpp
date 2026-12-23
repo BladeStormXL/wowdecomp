@@ -446,30 +446,36 @@ std::span<const CM2ParticleBatches::Batch> CM2ParticleBatches::Draw(const Batch&
 
     const auto pipelineOf = [pass](const Batch& batch) { return ParticleRecords::MakePipeline(s_recorded[batch.firstEmitter].emitter->m_particle.material, pass != M2PASS_0); };
     const std::span<const Batch> following(&batch, s_batches.m_data + s_batches.m_count);
-    const bool joins = renderer.JoinsParticles();
-    ParticleDraw draw;
-    draw.pipeline = pipelineOf(batch);
-    SyncWraps(renderer, batch);
-    uint32_t emitters = batch.emitterCount;
-    size_t drawn = 1;
+    const auto drawRun = [&](bool joins) {
+        ParticleDraw draw;
+        draw.pipeline = pipelineOf(batch);
+        SyncWraps(renderer, batch);
+        uint32_t emitters = batch.emitterCount;
+        size_t drawn = 1;
 
-    for (const Batch& next : following.subspan(1)) {
-        if (next.buf || next.refused || next.index != batch.index + emitters || !ParticleRecords::JoinPipelines(draw.pipeline, pipelineOf(next), joins)) {
-            break;
+        for (const Batch& next : following.subspan(1)) {
+            if (next.buf || next.refused || next.index != batch.index + emitters || !ParticleRecords::JoinPipelines(draw.pipeline, pipelineOf(next), joins)) {
+                break;
+            }
+
+            SyncWraps(renderer, next);
+            draw.triangles += next.vertices / 2;
+            emitters += next.emitterCount;
+            drawn++;
         }
 
-        SyncWraps(renderer, next);
-        draw.triangles += next.vertices / 2;
-        emitters += next.emitterCount;
-        drawn++;
-    }
+        draw.indices = indices;
+        draw.view = s_view;
+        draw.triangles += batch.vertices / 2;
 
-    draw.indices = indices;
-    draw.view = s_view;
-    draw.triangles += batch.vertices / 2;
-    renderer.DrawParticles(draw, s_room.firstCommand + batch.firstEmitter, emitters);
+        return following.first(renderer.DrawParticles(draw, s_room.firstCommand + batch.firstEmitter, emitters) ? drawn : 0);
+    };
 
-    return following.first(drawn);
+    const bool joins = renderer.JoinsParticles();
+    const std::span<const Batch> drawn = drawRun(joins);
+
+    // The card may refuse the joined pipeline and not that of each blend.
+    return drawn.empty() && joins ? drawRun(false) : drawn;
 }
 
 void CM2ParticleBatches::Destroy() {

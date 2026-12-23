@@ -972,8 +972,7 @@ bool DrawWithOurs(const Group& group, std::vector<ParticleStyleNumber>& styles) 
         first += emitter.GetDrawnParticles();
     }
 
-    renderer.DrawParticles(draw, room.firstCommand, static_cast<uint32_t>(group.emitters.size()));
-    return true;
+    return renderer.DrawParticles(draw, room.firstCommand, static_cast<uint32_t>(group.emitters.size()));
 }
 
 Image ReadImage() {

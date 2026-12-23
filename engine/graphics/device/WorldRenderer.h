@@ -203,10 +203,12 @@ class WorldRenderer {
      *
      * @param firstCommand  from AddParticles, or one of those that follow it
      * @param count  of emitters
+     * @return false when nothing was drawn, as where the card refuses the pipeline: they have to be drawn another way. One that is
+     *         only late is waited for
      */
-    virtual void DrawParticles(const ParticleDraw& draw, uint32_t firstCommand, uint32_t count) = 0;
+    virtual bool DrawParticles(const ParticleDraw& draw, uint32_t firstCommand, uint32_t count) = 0;
 
-    /// Whether GXVK_FORMULA_PARTICLES_JOINED can be drawn with.
+    /// Whether the card can draw with GXVK_FORMULA_PARTICLES_JOINED. It may still refuse the pipeline.
     virtual bool JoinsParticles() const = 0;
 
     protected:

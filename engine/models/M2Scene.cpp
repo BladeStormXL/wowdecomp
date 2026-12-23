@@ -2599,11 +2599,11 @@ uint32_t CM2SceneRender::GetParticleBatch(uint32_t index, M2Element* elements, c
 uint32_t CM2SceneRender::DrawBatchedParticle(uint32_t index, M2Element* elements, uint32_t* indices, uint32_t count) {
     const CM2ParticleBatches::Batch* written = CM2ParticleBatches::Find(this->m_particlePass, index);
 
-    if (written) {
-        DebugLog("ParticleBatch");
+    if (written && !written->buf) {
+        const std::span<const CM2ParticleBatches::Batch> drawn = CM2ParticleBatches::Draw(*written, this->m_pass);
 
-        if (!written->buf) {
-            const std::span<const CM2ParticleBatches::Batch> drawn = CM2ParticleBatches::Draw(*written, this->m_pass);
+        if (!drawn.empty()) {
+            DebugLog("ParticleBatch");
 
             // Each batch tells the cache that its model is in use, as if it was drawn alone.
             for (const CM2ParticleBatches::Batch& next : drawn.subspan(1)) {
@@ -2615,6 +2615,13 @@ uint32_t CM2SceneRender::DrawBatchedParticle(uint32_t index, M2Element* elements
 
             return drawn.back().index + drawn.back().emitterCount - 1 - index;
         }
+
+        // Its vertices are written below, as those of a batch that is not there.
+        written = nullptr;
+    }
+
+    if (written) {
+        DebugLog("ParticleBatch");
 
         if (written->vertices) {
             CParticleEmitter2* emitter = this->m_curElement->emitter;
