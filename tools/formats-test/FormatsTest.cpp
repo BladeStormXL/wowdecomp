@@ -1,0 +1,684 @@
+// FormatsTest: the readers of the modern formats against files made in code. Every value a check expects was written
+// by the test itself, so a reader that decodes wrongly fails here without any file of the game.
+#include "Built.h"
+
+#include "engine/formats/layouts/TerrainChunks.h"
+#include "engine/formats/names/FileNames.h"
+#include "engine/formats/survey/Survey.h"
+#include "engine/formats/tables/Table.h"
+
+#include <chrono>
+#include <cstddef>
+#include <cstdio>
+#include <memory>
+#include <string>
+
+#include <windows.h>
+
+#include <psapi.h>
+
+using namespace Formats;
+
+namespace {
+
+int s_checks = 0;
+int s_failures = 0;
+
+#define CHECK(condition)                                                                  \
+    do {                                                                                  \
+        ++s_checks;                                                                       \
+        if (!(condition)) {                                                               \
+            ++s_failures;                                                                 \
+            std::printf("FAILED line %d: %s\n", __LINE__, #condition);                    \
+        }                                                                                 \
+    } while (0)
+
+double CommittedMb() {
+    PROCESS_MEMORY_COUNTERS memory{};
+    memory.cb = sizeof(memory);
+    GetProcessMemoryInfo(GetCurrentProcess(), &memory, sizeof(memory));
+    return static_cast<double>(memory.PagefileUsage) / 1048576.0;
+}
+
+/// The columns that read every field of a built table, a number of 64 bits as two words.
+struct Columns {
+    std::vector<std::string> names;
+    std::vector<TableColumn> list;
+
+    explicit Columns(const Built::Table& spec) {
+        this->names.reserve(spec.fields.size());
+        for (size_t f = 0; f < spec.fields.size(); ++f) {
+            const Built::Field& field = spec.fields[f];
+            this->names.push_back("field" + std::to_string(f));
+            const uint32_t words = field.store == Built::Store::Plain && field.bits == 64 ? field.elements * 2 : field.elements;
+            this->list.push_back({ this->names.back(), static_cast<int32_t>(f), static_cast<uint16_t>(field.text ? 1 : words), field.text ? ColumnKind::Text : ColumnKind::U32 });
+        }
+    }
+};
+
+bool Opens(PackedTable& table, std::vector<std::byte> bytes, std::span<const TableColumn> columns = {}, ReadReport* why = nullptr) {
+    ReadReport report;
+    const bool opened = table.Open(std::move(bytes), { "Built", {}, columns }, report);
+    if (!opened && !why) {
+        std::printf("  refused: %s\n", report.Text().c_str());
+    }
+    if (why) {
+        *why = report;
+    }
+    return opened;
+}
+
+/// Whether the file is refused, for a reason that holds the given words.
+bool Refuses(std::vector<std::byte> bytes, const char* words, std::span<const TableColumn> columns = {}) {
+    PackedTable table;
+    ReadReport report;
+    if (Opens(table, std::move(bytes), columns, &report)) {
+        std::printf("  accepted, with %u rows\n", table.Rows());
+        return false;
+    }
+    if (report.reason.find(words) == std::string::npos) {
+        std::printf("  refused for another reason: %s\n", report.Text().c_str());
+        return false;
+    }
+    return true;
+}
+
+/// What the file stores for a value of a built field, as Raw gives it: bits with a sign are extended to 32 bits.
+uint64_t AsStored(const Built::Field& field, uint64_t value) {
+    const bool hasSign = field.store == Built::Store::SignedBits || (field.store == Built::Store::Bits && field.isSigned);
+    if (hasSign && field.bits < 32 && (value >> (field.bits - 1) & 1) != 0) {
+        value |= 0xFFFFFFFFull << field.bits & 0xFFFFFFFFull;
+    }
+    if (field.store == Built::Store::Pallet || field.store == Built::Store::PalletArray || field.store == Built::Store::Common) {
+        value |= field.junk;
+    }
+    return value;
+}
+
+/// Every row, field and element of an open table against the description it was built from.
+void Verify(const Built::Table& spec, const PackedTable& table, bool byColumn) {
+    struct Expected {
+        uint32_t id;
+        const Built::Row* row;
+    };
+    std::vector<Expected> expected;
+    size_t skipped = 0;
+    for (const Built::Section& section : spec.sections) {
+        skipped += section.key != 0 ? 1 : 0;
+        for (const Built::Row& row : section.rows) {
+            if (section.key == 0) {
+                expected.push_back({ row.id, &row });
+            }
+        }
+    }
+    for (const Built::Section& section : spec.sections) {
+        for (const auto& [id, source] : section.copies) {
+            for (size_t i = 0; section.key == 0 && i < expected.size(); ++i) {
+                if (expected[i].id == source) {
+                    expected.push_back({ id, expected[i].row });
+                    break;
+                }
+            }
+        }
+    }
+    CHECK(table.Rows() == expected.size());
+    CHECK(table.Skipped().size() == skipped);
+    CHECK(table.Fields() == spec.fields.size());
+    for (const Expected& want : expected) {
+        const uint32_t row = table.Find(want.id);
+        CHECK(row != IdIndex::NONE);
+        if (row == IdIndex::NONE) {
+            continue;
+        }
+        CHECK(table.Id(row) == want.id);
+        CHECK(table.Parent(row) == (want.row->hasParent ? want.row->parent : 0));
+        for (uint32_t f = 0; f < spec.fields.size(); ++f) {
+            const Built::Field& field = spec.fields[f];
+            if (field.text) {
+                std::string_view text = "unread";
+                if (byColumn) {
+                    text = table.ReadText(row, static_cast<int32_t>(f));
+                } else {
+                    CHECK(table.TextAt(row, f, 0, text));
+                }
+                CHECK(text == want.row->texts[f]);
+                continue;
+            }
+            const bool wide = field.store == Built::Store::Plain && field.bits == 64;
+            CHECK(table.Elements(f) == field.elements);
+            for (uint32_t e = 0; e < field.elements; ++e) {
+                const uint64_t value = wide ? static_cast<uint64_t>(want.row->values[f][e * 2]) | static_cast<uint64_t>(want.row->values[f][e * 2 + 1]) << 32 : want.row->values[f][e];
+                if (byColumn) {
+                    if (wide) {
+                        CHECK(table.Read(row, static_cast<int32_t>(f), e * 2) == static_cast<uint32_t>(value));
+                        CHECK(table.Read(row, static_cast<int32_t>(f), e * 2 + 1) == static_cast<uint32_t>(value >> 32));
+                    } else {
+                        CHECK(table.Read(row, static_cast<int32_t>(f), e) == static_cast<uint32_t>(AsStored(field, value)));
+                    }
+                } else {
+                    CHECK(table.Raw(row, f, e) == AsStored(field, value));
+                }
+            }
+        }
+    }
+}
+
+void VerifyBothWays(const Built::Table& spec) {
+    const std::vector<std::byte> file = Built::Make(spec);
+    if (!spec.offsetMap) {
+        PackedTable table;
+        CHECK(Opens(table, file));
+        Verify(spec, table, false);
+    }
+    const Columns columns(spec);
+    PackedTable table;
+    CHECK(Opens(table, file, columns.list));
+    Verify(spec, table, true);
+    // A table that changed hands still answers: nothing in it points at where it was.
+    const auto moved = std::make_unique<PackedTable>(std::move(table));
+    Verify(spec, *moved, true);
+    CHECK(moved->Column("field0") == 0);
+    CHECK(moved->ColumnAt(0).name == "field0");
+}
+
+void TestDecoding() {
+    VerifyBothWays(Built::EveryKind(true, 3, true));   // WDC5: every storage, three sections, one skipped, an id list
+    VerifyBothWays(Built::EveryKind(true, 1, false));  // the id in a field of the row
+    VerifyBothWays(Built::EveryKind(true, 2, false));  // (with a skipped section, a copy of one of its rows is left out)
+    VerifyBothWays(Built::EveryKind(false, 1, true));  // WDC1
+    VerifyBothWays(Built::EveryKind(false, 1, false));
+    VerifyBothWays(Built::TextsInside(true));          // an offset map, two sections
+    VerifyBothWays(Built::TextsInside(false));         // WDC1: one entry of the map for each id of the range
+    VerifyBothWays(Built::ManyFields());
+    Built::Table byId = Built::EveryKind(true, 3, true);
+    byId.secondaryKeys = true;                         // the relationship block names rows by id
+    VerifyBothWays(byId);
+    Built::Table insideById = Built::TextsInside(true);
+    insideById.secondaryKeys = true;
+    VerifyBothWays(insideById);
+
+    // The deliberate error: a value changed in the file is a value changed in the table.
+    Built::Places places;
+    const Built::Table spec = Built::EveryKind(true, 1, true);
+    std::vector<std::byte> file = Built::Make(spec, &places);
+    Built::Set32(file, places.records[0], 0xDEADBEEF);
+    PackedTable table;
+    CHECK(Opens(table, file));
+    CHECK(table.Raw(0, 0, 0) == 0xDEADBEEF);
+    CHECK(table.Raw(1, 0, 0) == spec.sections[0].rows[1].values[0][0]);
+}
+
+Built::Table OneCommonField(std::vector<uint32_t> ids) {
+    Built::Table spec;
+    spec.fields = { Built::Field{}, Built::Field{ Built::Store::Common, 32, 1, false, false, 1 } };
+    spec.sections.resize(1);
+    for (const uint32_t id : ids) {
+        Built::Row row;
+        row.id = id;
+        row.values = { { id * 100 }, { id * 7 } };
+        spec.sections[0].rows.push_back(row);
+    }
+    return spec;
+}
+
+void TestCopies() {
+    // An id names one row. A copy whose id is a row already, and the second of two copies with the same id, are left
+    // out; a copy reads the common data of its source.
+    Built::Table spec = OneCommonField({ 5, 6 });
+    spec.sections[0].copies = { { 10, 5 }, { 10, 6 }, { 5, 6 }, { 11, 5 }, { 10, 5 } };
+    PackedTable table;
+    CHECK(Opens(table, Built::Make(spec)));
+    CHECK(table.Rows() == 4);
+    CHECK(table.CopiesLeftOut() == 3);
+    for (const uint32_t id : { 10u, 11u }) {
+        const uint32_t row = table.Find(id);
+        CHECK(row != IdIndex::NONE && table.Raw(row, 0, 0) == 500 && table.Raw(row, 1, 0) == 35);
+    }
+    CHECK(table.Raw(table.Find(6), 1, 0) == 42);
+
+    // A copy of a row that is nowhere: damaged, unless a section was skipped and may hold it.
+    spec.sections[0].copies = { { 10, 999 } };
+    CHECK(Refuses(Built::Make(spec), "which is no row"));
+    spec.sections.resize(2);
+    spec.sections[1].key = 0x1234;
+    spec.sections[1].rows = spec.sections[0].rows;
+    spec.sections[0].copies = { { 10, 999 }, { 10, 5 }, { 10, 6 } };
+    PackedTable partly;
+    CHECK(Opens(partly, Built::Make(spec)));
+    CHECK(partly.Rows() == 3 && partly.CopiesLeftOut() == 2 && partly.Skipped().size() == 1);
+    CHECK(partly.Raw(partly.Find(10), 1, 0) == 35);
+    for (uint32_t row = 0; row < partly.Rows(); ++row) {
+        CHECK(partly.Raw(row, 1, 0) != 0); // every row reads, the last ones too
+    }
+}
+
+void TestHostileTables() {
+    const Built::Table spec = Built::EveryKind(true, 3, true);
+    Built::Places places;
+    const std::vector<std::byte> good = Built::Make(spec, &places);
+
+    // Sections on the same bytes: a file names at most what it holds.
+    {
+        std::vector<std::byte> file = good;
+        Built::Table open = spec;
+        open.sections[1].key = 0;
+        file = Built::Make(open, &places);
+        Built::Set32(file, places.sectionHeaders[2] + 8, static_cast<uint32_t>(places.records[0]));
+        CHECK(Refuses(file, "lie on the bytes of"));
+    }
+    {
+        // Five thousand sections that all name the rows of the first: refused, and at once.
+        Built::Table many = OneCommonField({ 1, 2, 3, 4 });
+        many.sections.resize(5000, many.sections[0]);
+        std::vector<std::byte> file = Built::Make(many, &places);
+        for (size_t s = 1; s < many.sections.size(); ++s) {
+            Built::Set32(file, places.sectionHeaders[s] + 8, static_cast<uint32_t>(places.records[0]));
+        }
+        const auto started = std::chrono::steady_clock::now();
+        CHECK(Refuses(file, "lie on the bytes of"));
+        CHECK(std::chrono::steady_clock::now() - started < std::chrono::seconds(2));
+    }
+    // A count the file cannot hold, in each number of the header and of the first section.
+    Built::Make(spec, &places);
+    for (size_t at = places.header; at < places.sectionHeaders[0] + 40; at += 4) {
+        for (const uint32_t value : { 0xFFFFFFFFu, 0x7FFFFFFFu, 0x10000000u }) {
+            std::vector<std::byte> file = good;
+            Built::Set32(file, at, value);
+            const double before = CommittedMb();
+            PackedTable table;
+            ReadReport report;
+            const bool opened = Opens(table, std::move(file), {}, &report);
+            CHECK(CommittedMb() - before < 16);
+            CHECK(opened || report.Refused());
+        }
+    }
+    // Rows of no byte.
+    {
+        std::vector<std::byte> file = good;
+        Built::Set32(file, places.header + 8, 0);
+        CHECK(Refuses(file, ""));
+    }
+    // Two fields on the same bits, and many: the cost of a check is bounded by the bytes of the file.
+    {
+        std::vector<std::byte> file = good;
+        Built::Set16(file, places.fieldInfo + 24 * 3, 0);
+        CHECK(Refuses(file, "starts on the bits of"));
+        Built::Table wide;
+        wide.fields.assign(4000, Built::Field{ Built::Store::Pallet, 1, 1 });
+        wide.sections.resize(1);
+        for (uint32_t id = 1; id <= 400; ++id) {
+            Built::Row row;
+            row.id = id;
+            row.values.assign(4000, { 0 });
+            wide.sections[0].rows.push_back(row);
+        }
+        file = Built::Make(wide, &places);
+        for (size_t f = 0; f < wide.fields.size(); ++f) {
+            Built::Set16(file, places.fieldInfo + 24 * f, 0);
+        }
+        const auto started = std::chrono::steady_clock::now();
+        CHECK(Refuses(file, "starts on the bits of"));
+        CHECK(std::chrono::steady_clock::now() - started < std::chrono::seconds(2));
+    }
+    // A value of a pallet that the pallet does not have: the fault names the field, the row and the place.
+    {
+        const Built::Table one = Built::EveryKind(true, 1, true);
+        std::vector<std::byte> file = Built::Make(one, &places);
+        const size_t rowAt = places.records[0] + 2 * places.recordSize;
+        // field 6 is the pallet of 6 bits; its place in the row is in the description of the field
+        const uint32_t offsetBits = Load<uint16_t>(Bytes(file), places.fieldInfo + 24 * 6);
+        for (uint32_t bit = 0; bit < 6; ++bit) {
+            file[rowAt + (offsetBits + bit) / 8] |= static_cast<std::byte>(1u << ((offsetBits + bit) % 8));
+        }
+        PackedTable table;
+        ReadReport report;
+        CHECK(!Opens(table, file, {}, &report));
+        CHECK(report.reason.find("field 6 of the row " + std::to_string(one.sections[0].rows[2].id)) != std::string::npos);
+        CHECK(report.place == rowAt + offsetBits / 8);
+    }
+    // A text that is not in the texts of the file.
+    {
+        const Built::Table one = Built::EveryKind(true, 1, true);
+        std::vector<std::byte> file = Built::Make(one, &places);
+        Built::Set32(file, places.records[0] + places.recordSize + 4, 0x00FFFFFF);
+        const Columns columns(one);
+        CHECK(Refuses(file, "names no text of the file", columns.list));
+    }
+    // The layout the reader was written for.
+    {
+        PackedTable table;
+        ReadReport report;
+        CHECK(!table.Open(good, { "Named", 0x0BADF00D, {} }, report));
+        CHECK(report.reason.find("Named") == 0 && report.reason.find("0x1234ABCD") != std::string::npos && report.reason.find("0xBADF00D") != std::string::npos);
+        CHECK(table.Open(good, { "Named", 0x1234ABCD, {} }, report = ReadReport()));
+    }
+    // An offset map whose entries share bytes.
+    {
+        Built::Table inside = Built::TextsInside(true);
+        for (Built::Section& section : inside.sections) {
+            for (Built::Row& row : section.rows) {
+                row.hasParent = false; // (a relationship block counts rows, and this test makes two of them one)
+            }
+        }
+        const Columns columns(inside);
+        std::vector<std::byte> file = Built::Make(inside, &places);
+        const uint32_t first = Load<uint32_t>(Bytes(file), places.offsetMap[0]);
+        const uint16_t firstSize = Load<uint16_t>(Bytes(file), places.offsetMap[0] + 4);
+        std::vector<std::byte> twice = file;
+        Built::Set32(twice, places.offsetMap[0] + 6, first);
+        Built::Set16(twice, places.offsetMap[0] + 10, firstSize);
+        PackedTable table;
+        CHECK(Opens(table, twice, columns.list)); // the same row under two ids
+        CHECK(table.Rows() == 12 && table.Read(0, 0) == table.Read(1, 0) && table.Id(0) != table.Id(1));
+        Built::Set32(file, places.offsetMap[0] + 6, first + 1);
+        CHECK(Refuses(file, "share a part of their bytes", columns.list));
+    }
+    // Every file cut short: refused or read, never past its end (the address checker sees the rest).
+    for (const auto& [name, file] : Built::Samples()) {
+        for (size_t size = 0; size < file.size(); size += size < 400 ? 1 : 7) {
+            PackedTable table;
+            ReadReport report;
+            const bool opened = table.Open(std::vector<std::byte>(file.begin(), file.begin() + static_cast<ptrdiff_t>(size)), { name, {}, {} }, report);
+            CHECK(opened || report.Refused());
+        }
+    }
+}
+
+void TestWidths() {
+    // A pallet and the common data hold 32 bits for a column of 8 or 16: the high bytes are whatever was left there.
+    Built::Table spec;
+    spec.fields = { Built::Field{ Built::Store::Pallet, 4, 1, false, false, 0, 0xABCD0000 }, Built::Field{ Built::Store::Common, 32, 1, false, false, 3, 0x7F00 },
+                    Built::Field{ Built::Store::Plain, 16, 1 } };
+    spec.sections.resize(1);
+    for (const uint32_t id : { 1u, 2u }) {
+        Built::Row row;
+        row.id = id;
+        row.values = { { id == 1 ? 0xFFFEu : 5u }, { id == 1 ? 0xF0u : 9u }, { 0xFFFFu } };
+        spec.sections[0].rows.push_back(row);
+    }
+    const TableColumn asStored[] = { { "a", 0, 1, ColumnKind::U32 }, { "b", 1, 1, ColumnKind::U32 }, { "c", 2, 1, ColumnKind::U32 } };
+    const TableColumn narrow[] = { { "a", 0, 1, ColumnKind::I32, 16 }, { "b", 1, 1, ColumnKind::U32, 8 }, { "c", 2, 1, ColumnKind::I32 } };
+    PackedTable table;
+    CHECK(Opens(table, Built::Make(spec), asStored));
+    CHECK(table.Read(0, 0) == 0xABCDFFFE && table.Read(0, 1) == 0x7FF0 && table.Read(0, 2) == 0xFFFF);
+    CHECK(Opens(table, Built::Make(spec), narrow));
+    CHECK(table.Read(0, 0) == 0xFFFFFFFE && table.Read(1, 0) == 5); // -2: the sign comes from bit 15
+    CHECK(table.Read(0, 1) == 0xF0 && table.Read(1, 1) == 9);
+    CHECK(table.Read(0, 2) == 0xFFFFFFFF);                           // a plain field has the width of the file
+    const TableColumn odd[] = { { "a", 0, 1, ColumnKind::U32, 12 } };
+    CHECK(Refuses(Built::Make(spec), "8, 16 or 32 bits", odd));
+}
+
+struct ThingRow {
+    static constexpr TableLayout LAYOUT = { "Thing", 0x1234ABCD };
+    uint32_t id;
+    const char* name;
+    uint32_t sizes[3];
+    uint32_t kind;
+    uint32_t parent;
+
+    static std::span<const RowColumn> Columns() {
+        static constexpr RowColumn COLUMNS[] = {
+            { offsetof(ThingRow, id), COLUMN_ID, 1, ColumnKind::U32 },       { offsetof(ThingRow, name), 0, 1, ColumnKind::Text },
+            { offsetof(ThingRow, sizes), 1, 3, ColumnKind::U32 },            { offsetof(ThingRow, kind), 2, 1, ColumnKind::U32, 8 },
+            { offsetof(ThingRow, parent), COLUMN_PARENT, 1, ColumnKind::U32 },
+        };
+        return COLUMNS;
+    }
+};
+
+Built::Table Things(std::vector<std::pair<uint32_t, std::string>> rows) {
+    Built::Table spec;
+    spec.fields = { Built::Field{ Built::Store::Plain, 32, 1, true }, Built::Field{ Built::Store::Plain, 16, 3 }, Built::Field{ Built::Store::Pallet, 3, 1, false, false, 0, 0xFFFFFF00 } };
+    spec.sections.resize(1);
+    for (const auto& [id, name] : rows) {
+        Built::Row row;
+        row.id = id;
+        row.values = { {}, { id, id + 1, id + 2 }, { id % 4 } };
+        row.texts = { name };
+        row.hasParent = true;
+        row.parent = id + 1000;
+        spec.sections[0].rows.push_back(row);
+    }
+    return spec;
+}
+
+void TestRowTables() {
+    std::vector<ReadReport> refused;
+    Table<ThingRow> table;
+    CHECK(table.Load({ Built::Make(Things({ { 4, "four" }, { 9, "nine" }, { 2, "" } })) }, refused));
+    CHECK(refused.empty() && table.Rows().size() == 3);
+    const ThingRow* nine = table.Find(9);
+    CHECK(nine && std::string_view(nine->name) == "nine" && nine->sizes[0] == 9 && nine->sizes[2] == 11 && nine->kind == 1 && nine->parent == 1009);
+    CHECK(table.Find(2) && std::string_view(table.Find(2)->name).empty());
+    CHECK(table.Find(3) == nullptr);
+
+    // Moved, the rows still point at their texts.
+    auto first = std::make_unique<Table<ThingRow>>();
+    CHECK(first->Load({ Built::Make(Things({ { 1, "a text long enough not to fit inside the object that holds it" } })) }, refused));
+    Table<ThingRow> second = std::move(*first);
+    first.reset();
+    CHECK(second.Find(1) && std::string_view(second.Find(1)->name) == "a text long enough not to fit inside the object that holds it");
+
+    // A damaged source between two good ones is left out and told; the first row of an id is the one that stays.
+    std::vector<std::vector<std::byte>> sources;
+    sources.push_back(Built::Make(Things({ { 4, "stock four" }, { 5, "stock five" } })));
+    sources.push_back(std::vector<std::byte>(50));
+    Built::Table other = Things({ { 6, "six" } });
+    other.layoutHash = 0x55555555;
+    sources.push_back(Built::Make(other));
+    sources.push_back(Built::Make(Things({ { 5, "later five" }, { 7, "seven" } })));
+    refused.clear();
+    CHECK(table.Load(std::move(sources), refused));
+    CHECK(refused.size() == 2 && refused[0].file == "source 1" && refused[1].file == "source 2");
+    CHECK(refused.size() == 2 && refused[1].reason.find("Thing") == 0 && refused[1].reason.find("0x55555555") != std::string::npos);
+    CHECK(table.Rows().size() == 3 && table.Find(4) && table.Find(7) && !table.Find(6) && !table.Find(9));
+    CHECK(table.Find(5) && std::string_view(table.Find(5)->name) == "stock five");
+    // Nothing but damaged sources: the table keeps what it had.
+    refused.clear();
+    CHECK(!table.Load({ std::vector<std::byte>(50) }, refused));
+    CHECK(refused.size() == 1 && table.Rows().size() == 3 && table.Find(7) && std::string_view(table.Find(7)->name) == "seven");
+}
+
+struct PathRow {
+    static constexpr TableLayout LAYOUT = { "Path", 0x1234ABCD };
+    uint32_t id;
+    const char* path;
+    static std::span<const RowColumn> Columns() { return FilePathRow::Columns(); }
+};
+
+/// A table of names whose rows all name the same text, or the end of it: `step` letters further for each row.
+std::vector<std::byte> SharedNames(uint32_t rows, size_t length, uint32_t step) {
+    std::vector<std::pair<uint32_t, std::string>> names;
+    for (uint32_t id = 1; id <= rows; ++id) {
+        names.emplace_back(id, id == 1 ? std::string(length, 'a') : std::string());
+    }
+    Built::Table spec;
+    spec.wdc5 = false;
+    spec.idList = false;
+    spec.fields = { Built::Field{}, Built::Field{ Built::Store::Plain, 32, 1, true } };
+    spec.sections.resize(1);
+    for (const auto& [id, path] : names) {
+        Built::Row row;
+        row.id = id;
+        row.values = { { id }, {} };
+        row.texts = { "", path };
+        spec.sections[0].rows.push_back(row);
+    }
+    Built::Places places;
+    std::vector<std::byte> file = Built::Make(spec, &places);
+    const uint32_t first = Load<uint32_t>(Bytes(file), places.records[0] + 4);
+    for (uint32_t row = 1; row < rows; ++row) {
+        Built::Set32(file, places.records[0] + row * places.recordSize + 4, first + static_cast<uint32_t>(std::min<size_t>(static_cast<size_t>(row) * step, length - 1)));
+    }
+    return file;
+}
+
+void TestSharedTexts() {
+    // Rows that name the same text cost the text once, whatever their number.
+    {
+        std::vector<ReadReport> refused;
+        Table<PathRow> table;
+        const std::vector<std::byte> file = SharedNames(50000, 1000, 0);
+        const double before = CommittedMb();
+        CHECK(table.Load({ file }, refused));
+        CHECK(CommittedMb() - before < 32);
+        CHECK(table.Rows().size() == 50000 && table.Rows()[0].path == table.Rows()[49999].path && std::string_view(table.Rows()[7].path).size() == 1000);
+    }
+    {
+        // Each row names the end of the same text, a letter further: still the text once.
+        std::vector<ReadReport> refused;
+        Table<PathRow> table;
+        const std::vector<std::byte> file = SharedNames(50000, 40000, 1);
+        const double before = CommittedMb();
+        CHECK(table.Load({ file }, refused));
+        CHECK(CommittedMb() - before < 32);
+        CHECK(table.Rows()[100].path == table.Rows()[0].path + 100 && std::string_view(table.Rows()[39000].path).size() == 1000);
+    }
+    {
+        FileNames names;
+        ReadReport report;
+        const double before = CommittedMb();
+        CHECK(names.Add(SharedNames(50000, 1000, 0), "ModelFilePath", report));
+        CHECK(CommittedMb() - before < 32);
+        CHECK(names.Count() == 50000 && names.Find(1).data() == names.Find(50000).data() && names.Find(3).size() == 1000);
+        // A text longer than a path can be is no name.
+        FileNames longOnes;
+        CHECK(longOnes.Add(SharedNames(1000, 40000, 0), "ModelFilePath", report = ReadReport()));
+        CHECK(longOnes.Count() == 0 && longOnes.LeftOut() == 1000);
+    }
+}
+
+void TestNames() {
+    FileNames names;
+    ReadReport report;
+    CHECK(names.Add(Built::MakeNames({ { 10, "World\\Tree.m2" }, { 20, "World\\Rock.m2" }, { 30, "" } }), "ModelFilePath", report));
+    CHECK(names.Count() == 2 && names.LeftOut() == 1);
+    CHECK(names.Find(10) == "World\\Tree.m2" && names.Find(20) == "World\\Rock.m2" && names.Find(11).empty());
+    CHECK(names.Name(10, "m2") == "World\\Tree.m2" && names.Name(11, "m2") == "fdid\\11.m2");
+    const std::string_view held = names.Find(10);
+    // A later table wins, in WDC5 as well; a name given before stays readable.
+    CHECK(names.Add(Built::MakeNames({ { 20, "Map\\Rock.m2" }, { 40, "Map\\New.m2" } }, true), "ModelFilePath", report));
+    CHECK(names.Count() == 3 && names.Find(20) == "Map\\Rock.m2" && names.Find(40) == "Map\\New.m2" && held == "World\\Tree.m2");
+    // The same table again changes nothing.
+    CHECK(names.Add(Built::MakeNames({ { 20, "Map\\Rock.m2" }, { 40, "Map\\New.m2" } }, true), "ModelFilePath", report));
+    CHECK(names.Count() == 3);
+    names.Add(50, "One\\By\\One.blp");
+    names.Add(20, "Map\\Rock.m2");
+    const std::pair<uint32_t, std::string_view> many[] = { { 60, "A.blp" }, { 5, "B.blp" }, { 60, "C.blp" }, { 10, "World\\Oak.m2" } };
+    names.Add(many);
+    CHECK(names.Count() == 6 && names.Find(50) == "One\\By\\One.blp" && names.Find(60) == "C.blp" && names.Find(5) == "B.blp" && names.Find(10) == "World\\Oak.m2");
+    names.Add(70, std::string(FileNames::LONGEST_PATH + 1, 'x'));
+    CHECK(names.Find(70).empty());
+    // A file that is no table of names.
+    CHECK(!names.Add(Built::Make(Built::ManyFields()), "ModelFilePath", report = ReadReport()));
+    CHECK(report.Refused() && names.Count() == 6);
+    CHECK(FileNames::Candidates("ModelFilePath", "Azeroth")[1] == "World\\Maps\\Azeroth\\DBFilesClient\\ModelFilePath.db2");
+}
+
+std::vector<std::byte> Number(uint32_t value) {
+    Built::Writer w;
+    w.U32(value);
+    return w.bytes;
+}
+
+void TestChunks() {
+    const std::vector<std::byte> file = Built::MakeChunks({ { "MVER", Number(18) }, { "MHDR", std::vector<std::byte>(64) }, { "ZZZZ", std::vector<std::byte>(5) } });
+    ChunkWalk walk(file);
+    Chunk chunk;
+    CHECK(walk.Next(chunk) && chunk.tag == Tag("MVER") && chunk.data.size() == 4 && chunk.place == 8 && Load<uint32_t>(chunk.data) == 18);
+    CHECK(walk.Next(chunk) && chunk.tag == Tag("MHDR") && chunk.offset == 12 && chunk.place == 20);
+    CHECK(walk.Next(chunk) && TagText(chunk.tag) == "ZZZZ" && chunk.data.size() == 5);
+    CHECK(!walk.Next(chunk) && !walk.Failed());
+    // Models write their tags as they read.
+    const std::vector<std::byte> model = Built::MakeChunks({ { "SFID", Number(7) } }, false);
+    ChunkWalk models(model);
+    CHECK(models.Next(chunk) && chunk.tag == Tag("SFID", TagOrder::AsRead) && TagText(chunk.tag, TagOrder::AsRead) == "SFID");
+
+    // Cut anywhere, a file is walked to the cut and refused there, with the byte.
+    for (size_t size = 0; size < file.size(); ++size) {
+        ChunkWalk cut(Bytes(file).first(size));
+        size_t met = 0;
+        while (cut.Next(chunk)) {
+            ++met;
+        }
+        const bool whole = size == 0 || size == 12 || size == 84;
+        CHECK(cut.Failed() == !whole);
+        CHECK(whole || cut.FaultPlace() == (size < 12 ? 0u : size < 84 ? 12u : 84u));
+        CHECK(met == (size < 12 ? 0u : size < 84 ? 1u : 2u));
+    }
+
+    // A catalog: an unknown chunk is counted and accepted, a size that is no whole number of records refuses the file.
+    ChunkCensus census;
+    ReadReport report;
+    CHECK(WalkCatalog(file, 0, Terrain::ROOT, &census, report, [](const Chunk&) { return true; }));
+    CHECK(census.Of(Terrain::ROOT, Tag("MVER")).chunks == 1 && census.Of(Terrain::ROOT, Tag("ZZZZ")).bytes == 5 && census.Of(Terrain::ROOT, Tag("MCNK")).chunks == 0);
+    CHECK(WalkCatalog(file, 0, Terrain::ROOT, nullptr, report, [](const Chunk&) { return true; }));
+    const std::vector<std::byte> badSize = Built::MakeChunks({ { "MVER", Number(18) }, { "MHDR", std::vector<std::byte>(63) } });
+    CHECK(!WalkCatalog(badSize, 0, Terrain::ROOT, nullptr, report, [](const Chunk&) { return true; }));
+    CHECK(report.chunk == Tag("MHDR") && report.place == 12 && report.Text().find("at byte 12 of the file") != std::string::npos);
+    // The reader of a chunk refuses: the report gets the chunk and its place.
+    report = ReadReport();
+    CHECK(!WalkCatalog(file, 0, Terrain::ROOT, nullptr, report, [&](const Chunk& each) { return each.tag == Tag("MHDR") ? report.Refuse("no") : true; }));
+    CHECK(report.chunk == Tag("MHDR") && report.place == 12 && report.reason == "no");
+}
+
+bool Surveys(FileKind kind, const std::vector<std::byte>& file, std::string* reason = nullptr) {
+    ChunkCensus census;
+    Survey survey;
+    ReadReport report;
+    const bool read = SurveyFile(kind, file, census, survey, report);
+    if (reason) {
+        *reason = report.reason;
+    }
+    return read;
+}
+
+void TestFirstReading() {
+    // The versions a map's small files come in.
+    for (const uint32_t version : { 2u, 3u, 4u, 5u }) {
+        CHECK(Surveys(FileKind::MapParticulates, Built::MakeChunks({ { "MVER", Number(version) } })) == (version == 3 || version == 4));
+    }
+    for (const uint32_t version : { 0u, 1u, 2u, 3u }) {
+        CHECK(Surveys(FileKind::MapFogs, Built::MakeChunks({ { "MVER", Number(version) } })) == (version == 1 || version == 2));
+    }
+    CHECK(!Surveys(FileKind::MapFogs, Built::MakeChunks({ { "MHDR", std::vector<std::byte>(64) } })));
+
+    // The water of a tile: 256 headers, then the layers. Cells that all name the same thousand layers are refused
+    // before a layer is read.
+    const auto water = [](uint32_t layers, uint32_t cells) {
+        Built::Writer w;
+        for (uint32_t cell = 0; cell < 256; ++cell) {
+            w.U32(cell < cells ? 3072 : 0);
+            w.U32(cell < cells ? layers : 0);
+            w.U32(0);
+        }
+        w.Zero(layers * 24);
+        return Built::MakeChunks({ { "MVER", Number(18) }, { "MH2O", w.bytes } });
+    };
+    CHECK(Surveys(FileKind::TileRoot, water(3, 1)));
+    std::string reason;
+    CHECK(!Surveys(FileKind::TileRoot, water(1000, 256), &reason));
+    CHECK(reason.find("more than its chunk holds") != std::string::npos);
+}
+
+} // namespace
+
+int main() {
+    const struct {
+        const char* name;
+        void (*run)();
+    } tests[] = {
+        { "decoding", TestDecoding },   { "copies", TestCopies }, { "hostile tables", TestHostileTables }, { "widths", TestWidths },      { "row tables", TestRowTables },
+        { "shared texts", TestSharedTexts }, { "names", TestNames },   { "chunks", TestChunks },                { "first reading", TestFirstReading },
+    };
+    for (const auto& test : tests) {
+        const int before = s_failures;
+        const int checksBefore = s_checks;
+        test.run();
+        std::printf("%-16s %6d checks, %d failed\n", test.name, s_checks - checksBefore, s_failures - before);
+        std::fflush(stdout);
+    }
+    std::printf("%d checks, %d failed\n", s_checks, s_failures);
+    return s_failures == 0 ? 0 : 1;
+}
